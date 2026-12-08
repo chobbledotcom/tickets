@@ -2,9 +2,9 @@
  * Refills use the primary while replicas catch up, INCLUDING when the next read
  * happens in a request reached through a redirect.
  *
- * {@link requestBatchCache} is the same idea for batched lookups: it remembers
- * each id already looked up this request, so a later batch asks only for ids
- * nobody fetched yet.
+ * {@link requestBatchCache} applies the same idea to batched lookups. It
+ * remembers each id looked up in this request, so later batches ask only for
+ * unseen ids.
  *
  * Outside a request context every call fetches directly, with no caching.
  */
@@ -21,17 +21,16 @@ const cacheMap = (): CacheMap | undefined => currentRequestStore()?.cache;
 
 interface RequestCollectionCache<T> extends CollectionCache<T> {
   invalidate: (cause?: CacheInvalidation) => void;
-  /** Hand this request's cache an answer that has already been read — by a
-   * batch that asked several small reads at once — so `getAll` serves it
-   * instead of querying. Outside a request there is nowhere to keep it, so the
-   * next `getAll` reads for itself. */
+  /** Hand this request's cache an answer already read by a batched query, so
+   * `getAll` serves it instead of querying. Outside a request there is nowhere
+   * to keep it, so the next `getAll` reads for itself. */
   prime: (items: T[]) => void;
 }
 
 /** The slot one cache keeps its data in for the current request, plus the
  * refill and invalidate every cache shares. Outside a request (or in a leaked
- * context that already ended — see createScope) `read` and `write` do nothing,
- * so callers fetch fresh instead of serving a finished request's data. */
+ * context that ended — see createScope), `read` and `write` do nothing. Callers
+ * then fetch fresh instead of serving a finished request's data. */
 const cacheSlot = <S>() => {
   const key = Symbol();
   const primaryRefill = createPrimaryCacheRefill();
@@ -53,13 +52,13 @@ const cacheSlot = <S>() => {
 };
 
 /** Keep an unobserved promise's rejection from killing the isolate. A cached
- * promise may be handed to nobody — a fire-and-forget prefetch, or a shared
+ * promise can be handed to nobody — a fire-and-forget prefetch, or a shared
  * batch fetch answering ids this caller never asked for. */
 const ignoreUnobserved = (promise: Promise<unknown>): void => {
   promise.catch(() => {
-    // No caller may observe this pending promise, so this handler keeps an
-    // early rejection from surfacing as unhandled. A caller that does observe
-    // the promise still sees the rejection itself.
+    // An unobserved pending promise needs this handler so an early rejection
+    // does not surface as unhandled. A caller that observes the promise still
+    // sees the rejection itself.
   });
 };
 
@@ -99,7 +98,7 @@ export const requestCache = <T>(
         return items;
       } catch (error) {
         // Drop the entry so the next read fetches fresh — a cached
-        // rejection would wedge the whole request.
+        // rejection wedges the whole request.
         if (slot.read() === promise) slot.remove();
         reject(error);
         throw error;
@@ -131,14 +130,13 @@ export interface RequestBatchCache<T> {
 /**
  * Create a per-request memo for a batch lookup.
  *
- * `fetchMany` must answer for every id it is given — a missing id is a bug in
- * the loader, not an empty result, so it throws rather than caching a hole.
+ * `fetchMany` must answer for every id it is given. A missing id is a loader
+ * bug, not an empty result, so it throws instead of caching a hole.
  *
- * Page rendering asks the same loaders for overlapping id sets over and over
- * (a listing's groups for two listings, then for all fourteen, then for the
- * same fourteen again). Whole-set caching misses every time the set differs;
- * remembering ids one at a time turns those repeats into one query for the
- * ids nobody has asked for yet.
+ * Page rendering asks the same loaders for overlapping id sets repeatedly:
+ * groups for two listings, then fourteen, then the same fourteen again.
+ * Whole-set caching misses whenever the set differs. Remembering ids one at a
+ * time turns repeats into one query for ids not yet fetched.
  */
 export const requestBatchCache = <T>(
   fetchMany: BatchLookup<T>,
@@ -155,7 +153,7 @@ export const requestBatchCache = <T>(
     return fresh;
   };
 
-  /** Fetch the ids nobody has asked for yet, and remember each one. */
+  /** Fetch the ids not requested yet, and remember each one. */
   const rememberMissing = (
     values: Map<number, Promise<T>>,
     missing: number[],
@@ -165,10 +163,10 @@ export const requestBatchCache = <T>(
       requiredMapValue(await fetched, id);
     for (const id of missing) {
       const value = answerFor(id);
-      // A failed fetch must not stay remembered, or it would wedge the rest of
-      // the request. This also observes the rejection: one shared fetch
-      // answers several ids, and a caller that asked for only some leaves the
-      // others unobserved, which would otherwise kill the isolate.
+      // A failed fetch must not stay remembered, or it wedges the rest of the
+      // request. This also observes the rejection. One shared fetch answers
+      // several ids. Without this handler, a caller reading only a subset
+      // leaves other rejections unobserved and kills the isolate.
       value.catch(() => {
         if (values.get(id) === value) values.delete(id);
       });

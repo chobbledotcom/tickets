@@ -2,9 +2,8 @@
 /**
  * The destination ids and path patterns, read back out of the areas table.
  *
- * Every id and pattern in the system comes from here, so a link built with
- * `adminPath` names a route that exists and fills the parameters that route
- * actually has.
+ * Every id and pattern in the system comes from here. A link built with
+ * `adminPath` names an existing route and fills its real parameters.
  */
 
 import type { ADMIN_AREAS } from "#shared/admin-surface/areas.ts";
@@ -74,12 +73,12 @@ type ParamNamesOf<Id extends AdminDestinationId> = RouteParamNames<
 
 /**
  * A route addressed by one plain `:id` and nothing else. A section's record
- * page and the form a reader falls back to must both be of this kind, so
- * `entityReturnPath` can build either from the same id.
+ * page and fallback form must both use this shape, so `entityReturnPath` can
+ * build either from the same id.
  *
- * Both directions are checked. A path with no parameter at all resolves to
- * `never`, which is assignable to `"id"`, so the second check alone would let
- * `/admin/` in and build a record link that names no record.
+ * Both directions are checked. A path with no parameter resolves to `never`,
+ * which is assignable to `"id"`. Without both checks, `/admin/` passes and
+ * builds a record link that names no record.
  */
 export type AdminRecordDestinationId = {
   [Id in AdminDestinationId]: "id" extends ParamNamesOf<Id>

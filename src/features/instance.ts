@@ -47,7 +47,7 @@ type SiteCredentials = {
 };
 
 const handleSiteCredentials = async (request: Request): Promise<Response> => {
-  // Off unless configured — 404 so a non-builder/disabled instance doesn't
+  // Off unless configured — 404 so a non-builder/disabled instance does not
   // even reveal that the endpoint exists.
   if (!isInstanceApiEnabled()) return apiErrorResponse("not_found", 404);
 
@@ -59,9 +59,9 @@ const handleSiteCredentials = async (request: Request): Promise<Response> => {
     return apiErrorResponse("unauthorized", 401);
   }
 
-  // The deploy tier being published. Absent/empty ⇒ release (reaches every
-  // site, preserving the pre-tier "whole fleet" behaviour); a junk value is a
-  // 400 rather than a silent fall-through that would deploy to the wrong set.
+  // The deploy tier being published. Absent or empty defaults to release,
+  // which reaches every site. A junk value returns 400 instead of a silent
+  // fall-through that deploys to the wrong set.
   const deployTier =
     new URL(request.url).searchParams.get("tier") || DEFAULT_UPDATE_TIER;
   if (!isUpdateTier(deployTier)) {
@@ -102,9 +102,9 @@ const handleSiteCredentials = async (request: Request): Promise<Response> => {
     detail: `tier=${deployTier} sites=${credentials.length}`,
   });
 
-  // Echo the applied tier so a caller can confirm the server actually filtered:
-  // a pre-tier build ignores ?tier= and omits this, letting the canary workflow
-  // fail closed rather than fan a non-release deploy out to the whole fleet.
+  // Echo the applied tier so a caller can confirm the server filtered.
+  // A pre-tier build ignores ?tier= and omits this field. The canary workflow
+  // then fails closed instead of sending a non-release deploy to the whole fleet.
   return jsonResponse({ sites: credentials, tier: deployTier });
 };
 

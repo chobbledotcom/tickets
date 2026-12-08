@@ -31,12 +31,10 @@ const SPOOF_FROM_WARNING =
   "It looks like this sender entered an email address on this site's sending email host. They may be attempting to spoof the host.";
 
 /**
- * Choose the Reply-To for a contact submission. Normally it's the submitter so
- * the owner can reply directly. But when the submitter claims an address on a
- * host we trust (the owner's business host, or the site's own sending host) a
- * Reply-To of that address makes the message look self-sent and receiving
- * mailboxes munge the visible sender — so fall back to the from address and
- * flag it with a warning.
+ * Choose the Reply-To for a contact submission. Normally it is the submitter
+ * so the owner can reply directly. When the submitter claims a trusted host
+ * (business or site sending host), that Reply-To looks self-sent and breaks
+ * mailbox display. Fall back to the from address and attach a warning.
  */
 const chooseReplyTo = (
   submitter: ValidEmail,
@@ -55,7 +53,7 @@ const chooseReplyTo = (
 
 /**
  * Send a contact-form message to the site's business email. The submitter is
- * already validated (a ValidEmail); they are set as Reply-To unless anti-spoof
+ * already validated as a ValidEmail. They become Reply-To unless anti-spoof
  * handling redirects it. Returns true when the provider accepted the message.
  */
 export const sendContactMessage = async (

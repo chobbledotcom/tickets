@@ -47,12 +47,11 @@ interface TokenFailureValues {
   windowMs: number;
 }
 
-/** One statement tumbles the window, merges the new tokens, and applies the
- * lockout — all inside the database, so two failures arriving at once can
- * never lose each other's tokens. Once the merged set reaches the limit the
- * stored set is cleared to "[]" (no fingerprint kept while locked). While a
- * lockout is active, both arms keep it: a straggling failure that queued
- * behind the locking one must not restart the count and drop the lock. */
+/** One statement tumbles the window, merges new tokens, and applies the
+ * lockout inside the database. Two simultaneous failures can never lose each
+ * other's tokens. Reaching the limit clears the stored set to "[]" (no
+ * fingerprint kept while locked). While locked, both arms preserve the lock:
+ * a straggling failure must not restart the count and drop it. */
 const recordFailureStatement = (values: TokenFailureValues): SqlStatement => {
   const { lockDeadline, newTokens, now, tokenLimit } = values;
   const firstFull = wholeCondition(
@@ -82,7 +81,7 @@ const laterFailure =
     const tumbled = lessThan(row.windowStart, now - windowMs);
 
     /** The stored tokens that still count: the saved set while the window is
-     * live, an empty set once the window has tumbled. */
+     * live, an empty set once the window tumbles. */
     const liveTokens = when<string>([[tumbled, "[]"]], row.recentTokens);
 
     /** The live tokens and this request's tokens as one set (UNION removes
@@ -128,7 +127,7 @@ export const isTokenRateLimited = async (ip: string): Promise<boolean> =>
 
 /**
  * Record one or more failed token lookups (404) for an IP.
- * Tracks DISTINCT hashed tokens within the current tumbling window; locks out
+ * Tracks DISTINCT hashed tokens within the current tumbling window. Locks out
  * when the count of distinct tokens reaches MAX_TOKEN_404S.
  * Returns true if the IP is now locked.
  */
@@ -154,9 +153,9 @@ export const recordTokenFailure = async (
 
 /**
  * Delete any token_attempts row for this IP.
- * Called on successful token lookups so legitimate users who fat-fingered a
- * URL before getting it right don't leave a fingerprint behind, and as a test
- * helper for resetting state between tests.
+ * Called on successful token lookups so users who mistyped a URL before
+ * getting it right do not leave a fingerprint behind. Also used as a test
+ * helper to reset state between tests.
  */
 export const clearTokenAttempts: (ip: string) => Promise<void> =
   clearAttemptsFor("token_attempts");

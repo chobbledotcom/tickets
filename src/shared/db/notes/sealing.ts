@@ -1,8 +1,8 @@
 /**
  * Sealing a note's text, and opening it back up.
  *
- * The two note kinds seal differently (see ./types.ts), so each way of sealing
- * is named once here and everything else works in terms of a sealed note.
+ * The two note kinds seal differently (see ./types.ts). Each sealing method is
+ * named once here, and everything else works with a sealed note.
  */
 
 import { decrypt, encrypt } from "#crypto/encryption.ts";
@@ -28,10 +28,10 @@ export const sealNote = (
 ): Promise<SealedNote> => SEAL_AS[type](note);
 
 /**
- * Open one note's text. We do not guard this: a failure here can only mean the
- * data key itself is broken — in which case the record's own personal details
- * would not open either and the page never renders — so a placeholder would
- * hide a whole-system failure behind a branch nothing can reach. Let it throw.
+ * Open one note's text without a guard. A failure here can only mean the data
+ * key itself is broken, in which case personal details also fail and the page
+ * never renders. A placeholder only hides a whole-system failure behind an
+ * unreachable branch. Let it throw.
  */
 export const openNote = async (
   row: SystemNoteRow,
@@ -49,5 +49,5 @@ const openText = (
     ? decryptWithOwnerKey(row.note as OwnerKeyEncrypted, privateKey)
     : decrypt(row.note as EnvKeyEncrypted);
 
-/** Open a batch of note rows, keeping their order. */
+/** Open a batch of note rows in their original order. */
 export const openNotes = openEach(openNote);

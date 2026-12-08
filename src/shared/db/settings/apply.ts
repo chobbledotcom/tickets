@@ -1,14 +1,14 @@
 /**
  * Per-key snapshot resolvers — the load side of `loadKeys`.
  *
- * Each config key may drive one or more snapshot fields: COUNTRY →
- * currency/timezone/phone_prefix; PAYMENT_PROVIDER → provider + setting. The
+ * Each config key can drive one or more snapshot fields, such as COUNTRY →
+ * currency/timezone/phone_prefix and PAYMENT_PROVIDER → provider + setting. The
  * appliers take the raw (still-encrypted-for-encrypted-keys) value and either
  * apply it directly (plaintext/special) or decrypt it into the snapshot.
  *
- * `SNAPSHOT_KEYS` is the ordered list of config keys that affect the snapshot;
- * `ALL_SETTINGS_KEYS` adds the setup-complete flag for callers that need every
- * setting loaded.
+ * `SNAPSHOT_KEYS` is the ordered list of config keys that affect the snapshot.
+ * The `ALL_SETTINGS_KEYS` list adds the setup-complete flag for callers that
+ * need every setting loaded.
  */
 
 import { decrypt } from "#crypto/encryption.ts";
@@ -92,8 +92,8 @@ const valueApplier = bindFirst(applyValue);
 const VALUE_APPLIERS: Record<string, Applier> = valueSettingTable(valueApplier);
 
 /**
- * Per-key resolvers for the non-string snapshot fields. A config key may drive
- * more than one snapshot field (COUNTRY → currency/timezone/phone_prefix;
+ * Per-key resolvers for the non-string snapshot fields. A config key can drive
+ * more than one snapshot field (COUNTRY → currency/timezone/phone_prefix and
  * PAYMENT_PROVIDER → provider + setting). `raw` is undefined when the key is
  * absent from the DB, in which case the default is applied.
  */
@@ -139,9 +139,9 @@ export const ALL_SETTINGS_KEYS: readonly string[] = [
 
 /**
  * Resolve one config key from `values` into the snapshot. Encrypted keys are
- * decrypted (hence async); plaintext and special keys are synchronous. Keys
- * with no snapshot field (e.g. SETUP_COMPLETE) are no-ops — they live in the
- * raw cache only.
+ * decrypted (hence async). Plaintext and special keys are synchronous. Keys
+ * with no snapshot field (for example SETUP_COMPLETE) are no-ops — they live
+ * in the raw cache only.
  */
 export const applyKey = async (
   key: string,

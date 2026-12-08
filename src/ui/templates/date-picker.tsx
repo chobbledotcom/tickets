@@ -1,10 +1,10 @@
 // effects: pure
 /**
  * Reusable, link-based date picker: a small month calendar above a navigable
- * dropdown of the same dates. Selectable dates render as links; non-selectable
- * dates render as plain greyed text. Paging months only changes which month the
- * grid displays — it never changes the current selection — so stepping through
- * months never lands the viewer on an empty date.
+ * dropdown of the same dates. Selectable dates render as links, and
+ * non-selectable dates render as plain greyed text. Paging months changes only
+ * the displayed month without changing the selection. Stepping through months
+ * therefore never lands the viewer on an empty date.
  *
  * The component is metric-agnostic: callers decide which dates are selectable,
  * so it works equally for bookings, availability, or any other rule.
@@ -25,7 +25,7 @@ import {
 export type DatePickerDate = {
   /** ISO YYYY-MM-DD date. */
   value: string;
-  /** Human-readable label for the dropdown, e.g. "Monday 15 March 2026". */
+  /** Human-readable label for the dropdown, for example "Monday 15 March 2026". */
   label: string;
   /** Whether this date is a clickable link (vs. plain greyed text). */
   selectable: boolean;
@@ -58,7 +58,7 @@ export type DatePickerProps = {
   /** Accessible label for the dropdown. */
   ariaLabel: string;
   /** Id for the calendar `<div>` (and the fragment month links target). Defaults
-   *  to `"calendar"`; override it so two pickers on one page stay unique. */
+   *  to `"calendar"`. Override it so two pickers on one page stay unique. */
   anchorId?: string;
 };
 
@@ -79,8 +79,8 @@ const dayClasses = (
     value === selected ? "cal-day-selected" : null,
   ]).join(" ");
 
-/** The current selection context shared by the month grid and the dropdown:
- * which date is chosen, what counts as today, and how to link a day. */
+/** Selection context shared by the month grid and dropdown: the chosen date,
+ * what counts as today, and how to link a day. */
 type DaySelection = {
   selected: string | null;
   today: string;

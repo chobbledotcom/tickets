@@ -1,12 +1,12 @@
 // effects: pure
 /**
  * In-memory snapshot of every setting — pre-resolved so request handlers can
- * read synchronously. Populated by `loadKeys`; reset to defaults by
+ * read synchronously. Populated by `loadKeys`. Reset to defaults by
  * `invalidateCache`.
  *
- * The snapshot is the bridge between the async load path and the sync getter
- * API: each settings write mirrors its new value into the snapshot so the rest
- * of the request sees the change without re-loading.
+ * The snapshot bridges the async load path and the sync getter API. Each
+ * settings write mirrors its new value into the snapshot so the rest of the
+ * request sees changes without re-loading.
  */
 
 import type { KeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
@@ -32,17 +32,17 @@ import type {
 
 export type { StringSettingKey };
 
-/** Snapshot fields whose stored value is itself a sealed string (the snapshot
- * holds it verbatim, still sealed): the bulk-email draft is owner-key
- * ciphertext, and the owner private key is KeyEncrypted under the DATA_KEY.
- * Empty string still means "no value". The public key is a plain JWK string. */
+/** Snapshot fields whose stored value is a sealed string held verbatim. The
+ * bulk-email draft is owner-key ciphertext, and the owner private key is
+ * KeyEncrypted under DATA_KEY. Empty string still means "no value". The public
+ * key is a plain JWK string. */
 type SealedSettingFields = {
   bulk_email_draft: OwnerKeyEncrypted | "";
   wrapped_private_key: KeyEncrypted | "";
 };
 
 /** All string setting fields: empty string means "no value". Fields listed in
- * {@link SealedSettingFields} carry their sealed type; the rest are plain. */
+ * {@link SealedSettingFields} carry their sealed type. The rest are plain. */
 type StringSettingFields = {
   [K in StringSettingKey]: K extends keyof SealedSettingFields
     ? SealedSettingFields[K]
@@ -110,7 +110,7 @@ export type BoolSettingKey = {
  *
  * Backed by a small mutable record held in this module. The namespace's
  * `setForTest`/`clearTestOverride` fetch the record through `getTestOverrides`
- * and mutate it directly; `clearTestOverrides` swaps it for a fresh empty
+ * and mutate it directly. `clearTestOverrides` swaps it for a fresh empty
  * record. */
 const testOverrideStore = (() => {
   let overrides: Record<string, unknown> = {};
@@ -131,8 +131,8 @@ export const clearTestOverrides = testOverrideStore.clear;
 
 /**
  * Snapshot fields that derive from a different config key, for the read audit.
- * Country drives currency/timezone/phone_prefix; the payment-provider setting
- * shares PAYMENT_PROVIDER's row. Every other field's name equals its config key.
+ * Country drives currency, timezone, and phone_prefix. The payment-provider
+ * setting shares PAYMENT_PROVIDER's row. Every other field equals its config key.
  */
 const AUDIT_KEY_OVERRIDES: Record<string, string> = {
   currency: CONFIG_KEYS.COUNTRY,
@@ -148,8 +148,8 @@ const auditKeyFor = (field: string): string =>
 /** Read a snapshot value, checking test overrides first. */
 export const snap = <K extends keyof SettingsData>(key: K): SettingsData[K] => {
   const overrides = getTestOverrides();
-  // A test override supplies the value directly, so the read doesn't depend on
-  // a declared load — skip the audit (production never has overrides).
+  // A test override supplies the value directly, so the read does not depend on
+  // a declared load. Skip the audit (production never has overrides).
   if (key in overrides) return overrides[key] as SettingsData[K];
   recordSettingRead(auditKeyFor(key as string));
   return data[key];

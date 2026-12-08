@@ -22,7 +22,7 @@ import type { Listing } from "#types";
 
 /**
  * The operator-configurable defaults. A key is present only when a default is
- * set; an absent key means "no default — never override".
+ * set. An absent key means "no default — never override".
  */
 export const ListingDefaultsSchema = v.strictObject({
   bookableDays: v.optional(v.array(v.picklist(VALID_DAY_NAMES))),
@@ -62,10 +62,10 @@ export type ListingDefaultField = {
   field: keyof Listing;
   kind: ListingDefaultKind;
   /**
-   * When present, the default only overlays a listing for which this returns
-   * true — the schema-level home for a per-field invariant the overlay must not
-   * break, so {@link resolveListingDefaults} stays a plain fold with no
-   * special-cased branches. Absent ⇒ the default always applies.
+   * When present, the default overlays only listings where this returns true.
+   * This schema-level guard keeps per-field invariants intact so
+   * {@link resolveListingDefaults} stays a plain fold with no special cases.
+   * Absent means the default always applies.
    */
   appliesTo?: (listing: ResolvableListing, ctx: ResolveContext) => boolean;
   /** The other fields {@link appliesTo} reads. A row carrying this field must
@@ -86,9 +86,9 @@ const UNGATED_FIELDS: readonly ListingDefaultField[] = [
 
 /**
  * Two fields carry an `appliesTo` gate, so the overlay never produces a listing
- * the save path would reject. `duration_days` and `customisable_days` are
- * excluded outright, because both are tied to save-time invariants that
- * read-time inheritance cannot honour.
+ * the save path rejects. `duration_days` and `customisable_days` are excluded
+ * outright, because both are tied to save-time invariants that read-time
+ * inheritance cannot honour.
  *
  * - `uses_logistics` is inert while logistics is off, so a listing created in a
  *   logistics-off window cannot silently become one if the feature returns.
@@ -129,7 +129,7 @@ export const listingDefaultLabelKey = listingDefaultTextKey("label");
 
 export const listingDefaultHintKey = listingDefaultTextKey("hint");
 
-/** A kebab-case CSS marker class per field (e.g. `usesLogistics` →
+/** A kebab-case CSS marker class per field (for example `usesLogistics` →
  * `listing-form--default-uses-logistics`). */
 export const listingDefaultFieldClass = (field: keyof Listing): string =>
   `listing-form--default-${columnName(field).replace(/_/g, "-")}`;
@@ -152,10 +152,10 @@ export const listingDefaultFormClasses = (defaults: ListingDefaults): string =>
     .join(" ");
 
 /**
- * Resolve a listing's effective values: when `use_defaults` is on, overlay each
+ * Resolve a listing's effective values. When `use_defaults` is on, overlay each
  * set default whose {@link ListingDefaultField.appliesTo} gate (if any) accepts
- * the listing; otherwise return it unchanged. The per-field gates keep the
- * overlay from producing a listing the save path would reject — see
+ * the listing. Otherwise return it unchanged. Per-field gates keep the overlay
+ * from producing a listing the save path rejects — see
  * {@link LISTING_DEFAULT_FIELDS}.
  *
  * A field the row did not select cannot be inherited, so a narrow read gets the
@@ -207,7 +207,7 @@ export const resolveListingDate = <T extends Partial<Listing>>(
 
 /**
  * Parse the stored JSON blob into a {@link ListingDefaults}. The blob is only
- * ever written by {@link serializeListingDefaults}, so its shape is trusted; an
+ * ever written by {@link serializeListingDefaults}, so its shape is trusted. An
  * absent setting (no defaults configured yet) reads as `{}`.
  */
 export const parseListingDefaults = (

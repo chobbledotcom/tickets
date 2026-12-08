@@ -11,11 +11,11 @@ export const isRemoteDatabase = (): boolean =>
 
 /**
  * Extract a short database name from DB_URL for use in backup filenames.
- * e.g. "libsql://01KFXB...-tickets-spencer.lite.bunnydb.net/" → "tickets-spencer"
- * Only Bunny DB hostnames carry a UUID prefix to drop; every other remote host
- * keeps its full first hostname segment (for Turso that is already the unique
- * database identity: "{db-name}-{org}.turso.io"). Local and unparseable URLs
- * are filed under "local", so backups never land in a nameless folder.
+ * For example, "libsql://01KFXB...-tickets-spencer.lite.bunnydb.net/" → "tickets-spencer".
+ * Only Bunny DB hostnames carry a UUID prefix to drop. Every other remote host
+ * keeps its full first hostname segment (for Turso that is "{db-name}-{org}.turso.io").
+ * Local and unparseable URLs are filed under "local", so backups never land in
+ * a nameless folder.
  */
 export const dbName = (url: string = requireEnv("DB_URL")): string => {
   if (databaseHostFor(url) === "local") return "local";
@@ -24,7 +24,7 @@ export const dbName = (url: string = requireEnv("DB_URL")): string => {
   const first = hostname.split(".")[0]!;
 
   // Only Bunny's lite connection addresses carry a UUID prefix to drop
-  // ({uuid}-{name}.lite.bunnydb.net); every other remote host keeps its
+  // ({uuid}-{name}.lite.bunnydb.net). Every other remote host keeps its
   // full first hostname segment.
   if (!hostname.endsWith(".lite.bunnydb.net")) return first;
   const dashIdx = first.indexOf("-");
@@ -32,15 +32,15 @@ export const dbName = (url: string = requireEnv("DB_URL")): string => {
 };
 
 /**
- * Per-site folder that scopes a database's backups within shared storage
- * (defaults to the current DB; pass a name from `dbName(url)` to target another
- * instance). Because it is a real path segment — not a name prefix — listing one
- * site's folder can never pick up another's, even when one db name is a string
- * prefix of another ("tickets" vs "tickets-spencer").
+ * Per-site folder that scopes a database's backups within shared storage.
+ * Defaults to the current DB. Pass a name from `dbName(url)` to target another
+ * instance. Because it is a real path segment — not a name prefix — listing
+ * one site's folder never picks up another's. That holds even when one db name
+ * prefixes another ("tickets" vs "tickets-spencer").
  */
 export const backupDir = (name: string = dbName()): string => `${name}/`;
 
-/** Leaf filename for a backup taken at `timestamp`, e.g.
+/** Leaf filename for a backup taken at `timestamp`, for example
  *  "backup-2024-01-15T12-30-00-000Z.zip". Lives inside `backupDir()`. */
 /* jscpd:ignore-start -- one-line template string coincidence */
 export const backupLeaf = (timestamp: string): string =>
@@ -48,7 +48,7 @@ export const backupLeaf = (timestamp: string): string =>
 /* jscpd:ignore-end */
 
 /** Full storage key for a backup: "{name}/backup-{timestamp}.zip". Defaults to
- *  the current DB; pass a name to target another instance. */
+ *  the current DB. Pass a name to target another instance. */
 export const backupKey = (timestamp: string, name: string = dbName()): string =>
   `${backupDir(name)}${backupLeaf(timestamp)}`;
 
@@ -58,15 +58,15 @@ export const backupTimestamp = (date = new Date()): string =>
 
 /**
  * How fresh a backup must be to satisfy the pre-upgrade gate on /admin/update
- * and the per-site update button — updates are blocked unless a backup for that
+ * and the per-site update button. Updates are blocked unless a backup for that
  * database was taken within this window. One hour.
  */
 export const BACKUP_REQUIRED_WITHIN_MS = 60 * 60 * 1000;
 
 /**
- * How far ahead of our clock a backup's timestamp may sit and still count as
- * fresh. Out-of-band backups are taken on other machines whose clocks can run
- * a little ahead of ours; anything further ahead than this is not fresh, so a
+ * How far ahead of our clock a backup's timestamp can sit and still count as
+ * fresh. Out-of-band backups come from other machines whose clocks can run a
+ * little ahead of ours. Anything further ahead than this is not fresh, so a
  * wrongly future-dated file cannot satisfy the gate forever. Five minutes.
  */
 const BACKUP_CLOCK_SKEW_MS = 5 * 60 * 1000;
@@ -96,7 +96,7 @@ const BACKUP_TIME_TAIL = new RegExp(`${BACKUP_TIMESTAMP}\\.zip$`);
 const BACKUP_LEAF = new RegExp(`^backup-${BACKUP_TIMESTAMP}\\.zip$`);
 
 /**
- * Parse the epoch-ms encoded in a backup filename, or null if it doesn't match.
+ * Parse the epoch-ms encoded in a backup filename, or null if it does not match.
  * Inverse of backupTimestamp: "…/backup-2024-01-15T12-30-00-000Z.zip" → epoch ms.
  */
 export const parseBackupTime = (filename: string): number | null => {
@@ -128,7 +128,7 @@ export const hasRecentBackup = async (
   const files = await listFiles(backupDir(name));
   for (const file of files) {
     // Only real backups count — ignore anything else left in the folder, so a
-    // stray "{name}/manual-…Z.zip" can't spoof the freshness gate (mirrors
+    // stray "{name}/manual-…Z.zip" cannot spoof the freshness gate (mirrors
     // pruneOldBackups).
     if (!isBackupPath(file)) continue;
     const ms = parseBackupTime(file);
@@ -138,7 +138,7 @@ export const hasRecentBackup = async (
 };
 
 /**
- * Purge the oldest backups beyond `keep` for the current DB, keeping the
+ * Purge the oldest backups beyond `keep` for the current DB and keep the
  * newest. Filenames embed ISO timestamps, so name order is chronological.
  * Deletes run in parallel and are best-effort — a failed delete never blocks
  * backup creation. Returns the filenames that were removed.

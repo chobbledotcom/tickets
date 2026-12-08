@@ -1,12 +1,11 @@
 /**
- * The queue of staged SumUp checkouts waiting to be asked about, and the
- * one fenced write that moves a row along it: an answer moves its state, a
- * failure moves only its clock.
+ * The queue of staged SumUp checkouts waiting to be polled, and the fenced
+ * write that advances each row. An answer moves its state. A failure moves
+ * only its clock.
  *
- * Which rows are due, where an event moves them, and what each event's write
- * matches on all come from the machine declaration in
- * `shared/payment/sumup-recovery-machine-spec.ts` — this module holds only the
- * SQL that carries it out.
+ * The machine declaration in `shared/payment/sumup-recovery-machine-spec.ts`
+ * defines which rows are due, where events move them, and what each write
+ * matches. This module holds only the SQL that carries it out.
  */
 
 import { queryAll, queryBatch, resultRows } from "#db/client.ts";
@@ -43,10 +42,9 @@ export type DueSumupCheckout = {
 };
 
 /**
- * The oldest checkouts whose check time has come, newest-last so a row that
- * keeps failing cannot hold the front of the queue: its own check time moves
- * forward every time it is looked at, which puts it behind everything that
- * became due in the meantime.
+ * The oldest due checkouts, newest last so a repeatedly failing row cannot
+ * block the queue. Each attempt moves its check time forward. That places it
+ * behind rows that became due meanwhile.
  */
 export const getDueSumupCheckouts = async (): Promise<DueSumupCheckout[]> => {
   const rows = await queryAll<{
@@ -63,8 +61,8 @@ export const getDueSumupCheckouts = async (): Promise<DueSumupCheckout[]> => {
       ORDER BY next_check_at
       LIMIT ${SUMUP_RECOVERY_BATCH}`,
   );
-  // Reading the stored word back through the machine is what turns a row
-  // nothing here could have written into a raised error rather than work.
+  // Reading the stored word back through the machine turns an unexpected row
+  // state into a raised error rather than work.
   return rows.map((row) => ({
     checkedAt: row.next_check_at,
     referenceIndex: row.reference_index,
@@ -76,11 +74,9 @@ export const getDueSumupCheckouts = async (): Promise<DueSumupCheckout[]> => {
   }));
 };
 
-/** Move a row to a state and a check time, but only where it is still
- * exactly as it was read: the write names the row by its own index and
- * matches the state and check time it was read with, so two runners that
- * looked at one row cannot both believe they wrote it — the loser finds no
- * row. */
+/** Move a row to a new state and check time only when it still matches what
+ * was read. The write filters by index, state, and check time. Two runners
+ * reading one row cannot both succeed, because the loser matches no row. */
 const moveSumupRecoveryRow = (
   checkout: DueSumupCheckout,
   recoveryState: SumupRecoveryState,
@@ -98,10 +94,10 @@ const moveSumupRecoveryRow = (
 /**
  * Move one row on by the event its check amounted to.
  *
- * The row keeps a next check time exactly while its state is one the queue
- * still asks about — the same declared list the queue and the live check
- * read. A state off that list is given no next check: nothing will ask
- * about it again, and pruning is free to delete it once it is old enough.
+ * The row keeps a next check time while its state stays on the checkable
+ * list. Both the queue and the live check read that list. States off the list
+ * get no next check. Nothing polls them again, and pruning deletes them once
+ * they are old enough.
  */
 export const applySumupRecoveryEvent = async (
   checkout: DueSumupCheckout,
@@ -119,10 +115,9 @@ export const applySumupRecoveryEvent = async (
 };
 
 /**
- * Push one row's next check further out without saying anything about it. A
- * check that blew up gave no answer, so its state is written back unchanged
- * and only the clock moves — or a row that keeps failing would hold the
- * front of the queue forever.
+ * Push one row's next check further out without changing its state. A failed
+ * check gave no answer, so only the clock moves. Otherwise a failing row
+ * holds the front of the queue forever.
  */
 export const delaySumupRecoveryCheck = async (
   checkout: DueSumupCheckout,
@@ -141,17 +136,17 @@ export type UnansweredSumupRow = {
   readonly state: SumupRecoveryState;
 };
 
-/** Every checkout that may be holding money nobody has answered for: the
- * whole count, and a bounded oldest-first sample of the rows. */
+/** Every checkout that can hold money nobody answered for: the whole count,
+ * and a bounded oldest-first sample of the rows. */
 export type UnansweredSumupMoney = {
   readonly rows: readonly UnansweredSumupRow[];
   readonly total: number;
 };
 
 /** The listed states come from the machine declaration: `owed` rows always,
- * `waiting` rows once they are old. `created_at` is the clock on purpose —
- * the check time moves forward after every attempt, so a row nothing can
- * answer (or a task that cannot run at all) never looks overdue by it. */
+ * `waiting` rows once they are old. `created_at` is the clock on purpose. The
+ * check time moves forward after each attempt, so stalled rows or stopped
+ * tasks never look overdue by it. */
 const unansweredWhere = (): SqlStatement =>
   sql`(recovery_state IN (${sqlList(RECOVERY_UNANSWERED_NODES)})
     OR (recovery_state IN (${sqlList(RECOVERY_UNANSWERED_WHEN_OLD_NODES)})
@@ -168,9 +163,9 @@ interface UnansweredListRow {
 }
 
 /**
- * Count and sample the checkouts nobody has answered for, for the system
- * map. Bounded: the count is exact, the rows stop at the shared listing
- * limit so one bad week cannot make the page unreadable.
+ * Count and sample the checkouts nobody answered for, for the system map.
+ * Bounded: the count is exact, and the rows stop at the shared listing limit
+ * so one bad week cannot make the page unreadable.
  */
 export const listUnansweredSumupMoney =
   async (): Promise<UnansweredSumupMoney> => {

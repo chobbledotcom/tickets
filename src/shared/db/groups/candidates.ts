@@ -13,11 +13,11 @@ import {
 import type { OrderedListing } from "#shared/sort-listings.ts";
 import type { LinkableItem } from "#types";
 
-/** A candidate listing for the form: enough to sort it, name it, show
- *  whether it is active. The form shows nothing else, so this read skips the
- *  whole listing record — no money, day-price or image subqueries, and no
- *  encrypted columns beyond the name. Its availability values are the
- *  effective ones, so it sorts the same way a full listing record does. */
+/** A candidate listing for the form: enough to sort it, name it, and show
+ *  whether it is active. The form needs nothing else, so this read skips
+ *  money, day-price, and image subqueries, plus encrypted columns beyond the
+ *  name. Its availability values are effective, so it sorts like a full
+ *  listing record. */
 export type GroupListingCandidate = OrderedListing &
   Pick<LinkableItem, "active">;
 
@@ -34,14 +34,14 @@ const CANDIDATE_COLUMNS = [
   "maximumDaysAfter",
   "sortOrder",
   // The form sorts daily listings by their next bookable date, which reads the
-  // three availability fields above — all inheritable, so the row carries the
-  // inheritance flag and the site settings are applied before it is returned.
+  // three availability fields above. Those fields are inheritable, so the row
+  // carries `useDefaults` and applies site settings before returning.
   "useDefaults",
 ] as const;
 
 /**
  * Listings that are NOT already in the given group. Membership is many-to-many,
- * so a listing already in another group is still a valid candidate here; only
+ * so a listing already in another group is still a valid candidate here. Only
  * this group's current members are excluded.
  */
 export const getListingsNotInGroup = async (
@@ -57,8 +57,8 @@ export const getListingsNotInGroup = async (
       .pick(...CANDIDATE_COLUMNS),
   );
   return rows.map((row) => {
-    // The flag has done its job once the settings are applied; leaving it on the
-    // candidate would invite a second, pointless overlay.
+    // The flag finishes its job once settings are applied. Leaving it on the
+    // candidate invites a second, pointless overlay.
     const { useDefaults: _resolved, ...candidate } = resolveListingDefaults(
       resolveListingDate(row),
       settingsRead.listingDefaults,

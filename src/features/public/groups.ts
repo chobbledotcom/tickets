@@ -35,11 +35,10 @@ const groupListingsLoader =
   };
 
 /** Load a group by slug with its buyer-visible active listings, or null when
- * the slug is unknown or the group has none. A package is all-or-nothing: a saved or
- * directly-typed /ticket/<package> URL must not sell an incomplete or sold-out
- * bundle when a member was deactivated or the bundle no longer fits, even
- * though /listings and the group QR already hide it — apply the SAME gate they
- * use. A regular group is left to render its sold-out members as before. */
+ * the slug is unknown or the group has none. A package is all-or-nothing. A
+ * saved /ticket/<package> URL must not sell an incomplete or sold-out bundle
+ * even though /listings and the group QR already hide it. Apply the SAME gate
+ * they use. A regular group still renders its sold-out members. */
 const loadActiveGroupListingsBySlug = groupListingsLoader(async (group) => {
   const [visible, holidays] = await Promise.all([
     getVisibleGroupMembers(group),
@@ -63,9 +62,9 @@ const withActiveGroupListingsBySlug = async (
   return loaded ? handler(loaded.group, loaded.listings) : notFoundResponse();
 };
 
-/** Load a live, BOOKABLE package group by slug with its visible active members,
- * or null (unknown slug, not a package, or the bundle no longer fits) — the
- * JSON API's data-shaped twin of the /ticket/<group-slug> gate. */
+/** Load a live, BOOKABLE package group by slug with its visible active members.
+ * Returns null for an unknown slug, a non-package, or a bundle that no longer
+ * fits. This is the JSON API twin of the /ticket/<group-slug> gate. */
 export const loadBookablePackageBySlug = async (
   slug: string,
 ): Promise<GroupWithListings | null> => {
@@ -73,17 +72,15 @@ export const loadBookablePackageBySlug = async (
   return loaded?.group.isPackage ? loaded : null;
 };
 
-/** Load the COMPLETE package group behind each cart slug, in slug order, with
- * null for a slug that names no live complete package (unknown slug, not a
- * package, no members, or a member was deactivated — an incomplete bundle must
- * never sell partially). Unlike the single `/ticket/<group>` gate this does NOT
- * require the bundle to still fit: a cart renders a sold-out package as a
- * dimmed section so the rest of the cart still books, mirroring the order
- * gallery's sold-out cards.
+/** Load the COMPLETE package group for each cart slug, in slug order. A slug
+ * returns null when it is unknown, not a package, empty, or missing a
+ * deactivated member. An incomplete bundle must never sell partially. Unlike
+ * `/ticket/<group>`, the bundle does not need to fit. A cart renders a
+ * sold-out package dimmed so the rest still books, like order-gallery cards.
  *
- * Every slug's group, members, membership, and the holiday list are read
- * together, so a long cart URL costs a fixed handful of reads instead of four
- * per slug — enough to exhaust the request's subrequest budget on its own. */
+ * Groups, members, membership, and holidays are read together. A long cart URL
+ * costs a fixed handful of reads instead of four per slug. This stays within
+ * the request subrequest limit. */
 export const loadCartPackagesBySlugs = async (
   slugs: readonly string[],
 ): Promise<(GroupWithListings | null)[]> => {

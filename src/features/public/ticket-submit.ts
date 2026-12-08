@@ -30,11 +30,11 @@ import {
 } from "./types.ts";
 
 /**
- * Inputs to the booking-page framework: the listings to offer, a context
- * provider that derives the fields/dates/questions/terms from them, the slugs
- * that form the default `/ticket/<slugs>` action, and an optional per-listing
- * pre-fill. Shared by {@link handleTicket} and its callers so the booking
- * "request" has a single named shape across every scenario.
+ * Inputs to the booking-page framework: the listings to offer and a context
+ * provider for their fields, dates, questions, and terms. It also holds the
+ * default `/ticket/<slugs>` slugs and an optional per-listing pre-fill. Shared
+ * by {@link handleTicket} and its callers so every booking scenario uses one
+ * named request shape.
  */
 export type BookingRequest = {
   request: Request;
@@ -85,14 +85,12 @@ export const handleTicket = async (args: BookingRequest): Promise<Response> => {
 };
 
 /**
- * Build a booking pre-fill from query params: per-listing quantities from
- * `?q_<id>=n` (the order page redirects into `/ticket/<slugs>?q_<id>=1…` to
- * land the visitor with their chosen items selected), the date selector
- * from `?date=YYYY-MM-DD` (the /listings date filter carries the searched
- * date into a daily listing's Book CTA, #51), and the promo-code box from
- * `?promo=<code>` (an operator's link lands the code pre-typed, #2367). A
- * package needs no count pre-fill — its selector already defaults to one
- * bundle.
+ * Build a booking pre-fill from query params. Per-listing quantities come from
+ * `?q_<id>=n`, used when the order page redirects to `/ticket/<slugs>`. The
+ * date selector reads `?date=YYYY-MM-DD`, carried from the /listings date filter
+ * into a daily listing's Book CTA (#51). The promo-code box reads
+ * `?promo=<code>` from operator links (#2367). A package needs no count
+ * pre-fill — its selector already defaults to one bundle.
  */
 export const parseQuantityPrefill = (
   request: Request,
@@ -119,8 +117,8 @@ export const parseQuantityPrefill = (
 /**
  * A booking-page handler keyed by the URL slugs. `mode` prices the selection as
  * a `/calculate` running-total quote instead of completing the booking. The
- * result type varies: the plain path always renders, the cart path may fall
- * through with `null`.
+ * result type varies: the plain path always renders, while the cart path can
+ * fall through with `null`.
  */
 export type BySlugsHandler<R> = (
   request: Request,
@@ -131,8 +129,8 @@ export type BySlugsHandler<R> = (
 /**
  * Handle a booking page by slugs (multi-listing). `mode` selects between
  * completing the booking (the default) and pricing it as a `/calculate`
- * running-total quote; both load the same active listings and share one
- * rendering/submission path.
+ * running-total quote. Both load the same active listings and share one
+ * rendering and submission path.
  */
 export const handleBySlugs: BySlugsHandler<Promise<Response>> = (
   request,
@@ -169,12 +167,12 @@ export const renderTicketFlow =
     } = {},
   ) =>
   async (listings: ListingWithCount[]): Promise<Response> => {
-    // Indirect entry points (group/order pages, renewals) load their listings
-    // from membership / a saved cart rather than explicit URL slugs, so a child
-    // member would otherwise render as a standalone, selectable quantity row a
-    // buyer could book alone — bypassing the slug guard, which only rejects
-    // DIRECT child slugs. Drop children here so they never appear as standalone
-    // rows; their parents stay and re-fold them via `childrenByParentId`.
+    // Indirect entry points (group/order pages, renewals) load listings from
+    // membership or a saved cart instead of URL slugs. Without filtering, a
+    // child member renders as a standalone quantity row a buyer can book
+    // alone. That bypasses the slug guard, which only rejects DIRECT child
+    // slugs. Drop children here so they never appear standalone. Their parents
+    // stay and re-fold them via `childrenByParentId`.
     const withoutChildren = await dropChildListings(listings);
     // When dropping children leaves nothing, every member was a child — a booking
     // can never start from a child, so the page has nothing
@@ -192,8 +190,8 @@ export const renderTicketFlow =
       }),
       listings: activeListings,
       mode: options.mode,
-      // A caller-supplied pre-fill wins; otherwise read the query pre-fill so
-      // e.g. the order cart's chosen date carries onto a package page.
+      // A caller-supplied pre-fill wins. Otherwise read the query pre-fill so,
+      // for example, the order cart's chosen date carries onto a package page.
       prefill: options.prefill ?? parseQuantityPrefill(request, activeListings),
       request,
       slugs,

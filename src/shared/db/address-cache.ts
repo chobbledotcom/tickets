@@ -1,12 +1,11 @@
 /**
  * `address_cache` table operations — cached address-lookup results.
  *
- * Decrypt-only-what-you-need applies twice over here: lookups go through a
- * deterministic HMAC blind index of "provider:normalised-search" (never
- * scan-and-decrypt), and the cached address lines are one encrypted JSON blob
- * decrypted only when a lookup hits. Rows older than ADDRESS_CACHE_DAYS are
- * never served — reads filter on the same cutoff the prune task deletes by —
- * so an unpruned-but-expired row cannot come back stale.
+ * Lookups use a deterministic HMAC blind index of "provider:normalised-search"
+ * instead of scanning and decrypting. Cached address lines are one encrypted
+ * JSON blob, decrypted only on a hit. Rows older than ADDRESS_CACHE_DAYS are
+ * never served. Reads filter on the same prune cutoff so expired rows never
+ * return stale data.
  */
 
 import * as v from "valibot";
@@ -33,7 +32,7 @@ import { defineStoredJson } from "#shared/validation/stored-json.ts";
  */
 export const computeAddressSearchIndex = blindIndexFor("");
 
-/** The oldest `created` a cache row may have and still be served. */
+/** The oldest `created` a cache row can have and still be served. */
 const freshCutoffIso = (): string => isoBefore(ADDRESS_CACHE_MS);
 
 export const addressCachePruneStatement = (): SqlStatement =>
@@ -52,10 +51,9 @@ const cachedAddressesJson = defineStoredJson(
   v.union([v.array(v.string()), v.array(AddressMatchSchema)]),
 );
 
-/** Read a fresh cached result. Null on miss (absent or expired). Rows cached
- * before matches carried coordinates hold bare line strings; those read as a
- * miss too, so the next lookup re-fetches the postcode WITH coordinates and
- * overwrites the row instead of serving locationless results until expiry. */
+/** Read a fresh cached result, or null when absent or expired. Legacy rows
+ * hold bare line strings without coordinates. They also read as a miss so the
+ * next lookup fetches coordinates and overwrites the row. */
 export const getCachedAddresses = async (
   searchIndex: BlindIndex,
 ): Promise<AddressMatch[] | null> => {

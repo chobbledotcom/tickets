@@ -77,11 +77,11 @@ const dayCountOptions = (startDate: string): SelectOption[] =>
  * set.
  *
  * The dates only apply to daily listings, so the whole section is hidden when
- * there are none in play, and the start date is never HTML-`required` — it's
- * optional unless a daily listing is actually booked, which the server enforces. */
+ * none exist. The start date is never HTML-`required`. It is optional unless
+ * a daily listing is booked, which the server enforces. */
 const SharedDateFields = ({ data }: AttendeeFormProps): JSX.Element => {
-  // Shown when there's no saved/known date yet (a bare create form); the PE
-  // re-shows it whenever the dates are dirtied so the operator re-saves.
+  // Shown when there is no saved or known date yet (a bare create form). The
+  // PE script re-shows it whenever dates are dirtied so the operator re-saves.
   const noticeHidden = !(data.mode === "create" && !data.parsed.startDate);
   return (
     <>
@@ -116,9 +116,9 @@ const SharedDateFields = ({ data }: AttendeeFormProps): JSX.Element => {
 
 /**
  * The status dropdown and a status/balance mismatch notice (precomputed by the
- * route). The outstanding balance itself is not editable here — it projects
- * from the money ledger, and owners adjust it through the ledger (an auditable
- * write-off correction) rather than a free-text field on this form.
+ * route). The outstanding balance is not editable here because it projects
+ * from the money ledger. Owners adjust it through the ledger (an auditable
+ * write-off correction) instead of a free-text field.
  */
 const StatusField = ({ data }: AttendeeFormProps): JSX.Element => {
   const { statusId } = data.parsed;
@@ -149,10 +149,10 @@ const StatusField = ({ data }: AttendeeFormProps): JSX.Element => {
 
 /**
  * True when the last submit left any error on the form — an attendee, date,
- * form-wide, save, or per-line error. When it did, each error is an
- * {@link ErrorAlert} (focusable), so the browser hands autofocus to the first
- * one and scrolls straight to it; the name field then gives up its default
- * autofocus so a failed submit lands on the problem, not the page top.
+ * form-wide, save, or per-line error. When it did, each error renders as a
+ * focusable {@link ErrorAlert}, so the browser focuses and scrolls to the
+ * first one. The name field then drops autofocus so a failed submit lands on
+ * the problem, not the page top.
  */
 const formHasError = (data: AttendeeFormTemplateData): boolean =>
   Boolean(
@@ -296,8 +296,8 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
         <input name="returnUrl" type="hidden" value={data.returnUrl} />
       )}
 
-      {/* Create renders its own title inside the form (the standalone page has
-          no entity heading above it); edit gets its heading from the entity
+      {/* Create renders its own title inside the form because the standalone
+          page has no heading above it. Edit gets its heading from the entity
           page shell. */}
       {!isEdit && <h1>{t("attendee_form.title_create")}</h1>}
 

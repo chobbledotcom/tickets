@@ -1,8 +1,8 @@
 /**
- * Everything shared by the booking submit and the /calculate quote: validate
- * the page state and fields, resolve quantities through the booking tree,
- * fold selected children, build the per-path lines (hidden-package names
- * concealed), and run the pre-contact pricing pass. Callers map the returned
+ * Everything shared by the booking submit and the /calculate quote. Validates
+ * page state and fields, resolves quantities through the booking tree, and
+ * folds selected children. Builds the per-path lines with hidden-package names
+ * concealed, then runs the pre-contact pricing pass. Callers map the returned
  * order (or error message) to their own response shape.
  */
 
@@ -74,10 +74,10 @@ const namedLines = (
     .filter(buyerSeesLine(ctx.packages, shownIds))
     .map((line) => ({ ...line, label: lineLabel(line, names) }));
 
-/** A parsed-and-priced submission, or the message explaining why it could not
- * be priced. `prepareOrder` runs every step shared by the booking submit and
- * the `/calculate` quote: page-state and field validation, item building, and
- * the pre-contact pricing pass. */
+/** A parsed-and-priced submission, or the message explaining why pricing
+ * failed. The `prepareOrder` helper runs every step shared by the booking
+ * submit and the `/calculate` quote. That includes page-state and field
+ * validation, item building, and pre-contact pricing. */
 export type PrepareResult =
   | {
       ok: true;
@@ -91,9 +91,9 @@ export type PrepareResult =
  * Validate and price a submitted booking form up to (but not including) contact
  * details and any database writes. Shared by {@link processSubmission} (which
  * continues on to charge/save) and {@link calculateTicket} (which renders the
- * priced order as a quote). Errors surface as messages so each caller can map
- * them to its own response shape — a flash redirect for submit, inline HTML for
- * the running total.
+ * priced order as a quote). Errors surface as messages so each caller maps
+ * them to its own response shape. Submit uses a flash redirect, and the running
+ * total uses inline HTML.
  */
 export const prepareOrder = async (
   ctx: TicketCtx,
@@ -125,8 +125,8 @@ export const prepareOrder = async (
     ({ listing }) => listing.customisableDays,
   );
   // A HIDDEN package's day-count errors must name that package, not a
-  // concealed member — resolved per listing, since a page can carry several
-  // packages with different hide flags.
+  // concealed member. Resolve stand-ins per listing, since a page can carry
+  // several packages with different hide flags.
   const selectedNodes = tree.nodes.filter(
     (node) => requiredMapValue(nodeQuantities, node.nodeKey) > 0,
   );
@@ -148,18 +148,17 @@ export const prepareOrder = async (
   );
   if ("error" in dayResult) return { error: dayResult.error, ok: false };
 
-  // Parse the page listings' pay-more prices, then apply any signed QR override
-  // — both scoped to page listings only, never folded children (the override
-  // must not reach a child line).
+  // Parse the page listings' pay-more prices, then apply any signed QR
+  // override. Both apply to page listings only, never to folded children.
   const customPricesResult = parseCustomPrices(form, ctx, pageQuantities);
   if (typeof customPricesResult === "string") {
     return { error: customPricesResult, ok: false };
   }
   await applyQrTokenOverride(form, ctx, customPricesResult);
 
-  // Fold each in-cart parent's selected child into the order: expand the listing
-  // set and the quantity/custom-price maps, so every per-listing path below
-  // sees children as ordinary lines.
+  // Fold each in-cart parent's selected child into the order. Expand the
+  // listing set and quantity/custom-price maps so per-listing paths below treat
+  // children as ordinary lines.
   const fold = await foldSelectedChildren(
     ctx,
     form,
@@ -175,16 +174,15 @@ export const prepareOrder = async (
   );
   if (!fold.ok) return { error: fold.error, ok: false };
   const { hasCustomisable, dayCount, quantities } = fold;
-  // A folded ctx carrying the expanded listing set drives availability, item
-  // building, contact fields and free-reservation creation downstream; the
-  // questionListingMap already includes child questions (loaded in
-  // getTicketContext).
+  // A folded ctx carries the expanded listing set for availability, item
+  // building, contact fields, and free reservations downstream. The
+  // questionListingMap already includes child questions from getTicketContext.
   const foldedCtx: TicketCtx = { ...ctx, listings: fold.listings };
 
-  // Build the per-path lines from the tree: one line per booked top-level node
-  // (each priced by its own rule — a package member's override is a node facet
-  // scoped to that path) plus one line per folded child; then hidden-package
-  // names are masked.
+  // Build per-path lines from the tree: one line per booked top-level node
+  // plus one per folded child. Each node prices by its own rule, and a package
+  // member's override scopes to that path. Hidden-package names are masked
+  // after building.
   const allocationsByParent = Map.groupBy(
     fold.allocations,
     (allocation) => allocation.parentId,
@@ -257,7 +255,7 @@ export const prepareOrder = async (
   const promoCode = form.getString("promoCode");
   const reservationAmount = await publicReservationAmount();
 
-  // Resolve the answer-triggered modifier quantities once (scope-aware); these
+  // Resolve the answer-triggered modifier quantities once (scope-aware). These
   // feed both the pricing resolve and the sold-out check further down.
   const answerQuantities = await answerModifierQuantities(
     computeListingAnswerMap(foldedCtx, info),

@@ -13,8 +13,8 @@ import type { BookingItem } from "#shared/booking-intent.ts";
 import { allocatedQuantityByChildId } from "#shared/child-parents.ts";
 
 /**
- * The tag lets the webhook reconstruct a line's canonical `nodeKey` and re-check
- * it against current config, which catches an operator who removed or swapped
+ * The tag lets the webhook reconstruct a line's canonical `nodeKey` and check
+ * it against current config. This catches an operator who removed or swapped
  * an edge while the buyer's checkout was open.
  *
  * It is deliberately tiny (`k` one char, `r` a group id), so nested-package
@@ -25,7 +25,7 @@ import { allocatedQuantityByChildId } from "#shared/child-parents.ts";
  */
 
 /** The compact edge fields spread onto a {@link BookingItem}: a package member
- * carries `k:"p"` and its group id in `r`; everything else is untagged. */
+ * carries `k:"p"` and its group id in `r`. Everything else is untagged. */
 export const signedEdgeFor = (
   packageGroupId: number | undefined,
   isFoldedChild: boolean,
@@ -66,8 +66,8 @@ export const bookedPathGroupIds = (
     .map((item) => lineGroupId(item) ?? 0);
 
 /** Reconstruct a top-level line's canonical `nodeKey` from its compact edge tag.
- * A package/group member needs its group id (`r`); a line missing that ref (or
- * untagged) is a standalone `listing:<id>`. */
+ * A package or group member needs its group id (`r`). A line missing that ref
+ * (or untagged) is a standalone `listing:<id>`. */
 export const lineNodeKey = (line: BookingItem): string => {
   if (line.k === "p") return packageMemberNodeKey(line.r, line.e);
   if (line.k === "g") return groupMemberNodeKey(line.r, line.e);
@@ -89,8 +89,8 @@ export const treeNodeKeys = (tree: BookingTree): Set<string> => {
 
 /** Each current PARENT node's required-child listing ids, keyed by its
  * `nodeKey`. A signed line resolving to a parent node must carry SOME of that
- * parent's children — as allocations or as their own lines — because the
- * booking page never folds a parent without a child mix. */
+ * parent's children as allocations or lines. The booking page never folds a
+ * parent without a child mix. */
 const childIdsByParentNodeKey = (tree: BookingTree): Map<string, number[]> => {
   const byKey = new Map<string, number[]>();
   const walk = (node: BookingNode): void => {
@@ -122,7 +122,7 @@ type LineDriftContext = {
   lineByListing: ReadonlyMap<number, BookingItem>;
 };
 
-/** Whether one non-fully-folded line no longer resolves, or has gained a
+/** Whether one non-fully-folded line no longer resolves, or gained a
  * required child that this order does not carry. */
 const lineEdgeDrifted = (
   line: BookingItem,
@@ -138,7 +138,7 @@ const lineEdgeDrifted = (
   );
 };
 
-/** Whether one folded allocation has lost its parent line or parent-child edge. */
+/** Whether one folded allocation lost its parent line or parent-child edge. */
 const allocationEdgeDrifted = (
   allocation: ChildAllocation,
   keys: ReadonlySet<string>,
@@ -155,7 +155,7 @@ const allocationEdgeDrifted = (
  * Whether any signed line's edge no longer resolves against the current tree.
  *
  * A line whose current node carries required-child edges must have SOME of
- * those children in the order. Otherwise an edge ADDED mid-checkout would book
+ * those children in the order. Otherwise an edge ADDED mid-checkout books
  * the parent without the add-on the current page requires.
  *
  * The caller fails such an order closed, so it takes the `price_changed` refund

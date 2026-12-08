@@ -1,15 +1,14 @@
 // effects: pure
 /// <reference lib="dom" />
 /**
- * Logistics map behavior — shows a map pinned on the attendee's saved
- * latitude/longitude and re-pins live as the inputs change (typed by hand or
- * filled by the postcode search). The map itself comes from an injected
- * library (Leaflet, adapted in `../logistics-map.ts`), so this module owns
- * only the DOM wiring and stays testable without a real map.
+ * Logistics map behavior. Shows a map pinned on the attendee's saved
+ * latitude and longitude. Re-pins live as the inputs change from typing or
+ * postcode search. The map comes from an injected library (Leaflet, adapted
+ * in `../logistics-map.ts`). This module owns only the DOM wiring and stays
+ * testable without a real map.
  *
- * The container starts hidden when the attendee has no pin; the first valid
- * pair reveals it and creates the map, and clearing the inputs hides it
- * again.
+ * The container starts hidden when the attendee has no pin. The first valid
+ * pair reveals it and creates the map. Clearing the inputs hides it again.
  */
 
 import { findPinInputs } from "./pin-inputs.ts";
@@ -28,7 +27,7 @@ export type MapLibrary = {
 };
 
 /** Parse the lat/lng input values into map coordinates, or null when they
- * don't point anywhere (blank, non-numeric, or off the globe). */
+ * do not point anywhere (blank, non-numeric, or off the globe). */
 export const readMapPin = (
   lat: string,
   lng: string,

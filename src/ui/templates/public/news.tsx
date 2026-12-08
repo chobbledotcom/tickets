@@ -1,14 +1,14 @@
 // effects: pure
 /**
- * Public news templates: the `/news` list (newest first, one shared Card per
- * post — name, snippet, first image) and the `/news/:slug` post page (SEO meta,
- * the post's images as a CSS-only gallery, and the markdown body).
+ * Public news templates for `/news` and `/news/:slug`. The list shows newest
+ * first with one shared Card per post (name, snippet, first image). The post
+ * page renders SEO meta, a CSS-only image gallery, and the markdown body.
  *
- * The gallery is pure CSS: each image contributes a visually-hidden radio, a
- * full-size image, and a thumbnail `<label>` for that radio. The stylesheet
- * shows only the checked radio's full image (first-checked by default) at full
- * content width, with the thumbs wrapping in a flex row of up to five below —
- * clicking a thumb re-checks its radio and swaps the main image, no script.
+ * The gallery is pure CSS: each image adds a hidden radio, a full-size image,
+ * and a thumbnail `<label>`. The stylesheet shows only the checked radio's
+ * full image (first-checked by default) at full content width. Thumbs wrap in
+ * a flex row of up to five below. Clicking a thumb re-checks its radio and
+ * swaps the main image without JavaScript.
  */
 
 import { t } from "#i18n";
@@ -58,11 +58,10 @@ export const newsListPage = (
 };
 
 /** The /news/:slug post page: SEO meta (like site pages) and one `.prose`
- * block that folds the title, the published date (a plain date, no time, in
- * italics), the image gallery, and the markdown body together — so the heading
- * and date read as part of the article rather than page chrome. The shared
- * shell renders no `<h1>` of its own (`showHeading: false`); this page supplies
- * it inside the prose. */
+ * block. The block combines the title, published date (date only, in italics),
+ * image gallery, and markdown body. The heading and date read as part of the
+ * article instead of page chrome. The shared shell renders no `<h1>`
+ * (`showHeading: false`). This page supplies it inside the prose. */
 export const newsPostPage = seoContentPage<NewsPost>(
   { showHeading: false },
   (post, images) => (

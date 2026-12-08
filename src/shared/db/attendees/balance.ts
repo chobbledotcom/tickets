@@ -1,11 +1,11 @@
 /**
  * Settle a reserved attendee's outstanding balance.
  *
- * Money is read from the transfers ledger (the outstanding balance projects as
- * −balanceOf(attendee); amounts paid from the booking's sale legs), and the
- * settle posts its own balance-payment leg — no PII and no decryption, so it can
- * run in the keyless payment-webhook context. Idempotent: a second call once the
- * balance is cleared is a no-op.
+ * Money is read from the transfers ledger. The outstanding balance projects as
+ * −balanceOf(attendee), and amounts paid project from the booking's sale legs.
+ * The settle posts its own balance-payment leg with no PII and no decryption,
+ * so it can run in the keyless payment-webhook context. Idempotent: a second
+ * call once the balance is cleared is a no-op.
  */
 
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
@@ -44,9 +44,9 @@ import { nowIso } from "#shared/now.ts";
 
 /**
  * The event group a balance settlement's payment leg posts under, keyed on the
- * paying checkout's session id. The single place this key is built, so a ledger
- * preflight can ask whether a balance session was already settled (its leg is
- * stored) and replay rather than re-settle or refund an already-paid balance.
+ * paying checkout's session id. This is the single place this key is built.
+ * Ledger preflight can check whether a balance session already settled and
+ * replay instead of re-settling or refunding an already-paid balance.
  */
 export const balanceEventGroup = (sessionId: string): Promise<string> =>
   eventGroup(["balance", sessionId]);
@@ -97,8 +97,8 @@ export type OrderSummary = {
 
 /**
  * Build a PII-free recap of an attendee's booked products: line names, the
- * original order price, the quantity and what's been paid
- * so far. Used by the admin balance panel and the public balance page.
+ * original order price, the quantity, and the amount paid so far. Used by the
+ * admin balance panel and the public balance page.
  */
 type OrderRow = {
   listing_id: number;
@@ -181,9 +181,9 @@ export type SettleBalanceResult =
  * The settle only clears the receivable. A booking row's amount paid projects
  * from its ledger sale leg, and the checkout posts its own payment leg.
  *
- * Every write is guarded on the projected balance still equalling
- * `expectedAmount`, so a balance the owner edited, or one a stale checkout
- * already settled, is refused rather than cleared for the wrong figure.
+ * Every write guards on the projected balance still equalling `expectedAmount`.
+ * A balance the owner edited, or one a stale checkout already settled, is
+ * refused instead of cleared for the wrong figure.
  *
  * `extraStatements` commit in the SAME transaction, so a crash cannot leave a
  * paid-but-unfinalized row. Each must carry its own balance guard.
@@ -257,17 +257,17 @@ export const settleAttendeeBalance = async (
     ),
   ]);
 
-  // The self-update is the verdict; 0 rows means a concurrent/stale callback
-  // changed the balance between our read and this write, or the amount differs.
+  // The self-update is the verdict. Zero rows means a concurrent or stale
+  // callback changed the balance between our read and this write, or the amount
+  // differs.
   if (results[0]!.rowsAffected === 0) {
     return { reason: "amount_mismatch", settled: false };
   }
 
   // The logged-activity / returned listing is the attendee's first real line.
-  // A settle implies an owed balance, which implies a sale leg, which can only
-  // sit on a quantity > 0 line (a paid line can't be marked no-quantity), so a
-  // real line normally exists; the lookup stays nullable for a purely
-  // ledger-owed attendee with no booking row.
+  // A settle implies an owed balance and a sale leg on a quantity > 0 line. A
+  // paid line cannot be marked no-quantity, so a real line normally exists. The
+  // lookup stays nullable for a purely ledger-owed attendee with no booking row.
   const firstListing = await queryOne<{ listing_id: number }>(
     sql`SELECT listing_id FROM listing_attendees WHERE attendee_id = ${attendeeId} AND quantity > 0 ORDER BY id LIMIT 1`,
   );

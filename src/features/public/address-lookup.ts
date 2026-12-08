@@ -2,13 +2,13 @@
  * GET /address-lookup — the JSON endpoint behind the postcode search boxes on
  * the public booking form and the admin attendee forms.
  *
- * The provider API key never leaves the server: the browser calls this
+ * The provider API key never leaves the server. The browser calls this
  * same-origin route, which serves from the encrypted address_cache or proxies
- * to the configured provider. It 404s when no provider is configured (the
- * pages don't render a search box then either), and is throttled per IP
- * because each cache miss spends one of the operator's paid provider
- * requests. Authenticated staff are never throttled — the limiter guards
- * against anonymous abuse, not the operator's own attendee forms.
+ * to the configured provider. It returns 404 when no provider is configured,
+ * and the pages do not render a search box then either. Requests are throttled
+ * per IP because each cache miss spends one paid provider request. Authenticated
+ * staff are never throttled — the limiter guards against anonymous abuse, not
+ * the operator's own attendee forms.
  */
 
 import { makeIpRateLimiter } from "#db/login-attempts.ts";
@@ -58,9 +58,9 @@ export const handleAddressLookupGet: TypedRouteHandler<
   if (!outcome.ok) return apiErrorResponse(outcome.error);
   // `addresses` is the lines-only list the public booking form reads.
   // `matches` adds each line's coordinates for the admin Logistics tab's map
-  // pin — gated on the back-office staff roles that can open attendee pages,
-  // so neither anonymous visitors nor restricted agent/editor sessions ever
-  // receive geolocation data.
+  // pin. It is gated on back-office staff roles that can open attendee pages,
+  // so anonymous visitors and restricted agent/editor sessions never receive
+  // geolocation data.
   return jsonResponse({
     addresses: outcome.value.map((match) => match.line),
     ...(staff ? { matches: outcome.value } : {}),

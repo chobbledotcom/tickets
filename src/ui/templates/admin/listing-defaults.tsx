@@ -4,7 +4,7 @@
  *
  * One control per defaultable field, driven by {@link LISTING_DEFAULT_FIELDS}.
  * A field left at "No default" is omitted from the saved blob, so listings keep
- * deciding it themselves; any other value becomes the inherited default.
+ * deciding it themselves. Any other value becomes the inherited default.
  */
 
 import { t } from "#i18n";
@@ -77,7 +77,7 @@ const BookNowTextControl = ({ value }: { value: string }): JSX.Element => (
   </LabeledBox>
 );
 
-/** Number input; blank means no default. */
+/** Number input. Blank means no default. */
 /** A single `<input>` control wrapped in a {@link LabeledInput}: the shared
  *  shape of the number and URL default fields. */
 const InputControl = ({
@@ -118,7 +118,7 @@ const NumberControl = ({
     value: value === undefined ? "" : String(value),
   });
 
-/** URL input; blank means no default. */
+/** URL input. Blank means no default. */
 const UrlControl = ({
   field,
   value,
@@ -165,8 +165,8 @@ const DaysControl = ({
 
 /**
  * Hands one kind's stored value to the control that draws it. The map below
- * holds every kind at once, so its value type is every kind's value at once;
- * each control says which one it reads.
+ * holds every kind at once, so its value type is a union of all kinds. Each
+ * control says which one it reads.
  */
 const controlFor =
   <TValue,>(
@@ -219,8 +219,8 @@ const DefaultControl = ({
 
 /**
  * Render the Listing Defaults page. The logistics default is only offered when
- * the logistics feature is enabled — a default that can never take effect would
- * just be confusing.
+ * the logistics feature is enabled — a default that can never take effect is
+ * just confusing.
  */
 export const adminListingDefaultsPage = (
   session: AdminSession,

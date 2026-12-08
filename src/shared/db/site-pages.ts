@@ -1,12 +1,12 @@
 /**
  * `site_pages` table operations — user-created content pages.
  *
- * Cold-start efficiency is deliberate here: the public nav only needs a **narrow
- * columns** (id, slug, name, sort_order, hidden) and must not decrypt the large
- * `content` / `meta_*` blobs on every request. So the cached read
- * ({@link sitePages}.getAll) selects and decrypts only those five columns; the
- * full row (with content/meta) is loaded one at a time, only for a single
- * `/page/:slug` (or admin edit) view.
+ * Cold-start efficiency is deliberate here. The public nav only needs narrow
+ * columns (id, slug, name, sort_order, hidden) and must not decrypt large
+ * `content` / `meta_*` blobs per request. The cached read
+ * ({@link sitePages}.getAll) selects and decrypts only those five columns.
+ * Full rows (with content and meta) load one at a time for `/page/:slug` or
+ * admin edit views.
  */
 
 import type { UnclaimedIndex } from "#db/blind-index-writes.ts";
@@ -51,9 +51,9 @@ export const sitePageOrder = defineOrderedCollection({
   table: "site_pages",
 });
 
-/** Which of `ids` name a page that is really there — as a statement, so a
- * caller can ask inside its own write transaction and have the answer hold
- * for the writes it makes next. */
+/** Which of `ids` name an existing page, returned as a statement. A caller
+ * can ask inside its own write transaction so the answer holds for its next
+ * writes. */
 export const existingSitePageIdsStatement = (
   ids: readonly number[],
 ): SqlStatement => records.site_pages.byId(ids).pick("id");
@@ -63,20 +63,19 @@ export const getSitePageBySlugIndex = rowBySlugIndex(tables.site_pages);
 
 /** One full page by id (the admin edit read). */
 
-/** A create/update provides every editable column; the blind index is computed
- * HERE from the slug (never caller-supplied), so `slug` and `slug_index` move
- * together by construction — a drifted index would break lookups and the
- * cross-table uniqueness check, both of which key on `slug_index`. */
+/** A create or update provides every editable column. The blind index is
+ * computed HERE from the slug (never caller-supplied), so `slug` and
+ * `slug_index` always move together. A drifted index breaks lookups and the
+ * cross-table uniqueness check, which both key on `slug_index`. */
 export type SitePageWriteInput = Required<SluggedContentInput> &
   Pick<SitePage, "hidden">;
 
 /** Create a page, appending it to the end of the root ordering. A new page is
- * always a root (no edges yet). The trailing `sort_order` (max + 1) is read and
- * the row inserted in **one write transaction**, so the whole create rolls back
- * as a unit — no orphan row on a mid-write failure — and two concurrent creates
- * serialise on the write lock to get distinct orders (equal orders would make a
- * reorder swap a no-op, leaving the pages unreorderable). Slug availability is
- * part of the INSERT, so a concurrent owner returns `slugTaken`. */
+ * always a root (no edges yet). The trailing `sort_order` (max + 1) reads and
+ * inserts in **one write transaction**, so a mid-write failure rolls back with
+ * no orphan row. Concurrent creates serialise on the write lock for distinct
+ * orders. Equal orders make a reorder swap a no-op and block reordering. Slug
+ * availability is part of the INSERT, so a concurrent owner returns `slugTaken`. */
 /** The page's own unclaimed condition: every listing, group, and page slug
  * namespace, with this page's own row skipped on update. */
 const unclaimedPageSlug: UnclaimedIndex = (slugIndex, id) =>
@@ -103,7 +102,7 @@ export const createSitePage = (
     transaction,
   );
 
-/** Update a page's editable fields (all but id/sort_order) — every field, every
- * time (the edit form posts them all), with the blind index recomputed from the
- * slug here so a renamed slug stays findable/reservable. */
+/** Update a page's editable fields (all but id/sort_order). The edit form
+ * posts every field every time. The blind index recomputes from the slug here
+ * so a renamed slug stays findable and reservable. */
 export const updateSitePage = sitePageWrites.update;

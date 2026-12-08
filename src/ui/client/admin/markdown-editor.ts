@@ -47,18 +47,17 @@ export const enhanceMarkdownTextarea = (
   textarea.after(mount);
 
   // The field's markdown maxlength (−1 when unset). Rich-mode typing edits the
-  // ProseMirror document, not the textarea, so the browser's own maxlength no
-  // longer bites — this replicates it against the serialized markdown, which
-  // is exactly what the server validates.
+  // ProseMirror document instead of the textarea, bypassing browser maxlength.
+  // This enforces the limit against serialized markdown, matching the server.
   const maxLength = textarea.maxLength;
 
   const imageItem = createImageToolbarItem();
   const view: EditorView = new EditorView(mount, {
     dispatchTransaction: (tr) => {
       const nextMarkdown = tr.docChanged ? serializeMarkdown(tr.doc) : null;
-      // Reject an edit that would push the stored markdown past the limit, but
-      // only when it grows the text — deletions that stay over are still
-      // allowed, so an over-long field can always be trimmed back down.
+      // Reject edits that push stored markdown past the limit, but only when
+      // they grow the text. Deletions stay allowed so an over-long field can
+      // always be trimmed down.
       if (
         nextMarkdown !== null &&
         maxLength > 0 &&
@@ -90,12 +89,11 @@ export const enhanceMarkdownTextarea = (
   toggle.type = "button";
   toggle.className = "md-preview-link md-editor-toggle";
 
-  // Auto-engage rich mode only when the stored markdown provably survives a
-  // parse→serialize round trip: in rich mode the first doc change rewrites
-  // the whole textarea from the document, which would silently normalize or
-  // destroy syntax the schema can't hold (e.g. a GFM table). For such
-  // content the field opens raw, and switching to rich stays an explicit
-  // toggle click.
+  // Auto-engage rich mode only when stored markdown survives a parse-serialize
+  // round trip. In rich mode the first edit rewrites the textarea from the
+  // document. That normalizes or drops unsupported syntax, for example GFM
+  // tables. Unsupported content opens raw, so switching to rich stays an
+  // explicit toggle click.
   let mode: EditorMode = roundTripsCleanly(textarea.value) ? "rich" : "raw";
   const setMode = (next: EditorMode): void => {
     mode = next;
@@ -116,12 +114,12 @@ export const enhanceMarkdownTextarea = (
     setMode(mode === "rich" ? "raw" : "rich"),
   );
   // A required-but-empty textarea blocks submit while hidden, where the
-  // browser can't focus it to show why — reveal it when that happens.
+  // browser cannot focus it to show why — reveal it when that happens.
   textarea.addEventListener("invalid", () => setMode("raw"));
 
-  // With the mount inserted directly after the textarea, the next sibling is
-  // the footer strip whenever the preview module has laid one out — put the
-  // toggle in there beside the preview link, else directly after the editor.
+  // The mount sits right after the textarea, so its next sibling is the footer
+  // strip when the preview module renders one. Place the toggle beside the
+  // preview link there, or directly after the editor.
   const next = mount.nextElementSibling;
   if (next?.classList.contains("md-editor-footer")) {
     next.prepend(toggle);

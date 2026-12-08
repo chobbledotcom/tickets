@@ -1,7 +1,7 @@
 /**
  * Built site assignment — assigns pre-built sites to attendees after booking
  * completion, and sends the notification email with site URLs. Sites come
- * from the pool the operator stocks; assignment never builds one. All of it
+ * from the pool the operator stocks. Assignment never builds one. All of it
  * is gated behind CAN_BUILD_SITES.
  */
 
@@ -89,13 +89,13 @@ export const validateSiteAssignmentConfig = async (
 
 /** Every buyer's outcome from one assignment run. */
 type SiteAssignmentOutcome = {
-  /** One entry per destination address; each carries that buyer's sites. */
+  /** One entry per destination address. Each carries that buyer's sites. */
   emails: { assignments: SiteAssignment[]; to: ValidEmail }[];
   missedBuyers: MissedBuyer[];
 };
 
 /** Assign built sites to the entries that need them. Sites come only from the
- * pool of assignable sites the operator has stocked. */
+ * pool of assignable sites stocked by the operator. */
 const assignSitesForEntries = async (
   entries: EmailEntry[],
 ): Promise<SiteAssignmentOutcome> => {
@@ -112,7 +112,7 @@ const assignSitesForEntries = async (
     return { emails: [], missedBuyers };
   }
 
-  // One buyer's plans combine into one site and one email; buyers sharing an
+  // One buyer's plans combine into one site and one email. Buyers sharing an
   // address share that email.
   const sitesByEmail = new Map<string, SiteAssignment[]>();
   const addSite = (email: string, assignment: SiteAssignment): void => {
@@ -129,22 +129,22 @@ const assignSitesForEntries = async (
   // a 3-month listing buy one site with 15 months, never two sites.
   const plansByBuyer = Map.groupBy(needsSite, (e) => e.attendee.id);
   for (const buyerPlans of plansByBuyer.values()) {
-    // A no-quantity line books nothing; a refunded plan row bought
-    // nothing that lasts.
+    // A no-quantity line books nothing. A refunded plan row bought nothing
+    // that lasts.
     const booked = buyerPlans.filter(
       (e: EmailEntry) => e.attendee.quantity >= 1 && !e.attendee.refunded,
     );
     if (booked.length === 0) continue;
     const first = booked[0]!;
-    // The term is whatever the plan states today; a buyer whose plan was
+    // The term is whatever the plan states today. A buyer whose plan was
     // edited after booking is corrected by hand from their payment record.
     const months = sumOf(
       (e: EmailEntry) => e.listing.initialSiteMonths * e.attendee.quantity,
     )(booked);
 
-    // The claim may sit on a listing later refunded, and a refund does not
-    // unassign its site, so the served check spans every plan row of this
-    // run — refunded ones included — while months count only the rest.
+    // A claim can sit on a listing refunded later, and refunds do not unassign
+    // sites. The served check spans every plan row, including refunded ones.
+    // Months count only non-refunded rows.
     const servedListingIds = unique(buyerPlans.map((e) => e.listing.id));
     const listingName = unique(booked.map((e) => e.listing.name)).join(" + ");
     const take = await takePooledSiteForBuyer(
@@ -154,9 +154,8 @@ const assignSitesForEntries = async (
       first.listing.id,
     );
     if (take.kind === "served") {
-      // The claim from an earlier run stands: finish its renewal
-      // provisioning and re-send its setup link, because the first email
-      // may never have reached the buyer.
+      // Keep the claim from an earlier run. Finish its renewal provisioning
+      // and re-send its setup link in case the first email never arrived.
       await completeUnfinishedRenewal(take.site, months);
       addSite(first.attendee.email, {
         listingName,
@@ -179,14 +178,14 @@ const assignSitesForEntries = async (
 
   const emails = [...sitesByEmail].flatMap(([email, assignments]) => {
     const to = parseEmail(email);
-    // An unparseable address has no destination; the site stays assigned and
+    // An unparseable address has no destination. The site stays assigned and
     // only the email is skipped.
     return to ? [{ assignments, to }] : [];
   });
   return { emails, missedBuyers };
 };
 
-/** Absolute /setup/ link for a site — siteUrl may be a bare hostname. */
+/** Absolute /setup/ link for a site — siteUrl can be a bare hostname. */
 const siteSetupUrl = (siteUrl: string): string =>
   `${siteBaseUrl(siteUrl)}/setup/`;
 
@@ -232,10 +231,9 @@ const sendSiteAssignmentEmail = async (
 /** Assign pooled sites and send the notification email. Designed to be called
  * via addPendingWork. No-ops when CAN_BUILD_SITES is not enabled.
  *
- * The whole pipeline runs inside the site-build scope: the automated machine
- * steps a SITE_BUILD_DRY_RUN demo answers as one unit — the claim, the
- * renewal-secret pushes, and the emails. A human's live admin action on an
- * existing site sits outside it. */
+ * The whole pipeline runs inside the site-build scope. SITE_BUILD_DRY_RUN
+ * answers the claim, renewal-secret pushes, and emails as one unit. Live admin
+ * actions on existing sites sit outside it. */
 export const assignAndNotifyBuiltSites = async (
   entries: EmailEntry[],
 ): Promise<void> => {

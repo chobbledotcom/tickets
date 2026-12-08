@@ -69,7 +69,7 @@ interface DirectRefundTarget extends ProviderRefundTargetFacts {
 
 type RefundAuthorityRevision = Pick<RefundAuthorityRow, "id" | "revision">;
 
-/** An owner may send only the exact authority revision they inspected. */
+/** An owner can send only the exact authority revision they inspected. */
 export interface OwnerRecoveryRefundTarget extends ProviderRefundTargetFacts {
   readonly authority: RefundAuthorityRevision;
   readonly callbackSessionId?: undefined;
@@ -80,8 +80,8 @@ export interface OwnerRecoveryRefundTarget extends ProviderRefundTargetFacts {
   readonly mode: "send";
 }
 
-/** A callback proves its charge afresh; direct callers state whether money may
- * move; owner recovery also pins the exact authority revision it showed. */
+/** A callback proves its charge afresh. Direct callers state whether money can
+ * move. Owner recovery also pins the exact authority revision it showed. */
 export type ProviderRefundTarget =
   | CallbackRefundTarget
   | DirectRefundTarget
@@ -132,12 +132,12 @@ interface ReadyRefundResult extends RefundResultFacts {
 }
 /* jscpd:ignore-end */
 
-/** The inspected authority changed before money could be sent. */
+/** The inspected authority changed before money moved. */
 interface ChangedRefundResult extends RefundResultFacts {
   readonly kind: "changed";
 }
 
-/** A read-only probe proved that no refund has started. With no existing
+/** A read-only probe proved that no refund started. With no existing
  * authority there is no durable work to invent. */
 interface UnchangedRefundResult extends RefundResultFacts {
   readonly kind: "unchanged";

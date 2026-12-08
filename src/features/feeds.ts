@@ -1,5 +1,5 @@
 /**
- * ICS and RSS feed routes for listing syndication (e.g. Mobilizon integration)
+ * ICS and RSS feed routes for listing syndication (for example Mobilizon integration).
  * Gated behind the Site feature.
  */
 
@@ -66,8 +66,8 @@ const formatRfc822 = (dateStr: string): string =>
 type FeedItem = CoreListingFields & {
   uid: string;
   location: string;
-  /** RSS pubDate source; null for packages (groups carry no created stamp),
-   * which simply omit the optional pubDate element. */
+  /** RSS pubDate source. Null for packages (groups carry no created stamp),
+   * which omit the optional pubDate element. */
   created: string | null;
 };
 
@@ -85,10 +85,10 @@ const listingFeedItem = (listing: ListingWithCount): FeedItem => ({
 type FeedData = { items: FeedItem[]; domain: string; title: string };
 
 /** Load feed data: active open listings plus bookable packages. Children are
- * never syndicated (a feed item is a standalone `/ticket/<slug>` link, which a
- * booking can't start from), and a parent with no bookable child
- * is omitted (it would publish a link the gate rejects as sold out).
- * Packages are first-class products, so the bundle itself is syndicated at
+ * never syndicated because a feed item is a standalone `/ticket/<slug>` link
+ * that a booking cannot start from. A parent with no bookable child is also
+ * omitted because the gate rejects its link as sold out. Packages are
+ * first-class products, so the bundle itself is syndicated at
  * `/ticket/<group-slug>`. */
 const loadFeedData = async (): Promise<FeedData> => {
   const { listings } = await loadSortedListings(
@@ -181,7 +181,7 @@ type RssItem = {
   title: string;
   link: string;
   description: string;
-  /** RSS pubDate source; null omits the optional element. */
+  /** RSS pubDate source. Null omits the optional element. */
   pubDate: string | null;
 };
 

@@ -15,18 +15,18 @@ import { DAY_MS } from "#shared/time-constants.ts";
  * move on the answer. The queue read is once per run. */
 const CALLS_PER_LINK = 3;
 
-/** How many Square payment links one expiry run may take, which is every
+/** How many Square payment links one expiry run can take, which is every
  * link the maintenance call budget can carry. */
 export const SQUARE_LINK_EXPIRY_BATCH = Math.floor(
   (MAINTENANCE_TASK_CALL_LIMIT - TASK_RUNNER_CALL_RESERVE - 1) / CALLS_PER_LINK,
 );
 
 /** How far apart two runs of the expiry task sit. The checkout window
- * decides when a link is due, so this only spaces the runs; the scheduled
+ * decides when a link is due, so this only spaces runs. The scheduled
  * monitor's cadence decides how promptly a due link is picked up. */
 export const SQUARE_LINK_EXPIRY_INTERVAL_MS = 5 * 60 * 1000;
 
-/** How long a claimed link end may sit without an answer before its lease
+/** How long a claimed link end can sit without an answer before its lease
  * expires and the row returns to the queue. */
 export const SQUARE_LINK_LEASE_MS = 5 * 60 * 1000;
 

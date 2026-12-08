@@ -96,8 +96,7 @@ export type PreparedAnswerSave = {
 
 /** The attendee an answer row belongs to, as the statements bind it. The
  * standalone save binds real attendee ids. The reservation boundary resolves
- * its one attendee from the ticket token the booking batch itself inserts, so
- * the statements need no attendee id before the batch runs. */
+ * its attendee from the batch's ticket token, needing no prior attendee id. */
 type AttendeeRef = {
   /** The attendee_id value of one row. */
   idOf: (attendeeId: number) => SqlSlot;
@@ -129,9 +128,9 @@ const bookedRef = (tokenIndex: string): AttendeeRef => {
   };
 };
 
-/** One multi-row INSERT into attendee_answers: every row holds the attendee
- * first, then its own column values (a bound value, or the subquery that
- * finds a prepared text's string id by its blind index). */
+/** One multi-row INSERT into attendee_answers. Every row holds the attendee
+ * first, then its column values: a bound value, or a subquery finding a
+ * prepared text's string id by blind index. */
 const answerRowsInsert = <Row extends { attendeeId: number }>(
   ref: AttendeeRef,
   columns: SqlStatement,
@@ -344,7 +343,7 @@ const answerSaveStatements = (
  * the answers in the same write, even when there are no answers to save.
  *
  * The string rows are encrypted and indexed BEFORE the transaction opens. That
- * work is CPU-bound and would otherwise hold the SQLite writer open for nothing.
+ * work is CPU-bound and otherwise holds the SQLite writer open for nothing.
  */
 export const prepareAttendeeAnswerSave = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
@@ -413,10 +412,10 @@ export const saveAttendeeAnswers = async (
   await executeBatch(answerSaveStatements(prepared, idsRef, alongside));
 };
 
-/** The save's statements for a reservation boundary: the one attendee is
- * resolved from the ticket token the booking batch itself inserts, so the
- * answer rows commit in the same atomic batch as the booking. The answer map
- * carries one placeholder-keyed set. */
+/** The save's statements for a reservation boundary. The attendee resolves
+ * from the ticket token the booking batch inserts, so the answer rows commit
+ * in the same atomic batch as the booking. The answer map carries one
+ * placeholder-keyed set. */
 export const bookedAnswerSaveStatements = (
   prepared: PreparedAnswerSave,
   tokenIndex: string,
@@ -447,7 +446,7 @@ const addListingAnswers = (
 /**
  * Reduce per-listing answer selections to one answer set per attendee. An
  * attendee booking several listings in the same submission accumulates every
- * listing's answers; listings with no answers contribute nothing. Repeated
+ * listing's answers. Listings with no answers contribute nothing. Repeated
  * text answers for one question keep the last value, matching the
  * single-answer-per-question invariant. `listingTextAnswers` is optional
  * because a choice-only save legitimately has no text answers.

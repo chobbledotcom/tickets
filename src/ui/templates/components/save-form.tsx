@@ -2,9 +2,9 @@
 /**
  * A CSRF-protected POST form that ends with a single save-style submit button.
  *
- * This is the shared tail of every "fill in the fields, press save" form —
- * the admin settings sections and the money-adjust panels all close the same
- * way. Owning the button row here keeps those forms from each re-writing it.
+ * This is the shared tail of every "fill in the fields, press save" form.
+ * Admin settings sections and money-adjust panels all close the same way.
+ * Owning the button row here keeps those forms from rewriting it.
  */
 
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -22,11 +22,11 @@ export const SaveForm = ({
   ...rest
 }: Parameters<typeof CsrfForm>[0] & {
   submitLabel: Child;
-  /** Submit-button icon; defaults to the save icon. */
+  /** Submit-button icon. Defaults to the save icon. */
   submitIcon?: IconName;
-  /** Class for the submit button, e.g. "danger" for a destructive action. */
+  /** Class for the submit button, for example "danger" for a destructive action. */
   submitClass?: string;
-  /** Disables the submit button, e.g. while a required choice is pending. */
+  /** Disables the submit button, for example while a required choice is pending. */
   disabled?: boolean;
 }): JSX.Element => (
   <CsrfForm {...rest}>
@@ -55,12 +55,11 @@ export const renderedFieldsSaveForm =
     </SaveForm>
   );
 
-/** Build a form component that wraps its body in a {@link SaveForm}. Give it a
- *  function from the component's props to the form's submit configuration and
- *  body; the factory wires the shared `<SaveForm action id …>` scaffold once, so
- *  no two "fields, then save" form components repeat it. Any props type that
- *  carries an `action` (and optional `id`) works, so a new such form is one
- *  `saveFormComponent(...)` call rather than another hand-written wrapper. */
+/** Build a form component that wraps its body in a {@link SaveForm}. Pass a
+ *  mapper from component props to submit config and body. The factory wires
+ *  the shared `<SaveForm action id …>` scaffold once so forms never repeat
+ *  it. Any props type with `action` (and optional `id`) works, so new forms
+ *  need only one `saveFormComponent(...)` call. */
 export const saveFormComponent =
   <P extends { action: string; id?: string }>(
     toForm: (props: P) => {
@@ -95,10 +94,10 @@ type ConfirmFormProps = {
   children?: Child;
 };
 
-/** A confirm-and-submit form: the shared save-form scaffold, filled with an
- *  optional prose intro, the return-url and any hidden fields, and (unless
- *  `confirmName` is false) the type-the-name box. A `danger` action turns the
- *  submit button red and swaps its icon to the bin. */
+/** A confirm-and-submit form using the shared save-form scaffold. Includes an
+ *  optional prose intro, return-url, hidden fields, and (unless `confirmName`
+ *  is false) the type-the-name box. A `danger` action turns the submit button
+ *  red and swaps its icon to the bin. */
 export const ConfirmForm = saveFormComponent<ConfirmFormProps>(
   ({
     name,

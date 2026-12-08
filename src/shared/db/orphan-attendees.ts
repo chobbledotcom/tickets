@@ -41,11 +41,10 @@ const HAS_PAYMENT_WORK = sql`EXISTS (
  * once and reused by every statement below so the "what counts as a purgeable
  * orphan" rule lives in a single place.
  *
- * An orphan whose payment is mid-refund, or waiting on the owner, is left
- * where it is: those rows are the only sign money may still be moving. It
- * reads the plaintext `protected_state` mirror because a set-based purge can
- * no more decrypt every orphan than the prune can — and the count and the
- * delete share this clause, so the page cannot promise a removal it keeps.
+ * An orphan whose payment is mid-refund or waiting on the owner stays put.
+ * Those rows are the only sign money can still be moving. It reads the
+ * plaintext `protected_state` mirror because a set-based purge cannot decrypt
+ * every orphan. The count and delete share this clause so both agree.
  */
 const orphanIds = (cutoffIso: string): SqlStatement => sql`SELECT attendee.id
      FROM attendees AS attendee
@@ -55,7 +54,7 @@ const orphanIds = (cutoffIso: string): SqlStatement => sql`SELECT attendee.id
 
 /**
  * Find one page of orphans kept alive by refund or payment-review work. Only
- * ids and the plaintext payment-state mirrors are read; attendee PII is never
+ * ids and plaintext payment-state mirrors are read. Attendee PII is never
  * loaded or decrypted. These records stay visible regardless of age until
  * their work is resolved and ordinary orphan cleanup can take them.
  */
@@ -153,7 +152,7 @@ const PAGE_ORDER: Record<PaymentWorkPageDirection["kind"], SqlStatement> = {
 };
 
 /** One keyset page of protected orphans. The query starts at the partial
- * payment-work index and reads only attendee ids; one extra id is the lookahead. */
+ * payment-work index and reads only attendee ids. One extra id is lookahead. */
 export const getOrphanPaymentWorkPage = async (
   cursor: OrphanPaymentWorkCursor = {},
 ): Promise<OrphanPaymentWorkPage> => {
@@ -225,7 +224,7 @@ export const purgeOrphanedAttendees = async (
 ): Promise<number> => {
   const ids = orphanIds(cutoffIso);
   const statements = [...attendeesRemoval(ids)];
-  // The final statement (the attendees delete) reports how many orphans went;
+  // The final statement (the attendees delete) reports how many orphans went.
   // executeBatchWithResults always returns one result per statement.
   const results = await executeBatchWithResults(statements);
   return results[results.length - 1]!.rowsAffected;

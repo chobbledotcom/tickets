@@ -3,13 +3,13 @@
  * Calendar availability checker.
  *
  * A closed-by-default disclosure on the admin calendar listing every bookable
- * listing with its remaining capacity and price. Listings are selected with the
- * same hidden-checkbox mechanic the public `/order` page uses (a CSS counter
- * drives the floating button), and the form GETs to `/admin/attendees/new` so
- * the chosen listings — and the calendar's selected date — arrive pre-filled on
- * the create-attendee form. Selection and the live count are pure CSS; a small
- * progressive-enhancement script (see `client/admin/availability-checker.ts`)
- * only persists the open/closed state across a single navigation.
+ * listing with its remaining capacity and price. Listings use the same
+ * hidden-checkbox mechanic as `/order`, where a CSS counter drives the
+ * floating button. The form submits via GET to `/admin/attendees/new` so
+ * chosen listings and the selected date arrive pre-filled. Selection and live
+ * count are pure CSS. A small progressive-enhancement script
+ * (`client/admin/availability-checker.ts`) persists open/closed state across a
+ * single navigation.
  */
 
 import { t } from "#i18n";
@@ -35,7 +35,7 @@ export type AvailabilityRow = {
 };
 
 /** Price label mirroring the public order card: "Free" for £0 listings, a
- * "From" prefix when the buyer may pay more. */
+ * "From" prefix when the buyer can pay more. */
 const priceLabel = (row: AvailabilityRow): string =>
   row.unitPrice <= 0
     ? t("availability.free")
@@ -82,7 +82,7 @@ const availabilityColumns: readonly TableColumn<AvailabilityRow>[] = [
 const availabilityTable = defineTable(availabilityColumns);
 
 /**
- * The availability checker disclosure. Rendered closed; the create-attendee
+ * The availability checker disclosure. Rendered closed. The create-attendee
  * button is hidden by CSS until at least one listing is selected. `date` (the
  * calendar's selected day) rides along as a hidden field so the create form can
  * pre-fill it and show accurate availability.

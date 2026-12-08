@@ -1,10 +1,9 @@
 /**
- * One pass of the SumUp recovery task: take the checkouts whose check time
- * has come, ask SumUp what became of each, and move its row on.
+ * One pass of the SumUp recovery task. Takes due checkouts, queries SumUp for
+ * each one, and advances its row.
  *
- * Nothing here decides money. The provider read, the payment engine and the
- * moves table each answer their own question, and this only carries the
- * answer from one to the next.
+ * Nothing here decides money. The provider read, payment engine, and moves
+ * table each answer one question. This pass carries answers between them.
  */
 
 import {
@@ -48,9 +47,8 @@ const recoverOne = async (checkout: DueSumupCheckout): Promise<void> => {
     return;
   }
   const wrote = await applySumupRecoveryEvent(checkout, event);
-  // Losing the write means another runner answered this row first, with the
-  // same evidence. Its answer stands; ours would only overwrite the check
-  // time it just set.
+  // Losing the write means another runner answered this row first with the
+  // same evidence. Its answer stands. Writing ours overwrites its check time.
   logDebug(
     "SumUp",
     wrote

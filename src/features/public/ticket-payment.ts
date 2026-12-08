@@ -170,10 +170,10 @@ export type PagePackageEntry = {
   memberListingIds: readonly number[];
 };
 
-/** Load every listed package's pricing in one batch and shape each into the
- * {@link PagePackage} the booking flow carries — the group's display fields
- * plus its member quantity/price maps, scoped to the members actually on the
- * page. A cart naming many packages costs the same two reads as one. */
+/** Load every listed package's pricing in one batch and build each
+ * {@link PagePackage} for the booking flow. Each package holds the group's
+ * display fields plus member quantity and price maps for members on the page.
+ * A cart naming many packages costs the same two reads as one. */
 export const loadPagePackages = async (
   entries: readonly PagePackageEntry[],
 ): Promise<PagePackage[]> => {
@@ -210,12 +210,12 @@ const buildBookings = (
     ...bookingDateFields(listing, date, dayCount),
   }));
 
-/** Build the pure {@link BuildTreeInput} from a resolved ticket context, so the
- * fold walks the same canonical tree render builds. Each page package's members
- * build as that package's FIXED/override member nodes — plus a standalone node
- * when the cart also added the member by its own slug — and every other listing
- * as a standalone node (a regular group carries no id on the ctx yet, so its
- * members build as standalone listing nodes — identical fold field names). */
+/** Build the pure {@link BuildTreeInput} from a resolved ticket context, so
+ * the fold walks the same canonical tree render builds. Each package member
+ * builds as a FIXED/override node, plus a standalone node when the cart added
+ * it by its own slug. Other listings build as standalone nodes. A regular group
+ * carries no id on the ctx yet, so its members build as standalone nodes with
+ * identical fold field names. */
 /* jscpd:ignore-start -- small object projection coincidence */
 export const ctxToBuildTreeInput = (ctx: TicketCtx): BuildTreeInput => ({
   childrenByParentId: ctx.childrenByParentId,
@@ -230,15 +230,14 @@ export const ctxToBuildTreeInput = (ctx: TicketCtx): BuildTreeInput => ({
 /* jscpd:ignore-end */
 
 /**
- * Fold every in-cart parent's selected children into the order by building the
- * canonical {@link BookingTree} from the
- * resolved context and handing it to the pure {@link foldBookingTree} walk — so a
- * package member, a group member and a standalone parent all fold through one
- * recursive tree walk. Returns the expanded listing set + quantity/custom-price
- * maps + per-(child, parent) allocations (same shape the callers already
- * consume). Holidays are fetched once, and only when a parent with
- * children is actually in the cart (a daily child validates the resolved date
- * against its own calendar).
+ * Fold every in-cart parent's selected children into the order. Build the
+ * canonical {@link BookingTree} from the resolved context and pass it to
+ * {@link foldBookingTree}. Package members, group members, and standalone
+ * parents all fold through one recursive tree walk. Returns the expanded
+ * listing set, quantity and custom-price maps, and per-(child, parent)
+ * allocations. Holidays are fetched once, only when a parent with children is
+ * in the cart. A daily child validates the resolved date against its own
+ * calendar.
  */
 export const foldSelectedChildren = async (
   ctx: TicketCtx,
@@ -246,8 +245,9 @@ export const foldSelectedChildren = async (
   base: FoldBase,
   prebuiltTree?: BookingTree,
 ): Promise<FoldChildrenResult> => {
-  // A caller that already built the ctx's tree (the API book path builds it
-  // for the cap) passes it in rather than walking the graph twice per request.
+  // A caller that already built the ctx's tree passes it in instead of walking
+  // the graph twice per request. For example, the API book path builds it for
+  // the cap.
   const tree = prebuiltTree ?? buildBookingTree(ctxToBuildTreeInput(ctx));
   const resolved = resolvedByNodeKey(
     ctx.listings,
@@ -324,15 +324,15 @@ export const getTicketContext = async (
   group?: Group,
   pagePackages?: PagePackage[],
   // A mixed cart passes its selected package groups and standalone listings
-  // explicitly: the packages' expanded members must not decide the robots
-  // policy for the roots the visitor actually chose.
+  // explicitly. Expanded package members must not decide the robots policy for
+  // the roots the visitor chose.
   roots?: readonly { hidden: boolean }[],
 ): Promise<TicketSharedContext> => {
   const listingIds = activeListings.map((e) => e.listing.id);
   const childrenByParentId = await loadChildrenByParentId(activeListings);
-  // Child questions must be parseable/validatable at submit, so load questions for
-  // the children's listing ids too (a child question activates for its child line
-  // in the fold).
+  // Child questions must parse and validate at submit, so load questions for
+  // child listing ids too. A child question activates for its child line in the
+  // fold.
   const questionListingIds = [
     ...listingIds,
     ...childListingIdsOf(childrenByParentId),
@@ -353,19 +353,19 @@ export const getTicketContext = async (
     group ? getImageFilenamesForItem("group", group.id) : undefined,
   ]);
   // The header entity whose image gallery the page renders: the group on a
-  // group page, or the sole listing on a single-listing page (a multi-listing
-  // combo has no single header). Just the reference here — the images are read
-  // lazily on the render path only (renderCtx), so submit/quote/API pay nothing.
+  // group page, or the sole listing on a single-listing page. A multi-listing
+  // combo has no single header. Keep only the reference here. The render path
+  // reads images lazily in renderCtx, so submit, quote, and API pay nothing.
   const galleryTarget = ticketGalleryTarget(activeListings, group);
   // A daily parent's offered dates must intersect the union of its children's
-  // bookable dates; the client compatibility script also needs each
-  // daily child's serveable dates. Both are holiday-aware, so fetch
-  // holidays once when the page has any parents; pages with none skip it entirely.
+  // bookable dates. The client compatibility script also needs each daily
+  // child's serveable dates. Both are holiday-aware, so fetch holidays once
+  // when the page has any parents. Pages with none skip it entirely.
   const holidays = childrenByParentId.size > 0 ? await getActiveHolidays() : [];
-  // The page's bundles: a mixed cart passes its already-loaded packages in; a
-  // single-group package page builds its one PagePackage from the group ("a
-  // single item is an array of one"). Loaded once here so quote and submit
-  // price/derive against the same maps with no extra query.
+  // A mixed cart passes its already-loaded packages in. A single-group package
+  // page builds its one PagePackage from the group ("a single item is an array
+  // of one"). Load once here so quote and submit reuse the maps with no extra
+  // query.
   const packages =
     pagePackages ??
     (group?.isPackage === true
@@ -392,7 +392,7 @@ export const getTicketContext = async (
     childrenByParentId,
     holidays,
   );
-  // A group page's own terms win; a cart shows every selected package's terms.
+  // A group page's own terms win. A cart shows every selected package's terms.
   const terms = group
     ? group.termsAndConditions || globalTerms || ""
     : combinedPackageTerms(packages, globalTerms || "");

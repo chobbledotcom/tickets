@@ -46,8 +46,8 @@ const describeListingAttendees = async (
   };
 };
 
-/** What the two listing-scoped targets answer the same way: the listing a send
- * is logged against, and that they always mean a group rather than one person. */
+/** Shared fields for the two listing-scoped targets. Each logs sends against
+ * its listing and targets a group rather than one person. */
 const listingScoped = {
   logListingId: (target: { listingId: number }): number => target.listingId,
   singleRecipient: false,
@@ -77,13 +77,12 @@ export const listingSpec: TargetSpec<ListingTarget> = {
 /**
  * Read a day target from a request's params.
  *
- * Naming a `day` field at all is what claims the request for this target, so a
- * request that carries one and cannot produce a valid day target is refused
- * rather than handed on. Widening is the danger the other way round: a blank
- * day would otherwise reach the whole listing, and a day with no listing beside
- * it would reach the default audience, both of them far more people than the
- * request asked for. The whole-listing form omits the field entirely, which is
- * how it still falls through to its own target.
+ * Naming a `day` field claims the request for this target. A request that
+ * carries `day` without a valid day target is refused instead of handed on.
+ * Widening is dangerous: a blank day reaches the whole listing, and a day
+ * without a listing reaches the default audience. Both reach far more people
+ * than asked. The whole-listing form omits `day` entirely, so it still falls
+ * through to its own target.
  */
 const listingDayTargetFrom = async (
   params: URLSearchParams,

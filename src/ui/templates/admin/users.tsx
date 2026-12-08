@@ -21,11 +21,11 @@ import type { AdminLevel, AdminSession, LogisticsAgent } from "#types";
 
 /** Displayable user info (decrypted) */
 export interface DisplayUser {
-  /** True once the user has set a password via /join. For keyed roles this also
-   * means they hold a data key; the keyless editor activates without one. */
+  /** True once the user sets a password via /join. For keyed roles this also
+   * means they hold a data key. The keyless editor activates without one. */
   activated: boolean;
   adminLevel: AdminLevel;
-  /** For agent users: the names of the logistics agents they're assigned to. */
+  /** For agent users: the names of the logistics agents they are assigned to. */
   agentNames?: string[] | undefined;
   id: number;
   inviteExpired: boolean;
@@ -60,8 +60,8 @@ export const agentNamesDisplay = (user: DisplayUser): string =>
 
 /** Status label for a user */
 export const userStatus = (user: DisplayUser): string => {
-  // An activated user has joined and set a password; otherwise they are an
-  // outstanding invite, which is either still open or expired.
+  // An activated user joined and set a password. Otherwise the user is an
+  // outstanding invite, either still open or expired.
   if (user.activated) return t("users.status.active");
   if (user.inviteExpired) return t("users.status.expired");
   return t("users.status.invited");

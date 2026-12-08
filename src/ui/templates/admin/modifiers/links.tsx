@@ -15,8 +15,8 @@ import type { LinkableItem, Modifier, NamedRecord } from "#types";
 
 /** Each linkable scope kind → the form field its checkboxes post under and the
  * term key for its plural type name. Adding a scope kind is one self-contained
- * entry here; the ScopeLinkKind union and both the field name and heading follow
- * from this table, so there are no per-kind ternaries to keep in sync. */
+ * entry here. The ScopeLinkKind union, field name, and heading follow from
+ * this table, so no per-kind ternaries need syncing. */
 export const SCOPE_LINK_KINDS = {
   groups: { field: "groupIds", term: "terms.groups" },
   listings: { field: "listingIds", term: "terms.listings" },
@@ -25,7 +25,7 @@ export const SCOPE_LINK_KINDS = {
 export type ScopeLinkKind = keyof typeof SCOPE_LINK_KINDS;
 
 /** Candidate listings/groups and current links for the scope editor.
- * Listings carry their active flag (a deactivated one renders muted); groups
+ * Listings carry their active flag (a deactivated one renders muted). Groups
  * have no deactivated state, so they arrive already active. */
 export type ScopeLinks = {
   kind: ScopeLinkKind;
@@ -34,7 +34,7 @@ export type ScopeLinks = {
 };
 
 /** Candidate answers and current links for an "answer"-triggered modifier.
- * Options are flattened across questions; each name reads "Question — Answer". */
+ * Options are flattened across questions. Each name reads "Question — Answer". */
 export type AnswerLinks = {
   options: NamedRecord[];
   selected: number[];

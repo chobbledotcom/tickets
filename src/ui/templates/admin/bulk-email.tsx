@@ -29,9 +29,8 @@ import type { AdminSession } from "#types";
 /** Deep link to the Email Notifications form on the advanced settings page. */
 const EMAIL_SETTINGS_LINK = "/admin/settings-advanced#settings-email";
 
-/** Wrap a bulk-email page body in the standard scaffolding shared by the
- *  compose and preview pages: the prose heading, the body, then the guide
- *  footer link. */
+/** Wrap a bulk-email page body in the scaffolding shared by compose and
+ *  preview pages: prose heading, body, and guide footer link. */
 const bulkEmailPage = (
   session: AdminSession,
   title: string,
@@ -75,7 +74,7 @@ export type BulkEmailComposeState = {
   control: ComposeControl;
   /** Heading + intro for this kind of target (spec-driven). */
   copy: ComposeCopy;
-  /** Human label for a fixed target (listing name / attendee address); unused
+  /** Human label for a fixed target (listing name / attendee address). Unused
    * for the audience selector. */
   targetLabel: string;
   /** Whether the target is a single person (tunes the page's wording). */
@@ -95,10 +94,10 @@ export type BulkEmailComposeState = {
 };
 
 /**
- * The recipient control at the top of the compose form, rendered from the
- * target's spec-declared {@link ComposeControl}: a `select` chooser (you can
- * change the value) or a `fixed` target (hidden inputs + a label). The template
- * never branches on the target's kind, so a new kind needs no change here.
+ * The recipient control at the top of the compose form, rendered from
+ * {@link ComposeControl}. Renders a `select` chooser or a `fixed` target
+ * (hidden inputs and a label). The template never branches on the target's
+ * kind, so a new kind needs no change here.
  */
 const TargetField = ({
   state,
@@ -139,7 +138,7 @@ const TargetField = ({
 
 /**
  * Bulk email compose page. The Preview button always works (so the mailto
- * fallback is reachable); provider sending is gated later, on the preview page.
+ * fallback is reachable). Provider sending is gated later, on the preview page.
  */
 export const bulkEmailComposePage = (
   session: AdminSession,
@@ -308,7 +307,7 @@ export type BulkEmailPreviewState = {
   sendableEmails: string[];
   canBulkSend: boolean;
   disabledReason: string;
-  /** Provider display name, e.g. "Resend" (only when canBulkSend). */
+  /** Provider display name, for example "Resend" (only when canBulkSend). */
   providerLabel: string;
   mailtoLink: string;
   /** One-line contact-frequency insight for the recipients ("" to omit). */
@@ -322,9 +321,9 @@ const TypeExplainer = ({ marketing }: { marketing: boolean }): JSX.Element =>
     : rawParagraph("bulk_email.transactional_email_explainer");
 
 /**
- * Bulk email preview page — renders the message and reiterates the facts, with
- * the final Send button (disabled without a bulk-capable provider) and an
- * always-present BCC mailto fallback.
+ * Bulk email preview page. Renders the message and facts, a Send button
+ * (disabled without a bulk-capable provider), and an always-present BCC mailto
+ * fallback.
  */
 export const bulkEmailPreviewPage = (
   session: AdminSession,

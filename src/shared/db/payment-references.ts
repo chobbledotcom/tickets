@@ -41,13 +41,13 @@ export type RefundPaymentReferenceOwner = {
 
 type RefundPaymentReferenceFacts = {
   /** The rows carrying this charge that a refund run is still holding. A run
-   *  that finished its money but lost the write that lets go leaves its hold
-   *  behind, and nothing else in the system ever takes one off. */
+   *  that completed its refund but lost the release write leaves its hold.
+   *  Nothing else in the system removes a hold. */
   readonly heldRowSessionIds: readonly string[];
   /** The blind one-way index of this reference, carried from the read so no
    *  later step has to hash it again. */
   readonly index: string;
-  /** Blind identities that may be an older/newer spelling of this same
+  /** Blind identities that can be an older or newer spelling of this same
    *  provider charge. Known providers with the same raw id stay distinct. */
   readonly matchingIndexes: readonly string[];
   readonly refundState: RefundState;
@@ -78,7 +78,7 @@ export type RefundReferenceProblem = {
 }[RefundReferenceProblemKind];
 
 /** One attendee's complete refundable identities, or proof that old rows make
- * the set incomplete. No caller may receive the visible subset in the latter
+ * the set incomplete. No caller can receive the visible subset in the latter
  * case. */
 export type RefundPaymentReferenceSet =
   | {
@@ -111,9 +111,9 @@ const attendeeIdSet = (
   rows: readonly PaymentReferenceAttendeeRow[],
 ): Set<number> => new Set(rows.map((row) => Number(row.attendee_id)));
 
-/** One reference's refund status while it is being built up from rows: its
- *  blind index, whether the provider has refunded it, and the payment sessions
- *  seen so far. */
+/** One reference's refund status while building from rows. Tracks its blind
+ *  index, whether the provider refunded it, and the payment sessions seen so
+ *  far. */
 type ReferenceProgress = {
   heldRowSessionIds: string[];
   index: string;
@@ -322,16 +322,15 @@ export const getRefundPaymentReferencesForAttendee = async <
 /**
  * Whether a refund run is still holding any of these charges' rows.
  *
- * Its hold refuses the attendee's delete and their merge, and only another run
- * can take it off — so a held attendee is work outstanding even when every
- * penny is already back.
+ * Its hold blocks deleting or merging the attendee, and only another run can
+ * clear it. A held attendee is unfinished work even when all money is back.
  */
 export const underRefundClaim = (
   references: readonly RefundPaymentReference[],
 ): boolean =>
   references.some((reference) => reference.heldRowSessionIds.length > 0);
 
-/** Whether any of these charges may still be with the provider. */
+/** Whether any of these charges can still be with the provider. */
 export const stillWithTheProvider = (
   references: readonly RefundPaymentReference[],
 ): boolean => {

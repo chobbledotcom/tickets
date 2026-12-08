@@ -3,8 +3,8 @@
  * signed-by-us payment must be refunded.
  *
  * The durable provider-refund authority issues the money-back call. This module
- * turns its answer into a handled {@link PaymentFailureResult};
- * {@link PlaceholderRefund} names *why* a booking we kept had to be refunded,
+ * turns its answer into a handled {@link PaymentFailureResult}.
+ * {@link PlaceholderRefund} names *why* a kept booking needed a refund. It is
  * stamped PII-free into the ledger reversal and the attendee's system note.
  */
 
@@ -62,9 +62,9 @@ export type ReturnedRejectionReceipt = {
 };
 
 /** What became of a rejected session's charge. `settled` means nothing is left
- *  owing; `refunded` means money actually moved. They are kept apart because
- *  "nothing to refund" and "refunded" must never read alike in a log or on a
- *  page — one leaves the buyer out of pocket, the other does not. */
+ *  owing. `refunded` means money actually moved. Keep them apart so "nothing to
+ *  refund" and "refunded" never read alike. One leaves the buyer out of pocket,
+ *  and the other does not. */
 export type RejectionOutcome = {
   settled: boolean;
   refunded: boolean;
@@ -95,7 +95,7 @@ export const ownedRejection =
   };
 
 /**
- * Refund a paid charge the provider boundary could not read, when its
+ * Refund a paid charge the provider boundary did not read, when its
  * reference is usable. A blank-reference rejection names no charge to refund.
  */
 export const refundRejectedCharge: RejectionHandler = (rejection) => {
@@ -108,7 +108,7 @@ export const refundRejectedCharge: RejectionHandler = (rejection) => {
 const refundOwnedCharge = ownedRejection(
   async (rejection: MalformedRejection) => {
     // The verified proof establishes ownership, but the refund amount comes from a
-    // fresh provider read: malformed charges may have captured a different sum.
+    // fresh provider read. Malformed charges can capture a different sum.
     const result = await requestProviderRefund({
       callbackSessionId: rejection.sessionId,
       evidence: { kind: "read_provider" },
@@ -250,10 +250,9 @@ const refundAndLog = async (
 };
 
 /**
- * Refund the session and return a handled-failure PaymentResult. The single
- * refund-and-fail shape shared by post-payment failures (validation, price
- * mismatch, balance mismatch) so the refundAndLog + 409/410 result block isn't
- * re-spelled at each site.
+ * Refund the session and return a handled-failure PaymentResult. Post-payment
+ * failures (validation, price mismatch, balance mismatch) share this helper so
+ * each site avoids repeating the refundAndLog and status block.
  */
 export const refundAndFail = async (
   session: ValidatedPaymentSession,
@@ -273,12 +272,11 @@ export const refundAndFail = async (
 };
 
 /**
- * Handle listing validation failure: skip refund for unknown listings (404)
- * since the webhook may be intended for a different instance sharing the same
- * payment provider account. For known-listing failures (inactive, closed),
- * refund so the customer gets their money back.
- * Subscription failures defer their refund to the stored-placeholder path,
- * which must keep the plan and stop future charges first.
+ * Handle listing validation failure. Skip refund for unknown listings (404),
+ * since another instance sharing the same payment account can own the webhook.
+ * For known-listing failures (inactive, closed), refund so the customer gets
+ * their money back. Subscription failures defer their refund to the
+ * stored-placeholder path, which must keep the plan and stop future charges first.
  */
 export const validationFailure = (
   session: ValidatedPaymentSession,
@@ -310,7 +308,7 @@ const priceMismatchRefund = (
 ): Promise<PaymentResult> =>
   refundAndFail(session, PRICE_CHANGED_MESSAGE, listingId, 409, detail);
 
-/** The internal log line for a charge that didn't match our signed total. */
+/** The internal log line for a charge that did not match our signed total. */
 /* jscpd:ignore-start -- one-line log message template coincidence */
 const chargedVsSigned = (
   session: ValidatedPaymentSession,
@@ -343,9 +341,9 @@ export const chargeMismatchSpec = (
 ): PlaceholderRefund =>
   placeholderRefund("charge_mismatch")(chargedVsSigned(session, agreed));
 
-/** A signed booking whose listing was deleted between checkout and payment:
- *  nothing left to honour, but we keep a quantity-0 ghost so the customer (and
- *  their refund) is never lost. */
+/** A signed booking whose listing was deleted between checkout and payment.
+ *  Nothing is left to honour, but we keep a quantity-0 ghost so the customer
+ *  and their refund are never lost. */
 export const deletedListingSpec = (
   session: ValidatedPaymentSession,
 ): PlaceholderRefund =>

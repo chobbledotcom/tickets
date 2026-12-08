@@ -12,7 +12,7 @@
 
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 
-/** A node as a link — or plain text when its target isn't reachable by the
+/** A node as a link — or plain text when its target is not reachable by the
  * viewer (never render a dead or forbidden link). */
 export const NodeLink = ({ node }: { node: NavNode }): JSX.Element =>
   node.live ? (
@@ -24,7 +24,7 @@ export const NodeLink = ({ node }: { node: NavNode }): JSX.Element =>
   );
 
 /** Flat `<li>` list of nodes. `nested` supplies a node's extra children (the
- * desktop level nesting beneath the active node); omit it for a plain list. */
+ * desktop level nesting beneath the active node). Omit it for a plain list. */
 export const nodeLis = (
   nodes: readonly NavNode[],
   nested: (node: NavNode) => JSX.Element | null = () => null,
@@ -36,10 +36,9 @@ export const nodeLis = (
     </li>
   ));
 
-/** Desktop: the submenu levels nested recursively — level `depth` renders
- * beneath the active node of the level above (the next step on the active
- * chain), indenting one step per level. The model never carries an empty
- * level, so every rendered `<ul>` has children. */
+/** Desktop: submenu levels nested recursively. Level `depth` renders beneath
+ * the active node of the level above, indenting one step per level. The model
+ * never carries an empty level, so every rendered `<ul>` has children. */
 const DesktopLevels = ({
   levels,
   depth,
@@ -75,8 +74,8 @@ const mobileNavBar = navBar("mobile");
 const desktopNavShell = navBar("desktop");
 
 /** Render one whole leveled navigation. `rootLis` builds the top-level row for
- * each viewport; its `nested` argument is the desktop nesting to hang beneath
- * the active root (always null on mobile), so callers that splice fixed links
+ * each viewport. Its `nested` argument supplies the desktop nesting beneath
+ * the active root (always null on mobile). Callers that splice fixed links
  * around their nodes stay in control of the row. `id` is the admin nav's
  * `#main-nav` marker — the stylesheet reads it as "this is an admin page", so
  * the public nav must not pass one. The desktop sidebar and the mobile bars

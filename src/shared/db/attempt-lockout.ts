@@ -1,9 +1,9 @@
 /**
  * Shared pieces of the per-IP attempt tables (`login_attempts`,
- * `token_attempts`). Both key their rows by a hashed IP and lock the IP out
- * until a timestamp, so the lockout check (with expired-row cleanup), the
- * atomic attempt recorder, and the row clear live here once; each table keeps
- * its own counting rules inside its own single-statement upsert.
+ * `token_attempts`). Both key rows by a hashed IP and lock the IP out until a
+ * timestamp. The lockout check, expired-row cleanup, atomic attempt recorder,
+ * and row clear live here once. Each table keeps its own counting rules inside
+ * its own single-statement upsert.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -22,7 +22,7 @@ type AttemptTable = "login_attempts" | "token_attempts";
  * The statement must count the attempt AND
  * decide the lockout inside the database (`INSERT … ON CONFLICT … RETURNING
  * locked_until`). Two attempts arriving at once can then never lose a count
- * the way a read-then-write sequence could. The recorder returns true when
+ * the way a read-then-write sequence can. The recorder returns true when
  * the IP is now locked out. */
 export const makeAttemptRecorder =
   <T>(
@@ -33,7 +33,7 @@ export const makeAttemptRecorder =
       .lockedUntil !== null;
 
 /** Whether the IP's row in an attempts table holds an active lockout. Reads
- * only the lockout column; a missing row (no attempts yet) reads as not
+ * only the lockout column. A missing row (no attempts yet) reads as not
  * limited, and an expired lockout is cleaned up on the way. */
 export const isIpLockedOut = async (
   table: AttemptTable,
@@ -55,7 +55,7 @@ export const clearAttemptsFor =
   };
 
 /** Whether a stored lockout is still active. No lockout (or no row) reads as
- * not limited; an expired lockout deletes the row so the next attempt starts
+ * not limited. An expired lockout deletes the row so the next attempt starts
  * fresh. */
 export const lockoutActive = async (
   table: AttemptTable,

@@ -48,9 +48,8 @@ const SumupWebhookBodySchema = v.object({
 
 /** Build the provider-agnostic event from the two fields SumUp posts, or
  *  nothing when the body is not one of its callbacks. A callback naming
- *  neither field is still read: resolveWebhookSession refuses a blank id
- *  before it looks anything up, so that absence is carried through rather
- *  than guessed at. */
+ *  neither field still parses. Calling `resolveWebhookSession` refuses a blank
+ *  id before lookup, so absence passes through instead of being guessed. */
 const sumupWebhookEvent = (body: unknown): WebhookEvent | null => {
   // valibot reads a list as an object carrying none of the fields, and a
   // SumUp callback is never a list.
@@ -95,9 +94,9 @@ export const sumupPaymentProvider: PaymentProvider = {
     );
     if (submission.kind === "not_sent") return submission;
 
-    // The immediate answer never outranks fresh money evidence: a rejected
-    // request can race a refund made in the dashboard, while a successful or
-    // uncertain call carries no conclusive refund facts of its own.
+    // The immediate answer never outranks fresh money evidence. A rejected
+    // request can race a dashboard refund, and a successful or uncertain call
+    // carries no conclusive refund facts of its own.
     const freshRead = await sumupPaymentProvider.readCharge(
       request.paymentReference,
     );
@@ -127,8 +126,8 @@ export const sumupPaymentProvider: PaymentProvider = {
     if (!sealed?.sumupId) return null;
     const read = await sumupApi.readCheckoutById(sealed.sumupId);
     // SumUp being unreachable is temporary: throwing keeps the browser's
-    // answer honest — a "not found" page for a passing outage would read as
-    // a missing payment.
+    // answer honest. A "not found" page for a passing outage reads as a
+    // missing payment.
     if (read.status === "unavailable") {
       throw new Error(
         `SumUp could not answer for a staged checkout (${read.reason})`,
@@ -141,7 +140,7 @@ export const sumupPaymentProvider: PaymentProvider = {
   type: "sumup",
 
   verifyWebhookSignature(payload: string): Promise<WebhookVerifyResult> {
-    // SumUp does not sign webhooks; authenticity is established in
+    // SumUp does not sign webhooks. Authenticity is established in
     // resolveWebhookSession. This door only reads the tiny payload.
     return Promise.resolve(
       parseWebhookPayload(payload, ErrorCode.SUMUP_WEBHOOK, sumupWebhookEvent),

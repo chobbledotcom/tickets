@@ -1,11 +1,10 @@
 /**
  * One capacity reading that answers every span on a page.
  *
- * A shorter stay's days are the first days of a longer one's, so a reading that
- * covers the widest span in play answers every narrower span too — in memory,
- * with no further reads. A page offering nine booking lengths therefore costs
- * what one length costs, which is what keeps it inside the edge request's
- * subrequest budget.
+ * A shorter stay's days are the prefix of a longer stay. One reading for the
+ * widest span answers every narrower span in memory with no extra reads. A
+ * page with nine booking lengths costs the same as one length and stays inside
+ * the edge subrequest budget.
  */
 
 import { queryAll } from "#db/client.ts";
@@ -47,9 +46,8 @@ const loadsByListing = async (
 
 /**
  * Everything a span calculation reads, loaded once for the widest span in play.
- * `days` is empty when no date is chosen, which is what makes a reading
- * date-less: the day-by-day figures are then unused and the running totals
- * answer instead.
+ * `days` is empty when no date is chosen. In that date-less reading,
+ * day-by-day figures are unused and running totals answer instead.
  */
 export type CapacitySnapshot = {
   days: string[];
@@ -95,8 +93,8 @@ export const loadCapacitySnapshot = async (
       byDay.map((listing) => listing.id),
       days,
     ),
-    // Every group, not just the day-judged listings' groups: a caller asking
-    // what a whole group has left needs its day-by-day figures too.
+    // Every group, not just day-judged listings' groups: a caller checking
+    // remaining capacity for a whole group needs its day-by-day figures too.
     days.length === 0
       ? Promise.resolve(new Map<number, Map<string, number>>())
       : getGroupPerDayRemaining(listings.flatMap(groupsOf), days),
@@ -104,9 +102,8 @@ export const loadCapacitySnapshot = async (
   return { bookedByDay, datelessGroupRemaining, days, groupByDay, membership };
 };
 
-/** The snapshot's first `span` days. The span is clamped the same way a stored
- * booking's is, so a caller asking for no days at all still reads one — the day
- * the booking starts. */
+/** The snapshot's first `span` days. Clamping matches stored bookings, so a
+ * zero-day request still reads the start day. */
 const daysOfSpan = (
   snapshot: Pick<CapacitySnapshot, "days">,
   span: number,
@@ -153,9 +150,9 @@ const datelessRemainingOf = (
   return Math.min(listing.maxAttendees - listing.attendeeCount, ...groupCaps);
 };
 
-/** How many units each listing has left, each judged over its own booking
- * span. `spanOf` says how many days that listing occupies. A listing not
- * judged day by day reads its running total instead.
+/** Remaining units for each listing, each judged over its own booking span.
+ * `spanOf` returns how many days that listing occupies. A listing not judged
+ * day by day reads its running total instead.
  */
 export const remainingFromSnapshot = <Listing extends ListingCapacityRow>(
   snapshot: CapacitySnapshot,
@@ -208,7 +205,7 @@ export const datelessRemainingFromSnapshot = (
 
 /** Each day-judged listing's remaining on every day of the snapshot's span:
  * the pool figures a dated caller judges demand over. Listings judged
- * datelessly are absent; their running totals answer instead. */
+ * datelessly are absent. Their running totals answer instead. */
 export const perDayRemainingFromSnapshot = (
   snapshot: CapacitySnapshot,
   listings: readonly ListingCapacityRow[],

@@ -23,7 +23,7 @@ const deferredErrorReports = createScope<ErrorContext[]>();
 /**
  * Module-level override for request log suppression.
  * Bypasses Deno.env to avoid races between parallel test workers.
- * When true/false, uses override; when null, reads from env.
+ * When true or false, uses override. When null, reads from env.
  */
 const requestLogFlag = makeSuppressibleLogFlag("TEST_SUPPRESS_REQUEST_LOGS");
 
@@ -32,7 +32,7 @@ export const setSuppressRequestLogs = (value: boolean | null): void => {
   requestLogFlag.setOverride(value);
 };
 
-/** Check if request logs should be suppressed */
+/** Check whether request logs are suppressed. */
 const shouldSuppressRequestLogs = (): boolean => requestLogFlag.isSuppressed();
 
 /** The log-line prefix carrying the current request's correlation id. */
@@ -223,8 +223,8 @@ export type ErrorContext = {
   /**
    * Optional original thrown error. Forwarded to Sentry (never to the console
    * line, ntfy, or the activity log) so server-side reports carry a real stack
-   * trace. Attach it wherever a `catch` would otherwise stringify the error
-   * into `detail`.
+   * trace. Attach it wherever a `catch` otherwise stringifies the error into
+   * `detail`.
    */
   error?: unknown;
   /**
@@ -271,10 +271,9 @@ const persistErrorToActivityLog = async (
   if (errorPersistence.current() !== undefined) return;
   await errorPersistence.run({}, async () => {
     try {
-      // Imported on first error rather than at module load: the logger sits in
-      // every module's import graph (via env.ts), and a static import here would
-      // drag the activity-log table — and the listing helpers it queries with —
-      // into every page's graph.
+      // Imported on first error rather than at module load. The logger sits in
+      // every module's import graph via env.ts. A static import pulls the
+      // activity-log table and its listing helpers into every page's graph.
       const { logActivity } = await import("#db/activity-log.ts");
       await logActivity(
         formatOperatorMessage(context),
@@ -305,16 +304,15 @@ const writeConsoleError = (
 
 /**
  * Log a classified error to console.error only (no ntfy, no activity log).
- * Use this where calling logError would cause infinite recursion (e.g. ntfy.ts).
+ * Use this where calling logError causes infinite recursion (for example ntfy.ts).
  */
 export const logErrorLocal = (context: ErrorContext): void =>
   writeConsoleError(context, false);
 
-/** Deliver a reporter's copy of an error. The reporter modules are imported
- * on first error, not at module load: each reporter reports its own delivery
- * failure through `logErrorLocal`, so a static import here would close a
- * cycle (logger → reporter → logger) with no sound cut point — the same
- * reason the activity-log persistence defers its import below. */
+/** Deliver a reporter's copy of an error. Reporter modules import on first
+ * error rather than at module load. Each reporter logs delivery failures
+ * through `logErrorLocal`, so a static import creates a cycle. Activity-log
+ * persistence defers its import below for the same reason. */
 const fanOutError = (context: ErrorContext): void => {
   if (!hasPendingWorkScope()) return;
   addPendingWork(sendNtfyCopy(context));
@@ -365,11 +363,10 @@ export const withDeferredErrorReports: ScopeRunner = (fn) => {
 
 /**
  * Run a non-critical follow-up write, logging any failure (under DB_QUERY) but
- * never throwing. Use it to isolate a bookkeeping/stats write from a critical
- * operation that has already succeeded — a sent text, or a charged order being
- * refunded — so a stats failure can neither report that success as a failure
- * nor block the refund. The failure is still surfaced to the error log so the
- * underlying data can be repaired.
+ * never throwing. Use it to isolate bookkeeping writes from a completed
+ * critical operation, such as a sent text or a refund. A stats failure cannot
+ * hide that success or block the refund. The failure still reaches the error
+ * log so the data can be repaired.
  */
 /** Log a failed database operation under the standard DB_QUERY code. */
 export const logDbError = (detail: string, error: unknown): void => {

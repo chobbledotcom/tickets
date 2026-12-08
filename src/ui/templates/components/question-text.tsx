@@ -1,8 +1,8 @@
 // effects: pure
 /**
- * Shared question-text rendering: decides whether a question's text is simple
- * enough to sit inside a `<label>` (clickable, focuses the control) or complex
- * enough to need a `<div class="prose">` block above the control.
+ * Shared question-text rendering. Simple text sits inside a `<label>` so
+ * clicking focuses the control. Complex text renders in a `<div class="prose">`
+ * block above the control.
  */
 
 import type { QuestionWithAnswers } from "#db/question-types.ts";
@@ -46,14 +46,11 @@ type QuestionWrapArgs = {
 
 /**
  * Wrap a single-control question (free-text input or select). The control is a
- * factory so the wrapper can name it correctly in both layouts: when the text
- * is simple markdown the control sits inside a `<label>` (clicking it focuses
- * the control, and the label names it implicitly, so no extra prop is passed);
- * when complex the prose sits in a `<div class="prose">` above the control
- * inside a plain `<div>` wrapper, and the control receives the prose's id as
- * `aria-labelledby` so it stays named for assistive tech. Both carry
- * .custom-question (plus any data-listing-ids) so the visibility script can
- * show/hide them.
+ * factory so the wrapper names it correctly in both layouts. Simple markdown
+ * sits inside a `<label>`, which focuses and names the control implicitly.
+ * Complex prose renders in a `<div class="prose">` above the control inside a
+ * `<div>`, and passes its id as `aria-labelledby`. Both carry `.custom-question`
+ * (plus any `data-listing-ids`) for the visibility script.
  */
 export const questionWrapper = (
   { listingIds, q }: QuestionWrapArgs,
@@ -73,9 +70,8 @@ export const questionWrapper = (
 
 /**
  * Wrap a multi-control question (radio answers) in a fieldset. Simple question
- * text becomes a `<legend>`; complex markdown is rendered as prose before the
- * answer controls and the fieldset is named by it via `aria-labelledby`, so the
- * radio group stays labelled even without a `<legend>`.
+ * text becomes a `<legend>`. Complex markdown renders as prose before the
+ * controls and names the fieldset via `aria-labelledby`.
  */
 export const questionFieldset = (
   { listingIds, q }: QuestionWrapArgs,

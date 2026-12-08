@@ -9,10 +9,10 @@ import {
 import { type DayPricedListing, dayPriceFor } from "#types";
 
 /** The discriminant of {@link PriceRule} — the set of price tiers. Their
- * precedence is NOT this type's business (a union has no order); it lives in
- * {@link PRICE_RULE_PRECEDENCE}. Deriving it from the union keeps the tier list
- * in one place: a new tier on {@link PriceRule} is instantly a compile error in
- * every table below keyed by this type. */
+ * precedence is NOT this type's business (a union has no order). Precedence
+ * lives in {@link PRICE_RULE_PRECEDENCE}. Deriving the type from the union
+ * keeps the tier list in one place. A new tier on {@link PriceRule} causes a
+ * compile error in every keyed table below. */
 export type PriceRuleKind = PriceRule["kind"];
 
 /**
@@ -34,9 +34,9 @@ export type PriceRuleKind = PriceRule["kind"];
  * a signed QR-token override for a fixed-price `BASE` listing. A listing is
  * never both `customisable_days` and `can_pay_more`, which `listings-actions.ts`
  * enforces at save. */
-/** The listing facts {@link effectivePrice} prices from — a structural subset of
- * `ListingWithCount`, so the webhook/email pipeline's narrower listing rows can
- * be priced by the same evaluation the checkout uses. */
+/** The listing facts {@link effectivePrice} prices from. This structural
+ * subset of `ListingWithCount` lets narrow webhook and email listing rows use
+ * the same checkout evaluation. */
 export type PricedListing = DayPricedListing & {
   id: number;
   unitPrice: number;
@@ -52,12 +52,12 @@ export const NO_CUSTOM_PRICES: ReadonlyMap<number, number> = new Map();
 // ---------------------------------------------------------------------------
 
 /** The listing facts that decide WHICH price rule a listing gets, checked in
- * precedence order. `payMore` is present only for a pay-what-you-want listing;
- * the surfaces that price members outside the tree builder (webhook payloads,
- * payment revalidation) hold a narrower listing shape with no pay-more fields,
- * so they omit it and their lines never select `PAY_MORE`. */
+ * precedence order. `payMore` is present only for pay-what-you-want listings.
+ * Surfaces outside the tree builder (webhook payloads, payment revalidation)
+ * use a narrower listing shape with no pay-more fields. They omit `payMore`
+ * and never select `PAY_MORE`. */
 export type PriceRuleInputs = {
-  /** A flat package override (incl. an explicit free `0`); absent for a
+  /** A flat package override (incl. an explicit free `0`). Absent for a
    * non-member line. */
   readonly overrideMinor: number | undefined;
   /** A customisable member's per-day overrides (day count → per-unit minor). */
@@ -81,10 +81,10 @@ type PriceEvalContext = {
 const submittedOrUnitPrice = (ctx: PriceEvalContext): number =>
   ctx.customPrices.get(ctx.listing.id) ?? ctx.listing.unitPrice;
 
-/** Everything one price tier knows about itself: whether it wins for a listing
- * (`appliesTo`), how to build its concrete rule from the inputs (`build`), and
- * how to price that rule at checkout (`evaluate`). Each is generic in its own
- * `kind`, so `build`/`evaluate` see the narrowed {@link PriceRule} variant. */
+/** Everything one price tier knows about itself: when it wins (`appliesTo`),
+ * how to build its rule (`build`), and how to price it (`evaluate`). Each
+ * method is generic in `kind`, so `build` and `evaluate` see the narrowed
+ * {@link PriceRule} variant. */
 type PriceRuleSpec<K extends PriceRuleKind> = {
   readonly appliesTo: (inputs: PriceRuleInputs) => boolean;
   readonly build: (inputs: PriceRuleInputs) => Extract<PriceRule, { kind: K }>;
@@ -94,12 +94,11 @@ type PriceRuleSpec<K extends PriceRuleKind> = {
   ) => number;
 };
 
-/** Every price tier as data, keyed by {@link PriceRuleKind}. Because it is an
- * exhaustive map over the union's discriminant, adding a tier to
- * {@link PriceRule} is a compile error here until it is defined — no silent
- * fall-through in either the selector or the evaluator. Adding a tier (say an
- * "early bird") is one new entry here plus one entry in
- * {@link PRICE_RULE_PRECEDENCE}; nothing else to hand-edit. */
+/** Every price tier as data, keyed by {@link PriceRuleKind}. Because this
+ * map is exhaustive, a new {@link PriceRule} tier causes a compile error
+ * until defined. Neither the selector nor the evaluator can silently fall
+ * through. Adding a tier (such as "early bird") takes one entry here and one
+ * in {@link PRICE_RULE_PRECEDENCE}, with nothing else to edit. */
 const PRICE_RULES: { [K in PriceRuleKind]: PriceRuleSpec<K> } = {
   BASE: {
     // The terminal fallback: always applies, so selection is total.
@@ -112,7 +111,7 @@ const PRICE_RULES: { [K in PriceRuleKind]: PriceRuleSpec<K> } = {
     appliesTo: (inputs) => inputs.customisableDays,
     build: (inputs) => ({ kind: "DAY_PRICE", overrides: inputs.dayOverrides }),
     // A customisable member's per-day override for the chosen count, else the
-    // listing's own entered day price — NEVER base × days; 0 for an unoffered count.
+    // listing's own entered day price — NEVER base × days. Uses 0 for an unoffered count.
     evaluate: (rule, ctx) =>
       rule.overrides?.get(ctx.dayCount) ??
       dayPriceFor(ctx.listing, ctx.dayCount) ??
@@ -136,22 +135,21 @@ const PRICE_RULES: { [K in PriceRuleKind]: PriceRuleSpec<K> } = {
   },
 };
 
-/** Compile-time assertion that `order` names EVERY {@link PriceRuleKind} — a new
- * tier added to {@link PriceRule} becomes a type error here until it is given a
- * place in the precedence, so it can never be silently skipped straight to
- * `BASE`. `T` is inferred as the literal tuple (the `const` type parameter), and
- * the conditional collapses the parameter to `never` when a kind is missing. */
+/** Compile-time assertion that `order` names EVERY {@link PriceRuleKind}. A
+ * new {@link PriceRule} tier causes a type error here until it gets a place
+ * in precedence, so it can never fall through to `BASE`. `T` is inferred as a
+ * literal tuple (`const`), and the conditional collapses to `never` when a
+ * kind is missing. */
 const orderedKinds = <const T extends readonly PriceRuleKind[]>(
   order: [PriceRuleKind] extends [T[number]] ? T : never,
 ): T => order;
 
 /** The price-rule precedence as data, highest first: the FIRST kind whose
  * {@link PriceRuleSpec.appliesTo} accepts the listing wins — `OVERRIDE >
- * PAY_MORE > DAY_PRICE > BASE`. This is the single source of truth for the
- * precedence the app once repeated as a comment, an if-chain, and a switch;
- * `BASE` always applies and sits last, so a match is always found. The list is
- * exhaustive by construction ({@link orderedKinds}), so it can never fall out of
- * step with the {@link PRICE_RULES} table. */
+ * PAY_MORE > DAY_PRICE > BASE`. This is the single source of truth for rule
+ * precedence. `BASE` always applies and sits last, so a match is always
+ * found. The list is exhaustive ({@link orderedKinds}), so it stays in step
+ * with {@link PRICE_RULES}. */
 const PRICE_RULE_PRECEDENCE = orderedKinds([
   "OVERRIDE",
   "PAY_MORE",
@@ -170,15 +168,13 @@ export const selectPriceRule = (inputs: PriceRuleInputs): PriceRule => {
   return PRICE_RULES[kind].build(inputs);
 };
 
-/** A package member's {@link PriceRule} from its configured package pricing:
- * flat override (including an explicit free `0`) > per-day overrides for a
- * customisable member > the listing's own day/base price. The narrower entry
- * for the surfaces that price a member outside the tree builder (webhook
- * payloads, payment revalidation): it shares {@link selectPriceRule} with the
- * tree but omits `payMore` — a package member is never pay-what-you-want
- * (invariant at save) and these surfaces carry no pay-more fields — so it only
- * ever yields `OVERRIDE > DAY_PRICE > BASE`. Pass `flatOverrideMinor` undefined
- * for a non-member line: it falls through to the listing's own pricing. */
+/** Build a package member's {@link PriceRule} from its package pricing.
+ * Precedence is flat override (including free `0`) > per-day overrides >
+ * listing day or base price. Webhook and revalidation surfaces call this
+ * entry over {@link selectPriceRule} without `payMore`. A package member is
+ * never pay-what-you-want, so it only yields `OVERRIDE > DAY_PRICE > BASE`.
+ * Pass `flatOverrideMinor` undefined for a non-member line to use listing
+ * pricing. */
 export const packageMemberPriceRule = (
   flatOverrideMinor: number | undefined,
   dayOverrides: ReadonlyMap<number, number> | undefined,
@@ -197,23 +193,22 @@ export const effectivePrice = (
   dayCount: number,
 ): number => {
   // Dispatch to this rule's evaluator. The cast bridges TS's inability to
-  // correlate `priceRule.kind` with its matching narrowed spec; the map is
-  // exhaustive, so every kind has one.
+  // correlate `priceRule.kind` with its narrowed spec. The map is exhaustive,
+  // so every kind has one.
   const { evaluate } = PRICE_RULES[
     priceRule.kind
   ] as PriceRuleSpec<PriceRuleKind>;
   return evaluate(priceRule, { customPrices, dayCount, listing });
 };
 
-/** The minimum unavoidable child charge for ONE unit of a parent member: the
- * fold requires chosen children to total exactly the parent quantity (a sole
- * bookable child is auto-selected), so every booked parent unit carries at
- * least its cheapest bookable child's price. `bookableChildIds` scopes the
- * minimum to children a buyer can actually choose (a render fact the tree
- * doesn't carry), and `childSupportsDays` drops children that cannot serve
- * this span — an unoffered day count must not price as free. 0 for a childless
- * member — and for a parent with NO bookable child, which the bookable gate
- * rejects before any price is advertised. */
+/** The minimum unavoidable child charge for ONE unit of a parent member. The
+ * fold requires chosen children to total the parent quantity (a sole bookable
+ * child is auto-selected). Each booked parent unit therefore carries at least
+ * its cheapest bookable child's price. `bookableChildIds` limits the minimum
+ * to children a buyer can choose, a render fact absent from the tree.
+ * `childSupportsDays` drops children that cannot serve this span, so an
+ * unoffered day count never prices as free. Returns 0 for childless members
+ * or parents with no bookable child, which the bookable gate rejects earlier. */
 const minBookableChildPrice = (
   node: BookingNode,
   days: number,

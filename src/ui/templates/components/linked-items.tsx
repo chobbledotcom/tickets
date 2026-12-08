@@ -73,8 +73,8 @@ const matchingFirst =
 /** Deactivated options sort to the end of their row (rendered muted). */
 const activeFirst = matchingFirst((option) => option.active);
 
-/** The already-linked (checked) options lead, keeping every option's relative
- * order otherwise. Applied over {@link activeFirst}, so the displayed order is:
+/** The already-linked (checked) options lead, and every other option keeps its
+ * relative order. Applied over {@link activeFirst}, so the displayed order is:
  * linked first, then within each half active-before-muted. */
 const selectedFirst = matchingFirst((option) => option.checked);
 
@@ -183,7 +183,7 @@ export const LinkedItemsCheckboxes = ({
   name: string;
   /** Override the default "Linked …" heading wording. */
   heading?: LinkedItemsHeading | undefined;
-  /** Rendered inside a single-type list, before its checkboxes (e.g. a
+  /** Rendered inside a single-type list, before its checkboxes (for example a
    * "select all" toggle). */
   leading?: Child | undefined;
 }): JSX.Element => {

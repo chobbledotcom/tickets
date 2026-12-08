@@ -12,16 +12,15 @@ import { questionControl } from "#templates/components/question-controls.tsx";
 import { type PageLine, renderLineQuestion } from "./line-questions.tsx";
 
 /** Render one question control. `required` is the HTML constraint: page listings
- * emit required controls; folded child questions render non-required (the server
- * enforces requiredness only for the selected child). `listingIds`
- * (when present) lets the visibility script show/hide.
+ * emit required controls. Folded child questions render non-required because
+ * the server enforces requiredness only for the selected child. `listingIds`
+ * (when present) lets the visibility script show or hide controls.
  *
- * Question text may contain markdown. When the markdown is simple (plain text in
- * a single paragraph) it is embedded directly inside the `<label>`/`<legend>` so
- * the label-click-focuses-control feature works. When complex it is rendered as
- * a `<div class="prose">` before the control, and the wrapping element becomes a
- * `<div>` (or the legend is dropped) so the long prose isn't trapped inside a
- * label. */
+ * Question text can contain markdown. Simple single-paragraph text embeds
+ * inside `<label>` or `<legend>` so clicking focuses the control. Complex
+ * markdown renders in `<div class="prose">` before the control. The wrapper
+ * becomes a `<div>` (or drops the legend) so long prose is not trapped inside
+ * a label. */
 export const renderQuestion = (
   q: QuestionWithAnswers,
   required: boolean,
@@ -38,9 +37,9 @@ export const renderQuestion = (
   });
 };
 
-/** A choice question whose answers are all deactivated has nothing selectable, so
- * drop it rather than render a required control a buyer can't satisfy (the parser
- * likewise treats it as not applicable). */
+/** A choice question with all answers deactivated has nothing selectable.
+ * Drop it instead of rendering a required control a buyer cannot satisfy. The
+ * parser also treats it as not applicable. */
 export const answerableQuestion = (q: QuestionWithAnswers): boolean =>
   q.displayType === "free_text" || q.answers.some((a) => a.active);
 

@@ -33,9 +33,9 @@ const handleReservedGet = async (request: Request): Promise<Response> => {
   const tokensParam = url.searchParams.get("tokens");
   const normalizedTokens = tokensParam?.replaceAll(" ", "+") ?? "";
   const tokens = splitParts("+")(normalizedTokens);
-  // Resolve and filter the tokens (like /payment/success): only show the
-  // "booking confirmed" CTA when a real (quantity > 0) line exists, so a
-  // stale/crafted no-quantity-only token doesn't link to a /t URL that 404s.
+  // Resolve and filter the tokens like /payment/success. Show the "booking
+  // confirmed" CTA only when a quantity > 0 line exists. That prevents a
+  // no-quantity token from linking to a 404.
   const { verifiedTokens } = await verifyTokensWithRealLine(tokens);
   const ticketUrl =
     verifiedTokens.length > 0 ? `/t/${verifiedTokens.join("+")}` : null;
@@ -45,12 +45,10 @@ const handleReservedGet = async (request: Request): Promise<Response> => {
 };
 
 /**
- * Build a `/ticket` (book) or `/calculate` (quote) slug handler. `mode` drives
- * the whole flow: it picks booking vs quote for the listings lookup, and — for
- * a single slug that 404s (no such listing) — carries through to the group
- * fallback, since the group booking form posts its group slug, not its member
- * slugs. A multi-slug URL naming at least one PACKAGE (the order cart's
- * "packages alongside listings" bookings) takes the cart path instead.
+ * Build a `/ticket` (book) or `/calculate` (quote) slug handler. `mode` picks
+ * booking or quote for the listing lookup. For a single missing slug, it
+ * carries through to the group fallback because group forms post the group
+ * slug. A multi-slug URL with a PACKAGE takes the cart path instead.
  */
 const slugHandler =
   (mode?: "calculate") =>
@@ -90,7 +88,7 @@ export const handleTicketQrGet = async (
 ): Promise<Response> => {
   const listing = await getListingWithCountBySlug(slug);
   // The standalone page's own gate: a child has no page, and an inactive
-  // listing's page is off, so either QR would encode a dead end.
+  // listing's page is off, so either QR encodes a dead end.
   if (listing) {
     return (await standalonePageServes(listing))
       ? qrResponse(slug)
@@ -99,12 +97,11 @@ export const handleTicketQrGet = async (
 
   const slugIndex = await hmacHash(slug);
   const group = await getGroupBySlugIndex(slugIndex);
-  // A group QR encodes `/ticket/<group>`, which renders no bookable quantity
-  // when the group has no standalone-bookable member — every member is a child
-  // (a booking can never start from a child) or a parent projected
-  // sold out (its required children all unavailable). For a PACKAGE the whole
-  // bundle must fit. Use the SAME gate as the `/listings` group CTA so the QR
-  // 404s exactly when the page it points at would offer nothing to book.
+  // A group QR encodes `/ticket/<group>`, which offers nothing to book when no
+  // member is standalone-bookable. That happens when every member is a child or
+  // a sold-out parent. For a PACKAGE the whole bundle must fit. Use the same
+  // gate as `/listings` so the QR 404s when the target page offers nothing to
+  // book.
   if (group) {
     return (await groupBookable(group, await getVisibleGroupMembers(group)))
       ? qrResponse(slug)

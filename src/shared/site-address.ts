@@ -50,7 +50,7 @@ export const visitSiteUrl = (siteUrl: string): string | undefined => {
   return renderedUrl(url);
 };
 
-/** The stable hostname for the same site as `hostname`; any hostname that
+/** The stable hostname for the same site as `hostname`. Any hostname that
  * matches no table row is returned unchanged. */
 export const toStableHostname = (hostname: string): string => {
   for (const [raw, stable] of STABLE_HOST_SUFFIXES) {
@@ -61,7 +61,7 @@ export const toStableHostname = (hostname: string): string => {
   return hostname;
 };
 
-/** The URL object for a saved site address. siteUrl may be stored as a bare
+/** The URL object for a saved site address. `siteUrl` can be stored as a bare
  * hostname, so a default scheme is added first. Scheme detection is
  * case-insensitive, so an `HTTPS://` URL is not mistaken for a hostname. */
 const siteUrlObject = (siteUrl: string): URL =>
@@ -83,10 +83,10 @@ export const siteFetchHosts = (siteUrl: string): readonly string[] => {
   ];
 };
 
-/** The stable absolute address of a built site — the scheme, host, and any
- * non-default port of the stored URL, with the host mapped to its stable
- * twin, so a caller can safely append a path. `new URL(...).origin` drops
- * anything past the host. */
+/** The stable absolute address of a built site: scheme, host, and any
+ * non-default port of the stored URL. Maps the host to its stable twin so a
+ * caller can safely append a path. `new URL(...).origin` drops anything past
+ * the host. */
 export const siteBaseUrl = (siteUrl: string): string => {
   const url = siteUrlObject(siteUrl);
   url.hostname = toStableHostname(url.hostname);

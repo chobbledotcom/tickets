@@ -2,11 +2,10 @@
  * Asking SumUp what became of one checkout we staged, and turning its answer
  * into a session the payment engine can settle.
  *
- * This lives beside the rest of the SumUp domain rather than inside the
- * provider adapter because two callers need it and only one of them is the
- * provider: the webhook arrives with the id its callback named, and the
- * recovery task arrives with the id off a staged row nothing has answered
- * for. They are the same question, so they run the same code.
+ * This lives beside the SumUp domain instead of inside the provider adapter
+ * because two callers need it. The webhook arrives with the callback's id,
+ * while the recovery task reads an unanswered staged row's id. They ask the
+ * same question, so they run the same code.
  */
 
 import {
@@ -43,10 +42,10 @@ export const toSumupPaymentStatus = (
 ): PaymentStatus =>
   status === "PAID" ? "paid" : status === "PENDING" ? "unpaid" : "failed";
 
-/** No real SumUp checkout id is blank or anywhere near this long, so an id
- * outside the bound is refused before it costs even a database lookup — and
- * on the same fixed path as every other refusal, so the payload is never
- * echoed into a log and a forger learns nothing from the answer's shape. */
+/** No real SumUp checkout id is blank or anywhere near this long. Ids outside
+ * this bound are refused before costing a database lookup. Using the same
+ * fixed refusal path keeps payloads out of logs and hides details from
+ * forgers. */
 const MAX_SUMUP_ID_BYTES = 255;
 
 const isUsableSumupId = (id: string): boolean =>
@@ -99,9 +98,9 @@ export const buildSumupSession = async (
 };
 
 /** What SumUp said about a checkout, and the session that came of it. The
- * webhook only wants the session; the recovery task needs SumUp's own word
- * too, because "we could not read it" and "it was never paid" move a staged
- * row to very different places. */
+ * webhook only wants the session. The recovery task needs SumUp's own word
+ * too, because "read failed" and "never paid" move a staged row to different
+ * places. */
 export type SumupCheckoutResolution = {
   readonly reading: SumupCheckoutReading;
   readonly resolved: WebhookSessionResult;
@@ -122,10 +121,9 @@ const unusable = (
  * debug log, so an operator can tell a webhook's refusal from a recovery
  * check's.
  *
- * The webhook reaches this with the id its callback named; the recovery task
- * reaches it with the id off a staged row that nothing has answered for. They
- * are the same question, so they run the same code — the recovery task is not
- * a second way of reading SumUp.
+ * The webhook reaches this with the id its callback named. The recovery task
+ * passes the id of an unanswered staged row. Both ask the same question and
+ * run the same code, so recovery is not a second way of reading SumUp.
  */
 export const resolveSumupCheckoutById = async (
   sumupId: string,
@@ -135,18 +133,17 @@ export const resolveSumupCheckoutById = async (
     return unusable("id is not one we could have staged", category);
   }
   // Unsigned webhooks: only fetch checkouts we created. Spam and other
-  // integrations' listings never cost an API call — one indexed read
-  // answers the pre-filter and carries the sealed row for later. They are
-  // refused retryably rather than acknowledged, because the same answer
-  // covers a real callback racing our own staging write, and one fixed
-  // refusal tells a forger nothing about whether an id exists.
+  // integrations' listings never cost an API call — one indexed read answers
+  // the pre-filter and carries the sealed row for later. Refusing retryably
+  // covers callbacks racing our staging write. One fixed refusal also tells a
+  // forger nothing about whether an id exists.
   const sealed = await getSealedSumupCheckout({ sumupId });
   if (sealed === null) {
     return unusable("checkout is not one we staged", category);
   }
   // The staged row already proved this checkout is ours, so anything but a
-  // clean read is refused retryably: acknowledging is terminal, and a paid
-  // checkout would be left with the money taken and no booking.
+  // clean read is refused retryably. Acknowledging is terminal. That leaves a
+  // paid checkout with money taken and no booking.
   const read = await sumupApi.readCheckoutById(sumupId);
   if (read.status !== "found") {
     return unusable(

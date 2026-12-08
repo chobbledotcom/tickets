@@ -22,9 +22,9 @@ import {
 import type { AdminSession } from "#types";
 
 /** Bind a site editor page to its title key, nav path, and a body built from
- *  the page's two stored values, giving back a `(session, a, b, error?, success?)
- *  => string` page. The site editors differ only in their title/path and
- *  how they render their values — never in this wrapper. */
+ *  its two stored values. Returns a `(session, a, b, error?, success?) =>
+ *  string` page. Site editors differ only in their title, path, and value
+ *  rendering — never in this wrapper. */
 const siteDataPage = <A, B>(
   titleKey: string,
   route: AdminDestinationId,
@@ -101,7 +101,7 @@ export const adminSiteHomePage = siteDataPage<string, string>(
 interface ContactFormState {
   /** Whether Botpoison spam protection is configured (env keys set) */
   botpoisonEnabled: boolean;
-  /** Whether the owner has enabled the form */
+  /** Whether the owner enabled the form */
   enabled: boolean;
   /** Whether a business email is set (required for delivery) */
   hasBusinessEmail: boolean;
@@ -126,7 +126,7 @@ const SpamProtectionNote = ({
   );
 
 /** What sits above the public contact form switch: the delivery and spam
- * protection notes (always available; Botpoison optional). */
+ * protection notes (always available, with Botpoison optional). */
 const ContactFormIntro = ({
   hasBusinessEmail,
   botpoisonEnabled,
@@ -166,14 +166,14 @@ export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
 
 /** State of the optional public order page feature */
 interface OrderPageState {
-  /** Whether the owner has enabled the order page */
+  /** Whether the owner enabled the order page */
   enabled: boolean;
   /** Number of active, visible listings that appear on the order page */
   listingCount: number;
 }
 
-/** Note about how many listings will appear on the order page (or a warning
- * when there are none, since the page would render empty). */
+/** Note about how many listings appear on the order page, or a warning when
+ * there are none because the page renders empty. */
 const OrderListingsNote = ({
   listingCount,
 }: {

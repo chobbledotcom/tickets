@@ -24,10 +24,10 @@ const PositiveMoneySchema = v.pipe(
 const SignedMoneySchema = moneySchema(true, siteCurrency);
 
 /**
- * Parse a strictly positive money amount into positive minor units, or `null`
- * when `raw` is empty, non-numeric, carries more decimal places than the
- * currency allows, non-positive, non-finite, or rounds to a non-safe amount.
- * Use for amounts that must be non-zero (service costs, ledger entries).
+ * Parse a strictly positive money amount into positive minor units. Returns
+ * `null` if `raw` is empty, non-numeric, non-positive, non-finite, unsafe, or
+ * exceeds currency decimals. Use for amounts that must be non-zero (service
+ * costs, ledger entries).
  */
 export const parsePositiveMinorUnits = parserFor(PositiveMoneySchema);
 
@@ -62,14 +62,12 @@ export const parseSignedMinorUnits = parserFor(SignedMoneySchema);
 
 /**
  * True when a numeric amount in MAJOR units carries more decimal places than
- * the currency can represent — the value {@link toMinorUnits} would silently
- * round. The string parsers above reject over-precise input up front; use this
- * at a call site that only holds the already-parsed number (e.g. a modifier's
- * fixed `calc_value`, checked after `Number.parseFloat` alongside its kind).
- * `value` must be finite (round it through the currency's decimal places and
- * compare): `10.005` in GBP is over-precise, `10.01` is not. `currency`
- * defaults to the site's currency; a charge taken in another currency passes
- * that currency so the precision check matches it.
+ * the currency supports, which {@link toMinorUnits} rounds silently. The
+ * string parsers above reject over-precise input up front. Use this when you
+ * only have an already-parsed number, for example a modifier's `calc_value`.
+ * `value` must be finite: `10.005` in GBP is over-precise, `10.01` is not.
+ * `currency` defaults to the site's currency. Pass another currency to match
+ * a foreign charge.
  */
 export const exceedsCurrencyPrecision = (
   value: number,

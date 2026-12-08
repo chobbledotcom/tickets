@@ -9,13 +9,12 @@ import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
 import type { PurchaseContext } from "#shared/purchase-unit.ts";
 
 /**
- * Build an order's checkout lines from the booking tree: **one line per booked
- * top-level PATH** — a package member node's line carries its package's group
- * id; a standalone node's line carries none — plus one line per folded child
- * listing. A listing booked through two overlapping packages (or a package
- * plus its own standalone row) therefore gets one line per path, each priced
- * by ITS OWN rule and each becoming its own booking row, so overlapping
- * bundles never restrict what can be booked. Pure: the caller resolves the
+ * Build an order's checkout lines from the booking tree: one line per booked
+ * top-level path, plus one line per folded child listing. A package member
+ * node carries its package group id. A standalone node carries none. A listing
+ * booked through overlapping packages or its own standalone row gets one line
+ * per path. Each line uses its own price rule and becomes its own booking row,
+ * so overlapping bundles never restrict booking. Pure: the caller resolves the
  * tree, quantities, and prices.
  */
 
@@ -25,9 +24,9 @@ const nodePackageGroupId = (node: BookingNode): number | undefined =>
     ? node.edgeRef.groupId
     : undefined;
 
-/** Resolve each top-level node's booked quantity by nodeKey: a package member
- * node books its fixed per-package quantity × its package's chosen count; a
- * standalone node books its listing's own chosen quantity. The per-PATH
+/** Resolve each top-level node's booked quantity by nodeKey. A package member
+ * node books its fixed per-package quantity times its package count. A
+ * standalone node books its listing's chosen quantity. This is the per-path
  * counterpart of the aggregate quantities map. */
 export const nodeQuantitiesFor = (
   tree: BookingTree,
@@ -47,10 +46,10 @@ export const nodeQuantitiesFor = (
   return byNodeKey;
 };
 
-/** Sum the per-node quantities into the per-listing aggregate every
- * listing-keyed consumer (capacity checks, the child fold, questions) reads —
- * a listing booked through two paths counts all its paths' units. Zero-total
- * listings are omitted, matching the parsed-quantities convention. */
+/** Sum per-node quantities into the per-listing aggregate that capacity
+ * checks, the child fold, and questions read. A listing booked through two
+ * paths counts all units from both paths. Zero-total listings are omitted,
+ * matching the parsed-quantities convention. */
 export const aggregateNodeQuantities = (
   tree: BookingTree,
   nodeQuantities: ReadonlyMap<string, number>,
@@ -68,8 +67,8 @@ export const aggregateNodeQuantities = (
   )(booked);
 };
 
-/** One child node per child listing id (child facets are derived from the
- * listing alone, so the first node for an id stands for them all). */
+/** One child node per child listing id. Child facets come from the listing
+ * alone, so the first node for an id stands for them all. */
 const childNodesByListingId = (tree: BookingTree): Map<number, BookingNode> => {
   const byId = new Map<number, BookingNode>();
   for (const node of tree.nodes) {
@@ -80,16 +79,15 @@ const childNodesByListingId = (tree: BookingTree): Map<number, BookingNode> => {
   return byId;
 };
 
-/** Build the order's checkout lines. `nodeQuantities` carries each top-level
- *  node's booked quantity by nodeKey; `foldedQuantities` is the fold's
- *  per-listing aggregate (top-level paths plus folded children), so each child
- *  line's quantity is whatever the other lines don't cover. A CHILD listing
- *  keeps ONE line for all its units — folded plus any of its own standalone row
- *  (a `bookable_alone` child beside its parent) — because the create paths
- *  split a child's line by the fold's allocations, and would mistake a second
- *  same-listing line for more folded units. `customPrices` carries pay-more
- *  inputs and QR overrides by listing id. `purchase` decides what one booked
- *  unit buys, so the lines state the term the buyer chose. */
+/** Build the order's checkout lines. `nodeQuantities` holds each top-level
+ *  node's booked quantity by nodeKey. `foldedQuantities` holds the per-listing
+ *  aggregate of top-level paths plus folded children. Each child line gets the
+ *  units the other lines do not cover. A child listing keeps one line for all
+ *  its units, including folded units and any `bookable_alone` standalone row.
+ *  The create paths split a child line by the fold allocations, so a second
+ *  same-listing line looks like extra folded units. `customPrices` carries
+ *  pay-more inputs and QR overrides by listing id. `purchase` decides what one
+ *  booked unit buys, so the lines state the term the buyer chose. */
 export const buildOrderLines = (
   tree: BookingTree,
   nodeQuantities: ReadonlyMap<string, number>,

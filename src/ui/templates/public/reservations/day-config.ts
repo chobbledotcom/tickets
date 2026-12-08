@@ -1,9 +1,9 @@
 // effects: pure
-/** Day-count selection config and child-question splitting for the booking form.
- * `dayConfig` derives the shared "number of days" selector (and per-option
- * pricing on a single-listing page) from the page's listings; `splitChildQuestions`
- * splits the page's questions into the page-level set (rendered required) and the
- * per-parent child render context (child-only questions rendered non-required). */
+/** Day-count selection config and child-question splitting for the booking
+ * form. `dayConfig` derives the shared "number of days" selector (and
+ * single-listing prices) from the page's listings. `splitChildQuestions`
+ * splits questions into required page-level questions and non-required
+ * per-parent child questions. */
 
 import {
   type ChildDatesByDayCount,
@@ -20,22 +20,21 @@ import { dayPriceFor, type ListingWithCount } from "#types";
 import { foldReserveByChildId } from "./child-pricing.ts";
 import type { ChildRenderCtx } from "./types.ts";
 
-/** On a customisable PACKAGE page, one whole bundle's price for a given day
- * count: each member node's effective per-unit price for that span (its flat
- * package override, else its per-day package override, else its own entered day
- * price — never base × days) plus its minimum unavoidable child charge, times
- * its fixed per-package quantity. Walks the canonical tree so the selector's
- * labels can't drift from what the checkout charges. `customPrices` is empty:
- * pay-more listings can't join a package. */
+/** Price one whole bundle for a given day count on a customisable package
+ * page. Each member uses its flat override, else its per-day override, else
+ * its entered day price (never base × days). Adds minimum unavoidable child
+ * charge and multiplies by fixed package quantity. Walks the canonical tree
+ * so selector labels cannot drift from checkout. `customPrices` is empty
+ * because pay-more listings cannot join packages. */
 const packageDayCountPriceFor =
   (tree: BookingTree, bookableChildren: ReadonlySet<number>) =>
   (days: number): number =>
     packageBundleTotal(tree, days, bookableChildren);
 
-/** The day-count option pricer for a page: a page that IS one customisable
- * package prices each option as the whole bundle's total; every other page
- * keeps the pricer {@link dayConfig} resolved (the single listing's own day
- * prices, or none). */
+/** Resolve the day-count option pricer for a page. A single customisable
+ * package page prices each option as the bundle total. Every other page
+ * keeps the pricer from {@link dayConfig} (single-listing day prices or
+ * none). */
 export const resolveDayCountPriceFor = (
   singlePackagePage: boolean,
   tree: BookingTree,
@@ -51,9 +50,9 @@ export const resolveDayCountPriceFor = (
 
 /**
  * Day-selection config for the booking form, derived from the page's listings.
- * Customisable-days listings drive a shared "number of days" selector; on a
- * single-listing page each option carries its price, and the date selector's
- * duration label is suppressed (the span is chosen, not fixed).
+ * Customisable-days listings drive a shared "number of days" selector. On a
+ * single-listing page, each option carries its price and the date duration
+ * label is suppressed because the span is chosen.
  */
 export const dayConfig = (
   listings: TicketListing[],
@@ -78,12 +77,11 @@ export const dayConfig = (
 });
 
 /**
- * Split the page's questions into the page-level set (rendered required in the main
- * block) and the per-parent child render context (child-only questions rendered
- * non-required under their parent). A question shared by a page listing and a child
- * renders at page level once, so the child ctx's `rendered` set is pre-seeded with
- * the page question ids. Without parents the page set is unchanged and there is no
- * child ctx.
+ * Split page questions into the required page-level set and the non-required
+ * per-parent child render context. A question shared by a page listing and a
+ * child renders once at page level. Its id pre-seeds the child context's
+ * `rendered` set. Without parents, the page set stays unchanged with no child
+ * context.
  */
 export const splitChildQuestions = (
   listings: TicketListing[],

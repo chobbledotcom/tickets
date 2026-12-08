@@ -2,11 +2,10 @@
 /**
  * Ticket page — register for one or more listings.
  *
- * The single entry point that wires together the booking tree, day-count config,
- * contact fields, package/listing rows, child questions, and the form/header
- * components into a full rendered page. Single listings show rich details (image,
- * description, date, location); multiple listings show a compact row layout with
- * per-listing quantity selectors (or package sections).
+ * Single entry point wiring the booking tree, day-count config, contact fields,
+ * rows, child questions, and header/form into a page. Single listings show rich
+ * details (image, description, date, location). Multiple listings show a
+ * compact row layout with per-listing quantity selectors or package sections.
  */
 
 import type { BuildTreeInput } from "#booking/build-tree.ts";
@@ -179,10 +178,9 @@ export const ticketPage = ({
   attributesByListing = new Map(),
   nav,
 }: TicketPageOptions): string => {
-  // The canonical booking tree drives node identity + the stable form field
-  // names (via nodeQuantityFieldName/nodePriceFieldName): one node per
-  // bookable path, so a member the cart also added by its own slug gets a
-  // standalone node (and row) beside its package.
+  // The canonical booking tree drives node identity and stable form field names
+  // via nodeQuantityFieldName and nodePriceFieldName. Each bookable path gets
+  // one node, so a member added by its own slug also gets a standalone row.
   const treeInput: BuildTreeInput = {
     childrenByParentId,
     listings,
@@ -254,9 +252,9 @@ export const ticketPage = ({
     attributesByListing,
   );
 
-  // A package page shows one "number of packages" selector plus read-only member
-  // rows (each ×its fixed quantity); a mixed page shows each package as a titled
-  // section above the per-listing controls.
+  // A package page shows one "number of packages" selector plus read-only
+  // member rows (each at its fixed quantity). A mixed page shows each package
+  // as a titled section above per-listing controls.
   const listingArea = buildPageListingRows({
     attributesByListing,
     childCtx,

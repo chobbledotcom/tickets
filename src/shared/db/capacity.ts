@@ -45,16 +45,14 @@ import { clampDurationDays } from "#types";
 export type DayRange = { startAt: string; endAt: string };
 
 /** Convert a date string ("YYYY-MM-DD") to a half-open [start, end) pair.
- * `durationDays` is normalized (whole days in [1, MAX]) so `end_at` is always
- * a clean midnight boundary N full days after start — the stored range and
- * every capacity check derive their span the same way.
+ * `durationDays` is normalized to whole days in [1, MAX], so `end_at` is
+ * always a midnight boundary N days after start. Stored ranges and capacity
+ * checks derive their spans this same way.
  *
- * Format note: `startAt` is `"…T00:00:00Z"` (template literal); `endAt`
- * is `"…T00:00:00.000Z"` (Date.toISOString). The overlap predicate
- * `start_at < endAt AND end_at > startAt` is strict-less/strict-greater,
- * so the `.000Z` / `Z` difference is irrelevant — but do not "tidy" them
- * to match, because SQLite TEXT comparison is byte-for-byte and tests
- * assert the exact stored format. */
+ * Format note: `startAt` is `"…T00:00:00Z"` and `endAt` is
+ * `"…T00:00:00.000Z"` from `Date.toISOString`. Strict `<` and `>` overlap
+ * checks ignore the `.000Z` / `Z` difference. Keep both formats unchanged
+ * because SQLite TEXT comparison is byte-for-byte and tests assert them. */
 export const dateToRange = (date: string, durationDays = 1): DayRange => {
   const days = clampDurationDays(durationDays);
   const ms = new Date(`${date}T00:00:00Z`).getTime();
@@ -155,9 +153,8 @@ export const buildListingCountSql = (
     ? undatedListingCount(values)
     : dailyListingCount({ ...values, dayRange: values.dayRange });
 
-// The group counts below reach a group's member listings through the
-// group_listings join table, so a listing that belongs to several groups is
-// counted against the cap of each group independently.
+// The group counts below reach member listings through `group_listings`. A
+// listing in several groups counts against each group's cap independently.
 
 /** The running total of the group's members, or of its members that carry
  *  `rule`. */
@@ -272,8 +269,8 @@ const listingCap = (count: CountValues, quantity: number): Expr<boolean> =>
 const dayCapacity = (count: CountValues, quantity: number): Expr<boolean> => {
   const { dayRange, excludeAttendeeId, listingId } = count;
   // The group cap passes unless SOME group the listing belongs to is capped
-  // and would be pushed over by this booking — so an ungrouped or all-uncapped
-  // listing has no offending group and NOT EXISTS is satisfied.
+  // and this booking pushes it over. An ungrouped or uncapped listing has no
+  // offending group, so NOT EXISTS passes.
   const overfullGroup = from(tables.group_listings, { group: {} }).where(
     (membership) => [
       equal(membership.listingId, listingId),

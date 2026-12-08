@@ -6,9 +6,9 @@
 import { replacing } from "#shared/replacements.ts";
 
 /**
- * Constant-time string comparison to prevent timing attacks
- * Always iterates over the longer string and XORs the lengths
- * so that different-length inputs don't leak via an early return.
+ * Constant-time string comparison to prevent timing attacks.
+ * Iterates over the longer string and XORs the lengths so
+ * different-length inputs do not leak via an early return.
  */
 export const constantTimeEqual = (a: string, b: string): boolean => {
   const encoder = new TextEncoder();
@@ -23,11 +23,11 @@ export const constantTimeEqual = (a: string, b: string): boolean => {
 };
 
 /**
- * Constant-time compare of two code sequences, given their lengths and a
- * per-index code reader for each. Walks the longer sequence and folds every
- * difference into one flag with XOR, so no early return leaks a length or the
- * position of the first mismatch. Callers supply the code source (UTF-8 bytes,
- * UTF-16 char codes, …), keeping this the single constant-time comparison loop.
+ * Constant-time compare of two code sequences from their lengths and
+ * per-index code readers. Walks the longer sequence and folds differences
+ * with XOR so no early return leaks length or mismatch position. Callers
+ * supply the code source (UTF-8 bytes, UTF-16 char codes). This remains the
+ * single constant-time comparison loop.
  */
 export const constantTimeCodesEqual = (
   lengthA: number,

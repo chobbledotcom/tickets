@@ -15,9 +15,9 @@ export type WholeNumberRow<Column extends string> = Record<
 export const stringColumnSet = (rows: Row[], column: string): Set<string> =>
   new Set(rows.map((row) => String(row[column])));
 
-/** Run a single-column SELECT and collect that column's values into a Set of
- * strings — the shared shape of the "which hashes/names already exist" reads
- * (e.g. the live table names, the unsubscribed contact hashes). */
+/** Run a single-column SELECT and collect its values into a Set of strings.
+ * Shared by existence reads, for example live table names and unsubscribed
+ * contact hashes. */
 export const queryColumnSet = async (
   statement: SqlStatement,
   column: string,

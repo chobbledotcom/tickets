@@ -2,13 +2,12 @@
 /**
  * AES-256-GCM over raw key bytes.
  *
- * Two implementations do the same job, and each is faster at a different size:
- * node:crypto is synchronous, so it wins on the small values that dominate
- * (a name, a log line, a wrapped key), while Web Crypto wins on large blobs and
- * hands them to a threadpool instead of blocking the event loop. Callers do not
- * choose — {@link aesGcmEncryptBytes} and {@link aesGcmDecryptBytes} pick by
- * payload size, and both write the same bytes, so a value encrypted by one is
- * always readable by the other.
+ * Two implementations do the same job at different payload sizes.
+ * Synchronous node:crypto is faster on small values such as names, log lines,
+ * and wrapped keys. Web Crypto wins on large blobs and offloads them to a
+ * threadpool instead of blocking the event loop. Callers do not choose:
+ * {@link aesGcmEncryptBytes} and {@link aesGcmDecryptBytes} pick by payload
+ * size. Both write the same bytes, so either side reads the other's output.
  */
 
 import { createCipheriv, createDecipheriv } from "node:crypto";
@@ -104,7 +103,7 @@ export const aesGcmDecryptRaw = (
   );
 
 /** Curried by usage, then by key bytes, so each entry point below already has
- * the key source it would otherwise have to spell out. */
+ * the key source it needs. */
 const importsAesKey =
   (usages: KeyUsage[]) =>
   (keyBytes: Uint8Array): WebKeySource =>
@@ -126,12 +125,11 @@ export const importAesKeyBytes = (keyBytes: Uint8Array): Promise<CryptoKey> =>
   importsAesKey(["encrypt", "decrypt"])(keyBytes)();
 
 /**
- * AES-GCM encrypt with raw key bytes, using whichever implementation is faster
- * for this payload.
+ * AES-GCM encrypt with raw key bytes. Picks the faster implementation for the
+ * payload size.
  *
- * `webKey` lets a caller that already holds (or caches) the matching Web Crypto
- * key hand it over instead of importing a fresh one; it is only called when the
- * payload is large enough to take the Web Crypto path.
+ * `webKey` lets a caller pass a cached Web Crypto key instead of importing a
+ * fresh one. It runs only when the payload takes the Web Crypto path.
  */
 export const aesGcmEncryptBytes = async (
   data: Uint8Array,
@@ -143,12 +141,11 @@ export const aesGcmEncryptBytes = async (
     : await aesGcmEncryptRaw(data as BufferSource, await webKey());
 
 /**
- * AES-GCM decrypt with raw key bytes. The mirror of {@link aesGcmEncryptBytes};
- * note it measures the ciphertext, which carries the tag the plaintext does not.
+ * AES-GCM decrypt with raw key bytes. This mirrors {@link aesGcmEncryptBytes}.
+ * It measures ciphertext length, which includes the tag that plaintext lacks.
  *
- * Anything too short to hold a tag never came from this format, so it is
- * rejected by name rather than left to fail as a bad tag — reading a tag out of
- * it would take bytes from the wrong end of the value.
+ * Values shorter than a tag never came from this format, so reject them by
+ * name. Reading a tag from a short buffer slices bytes from the wrong end.
  */
 export const aesGcmDecryptBytes = async (
   iv: Uint8Array,

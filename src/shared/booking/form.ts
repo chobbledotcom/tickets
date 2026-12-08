@@ -28,8 +28,8 @@ const quantityLimit =
   (limit: number): string =>
     t(key, { [binding]: limit });
 
-/** The messages a failed public booking answers with — written once here so
- * the web form and the JSON API never retype (and drift on) the same copy. */
+/** Error messages for failed public bookings. Written once here so the web form
+ * and JSON API share the same copy. */
 export const bookingError = {
   /** Above a surface's maximum quantity or bundle limit. */
   aboveMaximumQuantity: quantityLimit(
@@ -43,11 +43,11 @@ export const bookingError = {
     "booking.quantity_below_minimum",
     "minimum",
   ),
-  /** An attendee write failure that isn't about capacity. */
+  /** An attendee write failure that is not about capacity. */
   fallback: "Registration failed. Please try again.",
   /** Out of capacity, with no listing name to point at. */
   generic: "Sorry, not enough spots available",
-  /** A booking for a date the listing doesn't offer. */
+  /** A booking for a date the listing does not offer. */
   invalidDate: "Please select a valid date",
   /** Above the listing's maximum quantity. */
   maximum: namedLimit("public.ticket.maximum_per_booking", "maximum"),
@@ -55,7 +55,7 @@ export const bookingError = {
   minimum: namedLimit("public.ticket.minimum_per_booking", "minimum"),
   /** Above one package's bundle limit for the page. */
   packageMaximum: namedLimit("public.package_maximum_per_booking", "maximum"),
-  /** The payment provider wouldn't open a checkout session. */
+  /** The payment provider did not open a checkout session. */
   paymentSessionFailed: "Failed to create payment session",
   /** Out of capacity on a named listing. */
   withName: (name: string): string =>

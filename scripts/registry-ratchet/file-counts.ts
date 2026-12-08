@@ -41,7 +41,7 @@ const fileCounts = async (
 const fileCountRatchetOver = (
   check: FileCountCheck,
   roots: readonly string[],
-): Ratchet<"flat"> =>
+): Ratchet =>
   countsRatchet(
     check.name,
     roots,

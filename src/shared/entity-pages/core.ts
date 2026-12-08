@@ -1,22 +1,21 @@
 // effects: pure
 /**
  * Entity pages — the pure core of the tabbed admin "edit X" framework.
- * The impure shell (`#routes/admin/entity-pages.ts`)
- * evaluates each tab's visibility predicate once and hands the resulting
- * plain {@link TabState} list to these functions, so tab resolution and
- * strip building are total data-in/data-out functions with no entity type,
- * session, or IO in sight.
+ * The impure shell (`#routes/admin/entity-pages.ts`) evaluates each tab's
+ * visibility predicate once and passes the plain {@link TabState} list here.
+ * Tab resolution and strip building stay pure data-in/data-out functions with
+ * no entity type, session, or IO.
  */
 
 import { filter, map, pipe } from "#fp";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 
-/** One tab after its visibility predicate has been evaluated. */
+/** One tab after its visibility predicate runs. */
 export interface TabState {
   labelKey: string;
-  /** URL segment under the entity's base path; "" is the default tab. */
+  /** URL segment under the entity's base path. "" is the default tab. */
   slug: string;
-  /** Whether the current viewer may see this tab. A hidden tab is absent
+  /** Whether the current viewer can see this tab. A hidden tab is absent
    * from the strip AND 404s when named directly — visibility here is
    * authorization, not decoration. */
   visible: boolean;
@@ -51,11 +50,10 @@ const firstOf = <Item>(items: readonly Item[]): Item | null => {
 };
 
 /**
- * The neighbouring items of the one `isCurrent` names, with both ends of
- * the list wrapping around — a pager built from them never falls off the
- * list. A side is null when the current item is missing from the list or is
- * its only item: that side has no neighbour to point at, so a pager renders
- * no arrow for it.
+ * The neighbouring items of the one `isCurrent` names, with both ends of the
+ * list wrapping around. A pager built from them never falls off the list. A
+ * side is null when the current item is missing or is the only item. That side
+ * has no neighbour to point at, so a pager renders no arrow for it.
  */
 export const wrapAroundNeighbours = <Item>(
   list: readonly Item[],
@@ -84,11 +82,11 @@ export const wrapAroundNeighbours = <Item>(
 };
 
 /**
- * Resolve which tab a request lands on. A bare entity URL (requested "")
- * lands on the viewer's FIRST visible tab — role-aware, so a viewer whose
+ * Resolve which tab a request lands on. A bare entity URL (requested "") lands
+ * on the viewer's FIRST visible tab. Because it is role-aware, a viewer whose
  * role hides the default tab still lands somewhere legal. A named slug must
- * match a visible tab exactly; anything else (unknown slug, hidden tab, no
- * visible tabs at all) resolves to null, which the shell turns into a 404.
+ * match a visible tab exactly. Anything else (unknown slug, hidden tab, or no
+ * visible tabs) resolves to null, which the shell turns into a 404.
  */
 export const resolveTabSlug = (
   tabs: readonly TabState[],

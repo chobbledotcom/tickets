@@ -19,12 +19,12 @@ import { includesAny } from "#fp-strings";
 import { escapeRegExp } from "#shared/regexp.ts";
 
 /**
- * A message with neither a `{` (an ICU placeholder) nor a `'` (ICU quote
- * escaping, where `''` renders as a single `'` and a lone `'` before a syntax
- * char starts a literal region) is passed through ICU unchanged — its formatted
- * output is the string itself. So we can skip building an `IntlMessageFormat`
- * for it entirely. Every other syntax character (`}`, `#`, `|`) is already
- * literal outside a placeholder, so this test is exact, not a heuristic.
+ * A message with neither `{` (ICU placeholder) nor `'` (ICU quote escaping)
+ * passes through ICU unchanged. In ICU escaping, `''` renders as `'` and a
+ * lone `'` before syntax starts a literal region. Plain messages skip building
+ * an `IntlMessageFormat` entirely. Every other syntax character (`}`, `#`, `|`)
+ * is already literal outside a placeholder, so this test is exact, not a
+ * heuristic.
  */
 export const needsIcu = includesAny(["{", "'"]);
 
@@ -38,14 +38,14 @@ export type Replacer = (template: string) => string | MessageFormatElement[];
 /** No replacements configured: hand the template straight back, zero overhead. */
 const identity: Replacer = (template) => template;
 
-/** Capitalise the first character; the caller guarantees `s` is non-empty. */
+/** Capitalise the first character. The caller guarantees `s` is non-empty. */
 const titleCase = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 
 /**
- * Where the scan through a message's copy currently is. It is threaded across
+ * Where the scan through a message's copy currently is. It threads across
  * literal nodes because an ICU argument can split an HTML tag (`<a
- * href="/x/{id}">`) or a whole `<code>…</code>` example over several nodes —
- * the later halves must stay as protected as the first.
+ * href="/x/{id}">`) or a `<code>…</code>` example across nodes. Later halves
+ * must stay as protected as the first.
  */
 type ScanState = {
   /** Inside a `<code>…</code>` example: everything is literal until it closes. */
@@ -93,7 +93,8 @@ type ProseRewriter = (prose: string) => string;
 /** Rewrites one literal node's copy, tracking spans across nodes via the state. */
 type CopyRewriter = (copy: string, state: ScanState) => string;
 
-/** Copy code text verbatim up to (and including) its `</code>`; -1 = no close here. */
+/** Copy code text verbatim up to and including `</code>`. Returns -1 when
+ * there is no close here. */
 const takeCodeSpan = (copy: string, from: number): number =>
   copy.toLowerCase().indexOf(CODE_CLOSE, from);
 
@@ -101,9 +102,9 @@ const takeCodeSpan = (copy: string, from: number): number =>
 type ScanStep = { text: string; next: number };
 
 /**
- * A step that copies a protected span verbatim through its closing marker,
- * running `onClose` when the span ends in this node — or emitting the whole
- * rest when the close sits in a later node.
+ * A step that copies a protected span verbatim through its closing marker.
+ * Runs `onClose` when the span ends in this node, or emits the whole rest when
+ * the close sits in a later node.
  */
 const spanStep =
   (
@@ -159,7 +160,7 @@ const stepProse = (
 };
 
 /**
- * Rewrite one literal node's copy: prose is rebranded; HTML tags (with their
+ * Rewrite one literal node's copy: prose is rebranded. HTML tags (with their
  * attributes) and `<code>` examples pass through verbatim, even when an ICU
  * argument split them across nodes.
  */
@@ -170,8 +171,8 @@ const rebrandLiteral = (
 ): string => {
   let out = "";
   let i = 0;
-  // Every step emits at least one character, so no scan can need more steps
-  // than the copy has characters; -1 means the span runs into a later node.
+  // Every step emits at least one character, so a scan never needs more steps
+  // than the copy has characters. A -1 means the span runs into a later node.
   for (const _move of range(0, copy.length)) {
     if (i === -1 || i >= copy.length) break;
     const step = state.inCode
@@ -187,7 +188,7 @@ const rebrandLiteral = (
 
 /**
  * The branches of one plural/select are alternatives for the same spot in the
- * message, so each starts from the same scan state; well-formed copy leaves
+ * message, so each starts from the same scan state. Well-formed copy leaves
  * them all agreeing, and the first branch's exit state carries forward.
  */
 const rebrandBranches = (
@@ -227,10 +228,10 @@ const rebrandIcuNodes = (
  * source's capitalisation. Only lowercase and title-case occur in real copy, so
  * the first character decides.
  *
- * Four things are deliberately left alone: HTML tags and attributes, so link
- * hrefs survive, `<code>` examples, ICU syntax, and interpolated values such as
- * a stored listing name. This runs on the template BEFORE ICU formatting, which
- * is what makes that separation possible.
+ * Four things stay untouched: HTML tags and attributes (preserving link hrefs),
+ * `<code>` examples, ICU syntax, and interpolated values like listing names.
+ * Running this on the template BEFORE ICU formatting makes that separation
+ * possible.
  *
  * Parsing and regex compilation happen once, so rendering stays a plain format.
  */
@@ -242,14 +243,14 @@ export const buildReplacer = (raw: string | undefined): Replacer => {
     const [from = "", to = ""] = pair.split("|");
     const search = from.trim().toLowerCase();
     const replace = to.trim().toLowerCase();
-    // Skip blanks/malformed pairs; first definition of a term wins.
+    // Skip blanks and malformed pairs. The first definition of a term wins.
     if (!search || !replace || map.has(search)) continue;
     map.set(search, { lower: replace, title: titleCase(replace) });
   }
   if (map.size === 0) return identity;
 
-  // Longest terms first so overlapping prefixes match maximally (e.g. a
-  // configured "foobar" wins over "foo" on the input "foobar").
+  // Longest terms first so overlapping prefixes match maximally (for example,
+  // a configured "foobar" wins over "foo" on the input "foobar").
   const pattern = [...map.keys()]
     .sort((a, b) => b.length - a.length)
     .map(escapeRegExp)

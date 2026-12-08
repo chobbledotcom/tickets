@@ -1,6 +1,6 @@
 /**
- * Field selection for attendee booking reads. A field's subquery is emitted
- * only when asked for, and `price_paid` alone emits six correlated subqueries
+ * Field selection for attendee booking reads. A field subquery is emitted
+ * only when requested. `price_paid` alone adds six correlated subqueries
  * per row, so narrow reads are much cheaper than full ones.
  */
 
@@ -49,15 +49,13 @@ import type { Attendee } from "#types";
  * Projected from the ledger rather than a stored column, so the projection and
  * the stats that exclude refunded bookings cannot answer differently.
  *
- * Asked per BOOKING ORDER — the row's `ledger_event_group` — not per person,
- * because one person can hold two orders for the same listing (a merge), and
- * reversing one must not mark the other refunded: the scanner turns people
- * away on this flag. A reversal leg carries the order it undid in
- * `reverses_group`, which is what makes the join answerable in SQL.
+ * Asked per BOOKING ORDER (`ledger_event_group`), not per person. One person
+ * can hold two orders for the same listing after a merge. Reversing one must
+ * not mark the other refunded, because the scanner rejects refunded tickets.
+ * A reversal leg stores the undone order in `reverses_group` for SQL joins.
  */
-/** What one booking row tells the refunded projection, as SQL expressions:
- *  who booked, on which listing, in which order, and when the row is a
- *  quantity-0 placeholder. */
+/** SQL expressions a booking row provides to the refunded projection. Covers
+ *  who booked, on which listing, in which order, and quantity-0 placeholders. */
 export type RefundedRowExprs = {
   attendeeId: Expr<number>;
   eventGroup: Expr<string>;
@@ -111,12 +109,12 @@ export const refundedForBooking = (row: RefundedRowExprs): Expr<boolean> => {
         equal(leg.reversesGroup, eventGroup),
       );
   const saleCameBack = legExists(saleRefund(listingId));
-  // A free line has no sale of its own, so it reads the order as a whole:
-  // refunded only once the order was reversed AND every sale leg of it came
-  // back. A partial reversal must not refund a free package member beside an
-  // unreversed line — and a stamped order with no sale legs (a free listing
-  // plus a booking fee, or a surcharge) must not read refunded off an empty
-  // sale set, so the reversal itself is the positive evidence.
+  // A free line has no sale of its own, so it reads the whole order. It is
+  // refunded only when the order was reversed AND every sale leg came back. A
+  // partial reversal must not refund a free package member beside an unreversed
+  // line. A stamped order with no sale legs (free listing plus fee) must not
+  // read refunded off an empty sale set. The reversal itself is positive
+  // evidence.
   const orderWasReversed = legExists((leg) =>
     and(isRefund(leg), equal(leg.reversesGroup, eventGroup)),
   );
@@ -158,8 +156,8 @@ export const refundedForBooking = (row: RefundedRowExprs): Expr<boolean> => {
       ),
     ]);
   const chainFullyReturned = not(unreturnedChainLeg.exists());
-  // A row with no recorded order has nothing to reverse into: its group is
-  // '' and every leg test after it would match nothing, so never fall through.
+  // A row with no recorded order has nothing to reverse into. Its group is ''
+  // and later leg tests match nothing, so never fall through.
   const refunded = when<boolean>(
     [
       [wasSold, and(saleCameBack, chainFullyReturned)],
@@ -218,8 +216,8 @@ export const remainingBalanceFromLedger = (
 export type AttendeeJoin = "inner" | "left";
 
 /**
- * The fields a caller can opt into. The first three are ledger subqueries, the
- * rest cheap columns; anything not listed here is always emitted.
+ * The fields a caller can opt into. The first three are ledger subqueries, and
+ * the rest are cheap columns. Anything not listed here is always emitted.
  */
 export type AttendeeField =
   | "remaining_balance"
@@ -311,7 +309,7 @@ const FIELD_SQL: Record<AttendeeField, (join: AttendeeJoin) => SqlStatement> = {
 
 /**
  * The SELECT column list. Use this when the caller runs the query itself, such
- * as inside a `queryBatch`; otherwise reach for {@link getAttendees}.
+ * as inside a `queryBatch`. Otherwise call {@link getAttendees}.
  */
 export const attendeeColumns = (
   join: AttendeeJoin,
@@ -340,8 +338,8 @@ const KIND_CONDITION: Record<AttendeeKindFilter, Expr<boolean>> = {
 };
 
 /**
- * Which attendees a read keeps. Each field present adds one WHERE clause;
- * absent ones don't constrain. `kind` defaults to regular attendees.
+ * Which attendees a read keeps. Each present field adds one WHERE clause.
+ * Absent fields do not constrain. `kind` defaults to regular attendees.
  * `attendeeIds` and `listingIds` take arrays, so one and many read the same way.
  */
 export type AttendeeWhere = {
@@ -433,8 +431,8 @@ export type GetAttendeesQuery<F extends AttendeeField> = {
    *  That row's badge then asks about its own booking's listing alone.
    *  The grouped person rows keep the default. */
   owedScope?: AttendeeOwedScope;
-  /** Omit only for a single-row read; a list read always passes one, so its
-   *  rows come back the same way every time. */
+  /** Omit only for a single-row read. A list read always passes one, so its
+   *  rows come back in the same order every time. */
   order?: AttendeeOrder;
   /** Defaults to INNER. Use `left` to keep an attendee whose booking linkage is
    *  missing, which reads as a single `listing_id = 0` row. */
@@ -453,8 +451,8 @@ const attendeeStatement = (
 };
 
 /**
- * SQL and bound args for a read, for callers that want it inside a batch — such
- * as pairing a listing read with an attendee read in one round-trip.
+ * SQL and bound args for a read inside a batch. For example, callers pair a
+ * listing read with an attendee read in one round-trip.
  */
 export const attendeeBatchStatement = <F extends AttendeeField>(
   query: GetAttendeesQuery<F>,

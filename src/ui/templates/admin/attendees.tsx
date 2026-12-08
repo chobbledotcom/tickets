@@ -189,7 +189,7 @@ export const adminBlockedRefundAttendeePage = attendeeRouteConfirm("refund", {
   disabled: true,
 });
 
-/** Record that the owner has handled an ambiguous payment outcome. */
+/** Record that the owner handled an ambiguous payment outcome. */
 const paymentReviewConfirm = {
   buttonText: t("admin.attendees.payment_review_submit"),
   confirmKey: "admin.attendees.payment_review_confirm",
@@ -393,11 +393,11 @@ export const PaymentDetails = ({
 /** Render custom question fields with pre-selected answers for admin edit.
  * Shared by the unified add/edit attendee form.
  *
- * Question text may contain markdown — simple text is used as a clickable
- * label; complex markdown is rendered as a prose block above the control. */
-/** The answers to offer for a question in the admin edit form: every active
- *  answer plus any inactive one the attendee already has selected (so a
- *  previously chosen, now-deactivated answer is never silently dropped). */
+ * Question text can contain markdown. Simple text renders as a clickable
+ * label, and complex markdown renders as a prose block above the control. */
+/** The answers to offer for a question in the admin edit form. Includes
+ *  every active answer plus any inactive answer the attendee selected, so
+ *  deactivated answers are never silently dropped. */
 const editableAnswers = (q: QuestionWithAnswers, selectedAnswerIds: number[]) =>
   q.answers.filter((a) => a.active || selectedAnswerIds.includes(a.id));
 
@@ -419,7 +419,7 @@ export const EditQuestions = ({
               isChosen: (answerId) => selectedAnswerIds.includes(answerId),
               options: editableAnswers(q, selectedAnswerIds),
               placeholder: t("attendee_form.no_answer"),
-              // A saved free-text answer may legitimately not exist yet.
+              // A saved free-text answer can legitimately not exist yet.
               textValue: selectedTextAnswers.get(q.id) ?? "",
             })}
             {hint !== undefined && <small>{hint}</small>}

@@ -24,8 +24,8 @@ export const START_DATE_BOX = "startDate";
 export const ORDER_FIELD = "order";
 
 /** Extract ids from `prefix<id>=1` params, de-duplicated and ascending.
- * Values other than "1" and ids that aren't strict positive integers are
- * ignored, so a hand-crafted query can't smuggle in junk. */
+ * Values other than "1" and non-positive-integer ids are ignored, so a
+ * hand-crafted query cannot smuggle in junk. */
 const parseSelectedIds = (
   params: URLSearchParams,
   prefix: string,
@@ -61,12 +61,10 @@ export const selectedStartDate = (params: URLSearchParams): string => {
 };
 
 /**
- * The selection as ordered option keys ("listing:5", "package:3"): the
- * `order` field's sequence wins for the keys it names (the order things were
- * added, maintained client-side), and any selected key it misses is appended
- * in id order — so a visitor without JavaScript still gets a deterministic
- * order, and a tampered `order` value can neither add nor keep an unselected
- * key.
+ * Return the selection as ordered option keys ("listing:5", "package:3").
+ * The `order` field sets the sequence for selected keys it names. Missing
+ * selected keys are appended in id order for visitors without JavaScript. A
+ * tampered `order` value cannot add or keep an unselected key.
  */
 export const orderedSelectionKeys = (params: URLSearchParams): string[] => {
   const selected = new Set([

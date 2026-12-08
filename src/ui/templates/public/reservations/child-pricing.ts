@@ -1,9 +1,8 @@
 // effects: pure
-/** Pure child capacity and pricing helpers. They compute the effective max a
- * parent can book once its children are counted, the questions still owed by a
- * child, the per-child price (fixed, inherited, or "from" under a customisable
- * parent), and the per-child capacity a parent selector can reserve. Callers
- * fetch. This module computes. */
+/** Pure child capacity and pricing helpers. They compute a parent's effective
+ * max with its children, owed child questions, per-child prices, and parent
+ * capacity reserves. Per-child prices cover fixed, inherited, and "from"
+ * values under a customisable parent. Callers fetch. This module computes. */
 
 import {
   childCanBeBooked,
@@ -47,25 +46,23 @@ export const childQuestionsToRender = (
   ctx.questions.filter((q) => {
     if (ctx.rendered.has(q.id) || !answerableQuestion(q)) return false;
     const ids = ctx.questionListingMap?.get(q.id);
-    // No listing map ⇒ applies to every selected listing (assign_all); otherwise
-    // only when this child is among its listings.
+    // No listing map means apply to every selected listing (assign_all).
+    // Otherwise apply only when this child is among its listings.
     return !ids || ids.includes(childId);
   });
 
-/** The duration a customisable child inherits at no-JS render, or null when the
- * parent is itself customisable (the buyer hasn't yet chosen a day count, so
- * there is no single render-time duration). Specialises the shared
- * {@link childDaysFromParent}: customisable → null, standard → 1. */
+/** The duration a customisable child inherits at no-JS render. Returns null
+ * when the parent is also customisable, because the buyer did not choose a
+ * day count yet. Specialises {@link childDaysFromParent}: customisable →
+ * null, standard → 1. */
 const parentRenderDuration = (parent: ListingWithCount): number | null =>
   childDaysFromParent<number | null>(parent, null, 1);
 
-/** The "from" price for a customisable child under a customisable parent: the
- * minimum child day price over the spans the parent can ACTUALLY offer (parent's
- * selectable counts ∩ child's priced counts). Using the child's own lowest span
- * ignores the parent's range, so a parent offering only {3} days with a child
- * priced {1:£10, 3:£25} advertises "from £10" while checkout (inheriting the
- * 3-day span) charges £25. Returns null when the spans don't intersect
- * (such an edge isn't bookable anyway), so the label is omitted. */
+/** The "from" price for a customisable child under a customisable parent.
+ * Uses the minimum child day price over spans both listings support. Using
+ * the child's own lowest span ignores the parent's range and advertises a
+ * lower price than checkout charges. Returns null when spans do not overlap
+ * so the label is omitted. */
 const childFromPrice = (
   child: ListingWithCount,
   parent: ListingWithCount,
@@ -78,15 +75,13 @@ const childFromPrice = (
   return prices.length === 0 ? null : Math.min(...prices);
 };
 
-/** The numeric price shown for a child under a parent, in minor units, or null
- * when the child has no price for the inherited / overlapping span (defensive —
- * admin blocks such edges). A customisable child is priced by the inherited
- * duration, NOT its `unit_price` (0 for a free-input customisable listing, which
- * would advertise "free" while checkout charges the day price): the fixed
- * inherited day price under a fixed-duration parent, or the minimum day price over
- * the parent∩child spans under a customisable parent. A fixed-price child returns
- * its `unit_price` unchanged. The single source of truth both the label below and
- * the render-time "all free" check consume. */
+/** The numeric price shown for a child under a parent, in minor units.
+ * Returns null when the child has no price for the inherited or overlapping
+ * span. Customisable children use their inherited duration price rather than
+ * `unit_price`, which is 0 on free-input listings. Under a fixed parent this
+ * is the inherited day price, and under a customisable parent it is the
+ * minimum shared day price. Fixed-price children return `unit_price`. Both
+ * the label below and the "all free" check read this. */
 export const childPriceMinor = (
   child: ListingWithCount,
   parent: ListingWithCount,
@@ -95,22 +90,19 @@ export const childPriceMinor = (
   const duration = parentRenderDuration(parent);
   // Customisable parent, no single duration yet: price by the cheapest span the
   // parent can actually offer (parent∩child counts).
-  // A fixed-duration parent prices the child at the inherited duration;
-  // `dayPriceFor` returns null for an out-of-range span ⇒ null (admin blocks an
-  // unpriced inherited span).
+  // A fixed-duration parent prices the child at the inherited duration.
+  // `dayPriceFor` returns null for an out-of-range span (admin blocks unpriced
+  // inherited spans).
   return duration === null
     ? childFromPrice(child, parent)
     : dayPriceFor(child, duration);
 };
 
-/** The price label shown in a child option's label: `(£X)` for a fixed/inherited
- * price, or `from £X` for a customisable child under a customisable parent (no
- * single render-time duration yet). Omitted (empty) when the child has no price for
- * the inherited / overlapping span, or — when `showZero` is false — when the price
- * is exactly £0. The block hides every child's price when ALL bookable children are
- * free, so a solo free child shows no "(£0)" and an all-free selector drops every
- * price; one paid sibling among free children keeps all prices (including the £0
- * ones) so the buyer can compare. */
+/** Price label shown in a child option: `(£X)` for fixed or inherited prices,
+ * or `from £X` under a customisable parent. Omitted when unpriced, or when
+ * `showZero` is false and the price is £0. The block hides all prices when
+ * every bookable child is free, so solo and all-free selectors drop "(£0)".
+ * One paid sibling keeps all prices (including £0) for comparison. */
 export const childPriceLabel = (
   child: ListingWithCount,
   parent: ListingWithCount,
@@ -120,7 +112,7 @@ export const childPriceLabel = (
   if (price === null) return "";
   if (price === 0 && !showZero) return "";
   // A customisable child under a customisable parent (no single duration yet)
-  // advertises "from <min day price>"; every other case shows the fixed price.
+  // advertises "from <min day price>". Every other case shows the fixed price.
   if (child.customisableDays && parentRenderDuration(parent) === null) {
     return t("public.ticket.child_from_price", {
       price: formatCurrency(price),
@@ -145,10 +137,10 @@ export const foldReserveByChildId = (
   groupRemainingByGroupId: ReadonlyMap<number, number>,
 ): Map<number, number> => {
   const page = { groupIdsByListingId, groupRemainingByGroupId };
-  // Each parent contributes one (childId, reserve) pair per child it folds;
-  // summing those pairs gives the total to hold back per child. A child the
-  // booking would refuse serves no fold, so it neither counts toward the
-  // parent's capacity nor holds a reserve.
+  // Each parent contributes one (childId, reserve) pair per child it folds.
+  // Summing those pairs gives the total to hold back per child. A child the
+  // booking refuses serves no fold, so it neither counts toward the parent's
+  // capacity nor holds a reserve.
   const reserves = flatMap((parent: TicketListing) => {
     const children = (childrenByParentId.get(parent.listing.id) ?? []).filter(
       childCanBeBooked,

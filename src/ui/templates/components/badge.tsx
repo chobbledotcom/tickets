@@ -1,18 +1,18 @@
 // effects: pure
 /**
  * The small pill/label `<span>` used across admin and public pages. Every badge
- * is `<span class="{variant class}">{children}</span>`; the variant selects the
- * class, so the class strings live in one exhaustive table here instead of
- * being hand-typed (and re-detected as clones) at each call site.
+ * renders `<span class="{variant class}">{children}</span>`. The variant picks
+ * the class from one exhaustive table so call sites never hand-type class
+ * strings.
  *
- * `statusBadge` is the common boolean specialisation — an "ok" pill when a flag
- * is set, a "missing" one when it isn't — which several pages used to spell out
- * as their own two-arm component.
+ * `statusBadge` handles the common boolean case: an "ok" pill when a flag is
+ * set, and a "missing" pill when it is not. Pages share it instead of defining
+ * custom two-arm components.
  */
 
 import type { Child } from "#jsx/jsx-runtime.ts";
 
-/** The badge styles in use; each maps to the exact class string emitted. */
+/** The badge styles in use. Each maps to the exact class string emitted. */
 export type BadgeVariant =
   | "default"
   | "ok"
@@ -39,7 +39,7 @@ export const Badge = ({
 }): JSX.Element => <span class={BADGE_CLASS[variant]}>{children}</span>;
 
 /** Boolean pill: an "ok" badge with `onLabel` when the flag is set, a "missing"
- *  badge with `offLabel` when it isn't. */
+ *  badge with `offLabel` when it is not. */
 export const statusBadge = (
   on: boolean,
   onLabel: Child,

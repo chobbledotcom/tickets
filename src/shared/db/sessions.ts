@@ -26,9 +26,8 @@ import type { Session } from "#types";
 /**
  * Session cache with TTL (10 seconds)
  * Reduces DB queries for repeated session lookups within the TTL window.
- * The entry cap matters here: misses are cached too (a null entry per unknown
- * token), so without it a flood of unique junk cookies would grow the map
- * without bound.
+ * The entry cap matters because misses are cached as null entries. Without a
+ * cap, unique junk cookies grow the map without bound.
  */
 const SESSION_CACHE_TTL_MS = 10_000;
 const SESSION_CACHE_MAX_ENTRIES = 1000;
@@ -155,14 +154,13 @@ const joinedUser = (row: SessionUserRow): UserAuthFields | null =>
 /**
  * Read a session and the user it belongs to together.
  *
- * Authenticating needs both, and the user id is only known once the session has
- * been read, so as two reads they can never overlap — on a cold edge server
- * that is two waits before the page can start. A session whose user has since
- * been deleted still comes back, so the caller can tell that apart from an
- * unknown token and clear the stale row.
+ * Auth needs both rows, and the user id comes from the session. Two separate
+ * reads cannot overlap and add two round trips on cold edge servers. A
+ * session with a deleted user still returns so the caller clears the stale
+ * row instead of treating it as unknown.
  *
- * The user's admin level decides what the viewer may do, so it is read afresh
- * every time and never served from the session cache.
+ * Admin level controls viewer permissions, so it is read fresh every time
+ * and never served from the session cache.
  */
 export const getSessionWithUser = async (
   token: string,
@@ -225,7 +223,7 @@ export const deleteOtherSessions = async (
     ),
   );
 
-  // The write invalidation clears every entry; the unchanged current session
-  // can be restored without another database read.
+  // Write invalidation clears every entry. Restore the unchanged current
+  // session without another database read.
   cacheSession(tokenHash, currentSession);
 };

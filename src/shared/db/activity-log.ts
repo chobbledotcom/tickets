@@ -35,8 +35,8 @@ import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 
 /** A stored log message: owner-key ciphertext for rows written since the
- * keypair existed, env-key ciphertext for legacy rows the backfill hasn't
- * re-encrypted yet. The format prefix routes decryption at runtime. */
+ * keypair existed, env-key ciphertext for legacy rows not yet re-encrypted.
+ * The format prefix routes decryption at runtime. */
 export type StoredLogMessage = OwnerKeyEncrypted | EnvKeyEncrypted;
 
 /** Activity log entry as callers see it: the message decrypted to plaintext. */
@@ -67,15 +67,15 @@ const newestEntries = (where: Matching<Node<"activity_log">>, limit: number) =>
     .everyColumn();
 
 /**
- * Decrypt a stored log message, routing by format prefix: owner-key (hybrid)
- * rows need the session private key; legacy env-key rows decrypt without it.
+ * Decrypt a stored log message, routing by format prefix. Owner-key (hybrid)
+ * rows need the session private key. Legacy env-key rows decrypt without it.
  */
 const decryptLogMessage = (
   message: StoredLogMessage,
   privateKey: CryptoKey | null,
 ): Promise<string> =>
   // The prefix is the runtime discriminator between the union's two kinds —
-  // the narrowing the type system can't see, asserted per branch.
+  // the narrowing the type system cannot see, asserted per branch.
   message.startsWith(HYBRID_PREFIX)
     ? decryptWithOwnerKey(message as OwnerKeyEncrypted, privateKey as CryptoKey)
     : decrypt(message as EnvKeyEncrypted);
@@ -113,21 +113,21 @@ export type ActivityToLog = {
 };
 
 /**
- * Log several activities as ONE write. A booking with many lines records a line
- * apiece, and one insert per line would eat the edge request's subrequest
- * budget; a batch costs the same single round-trip however many there are, and
- * either they all land or none does. Returns the stored rows in the same order,
- * with their plaintext messages. A caller may pass its open write transaction so
- * the log and the action it records commit together.
+ * Log several activities as ONE write. A booking with many lines records a
+ * line apiece, and one insert per line eats the edge subrequest budget. A
+ * batch costs one round-trip for any count, and either all land or none does.
+ * Returns the stored rows in the same order, with their plaintext messages. A
+ * caller can pass its open write transaction so the log and action commit
+ * together.
  */
 export const logActivities = async (
   activities: readonly ActivityToLog[],
   transaction?: TxScope,
 ): Promise<ActivityLogEntry[]> => {
   if (activities.length === 0) return [];
-  // Encrypt with the owner's public key — a set-up site always has one, so
-  // there is no env-key fallback (ownerPublicKey loads it if the snapshot was
-  // reset earlier this request).
+  // Encrypt with the owner's public key. A set-up site always has one, so
+  // there is no env-key fallback. If the snapshot was reset earlier in this
+  // request, ownerPublicKey loads it.
   const publicKey = await ownerPublicKey();
   const statements = await Promise.all(
     activities.map(async (activity) => {
@@ -183,11 +183,11 @@ const sealedLine = async (
   message: await encryptWithOwnerKey(activity.message, publicKey),
 });
 
-/** Seal a booking's activity lines for a create batch: each message is
+/** Seal a booking's activity lines for a create batch. Each message is
  * encrypted with the owner public key, and the listing reference reduces to
- * its id. The attendee each line names is the one the batch itself inserts,
- * so the seal drops the caller's attendee reference — the statements resolve
- * the attendee from the batch's own ticket token instead. */
+ * its id. Each line names the attendee that the batch itself inserts. The
+ * seal drops the caller's attendee reference, and the statements resolve the
+ * attendee from the batch's own ticket token instead. */
 export const sealBookedActivities = async (
   activities: readonly ActivityToLog[],
 ): Promise<BookedActivity[]> => {
@@ -199,8 +199,8 @@ export const sealBookedActivities = async (
 
 /** The activity lines a create batch records, as plain statements. The
  * attendee row does not exist yet, so each insert resolves it from the
- * batch's own ticket token — the same resolution the booking rows,
- * modifier usages, and ledger legs in that batch use. */
+ * batch's ticket token. The booking rows, modifier usages, and ledger legs
+ * in that batch use the same resolution. */
 export const bookingActivityStatements = (
   activities: readonly BookedActivity[],
   tokenIndex: string,
@@ -215,10 +215,10 @@ export const bookingActivityStatements = (
   );
 
 /**
- * Decrypt the messages of a batch of raw activity log rows. The session private
- * key is pulled from the current request only when at least one row is in the
- * owner-key format; a batch of purely legacy env-key rows (or an empty result)
- * decrypts without a key, so such pages still render where none is in scope.
+ * Decrypt the messages of a batch of raw activity log rows. The session
+ * private key is read from the current request only when at least one row
+ * uses the owner-key format. Purely legacy env-key rows (or an empty result)
+ * decrypt without a key, so such pages render when no key is in scope.
  */
 export const decryptLogRows = async (
   rows: StoredActivityLogEntry[],

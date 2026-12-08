@@ -1,11 +1,11 @@
 /**
  * Attendee statuses table operations.
  *
- * Statuses are owner-defined labels an attendee moves through (e.g. a public
- * reservation that later becomes paid). The flags and the reservation amount
- * are stored as plaintext so the public balance-payment page and the payment
- * webhook can read the reserved/paid state. Only the human-readable `name` is
- * encrypted at rest.
+ * Statuses are owner-defined labels an attendee moves through (for example a
+ * public reservation that later becomes paid). The flags and the reservation
+ * amount are stored as plaintext so the public balance-payment page and the
+ * payment webhook can read the reserved/paid state. Only the human-readable
+ * `name` is encrypted at rest.
  */
 
 import { logActivity } from "#db/activity-log.ts";
@@ -98,9 +98,9 @@ export type StatusDeleteBlocker = Exclude<
   "status_in_use"
 >;
 
-/** The prerequisite a delete of this status would be refused on, or null when
- *  the delete can proceed (freely, or through a reassign choice). The delete
- *  command refuses in exactly this order. The delete page predicts it. */
+/** The prerequisite a delete of this status refuses on, or null when the delete
+ *  can proceed (freely, or through a reassign choice). The delete command
+ *  refuses in exactly this order. The delete page predicts it. */
 export const statusDeleteBlocker = (
   status: Pick<AttendeeStatus, "isPaidDefault" | "isPublicDefault">,
   anotherStatusExists: boolean,
@@ -185,12 +185,11 @@ export const requirePaidDefaultStatus: () => Promise<AttendeeStatus> =
 export const requirePublicStatusId = async (): Promise<number> =>
   (await requirePublicDefaultStatus()).id;
 
-/** The status new bookings start in, read from a status list the caller has
- *  already loaded. Both attendee create paths resolve a missing choice to it —
- *  the admin form and the admin JSON API — so the rule lives beside the save
- *  and delete guards that keep one status carrying the flag. A list without a
- *  public default is a broken setup and fails loudly; the seed and the write
- *  guards make that state unreachable. */
+/** The status new bookings start in, read from a caller-loaded status list.
+ *  Both the admin form and admin JSON API fall back to it when a choice is
+ *  missing. Keeping the rule here places it beside the save and delete guards.
+ *  A list without a public default is a broken setup and fails loudly. The seed
+ *  and write guards make that state unreachable. */
 export const publicDefaultStatusOf = (
   statuses: readonly AttendeeStatus[],
 ): AttendeeStatus =>
@@ -434,10 +433,10 @@ export const attendeeStatusWrites: AttendeeStatusWrites = {
 
 /**
  * Ensure at least one status exists. Seeds a single non-reservation default
- * (both the public-new and paid target) so fresh installs behave exactly as
- * before — public bookings are paid in full with no balance — and backfills
- * any pre-existing attendees onto it. Idempotent: a no-op once any status
- * exists. Runs from the schema migration so every environment is seeded.
+ * as both the public-new and paid target. Fresh installs keep public bookings
+ * paid in full with no balance, and any pre-existing attendees backfill onto
+ * it. Idempotent: a no-op once any status exists. Runs from the schema
+ * migration so every environment is seeded.
  */
 export const ensureDefaultAttendeeStatus = async (): Promise<void> => {
   const existing = await queryAll(

@@ -34,12 +34,11 @@ const decimalPlaces = (numStr: string): number => {
 
 /**
  * Parse a reservation-amount string into its kind and numeric value, or null
- * when the string is malformed. Deliberately currency-tolerant: this is on the
- * checkout deposit-calculation path ({@link computeReservationDeposit}), which
- * must keep computing a deposit for values stored before the save-time
- * precision rule below — so an over-precise `flat`/`perItem` amount still parses
- * here (and `toMinorUnits` rounds it) rather than silently collecting no
- * deposit. Precision is enforced on save by {@link validateReservationAmount}.
+ * when malformed. Deliberately currency-tolerant for
+ * {@link computeReservationDeposit}, which still handles values saved before
+ * precision checks. Over-precise `flat` or `perItem` values parse and round in
+ * `toMinorUnits` instead of dropping the deposit. Save-time precision is
+ * enforced by {@link validateReservationAmount}.
  */
 export const parseReservationAmount = (
   raw: string,
@@ -56,18 +55,17 @@ export const parseReservationAmount = (
 /**
  * Validate a reservation-amount string for form input. Returns an error
  * message, or null when valid. Empty input is rejected — the field must be
- * filled in (use "0" for no deposit). A `flat`/`perItem` amount is a currency
- * value, so it's rejected here (on save) when it carries more decimal places
- * than the active currency represents (e.g. `"10.005"` in GBP); a `percent`
- * keeps its precision (`"33.33%"`). The calc path stays tolerant of any value
- * already stored.
+ * filled in (use "0" for no deposit). A `flat` or `perItem` amount is
+ * rejected on save if it exceeds the currency's decimal places (for example,
+ * `"10.005"` in GBP). A `percent` keeps its precision (`"33.33%"`). The calc
+ * path stays tolerant of any value already stored.
  */
 export const validateReservationAmount = (raw: string): string | null => {
   const parsed = parseReservationAmount(raw);
   if (parsed === null) return RESERVATION_AMOUNT_HINT;
   if (parsed.kind === "percent") return null;
-  // The numeric part is match[1]; strip the trailing % / x suffix to count its
-  // decimal places against the currency.
+  // The numeric part is match[1]. Strip the trailing % or x suffix to count
+  // its decimal places against the currency.
   const numStr = raw.trim().replace(/[%x]$/, "");
   return decimalPlaces(numStr) > getDecimalPlaces(settingsRead.currency)
     ? RESERVATION_AMOUNT_HINT
@@ -89,7 +87,7 @@ const clampedDeposit = (
 };
 
 /**
- * Compute the deposit (in minor units) a reservation should pay up front,
+ * Compute the deposit (in minor units) a reservation must pay up front,
  * given the full order price (minor units) and the total quantity of items.
  * The result is clamped to [0, fullPriceMinor] — a deposit never exceeds the
  * full price, and a malformed amount yields 0.
@@ -130,7 +128,7 @@ type AllocationUnit = {
 
 /**
  * Allocate an order-level reservation deposit exactly across individual ticket
- * units. The intended total still comes from `computeReservationDeposit`; this
+ * units. The intended total still comes from `computeReservationDeposit`. This
  * helper only decides where each minor unit lands. Allocation is proportional
  * to unit price, floors fractional shares, then assigns leftover minor units to
  * the largest remainders with cart order as the stable tie-breaker.

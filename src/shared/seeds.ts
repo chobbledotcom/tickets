@@ -44,7 +44,7 @@ export const MAX_SEED_LISTINGS = 30;
 /** Pick a random ticket quantity (1-4) */
 const randomQuantity = (): number => 1 + Math.floor(Math.random() * 4);
 
-/** Sample unit prices in minor units (e.g. pence/cents) for paid listings */
+/** Sample unit prices in minor units (for example, pence/cents) for paid listings */
 const DEMO_UNIT_PRICES = [500, 1000, 1500, 2000, 2500, 3000, 5000];
 
 /** Generate slugs that are unique within the batch. The slugs made so far are
@@ -214,10 +214,10 @@ export const createSeeds = async (
   );
   const listingIds = map((r: { id: number }) => r.id)(rows).reverse();
 
-  // The seed inserts listings via raw batch statements (not listingsTable), so
-  // populate their listing_prices rows the same way an admin write would: `base`
-  // from the unit_price column, and `day_count` rows from the demo day prices for
-  // the customisable listings (day prices are no longer a listings column).
+  // The seed inserts listings via raw batch statements, not listingsTable.
+  // Populate `listing_prices` just like an admin write: `base` from
+  // `unit_price`, plus `day_count` rows from demo day prices for customisable
+  // listings.
   await syncListingPricesForIds(listingIds);
   const dayCountStatements = listingData
     .filter((d) => d.customisable)

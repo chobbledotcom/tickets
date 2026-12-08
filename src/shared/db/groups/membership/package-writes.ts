@@ -49,7 +49,7 @@ const packageGroupMembersErrorTx = async (
   judgeStoredQuantities: boolean,
 ): Promise<string | null> => {
   const state = await groupStateTx(tx, groupId);
-  // The row write can lose a race to a delete; its normal read-back reports 404.
+  // The row write can lose a race to a delete. Its normal read-back reports 404.
   if (!state) return null;
   const listings = await listingStatesTx(
     tx,
@@ -76,10 +76,10 @@ const requirePackageGroupMembersTx = refusingTheWriteOn(
   packageGroupMembersErrorTx,
 );
 
-/** Rechecks the sold-hidden invariant inside the write transaction: if the
- *  group was a hidden package and is being un-packaged, a checkout that
- *  committed between the request-level `soldHiddenPackageError` check and this
- *  write must roll back rather than reveal concealed member names. */
+/** Rechecks the sold-hidden invariant inside the write transaction. When a
+ *  hidden package is un-packaged, a checkout committed after the request-level
+ *  `soldHiddenPackageError` check must roll back instead of revealing
+ *  concealed member names. */
 const requireNotSoldHiddenPackageTx = async (
   tx: TxScope,
   groupId: number,
@@ -128,8 +128,8 @@ export const readPackageFlagsTxOrNull = async (
   )[0] ?? null;
 
 /** Runs both package guards in one call so every group write path applies the
- *  same transaction-local checks: package members stay valid, and a hidden
- *  package with sold tickets cannot be un-packaging. With the stored pick
+ *  same transaction-local checks. Package members stay valid, and a hidden
+ *  package with sold tickets cannot be un-packaged. With the stored pick
  *  counts kept, the stored members also face the pick-count judge. */
 const requirePackageGuardsTx = async (
   tx: TxScope,
@@ -149,12 +149,12 @@ const requirePackageGuardsTx = async (
   );
 };
 
-/** Guards a group write and replaces its package members in one call: every
- *  group write path applies the same sold-hidden check and the same "empty
- *  when un-packaging" rule, and no member's pick count can pass its cap.
- *  `flags` is the pre-update transaction snapshot. `members` is already
- *  resolved by the caller (parsed from a form or taken from the API input);
- *  pass `undefined` to leave existing overrides untouched. */
+/** Guards a group write and replaces its package members in one call. Every
+ *  group write path applies the same sold-hidden and empty-when-un-packaging
+ *  rules, and no member pick count can pass its cap. `flags` is the
+ *  pre-update transaction snapshot. `members` is already resolved by the caller
+ *  (parsed from a form or API input). Pass `undefined` to leave overrides
+ *  untouched. */
 export const writePackageMembersTx = async (
   tx: TxScope,
   id: number,
@@ -207,9 +207,9 @@ export type MembershipWrite = (
 const selectedListingIds = (listingIds: number[]): number[] | null =>
   listingIds.length === 0 ? null : [...new Set(listingIds)];
 
-/** Builds one membership write: nothing selected writes nothing, the ids are
- * deduplicated, and the write itself runs inside one transaction with the
- * guards and the fresh group check there. */
+/** Builds one membership write. Empty selections write nothing. Selected ids
+ *  are deduplicated, and the write runs inside one transaction with the
+ *  guards and fresh group check. */
 const membershipWrite =
   (
     write: (
@@ -242,7 +242,7 @@ export const assignListingsToGroup: MembershipWrite = membershipWrite(
   },
 );
 
-/** The refusal when listings leave one group and would orphan a child-scoped
+/** The refusal when listings leaving one group orphan a child-scoped
  *  add-on. The group page runs it inside the transaction, so the reachability
  *  walk reads the memberships that transaction sees. */
 const removeListingsErrorTx = async (
@@ -269,8 +269,8 @@ const removeListingsStatements = (ids: readonly number[], groupId: number) => [
 ];
 
 /** Removes listings from one group in one write transaction, with the
- * pair-shaped deletes the listing form's untick runs. One batch however many
- * members were chosen; a non-member is a no-op. */
+ * pair-shaped deletes the listing form's untick runs. One batch runs for any
+ * number of chosen members. A non-member is a no-op. */
 export const removeListingsFromGroup: MembershipWrite = membershipWrite(
   async (tx, ids, groupId) => {
     // The removal judges no member rules, so the fresh group check reads the
@@ -327,7 +327,7 @@ const setMembershipErrorTx = async (
 };
 
 /** Replaces one group's whole member set in one transaction. A listing in the
- *  selection stays or joins; a member outside it leaves. The add checks judge
+ *  selection stays or joins. A member outside it leaves. The add checks judge
  *  the final member set, so one save can remove a clashing member and add a
  *  listing that only fits without it. */
 export const setGroupListings = async (
@@ -364,10 +364,9 @@ export const setGroupListings = async (
   });
 };
 
-/** The rejection reasons for one add-listings batch: a built-site plan joins
- *  no group (ordinary or package), a stored plan member holds every joiner
- *  out, every joiner must match the group's settings, and package rules hold
- *  for every joiner. */
+/** The rejection reasons for one add-listings batch. A built-site plan joins
+ *  no group, and a stored plan member holds every joiner out. Every joiner
+ *  must match the group's settings, and package rules hold for every joiner. */
 const addListingsBatchError = async (
   tx: TxScope,
   listings: readonly ListingState[],

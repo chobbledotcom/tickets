@@ -85,9 +85,9 @@ export const ActionButton = ({
 
 /**
  * A form submit button with a leading icon. Mirrors {@link ActionButton} for
- * the primary action of a form (e.g. "Save", "Create Listing"). Pass `class`
- * to layer on the existing button modifiers (`secondary`, `danger`, …) and an
- * optional `id` for buttons targeted by client scripts.
+ * the primary action of a form (for example "Save", "Create Listing"). Pass
+ * `class` to layer on the existing button modifiers (`secondary`, `danger`, …)
+ * and an optional `id` for buttons targeted by client scripts.
  */
 export const SubmitButton = ({
   icon,
@@ -136,9 +136,9 @@ export const SaveChangesButton = (): SafeHtml =>
 export const SaveButton = (): SafeHtml => saveButton("common.save");
 
 /**
- * Render `children` as an inert `<span>` or as an `<a>` link — one markup shape
- * for the "swap a link for plain text" affordances (a disabled button, a
- * read-only page). `asSpan` picks the span; `spanClass` and `title` decorate it.
+ * Render `children` as an inert `<span>` or an `<a>` link. This provides one
+ * markup shape for swapping a link to plain text (disabled buttons, read-only
+ * pages). `asSpan` picks the span. `spanClass` and `title` decorate it.
  */
 export const SpanOrLink = ({
   asSpan,
@@ -170,7 +170,7 @@ export const SpanOrLink = ({
  * `href`. When `disabled`, renders a non-interactive `<span>` carrying
  * `.btn--disabled` (greyed out, not clickable) so the affordance stays visible
  * but inert — the `title` must explain why. Pass `class` to layer on button
- * styling (e.g. "btn") or omit it for a plain link.
+ * styling (for example "btn") or omit it for a plain link.
  */
 export const MaybeButtonLink = ({
   href,
@@ -226,9 +226,9 @@ const iconLink =
 
 /**
  * A compact, button-styled "Back to …" navigation link. Renders a leading
- * arrow-left icon followed by the label (e.g. "Back to attendee"). Pair the
- * `href` with the destination and pass the label as children — omit the arrow
- * glyph, the icon supplies it.
+ * arrow-left icon followed by the label (for example "Back to attendee"). Pair
+ * the `href` with the destination and pass the label as children — omit the
+ * arrow glyph, the icon supplies it.
  */
 export const BackButton = iconLink("btn small", "arrow-left");
 

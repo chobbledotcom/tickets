@@ -54,7 +54,7 @@ const deleteNoteUrl = (note: SystemNote, returnUrl: string): string =>
   withReturnUrl(noteDeleteAction(note), returnUrl);
 
 /** One note plus whether the viewer is an owner. Only an owner can open the
- * ledger pages a note may link to. */
+ * ledger pages a note can link to. */
 type NoteViewProps = {
   isOwner: boolean;
   note: SystemNote;
@@ -76,11 +76,10 @@ const isOwnerOnlyLink = (href: string): boolean =>
   href.startsWith("/admin/ledger") ||
   (href.startsWith("/admin/attendees/") && href.includes("/ledger"));
 
-/** Render a note's body as (safe) markdown — links and emphasis, HTML escaped.
- * The ledger pages are owner-only, so for any other admin a stored ledger link
- * (the refund notes carry one) is demoted to its plain text — a rendered link
- * is a promise that it works. The render resolves the note's img#N references
- * through the request's page-image slot. */
+/** Render a note's body as safe markdown (links and emphasis, HTML escaped).
+ * Ledger pages are owner-only, so for other admins any stored ledger link
+ * demotes to plain text. A rendered link is a promise that it works. The
+ * render resolves img#N references through the request's page-image slot. */
 const NoteBody = ({ isOwner, note }: NoteViewProps): JSX.Element => (
   <Raw
     html={renderMarkdown(
@@ -90,9 +89,10 @@ const NoteBody = ({ isOwner, note }: NoteViewProps): JSX.Element => (
 );
 
 /**
- * The trailing action row shared by the add and delete note pages: a "Cancel"
- * button back to `returnUrl`, optionally led by a `submit` control (the add
- * page's Save button; the delete page has none — its submit lives elsewhere).
+ * The trailing action row shared by the add and delete note pages. Shows a
+ * "Cancel" button back to `returnUrl`, optionally led by a `submit` control.
+ * The add page passes its Save button, while the delete page passes none
+ * because its submit lives elsewhere.
  */
 const NoteActions = ({
   returnUrl,
@@ -111,8 +111,8 @@ const NoteActions = ({
 
 /**
  * One note as a box: a red alert for a `system` note (so a refunded-but-stored
- * booking can't be missed), a neutral box for an `owner` note. The "×" opens the
- * delete confirmation, returning to the record page.
+ * booking cannot be missed), a neutral box for an `owner` note. The "×" opens
+ * the delete confirmation, returning to the record page.
  */
 const NoteBox = ({
   deleteHref,
@@ -308,7 +308,7 @@ export const adminNoteNewPage = ({
  * The are-you-sure delete page. Shows the note being deleted then a plain
  * confirm button (no copy/paste name confirmation), bouncing back to
  * `returnUrl` on confirm or cancel. Calls ConfirmPage directly: its props-bag
- * signature with a returnUrl doesn't fit the (entity, session, error?) shape
+ * signature with a returnUrl does not fit the (entity, session, error?) shape
  * entityDeletePage builds.
  */
 export const adminNoteDeletePage = ({

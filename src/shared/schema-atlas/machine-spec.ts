@@ -2,12 +2,11 @@
 /** The shared shape of one executable machine table.
  *
  * An atlas machine DESCRIBES itself: it draws whatever the real transitions
- * do, so it can never fail. A machine spec adds the half that can: the
- * nodes' stored shapes, the events that move them, and a declared table of
- * exactly where every (node × event × shape) cell must land. Mirror tests
- * execute every cell against the real transition functions; a cell missing
- * from the table is the declaration that the transition must refuse
- * (throw), and the sweep proves that too. */
+ * do, so it can never fail. A machine spec adds the half that can. It declares
+ * stored node shapes, transition events, and where every (node × event × shape)
+ * cell must land. Mirror tests run every cell against the real transition
+ * functions. A cell missing from the table declares that the transition must
+ * refuse (throw), and the sweep proves that too. */
 
 import * as v from "valibot";
 import { compact } from "#fp";
@@ -32,9 +31,8 @@ export const machineRep = <State>(
 ): MachineRepresentative<State> => ({ state, tag });
 
 /** Read a stored state word back through its machine's own picklist,
- * refusing a word the machine does not have. A row carrying an unknown word
- * is a database this code cannot reason about, so it is raised where it is
- * read rather than carried inward. */
+ * refusing unknown words. A row carrying an unknown word means a database this
+ * code cannot reason about, so raise it where it is read. */
 export const parseMachineState =
   <State extends string>(
     schema: v.GenericSchema<unknown, State>,
@@ -86,9 +84,9 @@ const isSplit = <NodeId extends string>(
   move: ExpectedMove<NodeId>,
 ): move is SplitMove<NodeId> => typeof move === "object";
 
-/** The readers over one declared table: `expected` resolves a cell for one
- * shape ("refused" when absent), and `plain` demands the one answer a cell
- * gives every shape, throwing otherwise. */
+/** Readers over one declared table. The `expected` reader resolves a cell for
+ * one shape ("refused" when absent). The `plain` reader demands one answer for
+ * every shape, throwing otherwise. */
 export type MachineMovesReader<
   NodeId extends string,
   EventId extends string,
@@ -99,7 +97,7 @@ export type MachineMovesReader<
     tag: string,
   ) => NodeId | "refused";
   readonly plain: (node: NodeId, event: EventId) => NodeId;
-  /** Every node one cell can land on; empty when the cell is absent. */
+  /** Every node one cell can land on. Empty when the cell is absent. */
   readonly targets: (node: NodeId, event: EventId) => readonly NodeId[];
 };
 
@@ -176,9 +174,9 @@ export const refusingMove =
     moveOrRefuse(reader(), from, event, `A ${from} ${what} refuses ${event}`);
 /* jscpd:ignore-end */
 
-/** The ids of every node a rule holds for, in declaration order — the one
- * reading of the node list every derived list shares, so none of them can
- * drift into reading the nodes differently. */
+/** The ids of every node a rule holds for, in declaration order. Every derived
+ * list shares this reading of the node list, so none can drift into reading
+ * nodes differently. */
 export const nodeIdsWhere = <Node extends MachineNode<unknown, string>>(
   nodes: readonly Node[],
   holds: (node: Node) => boolean,
@@ -194,7 +192,7 @@ export type DerivedNodeIds<NodeId extends string, Event> = {
 
 /** The derived node lists of one declared table — the nodes, the events,
  * and the raw moves table, in the same shape the mirror tests take. The
- * factory takes the machine; each reader takes only its question. */
+ * factory takes the machine. Each reader takes only its question. */
 export const derivedNodeIds = <
   NodeId extends string,
   EventId extends string,
@@ -218,9 +216,9 @@ type AtlasStateExtras = Parameters<typeof atlasState>[4];
 
 type AtlasFacts = NonNullable<NonNullable<AtlasStateExtras>["facts"]>;
 
-/** Node extras whose facts read the node itself — for a machine whose facts
- * are declared on the node (a flag, a rule) rather than in its stored
- * shapes — plus the start flag on one named node. */
+/** Node extras whose facts read the node itself, plus the start flag on one
+ * named node. Use this for a machine whose facts live on the node (a flag or
+ * rule) instead of in its stored shapes. */
 export const factsFromNode =
   <Node extends MachineNode<unknown, string>>(
     factsOf: (node: Node) => AtlasFacts,
@@ -232,9 +230,9 @@ export const factsFromNode =
   });
 
 /** The usual node extras: facts read from the node's first shape, and the
- * start flag on one named node. A node always carries at least one shape,
- * and all of a node's shapes share its lifecycle rule (the graph suites pin
- * both), so the first shape speaks for the whole node. */
+ * start flag on one named node. A node always carries at least one shape, and
+ * all its shapes share its lifecycle rule (pinned by the graph suites). The
+ * first shape therefore speaks for the whole node. */
 export const factsAndStart = <State>(
   factsOf: (state: State) => AtlasFacts,
   startId: string,
@@ -246,8 +244,8 @@ export type MachineLayouts<NodeId extends string> = Readonly<
   Record<NodeId, AtlasState["layout"]>
 >;
 
-/** What one machine's map adds to its spec: an id that names its wording
- * keys, a layout per node, and each node's facts and start flag. */
+/** What one machine's map adds to its spec. Provides a wording-key id, a
+ * layout per node, and each node's facts and start flag. */
 export type AtlasView<NodeId extends string, Node> = {
   readonly extraOf: (node: Node) => AtlasStateExtras;
   readonly id: string;

@@ -27,7 +27,7 @@ import {
 } from "#types";
 import type { RosterListView } from "./types.ts";
 
-/** Whether the day's recipient query would find this booking: a ticket, an
+/** Whether the day's recipient query matches this booking: a ticket, an
  * email, and a stored `[date, end_date)` range that covers the day. The stored
  * range is what the query reads, and a booking without one is not counted for
  * any day anywhere, capacity included. */
@@ -39,10 +39,9 @@ const wouldBeEmailed = (attendee: Attendee, day: string): boolean =>
   attendee.date <= day &&
   day < attendee.end_date;
 
-/** Where the roster's "Email this date's attendees" action goes, or `undefined`
- * when the compose page would not open: no day chosen, a viewer who is not an
- * owner (`/admin/emails` is owner-only), or a day whose recipient set is empty
- * (the compose page 404s on one). */
+/** Target URL for the roster's "Email this date's attendees" action. Returns
+ * `undefined` when no day is chosen, the viewer is not an owner, or the day
+ * has no recipients. */
 export const emailDayHrefFor = (
   listingId: number,
   dateFilter: string | null,
@@ -146,7 +145,7 @@ export const AttendeesSection = ({
 }: {
   list: RosterListView;
   allowedDomain: string;
-  /** Where "Email this date's attendees" goes; undefined withholds the action. */
+  /** Where "Email this date's attendees" goes. Undefined withholds the action. */
   emailDayHref: string | undefined;
   returnUrl: string;
   tableRows: AttendeeTableRow[];

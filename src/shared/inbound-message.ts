@@ -14,12 +14,12 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { ValidEmail } from "#shared/validation/email.ts";
 
-/** Flash shown to the submitter when a message could not be delivered. */
+/** Flash shown to the submitter when a message cannot be delivered. */
 export const MESSAGE_SEND_FAILED =
   "Sorry, your message could not be sent. Please try again later.";
 
 /** Validate the free-text message of a message form. Returns an error message,
- * or null when it's present and within the length limit. */
+ * or null when it is present and within the length limit. */
 export const validateMessageText = (message: string): string | null => {
   if (!message) return "Please enter a message.";
   if (message.length > MAX_TEXTAREA_LENGTH) {
@@ -28,7 +28,7 @@ export const validateMessageText = (message: string): string | null => {
   return null;
 };
 
-/** Body content for a notification email: who it's from (shown to the reader),
+/** Body content for a notification email: sender label shown to the reader,
  * the message itself, and an optional bold warning prepended to both bodies. */
 export type MessageBody = {
   /** Address shown in the "From:" line of the body (not the envelope sender). */
@@ -73,8 +73,8 @@ export const resolveMessageEmailConfig =
 
 /**
  * Send a built notification via the resolved provider. The envelope sender is
- * the provider's from address; `to` and `replyTo` are already-valid addresses
- * supplied by the caller. Returns true when the provider accepts it (2xx).
+ * the provider's from address. Caller-supplied `to` and `replyTo` are already
+ * valid addresses. Returns true when the provider accepts it (2xx).
  */
 export const deliverMessage = async (
   config: EmailConfig,

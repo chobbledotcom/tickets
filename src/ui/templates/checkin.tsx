@@ -33,10 +33,10 @@ type CheckinAdminPageOptions = {
   linkAdminPages: boolean;
 };
 
-/** The door-safe columns a door-only login's ticket page shows, fixed so an
- * operator's staff-table column order cannot empty it: the projection blanks
- * contact fields, and a layout that selected only those would hide every
- * column. The date column hides itself for date-less tickets. */
+/** Fixed door-safe columns shown on a door-only login's ticket page. A custom
+ * staff-table layout cannot empty it because the projection blanks contact
+ * fields and hides contact-only layouts. The date column hides itself for
+ * date-less tickets. */
 const DOOR_SAFE_COLUMNS: TableLayout<AttendeeColumnKey> = {
   columnKeys: ["name", "listings", "date", "qty", "status"],
   filters: new Map(),
@@ -58,9 +58,9 @@ const bulkForm = (
   </CsrfForm>
 );
 
-/** The door-only bulk forms: no per-row controls, so both actions stay
- * available and each renders only when its POST could change a row — admit
- * a waiting party, or undo the check-ins a door made. */
+/** The door-only bulk forms have no per-row controls, so both actions stay
+ * available. Each renders only when its POST can change a row: admit a waiting
+ * party, or undo check-ins a door made. */
 const doorBulkForms = (
   checkinPath: string,
   heading: JSX.Element,
@@ -128,10 +128,9 @@ export const checkinAdminPage = (
     )(entries),
   );
 
-  // The bulk action's POST only touches rows that are neither refunded nor on
-  // a "No check-in" listing, so the actions' state reads those rows alone —
-  // a refunded row left checked-in must not hide the action a checkable row
-  // still needs.
+  // The bulk POST touches only rows that are neither refunded nor on a
+  // "No check-in" listing, so action state reads those rows alone. A refunded
+  // row left checked-in must not hide an action a checkable row still needs.
   const eligibleRows = entries.filter(
     (e) => !e.attendee.refunded && !e.listing.purchaseOnly,
   );
@@ -177,10 +176,10 @@ export const checkinAdminPage = (
           phonePrefix,
           returnUrl: checkinPath,
           rows: tableRows,
-          // Each row's form POSTs to a staff-only admin endpoint, so only
-          // staff see it; a door-only login reads each row's state as a
-          // badge instead — and staff keep the badges when no toggle could
-          // render (a token whose rows are all refunded or no-check-in).
+          // Each row's form POSTs to a staff-only admin endpoint, so only staff
+          // see it. A door-only login reads each row's state as a badge instead.
+          // Staff also keep badges when no toggle can render (all rows refunded
+          // or no-check-in).
           showCheckin: canCheckIn && options.linkAdminPages,
           showCheckinState: options.doorOnly || options.linkAdminPages,
           showDate,

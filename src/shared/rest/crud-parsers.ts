@@ -243,7 +243,7 @@ export type EntityHandler<Row> = (
 /**
  * Auth + entity lookup helper.
  * Calls withAuth, fetches the entity by ID, and passes it to the callback.
- * Returns 404 automatically if the entity doesn't exist. The policy is
+ * Returns 404 automatically if the entity does not exist. The policy is
  * required: every route declares the audience its matching admin page grants,
  * so no extra route can fall back to an undeclared one.
  */

@@ -11,11 +11,11 @@ import {
   refuseUnless,
 } from "#payment/provider-resource-read.ts";
 
-/** Translate a known Square read failure, leaving internal bugs unclaimed. */
+/** Translate a known Square read failure. Internal bugs stay unclaimed. */
 const squareReadFailure = (error: unknown): ProviderRead<never> | undefined =>
   providerFailureOf(error)?.read;
 
-/** Translate a known Square refund failure, leaving internal bugs unclaimed. */
+/** Translate a known Square refund failure. Internal bugs stay unclaimed. */
 export const squareRefundFailure = (
   error: unknown,
 ): ProviderFailure["refund"] | undefined => providerFailureOf(error)?.refund;

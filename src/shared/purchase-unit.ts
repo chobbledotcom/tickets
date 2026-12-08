@@ -1,9 +1,8 @@
 // effects: pure
 /**
  * The unit a purchase counts in: plain tickets, or the months one purchased
- * unit buys. Declared as data so every surface that names what a buyer is
- * paying for — the provider checkouts, the order summary, the quantity
- * selectors — reads one answer instead of re-deriving its own.
+ * unit buys. Declared as data so provider checkouts, order summaries, and
+ * quantity selectors read one answer instead of re-deriving their own.
  *
  * The unit describes the purchase for display. It never authorises
  * fulfilment: a renewal still only extends a site through its own checkout
@@ -55,24 +54,24 @@ const monthsUnitOrNull = (
   return unit !== null && v.is(PurchaseUnitSchema, unit) ? unit : null;
 };
 
-/** Resolve what one purchased unit buys. A renewal prices a tier by its
- *  months per unit; an ordinary purchase of an assigned-site plan prices its
- *  whole initial term; every other listing counts tickets. */
+/** Resolve what one purchased unit buys. A renewal prices a tier by its months
+ *  per unit. An ordinary purchase of an assigned-site plan prices its whole
+ *  initial term. Every other listing counts tickets. */
 export const resolvePurchaseUnit = (
   listing: PurchaseUnitFacts,
   purchase: PurchaseContext,
 ): PurchaseUnit => {
   if (purchase.renewal) {
-    // A renewal page only offers tiers that price months per unit; a listing
-    // that states no term is not a tier, so its units stay what they are.
+    // A renewal page only offers tiers that price months per unit. A listing
+    // that states no term is not a tier, so its units stay unchanged.
     const tier = monthsUnitOrNull(listing.monthsPerUnit);
     if (tier !== null) return tier;
   }
   if (listing.assignBuiltSite) {
     const plan = monthsUnitOrNull(listing.initialSiteMonths);
-    // Listing saves refuse this combination, and the checkout-time
-    // configuration check refuses it again — seeing it here means broken
-    // stored data, so refuse loudly rather than inventing a term.
+    // Listing saves and the checkout-time configuration check both refuse this
+    // combination. Seeing it here means broken stored data, so refuse loudly
+    // instead of inventing a term.
     if (plan === null) {
       throw new Error(
         "Unable to price this listing: an assigned-site plan states no initial months",

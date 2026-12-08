@@ -24,41 +24,38 @@ import {
   titleWithSiteName,
 } from "./shared.tsx";
 
-/** A red {@link Badge} status line for the two date-search failure messages
- *  ("Sold Out" and "Not available on {date}") — rendered as a paragraph so it
- *  sits inline with the other prose paragraphs it lives alongside. */
+/** Red {@link Badge} status line for date-search failure messages ("Sold Out"
+ *  and "Not available on {date}"). Rendered as a paragraph to sit inline with
+ *  neighboring prose. */
 const statusBadgeParagraph = (message: string): string =>
   `<p>${String(<Badge variant="danger">{message}</Badge>)}</p>`;
 
-/** How a public listing card should treat a child listing. A booking can never
- * start from a child, so a child never gets a standalone Book/Buy
- * CTA: `"addon"` (the child has a live parent page) shows the "available as an
- * add-on" note, while `"unavailable"` (no active parent page can offer it) reads
- * as currently unavailable rather than pointing at a dead end. `"none"` is an
- * ordinary, non-child listing. */
+/** How a public listing card treats a child listing. Bookings never start from
+ * a child, so it never gets a Book/Buy CTA. Use `"addon"` for a live parent
+ * page (shows the add-on note) and `"unavailable"` when no active parent can
+ * offer it. Use `"none"` for a regular listing. */
 export type ChildCardState = "none" | "addon" | "unavailable";
 
-/** Map a listing id to its {@link ChildCardState} from the discovery child
- * classification: a child with a bookable parent → add-on; any other child →
- * unavailable; a non-child → none. */
+/** Map a listing id to its {@link ChildCardState} from discovery child
+ * classification. A child with a bookable parent becomes add-on. Other children
+ * become unavailable. Non-children become none. */
 export const childCardState =
   (childIds: ReadonlySet<number>, addOnChildIds: ReadonlySet<number>) =>
   (id: number): ChildCardState =>
     addOnChildIds.has(id) ? "addon" : childIds.has(id) ? "unavailable" : "none";
 
-/** The /listings `?date=` filter for DAILY cards. Present whenever the
- * page shows daily listings — their capacity is a per-date fact, so their
- * cards make no availability claim until the visitor picks a date here.
- * `date` is the validated chosen date (null when none picked yet) and
- * `unavailableIds` the daily listings that can't serve it (outside their
- * calendar, or full on it). */
+/** The /listings `?date=` filter for daily cards. Present whenever the page
+ * shows daily listings. Daily capacity is per date, so cards make no
+ * availability claim until a visitor picks a date. The `date` field holds the
+ * validated date (or null), and `unavailableIds` lists daily listings that
+ * cannot serve it. */
 export type DailyDateFilter = {
   date: string | null;
   unavailableIds: ReadonlySet<number>;
 };
 
-/** The date-filter form inviting a date for the page's daily cards, with the
- * chosen date kept in the field and a reset link back to the unfiltered page. */
+/** Date-filter form for daily cards. Keeps the chosen date in the field and
+ * adds a reset link back to the unfiltered page. */
 const renderDateFilter = (filter: DailyDateFilter): string => {
   const clear = filter.date
     ? ` <a href="/listings">${t("public.date_filter.show_all")}</a>`
@@ -72,24 +69,20 @@ const renderDateFilter = (filter: DailyDateFilter): string => {
   </form>`;
 };
 
-/** Booking CTA / status line for a public listing card. A child listing is
- * never standalone-bookable, so its Book/Buy button is replaced
- * with the "available as an add-on" note (a child with a live bookable parent)
- * or the "currently unavailable" note (a child with no bookable parent to offer
- * it)
- * — but only when the child is otherwise bookable: an unavailable child (sold
- * out / closed / read-only site) must still read as such, so those checks run
- * first. */
-/** A daily card's `?date=`-filtered state: the filtered date it can
- * serve (carried into its Book CTA so the booking page pre-selects it), the
- * date it can't ("filtered-out"), or no filter in play for this card. */
+/** Booking CTA or status line for a public listing card. A child listing is
+ * never standalone-bookable, so it replaces Book/Buy with the add-on note (when
+ * a parent is live) or the unavailable note. Sold-out, closed, and read-only
+ * checks still run first so unavailable children report those states. */
+/** A daily card's `?date=`-filtered state. Can be `"serves"` (pre-selects the
+ * date in its Book CTA), `"filtered-out"` when it cannot serve the date, or
+ * `"none"` when unfiltered. */
 type CardDateState =
   | { kind: "none" }
   | { kind: "serves"; date: string }
   | { kind: "filtered-out"; date: string };
 
-/** Resolve a card's {@link CardDateState} from the page's date filter: only a
- * DAILY card with a chosen date is judged; every other card is date-neutral. */
+/** Resolve a card's {@link CardDateState} from the page's date filter. Only a
+ * daily card with a chosen date is judged. Other cards are date-neutral. */
 const cardDateState = (
   info: TicketListing,
   filter: DailyDateFilter | null,
@@ -107,10 +100,10 @@ const cardDateState = (
 };
 
 /** A card's booking CTA / status line, described in one place so the page
- *  can't disagree with itself about a card:
- *  - `insideProse` — WHERE the line sits: the date-search failures ("Sold
- *    Out", "Not available on {date}") render as a red {@link Badge} inside
- *    the card's `.prose` block; every other state is a sibling after it.
+ *  cannot disagree with itself about a card:
+ *  - `insideProse` — where the line sits. Date-search failures ("Sold Out",
+ *    "Not available on {date}") render as a red {@link Badge} inside `.prose`.
+ *    Other states sit after it.
  *  - `unavailable` — whether the card has no live booking path at all: the
  *    set a date search moves into the page's "Unavailable" section. An
  *    add-on note is not an availability failure (the item is bookable
@@ -336,9 +329,9 @@ const renderGalleryCard = cardRenderer(
   },
 );
 
-/** Render one group card (same style as a listing card). A package that's
- *  sold out for the searched date shows the same red "Sold Out" badge,
- *  inside its `.prose` block, instead of a Book link that could only fail. */
+/** Render one group card (same style as a listing card). A package that is
+ *  sold out for the searched date shows the red "Sold Out" badge inside
+ *  `.prose` instead of a failing Book link. */
 const renderGroupCard = (
   group: Group,
   soldOut: boolean,
@@ -396,9 +389,9 @@ export const homepagePage = (
     );
   }
 
-  // Packages are sold as bundles, so they lead the page under their own heading;
-  // regular groups and individual listings follow together. Each set is sorted by
-  // decrypted name in app code (SQL can't order the encrypted column).
+  // Packages sell as bundles, so they lead the page under their own heading.
+  // Regular groups and individual listings follow together. Each set is sorted
+  // by decrypted name in app code (SQL cannot order the encrypted column).
   const siteText = settingsRead.listingDefaults.bookNowText ?? "";
   const renderGroupCards = (gs: Group[]): string =>
     joinStrings(
@@ -411,13 +404,11 @@ export const homepagePage = (
     .filter((g) => !g.isPackage)
     .toSorted(compareGroupsByName);
 
-  // The date search splits the page into available/unavailable sections only
-  // once a date has actually been chosen; with no date picked yet nothing
-  // moves and every card renders in the single combined list, unchanged from
-  // before. The split keys off `requestedDate` — NOT `dateFilter`, which is
-  // null whenever no standalone daily card needs the filter form, even though
-  // a package's (hidden) daily members can still make it sold out for the
-  // searched date.
+  // Date search splits the page into available and unavailable sections only
+  // once a date is chosen. Without a date, every card stays in one combined
+  // list. The split keys off `requestedDate`, not `dateFilter`. The
+  // `dateFilter` value is null when no standalone daily card needs the form,
+  // even if a package's daily members sold out.
   const keepTogether = <T,>(items: T[]): [T[], T[]] => [items, []];
   const [availablePackages, unavailablePackages] = (
     requestedDate === null

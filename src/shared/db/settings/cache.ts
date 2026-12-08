@@ -3,9 +3,9 @@
  * never re-queries one it already fetched.
  *
  * Freshness is decided by a shared version stamp, not a wall-clock TTL. Every
- * write bumps the counter, and each request probes it once. That makes a change
- * saved on one warm edge isolate visible to every other isolate on its next
- * request, while skipping the reload on the common no-change path.
+ * write bumps the counter, and each request probes it once. A change saved on
+ * one warm isolate reaches every other isolate on its next request. The
+ * common no-change path skips the reload.
  */
 
 import { executeWithoutCacheInvalidation, queryAll } from "#db/client.ts";
@@ -33,8 +33,8 @@ export { type CacheState, getCacheState, setCacheState };
 /**
  * Read the current `settings_version` counter straight from the DB (bypassing
  * the snapshot and the read audit — it is cache machinery, not an app setting).
- * The row is an integer once any write has created it; before the first write
- * (a fresh database) it is absent, which reads as version 0.
+ * The row is an integer once any write creates it. Before the first write on
+ * a fresh database it is absent, which reads as version 0.
  */
 export const getCurrentSettingsVersion = async (): Promise<number> => {
   const rows = await settingsReadRefill.fetch(() =>
@@ -46,16 +46,16 @@ export const getCurrentSettingsVersion = async (): Promise<number> => {
 };
 
 /**
- * Per-request memoised probe of the version counter. Inside a request the first
- * read is shared by every later `loadKeys` (one tiny query per request);
- * outside a request (tests, boot, CLI) each call probes fresh. Kicking it off
- * early (`prefetchVersion`) lets it overlap the rest of request setup.
+ * Per-request memoised probe of the version counter. Inside a request, every
+ * later `loadKeys` shares the first read (one tiny query). Outside a request
+ * (tests, boot, CLI), each call probes fresh. Starting it early
+ * (`prefetchVersion`) overlaps it with request setup.
  */
 const versionProbe = requestCache<number>(async () => [
   await getCurrentSettingsVersion(),
 ]);
 
-/** The settings version this request should be validated against. */
+/** The settings version this request must validate against. */
 export const currentVersion = async (): Promise<number> =>
   (await versionProbe.getAll())[0]!;
 
@@ -67,14 +67,14 @@ export const invalidateVersionProbe = (
   versionProbe.invalidate();
 };
 
-/** Start fetching the settings version as early as possible in a request, so
- *  the tiny query overlaps the rest of request setup; loadKeys awaits it. */
+/** Start fetching the settings version early in a request so the tiny query
+ *  overlaps request setup. `loadKeys` awaits it. */
 export const prefetchVersion = (): void => {
   // Pending work so early returns that skip loadKeys still settle the probe
   // before responding — Bunny kills post-response fetches.
   addPendingWork(
     versionProbe.getAll().catch(() => {
-      // A fresh install has no settings table; loadKeys re-fetches.
+      // A fresh install has no settings table, so loadKeys re-fetches.
     }),
   );
 };
@@ -128,10 +128,9 @@ export const bumpSettingsVersion = async (): Promise<void> => {
 };
 
 /**
- * Mutate the in-memory raw cache in place. The version stamp (not this write)
- * decides whether the cache is reused on the next load, so applying the value
- * we just wrote is always safe — it keeps the rest of this request's reads
- * consistent without forcing a reload.
+ * Mutate the in-memory raw cache in place. The version stamp, not this write,
+ * decides reuse on the next load, so applying the new value is safe. This
+ * keeps the rest of the request's reads consistent without forcing a reload.
  */
 export const syncCache = (mutate: (state: CacheState) => void): void =>
   mutate(getCacheState());

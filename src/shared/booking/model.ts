@@ -45,7 +45,7 @@ export const childActive = (child: TicketListing): boolean =>
 /** The child is not registration-closed. */
 export const childOpen = (child: TicketListing): boolean => !child.isClosed;
 
-/** Sold-out check before a date is chosen; daily listings are checked later. */
+/** Sold-out check before a date is chosen. Daily listings are checked later. */
 export const childInStock = (child: TicketListing): boolean => !child.isSoldOut;
 
 const childHasStartForDays = (
@@ -124,7 +124,7 @@ export const bookableChildIds = (
       .map((child) => child.listing.id),
   );
 
-/** Gets the day count a child should use from its parent. */
+/** Gets the day count a child inherits from its parent. */
 export const childDaysFromParent = <T extends number | null>(
   parent: Pick<
     ListingWithCount,
@@ -210,9 +210,9 @@ export const updateForMembersWithChildren = <T>(
   );
 
 /** Builds listing availability for ticket pages before a date is chosen. A
- * listing without the `dateLessCap` rule has no date-less booked count — that
- * is per-date, checked once a date is known — but `max_attendees` bounds every
- * date, so it still caps the ceiling here. */
+ * listing without `dateLessCap` has no date-less booked count because counts
+ * are per-date. Still, `max_attendees` bounds every date and caps the ceiling
+ * here. */
 export const buildTicketListing = (
   listing: ListingWithCount,
   closed: boolean,
@@ -264,11 +264,10 @@ export const dayCountsChildSupports = (
 ): number[] | null =>
   SPAN_RULES[childKindOf(child.listing)].childSpans(child.listing);
 
-/** Whether a required child can serve a booking of exactly `days` days:
- * standard children serve any span, a fixed daily child only its own, and a
- * customisable child only a count it prices — one answer derived from the
- * counts every shareable surface reads, so the fold and the advertised
- * bundle minimum can never disagree about a span. */
+/** Whether a required child can serve a booking of exactly `days` days.
+ * Standard children serve any span, fixed daily children serve only their own,
+ * and customisable children serve only priced counts. Every surface reads the
+ * same counts, so the fold and advertised bundle minimum never disagree. */
 export const childSupportsDays = (
   child: Pick<TicketListing, "listing">,
   days: number,
@@ -299,7 +298,7 @@ const keepDayCountsChildrenSupport = (
 /** Day counts the page's "number of days" selector can offer. Starts from the
  * counts every customisable listing supports, then keeps only counts the
  * required children can serve. A package page books every member, so each
- * parent member's child union constrains the bundle's spans; every other page
+ * parent member's child union constrains the bundle's spans. Every other page
  * constrains only the single-listing-parent case. */
 export const pageDayCounts = (
   listings: TicketListing[],

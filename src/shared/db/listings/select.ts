@@ -68,7 +68,7 @@ export const listingColumns = (): SqlStatement =>
 
 /**
  * A declarative filter for a listing read. Each present field adds one WHERE
- * clause (absent fields don't constrain), so a caller says WHICH listings it
+ * clause (absent fields do not constrain), so a caller says WHICH listings it
  * wants rather than hand-writing SQL. An empty filter reads every listing.
  */
 export type ListingWhere = {
@@ -88,10 +88,10 @@ export type ListingWhere = {
   activeOnly?: boolean;
 };
 
-/** How the rows come back. A named order so callers can't hand-roll a stray
- * `ORDER BY`. Exported because a narrow listing read — one that selects its own
- * columns rather than the whole record — still wants to come back in the same
- * order as the full reads. */
+/** How the rows come back. A named order keeps callers from hand-rolling a
+ * stray `ORDER BY`. Exported so narrow listing reads (selecting specific
+ * columns instead of the full record) return in the same order as full
+ * reads. */
 export type ListingOrder = "created_desc";
 
 export const LISTING_ORDER_SQL: Record<ListingOrder, SqlStatement> = {
@@ -119,9 +119,9 @@ export type GetListingsQuery = {
 };
 
 /**
- * The listing reader. Reading by group starts from the membership rows and
- * folds a listing's several memberships back into one row, naming which groups
- * it matched; every other read starts from the listings themselves.
+ * The listing reader. Reading by group starts from membership rows and folds a
+ * listing's memberships into one row, naming which groups matched. Every other
+ * read starts from the listings themselves.
  */
 const listingStatement = (query: GetListingsQuery): SqlStatement => {
   const conditions = whereConditions(query.where);
@@ -152,9 +152,9 @@ export const listingReader = {
   statement: listingStatement,
 };
 
-/** The shape a listing read returns: the decoded stored columns plus the
- * worked-out values, before the projected values are opened and before any
- * inherited defaults are overlaid. */
+/** The shape a listing read returns: decoded stored columns plus worked-out
+ * values. Returned before projected values open and before inherited defaults
+ * overlay. */
 export type ListingRecordRow = DecodedRowOf<"listings"> &
   SealedItemImages &
   Pick<ListingWithCount, "attendeeCount"> & {

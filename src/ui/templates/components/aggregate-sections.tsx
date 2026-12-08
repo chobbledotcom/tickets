@@ -29,15 +29,14 @@ export const SectionFieldset = ({
 
 /**
  * One section of a form: a heading (rendered as the fieldset's <legend>) and
- * the fields that belong under it. This is the ONLY shape a form section takes
- * — model a form as a `FormSection[]` and render it with {@link FormSections},
- * so a section header can never drift back into a hand-rolled <h3>. Build the
- * list with `compact` to drop sections that don't apply (see the attendee
- * form's `editFormSections`).
+ * the fields under it. Model every form as `FormSection[]` and render it
+ * with {@link FormSections}, so section headers never drift into hand-rolled
+ * <h3> tags. Build the list with `compact` to drop unused sections (see the
+ * attendee form's `editFormSections`).
  *
- * A blank or absent `className` falls back to the shared "listing-section"
- * legend styling; pass a `className` to override it — include "listing-section"
- * plus any modifier, as the listing form's daily section does.
+ * A blank or absent `className` falls back to "listing-section" legend
+ * styling. Pass a `className` to override it, including "listing-section"
+ * plus any modifier as the listing form's daily section does.
  */
 export type FormSection = {
   legend: string;
@@ -45,9 +44,8 @@ export type FormSection = {
   children: Child;
 };
 
-/** Build a "render the whole list" function from a "render one section"
- *  function: each section is rendered in order and the results are joined
- *  into one fragment. Shared by the form-section and guide-section folds. */
+/** Build a list renderer from a single-section renderer. Renders each section
+ *  in order into one fragment. Shared by form-section and guide-section folds. */
 export const sectionsRenderer =
   <Section,>(
     renderSection: (section: Section) => JSX.Element,
@@ -215,7 +213,7 @@ export const RunningTotalsFieldset = ({
     <Raw html={renderFields(config.fields, config.values)} />
     <p>
       {/* The recalculate route is a write, blocked in read-only mode, so show
-          its label as plain text there rather than a link that can't work. */}
+          its label as plain text there rather than a link that cannot work. */}
       {isReadOnly() ? (
         config.recalculateLabel
       ) : (

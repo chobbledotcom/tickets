@@ -2,14 +2,13 @@
 /**
  * Privacy page (owner-only).
  *
- * A short intro states the essentials: this is a ticketing system, not a CRM;
- * connect a CRM with a listing webhook; and returning customers are recognised
- * by a one-way code, not by storing their email or phone. Below it sit the two
- * tools: tidying up orphaned attendee records, and a GDPR erasure of a single
- * contact's record by email or phone.
+ * A short intro states the essentials: this is a ticketing system, not a CRM,
+ * and a listing webhook connects external CRMs. Returning customers are
+ * recognised by a one-way code, not stored email or phone. Below sit two
+ * tools: orphan attendee cleanup and GDPR contact erasure.
  *
- * All copy lives in the privacy.* locale keys; the prose blocks are authored as
- * HTML there and rendered via <Raw>, matching the admin guide.
+ * All copy lives in the privacy.* locale keys. The prose blocks are authored
+ * as HTML there and rendered via <Raw>, matching the admin guide.
  */
 
 import type { OrphanPaymentWorkPage } from "#db/orphan-attendees.ts";

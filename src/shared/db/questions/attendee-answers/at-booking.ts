@@ -132,13 +132,13 @@ const recordAnswersStatement = (
     WHERE true
     ON CONFLICT DO NOTHING`;
 
-/** The answers a reservation boundary rides with its booking batch: the answer
- * save plus the answers-at-booking record, with the attendee resolved from the
- * batch's own ticket token. The boundary runs these after the booking rows, so
+/** The answers a reservation boundary rides with its booking batch. Includes
+ * the answer save and answers-at-booking record, resolving the attendee from
+ * the batch's ticket token. The boundary runs these after the booking rows, so
  * a failing answers write rolls the whole reservation back.
  *
- * `listingIds` are the lines the reservation books; `prepared` comes from
- * `prepareAttendeeAnswerSave`, keyed by one placeholder attendee.
+ * `listingIds` are the lines the reservation books. The prepared input comes
+ * from `prepareAttendeeAnswerSave`, keyed by one placeholder attendee.
  */
 export const bookedAnswersTail =
   (

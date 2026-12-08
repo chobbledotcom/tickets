@@ -160,7 +160,7 @@ const resolveMessage = (locale: string, key: string): Resolved | null => {
   const msg = getReplacer()(raw);
 
   // Plain copy is cached and returned as-is. Only genuine ICU needs a formatter.
-  // ignoreTag: treat <tags> in messages as literal text (locale values may
+  // ignoreTag: treat <tags> in messages as literal text (locale values can
   // contain HTML rendered via <Raw>), not ICU rich-text tag syntax.
   const resolved: Resolved =
     typeof msg !== "string" || needsIcu(msg)
@@ -180,13 +180,11 @@ const missingKeyReason = (owner: MessageGroup | undefined): string =>
 /**
  * Translate a key with optional ICU MessageFormat parameters.
  *
- * A key absent from both the active locale and the `en` fallback is a
- * programming error — a typo or, more often, a dynamically built key
- * (`listing_defaults.field.${field}.label`) whose translation was never added,
- * which the static forward coverage scan can't catch. Rather than silently
- * render the raw key (an ugly string that ships to production unnoticed), throw
- * so a page render — in tests or in the browser — fails loudly and the missing
- * translation is fixed at its source.
+ * A key absent from both the active locale and the `en` fallback is a bug.
+ * Often it is a typo or a dynamic key (`listing_defaults.field.${field}.label`)
+ * that the static forward scan cannot catch. Rather than rendering a raw key
+ * that ships to production unnoticed, throw loudly. Page renders in tests and
+ * browsers then fail immediately so the missing translation is fixed.
  */
 export const t = (key: string, values?: Record<string, unknown>): string => {
   const locale = getLocale();
@@ -202,7 +200,7 @@ export const t = (key: string, values?: Record<string, unknown>): string => {
         missingKeyReason(owner),
     );
   }
-  // Plain copy is already its final text; only ICU messages need formatting.
+  // Plain copy is already its final text. Only ICU messages need formatting.
   return typeof resolved === "string"
     ? resolved
     : String(resolved.format(values));
@@ -217,9 +215,9 @@ export const tWithHoles = (key: string, ...holes: string[]): string =>
  * Parse the Accept-Language header and return the best matching registered locale.
  * Falls back to "en" if no match is found.
  *
- * `registered` defaults to the live locale list; tests pass an explicit list so
- * the parsing/sorting can be exercised against a locale that is not also the
- * "en" fallback (otherwise every parse bug still lands on "en" and hides).
+ * `registered` defaults to the live locale list. Tests pass an explicit list
+ * to exercise parsing and sorting against a non-fallback locale. Otherwise
+ * every parse bug lands on "en" and hides.
  */
 export const parseAcceptLanguage = (
   header: string | null,
@@ -227,7 +225,7 @@ export const parseAcceptLanguage = (
 ): string => {
   if (!header) return "en";
 
-  // Parse "en-GB,en;q=0.9,de;q=0.8" into sorted [{lang, q}]
+  // Parse comma-separated language tags with quality weights into sorted [{lang, q}]
   const entries = header
     .split(",")
     .map((part) => {
@@ -242,9 +240,9 @@ export const parseAcceptLanguage = (
     .sort((a, b) => b.q - a.q);
 
   for (const { lang } of entries) {
-    // Exact match (e.g. "de")
+    // Exact match (for example, "de")
     if (registered.includes(lang)) return lang;
-    // Base language match (e.g. "en-GB" → "en")
+    // Base language match (for example, "en-GB" → "en")
     const base = lang.split("-")[0]!;
     if (registered.includes(base)) return base;
   }

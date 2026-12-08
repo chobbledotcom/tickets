@@ -101,10 +101,6 @@ export const findingsPastRecord = <Item>(
  * negative. */
 export const COUNTS_SCHEMA = v.record(v.string(), integerAtLeast(0));
 
-/** One per-file ratchet's records: one entry per path, one count per rule
- * or finding identity. */
-export type Registry = Record<string, Counts>;
-
 /** One finding a per-file rule reports. The path is added while scanning. */
 export interface PerFileFinding {
   /** How to put it right. */

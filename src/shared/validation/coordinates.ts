@@ -3,14 +3,14 @@
  * Latitude/longitude pair validation for the operator-pinned attendee
  * location (the Logistics tab's map pin).
  *
- * Coordinates stay the strings the operator (or the lookup provider) typed,
- * so a saved pin re-renders exactly as entered; this module only checks that
- * a submitted pair really is a location. This module is pure.
+ * Coordinates stay the strings the operator or lookup provider typed, so a
+ * saved pin re-renders as entered. This module only checks that a submitted
+ * pair is a valid location. This module is pure.
  */
 
 import * as v from "valibot";
 
-/** A plain decimal number, e.g. "57.14774" or "-2.096323". */
+/** A plain decimal number, for example "57.14774" or "-2.096323". */
 const DECIMAL_REGEX = /^-?\d+(\.\d+)?$/;
 
 /** A coordinate string whose magnitude stays within `limit` degrees. */
@@ -33,9 +33,9 @@ export type CoordinatePairParse =
   | { ok: false };
 
 /**
- * Parse a submitted lat/lng pair: both blank means "no pin", both valid means
- * a pin (trimmed, otherwise as entered), and anything else — half a pair, a
- * non-number, an out-of-range value — fails.
+ * Parse a submitted lat/lng pair. Both blank means "no pin", and both valid
+ * means a pin (trimmed, otherwise as entered). Anything else (half a pair, a
+ * non-number, or an out-of-range value) fails.
  */
 export const parseCoordinatePair = (
   rawLat: string,

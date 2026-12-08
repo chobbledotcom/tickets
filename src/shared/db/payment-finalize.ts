@@ -27,13 +27,11 @@ const paymentFinalizeGuard = (
 /**
  * SQL predicate: no refund run is holding this attendee's payment rows.
  *
- * A run compares the attendee's whole set of charges once and then works from
- * that snapshot, so a charge landing underneath it is refunded by nobody while
- * the run reports success. Read off the plaintext mirror rather than the
- * record, because a live claim always shows as the worst work on the row and
- * this is a plain SQL guard. Kept OUT of the finalize guard's `requiredWhen`
- * on purpose: a held attendee must abort the batch so the callback retries,
- * not pass as a no-op the way a stale business precondition does.
+ * A run snapshots the attendee's charges once before refunding. A charge
+ * landing mid-run is missed while the run reports success. Reads the plaintext
+ * mirror rather than the record because this is a plain SQL guard and live
+ * claims appear there. Kept OUT of `requiredWhen` on purpose. A held attendee
+ * must abort the batch for callback retry, not succeed as a no-op.
  */
 const noRefundRunHolding = (attendeeId: SqlSlot): SqlStatement =>
   sql`NOT EXISTS (SELECT 1 FROM processed_payments AS holder
@@ -63,9 +61,9 @@ const buildFinalizeStatements = async ({
 }: FinalizeWrite): Promise<SqlStatement[]> => {
   const referenceWrite = await preparePaymentReferenceWrite(paymentReference);
   return [
-    // The blind index is written by the same statement as the reference it
-    // indexes, so a row can never carry one without the other — a refund claim
-    // looks rows up by it to find another row holding the same money.
+    // Write the blind index in the same statement as its reference so neither
+    // exists alone. Refund claims query this index to find duplicate rows
+    // holding the same money.
     update(tables.processed_payments, {
       attendeeId,
       paymentReference: referenceWrite.stored?.encrypted ?? "",

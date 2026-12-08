@@ -124,8 +124,8 @@ export const migrationInProgressResponse = async (): Promise<Response> =>
 /**
  * Create bare 302 redirect response (no message).
  * Use for external URLs, setup flow, public pages, and other cases
- * where the target page doesn't render success/error banners.
- * For admin redirects that should show a message, use `redirect` instead.
+ * where the target page does not render success/error banners.
+ * For admin redirects that must show a message, use `redirect` instead.
  * Automatically appends ?iframe=true when the current request is in iframe mode.
  */
 export const redirectResponse = (url: string, cookie?: string): Response => {
@@ -159,7 +159,7 @@ type RedirectOpts = {
   cookie?: string;
   form?: URLSearchParams;
   result?: string;
-  /** Override the flash level; defaults to success/error from `succeeded`. */
+  /** Override the flash level. Defaults to success/error from `succeeded`. */
   level?: FlashLevel;
 };
 
@@ -178,9 +178,9 @@ type AdminRedirect = <Id extends AdminDestinationId>(
 ) => Response;
 
 /**
- * Field-name segments whose values must never be written to the re-fill stash,
- * even briefly: secrets the user should re-enter rather than have persisted in
- * server memory (passwords, API/secret keys, signing tokens, the CSRF token).
+ * Field-name segments whose values must never go into the re-fill stash.
+ * Users must re-enter secrets (passwords, API/secret keys, signing tokens,
+ * the CSRF token) instead of keeping them in server memory.
  * Matched as whole words of a snake_case or camelCase name, so "monkey" and
  * "keyword" are safe. PII is deliberately not listed — restoring it is the
  * point of the feature, and it is never reflected for sensitive field *types*
@@ -196,7 +196,7 @@ const isSecretField = (key: string): boolean =>
  * On a failed PRG redirect, stash the just-submitted form values so the
  * follow-up GET can re-fill the fields. Prefers an explicitly passed form,
  * otherwise the per-request submission captured during CSRF parsing. Secret
- * fields are dropped — they should be re-entered, never persisted. Returns the
+ * fields are dropped — users must re-enter them, never persist them. Returns the
  * redemption token, or null when there is nothing (eligible) to stash.
  */
 const maybeStashForm = (explicit?: URLSearchParams): string | null => {
@@ -264,7 +264,7 @@ export const errorRedirect = (
 ): Response => redirect(url, message, false, formId ? { formId } : undefined);
 
 /**
- * Redirect with a neutral informational message (PRG pattern), e.g. confirming
+ * Redirect with a neutral informational message (PRG pattern), for example confirming
  * an opt-out. Rendered in the info style rather than success or error.
  */
 export const infoRedirect = (url: string, message: string): Response =>
@@ -289,10 +289,9 @@ export const rssResponse: EncodedResponse = encodedResponse(
 
 /**
  * Build a file-download response: the body, a fixed content-type, and a
- * `Content-Disposition: attachment` header that names the download. The
- * `filename` is already validated by the caller (it is operator-chosen and
- * constrained — a backup leaf name, a slug-based catalog name, or a CSV
- * name), so it is quoted directly without RFC 5987 encoding.
+ * `Content-Disposition: attachment` header that names the download. The caller
+ * already validates `filename` (a constrained backup, catalog, or CSV name).
+ * It is therefore quoted directly without RFC 5987 encoding.
  */
 export const downloadResponse = (
   body: BodyInit,

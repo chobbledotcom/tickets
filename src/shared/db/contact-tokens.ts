@@ -366,9 +366,9 @@ const removeBookingToken = async (
   const match = await findTokenLine(hash, ticketToken, transaction);
   if (!match) return null;
   const removed = await parseTokenEntry(match.encrypted, privateKey);
-  // Delete just this entry's ciphertext line in place. REPLACE operates on the
-  // column's current value at write time, so a keyless checkout append that
-  // lands after our read is preserved instead of overwritten by a stale rewrite.
+  // Delete just this entry's ciphertext line in place. REPLACE reads the
+  // column's current value at write time, so a concurrent keyless checkout
+  // append survives instead of being overwritten.
   await writeTokenStatement(
     transaction,
     update(tables.contact_preferences, (row) => ({

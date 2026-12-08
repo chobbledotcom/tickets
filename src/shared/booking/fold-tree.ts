@@ -25,15 +25,12 @@ import type { StandInName } from "#shared/package-privacy.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 
 /**
- * The **unified fold** — one recursive walk over the {@link BookingTree} that
- * turns a submitted form into the order's listing set, quantity/custom-price maps
- * and per-(child, parent) allocations. It replaces the bespoke parent-walk
- * (`foldSelectedChildren`/`foldParent`) so a package member, a regular group
- * member and a standalone parent all fold through the *same* code, driven by node
- * facets and the tree's form-field-name single source of truth. Pure and DB-free:
- * the caller (`foldSelectedChildren`) builds the tree, resolves each node's
- * availability, and fetches holidays, then hands them in — so this walk is a
- * direct function of its inputs.
+ * The **unified fold** walks {@link BookingTree} to turn a submitted form into
+ * listings, quantity and custom-price maps, and per-(child, parent)
+ * allocations. Package members, group members, and standalone parents all fold
+ * through the same code with node facets and tree field names. Pure and
+ * DB-free: `foldSelectedChildren` builds the tree, resolves availability, and
+ * fetches holidays before calling this walk.
  */
 
 /** Order context the candidate child must be bookable against: inherited
@@ -98,9 +95,9 @@ export type FoldChildrenResult =
     })
   | { ok: false; error: string };
 
-/** The resolved inputs the fold needs beyond the tree: the page's date/day-count,
- * whether a page line was already customisable, the base quantity/custom-price
- * maps (page listings, before children fold in), and the active holidays. */
+/** Resolved inputs the fold needs beyond the tree. Includes page date, day
+ * count, customisable flag, base quantity and custom-price maps, and active
+ * holidays. */
 export type FoldBase = OrderSpan & {
   customPrices: Map<number, number>;
   /** Absent when the booking has no concealed package names. */
@@ -170,12 +167,11 @@ const hasUnavailableChildSelection = (
   });
 };
 
-/** Resolve the per-unit child selection for one in-cart parent: read each bookable
- * child's `childQty<parentId>_<childId>`, auto-assign the whole parent quantity
- * to a sole bookable child when NOTHING was submitted, and require the chosen
- * quantities to sum to exactly the parent's quantity. Returns the chosen children
- * (each qty > 0) or an error (none bookable / total too low or high / a quantity
- * on a non-bookable child).
+/** Resolve the per-unit child selection for one in-cart parent. Read each
+ * bookable child's `childQty<parentId>_<childId>`. Auto-assign the full parent
+ * quantity to a sole bookable child when nothing was submitted. Require chosen
+ * quantities to sum to the parent's quantity. Returns chosen children (qty > 0)
+ * or an error.
  *
  * Exported for direct unit/property testing of the per-parent selection algebra. */
 export const resolveChildSelections = (
@@ -190,9 +186,9 @@ export const resolveChildSelections = (
   }
   const parentId = parent.listing.id;
   const bookableIds = new Set(bookable.map((c) => c.listing.id));
-  // Reject a positive quantity for a child not currently bookable under this
-  // parent (unknown id, stranger listing, or a sibling that sold out/closed
-  // between render and submit) — never silently swap in a still-bookable sibling.
+  // Reject a positive quantity for a child not bookable under this parent.
+  // This covers unknown ids, stranger listings, and siblings that sold out or
+  // closed. Never silently swap in a still-bookable sibling.
   if (hasUnavailableChildSelection(parentId, bookableIds, form)) {
     return { error: t("public.ticket.child_required", { name }) };
   }
@@ -249,11 +245,10 @@ const childCustomPrice = (
   return result.price;
 };
 
-/** Record a customisable line's duration into the order's single shared duration,
- * rejecting a second distinct value (the single CheckoutIntent dayCount can't
- * represent two). Shared by the page's
- * own customisable lines and folded customisable children. Returns null on success
- * or the mixed-duration error. */
+/** Record a customisable line's duration into the order's shared duration.
+ * Reject a second distinct value because CheckoutIntent dayCount cannot
+ * represent two. Shared by the page's own customisable lines and folded
+ * customisable children. Returns null on success or the mixed-duration error. */
 const recordDuration = (state: FoldState, duration: number): string | null => {
   if (
     state.customisableDuration !== null &&
@@ -265,13 +260,12 @@ const recordDuration = (state: FoldState, duration: number): string | null => {
   return null;
 };
 
-/** Fold one chosen child into the accumulator at its own per-unit quantity
- * (`childQty`, not the parent quantity): sum that quantity across parents/units,
- * reconcile the customisable duration and pay-more price, and re-validate the
- * summed quantity against the child's max-purchasable cap (reject, never clamp).
- * Records a per-(child, parent) allocation so `expandChildAllocations` can later
- * produce one `listing_attendees` row per allocation instead of one summed row.
- * Returns null on success or an error message.
+/** Fold one chosen child into the accumulator at its per-unit `childQty`. Sum
+ * that quantity across parents, reconcile customisable duration and pay-more
+ * price, and check the sum against the child's max-purchasable cap (reject,
+ * never clamp). Records a per-(child, parent) allocation so
+ * `expandChildAllocations` creates one `listing_attendees` row per allocation
+ * instead of one summed row. Returns null on success or an error message.
  *
  * @param parentId - The id of the parent listing that required this child choice.
  *
@@ -287,11 +281,10 @@ export const foldChild = (
 ): string | null => {
   const childId = child.listing.id;
   const summed = (state.quantities.get(childId) ?? 0) + childQty;
-  // A DAILY child's `maxPurchasable` is the date-less aggregate cap, which reads
-  // 0 once the child is full on ANY single date — so it must NOT gate a booking on
-  // a different date with capacity (same date-less-aggregate trap as `isSoldOut`);
-  // its per-date cap is enforced by the folded `checkAvailability`
-  // (rejected, never clamped). A STANDARD child's cap is cumulative and
+  // A daily child's `maxPurchasable` is the date-less aggregate cap, which is 0
+  // once the child fills on any single date. It must not gate bookings on other
+  // dates with capacity. Folded `checkAvailability` enforces the per-date cap
+  // (reject, never clamp). A standard child's cap is cumulative and
   // date-independent, so it stays authoritative here.
   if (child.listing.listingType !== "daily" && summed > child.maxPurchasable) {
     return formatAtomicError("capacity_exceeded", name);
@@ -324,11 +317,11 @@ const resolvedNode = (
   node: BookingNode,
 ): TicketListing => requiredMapValue(resolved, node.nodeKey);
 
-/** Fold one in-cart parent NODE's selected children into `state`: filter its child
- * nodes to those bookable for the resolved date/duration (availability read from
- * `resolved`, keyed by nodeKey), resolve the per-unit selection (children totalling
- * the parent quantity, auto-filled when a sole child exists), and fold each at ITS
- * own quantity. Returns null on success or a user-facing error. */
+/** Fold one in-cart parent node's selected children into `state`. Filter child
+ * nodes to those bookable for the resolved date and duration using `resolved`.
+ * Resolve the per-unit selection so children total the parent quantity
+ * (auto-filled for a sole child), then fold each at its own quantity. Returns
+ * null on success or a user-facing error. */
 const foldParentNode = (
   state: FoldState,
   node: BookingNode,
@@ -379,13 +372,13 @@ const foldParentNode = (
   return null;
 };
 
-/** Map every node's key to its availability-resolved {@link TicketListing} — the
- * `isClosed`/`isSoldOut`/group-clamped `maxPurchasable` the fold reads, which the
- * node itself deliberately does not carry. Top-level nodes resolve from the page
- * listings; a child node resolves from its parent's hydrated children — keyed by
- * `nodeKey`, so the same child reached under two parents stays distinct. Every node
- * was built from this same context, so its listing is always present (non-null by
- * construction). The caller builds this once and hands it to {@link foldBookingTree}. */
+/** Map every node's key to its availability-resolved {@link TicketListing}.
+ * That carries `isClosed`, `isSoldOut`, and group-clamped `maxPurchasable`,
+ * which the node deliberately omits. Top-level nodes resolve from page
+ * listings. Child nodes resolve from their parent's hydrated children, keyed by
+ * `nodeKey` so the same child under two parents stays distinct. Every node
+ * comes from this context, so its listing is always present. The caller builds
+ * this once for {@link foldBookingTree}. */
 export const resolvedByNodeKey = (
   topLevel: readonly TicketListing[],
   childrenByParentId: ReadonlyMap<number, readonly TicketListing[]>,
@@ -415,8 +408,8 @@ export const resolvedByNodeKey = (
 };
 
 /**
- * A package member, a group member and a standalone parent all take the same
- * path, so every downstream per-listing path sees a folded child as an ordinary
+ * Package members, group members, and standalone parents all take the same
+ * path. Every downstream per-listing path sees a folded child as an ordinary
  * line.
  *
  * A parent with no bookable child is rejected as sold out. Child fields under a
@@ -434,9 +427,9 @@ export const foldBookingTree = (
 ): FoldChildrenResult => {
   const state: FoldState = {
     allocations: [],
-    // The page's own customisable lines all share the one submitted `day_count`,
-    // so seed the shared duration with it; a folded customisable child whose
-    // inherited duration differs is then rejected.
+    // The page's customisable lines all share the submitted `day_count`, so
+    // seed the shared duration with it. A folded customisable child with a
+    // different inherited duration is rejected.
     customisableDuration: base.hasCustomisable ? base.dayCount : null,
     customPrices: new Map(base.customPrices),
     // Every tree node was built from the same resolved context, so its key is

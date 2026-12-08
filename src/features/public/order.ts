@@ -51,9 +51,9 @@ import { publicNavProps } from "./site-nav.ts";
 
 /**
  * Guard: the order page is available only when the public site is on and the
- * owner has enabled it. Returns a Response to short-circuit, or null to proceed
- * — redirecting to admin login when the whole public site is off (as the other
- * public pages do) and 404ing when only the order page is disabled.
+ * owner enabled it. Returns a Response to short-circuit, or null to proceed.
+ * Redirects to admin login when the public site is off, and returns 404 when
+ * only the order page is disabled.
  */
 const orderUnavailable = async (): Promise<Response | null> => {
   if (!settingsRead.features.site) return redirectResponse("/admin/login");
@@ -62,11 +62,11 @@ const orderUnavailable = async (): Promise<Response | null> => {
 };
 
 /** The capacity pools the evaluator draws from, resolved for the chosen date
- * (or datelessly when none is chosen): every involved listing's remaining and
- * every capped group's remaining — per day for the listings and groups judged
- * by day, as a running total otherwise — so demand two selections place on a
- * shared pool adds up. One snapshot covers every span the options' judged
- * demand occupies, and each option is judged over its own span. */
+ * or datelessly when none is chosen. Includes remaining stock for each listing
+ * and capped group, per day when judged by day or as a running total
+ * otherwise. Demand from two selections on a shared pool adds up. One snapshot
+ * covers every span the options' judged demand occupies, and each option is
+ * judged over its own span. */
 const loadOrderPools = async (
   catalog: OrderCatalog,
   options: readonly OrderOption[],
@@ -121,13 +121,13 @@ const evaluateRequest = async (
 ): Promise<OrderEvaluation> => {
   const date = selectedStartDate(params) || null;
   const selectedKeys = orderedSelectionKeys(params);
-  // The judge reads holidays only when a date is chosen; without one it
+  // The judge reads holidays only when a date is chosen. Without one it
   // answers in the form's render phase, which is date-less.
   const holidays = date === null ? [] : await getActiveHolidays();
   const options = judgeOrderOptions(catalog, date, holidays);
   const pools = await loadOrderPools(catalog, options, date);
   const states = evaluateOrder(options, pools, selectedKeys, date !== null);
-  // The date prompt fires when a chosen item can't be judged without one.
+  // The date prompt fires when a chosen item cannot be judged without one.
   const dateNeeded =
     date === null &&
     selectedKeys.some((key) =>
@@ -268,9 +268,9 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
 
 /**
  * GET /order/availability — the live evaluation behind the gallery's greying,
- * as JSON keyed by option key. It reveals nothing the gallery doesn't already
- * show: only rendered options are judged, no numbers are returned, and a
- * "blocked" label only ever names an item the visitor themselves selected.
+ * as JSON keyed by option key. It reveals nothing the gallery does not already
+ * show. Only rendered options are judged, no numbers are returned, and a
+ * "blocked" label only names an item the visitor selected.
  */
 const handleOrderAvailability = withEvaluatedOrder((_catalog, evaluation) => {
   const states: Record<string, { state: string; label: string }> = {};

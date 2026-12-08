@@ -134,7 +134,7 @@ const groupDestinations = (
   group: AdminRouteGroup | undefined,
 ): AdminDestinationDef[] =>
   Object.entries(group ?? {}).map(([id, spec]) => {
-    // The string form is the bare pattern; the object form names the rest.
+    // The string form is the bare pattern. The object form names the rest.
     const object = typeof spec === "string" ? { pattern: spec } : spec;
     return {
       area,
@@ -202,8 +202,8 @@ export const foldAdminAreas = (spec: AdminAreasSpec): FoldedAdminSurface => {
       ...groupDestinations(areaId, area.audience, "write-form", area.write),
     ];
     for (const destination of areaDestinations) {
-      // Two areas claiming one id would leave the loser silently unreachable,
-      // and every link to it pointing at the winner.
+      // Two areas claiming one id leave the loser silently unreachable,
+      // and every link to it points at the winner.
       const claimed = destinations[destination.id];
       if (claimed) {
         throw new Error(
@@ -211,8 +211,8 @@ export const foldAdminAreas = (spec: AdminAreasSpec): FoldedAdminSurface => {
             `"${claimed.area}" and "${destination.area}"`,
         );
       }
-      // Two ids at one path would give the page two audiences, and the gate
-      // looked up by path would take whichever was declared second.
+      // Two ids at one path give the page two audiences, and the gate
+      // looked up by path takes whichever was declared second.
       const sharing = byPattern[destination.pattern];
       if (sharing) {
         throw new Error(
@@ -241,8 +241,8 @@ export type GateAudience = {
   roles: readonly AdminLevel[] | undefined;
 };
 
-/** True when a refused gate admits only the owner account: either the guard
- *  names the role exactly, or it names one role and that role is owner. */
+/** True when a refused gate admits only the owner account. Either the guard
+ *  names owner directly, or it names one role and that role is owner. */
 export const ownerOnlyAudience = ({ role, roles }: GateAudience): boolean =>
   role === "owner" ||
   (roles !== undefined && roles.length === 1 && roles[0] === "owner");

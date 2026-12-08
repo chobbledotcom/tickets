@@ -6,17 +6,17 @@
  * The proof binds the whole logical metadata, so a field that feeds pricing
  * indirectly, such as a visit-gated modifier's email, cannot change under it.
  *
- * Three keys are excluded: `price_proof`, which cannot sign itself, `b`, the
- * wire-only packed entry, and `_origin`, left unsigned so foreign-session
- * detection can read it and send a tampered session down the no-refund foreign
- * path. `canonicalPricePayload` derives the signed bytes for both sides.
+ * Three keys are excluded: `price_proof` (cannot sign itself), `b` (wire-only
+ * packed entry), and `_origin`. Unsigned `_origin` lets foreign-session checks
+ * route tampered sessions to the no-refund path. `canonicalPricePayload`
+ * derives the signed bytes for both sides.
  */
 
 import { constantTimeEqualBytes, hmacHashSync } from "#crypto/hashing.ts";
 import { PACKED_FIELD, sessionFieldsWhere } from "#shared/session-metadata.ts";
 
 /** The logical checkout metadata a price signature is computed over — every
- *  field optional, since any may be omitted at signing or "" at verification. */
+ *  field optional, since any can be omitted at signing or "" at verification. */
 type SignedMetadata = Partial<Record<string, string>>;
 
 /** Bump when the signed-payload layout changes, so old digests never validate
@@ -33,12 +33,11 @@ const UNSIGNED_KEYS: ReadonlySet<string> = new Set([
  * Deterministic canonical string over the agreed total and every signed
  * metadata field.
  *
- * Entries are reduced to the present (truthy) fields and sorted by key, so the
- * bytes are identical whether a field was omitted at signing time (the checkout
- * builds metadata without empty optionals) or normalised to "" at verification
- * time (the webhook's extracted metadata), and regardless of key iteration
- * order. "" is the canonical "absent" everywhere in this codebase, so treating
- * falsy as absent keeps the two sides symmetric.
+ * Entries are reduced to truthy fields and sorted by key, regardless of key
+ * order. Bytes match whether checkout omitted an empty field at signing or the
+ * webhook normalised it to "" at verification. "" is the canonical "absent"
+ * everywhere in this codebase, so treating falsy as absent keeps both sides
+ * symmetric.
  */
 const canonicalPricePayload = (
   metadata: SignedMetadata,
@@ -83,7 +82,7 @@ export const verifyPrice = async (
   signature: string,
 ): Promise<boolean> => {
   if (!signature) return false;
-  // Compare digest bytes in constant time (lengths, fixed for a digest, may
+  // Compare digest bytes in constant time (lengths, fixed for a digest, can
   // leak). Reuses the crypto module's comparison rather than re-rolling one.
   const expected = new TextEncoder().encode(signPrice(metadata, total));
   const provided = new TextEncoder().encode(signature);

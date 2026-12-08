@@ -20,7 +20,7 @@ import {
   soleChildId,
 } from "./child-selection.ts";
 
-/** The value of the `[name=...]` control, or "" when it's absent. */
+/** The value of the `[name=...]` control, or "" when it is absent. */
 const controlValue = (name: string): string => {
   const control = document.querySelector<HTMLSelectElement | HTMLInputElement>(
     `[name="${name}"]`,
@@ -41,7 +41,7 @@ const tokens = (raw: string): string[] => raw.split(",");
 
 /** Parse the span-keyed `data-child-dates` wire shape (`span:d,d|span:d,d`, from
  * `encodeChildDatesByDayCount`) into a span → dates map. An empty dates segment
- * (`span:`) yields an empty list — a span the child can't serve on any date. */
+ * (`span:`) yields an empty list — a span the child cannot serve on any date. */
 const parseChildDatesByDayCount = (raw: string): Map<string, string[]> => {
   const bySpan = new Map<string, string[]>();
   for (const segment of raw.split("|")) {
@@ -53,11 +53,10 @@ const parseChildDatesByDayCount = (raw: string): Map<string, string[]> => {
   return bySpan;
 };
 
-/** The serveable dates that apply for the current span selection: the
- * entry for the chosen `dayCount`, or — when no span is chosen (fixed-duration
- * parent, or not picked yet) and there is exactly ONE span entry — that single
- * entry. Returns null when no span is chosen and multiple spans exist, leaving the
- * date constraint un-applied until the buyer picks a day-count. */
+/** The serveable dates for the current span selection. Uses the chosen
+ * `dayCount` entry, or the sole entry when no span is chosen and only one
+ * exists. Returns null when no span is chosen and multiple spans exist. The
+ * date constraint stays un-applied until the buyer picks a day-count. */
 const datesForSpan = (
   bySpan: Map<string, string[]>,
   span: string,
@@ -71,8 +70,8 @@ const datesForSpan = (
  * the current date/span selection. A constraint only applies once its control has
  * a value, so with no date chosen yet a date-constrained child stays enabled. The
  * date set is picked PER the selected span — a 2-day span uses the 2-day
- * serveable starts. A child carrying neither attribute (e.g. a standard child) is
- * always compatible. */
+ * serveable starts. A child carrying neither attribute (for example a standard
+ * child) is always compatible. */
 const isCompatible = (
   el: { getAttribute: (name: string) => string | null },
   date: string,
@@ -100,10 +99,10 @@ const managedControls = (
     (control) => control.getAttribute("data-child-qty") !== null,
   );
 
-/** Disable + zero a control the selection can't serve; re-enable a compatible one.
- * Zeroing keeps the running total and chosen-count hint honest and, via
- * `setControlDisabled`, fires a `change` so the removed child's required question /
- * pay-more price input stops blocking submit. */
+/** Disable and zero a control the selection cannot serve. Re-enable a
+ * compatible one. Zeroing keeps the running total and chosen-count hint honest.
+ * `setControlDisabled` also fires `change` so a removed child's required
+ * question or pay-more input stops blocking submit. */
 const applyCompat = (
   control: HTMLSelectElement | HTMLInputElement,
   compatible: boolean,
@@ -116,12 +115,11 @@ const soleMarker = (parentId: string): HTMLElement | null =>
     ? null
     : document.querySelector<HTMLElement>(`[data-sole-parent="${parentId}"]`);
 
-/** A sole child can't be disabled directly (it has no quantity control), so its
- * incompatibility is surfaced on its PARENT: the parent's quantity selector
- * is disabled+zeroed and the sole block flagged `data-sole-incompatible` — showing
- * the parent can't be booked for the chosen date/span rather than showing "Includes
- * …" and hitting the submit-side rejection. A compatible selection re-enables the
- * parent and clears the flag. */
+/** A sole child has no quantity control, so incompatibility is surfaced on its
+ * parent. The parent's quantity selector is disabled and zeroed, and the sole
+ * block gets `data-sole-incompatible`. This shows the parent cannot be booked
+ * for the chosen date or span instead of hitting submit-side rejection. A
+ * compatible selection re-enables the parent and clears the flag. */
 const applySoleCompat = (
   parentId: string,
   marker: HTMLElement,
@@ -135,12 +133,12 @@ const applySoleCompat = (
   );
   if (quantity === null) return;
   setControlDisabled(quantity, !compatible);
-  // A single-parent sole-child page auto-hides the parent quantity as a hidden
-  // `value="1"` input, so when an incompatible selection zeroed it, re-enabling
-  // alone would leave it at "0" with no visible control to fix — the form then
-  // submits no parent ticket and fails "select at least one ticket". Restore the
-  // hidden auto-quantity to 1 so a compatible selection books the parent again
-  // (a visible select instead keeps the buyer's choice, which they can re-pick).
+  // A single-parent sole-child page uses a hidden `value="1"` parent quantity.
+  // When an incompatible selection zeroes it, re-enabling alone leaves it at
+  // "0" with no visible control to fix it. The form then submits no parent
+  // ticket and fails "select at least one ticket". Restore the hidden quantity
+  // to 1 so a compatible selection books the parent again. A visible select
+  // keeps the buyer's choice instead.
   if (compatible && quantity.type === "hidden") {
     quantity.value = "1";
     fireChange(quantity);

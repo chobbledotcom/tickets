@@ -1,22 +1,17 @@
 import { expect } from "@std/expect";
 import { dirname, join } from "@std/path";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
-import type { Counts, Registry } from "#scripts/check-runner.ts";
+import type { Counts } from "#scripts/check-runner.ts";
 import {
   REGISTRIES,
   type RegistryName,
 } from "#scripts/registry-ratchet/registries.ts";
-import {
-  countsRatchet,
-  type Ratchet,
-  ratchetExit,
-} from "#scripts/registry-ratchet/run.ts";
+import { countsRatchet, ratchetExit } from "#scripts/registry-ratchet/run.ts";
 import { capturedCheckOutput } from "#test-utils/check-script.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 import { mergeBaseHolding, stubRun } from "#test-utils/git-stub.ts";
 
 const FLAT: string = REGISTRIES["test-internals"].file;
-const KEYED = REGISTRIES["comment-ste"].file;
 
 describe("ratchetExit", () => {
   let dir: TempPath;
@@ -59,20 +54,6 @@ describe("ratchetExit", () => {
       },
     );
 
-  const keyed = (
-    fresh: Registry,
-    ran: Registry[] = [],
-    name: RegistryName = "comment-ste",
-  ): Ratchet<"keyed"> => ({
-    fresh: () => Promise.resolve(fresh),
-    name,
-    run: (accepted) => {
-      ran.push(accepted);
-      return Promise.resolve(0);
-    },
-    shape: "keyed",
-  });
-
   const io = (args: readonly string[], baseText?: string, path = FLAT) => ({
     args,
     output,
@@ -102,25 +83,6 @@ describe("ratchetExit", () => {
     }
     expect(ran).toEqual([{ "a.ts": 1 }, { "a.ts": 1 }, { "a.ts": 1 }]);
     expect(onDisk(FLAT)).toEqual({ "a.ts": 1 });
-  });
-
-  it("--update on a keyed registry refuses a key that rose in any file", async () => {
-    write(KEYED, { "a.md": { ";": 2 } });
-    const ran: Registry[] = [];
-    for (const fresh of [
-      { "a.md": { ";": 1 } },
-      { "a.md": { ";": 5 } },
-      { "a.md": { ";": 1 }, "new.md": { ";": 2 } },
-      { "a.md": { ";": 1 }, "clean.md": {} },
-    ]) {
-      await ratchetExit(
-        "comment-ste",
-        keyed(fresh, ran),
-        io(["--update"], undefined, KEYED),
-      );
-    }
-    expect(ran.at(-1)).toEqual({ "a.md": { ";": 1 }, "clean.md": {} });
-    expect(onDisk(KEYED)).toEqual({ "a.md": { ";": 1 }, "clean.md": {} });
   });
 
   it("refuses the retired --seed flag and says what to do instead", async () => {
@@ -155,10 +117,6 @@ describe("ratchetExit", () => {
         ratchetExit("test-internals", flat({}), io([])),
       ).rejects.toThrow("Cannot read the JSON at");
     }
-    write(KEYED, { "a.md": { ";": -1 } });
-    await expect(
-      ratchetExit("comment-ste", keyed({}), io([], undefined, KEYED)),
-    ).rejects.toThrow("Cannot read the JSON at");
   });
 
   it("passes the guard when the base holds no registry or the same counts", async () => {
@@ -183,20 +141,6 @@ describe("ratchetExit", () => {
       "a.ts [risen]: holds 5 counted imports, more than the 4 on the merge base — remove the imports that the branch added",
       '\n1 test-internals-ratchet issue(s) found. See "Keep tests on the public surface" in AGENTS.md.',
     ]);
-  });
-
-  it("names a keyed entry by its file and its key", async () => {
-    write(KEYED, { "a.md": { ";": 1, may: 1 } });
-    expect(
-      await ratchetExit(
-        "comment-ste",
-        keyed({}),
-        io([], '{"a.md":{";":1}}', KEYED),
-      ),
-    ).toBe(1);
-    expect(output.lines[0]).toBe(
-      "a.md (may) [unfunded]: is a new entry with 1 findings, and the branch frees 0 for 1 new — fix the comments, or free the same count in other files",
-    );
   });
 
   it("lets the check's own failure take the exit code, and still guards", async () => {

@@ -177,9 +177,9 @@ export const sitePlanMemberErrorTx = async (
   return sitePlan ? sitePlanMemberError(await decrypt(sitePlan.name)) : null;
 };
 
-/** The refusal for any join into a group that already holds a stored
- *  built-site plan member: such a group can only lose members, never gain
- *  them, so no join can mix the plan with normal listings. */
+/** Refusal for any join into a group that already holds a built-site plan.
+ *  Such a group can only lose members, never gain them, so no join can mix
+ *  the plan with normal listings. */
 export const storedPlanMemberErrorTx = async (
   tx: TxScope,
   groups: readonly GroupState[],
@@ -208,10 +208,9 @@ export const memberCapErrorTx = async (
 };
 
 /** The pick-count refusals for a save's submitted member quantities, judged
- *  against each member's stored cap. Only members the write will keep are
- *  judged (a stale or crafted id is dropped by the membership write itself);
- *  duplicate ids collapse last-wins, so a crafted repeat cannot dodge the
- *  check with a legal first entry. */
+ *  against each member's stored cap. Only kept members are judged because the
+ *  membership write drops stale or crafted ids. Duplicate ids collapse
+ *  last-wins, so a repeat cannot dodge the check with a legal first entry. */
 export const submittedMembersCapErrorTx = async (
   tx: TxScope,
   groupId: number,
@@ -246,11 +245,10 @@ type MembershipsChecker<Result> = (
   groupIds: readonly number[],
 ) => Promise<Result>;
 
-/** One (listing, group) membership pair judged inside the write transaction:
- *  the group must exist, the listing must not be a built-site plan (it is
- *  booked on its own, so this holds for ordinary groups too, not just
- *  packages), its members must stay homogeneous, the listing must obey the
- *  package rules, and the member's pick count must fit its cap. */
+/** Judge one (listing, group) membership pair inside the write transaction.
+ *  The group must exist, and the listing must not be a built-site plan (plans
+ *  are booked alone, even outside packages). Group members must stay
+ *  homogeneous, obey package rules, and keep pick counts within caps. */
 const oneMembershipErrorTx = async (
   listing: ListingState,
   states: Map<number, GroupState>,
@@ -280,10 +278,10 @@ const oneMembershipErrorTx = async (
 /** The membership pairs a write creates, judged inside its transaction. */
 export type MembershipPairRef = { groupId: number; listingId: number };
 
-/** The transaction's member and group states behind a membership check, or
- *  the refusal that stops it before any per-pair judgment: a vanished listing
- *  row, or a stored built-site plan member in one of the groups (such a group
- *  can only lose members, never gain them). */
+/** Load the transaction's member and group states for a membership check.
+ *  Returns an early refusal before per-pair checks if a listing vanished or a
+ *  group holds a built-site plan. Such a group can only lose members, never
+ *  gain them. */
 const membershipCheckStatesTx = async (
   tx: TxScope,
   listingIds: readonly number[],
@@ -306,13 +304,11 @@ const membershipCheckStatesTx = async (
   };
 };
 
-/** Rechecks membership pairs inside the write transaction: the group must
- *  exist, the listing must not be a built-site plan (it is booked on its
- *  own, so this holds for ordinary groups too, not just packages), its
- *  members must stay homogeneous, the listing must obey the package rules,
- *  and the member's pick count must fit its cap. `hasChildrenByListingId`
- *  overrides a listing's intended child state (an edge written earlier in
- *  the same transaction). */
+/** Recheck membership pairs inside the write transaction. The group must
+ *  exist, and the listing must not be a built-site plan (even for ordinary
+ *  groups). Members must stay homogeneous, obey package rules, and fit their
+ *  pick-count caps. `hasChildrenByListingId` overrides a listing's intended
+ *  child state from an edge written earlier in the same transaction. */
 const validateMembershipPairsWithChildStateTx = async (
   tx: TxScope,
   pairs: readonly MembershipPairRef[],

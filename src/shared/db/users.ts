@@ -52,10 +52,9 @@ export type UserAuthFields = Pick<User, "adminLevel" | "id">;
 /**
  * Users change rarely and there are few of them, so the cache loads the whole
  * set and answers by-id / by-username reads from it. The TTL is shorter than
- * the listings/groups cache (admin changes should propagate quickly across
- * isolates), but staleness is never authoritative: every user write invalidates
- * immediately, role is fixed at creation, and auth gates on the session (which
- * deleteUser also clears), not on this cache.
+ * the listings/groups cache so admin changes propagate quickly across isolates.
+ * Staleness is never authoritative: every write invalidates immediately, role
+ * is fixed at creation, and auth gates on the session.
  */
 const USERS_CACHE_TTL_MS = 15_000;
 const usersCache = createKeyedCache<User>({
@@ -66,9 +65,10 @@ const usersCache = createKeyedCache<User>({
   ttlMs: USERS_CACHE_TTL_MS,
 });
 /**
- * Callbacks fired on every users-cache invalidation, so derived caches (e.g.
- * the superuser account-state cache) can clear in lockstep with user writes.
- * Registered once per module at load time, mirroring the cache-stats registry.
+ * Callbacks fired on every users-cache invalidation, so derived caches (for
+ * example the superuser account-state cache) can clear in lockstep with user
+ * writes. Registered once per module at load time, mirroring the cache-stats
+ * registry.
  */
 const usersInvalidationListeners: Array<() => void> = [];
 
@@ -109,9 +109,9 @@ type InsertUserOpts = {
 };
 
 /**
- * Encrypt a user's fields and build the users INSERT without running it,
- * returning the statement alongside the row values so a caller that executes it
- * can reconstruct the {@link User}.
+ * Encrypt a user's fields and build the users INSERT without running it.
+ * Returns the statement alongside the row values so the caller can rebuild
+ * the {@link User}.
  */
 const buildUserInsert = async (
   opts: InsertUserOpts,
@@ -165,7 +165,7 @@ const insertUser = async (opts: InsertUserOpts): Promise<User> =>
   runUserInsert(await buildUserInsert(opts));
 
 /** Build the opts for an already-activated user (no invite, password-bound).
- * `passwordHash` may be "" — the stored not-yet-set sentinel. */
+ * `passwordHash` can be "" — the stored not-yet-set sentinel. */
 const activatedUserOpts = (
   username: string,
   passwordHash: PasswordHash | "",
@@ -195,15 +195,15 @@ const consumeActivatedUserInsert =
 
 /**
  * Create a new (already-activated) user with encrypted fields. Activated users
- * are created at the password-bound KEK scheme (v2); the caller computes the
+ * are created at the password-bound KEK scheme (v2). The caller computes the
  * matching wrapped_data_key via wrapDataKeyForPassword.
  */
 export const createUser = consumeActivatedUserInsert(runUserInsert);
 
 /**
- * Build the INSERT that {@link createUser} would run, without executing it, so a
- * caller can include the user creation in a batch/transaction with other writes
- * (e.g. initial setup creates the owner atomically alongside its config keys).
+ * Build the INSERT that {@link createUser} runs, without executing it. Callers
+ * can include user creation in a batch or transaction with other writes (for
+ * example initial setup creates the owner alongside its config keys).
  */
 export const buildCreateUserStatement = consumeActivatedUserInsert(
   ({ statement }) => statement,
@@ -212,7 +212,7 @@ export const buildCreateUserStatement = consumeActivatedUserInsert(
 /**
  * Create an invited user (no password yet, has invite code). When the inviter
  * passes a wrapped DATA_KEY handoff, the invitee self-activates at /join under
- * the v2 scheme; otherwise an admin activates them later (legacy v1 path).
+ * the v2 scheme. Otherwise an admin activates them later (legacy v1 path).
  * kek_version is a placeholder here — there is no wrapped_data_key until
  * activation, which sets the real version.
  */
@@ -357,21 +357,21 @@ export const isInviteValid = async (user: User): Promise<boolean> => {
 };
 
 /**
- * Check if a user's invite has expired.
- * Callers should skip this for users who have already set a password.
+ * Check if a user's invite is expired.
+ * Callers must skip this for users who already set a password.
  */
 export const isInviteExpired = async (user: User): Promise<boolean> =>
   user.inviteCodeHash !== null && !(await isInviteValid(user));
 
 /**
- * Delete invited users whose invite has expired and who never activated. This
- * removes the invite_wrapped_data_key handoff — a copy of the DATA_KEY wrapped
- * under the invite code — so an intercepted invite link can no longer be used to
- * unwrap it from a database dump once the invite has expired.
+ * Delete expired, un-activated invited users. This removes the
+ * invite_wrapped_data_key handoff — a copy of the DATA_KEY wrapped under the
+ * invite code. An intercepted invite link can no longer unwrap it from a
+ * database dump once the invite expires.
  *
- * Only un-activated invites are ever eligible: a row must have no DATA_KEY wrap
- * AND no password set. acceptInvite writes both in one atomic UPDATE, so an
- * activated user (or anyone who has set a password) can never match — the prune
- * cannot delete an active account. invite_expiry is encrypted per row, but only
- * a handful of invites are ever outstanding, so decrypting each is cheap.
+ * Only un-activated invites are eligible: a row must have no DATA_KEY wrap AND
+ * no password set. Because acceptInvite writes both in one atomic UPDATE, an
+ * activated user never matches and the prune cannot delete an active account.
+ * Although invite_expiry is encrypted per row, only a handful of invites are
+ * outstanding, so decrypting each is cheap.
  */

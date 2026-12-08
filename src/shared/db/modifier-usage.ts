@@ -2,10 +2,9 @@
  * Modifier stock: the usage ledger and atomic consumption.
  *
  * Stock is tracked by recording one `modifier_usages` row per applied modifier
- * (never by mutating a counter), so a modifier's remaining stock can only fall
- * or hold — exactly the capacity pattern used for listing attendees. The
- * consuming insert is guarded by the live remaining count, so two concurrent
- * checkouts can never oversell the last unit.
+ * instead of mutating a counter. Remaining stock can only fall or hold, just
+ * like listing attendee capacity. The consuming insert checks the live count,
+ * so concurrent checkouts never oversell the last unit.
  */
 
 import { queryOnePrimary } from "#db/client.ts";
@@ -45,11 +44,9 @@ export const modifierUsedQuantities = async (
 
 /**
  * SQL predicate that holds while a modifier has at least `usage.quantity` units
- * left (unlimited when its stock is null). The single source of truth for "is
- * this modifier in stock", shared by the guarded usage insert (its own
- * concurrency guard) and by the booking insert that must refuse to land when a
- * chosen modifier sold out mid-payment. Wrapped in parens so several can be
- * AND-ed safely. */
+ * left (unlimited when stock is null). Both the guarded usage insert and the
+ * booking insert share this check. It refuses a booking when a modifier sells
+ * out mid-payment. Wrapped in parens so several AND safely. */
 const modifierStockCondition = ({
   modifierId,
   quantity,
@@ -97,11 +94,10 @@ export const usageInsert = (
   );
 
 /**
- * Whether any of these modifiers no longer has stock for its quantity — the
- * post-failure probe that tells a booking that failed to land *why*: a sold-out
- * add-on/discount (this returns true) versus the event itself filling up. Read
- * only on the failure path, so it never weighs on a successful checkout. A
- * null-stock (unlimited) or unknown modifier is never the sold-out cause. */
+ * Checks whether any modifier lacks stock for its quantity. This failure-path
+ * probe distinguishes a sold-out modifier (returns true) from a full event.
+ * It runs only after a failure, so successful checkouts skip it. A null-stock
+ * or unknown modifier is never the sold-out cause. */
 export const anyModifierSoldOut = async (
   usages: ModifierUsage[],
 ): Promise<boolean> => {

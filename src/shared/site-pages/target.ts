@@ -3,8 +3,8 @@
  * What a site page points at: a listing, a group, or another page.
  *
  * The naming, the stable key, and the SQL all come from the shared
- * record-target vocabulary; this module only says which kinds a page item may
- * be and which columns hold them. It is pure data-in/data-out — the edge
+ * record-target vocabulary. This module only states which kinds a page item
+ * can be and which columns hold them. It is pure data-in/data-out — the edge
  * reads and writes live in `#shared/db/site-page-items.ts`.
  */
 

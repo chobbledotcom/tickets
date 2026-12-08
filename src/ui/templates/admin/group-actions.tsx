@@ -1,10 +1,9 @@
 // effects: pure
 /**
  * Form-page templates for the group-wide actions: Duplicate Group, Deactivate
- * Group, and Reactivate Group. The duplicate-group form embeds a JSON payload
- * of the source group's listings plus the timezone; the client-side admin
- * bundle uses the shared `#shared/bulk-replace.ts` helpers to recompute the
- * preview as the user types.
+ * Group, and Reactivate Group. The duplicate-group form embeds the source
+ * listings and timezone as JSON. The client bundle uses `#shared/bulk-replace.ts`
+ * to recompute the preview as the user types.
  */
 
 import { settingsRead } from "#db/settings/read.ts";
@@ -66,8 +65,8 @@ const CountThenGroup = ({
 );
 
 /** The opening "<count> in <group>" impact paragraph a confirm page leads with.
- *  `lead` and `trail` frame the count sentence (deactivate wraps it with a
- *  warning and the consequences intro; reactivate shows it bare). */
+ *  `lead` and `trail` frame the count sentence. Deactivate wraps it with a
+ *  warning and consequences intro, while reactivate shows it bare. */
 const ImpactParagraph = ({
   count,
   group,
@@ -264,11 +263,9 @@ type GroupActionConfirmConfig = {
   titleKey: string;
 };
 
-/** Shared ConfirmPage shell for the deactivate/reactivate group action pages:
- *  counts the listings matching `countPredicate`, then renders a ConfirmPage
- *  with the back-link to the group, the standard confirm-form label/name, and
- *  the caller's `children` body (which receives the computed count for its
- *  i18n placeholders). */
+/** Shared ConfirmPage shell for deactivate and reactivate group pages. Counts
+ *  listings matching `countPredicate` and passes that count to `children`.
+ *  Renders ConfirmPage with a back-link and standard confirm-form fields. */
 // Calls ConfirmPage directly: the page is built from a group AND its listings,
 // not the single (entity, session, error?) shape entityDeletePage builds.
 const groupConfirmPage = (
@@ -294,9 +291,8 @@ const groupConfirmPage = (
   });
 };
 
-/** The pieces an activate-flipping confirm page supplies as data: the impact
- *  line's message + optional lead/trail, the body between the impact line and
- *  the confirm prompt, and the confirm-prompt message key. */
+/** Data for an activate-flipping confirm page: impact message with optional
+ *  lead and trail, body content, and confirm-prompt message key. */
 type ActivateConfig = Omit<
   GroupActionConfirmConfig,
   "action" | "children" | "route"
@@ -308,10 +304,9 @@ type ActivateConfig = Omit<
   confirmPromptKey: string;
 };
 
-/** Both the deactivate and reactivate group pages are built from one config:
- *  the shared `({ group, listings, session, error }) => groupConfirmPage(...)`
- *  wrapper AND the shared "impact paragraph → body → confirm prompt" layout
- *  live here once, so each page only declares the words that differ. */
+/** Build both deactivate and reactivate group pages from one config. Holds
+ *  the shared `groupConfirmPage` wrapper and impact-body-prompt layout once,
+ *  so each page declares only its differing copy. */
 const activateConfirmPage =
   (
     destination: "groupDeactivate" | "groupReactivate",

@@ -1,14 +1,13 @@
 /**
  * Admin "Support" feature.
  *
- * When ADMIN_EMAIL_ADDRESS is configured (the same env var that powers the
- * superuser recovery system) the admin area gains a Support page: the platform
- * host's SUPPORT_PAGE_TEXT (markdown) plus a message form that delivers to the
- * host. The site operator is the only sender, so there's no submitter email to
- * collect — the message is sent from the host's own address, with the site's
- * business email as both the Reply-To and the "From:" shown to the host. For a
- * short, configurable window after a submission the page nags about repeat
- * sends to discourage duplicates.
+ * When ADMIN_EMAIL_ADDRESS is configured (the same env var used for superuser
+ * recovery), the admin area gains a Support page. It shows the host's
+ * SUPPORT_PAGE_TEXT markdown and a message form delivered to the host. The site
+ * operator is the only sender, so there is no submitter email to collect. The
+ * message sends from the host's address with the business email as Reply-To
+ * and displayed "From:". A configurable post-submit window nags about repeats
+ * to discourage duplicates.
  */
 
 import { settings } from "#db/settings.ts";
@@ -27,12 +26,11 @@ import { DAY_MS } from "#shared/time-constants.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 
 /**
- * The Support page's markdown, or null when unset or blank. Two writers, two
- * channels: SUPPORT_PAGE_MARKDOWN is the site's own text, written through the
- * provider API (the Support-message tab, a fresh build's seed) with real line
- * breaks, read back exactly as stored. The SUPPORT_PAGE_TEXT fallback is the
- * hand-set dashboard convention, where `\n` is the only way to write a break,
- * so the read turns each `\n` into a real one.
+ * The Support page's markdown, or null when unset or blank. Two channels write
+ * it. SUPPORT_PAGE_MARKDOWN holds the site's own text written via the provider
+ * API with real line breaks, read back as stored. SUPPORT_PAGE_TEXT is the
+ * hand-set dashboard fallback where `\n` marks breaks, so reading converts each
+ * `\n` into a newline.
  */
 export const getSupportPageText = (): string | null => {
   const raw = getEnv("SUPPORT_PAGE_MARKDOWN");
@@ -46,9 +44,9 @@ export const getSupportPageText = (): string | null => {
 
 /**
  * Whether the support form can be shown and accept submissions: the feature is
- * enabled and a business email is set. The business email is the address the
- * host replies to, and (like the contact form) the from address falls back to
- * it when no dedicated sending address is configured.
+ * enabled and a business email is set. The business email receives host
+ * replies. Like the contact form, the from address falls back to it when no
+ * dedicated sending address is configured.
  */
 export const isSupportFormActive = (): boolean =>
   isSupportEnabled() && settings.businessEmail !== "";
@@ -61,9 +59,9 @@ export const supportSubject = (domain: string): string =>
 
 /**
  * Deliver a support message to ADMIN_EMAIL_ADDRESS. The site operator is the
- * sender, so we use the site's business email as Reply-To and the displayed
- * "From:", while the envelope sender stays the host's configured address.
- * Returns false when the feature isn't fully configured or delivery fails.
+ * sender, so the site's business email serves as Reply-To and displayed
+ * "From:". The envelope sender stays the host's configured address. Returns
+ * false when the feature is not fully configured or delivery fails.
  */
 export const sendSupportMessage = async (message: string): Promise<boolean> => {
   const to = getAdminEmailAddress();
@@ -102,7 +100,7 @@ export const supportNagFor = (
   return nowMsValue - Date.parse(last) <= windowMs ? ago : null;
 };
 
-/** Current support-form nag label, or null when there's nothing to nag about. */
+/** Current support-form nag label, or null when there is nothing to nag about. */
 export const supportNagLabel = (): string | null =>
   supportNagFor(
     settings.supportFormLastSubmitted || null,

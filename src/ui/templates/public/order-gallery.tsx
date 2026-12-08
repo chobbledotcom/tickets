@@ -48,9 +48,8 @@ export const OrderCartButtonBody = ({
   </>
 );
 
-/** What the gallery needs to render each card's live availability: whether any
- * option needs a date (so the date field renders), and each option key's
- * server-evaluated status label ("" = plainly selectable). */
+/** Live availability state for order gallery cards. Tracks whether any option
+ * needs a date and maps each option key to a status label ("" = selectable). */
 export type OrderGalleryStates = {
   anyNeedsDate: boolean;
   labelFor: (key: string) => string;
@@ -122,9 +121,9 @@ const renderSelectableCard =
 
 /**
  * One listing card in the order gallery. A `<label>` wraps a hidden checkbox so
- * the whole card toggles selection with no JavaScript; CSS highlights the card
- * via `:checked`. Sold-out / closed / read-only listings render a dimmed,
- * non-selectable card so they can't be added to an order.
+ * the whole card toggles selection without JavaScript. CSS highlights the card
+ * via `:checked`. Sold-out, closed, or read-only listings render dimmed and
+ * non-selectable so they cannot be added to an order.
  */
 const renderOrderCard =
   (states: OrderGalleryStates, attributesByListing: ListingAttributesById) =>
@@ -176,9 +175,8 @@ const renderOrderPackageCard =
     )(pkg.group.id, pkg.group.name, "", "");
   };
 
-/** The optional date field: shown whenever anything on the page needs a date
- * to be judged (daily listings, packages with daily members), so the visitor
- * can pick one up front and see live availability for it. */
+/** Optional date field shown when any daily listing or daily package member is
+ * on the page. Lets the visitor pick a date up front for live availability. */
 const renderDateField = (): string =>
   `<div class="order-date" data-order-date>
       <label>${escapeHtml(t("public.order.date_label"))}
@@ -191,14 +189,12 @@ const renderDateField = (): string =>
 
 /**
  * Order gallery page — a grid of bookable listings and packages the visitor
- * selects to start an order. The whole page is one GET form: each card is a
- * checkbox and the floating cart is the submit button, so submitting navigates
- * to `/order` with the selection, which redirects into the pre-filled booking
- * page. Selection styling and the live item count are pure CSS (`:checked`, a
- * counter, and `:has()`), so the page needs no JavaScript; the enhancement
- * script only adds live availability and keeps the order-added field fresh.
- * The cart button is placed last in the DOM so its CSS counter sees every
- * checkbox.
+ * selects to start an order. The whole page is one GET form with card
+ * checkboxes and a floating cart submit button. Submitting goes to `/order`,
+ * which redirects to the pre-filled booking page. Selection styling and item
+ * counts use pure CSS (`:checked`, a counter, and `:has()`). The enhancement
+ * script only adds live availability and updates the add-order field. The cart
+ * button sits last in the DOM so its CSS counter sees every checkbox.
  */
 export const orderGalleryPage = (
   listings: TicketListing[],

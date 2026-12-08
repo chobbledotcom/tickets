@@ -5,7 +5,7 @@
  * schema_migrations rows make the next boot replay whatever it predates. A
  * column a later migration dropped breaks the replay, because the dump still
  * writes to it. A re-add rebuilds the backup-era table, so the pending
- * migration reshapes the data as a live upgrade would.
+ * migration reshapes the data just as a live upgrade does.
  *
  * A dump recording NEWER migrations is refused instead, because restoreFromZip
  * silently skips tables the current schema lacks. With nothing pending, an
@@ -31,7 +31,7 @@ const dumpInserts = (
       : null;
   })(statements);
 
-/** A single double-quoted plain identifier, e.g. `"image_url"`. */
+/** A single double-quoted plain identifier, for example `"image_url"`. */
 const QUOTED_IDENTIFIER = /^"(\w+)"$/;
 
 /** Column names each declared table carries in the current schema. */
@@ -43,9 +43,9 @@ const currentSchemaColumns = (): Map<string, Set<string>> =>
     ]),
   );
 
-/** Parse a dump statement's quoted column list into names — or null when any
- *  token is not a plain quoted identifier (a hand-edited dump; leave it for
- *  the INSERT itself to reject). */
+/** Parse a dump statement's quoted column list into names. Returns null if any
+ *  token is not a plain quoted identifier, so the INSERT rejects hand-edited
+ *  dumps. */
 const parseColumnList = (list: string): string[] | null => {
   const names: string[] = [];
   for (const token of list.split(", ")) {
@@ -56,9 +56,9 @@ const parseColumnList = (list: string): string[] | null => {
   return names;
 };
 
-/** A migration id as a quoted SQL literal, e.g. '2026-07-05_first_class_images'
- *  — the date prefix keeps applied_at timestamps ('2026-07-05T14:45:07.397Z')
- *  and prose descriptions from matching. */
+/** A migration id as a quoted SQL literal, for example
+ *  '2026-07-05_first_class_images'. The date prefix keeps applied_at timestamps
+ *  ('2026-07-05T14:45:07.397Z') and prose descriptions from matching. */
 const MIGRATION_ID_LITERAL = /'(\d{4}-\d{2}-\d{2}_[\w-]+)'/g;
 
 /** A migration id's date part ("YYYY-MM-DD_name" → "YYYY-MM-DD"). */
@@ -66,29 +66,27 @@ const migrationDate = (id: string): string => id.slice(0, 10);
 
 /** How the dump's recorded schema_migrations relate to this build's. */
 export type DumpMigrationState = {
-  /** Recorded ids that can only have come from a newer build — dated after
-   *  this build's newest migration, or dated the same but with nothing
-   *  pending (see dumpMigrationState). The dump must not be replayed here.
-   *  Unrecognised ids dated within this build's history are tolerated: real
-   *  databases carry orphaned markers from historically renamed migrations
-   *  (e.g. 2026-06-18_answer_price_modifiers), which nothing cleans up. */
+  /** Recorded ids that can only come from a newer build. Dated after this
+   *  build's newest migration, or dated the same with nothing pending (see
+   *  dumpMigrationState). The dump must not be replayed here. Unrecognised ids
+   *  dated within this build's history are tolerated: real databases carry
+   *  orphaned markers from historically renamed migrations (for example
+   *  2026-06-18_answer_price_modifiers), which nothing cleans up. */
   fromNewerBuild: string[];
-  /** True when the dump is missing at least one of this build's migrations —
-   *  the dump is older, and those migrations will replay on the next boot. */
+  /** True when the dump is missing at least one of this build's migrations.
+   *  The dump is older, and those migrations will replay on the next boot. */
   hasPending: boolean;
 };
 
 /**
- * Read the migration ids the dump's schema_migrations INSERTs record and
- * relate them to this build's known ids. Ids are date-prefixed and a new
- * migration is always dated on or after the newest one already shipped, so a
- * recorded id with a later date than any known id can only come from a newer
- * build. An unrecognised id sharing the newest date is ambiguous — a same-day
- * migration from a newer build, or an orphaned marker from a same-day rename
- * — so it fails closed as "newer" unless the dump is missing one of this
- * build's migrations, which proves the dump predates it. A dump with no
- * schema_migrations statements (partial fixtures, plain SQL) reads as fully
- * pending.
+ * Read the migration ids recorded in the dump's schema_migrations INSERTs and
+ * relate them to this build's known ids. Ids are date-prefixed, and a new
+ * migration is dated on or after the newest shipped one. A recorded id dated
+ * later than every known id can only come from a newer build. An unrecognised
+ * id on the newest date is ambiguous (newer same-day migration or orphaned
+ * rename). It fails closed as "newer" unless the dump misses a known migration
+ * and therefore predates this build. A dump with no schema_migrations
+ * statements reads as fully pending.
  */
 /** The migration ids the dump's schema_migrations INSERTs record. */
 const recordedMigrationIds = (statements: string[]): Set<string> =>
@@ -126,10 +124,10 @@ export const dumpMigrationState = (
 
 /**
  * ALTER statements re-adding every column the dump writes to a declared table
- * but the current schema no longer carries. The column is added without a type:
- * SQLite then gives it BLOB affinity, so replayed values are stored exactly as
- * the dump's literals encode them, and the pending migration that dropped the
- * column decides its fate on the next boot.
+ * but the current schema no longer carries. Each column is added without a
+ * type so SQLite gives it BLOB affinity. Replayed values store exactly as the
+ * dump's literals encode them. The pending migration that dropped the column
+ * decides its fate on the next boot.
  */
 export const legacyColumnRestores = (statements: string[]): SqlStatement[] => {
   const declaredColumns = currentSchemaColumns();

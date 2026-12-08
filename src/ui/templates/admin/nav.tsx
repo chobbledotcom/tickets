@@ -2,12 +2,11 @@
 /**
  * Shared admin navigation.
  *
- * AdminNav builds the whole menu for the current page from one schema
- * (`#shared/admin-pages.ts`): the top-level links, plus — for the section the
- * page belongs to — that section's sub-nav. The pure schema folds decide which
- * links/sections are visible for the viewer's role and feature flags; this
- * module evaluates those flags at render time, resolves i18n label keys, and
- * renders through the shared `leveledNav` renderer the public nav uses.
+ * AdminNav builds the menu from one schema (`#shared/admin-pages.ts`). It
+ * renders the top-level links plus the active section's sub-nav. Pure schema
+ * folds decide which links and sections are visible for the viewer's role and
+ * feature flags. This module evaluates those flags at render time, resolves
+ * i18n label keys, and renders through the shared `leveledNav` renderer.
  */
 
 import { settingsRead } from "#db/settings/read.ts";
@@ -41,9 +40,9 @@ import type { AdminLevel, AdminSession, LabeledLink } from "#types";
 const activeRoute = (active: NavActive): string =>
   typeof active === "string" ? active : active.section;
 
-/** True when a page is merely *within* a section (a single-item detail/child
- * page) rather than on a real section route — so it highlights the section's top
- * link but shows no sub-nav. */
+/** True when a page is merely *within* a section (a detail or child page)
+ * rather than on a section route. It highlights the section's top link without
+ * showing a sub-nav. */
 const isWithinSection = (active: NavActive): boolean =>
   typeof active !== "string";
 
@@ -59,7 +58,7 @@ interface Section {
   items: LabeledLink[];
   /** Accessible name for this section's sub-nav (mobile) landmark. */
   label: string;
-  /** Top-level link highlighted for this section (the page may live deeper). */
+  /** Top-level link highlighted for this section (the page can live deeper). */
   topHref: string;
 }
 
@@ -125,17 +124,17 @@ const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
   support: isSupportEnabled(),
 });
 
-/** A section owns the active route when it's the section's landing link or one
- * of its sub-nav links (an "Add X" create page, a settings sub-page, …). */
+/** A section owns the active route when it matches the landing link or a
+ * sub-nav link (for example an "Add X" or settings sub-page). */
 const ownsActive = (candidate: Section, active: string): boolean =>
   candidate.topHref === active ||
   candidate.items.some((item) => item.href === active);
 
 /** Resolve which section (and sub-nav) the active route belongs to. Pages pass
- * their own route as `active`: the section landing route (e.g. /admin/settings)
- * resolves the section so its top-level link highlights, and a deeper route
- * (a create page like /admin/listing/new, or a sub-page like /admin/privacy)
- * additionally highlights that sub-nav link — see `sectionLevels`. */
+ * their own route as `active`. A landing route (for example /admin/settings)
+ * highlights the section's top-level link. A deeper route (like
+ * /admin/listing/new or /admin/privacy) also highlights that sub-nav link (see
+ * `sectionLevels`). */
 const resolveSection = (
   active: string,
   ctx: AdminSurfaceContext,
@@ -144,10 +143,10 @@ const resolveSection = (
     .map(resolveSectionItems)
     .find((candidate) => ownsActive(candidate, active)) ?? null;
 
-/** Lift the plain link schema into leveled-nav nodes: every admin link is live
- * (the schema already omits links the viewer's role can't open), and `highlight`
- * marks the current route's link — the section's top-level link at the root
- * level, and the exact current sub-page (e.g. an "Add X") in its sub-nav. */
+/** Lift the plain link schema into leveled-nav nodes. Every admin link is live
+ * because the schema omits links the viewer's role cannot open. The `highlight`
+ * path marks the section's top link at the root level. In the sub-nav, it marks
+ * the exact sub-page (for example an "Add X"). */
 const toNodes = (items: LabeledLink[], highlight: string): NavNode[] =>
   items.map((item) => ({
     ...item,
@@ -157,35 +156,33 @@ const toNodes = (items: LabeledLink[], highlight: string): NavNode[] =>
 
 /** The section's sub-nav as the model's submenu levels — one level, or none.
  *
- * A page deep in a section (a session list, a settings sub-page, a site editor
- * tab) renders with the *section's own route* as `active`, so we can't tell it
- * apart from the section landing page by `active` alone. Highlighting the
- * matching sub-item would then wrongly light the landing link on every such
- * page — so we only highlight a sub-item when `active` is more specific than
- * the section route (an "Add X" create page, or any page that declares its own
- * route). The section itself is already highlighted on the top-level bar. */
+ * A page deep in a section (session list, settings sub-page, site editor tab)
+ * passes the section's route as `active`. We cannot tell it apart from the
+ * landing page by `active` alone. Highlighting the matching sub-item lights
+ * the landing link on every such page. We only highlight a sub-item when
+ * `active` is more specific than the section route (such as a create page).
+ * The section itself is already highlighted on the top-level bar. */
 const sectionLevels = (
   sectionItems: Section | null,
   active: string,
 ): NavLevel[] => {
   if (!sectionItems) return [];
   const subHighlight = active === sectionItems.topHref ? "" : active;
-  // Never repeat the section's own landing link inside its sub-nav — the
-  // top-level bar already carries it, so the submenu shows only the pages
-  // *within* the section (Add, Import, sub-pages). A "repeat" is the same
-  // destination under the same name: we drop a sub-item only when it matches
-  // the top-level link on both href AND label. That keeps a distinctly-named
-  // landing tab (e.g. Site's "Homepage", which shares /admin/site but reads
-  // differently) while removing true duplicates like Listings→Listings.
+  // Never repeat the section's own landing link inside its sub-nav. The
+  // top-level bar already carries it, so the submenu shows only pages *within*
+  // the section (Add, Import, sub-pages). A "repeat" shares the same
+  // destination and name, so drop sub-items matching both href and label. That
+  // keeps distinct landing tabs (for example Site's "Homepage" on /admin/site)
+  // while removing duplicates like Listings→Listings.
   const subItems = sectionItems.items.filter(
     (item) =>
       !(
         item.href === sectionItems.topHref && item.label === sectionItems.label
       ),
   );
-  // The model never carries an empty level (every rendered <ul> must have
-  // children), so a section left with no sub-pages — e.g. an "Add"-only
-  // section in read-only mode — contributes no submenu at all.
+  // The model never carries an empty level, because every rendered <ul> must
+  // have children. A section with no sub-pages (for example an "Add"-only
+  // section in read-only mode) contributes no submenu.
   if (subItems.length === 0) return [];
   return [
     {
@@ -215,8 +212,8 @@ export const AdminNav = ({ session, active }: AdminNavProps): JSX.Element => {
   const highlight = activeSection?.topHref ?? route;
   const rootNodes = toNodes(visibleTopLevel(ctx).map(resolveLink), highlight);
   // A page merely *within* a section highlights its top link but shows no
-  // sub-nav — the section's "Add" create link is not an affordance for a
-  // single-item detail page.
+  // sub-nav. The section's "Add" create link does not belong on a single-item
+  // detail page.
   const levels = isWithinSection(active)
     ? []
     : sectionLevels(activeSection, route);

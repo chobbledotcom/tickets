@@ -6,7 +6,7 @@
  * and inject the resulting solution as a hidden field before the form posts.
  *
  * Bundled to /contact.js so it runs under the site's strict CSP
- * (script-src 'self'); the widget's only network call is to
+ * (script-src 'self'). The widget's only network call is to
  * api.botpoison.com, allowed via connect-src.
  */
 
@@ -22,8 +22,8 @@ type BotpoisonConstructor = new (opts: {
 }) => BotpoisonClient;
 
 // The package ships a CJS/UMD build whose typings declare an ESM default
-// export; Deno's type checker resolves that to a namespace. esbuild binds the
-// default import to the class at bundle time, so cast to the constructor.
+// export, which Deno resolves to a namespace. At bundle time, esbuild binds
+// the default import to the class, so cast to the constructor.
 const Botpoison: BotpoisonConstructor =
   typeof BotpoisonDefault === "function"
     ? BotpoisonDefault
@@ -54,7 +54,7 @@ export const initContactForm = (): void => {
         form.appendChild(createHiddenInput(FIELD, solution));
       }
     } catch {
-      // Leave the solution unset; the server rejects unverified submissions.
+      // Leave the solution unset. The server rejects unverified submissions.
     } finally {
       solved = true;
       form.requestSubmit();

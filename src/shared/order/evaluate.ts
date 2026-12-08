@@ -12,7 +12,7 @@ import { clampDurationDays } from "#types";
  * always keeps its capacity. A new selection can grey out a later option but
  * never un-selects an earlier one.
  *
- * Overlap is NOT a conflict. Two packages sharing a listing simply sum their
+ * Overlap is NOT a conflict. Two packages sharing a listing sum their
  * demand, and both stay selectable while stock covers them. The aim is to never
  * restrict what can be booked beyond stock.
  *
@@ -68,10 +68,9 @@ const demandDaysOf = (
   return pools.days.slice(0, clampDurationDays(span));
 };
 
-/** What one booking takes from each pool: its per-listing units over the
- * days that listing's booking occupies (one undated day when no date is
- * chosen), plus the same demand on each capped group the listing shares.
- * Pool → day → units. */
+/** What one booking takes from each pool: per-listing units across occupied
+ * days (or one undated day without a date). Adds the same demand to each
+ * shared capped group. Pool → day → units. */
 const demandOfBooking = (
   unitsByListingId: ReadonlyMap<number, number>,
   spanDaysByListingId: ReadonlyMap<number, number>,
@@ -177,11 +176,11 @@ const judgeOption = (
   if (bookings.some((booking) => firstShortPool(ledger, booking) === null)) {
     return { kind: "available" };
   }
-  // No alternative fits beside the cart. Pick one that fits a fresh ledger —
-  // it is bookable today, so the cart must be blocking it — and name the
-  // committed selection that holds its exact short pool day. Only when NO
-  // alternative fits a fresh ledger does the option never fit today at all.
-  // Every judged option carries at least one alternative.
+  // No alternative fits beside the cart. Pick one that fits a fresh ledger, so
+  // it is bookable today and the cart blocks it. Name the committed selection
+  // holding its exact short pool day. Only when NO alternative fits a fresh
+  // ledger does the option never fit today at all. Every judged option carries
+  // at least one alternative.
   const fresh = openLedger(pools);
   let chosen = 0;
   while (
@@ -200,10 +199,10 @@ const judgeOption = (
 };
 
 /**
- * Evaluate every option against the cart. `selectedKeys` is the visitor's
- * selection in the order it was added (unknown keys are ignored);
- * `dateChosen` says whether a date has been picked, letting date-needing
- * options be judged. Returns one {@link OrderOptionState} per option.
+ * Evaluate every option against the cart. `selectedKeys` lists the visitor's
+ * selections in order added (unknown keys are ignored). `dateChosen` says
+ * whether a date is picked so date-needing options can be judged. Returns one
+ * {@link OrderOptionState} per option.
  */
 export const evaluateOrder = (
   options: readonly OrderOption[],
@@ -219,9 +218,9 @@ export const evaluateOrder = (
   const selectedSet = new Set(selections.map((option) => option.key));
 
   // Commit each selection's demand in cart order. A selection whose demand no
-  // longer fits still counts as selected (the booking page is the authority);
-  // its demand still commits, so later options are judged against the cart the
-  // visitor actually intends to book.
+  // longer fits still counts as selected because the booking page is authority.
+  // Its demand still commits, so later options are judged against the cart the
+  // visitor intends to book.
   const ledger = openLedger(pools);
   const committed: OrderOption[] = [];
   for (const option of selections) {

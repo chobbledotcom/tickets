@@ -13,9 +13,9 @@ import { monthsPerUnitOf } from "#shared/purchase-unit.ts";
 export const quantityLabel = (quantity: number, name: string): string =>
   quantity > 1 ? `${quantity}× ${name}` : name;
 
-/** A row label for one grouped set of lines. A line that counts months
- *  prices its count in months, so the quote states the months the ask buys
- *  instead of the raw unit count; plain lines keep the ×quantity form. */
+/** A row label for one grouped set of lines. Month-based lines state the
+ *  total months bought instead of the raw unit count. Plain lines keep the
+ *  ×quantity form. */
 const summaryRowLabel = (lines: PricedLine[]): string => {
   const count = sumOf((line: PricedLine) => line.quantity)(lines);
   const name = lines[0]!.item.name;
@@ -33,14 +33,13 @@ type TicketRow = { label: string; amount: number };
 /**
  * The ticket rows to show above the modifiers.
  *
- * For a full-payment order each listing is shown at its gross list price
- * (quantity × unit price), so a discount surfaces only on its own modifier row
- * rather than being silently folded into the ticket line — otherwise the line
- * and the modifier row would double-count the same reduction. Discounts split a
- * listing into several priced lines, so those are regrouped into one row.
+ * For a full-payment order, each listing shows its gross list price (quantity
+ * × unit price). Discounts appear only on their own modifier rows so they are
+ * never double-counted. Because discounts split a listing into several priced
+ * lines, those lines regroup into one row.
  *
- * For a deposit the charged amount IS the figure due now (the deposit already
- * reflects every modifier), so each priced line is shown exactly as charged.
+ * For a deposit, the charged amount is the figure due now and already
+ * includes modifiers. Each priced line shows exactly as charged.
  */
 const ticketRows = (lines: PricedLine[], isDeposit: boolean): TicketRow[] =>
   isDeposit
@@ -76,9 +75,9 @@ const SummaryRow = ({
  * HTML fragment so the booking form's running-total script can drop it inline,
  * and so the no-JS `target="_blank"` fallback shows the same breakdown.
  *
- * Pass `isDeposit` for a reservation so the ticket rows show the deposit charged
- * now; a full-payment order instead shows list prices before modifiers, with the
- * modifiers itemised on their own rows.
+ * Pass `isDeposit` for a reservation so ticket rows show the deposit charged
+ * now. A full-payment order shows list prices before modifiers, with modifiers
+ * itemised on their own rows.
  */
 export const orderSummary = (order: PricedOrder, isDeposit = false): string =>
   String(
@@ -130,7 +129,7 @@ export const orderSummary = (order: PricedOrder, isDeposit = false): string =>
   );
 
 /**
- * Render a short message for when the order can't be totalled yet — nothing
+ * Render a short message for when the order cannot be totalled yet — nothing
  * selected, a validation gate unmet, or an expired form token.
  */
 export const orderSummaryMessage = (message: string): string =>

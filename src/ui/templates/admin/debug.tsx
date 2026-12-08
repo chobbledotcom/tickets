@@ -71,9 +71,8 @@ const proseTableSection =
     </article>
   );
 
-/** The thead/tbody scaffolding shared by the debug tables that carry their own
- *  column headers (limits and prune): a header row of the given column titles,
- *  then the body rows passed as children. */
+/** Shared thead/tbody scaffolding for debug tables with column headers (limits
+ *  and prune). Renders a header row of column titles above the child rows. */
 const HeadedTable = ({
   headers,
   children,
@@ -115,9 +114,8 @@ const walletConfigRows = (w: WalletDebugConfig): RowSpec[] => [
 /** A pre-set badge: the text to show and which colour it shows in. */
 type BadgeSpec = { label: string; variant: "missing" | "ok" };
 
-/** Picks a fixed badge from a lookup table by key and renders it. Shared by the
- *  debug sections that report a state as a coloured badge: give it the table of
- *  possible badges, and it returns a function that renders the one for a key. */
+/** Picks a fixed badge from a lookup table by key and renders it. Debug
+ *  sections pass their table of badges and get back a renderer for each key. */
 const badgeFromTable =
   <Key extends string>(table: Record<Key, BadgeSpec>) =>
   (key: Key): JSX.Element => {
@@ -156,7 +154,7 @@ type DebugSectionSpec = {
 
 /** Every plain label/value debug section, in the order the page shows them.
  *  One loop in {@link adminDebugPage} renders them all through
- *  {@link ProseArticle}; only the limits and prune tables (which need their
+ *  {@link ProseArticle}. Only the limits and prune tables (which need their
  *  own column headers) live outside this list. */
 /* jscpd:ignore-start -- declarative debug page section table, not code */
 const DEBUG_SECTIONS: readonly DebugSectionSpec[] = [
