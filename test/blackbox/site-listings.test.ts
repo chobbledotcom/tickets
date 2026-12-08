@@ -183,7 +183,7 @@ describeWithEnv("Site > Listings", { db: true }, () => {
       },
     });
 
-    // Partial update keeps omitted fields.
+    // Partial update keeps omitted fields (including listing_mode).
     const partial = await api.put(API_LISTINGS_PAGE, {
       listing_mode: "text",
     });
@@ -191,6 +191,18 @@ describeWithEnv("Site > Listings", { db: true }, () => {
     expect(partial.body).toEqual({
       page: {
         content: "Welcome to our listings.",
+        listing_mode: "text",
+        name: "listings",
+        public_listings_mode: "hidden",
+      },
+    });
+    const contentOnly = await api.put(API_LISTINGS_PAGE, {
+      content: "Updated intro only.",
+    });
+    expect(contentOnly.status).toBe(200);
+    expect(contentOnly.body).toEqual({
+      page: {
+        content: "Updated intro only.",
         listing_mode: "text",
         name: "listings",
         public_listings_mode: "hidden",
@@ -227,7 +239,7 @@ describeWithEnv("Site > Listings", { db: true }, () => {
     expect(withoutCategories.status).toBe(200);
     expect(withoutCategories.body).toEqual({
       page: {
-        content: "Welcome to our listings.",
+        content: "Updated intro only.",
         listing_mode: "text",
         name: "listings",
       },
