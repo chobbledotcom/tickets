@@ -192,7 +192,9 @@ describe("Settings collections", () => {
       "nav.settings",
       "terms.questions",
     ]);
-    expect(collection.levels[1]?.nodes.map(hrefOf)).toEqual([add]);
+    expect(collection.levels[1]?.nodes).toEqual([
+      { active: false, href: add, label: "nav.sub.add", live: true },
+    ]);
     expect(activePaths(list, context)).toEqual(["/admin/settings", list]);
     expect(activePaths(add, context)).toEqual(["/admin/settings", list, add]);
   });
