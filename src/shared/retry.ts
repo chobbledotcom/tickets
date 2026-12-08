@@ -16,21 +16,21 @@ export type RetryContext = {
  * in a friendlier one once `willRetry` is false. If it does not throw and the
  * retries run out, the last error is rethrown unchanged.
  */
-export const retryWithBackoff = <T>(
+export const retryWithBackoff = async <T>(
   fn: () => Promise<T>,
   backoffMs: readonly number[],
   onError: (error: unknown, context: RetryContext) => void,
 ): Promise<T> => {
-  const attemptFrom = async (attempt: number): Promise<T> => {
+  for (const [attempt, waitMs] of backoffMs.entries()) {
     try {
       return await fn();
     } catch (error) {
-      const willRetry = attempt < backoffMs.length;
-      onError(error, { attempt, willRetry });
-      if (!willRetry) throw error;
-      await delay(backoffMs[attempt]!);
-      return attemptFrom(attempt + 1);
+      onError(error, { attempt, willRetry: true });
+      await delay(waitMs);
     }
-  };
-  return attemptFrom(0);
+  }
+  return fn().catch((error: unknown) => {
+    onError(error, { attempt: backoffMs.length, willRetry: false });
+    throw error;
+  });
 };

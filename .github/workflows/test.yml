@@ -143,6 +143,9 @@ jobs:
       - name: Check for quadratic collection accumulation
         run: deno task check:quadratic-accumulation
 
+      - name: Check for unmarked self-recursion
+        run: deno task check:unbounded-recursion
+
       - name: Check the coverage exclusion list only shrinks
         run: deno task check:coverage-exclusions
 

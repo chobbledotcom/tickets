@@ -12,6 +12,7 @@
  */
 
 import type { InValue } from "@libsql/client";
+import { iterateUntil } from "#fp";
 import { occurrencesIn } from "#fp-strings";
 import { refusalOf } from "#shared/fp-records.ts";
 
@@ -129,16 +130,17 @@ const PLACE_MOVES: Record<TextPlace, readonly [string, TextPlace][]> = {
 
 /** The place a reader is in after `text`, when it started in `place` at
  * `from`. The nearest mark moves the reader, and the read goes on after it. */
-const placeAfter = (text: string, place: TextPlace, from = 0): TextPlace => {
-  const [nearest] = occurrencesIn(
-    text,
-    ([mark]: readonly [string, TextPlace]) => mark,
-    from,
-  )(PLACE_MOVES[place]);
-  if (nearest === undefined) return place;
-  const [mark, to] = nearest.item;
-  return placeAfter(text, to, nearest.at + mark.length);
-};
+const placeAfter = (text: string, place: TextPlace, from = 0): TextPlace =>
+  iterateUntil({ from, place }, (state) => {
+    const [nearest] = occurrencesIn(
+      text,
+      ([mark]: readonly [string, TextPlace]) => mark,
+      state.from,
+    )(PLACE_MOVES[state.place]);
+    if (nearest === undefined) return { done: true, value: state.place };
+    const [mark, to] = nearest.item;
+    return { done: false, next: { from: nearest.at + mark.length, place: to } };
+  });
 
 /** Refuse a slot inside a quoted SQL literal. SQLite reads `'?1'` as text, so
  * the value never binds. */

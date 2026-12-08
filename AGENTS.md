@@ -233,6 +233,12 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   inside a `lazyRef` setter. Use `Map.groupBy`, `flatMap`, `mapSequential`, or a
   local O(n) builder instead. `deno task check:quadratic-accumulation` enforces
   this across `src/`.
+- **No unmarked self-recursion**: Never write self-recursive functions over
+  variable-length inputs in `src/`. Use `iterateUntil`, `iterateUntilAsync`, or
+  `collectPages` from `#fp` instead. When recursion is bounded by a fixed tree
+  or schema depth, put `// recursion-ignore: <reason of three words or more>` on
+  the call line or the line above. `deno task check:unbounded-recursion`
+  enforces this across `src/`.
 - **Re-anchor moved equivalent mutants**: When a refactor moves an expression
   that `scripts/mutation/equivalent-mutants/*.txt` lists, update its anchor and
   stamp instead of deleting the entry while the mutant still exists.

@@ -26,6 +26,7 @@ import { countRows, queryAll, queryOne } from "#db/client.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
+import { iterateUntilAsync } from "#fp";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import {
   CONTACT_INFO_FIELDS,
@@ -263,12 +264,12 @@ const hasRealLineOnListingDay = (
 const EMAIL_CHECK_PAGE_SIZE = 100;
 
 /** Scan keyset-paged blobs and stop at the first non-blank email address. */
-const hasEmailInAudience = async (
+const hasEmailInAudience = (
   extraWhere: SqlStatement,
   privateKey: CryptoKey,
   pageSize: number = EMAIL_CHECK_PAGE_SIZE,
-): Promise<boolean> => {
-  const scan = async (afterId: number): Promise<boolean> => {
+): Promise<boolean> =>
+  iterateUntilAsync(0, async (afterId) => {
     const rows = await queryAll<{ id: number; pii_blob: OwnerKeyEncrypted }>(
       sql`SELECT id, pii_blob FROM attendees
        WHERE kind = ${sqlLiteral(ATTENDEE_KIND)} AND id > ${afterId} AND ${extraWhere}
@@ -279,13 +280,11 @@ const hasEmailInAudience = async (
       const pii = await decryptPiiBlob(row.pii_blob, privateKey, false, {
         cache: false,
       });
-      if (pii.email.trim() !== "") return true;
+      if (pii.email.trim() !== "") return { done: true, value: true };
     }
-    if (rows.length < pageSize) return false;
-    return scan(rows[rows.length - 1]!.id);
-  };
-  return scan(0);
-};
+    if (rows.length < pageSize) return { done: true, value: false };
+    return { done: false, next: rows[rows.length - 1]!.id };
+  });
 
 /**
  * Get every attendee's encrypted PII blob (one row per attendee).

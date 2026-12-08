@@ -22,6 +22,7 @@ export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
   switch (schema.type) {
     case "array":
       return {
+        // recursion-ignore: bounded by static schema nesting depth
         item: schemaShape(
           (schema as v.ArraySchema<v.GenericSchema, undefined>).item,
         ),
@@ -33,6 +34,7 @@ export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
     case "optional":
       return {
         kind: schema.type,
+        // recursion-ignore: bounded by static schema nesting depth
         of: schemaShape(
           (schema as v.OptionalSchema<v.GenericSchema, undefined>).wrapped,
         ),
@@ -46,6 +48,7 @@ export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
         entries: Object.fromEntries(
           Object.entries(entries).map(([key, entry]) => [
             key,
+            // recursion-ignore: bounded by static schema nesting depth
             schemaShape(entry),
           ]),
         ),

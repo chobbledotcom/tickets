@@ -104,16 +104,11 @@ export const withSubrequestReserve = <T>(
 export const runWithSubrequestBudget = <T>(fn: () => T): T =>
   budgetScope.run(freshBudget(), fn);
 
-export const withSubrequestAllowance = <T>(
+const applyAllowance = <T>(
+  parent: BudgetState,
   allowance: SubrequestCounts,
   fn: () => T,
 ): T => {
-  const parent = budgetScope.current();
-  if (!parent) {
-    return runWithSubrequestBudget(() =>
-      withSubrequestAllowance(allowance, fn),
-    );
-  }
   const usage = usageOf(parent.counts);
   const cap = (key: keyof SubrequestCounts): number =>
     Math.min(parent.limits[key], usage[key] + allowance[key]);
@@ -128,6 +123,18 @@ export const withSubrequestAllowance = <T>(
     },
     fn,
   );
+};
+
+export const withSubrequestAllowance = <T>(
+  allowance: SubrequestCounts,
+  fn: () => T,
+): T => {
+  const parent = budgetScope.current();
+  if (!parent) {
+    const fresh = freshBudget();
+    return budgetScope.run(fresh, () => applyAllowance(fresh, allowance, fn));
+  }
+  return applyAllowance(parent, allowance, fn);
 };
 
 /**

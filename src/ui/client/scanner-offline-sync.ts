@@ -7,6 +7,7 @@
 // each queued check-in to the door it was scanned at once the connection is
 // back. It marks the answer on its own row.
 
+import { iterateUntilAsync } from "#fp";
 import type { PlainWord, Wording } from "#shared/scanner-words.ts";
 import { NetworkError, UnreadableAnswerError } from "./dom.ts";
 import type { ScanAnswer } from "./scan-answer.ts";
@@ -135,8 +136,6 @@ export const syncQueue = async (
     ask.again = true;
     return;
   }
-  if (!navigator.onLine || readQueue().length === 0) return;
-  setSyncing(true);
 
   /** Retire one check-in past the door's replay window: it leaves the
    * store without a send. Its row tells the door to scan the ticket
@@ -185,36 +184,41 @@ export const syncQueue = async (
         : "";
   };
 
-  /** Settle the rows from `index` on. A scan queued after this sync started
-   * appended its own row, so the sync settles that item too. A row whose
-   * item an earlier run settled left the store: the re-run a mid-sync ask
-   * scheduled must not replay its check-in. A check-in past the door's
-   * replay window must not be sent: the server's replay record is gone, and
-   * a resend admits twice. */
-  const settleRowsFrom = async (index: number): Promise<void> => {
-    const pair = panel.rows[index];
-    if (pair === undefined) return;
-    if (queueHolds(pair.item)) {
-      if (deliveryExpired(pair.item, panel.replayWindowMs)) expireRow(pair);
-      else await settleRow(pair);
-      renderQueueCount(panel, wording);
-    }
-    return settleRowsFrom(index + 1);
-  };
+  /** Settle every queued row in order, including rows appended mid-sync. A
+   * row whose item an earlier run settled left the store: the re-run a
+   * mid-sync ask scheduled must not replay its check-in. A check-in past
+   * the door's replay window must not be sent: the server's replay record
+   * is gone, and a resend admits twice. */
+  const settleRows = (): Promise<void> =>
+    iterateUntilAsync(0, async (index) => {
+      const pair = panel.rows[index];
+      if (pair === undefined) return { done: true, value: undefined };
+      if (queueHolds(pair.item)) {
+        if (deliveryExpired(pair.item, panel.replayWindowMs)) expireRow(pair);
+        else await settleRow(pair);
+        renderQueueCount(panel, wording);
+      }
+      return { done: false, next: index + 1 };
+    });
 
-  try {
-    say(wording.word("syncRunning"), "success");
-    await settleRowsFrom(0);
-    const settledAll = readQueue().length === 0;
-    say(
-      wording.word(settledAll ? "syncDone" : "syncStillQueued"),
-      settledAll ? "success" : "warning",
-    );
-  } finally {
-    setSyncing(false);
-  }
-  if (ask.again) {
+  await iterateUntilAsync(undefined, async () => {
+    if (!navigator.onLine || readQueue().length === 0) {
+      return { done: true, value: undefined };
+    }
+    setSyncing(true);
+    try {
+      say(wording.word("syncRunning"), "success");
+      await settleRows();
+      const settledAll = readQueue().length === 0;
+      say(
+        wording.word(settledAll ? "syncDone" : "syncStillQueued"),
+        settledAll ? "success" : "warning",
+      );
+    } finally {
+      setSyncing(false);
+    }
+    if (!ask.again) return { done: true, value: undefined };
     ask.again = false;
-    await syncQueue(say, wording, panel, settleDelivery);
-  }
+    return { done: false, next: undefined };
+  });
 };

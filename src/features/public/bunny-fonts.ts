@@ -5,6 +5,8 @@
  * browser blocks the fonts when the policy does not name it.
  */
 
+import { iterateUntil } from "#fp";
+
 /** The CSP source that covers both the stylesheet and its font files. */
 export const BUNNY_FONTS_ORIGIN = "https://fonts.bunny.net";
 
@@ -15,22 +17,17 @@ const HEX_ESCAPE = /^[0-9a-f]{1,6}/i;
 /** One read: the value and the position after it. */
 type Span = [string, number];
 
-/** Advance a state up to `limit` steps until `done` holds, with logarithmic
- * call depth so large stylesheets do not overflow the stack. */
+/** Advance a state until `done` holds, without recursive call depth. */
 const repeatUntil = <State>(
   initial: State,
-  limit: number,
   done: (state: State) => boolean,
   step: (state: State) => State,
-): State => {
-  const run = (state: State, depth: number): State => {
-    if (done(state)) return state;
-    if (depth === 0) return step(state);
-    return run(run(state, depth - 1), depth - 1);
-  };
-  const depth = limit <= 1 ? 0 : Math.ceil(Math.log2(limit));
-  return run(initial, depth);
-};
+): State =>
+  iterateUntil(initial, (state) =>
+    done(state)
+      ? { done: true, value: state }
+      : { done: false, next: step(state) },
+  );
 
 /** True when the character can appear inside an identifier. */
 const isIdentChar = (c: string | undefined): boolean =>
@@ -113,7 +110,6 @@ const readRun = (
 ): Span =>
   repeatUntil<Span>(
     ["", i],
-    css.length - i,
     ([, j]) => j >= css.length || stops(css[j]!, j),
     ([value, j]) => appendChar(css, j, value, eof),
   );
@@ -122,7 +118,6 @@ const readRun = (
 const afterWhitespace = (css: string, i: number): number =>
   repeatUntil(
     i,
-    css.length - i,
     (k) => !isWhitespace(css[k]),
     (k) => k + 1,
   );
@@ -132,7 +127,6 @@ const afterWhitespace = (css: string, i: number): number =>
 const skipUrlGap = (css: string, i: number): number =>
   repeatUntil(
     afterWhitespace(css, i),
-    css.length - i,
     (k) => !(css[k] === "/" && css[k + 1] === "*"),
     (k) => {
       const end = css.indexOf("*/", k + 2);
@@ -323,7 +317,6 @@ export const cssUsesBunnyFonts = (css: string): boolean => {
   };
   return repeatUntil(
     initial,
-    css.length,
     (scan) => scan.position >= css.length || scan.matched,
     (scan) => advanceToken(css, scan),
   ).matched;

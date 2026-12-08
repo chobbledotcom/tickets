@@ -188,7 +188,7 @@ src/shared/db/listings/attendees.ts::listingAttendeeFilter.kindScope~0taxexu  ??
 # db/client.ts — fallbacks whose left side can never be a falsy-but-present
 # value, and a label no code ever reads.
 src/shared/db/update-columns.ts::extractUpdateColumns.stopWhenClosed~0e4p3h6 false→true audited:1ef7jqw # the scan runs over the SET clause alone, cut before WHERE; a base-level closer needs an opener outside the fragment, which valid SQL cannot place there, and an invalid UPDATE never executes so its narrowed column set is never read
-src/shared/db/database-client.ts::errorCode~04fxp8b ??→|| audited:0i7tygx # Every declared error code is non-empty. An unknown name returns undefined.
+src/shared/db/database-client.ts::errorCode.value~0etsgtm ??→|| audited:1nr6w6k # Every declared error code is non-empty. An unknown name returns undefined.
 src/shared/db/round-trip-guard.ts::GUARDED_CLIENT~1cajdnv  guarded-db-client → "" audited:1ef7jqw # a symbol's description only names it in a debugger; the guard compares symbol identity, which the description cannot change
 src/shared/db/client.ts::firstRowOn~1n9iccg  ?? → || audited:0zb9q9g # a result row is always an object, so the only falsy first element is the missing one the fallback is there for
 
