@@ -237,6 +237,88 @@ const handleRoutingError = async (
   return await temporaryErrorResponse(method);
 };
 
+type PipelineResult = {
+  maintain: boolean;
+  response: Response;
+};
+
+const runRequestPipeline = async (
+  request: Request,
+  url: URL,
+  path: string,
+  method: string,
+  finish: (response: Response) => Response,
+): Promise<PipelineResult> => {
+  try {
+    // Seed the request's own host before anything reads a domain. The static
+    // path applies security headers, so isSecureMode must answer from this
+    // request's host, never another request's.
+    seedEffectiveDomainHost(url);
+
+    // A body-bearing request to a path no route serves is a bot probe. 404 it
+    // before the body read: the read waits out the connection and reports a
+    // CDN error for a scanner.
+    if (method !== "GET" && method !== "HEAD" && !servesBodyRequests(path)) {
+      return {
+        maintain: false,
+        response: finish(new Response(null, { status: 404 })),
+      };
+    }
+
+    const bufferedRequest = await bufferRequestIfNeeded(request);
+
+    const staticResponse = await (await loadStaticRoutes())(
+      bufferedRequest,
+      path,
+      method,
+    );
+    if (staticResponse) {
+      return {
+        maintain: false,
+        response: finish(await applySecurityHeaders(staticResponse, path)),
+      };
+    }
+
+    const cleanLocation = trackingRedirectLocation(url, method);
+    if (cleanLocation) {
+      return {
+        maintain: false,
+        response: finish(
+          new Response(null, {
+            headers: { location: cleanLocation },
+            status: 301,
+          }),
+        ),
+      };
+    }
+
+    if (shouldPrefetchSettings(path)) settings.prefetchVersion();
+
+    const unavailable = await initializeDatabaseForPath(path);
+    if (unavailable) return { maintain: false, response: finish(unavailable) };
+
+    await prepareRequestEnvironment(url, path, method);
+
+    if (!isValidContentType(bufferedRequest, path)) {
+      return {
+        maintain: false,
+        response: finish(contentTypeRejectionResponse()),
+      };
+    }
+
+    const response = finish(
+      await routeAndFinalize(bufferedRequest, url, path, method),
+    );
+    assertSettingsReadsDeclared(`${method} ${path}`);
+    return { maintain: true, response };
+  } catch (error) {
+    return {
+      maintain: true,
+      response: finish(await handleRoutingError(error, method, path)),
+    };
+  }
+};
+
 /** Run the application request pipeline. */
 const processRequest = async (request: Request): Promise<Response> => {
   const { url, path, method } = parseRequest(request);
@@ -252,60 +334,16 @@ const processRequest = async (request: Request): Promise<Response> => {
       getElapsed,
     );
 
-  let response!: Response;
-  try {
-    // Seed the request's own host before anything reads a domain. The static
-    // path applies security headers, so isSecureMode must answer from this
-    // request's host, never another request's.
-    seedEffectiveDomainHost(url);
-
-    // A body-bearing request to a path no route serves is a bot probe. 404 it
-    // before the body read: the read waits out the connection and reports a
-    // CDN error for a scanner.
-    if (method !== "GET" && method !== "HEAD" && !servesBodyRequests(path)) {
-      return finish(new Response(null, { status: 404 }));
-    }
-
-    const bufferedRequest = await bufferRequestIfNeeded(request);
-
-    const staticResponse = await (await loadStaticRoutes())(
-      bufferedRequest,
-      path,
-      method,
-    );
-    if (staticResponse) {
-      return finish(await applySecurityHeaders(staticResponse, path));
-    }
-
-    const cleanLocation = trackingRedirectLocation(url, method);
-    if (cleanLocation) {
-      return finish(
-        new Response(null, {
-          headers: { location: cleanLocation },
-          status: 301,
-        }),
-      );
-    }
-
-    if (shouldPrefetchSettings(path)) settings.prefetchVersion();
-
-    const unavailable = await initializeDatabaseForPath(path);
-    if (unavailable) return finish(unavailable);
-
-    await prepareRequestEnvironment(url, path, method);
-
-    if (!isValidContentType(bufferedRequest, path)) {
-      return finish(contentTypeRejectionResponse());
-    }
-
-    response = finish(
-      await routeAndFinalize(bufferedRequest, url, path, method),
-    );
-    assertSettingsReadsDeclared(`${method} ${path}`);
-  } catch (error) {
-    response = finish(await handleRoutingError(error, method, path));
+  const { maintain, response } = await runRequestPipeline(
+    request,
+    url,
+    path,
+    method,
+    finish,
+  );
+  if (maintain) {
+    await runOrganicMaintenanceAfterResponse(method, path, response);
   }
-  await runOrganicMaintenanceAfterResponse(method, path, response);
   return response;
 };
 

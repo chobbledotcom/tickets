@@ -28,6 +28,7 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { isoBefore } from "#shared/now.ts";
+import { readJson } from "#shared/read-json.ts";
 import {
   checkSignedWebhook,
   type RefusalKind,
@@ -112,6 +113,7 @@ const handleStatus =
   (payload: Record<string, unknown>): Promise<void> =>
     withReferencedRow(payload, async (row) => {
       await logActivity(note(payload), row.listing_id, row.attendee_id);
+      // single-assignment-ignore: records delete removes a database row
       await records.sms_messages.delete(row.id);
     });
 
@@ -155,13 +157,9 @@ export const handleSmsWebhook = async (request: Request): Promise<Response> => {
   });
   if (check.kind !== "matched") return SMS_REFUSALS[check.kind]();
 
-  let body: unknown;
-  try {
-    body = JSON.parse(rawBody);
-  } catch {
-    return apiErrorResponse("Invalid JSON");
-  }
-  const parsed = v.safeParse(EnvelopeSchema, body);
+  const body = await readJson(() => JSON.parse(rawBody));
+  if (!body.ok) return apiErrorResponse("Invalid JSON");
+  const parsed = v.safeParse(EnvelopeSchema, body.value);
   if (!parsed.success) return apiErrorResponse("Invalid payload");
 
   const { event, payload } = parsed.output;
