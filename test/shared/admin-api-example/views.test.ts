@@ -142,6 +142,9 @@ describe("the docs one viewer sees", () => {
       );
 
     expect(routesWithout("questions")).toEqual(without("/api/admin/questions"));
+    expect(routesWithout("categories")).toEqual(
+      without("/api/admin/categories"),
+    );
     expect(routesWithout("site")).toEqual(without("/api/admin/site-pages"));
     expect(routesWithout("externalSources")).toEqual(
       without("/api/admin/external-sources"),

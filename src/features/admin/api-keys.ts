@@ -14,7 +14,7 @@ import {
 import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
+import { publicApiEndpoints } from "#shared/admin-api-example/public.ts";
 import { adminApiEndpoints } from "#shared/admin-api-example.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
@@ -75,7 +75,7 @@ const handleApiDocsGet: TypedRouteHandler<"GET /admin/api-keys/docs"> = (
     htmlResponse(
       adminApiDocsPage(
         session,
-        PUBLIC_API_ENDPOINTS,
+        publicApiEndpoints(settingsRead.features),
         adminApiEndpoints({
           access: writeAccessFor(session.adminLevel),
           features: settingsRead.features,

@@ -97,6 +97,7 @@ describe("admin api resource table", () => {
       attributes: declared("Attribute", "attributes", {
         children: { options: { idParam: "optionId", path: "options" } },
       }),
+      categories: declared("Category", "categories"),
       "external-sources": declared("Source", "external-sources", {
         children: { links: { idParam: "linkId", path: "links" } },
         custom: {

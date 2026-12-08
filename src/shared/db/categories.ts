@@ -28,8 +28,8 @@ import { sql, sqlList, sqlName } from "#db/sql.ts";
 import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
 import { missingIdsInTableTx } from "#db/transaction.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
-import { mapById } from "#fp";
-import { categoryParentError } from "#shared/category-tree.ts";
+import { mapById, requiredMapValue } from "#fp";
+import { categoryParentError, categoryTree } from "#shared/category-tree.ts";
 import type { CategoryInput } from "#shared/records/category-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
@@ -39,8 +39,9 @@ export const categories = sluggedRowCache(tables.categories, () =>
   allRowsById(tables.categories),
 );
 
-/** Every category. */
-export const getAllCategories = (): Promise<Category[]> => categories.getAll();
+/** Every category, in tree order. */
+export const getAllCategories = async (): Promise<Category[]> =>
+  categoryTree(await categories.getAll()).map(({ category }) => category);
 
 /** Every category while the feature is on, else none. The public discovery
  *  pages use this so the feature switch also gates the read. */
@@ -107,19 +108,21 @@ type CategoryListingRow = {
   sortOrder: number;
 };
 
-/** The ordered listing links of one category or one listing. */
-const categoryListingRows = async (
-  where: { categoryId: number } | { listingId: number },
-  tx?: TxScope,
-): Promise<CategoryListingRow[]> => {
-  const query = from(tables.category_listings)
+/** The base ordered query over `category_listings` for any filter. */
+const orderedCategoryLinkQuery = (
+  where: Parameters<ReturnType<typeof from<"category_listings">>["where"]>[0],
+) =>
+  from(tables.category_listings)
     .where(where)
     .sortedBy("sortOrder", "categoryId", "listingId")
     .pick("categoryId", "listingId", "sortOrder");
-  return tx === undefined
-    ? readRows(query)
-    : resultRows(await tx.execute(query));
-};
+
+/** The ordered listing links of one category or one listing on `tx`. */
+const categoryListingRowsTx = async (
+  where: { categoryId: number } | { listingId: number },
+  tx: TxScope,
+): Promise<CategoryListingRow[]> =>
+  resultRows(await tx.execute(orderedCategoryLinkQuery(where)));
 
 type CategoryLinkColumn = "categoryId" | "listingId";
 
@@ -129,20 +132,48 @@ const linkWhere = (
 ): { categoryId: number } | { listingId: number } =>
   column === "categoryId" ? { categoryId: id } : { listingId: id };
 
-/** One direction of ordered ids through `category_listings`. */
-const orderedLinkIds =
+/** One direction of ordered ids through `category_listings`, batched over
+ *  many keys. Every requested id is present in the map, empty when unlinked. */
+const orderedLinkIdsByKeys =
   (key: CategoryLinkColumn, value: CategoryLinkColumn) =>
-  async (id: number): Promise<number[]> =>
-    (await categoryListingRows(linkWhere(key, id))).map((row) => row[value]);
+  async (ids: readonly number[]): Promise<Map<number, number[]>> => {
+    if (ids.length === 0) return new Map();
+    const rows = await readRows(
+      orderedCategoryLinkQuery((row) => [among(row[key], ids)]),
+    );
+    const byKey = Map.groupBy(rows, (row) => row[key]);
+    return new Map(
+      ids.map((id) => [id, (byKey.get(id) ?? []).map((row) => row[value])]),
+    );
+  };
 
-/** The ordered category ids of one listing. */
-export const getCategoryIdsForListing = orderedLinkIds(
+/** One direction of ordered ids through `category_listings` for a single id. */
+const orderedLinkIds =
+  (byKeys: (ids: readonly number[]) => Promise<Map<number, number[]>>) =>
+  async (id: number): Promise<number[]> =>
+    requiredMapValue(await byKeys([id]), id);
+
+/** The ordered category ids of each listed listing, keyed by listing id. */
+export const getCategoryIdsByListings = orderedLinkIdsByKeys(
   "listingId",
   "categoryId",
 );
 
+/** The ordered listing ids of each listed category, keyed by category id. */
+export const getCategoryListingIdsByCategories = orderedLinkIdsByKeys(
+  "categoryId",
+  "listingId",
+);
+
+/** The ordered category ids of one listing. */
+export const getCategoryIdsForListing = orderedLinkIds(
+  getCategoryIdsByListings,
+);
+
 /** The ordered listing ids of one category. */
-export const getCategoryListingIds = orderedLinkIds("categoryId", "listingId");
+export const getCategoryListingIds = orderedLinkIds(
+  getCategoryListingIdsByCategories,
+);
 
 /** How many listings each category holds. A category with no links is absent
  *  from the map. */
@@ -189,7 +220,10 @@ const categoryLinkSyncer =
     keyId: number,
     nextIds: readonly number[],
   ): Promise<void> => {
-    const current = await categoryListingRows(linkWhere(keyColumn, keyId), tx);
+    const current = await categoryListingRowsTx(
+      linkWhere(keyColumn, keyId),
+      tx,
+    );
     const { added, removed } = membershipDiff(
       new Set(current.map((row) => row[valueColumn])),
       new Set(nextIds),

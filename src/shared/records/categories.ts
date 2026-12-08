@@ -5,12 +5,13 @@
 
 import {
   type CategoryFailure,
-  categories,
   categoryWrites,
   deleteCategory,
+  getAllCategories,
   getCategoryById,
 } from "#db/categories.ts";
 import { t } from "#i18n";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   CATEGORY_FIELDS,
   type CategoryInput,
@@ -19,8 +20,10 @@ import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   type RefusalWords,
+  ruleFromValidator,
   sharedResultWrites,
 } from "#shared/rest/record-command.ts";
+import { validateSlug } from "#shared/slug.ts";
 import type { Category } from "#types";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -44,10 +47,14 @@ export const categoryRecord = defineNamedRowRecord<
   RecordShapeOf<Category, CategoryInput, Category>
 >()({
   activityName: "Category",
+  api: ADMIN_API_RESOURCES.categories,
   fields: CATEGORY_FIELDS,
-  getAll: () => categories.getAll(),
+  getAll: getAllCategories,
   load: getCategoryById,
   nameLabel: "categories.name_label",
+  rule: ruleFromValidator<CategoryInput, Category>((input) =>
+    Promise.resolve(validateSlug(input.slug)),
+  ),
   saveLanding: "category",
   surface: "categories",
   write: sharedResultWrites(categoryRefusals)(categoryWrites, deleteCategory),

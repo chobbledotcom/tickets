@@ -57,6 +57,7 @@ export const ADMIN_API_MESSAGE_GROUPS = [
   "activity-log",
   "attendees",
   "attributes",
+  "categories",
   "common",
   "entity-pages",
   "features",

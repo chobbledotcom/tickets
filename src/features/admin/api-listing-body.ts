@@ -57,6 +57,7 @@ const withParsedJoinIds = <Read extends ApiFields>(
   return build({
     ...read,
     attributeOptionIds: joinIds.value.attribute_option_ids,
+    categoryIds: joinIds.value.category_ids,
     dayPrices: parseDayPrices(read.dayPrices),
     groupIds: joinIds.value.group_ids,
   });

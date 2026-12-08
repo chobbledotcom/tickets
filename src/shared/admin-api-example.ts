@@ -38,6 +38,7 @@ import {
 } from "#shared/rest/field-specs.ts";
 import type { AdminListing, Group } from "#types";
 import { attributeDocs } from "./admin-api-example/attributes.ts";
+import { CATEGORY_DOCS } from "./admin-api-example/categories.ts";
 import {
   crudDocsFor,
   type DocsView,
@@ -66,14 +67,16 @@ export const BOOKING_TOTAL_FIELDS = [
 ];
 
 /** The example listing, exactly as the admin endpoints answer with it. It
- * adds the ids of the groups it is in and the attribute options it selects.
- * The example is in neither. */
+ * adds the ids of the groups and categories it is in and the attribute options
+ * it selects. The example is in none of them. */
 export const ADMIN_API_EXAMPLE_ADMIN_LISTING: SnakeCased<AdminListing> & {
   attribute_option_ids: number[];
+  category_ids: number[];
   group_ids: number[];
 } = {
   ...snakeCaseKeys(toAdminListing(API_EXAMPLE_LISTING)),
   attribute_option_ids: [],
+  category_ids: [],
   group_ids: [],
 };
 
@@ -419,6 +422,10 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
   const recordDocs = recordDocsFor(access);
   return [
     ...shown(ADMIN_API_RESOURCES.attributes, attributeDocs(access)),
+    ...shown(
+      ADMIN_API_RESOURCES.categories,
+      recordDocs("categories", "a category", CATEGORY_DOCS),
+    ),
     ...listingDocs(access),
     ...recordDocs("groups", "a group", GROUP_DOCS),
     ...recordDocs("holidays", "a holiday", HOLIDAY_DOCS, "owner"),

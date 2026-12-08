@@ -59,6 +59,7 @@ describe("CLI describe", () => {
       "attendee-statuses",
       "attendees",
       "attributes",
+      "categories",
       "external-sources",
       "groups",
       "holidays",

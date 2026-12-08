@@ -22,6 +22,7 @@ export const OPEN_ACCESS: WriteAccess = {
   features: {
     attributes: true,
     builder: true,
+    categories: true,
     logistics: true,
     subscriptions: true,
   },

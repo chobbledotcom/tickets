@@ -196,6 +196,8 @@ export const AdminListingSchema = v.strictObject({
    * response. */
   attribute_option_ids: v.array(v.number()),
   bookable_days: v.array(v.string()),
+  /** The categories the listing belongs to, added when Categories is on. */
+  category_ids: v.array(v.number()),
   closes_at: v.nullable(v.string()),
   day_prices: v.record(v.string(), v.number()),
   /** The groups the listing is in, added to every admin response. */

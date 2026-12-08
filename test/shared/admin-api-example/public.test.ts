@@ -49,6 +49,18 @@ describe("documented public endpoints", () => {
         method: "POST",
         path: "/api/packages/:slug/book",
       },
+      {
+        description:
+          "List all categories in tree order (requires Categories feature)",
+        method: "GET",
+        path: "/api/categories",
+      },
+      {
+        description:
+          "Get a single category by slug with its child categories and public listings (requires Categories feature)",
+        method: "GET",
+        path: "/api/categories/:slug",
+      },
     ]);
   });
 

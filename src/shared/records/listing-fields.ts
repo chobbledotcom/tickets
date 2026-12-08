@@ -105,6 +105,7 @@ export const LISTING_LINK_KEYS = [
     key: "attributeOptionIds",
     lockedFor: ["nonOwner"],
   },
+  { feature: "categories", key: "categoryIds" },
   { key: "childListingIds" },
   { key: "groupIds" },
 ] as const satisfies readonly KeyAccess[];

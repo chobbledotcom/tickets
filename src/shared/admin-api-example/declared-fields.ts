@@ -8,6 +8,8 @@
  */
 
 import type { SnakeWord } from "#shared/column-names.ts";
+import type { UpdateCategoryBody } from "#shared/records/category-body.ts";
+import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import type {
   PackageMemberBody,
   UpdateGroupBody,
@@ -55,8 +57,17 @@ const PACKAGE_MEMBERS: ValueForm = listOfObjects(
   Object.keys(PACKAGE_MEMBER_KEYS),
 );
 
+const CATEGORY_EXTRA_FIELDS = {
+  listing_ids: ID_LIST,
+  parent_category_id: {
+    value: { form: "or_null", of: { form: "whole_number", min: 1 } },
+  },
+  slug: UPDATE_SLUG,
+} satisfies ExtraFields<UpdateCategoryBody, typeof CATEGORY_FIELDS>;
+
 const LISTING_EXTRA_FIELDS = {
   attribute_option_ids: ID_LIST,
+  category_ids: ID_LIST,
   child_listing_ids: ID_LIST,
   group_ids: ID_LIST,
   slug: UPDATE_SLUG,
@@ -101,6 +112,11 @@ const revisionFields = (fields: FieldSpecs): DeclaredFields => ({
  *  of the resource table. */
 export const DECLARED_FIELDS: Readonly<Record<string, DeclaredFields>> = {
   "attendee-statuses": listOnly(STATUS_FIELDS),
+  categories: {
+    access: CATEGORY_FIELDS,
+    extras: CATEGORY_EXTRA_FIELDS,
+    fields: CATEGORY_FIELDS,
+  },
   groups: {
     access: GROUP_FIELDS,
     extras: GROUP_EXTRA_FIELDS,
