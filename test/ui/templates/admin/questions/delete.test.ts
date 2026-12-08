@@ -32,7 +32,7 @@ describe("adminQuestionDeletePage", () => {
       "T-shirt size?",
       'name="confirmIdentifier"',
       'action="/admin/questions/1/delete"',
-      'class="active" href="/admin/questions"',
+      'class="active" href="/admin/settings"',
     ]);
   });
 

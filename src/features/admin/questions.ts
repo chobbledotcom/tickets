@@ -35,6 +35,10 @@ import {
   adminQuestionDeletePage,
   adminQuestionsPage,
 } from "#templates/admin/questions.tsx";
+import {
+  defineRecordPages,
+  formFields,
+} from "#templates/admin/resource-pages.tsx";
 import type { AdminSession } from "#types";
 import { createListingChoicePost } from "./listing-choice-post.ts";
 import { questionPage, renderQuestionEditError } from "./question-page.tsx";
@@ -70,12 +74,14 @@ const renderList = async (
 };
 
 const pages = recordPages(questionRecord, {
-  createErrorPath: "/admin/questions",
   form: getQuestionTextForm(),
   identifier: flatField("text"),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
   renderList,
+  renderNew: defineRecordPages(questionRecord, {
+    renderFields: formFields(getQuestionTextForm),
+  }).newPage,
   toInput: ({ answerLevel, displayType, text }) => ({
     // A form that never names a level asks once for the booking.
     answerLevel: answerLevel

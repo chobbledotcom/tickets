@@ -53,6 +53,7 @@ describe("attendee status templates", () => {
       'href="/admin/settings/statuses/7"',
       '<span class="badge">Public default</span><span class="badge">Paid</span><span class="badge">Reservation: 25%</span>',
     ]);
+    assert(!html.includes('class="btn" href="/admin/settings/statuses/new"'));
     assert(!html.includes("Reservation: 0"));
     assertStringIncludes(
       html,

@@ -158,14 +158,9 @@ describeWithEnv(
         "Agents (e.g. vans, drivers, or crew)",
         'href="/admin/logistics/7"',
         "Van 1",
-        // The inline add form, its section fieldset and the add (plus) button.
-        'action="/admin/logistics"',
-        'class="admin-form-section"',
-        'href="/icons.svg#plus"',
-        "Add agent",
-        // The page marks the logistics nav entry active.
         '<a class="active" href="/admin/logistics">',
       ]);
+      assert(!html.includes('<form action="/admin/logistics"'));
       // A populated list shows the table, not the empty-state placeholder.
       assert(!html.includes("No logistics agents yet."));
     });

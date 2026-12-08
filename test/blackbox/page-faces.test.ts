@@ -94,6 +94,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/attendees > /admin/attendees/new | sub-nav | -",
   "/admin/attributes":
     "/admin/settings > /admin/attributes | sub-nav | listings",
+  "/admin/attributes/new":
+    "/admin/settings > /admin/attributes > /admin/attributes/new | sub-nav | -",
   "/admin/backup": "/admin/settings > /admin/backup | sub-nav | backups",
   "/admin/calendar": "/admin/calendar | sub-nav | calendar",
   // The import page marks its own Import link. It marked only Listings before.
@@ -110,7 +112,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/groups/new": "/admin/groups > /admin/groups/new | sub-nav | -",
   "/admin/guide": "/admin/guide | no sub-nav | -",
   "/admin/holidays": "/admin/settings > /admin/holidays | sub-nav | holidays",
-  "/admin/holidays/new": "/admin/settings > /admin/holidays | sub-nav | -",
+  "/admin/holidays/new":
+    "/admin/settings > /admin/holidays > /admin/holidays/new | sub-nav | -",
   "/admin/images": "- | no sub-nav | images",
   "/admin/invoices": "/admin/invoices | no sub-nav | -",
   // The new invoice page marks Invoices. It marked nothing before.
@@ -123,7 +126,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/log": "- | no sub-nav | activity-log",
   "/admin/logistics":
     "/admin/settings > /admin/logistics | sub-nav | logistics",
-  "/admin/logistics/new": "/admin/settings > /admin/logistics | sub-nav | -",
+  "/admin/logistics/new":
+    "/admin/settings > /admin/logistics > /admin/logistics/new | sub-nav | -",
   "/admin/logout": "- | no sub-nav | -",
   "/admin/migrate/rebuild-payment-references": "- | no sub-nav | -",
   "/admin/modifiers": "/admin/modifiers | sub-nav | modifiers",
@@ -132,6 +136,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/privacy": "/admin/settings > /admin/privacy | sub-nav | data-privacy",
   "/admin/questions":
     "/admin/settings > /admin/questions | sub-nav | questions",
+  "/admin/questions/new":
+    "/admin/settings > /admin/questions > /admin/questions/new | sub-nav | -",
   "/admin/redirects": "- | no sub-nav | settings",
   "/admin/redirects/new": "- | no sub-nav | -",
   "/admin/scanner": "/admin/ | no sub-nav | -",
@@ -147,7 +153,7 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/settings/statuses":
     "/admin/settings > /admin/settings/statuses | sub-nav | attendee-statuses",
   "/admin/settings/statuses/new":
-    "/admin/settings > /admin/settings/statuses | sub-nav | -",
+    "/admin/settings > /admin/settings/statuses > /admin/settings/statuses/new | sub-nav | -",
   "/admin/site": "/admin/site | sub-nav | public-site",
   "/admin/site/contact":
     "/admin/site > /admin/site/contact | sub-nav | public-site",

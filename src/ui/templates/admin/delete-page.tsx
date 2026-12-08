@@ -35,8 +35,8 @@ export type DeleteParagraph = "warning" | "confirm" | "note" | "prompt";
 /** What one delete page shows. */
 type DeletePageData = {
   readonly resource: string;
-  /** The page that the nav marks. */
-  readonly list: AdminDestinationId;
+  /** The list that the nav marks instead of the delete route. */
+  readonly list?: AdminDestinationId;
   readonly paragraphs: readonly DeleteParagraph[];
   /** The browser title reads `<resource>.delete.title`, not the heading. */
   readonly namedTitle?: true;
@@ -47,7 +47,6 @@ type DeletePageData = {
 /* jscpd:ignore-start -- static data, not code */
 const DELETE_PAGES = {
   answerDelete: {
-    list: "questions",
     paragraphs: ["warning", "prompt"],
     resource: "questions.answer",
   },
@@ -59,12 +58,10 @@ const DELETE_PAGES = {
     resource: "api_keys",
   },
   attributeDelete: {
-    list: "attributes",
     paragraphs: ["warning", "prompt"],
     resource: "attributes",
   },
   attributeOptionDelete: {
-    list: "attributes",
     paragraphs: ["warning", "prompt"],
     resource: "attributes.option",
   },
@@ -87,7 +84,6 @@ const DELETE_PAGES = {
   },
   holidayDelete: {
     danger: false,
-    list: "holidays",
     paragraphs: ["confirm", "prompt"],
     resource: "holidays",
   },
@@ -107,7 +103,6 @@ const DELETE_PAGES = {
   },
   logisticsDelete: {
     danger: false,
-    list: "logistics",
     paragraphs: ["confirm", "prompt"],
     resource: "logistics",
   },
@@ -119,7 +114,6 @@ const DELETE_PAGES = {
   },
   newsDelete: { list: "news", paragraphs: ["prompt"], resource: "news" },
   questionDelete: {
-    list: "questions",
     paragraphs: ["warning", "prompt"],
     resource: "questions",
   },
@@ -140,7 +134,6 @@ const DELETE_PAGES = {
   },
   statusDelete: {
     danger: false,
-    list: "statuses",
     paragraphs: ["confirm"],
     resource: "statuses",
   },
@@ -247,7 +240,7 @@ export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
       danger: page.danger ?? true,
       label: t(label("confirm_label")),
       name,
-      route: page.list,
+      route: page.list ?? route,
       title: t(label(page.namedTitle ? "title" : "heading"), args),
     };
   });

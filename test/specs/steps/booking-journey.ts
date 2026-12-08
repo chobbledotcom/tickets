@@ -63,10 +63,8 @@ const askSizeQuestion = async (
   browser: TestBrowser,
   id: number,
 ): Promise<void> => {
-  await browser.visit("/admin/questions");
-  expect(browser.containsText("Custom questions")).toBe(true);
-  // Adding a question opens its own page, where its answers are added.
-  await browser.submitForm({ text: QUESTION }, "Add question");
+  await browser.visit("/admin/questions/new");
+  await browser.submitForm({ text: QUESTION }, "Create question");
   expect(browser.containsText(QUESTION)).toBe(true);
   for (const size of SIZES) {
     await browser.submitForm({ text: size }, "Add answer");

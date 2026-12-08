@@ -77,7 +77,7 @@ export const getHolidayPages = guidedFormPages(
   holidayRecord,
   getHolidayForm,
   holidayColumns,
-  { add: "holidays.add_holiday", none: "holidays.no_holidays" },
+  { none: "holidays.no_holidays" },
 );
 /* jscpd:ignore-end */
 

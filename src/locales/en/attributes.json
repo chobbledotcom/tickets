@@ -1,6 +1,8 @@
 {
   "attributes.title": "Listing Attributes",
-  "attributes.add_submit": "Add attribute",
+  "attributes.add.title": "Add attribute",
+  "attributes.add.heading": "Add attribute",
+  "attributes.add.submit": "Create attribute",
   "attributes.none": "No listing attributes yet.",
   "attributes.attribute_column": "Attribute",
   "attributes.options_column": "Options",

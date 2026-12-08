@@ -88,7 +88,7 @@ const AGGREGATE_OWNERS: {
     name: ({ answer }) => answer.text,
     recalculatePath: ({ answer, question }) =>
       adminPath("answerRecalculate", { answerId: answer.id, id: question.id }),
-    route: "questions",
+    route: "answerRecalculate",
   },
   listing: namedOwner(
     "home",
