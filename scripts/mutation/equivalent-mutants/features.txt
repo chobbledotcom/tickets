@@ -70,9 +70,8 @@ src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selec
 src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:04c5s6o # split("T")[0] always exists, and the empty input returned before this line
 src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:04c5s6o # publicLinkPath is absent or a function, so both boolean terms always agree
 
-# Paid-payment processing: private defaults are always supplied by their only
-# callers; optional collections are arrays (always truthy); parsed day counts and
-# stored package quantities are positive; equal zero fallbacks stay equal.
+# Paid-payment processing: orderEdgeDriftedFromFacts passes listing/child/package
+# shells into buildBookingTree solely for node keys, never availability or visibility.
 src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFacts.topLevel~1g6e18j  false → true audited:1cn80jx # orderEdgeDriftedFromFacts uses buildTicketListing only to pass its listing row into buildBookingTree; the closed/availability fields never affect node keys
 src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFacts.childrenByParentId~0yu5hzn  false → true audited:0lnsxmz # child TicketListing availability is likewise unread by buildBookingTree's node-key construction
 src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFacts.packages.hideListings~0xzhsy5  false → true audited:1cn80jx # hideListings changes node visibility only, while edgeDrifted reads node keys and child structure, never visibility

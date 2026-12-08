@@ -51,10 +51,16 @@ const listingStatement = (listingIds: number[]): SqlStatement => {
 };
 
 const usableContactHashes = (intent: BookingIntent): Promise<string[]> =>
-  Promise.all([
-    ...(intent.email?.trim() ? [hashEmail(intent.email)] : []),
-    ...(intent.phone?.trim() ? [hashPhone(intent.phone)] : []),
-  ]);
+  Promise.all(
+    (
+      [
+        [intent.email, hashEmail],
+        [intent.phone, hashPhone],
+      ] as const
+    )
+      .filter(([value]) => value.trim().length > 0)
+      .map(([value, hash]) => hash(value)),
+  );
 
 const snapshotStatements = (
   eventGroup: string,
