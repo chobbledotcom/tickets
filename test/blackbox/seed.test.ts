@@ -28,6 +28,7 @@ const owner = (made: Page, pages: Record<string, string>) => {
     get: (path) => Promise.resolve(page(200, pages[path] ?? "")),
     logIn: () => Promise.resolve(page(302)),
     submit: () => Promise.resolve(made),
+    submitPage: () => Promise.resolve(made),
     target,
   };
   return { app, requests };

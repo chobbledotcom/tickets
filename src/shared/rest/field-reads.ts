@@ -204,7 +204,7 @@ export const readBody = <Fields extends FieldSpecs>(
 };
 
 /** A field that every writer can set. */
-type OpenField = FieldSpec & { feature?: never; lockedFor?: never };
+export type OpenField = FieldSpec & { feature?: never; lockedFor?: never };
 
 /** No field of an open record is closed to any writer. */
 const NOTHING_CLOSED: ClosedFields = new Map();

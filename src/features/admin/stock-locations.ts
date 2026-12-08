@@ -19,15 +19,11 @@ import {
   stockLocationRecord,
   stockLocationRefusals,
 } from "#shared/records/stock-locations.ts";
-import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
 import { refusalVerdict } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult } from "#shared/result.ts";
-import {
-  formRevisionOrNull,
-  readStockLocationTransitionForm,
-} from "#shared/stock/commands.ts";
+import { readStockLocationTransitionForm } from "#shared/stock/commands.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import {
@@ -37,28 +33,22 @@ import {
   stockLocationDeletePage,
 } from "#templates/admin/stock/locations.tsx";
 import { recordPanelPage } from "./record-edit-page.ts";
+import { revisionFormInput } from "./stock-form-input.ts";
 
 const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
   stockLocationRecord,
   (location, submitted) => StockLocationEditPanel({ location, ...submitted }),
 );
 
-const FIELDS = STOCK_SYSTEM.fields.location;
-
-/** The form shows a box for each field. */
-const shownFields = (): ReadonlySet<string> =>
-  shownFieldKeys(FIELDS, getStockLocationForm().fields, []);
-
 const pages = recordPages(stockLocationRecord, {
   form: getStockLocationForm(),
   renderDelete: stockLocationDeletePage,
   renderEditError: stockLocationPage.renderEditError,
   ...pageRenders(getStockLocationPages),
-  // The edit page sends the revision that it read. A create sends none.
-  toInput: (values, form) => ({
-    ...formFieldsInput(FIELDS, values, shownFields()),
-    expectedRevision: formRevisionOrNull(form),
-  }),
+  toInput: revisionFormInput(
+    STOCK_SYSTEM.fields.location,
+    getStockLocationForm,
+  ),
 });
 
 /** Move one location to the status that the pressed button names. */

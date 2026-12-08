@@ -31,7 +31,7 @@
   "features.external_sources.name": "External sources",
   "features.external_sources.description": "Show a private list of where your records appear in other systems. Admins use it only for their own reference.",
   "features.warehouse.name": "Warehouse",
-  "features.warehouse.description": "Show tools for the places that hold your stock.",
+  "features.warehouse.description": "Show tools for your stock and the places that hold it.",
   "features.api_disabled": "The {feature} feature is disabled. Turn it on in Settings, then try again.",
   "features.external_sources.url_pattern": "URL pattern",
   "features.external_sources.record": "Record",

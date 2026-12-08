@@ -1,14 +1,17 @@
 // effects: pure
-/** The stock location fields: the write input, the API bodies, the JSON body
- *  read, and the form derive from this one list. A weight is in grams, a
- *  length in millimetres, and a volume in cubic centimetres, all as whole
- *  numbers. */
+/** The stock fields of a location and of an item. The write input, the API
+ *  bodies, the JSON body read, and the form of each derive from its one
+ *  list. A weight is in grams, a length in millimetres, and a volume in
+ *  cubic centimetres, all as whole numbers. */
 
 import type { FieldsInput, FormField } from "#shared/rest/field-specs.ts";
 import {
   MAX_DIMENSION_MM,
   MAX_WEIGHT_G,
+  STOCK_ITEM_DEFAULTS,
+  StockItemKindSchema,
   StockLocationKindSchema,
+  TrackingModeSchema,
 } from "#shared/stock/primitives.ts";
 import {
   keyedLabel,
@@ -20,15 +23,23 @@ const DETAILS = "stock.location.section.details";
 /** The fieldset of the boxes that say how much the location holds. */
 const LIMITS = "stock.location.section.limits";
 
+/** The builder of an optional length in millimetres, for the boxes of one
+ *  fieldset. */
+const lengthIn =
+  <Section extends string>(section: Section) =>
+  <Key extends string>(key: Key, label: string) =>
+    ({
+      key,
+      kind: "optionalCount",
+      label,
+      max: MAX_DIMENSION_MM,
+      section,
+    }) as const;
+
 /** One optional length of the space inside a location. */
-const innerLength = <Key extends string>(key: Key, label: string) =>
-  ({
-    key,
-    kind: "optionalCount",
-    label,
-    max: MAX_DIMENSION_MM,
-    section: LIMITS,
-  }) as const;
+const innerLength = lengthIn(LIMITS);
+
+/* jscpd:ignore-start -- static data, not code */
 
 export const STOCK_LOCATION_FIELDS = [
   {
@@ -87,7 +98,105 @@ export const STOCK_LOCATION_FIELDS = [
   },
 ] as const satisfies readonly FormField[];
 
+/* jscpd:ignore-end */
+
 /** What a write of a stock location sets. */
 export type StockLocationFieldsInput = FieldsInput<
   typeof STOCK_LOCATION_FIELDS
 >;
+
+/** The fieldset of the boxes that say what the item is. */
+const ITEM_DETAILS = "stock.item.section.details";
+/** The fieldset of the boxes that say where the item is and how many. */
+const ITEM_PLACE = "stock.item.section.place";
+/** The fieldset of the boxes that hold the weight and the size. */
+const ITEM_MEASURES = "stock.item.section.measures";
+
+/** One optional length of one side of an item. */
+const itemLength = lengthIn(ITEM_MEASURES);
+
+/* jscpd:ignore-start -- static data, not code */
+/** The fields of a stock item. `listingId` and `locationId` hold the id of
+ *  another record, and the form draws each as a list of names. */
+export const STOCK_ITEM_FIELDS = [
+  {
+    hint: "stock.item.sku_hint",
+    key: "sku",
+    kind: "sealedText",
+    label: "stock.item.sku",
+    max: 64,
+    placeholder: "stock.item.sku_placeholder",
+    section: ITEM_DETAILS,
+  },
+  { key: "name", kind: "name", label: "common.name", section: ITEM_DETAILS },
+  {
+    choices: picklistOptions(
+      StockItemKindSchema,
+      keyedLabel("stock.item_kind"),
+    ),
+    default: STOCK_ITEM_DEFAULTS.itemKind,
+    invalidMessageKey: "stock.item.kind_invalid",
+    key: "itemKind",
+    kind: "select",
+    label: "stock.item.kind",
+    section: ITEM_DETAILS,
+  },
+  {
+    hint: "stock.item.listing_hint",
+    key: "listingId",
+    kind: "optionalCount",
+    label: "stock.item.listing",
+    section: ITEM_DETAILS,
+  },
+  {
+    key: "description",
+    kind: "privateText",
+    label: "stock.item.description",
+    markdown: true,
+    required: false,
+    section: ITEM_DETAILS,
+  },
+  {
+    key: "locationId",
+    kind: "count",
+    label: "stock.item.location",
+    min: 1,
+    required: true,
+    section: ITEM_PLACE,
+  },
+  {
+    choices: picklistOptions(
+      TrackingModeSchema,
+      keyedLabel("stock.tracking_mode"),
+    ),
+    default: STOCK_ITEM_DEFAULTS.trackingMode,
+    invalidMessageKey: "stock.item.tracking_invalid",
+    key: "trackingMode",
+    kind: "select",
+    label: "stock.item.tracking_mode",
+    section: ITEM_PLACE,
+  },
+  {
+    default: STOCK_ITEM_DEFAULTS.quantity,
+    hint: "stock.item.quantity_hint",
+    key: "quantity",
+    kind: "count",
+    label: "stock.item.quantity",
+    section: ITEM_PLACE,
+  },
+  {
+    key: "weightG",
+    kind: "optionalCount",
+    label: "stock.item.weight_g",
+    max: MAX_WEIGHT_G,
+    section: ITEM_MEASURES,
+  },
+  itemLength("lengthMm", "stock.item.length_mm"),
+  itemLength("widthMm", "stock.item.width_mm"),
+  itemLength("heightMm", "stock.item.height_mm"),
+] as const satisfies readonly FormField[];
+
+/* jscpd:ignore-end */
+
+/** What a write of a stock item sets. */
+export type StockItemFieldsInput = FieldsInput<typeof STOCK_ITEM_FIELDS>;

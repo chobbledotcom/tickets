@@ -266,6 +266,8 @@ export type CrudDocsParts = {
    *  body that carries something else — a file's bytes, for one — passes its
    *  own answer. */
   createResponse?: Record<string, unknown>;
+  /** Values the server changes after an update, such as the new revision. */
+  updatedRecord?: Record<string, unknown>;
   /** What the stored defaults give a new record where the create body is
    * silent, for fields whose default differs from the example record. */
   newRecordDefaults?: Record<string, unknown>;
@@ -289,7 +291,7 @@ export const crudDocsFor =
     // An update answers with the record as it now reads. A create answers with
     // the record as just stored: what the caller sent, over the defaults, with
     // nothing yet booked against it.
-    const updated = answerWith(updateBody);
+    const updated = answerWith(updateBody, c.updatedRecord ?? {});
     const created =
       c.createResponse === undefined
         ? answerWith(c.newRecordDefaults ?? {}, createBody, c.freshRecord ?? {})
