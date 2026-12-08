@@ -11,6 +11,10 @@ import { CategoryRowSchema } from "#shared/records/category-body.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import { addTicket, openShop } from "#test/blackbox/categories-support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
+import {
+  PublicCategoryDetailSchema,
+  PublicCategorySummarySchema,
+} from "#test-utils/api-schemas.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const ADMIN_CATEGORIES = "/api/admin/categories";
@@ -20,6 +24,23 @@ const PUBLIC_CATEGORIES = "/api/categories";
 const CategoryAnswer = v.strictObject({ category: CategoryRowSchema });
 const CategoryListAnswer = v.strictObject({
   categories: v.array(CategoryRowSchema),
+});
+const ListingRow = v.object({
+  category_ids: v.array(v.number()),
+  id: v.number(),
+});
+const ListingAnswer = v.strictObject({ listing: ListingRow });
+const ListingWithoutCategoriesAnswer = v.strictObject({
+  listing: v.object({ category_ids: v.optional(v.never()), id: v.number() }),
+});
+const ListingListAnswer = v.object({
+  listings: v.array(ListingRow),
+});
+const PublicCategoryListAnswer = v.strictObject({
+  categories: v.array(PublicCategorySummarySchema),
+});
+const PublicCategoryDetailAnswer = v.strictObject({
+  category: PublicCategoryDetailSchema,
 });
 
 /** Request one public JSON API path with no auth. */
@@ -199,25 +220,22 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       name: "Printmaking",
     });
     expect(created.status).toBe(201);
-    const createdListing = (
-      created.body as { listing: { category_ids: number[]; id: number } }
-    ).listing;
+    const createdListing = v.parse(ListingAnswer, created.body).listing;
     expect(createdListing.category_ids).toEqual([workshops.id]);
 
     const updated = await api.put(`${ADMIN_LISTINGS}/${createdListing.id}`, {
       category_ids: [workshops.id, talks.id],
     });
     expect(updated.status).toBe(200);
-    expect(
-      (updated.body as { listing: { category_ids: number[] } }).listing
-        .category_ids,
-    ).toEqual([workshops.id, talks.id]);
+    expect(v.parse(ListingAnswer, updated.body).listing.category_ids).toEqual([
+      workshops.id,
+      talks.id,
+    ]);
 
     const listed = await api.get(ADMIN_LISTINGS);
     expect(listed.status).toBe(200);
     expect(
-      (listed.body as { listings: { category_ids: number[] }[] }).listings[0]
-        ?.category_ids,
+      v.parse(ListingListAnswer, listed.body).listings[0]?.category_ids,
     ).toEqual([workshops.id, talks.id]);
 
     const badCategoryId = await api.put(
@@ -245,10 +263,9 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       `${ADMIN_LISTINGS}/${createdListing.id}`,
     );
     expect(listingWhileOff.status).toBe(200);
-    expect(
-      "category_ids" in
-        (listingWhileOff.body as { listing: Record<string, unknown> }).listing,
-    ).toBe(false);
+    expect(() =>
+      v.parse(ListingWithoutCategoriesAnswer, listingWhileOff.body),
+    ).not.toThrow();
 
     const blockedWrite = await api.put(
       `${ADMIN_LISTINGS}/${createdListing.id}`,
@@ -277,16 +294,21 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     ).toBe(302);
     const first = await addTicket(api, "Alpha Talk");
     const second = await addTicket(api, "Beta Talk");
+    const deactivated = await addTicket(api, "Cancelled Talk");
+    expect(
+      (await api.post(`${ADMIN_LISTINGS}/${deactivated.id}/deactivate`, {}))
+        .status,
+    ).toBe(200);
     const hidden = await api.post(ADMIN_LISTINGS, {
       hidden: true,
       max_attendees: 10,
       name: "Secret Talk",
     });
-    const hiddenId = (hidden.body as { listing: { id: number } }).listing.id;
+    const hiddenId = v.parse(ListingAnswer, hidden.body).listing.id;
 
     const root = await addCategory(api, {
       description: "Main programme.",
-      listing_ids: [second.id, hiddenId, first.id],
+      listing_ids: [second.id, hiddenId, deactivated.id, first.id],
       name: "Talks",
       sort_order: 1,
     });
@@ -315,7 +337,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     // List categories in tree order without internal DB IDs.
     const list = await publicGet(PUBLIC_CATEGORIES);
     expect(list.status).toBe(200);
-    expect(list.body).toEqual({
+    expect(v.parse(PublicCategoryListAnswer, list.body)).toEqual({
       categories: [
         {
           depth: 0,
@@ -336,18 +358,11 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       ],
     });
 
-    // Category detail returns child categories and public listings in category order, omitting hidden listings.
+    // Category detail returns child categories and public listings in category
+    // order, omitting hidden and inactive listings.
     const detail = await publicGet(`${PUBLIC_CATEGORIES}/talks`);
     expect(detail.status).toBe(200);
-    const category = detail.body.category as {
-      children: unknown[];
-      description: string;
-      listings: { name: string; slug: string }[];
-      name: string;
-      parentSlug: string | null;
-      slug: string;
-      url: string;
-    };
+    const category = v.parse(PublicCategoryDetailAnswer, detail.body).category;
     expect(category).toMatchObject({
       children: [
         {
@@ -363,7 +378,6 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       slug: "talks",
       url: "/category/talks",
     });
-    expect("id" in category).toBe(false);
     expect(category.listings.map((item) => item.name)).toEqual([
       "Beta Talk",
       "Alpha Talk",
@@ -372,7 +386,9 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     // Child category reports its parentSlug and empty children/listings.
     const childDetail = await publicGet(`${PUBLIC_CATEGORIES}/qa`);
     expect(childDetail.status).toBe(200);
-    expect(childDetail.body.category).toEqual({
+    expect(
+      v.parse(PublicCategoryDetailAnswer, childDetail.body).category,
+    ).toEqual({
       children: [],
       description: "Evening Q&A.",
       listings: [],

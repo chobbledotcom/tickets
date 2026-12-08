@@ -8,7 +8,6 @@ import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
-  fieldViews,
   idListField,
   idRow,
   sameViews,
@@ -17,11 +16,9 @@ import {
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
 
-const fieldApiViews = apiFieldsOf(CATEGORY_FIELDS);
-
 const categoryBodies = apiBodyPair(
   {
-    ...fieldApiViews,
+    ...apiFieldsOf(CATEGORY_FIELDS),
     listing_ids: idListField("listing_ids"),
     parent_category_id: sameViews(
       v.optional(
@@ -39,10 +36,10 @@ const categoryBodies = apiBodyPair(
 /** One category as the admin API answers with it: the stored row fields
  *  (without the blind slug index) plus its ordered linked listing ids. */
 export const CategoryRowSchema = idRow({
-  ...fieldViews(fieldApiViews, "create"),
+  ...v.entriesFromList(["description", "name", "slug"], v.string()),
   listing_ids: v.array(v.number()),
   parent_category_id: v.nullable(v.number()),
-  slug: v.string(),
+  sort_order: v.number(),
 });
 
 /** The write bodies and the feature of the categories resource. */

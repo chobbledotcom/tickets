@@ -10,7 +10,7 @@ import type {
   DocsView,
   EndpointDoc,
 } from "#shared/admin-api-example/endpoint-doc.ts";
-import { adminApiEndpoints } from "#shared/admin-api-example.ts";
+import { apiDocs } from "#shared/admin-api-example.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type { WriteAccess } from "#shared/rest/field-specs.ts";
 import {
@@ -20,14 +20,19 @@ import {
   jsonLeaves,
   OPEN_ACCESS,
   OPEN_VIEW,
+  PUBLIC_API_ENDPOINTS,
 } from "./helpers.ts";
 
-/** The docs of a site with the given changes to the open view. */
-const docsWith = (changes: {
+type ViewChanges = {
   features?: Partial<WriteAccess["features"]>;
   locks?: Partial<WriteAccess["locks"]>;
   off?: AdminFeatureKey[];
-}): EndpointDoc[] => {
+};
+
+/** Both doc sets for a site with the given changes to the open view. */
+const allDocsWith = (
+  changes: ViewChanges,
+): { admin: EndpointDoc[]; public: EndpointDoc[] } => {
   const view: DocsView = {
     access: {
       features: { ...OPEN_ACCESS.features, ...changes.features },
@@ -38,8 +43,12 @@ const docsWith = (changes: {
       ...Object.fromEntries((changes.off ?? []).map((key) => [key, false])),
     },
   };
-  return adminApiEndpoints(view);
+  return apiDocs(view);
 };
+
+/** The admin docs of a site with the given changes to the open view. */
+const docsWith = (changes: ViewChanges): EndpointDoc[] =>
+  allDocsWith(changes).admin;
 
 const BUILDER_KEYS = [
   "assign_built_site",
@@ -92,12 +101,14 @@ describe("the docs one viewer sees", () => {
         "uses_logistics",
         "split_logistics_agents",
         "attribute_option_ids",
+        "category_ids",
       ]),
     ).toEqual([
       ...BUILDER_KEYS,
       "uses_logistics",
       "split_logistics_agents",
       "attribute_option_ids",
+      "category_ids",
     ]);
   });
 
@@ -120,17 +131,25 @@ describe("the docs one viewer sees", () => {
     expect(shownAnywhere(docs, BUILDER_KEYS)).toEqual(BUILDER_KEYS);
   });
 
-  it("attributes off shows no attribute options key and no attribute route", () => {
-    const docs = docsWith({
-      features: { attributes: false },
-      off: ["attributes"],
-    });
+  it("attributes or categories off removes its listing key and its routes", () => {
+    for (const [feature, key, path] of [
+      ["attributes", "attribute_option_ids", "/api/admin/attributes"],
+      ["categories", "category_ids", "/api/admin/categories"],
+    ] as const) {
+      const { admin, public: publicDocs } = allDocsWith({
+        features: { [feature]: false },
+        off: [feature],
+      });
 
-    expect(shownAnywhere(docs, ["attribute_option_ids"])).toEqual([]);
-    expect(routesUnder(docs, "/api/admin/attributes")).toEqual([]);
-    expect(routesUnder(docs, "/api/admin/listings")).toEqual(
-      routesUnder(ADMIN_API_ENDPOINTS, "/api/admin/listings"),
-    );
+      expect(shownAnywhere(admin, [key])).toEqual([]);
+      expect(routesUnder(admin, path)).toEqual([]);
+      expect(routesUnder(admin, "/api/admin/listings")).toEqual(
+        routesUnder(ADMIN_API_ENDPOINTS, "/api/admin/listings"),
+      );
+      if (feature === "categories") {
+        expect(routesUnder(publicDocs, "/api/categories")).toEqual([]);
+      }
+    }
   });
 
   it("each resource of a feature leaves the docs with its feature, and no other does", () => {
@@ -187,7 +206,10 @@ describe("the docs one viewer sees", () => {
   });
 
   it("the open view is the whole docs", () => {
-    expect(adminApiEndpoints(OPEN_VIEW)).toEqual(ADMIN_API_ENDPOINTS);
+    expect(apiDocs(OPEN_VIEW)).toEqual({
+      admin: ADMIN_API_ENDPOINTS,
+      public: PUBLIC_API_ENDPOINTS,
+    });
     expect(docsWith({})).toEqual(ADMIN_API_ENDPOINTS);
   });
 });

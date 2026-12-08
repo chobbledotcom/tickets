@@ -51,6 +51,7 @@ import {
 import { EXTERNAL_SOURCE_ENDPOINTS } from "./admin-api-example/external-sources.ts";
 import { extraFieldDocs } from "./admin-api-example/field-docs.ts";
 import { IMAGE_ENDPOINTS } from "./admin-api-example/images.ts";
+import { publicApiEndpoints } from "./admin-api-example/public.ts";
 import { QUESTION_ENDPOINTS } from "./admin-api-example/questions.ts";
 import { REDIRECT_DOCS } from "./admin-api-example/redirects.ts";
 import { SITE_PAGE_ENDPOINTS } from "./admin-api-example/site-pages.ts";
@@ -416,7 +417,7 @@ const listingDocs = (access: WriteAccess): EndpointDoc[] => {
 
 /** Every documented admin route, as one viewer of one site sees the docs.
  *  A resource whose feature is off has no routes here. */
-export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
+const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
   const { access } = view;
   const shown = shownFor(view);
   const recordDocs = recordDocsFor(access);
@@ -485,3 +486,11 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     },
   ];
 };
+
+/** Both documented route sets (public and admin) for one viewer of one site. */
+export const apiDocs = (
+  view: DocsView,
+): { admin: EndpointDoc[]; public: EndpointDoc[] } => ({
+  admin: adminApiEndpoints(view),
+  public: publicApiEndpoints(view.features),
+});

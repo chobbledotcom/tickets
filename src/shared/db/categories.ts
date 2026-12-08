@@ -35,7 +35,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 
 /** Every category, keyed by id and by slug index. */
-export const categories = sluggedRowCache(tables.categories, () =>
+const categories = sluggedRowCache(tables.categories, () =>
   allRowsById(tables.categories),
 );
 

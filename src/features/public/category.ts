@@ -19,12 +19,21 @@ import { isPublicListing } from "#shared/listing-visibility.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
 import { childCardState } from "#templates/public/homepage.tsx";
+import type { ListingWithCount } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import {
   buildPublicListingCards,
   loadPublicDateFilter,
 } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
+
+/** Active, non-hidden listings of one category, in the category's stored order. */
+export const loadPublicCategoryListings = async (
+  categoryId: number,
+): Promise<ListingWithCount[]> =>
+  compact(
+    await getListingsWithCountsByIds(await getCategoryListingIds(categoryId)),
+  ).filter(isPublicListing);
 
 export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
   request,
@@ -34,14 +43,11 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
-    const [allCategories, listingIds, nav] = await Promise.all([
+    const [allCategories, rows, nav] = await Promise.all([
       getAllCategories(),
-      getCategoryListingIds(category.id),
+      loadPublicCategoryListings(category.id),
       publicNavProps(null),
     ]);
-    const rows = compact(await getListingsWithCountsByIds(listingIds)).filter(
-      isPublicListing,
-    );
     const [classification, { dateFilter, requestedDate }] = await Promise.all([
       classifyForDiscovery(rows),
       loadPublicDateFilter(request, rows, getActiveHolidays),

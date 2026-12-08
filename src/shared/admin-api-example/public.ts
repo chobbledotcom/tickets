@@ -201,8 +201,3 @@ export const publicApiEndpoints = (
   ...CORE_PUBLIC_API_ENDPOINTS,
   ...(features.categories ? PUBLIC_CATEGORY_ENDPOINTS : []),
 ];
-
-/** Every documented public API endpoint, with every feature on. */
-export const PUBLIC_API_ENDPOINTS: EndpointDoc[] = publicApiEndpoints({
-  categories: true,
-});

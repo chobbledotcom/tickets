@@ -392,3 +392,27 @@ export const AdminGroupSchema = v.union([
     ),
   }),
 ]);
+
+const publicCategoryBaseEntries = {
+  description: v.string(),
+  name: NonEmpty,
+  slug: Slug,
+  url: v.pipe(v.string(), v.startsWith("/category/")),
+};
+
+const PublicCategoryBaseSchema = v.strictObject(publicCategoryBaseEntries);
+
+/** One category in `GET /api/categories` — tree order, no internal IDs. */
+export const PublicCategorySummarySchema = v.strictObject({
+  ...publicCategoryBaseEntries,
+  depth: Price,
+  parentSlug: v.nullable(Slug),
+});
+
+/** One category in `GET /api/categories/:slug` with children and listings. */
+export const PublicCategoryDetailSchema = v.strictObject({
+  ...publicCategoryBaseEntries,
+  children: v.array(PublicCategoryBaseSchema),
+  listings: v.array(PublicListingSchema),
+  parentSlug: v.nullable(Slug),
+});

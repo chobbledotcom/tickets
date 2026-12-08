@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
-import { documented } from "./helpers.ts";
+import { documented, PUBLIC_API_ENDPOINTS } from "./helpers.ts";
 
 /** The routes the public API documents, as they read on the page — a change
  *  to any method, path, or route description updates what operators integrate
