@@ -96,6 +96,19 @@ select[data-package-members] {
   padding: 0;
 }
 
+/* Listing categories read as one field, not a form section. Keep the legend at
+   label size and remove the section gap around its hint and choices. */
+.listing-category-fieldset {
+  gap: var(--space-xs);
+}
+
+.listing-category-fieldset > p {
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin: 0;
+}
+
 /* Linked-items list: one .checkboxes row per item type, the type name leading
    each row. The rows carry their own flex layout, so the list chrome goes. */
 .linked-items {
