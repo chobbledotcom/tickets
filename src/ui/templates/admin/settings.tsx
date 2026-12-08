@@ -35,6 +35,8 @@ export type ShownPaymentProvider = {
   readonly provider: PaymentProviderType;
 };
 
+/** @unread-fields schema-driven: settingsForm reads state fields through each
+ * form definition. */
 export type SettingsPageState = {
   paymentProvider: PaymentProviderType | null;
   paymentProviderRecoveryChoices: PaymentProviderType[];

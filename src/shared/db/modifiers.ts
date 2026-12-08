@@ -53,7 +53,12 @@ import type { Modifier } from "#types";
  * projects it from the transfers ledger ({@link modifierRevenueSubquery}). */
 export type ModifierRow = DecodedRowOf<"modifiers">;
 
-/** Modifier input fields for create/update (camelCase, mapped to columns). */
+/**
+ * Modifier input fields for create/update (camelCase, mapped to columns).
+ *
+ * @unread-fields schema-driven: table.insert and table.update read each field
+ *   by column key at run time.
+ */
 export type ModifierInput = {
   name: string;
   calcKind: CalcKind;

@@ -8,6 +8,10 @@ import { plainLiquidEngine } from "#shared/liquid-engine.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
 
+/**
+ * @unread-fields dynamic-read: renderInvoiceText reads each invoice body field by its Liquid
+ * template name.
+ */
 export type InvoiceBodyData = {
   customer: { email: string; name: string };
   invoice: { date: string; number: number };

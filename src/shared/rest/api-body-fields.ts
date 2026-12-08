@@ -8,7 +8,10 @@ import * as v from "valibot";
 
 /** One field's two views: the complete value a create takes, and the value an
  *  update takes. An update view is optional, so an absent key keeps the stored
- *  value. */
+ *  value.
+ *
+ *  @unread-fields dynamic-read: fieldViews reads the create or update view by
+ *  key when it assembles a body. */
 export type BodyField = {
   create: v.GenericSchema;
   update: v.GenericSchema;

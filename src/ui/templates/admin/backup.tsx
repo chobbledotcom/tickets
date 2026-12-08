@@ -27,7 +27,10 @@ export type BackupPageState = {
   backupFolder: string;
   backups: BackupEntry[];
   /** Set when the dump cannot fit one request's subrequest allowance —
-   *  the create button is replaced with an explanation. */
+   *  the create button is replaced with an explanation.
+   *
+   *  @unread-fields dynamic-read: t('backup.create_too_large', state.createBlocked)
+   *  interpolates available and needed by ICU placeholder name. */
   createBlocked: { available: number; needed: number } | null;
   encryptionKey: string;
   isRemote: boolean;

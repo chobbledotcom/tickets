@@ -12,6 +12,10 @@ import { escapeHtml } from "#jsx/escape-html.ts";
  */
 export class SafeHtml {
   constructor(public html: string) {}
+  /**
+   * @unread-fields dynamic-read: Template string interpolation invokes SafeHtml.toString
+   * implicitly during JSX rendering.
+   */
   toString(): string {
     return this.html;
   }

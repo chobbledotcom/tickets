@@ -82,7 +82,13 @@ export type Transfer = Omit<TransferInput, "amount"> & {
 /** Why a {@link TransferInput} was rejected by `validateTransfer`. */
 /* jscpd:ignore-start -- flat error code union */
 export type LedgerError =
-  | { readonly code: "non_positive_amount" }
+  | {
+      /**
+       * @unread-fields dynamic-read: assertValidTransfer passes LedgerError[] to requireSuccess,
+       * where objectErrorMessage reads error.code dynamically.
+       */
+      readonly code: "non_positive_amount";
+    }
   | { readonly code: "non_integer_amount" }
   | { readonly code: "unsafe_amount" }
   | { readonly code: "invalid_occurred_at" }

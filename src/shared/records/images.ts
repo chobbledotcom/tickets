@@ -71,10 +71,7 @@ import { type Image, isSiteRole } from "#types";
 const logImage = logNameActivity("Image");
 
 /** The name and alt text one image record carries. */
-export type ImageMetadata = {
-  name: string;
-  altText: string;
-};
+export type ImageMetadata = Pick<ImageInput, "name" | "altText">;
 
 /** The file bytes a new image is made from, and the type its uploader
  *  declared. */

@@ -1,8 +1,5 @@
 import type { Step } from "#scripts/unread-fields/fields/steps.ts";
-import {
-  type FindingIdentity,
-  ownerKey,
-} from "#scripts/unread-fields/identity.ts";
+import type { FindingIdentity } from "#scripts/unread-fields/identity.ts";
 
 /** The five mechanisms a reviewed false positive can name. */
 export const EXEMPTION_KINDS = [
@@ -27,10 +24,9 @@ export interface FindingExemption {
   reason: ExemptionReason;
 }
 
-/** One reviewed false positive: every reported field under this exact owner
- * path has a real reader that the scan cannot see. The report names those
- * fields, so a rule never lists them, and a field the scan reads needs no
- * rule. */
+/** One reviewed false positive: every reported field under this owner or field
+ * path (including nested inline shapes) has a real reader that the scan cannot
+ * see. A field the scan reads needs no rule. */
 export interface ExemptionRule {
   exportedFrom: string;
   path: readonly Step[];
@@ -42,18 +38,31 @@ export const reasonFor =
   (kind: ExemptionKind) =>
   (evidence: string): ExemptionReason => ({ evidence, kind });
 
-/** The exemptions one rule covers: the reported fields it owns, each with the
- * rule's reason. */
+const sameStep = (left: Step, right: Step): boolean =>
+  "name" in left
+    ? "name" in right && left.name === right.name
+    : "way" in right && left.way === right.way;
+
+const coversFinding = (
+  rule: ExemptionRule,
+  identity: FindingIdentity,
+): boolean => {
+  if (rule.exportedFrom !== identity.exportedFrom) return false;
+  const target: readonly Step[] = [...identity.path, { name: identity.field }];
+  return (
+    rule.path.length <= target.length &&
+    rule.path.every((step, index) => sameStep(step, target[index]!))
+  );
+};
+
+/** The exemptions one rule covers: every reported field at or nested under the
+ * rule's path, each carrying the rule's reason. */
 export const exemptionsOf =
   (reported: readonly FindingIdentity[]) =>
-  (rule: ExemptionRule): FindingExemption[] => {
-    const owner = ownerKey(rule.exportedFrom, rule.path);
-    return reported
-      .filter(
-        (identity) => ownerKey(identity.exportedFrom, identity.path) === owner,
-      )
+  (rule: ExemptionRule): FindingExemption[] =>
+    reported
+      .filter((identity) => coversFinding(rule, identity))
       .map(({ exportedFrom, field, path }) => ({
         identity: { exportedFrom, field, path },
         reason: rule.reason,
       }));
-  };

@@ -11,14 +11,20 @@ import {
   type ExemptionRule,
   exemptionsOf,
 } from "#scripts/unread-fields/policy.ts";
+import type { ScanReport } from "#scripts/unread-fields/scan.ts";
+import type { InvalidRuleProblem } from "#scripts/unread-fields/tags.ts";
 
 type ProblemKind =
+  | "invalid rule"
   | "duplicate finding"
   | "duplicate exemption"
   | "stale rule"
   | "new unread field";
 
-type PlainProblemKind = Exclude<ProblemKind, "stale rule" | "new unread field">;
+type PlainProblemKind = Exclude<
+  ProblemKind,
+  "invalid rule" | "stale rule" | "new unread field"
+>;
 
 interface PlainProblem {
   identity: FindingIdentity;
@@ -39,15 +45,17 @@ interface NewUnreadFieldProblem {
 }
 
 export type UnreadFieldProblem =
+  | InvalidRuleProblem
   | PlainProblem
   | StaleRuleProblem
   | NewUnreadFieldProblem;
 
 const KIND_ORDER: Record<ProblemKind, number> = {
-  "duplicate exemption": 1,
-  "duplicate finding": 0,
-  "new unread field": 3,
-  "stale rule": 2,
+  "duplicate exemption": 2,
+  "duplicate finding": 1,
+  "invalid rule": 0,
+  "new unread field": 4,
+  "stale rule": 3,
 };
 
 const duplicateIdentities = <Item>(
@@ -74,59 +82,70 @@ const ruleOwnerText = (rule: ExemptionRule): string =>
   `${rule.exportedFrom} :: ${ownerPath(rule.path)}`;
 
 /** The stable text a problem sorts and reads by. */
-const problemKey = (problem: UnreadFieldProblem): string =>
-  problem.kind === "stale rule"
+const problemKey = (problem: UnreadFieldProblem): string => {
+  if (problem.kind === "invalid rule") {
+    return `${problem.file}:${String(problem.line).padStart(6, "0")}:${problem.message}`;
+  }
+  return problem.kind === "stale rule"
     ? problem.owner
     : findingIdentityKey(problem.identity);
+};
 
-/** Compare the current report with reviewed false positives. Every exemption is
+/** Compare the current report with inline exemption rules. Every exemption is
  *  generated from a rule and the report, so a rule that covers no reported
  *  field is stale. */
-export const reconcileUnreadFields =
-  (rules: readonly ExemptionRule[]) => (findings: readonly Finding[]) => {
-    const unread = findings.filter(({ verdict }) => verdict !== "read");
-    const covered = rules.map((rule) => ({
-      exemptions: exemptionsOf(unread)(rule),
-      rule,
-    }));
-    const exemptions = covered.flatMap((covered) => covered.exemptions);
-    const exemptionKeys = new Set(
-      exemptions.map(({ identity }) => findingIdentityKey(identity)),
-    );
-    const problems: UnreadFieldProblem[] = [
-      ...duplicateIdentities(findings, (finding) => finding).map((identity) =>
-        problem("duplicate finding", identity),
-      ),
-      ...duplicateIdentities(exemptions, ({ identity }) => identity).map(
-        (identity) => problem("duplicate exemption", identity),
-      ),
-      ...covered
-        .filter(({ exemptions }) => exemptions.length === 0)
-        .map(({ rule }) => ({
-          kind: "stale rule" as const,
-          owner: ruleOwnerText(rule),
-          reason: rule.reason,
-        })),
-      ...unread
-        .filter((finding) => !exemptionKeys.has(findingIdentityKey(finding)))
-        .map((finding) => ({
-          file: finding.file,
-          identity: finding,
-          kind: "new unread field" as const,
-          verdict: finding.verdict,
-        })),
-    ];
-    return problems.toSorted(
-      (left, right) =>
-        KIND_ORDER[left.kind] - KIND_ORDER[right.kind] ||
-        compareText(problemKey(left), problemKey(right)),
-    );
-  };
+export const reconcileUnreadFields = ({
+  findings,
+  invalidRules,
+  rules,
+}: ScanReport): UnreadFieldProblem[] => {
+  const unread = findings.filter(({ verdict }) => verdict !== "read");
+  const covered = rules.map((rule) => ({
+    exemptions: exemptionsOf(unread)(rule),
+    rule,
+  }));
+  const exemptions = covered.flatMap((covered) => covered.exemptions);
+  const exemptionKeys = new Set(
+    exemptions.map(({ identity }) => findingIdentityKey(identity)),
+  );
+  const problems: UnreadFieldProblem[] = [
+    ...invalidRules,
+    ...duplicateIdentities(findings, (finding) => finding).map((identity) =>
+      problem("duplicate finding", identity),
+    ),
+    ...duplicateIdentities(exemptions, ({ identity }) => identity).map(
+      (identity) => problem("duplicate exemption", identity),
+    ),
+    ...covered
+      .filter(({ exemptions }) => exemptions.length === 0)
+      .map(({ rule }) => ({
+        kind: "stale rule" as const,
+        owner: ruleOwnerText(rule),
+        reason: rule.reason,
+      })),
+    ...unread
+      .filter((finding) => !exemptionKeys.has(findingIdentityKey(finding)))
+      .map((finding) => ({
+        file: finding.file,
+        identity: finding,
+        kind: "new unread field" as const,
+        verdict: finding.verdict,
+      })),
+  ];
+  return problems.toSorted(
+    (left, right) =>
+      KIND_ORDER[left.kind] - KIND_ORDER[right.kind] ||
+      compareText(problemKey(left), problemKey(right)),
+  );
+};
 
 /** One policy problem with enough identity and evidence to repair it. */
 export const formatUnreadFieldProblem = (
   problem: UnreadFieldProblem,
 ): string => {
+  if (problem.kind === "invalid rule") {
+    return `${problem.kind}: ${problem.file}:${problem.line} -- ${problem.message}`;
+  }
   if (problem.kind === "new unread field") {
     return `${problem.kind} [${problem.verdict}]: ${findingIdentityText(problem.identity)} -- declared in ${problem.file}`;
   }

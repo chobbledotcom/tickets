@@ -34,6 +34,10 @@ export const ListingDefaultsSchema = v.strictObject({
   usesLogistics: v.optional(v.boolean()),
   webhookUrl: v.optional(v.string()),
 });
+/**
+ * @unread-fields dynamic-read: resolveListingDefaults reads each default by key from
+ * LISTING_DEFAULT_FIELDS.
+ */
 export type ListingDefaults = v.InferOutput<typeof ListingDefaultsSchema>;
 const listingDefaultsJson = defineStoredJson(ListingDefaultsSchema);
 

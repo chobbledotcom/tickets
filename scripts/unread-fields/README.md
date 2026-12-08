@@ -16,32 +16,31 @@ Precommit runs the policy gate instead:
 devenv shell deno task check:unread-fields
 ```
 
-The gate compares each reported field with `exemptions.json`. That registry
-holds reviewed false positives, one rule per owner. A rule names the file, the
-owner path, the reason, and the production evidence. The rule uses one of five
-mechanisms: an external output, a provider input, a schema-driven read, a
-persisted format, or a dynamic read. The gate reads the manifest as data, so no
-rule lists a field.
+The gate compares each reported field with inline `@unread-fields` JSDoc tags
+on exported shapes and their fields. Each tag uses the form
+`@unread-fields <kind>: <evidence>`. The kind names one of five mechanisms:
+`external-output`, `provider-input`, `schema-driven`, `persisted-format`, or
+`dynamic-read`. The evidence names the production consumer the scan misses.
 
-The gate builds the exempted fields from the rules and the report. A rule covers
-every reported field under its exact owner path. A rule never lists a field, and
-a field that the scan reads needs no rule. A field that a later change adds
-under a rule's owner path is exempt with no edit. A field that a later change
-adds anywhere else still fails the gate.
+A tag on an exported shape covers every reported field on that shape and its
+nested inline shapes. A tag on one member covers that member and any inline
+shape inside it. A field that the scan reads needs no tag.
 
 The gate fails for:
 
-- a reported field with no policy.
-- a rule that covers no reported field. The message names the repair.
-- duplicate rule owners or duplicate finding identities.
+- a malformed or misplaced `@unread-fields` tag.
+- a reported field with no covering tag.
+- a tag that covers no reported field. The message names the repair.
+- duplicate tags covering one field, or duplicate finding identities.
 
 The identity contains the file that exports it, each typed path step, and the
 field. Thus, a field named `"[]"` stays separate from the unnamed array element
 step. The displayed report remains a readable field path.
 
 When the gate reports a new field, find its production consumer. Connect the
-missing read or delete the unused field. Add an exemption only when the consumer
-exists but the scan cannot see it. Name that consumer in the evidence.
+missing read or delete the unused field. Add an `@unread-fields` tag only when
+the consumer exists but the scan cannot see it. Name that consumer in the
+evidence.
 
 ## Why the type checker
 
@@ -181,6 +180,7 @@ mention by the syntax around it, and counts the reads:
 | `row.total`                  | read      |
 | `const { total } = row`      | read      |
 | `({ total } = row)`          | read      |
+| `"total" in row`             | read      |
 | `class C extends r.total {}` | read      |
 
 `const { total } = row` and `({ total } = row)` are the pair that catches people

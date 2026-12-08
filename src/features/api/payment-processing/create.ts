@@ -148,10 +148,8 @@ export type HonourResult =
 export type AttendeeBaseFields = Pick<
   BookingIntent,
   "address" | "email" | "name" | "phone" | "special_instructions"
-> & {
-  paymentId: string;
-  statusId: number;
-};
+> &
+  Required<Pick<AttendeeInput, "paymentId" | "statusId">>;
 
 export const attendeeBaseFields = (
   paymentId: string,

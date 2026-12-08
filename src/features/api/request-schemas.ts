@@ -132,5 +132,14 @@ export const PackageBookingBodySchema = v.looseObject(
   QUANTITY_REQUIRED,
 );
 
+/**
+ * @unread-fields dynamic-read: toFormParams converts each key to a form box
+ *   that ticket validation and pay-more pricing read by name.
+ */
 export type ListingBookingBody = v.InferOutput<typeof ListingBookingBodySchema>;
+
+/**
+ * @unread-fields dynamic-read: toFormParams converts each key to a form box
+ *   that ticket validation and resolveDayCount read by name.
+ */
 export type PackageBookingBody = v.InferOutput<typeof PackageBookingBodySchema>;

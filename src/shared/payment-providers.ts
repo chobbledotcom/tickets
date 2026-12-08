@@ -19,7 +19,7 @@ import type { PaymentProviderType } from "#types";
  * keyless one has no such key, so asking twice pays twice. */
 export type RefundProviderCapability = "keyed" | "keyless";
 
-export type PaymentProviderMeta = {
+type PaymentProviderMeta = {
   /** The webhook event names that report a checkout as completed. */
   readonly checkoutCompletedEventTypes: readonly string[];
   /** Origins the provider's hosted checkout posts to, so the page's

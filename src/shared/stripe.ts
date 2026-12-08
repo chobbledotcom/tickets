@@ -49,6 +49,7 @@ import type {
   StripeInvoicePayments,
   StripePaidInvoice,
   StripeRefund,
+  StripeResource,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
 import {
@@ -228,7 +229,7 @@ const askStripe = async <Answer, Result>(
 /** One Stripe call that answers with the resource `id` names. An answer about
  * another resource is a refused read. */
 const oneResource =
-  <Resource extends { id: string }>(
+  <Resource extends StripeResource>(
     ask: (client: StripeClient, id: string) => Promise<Resource>,
   ) =>
   (id: string): Promise<ProviderRead<Resource>> =>

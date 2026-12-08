@@ -18,6 +18,11 @@ const reported: readonly FindingIdentity[] = [
     field: "nested",
     path: [{ name: "Sample" }, { name: "inner" }],
   },
+  {
+    exportedFrom: "src/sample.ts",
+    field: "item",
+    path: [{ name: "Sample" }, { name: "items" }, { way: "[]" }],
+  },
   { exportedFrom: "src/other.ts", field: "kept", path: [{ name: "Sample" }] },
 ];
 
@@ -29,7 +34,7 @@ describe("unread-field policy", () => {
     });
   });
 
-  it("covers only the reported fields under the rule's exact owner path", () => {
+  it("covers every reported field under the rule's subtree", () => {
     const rule: ExemptionRule = {
       exportedFrom: "src/sample.ts",
       path: [{ name: "Sample" }],
@@ -42,6 +47,56 @@ describe("unread-field policy", () => {
           exportedFrom: "src/sample.ts",
           field: "kept",
           path: [{ name: "Sample" }],
+        },
+        reason,
+      },
+      {
+        identity: {
+          exportedFrom: "src/sample.ts",
+          field: "nested",
+          path: [{ name: "Sample" }, { name: "inner" }],
+        },
+        reason,
+      },
+      {
+        identity: {
+          exportedFrom: "src/sample.ts",
+          field: "item",
+          path: [{ name: "Sample" }, { name: "items" }, { way: "[]" }],
+        },
+        reason,
+      },
+    ]);
+  });
+
+  it("narrows a member rule to that field and its nested shapes", () => {
+    const leaf: ExemptionRule = {
+      exportedFrom: "src/sample.ts",
+      path: [{ name: "Sample" }, { name: "kept" }],
+      reason,
+    };
+    const wayRule: ExemptionRule = {
+      exportedFrom: "src/sample.ts",
+      path: [{ name: "Sample" }, { name: "items" }, { way: "[]" }],
+      reason,
+    };
+
+    expect(exemptionsOf(reported)(leaf)).toEqual([
+      {
+        identity: {
+          exportedFrom: "src/sample.ts",
+          field: "kept",
+          path: [{ name: "Sample" }],
+        },
+        reason,
+      },
+    ]);
+    expect(exemptionsOf(reported)(wayRule)).toEqual([
+      {
+        identity: {
+          exportedFrom: "src/sample.ts",
+          field: "item",
+          path: [{ name: "Sample" }, { name: "items" }, { way: "[]" }],
         },
         reason,
       },

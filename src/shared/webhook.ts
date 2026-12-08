@@ -27,7 +27,12 @@ import {
 import { buildTicketUrl } from "#shared/ticket-url.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
 
-/** Single ticket in the webhook payload */
+/**
+ * Single ticket in the webhook payload
+ *
+ * @unread-fields external-output: sendWebhook serialises each ticket inside
+ * WebhookPayload.tickets for the operator's external integration.
+ */
 export type WebhookTicket = {
   listing_name: string;
   listing_slug: string;
@@ -37,7 +42,12 @@ export type WebhookTicket = {
   ticket_token: string;
 };
 
-/** Consolidated payload sent to webhook endpoints */
+/**
+ * Consolidated payload sent to webhook endpoints
+ *
+ * @unread-fields external-output: sendWebhook serialises the payload into the
+ * registration POST body for the operator's external integration.
+ */
 export type WebhookPayload = ContactInfo & {
   notification_type: "registration.completed";
   /** How the booking was made. "public" is a booking the person made online

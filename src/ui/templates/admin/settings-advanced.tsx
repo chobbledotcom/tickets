@@ -21,6 +21,8 @@ import { HostSubdomainForm } from "#templates/admin/settings/subdomain.tsx";
 import type { EmailContent } from "#templates/email/shared.ts";
 import type { AdminSession, PaymentProviderType, Theme } from "#types";
 
+/** @unread-fields schema-driven: settingsForm reads state fields through each
+ * form definition, including the wallet and SMS gateway forms. */
 export type AdvancedSettingsPageState = {
   addressLookupProvider: AddressLookupSetting;
   addressLookupApiKeyConfigured: boolean;

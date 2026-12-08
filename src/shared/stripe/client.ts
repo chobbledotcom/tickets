@@ -59,12 +59,15 @@ interface StripePriceDataParams
   unit_amount: NonNullable<StripePriceData["unit_amount"]>;
 }
 
+/** @unread-fields provider-input: createStripeRequest serialises the complete Stripe request. */
 export interface StripeCheckoutLineItemParams
   extends Readonly<Record<string, StripeFormValue>> {
   price_data: StripePriceDataParams;
   quantity: NonNullable<OfficialLineItem["quantity"]>;
 }
 
+/** @unread-fields provider-input: createStripeRequest serialises the complete
+ *  Stripe checkout session request. */
 export interface StripeCheckoutSessionCreateParams {
   cancel_url: NonNullable<OfficialCheckoutParams["cancel_url"]>;
   customer_email?: NonNullable<OfficialCheckoutParams["customer_email"]>;
@@ -91,6 +94,8 @@ export interface StripeCheckoutSessionCreateParams {
 type StripeWebhookEventName =
   NonNullable<Stripe.WebhookEndpointCreateParams.EnabledEvent>;
 
+/** @unread-fields provider-input: createStripeRequest serialises the complete
+ *  Stripe webhook endpoint request. */
 export interface StripeWebhookEndpointCreateParams {
   api_version: NonNullable<Stripe.WebhookEndpointCreateParams["api_version"]>;
   /** Every delivery the site acts on, so a name Stripe does not send stops
@@ -136,6 +141,8 @@ export interface StripeClient {
     ) => Promise<StripeExpandedPaymentIntent>;
   };
   refunds: {
+    /** @unread-fields provider-input: createStripeRequest serialises the
+     *  complete Stripe refund request. */
     create: (
       params: StripeRefundCreateParams,
       idempotencyKey?: string,

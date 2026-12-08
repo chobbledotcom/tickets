@@ -46,6 +46,10 @@ import type { EmailEntry } from "#shared/email.ts";
  * those words. */
 export type AnswerLine = {
   concealedQuestion?: string;
+  /**
+   * @unread-fields dynamic-read: Default admin email templates in
+   * src/ui/templates/email/defaults.ts read answer.line_scoped in Liquid.
+   */
   line_scoped?: true;
   question: string;
   text: string;

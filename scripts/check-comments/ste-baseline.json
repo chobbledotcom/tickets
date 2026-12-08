@@ -563,10 +563,10 @@
     "semicolon": 2
   },
   "src/shared/db/listing-prices.ts": {
-    "semicolon": 5,
-    "long-sentence": 8,
+    "long-sentence": 7,
     "banned-modal": 3,
     "contraction": 4,
+    "semicolon": 4,
     "wordy": 1
   },
   "src/shared/db/listings/select.ts": {

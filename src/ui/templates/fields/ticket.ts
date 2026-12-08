@@ -32,7 +32,10 @@ import {
 } from "#templates/fields/validators.ts";
 import type { ContactField, ContactInfo, ListingFields } from "#types";
 
-/** Typed values from the public ticket form (field presence varies by listing config). */
+/** Typed values from the public ticket form (field presence varies by listing config).
+ *
+ * @unread-fields dynamic-read: extractContact reads each contact value by the
+ * form name that CONTACT_INFO_FIELDS gives it. */
 export type TicketFormValues = {
   name: string;
   email: string | null;

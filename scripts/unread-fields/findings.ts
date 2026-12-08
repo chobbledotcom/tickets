@@ -40,7 +40,7 @@ export const verdictFor = (readers: readonly string[]): Verdict => {
 
 /** The findings a report prints, in file order so a reader can work down one
  * file at a time. */
-export const worthReporting = (findings: Finding[]): Finding[] =>
+export const worthReporting = (findings: readonly Finding[]): Finding[] =>
   findings
     .filter((finding) => finding.verdict !== "read")
     .sort((left, right) =>
@@ -49,20 +49,18 @@ export const worthReporting = (findings: Finding[]): Finding[] =>
         : compareText(left.file, right.file),
     );
 
-const countOf = (findings: Finding[], verdict: Verdict): number =>
-  findings.filter((finding) => finding.verdict === verdict).length;
-
 /** The report. Empty findings still print a line, so a run always says what
  * it concluded. */
-export const reportLines = (findings: Finding[]): string[] => {
+export const reportLines = (findings: readonly Finding[]): string[] => {
   const worth = worthReporting(findings);
   if (worth.length === 0) {
     return [`Every exported field of the ${findings.length} scanned is read.`];
   }
+  const neverRead = worth.filter((f) => f.verdict === "never read").length;
   const lines = [
     `${worth.length} of ${findings.length} exported fields are never read` +
-      ` in production: ${countOf(worth, "never read")} read by nothing,` +
-      ` ${countOf(worth, "read only by tests")} read only by tests.`,
+      ` in production: ${neverRead} read by nothing,` +
+      ` ${worth.length - neverRead} read only by tests.`,
     "",
   ];
   for (const finding of worth) {
