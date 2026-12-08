@@ -8,7 +8,7 @@
 
 import type { AttributeOption } from "#db/attributes.ts";
 import type { ListingOption } from "#db/listings/catalog.ts";
-import { flatMap } from "#fp";
+import { flatMap, groupToMap } from "#fp";
 
 /** One listing that has at least one of an attribute's options set. */
 export type AttributeListingRow = ListingOption & {
@@ -24,14 +24,17 @@ export const attributeListingRows = (
   listingIdsByOption: Map<number, number[]>,
   listings: ListingOption[],
 ): AttributeListingRow[] => {
-  const textsByListing = new Map<number, string[]>();
-  for (const option of options) {
-    for (const listingId of listingIdsByOption.get(option.id) ?? []) {
-      const texts = textsByListing.get(listingId) ?? [];
-      texts.push(option.text);
-      textsByListing.set(listingId, texts);
-    }
-  }
+  const textsByListing = groupToMap(
+    (entry: { listingId: number; text: string }) => entry.listingId,
+    (entry) => entry.text,
+  )(
+    options.flatMap((option) =>
+      (listingIdsByOption.get(option.id) ?? []).map((listingId) => ({
+        listingId,
+        text: option.text,
+      })),
+    ),
+  );
   return flatMap((listing: ListingOption) => {
     const optionTexts = textsByListing.get(listing.id);
     return optionTexts ? [{ ...listing, optionTexts }] : [];

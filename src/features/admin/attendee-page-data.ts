@@ -42,6 +42,7 @@ import { computeWarnings } from "#routes/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
@@ -150,18 +151,20 @@ export const loadPackagePaths = async (): Promise<PackagePath[]> => {
  * and prices the manual-add ledger from it. */
 export const packagesByListingIdFrom = (
   paths: PackagePath[],
-): Map<number, Map<number, number | null>> => {
-  const byListing = new Map<number, Map<number, number | null>>();
-  for (const path of paths) {
-    for (const listingId of path.memberListingIds) {
-      const groups =
-        byListing.get(listingId) ?? new Map<number, number | null>();
-      groups.set(path.groupId, path.memberPrices.get(listingId) ?? null);
-      byListing.set(listingId, groups);
-    }
-  }
-  return byListing;
-};
+): Map<number, Map<number, number | null>> =>
+  groupToNestedMap(
+    (entry: { groupId: number; listingId: number; price: number | null }) =>
+      entry.listingId,
+    (entry) => [entry.groupId, entry.price] as const,
+  )(
+    paths.flatMap((path) =>
+      path.memberListingIds.map((listingId) => ({
+        groupId: path.groupId,
+        listingId,
+        price: path.memberPrices.get(listingId) ?? null,
+      })),
+    ),
+  );
 
 /** An editor line for one EXISTING booking row, on that row's own path. */
 const lineForExistingRow = (

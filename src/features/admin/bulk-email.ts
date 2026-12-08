@@ -175,13 +175,9 @@ const partitionRecipients = async (
 ): Promise<{ sendable: string[]; skipped: number }> => {
   if (!marketing) return { sendable: recipients, skipped: 0 };
   const unsubscribed = await getUnsubscribedHashSet();
-  const sendable: string[] = [];
-  let skipped = 0;
-  for (const email of recipients) {
-    if (unsubscribed.has(await hashEmail(email))) skipped++;
-    else sendable.push(email);
-  }
-  return { sendable, skipped };
+  const hashes = await hashAll(recipients);
+  const sendable = recipients.filter((_, i) => !unsubscribed.has(hashes[i]!));
+  return { sendable, skipped: recipients.length - sendable.length };
 };
 
 /** The flash itself is rendered by the targeted form or the Layout backstop,
