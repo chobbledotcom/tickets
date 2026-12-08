@@ -211,9 +211,9 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Checked in",
+          '<td class="col-checkin"><span class="badge-warning">1/2</span></td>',
           "Last contacted",
-          "2026-07-20 12:00",
+          "20 Jul 26, 12:00",
         );
       });
 

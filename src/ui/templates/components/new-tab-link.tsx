@@ -9,11 +9,13 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 export const NewTabLink = ({
   href,
   children,
+  title,
 }: {
   href: string;
   children: Child;
+  title?: string;
 }): JSX.Element => (
-  <a href={href} rel="noopener" target="_blank">
+  <a href={href} rel="noopener" target="_blank" title={title}>
     {children}
   </a>
 );

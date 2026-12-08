@@ -2,7 +2,7 @@
  * Ticket-token lookups for attendees.
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
+import { hmacHashSync } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import type {
   AttendeeWithBookings,
@@ -29,7 +29,7 @@ import {
   sqlLiteral,
   typedSql,
 } from "#db/sql.ts";
-import { groupToMap, map, unique } from "#fp";
+import { groupToMap, requiredMapValue, unique } from "#fp";
 import { withoutKey } from "#shared/fp-records.ts";
 
 /** Shared ordering for an attendee's booking rows so grouped reads are
@@ -143,8 +143,8 @@ const previousBookingLineWithoutAttendee = (
 
 type TokenIndexedRow = { ticket_token_index: BlindIndex };
 
-const tokenIndexesFor = (tokens: string[]): Promise<BlindIndex[]> =>
-  Promise.all(map((token: string) => hmacHash(token))(tokens));
+const tokenIndexesFor = (tokens: string[]): BlindIndex[] =>
+  tokens.map(hmacHashSync);
 
 const resultsInTokenOrder = <Result>(
   tokens: string[],
@@ -206,7 +206,7 @@ const resolveByTokens = async <Row extends TokenResultRow, Booking, Result>(
 ): Promise<(Result | null)[]> => {
   if (tokens.length === 0) return [];
   const uniqueTokens = unique(tokens);
-  const tokenIndexes = await tokenIndexesFor(uniqueTokens);
+  const tokenIndexes = tokenIndexesFor(uniqueTokens);
   const { attendeeRows, bookingsByAttendee } = await load(tokenIndexes);
   if (attendeeRows.length === 0) return tokens.map(() => null);
   return resultsInTokenOrder(
@@ -293,58 +293,69 @@ export const getAttendeesByIdsWithBookings = async (
   );
 };
 
-/**
- * Look up attendees by plaintext tokens for the Previous bookings table in one
- * batched round trip (attendees + joined booking lines with listing names).
- *
- * The unary `+` on `attendee.kind` prevents SQLite from choosing the low-
- * selectivity `idx_attendees_kind` index over the unique
- * `idx_attendees_ticket_token_index` lookup. This deliberately does not select
- * `pii_blob`: the panel needs only attendee ids, created dates, statuses,
- * total value, and real booking rows.
- */
-export const getAttendeeBookingRowsByTokens = (
-  tokens: string[],
-): Promise<(AttendeeBookingRows | null)[]> => {
-  type AttendeeRow = Omit<AttendeeBookingRows, "bookings"> & TokenIndexedRow;
-  return resolveByTokens<AttendeeRow, PreviousBookingLine, AttendeeBookingRows>(
-    tokens,
-    async (tokenIndexes) => {
-      const tokenMatch = sql`attendee.ticket_token_index IN (${sqlList(tokenIndexes)}) AND +attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`;
-      const [attendeeRows, lineRows] = await readBatch([
-        typedSql<RowsStatement<AttendeeRow>>(
-          sql`SELECT attendee.id, attendee.created, attendee.ticket_token_index,
-                     attendee.status_id, ${attendeeTotalValueSql}
-               FROM attendees AS attendee
-              WHERE ${tokenMatch}`,
-        ),
-        typedSql<RowsStatement<RowWithAttendee<PreviousBookingLine>>>(
-          BOOKED_LISTING_NAME.decoded(
-            sql`SELECT listingAttendee.attendee_id, listingAttendee.listing_id,
-                       listingAttendee.quantity, listingAttendee.checked_in,
-                       ${BOOKED_LISTING_NAME.list}
-                 FROM listing_attendees AS listingAttendee
-                 INNER JOIN attendees AS attendee
-                   ON attendee.id = listingAttendee.attendee_id
-                 INNER JOIN listings AS listing
-                   ON listing.id = listingAttendee.listing_id
-                WHERE ${tokenMatch} AND listingAttendee.quantity > 0
-                ORDER BY ${BOOKING_ROWS_ORDER}`,
-          ),
-        ),
-      ]);
-      const bookingsByAttendee = groupToMap(
-        (row: RowWithAttendee<PreviousBookingLine>) => row.attendee_id,
-        previousBookingLineWithoutAttendee,
-      )(lineRows);
-      return { attendeeRows, bookingsByAttendee };
-    },
-    (row, bookings) => ({
-      bookings,
-      created: row.created,
-      id: row.id,
-      status_id: row.status_id,
-      total_value: Number(row.total_value),
-    }),
-  );
+type OrderHeader = Omit<AttendeeBookingRows, "bookings"> & {
+  past_order_count: number;
+  past_order_value: number;
+};
+
+/** The unary + on kind keeps the query on the unique ticket index. One JSON
+ * parameter holds the indexes even when a contact has thousands of orders. */
+const liveOrdersFor = (tokens: string[]) => sql`
+  FROM attendees AS attendee
+  WHERE attendee.ticket_token_index IN (
+    SELECT value FROM json_each(${JSON.stringify(tokenIndexesFor(tokens))})
+  ) AND +attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}
+    AND EXISTS (
+      SELECT 1 FROM listing_attendees AS line
+      WHERE line.attendee_id = attendee.id AND line.quantity > 0
+    )`;
+
+const NEWEST_ORDERS = sql`ORDER BY created DESC, id DESC LIMIT 100`;
+
+/** Count and value all live orders. Read lines only for the newest orders. */
+export const getAttendeeBookingRowsByTokens = async (tokens: string[]) => {
+  if (tokens.length === 0) {
+    return { orders: [], pastOrderCount: 0, pastOrderValue: 0 };
+  }
+  const liveOrders = liveOrdersFor(tokens);
+  const [headers, lines] = await readBatch([
+    typedSql<RowsStatement<OrderHeader>>(
+      sql`WITH matched AS MATERIALIZED (
+            SELECT attendee.id, attendee.created, attendee.status_id, ${attendeeTotalValueSql}
+            ${liveOrders}
+          )
+          SELECT id, created, status_id, total_value,
+                 COUNT(*) OVER () AS past_order_count,
+                 SUM(total_value) OVER () AS past_order_value
+            FROM matched ${NEWEST_ORDERS}`,
+    ),
+    typedSql<RowsStatement<RowWithAttendee<PreviousBookingLine>>>(
+      BOOKED_LISTING_NAME.decoded(
+        sql`SELECT listingAttendee.attendee_id, listingAttendee.listing_id,
+                   listingAttendee.quantity, listingAttendee.checked_in,
+                   ${BOOKED_LISTING_NAME.list}
+              FROM listing_attendees AS listingAttendee
+              JOIN listings AS listing ON listing.id = listingAttendee.listing_id
+             WHERE listingAttendee.attendee_id IN (
+               SELECT attendee.id ${liveOrders} ${NEWEST_ORDERS}
+             ) AND listingAttendee.quantity > 0
+             ORDER BY ${BOOKING_ROWS_ORDER}`,
+      ),
+    ),
+  ]);
+  const bookingsByAttendee = groupToMap(
+    (row: RowWithAttendee<PreviousBookingLine>) => row.attendee_id,
+    previousBookingLineWithoutAttendee,
+  )(lines);
+  return {
+    orders: headers.map(({ id, created, status_id, total_value }) => ({
+      bookings: requiredMapValue(bookingsByAttendee, id),
+      created,
+      id,
+      status_id,
+      total_value: Number(total_value),
+    })),
+    pastOrderCount: Number(headers[0]?.past_order_count ?? 0),
+    pastOrderValue: Number(headers[0]?.past_order_value ?? 0),
+  };
 };

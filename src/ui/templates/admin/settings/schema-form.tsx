@@ -22,7 +22,7 @@ import type {
   TextSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
-import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
 import { MaskedTextarea } from "#templates/components/masked-textarea.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
@@ -123,9 +123,7 @@ const footer = (copy: FieldFormCopy): JSX.Element | undefined => {
 const labelHint = (copy: FieldFormCopy): JSX.Element | undefined =>
   copy.labelHint === "formatting" ? (
     <p>
-      <small>
-        <Raw html={formattingHint()} />
-      </small>
+      <SmallFormattingHint />
     </p>
   ) : undefined;
 

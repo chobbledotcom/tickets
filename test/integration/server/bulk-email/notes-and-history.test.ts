@@ -159,6 +159,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       const before = await attendeePage();
       expectIncludesAll(before, [
         "Contact history",
+        "No emails recorded to or from this address.",
         "Stats / notes for alice@example.com",
         "Stats / notes for 07700 900333",
         `/admin/history/${base64ToBase64Url(emailHash)}`,
@@ -192,13 +193,13 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       });
 
       const after = await attendeePage();
-      // The shared summary lists previous bookings and each channel's messages;
-      // the last-subject recap still surfaces the outreach send.
+      expect(after).not.toContain(
+        "No emails recorded to or from this address.",
+      );
       expectIncludesAll(after, [
         "<dt>Emails from customer</dt><dd>0</dd>",
         "<dt>Emails to customer</dt><dd>1</dd>",
-        "Newsletter",
-        // The private notes render as MARKDOWN (bold), never raw asterisks.
+        "<dt>Last subject</dt><dd>Newsletter</dd>",
         "<strong>Email VIP</strong> customer",
         "<strong>Phone VIP</strong> customer",
       ]);
@@ -425,7 +426,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
 
       // The first-real edit created the contact row and recorded the token.
-      expect(await contactRow()).not.toBeNull();
+      expect(await contactRow()).toEqual({ contact_hash: hash });
 
       // A later attendee sharing this contact sees the placeholder.
       const { attendee: watcher } = await createTestAttendeeDirect(

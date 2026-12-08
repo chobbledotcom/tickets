@@ -47,56 +47,36 @@ const renderBanner = (
     warnings: { hiddenAnswers: [], warnings: [] },
   });
 
-type ContactRecordOverrides = Partial<{
-  adminBookingCount: number;
-  adminNotes: string;
-  contactCount: number;
-  publicBookingCount: number;
-  sentCount: number;
-  visits: number;
-}>;
+const contactRecord = {
+  adminBookingCount: 0,
+  adminNotes: "",
+  contactCount: 0,
+  lastContact: "",
+  lastSubject: "",
+  publicBookingCount: 0,
+  sentCount: 0,
+  visits: 0,
+};
 
 const renderContactHistory = (
-  overrides: ContactRecordOverrides = {},
-  phoneCount?: number,
+  email: Partial<typeof contactRecord> | null,
+  phone: Partial<typeof contactRecord> | null = null,
 ): string =>
   String(
     ContactHistory({
       attendee: testAttendee({
-        email: "jane@example.com",
-        phone: phoneCount === undefined ? "" : "07700 900111",
+        email: email ? "jane@example.com" : "",
+        phone: phone ? "07700 900111" : "",
       }),
       contactRecords: {
-        email: {
+        email: email && {
           hashParam: "email-hash",
-          record: {
-            adminBookingCount: 0,
-            adminNotes: "",
-            contactCount: 0,
-            lastContact: "",
-            lastSubject: "",
-            publicBookingCount: 0,
-            sentCount: 0,
-            visits: 0,
-            ...overrides,
-          },
+          record: { ...contactRecord, ...email },
         },
-        phone:
-          phoneCount === undefined
-            ? null
-            : {
-                hashParam: "phone-hash",
-                record: {
-                  adminBookingCount: 0,
-                  adminNotes: "",
-                  contactCount: phoneCount,
-                  lastContact: "",
-                  lastSubject: "",
-                  publicBookingCount: 0,
-                  sentCount: 0,
-                  visits: 0,
-                },
-              },
+        phone: phone && {
+          hashParam: "phone-hash",
+          record: { ...contactRecord, ...phone },
+        },
       },
     }),
   );
@@ -104,27 +84,69 @@ const renderContactHistory = (
 beforeAll(setupTestEncryptionKey);
 
 describe("attendee page blocks", () => {
-  it("keeps each contact record as a semantic section", () => {
+  it("keeps visits, orders, messages and private notes with their contact", () => {
     const html = renderContactHistory(
       {
         adminBookingCount: 1,
-        adminNotes: "Private note",
+        adminNotes: "Email note",
         contactCount: 2,
+        lastSubject: "Email subject",
         publicBookingCount: 3,
+        sentCount: 5,
         visits: 4,
       },
-      3,
+      {
+        adminBookingCount: 7,
+        adminNotes: "Phone note",
+        contactCount: 6,
+        lastSubject: "Phone subject",
+        publicBookingCount: 8,
+        sentCount: 10,
+        visits: 9,
+      },
     );
+    const [heading, email, phone] = html.split("<h4>");
+    expect(heading).not.toContain("<dt>");
+    expectIncludesAll(email!, [
+      "Stats / notes for jane@example.com",
+      'href="/admin/history/email-hash"',
+      "<dt>Visits</dt><dd>4</dd>",
+      "<dt>Online orders</dt><dd>3</dd>",
+      "<dt>Admin orders</dt><dd>1</dd>",
+      "<dt>Emails from customer</dt><dd>5</dd>",
+      "<dt>Emails to customer</dt><dd>2</dd>",
+      "<dt>Last subject</dt><dd>Email subject</dd>",
+      "Private notes",
+      "<p>Email note</p>",
+    ]);
+    expectIncludesAll(phone!, [
+      "Stats / notes for 07700 900111",
+      'href="/admin/history/phone-hash"',
+      "<dt>Visits</dt><dd>9</dd>",
+      "<dt>Online orders</dt><dd>8</dd>",
+      "<dt>Admin orders</dt><dd>7</dd>",
+      "<dt>Text messages sent</dt><dd>6</dd>",
+      "<dt>Text messages received</dt><dd>10</dd>",
+      "<dt>Last subject</dt><dd>Phone subject</dd>",
+      "<p>Phone note</p>",
+    ]);
+  });
 
-    expect(html).toMatch(
-      /^<section class="panel contact-history"><header class="panel-header"><h3>Contact history<\/h3><\/header>[\s\S]*<div class="contact-summary-stats">[\s\S]*<dt>Text messages sent<\/dt><dd>3<\/dd>[\s\S]*<section class="panel-subsection"><div class="panel-subsection-header"><h4>Stats \/ notes for jane@example\.com<\/h4>[\s\S]*<div class="contact-notes-block"><span class="contact-notes-label">Note<\/span>[\s\S]*<\/section><\/div><\/section>$/,
+  it("distinguishes no recorded email from a missing contact address", () => {
+    const emptyHistory = renderContactHistory({ publicBookingCount: 3 });
+    expectIncludesAll(emptyHistory, [
+      "No emails recorded to or from this address.",
+      "No phone number on file.",
+      "<dt>Online orders</dt><dd>3</dd>",
+    ]);
+    expect(emptyHistory).not.toContain("Emails from customer");
+    expect(emptyHistory).not.toContain("No email address on file.");
+    const absent = renderContactHistory(null, { contactCount: 1 });
+    expect(absent).toContain("No email address on file.");
+    expect(absent).not.toContain("No emails recorded");
+    expect(renderContactHistory({ sentCount: 1 })).not.toContain(
+      "No emails recorded",
     );
-
-    const noContact = renderContactHistory();
-    expectIncludesAll(noContact, ["No previous email contact."]);
-    assert(!noContact.includes("Emails from customer"));
-    assert(!noContact.includes("Emails to customer"));
-    assert(!noContact.includes("Text messages sent"));
   });
 
   it("omits the banner when the attendee has one status and no notes", () => {
