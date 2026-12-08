@@ -10,6 +10,7 @@
  */
 
 import { pick } from "@std/collections";
+import { compact } from "#fp";
 import type { GroupBody } from "#shared/catalog-transfer/schema.ts";
 import { listingInputToEdge } from "#shared/listing-edge.ts";
 import type { EdgeListing } from "#shared/listing-parents-rules.ts";
@@ -151,14 +152,11 @@ export const packageMemberRefusals = (
   quantities: { max_quantity: number; min_quantity: number },
   spec: PlannedMembership,
   dayFields: DayPricedListing,
-): string[] => {
-  const refusals: string[] = [];
-  const quantityError = packageMemberQuantityError(name, {
-    ...quantities,
-    quantity: spec.quantity,
-  });
-  if (quantityError !== null) refusals.push(quantityError);
-  const dayError = memberDayPriceError(name, spec.dayPrices, dayFields);
-  if (dayError !== null) refusals.push(dayError);
-  return refusals;
-};
+): string[] =>
+  compact([
+    packageMemberQuantityError(name, {
+      ...quantities,
+      quantity: spec.quantity,
+    }),
+    memberDayPriceError(name, spec.dayPrices, dayFields),
+  ]);
