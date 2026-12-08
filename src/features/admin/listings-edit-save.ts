@@ -18,6 +18,7 @@ import {
   listingAggregates,
 } from "#db/listings/aggregates.ts";
 import type { AssignPlan } from "#db/listings/daily-switch.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { parseEditableAggregateForm } from "#routes/admin/aggregate-recalculation.ts";
 import {
@@ -38,14 +39,15 @@ import { processUploadsAndRedirect } from "./listings-uploads.ts";
 export const earliestGroupCapOverflow = async (
   listingId: number,
 ): Promise<string | null> => {
-  let earliest: string | null = null;
-  for (const groupId of await listingGroups.getIds(listingId)) {
-    const overDay = await checkGroupCapAfterDurationChange(listingId, groupId);
-    if (overDay && (earliest === null || overDay < earliest)) {
-      earliest = overDay;
-    }
-  }
-  return earliest;
+  const groupIds = await listingGroups.getIds(listingId);
+  const overDays = compact(
+    await Promise.all(
+      groupIds.map((groupId) =>
+        checkGroupCapAfterDurationChange(listingId, groupId),
+      ),
+    ),
+  );
+  return overDays.toSorted()[0] ?? null;
 };
 
 const reconcileDurationChange = async (

@@ -203,6 +203,7 @@ describe("reading a failure's diagnostic block", () => {
       "  message: it broke",
       "  at:",
       "    file: test/example.test.ts",
+      "    extra: ignored",
       "    line: 12",
       "    column: 5",
       "  severity: fail",
@@ -329,6 +330,19 @@ describe("finding where a failure happened", () => {
     ]);
 
     expect(err[1]).toBe("     at unknown location");
+  });
+
+  it("skips a non-local file URL frame in the stack", () => {
+    const failure = onlyFailure([
+      "not ok 1 - remote file url",
+      "  ---",
+      JSON.stringify({
+        message: "Error: boom\n    at fn (file://other-host/bad.ts:1:2)",
+      }),
+      "  ...",
+    ]);
+
+    expect(failure.location).toBe(undefined);
   });
 });
 

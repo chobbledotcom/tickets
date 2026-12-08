@@ -85,12 +85,10 @@ const reconcileObservedWork = async (
   // The provider read is already money evidence. Remember a completed return
   // before local authority storage catches up. That write is allowed to fail
   // and must not erase what the provider told us.
-  const returned = new Set(
-    relevant.flatMap((observation) =>
-      admitObservedRefund(observation.charge).kind === "already_returned"
-        ? [observation.reference.index]
-        : [],
-    ),
+  const observedReturned = relevant.flatMap((observation) =>
+    admitObservedRefund(observation.charge).kind === "already_returned"
+      ? [observation.reference.index]
+      : [],
   );
   const settled = await Promise.allSettled(
     relevant.map(async (observation) => ({
@@ -102,12 +100,13 @@ const reconcileObservedWork = async (
       observation,
     })),
   );
-  for (const result of settled) {
-    if (result.status === "rejected") continue;
+  const answeredReturned = settled.flatMap((result) => {
+    if (result.status === "rejected") return [];
     const { answer, observation } = result.value;
     requireMatchingAnswer(observation, answer);
-    if (answer.kind === "returned") returned.add(observation.reference.index);
-  }
+    return answer.kind === "returned" ? [observation.reference.index] : [];
+  });
+  const returned = new Set([...observedReturned, ...answeredReturned]);
   const failure = settled.find(
     (result): result is PromiseRejectedResult => result.status === "rejected",
   );

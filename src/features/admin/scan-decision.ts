@@ -154,12 +154,16 @@ export const quantityAdmission = (
   quantity: number,
 ): Extract<ScanDecision, { kind: "admit" }> => {
   const planned: ScanUnit[] = [];
-  decision.units.reduce((remaining: number, unit) => {
-    if (remaining <= 0) return remaining;
+  // single-assignment-ignore: tracks remaining admission budget across units
+  let remaining = quantity;
+  for (const unit of decision.units) {
+    if (remaining <= 0) break;
     const take = Math.min(unit.tickets, remaining);
+    // single-assignment-ignore: accumulates admitted units linearly without quadratic copies
     planned.push({ rows: unit.rows, tickets: take });
-    return remaining - take;
-  }, quantity);
+    // single-assignment-ignore: subtracts admitted tickets from remaining budget
+    remaining -= take;
+  }
   return {
     ...decision,
     remaining:

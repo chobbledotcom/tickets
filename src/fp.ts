@@ -380,6 +380,18 @@ export const mapParallel =
   (array: readonly T[]): Promise<U[]> =>
     Promise.all(array.map(fn));
 
+/** Map over an async function one item at a time, preserving order. */
+export const mapSequential =
+  <T, U>(fn: (item: T) => Promise<U>) =>
+  async (items: readonly T[]): Promise<U[]> => {
+    const results: U[] = [];
+    for (const item of items) {
+      // single-assignment-ignore: accumulates sequential async results in O(n)
+      results.push(await fn(item));
+    }
+    return results;
+  };
+
 /** A cache of one whole collection: read it all, drop it, count it. */
 export type CollectionCache<T> = {
   getAll: () => Promise<T[]>;
