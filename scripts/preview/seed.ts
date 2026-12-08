@@ -219,11 +219,11 @@ const ensurePage = (transport: AdminApiTransport): Promise<Found> =>
     { created: "About page created.", kept: "About page kept." },
   );
 
-/** Keep the image with this name, or create it, then show it on the record. */
+/** Keep the image with this name, or create it, then show it on the records. */
 const ensureImage = async (
   transport: AdminApiTransport,
   image: (typeof PREVIEW_IMAGES)[number],
-  itemId: number,
+  itemIds: { listing: number; page: number },
 ): Promise<{ line: string }> => {
   const found = await keepOrCreate(
     () => adminApiList(transport, ADMIN_API_RESOURCES.images),
@@ -254,7 +254,10 @@ const ensureImage = async (
     "update",
     found.id,
     {
-      items: [{ item_id: itemId, item_type: image.itemType }],
+      items: image.itemTypes.map((itemType) => ({
+        item_id: itemIds[itemType],
+        item_type: itemType,
+      })),
     },
   );
   return { line: `Image ${image.name} linked.` };
@@ -426,16 +429,14 @@ export const seedSite = (
       const page = await ensurePage(transport);
       const text = await previewText(transport, listing.id, page.id);
       const linked = await linkListingToPage(client, page.id, listing.id);
-      const showImage = await ensureImage(
-        transport,
-        PREVIEW_IMAGES[0],
-        listing.id,
-      );
-      const aboutImage = await ensureImage(
-        transport,
-        PREVIEW_IMAGES[1],
-        page.id,
-      );
+      const showImage = await ensureImage(transport, PREVIEW_IMAGES[0], {
+        listing: listing.id,
+        page: page.id,
+      });
+      const aboutImage = await ensureImage(transport, PREVIEW_IMAGES[1], {
+        listing: listing.id,
+        page: page.id,
+      });
       const customers = await allInOrder(PREVIEW_ATTENDEES, (person) =>
         ensureAttendee(transport, listing.id, person),
       );

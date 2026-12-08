@@ -115,6 +115,7 @@ describe("seedSite", () => {
       { item_id: listing?.id, item_type: "listing" },
     ]);
     expect(site.images[1]?.items).toEqual([
+      { item_id: listing?.id, item_type: "listing" },
       { item_id: site.pages[0]?.id, item_type: "page" },
     ]);
     expect(site.attendees.map((attendee) => attendee.name)).toEqual(

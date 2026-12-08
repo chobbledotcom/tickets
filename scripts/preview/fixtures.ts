@@ -76,14 +76,14 @@ export const PREVIEW_IMAGES = [
     altText: "Live music at the Lantern Hall",
     contentType: "image/png",
     file: PREVIEW_SHOW_IMAGE,
-    itemType: "listing",
+    itemTypes: ["listing"],
     name: "Big Show poster",
   },
   {
     altText: "The Summer Club team",
     contentType: "image/png",
     file: PREVIEW_ABOUT_IMAGE,
-    itemType: "page",
+    itemTypes: ["listing", "page"],
     name: "About Us photo",
   },
 ] as const;
