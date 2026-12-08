@@ -323,6 +323,16 @@ const ensureReview = (
   );
 };
 
+/** Keep every record in order. A failure throws and the caller reports it. */
+const allInOrder = async <Item>(
+  items: readonly Item[],
+  step: (item: Item) => Promise<Found>,
+): Promise<Found[]> =>
+  items.reduce<Promise<Found[]>>(
+    async (previous, item) => [...(await previous), await step(item)],
+    Promise.resolve([]),
+  );
+
 /** Add the example records to a preview that is already set up. */
 export const seedSite = (
   client: SiteClient,
@@ -338,21 +348,19 @@ export const seedSite = (
       const group = await ensureGroup(transport);
       const listing = await ensureListing(transport, group.id);
       const page = await ensurePage(transport);
-      const customers = await eachInOrder(PREVIEW_ATTENDEES, async (person) =>
-        okResult(await ensureAttendee(transport, listing.id, person)),
+      const customers = await allInOrder(PREVIEW_ATTENDEES, (person) =>
+        ensureAttendee(transport, listing.id, person),
       );
-      if (!customers.ok) return customers;
-      const reviews = await eachInOrder(PREVIEW_REVIEWS, async (review) =>
-        okResult(await ensureReview(transport, listing.id, group.id, review)),
+      const reviews = await allInOrder(PREVIEW_REVIEWS, (review) =>
+        ensureReview(transport, listing.id, group.id, review),
       );
-      if (!reviews.ok) return reviews;
       return okResult([
         `Enabled all ${ADMIN_FEATURES.length} features.`,
         group.line,
         listing.line,
         page.line,
-        ...customers.value.map((found) => found.line),
-        ...reviews.value.map((found) => found.line),
+        ...customers.map((found) => found.line),
+        ...reviews.map((found) => found.line),
       ]);
     } catch (error) {
       return errorResult(errorMessage(error));
