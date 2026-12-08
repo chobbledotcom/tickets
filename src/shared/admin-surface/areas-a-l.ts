@@ -111,7 +111,6 @@ export const AREAS_A_L = {
       ...childWrites(ORDERED_LISTS.attributeOption),
     },
     name: "attributes",
-    newPage: false,
     segments: ["listing"],
     singular: "attribute",
   }),

@@ -13,12 +13,15 @@ import {
 } from "#shared/admin-surface/faces.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 
-const sectionLandings = ADMIN_SURFACE.sections.map(
-  (section) => section.landing,
-);
+const sectionLandings = ADMIN_SURFACE.sections.map((section) => section.id);
 
 /* jscpd:ignore-start -- static data, not code */
 const MARKED = [
+  ["attributeNew", "/admin/attributes/new"],
+  ["questionNew", "/admin/questions/new"],
+  ["logisticsNew", "/admin/logistics/new"],
+  ["statusNew", "/admin/settings/statuses/new"],
+  ["holidayNew", "/admin/holidays/new"],
   ["users", "/admin/users"],
   ["holidays", "/admin/holidays"],
   ["listingNew", "/admin/listing/new"],
@@ -33,7 +36,13 @@ const MARKED = [
 const NAV_ENTRIES = [
   ["/admin/listing/new", "listingNew"],
   ["/admin/users", "users"],
-  ["/admin/holidays/new", null],
+  ["/admin/attributes/new", "attributeNew"],
+  ["/admin/questions/new", "questionNew"],
+  ["/admin/logistics/new", "logisticsNew"],
+  ["/admin/settings/statuses/new", "statusNew"],
+  ["/admin/holidays/new", "holidayNew"],
+  ["/admin/redirects/new", null],
+  ["/admin/holidays/new/", null],
 ] as const;
 
 const GUIDED = [

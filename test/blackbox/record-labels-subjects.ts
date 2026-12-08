@@ -69,7 +69,11 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     return { delete: `/admin/api-keys/${id}/delete`, list: "/admin/api-keys" };
   },
   attribute: async ({ api }) =>
-    under("/admin/attributes", await makeAttribute(api)),
+    under(
+      "/admin/attributes",
+      await makeAttribute(api),
+      "/admin/attributes/new",
+    ),
   attributeOption: async ({ api }) => {
     const attribute = await makeAttribute(api);
     const path = `/api/admin/attributes/${attribute}/options`;
@@ -139,7 +143,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
   }),
   news: formRecord("/admin/site/news", { name: "Launch Day" }),
   question: async ({ api }) =>
-    under("/admin/questions", await makeQuestion(api)),
+    under("/admin/questions", await makeQuestion(api), "/admin/questions/new"),
   redirect: async ({ api }) => {
     const id = await createdId(api, "/api/admin/redirects", "redirect", {
       from_path: "/old-page",

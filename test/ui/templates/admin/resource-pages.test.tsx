@@ -41,7 +41,7 @@ const secondEntity: SyntheticResource = {
 const config = {
   basePath: "/admin/widgets",
   list: {
-    add: "statuses.add_status_button",
+    add: "redirects.add_redirect",
     columns: [
       writableNameColumn(
         ({ id }) => `/admin/widgets/${id}/edit`,
@@ -143,7 +143,7 @@ describe("admin resource page factory", () => {
       'action="/admin/widgets/18/move-before"',
       "<title>Customer statuses",
       '<a class="btn" href="/admin/widgets/new">',
-      "<span>Add status</span>",
+      "<span>Add redirect</span>",
       '<p class="guide-footer">',
       'href="/admin/guide#attendee-statuses"',
       "Customer statuses guide",

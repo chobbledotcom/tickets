@@ -13,4 +13,5 @@ import { recordPanelPage } from "./record-edit-page.ts";
 export const holidayPage: EditEntityPage<Holiday> = recordPanelPage(
   holidayRecord,
   (holiday, submitted) => HolidayEditPanel({ holiday, ...submitted }),
+  { navRoute: "holiday" },
 );

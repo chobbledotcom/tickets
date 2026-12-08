@@ -7,15 +7,19 @@ import {
 } from "#shared/admin-features.ts";
 import {
   adminLandingPath,
+  adminNavigation,
   entityReturnPath,
   readOnlyGetRoutePatterns,
   readOnlyWriteRoutePatterns,
-  visibleSections,
-  visibleTopLevel,
 } from "#shared/admin-pages.ts";
-import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
+import type {
+  AdminDestinationDef,
+  AdminSurfaceContext,
+} from "#shared/admin-surface/definitions.ts";
+import type { NavActive } from "#shared/admin-surface/faces.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
+import type { NavNode } from "#shared/site-pages/types.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
@@ -29,97 +33,74 @@ const baseContext = {
   support: false,
 };
 
+const navigation = (active: NavActive, context: AdminSurfaceContext) =>
+  adminNavigation(active, context, (key) => key);
+
+const hrefOf = ({ href }: NavNode): string => href;
+
+const rootPaths = (context: AdminSurfaceContext): string[] =>
+  navigation("/admin/", context).root.map(hrefOf);
+
+const submenuPaths = (route: string, context: AdminSurfaceContext): string[] =>
+  navigation(route, context).levels.flatMap(({ nodes }) => nodes.map(hrefOf));
+
+const activePaths = (
+  active: NavActive,
+  context: AdminSurfaceContext,
+): string[] => {
+  const { levels, root } = navigation(active, context);
+  const visible = [...root, ...levels.flatMap(({ nodes }) => nodes)];
+  return visible.filter((node) => node.active).map(hrefOf);
+};
+
 describe("admin navigation", () => {
   it("shows the Site section to editors only when Site is enabled", () => {
     const context = {
       ...baseContext,
       adminLevel: "editor" as const,
     };
-    assert(
-      !visibleTopLevel(context)
-        .map((link) => link.href)
-        .includes("/admin/site"),
+    expect(rootPaths(context)).not.toContain("/admin/site");
+    const enabledFeatures = setFeatureEnabled(
+      DEFAULT_ENABLED_FEATURES,
+      "site",
+      true,
     );
-    assertArrayIncludes(
-      visibleTopLevel({
-        ...context,
-        enabledFeatures: setFeatureEnabled(
-          DEFAULT_ENABLED_FEATURES,
-          "site",
-          true,
-        ),
-      }).map((link) => link.href),
-      ["/admin/site"],
-    );
+    expect(rootPaths({ ...context, enabledFeatures })).toContain("/admin/site");
   });
 
   it("applies per-link feature visibility", () => {
-    const context = {
-      ...baseContext,
-      active: "/admin/settings",
-    };
-    const hidden = visibleTopLevel(context).map((link) => link.href);
-    const visible = visibleTopLevel({
-      ...context,
-      builder: true,
-      support: true,
-    }).map((link) => link.href);
-    // Builds is a top-level section now: it leaves the Settings sub-nav and
-    // answers only to the builder flag.
-    assert(!hidden.includes("/admin/built-sites"));
-    assert(
-      !visibleSections({ ...context, support: true })
-        .flatMap((section) => section.items)
-        .map((link) => link.href)
-        .includes("/admin/built-sites"),
+    expect(rootPaths(baseContext)).not.toContain("/admin/built-sites");
+    const context = { ...baseContext, builder: true, support: true };
+    expect(rootPaths(context)).toContain("/admin/built-sites");
+    expect(submenuPaths("/admin/settings", context)).not.toContain(
+      "/admin/built-sites",
     );
-    assertArrayIncludes(visible, ["/admin/built-sites"]);
-    const subNav = visibleSections({ ...context, support: true })
-      .flatMap((section) => section.items)
-      .map((link) => link.href);
-    assertArrayIncludes(subNav, ["/admin/support"]);
-    const featureLinks = visibleSections({
-      ...context,
-      enabledFeatures: setFeatureEnabled(
-        setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "attributes", true),
-        "questions",
-        true,
-      ),
-    }).flatMap((section) => section.items);
-    assertArrayIncludes(
-      featureLinks.map((link) => link.href),
-      ["/admin/attributes"],
+    expect(submenuPaths("/admin/guide", context)).toContain("/admin/support");
+    const attributesEnabled = setFeatureEnabled(
+      DEFAULT_ENABLED_FEATURES,
+      "attributes",
+      true,
+    );
+    const enabledFeatures = setFeatureEnabled(
+      attributesEnabled,
+      "questions",
+      true,
     );
     assertArrayIncludes(
-      featureLinks.map((link) => link.href),
-      ["/admin/questions"],
+      submenuPaths("/admin/settings", { ...context, enabledFeatures }),
+      ["/admin/attributes", "/admin/questions"],
     );
   });
 
   it("shows the Invoices section only when Invoices is enabled", () => {
-    const context = { ...baseContext };
-    assert(
-      !visibleTopLevel(context)
-        .map((link) => link.href)
-        .includes("/admin/invoices"),
+    expect(rootPaths(baseContext)).not.toContain("/admin/invoices");
+    const enabledFeatures = setFeatureEnabled(
+      DEFAULT_ENABLED_FEATURES,
+      "invoices",
+      true,
     );
-    assertArrayIncludes(
-      visibleTopLevel({
-        ...context,
-        enabledFeatures: setFeatureEnabled(
-          DEFAULT_ENABLED_FEATURES,
-          "invoices",
-          true,
-        ),
-      }).map((link) => link.href),
-      ["/admin/invoices"],
-    );
-  });
-
-  it("omits sections with no sub-navigation", () => {
-    const sections = visibleSections(baseContext);
-    assert(
-      !sections.map((section) => section.topHref).includes("/admin/ledger"),
+    expect(rootPaths({ ...baseContext, enabledFeatures })).toContain(
+      "/admin/invoices",
     );
   });
 
@@ -162,41 +143,79 @@ describe("links a section hides", () => {
     enabledFeatures: setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "money", true),
   };
 
-  it("drops a section whose only link is its own landing", () => {
-    // Money is on, so the owner can see the Ledger section, and it still has
-    // no sub-navigation of its own because it holds exactly one link.
-    assertArrayIncludes(
-      visibleTopLevel(ownerContext).map((link) => link.href),
-      ["/admin/ledger"],
-    );
-    assert(
-      !visibleSections(ownerContext)
-        .map((section) => section.topHref)
-        .includes("/admin/ledger"),
-    );
+  it("shows Money without an empty submenu", () => {
+    const model = navigation("/admin/ledger", ownerContext);
+    expect(activePaths("/admin/ledger", ownerContext)).toEqual([
+      "/admin/ledger",
+    ]);
+    expect(model.levels).toEqual([]);
   });
 
-  it("hides an add link while the site is read only, keeping the rest", () => {
-    const readOnly = visibleSections({ ...ownerContext, isReadOnly: true })
-      .flatMap((section) => section.items)
-      .map((link) => link.href);
-    const writable = visibleSections(ownerContext)
-      .flatMap((section) => section.items)
-      .map((link) => link.href);
-    assertArrayIncludes(writable, ["/admin/listing/new"]);
-    assert(!readOnly.includes("/admin/listing/new"));
-    assertArrayIncludes(readOnly, ["/admin/listings"]);
+  it("hides an add link while the site is read only, keeping the list link", () => {
+    const disabled = { ...ownerContext, isReadOnly: true };
+    expect(submenuPaths("/admin/listings", ownerContext)).toContain(
+      "/admin/listing/new",
+    );
+    expect(navigation("/admin/listings", disabled).levels).toEqual([]);
+    expect(activePaths("/admin/listings", disabled)).toEqual([
+      "/admin/listings",
+    ]);
   });
 
-  it("hides a link the viewer's role cannot reach", () => {
-    const editorLinks = visibleSections({
+  it("hides a section the viewer's role cannot reach", () => {
+    const editor = navigation("/admin/settings", {
       ...ownerContext,
       adminLevel: "editor",
-    })
-      .flatMap((section) => section.items)
-      .map((link) => link.href);
-    // Editors reach the listings pages but not the owner-only settings ones.
-    assert(!editorLinks.includes("/admin/settings"));
+    });
+    expect(editor.root.map(hrefOf)).not.toContain("/admin/settings");
+    expect(editor.levels).toEqual([]);
+  });
+});
+
+describe("Settings collections", () => {
+  const list = "/admin/questions";
+  const add = "/admin/questions/new";
+  const context = {
+    ...baseContext,
+    enabledFeatures: setFeatureEnabled(
+      DEFAULT_ENABLED_FEATURES,
+      "questions",
+      true,
+    ),
+  };
+
+  it("opens the Add submenu only on its collection and Add pages", () => {
+    const collection = navigation(list, context);
+    const settings = navigation("/admin/settings", context);
+    expect(settings.levels.map(({ label }) => label)).toEqual(["nav.settings"]);
+    expect(collection.levels.map(({ label }) => label)).toEqual([
+      "nav.settings",
+      "terms.questions",
+    ]);
+    expect(collection.levels[1]?.nodes.map(hrefOf)).toEqual([add]);
+    expect(activePaths(list, context)).toEqual(["/admin/settings", list]);
+    expect(activePaths(add, context)).toEqual(["/admin/settings", list, add]);
+  });
+
+  it("hides the Add submenu when the site is read only", () => {
+    const disabled = { ...context, isReadOnly: true };
+    const model = navigation(list, disabled);
+    expect(model.levels.map(({ label }) => label)).toEqual(["nav.settings"]);
+    expect(activePaths(list, disabled)).toEqual(["/admin/settings", list]);
+  });
+
+  it("hides the collection and its Add submenu when the feature is off", () => {
+    const disabled = {
+      ...context,
+      enabledFeatures: setFeatureEnabled(
+        context.enabledFeatures,
+        "questions",
+        false,
+      ),
+    };
+    expect(submenuPaths("/admin/settings", disabled)).not.toContain(list);
+    expect(navigation(add, disabled).levels).toEqual([]);
+    expect(activePaths(add, disabled)).toEqual([]);
   });
 });
 

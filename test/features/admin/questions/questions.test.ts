@@ -103,10 +103,8 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
         displayType: "radio" as const,
         text: "",
       });
-      // Invalid create bounces back to the questions list with the error flash;
-      // the redirect target must be the real path, not an empty string.
       await expectFlashRedirect(
-        "/admin/questions",
+        "/admin/questions/new",
         expect.stringContaining("Question text is required"),
         false,
       )(response);
@@ -120,7 +118,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
         text: "No display type?",
       });
       await expectFlashRedirect(
-        "/admin/questions",
+        "/admin/questions/new",
         expect.stringContaining("Display as is required"),
         false,
       )(response);

@@ -1,7 +1,7 @@
 /**
  * A shop with two discos that a parent can book together, for black-box
  * tests of the questions that ask once for each listing. The owner adds a
- * question on the questions page, and a parent books through the booking form.
+ * question, and a parent books through the booking form.
  */
 
 import { expect } from "@std/expect";
@@ -50,19 +50,18 @@ export const openDiscos = async (): Promise<Discos> => {
   return addDiscos(owner, await openApi(owner));
 };
 
-/** The owner adds a free-text question on the questions page. The question is
- * asked on `askedOn`, or on every listing. Gives back its number. */
+/** Add a free-text question for `askedOn` or every listing. Return its ID. */
 export const addQuestion = async (
   owner: App,
   text: string,
   answerLevel: AnswerLevel,
   askedOn?: SeededListing,
 ): Promise<number> => {
-  const added = await owner.submit("/admin/questions", {
-    answerLevel,
-    displayType: "free_text",
-    text,
-  });
+  const added = await owner.submit(
+    "/admin/questions/new",
+    { answerLevel, displayType: "free_text", text },
+    "/admin/questions",
+  );
   const id = Number(added.location?.match(/\/admin\/questions\/(\d+)/)?.[1]);
   expect(id).toBeGreaterThan(0);
   const page = `/admin/questions/${id}`;

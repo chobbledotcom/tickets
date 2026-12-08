@@ -21,35 +21,46 @@ import type {
 import type { AdminLevel } from "#types";
 
 export type AdminNavEntry = {
+  readonly children: readonly AdminNavEntry[];
   readonly id: AdminDestinationId;
   readonly labelKey: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
 };
 
-export type AdminSectionDef = {
+export interface AdminSectionDef extends AdminNavEntry {
   /** The page for one of this section's records, where a link from the list
    * and a redirect after a save both land. */
   readonly detail?: AdminRecordDestinationId;
-  readonly labelKey: string;
-  readonly landing: AdminDestinationId;
   /** The route a named role lands on after sign-in, when that page is a nav
    * child of this section. The role must be able to open the route it names. */
   readonly landingFor?: Readonly<
     Partial<Record<AdminLevel, AdminDestinationId>>
   >;
-  readonly nav: readonly AdminNavEntry[];
-  readonly visible?: (ctx: AdminSurfaceContext) => boolean;
-};
+}
 
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<Pick<AdminNavEntry, "visible">> = {},
-): AdminNavEntry => ({ id, labelKey, ...options });
+  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
+): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
   navLink(id, labelKey),
 );
+
+const addLink = (id: AdminDestinationId): AdminNavEntry =>
+  navLink(id, "nav.sub.add");
+
+const collectionLink = (
+  id: AdminDestinationId,
+  labelKey: string,
+  add: AdminDestinationId,
+  feature?: AdminFeatureKey,
+): AdminNavEntry =>
+  navLink(id, labelKey, {
+    children: [addLink(add)],
+    ...(feature === undefined ? {} : { visible: featureVisible(feature) }),
+  });
 
 const featureLink = (
   id: AdminDestinationId,
@@ -58,21 +69,13 @@ const featureLink = (
 ): AdminNavEntry => navLink(id, labelKey, { visible: featureVisible(feature) });
 
 const section = (
-  landing: AdminDestinationId,
+  id: AdminDestinationId,
   labelKey: string,
-  more: readonly AdminNavEntry[] = [],
-  {
-    landingLabelKey = labelKey,
-    ...options
-  }: Partial<Pick<AdminSectionDef, "detail" | "landingFor" | "visible">> & {
-    readonly landingLabelKey?: string;
-  } = {},
-): AdminSectionDef => ({
-  labelKey,
-  landing,
-  nav: [navLink(landing, landingLabelKey), ...more],
-  ...options,
-});
+  children: readonly AdminNavEntry[] = [],
+  options: Partial<
+    Pick<AdminSectionDef, "detail" | "landingFor" | "visible">
+  > = {},
+): AdminSectionDef => ({ children, id, labelKey, ...options });
 
 /** A section shown while one feature is on. */
 const featureSection = (
@@ -93,10 +96,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
   section(
     "listings",
     "terms.listings",
-    [
-      navLink("listingNew", "nav.sub.add"),
-      navLink("catalogImport", "nav.sub.import"),
-    ],
+    [addLink("listingNew"), navLink("catalogImport", "nav.sub.import")],
     { detail: "listing" },
   ),
   section(
@@ -110,11 +110,9 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     },
   ),
   featureSection("servicing", "nav.servicing", "servicing", [
-    navLink("servicingNew", "nav.sub.add"),
+    addLink("servicingNew"),
   ]),
-  section("attendees", "terms.attendees", [
-    navLink("attendeeNew", "nav.sub.add"),
-  ]),
+  section("attendees", "terms.attendees", [addLink("attendeeNew")]),
   featureSection("invoices", "nav.invoices", "invoices"),
   featureSection("subscriptions", "nav.subscriptions", "subscriptions"),
   section("users", "terms.users", [
@@ -122,69 +120,78 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     ...navLinks([["sessions", "nav.sub.sessions"]]),
     featureLink("apiKeys", "nav.sub.api_keys", "apiKeys"),
   ]),
-  section("groups", "terms.groups", [navLink("groupNew", "nav.sub.add")], {
+  section("groups", "terms.groups", [addLink("groupNew")], {
     detail: "group",
   }),
-  section("images", "terms.images", [navLink("imageNew", "nav.sub.add")], {
+  section("images", "terms.images", [addLink("imageNew")], {
     visible: (ctx) => ctx.storage,
   }),
   featureSection("modifiers", "terms.modifiers", "modifiers", [
-    navLink("modifierNew", "nav.sub.add"),
+    addLink("modifierNew"),
   ]),
   featureSection("ledger", "nav.ledger", "money"),
   featureSection("stockLocations", "nav.warehouse", "warehouse", [
-    navLink("stockLocationNew", "nav.sub.add"),
+    addLink("stockLocationNew"),
   ]),
-  section(
+  featureSection(
     "site",
     "nav.site",
-    [
-      ...navLinks([
-        ["siteContact", "site.sub_nav.contact"],
-        ["siteOrder", "site.sub_nav.order"],
-        ["sitePages", "nav.site.pages"],
-        ["news", "nav.site.news"],
-        ["siteReviews", "nav.site.reviews"],
-      ]),
-    ],
-    {
-      landingLabelKey: "site.sub_nav.homepage",
-      visible: featureVisible("site"),
-    },
+    "site",
+    navLinks([
+      ["site", "site.sub_nav.homepage"],
+      ["siteContact", "site.sub_nav.contact"],
+      ["siteOrder", "site.sub_nav.order"],
+      ["sitePages", "nav.site.pages"],
+      ["news", "nav.site.news"],
+      ["siteReviews", "nav.site.reviews"],
+    ]),
   ),
   section("builtSites", "nav.built_sites", [], {
     detail: "builtSite",
     visible: (ctx) => ctx.builder,
   }),
-  section(
-    "settings",
-    "nav.settings",
-    [
-      ...navLinks([
-        ["listingDefaults", "nav.sub.listing_defaults"],
-        ["statuses", "nav.sub.statuses"],
-        ["privacy", "nav.sub.privacy"],
-      ]),
-      featureLink("attributes", "terms.attributes", "attributes"),
-      featureLink("questions", "terms.questions", "questions"),
-      featureLink(
-        "externalSources",
-        "nav.sub.external_sources",
-        "externalSources",
-      ),
-      featureLink("logistics", "terms.logistics", "logistics"),
-      ...navLinks([
-        ["emails", "nav.emails"],
-        ["holidays", "terms.holidays"],
-        ["settingsAdvanced", "nav.sub.advanced"],
-        ["backup", "nav.sub.backups"],
-        ["debug", "nav.sub.debug"],
-        ["schemaAtlas", "nav.sub.schema"],
-      ]),
-    ],
-    { landingLabelKey: "nav.sub.settings" },
-  ),
+  section("settings", "nav.settings", [
+    navLink("listingDefaults", "nav.sub.listing_defaults"),
+    collectionLink("statuses", "nav.sub.statuses", "statusNew"),
+    navLink("privacy", "nav.sub.privacy"),
+    collectionLink(
+      "attributes",
+      "terms.attributes",
+      "attributeNew",
+      "attributes",
+    ),
+    collectionLink("questions", "terms.questions", "questionNew", "questions"),
+    featureLink(
+      "externalSources",
+      "nav.sub.external_sources",
+      "externalSources",
+    ),
+    collectionLink("logistics", "terms.logistics", "logisticsNew", "logistics"),
+    navLink("emails", "nav.emails"),
+    collectionLink("holidays", "terms.holidays", "holidayNew"),
+    ...navLinks([
+      ["settingsAdvanced", "nav.sub.advanced"],
+      ["backup", "nav.sub.backups"],
+      ["debug", "nav.sub.debug"],
+      ["schemaAtlas", "nav.sub.schema"],
+    ]),
+  ]),
   section("guide", "nav.guide", [
     navLink("support", "nav.support", { visible: (ctx) => ctx.support }),
   ]),
 ];
+
+/** The route and its ancestors, from the top link down. Unlinked routes have
+ * no path. */
+export const navPathOrNull = (
+  id: string,
+  entries: readonly AdminNavEntry[] = ADMIN_SECTIONS,
+): readonly AdminNavEntry[] | null => {
+  for (const entry of entries) {
+    if (entry.id === id) return [entry];
+    if (entry.children.length === 0) continue;
+    const path = navPathOrNull(id, entry.children);
+    if (path !== null) return [entry, ...path];
+  }
+  return null;
+};

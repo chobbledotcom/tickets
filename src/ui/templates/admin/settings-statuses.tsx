@@ -149,7 +149,6 @@ export const AttendeeStatusEditPanel = ({
 
 export const statusPages = defineRecordPages(statusRecord, {
   list: {
-    add: "statuses.add_status_button",
     columns: statusColumns,
     guide: true,
     intro: <ProseIntro html={t("statuses.attendee_statuses_description")} />,

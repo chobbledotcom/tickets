@@ -32,10 +32,7 @@ describeWithEnv("holiday entity page", { db: true }, () => {
         "2026-12-25",
         "2026-12-26",
       );
-      assertStringIncludes(
-        html,
-        '<a class="active" href="/admin/holidays">Holidays</a>',
-      );
+      assertStringIncludes(html, '<a class="active" href="/admin/settings">');
     });
 
     it("returns 404 for an unknown tab", async () => {

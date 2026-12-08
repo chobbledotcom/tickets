@@ -57,12 +57,15 @@ export const createFreeTextQuestion = async (
   answerLevel: "booking" | "listing" | "quantity",
 ): Promise<number> => {
   step(`Creating ${answerLevel}-level free-text question "${text}"`);
-  await session.goto("/admin/questions");
-  await session.typeInto("#new-question .md-editor .ProseMirror", text);
+  await session.goto("/admin/questions/new");
+  await session.typeInto(
+    'form[action="/admin/questions"] .md-editor .ProseMirror',
+    text,
+  );
   await session.select("displayType", "free_text");
   await session.select("answerLevel", answerLevel);
   await session.clickButton(
-    await catalogWords("questions", "questions.add_submit"),
+    await catalogWords("questions", "questions.add.submit"),
   );
   const match = session.page.url().match(/\/admin\/questions\/(\d+)/);
   if (!match) {

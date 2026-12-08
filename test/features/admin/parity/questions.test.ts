@@ -100,7 +100,7 @@ describeWithQuestions("Question parity pins", { db: true }, () => {
     expectRefused(
       {
         api: "/api/admin/questions",
-        back: "/admin/questions",
+        back: "/admin/questions/new",
         page: "/admin/questions",
       },
       camelCaseKeys(data),

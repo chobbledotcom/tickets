@@ -1,6 +1,8 @@
 {
   "questions.title": "Custom questions",
-  "questions.add_submit": "Add question",
+  "questions.add.title": "Add question",
+  "questions.add.heading": "Add question",
+  "questions.add.submit": "Create question",
   "questions.no_questions": "No custom questions yet.",
   "questions.question_column": "Question",
   "questions.answers_column": "Answers",

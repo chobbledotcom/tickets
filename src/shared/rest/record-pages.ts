@@ -90,11 +90,8 @@ type RenderList<Shape extends RecordShape, Extra extends unknown[] = []> = (
   ...extra: Extra
 ) => string | Promise<string>;
 
-/** The page paths a config can set. */
+/** The override for the page where a save lands. */
 type PagePathConfig = {
-  /** The page a refused create returns to. Defaults to the collection's
-   * `/new` page. */
-  createErrorPath?: string;
   /** The page a save lands on, when the destination table cannot name it (a
    * content record saves back to its Edit tab). */
   savePath?: (id: number) => string;
@@ -243,12 +240,13 @@ const resolvePagePaths = (
   config: PagePathConfig,
 ): ResolvedPaths => {
   const listPath = adminDestination(record.list).pattern;
+  const newPath = `${listPath}/new`;
   return {
-    createErrorPath: config.createErrorPath ?? `${listPath}/new`,
+    createErrorPath: newPath,
     deletePath: adminDestination(deleteDestinationFor(record)).pattern,
     editPath: declaredPathOrNull(`${listPath}/:id/edit`),
     listPath,
-    newPath: declaredPathOrNull(`${listPath}/new`),
+    newPath: declaredPathOrNull(newPath),
     savePath: (id) =>
       config.savePath?.(id) ??
       afterSavePath(

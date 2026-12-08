@@ -83,7 +83,6 @@ export const AREAS_M_Z = {
       ...ORDERED_LISTS.question.writes,
     },
     name: "questions",
-    newPage: false,
     segments: ["listing"],
     singular: "question",
   }),

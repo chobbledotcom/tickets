@@ -104,14 +104,14 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       ).toEqual(["Beta", "Alpha"]);
     });
 
-    it("an empty name is refused back to the attributes page", async () => {
+    it("an empty name is refused back to the Add attribute page", async () => {
       await setAdminFeatureEnabled("attributes", false);
       const { response } = await adminFormPost("/admin/attributes", {
         name: "",
       });
 
       await expectFlashRedirect(
-        "/admin/attributes",
+        "/admin/attributes/new",
         "Attribute name is required",
         false,
       )(response);

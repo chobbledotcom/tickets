@@ -31,6 +31,10 @@ import {
   adminAttributesPage,
 } from "#templates/admin/attributes.tsx";
 import {
+  defineRecordPages,
+  formFields,
+} from "#templates/admin/resource-pages.tsx";
+import {
   attributeOptionForm,
   getAttributeForm,
 } from "#templates/fields/attribute.ts";
@@ -46,7 +50,6 @@ import {
 } from "./ordered-child-routes.ts";
 
 const pages = recordPages(attributeRecord, {
-  createErrorPath: "/admin/attributes",
   form: getAttributeForm(),
   identifier: flatField("name"),
   renderDelete: adminAttributeDeletePage,
@@ -62,6 +65,9 @@ const pages = recordPages(attributeRecord, {
     ),
   renderList: (rows, session) =>
     adminAttributesPage(rows, session, getFlash().error),
+  renderNew: defineRecordPages(attributeRecord, {
+    renderFields: formFields(getAttributeForm),
+  }).newPage,
   toInput: (values, form) =>
     formFieldsInput(
       ATTRIBUTE_FIELDS,

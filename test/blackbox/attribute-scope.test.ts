@@ -25,12 +25,13 @@ import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 
 const LIST = "/admin/attributes";
+const NEW = `${LIST}/new`;
 
 describeWithEnv("attribute scope", { db: true }, () => {
   describe("a new attribute", () => {
     it("shows the choice on the page, with listings chosen", async () => {
       const { app } = await openScopes();
-      const { html } = await app.get(LIST);
+      const { html } = await app.get(NEW);
       expect(html).toContain(t("attributes.scope_label"));
       expect(html).toContain(
         `<option value="listing" selected>${t("attributes.scope.listing")}</option>`,
@@ -45,7 +46,7 @@ describeWithEnv("attribute scope", { db: true }, () => {
       it(name, async () => {
         const { api, app } = await openScopes();
         const id = await addedThrough(app, LIST, () =>
-          app.submit(LIST, { name: "Weight", ...fields }),
+          app.submit(NEW, { name: "Weight", ...fields }, LIST),
         );
         expect(await scopeOf(api, id)).toBe(scope);
       });

@@ -12,6 +12,8 @@ import {
 import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 
 const ASKS_EACH_LISTING = "This question asks: One per listing.";
+const LIST = "/admin/questions";
+const NEW = `${LIST}/new`;
 
 /** A choice question at a level that only free text can take: its display,
  * its level, and the words for what it asks once for. */
@@ -46,7 +48,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
 
   it("the add form names each level, and a question for the whole booking says so on its page", async () => {
     const discos = await openDiscos();
-    const form = await discos.owner.get("/admin/questions");
+    const form = await discos.owner.get(NEW);
     const note = await addQuestion(discos.owner, "Note", "booking");
 
     const page = await discos.owner.get(`/admin/questions/${note}`);
@@ -58,18 +60,16 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
 
   it("the add form refuses an unknown answer level", async () => {
     const { owner } = await openDiscos();
-    const refused = await owner.submit("/admin/questions", {
-      answerLevel: "seat",
-      displayType: "free_text",
-      text: "Seat note",
-    });
+    const refused = await owner.submit(
+      NEW,
+      { answerLevel: "seat", displayType: "free_text", text: "Seat note" },
+      LIST,
+    );
 
     expect(refused.status).toBe(302);
     const location = refused.location;
     if (location === null) throw new Error("The form did not redirect.");
-    expect(new URL(location, "https://localhost").pathname).toBe(
-      "/admin/questions",
-    );
+    expect(new URL(location, "https://localhost").pathname).toBe(NEW);
     const page = await owner.get(location);
     expect(page.html).toContain(
       "Ask must be one per order, one per listing, or one per item.",
@@ -79,11 +79,11 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
   for (const [displayType, answerLevel, each] of CHOICE_AT_EACH) {
     it(`the add form refuses a ${displayType} question that asks once for each ${each}`, async () => {
       const { owner } = await openDiscos();
-      const refused = await owner.submit("/admin/questions", {
-        answerLevel,
-        displayType,
-        text: "Shirt size",
-      });
+      const refused = await owner.submit(
+        NEW,
+        { answerLevel, displayType, text: "Shirt size" },
+        LIST,
+      );
 
       const location = refused.location;
       if (location === null) throw new Error("The form did not redirect.");
@@ -91,9 +91,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
       expect(page.html).toContain(
         "Only a free-text question can ask once for each listing or item. Choose free text, or ask one per order.",
       );
-      expect((await owner.get("/admin/questions")).html).not.toContain(
-        "Shirt size",
-      );
+      expect((await owner.get(LIST)).html).not.toContain("Shirt size");
     });
 
     it(`the API refuses a ${displayType} question that asks once for each ${each}`, async () => {
