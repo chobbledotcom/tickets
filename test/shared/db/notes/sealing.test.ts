@@ -18,9 +18,9 @@ const row = <Type extends "owner" | "system">(
   ({
     created: "2026-07-28T10:00:00.000Z",
     entityId: 4,
-    entityType: "attendee",
     id,
     note,
+    systemName: null,
     type,
   }) as SystemNoteRow;
 
@@ -68,7 +68,13 @@ describeWithEnv("db > notes > sealing", { db: true }, () => {
 
       const opened = await openNote(sealed, await getTestPrivateKey());
 
-      expect(opened).toEqual({ ...sealed, note: "kept" });
+      expect(opened).toEqual({
+        created: sealed.created,
+        entityId: sealed.entityId,
+        id: sealed.id,
+        note: "kept",
+        type: sealed.type,
+      });
     });
 
     it("opens a batch in the order it was given", async () => {

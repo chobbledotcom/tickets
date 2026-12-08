@@ -2,12 +2,12 @@
 import { t } from "#i18n";
 import { getSettingsNagItems } from "#shared/settings/nags.ts";
 import { ItemList } from "#templates/components/item-list.tsx";
-import type { NagItem } from "#types";
+import type { LabeledLink } from "#types";
 
 export const SettingsNagBanner = ({
   items = getSettingsNagItems(),
 }: {
-  items?: readonly NagItem[];
+  items?: readonly LabeledLink[];
 } = {}): JSX.Element | null => {
   if (items.length === 0) {
     return null;

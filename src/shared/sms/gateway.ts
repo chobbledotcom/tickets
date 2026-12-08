@@ -44,7 +44,7 @@ export type SmsGatewayConfig = {
 };
 
 /** The encrypted JSON body sent to the gateway (E2E ciphertext fields). */
-export type EncryptedMessagePayload = {
+type EncryptedMessagePayload = {
   textMessage: { text: string };
   phoneNumbers: string[];
   isEncrypted: true;

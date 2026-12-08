@@ -29,9 +29,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       }),
     ]);
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     expect(
       await queryAll(
         sql`SELECT attendee_id FROM checkout_stages ORDER BY attendee_id`,

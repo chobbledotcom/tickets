@@ -73,7 +73,7 @@ export type OrderOptionState =
   | { kind: "unavailable" }
   /** Fits on its own, but not alongside the current selection — removing the
    * named selected option would free the contested capacity. */
-  | { kind: "blocked"; byKey: string; byName: string };
+  | { kind: "blocked"; byName: string };
 
 /* jscpd:ignore-start -- one-line template string coincidence */
 export const packageOptionKey = (groupId: number): string =>

@@ -16,19 +16,16 @@ import { firstReason, type Reason, reason } from "#shared/reasons.ts";
 import {
   availableDayCounts,
   clampDurationDays,
-  type DayPrices,
+  type DayPricedListing,
   dayPriceFor,
 } from "#types";
 
 /** The listing fields an edge-compatibility check reasons about. */
-export type EdgeListing = {
+export type EdgeListing = DayPricedListing & {
   id: number;
   name: string;
   listingType: string;
   monthsPerUnit: number;
-  customisableDays: boolean;
-  durationDays: number;
-  dayPrices: DayPrices;
   /** Whether the listing assigns a built site on booking — such a listing is
    *  sold on its own, so it can join no parent/child relation either. */
   assignBuiltSite: boolean;

@@ -75,13 +75,13 @@ describe("provider transport errors", () => {
   });
 
   describe("what a provider adds of its own", () => {
-    it("reads the provider from the detail rather than storing it twice", () => {
+    it("carries the provider on the detail", () => {
       for (const detail of [
         providerDetail.square(),
         providerDetail.stripe(),
         providerDetail.sumup(),
       ]) {
-        expect(transportError.answered(detail, 500).provider).toBe(
+        expect(transportError.answered(detail, 500).detail.provider).toBe(
           detail.provider,
         );
       }

@@ -35,19 +35,10 @@ import { assertValidTransfer } from "#shared/ledger/validate.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 
-/** Outcome of {@link postTransfers}: rows newly written vs idempotent replays. */
-export type PostResult = {
-  readonly inserted: number;
-  readonly skipped: number;
-};
-
 /** One independently postable set of event groups. */
 export type PostTransferBatchResult =
-  | { readonly kind: "posted"; readonly results: PostResult[] }
+  | { readonly kind: "posted" }
   | { readonly error: LedgerConflictError; readonly kind: "conflict" };
-
-/** A {@link PostResult} for a no-op post — nothing inserted, nothing skipped. */
-const EMPTY_RESULT: PostResult = { inserted: 0, skipped: 0 };
 
 /** Every leg's reference across a set of event groups, flattened in order. */
 const allReferences = (groups: TransferInput[][]): string[] =>
@@ -100,15 +91,13 @@ export const assertPostable = (inputs: TransferInput[]): void => {
 export const postTransfersTx = async (
   tx: TxScope,
   inputs: TransferInput[],
-): Promise<PostResult> => {
-  if (inputs.length === 0) return EMPTY_RESULT;
+): Promise<void> => {
+  if (inputs.length === 0) return;
   assertPostable(inputs);
   const snapshot = await loadBatchSnapshot([inputs], tx.batch);
   const planned = planGroup(inputs, snapshot, nowIso());
   if (planned.kind === "conflict") throw planned.error;
-  const { inserts, result } = planned;
-  for (const statement of inserts) await tx.execute(statement);
-  return result;
+  for (const statement of planned.inserts) await tx.execute(statement);
 };
 
 /**
@@ -121,13 +110,8 @@ export const postTransfersTx = async (
  * {@link postTransfersTx} to post within a wider transaction (for example
  * together with a booking).
  */
-export const postTransfers = async (
-  inputs: TransferInput[],
-): Promise<PostResult> =>
-  requireValue(
-    (await postTransferGroups([inputs]))[0],
-    "Ledger post omitted its event",
-  );
+export const postTransfers = (inputs: TransferInput[]): Promise<void> =>
+  postTransferGroups([inputs]);
 
 /**
  * The slice of the ledger a whole batch validates itself against, read up front
@@ -172,9 +156,8 @@ const loadBatchSnapshot = async (
 
 /**
  * Plan one event group against the snapshot: the INSERT statements to run (empty
- * for an idempotent replay of an already-stored event) and the resulting
- * {@link PostResult}. Pure — every conflict is detected *here*, before any write,
- * so the batch's transaction body is a plain list of inserts that commits without
+ * for an idempotent replay of an already-stored event). Pure — every conflict is
+ * detected *here*, before any write, so the batch's transaction body is a plain
  * interleaved reads. A real conflict is a named result: a changed leg on an
  * already-stored event, a reference owned by another event, or a bad reversal
  * link. Unexpected failures still escape instead of being misclassified.
@@ -183,7 +166,6 @@ type PlannedGroup =
   | {
       readonly inserts: SqlStatement[];
       readonly kind: "posted";
-      readonly result: PostResult;
     }
   | { readonly error: LedgerConflictError; readonly kind: "conflict" };
 
@@ -195,11 +177,7 @@ const replayPlan = (
   if (existing.length === 0) return null;
   const error = eventMatchConflict(eventGroup, existing, inputs);
   return error === null
-    ? {
-        inserts: [],
-        kind: "posted",
-        result: { inserted: 0, skipped: inputs.length },
-      }
+    ? { inserts: [], kind: "posted" }
     : { error, kind: "conflict" };
 };
 
@@ -241,7 +219,6 @@ const planGroup = (
   return {
     inserts: inputs.map((input) => buildInsert(input, recordedAt)),
     kind: "posted",
-    result: { inserted: inputs.length, skipped: 0 },
   };
 };
 
@@ -270,26 +247,14 @@ const assertUniqueGroups = (groups: TransferInput[][]): void => {
   }
 };
 
-type PlannedTransferBatch =
-  | {
-      readonly inserts: SqlStatement[];
-      readonly kind: "posted";
-      readonly results: PostResult[];
-    }
-  | { readonly error: LedgerConflictError; readonly kind: "conflict" };
-
 const planTransferBatch = (
   groups: TransferInput[][],
   snapshot: BatchSnapshot,
   recordedAt: string,
-): PlannedTransferBatch => {
+): PlannedGroup => {
   const inserts: SqlStatement[] = [];
-  const results: PostResult[] = [];
   for (const inputs of groups) {
-    if (inputs.length === 0) {
-      results.push(EMPTY_RESULT);
-      continue;
-    }
+    if (inputs.length === 0) continue;
     const planned = planGroup(
       inputs,
       snapshot,
@@ -298,9 +263,8 @@ const planTransferBatch = (
     );
     if (planned.kind === "conflict") return planned;
     inserts.push(...planned.inserts);
-    results.push(planned.result);
   }
-  return { inserts, kind: "posted", results };
+  return { inserts, kind: "posted" };
 };
 
 /** One outcome for each set posted, in the order the sets were given. A
@@ -309,14 +273,8 @@ type ResultPerBatch<Batches extends readonly TransferInput[][][]> = {
   [Index in keyof Batches]: PostTransferBatchResult;
 };
 
-/** The outcome for a set with no legs in it. Annotated rather than written
- *  inline, so the shape is still checked despite the tuple cast at the return. */
-const nothingToPost = (
-  batch: readonly TransferInput[][],
-): PostTransferBatchResult => ({
-  kind: "posted",
-  results: batch.map(() => EMPTY_RESULT),
-});
+/** The outcome for a set with no legs in it. */
+const NOTHING_TO_POST: PostTransferBatchResult = { kind: "posted" };
 
 /**
  * Post several independent sets from one ledger snapshot and one write.
@@ -337,7 +295,7 @@ export const postTransferGroupBatches = async <
     companionStatements.every((statements) => statements.length === 0)
   ) {
     // Mapped from the sets given, so it is one outcome per set by construction.
-    return batches.map(nothingToPost) as ResultPerBatch<Batches>;
+    return batches.map(() => NOTHING_TO_POST) as ResultPerBatch<Batches>;
   }
   assertUniqueGroups(groups);
   const snapshot = await loadBatchSnapshot(nonEmpty, queryBatch);
@@ -353,20 +311,17 @@ export const postTransferGroupBatches = async <
   if (inserts.length > 0) await executeBatch(inserts);
   // Mapped from the sets given, so it is one outcome per set by construction.
   return planned.map((batch) =>
-    batch.kind === "conflict"
-      ? batch
-      : { kind: batch.kind, results: batch.results },
+    batch.kind === "conflict" ? batch : NOTHING_TO_POST,
   ) as ResultPerBatch<Batches>;
 };
 
 export const postTransferGroups = async (
   groups: TransferInput[][],
   companionStatements: readonly SqlStatement[] = [],
-): Promise<PostResult[]> => {
+): Promise<void> => {
   const [result] = await postTransferGroupBatches(
     [groups],
     [companionStatements],
   );
   if (result.kind === "conflict") throw result.error;
-  return result.results;
 };

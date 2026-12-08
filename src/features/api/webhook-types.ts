@@ -5,7 +5,7 @@
 
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
-import type { Attendee, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 
 /**
  * A paid session that carries a cryptographically valid price proof, so it is
@@ -41,7 +41,6 @@ export type ListingValidation =
  * The attendee and the successful payment remain. */
 type PaymentSuccess = {
   success: true;
-  attendee: Pick<Attendee, "id">;
   listingId: number;
   ticketTokens: string[];
 };

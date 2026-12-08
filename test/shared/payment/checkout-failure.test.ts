@@ -5,49 +5,29 @@ import {
   checkoutErrorFrom,
   checkoutFailure,
   closedCheckoutErrorFor,
-  type ProviderCheckoutError,
+  ProviderCheckoutError,
 } from "#payment/checkout-failure.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 
-const read = (error: ProviderCheckoutError) => ({
-  message: error.message,
-  provider: error.provider,
-  reason: error.reason,
-  statusCode: error.statusCode,
-});
-
 describe("what a checkout may say about a provider failure", () => {
   it("names a refusing provider by the status it answered with", () => {
-    expect(read(checkoutErrorFrom("stripe", { statusCode: 402 }))).toEqual({
-      message: "stripe checkout failed (provider_error:402)",
-      provider: "stripe",
-      reason: "provider_error",
-      statusCode: 402,
-    });
+    expect(checkoutErrorFrom("stripe", { statusCode: 402 }).message).toBe(
+      "stripe checkout failed (provider_error:402)",
+    );
   });
 
   it("names a provider it could not reach by why", () => {
     expect(
-      read(checkoutErrorFrom("sumup", { connectionReason: "timeout" })),
-    ).toEqual({
-      message: "sumup checkout failed (timeout)",
-      provider: "sumup",
-      reason: "timeout",
-      statusCode: undefined,
-    });
+      checkoutErrorFrom("sumup", { connectionReason: "timeout" }).message,
+    ).toBe("sumup checkout failed (timeout)");
   });
 
   it("calls an answer it could not read unreadable, not a provider error", () => {
     // A provider that answers 502 with a broken body has still given us an
     // answer we cannot read, so the status must not hide that.
     expect(
-      read(checkoutErrorFrom("square", { malformed: true, statusCode: 502 })),
-    ).toEqual({
-      message: "square checkout failed (invalid_response:502)",
-      provider: "square",
-      reason: "invalid_response",
-      statusCode: 502,
-    });
+      checkoutErrorFrom("square", { malformed: true, statusCode: 502 }).message,
+    ).toBe("square checkout failed (invalid_response:502)");
   });
 
   it("refuses to name a failure that carries no facts", () => {
@@ -74,12 +54,10 @@ describe("running one provider's checkout calls", () => {
         "buyer private.person@example.com",
       ),
     );
-    expect(read(closedError)).toEqual({
-      message: "sumup checkout failed (provider_error:409)",
-      provider: "sumup",
-      reason: "provider_error",
-      statusCode: 409,
-    });
+    expect(closedError).toBeInstanceOf(ProviderCheckoutError);
+    expect(closedError.message).toBe(
+      "sumup checkout failed (provider_error:409)",
+    );
     assert(!closedError.message.includes("private.person@example.com"));
   });
 

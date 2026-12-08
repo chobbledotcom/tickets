@@ -5,51 +5,23 @@ import type {
 import type { Money } from "#payment/money.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
-import type {
-  ChargeMoney,
-  ProviderRefundResource,
-  RefundObservation,
-} from "#payment/resources.ts";
+import type { ChargeMoney, RefundObservation } from "#payment/resources.ts";
 import type { PaymentProviderType } from "#types";
 
 /** Money in the currency these tests use throughout. */
 export const gbp = (amount: number): Money => ({ amount, currency: "GBP" });
 
-interface RefundObservationValueBase {
+type RefundObservationValues = {
   amount?: Money;
-  refund?: ProviderRefundResource;
-}
-
-type RefundObservationValues =
-  | (RefundObservationValueBase & { status?: "completed" })
-  | (RefundObservationValueBase & { status: "pending" })
-  | (RefundObservationValueBase & { reason: string; status: "failed" });
-
-export const refundResource: ProviderRefundResource = {
-  id: "re_1",
-  kind: "stripe_refund",
-  parentId: "pi_1",
-  provider: "stripe",
+  status?: RefundObservation["status"];
 };
 
 export const refundObservation = (
   values: RefundObservationValues = {},
-): RefundObservation => {
-  const amount = values.amount ?? { amount: 100, currency: "GBP" };
-  const refund = values.refund ?? refundResource;
-  if (values.status === "pending") {
-    return { amount, refund, status: "pending" };
-  }
-  if (values.status === "failed") {
-    return {
-      amount,
-      reason: values.reason,
-      refund,
-      status: "failed",
-    };
-  }
-  return { amount, refund, status: "completed" };
-};
+): RefundObservation => ({
+  amount: values.amount ?? { amount: 100, currency: "GBP" },
+  status: values.status ?? "completed",
+});
 
 /** What a provider says about a charge nothing has gone back on — the answer
  *  that lets a refund be sent. Pass `returned` to say some already has. */
@@ -93,7 +65,6 @@ export const unreadChargeCases = [
 export const completedRefund = (charge: ChargeMoney): RefundAttemptResult => ({
   amount: charge.captured,
   kind: "completed",
-  proof: { charge, kind: "charge_observation" },
 });
 
 /** A provider accepted the exact charge refund but has not completed it. */
@@ -102,7 +73,6 @@ export const acceptedRefund = (
 ): RefundAttemptResult => ({
   amount: charge.captured,
   kind: "accepted",
-  proof: { charge, kind: "charge_observation" },
 });
 
 /** A charge that gave some of the money back but not all of it — what a

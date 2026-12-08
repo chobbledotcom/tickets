@@ -31,35 +31,41 @@ const output = (): {
   };
 };
 
+const rule = {
+  exportedFrom: "src/sum.ts",
+  path: [{ name: "Sum" }],
+  reason: {
+    evidence: "sendSum serialises the complete value",
+    kind: "external-output" as const,
+  },
+};
+
+const runWith = async (rules: readonly (typeof rule)[]) => {
+  const seen = output();
+  const code = await runUnreadFieldsCheck("/repo", seen.value, {
+    scan: () =>
+      Promise.resolve({ findings: [finding], invalidRules: [], rules }),
+  });
+  return { code, errors: seen.errors, lines: seen.lines };
+};
+
 describe("unread-field check", () => {
   it("reports success when every finding has exact policy", async () => {
-    const seen = output();
-    const code = await runUnreadFieldsCheck("/repo", seen.value, {
-      baseline: [finding],
-      rules: [],
-      scan: () => Promise.resolve([finding]),
-    });
-
-    expect({ code, errors: seen.errors, lines: seen.lines }).toEqual({
+    expect(await runWith([rule])).toEqual({
       code: 0,
       errors: [],
       lines: [
-        "Every reported unread field is accepted debt or sits under a current exemption rule.",
+        "Every reported unread field sits under a current exemption rule.",
       ],
     });
   });
 
   it("reports every reconciliation problem and returns failure", async () => {
-    const seen = output();
-    const code = await runUnreadFieldsCheck("/repo", seen.value, {
-      baseline: [],
-      rules: [],
-      scan: () => Promise.resolve([finding]),
-    });
+    const { code, errors } = await runWith([]);
 
     expect(code).toBe(1);
-    assertStringIncludes(seen.errors[0] ?? "", "new unread field [never read]");
-    expect(seen.errors.at(-1)).toBe(
+    assertStringIncludes(errors[0] ?? "", "new unread field [never read]");
+    expect(errors.at(-1)).toBe(
       "\n1 unread-field issue(s) found. See scripts/unread-fields/README.md.",
     );
   });
@@ -69,8 +75,6 @@ describe("unread-field check", () => {
 
     await expect(
       runUnreadFieldsCheck("/repo", output().value, {
-        baseline: [],
-        rules: [],
         scan: () => Promise.reject(failure),
       }),
     ).rejects.toBe(failure);

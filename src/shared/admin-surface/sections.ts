@@ -11,7 +11,6 @@
 import { map } from "#fp";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import {
-  type AdminNavKind,
   type AdminSurfaceContext,
   featureVisible,
 } from "#shared/admin-surface/definitions.ts";
@@ -23,7 +22,6 @@ import type { AdminLevel } from "#types";
 
 export type AdminNavEntry = {
   readonly id: AdminDestinationId;
-  readonly kind: AdminNavKind;
   readonly labelKey: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
 };
@@ -32,7 +30,6 @@ export type AdminSectionDef = {
   /** The page for one of this section's records, where a link from the list
    * and a redirect after a save both land. */
   readonly detail?: AdminRecordDestinationId;
-  readonly id: string;
   readonly labelKey: string;
   readonly landing: AdminDestinationId;
   /** The route a named role lands on after sign-in, when that page is a nav
@@ -47,8 +44,8 @@ export type AdminSectionDef = {
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<Pick<AdminNavEntry, "kind" | "visible">> = {},
-): AdminNavEntry => ({ id, kind: "link", labelKey, ...options });
+  options: Partial<Pick<AdminNavEntry, "visible">> = {},
+): AdminNavEntry => ({ id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
   navLink(id, labelKey),
@@ -71,10 +68,9 @@ const section = (
     readonly landingLabelKey?: string;
   } = {},
 ): AdminSectionDef => ({
-  id: landing,
   labelKey,
   landing,
-  nav: [navLink(landing, landingLabelKey, { kind: "landing" }), ...more],
+  nav: [navLink(landing, landingLabelKey), ...more],
   ...options,
 });
 
@@ -98,8 +94,8 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     "listings",
     "terms.listings",
     [
-      navLink("listingNew", "nav.sub.add", { kind: "create" }),
-      navLink("catalogImport", "nav.sub.import", { kind: "import" }),
+      navLink("listingNew", "nav.sub.add"),
+      navLink("catalogImport", "nav.sub.import"),
     ],
     { detail: "listing" },
   ),
@@ -114,32 +110,26 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     },
   ),
   featureSection("servicing", "nav.servicing", "servicing", [
-    navLink("servicingNew", "nav.sub.add", { kind: "create" }),
+    navLink("servicingNew", "nav.sub.add"),
   ]),
   section("attendees", "terms.attendees", [
-    navLink("attendeeNew", "nav.sub.add", { kind: "create" }),
+    navLink("attendeeNew", "nav.sub.add"),
   ]),
   featureSection("invoices", "nav.invoices", "invoices"),
   featureSection("subscriptions", "nav.subscriptions", "subscriptions"),
   section("users", "terms.users", [
-    navLink("userNew", "nav.sub.invite", { kind: "create" }),
+    navLink("userNew", "nav.sub.invite"),
     ...navLinks([["sessions", "nav.sub.sessions"]]),
     featureLink("apiKeys", "nav.sub.api_keys", "apiKeys"),
   ]),
-  section(
-    "groups",
-    "terms.groups",
-    [navLink("groupNew", "nav.sub.add", { kind: "create" })],
-    { detail: "group" },
-  ),
-  section(
-    "images",
-    "terms.images",
-    [navLink("imageNew", "nav.sub.add", { kind: "create" })],
-    { visible: (ctx) => ctx.storage },
-  ),
+  section("groups", "terms.groups", [navLink("groupNew", "nav.sub.add")], {
+    detail: "group",
+  }),
+  section("images", "terms.images", [navLink("imageNew", "nav.sub.add")], {
+    visible: (ctx) => ctx.storage,
+  }),
   featureSection("modifiers", "terms.modifiers", "modifiers", [
-    navLink("modifierNew", "nav.sub.add", { kind: "create" }),
+    navLink("modifierNew", "nav.sub.add"),
   ]),
   featureSection("ledger", "nav.ledger", "money"),
   section(

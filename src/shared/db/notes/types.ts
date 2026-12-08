@@ -12,7 +12,6 @@
  */
 
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import type { NoteEntity } from "./target.ts";
 
 /** Which key seals a note: the app's key, or the owner's. */
 export const SYSTEM_NOTE_TYPES = ["system", "owner"] as const;
@@ -38,7 +37,6 @@ export type SystemNoteName = {
 export interface SystemNote {
   created: string;
   entityId: number;
-  entityType: NoteEntity;
   id: number;
   note: string;
   type: SystemNoteType;

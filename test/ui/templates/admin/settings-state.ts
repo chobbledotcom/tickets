@@ -22,7 +22,7 @@ export const defaultSettingsState = (): SettingsPageState => ({
   siteFooter: "",
   squareWebhookConfigured: false,
   storageEnabled: false,
-  superuser: { available: false, reason: "missing-env" },
+  superuser: { available: false },
   taxMode: "none",
   taxRate: "",
   termsAndConditions: "",

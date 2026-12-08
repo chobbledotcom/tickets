@@ -132,7 +132,7 @@ const settleAccepts = (stored: RefundClaim, fence: Fence): boolean => {
   return (
     settledRowState(
       grantClaim(EMPTY_ROW_STATE, stored),
-      { claim: "release", phase: "checking" },
+      { phase: "checking" },
       { commandId: fence.commandId, heldSince: fence.writtenAt },
       RETURNED_AT,
     ) !== null

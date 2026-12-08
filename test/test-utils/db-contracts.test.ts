@@ -5,7 +5,6 @@ import { getDb } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
-import { getListingWithActivityLogOrNull } from "#test-utils/activity-log.ts";
 import { attendeeLineIndex } from "#test-utils/assertions.ts";
 import { emptyBookingLine } from "#test-utils/attendees/helpers.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
@@ -112,18 +111,6 @@ describe("test-utils — db-backed & settings contracts", () => {
       // The editor's own box carries the places the roster add asked for.
       expect(linePlacesOnPage(browser, listingId)).toBe("2");
       expect(fieldValueOnPage(browser, "name")).toBe("Helper Person");
-    });
-
-    it("getListingWithActivityLogOrNull reads through the test admin session", async () => {
-      const listing = await createTestListing({ name: "Logged Listing" });
-      const result = await getListingWithActivityLogOrNull(listing.id);
-
-      expect(result).not.toBeNull();
-      expect(result!.listing.id).toBe(listing.id);
-      expect(result!.entries).toHaveLength(1);
-      expect(result!.entries[0]!.message).toBe(
-        "Listing 'Logged Listing' created",
-      );
     });
 
     it("createReservedAttendee applies listing names and fails closed on setup failure", async () => {

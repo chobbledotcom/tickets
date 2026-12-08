@@ -23,10 +23,11 @@ type ColumnValues<Names extends Columns> = Names extends string
 type ScopeValues<Scope extends Columns | undefined> = Scope extends Columns
   ? { scope: ColumnValues<Scope> }
   : { scope?: never };
+type TransactionOption = { transaction?: TxScope | undefined };
 type Operation<
   Scope extends Columns | undefined,
   Fields = object,
-> = ScopeValues<Scope> & Fields & { transaction?: TxScope };
+> = ScopeValues<Scope> & Fields & TransactionOption;
 
 type ArrangeOperation<
   Key extends Columns,
@@ -44,10 +45,11 @@ export interface OrderedCollection<
    *  left alone. */
   arrange(operation: ArrangeOperation<Key, Scope>): Promise<void>;
   next(operation: Operation<Scope>): Promise<number>;
-  nextMany(operation: {
-    items: readonly ScopeValues<Scope>[];
-    transaction?: TxScope | undefined;
-  }): Promise<number[]>;
+  nextMany(
+    operation: {
+      items: readonly ScopeValues<Scope>[];
+    } & TransactionOption,
+  ): Promise<number[]>;
 }
 
 interface OrderedCollectionConfig<
@@ -63,7 +65,7 @@ interface OrderedCollectionConfig<
 
 /** Run one statement in the caller's transaction, or on its own. */
 const runIn = async (
-  operation: { transaction?: TxScope | undefined },
+  operation: TransactionOption,
   statement: SqlStatement,
 ): Promise<void> => {
   await (operation.transaction
@@ -118,7 +120,7 @@ export const defineOrderedCollection = <
           columnValues(scope, operation.scope as ColumnValues<Scope & Columns>),
         );
   const inTransaction = <Result>(
-    operation: { transaction?: TxScope | undefined },
+    operation: TransactionOption,
     run: (transaction: TxScope) => Promise<Result>,
   ): Promise<Result> => useTransaction(operation.transaction, run);
 

@@ -182,8 +182,12 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       expect(results.filter((result) => result.reserved)).toHaveLength(1);
       const losers = results.filter((result) => !result.reserved);
       expect(losers).toHaveLength(callerCount - 1);
-      expect(losers.map((result) => result.existing.processedAt)).toEqual(
-        Array(callerCount - 1).fill(stored.processedAt),
+      expect(losers.map((result) => result.existing)).toEqual(
+        Array(callerCount - 1).fill({
+          attendeeId: null,
+          failureData: "",
+          ticketTokens: "",
+        }),
       );
       expect(stored.processedAt).not.toBe(staleTime);
       expect(batch.calls).toHaveLength(callerCount);

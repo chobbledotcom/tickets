@@ -243,12 +243,10 @@ describeStripe("stripe", () => {
         stripeRefundRequest("pi_test_123", 100, "USD"),
       );
 
-      expect(refund.kind).toBe("completed");
-      if (refund.kind === "completed" && refund.proof.kind === "named_refund") {
-        expect(refund.proof.refund.id).toMatch(/^re_/u);
-      } else {
-        throw new Error("Stripe did not name its completed refund");
-      }
+      expect(refund).toEqual({
+        amount: { amount: 100, currency: "USD" },
+        kind: "completed",
+      });
     });
   });
 

@@ -168,7 +168,12 @@ export const SUBSCRIPTION_PLAN_COLUMNS = [
   "subscription_status",
 ] as const;
 
-/** Row from listing_attendees — per-listing booking data */
+/**
+ * Row from listing_attendees — per-listing booking data
+ *
+ * @unread-fields dynamic-read: copiedBookingColumns picks each stored column
+ *   by COPIED_COLUMNS name for merge inserts.
+ */
 export type ListingAttendeeRow = {
   listing_id: number;
   start_at: string | null;

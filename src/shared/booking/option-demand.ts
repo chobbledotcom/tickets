@@ -40,19 +40,22 @@ import { FormParams } from "#shared/form-data.ts";
 /** The units one booking takes per listing, as the schema sees it. */
 const UnitsMapSchema = v.map(v.number(), v.number());
 
+/** One span's realisable booking: the units one booking at that span takes,
+ * and the days each charged listing occupies. */
+const AlternativeSchema = v.object({
+  dayCount: v.number(),
+  spanDaysByListingId: UnitsMapSchema,
+  unitsByListingId: UnitsMapSchema,
+});
+export type Alternative = v.InferOutput<typeof AlternativeSchema>;
+
 export const OptionVerdictSchema = v.object({
   outcome: v.variant("state", [
     v.object({
       /** One demand per span the form can book: the units one booking at
        * that span takes, and the days each charged listing occupies. The
        * buyer's realisable choices. Capacity is judged per alternative. */
-      alternatives: v.array(
-        v.object({
-          dayCount: v.number(),
-          spanDaysByListingId: UnitsMapSchema,
-          unitsByListingId: UnitsMapSchema,
-        }),
-      ),
+      alternatives: v.array(AlternativeSchema),
       state: v.literal("bookable"),
     }),
     v.object({ reason: OptionRefusalSchema, state: v.literal("refused") }),
@@ -337,14 +340,6 @@ type BookableSpan = {
   dayCount: number;
   spans: ReadonlyMap<number, number>;
   units: ReadonlyMap<number, number>;
-};
-
-/** One span's realisable booking: the units one booking at that span takes,
- * and the days each charged listing occupies. */
-export type Alternative = {
-  dayCount: number;
-  spanDaysByListingId: Map<number, number>;
-  unitsByListingId: Map<number, number>;
 };
 
 /** One span's realisable booking: the fold's child demand plus the parents'

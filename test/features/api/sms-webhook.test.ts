@@ -200,8 +200,8 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
 
     await postWebhook({ event: "sms:sent", payload: {} });
 
-    expect((await getSmsMessageByProviderId("msg-fresh"))?.provider_id).toBe(
-      "msg-fresh",
+    expect((await getSmsMessageByProviderId("msg-fresh"))?.attendee_id).toBe(
+      attendee.id,
     );
     expect(await getSmsMessageByProviderId("msg-stale")).toBeNull();
   });

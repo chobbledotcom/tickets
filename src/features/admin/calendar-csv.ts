@@ -22,14 +22,11 @@ import { listingDetails } from "#shared/listing-details.ts";
 import { appleMapsUrl, googleMapsUrl } from "#shared/maps.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
+import type { CalendarAttendeeRow } from "#templates/admin/calendar.tsx";
 import type { Attendee } from "#types";
 
 /** Attendee with associated listing info for calendar CSV. */
-export type CalendarAttendee = Attendee & {
-  listingName: string;
-  listingDate: string;
-  listingLocation: string;
-};
+export type CalendarAttendee = Omit<CalendarAttendeeRow, "listingId">;
 
 /**
  * Logistics run-sheet context. When at least one exported booking belongs to a

@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import {
-  namedSquareRefund,
   readSquareById,
   squareRefundFailure,
 } from "#shared/square/outcomes.ts";
@@ -17,20 +16,6 @@ const readThrowing = (error: unknown) =>
   );
 
 describe("Square failure and proof readings", () => {
-  describe("namedSquareRefund", () => {
-    it("names the refund and the charge it came back from", () => {
-      expect(namedSquareRefund({ id: "ref_1", paymentId: "pay_1" })).toEqual({
-        kind: "named_refund",
-        refund: {
-          id: "ref_1",
-          kind: "square_refund",
-          parentId: "pay_1",
-          provider: "square",
-        },
-      });
-    });
-  });
-
   for (const [name, read, refund] of [
     [
       "an answer we cannot read",

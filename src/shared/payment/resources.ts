@@ -3,39 +3,6 @@ import * as v from "valibot";
 import { sumOf } from "#fp";
 import { type Money, MoneySchema, money } from "#payment/money.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import { ResourceIdSchema } from "#payment/resource-id.ts";
-import type { PaymentProviderType } from "#types";
-
-const providerResource = <
-  const TProvider extends PaymentProviderType,
-  const TKind extends string,
-  const TFields extends v.ObjectEntries,
->(
-  provider: TProvider,
-  kind: TKind,
-  fields: TFields,
-) =>
-  v.strictObject({
-    ...fields,
-    id: ResourceIdSchema,
-    kind: v.literal(kind),
-    provider: v.literal(provider),
-  });
-
-const ProviderRefundResourceSchema = v.union([
-  providerResource("stripe", "stripe_refund", {
-    parentId: ResourceIdSchema,
-  }),
-  providerResource("square", "square_refund", {
-    parentId: ResourceIdSchema,
-  }),
-  providerResource("sumup", "sumup_refund", {
-    parentId: ResourceIdSchema,
-  }),
-]);
-export type ProviderRefundResource = v.InferOutput<
-  typeof ProviderRefundResourceSchema
->;
 
 /** Money that has to be some actual money. Nothing was never taken, and
  *  nothing is never on its way back. */
@@ -56,11 +23,9 @@ const MovedRefundMoneySchema = positiveMoney(
 
 const refundResult = <
   const TStatus extends string,
-  const TRefund extends v.GenericSchema,
   const TFields extends v.ObjectEntries,
 >(
   status: TStatus,
-  refund: TRefund,
   // An amount given here replaces the default, for the states that demand more
   // of it than not being negative.
   fields: TFields,
@@ -68,22 +33,20 @@ const refundResult = <
   v.strictObject({
     amount: MoneySchema,
     ...fields,
-    refund,
     status: v.literal(status),
   });
 
-const optionalRefund = v.optional(ProviderRefundResourceSchema);
-const completedRefundResult = refundResult("completed", optionalRefund, {
+const completedRefundResult = refundResult("completed", {
   amount: MovedRefundMoneySchema,
 });
-const pendingRefundResult = refundResult("pending", optionalRefund, {
+const pendingRefundResult = refundResult("pending", {
   amount: MovedRefundMoneySchema,
 });
 
 const RefundObservationSchema = v.variant("status", [
   completedRefundResult,
   pendingRefundResult,
-  refundResult("failed", optionalRefund, { reason: ResourceIdSchema }),
+  refundResult("failed", {}),
 ]);
 export type RefundObservation = v.InferOutput<typeof RefundObservationSchema>;
 
@@ -97,8 +60,8 @@ const RefundFailureReasonSchema = v.picklist([
 const RefundResolutionSchema = v.variant("status", [
   completedRefundResult,
   pendingRefundResult,
-  refundResult("partial", optionalRefund, { amount: MovedRefundMoneySchema }),
-  refundResult("failed", optionalRefund, {
+  refundResult("partial", { amount: MovedRefundMoneySchema }),
+  refundResult("failed", {
     reason: RefundFailureReasonSchema,
   }),
 ]);

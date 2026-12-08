@@ -41,11 +41,15 @@ const SECTION_ORDER = [
 
 describe("the admin sections table", () => {
   it("keeps the complete top-level section order", () => {
-    expect(ADMIN_SECTIONS.map((section) => section.id)).toEqual(SECTION_ORDER);
+    expect(ADMIN_SECTIONS.map((section) => section.landing)).toEqual(
+      SECTION_ORDER,
+    );
   });
 
   it("keeps each section's sub-navigation in its declared order", () => {
-    const users = ADMIN_SECTIONS.find((section) => section.id === "users")!;
+    const users = ADMIN_SECTIONS.find(
+      (section) => section.landing === "users",
+    )!;
     expect(users.nav.map((entry) => entry.id)).toEqual([
       "users",
       "userNew",
@@ -57,39 +61,34 @@ describe("the admin sections table", () => {
   it("names a real route in every link", () => {
     const missing = navEntries
       .filter(({ entry }) => ADMIN_SURFACE.destinations[entry.id] === undefined)
-      .map(({ entry, section }) => `${section.id}: ${entry.id}`);
+      .map(({ entry, section }) => `${section.landing}: ${entry.id}`);
     expect(missing).toEqual([]);
   });
 
   it("gives every section a landing route it can link to", () => {
     const missing = ADMIN_SECTIONS.filter(
       (section) => ADMIN_SURFACE.destinations[section.landing] === undefined,
-    ).map((section) => section.id);
+    ).map((section) => section.landing);
     expect(missing).toEqual([]);
   });
 
   it("opens every section with its own landing link", () => {
     const wrong = ADMIN_SECTIONS.filter(
       (section) => section.nav[0]?.id !== section.landing,
-    ).map((section) => section.id);
+    ).map((section) => section.landing);
     expect(wrong).toEqual([]);
   });
 
-  it("marks exactly the landing link as the landing kind", () => {
-    const wrong = navEntries
-      .filter(
-        ({ entry, section }) =>
-          (entry.kind === "landing") !== (entry.id === section.landing),
-      )
-      .map(({ entry, section }) => `${section.id}: ${entry.id}`);
-    expect(wrong).toEqual([]);
-  });
-
-  it("points every add and import link at a write form", () => {
+  it("points every add, invite, and import link at a write form", () => {
     // Read-only mode hides a link by its route's intent, so a create link
     // pointing at a view route would stay clickable with writing switched off.
+    const createLabels = new Set([
+      "nav.sub.add",
+      "nav.sub.invite",
+      "nav.sub.import",
+    ]);
     const readable = navEntries
-      .filter(({ entry }) => entry.kind === "create" || entry.kind === "import")
+      .filter(({ entry }) => createLabels.has(entry.labelKey))
       .filter(({ entry }) => adminDestination(entry.id).intent !== "write-form")
       .map(({ entry }) => entry.id);
     expect(readable).toEqual([]);
@@ -121,7 +120,7 @@ describe("the words the navigation shows", () => {
   it("names a real message for every section", () => {
     const missing = ADMIN_SECTIONS.filter(
       (section) => !catalogKeys.has(section.labelKey),
-    ).map((section) => `${section.id}: ${section.labelKey}`);
+    ).map((section) => `${section.landing}: ${section.labelKey}`);
     expect(missing).toEqual([]);
   });
 
@@ -139,7 +138,7 @@ describe("the sections that own a record page", () => {
   );
 
   it("cover listings and groups", () => {
-    expect(withDetail.map((section) => section.id)).toEqual([
+    expect(withDetail.map((section) => section.landing)).toEqual([
       "listings",
       "groups",
       "builtSites",
@@ -157,7 +156,7 @@ describe("the sections that own a record page", () => {
   it("point that route at one record", () => {
     const wrong = withDetail
       .filter(({ detail }) => !adminPattern(detail!).includes(":id"))
-      .map((section) => section.id);
+      .map((section) => section.landing);
     expect(wrong).toEqual([]);
   });
 
@@ -170,6 +169,6 @@ describe("the sections that own a record page", () => {
         (level) => !adminDestination(detail!).audience.includes(level),
       ),
     );
-    expect(narrower.map((section) => section.id)).toEqual([]);
+    expect(narrower.map((section) => section.landing)).toEqual([]);
   });
 });

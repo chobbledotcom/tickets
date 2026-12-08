@@ -12,6 +12,7 @@ import {
 import { maintenance } from "#shared/maintenance/runner.ts";
 import {
   countSubrequest,
+  getSubrequestRemaining,
   getSubrequestUsage,
   runWithSubrequestBudget,
 } from "#shared/subrequest-budget.ts";
@@ -238,32 +239,24 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     expect(await nextRunAt("too_large")).toBe(before);
   });
 
-  it("passes a cooperative deadline and exact task allowances", async () => {
-    const seen: {
-      database: number;
-      deadline: number;
-      external: number;
-      total: number;
-    }[] = [];
-    const before = Date.now();
+  const readLeaseExpiry = async (name: string): Promise<number> => {
+    const row = await queryOne<{ lease_expires_at: number }>(
+      sql`SELECT lease_expires_at FROM maintenance_tasks WHERE name = ${name}`,
+    );
+    if (!row) throw new Error("Maintenance lease not found");
+    return row.lease_expires_at;
+  };
+
+  it("applies exact task allowances", async () => {
+    const seen: { database: number; external: number; total: number }[] = [];
     await runSingleTask(
       "budgeted",
-      ({ budget, deadline }) => {
-        const remaining = budget.remaining();
-        seen.push({
-          database: remaining.database,
-          deadline,
-          external: remaining.external,
-          total: remaining.total,
-        });
+      () => {
+        seen.push(getSubrequestRemaining());
       },
-      { deadlineMs: 5_000, maxDatabaseCalls: 3, maxExternalCalls: 2 },
+      { maxDatabaseCalls: 3, maxExternalCalls: 2 },
     );
-    expect(seen).toEqual([
-      { database: 3, deadline: seen[0]!.deadline, external: 2, total: 5 },
-    ]);
-    expect(seen[0]!.deadline).toBeGreaterThanOrEqual(before + 4_000);
-    expect(seen[0]!.deadline).toBeLessThanOrEqual(before + 5_100);
+    expect(seen).toEqual([{ database: 3, external: 2, total: 5 }]);
   });
 
   it("keeps the lease past the request deadline", async () => {
@@ -272,11 +265,7 @@ describeWithEnv("maintenance runner", { db: true }, () => {
     await runSingleTask(
       "lease_lifetime",
       async () => {
-        const row = await queryOne<{ lease_expires_at: number }>(
-          sql`SELECT lease_expires_at FROM maintenance_tasks WHERE name = 'lease_lifetime'`,
-        );
-        if (!row) throw new Error("Maintenance lease not found");
-        leaseExpiresAt = row.lease_expires_at;
+        leaseExpiresAt = await readLeaseExpiry("lease_lifetime");
       },
       { maxDatabaseCalls: 1 },
       { requestDeadline },
@@ -286,17 +275,17 @@ describeWithEnv("maintenance runner", { db: true }, () => {
   });
 
   it("the default request deadline preserves release headroom", async () => {
-    let deadline = 0;
+    let leaseExpiresAt = 0;
     const before = Date.now();
     await runSingleTask(
       "release_headroom",
-      (context) => {
-        deadline = context.deadline;
+      async () => {
+        leaseExpiresAt = await readLeaseExpiry("release_headroom");
       },
-      { deadlineMs: 25_000 },
+      { maxDatabaseCalls: 1 },
     );
-    expect(deadline).toBeGreaterThan(before + 23_000);
-    expect(deadline).toBeLessThan(before + 24_500);
+    expect(leaseExpiresAt).toBeGreaterThan(before + 25_500);
+    expect(leaseExpiresAt).toBeLessThan(before + 26_500);
   });
 
   it("an expired request deadline starts no task", async () => {

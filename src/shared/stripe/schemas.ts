@@ -92,7 +92,22 @@ export const StripeSubscriptionSchema = v.object({
 
 export type StripeSubscription = v.InferOutput<typeof StripeSubscriptionSchema>;
 
+/** Any Stripe object whose id is checked against the asked resource id. */
+export type StripeResource = { id: string };
+
 /** One invoice with its payments. A paid entry names the intent that paid it. */
+export type StripeInvoicePayments = StripeResource & {
+  payments: {
+    data: {
+      payment: {
+        payment_intent: string | null;
+        type: string;
+      };
+      status: string;
+    }[];
+  };
+};
+
 export const StripeInvoicePaymentsSchema = v.object({
   id: ResourceIdSchema,
   payments: v.object({
@@ -106,11 +121,7 @@ export const StripeInvoicePaymentsSchema = v.object({
       }),
     ),
   }),
-});
-
-export type StripeInvoicePayments = v.InferOutput<
-  typeof StripeInvoicePaymentsSchema
->;
+}) satisfies v.GenericSchema<unknown, StripeInvoicePayments>;
 
 /** The paid invoices of one subscription, newest first. */
 export const StripePaidInvoiceListSchema = v.object({

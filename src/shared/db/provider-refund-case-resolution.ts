@@ -163,7 +163,7 @@ const resolveInTransaction = async (
 ): Promise<ResolveProviderRefundCaseResult> => {
   const row = await resolutionRow(transaction, input.id);
   if (row === null) return "missing";
-  const revision = refundCaseWholeNumber(row.revision, "refund_revision", 1);
+  const revision = refundCaseWholeNumber(row.revision, "refund_revision");
   const state = readProviderRefundCaseState(row);
   if (revision !== input.revision || refundLifecycleFor(state).prunable) {
     return "changed";

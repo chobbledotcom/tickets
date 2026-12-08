@@ -19,7 +19,12 @@ import {
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
 
-/** JSON body for confirmed delete endpoints */
+/**
+ * JSON body for confirmed delete endpoints
+ *
+ * @unread-fields dynamic-read: record-api.ts, child-surface.ts, and
+ * api-external-sources.ts read confirm_identifier by key off the raw JSON body record.
+ */
 export type DeleteBody = { confirm_identifier: string };
 
 /** Answer one parsed JSON body: run the handler, or its error response. */

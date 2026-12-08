@@ -162,7 +162,7 @@ export type ShownField = FormField & {
 };
 
 /** The value each kind carries into a write: a date is checked first. */
-export type InputValue = Omit<StoredValue, "date"> & { date: DateString };
+type InputValue = Omit<StoredValue, "date"> & { date: DateString };
 
 /** The kind of the field that declares one key. */
 export type KindOf<Fields extends FieldSpecs, Key> = Extract<

@@ -45,13 +45,12 @@ export type RefundCounts = {
 /** A batch either ran and has per-attendee tallies, or never started because
  *  another live refund owns part of its complete set. */
 export type RefundBatchResult =
-  | { kind: "blocked"; reason: "refund_in_progress" }
+  | { kind: "blocked" }
   | { counts: RefundCounts; kind: "finished" }
   | {
       counts: RefundCounts;
       kind: "not_ready";
       message: string;
-      reason?: "subrequest_budget";
     };
 
 const noRefunds = (failedCount = 0): RefundCounts => ({
@@ -69,12 +68,10 @@ const finished = (counts: RefundCounts): RefundBatchResult => ({
 const notReady = (
   counts: RefundCounts,
   message: string,
-  reason?: "subrequest_budget",
 ): RefundBatchResult => ({
   counts,
   kind: "not_ready",
   message,
-  ...(reason === undefined ? {} : { reason }),
 });
 
 const logBulkRefundProblem = (
@@ -194,8 +191,7 @@ export const processRefundBatch = async (
         "The attendee or payment set changed while this refund was starting. Try again.",
       claim: rowClaim,
       listingId,
-      notReady: (message, reason) =>
-        notReady(noRefunds(candidates.length), message, reason),
+      notReady: (message) => notReady(noRefunds(candidates.length), message),
       prepare,
       ready: async (readyCandidates, held) => {
         const dispatched = await dispatchRefundBatch(
@@ -208,7 +204,6 @@ export const processRefundBatch = async (
           return notReady(
             noRefunds(candidates.length),
             REFUND_BUDGET_MESSAGES[audience],
-            "subrequest_budget",
           );
         }
         return finished(

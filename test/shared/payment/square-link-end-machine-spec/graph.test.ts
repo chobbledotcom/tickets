@@ -5,8 +5,9 @@ import {
   LINK_END_MOVES,
   LINK_END_NODES,
 } from "#payment/square-link-end-machine-spec.ts";
-import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
+import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
+import { terminalNodeIds } from "#test-utils/machine-spec.ts";
 
 const graph = machineGraph({
   events: LINK_END_EVENTS,
@@ -17,11 +18,11 @@ const graph = machineGraph({
 
 /** The closed node, read off the declared table the way production reads its
  * own derived lists. */
-const LINK_END_TERMINAL = derivedNodeIds({
+const LINK_END_TERMINAL = terminalNodeIds({
   events: LINK_END_EVENTS,
   moves: LINK_END_MOVES,
   nodes: LINK_END_NODES,
-}).terminal();
+});
 
 describe("square link end machine graph", () => {
   it("every node is reachable from a row that does not exist yet", () => {

@@ -8,7 +8,6 @@
 import type { ChoiceOption } from "#shared/choice.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
-import type { ConfigKey } from "#shared/settings/keys.ts";
 
 export type FormCopyBase = {
   titleKey: string;
@@ -44,7 +43,6 @@ type SettingsFormIdentity<Copy extends FormCopyBase> = {
 /** A form that edits exactly one setting through one form field. */
 type SettingsFormBase<Copy extends FormCopyBase> =
   SettingsFormIdentity<Copy> & {
-    key: ConfigKey;
     fieldName: string;
     stateField: string;
   };

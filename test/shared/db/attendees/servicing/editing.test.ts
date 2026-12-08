@@ -79,7 +79,7 @@ describeWithEnv("servicing §4 — editing", { db: true }, () => {
     } as never);
     expect(await kindOf(event.id)).toBe(SERVICING_KIND);
     const reloaded = await getServicingEvent(event.id);
-    expect(reloaded?.kind).toBe(SERVICING_KIND);
+    expect(reloaded?.id).toBe(event.id);
   });
 
   it("editing a missing servicing event reports not found", async () => {

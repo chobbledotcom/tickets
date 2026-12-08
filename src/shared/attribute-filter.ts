@@ -3,13 +3,16 @@ import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
 import { filter, flatMap, map, pipe, reduce } from "#fp";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
+type SortableById = {
+  id: number;
+  sortOrder: number;
+};
+
 type AttributeFilterOption = Pick<AttributeOption, "id" | "sortOrder" | "text">;
 
-export type AttributeFilterGroup = {
-  id: number;
+export type AttributeFilterGroup = SortableById & {
   name: string;
   options: AttributeFilterOption[];
-  sortOrder: number;
 };
 
 export type SelectedAttributeFilters = Map<number, number>;
@@ -29,10 +32,8 @@ type MutableFilterGroup = Omit<AttributeFilterGroup, "options"> & {
 
 // Order by sortOrder, then by id to break ties. Works for both attributes and
 // their options — anything that carries a sortOrder and an id.
-const bySortOrderThenId = <T extends { sortOrder: number; id: number }>(
-  left: T,
-  right: T,
-): number => left.sortOrder - right.sortOrder || left.id - right.id;
+const bySortOrderThenId = <T extends SortableById>(left: T, right: T): number =>
+  left.sortOrder - right.sortOrder || left.id - right.id;
 
 const addAttributeOptions = (
   filters: Map<number, MutableFilterGroup>,

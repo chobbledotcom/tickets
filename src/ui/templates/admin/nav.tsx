@@ -35,7 +35,7 @@ import { isStorageEnabled } from "#shared/storage/config.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
-import type { AdminLevel, AdminSession } from "#types";
+import type { AdminLevel, AdminSession, LabeledLink } from "#types";
 
 /** The route to resolve highlighting from, for either `NavActive` shape. */
 const activeRoute = (active: NavActive): string =>
@@ -47,14 +47,8 @@ const activeRoute = (active: NavActive): string =>
 const isWithinSection = (active: NavActive): boolean =>
   typeof active !== "string";
 
-/** One navigation link (i18n label already resolved). */
-interface NavItem {
-  href: string;
-  label: string;
-}
-
 /** Resolve a schema link's labelKey to a display label. */
-const resolveLink = ({ href, labelKey }: NavLink): NavItem => ({
+const resolveLink = ({ href, labelKey }: NavLink): LabeledLink => ({
   href,
   label: t(labelKey),
 });
@@ -62,7 +56,7 @@ const resolveLink = ({ href, labelKey }: NavLink): NavItem => ({
 /** The resolved menu for the active section: which top-level link to highlight,
  * an accessible name for its sub-nav, and its items. */
 interface Section {
-  items: NavItem[];
+  items: LabeledLink[];
   /** Accessible name for this section's sub-nav (mobile) landmark. */
   label: string;
   /** Top-level link highlighted for this section (the page may live deeper). */
@@ -154,7 +148,7 @@ const resolveSection = (
  * (the schema already omits links the viewer's role can't open), and `highlight`
  * marks the current route's link — the section's top-level link at the root
  * level, and the exact current sub-page (e.g. an "Add X") in its sub-nav. */
-const toNodes = (items: NavItem[], highlight: string): NavNode[] =>
+const toNodes = (items: LabeledLink[], highlight: string): NavNode[] =>
   items.map((item) => ({
     ...item,
     active: item.href === highlight,

@@ -196,7 +196,7 @@ const judgeOption = (
     const held = demandOf(selected, pools);
     return (held.get(short.pool)?.get(short.day) ?? 0) > 0;
   })!;
-  return { byKey: blocker.key, byName: blocker.name, kind: "blocked" };
+  return { byName: blocker.name, kind: "blocked" };
 };
 
 /**

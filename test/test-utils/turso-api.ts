@@ -6,7 +6,6 @@ import type {
 } from "#shared/turso-api.ts";
 
 export const TEST_TURSO_CREDENTIALS: TursoDatabaseCredentials = {
-  dbId: "database-id",
   dbToken: "database-token",
   dbUrl: "libsql://destination.turso.io",
   name: "destination-database",

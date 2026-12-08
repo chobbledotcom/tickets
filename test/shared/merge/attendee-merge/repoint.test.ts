@@ -105,9 +105,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       listingId: sourceListing.id,
     });
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     expect(await transfersByAccount(attendeeAccount(source.id))).toEqual([]);
     const targetTransfers = (
       await transfersByAccount(attendeeAccount(target.id))
@@ -151,9 +149,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       taggedPaymentReference("pi_source_paid"),
     );
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     const rows = await queryAll<{
       attendee_id: number;
       payment_session_id: string;
@@ -194,9 +190,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       taggedPaymentReference("pi_source_payment"),
     );
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     expect(
       await queryOne<{ pii_payment_session_id: string }>(
         sql`SELECT pii_payment_session_id FROM attendees WHERE id = ${target.id}`,
@@ -239,9 +233,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       listingId: sourceListing.id,
     });
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     expect(
       await queryOne<{ pii_payment_session_id: string | null }>(
         sql`SELECT pii_payment_session_id FROM attendees WHERE id = ${target.id}`,
@@ -264,12 +256,10 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       payment_id: "pi_source_pii_only",
     };
 
-    const { result } = await runMerge({
+    await runMerge({
       source: sourceWithPiiPayment,
       target,
     });
-
-    expect(result.success).toBe(true);
     expect(
       await refundReferencesFor(target.id, await getTestPrivateKey()),
     ).toEqual([]);
@@ -295,9 +285,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     if (!sourceResult.success) throw new Error("source booking failed");
     const source = sourceResult.attendees[0]!;
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     const moved = (await getBookings(target.id))
       .filter(({ listing_id }) => listing_id === member.id)
       .map(({ listing_id, package_group_id }) => ({

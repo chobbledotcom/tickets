@@ -157,7 +157,6 @@ export const completedRefund = (
 ): Extract<RefundAttemptResult, { kind: "completed" }> => ({
   amount: request.charge.captured,
   kind: "completed",
-  proof: { charge: request.charge, kind: "charge_observation" },
 });
 
 export const provider = ({

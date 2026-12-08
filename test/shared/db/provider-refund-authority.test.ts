@@ -111,7 +111,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ]);
     expectIncludesAll(insert, [
       "ON CONFLICT DO UPDATE",
-      "RETURNING id, provider, reference_index",
+      "RETURNING id, reference_index",
     ]);
     assert(!insert.includes("INSERT OR IGNORE"));
     expect(insert.match(/\?/gu)?.length).toBe(16);

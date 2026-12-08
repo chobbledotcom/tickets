@@ -103,7 +103,6 @@ Given(
     provider.answer("sumup", REFERENCE, {
       amount: charge.captured,
       kind: "completed",
-      proof: { charge, kind: "charge_observation" },
     });
     const startedAt = Date.now();
     const result = await requestProviderRefund(
@@ -154,10 +153,7 @@ Given(
       target(),
       dependencies(startedAt),
     );
-    expect(first).toMatchObject({
-      kind: "pending",
-      state: "observing",
-    });
+    expect(first.kind).toBe("pending");
     const ownerAt = startedAt + OBSERVATION_DELAY;
     const waiting = await requestProviderRefund(
       target(),
@@ -341,7 +337,6 @@ When(
     refundProviderFor(this).answer("sumup", REFERENCE, {
       amount: charge.captured,
       kind: "completed",
-      proof: { charge, kind: "charge_observation" },
     });
     const result = await requestProviderRefund(
       target(),

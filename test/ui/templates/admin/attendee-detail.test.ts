@@ -198,7 +198,6 @@ describe("attendee activity section", () => {
     {
       attendeeId: 7,
       created: "2026-01-15T10:30:00Z",
-      id: 1,
       listingId: 2,
       message: "Attendee 'Jane Doe' updated",
     },

@@ -101,4 +101,8 @@ export const CreateGroupBodySchema = groupBodies.create;
 export const UpdateGroupBodySchema = groupBodies.update;
 
 export type CreateGroupBody = ApiBody<typeof CreateGroupBodySchema>;
+/**
+ * @unread-fields dynamic-read: toGroupInput in api-groups.ts reads the slug by key off the raw
+ * JSON body record.
+ */
 export type UpdateGroupBody = ApiBody<typeof UpdateGroupBodySchema>;

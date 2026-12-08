@@ -413,11 +413,14 @@ export const childOnlyAddOnNameWithScopes = (
   return blocking?.name ?? null;
 };
 
-/** Listing id with its group memberships for would-be reachability checks. */
-export type ListingGroupMembership = {
+type ListingActivity = {
   id: number;
-  groupIds: number[];
   active?: boolean;
+};
+
+/** Listing id with its group memberships for would-be reachability checks. */
+export type ListingGroupMembership = ListingActivity & {
+  groupIds: number[];
 };
 
 /** Build in-memory group membership view for one listing. */
@@ -463,7 +466,7 @@ export const childUnreachableAddOnError = (
 
 /** Active non-child listing ids that serve a public booking page. */
 export const reachablePageIds = (
-  listings: ReadonlyArray<{ id: number; active?: boolean }>,
+  listings: readonly ListingActivity[],
   suppressedChildIds: Set<number>,
 ): Set<number> =>
   new Set(

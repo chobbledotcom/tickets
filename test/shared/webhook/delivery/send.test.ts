@@ -80,7 +80,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
 
       const result = await sendWebhook("https://example.com/webhook", payload);
 
-      expect(result).toEqual({ delivered: false, reason: "rejected" });
+      expect(result).toEqual({ delivered: false });
       expect(fetchSpy.calls.length).toBe(1);
       const [firstUrl, firstOptions] = fetchSpy.calls[0]!.args as [
         string,
@@ -105,7 +105,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
 
     const result = await sendWebhook("https://example.com/webhook", payload);
 
-    expect(result).toEqual({ delivered: false, reason: "transport" });
+    expect(result).toEqual({ delivered: false });
     expect(fetchSpy.calls.length).toBe(1);
   });
 
@@ -130,7 +130,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     const sending = sendWebhook("https://example.com/webhook", payload);
     await time.tickAsync(10_000);
 
-    expect(await sending).toEqual({ delivered: false, reason: "transport" });
+    expect(await sending).toEqual({ delivered: false });
   });
 
   it("returns a failed delivery for an oversized response", async () => {
@@ -143,10 +143,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
 
     const result = await sendWebhook("https://example.com/webhook", payload);
 
-    expect(result).toEqual({
-      delivered: false,
-      reason: "oversized_response",
-    });
+    expect(result).toEqual({ delivered: false });
   });
 
   it("delivers a normal non-empty provider response", async () => {
@@ -217,7 +214,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
       payload,
     );
 
-    expect(result).toEqual({ delivered: false, reason: "unsafe_url" });
+    expect(result).toEqual({ delivered: false });
     expect(fetchSpy.calls.length).toBe(0);
   });
 

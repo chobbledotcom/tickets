@@ -7,7 +7,7 @@ const messageForEvidence = (
   evidence: RefundReadinessRead["evidence"],
 ): string =>
   refundReadinessMessage({
-    reads: [{ evidence, index: "stored_index" }],
+    reads: [{ evidence }],
   });
 
 describe("refund readiness messages", () => {

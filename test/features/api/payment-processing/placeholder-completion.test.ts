@@ -124,7 +124,7 @@ describeWithEnv("placeholder money completion", { db: true }, () => {
     rows: new Map([
       [
         anchorSessionId(attendeeId, referenceIndex),
-        { claim: "release" as const, phase: "checking" as const },
+        { phase: "checking" as const },
       ],
     ]),
   });
@@ -178,10 +178,7 @@ describeWithEnv("placeholder money completion", { db: true }, () => {
         commandId: "resumed-run",
         heldSince: "2026-08-16T12:00:00.000Z",
         rows: new Map([
-          [
-            anchorSessionId(attendeeId, referenceIndex),
-            { claim: "release", phase: "checking" },
-          ],
+          [anchorSessionId(attendeeId, referenceIndex), { phase: "checking" }],
         ]),
       },
       spec,

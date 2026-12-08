@@ -79,9 +79,7 @@ describe("db > accounting > conflicts", () => {
       // a replay carrying the same moment without milliseconds, or as an offset,
       // must match the stored leg rather than read as an occurredAt conflict.
       await postTransfers([tx({ occurredAt: "2026-06-21T00:00:00Z" })]);
-      expect(
-        await postTransfers([tx({ occurredAt: "2026-06-21T01:00:00+01:00" })]),
-      ).toEqual({ inserted: 0, skipped: 1 });
+      await postTransfers([tx({ occurredAt: "2026-06-21T01:00:00+01:00" })]);
       expect((await allTransfers()).length).toBe(1);
     });
 
@@ -104,15 +102,11 @@ describe("db > accounting > conflicts", () => {
           source: account("revenue", 1),
         }),
       ];
-      expect(await postTransfers(voidLegs)).toEqual({
-        inserted: 1,
-        skipped: 0,
-      });
+      await postTransfers(voidLegs);
+      expect((await transfersByEventGroup("e1")).length).toBe(1);
       // Replaying exercises the reversesId/kind equality path too.
-      expect(await postTransfers(voidLegs)).toEqual({
-        inserted: 0,
-        skipped: 1,
-      });
+      await postTransfers(voidLegs);
+      expect((await allTransfers()).length).toBe(2);
 
       const voided = (await transfersByEventGroup("e1"))[0]!;
       expect(voided.kind).toBe("reversal");
@@ -155,10 +149,8 @@ describe("db > accounting > conflicts", () => {
 
     it("accepts a leg that is the exact inverse of the original", async () => {
       await postSale();
-      const result = await postTransfers([
-        voidLeg({ reversesId: await storedSaleId() }),
-      ]);
-      expect(result.inserted).toBe(1);
+      await postTransfers([voidLeg({ reversesId: await storedSaleId() })]);
+      expect((await transfersByEventGroup("evt-2")).length).toBe(1);
     });
 
     it("rejects a reverses_id that refers to no transfer", async () => {

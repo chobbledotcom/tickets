@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   listingsForServicingEdit,
   renderServicingList,
@@ -92,7 +91,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       event: {
         bookings: [],
         id: 1,
-        kind: SERVICING_KIND,
         name: "Finished service",
         ticketToken: "test-token",
       },
@@ -129,7 +127,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           { listingId: 9, quantity: 1 },
         ],
         id: 7,
-        kind: SERVICING_KIND,
         name: "Service",
         ticketToken: "tok",
       },
@@ -186,7 +183,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           },
         ],
         id: 7,
-        kind: SERVICING_KIND,
         name: "Annual service",
         ticketToken: "tok",
       },
@@ -245,7 +241,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       event: {
         bookings: [{ listingId: 3, quantity: 1 }],
         id: 7,
-        kind: SERVICING_KIND,
         name: "Annual service",
         ticketToken: "tok",
       },

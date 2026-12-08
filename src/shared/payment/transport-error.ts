@@ -15,7 +15,6 @@
 import type { ProviderFailureFacts } from "#payment/provider-failures.ts";
 import { isAbortOrTimeoutError, namedError } from "#shared/named-error.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import type { PaymentProviderType } from "#types";
 
 /** A buyer field a provider can reject with a message safe to show them. */
 export type RejectedBuyerField = "email" | "phone";
@@ -48,12 +47,6 @@ export class ProviderTransportError extends namedError(
     message: string,
   ) {
     super(message);
-  }
-
-  /** The provider that failed. Its detail already names it, so this reads
-   * that rather than storing the same fact twice. */
-  get provider(): PaymentProviderType {
-    return this.detail.provider;
   }
 }
 

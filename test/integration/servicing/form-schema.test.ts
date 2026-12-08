@@ -25,7 +25,6 @@
  */
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import { QTY_PREFIX } from "#routes/admin/attendee-form-lines.ts";
 import {
@@ -116,7 +115,6 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     });
     const parsed = parseServicingForm(form, listingsById);
     const input = normalizeServicingForSave(parsed);
-    expect(input.kind).toBe(SERVICING_KIND);
     expect(input.name).toBe("Boiler Service");
     expect(input.bookings).toEqual([
       expect.objectContaining({
@@ -149,7 +147,6 @@ describe("servicing §0 — parse servicing form maps to a kind='servicing' crea
     });
     const parsed = parseServicingForm(form, listingsById);
     const normalised = normalizeServicingForSave(parsed);
-    expect(normalised.kind).toBe(SERVICING_KIND);
     expect(normalised).not.toHaveProperty("email");
     expect(normalised).not.toHaveProperty("phone");
     expect(normalised).not.toHaveProperty("address");
@@ -207,7 +204,7 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
     statusId: 3, // smuggled — must be ignored
   } as const;
 
-  it("the saved shape carries only name + bookings + kind — no customer fields", () => {
+  it("the saved shape carries only name + bookings — no customer fields", () => {
     // The exact keys of the saved input: a mutant that forwards a smuggled
     // statusId / remainingBalance / balanceNotice adds a key and fails here.
     // (`?? null` on a missing key would hide that leak.)
@@ -215,7 +212,7 @@ describe("servicing §0 — servicing skips order/status/balance resolution", ()
       string,
       unknown
     >;
-    expect(Object.keys(out).sort()).toEqual(["bookings", "kind", "name"]);
+    expect(Object.keys(out).sort()).toEqual(["bookings", "name"]);
     expect(out).not.toHaveProperty("statusId");
     expect(out).not.toHaveProperty("remainingBalance");
     expect(out).not.toHaveProperty("balanceNotice");

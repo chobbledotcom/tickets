@@ -28,7 +28,6 @@ const attendeeStatus = (
 const OWNER_NOTE: SystemNote = {
   created: "2026-07-11T10:00:00.000Z",
   entityId: 1,
-  entityType: "attendee",
   id: 1,
   note: "Bring identification",
   type: "owner",

@@ -20,16 +20,8 @@ import { clampInteger, integerAtLeast } from "#shared/validation/number.ts";
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Settings nag ids prompting required or recommended setup. */
-export type NagId =
-  | "payment-provider"
-  | "business-email"
-  | "domain"
-  | "superuser";
-
-/** One settings nag item shown to the admin. */
-export type NagItem = {
-  id: NagId;
+/** One labeled link shown in admin navigation or setup banners. */
+export type LabeledLink = {
   label: string;
   href: string;
 };
@@ -215,6 +207,8 @@ export type Listing = Omit<DecodedRowOf<"listings">, "bookedQuantity"> &
 export type Image = DecodedRowOf<"images">;
 export type LogisticsAgent = DecodedRowOf<"logistics_agents">;
 export interface Attendee extends ContactInfo {
+  /** @unread-fields dynamic-read: The tickets page, token views, and merge
+   * tables read this field off the structurally identical ListingAttendeeRow. */
   attachment_downloads: number;
   /** Admitted tickets, 0..quantity. A quantity 0 ghost line stores 0. */
   checked_in: number;
@@ -297,7 +291,7 @@ export const isAdminLevel = guardFor(AdminLevelSchema);
 /** Session data needed by admin page templates */
 export type AdminSession = {
   readonly adminLevel: AdminLevel;
-  readonly settingsNagItems?: readonly NagItem[];
+  readonly settingsNagItems?: readonly LabeledLink[];
 };
 
 /** A stored user. `adminLevel` holds an encrypted "owner", "manager",
@@ -411,6 +405,9 @@ export type NamedRecord = {
   id: number;
   name: string;
 };
+
+/** A linkable record with its active flag (deactivated records render muted). */
+export type LinkableItem = NamedRecord & { active: boolean };
 
 /** Attendee fields read by the shared attendee table and column registry. */
 export type DisplayAttendee = Pick<

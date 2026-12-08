@@ -33,6 +33,7 @@ export const ExternalSourceRowSchema = v.looseObject({
   id: v.number(),
 });
 
+/** @unread-fields external-output: jsonResponse serialises the complete source row. */
 export type AdminApiExternalSource = v.InferOutput<
   typeof ExternalSourceRowSchema
 >;
@@ -50,6 +51,7 @@ export const ExternalSourceLinkRowSchema = v.looseObject({
   url: v.nullable(v.string()),
 });
 
+/** @unread-fields external-output: jsonResponse serialises the complete source link row. */
 export type AdminApiExternalSourceLink = v.InferOutput<
   typeof ExternalSourceLinkRowSchema
 >;
@@ -67,6 +69,7 @@ export const CreateExternalLinkBodySchema = v.object({
   link_id: integerAtLeast(1),
   link_type: ExternalLinkKindSchema,
 });
+/** @unread-fields dynamic-read: Route reads each field by key off the raw JSON body record. */
 export type AdminApiCreateExternalLinkBody = v.InferOutput<
   typeof CreateExternalLinkBodySchema
 >;

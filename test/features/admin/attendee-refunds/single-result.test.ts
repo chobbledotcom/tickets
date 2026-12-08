@@ -39,7 +39,7 @@ const ERROR_RESULTS: readonly ErrorResultCase[] = [
     message:
       "A refund for this payment is still settling. Do not send the refund again. Refresh payment status after it completes.",
     name: "a run blocked by another claim",
-    result: { kind: "blocked", reason: "refund_in_progress" },
+    result: { kind: "blocked" },
     url: ACTIONS_URL,
   },
   {
@@ -85,7 +85,7 @@ describe("single refund result", () => {
 
   it("honours an Actions return URL", async () => {
     const response = await singleRefundResultError(
-      { kind: "blocked", reason: "refund_in_progress" },
+      { kind: "blocked" },
       ATTENDEE_ID,
       ACTIONS_URL,
     );

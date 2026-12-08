@@ -19,6 +19,7 @@ import {
   nodeIdsWhere,
   parseMachineState,
 } from "#shared/schema-atlas/machine-spec.ts";
+import { splitTagsOf, terminalNodeIds } from "#test-utils/machine-spec.ts";
 
 // A three-node toy: node "" proves a present value passes through verbatim —
 // only an ABSENT cell means refused, even when the stored value is falsy —
@@ -106,8 +107,8 @@ describe("the machine-spec framework", () => {
     expect(derived.movedBy(() => false)).toEqual([]);
   });
 
-  it("terminal names exactly the nodes no cell moves", () => {
-    expect(derivedNodeIds(TOY_TABLE).terminal()).toEqual(["end"]);
+  it("terminalNodeIds names exactly the nodes no cell moves", () => {
+    expect(terminalNodeIds(TOY_TABLE)).toEqual(["end"]);
   });
 
   it("a plain cell names the move for every shape", () => {
@@ -165,10 +166,16 @@ describe("the machine-spec framework", () => {
     expect(reader.targets("", "halt")).toEqual([]);
   });
 
-  it("splitTags names a split's shapes and nothing else", () => {
-    expect(reader.splitTags("on", "flip")).toEqual(["lit"]);
-    expect(reader.splitTags("", "flip")).toEqual([]);
-    expect(reader.splitTags("", "halt")).toEqual([]);
+  it("splitTagsOf names a split's shapes and nothing else", () => {
+    expect(splitTagsOf<ToyNodeId, ToyEventId>(TOY_MOVES, "on", "flip")).toEqual(
+      ["lit"],
+    );
+    expect(splitTagsOf<ToyNodeId, ToyEventId>(TOY_MOVES, "", "flip")).toEqual(
+      [],
+    );
+    expect(splitTagsOf<ToyNodeId, ToyEventId>(TOY_MOVES, "", "halt")).toEqual(
+      [],
+    );
   });
 
   it("machineRep pairs a tag with its stored shape", () => {

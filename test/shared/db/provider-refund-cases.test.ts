@@ -365,7 +365,8 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     const privateKey = await getTestPrivateKey();
 
     expect(await loadProviderRefundCase(id, privateKey)).toMatchObject({
-      decision: { kind: "wait" },
+      choices: null,
+      reason: "provider_conflict",
       state: "needs_provider_check",
     });
     await expectMoneyChoicesRejected(id, privateKey);

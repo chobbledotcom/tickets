@@ -1,7 +1,6 @@
 /** Provider-neutral checkout, callback, and refund contracts. */
 
 import * as v from "valibot";
-import type { ChildAllocation } from "#db/attendee-types.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { Currency } from "#payment/money.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
@@ -24,7 +23,6 @@ import type {
   RecurringListingColumns,
   SubscriptionStart,
 } from "#shared/subscriptions/plan.ts";
-import type { TaxPolicy } from "#shared/tax/types.ts";
 import type { ContactInfo, PaymentProviderType } from "#types";
 
 /** Stubbable API for internal calls (testable via spyOn, like stripeApi/squareApi) */
@@ -116,30 +114,20 @@ export type ModifierSpec = {
   quantity: number;
 };
 
-/** Fields shared between BookingIntent and CheckoutIntent that carry
- * deposit, redirect, and child-allocation metadata through the checkout. */
-type CheckoutMetaFields = {
-  /** Tax policy frozen when this checkout starts. */
-  taxPolicy?: TaxPolicy | undefined;
-  /** Reserved attendee whose outstanding balance this session settles. */
-  balanceAttendeeId?: number | undefined;
-  /** Pricing rule used to re-derive a deposit and its balance. */
-  reservationAmount?: string | undefined;
-  /** Explicit redirect that survives the paid round-trip. */
-  thankYouUrl?: string | undefined;
-  /** Child bookings assigned to their parent rows. */
-  allocations?: ChildAllocation[] | undefined;
-};
-
 /** Checkout fields that also appear in the verified booking. */
 type CheckoutIntentBase = ContactInfo &
-  Pick<BookingIntent, "listingAnswerIds" | "textAnswers"> &
-  CheckoutMetaFields & {
-    date: string | null;
-    /** Visitor-chosen day count for "customisable days" listings (shared across
-     * the checkout). Absent when no selected listing is customisable. */
-    dayCount?: number | undefined;
-  };
+  Pick<
+    BookingIntent,
+    | "allocations"
+    | "balanceAttendeeId"
+    | "date"
+    | "dayCount"
+    | "listingAnswerIds"
+    | "reservationAmount"
+    | "taxPolicy"
+    | "textAnswers"
+    | "thankYouUrl"
+  >;
 
 /** Registration intent for checkout (one or more listings) */
 export type CheckoutIntent = CheckoutIntentBase & {
@@ -172,6 +160,10 @@ export type CheckoutSessionResult =
 /** Validated logical metadata. Missing wire values are represented by `""`;
  * provider-specific packing is removed at extraction. */
 export type SessionMetadata = ContactInfo & {
+  /**
+   * @unread-fields schema-driven: SESSION_FIELDS in src/shared/session-metadata.ts derives
+   * METADATA_FIELDS and RECEIPT_FIELDS from keyof SessionMetadata.
+   */
   _origin: string;
   _receipt?: string;
   /** Token that opens the sealed order of a Stripe or Square checkout ("" when

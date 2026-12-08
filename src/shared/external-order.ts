@@ -9,17 +9,18 @@
  * listings, currency, and request origin.
  */
 
-import { isPublicListing } from "#shared/listing-visibility.ts";
+import {
+  isPublicListing,
+  type ListingVisibility,
+} from "#shared/listing-visibility.ts";
 import type { ListingType } from "#types";
 
 /** The minimal listing shape the catalog is built from — only the columns the
  * widget serializes, so the public `/order.js` route can load it with a narrow
  * query instead of decrypting every field of every listing. */
-export interface CatalogSourceListing {
-  active: boolean;
+export interface CatalogSourceListing extends ListingVisibility {
   canPayMore: boolean;
   customisableDays: boolean;
-  hidden: boolean;
   id: number;
   listingType: ListingType;
   name: string;
@@ -106,7 +107,6 @@ export interface Catalog {
    * it happens. Toggled per request with `?debug=true` on `/order.js`. */
   debug: boolean;
   decimalPlaces: number;
-  generatedAt: string;
   listings: Record<string, CatalogListing>;
   origin: string;
   /** Bookable package groups keyed by group slug. A `data-add-listing` link to
@@ -145,7 +145,6 @@ export const buildCatalog = (params: {
   origin: string;
   currency: string;
   decimalPlaces: number;
-  generatedAt: string;
   debug: boolean;
   listings: CatalogSourceListing[];
   /** Bookable package groups (slug + decrypted name). The caller has already
@@ -156,7 +155,6 @@ export const buildCatalog = (params: {
   currency: params.currency,
   debug: params.debug,
   decimalPlaces: params.decimalPlaces,
-  generatedAt: params.generatedAt,
   listings: Object.fromEntries(
     params.listings
       .filter(isPublicListing)

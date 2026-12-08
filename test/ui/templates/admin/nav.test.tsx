@@ -80,7 +80,7 @@ describeWithEnv("AdminNav", {}, () => {
     .filter((section) => section.visible === undefined)
     .flatMap((section) =>
       section.nav
-        .filter((entry) => entry.kind === "create")
+        .filter((entry) => entry.id.endsWith("New"))
         .map((entry) => ({
           addHref: adminDestination(entry.id).pattern,
           addText: t(entry.labelKey),

@@ -67,7 +67,7 @@ export interface IntervalRow {
   start_at: string;
 }
 
-const sumQuantity = sumOf((row: { quantity: number }) => row.quantity);
+const sumQuantity = sumOf((row: IntervalRow) => row.quantity);
 
 /** Whether a stored booking overlaps one day. String comparison mirrors the
  * SQLite overlap check byte-for-byte. */

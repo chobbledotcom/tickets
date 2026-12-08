@@ -90,7 +90,7 @@ describeWithEnv(
     };
 
     it("hands back the first line's booking, listing, and tickets", async () => {
-      const { attendeeId, entry, listingId } = await bookedLine("First Line");
+      const { entry, listingId } = await bookedLine("First Line");
 
       expect(
         await withRequestContext(() =>
@@ -103,7 +103,6 @@ describeWithEnv(
           ),
         ),
       ).toEqual({
-        attendee: { id: attendeeId },
         listingId,
         success: true,
         ticketTokens: ["tok_a", "tok_b"],

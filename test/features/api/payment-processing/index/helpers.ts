@@ -138,10 +138,15 @@ export const ledgeredPaymentWithoutReservation = async (
   const payment = await singleListingPayment(id, unitPrice);
   const first = await processPaymentSession(id, payment.data);
   assert(first.success, "Expected first payment to succeed");
+  const attendees = await getAttendeesRaw(payment.listing.id);
+  assert(
+    attendees[0] !== undefined,
+    "Expected first payment to create an attendee",
+  );
   await execute(
     sql`DELETE FROM processed_payments WHERE payment_session_id = ${id}`,
   );
-  return { ...payment, attendeeId: first.attendee.id };
+  return { ...payment, attendeeId: attendees[0].id };
 };
 
 export const expectStoredRefund = async (

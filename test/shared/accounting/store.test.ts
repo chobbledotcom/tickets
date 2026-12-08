@@ -31,7 +31,7 @@ describe("db > accounting > store", () => {
     it("round-trips an event and feeds the balance projections", async () => {
       const attendee = account("attendee", 3);
       const revenue = account("revenue", 7);
-      const result = await postTransfers([
+      await postTransfers([
         tx({ destination: revenue, reference: "sale-1", source: attendee }),
         tx({
           destination: attendee,
@@ -39,24 +39,22 @@ describe("db > accounting > store", () => {
           source: account("external", "world"),
         }),
       ]);
-      expect(result).toEqual({ inserted: 2, skipped: 0 });
+      expect((await allTransfers()).length).toBe(2);
       expect(balanceOf(attendee)(await transfersByAccount(attendee))).toBe(0);
       expect(balanceOf(revenue)(await transfersByAccount(revenue))).toBe(5000);
     });
 
     it("replaying the same event writes nothing", async () => {
       const legs = saleAndPayment();
-      expect(await postTransfers(legs)).toEqual({ inserted: 2, skipped: 0 });
-      expect(await postTransfers(legs)).toEqual({ inserted: 0, skipped: 2 });
+      await postTransfers(legs);
+      expect((await allTransfers()).length).toBe(2);
+      await postTransfers(legs);
       expect((await allTransfers()).length).toBe(2);
     });
 
     it("rejects replaying an event group with a changed leg", async () => {
       const original = saleAndPayment();
-      expect(await postTransfers(original)).toEqual({
-        inserted: 2,
-        skipped: 0,
-      });
+      await postTransfers(original);
       // Same event group and references, but one leg's amount differs — not an
       // idempotent replay, so the single-event guard must reject it.
       const tampered = [
@@ -145,23 +143,20 @@ describe("db > accounting > store", () => {
 
     it("replaying a single-leg event skips it rather than posting again", async () => {
       const lone = [tx({ eventGroup: "lone", reference: "lone-sale" })];
-      expect(await postTransfers(lone)).toEqual({ inserted: 1, skipped: 0 });
-      expect(await postTransfers(lone)).toEqual({ inserted: 0, skipped: 1 });
+      await postTransfers(lone);
+      await postTransfers(lone);
       expect((await transfersByEventGroup("lone")).length).toBe(1);
     });
 
     it("treats an empty post as a no-op", async () => {
-      expect(await postTransfers([])).toEqual({ inserted: 0, skipped: 0 });
+      await postTransfers([]);
       expect((await allTransfers()).length).toBe(0);
     });
   });
 
   describe("postTransfersTx (composed in a wider transaction)", () => {
     it("commits the legs with the surrounding transaction", async () => {
-      const result = await withTransaction((t) =>
-        postTransfersTx(t, saleAndPayment()),
-      );
-      expect(result).toEqual({ inserted: 2, skipped: 0 });
+      await withTransaction((t) => postTransfersTx(t, saleAndPayment()));
       expect((await allTransfers()).length).toBe(2);
     });
 
@@ -196,10 +191,7 @@ describe("db > accounting > store", () => {
       // re-posting an event whose legs already match writes nothing rather than
       // doubling the ledger.
       await withTransaction((t) => postTransfersTx(t, saleAndPayment()));
-      const replay = await withTransaction((t) =>
-        postTransfersTx(t, saleAndPayment()),
-      );
-      expect(replay).toEqual({ inserted: 0, skipped: 2 });
+      await withTransaction((t) => postTransfersTx(t, saleAndPayment()));
       expect((await allTransfers()).length).toBe(2);
     });
 
@@ -230,7 +222,7 @@ describe("db > accounting > store", () => {
         postTransfersTx(t, [tx({ eventGroup: "orig", reference: "sale" })]),
       );
       const origId = (await transfersByEventGroup("orig"))[0]!.id;
-      const result = await withTransaction((t) =>
+      await withTransaction((t) =>
         postTransfersTx(t, [
           tx({
             destination: account("attendee", 1),
@@ -241,7 +233,7 @@ describe("db > accounting > store", () => {
           }),
         ]),
       );
-      expect(result).toEqual({ inserted: 1, skipped: 0 });
+      expect((await transfersByEventGroup("void")).length).toBe(1);
     });
 
     it("rejects an in-tx reversal whose original does not exist", async () => {
@@ -278,14 +270,7 @@ describe("db > accounting > store", () => {
     ];
 
     it("posts many independent events together and feeds projections", async () => {
-      const results = await postTransferGroups([
-        event("evt-a", 1),
-        event("evt-b", 2),
-      ]);
-      expect(results).toEqual([
-        { inserted: 2, skipped: 0 },
-        { inserted: 2, skipped: 0 },
-      ]);
+      await postTransferGroups([event("evt-a", 1), event("evt-b", 2)]);
       expect((await allTransfers()).length).toBe(4);
       const rev1 = account("revenue", 1);
       const rev2 = account("revenue", 2);
@@ -296,15 +281,10 @@ describe("db > accounting > store", () => {
     it("replays an already-stored event as a skip while inserting the new one", async () => {
       await postTransferGroups([event("evt-a", 1)]);
       // evt-a's two stored legs are re-loaded and matched (a skip); evt-b is new.
-      const results = await postTransferGroups([
-        event("evt-a", 1),
-        event("evt-b", 2),
-      ]);
-      expect(results).toEqual([
-        { inserted: 0, skipped: 2 },
-        { inserted: 2, skipped: 0 },
-      ]);
+      await postTransferGroups([event("evt-a", 1), event("evt-b", 2)]);
       expect((await allTransfers()).length).toBe(4);
+      expect((await transfersByEventGroup("evt-a")).length).toBe(2);
+      expect((await transfersByEventGroup("evt-b")).length).toBe(2);
     });
 
     it("rejects a changed leg on an already-stored event, writing nothing", async () => {
@@ -397,28 +377,20 @@ describe("db > accounting > store", () => {
       expect((await allTransfers()).length).toBe(0);
     });
 
-    it("treats an all-empty batch as a no-op, one result per group", async () => {
-      expect(await postTransferGroups([[], []])).toEqual([
-        { inserted: 0, skipped: 0 },
-        { inserted: 0, skipped: 0 },
-      ]);
+    it("treats an all-empty batch as a no-op", async () => {
+      await postTransferGroups([[], []]);
       expect((await allTransfers()).length).toBe(0);
     });
 
-    it("keeps results aligned with the input groups around empty groups", async () => {
-      const results = await postTransferGroups([[], event("evt-a", 1), []]);
-      expect(results).toEqual([
-        { inserted: 0, skipped: 0 },
-        { inserted: 2, skipped: 0 },
-        { inserted: 0, skipped: 0 },
-      ]);
+    it("posts non-empty groups around empty groups", async () => {
+      await postTransferGroups([[], event("evt-a", 1), []]);
       expect((await allTransfers()).length).toBe(2);
     });
 
     it("posts a valid reversal, checking it against the pre-loaded original", async () => {
       await postTransfers([tx({ eventGroup: "evt-1", reference: "sale" })]);
       const originalId = (await transfersByEventGroup("evt-1"))[0]!.id;
-      const result = await postTransferGroups([
+      await postTransferGroups([
         [
           tx({
             destination: account("attendee", 1),
@@ -429,7 +401,7 @@ describe("db > accounting > store", () => {
           }),
         ],
       ]);
-      expect(result).toEqual([{ inserted: 1, skipped: 0 }]);
+      expect((await transfersByEventGroup("evt-2")).length).toBe(1);
     });
 
     it("rejects a reversal whose original is missing", async () => {

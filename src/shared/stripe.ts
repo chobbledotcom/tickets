@@ -49,6 +49,7 @@ import type {
   StripeInvoicePayments,
   StripePaidInvoice,
   StripeRefund,
+  StripeResource,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
 import {
@@ -228,7 +229,7 @@ const askStripe = async <Answer, Result>(
 /** One Stripe call that answers with the resource `id` names. An answer about
  * another resource is a refused read. */
 const oneResource =
-  <Resource extends { id: string }>(
+  <Resource extends StripeResource>(
     ask: (client: StripeClient, id: string) => Promise<Resource>,
   ) =>
   (id: string): Promise<ProviderRead<Resource>> =>
@@ -272,26 +273,11 @@ const readPaidInvoices = (
   );
 
 type StripeRefundStatus = Exclude<StripeRefund["status"], null>;
-type StripeRefundAnswer = (
-  amount: Money,
-  refund: StripeRefund,
-) => RefundAttemptResult;
+type StripeRefundAnswer = (amount: Money) => RefundAttemptResult;
 
 const movedStripeRefund =
   (kind: "accepted" | "completed"): StripeRefundAnswer =>
-  (amount, refund) => ({
-    amount,
-    kind,
-    proof: {
-      kind: "named_refund",
-      refund: {
-        id: refund.id,
-        kind: "stripe_refund",
-        parentId: refund.payment_intent,
-        provider: "stripe",
-      },
-    },
-  });
+  (amount) => ({ amount, kind });
 
 const rejectedStripeRefund =
   (reason: "canceled" | "failed"): StripeRefundAnswer =>
@@ -321,7 +307,7 @@ const stripeRefundResult = (
       if (refund.status === null) {
         return uncertainRefund("unsupported_status");
       }
-      return STRIPE_REFUND_ANSWERS[refund.status](amount, refund);
+      return STRIPE_REFUND_ANSWERS[refund.status](amount);
     },
   );
 

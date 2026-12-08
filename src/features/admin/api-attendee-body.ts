@@ -44,8 +44,13 @@ export const ATTENDEE_WRITE_FIELDS = {
   ticketToken: { only: "create", value: TEXT },
 } as const satisfies Record<string, ExtraField>;
 
-/** A JSON body as the attendee parse files read it: only a declared key can
- *  be read, and each key holds whatever the caller sent. */
+/**
+ * A JSON body as the attendee parse files read it: only a declared key can
+ * be read, and each key holds whatever the caller sent.
+ *
+ * @unread-fields dynamic-read: parseContact reads each contact field by
+ *   CONTACT_INFO_KEYS key off the JSON body.
+ */
 export type AttendeeBody = {
   [Key in keyof typeof ATTENDEE_WRITE_FIELDS]?: unknown;
 };

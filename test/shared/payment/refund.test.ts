@@ -1,18 +1,20 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { resolveRefund } from "#payment/refund.ts";
-import type { ChargeMoney, RefundResolution } from "#payment/resources.ts";
-import {
-  chargeMoneyWith,
-  gbp,
-  refundObservation,
-  refundResource,
-} from "#test-utils/payment-state.ts";
+import type {
+  ChargeMoney,
+  RefundObservation,
+  RefundResolution,
+} from "#payment/resources.ts";
+import { chargeMoneyWith, gbp } from "#test-utils/payment-state.ts";
 
 const usd = (amount: number) => ({ amount, currency: "USD" });
-const secondRefund = { ...refundResource, id: "re_2" };
-const stillGoing = (amount: number, refund = refundResource) =>
-  refundObservation({ amount: gbp(amount), refund, status: "pending" });
+const refundEntry = (
+  amount = gbp(100),
+  status: RefundObservation["status"] = "completed",
+): RefundObservation => ({ amount, status });
+const stillGoing = (amount: number): RefundObservation =>
+  refundEntry(gbp(amount), "pending");
 
 /** Every reading of one £100 charge, and what the resolver makes of it. */
 const readings: readonly [string, ChargeMoney, RefundResolution][] = [
@@ -32,12 +34,12 @@ const readings: readonly [string, ChargeMoney, RefundResolution][] = [
       ],
       [
         "a refund larger than the charge",
-        chargeMoneyWith({ refunds: [refundObservation({ amount: gbp(101) })] }),
+        chargeMoneyWith({ refunds: [refundEntry(gbp(101))] }),
         gbp(0),
       ],
       [
         "a refund in another currency",
-        chargeMoneyWith({ refunds: [refundObservation({ amount: usd(100) })] }),
+        chargeMoneyWith({ refunds: [refundEntry(usd(100))] }),
         gbp(0),
       ],
     ] as const
@@ -51,31 +53,25 @@ const readings: readonly [string, ChargeMoney, RefundResolution][] = [
     // two refunds at once rather than the one about the money not adding up.
     "two refunds in flight at once",
     chargeMoneyWith({
-      refunds: [stillGoing(10), stillGoing(10, secondRefund)],
+      refunds: [stillGoing(10), stillGoing(10)],
     }),
     { amount: gbp(0), reason: "multiple_pending_refunds", status: "failed" },
   ],
   [
-    "a refund on its way, named",
-    chargeMoneyWith({ refunds: [refundObservation({ status: "pending" })] }),
-    { amount: gbp(100), refund: refundResource, status: "pending" },
-  ],
-  [
-    // SumUp says a refund is on its way before it says what it is called.
-    "a refund on its way the provider has not named yet",
-    chargeMoneyWith({ refunds: [{ amount: gbp(100), status: "pending" }] }),
+    "a refund on its way",
+    chargeMoneyWith({ refunds: [stillGoing(100)] }),
     { amount: gbp(100), status: "pending" },
   ],
   [
-    "the whole charge back, with the refund named",
+    "the whole charge back, with a refund entry",
     chargeMoneyWith({
       confirmedRefunded: gbp(100),
-      refunds: [refundObservation()],
+      refunds: [refundEntry()],
     }),
-    { amount: gbp(100), refund: refundResource, status: "completed" },
+    { amount: gbp(100), status: "completed" },
   ],
   [
-    "the whole charge back, with no refund named",
+    "the whole charge back, with no refund entry",
     chargeMoneyWith({ confirmedRefunded: gbp(100) }),
     { amount: gbp(100), status: "completed" },
   ],
@@ -87,20 +83,20 @@ const readings: readonly [string, ChargeMoney, RefundResolution][] = [
     "a finished refund the cumulative total has not caught up with",
     chargeMoneyWith({
       confirmedRefunded: gbp(0),
-      refunds: [refundObservation()],
+      refunds: [refundEntry()],
     }),
-    { amount: gbp(100), refund: refundResource, status: "completed" },
+    { amount: gbp(100), status: "completed" },
   ],
   [
-    "part of the charge back, with the refund named",
+    "part of the charge back, with a refund entry",
     chargeMoneyWith({
       confirmedRefunded: gbp(40),
-      refunds: [refundObservation({ amount: gbp(40) })],
+      refunds: [refundEntry(gbp(40))],
     }),
-    { amount: gbp(40), refund: refundResource, status: "partial" },
+    { amount: gbp(40), status: "partial" },
   ],
   [
-    "part of the charge back, with no refund named",
+    "part of the charge back, with no refund entry",
     chargeMoneyWith({ confirmedRefunded: gbp(40) }),
     { amount: gbp(40), status: "partial" },
   ],
@@ -112,12 +108,11 @@ const readings: readonly [string, ChargeMoney, RefundResolution][] = [
   [
     "a refund the provider turned down",
     chargeMoneyWith({
-      refunds: [refundObservation({ reason: "rejected", status: "failed" })],
+      refunds: [refundEntry(gbp(100), "failed")],
     }),
     {
       amount: gbp(0),
       reason: "provider_failed",
-      refund: refundResource,
       status: "failed",
     },
   ],
@@ -126,20 +121,11 @@ const readings: readonly [string, ChargeMoney, RefundResolution][] = [
     "a refund the provider could not finish, over money already back",
     chargeMoneyWith({
       confirmedRefunded: gbp(40),
-      refunds: [
-        refundObservation({ amount: gbp(40) }),
-        refundObservation({
-          amount: gbp(30),
-          reason: "provider_failed",
-          refund: secondRefund,
-          status: "failed",
-        }),
-      ],
+      refunds: [refundEntry(gbp(40)), refundEntry(gbp(30), "failed")],
     }),
     {
       amount: gbp(40),
       reason: "provider_failed",
-      refund: secondRefund,
       status: "failed",
     },
   ],

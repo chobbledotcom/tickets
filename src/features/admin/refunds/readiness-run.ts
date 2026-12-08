@@ -27,7 +27,7 @@ import { refundReadinessMessage } from "./readiness-problem.ts";
 import { type RefundNotStartedReason, reportRefundProblem } from "./report.ts";
 
 type FailedReadiness = Extract<RefundReadinessResult, { kind: "not_ready" }>;
-type BlockedRefundRun = { kind: "blocked"; reason: "refund_in_progress" };
+type BlockedRefundRun = { kind: "blocked" };
 
 const SHARED_REFERENCE_MESSAGE =
   "This payment reference is attached to more than one payment row. An owner must review it before any automatic refund can continue.";
@@ -37,7 +37,7 @@ type RefundReadinessRunBase<TResult> = {
   changedMessage: string;
   claim: RowClaim;
   listingId: number;
-  notReady: (message: string, reason?: "subrequest_budget") => TResult;
+  notReady: (message: string) => TResult;
   prepare: (
     candidates: readonly RefundCandidate[],
     claim: HeldRefundWork["claim"],
@@ -186,7 +186,7 @@ const refuseForBudget = <TResult>(
     run.action === "refresh"
       ? REFRESH_BUDGET_MESSAGE
       : REFUND_BUDGET_MESSAGES[run.budgetAudience];
-  return run.notReady(message, "subrequest_budget");
+  return run.notReady(message);
 };
 
 /** The budget refusal when the remaining allowance cannot carry this
@@ -219,7 +219,7 @@ export const runRefundReadiness = async <TResult>(
       }),
     blocked: (block) => {
       if (block.kind === "claim_held") {
-        return { kind: "blocked", reason: "refund_in_progress" };
+        return { kind: "blocked" };
       }
       const message =
         block.kind === "too_many_reference_holders"

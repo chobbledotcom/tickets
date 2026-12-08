@@ -76,7 +76,6 @@ const failedAlongside = (
         reference: "unread",
         status: "unavailable",
       },
-      index: "unread_index",
     },
   ],
   reason: "provider_evidence",

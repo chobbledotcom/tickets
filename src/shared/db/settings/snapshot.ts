@@ -67,7 +67,12 @@ type SpecificFields = {
   orphan_purge_retention: string;
 };
 
-/** Full settings snapshot type. */
+/**
+ * Full settings snapshot type.
+ *
+ * @unread-fields dynamic-read: settingsRead reads each snapshot key dynamically through snap in
+ * src/shared/db/settings/read.ts.
+ */
 export type SettingsData = SpecificFields & ValueSettings & StringSettingFields;
 
 /** Mutable snapshot of all settings. Populated by loadKeys(). */

@@ -148,7 +148,6 @@ export type HydratedListingLinks = {
 };
 
 export type ParentAndChildLinkMaps = {
-  childIdsByParent: Map<number, number[]>;
   childrenByParent: Map<number, ListingWithCount[]>;
   parentIdsByChild: Map<number, number[]>;
   parentsByChild: Map<number, ListingWithCount[]>;
@@ -213,7 +212,6 @@ export const loadParentAndChildLinks = async (
   const { childIdsByParent, parentIdsByChild } = await linkIdsOf(keyIds);
   const byId = await listingsByIdFor([childIdsByParent, parentIdsByChild]);
   return {
-    childIdsByParent,
     childrenByParent: listingsForLinks(childIdsByParent, byId),
     parentIdsByChild,
     parentsByChild: listingsForLinks(parentIdsByChild, byId),

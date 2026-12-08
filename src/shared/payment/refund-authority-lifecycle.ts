@@ -225,7 +225,7 @@ export const refundAuthorityPrunableSql = (
   prefix: RefundAuthorityColumnPrefix,
 ): SqlStatement => sql`NOT ${refundAuthorityWorkSql(prefix)}`;
 
-export type RefundLifecycle = {
+type RefundLifecycle = {
   readonly blocks: Record<RowMove, boolean>;
   readonly clearedBy: string;
   readonly operatorRoute: string;

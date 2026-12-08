@@ -48,7 +48,7 @@ export const mixinWalletConfigResolution = <T>(
 /** Per-field key mapping: camelCase property → DB key + env var name */
 export type WalletFieldDef = { dbKey: string; envKey: string };
 
-export type WalletReadSettings<T, K extends string> = Record<K, string> & {
+type WalletReadSettings<T, K extends string> = Record<K, string> & {
   hasDbConfig: boolean;
   dbConfig: T | null;
   hostConfig: T | null;

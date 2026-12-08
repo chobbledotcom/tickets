@@ -27,7 +27,6 @@ it("refund work supplies the same named facts and untouched work", async () => {
       callbackReplayIndex: null,
       captured: charge.captured,
       id: 7,
-      provider: "stripe",
       referenceIndex: "blind-index",
       refunded: { amount: 0, currency: "GBP" },
       revision: 1,

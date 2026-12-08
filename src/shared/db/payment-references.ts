@@ -87,11 +87,15 @@ export type RefundPaymentReferenceSet =
     }
   | RefundReferenceProblem;
 
+export type ReferenceOwner<Reference> = {
+  readonly references: readonly Reference[];
+};
+
 /** Keep the final loaded facts for each stable payment identity. */
 export const paymentReferencesByIndex = <
   Reference extends { readonly index: string },
 >(
-  owners: readonly { readonly references: readonly Reference[] }[],
+  owners: readonly ReferenceOwner<Reference>[],
 ): ReadonlyMap<string, Reference> =>
   new Map(
     owners
