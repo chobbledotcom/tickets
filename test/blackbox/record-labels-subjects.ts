@@ -6,6 +6,7 @@
 import {
   PREVIEW_GROUP,
   PREVIEW_LISTING,
+  PREVIEW_PAGE,
   PREVIEW_REVIEW,
 } from "#scripts/preview/fixtures.ts";
 import type { Api } from "#test/blackbox/api.ts";
@@ -160,8 +161,8 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     url: PREVIEW_REVIEW.url,
   }),
   sitePage: apiRecord("/admin/site/pages", "/api/admin/site-pages", "page", {
-    name: "About Us",
-    slug: "about-us",
+    name: PREVIEW_PAGE.name,
+    slug: PREVIEW_PAGE.slug,
   }),
   status: apiRecord(
     "/admin/settings/statuses",

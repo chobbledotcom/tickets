@@ -1,6 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createSiteClient, type Send } from "#scripts/preview/site-client.ts";
+import {
+  createSiteClient,
+  csrfTokenOrNull,
+  formEntriesOrNull,
+  type Send,
+} from "#scripts/preview/site-client.ts";
 
 const FORM = `<form method="post" action="/save">
   <input type="hidden" name="csrfToken" value="t&amp;1">
@@ -298,5 +303,26 @@ describe("createSiteClient JSON and CSRF", () => {
     expect([requests[0]?.method, requests[0]?.body]).toEqual(["GET", null]);
     expect(requests[0]?.headers.get("x-csrf-token")).toBeNull();
     expect(requests[0]?.headers.get("content-type")).toBeNull();
+  });
+
+  it("submits an already-fetched form without a second GET", async () => {
+    const { requests, send } = site();
+
+    await createSiteClient("https://s.example", send).submitHtml(
+      FORM,
+      { choice: "b" },
+      "/save",
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.method).toBe("POST");
+    expect(await bodyOf(requests[0])).toContain("choice=b");
+  });
+
+  it("inspects form entries and CSRF tokens directly from HTML", () => {
+    expect(csrfTokenOrNull(FORM)).toBe("t&1");
+    expect(csrfTokenOrNull("<p>none</p>")).toBeNull();
+    expect(formEntriesOrNull(FORM, "/other")).toEqual([["o", "1"]]);
+    expect(formEntriesOrNull(FORM, "/missing")).toBeNull();
   });
 });

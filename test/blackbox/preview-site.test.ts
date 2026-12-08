@@ -1,17 +1,12 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
-import {
-  PREVIEW_ATTENDEES,
-  PREVIEW_HOME,
-  PREVIEW_PAGE,
-  PREVIEW_REVIEWS,
-} from "#scripts/preview/fixtures.ts";
+import { PREVIEW_HOME, PREVIEW_PAGE } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { seedLines } from "#test/scripts/preview/fake-seed-site.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 
@@ -68,37 +63,21 @@ describeWithEnv(
       expect(settings).toContain('id="square-test-btn"');
     });
 
-    it("adds the example records to a set-up site", async () => {
+    it("adds the example records to a set-up site and keeps them on a second pass", async () => {
       await configure();
 
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
-      ).toEqual({
-        ok: true,
-        value: [
-          `Enabled all ${ADMIN_FEATURES.length} features.`,
-          "Group created.",
-          "Listing created in the group.",
-          "Listing text set.",
-          "About page created.",
-          "About page text set.",
-          "Home page text set.",
-          "Listing linked to the about page.",
-          "Image Big Show poster linked.",
-          "Image About Us photo linked.",
-          ...PREVIEW_ATTENDEES.map(
-            (person) => `Customer ${person.name} created.`,
-          ),
-          ...PREVIEW_REVIEWS.map(
-            (review) => `Review ${review.name} created with both links.`,
-          ),
-        ],
-      });
+      ).toEqual({ ok: true, value: seedLines("created") });
 
       const visitor = createApp(inProcess);
-      const about = (await visitor.get("/page/about-us")).html;
+      const about = (await visitor.get(`/page/${PREVIEW_PAGE.slug}`)).html;
       expectIncludesAll(about, [PREVIEW_PAGE.content, 'href="/ticket/']);
       expect((await visitor.get("/")).html).toContain(PREVIEW_HOME.content);
+
+      expect(
+        await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
+      ).toEqual({ ok: true, value: seedLines("kept") });
     });
 
     it("leaves a site that a person already set up as it is", async () => {

@@ -2,6 +2,10 @@ import { dirname, fromFileUrl, join, resolve } from "@std/path";
 import { chromium, type Page } from "playwright";
 import * as v from "valibot";
 import { reduce } from "#fp";
+import {
+  PREVIEW_ATTENDEES,
+  PREVIEW_LISTING,
+} from "#scripts/preview/fixtures.ts";
 import { defineScreenshotBrowserLauncher } from "./browser-options.ts";
 import {
   type ScreenshotAppServer,
@@ -61,8 +65,18 @@ const at =
     path;
 
 const SCREENSHOT_LISTING_PATH = "/admin/listing/new?template=custom";
-const SCREENSHOT_DESCRIPTION =
-  "A full evening of live music, local food and independent artists.";
+
+const SCREENSHOT_LISTING = {
+  date: "2030-06-14",
+  description:
+    "A full evening of live music, local food and independent artists.",
+  location: PREVIEW_LISTING.location,
+  maxAttendees: 240,
+  maxQuantity: 8,
+  name: "Summer Sessions 2026",
+  time: "18:30",
+  unitPriceMinor: 1850,
+} as const;
 
 /** Fill one named field. The force skips the page's overlay checks. */
 const fillField = async (
@@ -74,13 +88,13 @@ const fillField = async (
 };
 
 const SCREENSHOT_LISTING_FIELDS = {
-  dateDate: "2030-06-14",
-  dateTime: "18:30",
-  location: "The Lantern Hall, Bristol",
-  maxAttendees: "240",
-  maxQuantity: "8",
-  name: "Summer Sessions 2026",
-  unitPrice: "18.50",
+  dateDate: SCREENSHOT_LISTING.date,
+  dateTime: SCREENSHOT_LISTING.time,
+  location: SCREENSHOT_LISTING.location,
+  maxAttendees: String(SCREENSHOT_LISTING.maxAttendees),
+  maxQuantity: String(SCREENSHOT_LISTING.maxQuantity),
+  name: SCREENSHOT_LISTING.name,
+  unitPrice: (SCREENSHOT_LISTING.unitPriceMinor / 100).toFixed(2),
 } as const;
 
 /** Fill the example listing form. The guide and the screenshot setup use the
@@ -93,7 +107,9 @@ const fillListingForm = async (page: Page): Promise<void> => {
     },
     Promise.resolve(),
   )(Object.entries(SCREENSHOT_LISTING_FIELDS));
-  await page.locator(".md-editor .ProseMirror").fill(SCREENSHOT_DESCRIPTION);
+  await page
+    .locator(".md-editor .ProseMirror")
+    .fill(SCREENSHOT_LISTING.description);
 };
 
 const SCENES: Record<ScreenshotName, Scene> = {
@@ -153,12 +169,12 @@ const apiWrite = async (
 /** Create the example listing and its attendee through the admin API. */
 const createScreenshotRecords = async (page: Page): Promise<string> => {
   const answer = await apiWrite(page, "/api/admin/listings", {
-    date: "2030-06-14T18:30:00.000Z",
+    date: `${SCREENSHOT_LISTING.date}T${SCREENSHOT_LISTING.time}:00.000Z`,
     listing_type: "standard",
-    max_attendees: 240,
-    max_quantity: 8,
-    name: "Summer Sessions 2026",
-    unit_price: 1850,
+    max_attendees: SCREENSHOT_LISTING.maxAttendees,
+    max_quantity: SCREENSHOT_LISTING.maxQuantity,
+    name: SCREENSHOT_LISTING.name,
+    unit_price: SCREENSHOT_LISTING.unitPriceMinor,
   });
   const listingId = v.parse(
     v.object({ listing: v.object({ id: v.number() }) }),
@@ -167,7 +183,7 @@ const createScreenshotRecords = async (page: Page): Promise<string> => {
   await apiWrite(page, "/api/admin/attendees", {
     email: "ann@example.com",
     lines: [{ listingId, quantity: 1 }],
-    name: "Ann Lee",
+    name: PREVIEW_ATTENDEES[0].name,
   });
   return String(listingId);
 };

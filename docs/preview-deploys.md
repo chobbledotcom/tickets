@@ -65,10 +65,17 @@ preview only accepts a Stripe test key. A key that does not start with
 ## Example records
 
 After setup, the deploy runs `scripts/preview.ts seed` with the owner login.
-The command enables every admin feature. It then creates one group, one
-listing in that group, and one review linked to both. It runs on every deploy
-and keeps a record that already has the same name. A later deploy therefore
-does not add a second copy.
+The command turns on every admin feature. It then adds the example records:
+
+- one group and one listing in that group
+- an about page with the listing linked to it
+- copy for the home page, the about page, and the listing
+- two images linked to the listing and the about page
+- two customers on the listing
+- two reviews linked to the listing and the group
+
+The command runs on every deploy and keeps each record that already has the
+same name. A later deploy therefore does not add a second copy.
 
 The seed code lives in `scripts/preview/`. No seed page or seed code lives in
 `src/`.

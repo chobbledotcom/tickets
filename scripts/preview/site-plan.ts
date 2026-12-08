@@ -3,22 +3,57 @@
  * sandbox keys of each payment provider, read from the build environment. */
 
 import { requiredMapValue } from "#fp";
-import type { Owner, SitePlan } from "#scripts/preview/configure.ts";
+import type {
+  Owner,
+  ProviderPlan,
+  SitePlan,
+} from "#scripts/preview/configure.ts";
 import { readEnvValues } from "#scripts/preview/env-values.ts";
+import { mapped } from "#scripts/preview/steps.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 const STRIPE_KEY = "STRIPE_SECRET_KEY";
 const STRIPE_TEST_KEY_PREFIX = "sk_test_";
 
-const PLAN_VARIABLES = [
+const OWNER_VARIABLES = [
   "PREVIEW_OWNER_PASSWORD",
   "PREVIEW_OWNER_USERNAME",
-  "SQUARE_ACCESS_TOKEN",
-  "SQUARE_LOCATION_ID",
-  STRIPE_KEY,
-  "SUMUP_API_KEY",
-  "SUMUP_MERCHANT_CODE",
 ] as const;
+
+type ProviderSpec = {
+  envFields: Readonly<Record<string, string>>;
+  id: string;
+  staticFields?: Readonly<Record<string, string>>;
+};
+
+/** The payment providers in the order setup saves them. The last provider
+ * stays the active one. */
+const PROVIDER_SPECS: readonly ProviderSpec[] = [
+  {
+    envFields: {
+      sumupApiKey: "SUMUP_API_KEY",
+      sumupMerchantCode: "SUMUP_MERCHANT_CODE",
+    },
+    id: "sumup",
+  },
+  {
+    envFields: {
+      squareAccessToken: "SQUARE_ACCESS_TOKEN",
+      squareLocationId: "SQUARE_LOCATION_ID",
+    },
+    id: "square",
+    staticFields: { squareSandbox: "on" },
+  },
+  {
+    envFields: { stripeSecretKey: STRIPE_KEY },
+    id: "stripe",
+  },
+];
+
+const PLAN_VARIABLES = [
+  ...OWNER_VARIABLES,
+  ...PROVIDER_SPECS.flatMap(({ envFields }) => Object.values(envFields)),
+];
 
 /** A preview takes payments and sends mail, so it only ever holds a Stripe
  * test key. */
@@ -39,23 +74,31 @@ export const readStripeKey = (
   return values.ok ? stripeTestKey(values.value) : values;
 };
 
-const OWNER_VARIABLES = [
-  "PREVIEW_OWNER_PASSWORD",
-  "PREVIEW_OWNER_USERNAME",
-] as const;
-
 const ownerFrom = (values: Map<string, string>): Owner => ({
   password: requiredMapValue(values, "PREVIEW_OWNER_PASSWORD"),
   username: requiredMapValue(values, "PREVIEW_OWNER_USERNAME"),
 });
 
+const providerFrom = (
+  values: Map<string, string>,
+  spec: ProviderSpec,
+): ProviderPlan => ({
+  fields: {
+    ...Object.fromEntries(
+      Object.entries(spec.envFields).map(([field, envName]) => [
+        field,
+        requiredMapValue(values, envName),
+      ]),
+    ),
+    ...spec.staticFields,
+  },
+  id: spec.id,
+});
+
 /** The owner login that the seed command uses. */
 export const readOwner = (
   getEnv: (key: string) => string | undefined,
-): Result<Owner> => {
-  const values = readEnvValues(getEnv, OWNER_VARIABLES);
-  return values.ok ? okResult(ownerFrom(values.value)) : values;
-};
+): Result<Owner> => mapped(readEnvValues(getEnv, OWNER_VARIABLES), ownerFrom);
 
 /** The owner login and the providers, in the order that the setup saves them.
  * The last provider stays the active one. */
@@ -64,28 +107,8 @@ export const readSitePlan = (
 ): Result<SitePlan> => {
   const values = readEnvValues(getEnv, PLAN_VARIABLES);
   if (!values.ok) return values;
-  const stripe = stripeTestKey(values.value);
-  if (!stripe.ok) return stripe;
-  const value = (name: string): string => requiredMapValue(values.value, name);
-  return okResult({
+  return mapped(stripeTestKey(values.value), () => ({
     owner: ownerFrom(values.value),
-    providers: [
-      {
-        fields: {
-          sumupApiKey: value("SUMUP_API_KEY"),
-          sumupMerchantCode: value("SUMUP_MERCHANT_CODE"),
-        },
-        id: "sumup",
-      },
-      {
-        fields: {
-          squareAccessToken: value("SQUARE_ACCESS_TOKEN"),
-          squareLocationId: value("SQUARE_LOCATION_ID"),
-          squareSandbox: "on",
-        },
-        id: "square",
-      },
-      { fields: { stripeSecretKey: stripe.value }, id: "stripe" },
-    ],
-  });
+    providers: PROVIDER_SPECS.map((spec) => providerFrom(values.value, spec)),
+  }));
 };

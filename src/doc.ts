@@ -32,7 +32,7 @@
  * | [Utilities](../docs/utilities.ts) | FP helpers, formatting, caching |
  * | [Embed](../docs/embed.ts) | Widget embedding and CDN |
  * | [Webhooks](../docs/webhooks.ts) | Webhook delivery and API examples |
- * | [Demo](../docs/demo.ts) | Demo mode and seed data |
+ * | [Demo](../docs/demo.ts) | Demo mode |
  *
  * Read [the model walkthroughs](../models/index.html) for a plain-language
  * explanation of each TLA safety model and its production code.

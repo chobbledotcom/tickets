@@ -1,7 +1,7 @@
 /**
  * The preview's public text: the listing description and location, the about
- * page body, and the fixed home page body. A later run sets the text again so
- * a preview keeps the current copy.
+ * page body, and the fixed home page body. A later run updates any text that
+ * drifted and skips text that already matches.
  */
 
 import * as v from "valibot";
@@ -19,58 +19,81 @@ import {
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
 
-/** Update one record's text, then name its output line. */
-const setRecordText = async (
+const HomePageAnswerSchema = v.object({
+  page: v.looseObject({ content: v.string() }),
+});
+
+/** Update a record's text when an existing row drifted; skip fresh or matching rows. */
+const ensureRecordText = async <Entry extends AdminApiResource>(
   transport: AdminApiTransport,
-  entry: AdminApiResource,
-  id: number,
-  body: unknown,
-  line: string,
+  entry: Entry,
+  state: { created: boolean; id: number; matches: boolean },
+  body: Parameters<typeof adminApiWrite<Entry, "update">>[4],
+  label: string,
 ): Promise<string> => {
-  await adminApiWrite(transport, entry, "update", id, body);
-  return line;
+  if (state.created) return `${label} text set.`;
+  if (state.matches) return `${label} text kept.`;
+  await adminApiWrite(transport, entry, "update", state.id, body);
+  return `${label} text set.`;
 };
 
-/** Set the listing's public text. */
-const setListingText = (
+/** Ensure the listing holds the current public description and location. */
+export const ensureListingText = (
   transport: AdminApiTransport,
-  listingId: number,
+  listing: {
+    created: boolean;
+    id: number;
+    row: Record<string, unknown>;
+  },
 ): Promise<string> =>
-  setRecordText(
+  ensureRecordText(
     transport,
     ADMIN_API_RESOURCES.listings,
-    listingId,
+    {
+      created: listing.created,
+      id: listing.id,
+      matches:
+        listing.row.description === PREVIEW_LISTING.description &&
+        listing.row.location === PREVIEW_LISTING.location,
+    },
     {
       description: PREVIEW_LISTING.description,
       location: PREVIEW_LISTING.location,
     },
-    "Listing text set.",
+    "Listing",
   );
 
-/** Set the about page's text. */
-const setPageText = (
+/** Ensure the about page holds the current public body. */
+export const ensurePageText = (
   transport: AdminApiTransport,
-  pageId: number,
+  page: {
+    created: boolean;
+    id: number;
+    row: { content?: string | undefined };
+  },
 ): Promise<string> =>
-  setRecordText(
+  ensureRecordText(
     transport,
     ADMIN_API_RESOURCES["site-pages"],
-    pageId,
+    {
+      created: page.created,
+      id: page.id,
+      matches: page.row.content === PREVIEW_PAGE.content,
+    },
     { content: PREVIEW_PAGE.content },
-    "About page text set.",
+    "About page",
   );
 
 /** Set the fixed home page's text, or keep the same text. */
-const setHomePage = async (transport: AdminApiTransport): Promise<string> => {
+export const setHomePage = async (
+  transport: AdminApiTransport,
+): Promise<string> => {
   const path = "/api/admin/site-pages/home";
   const current = await transport({ method: "GET", path });
   if (current.status !== 200) {
     throw new Error(`Reading the home page answered ${current.status}.`);
   }
-  const content = v.parse(
-    v.object({ page: v.object({ content: v.string() }) }),
-    current.data,
-  ).page.content;
+  const { content } = v.parse(HomePageAnswerSchema, current.data).page;
   if (content === PREVIEW_HOME.content) return "Home page text kept.";
   const sent = await transport({
     body: { content: PREVIEW_HOME.content },
@@ -82,20 +105,3 @@ const setHomePage = async (transport: AdminApiTransport): Promise<string> => {
   }
   return "Home page text set.";
 };
-
-export type PreviewTextLines = {
-  home: string;
-  listing: string;
-  page: string;
-};
-
-/** Set every public text block, in the order the seed reports them. */
-export const previewText = async (
-  transport: AdminApiTransport,
-  listingId: number,
-  pageId: number,
-): Promise<PreviewTextLines> => ({
-  home: await setHomePage(transport),
-  listing: await setListingText(transport, listingId),
-  page: await setPageText(transport, pageId),
-});

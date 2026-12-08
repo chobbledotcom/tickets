@@ -1,17 +1,17 @@
 /**
  * Add the preview's example records. The owner login is the same login that
  * completed `/setup`. This command turns on every admin feature, then creates
- * one group, one listing in that group, and one review linked to both. It
- * creates a record only when no record with that name exists, so a later
- * deploy keeps the preview data.
- *
- * The names and values match the record-label fixture in
- * `test/blackbox/record-labels-subjects.ts`.
+ * the example group, listing, about page, public copy, images, customers, and
+ * reviews. It creates each record only when no record with that name exists,
+ * so a later deploy keeps the preview data.
  */
 
 import * as v from "valibot";
-import { requiredMapValue } from "#fp";
-import { loginWhenReady, type Owner } from "#scripts/preview/configure.ts";
+import { compact, identity, map, mapBy, sameOrder } from "#fp";
+import {
+  loginWhenReady,
+  type OwnerSiteStep,
+} from "#scripts/preview/configure.ts";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
@@ -20,14 +20,24 @@ import {
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
-import type { SiteClient } from "#scripts/preview/site-client.ts";
+import {
+  csrfTokenOrNull,
+  formEntriesOrNull,
+  type SiteClient,
+} from "#scripts/preview/site-client.ts";
 import {
   andThen,
+  catchResult,
   eachInOrder,
+  mapInOrder,
   type Pace,
   poll,
 } from "#scripts/preview/steps.ts";
-import { previewText } from "#scripts/preview/text.ts";
+import {
+  ensureListingText,
+  ensurePageText,
+  setHomePage,
+} from "#scripts/preview/text.ts";
 import {
   type AdminApiRequest,
   type AdminApiTransport,
@@ -35,24 +45,58 @@ import {
   adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
+import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
+  AttendeeRowSchema,
 } from "#shared/admin-api-resources.ts";
-import type { CreateReviewBody } from "#shared/admin-api-reviews.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import type { CreateListingBody } from "#shared/records/listing-body.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
-const CSRF_PAGE = "/admin/features/site";
+type ItemRef = v.InferOutput<typeof ItemRefSchema>;
+type Named = { id: number; name: string };
+type SeedLines = { created: string; kept: string };
+type Ensured<Row extends Named> = {
+  created: boolean;
+  id: number;
+  line: string;
+  row: Row;
+};
+type RecordSpec<Row extends Named> = {
+  create: () => Promise<Row>;
+  lines: SeedLines;
+  name: string;
+};
+type ListableResource = AdminApiResource & {
+  readonly listSchema: v.GenericSchema;
+};
+type ListAnswer<Entry extends ListableResource> = Awaited<
+  ReturnType<typeof adminApiList<Entry>>
+>;
+type CreateAnswer<Entry extends AdminApiResource> = Awaited<
+  ReturnType<typeof adminApiWrite<Entry, "create">>
+>;
+type RootItem<Entry extends AdminApiResource> = {
+  body: Parameters<typeof adminApiWrite<Entry, "create">>[4];
+  lines: SeedLines;
+  name: string;
+};
 
-/** The page a form submission lands on after it succeeds. */
 const FORM_ACCEPTED = 302;
-
-/** The page that answers while the site's update lock is up. */
 const UPDATE_STATUS = 503;
 const UPDATE_TEXT = "The site is being updated.";
+
+const ListingAttendeesSchema = v.object({
+  attendees: v.array(AttendeeRowSchema),
+});
+
+const ContentPageRowSchema = v.looseObject({
+  content: v.optional(v.string()),
+  id: v.number(),
+  name: v.string(),
+});
 
 /** True when the site still shows its update lock. An admin page can answer
  * 200 with the update page, so the text counts too. */
@@ -82,12 +126,17 @@ const transportFor =
     return { data: answer.body, status: answer.status };
   };
 
-/** Turn on every admin feature. A feature that a saved record uses shows no
- * switch; it is already on. A feature write waits out the site's update lock. */
+/** Whether a feature form already carries `enabled=true`. */
+const isAlreadyEnabled = (entries: readonly [string, string][]): boolean =>
+  entries.some(([name, value]) => name === "enabled" && value === "true");
+
+/** Turn on every admin feature, skipping any that are already on or in use.
+ * Collects CSRF tokens seen on the feature forms so later API writes need no
+ * extra page fetch. */
 const enableFeatures = (
   client: SiteClient,
   pace: Pace,
-): Promise<Result<string[]>> =>
+): Promise<Result<(string | null)[]>> =>
   eachInOrder(ADMIN_FEATURES, async (feature) => {
     const path = `/admin/features/${feature.slug}`;
     const page = await poll(
@@ -98,366 +147,311 @@ const enableFeatures = (
     if (updatingPage(page)) {
       return errorResult(updateRefusal(feature.slug, page));
     }
-    if (!page.html.includes(`action="${path}"`)) return okResult(feature.slug);
+    const token = csrfTokenOrNull(page.html);
+    const entries = formEntriesOrNull(page.html, path);
+    if (entries === null || isAlreadyEnabled(entries)) return okResult(token);
     const sent = await poll(
       pace,
-      () => client.submit(path, { enabled: "true" }),
+      () => client.submitHtml(page.html, { enabled: "true" }, path),
       (answer) => !updatingPage(answer),
     );
     return sent.status === FORM_ACCEPTED
-      ? okResult(feature.slug)
+      ? okResult(token)
       : errorResult(updateRefusal(feature.slug, sent));
   });
 
-type Found = { id: number; line: string };
-type NamedRow = { id: number; name: string };
-type SeedLines = { created: string; kept: string };
-
-/** The value under a key that the answer must carry. */
-const atKey = <Value>(record: Record<string, Value>, key: string): Value =>
-  requiredMapValue(new Map(Object.entries(record)), key);
-
-/** The named rows in one list answer. */
-const namedRows = (answer: unknown, key: string): NamedRow[] =>
-  atKey(
-    v.parse(
-      v.object({
-        [key]: v.array(v.object({ id: v.number(), name: v.string() })),
-      }),
-      answer,
-    ),
-    key,
-  );
-
-/** The id in one create answer. */
-const createdId = (answer: unknown, key: string): number =>
-  atKey(v.parse(v.object({ [key]: v.object({ id: v.number() }) }), answer), key)
-    .id;
-
-/** Keep the row with this name, or create it. A caller that needs a check on
- * a new row gives `verify`; it throws when the answer is wrong. */
-const keepOrCreate = async (
-  list: () => Promise<unknown>,
-  create: () => Promise<unknown>,
-  listKey: string,
-  rowKey: string,
+/** Run `step` and prefix any thrown error with the record's `name`. */
+const namedStep = async <Value>(
   name: string,
-  lines: SeedLines,
-  verify: (answer: unknown) => void = () => {},
-): Promise<Found> => {
+  step: () => Promise<Value>,
+): Promise<Value> => {
   try {
-    const existing = namedRows(await list(), listKey).find(
-      (row) => row.name === name,
-    );
-    if (existing !== undefined) {
-      return { id: existing.id, line: lines.kept };
-    }
-    const answer = await create();
-    verify(answer);
-    return { id: createdId(answer, rowKey), line: lines.created };
+    return await step();
   } catch (error) {
     throw new Error(`${name}: ${errorMessage(error)}`);
   }
 };
 
-/** Keep a root record with this name, or create it. */
-const ensureRoot = (
-  transport: AdminApiTransport,
-  entry: AdminApiResource & { readonly listSchema: v.GenericSchema },
-  body: unknown,
-  name: string,
-  lines: SeedLines,
-): Promise<Found> =>
-  keepOrCreate(
-    () => adminApiList(transport, entry),
-    () => adminApiWrite(transport, entry, "create", undefined, body),
-    entry.path,
-    entry.label.toLowerCase(),
-    name,
-    lines,
+/** Ensure every named record in one collection: list once, keep each row that
+ * already exists by name, and create the rest in order. */
+const ensureRecords = async <Row extends Named>(
+  list: () => Promise<readonly Row[]>,
+  specs: readonly RecordSpec<Row>[],
+): Promise<Ensured<Row>[]> => {
+  const byName = mapBy("name", identity<Row>)(await list());
+  return mapInOrder(specs, ({ create, lines, name }) =>
+    namedStep(name, async () => {
+      const existing = byName.get(name);
+      if (existing !== undefined) {
+        return {
+          created: false,
+          id: existing.id,
+          line: lines.kept,
+          row: existing,
+        };
+      }
+      const row = await create();
+      return { created: true, id: row.id, line: lines.created, row };
+    }),
   );
-
-/** Keep the group with this name, or create it. */
-const ensureGroup = (transport: AdminApiTransport): Promise<Found> =>
-  ensureRoot(
-    transport,
-    ADMIN_API_RESOURCES.groups,
-    PREVIEW_GROUP,
-    PREVIEW_GROUP.name,
-    { created: "Group created.", kept: "Group kept." },
-  );
-
-/** Build the one listing that the first slice puts in the group. */
-const listingBody = (groupId: number): CreateListingBody => ({
-  ...PREVIEW_LISTING,
-  group_ids: [groupId],
-});
-
-/** Keep the listing with this name, or create it in the group. */
-const ensureListing = (
-  transport: AdminApiTransport,
-  groupId: number,
-): Promise<Found> =>
-  ensureRoot(
-    transport,
-    ADMIN_API_RESOURCES.listings,
-    listingBody(groupId),
-    PREVIEW_LISTING.name,
-    {
-      created: "Listing created in the group.",
-      kept: "Listing kept.",
-    },
-  );
-
-/** Keep the about page with this name, or create it. */
-const ensurePage = (transport: AdminApiTransport): Promise<Found> =>
-  ensureRoot(
-    transport,
-    ADMIN_API_RESOURCES["site-pages"],
-    PREVIEW_PAGE,
-    PREVIEW_PAGE.name,
-    { created: "About page created.", kept: "About page kept." },
-  );
-
-/** Keep the image with this name, or create it, then show it on the records. */
-const ensureImage = async (
-  transport: AdminApiTransport,
-  image: (typeof PREVIEW_IMAGES)[number],
-  itemIds: { listing: number; page: number },
-): Promise<{ line: string }> => {
-  const found = await keepOrCreate(
-    () => adminApiList(transport, ADMIN_API_RESOURCES.images),
-    () =>
-      adminApiWrite(
-        transport,
-        ADMIN_API_RESOURCES.images,
-        "create",
-        undefined,
-        {
-          alt_text: image.altText,
-          content_type: image.contentType,
-          file: image.file,
-          name: image.name,
-        },
-      ),
-    "images",
-    "image",
-    image.name,
-    {
-      created: `Image ${image.name} created.`,
-      kept: `Image ${image.name} kept.`,
-    },
-  );
-  await adminApiWrite(
-    transport,
-    ADMIN_API_RESOURCES.images,
-    "update",
-    found.id,
-    {
-      items: image.itemTypes.map((itemType) => ({
-        item_id: itemIds[itemType],
-        item_type: itemType,
-      })),
-    },
-  );
-  return { line: `Image ${image.name} linked.` };
 };
 
-/** Whether the page's item panel already lists the listing. */
-const pageListsListing = (
-  html: string,
-  pageId: number,
-  listingId: number,
-): boolean =>
-  html.includes(
-    `/admin/site/pages/${pageId}/items/listing/${listingId}/remove`,
+/** Ensure one or many named records on a root admin API resource. */
+const rootSeeder =
+  (transport: AdminApiTransport) =>
+  <Entry extends ListableResource, Row extends Named>(
+    entry: Entry,
+    listRows: (answer: ListAnswer<Entry>) => readonly Row[],
+    createdRow: (answer: CreateAnswer<Entry>) => Row,
+  ) => {
+    const many = (
+      items: readonly RootItem<Entry>[],
+      verify?: (row: Row) => void,
+    ): Promise<Ensured<Row>[]> =>
+      ensureRecords(
+        async () => listRows(await adminApiList(transport, entry)),
+        items.map(({ body, lines, name }) => ({
+          create: async () => {
+            const row = createdRow(
+              await adminApiWrite(transport, entry, "create", undefined, body),
+            );
+            verify?.(row);
+            return row;
+          },
+          lines,
+          name,
+        })),
+      );
+    const one = async (item: RootItem<Entry>): Promise<Ensured<Row>> =>
+      (await many([item]))[0]!;
+    return { many, one };
+  };
+
+/** The report line of each ensured record. */
+const linesOf = map((found: { line: string }) => found.line);
+
+const itemLinkKey = (item: ItemRef): string =>
+  `${item.item_type}:${item.item_id}`;
+
+/** Ensure every preview image exists and links to its target records. */
+const ensureImages = async (
+  transport: AdminApiTransport,
+  seed: ReturnType<typeof rootSeeder>,
+  itemIds: { listing: number; page: number },
+): Promise<string[]> => {
+  const ensured = await seed(
+    ADMIN_API_RESOURCES.images,
+    ({ images }) => images,
+    ({ image }) => image,
+  ).many(
+    PREVIEW_IMAGES.map(({ body }) => ({
+      body,
+      lines: {
+        created: `Image ${body.name} created.`,
+        kept: `Image ${body.name} kept.`,
+      },
+      name: body.name,
+    })),
   );
+  return mapInOrder(
+    PREVIEW_IMAGES.map((image, index) => ({ found: ensured[index]!, image })),
+    ({ found, image: { body, itemTypes } }) => {
+      const items: ItemRef[] = itemTypes.map((item_type) => ({
+        item_id: itemIds[item_type],
+        item_type,
+      }));
+      if (
+        !found.created &&
+        sameOrder(found.row.items.map(itemLinkKey), items.map(itemLinkKey))
+      ) {
+        return Promise.resolve(found.line);
+      }
+      return namedStep(body.name, async () => {
+        await adminApiWrite(
+          transport,
+          ADMIN_API_RESOURCES.images,
+          "update",
+          found.id,
+          { items },
+        );
+        return `Image ${body.name} linked.`;
+      });
+    },
+  );
+};
 
 /** Put the listing on the about page, or keep the existing link. */
 const linkListingToPage = async (
   client: SiteClient,
   pageId: number,
   listingId: number,
-): Promise<{ line: string }> => {
+): Promise<string> => {
   const path = `/admin/site/pages/${pageId}/items`;
   const page = await client.get(path);
-  if (pageListsListing(page.html, pageId, listingId)) {
-    return { line: "Listing already linked to the about page." };
+  if (
+    page.html.includes(
+      `/admin/site/pages/${pageId}/items/listing/${listingId}/remove`,
+    )
+  ) {
+    return "Listing already linked to the about page.";
   }
-  const sent = await client.submit(path, {
-    itemId: String(listingId),
-    itemType: "listing",
-  });
+  const sent = await client.submitHtml(
+    page.html,
+    { itemId: String(listingId), itemType: "listing" },
+    path,
+  );
   if (sent.status !== FORM_ACCEPTED) {
     throw new Error(
       `Linking the listing to the about page answered ${sent.status}.`,
     );
   }
-  return { line: "Listing linked to the about page." };
+  return "Listing linked to the about page.";
 };
 
-/** The listing's customers as the admin API answers with them. */
-const listingAttendees = (
+/** Ensure every preview customer is booked on the listing. */
+const ensureAttendees = async (
   transport: AdminApiTransport,
   listingId: number,
-): Promise<unknown> =>
-  adminApiCustomRoute(
-    transport,
-    ADMIN_API_RESOURCES.listings,
-    "attendees",
-    listingId,
-  );
-
-/** Keep the customer with this name, or book them on the listing. */
-const ensureAttendee = (
-  transport: AdminApiTransport,
-  listingId: number,
-  person: (typeof PREVIEW_ATTENDEES)[number],
-): Promise<Found> =>
-  keepOrCreate(
-    () => listingAttendees(transport, listingId),
-    () =>
-      adminApiWrite(
-        transport,
-        ADMIN_API_RESOURCES.attendees,
-        "create",
-        undefined,
-        {
-          email: person.email,
-          lines: [{ listingId, quantity: 1 }],
-          name: person.name,
+): Promise<string[]> =>
+  linesOf(
+    await ensureRecords(
+      async () =>
+        v.parse(
+          ListingAttendeesSchema,
+          await adminApiCustomRoute(
+            transport,
+            ADMIN_API_RESOURCES.listings,
+            "attendees",
+            listingId,
+          ),
+        ).attendees,
+      PREVIEW_ATTENDEES.map((person) => ({
+        create: async () =>
+          (
+            await adminApiWrite(
+              transport,
+              ADMIN_API_RESOURCES.attendees,
+              "create",
+              undefined,
+              {
+                email: person.email,
+                lines: [{ listingId, quantity: 1 }],
+                name: person.name,
+              },
+            )
+          ).attendee,
+        lines: {
+          created: `Customer ${person.name} created.`,
+          kept: `Customer ${person.name} kept.`,
         },
-      ),
-    "attendees",
-    "attendee",
-    person.name,
-    {
-      created: `Customer ${person.name} created.`,
-      kept: `Customer ${person.name} kept.`,
-    },
+        name: person.name,
+      })),
+    ),
   );
 
-/** Build the review that links the listing and the group. */
-const reviewBody = (
-  review: (typeof PREVIEW_REVIEWS)[number],
+/** Ensure every preview review exists and links to both listing and group. */
+const ensureReviews = async (
+  seed: ReturnType<typeof rootSeeder>,
   listingId: number,
   groupId: number,
-): CreateReviewBody => ({
-  ...review,
-  items: [
+): Promise<string[]> => {
+  const items: ItemRef[] = [
     { item_id: listingId, item_type: "listing" },
     { item_id: groupId, item_type: "group" },
-  ],
-});
-
-/** The links of one review answer, as `type:id` text. */
-const reviewLinks = (answer: unknown): string[] =>
-  v
-    .parse(
-      v.object({
-        review: v.object({
-          items: v.array(
-            v.object({
-              item_id: v.number(),
-              item_type: v.string(),
-            }),
-          ),
-        }),
-      }),
-      answer,
-    )
-    .review.items.map((item) => `${item.item_type}:${item.item_id}`);
-
-/** Keep the review with this name, or create it with both links. */
-const ensureReview = (
-  transport: AdminApiTransport,
-  listingId: number,
-  groupId: number,
-  review: (typeof PREVIEW_REVIEWS)[number],
-): Promise<Found> => {
-  const wanted = [`listing:${listingId}`, `group:${groupId}`];
-  return keepOrCreate(
-    () => adminApiList(transport, ADMIN_API_RESOURCES.reviews),
-    () =>
-      adminApiWrite(
-        transport,
-        ADMIN_API_RESOURCES.reviews,
-        "create",
-        undefined,
-        reviewBody(review, listingId, groupId),
-      ),
-    "reviews",
-    "review",
-    review.name,
-    {
-      created: `Review ${review.name} created with both links.`,
-      kept: `Review ${review.name} kept.`,
-    },
-    (answer) => {
-      const found = reviewLinks(answer);
-      if (!wanted.every((link) => found.includes(link))) {
-        throw new Error("The review answer did not keep both links.");
-      }
-    },
+  ];
+  const wanted = items.map(itemLinkKey);
+  return linesOf(
+    await seed(
+      ADMIN_API_RESOURCES.reviews,
+      ({ reviews }) => reviews,
+      ({ review }) => review,
+    ).many(
+      PREVIEW_REVIEWS.map((review) => ({
+        body: { ...review, items },
+        lines: {
+          created: `Review ${review.name} created with both links.`,
+          kept: `Review ${review.name} kept.`,
+        },
+        name: review.name,
+      })),
+      (created) => {
+        const found = created.items.map(itemLinkKey);
+        if (!wanted.every((link) => found.includes(link))) {
+          throw new Error("The review answer did not keep both links.");
+        }
+      },
+    ),
   );
 };
 
-/** Keep every record in order. A failure throws and the caller reports it. */
-const allInOrder = async <Item>(
-  items: readonly Item[],
-  step: (item: Item) => Promise<Found>,
-): Promise<Found[]> =>
-  items.reduce<Promise<Found[]>>(
-    async (previous, item) => [...(await previous), await step(item)],
-    Promise.resolve([]),
-  );
+/** Run the seed steps once the owner is signed in. */
+const seedSignedIn = async (
+  client: SiteClient,
+  pace: Pace,
+): Promise<Result<string[]>> => {
+  const features = await enableFeatures(client, pace);
+  if (!features.ok) return features;
+  const csrfToken = v.parse(v.string(), compact(features.value)[0]);
+  const transport = transportFor(client, csrfToken);
+  const seed = rootSeeder(transport);
+  const group = await seed(
+    ADMIN_API_RESOURCES.groups,
+    ({ groups }) => groups,
+    ({ group: created }) => created,
+  ).one({
+    body: PREVIEW_GROUP,
+    lines: { created: "Group created.", kept: "Group kept." },
+    name: PREVIEW_GROUP.name,
+  });
+  const listing = await seed(
+    ADMIN_API_RESOURCES.listings,
+    ({ listings }) => listings,
+    ({ listing: created }) => created,
+  ).one({
+    body: { ...PREVIEW_LISTING, group_ids: [group.id] },
+    lines: {
+      created: "Listing created in the group.",
+      kept: "Listing kept.",
+    },
+    name: PREVIEW_LISTING.name,
+  });
+  const listingText = await ensureListingText(transport, listing);
+  const page = await seed(
+    ADMIN_API_RESOURCES["site-pages"],
+    (answer) =>
+      answer["site-pages"].map((row) => v.parse(ContentPageRowSchema, row)),
+    ({ page: created }) => v.parse(ContentPageRowSchema, created),
+  ).one({
+    body: PREVIEW_PAGE,
+    lines: { created: "About page created.", kept: "About page kept." },
+    name: PREVIEW_PAGE.name,
+  });
+  const pageText = await ensurePageText(transport, page);
+  const homeLine = await setHomePage(transport);
+  const linked = await linkListingToPage(client, page.id, listing.id);
+  const images = await ensureImages(transport, seed, {
+    listing: listing.id,
+    page: page.id,
+  });
+  const customers = await ensureAttendees(transport, listing.id);
+  const reviews = await ensureReviews(seed, listing.id, group.id);
+  return okResult([
+    `Enabled all ${ADMIN_FEATURES.length} features.`,
+    group.line,
+    listing.line,
+    listingText,
+    page.line,
+    pageText,
+    homeLine,
+    linked,
+    ...images,
+    ...customers,
+    ...reviews,
+  ]);
+};
 
 /** Add the example records to a preview that is already set up. */
-export const seedSite = (
-  client: SiteClient,
-  owner: Owner,
-  pace: Pace,
-): Promise<Result<string[]>> =>
-  andThen(loginWhenReady(client, owner, pace), async () => {
-    try {
-      const features = await enableFeatures(client, pace);
-      if (!features.ok) return features;
-      const csrfToken = await client.csrfToken(CSRF_PAGE);
-      const transport = transportFor(client, csrfToken);
-      const group = await ensureGroup(transport);
-      const listing = await ensureListing(transport, group.id);
-      const page = await ensurePage(transport);
-      const text = await previewText(transport, listing.id, page.id);
-      const linked = await linkListingToPage(client, page.id, listing.id);
-      const showImage = await ensureImage(transport, PREVIEW_IMAGES[0], {
-        listing: listing.id,
-        page: page.id,
-      });
-      const aboutImage = await ensureImage(transport, PREVIEW_IMAGES[1], {
-        listing: listing.id,
-        page: page.id,
-      });
-      const customers = await allInOrder(PREVIEW_ATTENDEES, (person) =>
-        ensureAttendee(transport, listing.id, person),
-      );
-      const reviews = await allInOrder(PREVIEW_REVIEWS, (review) =>
-        ensureReview(transport, listing.id, group.id, review),
-      );
-      return okResult([
-        `Enabled all ${ADMIN_FEATURES.length} features.`,
-        group.line,
-        listing.line,
-        text.listing,
-        page.line,
-        text.page,
-        text.home,
-        linked.line,
-        showImage.line,
-        aboutImage.line,
-        ...customers.map((found) => found.line),
-        ...reviews.map((found) => found.line),
-      ]);
-    } catch (error) {
-      return errorResult(errorMessage(error));
-    }
-  });
+export const seedSite: OwnerSiteStep<string[]> = (client, owner, pace) =>
+  andThen(loginWhenReady(client, owner, pace), () =>
+    catchResult(seedSignedIn(client, pace)),
+  );

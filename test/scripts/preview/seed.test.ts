@@ -13,7 +13,11 @@ import {
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
-import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
+import {
+  type FakeSeedOptions,
+  fakeSeedSite,
+  seedLines,
+} from "./fake-seed-site.ts";
 
 const OWNER: Owner = { password: "pw", username: "owner" };
 const PACE = {
@@ -22,37 +26,8 @@ const PACE = {
   sleep: () => Promise.resolve(),
 };
 
-const CREATED_LINES = [
-  `Enabled all ${ADMIN_FEATURES.length} features.`,
-  "Group created.",
-  "Listing created in the group.",
-  "Listing text set.",
-  "About page created.",
-  "About page text set.",
-  "Home page text set.",
-  "Listing linked to the about page.",
-  "Image Big Show poster linked.",
-  "Image About Us photo linked.",
-  ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} created.`),
-  ...PREVIEW_REVIEWS.map(
-    (review) => `Review ${review.name} created with both links.`,
-  ),
-];
-
-const KEPT_LINES = [
-  `Enabled all ${ADMIN_FEATURES.length} features.`,
-  "Group kept.",
-  "Listing kept.",
-  "Listing text set.",
-  "About page kept.",
-  "About page text set.",
-  "Home page text kept.",
-  "Listing already linked to the about page.",
-  "Image Big Show poster linked.",
-  "Image About Us photo linked.",
-  ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} kept.`),
-  ...PREVIEW_REVIEWS.map((review) => `Review ${review.name} kept.`),
-];
+const CREATED_LINES = seedLines("created");
+const KEPT_LINES = seedLines("kept");
 
 const run = async (options: FakeSeedOptions = {}) => {
   const site = fakeSeedSite(options);
@@ -109,7 +84,7 @@ describe("seedSite", () => {
       { listingId: listing?.id, pageId: site.pages[0]?.id },
     ]);
     expect(site.images.map((image) => image.name)).toEqual(
-      PREVIEW_IMAGES.map((image) => image.name),
+      PREVIEW_IMAGES.map(({ body }) => body.name),
     );
     expect(site.images[0]?.items).toEqual([
       { item_id: listing?.id, item_type: "listing" },
@@ -130,9 +105,21 @@ describe("seedSite", () => {
         { item_id: group?.id, item_type: "group" },
       ]);
     }
+    // Each multi-record collection is listed once, not once per item.
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/images"),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/reviews"),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter(
+        (call) => call === `GET /api/admin/listings/${listing?.id}/attendees`,
+      ),
+    ).toHaveLength(1);
   });
 
-  it("keeps the records when a later run finds them", async () => {
+  it("keeps unchanged records on a later run without repeating writes", async () => {
     const site = fakeSeedSite();
     const client = createSiteClient("https://site.example", site.send);
 
@@ -140,16 +127,56 @@ describe("seedSite", () => {
       ok: true,
       value: CREATED_LINES,
     });
+    const callsAfterFirst = site.calls.length;
     expect(await seedSite(client, OWNER, PACE)).toEqual({
       ok: true,
       value: KEPT_LINES,
     });
+    const secondRunCalls = site.calls.slice(callsAfterFirst);
+    expect(
+      secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
+    ).toEqual([]);
+    expect(secondRunCalls.filter((call) => call.startsWith("PUT "))).toEqual(
+      [],
+    );
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(1);
     expect(site.pages).toHaveLength(1);
     expect(site.pageItems).toHaveLength(1);
     expect(site.attendees).toHaveLength(PREVIEW_ATTENDEES.length);
     expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
+  });
+
+  it("updates existing listing text, page text, and image links when they drifted", async () => {
+    const site = fakeSeedSite();
+    const client = createSiteClient("https://site.example", site.send);
+
+    await seedSite(client, OWNER, PACE);
+    // Simulate an older preview whose copy and image links drifted.
+    // single-assignment-ignore: test mutates fake state to simulate drift
+    site.listings[0]!.description = "Old description";
+    // single-assignment-ignore: test mutates fake state to simulate drift
+    site.pages[0]!.content = "Old page body";
+    // single-assignment-ignore: test mutates fake state to simulate drift
+    site.images[1]!.items = [];
+
+    expect(await seedSite(client, OWNER, PACE)).toEqual({
+      ok: true,
+      value: seedLines("kept", {
+        images: [
+          `Image ${PREVIEW_IMAGES[0].body.name} kept.`,
+          `Image ${PREVIEW_IMAGES[1].body.name} linked.`,
+        ],
+        listingText: "Listing text set.",
+        pageText: "About page text set.",
+      }),
+    });
+    expect(site.listings[0]?.description).toBe(PREVIEW_LISTING.description);
+    expect(site.pages[0]?.content).toBe(PREVIEW_PAGE.content);
+    expect(site.images[1]?.items).toEqual([
+      { item_id: site.listings[0]?.id, item_type: "listing" },
+      { item_id: site.pages[0]?.id, item_type: "page" },
+    ]);
   });
 
   it("stops when the site is not ready", async () => {
@@ -227,6 +254,15 @@ describe("seedSite", () => {
 
     expect(result).toEqual({
       error: `${PREVIEW_LISTING.name}: listing refused (status 500)`,
+      ok: false,
+    });
+  });
+
+  it("reports a refused image link update with the image name", async () => {
+    const { result } = await run({ refuseUpdate: "image" });
+
+    expect(result).toEqual({
+      error: `${PREVIEW_IMAGES[0].body.name}: image update refused (status 500)`,
       ok: false,
     });
   });

@@ -8,11 +8,24 @@
  */
 
 import type { Fields, Page, SiteClient } from "#scripts/preview/site-client.ts";
-import { eachInOrder, type Pace } from "#scripts/preview/steps.ts";
-import { errorMessage } from "#shared/error-message.ts";
+import {
+  andThen,
+  catchResult,
+  eachInOrder,
+  mapped,
+  type Pace,
+  poll,
+} from "#scripts/preview/steps.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 export type Owner = { password: string; username: string };
+
+/** A site step that signs in with the owner login and polls at `pace`. */
+export type OwnerSiteStep<Answer> = (
+  client: SiteClient,
+  owner: Owner,
+  pace: Pace,
+) => Promise<Result<Answer>>;
 
 /** One payment provider: its id on the settings page and the fields that its
  * credentials form takes. */
@@ -45,27 +58,35 @@ const refusal = (what: string, sent: Page, notice: string | null): string =>
     sent.location === null ? "" : ` to ${sent.location}`
   }${notice === null ? "." : `: ${notice}`}`;
 
+/** One readiness check against `/setup/`. A 404, 5xx, or network error means
+ * the preview is still starting. */
+const probeSetup = (client: SiteClient): Promise<Result<Page>> =>
+  catchResult(
+    client
+      .get(SETUP_PATH)
+      .then((page) =>
+        page.status !== 404 && page.status < 500
+          ? okResult(page)
+          : errorResult(`status ${page.status}`),
+      ),
+  );
+
 /** Ask for the setup page until the site answers it. A new site needs a
  * moment to start, and a new hostname can fail to resolve for a short time. */
 const waitForSite = async (
   client: SiteClient,
   pace: Pace,
 ): Promise<Result<Page>> => {
-  let lastProblem = "no answer";
-  for (let attempt = 1; attempt <= pace.attempts; attempt++) {
-    try {
-      const page = await client.get(SETUP_PATH);
-      if (page.status !== 404 && page.status < 500) return okResult(page);
-      lastProblem = `status ${page.status}`;
-    } catch (error) {
-      // The site is not reachable yet. The loop tries again.
-      lastProblem = errorMessage(error);
-    }
-    if (attempt < pace.attempts) await pace.sleep(pace.delayMs);
-  }
-  return errorResult(
-    `The site gave no answer after ${pace.attempts} tries (${lastProblem}).`,
+  const answer = await poll(
+    pace,
+    () => probeSetup(client),
+    (result) => result.ok,
   );
+  return answer.ok
+    ? answer
+    : errorResult(
+        `The site gave no answer after ${pace.attempts} tries (${answer.error}).`,
+      );
 };
 
 /** Complete `/setup` when the site still offers it. The answer says whether
@@ -81,13 +102,17 @@ const completeSetup = async (
       refusal("The setup page did not open.", setupPage, null),
     );
   }
-  const sent = await client.submit(SETUP_PATH, {
-    acceptAgreement: "yes",
-    adminPassword: owner.password,
-    adminPasswordConfirm: owner.password,
-    adminUsername: owner.username,
-    country: COUNTRY,
-  });
+  const sent = await client.submitHtml(
+    setupPage.html,
+    {
+      acceptAgreement: "yes",
+      adminPassword: owner.password,
+      adminPasswordConfirm: owner.password,
+      adminUsername: owner.username,
+      country: COUNTRY,
+    },
+    SETUP_PATH,
+  );
   return sent.status === 302 && sent.location === "/setup/complete"
     ? okResult(true)
     : errorResult(refusal("Setup was refused.", sent, null));
@@ -111,14 +136,8 @@ const logIn = async (
 };
 
 /** Wait for the site to answer, then sign in as its owner. */
-export const loginWhenReady = async (
-  client: SiteClient,
-  owner: Owner,
-  pace: Pace,
-): Promise<Result<null>> => {
-  const ready = await waitForSite(client, pace);
-  return ready.ok ? logIn(client, owner) : ready;
-};
+export const loginWhenReady: OwnerSiteStep<null> = (client, owner, pace) =>
+  andThen(waitForSite(client, pace), () => logIn(client, owner));
 
 /** A provider shows its test button once its key is saved. */
 const isConfigured = (html: string, id: string): boolean =>
@@ -145,8 +164,8 @@ const configureProvider = async (
       ),
     );
   }
-  const saved = await client.submit(
-    SETTINGS_PATH,
+  const saved = await client.submitHtml(
+    chosenPage.html,
     provider.fields,
     `${SETTINGS_PATH}/${id}`,
   );
@@ -162,32 +181,29 @@ const configureProvider = async (
       );
 };
 
-/** Save the providers in order. The last one stays the active provider. */
-const configureProviders = (
-  client: SiteClient,
-  providers: readonly ProviderPlan[],
-): Promise<Result<string[]>> =>
-  eachInOrder(providers, (provider) => configureProvider(client, provider));
-
 /** The lines that describe what this run did. */
-export const configureSite = async (
+export const configureSite = (
   client: SiteClient,
   plan: SitePlan,
   pace: Pace,
-): Promise<Result<string[]>> => {
-  const ready = await waitForSite(client, pace);
-  if (!ready.ok) return ready;
-  const setup = await completeSetup(client, plan.owner, ready.value);
-  if (!setup.ok) return setup;
-  if (!setup.value) {
-    return okResult([
-      "Setup was already complete, so the site was left as it is.",
-    ]);
-  }
-  const login = await logIn(client, plan.owner);
-  if (!login.ok) return login;
-  const providers = await configureProviders(client, plan.providers);
-  return providers.ok
-    ? okResult(["Setup completed.", ...providers.value])
-    : providers;
-};
+): Promise<Result<string[]>> =>
+  andThen(
+    andThen(waitForSite(client, pace), (setupPage) =>
+      completeSetup(client, plan.owner, setupPage),
+    ),
+    (didSetup) =>
+      didSetup
+        ? andThen(logIn(client, plan.owner), async () =>
+            mapped(
+              await eachInOrder(plan.providers, (provider) =>
+                configureProvider(client, provider),
+              ),
+              (lines) => ["Setup completed.", ...lines],
+            ),
+          )
+        : Promise.resolve(
+            okResult([
+              "Setup was already complete, so the site was left as it is.",
+            ]),
+          ),
+  );

@@ -1,11 +1,62 @@
 import { requiredMapValue } from "#fp";
+import {
+  PREVIEW_ATTENDEES,
+  PREVIEW_IMAGES,
+  PREVIEW_REVIEWS,
+} from "#scripts/preview/fixtures.ts";
 import type { Send } from "#scripts/preview/site-client.ts";
+import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
+
+/** Build the expected seed report lines for a fresh or repeat run. */
+export const seedLines = (
+  mode: "created" | "kept",
+  overrides: Partial<{
+    images: readonly string[];
+    listingText: string;
+    pageText: string;
+  }> = {},
+): string[] => {
+  const created = mode === "created";
+  return [
+    `Enabled all ${ADMIN_FEATURES.length} features.`,
+    created ? "Group created." : "Group kept.",
+    created ? "Listing created in the group." : "Listing kept.",
+    overrides.listingText ??
+      (created ? "Listing text set." : "Listing text kept."),
+    created ? "About page created." : "About page kept.",
+    overrides.pageText ??
+      (created ? "About page text set." : "About page text kept."),
+    created ? "Home page text set." : "Home page text kept.",
+    created
+      ? "Listing linked to the about page."
+      : "Listing already linked to the about page.",
+    ...(overrides.images ??
+      PREVIEW_IMAGES.map(({ body }) =>
+        created ? `Image ${body.name} linked.` : `Image ${body.name} kept.`,
+      )),
+    ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} ${mode}.`),
+    ...PREVIEW_REVIEWS.map((review) =>
+      created
+        ? `Review ${review.name} created with both links.`
+        : `Review ${review.name} kept.`,
+    ),
+  ];
+};
+
+export type ResourceKind =
+  | "attendee"
+  | "group"
+  | "image"
+  | "listing"
+  | "page"
+  | "review";
 
 export type FakeSeedOptions = {
   /** The status of each setup page request, in order. The last one repeats. */
   setupAnswers?: number[];
   loginRefused?: boolean;
-  /** Answer this many settings reads with the update page. */
+  /** Answer this many feature saves with the update lock (503). */
   updateModeFirst?: number;
   /** Answer this many feature page reads with the update page text. */
   updateTextFirst?: number;
@@ -14,7 +65,9 @@ export type FakeSeedOptions = {
   /** Show this feature as in use, so its page offers no switch. */
   inUseFeature?: string;
   /** Refuse the create call for this resource. */
-  refuseCreate?: "attendee" | "group" | "image" | "listing" | "page" | "review";
+  refuseCreate?: ResourceKind;
+  /** Refuse the update call for this resource. */
+  refuseUpdate?: "image" | "listing" | "page";
   /** Answer a review create without the group link. */
   dropReviewGroupLink?: boolean;
   /** Refuse the page item form. */
@@ -26,12 +79,7 @@ export type FakeSeedOptions = {
 };
 
 type AnyRow = Record<string, unknown> & { id: number; name: string };
-
-const TOKEN = "t1";
-const FORM_TOKEN = `<input type="hidden" name="csrfToken" value="${TOKEN}">`;
-
-const page = (html: string, status = 200): Response =>
-  new Response(html, { headers: { "content-type": "text/html" }, status });
+type JsonBody = Record<string, unknown>;
 
 const json = (value: unknown, status = 200): Response =>
   new Response(JSON.stringify(value), {
@@ -39,62 +87,143 @@ const json = (value: unknown, status = 200): Response =>
     status,
   });
 
-const redirect = (location: string): Response =>
-  new Response("", { headers: { location }, status: 302 });
-
-/** A site that answers the login, feature forms, and the three admin API
- * resources that the first preview seed slice uses. */
+/** A site that answers the login, feature forms, page-item forms, and admin
+ * API resources that the preview seed uses. */
 export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const calls: string[] = [];
   const features = new Set<string>();
-  const groups: AnyRow[] = [];
-  const images: AnyRow[] = [];
-  const listings: AnyRow[] = [];
-  const pages: AnyRow[] = [];
-  const attendees: AnyRow[] = [];
-  const reviews: AnyRow[] = [];
+  const rows: Record<ResourceKind, AnyRow[]> = {
+    attendee: [],
+    group: [],
+    image: [],
+    listing: [],
+    page: [],
+    review: [],
+  };
   const pageItems: { listingId: number; pageId: number }[] = [];
-  // single-assignment-ignore: test fake assigns ids
-  let nextId = 1;
-  // single-assignment-ignore: test fake counts setup answers
-  let setupRequests = 0;
-  // single-assignment-ignore: test fake counts update reads
-  let updateMode = options.updateModeFirst ?? 0;
-  // single-assignment-ignore: test fake counts update page reads
-  let updateText = options.updateTextFirst ?? 0;
-  // single-assignment-ignore: test fake stores the home page text
-  let homeContent = "";
+  const state = {
+    homeContent: "",
+    nextId: 1,
+    setupRequests: 0,
+    updateMode: options.updateModeFirst ?? 0,
+    updateText: options.updateTextFirst ?? 0,
+  };
+
+  const takeId = (): number => {
+    const id = state.nextId;
+    // single-assignment-ignore: test fake assigns sequential ids
+    state.nextId = id + 1;
+    return id;
+  };
+
+  const buildRow: Record<ResourceKind, (id: number, body: JsonBody) => AnyRow> =
+    {
+      attendee: (id, body) => {
+        const [line] = body.lines as { listingId: number }[];
+        return {
+          email: body.email as string,
+          id,
+          listing_id: line!.listingId,
+          name: body.name as string,
+          quantity: 1,
+        };
+      },
+      group: (id, body) => ({
+        id,
+        is_package: false,
+        name: body.name as string,
+      }),
+      image: (id, body) => ({
+        alt_text: body.alt_text as string,
+        id,
+        items: [],
+        name: body.name as string,
+        thumb_url: "https://images.example/thumb.png",
+        url: "https://images.example/image.png",
+      }),
+      listing: (id, body) => ({
+        description: body.description as string,
+        group_ids: body.group_ids as number[],
+        id,
+        location: body.location as string,
+        name: body.name as string,
+        slug: `preview-${id}`,
+      }),
+      page: (id, body) => ({
+        content: body.content as string,
+        id,
+        name: body.name as string,
+        parent: null,
+        slug: body.slug as string,
+      }),
+      review: (id, body) => ({
+        date: body.date as string,
+        id,
+        items: (body.items as { item_id: number; item_type: string }[]).filter(
+          (item) =>
+            !(options.dropReviewGroupLink && item.item_type === "group"),
+        ),
+        name: body.name as string,
+        rating: body.rating as number,
+        text: body.text as string,
+        url: null,
+      }),
+    };
+
+  const API_ROUTES: Record<
+    string,
+    { kind: ResourceKind; list?: () => unknown }
+  > = {
+    "/api/admin/attendees": { kind: "attendee" },
+    "/api/admin/groups": {
+      kind: "group",
+      list: () => ({ groups: rows.group }),
+    },
+    "/api/admin/images": {
+      kind: "image",
+      list: () => ({ images: rows.image }),
+    },
+    "/api/admin/listings": {
+      kind: "listing",
+      list: () => ({ currency: "GBP", listings: rows.listing }),
+    },
+    "/api/admin/reviews": {
+      kind: "review",
+      list: () => ({ reviews: rows.review }),
+    },
+    "/api/admin/site-pages": {
+      kind: "page",
+      list: () => ({ "site-pages": rows.page }),
+    },
+  };
 
   const featurePage = (slug: string): Response =>
-    page(
+    htmlPage(
       slug === options.inUseFeature
         ? '<form method="post" action="/admin/images"></form>'
-        : `<form method="post" action="/admin/features/${slug}">${FORM_TOKEN}<input type="radio" name="enabled" value="true" checked></form>`,
+        : `<form method="post" action="/admin/features/${slug}">${FORM_TOKEN}<input type="checkbox" name="enabled" value="true"${features.has(slug) ? " checked" : ""}></form>`,
     );
-
-  const loginPage = (): Response =>
-    page(`<form method="post" action="/admin/login">${FORM_TOKEN}</form>`);
 
   const setup = (): Response => {
     const answers = options.setupAnswers ?? [302];
-    const status = answers[Math.min(setupRequests, answers.length - 1)];
+    const status = answers[Math.min(state.setupRequests, answers.length - 1)];
     // single-assignment-ignore: test fake counts setup answers
-    setupRequests += 1;
-    return status === 302 ? redirect("/admin") : page("not ready", status);
+    state.setupRequests += 1;
+    return status === 302 ? redirect("/admin") : htmlPage("not ready", status);
   };
 
   const saveFeature = async (
     slug: string,
     request: Request,
   ): Promise<Response> => {
-    if (updateMode > 0) {
-      // single-assignment-ignore: test fake counts update reads
-      updateMode -= 1;
-      return page("updating", 503);
+    if (state.updateMode > 0) {
+      // single-assignment-ignore: test fake counts update lock answers
+      state.updateMode -= 1;
+      return htmlPage("updating", 503);
     }
     const body = new URLSearchParams(await request.text());
     if (body.get("enabled") !== "true" || slug === options.refuseFeature) {
-      return page("refused", 400);
+      return htmlPage("refused", 400);
     }
     // single-assignment-ignore: test fake records enabled features
     features.add(slug);
@@ -102,103 +231,17 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
 
   const create = async (
-    kind: "attendee" | "group" | "image" | "listing" | "page" | "review",
+    kind: ResourceKind,
     request: Request,
   ): Promise<Response> => {
     if (options.refuseCreate === kind) {
       return json({ error: `${kind} refused` }, 500);
     }
-    const body = (await request.json()) as Record<string, unknown>;
-    if (kind === "image") {
-      const image = {
-        alt_text: body.alt_text as string,
-        // single-assignment-ignore: test fake assigns the next id
-        id: nextId++,
-        items: [],
-        name: body.name as string,
-        thumb_url: "https://images.example/thumb.png",
-        url: "https://images.example/image.png",
-      };
-      // single-assignment-ignore: test fake records the new image
-      images.push(image);
-      return json({ image }, 201);
-    }
-    if (kind === "page") {
-      const sitePage = {
-        content: body.content as string,
-        // single-assignment-ignore: test fake assigns the next id
-        id: nextId++,
-        name: body.name as string,
-        parent: null,
-        slug: body.slug as string,
-      };
-      // single-assignment-ignore: test fake records the new page
-      pages.push(sitePage);
-      return json({ page: sitePage }, 201);
-    }
-    if (kind === "attendee") {
-      const [line] = body.lines as { listingId: number }[];
-      const attendee = {
-        email: body.email as string,
-        // single-assignment-ignore: test fake assigns the next id
-        id: nextId++,
-        listing_id: line!.listingId,
-        name: body.name as string,
-        quantity: 1,
-      };
-      // single-assignment-ignore: test fake records the new attendee
-      attendees.push(attendee);
-      return json({ attendee }, 201);
-    }
-    if (kind === "group") {
-      const group = {
-        // single-assignment-ignore: test fake assigns the next id
-        id: nextId++,
-        is_package: false,
-        name: body.name as string,
-      };
-      // single-assignment-ignore: test fake records the new group
-      groups.push(group);
-      return json({ group }, 201);
-    }
-    if (kind === "listing") {
-      const listing = {
-        description: body.description as string,
-        group_ids: body.group_ids as number[],
-        // single-assignment-ignore: test fake assigns the next id
-        id: nextId++,
-        location: body.location as string,
-        name: body.name as string,
-        slug: `preview-${nextId}`,
-      };
-      // single-assignment-ignore: test fake records the new listing
-      listings.push(listing);
-      return json({ listing }, 201);
-    }
-    const items = (
-      body.items as { item_id: number; item_type: string }[]
-    ).filter(
-      (item) => !(options.dropReviewGroupLink && item.item_type === "group"),
-    );
-    const review = {
-      date: body.date as string,
-      // single-assignment-ignore: test fake assigns the next id
-      id: nextId++,
-      items,
-      name: body.name as string,
-      rating: body.rating as number,
-      text: body.text as string,
-      url: null,
-    };
-    // single-assignment-ignore: test fake records the new review
-    reviews.push(review);
-    return json({ review }, 201);
+    const row = buildRow[kind](takeId(), (await request.json()) as JsonBody);
+    // single-assignment-ignore: test fake records created row
+    rows[kind].push(row);
+    return json({ [kind]: row }, 201);
   };
-
-  const loginAnswer = (): Response =>
-    options.loginRefused
-      ? redirect("/admin/login?flash=x")
-      : redirect("/admin?flash=y");
 
   const featureRoute = async (
     request: Request,
@@ -206,37 +249,12 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   ): Promise<Response> => {
     const slug = pathname.slice("/admin/features/".length);
     if (request.method !== "GET") return await saveFeature(slug, request);
-    if (updateText > 0) {
+    if (state.updateText > 0) {
       // single-assignment-ignore: test fake counts update page reads
-      updateText -= 1;
-      return page("The site is being updated.");
+      state.updateText -= 1;
+      return htmlPage("The site is being updated.");
     }
     return featurePage(slug);
-  };
-
-  const API_ROUTES: Record<
-    string,
-    readonly [
-      "attendee" | "group" | "image" | "listing" | "page" | "review",
-      () => unknown,
-    ]
-  > = {
-    "/api/admin/attendees": ["attendee", () => ({ attendees })],
-    "/api/admin/groups": ["group", () => ({ groups })],
-    "/api/admin/images": ["image", () => ({ images })],
-    "/api/admin/listings": ["listing", () => ({ currency: "GBP", listings })],
-    "/api/admin/reviews": ["review", () => ({ reviews })],
-    "/api/admin/site-pages": ["page", () => ({ "site-pages": pages })],
-  };
-
-  const listingRoster = (pathname: string): Response | null => {
-    const found = pathname.match(/^\/api\/admin\/listings\/(\d+)\/attendees$/);
-    if (found === null) return null;
-    return json({
-      attendees: attendees.filter(
-        (attendee) => attendee.listing_id === Number(found[1]),
-      ),
-    });
   };
 
   const homeRoute = async (request: Request): Promise<Response> => {
@@ -248,57 +266,59 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         return json({ error: "home refused" }, 500);
       }
       const body = (await request.json()) as { content: string };
-      homeContent = body.content;
+      // single-assignment-ignore: test fake stores home page text
+      state.homeContent = body.content;
     }
-    return json({ page: { content: homeContent, name: "home" } });
+    return json({ page: { content: state.homeContent, name: "home" } });
   };
 
   const updateRowRoute = async (
     request: Request,
     pathname: string,
   ): Promise<Response | null> => {
-    const update = pathname.match(
-      /^\/api\/admin\/(images|listings|site-pages)\/(\d+)$/,
+    const match = pathname.match(
+      /^(\/api\/admin\/(?:images|listings|site-pages))\/(\d+)$/,
     );
-    if (request.method !== "PUT" || update === null) return null;
-    const body = (await request.json()) as Record<string, unknown>;
-    const rows =
-      update[1] === "images"
-        ? images
-        : update[1] === "listings"
-          ? listings
-          : pages;
+    if (request.method !== "PUT" || match === null) return null;
+    const { kind } = requiredMapValue(
+      new Map(Object.entries(API_ROUTES)),
+      match[1]!,
+    );
+    if (options.refuseUpdate === kind) {
+      return json({ error: `${kind} update refused` }, 500);
+    }
     const row = requiredMapValue(
-      new Map(rows.map((entry) => [entry.id, entry])),
-      Number(update[2]),
+      new Map(rows[kind].map((entry) => [entry.id, entry])),
+      Number(match[2]),
     );
-    Object.assign(row, body);
-    const rowKey =
-      update[1] === "images"
-        ? "image"
-        : update[1] === "listings"
-          ? "listing"
-          : "page";
-    return json({ [rowKey]: row });
+    Object.assign(row, (await request.json()) as JsonBody);
+    return json({ [kind]: row });
   };
 
   const apiRoute = async (
     request: Request,
     pathname: string,
   ): Promise<Response> => {
-    if (pathname === "/api/admin/site-pages/home")
+    if (pathname === "/api/admin/site-pages/home") {
       return await homeRoute(request);
+    }
     const updated = await updateRowRoute(request, pathname);
     if (updated !== null) return updated;
-    const roster = listingRoster(pathname);
-    if (roster !== null) return roster;
-    const [kind, list] = requiredMapValue(
+    const roster = pathname.match(/^\/api\/admin\/listings\/(\d+)\/attendees$/);
+    if (roster !== null) {
+      return json({
+        attendees: rows.attendee.filter(
+          (attendee) => attendee.listing_id === Number(roster[1]),
+        ),
+      });
+    }
+    const route = requiredMapValue(
       new Map(Object.entries(API_ROUTES)),
       pathname,
     );
-    return request.method === "GET"
-      ? json(list())
-      : await create(kind, request);
+    return request.method === "GET" && route.list !== undefined
+      ? json(route.list())
+      : await create(route.kind, request);
   };
 
   const pageItemRoute = async (
@@ -315,15 +335,12 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         )
         .join("");
       const addForm = `<form method="post" action="/admin/site/pages/${pageId}/items">${FORM_TOKEN}<input type="hidden" name="itemType" value="listing"></form>`;
-      return page(itemForms + addForm);
+      return htmlPage(itemForms + addForm);
     }
-    if (options.refusePageItem === true) return page("refused", 400);
+    if (options.refusePageItem === true) return htmlPage("refused", 400);
     const body = new URLSearchParams(await request.text());
     // single-assignment-ignore: test fake records the new page item
-    pageItems.push({
-      listingId: Number(body.get("itemId")),
-      pageId,
-    });
+    pageItems.push({ listingId: Number(body.get("itemId")), pageId });
     return redirect(`/admin/site/pages/${pageId}/items`);
   };
 
@@ -333,7 +350,11 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     calls.push(`${request.method} ${pathname}`);
     if (pathname === "/setup/") return setup();
     if (pathname === "/admin/") return loginPage();
-    if (pathname === "/admin/login") return loginAnswer();
+    if (pathname === "/admin/login") {
+      return options.loginRefused
+        ? redirect("/admin/login?flash=x")
+        : redirect("/admin?flash=y");
+    }
     if (pathname.endsWith("/items")) {
       return await pageItemRoute(request, pathname);
     }
@@ -343,18 +364,18 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
 
   return {
-    attendees,
+    attendees: rows.attendee,
     calls,
     features,
-    groups,
+    groups: rows.group,
     get homeContent(): string {
-      return homeContent;
+      return state.homeContent;
     },
-    images,
-    listings,
+    images: rows.image,
+    listings: rows.listing,
     pageItems,
-    pages,
-    reviews,
+    pages: rows.page,
+    reviews: rows.review,
     send,
   };
 };

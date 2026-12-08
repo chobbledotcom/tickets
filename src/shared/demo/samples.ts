@@ -1,9 +1,9 @@
 // effects: pure
 /**
- * Sample data pools for demo mode and seeding.
+ * Sample data pools for demo mode.
  *
  * These arrays (and the generated listing pools) replace user-entered text
- * when demo mode is on, and feed the database seeder. Only code that writes
+ * when demo mode is on. Only code that writes
  * demo values imports this module. The per-render demo check lives in
  * `#shared/demo/mode.ts` so pages never load these pools.
  */

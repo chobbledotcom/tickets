@@ -322,7 +322,7 @@ describe("i18n", () => {
       await withLoader(
         () => {
           calls += 1;
-          return Promise.resolve({ [KEY]: "Example data" });
+          return Promise.resolve({ [KEY]: "Invalid date" });
         },
         async () => {
           await ensureMessageGroups([GROUP]);
@@ -342,7 +342,7 @@ describe("i18n", () => {
         async () => {
           calls += 1;
           await gate;
-          return { [KEY]: "Example data" };
+          return { [KEY]: "Invalid date" };
         },
         async () => {
           const first = ensureMessageGroups([GROUP]);
@@ -361,7 +361,7 @@ describe("i18n", () => {
           calls += 1;
           return calls === 1
             ? Promise.reject(new Error("load failed"))
-            : Promise.resolve({ [KEY]: "Example data" });
+            : Promise.resolve({ [KEY]: "Invalid date" });
         },
         async () => {
           await expect(ensureMessageGroups([GROUP])).rejects.toThrow(

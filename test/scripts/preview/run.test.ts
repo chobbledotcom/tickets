@@ -1,6 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  PREVIEW_ATTENDEES,
+  PREVIEW_REVIEW,
+} from "#scripts/preview/fixtures.ts";
+import {
   PREVIEW_USAGE,
   type PreviewIo,
   runPreview,
@@ -311,8 +315,12 @@ describe("runPreview", () => {
       expect(await runPreview(io)).toBe(0);
       expect(err).toHaveLength(1);
       expect(err[0]).toContain("About page created.");
-      expect(err[0]).toContain("Customer Ann Lee created.");
-      expect(err[0]).toContain("Review Pat Reader created with both links.");
+      expect(err[0]).toContain(
+        `Customer ${PREVIEW_ATTENDEES[0].name} created.`,
+      );
+      expect(err[0]).toContain(
+        `Review ${PREVIEW_REVIEW.name} created with both links.`,
+      );
     });
   });
 
