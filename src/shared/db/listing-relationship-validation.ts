@@ -8,17 +8,14 @@ import { sql, sqlList } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
-  childAddOnError,
-  type EdgeListing,
-  edgeFieldError,
+  childBookingError,
+  type EdgeBookingFacts,
+  type EdgeBookingListing,
   type ParentChildEdge,
-  scopeIsChildDeadEnd,
 } from "#shared/listing-parents-rules.ts";
 import type { DayPrices } from "#types";
 
-type EdgeListingRow = Omit<EdgeListing, "dayPrices"> & {
-  bookableAlone: boolean;
-};
+type EdgeListingRow = Omit<EdgeBookingListing, "dayPrices">;
 
 type AddOnScopeRow = {
   listing_id: number;
@@ -26,12 +23,10 @@ type AddOnScopeRow = {
   name: string;
 };
 
-type CurrentEdgeListing = EdgeListing & { bookableAlone: boolean };
-
 const listingById = (
   rows: EdgeListingRow[],
   prices: DayPriceRow[],
-): Map<number, CurrentEdgeListing> => {
+): Map<number, EdgeBookingListing> => {
   const dayPrices = new Map<number, DayPrices>();
   for (const row of prices) {
     const listingPrices = dayPrices.get(row.listing_id) ?? {};
@@ -54,35 +49,11 @@ const ADD_ON_NAME = pickedColumns({
   name: tableNode(tables.modifiers, "modifier").name,
 });
 
-const relationshipError = (
-  edge: ParentChildEdge,
-  listings: Map<number, CurrentEdgeListing>,
-  scopes: Map<number, AddOnScopeRow[]>,
-): string | null => {
-  const parent = requiredMapValue(listings, edge.parentId);
-  const child = requiredMapValue(listings, edge.childId);
-  const fieldError = edgeFieldError(parent, child);
-  if (fieldError || child.bookableAlone) return fieldError;
-  const blocked = [...scopes.values()].find((scope) =>
-    scopeIsChildDeadEnd(
-      scope.map((row) => row.listing_id),
-      new Set([child.id]),
-      new Set([parent.id]),
-    ),
-  );
-  return blocked ? childAddOnError(blocked[0]!.name, child.name) : null;
-};
-
-/** Check current relationship fields and add-on scopes on the writer's open
- * transaction. The caller has already proved every endpoint exists. */
-const relationshipErrorTx = async (
+/** Read the fields and add-on scopes for all endpoints on the open transaction. */
+export const currentEdgeBookingFactsTx = async (
   tx: TxScope,
-  edges: readonly ParentChildEdge[],
-): Promise<string | null> => {
-  if (edges.length === 0) return null;
-  const listingIds = unique(
-    edges.flatMap(({ childId, parentId }) => [childId, parentId]),
-  );
+  listingIds: number[],
+): Promise<EdgeBookingFacts> => {
   const ids = sqlList(listingIds);
   const [listingResult, priceResult, scopeResult] = await tx.batch([
     records.listings
@@ -124,7 +95,8 @@ const relationshipErrorTx = async (
               JOIN group_listings AS groupListing
                 ON groupListing.group_id = modifierGroup.group_id
              WHERE modifier.scope = 'groups'
-               AND groupListing.listing_id IN (${ids})`),
+               AND groupListing.listing_id IN (${ids})
+             ORDER BY modifier_id`),
   ]);
   const listings = listingById(
     resultRows<EdgeListingRow>(listingResult!),
@@ -132,10 +104,41 @@ const relationshipErrorTx = async (
   );
   const scopes = Map.groupBy(
     resultRows<AddOnScopeRow>(scopeResult!),
-    (row) => row.modifier_id,
+    (row) => row.listing_id,
   );
+  const modifiers = new Map(
+    [...scopes].map(([id, rows]) => [
+      id,
+      new Set(rows.map((row) => row.modifier_id)),
+    ]),
+  );
+  return {
+    childOnlyAddOn: (childId, parentId) => {
+      const reachable = modifiers.get(parentId);
+      const blocked = scopes
+        .get(childId)
+        ?.find((row) => !reachable?.has(row.modifier_id));
+      return blocked?.name ?? null;
+    },
+    listings,
+  };
+};
+
+const relationshipErrorTx = async (
+  tx: TxScope,
+  edges: readonly ParentChildEdge[],
+): Promise<string | null> => {
+  if (edges.length === 0) return null;
+  const ids = unique(
+    edges.flatMap(({ childId, parentId }) => [childId, parentId]),
+  );
+  const { listings, childOnlyAddOn } = await currentEdgeBookingFactsTx(tx, ids);
   for (const edge of edges) {
-    const error = relationshipError(edge, listings, scopes);
+    const error = childBookingError(
+      requiredMapValue(listings, edge.parentId),
+      requiredMapValue(listings, edge.childId),
+      childOnlyAddOn,
+    );
     if (error) return error;
   }
   return null;

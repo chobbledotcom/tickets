@@ -6,6 +6,7 @@
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
+import { copyGroupChildSetsTx } from "#db/listing-edge-copy.ts";
 import {
   hydrateListingLinks,
   linkIdsOf,
@@ -15,29 +16,34 @@ import {
 } from "#db/listing-parents.ts";
 import {
   getAllListings,
-  getListingsById,
+  getListingsWithCountsByIds,
   getListingWithCount,
-  requireListingWithCount,
 } from "#db/listings/records.ts";
 import {
-  childOnlyAddOnName,
+  childOnlyAddOnNameWithScopes,
   type ListingGroupMembership,
+  optionalAddOnsWithScopes,
   toListingGroupMembership,
 } from "#db/modifier-resolve.ts";
-import { groupToMap, mapNotNullish, requiredMapValue, unique } from "#fp";
+import {
+  byId,
+  compact,
+  groupToMap,
+  mapNotNullish,
+  requiredMapValue,
+  unique,
+} from "#fp";
 import { t } from "#i18n";
 import { CONTENT_FORM, formGuard } from "#routes/auth.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
 import { redirect } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
+import { resolveWouldBeAddOns } from "#shared/add-on-reachability.ts";
 import {
-  childOnlyAddOnNameForListings,
-  resolveWouldBeAddOns,
-} from "#shared/add-on-reachability.ts";
-import {
-  childAddOnError,
+  childEdgeIneligibility,
+  childSelectionError,
+  type EdgeBookingFacts,
   type EdgeListing,
-  edgeFieldError,
   type ParentChildEdge,
 } from "#shared/listing-parents-rules.ts";
 import {
@@ -48,40 +54,6 @@ import {
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import type { ListingParentsSection } from "#templates/admin/listings/types.ts";
 import type { ListingWithCount } from "#types";
-
-/** The nesting error message naming the offending listing. */
-const namedListingError =
-  (key: string) =>
-  (listing: EdgeListing): string =>
-    t(key, { name: listing.name });
-
-/** Error shown when the parent is itself offered as a child: single-level
- * nesting means it cannot also gate children. */
-const parentIsChildError = namedListingError(
-  "listings_table.children_err_parent_is_child",
-);
-
-/** Error shown when a chosen child is itself a parent: single-level nesting
- * means it cannot also be a child. */
-const childIsParentError = namedListingError(
-  "listings_table.children_err_child_is_parent",
-);
-
-/** Why `candidate` cannot be a child of `parent` for the edit-page candidate
- * list, or null when allowed. This covers the synchronous structural and field
- * blocks and mirrors {@link childEdgeError}, so the pre-disable and the save
- * agree. The async add-on-reachability block is left to the save. It needs
- * per-edge scope resolution and is the rare case. */
-const childEdgeIneligibility = (
-  parent: EdgeListing,
-  candidate: EdgeListing,
-  parentIsChild: boolean,
-  candidateIsParent: boolean,
-): string | null => {
-  if (parentIsChild) return parentIsChildError(parent);
-  if (candidateIsParent) return childIsParentError(candidate);
-  return edgeFieldError(parent, candidate);
-};
 
 export const loadListingParentsSection = async (
   listing: ListingWithCount,
@@ -114,55 +86,6 @@ export const loadListingParentsSection = async (
   return { candidates, childIds: new Set(childIds), offeredUnder };
 };
 
-/** Resolve the name of an opt-in add-on that `childId` orphans from a
- * parent page of `pageIds`, or null. The default resolves add-on scopes from
- * the LIVE listings table. That fits the HTML children form, where the parent
- * row's `group_id` is already persisted. The admin API supplies a pending
- * variant that resolves against an in-memory listing set carrying the
- * submitted `group_id`. */
-type ChildOnlyAddOnResolver = (
-  childId: number,
-  pageIds: readonly number[],
-) => Promise<string | null>;
-
-/**
- * Reject a parent→children edge set the inherited-date booking model or the v1
- * add-on scoping cannot honour. A parent must not itself be a child, and a
- * child must not itself be a parent.
- *
- * An **empty** child set is always allowed. It clears the listing's edges. A
- * listing that is itself a child can still save its blank children form, and
- * a stuck nested state can be cleared.
- */
-const childEdgeError = async (
-  parent: EdgeListing,
-  parentIsChild: boolean,
-  children: { listing: ListingWithCount; isParent: boolean }[],
-  resolveChildOnlyAddOn: ChildOnlyAddOnResolver,
-): Promise<string | null> => {
-  if (children.length === 0) return null;
-  if (parentIsChild) return parentIsChildError(parent);
-  // The parent's own booking page loads add-ons from ONLY its own listing id
-  // (`getTicketContext` → `getOptionalAddOns([parent.id])`), never its group
-  // siblings, so reachability is checked against just `[parent.id]`.
-  const pageIds = [parent.id];
-  for (const { listing, isParent } of children) {
-    if (isParent) return childIsParentError(listing);
-    const fieldError = edgeFieldError(parent, listing);
-    if (fieldError) return fieldError;
-    // v1 has no child-scoped add-on render/parse path, so an add-on reachable
-    // only through the suppressed child becomes a dead end. Hard block it.
-    // A `bookable_alone` child keeps its OWN booking page, so its add-on is
-    // still reachable and the edge must not be blocked. This mirrors the
-    // modifier/listing save reachability, which count a flagged child among
-    // the live pages.
-    if (listing.bookableAlone) continue;
-    const addOn = await resolveChildOnlyAddOn(listing.id, pageIds);
-    if (addOn) return childAddOnError(addOn, listing.name);
-  }
-  return null;
-};
-
 /** The outcome of validating a parent's submitted child ids: either a
  * user-facing error, or the cleaned set of child ids ready to persist. */
 export type ChildEdgeValidation =
@@ -179,21 +102,13 @@ export type ChildEdgeValidation =
  */
 export type ChildEdgeOptions = { wouldBeGroupIds: number[] };
 
-/** Build the add-on resolver for a child-edge validation. The HTML form uses
- * the live-table check. The admin API uses an in-memory check against the
- * submitted groups and mirrors {@link orphanedAddOnAfterChange}'s approach.
- *
- * The in-memory set carries the parent at its **submitted** `group_id`.
- * An existing parent is remapped in place. A not-yet-created parent
- * (placeholder id) is **appended** so it sits in that group too. Otherwise a
- * group-scoped add-on's in-memory scope (the group's member listings) does not
- * include the new parent, and the add-on looks unreachable from its page.
- * That wrongly rejects a create into the add-on's own group. */
-const childOnlyAddOnResolver = async (
+/** Resolve an add-on's scope against the parent's submitted groups. Include
+ * a new parent's placeholder id so that its group can reach its page. */
+const edgeAddOns = async (
   parent: EdgeListing,
   options: ChildEdgeOptions | undefined,
-): Promise<ChildOnlyAddOnResolver> => {
-  if (!options) return childOnlyAddOnName;
+) => {
+  if (!options) return optionalAddOnsWithScopes();
   const live = await getAllListings();
   const membership = await listingGroups.getIdsByKeys(live.map((l) => l.id));
   const hasParent = live.some((listing) => listing.id === parent.id);
@@ -206,10 +121,7 @@ const childOnlyAddOnResolver = async (
   const allListings: ListingGroupMembership[] = hasParent
     ? base
     : [...base, { groupIds: options.wouldBeGroupIds, id: parent.id }];
-  // These scopes resolve once per save, not once per child edge.
-  const addOns = await resolveWouldBeAddOns(allListings);
-  return async (childId, pageIds) =>
-    childOnlyAddOnNameForListings(childId, pageIds, addOns);
+  return resolveWouldBeAddOns(allListings);
 };
 
 /**
@@ -226,39 +138,24 @@ export const validateChildEdges = async (
   submittedChildIds: readonly number[],
   options?: ChildEdgeOptions,
 ): Promise<ChildEdgeValidation> => {
-  const byId = await getListingsById();
-  // Refuse an id that names no stored listing, and an id that names the
-  // parent itself. An entry cannot become an edge, and a dropped entry stores
-  // a smaller child set than the form sent.
-  if (submittedChildIds.some((childId) => !byId.has(childId))) {
-    return { error: t("listings_table.children_err_missing"), ok: false };
-  }
-  if (submittedChildIds.includes(parent.id)) {
-    return {
-      error: t("listings_table.children_err_self", { name: parent.name }),
-      ok: false,
-    };
-  }
-  // A repeated child id (API body `[7,7]` or repeated form values) names the
-  // same edge twice, so collapse the repeats. `setChildIds` inserts two
-  // `(parent, child)` rows and violates the unique index. Validation and
-  // persist then agree on the one edge the caller asked for.
   const childIds = unique([...submittedChildIds]);
-  const [parentIds, resolveChildOnlyAddOn, childrenByParent] =
-    await Promise.all([
-      listingParents.getIds(parent.id),
-      childOnlyAddOnResolver(parent, options),
-      listingChildren.getIdsByKeys(childIds),
-    ]);
-  const children = childIds.map((childId) => ({
-    isParent: requiredMapValue(childrenByParent, childId).length > 0,
-    listing: requiredMapValue(byId, childId),
-  }));
-  const error = await childEdgeError(
+  if (!childIds.length) return { childIds, ok: true };
+  const children = compact(await getListingsWithCountsByIds(childIds));
+  const links = await linkIdsOf([parent.id, ...childIds]);
+  const addOns = children.some((child) => !child.bookableAlone)
+    ? await edgeAddOns(parent, options)
+    : null;
+  const facts: EdgeBookingFacts = {
+    childOnlyAddOn: (childId, parentId) =>
+      addOns && childOnlyAddOnNameWithScopes(addOns, childId, [parentId]),
+    listings: byId(children),
+  };
+  const error = childSelectionError(
     parent,
-    parentIds.length > 0,
-    children,
-    resolveChildOnlyAddOn,
+    childIds,
+    facts,
+    requiredMapValue(links.parentIdsByChild, parent.id).length > 0,
+    (id) => requiredMapValue(links.childIdsByParent, id).length > 0,
   );
   return error ? { error, ok: false } : { childIds, ok: true };
 };
@@ -312,41 +209,6 @@ const groupRemappedEdges = (
     ),
   );
 
-interface GroupEdgePlan {
-  existingMode: "keep" | "replace";
-  relatedIdsBySource: ReadonlyMap<number, number[]>;
-  toEdge: (cloneId: number, relatedId: number) => ParentChildEdge | null;
-}
-
-/** Existing children are kept when an outside parent gains cloned children.
- * Replacing them clobbers the gate it already had. */
-const copyGroupEdgePlans = async (
-  idMap: ReadonlyMap<number, number>,
-  plans: GroupEdgePlan[],
-): Promise<string[]> => {
-  const errors: string[] = [];
-  for (const plan of plans) {
-    const childrenByParent = groupRemappedEdges(
-      idMap,
-      plan.relatedIdsBySource,
-      plan.toEdge,
-    );
-    for (const [parentId, childIds] of childrenByParent) {
-      const parent = await requireListingWithCount(parentId);
-      const existing =
-        plan.existingMode === "keep"
-          ? await listingChildren.getIds(parentId)
-          : [];
-      const error = await copyDuplicatedChildEdges(parent, [
-        ...existing,
-        ...childIds,
-      ]);
-      if (error) errors.push(error);
-    }
-  }
-  return unique(errors);
-};
-
 /**
  * Both edge directions are walked, so a cloned child is never left
  * standalone-bookable:
@@ -359,30 +221,30 @@ const copyGroupEdgePlans = async (
 export const remapDuplicatedGroupEdges = async (
   idMap: ReadonlyMap<number, number>,
 ): Promise<string[]> => {
-  const sourceIds = [...idMap.keys()];
-  const {
-    childIdsByParent: childrenByParent,
-    parentIdsByChild: parentsByChild,
-  } = await linkIdsOf(sourceIds);
-  return copyGroupEdgePlans(idMap, [
-    {
-      existingMode: "replace",
-      relatedIdsBySource: childrenByParent,
-      toEdge: (cloneId, childId) => {
-        const clonedChildId = idMap.get(childId);
-        return {
-          childId: clonedChildId === undefined ? childId : clonedChildId,
-          parentId: cloneId,
-        };
-      },
-    },
-    {
-      existingMode: "keep",
-      relatedIdsBySource: parentsByChild,
-      toEdge: (cloneId, parentId) =>
-        idMap.has(parentId) ? null : { childId: cloneId, parentId },
-    },
-  ]);
+  if (!idMap.size) return [];
+  return withTransaction(async (tx) => {
+    const source = await linkIdsOf([...idMap.keys()], tx);
+    const outgoing = groupRemappedEdges(
+      idMap,
+      source.childIdsByParent,
+      (parentId, id) => ({ childId: idMap.get(id) ?? id, parentId }),
+    );
+    const incoming = groupRemappedEdges(
+      idMap,
+      source.parentIdsByChild,
+      (childId, parentId) =>
+        idMap.has(parentId) ? null : { childId, parentId },
+    );
+    const existing = await listingChildren.getIdsByKeys(
+      [...incoming.keys()],
+      tx,
+    );
+    const outside = [...incoming].map(([id, children]) => {
+      const all = [...requiredMapValue(existing, id), ...children];
+      return [id, unique(all)] as const;
+    });
+    return copyGroupChildSetsTx(tx, new Map([...outgoing, ...outside]));
+  });
 };
 
 const listingChildrenHandler = createIdEntityHandler<ListingWithCount>(

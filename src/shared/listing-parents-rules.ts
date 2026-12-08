@@ -6,11 +6,11 @@
  * A child inherits its parent's date and duration controls. An edge is valid
  * only when neither side is a renewal tier or a built-site plan (both sell
  * alone). A daily child must sit under a daily parent. Any child that inherits
- * a span must price or match that duration. Structural nesting checks (a child
- * that is also a parent) live with the editor, since a field edit cannot create
- * them.
+ * a span must price or match that duration. A listing cannot be both a parent
+ * and a child.
  */
 
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { firstReason, type Reason, reason } from "#shared/reasons.ts";
 import {
@@ -37,9 +37,28 @@ export type EdgeListing = DayPricedListing & {
 /** One directed parent-to-child listing relationship. */
 export type ParentChildEdge = { childId: number; parentId: number };
 
-/** Error message when a child hides an opt-in add-on reachable only through it. */
+/** Name the add-on that a child cannot sell from its parent's page. */
 export const childAddOnError = (addOn: string, name: string): string =>
   t("listings_table.children_err_child_addon", { addon: addOn, name });
+
+export type EdgeBookingListing = EdgeListing & { bookableAlone: boolean };
+
+export type EdgeBookingFacts = {
+  listings: ReadonlyMap<number, EdgeBookingListing>;
+  childOnlyAddOn: (childId: number, parentId: number) => string | null;
+};
+
+const namedListingError =
+  (key: string) =>
+  (listing: EdgeListing): string =>
+    t(key, { name: listing.name });
+
+const parentIsChildError = namedListingError(
+  "listings_table.children_err_parent_is_child",
+);
+const childIsParentError = namedListingError(
+  "listings_table.children_err_child_is_parent",
+);
 
 /** A fixed-duration parent's single resolved booking span (days): its own
  * `duration_days` for a daily listing, otherwise 1. Only meaningful for a
@@ -163,6 +182,54 @@ const EDGE_ERROR_RULES: readonly EdgeReason[] = [
  * Field-only: structural nesting is checked separately by the editor.
  */
 export const edgeFieldError: EdgeReason = firstReason(EDGE_ERROR_RULES);
+
+export const childEdgeIneligibility = (
+  parent: EdgeListing,
+  child: EdgeListing,
+  parentIsChild: boolean,
+  childIsParent: boolean,
+): string | null => {
+  if (parentIsChild) return parentIsChildError(parent);
+  if (childIsParent) return childIsParentError(child);
+  return edgeFieldError(parent, child);
+};
+
+/** A child that sells alone keeps its own page for optional add-ons. */
+export const childBookingError = (
+  parent: EdgeListing,
+  child: EdgeBookingListing,
+  childOnlyAddOn: EdgeBookingFacts["childOnlyAddOn"],
+): string | null => {
+  const error = edgeFieldError(parent, child);
+  if (error || child.bookableAlone) return error;
+  const addon = childOnlyAddOn(child.id, parent.id);
+  return addon ? childAddOnError(addon, child.name) : null;
+};
+
+/** Keep the first warning in the order in which the parent names its children. */
+export const childSelectionError = (
+  parent: EdgeListing,
+  childIds: readonly number[],
+  facts: EdgeBookingFacts,
+  parentIsChild: boolean,
+  childIsParent: (id: number) => boolean,
+): string | null => {
+  if (!childIds.length) return null;
+  if (childIds.some((id) => !facts.listings.has(id))) {
+    return t("listings_table.children_err_missing");
+  }
+  if (childIds.includes(parent.id)) {
+    return t("listings_table.children_err_self", { name: parent.name });
+  }
+  if (parentIsChild) return parentIsChildError(parent);
+  for (const id of childIds) {
+    const child = requiredMapValue(facts.listings, id);
+    if (childIsParent(id)) return childIsParentError(child);
+    const error = childBookingError(parent, child, facts.childOnlyAddOn);
+    if (error) return error;
+  }
+  return null;
+};
 
 /** Whether a resolved listing scope is reachable from a page's listing ids.
  * A whole-order scope (null) is always reachable. A listing set must share an
