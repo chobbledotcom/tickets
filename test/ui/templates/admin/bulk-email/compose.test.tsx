@@ -185,7 +185,7 @@ describe("bulkEmailComposePage", () => {
       single,
       '<div class="prose"><p>Preview to confirm the message before sending.</p>',
     );
-    assert(!single.includes("This selection currently reaches"));
+    assert(!single.includes("This selection currently covers"));
 
     const one = bulkEmailComposePage(
       OWNER_SESSION,
@@ -193,15 +193,15 @@ describe("bulkEmailComposePage", () => {
     );
     assertStringIncludes(
       one,
-      '<div class="prose"><p>This selection currently reaches <strong>1</strong> recipient.',
+      '<div class="prose"><p>This selection currently covers <strong>1</strong> customer.',
     );
-    assert(!one.includes("recipients."));
+    assert(!one.includes("customers."));
 
     const many = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({ recipientCount: 4 }),
     );
-    assertStringIncludes(many, "<strong>4</strong> recipients.");
+    assertStringIncludes(many, "<strong>4</strong> customers.");
   });
 
   it("lists saved templates with load and delete links", () => {

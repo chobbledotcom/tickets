@@ -1,6 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
+import { makeCounter } from "#shared/counter.ts";
 import {
   seedDailyListingBookedOnOneDay,
   seedListingWithAttendees,
@@ -14,6 +16,28 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
+
+const withRsaDecryptCount = async <T>(
+  run: () => Promise<T>,
+): Promise<{ result: T; rsaDecryptCount: number }> => {
+  const realDecrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+  const rsaDecrypts = makeCounter();
+  const decryptStub = stub(
+    crypto.subtle,
+    "decrypt",
+    (...args: Parameters<typeof crypto.subtle.decrypt>) => {
+      const [algorithm] = args;
+      const name = typeof algorithm === "string" ? algorithm : algorithm.name;
+      if (name === "RSA-OAEP") rsaDecrypts.next();
+      return realDecrypt(...args);
+    },
+  );
+  try {
+    return { result: await run(), rsaDecryptCount: rsaDecrypts.current() };
+  } finally {
+    decryptStub.restore();
+  }
+};
 
 describeWithEnv("server bulk email > compose", { db: true }, () => {
   describe("GET /admin/emails", () => {
@@ -72,6 +96,11 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
         await adminGet("/admin/emails?audience=upcoming")
       ).text();
       assertStringIncludes(html, '<option selected value="upcoming">');
+
+      const allHtml = await (
+        await adminGet("/admin/emails?audience=all")
+      ).text();
+      assertStringIncludes(allHtml, '<option selected value="all">');
     });
 
     it("prefills a saved draft and counts a single recipient", async () => {
@@ -88,9 +117,46 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       expectIncludesAll(html, [
         'value="Saved subject"',
         "checked",
-        "recipient. That's everyone",
+        "<strong>1</strong> customer.",
       ]);
-      assert(!html.includes("recipients"));
+      assert(!html.includes("customers."));
+    });
+
+    it("loads the default audience compose page without decrypting attendee PII", async () => {
+      // Warm the session private key cache before seeding attendees so the
+      // decrypt cache stays cold for the seeded PII blobs.
+      await adminGet("/admin/emails");
+      await seedListingWithAttendees();
+
+      const { result: response, rsaDecryptCount } = await withRsaDecryptCount(
+        () => adminGet("/admin/emails"),
+      );
+      const html = await response.text();
+      expectIncludesAll(html, [
+        "This selection currently covers <strong>2</strong> customers.",
+        "Preview shows your exact list",
+      ]);
+      expect(rsaDecryptCount).toBe(0);
+      assert(!html.includes("SELECT pii_blob FROM attendees"));
+    });
+
+    it("checks listing compose reachability without decrypting every attendee", async () => {
+      // Warm the session private key cache before seeding attendees so the
+      // decrypt cache stays cold for the seeded PII blobs.
+      await adminGet("/admin/emails");
+      const listing = await seedListingWithAttendees();
+
+      const { result: response, rsaDecryptCount } = await withRsaDecryptCount(
+        () => adminGet(`/admin/emails?listing=${listing.id}`),
+      );
+      const html = await response.text();
+      assertStringIncludes(
+        html,
+        "This selection currently covers <strong>2</strong> customers.",
+      );
+      // Stops after confirming the first emailable attendee instead of
+      // decrypting every attendee on the listing.
+      expect(rsaDecryptCount).toBe(1);
     });
 
     it("targets one day of a listing via ?listing&day", async () => {

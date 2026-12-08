@@ -9,6 +9,7 @@
  * plus unsubscribe footer.
  */
 
+import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
 import type { ImageUrls } from "#db/image-urls.ts";
@@ -28,7 +29,9 @@ import { loadTargetPiiBlobs } from "#shared/bulk-email-targets/registry.ts";
 import {
   type BulkEmailTarget,
   isBulkEmailTarget,
+  type TargetReader,
 } from "#shared/bulk-email-targets/types.ts";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   type BatchMessageOutcome,
@@ -62,16 +65,22 @@ const dedupeEmails = (emails: string[]): string[] =>
  * Resolve the de-duplicated recipient email list for a target. Requires the
  * admin private key to decrypt attendee PII. `now` is injectable for tests.
  */
-export const resolveRecipientEmails = async (
-  target: BulkEmailTarget,
-  privateKey: CryptoKey,
-  now: number = nowMs(),
-): Promise<string[]> => {
+export const resolveRecipientEmails: TargetReader<string[]> = async (
+  target,
+  privateKey,
+  now = nowMs(),
+) => {
   const blobs = await loadTargetPiiBlobs(target, now);
-  const decrypted = await Promise.all(
-    blobs.map((blob) => decryptPiiBlob(blob, privateKey, false)),
-  );
-  return dedupeEmails(map((d: { email: string }) => d.email)(decrypted));
+  const emails = await mapConcurrent(
+    CRYPTO_CONCURRENCY,
+    async (blob: OwnerKeyEncrypted) => {
+      const pii = await decryptPiiBlob(blob, privateKey, false, {
+        cache: false,
+      });
+      return pii.email;
+    },
+  )(blobs);
+  return dedupeEmails(emails);
 };
 
 // ── Drafts ──────────────────────────────────────────────────────────

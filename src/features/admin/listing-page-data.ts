@@ -18,7 +18,10 @@ import {
   type ActivityLogEntry,
   getListingActivityLog,
 } from "#db/activity-log.ts";
-import { decryptAttendees } from "#db/attendees/pii.ts";
+import {
+  decryptAttendees,
+  hasListingRecipientEmail,
+} from "#db/attendees/pii.ts";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -50,7 +53,6 @@ import {
   listingPublicPageState,
 } from "#routes/public/page-listings.ts";
 import { readAttendeeListState } from "#shared/attendee-list-controls.ts";
-import { resolveRecipientEmails } from "#shared/bulk-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
@@ -142,11 +144,7 @@ export const listingHasEmailableAttendees = async (
   listingId: number,
 ): Promise<boolean> => {
   const pk = await requireRequestPrivateKey();
-  const recipients = await resolveRecipientEmails(
-    { kind: "listing", listingId },
-    pk,
-  );
-  return recipients.length > 0;
+  return hasListingRecipientEmail(listingId, pk);
 };
 
 /** Load and decrypt a listing's attendees. Uses the attendees-only query,
