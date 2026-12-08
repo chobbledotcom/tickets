@@ -249,6 +249,12 @@ describeWithEnv("categories", { db: true }, () => {
     const listingsPage = await app.get("/listings");
     expect(listingsPage.html).toContain(`href="/category/${category.slug}"`);
     expect(listingsPage.html).toContain("Shows");
+    expect(listingsPage.html).toContain(
+      `<a class="btn outline" href="/category/${category.slug}">`,
+    );
+    expect(
+      listingsPage.html.indexOf(`href="/category/${category.slug}"`),
+    ).toBeGreaterThan(listingsPage.html.indexOf("All listings"));
   });
 
   it("links listings from the category edit page", async () => {

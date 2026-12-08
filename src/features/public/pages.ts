@@ -165,7 +165,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         requestedDate,
         attributesByListing,
         galleryView,
-        { beforeListings: CategoryIndex({ categories }) },
+        { afterListingsHeading: CategoryIndex({ categories }) },
       ),
     );
   });

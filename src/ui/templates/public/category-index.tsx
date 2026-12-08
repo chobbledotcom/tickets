@@ -1,6 +1,6 @@
 // effects: pure
-/** The category index above the default listings page: every category in
- *  tree order, each linking to its public page. */
+/** The category index below the default listings heading: every category in
+ *  tree order, each a button linking to its public page. */
 
 import { t } from "#i18n";
 import { categoryIndent, categoryTree } from "#shared/category-tree.ts";
@@ -14,12 +14,11 @@ export const CategoryIndex = ({
 }): JSX.Element | null => {
   const tree = categoryTree(categories);
   return tree.length === 0 ? null : (
-    <nav class="category-index">
-      <h2>{t("public.categories")}</h2>
+    <nav aria-label={t("public.categories")} class="category-index">
       <ItemList
         items={tree}
         render={({ category, depth }) => (
-          <a href={`/category/${category.slug}`}>
+          <a class="btn outline" href={`/category/${category.slug}`}>
             {categoryIndent(depth)}
             {category.name}
           </a>
