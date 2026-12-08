@@ -29,10 +29,12 @@ $field-wrapper: "label, fieldset:has(> .checkboxes)";
   );
 }
 
-// Reveal $target only while the <select> named $name has $value chosen.
+// Reveal $target only while the <select> named $name has $value chosen. A
+// form without that <select> keeps $target, so a field of another form that
+// has the same name stays visible.
 @mixin reveal-when-selected($name, $value, $target) {
   @include hidden-in-form(
-    ':not(:has(select[name="#{$name}"] option[value="#{$value}"]:checked))',
+    ':has(select[name="#{$name}"]):not(:has(select[name="#{$name}"] option[value="#{$value}"]:checked))',
     $target,
   );
 }
