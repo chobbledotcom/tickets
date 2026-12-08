@@ -160,6 +160,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/site": "/admin/site | sub-nav | public-site",
   "/admin/site/contact":
     "/admin/site > /admin/site/contact | sub-nav | public-site",
+  "/admin/site/listings":
+    "/admin/site > /admin/site/listings | sub-nav | public-site",
   "/admin/site/news": "/admin/site > /admin/site/news | sub-nav | -",
   "/admin/site/news/new": "/admin/site > /admin/site/news | sub-nav | -",
   "/admin/site/order":
