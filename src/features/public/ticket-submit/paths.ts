@@ -81,7 +81,7 @@ export const startTicketCheckout = async (
  * The reservation-amount the public-default status charges as a deposit, or
  * undefined when public bookings are paid in full. This drives deposit pricing
  * on the paid path. Items keep their full prices so the booking fee stays on
- * the full order. Each line charges only this fraction up front.
+ * the full order. Checkout charges only this fraction up front for each line.
  */
 export const publicReservationAmount = async (): Promise<
   string | undefined

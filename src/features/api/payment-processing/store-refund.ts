@@ -152,18 +152,6 @@ export const settleBalanceSession = async (
   return sessionSuccess(listingId);
 };
 
-/**
- * Keep a signed-by-us booking we cannot honour, rather than drop it into limbo.
- *
- * The placeholder is overbook-tolerant, so capacity or a since-deleted listing
- * can never downgrade the store into a drop. Its ledger legs are a `payment`
- * plus a `refund_cash` with NO `sale`, so it recognises no revenue and its
- * projected price_paid stays 0.
- *
- * A retry must resume the stored claim, never recreate the booking. Subscription
- * cancellation remains retryable until Stripe confirms it ended. An unreturned
- * refund after that remains a terminal, operator-resolved money outcome.
- */
 /** The claimed anchor a stored placeholder hands back for its follow-up
  * money work. */
 type ClaimedPlaceholderAnchor = Awaited<
@@ -256,6 +244,18 @@ export const storeClaimedPlaceholder = async (config: {
   return await anchorWritten.promise;
 };
 
+/**
+ * Keep a signed-by-us booking we cannot honour, rather than drop it into limbo.
+ *
+ * The placeholder is overbook-tolerant, so capacity or a since-deleted listing
+ * can never downgrade the store into a drop. Its ledger legs are a `payment`
+ * plus a `refund_cash` with NO `sale`, so it recognises no revenue and its
+ * projected price_paid stays 0.
+ *
+ * A retry must resume the stored claim, never recreate the booking. Subscription
+ * cancellation remains retryable until Stripe confirms it ended. An unreturned
+ * refund after that remains a terminal, operator-resolved money outcome.
+ */
 export const storeRefundedBooking = async (
   session: ValidatedPaymentSession,
   intent: BookingIntent,

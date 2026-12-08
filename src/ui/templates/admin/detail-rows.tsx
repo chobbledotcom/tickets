@@ -58,9 +58,9 @@ export type CheckedInStats = {
 };
 
 /** Compute checked-in stats from an attendee list. Only real (quantity > 0)
- * lines count, because a no-quantity sentinel row is not a ticket. Excluding
- * ghosts prevents wrong counts or false multi-quantity splits. The ghost still
- * shows in the unfiltered admin roster. */
+ * lines count, because a no-quantity sentinel row is not a ticket. Sentinel
+ * rows must not inflate counts or force a false multi-quantity split, though
+ * they still show in the unfiltered admin roster. */
 export const getCheckedInStats = (allAttendees: Attendee[]): CheckedInStats => {
   const attendees = allAttendees.filter(hasTicketQuantity);
   const ticketsTotal = sumQuantity(attendees);
@@ -170,7 +170,8 @@ export type SharedDetailInput = {
   labelSuffix?: string;
   /** Authoritative total revenue (minor units) independent of loaded attendee
    * rows. The group page passes ledger-projected income so deleted bookings
-   * still count. Summing attendees loses deleted revenue silently. */
+   * still count. Summing attendee rows silently drops revenue from deleted
+   * bookings. */
   revenue?: number;
 };
 

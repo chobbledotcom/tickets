@@ -84,18 +84,18 @@ Given(
     /* jscpd:ignore-start -- sequential form fills matching unrelated flow helper */
     step(`Registering an assignable built site (${site.url})`);
     await owner.goto("/admin/built-sites/new");
-    await owner.fill("name", site.name);
-    await owner.fill("siteUrl", site.url);
+    await owner.fillField("name", site.name);
+    await owner.fillField("siteUrl", site.url);
     // The purchase's renewal pushes are Bunny API calls, and this case's app
     // server answers those from canned bodies, so any hosting id reaches a
     // canned answer.
-    await owner.fill("hostingId", "42");
+    await owner.fillField("hostingId", "42");
     await owner.check("assignable");
     /* jscpd:ignore-end */
     await owner.clickButton(
       await catalogWords("built-sites", "built_sites.add.submit"),
     );
-    world.registeredSite = site;
+    world.record({ registeredSite: site });
     world.recordPhase("pooled-site-registered");
   }),
 );

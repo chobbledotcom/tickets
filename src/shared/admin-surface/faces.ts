@@ -83,6 +83,7 @@ export const AREA_FACE = {
   sitePages: { guide: "public-site", section: "site" },
   siteReviews: { guide: "settings", section: "site" },
   sms: { guide: "sms", section: "home" },
+  stockLocations: { guide: "warehouse", section: "stockLocations" },
   subscriptions: { guide: "subscriptions", section: "subscriptions" },
   support: { guide: "support", section: "guide" },
   update: { guide: "software-updates", section: null },

@@ -1,4 +1,4 @@
-import { execute } from "#db/client.ts";
+import { execute, withTransaction } from "#db/client.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 
 /**
@@ -18,6 +18,28 @@ export const withDbFault = async <T>(
   } finally {
     await execute(sql`DROP TRIGGER IF EXISTS ${sqlName(name)}`);
   }
+};
+
+/** Start another operation while SQLite holds the write lock. */
+export const startDuringWrite = async <T>(
+  start: () => Promise<T>,
+): Promise<T> => {
+  const opened = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const writer = withTransaction(() => {
+    opened.resolve();
+    return release.promise;
+  });
+  await Promise.race([opened.promise, writer]);
+  const started = (async () => {
+    try {
+      return start();
+    } finally {
+      release.resolve();
+    }
+  })();
+  const [value] = await Promise.all([started, writer]);
+  return value;
 };
 
 /** A fault that makes one chosen write refuse: the trigger `name`, placed on

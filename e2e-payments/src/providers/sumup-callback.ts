@@ -137,15 +137,24 @@ export const deliverRefusalProbes = async (
     { id: "", what: "empty id" },
     { what: "missing id" },
   ];
-  const answers: RefusalProbeReport["answers"] = [];
-  for (const probe of probes) {
+  const readProbeAnswer = async (probe: {
+    id?: string;
+    what: string;
+  }): Promise<RefusalProbeReport["answers"][number]> => {
     const response = await postCallback(target.baseUrl, probe.id);
-    answers.push({
+    return {
       body: await response.text(),
       contentType: response.headers.get("content-type"),
       status: response.status,
-    });
-  }
+    };
+  };
+  const answers = await probes.reduce<Promise<RefusalProbeReport["answers"]>>(
+    async (accPromise, probe) => [
+      ...(await accPromise),
+      await readProbeAnswer(probe),
+    ],
+    Promise.resolve([]),
+  );
 
   // The refusal lines travel stdout → pipe → log file after the HTTP answer,
   // so poll for the flush rather than reading back immediately; the probes

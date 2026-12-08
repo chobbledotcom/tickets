@@ -12,7 +12,11 @@ describeWithEnv(
   },
   () => {
     it("returns an empty list for no tokens", async () => {
-      expect(await getAttendeeBookingRowsByTokens([])).toEqual([]);
+      expect(await getAttendeeBookingRowsByTokens([])).toEqual({
+        orders: [],
+        pastOrderCount: 0,
+        pastOrderValue: 0,
+      });
     });
 
     it("resolves tokens to booking rows without returning PII", async () => {
@@ -26,7 +30,7 @@ describeWithEnv(
         "narrow@example.com",
       );
 
-      const rows = await getAttendeeBookingRowsByTokens([token]);
+      const { orders: rows } = await getAttendeeBookingRowsByTokens([token]);
       expect(rows[0]?.id).toBe(attendee.id);
       expect(rows[0]?.bookings.map((line) => line.listing_id)).toEqual([
         listing.id,
@@ -54,8 +58,11 @@ describeWithEnv(
         0,
       );
 
-      const rows = await getAttendeeBookingRowsByTokens([token]);
-      expect(rows[0]?.bookings).toEqual([]);
+      expect(await getAttendeeBookingRowsByTokens([token])).toEqual({
+        orders: [],
+        pastOrderCount: 0,
+        pastOrderValue: 0,
+      });
     });
   },
 );

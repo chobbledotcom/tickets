@@ -216,8 +216,8 @@ export const removePageItem: PageItemChange<void> = pageItemChange(
 
 /**
  * Delete a page and every edge touching it in one batch (single implicit
- * transaction). This removes its own items, edges naming it as a child `page`,
- * and its image links, so partial failure never leaves a dangling edge.
+ * transaction). This removes its items, edges naming it as a child `page`, and
+ * image links. Partial failure never leaves a dangling edge or image use.
  * Former children become roots. Images stay in the library and only their
  * uses are pruned, matching listing, group, and news deletion.
  */

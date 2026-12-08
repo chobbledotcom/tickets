@@ -64,7 +64,7 @@ const buildPrefill = (
 
 /** Check whether the scan can skip straight to Stripe checkout.
  * Prerequisites enforced by the caller: the listing is loaded, and for daily
- * listings the payload date matches bookable dates. */
+ * listings the payload date is a bookable date. */
 const canSkipToCheckout = async (
   listing: ListingWithCount,
   payload: QrBookPayload,

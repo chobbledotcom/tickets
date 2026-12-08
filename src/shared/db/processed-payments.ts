@@ -106,9 +106,9 @@ const sessionIdWrite =
  * or a terminal failure that a racing delivery wrote.
  *
  * The webhook releases a *fresh* reservation whose refund of a real payment
- * just failed. Recording no outcome while holding the lock makes the next
- * redelivery return 409 until the row goes stale (~5 min). That gates refund
- * recovery on a local timer instead of provider redelivery.
+ * just failed. Otherwise, holding the lock without an outcome makes the next
+ * redelivery collide and return 409 until the row goes stale (~5 min). That
+ * gates refund recovery on a local timer instead of provider redelivery.
  */
 export const releaseReservation = sessionIdWrite((sessionId) =>
   deleteFrom(tables.processed_payments).where(unresolvedSessionRow(sessionId)),

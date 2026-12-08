@@ -88,7 +88,8 @@ type WireCheckout = v.InferOutput<typeof WireCheckoutSchema>;
 /** What checking a checkout's charges concluded: the refusal reason, or null
  *  beside whether the named charge vouched for the money. Unvouched money is
  *  carried as unreadable so the session boundary routes captured charges to
- *  refund. Refusing the whole read strands them once SumUp's retries run out. */
+ *  refund. Refusing the whole read instead will strand them once SumUp's
+ *  retries run out. */
 type ChildVerdict = {
   failure: ProviderInvalidReason | null;
   moneyVouchedFor: boolean;

@@ -151,7 +151,7 @@ export const contentTables = declaredTables([
     // Double-entry ledger: each row moves a positive `amount` from a
     // (source_type, source_id) account to a (dest_type, dest_id) account at
     // occurred_at (business time). Normal checkout and refund flows post
-    // immutable rows. Owner maintenance can edit or delete rows explicitly.
+    // immutable rows. Owner-only maintenance can edit or delete rows explicitly.
     // Balances are always derived. No PII or provider ids are stored in clear:
     // `reference` is an opaque HMAC, and any memo that can carry PII is
     // owner-key encrypted before storage. No FKs, so erasing an attendee never

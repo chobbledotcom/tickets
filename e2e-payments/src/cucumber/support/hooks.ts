@@ -24,7 +24,7 @@ import {
 import { config, needsTunnel, providerSecrets } from "#e2e/config.ts";
 import { log, warn } from "#e2e/log.ts";
 import { providers } from "#e2e/providers/index.ts";
-import { startAppServer } from "#e2e/server.ts";
+import { type AppServer, startAppServer } from "#e2e/server.ts";
 import {
   CANNED_BUNNY_CASES,
   type LiveCaseId,
@@ -36,7 +36,7 @@ import {
   startSharedTunnel,
   type Tunnel,
 } from "#e2e/tunnel.ts";
-import { LiveWorld } from "./world.ts";
+import { LiveWorld, type ScenarioInfra } from "./world.ts";
 
 setDefaultTimeout(config.stepTimeoutMs);
 
@@ -135,6 +135,52 @@ const caseIdOf = (hook: ITestCaseHookParameter): string => {
   );
 };
 
+/** Run `next` while keeping `cleanup` ready to unwind if `next` throws. */
+const withUnwind = async <T>(
+  cleanup: NamedCleanup,
+  next: () => Promise<T>,
+): Promise<T> => {
+  try {
+    return await next();
+  } catch (error) {
+    const unwound = await attemptEveryCleanup([cleanup]);
+    for (const failure of unwound.errors) {
+      warn(`startup unwind: ${failure.message}`);
+    }
+    throw error;
+  }
+};
+
+const acquireSessions = async (
+  world: LiveWorld,
+  server: AppServer,
+  tunnel: Tunnel,
+): Promise<ScenarioInfra> => {
+  const browser = await launchAppBrowser(tunnel.publicBaseUrl);
+  return await withUnwind(
+    { name: "browser", run: () => browser.stop() },
+    async () => ({
+      browser,
+      owner: await browser.session(`${world.scenario.caseId}-owner`),
+      server,
+      tunnel,
+      visitor: await browser.session(`${world.scenario.caseId}-visitor`),
+    }),
+  );
+};
+
+const acquireTunnelAndBrowser = async (
+  world: LiveWorld,
+  server: AppServer,
+): Promise<ScenarioInfra> => {
+  const tunnel = needsTunnel(world.target)
+    ? await attachScenarioTunnel(server.port)
+    : noTunnel(server.localBaseUrl);
+  return await withUnwind({ name: "tunnel", run: () => tunnel.stop() }, () =>
+    acquireSessions(world, server, tunnel),
+  );
+};
+
 /** Acquire the scenario's server, tunnel, browser and sessions, releasing
  * everything already acquired (newest first) when a later acquisition fails —
  * a half-started scenario must not leak its app server or Chromium into the
@@ -143,32 +189,14 @@ const acquireInfra = async (
   world: LiveWorld,
   cannedBunnyCalls: boolean,
 ): Promise<void> => {
-  const acquired: NamedCleanup[] = [];
-  try {
-    const server = await startAppServer(
-      cannedBunnyCalls ? { SITE_BUILD_DRY_RUN: "true" } : {},
-    );
-    acquired.push({ name: "app server", run: () => server.stop() });
-    const tunnel = needsTunnel(world.target)
-      ? await attachScenarioTunnel(server.port)
-      : noTunnel(server.localBaseUrl);
-    acquired.push({ name: "tunnel", run: () => tunnel.stop() });
-    const browser = await launchAppBrowser(tunnel.publicBaseUrl);
-    acquired.push({ name: "browser", run: () => browser.stop() });
-    world.infra = {
-      browser,
-      owner: await browser.session(`${world.scenario.caseId}-owner`),
-      server,
-      tunnel,
-      visitor: await browser.session(`${world.scenario.caseId}-visitor`),
-    };
-  } catch (error) {
-    const unwound = await attemptEveryCleanup(acquired.toReversed());
-    for (const failure of unwound.errors) {
-      warn(`startup unwind: ${failure.message}`);
-    }
-    throw error;
-  }
+  const server = await startAppServer(
+    cannedBunnyCalls ? { SITE_BUILD_DRY_RUN: "true" } : {},
+  );
+  const infra = await withUnwind(
+    { name: "app server", run: () => server.stop() },
+    () => acquireTunnelAndBrowser(world, server),
+  );
+  world.setInfra(infra);
 };
 
 Before(
@@ -199,7 +227,7 @@ AfterStep(function (this: LiveWorld, { result }): void {
     result.status !== TestStepResultStatus.PASSED &&
     result.status !== TestStepResultStatus.SKIPPED
   ) {
-    this.stepFailed = true;
+    this.markStepFailed();
   }
 });
 
@@ -207,7 +235,7 @@ After(
   { timeout: config.teardownTimeoutMs },
   async function (this: LiveWorld, hook: ITestCaseHookParameter) {
     const caseId = caseIdOf(hook);
-    const infra = this.infra;
+    const infra = this.state.infra;
     if (infra === null) {
       // Startup itself failed: nothing to sweep but the journal.
       await this.saveJournal().catch(() => {
@@ -223,7 +251,7 @@ After(
       {
         name: "failure screenshots",
         run: async () => {
-          if (!this.stepFailed) return;
+          if (!this.state.stepFailed) return;
           await infra.owner.dumpPage("scenario-failed").catch(() => {
             // The owner's dump failing must not stop the visitor's.
           });
@@ -236,7 +264,7 @@ After(
       {
         name: "attached diagnostics",
         run: async () => {
-          if (!this.stepFailed) return;
+          if (!this.state.stepFailed) return;
           const png = await infra.owner.page.screenshot().catch(() => null);
           if (png) {
             await this.attach(png, {
@@ -263,7 +291,7 @@ After(
     ]);
     const captured = await capture;
 
-    const fault = this.fault;
+    const fault = this.state.fault;
     const paid = this.target === "free" ? null : this.paidProvider;
     const teardownSteps: NamedCleanup[] = [
       ...(fault ? [{ name: "database fault", run: () => fault.remove() }] : []),
@@ -299,7 +327,7 @@ After(
     for (const error of outcome.errors) {
       warn(`${caseId}: ${error.message}`);
     }
-    const failure = cleanupErrorForScenario(outcome, this.stepFailed);
+    const failure = cleanupErrorForScenario(outcome, this.state.stepFailed);
     if (failure) throw failure;
   },
 );

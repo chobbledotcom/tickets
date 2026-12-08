@@ -14,7 +14,7 @@ import {
 } from "#db/contact-tokens.ts";
 import { sql } from "#db/sql.ts";
 import {
-  readRecentBookingTokens,
+  readBookingTokens,
   seedOrderActivity,
 } from "#test-utils/contact-tokens.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -74,14 +74,12 @@ const syncToken = (
     ticketToken,
   });
 
-const readAllTokens = (hash: string, privateKey: CryptoKey) =>
-  readRecentBookingTokens(hash, privateKey, Number.MAX_SAFE_INTEGER);
-
 /** The tokens a contact row holds, as the stored order. */
 const readContact = async (
   contact: Contact,
   privateKey: CryptoKey,
-): Promise<Token[]> => readAllTokens(await contactHash(contact), privateKey);
+): Promise<Token[]> =>
+  readBookingTokens(await contactHash(contact), privateKey);
 
 const tokenBlobFor = async (hash: string): Promise<string> =>
   (
@@ -210,61 +208,12 @@ describeWithEnv("contact-tokens", { db: true }, () => {
     it(activity.name, () => expectOrderActivity(activity));
   }
 
-  it("decodeRecentBookingTokens is empty for a contact with no bookings", async () => {
+  it("reads no booking tokens for a missing contact", async () => {
     const pk = await getTestPrivateKey();
     expect(
-      await readAllTokens(await hashEmail("nobody@example.com"), pk),
+      await readBookingTokens(await hashEmail("nobody@example.com"), pk),
     ).toEqual([]);
   });
-
-  // A limit only governs how many stored lines a read touches, so each case
-  // reads the contact whose blob starts with one line nothing can decrypt.
-  type LimitedRead = {
-    email: string;
-    expected: readonly Token[];
-    limit: number;
-    record: readonly Token[];
-    what: string;
-  };
-
-  const limitedReads: readonly LimitedRead[] = [
-    {
-      email: "recent-window@example.com",
-      expected: [{ source: "admin", token: "tok-newest" }],
-      limit: 1,
-      record: [
-        { source: "public", token: "tok-newer" },
-        { source: "admin", token: "tok-newest" },
-      ],
-      what: "decrypts only the newest token lines",
-    },
-    {
-      email: "zero-window@example.com",
-      expected: [],
-      limit: 0,
-      record: [],
-      what: "decrypts nothing for a zero limit",
-    },
-  ];
-
-  /** Stage an unreadable first line, then assert what the limit reads. */
-  const expectLimitedRead = async (window: LimitedRead): Promise<void> => {
-    const pk = await getTestPrivateKey();
-    const contact = emailOnly(window.email);
-    const hash = await contactHash(contact);
-    await storeUnreadableLine(hash);
-    for (const { source, token } of window.record) {
-      await recordLine(contact, source, token);
-    }
-    expect(await readRecentBookingTokens(hash, pk, window.limit)).toEqual(
-      window.expected,
-    );
-  };
-
-  for (const window of limitedReads) {
-    it(`getRecentBookingTokens ${window.what}`, () =>
-      expectLimitedRead(window));
-  }
 
   /** Seed one sync case, run its move, then assert each read and the blob. */
   const expectSync = async (syncCase: SyncCase): Promise<void> => {
@@ -342,7 +291,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
       "real-token@example.com",
     );
     expect(
-      await readAllTokens(await hashEmail("real-token@example.com"), pk),
+      await readBookingTokens(await hashEmail("real-token@example.com"), pk),
     ).toEqual([{ source: "public", token: attendee.ticket_token }]);
   });
 
@@ -356,7 +305,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
       0,
     );
     expect(
-      await readAllTokens(await hashEmail("noqty-token@example.com"), pk),
+      await readBookingTokens(await hashEmail("noqty-token@example.com"), pk),
     ).toEqual([]);
   });
 });

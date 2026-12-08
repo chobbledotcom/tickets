@@ -14,6 +14,7 @@ import { coreTables } from "#db/migrations/schema/tables-core.ts";
 import { externalSourceTables } from "#db/migrations/schema/tables-external-sources.ts";
 import { invoiceTables } from "#db/migrations/schema/tables-invoices.ts";
 import { questionTables } from "#db/migrations/schema/tables-questions.ts";
+import { stockTables } from "#db/migrations/schema/tables-stock.ts";
 import { taxTables } from "#db/migrations/schema/tables-tax.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "#db/migrations/schema/version.ts";
 
@@ -31,6 +32,7 @@ describe("db > migrations > schema assembly", () => {
       ...invoiceTables,
       ...taxTables,
       ...externalSourceTables,
+      ...stockTables,
     ]);
   });
 

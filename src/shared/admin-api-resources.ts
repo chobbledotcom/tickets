@@ -41,6 +41,11 @@ import {
   SitePageRowSchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
+import {
+  StockLocationRowSchema,
+  stockLocationApi,
+} from "#shared/admin-api-stock.ts";
+import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
@@ -320,29 +325,6 @@ export type AdminApiResource = {
   updateBodySchema?: v.GenericSchema;
 };
 
-/** One entry's shared table fields: its label, its path, and the two envelopes
- *  the server answers with. The list envelope is keyed by the path and the
- *  single envelope by the lowercased label, which is also how the id param is
- *  named. */
-const resourceTableRow = <
-  const Label extends string,
-  const Path extends string,
-  Row extends v.GenericSchema,
->(
-  label: Label,
-  path: Path,
-  row: Row,
-) => ({
-  label,
-  listSchema: v.looseObject({ [path]: v.array(row) } as {
-    [K in Path]: v.ArraySchema<Row, undefined>;
-  }),
-  path,
-  singleSchema: v.looseObject({ [label.toLowerCase()]: row } as {
-    [K in Lowercase<Label>]: Row;
-  }),
-});
-
 const attributeTableRow = resourceTableRow(
   "Attribute",
   "attributes",
@@ -489,6 +471,10 @@ export const ADMIN_API_RESOURCES = {
     feature: "site",
     ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
     updateBodySchema: UpdateSitePageBodySchema,
+  },
+  "stock-locations": {
+    ...stockLocationApi,
+    ...resourceTableRow("Location", "stock-locations", StockLocationRowSchema),
   },
 } as const satisfies Record<string, AdminApiResource>;
 

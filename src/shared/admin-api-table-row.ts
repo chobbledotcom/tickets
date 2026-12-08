@@ -1,0 +1,25 @@
+// effects: pure
+import * as v from "valibot";
+
+/** One entry's shared table fields: its label, its path, and the two envelopes
+ *  the server answers with. The list envelope is keyed by the path and the
+ *  single envelope by the lowercased label, which is also how the id param is
+ *  named. */
+export const resourceTableRow = <
+  const Label extends string,
+  const Path extends string,
+  Row extends v.GenericSchema,
+>(
+  label: Label,
+  path: Path,
+  row: Row,
+) => ({
+  label,
+  listSchema: v.looseObject({ [path]: v.array(row) } as {
+    [K in Path]: v.ArraySchema<Row, undefined>;
+  }),
+  path,
+  singleSchema: v.looseObject({ [label.toLowerCase()]: row } as {
+    [K in Lowercase<Label>]: Row;
+  }),
+});

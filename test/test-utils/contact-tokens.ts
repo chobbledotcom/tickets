@@ -2,7 +2,7 @@ import { executeBatch, queryOne } from "#db/client.ts";
 import {
   type BookingSource,
   type BookingToken,
-  decodeRecentBookingTokens,
+  decodeBookingTokens,
   orderActivityStatements,
 } from "#db/contact-tokens.ts";
 import { sql } from "#db/sql.ts";
@@ -12,25 +12,23 @@ export const seedOrderActivity = async (
   email: unknown,
   phone: unknown,
   source: BookingSource,
-  ticketToken: string,
+  ticketTokens: string | string[],
 ): Promise<void> => {
-  await executeBatch(
-    await orderActivityStatements(email, phone, source, ticketToken),
+  const tokens =
+    typeof ticketTokens === "string" ? [ticketTokens] : ticketTokens;
+  const statements = await Promise.all(
+    tokens.map((token) => orderActivityStatements(email, phone, source, token)),
   );
+  await executeBatch(statements.flat());
 };
 
-/** Read and decrypt the newest stored booking tokens for one contact hash. */
-export const readRecentBookingTokens = async (
+/** Read all stored order tokens for one contact. */
+export const readBookingTokens = async (
   hash: string,
   privateKey: CryptoKey,
-  limit: number,
 ): Promise<BookingToken[]> => {
   const row = await queryOne<{ attendee_tokens_blob: string }>(
     sql`SELECT attendee_tokens_blob FROM contact_preferences WHERE contact_hash = ${hash}`,
   );
-  return decodeRecentBookingTokens(
-    row?.attendee_tokens_blob ?? null,
-    privateKey,
-    limit,
-  );
+  return decodeBookingTokens(row?.attendee_tokens_blob ?? null, privateKey);
 };

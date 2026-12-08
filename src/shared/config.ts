@@ -115,11 +115,11 @@ export const effectiveDomainFromSettings = (
  * Seed the effective domain from the request's own hostname.
  *
  * loadEffectiveDomain() runs late in the request (after settings are loaded).
- * Earlier failures — such as cold-boot database migrations — otherwise read the
- * bare "localhost" fallback in error notifications. Seeding the request host
- * early makes those notifications (for example ntfy titles) identify the real
- * site. The value is refined later by loadEffectiveDomain() once the custom
- * domain is known.
+ * Without early seeding, earlier failures — such as cold-boot database
+ * migrations — will read the bare "localhost" fallback in error notifications.
+ * Seeding the request host early makes those notifications (for example ntfy
+ * titles) identify the real site. The value is refined later by
+ * loadEffectiveDomain() once the custom domain is known.
  */
 export const seedEffectiveDomainHost = (requestUrl: URL): void => {
   setRequestEffectiveDomain(requestUrl.hostname);

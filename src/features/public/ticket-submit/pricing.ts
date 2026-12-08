@@ -58,8 +58,9 @@ export const checkoutIntentForSubmission = (
     date,
     items,
     listingAnswerIds,
-    // Carry the chosen span only for customisable listings. The webhook then
-    // re-prices and dates the booking by day count instead of fixed duration.
+    // Carry the chosen span only when a customisable listing is involved. The
+    // webhook then re-prices and dates the booking by day count instead of
+    // fixed duration.
     ...(hasCustomisable ? { dayCount } : {}),
     ...(ctx.siteToken ? { siteToken: ctx.siteToken } : {}),
     ...(reservationAmount ? { reservationAmount } : {}),

@@ -81,6 +81,7 @@ export const REFERENCES = {
   sessions: { user_id: "users" },
   site_page_items: { page_id: "site_pages" },
   sms_messages: { attendee_id: "attendees", listing_id: "listings" },
+  stock_locations: { parent_id: "stock_locations" },
   transfers: { reverses_id: "transfers" },
   user_logistics_agents: { agent_id: "logistics_agents", user_id: "users" },
 } as const satisfies References;
