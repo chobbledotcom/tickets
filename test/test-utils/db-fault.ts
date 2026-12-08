@@ -1,4 +1,4 @@
-import { execute } from "#db/client.ts";
+import { execute, withTransaction } from "#db/client.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 
 /**
@@ -18,6 +18,28 @@ export const withDbFault = async <T>(
   } finally {
     await execute(sql`DROP TRIGGER IF EXISTS ${sqlName(name)}`);
   }
+};
+
+/** Start another operation while SQLite holds the write lock. */
+export const startDuringWrite = async <T>(
+  start: () => Promise<T>,
+): Promise<T> => {
+  const opened = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const writer = withTransaction(() => {
+    opened.resolve();
+    return release.promise;
+  });
+  await Promise.race([opened.promise, writer]);
+  const started = (async () => {
+    try {
+      return start();
+    } finally {
+      release.resolve();
+    }
+  })();
+  const [value] = await Promise.all([started, writer]);
+  return value;
 };
 
 /** A fault that makes one chosen write refuse: the trigger `name`, placed on
@@ -73,6 +95,32 @@ export const withExternalLinkWriteFault = refusedWriteFault(
   "test_external_link_write_fault",
   sql`INSERT ON external_source_links`,
   "external link write refused",
+);
+
+/** Refuse a later booking line if the create gets past a full listing. */
+export const withBookingLineWriteFault = (listingId: number) =>
+  refusedWriteFault(
+    "test_booking_line_write_fault",
+    sql`INSERT ON listing_attendees`,
+    "booking line write refused",
+    sql`WHEN NEW.listing_id = ${sqlLiteral(listingId)}`,
+  );
+
+/** Let the sale through and refuse the payment in the same ledger event. */
+export const withPaymentLegWriteFault = refusedWriteFault(
+  "test_payment_leg_write_fault",
+  sql`INSERT ON transfers`,
+  "payment leg write refused",
+  sql`WHEN NEW.kind = 'payment'`,
+);
+
+/** A duplicate booking hits a lock if it tries to record its own sale. */
+export const withDuplicateSaleLocked = refusedWriteFault(
+  "test_duplicate_sale_locked",
+  sql`UPDATE OF ledger_event_group ON listing_attendees`,
+  "database is locked",
+  sql`WHEN EXISTS (SELECT 1 FROM external_source_links AS link
+    WHERE link.link_type = 'attendee' AND link.link_id != NEW.attendee_id)`,
 );
 
 const EXTERNAL_LINK_CLAIMED = "test_external_link_claimed";

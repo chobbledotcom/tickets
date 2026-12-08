@@ -65,7 +65,8 @@ it("an over-budget batch makes zero durable authority or provider calls", async 
 
   expect(result).toMatchObject({
     kind: "not_ready",
-    reason: "subrequest_budget",
+    message:
+      "This run has too many payments to refund at once. Refund fewer customers at a time.",
   });
   expect(authorityCalled).toBe(false);
   expect(source.refunds).toEqual([]);

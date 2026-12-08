@@ -45,10 +45,6 @@ const SOURCE_QTY: Record<
   q: (listingId) => namedControlQty(`quantity${listingId}`),
 };
 
-/** How many tickets a line takes from its source: a listing's own quantity, a
- * package count times the member's fixed quantity, or a child's quantity under
- * one parent. A parent's sole child takes all of the parent's tickets. A child
- * takes none while its parent is not in the cart, as the order books none. */
 const sourceQty = (source: string): number => {
   const [kind = "", first = "", second = ""] = source.split(":");
   return Object.hasOwn(SOURCE_QTY, kind)
@@ -74,7 +70,7 @@ const showQuestion = (
   const hasSelected = listingIds.some((id) => active.has(id));
   field.hidden = !hasSelected;
   // Drop `required` while the question is hidden so a collapsed control
-  // can't silently block form submission.
+  // cannot silently block form submission.
   for (const control of controlsOf(field)) {
     if (!lineControls.has(control)) control.required = hasSelected;
   }

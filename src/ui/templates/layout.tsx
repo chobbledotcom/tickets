@@ -56,10 +56,7 @@ const PromotionCredit = (): JSX.Element => {
 const siteFooter = (family: PageFamily): Child => {
   if (family === "admin" || getIframeMode()) return null;
   const text = settingsRead.siteFooter;
-  const promote =
-    family === "public" &&
-    settingsRead.promoteChobbleTickets &&
-    settingsRead.features.site;
+  const promote = family === "public" && settingsRead.chobbleCreditOnSite;
   if (!text && !promote) return null;
   return (
     <footer class="site-footer">

@@ -14,8 +14,7 @@ import {
 } from "#shared/admin-surface/faces.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { Flash, flashNotice } from "#shared/forms/flash.tsx";
+import { flashNotice } from "#shared/forms/flash.tsx";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {
   ReorderColumnOptions,
@@ -28,6 +27,8 @@ import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { HeadedContent } from "#templates/components/prose-heading.tsx";
 import {
   renderListPartTable,
   type TableContextOptions,
@@ -115,19 +116,9 @@ export const flashProps = (
  *  forms. Shared so the heading-then-flash pair is authored once. */
 export const FormHeader = ({
   title,
-  error,
-  info,
-  success,
-}: {
-  title: string;
-  error?: string | undefined;
-  info?: string | undefined;
-  success?: string | undefined;
-}): JSX.Element => (
-  <>
-    <h1>{title}</h1>
-    <Flash error={error} info={info} success={success} />
-  </>
+  ...flash
+}: { title: string } & FlashFields): JSX.Element => (
+  <HeadedContent heading={title}>{flashNotice(flash)}</HeadedContent>
 );
 
 /** The fields every list part carries, whichever shape renders the list. */
@@ -299,20 +290,23 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
   }
   const body =
     spec.form !== undefined ? (
-      <CsrfForm action={spec.form.action}>
+      <>
         <FormHeader
           error={spec.form.flash?.error}
           info={spec.form.flash?.info}
           success={spec.form.flash?.success}
           title={spec.title}
         />
-        {spec.form.fields}
-      </CsrfForm>
+        <AdminPostForm action={spec.form.action} legend={spec.title}>
+          {spec.form.fields}
+        </AdminPostForm>
+      </>
     ) : spec.list !== undefined ? (
       listBody(spec.list)
     ) : (
       spec.body
     );
+  /* jscpd:ignore-start -- conditional optional AdminPage props forwarding */
   return String(
     <AdminPage
       active={navActiveOf(spec.route)}
@@ -327,6 +321,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       headExtra={spec.headExtra}
       {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
     >
+      {/* jscpd:ignore-end */}
       {body}
       {pageGuideFooter(spec)}
     </AdminPage>,

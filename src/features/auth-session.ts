@@ -4,13 +4,9 @@
 
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import { apiKeyLimiter } from "#db/api-key-attempts.ts";
-import { getApiKeyByToken, touchApiKeyLastUsed } from "#db/api-keys.ts";
+import { findApiKeyAuthOrNull, touchApiKeyLastUsed } from "#db/api-keys.ts";
 import { deleteSession, getSessionWithUser } from "#db/sessions.ts";
-import {
-  decryptAdminLevel,
-  getUserAuthFieldsById,
-  type UserAuthFields,
-} from "#db/users.ts";
+import { decryptAdminLevel } from "#db/users.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { parseCookies } from "#routes/url.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
@@ -28,13 +24,6 @@ const reportMissingAuthUser = (missingDetail: string): null => {
   return null;
 };
 
-/** Load user auth fields for an API key, or log and return null. */
-const loadAuthUserFields = async (
-  userId: number,
-  missingDetail: string,
-): Promise<UserAuthFields | null> =>
-  (await getUserAuthFieldsById(userId)) ?? reportMissingAuthUser(missingDetail);
-
 /** Drop the cached session and delete the stored session row when given. */
 const invalidateSession = async (token?: string): Promise<null> => {
   if (token) await deleteSession(token);
@@ -49,7 +38,7 @@ const invalidateSession = async (token?: string): Promise<null> => {
 export const getAuthenticatedSession = async (
   request: Request,
 ): Promise<AuthSession | null> => {
-  const cached = getCachedSession();
+  const cached = getCachedSession("cookie");
   if (cached !== undefined) return cached;
 
   const cookies = parseCookies(request);
@@ -101,6 +90,9 @@ export const getAuthenticatedApiKey = async (
   const token = getBearerToken(request);
   if (!token) return null;
 
+  const cached = getCachedSession("apiKey");
+  if (cached?.token === token) return cached;
+
   // Throttle failed guesses per IP. Once an IP locks out, every token fails
   // until the lockout expires.
   const ip = getRequestClientIp();
@@ -112,7 +104,7 @@ export const getAuthenticatedApiKey = async (
     return null;
   }
 
-  const apiKeyRow = await getApiKeyByToken(token);
+  const apiKeyRow = await findApiKeyAuthOrNull(token);
   if (!apiKeyRow) {
     await apiKeyLimiter.record(ip);
     logError({
@@ -122,11 +114,9 @@ export const getAuthenticatedApiKey = async (
     return null;
   }
 
-  const user = await loadAuthUserFields(
-    apiKeyRow.userId,
-    "API key references non-existent user",
-  );
-  if (!user) return null;
+  if (apiKeyRow.adminLevel === null) {
+    return reportMissingAuthUser("API key references non-existent user");
+  }
 
   try {
     await unwrapKeyWithToken(apiKeyRow.wrappedDataKey, token);
@@ -138,7 +128,9 @@ export const getAuthenticatedApiKey = async (
     return null;
   }
 
-  const adminLevel = await decryptAdminLevel(user);
+  const adminLevel = await decryptAdminLevel({
+    adminLevel: apiKeyRow.adminLevel,
+  });
 
   // Queue the last-used timestamp update as background work.
   addPendingWork(
@@ -153,6 +145,6 @@ export const getAuthenticatedApiKey = async (
     userId: apiKeyRow.userId,
     wrappedDataKey: apiKeyRow.wrappedDataKey,
   };
-  setCachedSession(result);
+  setCachedSession(result, "apiKey");
   return result;
 };

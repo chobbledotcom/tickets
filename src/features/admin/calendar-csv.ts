@@ -22,14 +22,11 @@ import { listingDetails } from "#shared/listing-details.ts";
 import { appleMapsUrl, googleMapsUrl } from "#shared/maps.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
+import type { CalendarAttendeeRow } from "#templates/admin/calendar.tsx";
 import type { Attendee } from "#types";
 
 /** Attendee with associated listing info for calendar CSV. */
-export type CalendarAttendee = Attendee & {
-  listingName: string;
-  listingDate: string;
-  listingLocation: string;
-};
+export type CalendarAttendee = Omit<CalendarAttendeeRow, "listingId">;
 
 /**
  * Logistics run-sheet context. When at least one exported booking belongs to a
@@ -80,23 +77,23 @@ const logisticsColumns = (
     (url: (address: string) => string) =>
     (a: CalendarAttendee): string =>
       a.address ? url(a.address) : "";
+  const phaseColumns = (
+    label: "Start" | "End",
+    agentKey: "startAgentId" | "endAgentId",
+    timeKey: "startTime" | "endTime",
+  ): Column<CalendarAttendee>[] => [
+    {
+      header: `${label} Agent`,
+      value: onLogistics((a) => agentName(assignmentOf(a)?.[agentKey])),
+    },
+    {
+      header: `${label} Time`,
+      value: onLogistics((a) => assignmentOf(a)?.[timeKey] ?? ""),
+    },
+  ];
   return [
-    {
-      header: "Start Agent",
-      value: onLogistics((a) => agentName(assignmentOf(a)?.startAgentId)),
-    },
-    {
-      header: "Start Time",
-      value: onLogistics((a) => assignmentOf(a)?.startTime ?? ""),
-    },
-    {
-      header: "End Agent",
-      value: onLogistics((a) => agentName(assignmentOf(a)?.endAgentId)),
-    },
-    {
-      header: "End Time",
-      value: onLogistics((a) => assignmentOf(a)?.endTime ?? ""),
-    },
+    ...phaseColumns("Start", "startAgentId", "startTime"),
+    ...phaseColumns("End", "endAgentId", "endTime"),
     { header: "Map (Google)", value: onLogistics(mapLink(googleMapsUrl)) },
     { header: "Map (Apple)", value: onLogistics(mapLink(appleMapsUrl)) },
   ];

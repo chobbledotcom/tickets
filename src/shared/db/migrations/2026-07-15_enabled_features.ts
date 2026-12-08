@@ -101,6 +101,7 @@ export default schemaMigration(
       servicing: configured.servicing || asBoolean(row.servicing),
       site: configured.site || asBoolean(row.site),
       subscriptions: configured.subscriptions,
+      warehouse: configured.warehouse,
     };
     await getDb().batch([
       sql`INSERT OR REPLACE INTO settings (key, value) VALUES (${CONFIG_KEYS.ENABLED_FEATURES}, ${serializeEnabledFeatures(features)})`,

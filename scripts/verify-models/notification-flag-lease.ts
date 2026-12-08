@@ -63,6 +63,7 @@ const ClearFactSchema = v.object({
 });
 export type ClearFact = v.InferOutput<typeof ClearFactSchema>;
 
+/* jscpd:ignore-start -- static TLA record field type tables, not code */
 /** The checker field types for one claim fact. */
 const claimFields = {
   beforeEmail: "Int",
@@ -84,6 +85,7 @@ const restoreFields = {
 const clearFields = {
   side: "Str",
 } as const;
+/* jscpd:ignore-end */
 
 /** Parse one fact list against its schema, so a changed fact shape fails in
  *  the generator before it reaches the checker. */
@@ -207,6 +209,7 @@ const moduleFor = tlaRecordModuleFor(
 
 /** The generated checker data. Every fact comes from the production flag
  *  functions; no stored move table supplies the proof. */
+/* jscpd:ignore-start -- thin ModelDataSource entry exports */
 export const notificationFlagLeaseModelData: ModelDataSource = modelDataFor(
   () => moduleFor(claimFacts(), restoreFacts(), clearFacts()),
 );
@@ -222,3 +225,4 @@ export const corruptClaimWithoutCaptureData: ModelDataSource = modelDataFor(
 export const corruptRestoreColourData: ModelDataSource = modelDataFor(() =>
   moduleFor(claimFacts(), corruptRestoreColour(), clearFacts()),
 );
+/* jscpd:ignore-end */

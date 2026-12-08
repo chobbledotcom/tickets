@@ -47,7 +47,7 @@ describe("the folders the scan reads", () => {
         `${root}/src/shapes.ts`,
         "export interface Sum { total: number }\n",
       );
-      const found = await scanUnreadFields(root);
+      const { findings: found } = await scanUnreadFields(root);
       expect(found.map((f) => `${f.owner}.${f.field}`)).toEqual(["Sum.total"]);
     } finally {
       await Deno.remove(root, { recursive: true });
@@ -422,7 +422,7 @@ describe("the shapes a bare specifier holds", () => {
         `${root}/${entry.file}`,
         [...source, ""].join("\n"),
       );
-      const found = await scanUnreadFields(root);
+      const { findings: found } = await scanUnreadFields(root);
       return found.map((f) => `${f.owner}.${f.field}`).sort();
     } finally {
       await Deno.remove(root, { recursive: true });

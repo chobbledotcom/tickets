@@ -64,11 +64,9 @@ describe("admin group action templates", () => {
     expect(html).toMatch(
       /<input(?=[^>]*name="newName")(?=[^>]*required)(?=[^>]*type="text")(?=[^>]*value="Summer &lt;Crew&gt; \(copy\)")[^>]*>/,
     );
-    // The duplicate page's back-link lands on the group page, which is where
-    // the Actions tab links it from, and its copy heads a prose block.
+    // The find field starts empty (its own nameFind input shows no value),
+    // and its copy heads a prose block.
     expectIncludesAll(html, [
-      'href="/admin/groups/17">← Summer &lt;Crew&gt;</a>',
-      // The find field starts empty (its own nameFind input shows no value).
       "<td data-preview-original-name>",
       '<div class="prose"><h1>Duplicate Group</h1>',
       // The nested nav highlight matches the landing's Groups section.

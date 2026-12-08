@@ -1,10 +1,9 @@
 // effects: pure
 /**
  * Form-page templates for the group-wide actions: Duplicate Group, Deactivate
- * Group, and Reactivate Group. The duplicate-group form embeds a JSON payload
- * of the source group's listings plus the timezone; the client-side admin
- * bundle uses the shared `#shared/bulk-replace.ts` helpers to recompute the
- * preview as the user types.
+ * Group, and Reactivate Group. The duplicate-group form embeds the source
+ * listings and timezone as JSON. The client bundle uses `#shared/bulk-replace.ts`
+ * to recompute the preview as the user types.
  */
 
 import { settingsRead } from "#db/settings/read.ts";
@@ -22,10 +21,12 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { DeactivationEffects } from "#templates/components/deactivation-effects.tsx";
 import { JsonScript } from "#templates/components/json-script.tsx";
 import { MessageParagraph } from "#templates/components/message-para.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 import { TextFields } from "#templates/components/text-fields.tsx";
@@ -40,14 +41,6 @@ type GroupActionPage = (
   session: AdminSession,
   error?: string,
 ) => string;
-
-/** The "← <group>" back-link to the group page, which is where the Actions
- *  tab links these pages from. */
-const BackToGroupLink = ({ group }: { group: Group }): JSX.Element => (
-  <p>
-    <a href={adminPath("group", { id: group.id })}>&larr; {group.name}</a>
-  </p>
-);
 
 /** An i18n line that states a count then ends with the group's name in bold,
  *  like "This affects 12 listings in <b>Summer Camp</b>." */
@@ -65,9 +58,6 @@ const CountThenGroup = ({
   </>
 );
 
-/** The opening "<count> in <group>" impact paragraph a confirm page leads with.
- *  `lead` and `trail` frame the count sentence (deactivate wraps it with a
- *  warning and the consequences intro; reactivate shows it bare). */
 const ImpactParagraph = ({
   count,
   group,
@@ -159,71 +149,76 @@ export const adminDuplicateGroupPage: GroupActionPage = (
   return renderAdminPageSpec({
     body: (
       <>
-        <BackToGroupLink group={group} />
-        <div class="prose">
-          <h1>{t("group_actions.duplicate_form_title")}</h1>
-          <p>
-            {t("group_actions.duplicate_form_description", {
-              groupName: group.name,
-            })}
-          </p>
-        </div>
+        <ProseIntro
+          heading={t("group_actions.duplicate_form_title")}
+          headingTag="h1"
+          intro={t("group_actions.duplicate_form_description", {
+            groupName: group.name,
+          })}
+        />
 
-        <SaveForm
+        <AdminSaveForm
           action={adminPath("groupDuplicate", { id: group.id })}
           data-duplicate-preview
           data-timezone={tz}
           id="duplicate-group-form"
+          layout="sections"
           submitIcon="plus"
           submitLabel={t("group_actions.submit_duplicate")}
         >
-          <TextField
-            autofocus
-            duplicate
-            label={t("group_actions.form_new_group_name")}
-            name="newName"
-            required
-            type="text"
-            value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
-          />
-          <TextFields
-            duplicate
-            fields={[
-              {
-                label: t("group_actions.form_find_in_names"),
-                name: "nameFind",
-                placeholder: t("group_actions.form_find_placeholder"),
-                type: "text",
-                value: restored.nameFind,
-              },
-              {
-                label: t("group_actions.form_replace_with"),
-                name: "nameReplace",
-                type: "text",
-                value: restored.nameReplace,
-              },
-            ]}
-          />
-          <p>
-            <small>{t("group_actions.form_date_shift_help")}</small>
-          </p>
-          <TextFields
-            duplicate
-            fields={[
-              {
-                label: t("group_actions.form_reference_date"),
-                name: "dateFind",
-                type: "date",
-                value: restored.dateFind,
-              },
-              {
-                label: t("group_actions.form_target_date"),
-                name: "dateReplace",
-                type: "date",
-                value: restored.dateReplace,
-              },
-            ]}
-          />
+          <AdminFieldset legend={t("common.name")}>
+            <TextField
+              autofocus
+              duplicate
+              label={t("group_actions.form_new_group_name")}
+              name="newName"
+              required
+              type="text"
+              value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
+            />
+            <TextFields
+              duplicate
+              fields={[
+                {
+                  label: t("group_actions.form_find_in_names"),
+                  name: "nameFind",
+                  placeholder: t("group_actions.form_find_placeholder"),
+                  type: "text",
+                  value: restored.nameFind,
+                },
+                {
+                  label: t("group_actions.form_replace_with"),
+                  name: "nameReplace",
+                  type: "text",
+                  value: restored.nameReplace,
+                },
+              ]}
+            />
+          </AdminFieldset>
+          <AdminFieldset legend={t("common.date")}>
+            <p>
+              <small>{t("group_actions.form_date_shift_help")}</small>
+            </p>
+            {/* jscpd:ignore-start -- distinct TextFields date-shift field list */}
+            <TextFields
+              duplicate
+              fields={[
+                {
+                  label: t("group_actions.form_reference_date"),
+                  name: "dateFind",
+                  type: "date",
+                  value: restored.dateFind,
+                },
+                {
+                  label: t("group_actions.form_target_date"),
+                  name: "dateReplace",
+                  type: "date",
+                  value: restored.dateReplace,
+                },
+              ]}
+            />
+            {/* jscpd:ignore-end */}
+          </AdminFieldset>
 
           <h2>{t("group_actions.preview_heading")}</h2>
           {listings.length === 0 ? (
@@ -239,7 +234,7 @@ export const adminDuplicateGroupPage: GroupActionPage = (
           )}
 
           <JsonScript id="duplicate-preview-listings" value={listingsData} />
-        </SaveForm>
+        </AdminSaveForm>
       </>
     ),
     flash: { error },
@@ -262,11 +257,6 @@ type GroupActionConfirmConfig = {
   titleKey: string;
 };
 
-/** Shared ConfirmPage shell for the deactivate/reactivate group action pages:
- *  counts the listings matching `countPredicate`, then renders a ConfirmPage
- *  with the back-link to the group, the standard confirm-form label/name, and
- *  the caller's `children` body (which receives the computed count for its
- *  i18n placeholders). */
 // Calls ConfirmPage directly: the page is built from a group AND its listings,
 // not the single (entity, session, error?) shape entityDeletePage builds.
 const groupConfirmPage = (
@@ -285,16 +275,12 @@ const groupConfirmPage = (
     error,
     label: t("group_actions.confirm_form_label"),
     name: group.name,
-    prefix: <BackToGroupLink group={group} />,
     route: config.route,
     session,
     title: t(config.titleKey, { name: group.name }),
   });
 };
 
-/** The pieces an activate-flipping confirm page supplies as data: the impact
- *  line's message + optional lead/trail, the body between the impact line and
- *  the confirm prompt, and the confirm-prompt message key. */
 type ActivateConfig = Omit<
   GroupActionConfirmConfig,
   "action" | "children" | "route"
@@ -306,10 +292,6 @@ type ActivateConfig = Omit<
   confirmPromptKey: string;
 };
 
-/** Both the deactivate and reactivate group pages are built from one config:
- *  the shared `({ group, listings, session, error }) => groupConfirmPage(...)`
- *  wrapper AND the shared "impact paragraph → body → confirm prompt" layout
- *  live here once, so each page only declares the words that differ. */
 const activateConfirmPage =
   (
     destination: "groupDeactivate" | "groupReactivate",

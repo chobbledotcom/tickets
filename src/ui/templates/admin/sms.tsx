@@ -6,16 +6,17 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  datetimeColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Attendee, ListingWithCount } from "#types";
 
 /** A text-message activity-log entry, shown as conversation history. */
@@ -33,9 +34,7 @@ type SmsPageOptions = {
 };
 
 const historyColumns: readonly TableColumn<SmsHistoryItem>[] = [
-  translatedTableColumn("sms.contact.col_when", (item) =>
-    formatDatetimeShort(item.created),
-  ),
+  datetimeColumn("sms.contact.col_when", (item) => item.created),
   translatedTableColumn("sms.contact.col_message", (item) => item.message),
 ];
 
@@ -59,10 +58,6 @@ const ComposeForm = ({
 }): string =>
   String(
     <>
-      <p>
-        <a href={`/admin/attendees/${attendee.id}`}>{t("sms.contact.back")}</a>
-      </p>
-
       <div class="prose">
         <h2>{t("sms.contact.heading", { name: attendee.name })}</h2>
         <p>
@@ -74,27 +69,23 @@ const ComposeForm = ({
       {!configured && <Raw html={t("sms.contact.not_configured")} />}
 
       {attendee.phone && configured && (
-        <SaveForm
+        <AdminSaveForm
           action="/admin/sms"
+          legend={t("sms.contact.compose_heading")}
           submitIcon="check"
           submitLabel={t("sms.contact.send")}
         >
           <input name="listing" type="hidden" value={String(listing.id)} />
           <input name="attendee" type="hidden" value={String(attendee.id)} />
-          <SectionFieldset
-            className="listing-section"
-            legend={t("sms.contact.compose_heading")}
-          >
-            <label for="sms-message">{t("sms.contact.message_label")}</label>
-            <textarea
-              id="sms-message"
-              maxlength={SMS_MESSAGE_MAX_LENGTH}
-              name="message"
-              required
-              rows="4"
-            />
-          </SectionFieldset>
-        </SaveForm>
+          <label for="sms-message">{t("sms.contact.message_label")}</label>
+          <textarea
+            id="sms-message"
+            maxlength={SMS_MESSAGE_MAX_LENGTH}
+            name="message"
+            required
+            rows="4"
+          />
+        </AdminSaveForm>
       )}
 
       <h3>{t("sms.contact.history_heading")}</h3>

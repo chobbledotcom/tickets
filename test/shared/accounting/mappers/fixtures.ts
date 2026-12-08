@@ -13,7 +13,6 @@ export const asTransfer = (t: TransferInput): Transfer => ({
   ...t,
   amount: minorUnits(t.amount),
   id: 0,
-  recordedAt: "2026-06-21T00:00:00.000Z",
 });
 
 export const facts = (overrides: Partial<BookingFacts> = {}): BookingFacts => ({

@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   listingsForServicingEdit,
   renderServicingList,
@@ -92,7 +91,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       event: {
         bookings: [],
         id: 1,
-        kind: SERVICING_KIND,
         name: "Finished service",
         ticketToken: "test-token",
       },
@@ -129,7 +127,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           { listingId: 9, quantity: 1 },
         ],
         id: 7,
-        kind: SERVICING_KIND,
         name: "Service",
         ticketToken: "tok",
       },
@@ -151,6 +148,8 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       "<h1>New service event</h1>",
       'action="/admin/servicing/new"',
       'id="servicing-form"',
+      "<legend>Service event details</legend>",
+      "<legend>Listings</legend>",
       "Create service event",
       '<input autocomplete="off" maxlength="250" name="name" required type="text">',
       '<input name="startDate" type="date">',
@@ -186,7 +185,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
           },
         ],
         id: 7,
-        kind: SERVICING_KIND,
         name: "Annual service",
         ticketToken: "tok",
       },
@@ -245,7 +243,6 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       event: {
         bookings: [{ listingId: 3, quantity: 1 }],
         id: 7,
-        kind: SERVICING_KIND,
         name: "Annual service",
         ticketToken: "tok",
       },
@@ -264,7 +261,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       `<td class="col-amount">${formatCurrency(9000)}</td>`,
       `<td class="col-amount">${formatCurrency(250)}</td>`,
       'id="servicing-costs"',
-      'class="listing-section"',
+      "<legend>Money out</legend>",
       'class="danger"',
     ]);
     // One amount input in the record-cost form, one in each cost row editor.

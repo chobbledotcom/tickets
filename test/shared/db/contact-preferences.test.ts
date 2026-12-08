@@ -23,6 +23,7 @@ import {
 } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { getAllCacheStats } from "#shared/cache-registry.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -214,6 +215,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       lastContact: "",
       lastSubject: "",
       publicBookingCount: 0,
+      sentCount: 0,
       visits: 0,
     });
   });
@@ -243,6 +245,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       lastContact: "",
       lastSubject: "",
       publicBookingCount: 0,
+      sentCount: 0,
       visits: 0,
     });
   });
@@ -292,7 +295,28 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
     const missing = await hashEmail("missing@example.com");
     await recordContacts([seen], "Hi", pk);
 
+    const beforeDecryptCache =
+      getAllCacheStats().find((stat) => stat.name === "decrypt")?.entries ?? 0;
     expect(await getContactCounts([seen, missing], pk)).toEqual([1, 0]);
+    const afterDecryptCache =
+      getAllCacheStats().find((stat) => stat.name === "decrypt")?.entries ?? 0;
+    expect(afterDecryptCache).toBe(beforeDecryptCache);
+  });
+
+  it("getContactCounts chunks lookups across more than 500 hashes", async () => {
+    const pk = await getTestPrivateKey();
+    const first = await hashEmail("chunk-first@example.com");
+    const last = await hashEmail("chunk-last@example.com");
+    await recordContacts([first, last], "Batch", pk);
+
+    const filler = Array.from({ length: 500 }, (_, i) => `missing-hash-${i}`);
+    const hashes = [first, ...filler, last];
+    const counts = await getContactCounts(hashes, pk);
+
+    expect(counts).toHaveLength(502);
+    expect(counts[0]).toBe(1);
+    expect(counts[501]).toBe(1);
+    expect(counts[250]).toBe(0);
   });
 
   it("getContactCounts and recordContacts are no-ops for an empty list", async () => {
@@ -311,6 +335,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       lastContact: "",
       lastSubject: "Welcome",
       publicBookingCount: 7,
+      sentCount: 0,
       visits: 9,
     });
 

@@ -434,7 +434,6 @@ describeWithEnv("payment booking lines", { db: true }, () => {
           ticketTokens: await encrypt(tokens),
         } as never),
       ).toEqual({
-        attendee: { id: attendee.id },
         listingId: listing.id,
         success: true,
         ticketTokens: expected,
@@ -456,7 +455,6 @@ describeWithEnv("payment booking lines", { db: true }, () => {
         ticketTokens: "",
       } as never),
     ).toEqual({
-      attendee: { id: attendee.id },
       listingId: listing.id,
       success: true,
       ticketTokens: [],

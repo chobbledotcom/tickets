@@ -1,4 +1,3 @@
-import { afterEach, beforeEach } from "@std/testing/bdd";
 import { postWriteoffAdjustmentTx } from "#accounting/adjustments.ts";
 import { asOrderLegs, mapBooking, mapRefund } from "#accounting/mappers.ts";
 import { transfersByEventGroup } from "#accounting/queries.ts";
@@ -8,6 +7,7 @@ import { getDb, queryOne, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { account } from "#shared/ledger/account.ts";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
+import { useEachCleanup } from "#test-utils/bdd.ts";
 import { setupTransactionalTestDb } from "#test-utils/db.ts";
 import { tx } from "#test-utils/transfer-factory.ts";
 
@@ -222,7 +222,7 @@ export const postAttendeeRefund = async ({
   await postTransfers(
     await mapRefund({
       occurredAt: BOOKING_OCCURRED_AT,
-      orderLegs: asOrderLegs(bookingInputs, BOOKING_OCCURRED_AT),
+      orderLegs: asOrderLegs(bookingInputs),
     }),
   );
 };
@@ -248,12 +248,5 @@ export const refundThroughLedger = async (
 };
 
 /** Give each test in the current suite a fresh transactional test database. */
-export const useTransactionalDb = (): void => {
-  let cleanup: () => Promise<void>;
-  beforeEach(async () => {
-    cleanup = await setupTransactionalTestDb();
-  });
-  afterEach(async () => {
-    await cleanup();
-  });
-};
+export const useTransactionalDb = (): void =>
+  useEachCleanup(setupTransactionalTestDb);

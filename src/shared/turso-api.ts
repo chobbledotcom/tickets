@@ -232,7 +232,6 @@ export const createTursoApi = (
       return await cleanUpFailedCreate(request.organization, name, token.error);
     }
     return okResult({
-      dbId: database.DbId,
       dbToken: token.value,
       dbUrl,
       name,

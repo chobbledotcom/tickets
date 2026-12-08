@@ -1,13 +1,11 @@
 /**
- * The Logistics tab panel: the address form with postcode search, the
- * latitude/longitude pin inputs with the map underneath, the shared
- * start/end selectors, and the "Other Attendees" list of bookings on the
- * same dates (hidden when there are none).
+ * The Logistics tab panel: address form with postcode search, coordinate pin
+ * inputs, map, and shared start/end selectors. Also shows the "Other
+ * Attendees" list for overlapping bookings, hidden when empty.
  *
- * The map and the "chosen address differs from what's typed" notice are
- * progressive enhancements (client/logistics-map.ts and
- * client/admin/address-lookup.ts); without JavaScript the form still edits
- * and saves everything.
+ * The map and address-diff notice are progressive enhancements in
+ * `client/logistics-map.ts` and `client/admin/address-lookup.ts`. Without
+ * JavaScript the form still edits and saves everything.
  */
 
 import { t } from "#i18n";
@@ -19,13 +17,13 @@ import {
   type OtherAttendeeLine,
 } from "#routes/admin/attendee-logistics.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { defineTable } from "#shared/tables/definition.ts";
 import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
 import { TitledSection } from "#templates/admin/entity-pages.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
-import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -63,10 +61,7 @@ const CoordinateInput = ({
 const PinnedLocation = ({ data }: LogisticsTabProps): JSX.Element => {
   const pinned = data.values.lat !== "" && data.values.lng !== "";
   return (
-    <SectionFieldset
-      className="listing-section"
-      legend={t("attendee_logistics.location_heading")}
-    >
+    <AdminFieldset legend={t("attendee_logistics.location_heading")}>
       <p class="small">{t("attendee_logistics.location_hint")}</p>
       {data.locationError && <ErrorAlert>{data.locationError}</ErrorAlert>}
       <div class="location-inputs">
@@ -88,13 +83,14 @@ const PinnedLocation = ({ data }: LogisticsTabProps): JSX.Element => {
         hidden={!pinned}
         role="img"
       ></div>
-    </SectionFieldset>
+    </AdminFieldset>
   );
 };
 
 /** A leg's time and (drop-off or collection) label in the others table. */
 const legLabel = (time: string): string => time || "—";
 
+/* jscpd:ignore-start -- declarative table column definitions, not code */
 const otherAttendeesTable = defineTable<OtherAttendeeLine>([
   {
     cell: linkCell(
@@ -128,6 +124,7 @@ const otherAttendeesTable = defineTable<OtherAttendeeLine>([
     header: () => t("attendee_logistics.col_end"),
   },
 ]);
+/* jscpd:ignore-end */
 
 /** The "Other Attendees" list: everyone else booked on overlapping dates,
  * each linking to their own Logistics tab. Renders nothing when empty. */
@@ -150,14 +147,12 @@ export const AttendeeLogisticsPanel = ({
   data,
 }: LogisticsTabProps): JSX.Element => (
   <>
-    <CsrfForm
+    <AdminPostForm
       action={`/admin/attendees/${data.attendee.id}/logistics`}
       id={ATTENDEE_LOGISTICS_FORM_ID}
+      layout="sections"
     >
-      <SectionFieldset
-        className="listing-section"
-        legend={t("attendee_logistics.address_heading")}
-      >
+      <AdminFieldset legend={t("attendee_logistics.address_heading")}>
         {data.addressError && <ErrorAlert>{data.addressError}</ErrorAlert>}
         <AddressFieldWithLookup address={data.values.address} />
         <output
@@ -166,14 +161,14 @@ export const AttendeeLogisticsPanel = ({
           data-diff-heading={t("attendee_logistics.diff_heading")}
           hidden
         ></output>
-      </SectionFieldset>
+      </AdminFieldset>
 
       <PinnedLocation data={data} />
 
       <LogisticsSection logistics={data.logistics} />
 
       <SaveActions>{t("attendee_logistics.save")}</SaveActions>
-    </CsrfForm>
+    </AdminPostForm>
     <OtherAttendees others={data.others} />
   </>
 );

@@ -260,9 +260,12 @@ const processRefundAll = async (
   const loaded = await getRefundCandidates(
     await Promise.all(
       batch.attendees.map(async (attendee) => ({
-        ...attendee,
+        id: attendee.id,
         payment_id: (await decryptPiiBlob(attendee.pii_blob, privateKey, true))
           .payment_id,
+        pii_blob: attendee.pii_blob,
+        quantity: attendee.quantity,
+        refunded: attendee.refunded,
       })),
     ),
     privateKey,

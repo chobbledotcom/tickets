@@ -154,9 +154,8 @@ describe("provider evidence before a refund", () => {
   it("admits an existing validated reading without another provider read", () => {
     const charge = chargeMoneyWith();
 
-    expect(admitObservedRefund("pi_1", charge)).toEqual({
+    expect(admitObservedRefund(charge)).toEqual({
       kind: "send",
-      request: { charge, paymentReference: "pi_1" },
     });
   });
 });

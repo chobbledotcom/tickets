@@ -6,11 +6,12 @@
 
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import { t } from "#i18n";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ticketCountText } from "#templates/admin/scanner.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import type { AdminSession, DisplayAttendee } from "#types";
 
 /** What one direction's count form reads. */
@@ -36,7 +37,7 @@ const CountForm = ({
   returnUrl,
   submitLabel,
 }: CountFormProps): JSX.Element => (
-  <CsrfForm action={action} class="stack">
+  <AdminPostForm action={action} class="stack" layout="inline">
     <input name="checkIn" type="hidden" value={checkIn ? "true" : "false"} />
     <input name="returnFilter" type="hidden" value={filter} />
     <ReturnUrlField returnUrl={returnUrl} />
@@ -52,7 +53,7 @@ const CountForm = ({
       })}
     </select>
     <SubmitButton icon="check">{submitLabel}</SubmitButton>
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 /** Render the quantity page for one booking line. */
@@ -78,17 +79,16 @@ export const attendeeCheckinQuantityPage = ({
   return renderAdminPageSpec({
     body: (
       <>
-        <div class="prose">
-          <h1>{t(headingKey)}</h1>
-          <p>
-            {t("admin.checkin_quantity.current", {
-              checked: attendee.checked_in,
-              listing: listingName,
-              name: attendee.name,
-              total: attendee.quantity,
-            })}
-          </p>
-        </div>
+        <ProseIntro
+          heading={t(headingKey)}
+          headingTag="h1"
+          intro={t("admin.checkin_quantity.current", {
+            checked: attendee.checked_in,
+            listing: listingName,
+            name: attendee.name,
+            total: attendee.quantity,
+          })}
+        />
         {remaining > 0 ? (
           <CountForm
             action={action}

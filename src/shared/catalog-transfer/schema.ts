@@ -86,6 +86,7 @@ const VersionSchema = v.literal(
 /** One listing inside a bundle: the listing's own fields plus its group
  * memberships (by name) and its parent listings (by name). The single-file
  * listing blob is this body plus its envelope (`kind`, `version`). */
+/* jscpd:ignore-start -- declarative transfer envelope schemas */
 export const ListingBodySchema = v.strictObject({
   groups: v.optional(v.array(ListingMembershipSchema), []),
   listing: ListingDataSchema,
@@ -118,6 +119,7 @@ export const GroupTransferSchema = v.strictObject({
   version: VersionSchema,
 });
 export type GroupTransfer = v.InferOutput<typeof GroupTransferSchema>;
+/* jscpd:ignore-end */
 
 /** A catalog bundle: many listings and groups in one document. Every
  * cross-reference is by name. It resolves inside the document first, then
@@ -135,6 +137,10 @@ export const CatalogBundleSchema = v.pipe(
     "The bundle holds no listings and no groups — add at least one item.",
   ),
 );
+/**
+ * @unread-fields persisted-format: CatalogBundleSchema validates and
+ *   serialises the versioned export bundle format.
+ */
 export type CatalogBundle = v.InferOutput<typeof CatalogBundleSchema>;
 
 /** A catalog transfer blob: one listing, one group, or a bundle of many. */

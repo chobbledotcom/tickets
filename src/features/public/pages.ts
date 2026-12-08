@@ -68,7 +68,7 @@ export const handleHome: ResponseHandler = () =>
 /** A package is bought as one whole bundle, so one member that cannot be booked
  * on the chosen date makes the whole bundle unbookable. The date availability
  * itself is resolved once for the whole page in
- * {@link loadDailyDateAvailability}; this is the projection of that result. */
+ * {@link loadDailyDateAvailability}. This is the projection of that result. */
 const soldOutPackageIds = (
   groups: readonly GroupWithMembers[],
   unavailableIds: ReadonlySet<number>,
@@ -86,10 +86,10 @@ const soldOutPackageIds = (
       .map(({ group }) => group.id),
   );
 
-/** The /listings date filter (#51): present whenever daily cards are on the
- * page (so the form renders and invites a date), with per-listing unavailable
- * ids resolved date-aware once a date is chosen. A daily listing's capacity is
- * a per-date fact, so the cards claim nothing until the visitor picks one. */
+/** The /listings date filter (#51). Present whenever daily cards are on the
+ * page so the form renders and invites a date. Per-listing unavailable ids
+ * resolve once a date is chosen. A daily listing's capacity is a per-date
+ * fact, so the cards claim nothing until the visitor picks one. */
 const dailyDateFilter = (
   listings: readonly ListingWithCount[],
   unavailableIds: ReadonlySet<number>,
@@ -102,8 +102,8 @@ const dailyDateFilter = (
 /** Handle GET /listings - public listings listing. Shows every active, visible
  * listing alongside the non-hidden groups. (Type filtering lives on the admin
  * listings dashboard, not the public page.) When daily listings are shown, a
- * `?date=` filter resolves their per-date availability (#51), and any package
- * with any member unavailable on that date reads as sold out too. */
+ * `?date=` filter resolves their per-date availability (#51). Any package with
+ * a member unavailable on that date reads as sold out too. */
 export const handlePublicListings: ResponseHandler<[request: Request]> = (
   request,
 ) =>
@@ -121,7 +121,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         publicNavProps(null),
         getEnabledCategories(settingsRead.features.categories),
       ]);
-    // Parents with no bookable child read as sold out; a (visible) child keeps
+    // Parents with no bookable child read as sold out. A visible child keeps
     // its card but loses its standalone Book CTA (invariants I3/I6).
     const classification = await classifyForDiscovery(listings);
     const requestedDate = parseIsoDateParam(
@@ -223,8 +223,6 @@ const processContactSubmission = async (
   const message = requireMessageField(form, "/contact");
   if (message instanceof Response) return message;
 
-  // Botpoison is an optional spam-protection layer: when configured the
-  // submission must pass verification; otherwise it is accepted as-is.
   if (isBotpoisonEnabled()) {
     const verified = await verifyBotpoisonSolution(
       form.getString(BOTPOISON_FIELD),

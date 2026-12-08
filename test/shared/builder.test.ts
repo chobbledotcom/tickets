@@ -353,7 +353,6 @@ describeWithEnv(
           stub(tursoDbProvider, "createDatabase", () =>
             Promise.resolve(
               okResult({
-                dbId: "turso_db_123",
                 dbToken: "turso-token",
                 dbUrl: "libsql://turso.io",
               }),
@@ -373,7 +372,6 @@ describeWithEnv(
           stub(bunnyDbProvider, "createDatabase", () =>
             Promise.resolve(
               okResult({
-                dbId: "bunny_db_456",
                 dbToken: "bunny-token",
                 dbUrl: "libsql://bunny.io",
               }),
@@ -394,7 +392,6 @@ describeWithEnv(
           tursoStub: stub(tursoDbProvider, "createDatabase", () =>
             Promise.resolve(
               okResult({
-                dbId: "turso_auto",
                 dbToken: "turso-tok",
                 dbUrl: "libsql://auto.turso.io",
               }),

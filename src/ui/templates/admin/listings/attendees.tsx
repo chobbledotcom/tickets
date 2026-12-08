@@ -5,16 +5,18 @@ import type { AttendeeFilter } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { attendeeTableOptions } from "#templates/admin/attendee-table-block.tsx";
 import { sumQuantity } from "#templates/admin/detail-rows.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
+import {
+  AdminPostForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import { quantityHeader } from "#templates/components/header-row.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
 import { TableScroll } from "#templates/components/table-scroll.tsx";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
@@ -27,7 +29,7 @@ import {
 } from "#types";
 import type { RosterListView } from "./types.ts";
 
-/** Whether the day's recipient query would find this booking: a ticket, an
+/** Whether the day's recipient query matches this booking: a ticket, an
  * email, and a stored `[date, end_date)` range that covers the day. The stored
  * range is what the query reads, and a booking without one is not counted for
  * any day anywhere, capacity included. */
@@ -39,10 +41,9 @@ const wouldBeEmailed = (attendee: Attendee, day: string): boolean =>
   attendee.date <= day &&
   day < attendee.end_date;
 
-/** Where the roster's "Email this date's attendees" action goes, or `undefined`
- * when the compose page would not open: no day chosen, a viewer who is not an
- * owner (`/admin/emails` is owner-only), or a day whose recipient set is empty
- * (the compose page 404s on one). */
+/** Target URL for the roster's "Email this date's attendees" action, or
+ * `undefined` when the compose page cannot open. Needs a chosen day, an owner
+ * (`/admin/emails` is owner-only), and at least one recipient (empty days 404). */
 export const emailDayHrefFor = (
   listingId: number,
   dateFilter: string | null,
@@ -88,14 +89,14 @@ const FailedPaymentRow = ({
       <td class={colClass("quantity")}>{attendee.quantity}</td>
       <td>{formatDatetimeShort(attendee.created)}</td>
       <td class={colClass("actions")}>
-        <CsrfForm
+        <AdminPostForm
           action={`/admin/listing/${listingId}/attendee/${attendee.id}/delete-incomplete`}
-          class="inline"
+          layout="inline"
         >
           <button class="link-button danger" type="submit">
             {t("common.delete")}
           </button>
-        </CsrfForm>
+        </AdminPostForm>
       </td>
     </tr>,
   );
@@ -146,7 +147,6 @@ export const AttendeesSection = ({
 }: {
   list: RosterListView;
   allowedDomain: string;
-  /** Where "Email this date's attendees" goes; undefined withholds the action. */
   emailDayHref: string | undefined;
   returnUrl: string;
   tableRows: AttendeeTableRow[];
@@ -221,8 +221,9 @@ export const AddAttendeeSection = ({
         }
       : {})}
   >
-    <SaveForm
+    <AdminSaveForm
       action={`/admin/listing/${listing.id}/attendee`}
+      legend={t("listings_table.add_attendee")}
       submitIcon="plus"
       submitLabel={t("listings_table.add_attendee")}
     >
@@ -237,7 +238,7 @@ export const AddAttendeeSection = ({
           ),
         )}
       />
-    </SaveForm>
+    </AdminSaveForm>
   </ProseArticle>
 );
 

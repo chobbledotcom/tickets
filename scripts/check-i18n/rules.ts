@@ -45,8 +45,10 @@ const isCommentLine = (line: string): boolean => {
 
 /** Prose needing translation has a lowercase letter; bare numbers/symbols
  * (placeholder="0", "ID", "£") are locale-independent and don't count. */
+/* jscpd:ignore-start -- one-line regex test coincidence */
 const wordy = (s: string): boolean =>
   /[a-z]/.test(s.replaceAll(/\$\{[^}]*\}/g, ""));
+/* jscpd:ignore-end */
 
 /** One match as its reader-facing report line. */
 type MatchLabel = (

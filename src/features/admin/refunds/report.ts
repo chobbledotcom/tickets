@@ -24,6 +24,7 @@ type RefundProblem =
       reason: RefundNotStartedReason;
     };
 
+/* jscpd:ignore-start -- declarative log detail map */
 const PROBLEM_DETAIL = {
   batch_outcome: "Admin bulk refund",
   claim_settlement: "Refund claim could not be settled",
@@ -41,6 +42,7 @@ const problemDetail = (problem: RefundProblem): string =>
           ? ` ${problem.action} not started (${problem.reason})`
           : ""
   }`;
+/* jscpd:ignore-end */
 
 /** Report refund work using only declared, privacy-safe facts. */
 export const reportRefundProblem = (

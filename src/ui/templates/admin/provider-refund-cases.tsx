@@ -12,17 +12,19 @@ import {
 } from "#payment/refund-machine-spec.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 import type { AdminSession } from "#types";
 
 const CASE_PATH = "/admin/privacy/refunds";
 
+/* jscpd:ignore-start -- static refund state label lookup tables, not code */
 const STATE_LABELS = {
   completed: "privacy.refunds.state.completed",
   needs_owner_choice: "privacy.refunds.state.needs_owner_choice",
@@ -48,6 +50,7 @@ const STATE_EXPLANATIONS = {
   ready: "privacy.refunds.explanation.ready",
   send_armed: "privacy.refunds.explanation.send_armed",
 } as const satisfies Record<ProviderRefundCase["state"], string>;
+/* jscpd:ignore-end */
 
 const stateLabel = (state: ProviderRefundCase["state"]): string =>
   t(STATE_LABELS[state]);
@@ -58,8 +61,6 @@ const formattedMoney = ({
 }: ProviderRefundCase["captured"]): string =>
   `${formatCurrency(amount, currency)} ${currency}`;
 
-/** The money an owner needs in view before acting: the capture, what the
- * provider returned, and — when only part came back — the part that did not. */
 const detailMoneyRows = (
   refundCase: ProviderRefundCase,
 ): readonly (readonly [string, ProviderRefundCase["captured"]])[] => {
@@ -167,8 +168,8 @@ const ownerChoiceForm = (
   choices: readonly RefundOwnerChoiceName[],
 ): RefundCaseFormSchema => ({
   choices: choices.map((choice) => OWNER_CHOICE_OPTIONS[choice]),
-  // An answer is a money action when it puts the record back on a node the
-  // machine may send from — "not sent" re-queues the refund for sending.
+  // An answer is a money action when it moves the record to a sending node.
+  // "Not sent" re-queues the refund for sending.
   danger: choices.some((choice) =>
     refundNodeSendsMoney(refundChoiceTarget(choice)),
   ),
@@ -203,7 +204,7 @@ const AUTOMATIC_CASE_FORMS = {
     false,
   ),
   // The ready button runs the engine in "send" mode, so its danger is the
-  // machine's own answer; every other check reads evidence only.
+  // machine's own answer. Every other check reads evidence only.
   ready: checkForm(
     "refund-send-ready",
     "privacy.refunds.send_ready",
@@ -231,13 +232,19 @@ const RefundCaseForm = ({
   const form = formFor(refundCase);
   return (
     <WritableOnly>
-      <CsrfForm action={`${CASE_PATH}/${refundCase.id}`} id={form.id}>
+      <AdminPostForm
+        action={`${CASE_PATH}/${refundCase.id}`}
+        id={form.id}
+        layout={form.kind === "check" ? "inline" : "sections"}
+      >
         <input name="revision" type="hidden" value={refundCase.revision} />
         {form.kind === "check" ? (
           <input name="choice" type="hidden" value={form.choice} />
         ) : (
-          <fieldset class="radios">
-            <legend>{t(form.legend)}</legend>
+          <AdminFieldset
+            className="radios admin-form-section"
+            legend={t(form.legend)}
+          >
             {form.choices.map((choice) => (
               <RadioOption
                 checked={false}
@@ -248,20 +255,20 @@ const RefundCaseForm = ({
                 {t(choice.label)}
               </RadioOption>
             ))}
-          </fieldset>
+          </AdminFieldset>
         )}
         <p class="actions">
           <button class={form.danger ? "danger" : undefined} type="submit">
             {t(form.submit)}
           </button>
         </p>
-      </CsrfForm>
+      </AdminPostForm>
     </WritableOnly>
   );
 };
 
 /** One refund decision. Loading this page opens exactly its one owner-sealed
- * provider reference; the queue above stays blind. */
+ * provider reference. The queue above stays blind. */
 export const adminProviderRefundCasePage = (
   session: AdminSession,
   refundCase: ProviderRefundCase,
@@ -272,9 +279,6 @@ export const adminProviderRefundCasePage = (
       <>
         <Flash error={flash.error} info={flash.info} success={flash.success} />
         <div class="prose">
-          <p>
-            <a href="/admin/privacy">← {t("common.back")}</a>
-          </p>
           <dl>
             <dt>{t("privacy.refunds.provider")}</dt>
             <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>

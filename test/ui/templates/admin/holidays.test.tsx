@@ -24,13 +24,14 @@ describe("holiday templates", () => {
   beforeAll(setupAdminPageTest);
 
   describe("holidayPages.listPage (resource factory list page)", () => {
-    it("renders the add-holiday action and guide link in the action row", () => {
+    it("links to Add and the guide without an action button", () => {
       const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         'href="/admin/holidays/new"',
-        "Add holiday",
+        ">Add</a>",
         'href="/admin/guide#holidays"',
       ]);
+      assert(!html.includes('class="btn" href="/admin/holidays/new"'));
     });
 
     it("renders the table with name links and start/end columns", () => {
@@ -46,8 +47,6 @@ describe("holiday templates", () => {
 
     it("renders the empty state when there are no holidays", () => {
       const html = getHolidayPages().listPage([], OWNER_SESSION);
-      // The empty-state paragraph; assert no edit links (the only /admin/holidays
-      // links are the nav link and the add action).
       assertStringIncludes(html, "No holidays configured");
       assert(!html.includes('href="/admin/holidays/42"'));
     });

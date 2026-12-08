@@ -31,8 +31,8 @@ import type { Migration } from "./types.ts";
  *
  * Without the reserve, a batch that spends the whole budget cannot write its
  * progress markers or release the lock. The database then makes no forward
- * progress and stays locked until the TTL expires, and every reload in that
- * window is turned away and re-runs the same over-budget batch.
+ * progress and stays locked until the TTL expires. Every reload in that window
+ * is turned away and re-runs the same over-budget batch.
  */
 const MIGRATION_BOOKKEEPING_RESERVE = 5;
 
@@ -63,11 +63,11 @@ export const baselineCurrentSchemaIfNeeded = async (): Promise<void> => {
  * Backoff before each re-attempt of a migration's verify(). Its length is the
  * number of retries.
  *
- * The snapshot is pinned to the primary to dodge replica lag, but a fresh
- * primary connection can still briefly observe the pre-DDL schema, so a column
- * the ALTER just added reads as missing and verify() throws spuriously. A short
- * backoff lets the schema settle within the same request rather than 503 it,
- * and a genuine defect stays missing across every attempt.
+ * The snapshot is pinned to the primary to dodge replica lag. A fresh primary
+ * connection can still briefly observe the pre-DDL schema, so a new column
+ * reads as missing and verify() throws spuriously. A short backoff lets the
+ * schema settle within the same request instead of returning 503. A genuine
+ * defect stays missing across every attempt.
  */
 export const VERIFY_RETRY_BACKOFF_MS = [50, 150, 350] as const;
 
@@ -94,16 +94,14 @@ export const verifyMigrationWithRetry = (migration: Migration): Promise<void> =>
   );
 
 /**
- * Apply a migration: run up(), then verify() with retries. If verify() never
- * passes across a full round of retries, re-run up() once and verify again.
- * That repairs an up() which skipped a write because its own schema snapshot
- * lagged (see VERIFY_RETRY_BACKOFF_MS). up() is idempotent by construction: the
- * runner already re-runs it whenever a prior run died before its marker landed.
+ * Apply a migration: run up(), then verify() with retries. If all retries fail,
+ * re-run up() once and verify again. This repairs an up() that skipped a write
+ * on a lagged schema snapshot (see VERIFY_RETRY_BACKOFF_MS). Re-running is safe
+ * because up() is idempotent.
  *
- * The re-run waits for verify()'s retries to run out and never fires on the
- * first miss. Some up() work is not a cheap no-op after success, because a
- * migration such as the free-text-questions one recopies whole tables, and a
- * pure verify-lag must not re-run that and risk the edge request budget.
+ * The re-run waits until verify()'s retries finish and never fires on the first
+ * miss. Some migrations recopy whole tables (for example, free-text questions),
+ * so pure verify lag must not re-run up() and risk the budget.
  */
 export const applyMigrationWithRetry = async (
   migration: Migration,
@@ -112,9 +110,9 @@ export const applyMigrationWithRetry = async (
   try {
     await verifyMigrationWithRetry(migration);
   } catch (error) {
-    // Re-running up() to repair a lagged snapshot only helps a transient miss;
-    // an over-budget request has no budget left for a second up(), so hand the
-    // signal back to stop the batch instead.
+    // Re-running up() to repair a lagged snapshot only helps a transient miss.
+    // An over-budget request has no budget left for a second up(). Propagate
+    // the signal to stop the batch instead.
     if (error instanceof SubrequestBudgetError) throw error;
     logDebug(
       "Migration",
@@ -156,13 +154,13 @@ const applyUntilBudgetSpent = async (
  * Apply the outstanding migrations, returning the ones that finished this
  * request.
  *
- * On the edge each request has a fixed subrequest budget, so the run is capped
- * to leave {@link MIGRATION_BOOKKEEPING_RESERVE} round-trips for the caller to
- * record progress and release the lock; when that cap is reached the run stops
- * and the returned list is short of `pending`, so the caller continues on the
- * next request. Off the edge (a CLI/back-up run with no request budget) there is
- * no cap and every migration runs. A genuine migration failure throws, after the
- * already-finished migrations are recorded so their progress is not lost.
+ * On the edge each request has a fixed subrequest budget. The run is capped to
+ * leave {@link MIGRATION_BOOKKEEPING_RESERVE} round-trips for the caller to
+ * record progress and release the lock. When that cap is reached, the run
+ * stops and returns fewer migrations than `pending`, so the caller continues on
+ * the next request. Off the edge (a CLI or backup run with no request budget)
+ * there is no cap and every migration runs. A genuine migration failure throws
+ * after finished migrations are recorded so their progress is not lost.
  */
 export const runPendingMigrations = async (
   pending: Migration[],
@@ -202,10 +200,10 @@ export const runPendingMigrations = async (
 };
 
 /**
- * Stale markers with nothing pending happen two ways: a previous run was
- * killed after recording its migrations but before refreshing the markers
- * (verification passes — rewrite the markers), or SCHEMA was changed without
- * adding a named migration (verification fails — refuse to guess).
+ * Stale markers with nothing pending happen two ways. A previous run died
+ * after recording its migrations but before refreshing the markers, so
+ * verification passes and we rewrite the markers. Otherwise, SCHEMA changed
+ * without a named migration, so verification fails and we refuse to guess.
  */
 export const restoreStaleSchemaMarkers = async (): Promise<void> => {
   try {

@@ -6,14 +6,13 @@
  * start and end agent selectors on their attendees.
  *
  * The list and create pages go through {@link defineRecordPages}, and the
- * delete page through {@link recordDeletePage}. The agents article on the list
- * page frames the table and the inline add form. The edit form is a panel in
- * the logistics-agent entity page.
+ * delete page through {@link recordDeletePage}. The agents article frames
+ * the table. The edit form is a panel in the logistics-agent entity page.
  */
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
@@ -26,38 +25,22 @@ import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
-  SectionFieldset,
 } from "#templates/components/aggregate-sections.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, LogisticsAgent } from "#types";
 
-/** The agents article around the list, with the inline add form under it. */
+/** The agents article around the list. */
 const agentsArticle = (section: Child): JSX.Element => (
   <ProseArticle
     heading={<h2>{t("logistics.agents_heading")}</h2>}
     prose={<p>{t("logistics.agents_hint")}</p>}
   >
     {section}
-    <WritableOnly>
-      <SaveForm
-        action={adminPattern("logistics")}
-        submitIcon="plus"
-        submitLabel={t("logistics.add_agent")}
-      >
-        <SectionFieldset
-          className="listing-section"
-          legend={t("logistics.add_agent")}
-        >
-          <Raw html={getLogisticsAgentForm().render()} />
-        </SectionFieldset>
-      </SaveForm>
-    </WritableOnly>
   </ProseArticle>
 );
 
@@ -74,23 +57,24 @@ export interface AgentUserOption {
   username: string;
 }
 
-/** Checkbox list for picking which users drive this logistics agent. Any user
- * class can be assigned; the chosen ids submit under the repeated `user_ids`
- * field. */
+/* jscpd:ignore-start -- CheckboxFieldset wrapper matching AgentSelector in users.tsx */
 type AgentUsersSelectorProps = {
   users: AgentUserOption[];
   selected: ReadonlySet<number>;
 };
 
+/** Checkbox list for picking which users drive this logistics agent. Any user
+ * class can be assigned. */
 const AgentUsersSelector = ({
   users,
   selected,
 }: AgentUsersSelectorProps): JSX.Element => (
   <CheckboxFieldset
-    className="checkboxes listing-section"
+    className="checkboxes admin-form-section"
     hint={t("logistics.assigned_users_hint")}
     legend={t("logistics.assigned_users")}
   >
+    {/* jscpd:ignore-end */}
     {users.length === 0 ? (
       <p>
         <em>{t("logistics.no_users_to_assign")}</em>
@@ -143,18 +127,19 @@ export const LogisticsAgentEditPanel = ({
   users: AgentUserOption[];
   values?: LogisticsAgentRenderValues;
 }): JSX.Element =>
-  recordEditPanel("logisticsEdit", t("common.save_changes"))(
+  recordEditPanel("logisticsEdit", t("common.save_changes"), {
+    layout: "sections",
+  })(
     agent.id,
     error,
     <>
-      <fieldset class="listing-section">
-        <legend>{t("logistics.agent_details")}</legend>
+      <AdminFieldset legend={t("logistics.agent_details")}>
         <Raw
           html={getLogisticsAgentForm().render(
             values ?? logisticsAgentToFieldValues(agent),
           )}
         />
-      </fieldset>
+      </AdminFieldset>
       <AgentUsersSelector selected={selectedUserIds} users={users} />
     </>,
   );

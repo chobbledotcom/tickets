@@ -145,7 +145,6 @@ describe("admin refund readiness", () => {
               provider: "stripe",
               reference: "unread",
             },
-            index: "stripe_unread",
           },
         ],
         reason: "provider_evidence",

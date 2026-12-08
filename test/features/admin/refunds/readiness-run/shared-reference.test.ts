@@ -139,7 +139,6 @@ describe("admin refund shared-reference readiness", () => {
           ["shared_first", "shared_second"].map((sessionId) => [
             sessionId,
             {
-              claim: "release",
               phase: "checking",
               review: {
                 kind: "review",
@@ -184,7 +183,6 @@ describe("admin refund shared-reference readiness", () => {
                 reference: reference.reference,
                 status: "missing",
               },
-              index: reference.index,
             },
           ],
           reason: "provider_evidence",
@@ -201,7 +199,6 @@ describe("admin refund shared-reference readiness", () => {
           [
             "unique_row",
             {
-              claim: "release",
               phase: "checking",
               review: { kind: "resolved", reason: "shared_reference" },
             },

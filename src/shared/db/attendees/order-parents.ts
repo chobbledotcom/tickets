@@ -37,9 +37,9 @@ const inOrderParentByChild = async (
  * Annotate an order's bookings with a shared `orderToken` and each chosen
  * child's `parentListingId`, recomputed from the persisted parent/child edges.
  *
- * When no booked child has a parent also in the order, the bookings are returned
- * unchanged (token stays "", parent stays 0) so plain bookings carry no metadata
- * — keeping legacy rows and parent-less orders indistinguishable from before.
+ * When no booked child has a parent in the order, the bookings return
+ * unchanged (token stays "", parent stays 0). Plain bookings carry no metadata,
+ * so legacy rows and parent-less orders stay indistinguishable from before.
  *
  * Pre-expanded orders (from `expandChildAllocations`) already carry an
  * `orderToken` and exact `parentListingId`. This function skips recomputation
@@ -49,10 +49,8 @@ export const annotateOrderParents = async <Booking extends ListingBooking>(
   bookings: Booking[],
   parentsByChild?: ReadonlyMap<number, readonly number[]>,
 ): Promise<Booking[]> => {
-  // Pre-expanded orders (expandChildAllocations path) already carry orderToken
-  // and exact parentListingId. Skip the edge-based recomputation to preserve
-  // true multi-parent provenance — recomputing would overwrite correct parent
-  // ids with the lossy "first in-order parent" fallback.
+  // Recomputing will overwrite pre-expanded parent ids with the lossy
+  // "first in-order parent" fallback.
   if (bookings.some((b) => b.orderToken)) return bookings;
   const parentByChild = await inOrderParentByChild(
     bookings.map((b) => b.listingId),

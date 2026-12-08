@@ -17,9 +17,11 @@ import { linePair } from "#booking/ticket-moves.ts";
 import {
   type ActivityLogEntry,
   getListingActivityLog,
-  getListingWithActivityLogOrNull,
 } from "#db/activity-log.ts";
-import { decryptAttendees } from "#db/attendees/pii.ts";
+import {
+  decryptAttendees,
+  hasListingRecipientEmail,
+} from "#db/attendees/pii.ts";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import {
@@ -55,7 +57,6 @@ import {
   listingPublicPageState,
 } from "#routes/public/page-listings.ts";
 import { readAttendeeListState } from "#shared/attendee-list-controls.ts";
-import { resolveRecipientEmails } from "#shared/bulk-email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
@@ -155,11 +156,7 @@ export const listingHasEmailableAttendees = async (
   listingId: number,
 ): Promise<boolean> => {
   const pk = await requireRequestPrivateKey();
-  const recipients = await resolveRecipientEmails(
-    { kind: "listing", listingId },
-    pk,
-  );
-  return recipients.length > 0;
+  return hasListingRecipientEmail(listingId, pk);
 };
 
 /** Load and decrypt a listing's attendees. Uses the attendees-only query,
@@ -205,26 +202,36 @@ const noteAuthorNames = async (
  *  individual attendee rows are never loaded or decrypted here (see
  *  {@link getListingOverviewStats}). */
 export const loadListingOverviewPanel = async (
-  { listing, publicPage }: LoadedListing,
+  loaded: LoadedListing,
   canViewLedger = false,
 ): Promise<JSX.Element> => {
+  const { listing, publicPage } = loaded;
   // Housekeeping the old detail view ran on every load: clear reservations
   // whose payment window lapsed, concurrently with the page's own reads.
-  const [stats, recalc, moneyTotals, groupContext, systemNotes, questionData] =
-    await Promise.all([
-      getListingOverviewStats(listing),
-      getListingAggregateRecalculation(listing),
-      listingMoneyTotals(emptyRange, [listing.id]),
-      // The Overview tab shows whole-listing totals (no date picker), so the
-      // group cap is the all-dates figure.
-      loadGroupContext(listing, null),
-      loadNotesForListing(listing.id, requireRequestPrivateKey),
-      loadOverviewQuestionData(listing.id),
-      deleteAllStaleReservations(),
-    ]);
+  const [
+    activity,
+    stats,
+    recalc,
+    moneyTotals,
+    groupContext,
+    systemNotes,
+    questionData,
+  ] = await Promise.all([
+    loadListingActivityPreview(loaded),
+    getListingOverviewStats(listing),
+    getListingAggregateRecalculation(listing),
+    listingMoneyTotals(emptyRange, [listing.id]),
+    // The Overview tab shows whole-listing totals (no date picker), so the
+    // group cap is the all-dates figure.
+    loadGroupContext(listing, null),
+    loadNotesForListing(listing.id, requireRequestPrivateKey),
+    loadOverviewQuestionData(listing.id),
+    deleteAllStaleReservations(),
+  ]);
   const noteNames = await noteAuthorNames(systemNotes);
   await addNoteImageUrls(systemNotes);
   return ListingOverviewPanel({
+    activity,
     aggregateRecalculation: recalc,
     allowedDomain: getEffectiveDomain(),
     groupContext,
@@ -309,18 +316,15 @@ export const loadListingRosterPanel = async (
  *  "View all activity" links into the full Activity tab. */
 const ACTIVITY_PREVIEW_LIMIT = 5;
 
-/** The Overview tab's short activity preview. */
-export const loadListingActivityPreview = ({
-  listing,
-}: LoadedListing): Promise<ActivityLogEntry[]> =>
-  getListingActivityLog(listing.id, ACTIVITY_PREVIEW_LIMIT);
+const listingActivityLoader =
+  (limit?: number) =>
+  ({ listing }: LoadedListing): Promise<ActivityLogEntry[]> =>
+    getListingActivityLog(listing.id, limit);
 
-/** The full activity log for the Activity tab. Uses the batched listing+log
- *  fetch. The framework has already resolved (and 404'd) the listing before
- *  this tab loads, so the row is present. Assert it rather than carry a null
- *  branch this tab can never reach. */
-export const loadListingActivity = async ({
-  listing,
-}: LoadedListing): Promise<ActivityLogEntry[]> =>
-  // LoadedListing is created only after the same listing row is found.
-  (await getListingWithActivityLogOrNull(listing.id))!.entries;
+/** The Overview tab's short activity preview. */
+export const loadListingActivityPreview = listingActivityLoader(
+  ACTIVITY_PREVIEW_LIMIT,
+);
+
+/** The full activity log for the Activity tab. */
+export const loadListingActivity = listingActivityLoader();

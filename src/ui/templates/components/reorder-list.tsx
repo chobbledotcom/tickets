@@ -1,13 +1,7 @@
 // effects: pure
-/**
- * Generic reorderable-list UI primitives shared by the admin collection pages
- * (questions, attributes): an empty-or-table helper, a reorderable detail-page
- * count table, and a full reorderable collection page shell.
- */
 
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   ReorderColumnOptions,
@@ -16,8 +10,8 @@ import type {
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
 
@@ -53,9 +47,15 @@ const AddItemForm = ({
   label: string;
 }): JSX.Element => (
   <WritableOnly>
-    <SaveForm action={action} id={id} submitIcon="plus" submitLabel={label}>
+    <AdminSaveForm
+      action={action}
+      id={id}
+      layout="inline"
+      submitIcon="plus"
+      submitLabel={label}
+    >
       <Raw html={formHtml} />
-    </SaveForm>
+    </AdminSaveForm>
   </WritableOnly>
 );
 
@@ -87,9 +87,6 @@ export const parentCountColumns = <T extends { id: number }>(opts: {
   },
 ];
 
-/** A detail-page section for ordered text children: a heading, an owner-only
- *  add form, and a reorderable count table whose rows link to each child's
- *  edit page. Shared by attribute options and question answers. */
 export const orderedChildSection = <T extends { id: number; text: string }>(
   opts: ReorderRows<T> & {
     addAction: string;
@@ -129,40 +126,21 @@ export const orderedChildSection = <T extends { id: number; text: string }>(
   </>
 );
 
-/** A reorderable admin collection page: the "add new item" form (owner-only),
- *  then either an empty note or the reorderable table of items, then the guide
- *  footer — all inside the standard error-flash admin shell. Shared by the
- *  questions and attributes list pages, which differ only in their labels,
- *  columns, and per-row cells. */
 export const reorderableListPage = <T,>(
   opts: ReorderRows<T> & {
     title: string;
     route: AdminDestinationId;
     session: AdminSession;
     error: string | undefined;
-    newFormId: string;
-    addFormHtml: string;
-    addLabel: string;
     columns: readonly TableColumn<T>[];
   },
 ): string =>
   renderAdminPageSpec({
-    body: (
-      <>
-        <AddItemForm
-          action={adminPattern(opts.route)}
-          formHtml={opts.addFormHtml}
-          id={opts.newFormId}
-          label={opts.addLabel}
-        />
-
-        {itemsOrEmptyReorderTable(
-          opts.items,
-          opts.emptyText,
-          opts.reorder,
-          opts.columns,
-        )}
-      </>
+    body: itemsOrEmptyReorderTable(
+      opts.items,
+      opts.emptyText,
+      opts.reorder,
+      opts.columns,
     ),
     flash: { error: opts.error },
     guide: true,

@@ -98,19 +98,9 @@ describeWithEnv("the record page answers", { db: true }, () => {
       "/admin/holidays/new",
       "Fill it in",
     ],
-    "a refused create goes to the error path the page names": [
-      { createErrorPath: "/admin/holidays" },
-      "/admin/holidays",
-      "Nope",
-    ],
     "a refused create returns to the new page with its refusal": [
       {},
       "/admin/holidays/new",
-      "Nope",
-    ],
-    "an empty error path is kept, not replaced by the new page": [
-      { createErrorPath: "" },
-      "/",
       "Nope",
     ],
   });

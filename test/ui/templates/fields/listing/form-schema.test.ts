@@ -35,7 +35,8 @@ describe("listing form schema", () => {
 
   it("derives every section from field declarations", () => {
     const form = getListingEditForm();
-    expect(form.sections).toEqual([
+    const sections = [...new Set(form.fields.map((field) => field.section))];
+    expect(sections).toEqual([
       "basics",
       "tickets",
       "daily",

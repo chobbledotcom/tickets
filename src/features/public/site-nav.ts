@@ -79,11 +79,11 @@ const resolveTargets = async (
       live,
     });
   };
-  // A referenced listing is live iff its own booking page serves. It is
-  // active and not a renewal tier, has a standalone public page, and is not a
-  // parent the classifier projects sold out. One classification over the
-  // referenced listings serves the whole set. It loads each parent's children
-  // itself, so the sold-out projection is complete.
+  // A referenced listing is live iff its own booking page serves. It must be
+  // active, not a renewal tier, have a standalone public page, and not be a
+  // parent projected sold out. One classification over the referenced listings
+  // serves the whole set. It loads each parent's children itself, so the
+  // sold-out projection is complete.
   const { nonStandaloneChildIds, soldOutParentIds } =
     referenced.length > 0
       ? await classifyForDiscovery(referenced)
@@ -102,12 +102,12 @@ const resolveTargets = async (
         bookableLeaf(listing),
     );
   }
-  // A group is live iff its /ticket/<group> page would serve — the shared
-  // groupBookable gate: a regular group needs one standalone-bookable visible
-  // member, a package needs the whole bundle to fit. Matches what the /listings
-  // group card and the group QR advertise, so the nav can't link to a dead page.
-  // Members and package booking facts are loaded in batches, so a page with
-  // many group leaves does not add one query for each group.
+  // A group is live iff its /ticket/<group> page serves via the shared
+  // groupBookable gate. A regular group needs one standalone-bookable visible
+  // member, and a package needs the whole bundle to fit. This matches what the
+  // /listings group card and group QR advertise, so the nav cannot link to a
+  // dead page. Members and package booking facts are loaded in batches, so a
+  // page with many group leaves does not add one query per group.
   const bookableGroupIds = await loadBookableGroupIds(referencedGroups);
   for (const group of referencedGroups) {
     setLeaf("group", group, bookableGroupIds.has(group.id));
@@ -115,13 +115,13 @@ const resolveTargets = async (
   return targets;
 };
 
-/** Build the public nav view model for the current target (`null` on the fixed
+/** Build the public nav view model for the current target (`null` on fixed
  * pages — home, listings, order, terms, contact — which show just the root
  * row). With no current target there is no active chain, so no submenu level
- * can render a leaf: skip the leaf resolution entirely and keep the hot fixed
- * pages to the two cached reads. With a target, only the chain pages' leaves
- * render: each level lists one chain page's items. The resolution stops at
- * them, so it never pays for leaves the model will not show. */
+ * can render a leaf. Skip leaf resolution to keep fixed pages to two cached
+ * reads. With a target, only the chain pages' leaves render: each level lists
+ * one chain page's items. Resolution stops at them, so it never pays for
+ * leaves the model will not show. */
 export const publicNavModel = async (
   current: TargetKey | null,
 ): Promise<NavModel> => {
@@ -164,7 +164,7 @@ export const bookingNavKey = (
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
 /** The nav links for the top level categories, in their order. Only the
- *  Categories mode shows them; the default and hidden modes keep or drop the
+ *  Categories mode shows them. The default and hidden modes keep or drop the
  *  listings link. */
 const categoryNavLinks = async (
   mode: "categories" | "default" | "hidden",
@@ -178,7 +178,7 @@ const categoryNavLinks = async (
 
 /** The full prop set {@link PublicNav} renders: the settings-driven page
  * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
- * site-pages tree — built once per request by each public handler. */
+ * site-pages tree. Each public handler builds it once per request. */
 export const publicNavProps = async (
   current: TargetKey | null,
 ): Promise<PublicNavProps> => {

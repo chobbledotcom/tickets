@@ -4,10 +4,10 @@ import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { type DisplayAttendee, hasTicketQuantity } from "#types";
 
@@ -42,7 +42,6 @@ const checkinPageHref = (
   return query ? `${href}?${query}` : href;
 };
 
-/** How far a booking of several places has got through the door. */
 type PartyState = "none_in" | "some_in" | "all_in";
 
 const partyState = (booking: PairBooking): PartyState => {
@@ -62,10 +61,9 @@ const PARTY_LINKS: Record<
   some_in: { labelKey: "admin.attendee_table.check_in_out", tone: "checkin" },
 };
 
-/** One roster line's check-in controls. A booking of one ticket keeps the
- * direct toggle, one POST with no page between the roster and the answer,
- * which is the journey the roster Feature pins. A larger booking links to the
- * quantity page instead, one link per direction it still allows. */
+/** One roster line's check-in controls. A single-ticket booking keeps the
+ * direct toggle (one POST with no intermediate page), as pinned by the
+ * roster Feature. A larger booking links to the quantity page instead. */
 const CheckinControls = ({
   attendee,
   booking,
@@ -73,9 +71,8 @@ const CheckinControls = ({
   activeFilter,
   returnUrl,
 }: CheckinControlsProps): JSX.Element => {
-  // The write spreads a count over all the pair's lines, so the control is
-  // picked from the whole booking: a booking of one ticket keeps the direct
-  // toggle, a larger booking links to the quantity page.
+  // The write spreads a count over all lines of the pair, so pick the control
+  // from the whole booking.
   if (booking.quantity > 1) {
     const href = checkinPageHref(attendee, listingId, activeFilter, returnUrl);
     const { labelKey, tone } = PARTY_LINKS[partyState(booking)];
@@ -87,9 +84,9 @@ const CheckinControls = ({
   }
   const out = booking.checked_in > 0;
   return (
-    <CsrfForm
+    <AdminPostForm
       action={`/admin/listing/${listingId}/attendee/${attendee.id}/checkin`}
-      class="inline"
+      layout="inline"
     >
       <input name="checkIn" type="hidden" value={out ? "false" : "true"} />
       <input name="quantity" type="hidden" value="1" />
@@ -103,7 +100,7 @@ const CheckinControls = ({
           ? t("admin.attendee_table.check_out")
           : t("admin.attendee_table.check_in")}
       </button>
-    </CsrfForm>
+    </AdminPostForm>
   );
 };
 

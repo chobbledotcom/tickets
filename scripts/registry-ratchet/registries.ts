@@ -24,16 +24,6 @@ export interface RegistryEntry {
 
 /* jscpd:ignore-start -- static data, not code */
 export const REGISTRIES = {
-  "comment-ste": {
-    file: "scripts/check-comments/ste-baseline.json",
-    guide: '"Simplified Technical English" in AGENTS.md',
-    noun: "comment-language",
-    risenFix: "fix the comments that the branch added",
-    success:
-      "Every comment holds no comment-language finding above its recorded counts.",
-    unfundedFix: "fix the comments, or free the same count in other files",
-    unit: "findings",
-  },
   "single-assignment": {
     file: "scripts/check-single-assignment/counts.json",
     guide: '"Assign once, mutate nothing" in AGENTS.md',

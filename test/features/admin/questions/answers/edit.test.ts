@@ -79,12 +79,8 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
         "Surcharge tier",
         'name="modifierId"',
       );
-      // The shared child-edit frame: a back link to the question and a small
-      // context line naming it.
-      expectIncludesAll(html, [
-        `href="/admin/questions/${qId}"`,
-        "Answer for: Edit answer page",
-      ]);
+      // The shared child-edit frame: a small context line naming the question.
+      expectIncludesAll(html, ["Answer for: Edit answer page"]);
     });
 
     it("updates the answer text and redirects to the question", async () => {

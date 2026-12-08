@@ -16,6 +16,7 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { recordName } from "#templates/admin/delete-page.tsx";
 import {
   driftedRowItems,
   type ExpectedActualItem,
@@ -57,7 +58,6 @@ type AggregateSnapshot<Owner extends AggregateOwner> = AggregateRecalculation<
 
 type AggregateOwnerSpec<Owned> = {
   route: AdminDestinationId;
-  className?: string;
   /** The catalog prefix of the owner's own copy: the legend, the note, the
    *  drift-notice text, and the recalculate page description. */
   copyPrefix: string;
@@ -65,6 +65,19 @@ type AggregateOwnerSpec<Owned> = {
   name: (record: Owned) => string;
   recalculatePath: (record: Owned) => string;
 };
+
+const namedOwner = (
+  route: AdminDestinationId,
+  recalculate: "listingRecalculate" | "modifierRecalculate",
+  copyPrefix: string,
+  fields: () => Field[],
+): AggregateOwnerSpec<{ id: number; name: string }> => ({
+  copyPrefix,
+  fields,
+  name: recordName,
+  recalculatePath: (record) => adminRecordPath(recalculate, record.id),
+  route,
+});
 
 const AGGREGATE_OWNERS: {
   [Owner in AggregateOwner]: AggregateOwnerSpec<AggregateRecords[Owner]>;
@@ -75,25 +88,20 @@ const AGGREGATE_OWNERS: {
     name: ({ answer }) => answer.text,
     recalculatePath: ({ answer, question }) =>
       adminPath("answerRecalculate", { answerId: answer.id, id: question.id }),
-    route: "questions",
+    route: "answerRecalculate",
   },
-  listing: {
-    className: "listing-section",
-    copyPrefix: "listings_table",
-    fields: getListingAggregateFields,
-    name: (listing) => listing.name,
-    recalculatePath: (listing) =>
-      adminRecordPath("listingRecalculate", listing.id),
-    route: "home",
-  },
-  modifier: {
-    copyPrefix: "modifiers",
-    fields: getModifierAggregateFields,
-    name: (modifier) => modifier.name,
-    recalculatePath: (modifier) =>
-      adminRecordPath("modifierRecalculate", modifier.id),
-    route: "modifierRecalculate",
-  },
+  listing: namedOwner(
+    "home",
+    "listingRecalculate",
+    "listings_table",
+    getListingAggregateFields,
+  ),
+  modifier: namedOwner(
+    "modifierRecalculate",
+    "modifierRecalculate",
+    "modifiers",
+    getModifierAggregateFields,
+  ),
 };
 
 const ownerSpec = <Owner extends AggregateOwner>(
@@ -184,7 +192,6 @@ export const RunningTotalsSection = <Owner extends AggregateOwner>({
   return (
     <RunningTotalsFieldset
       config={{
-        className: spec.className,
         fields: spec.fields(),
         legend: t(`${spec.copyPrefix}.running_totals`),
         note: t(`${spec.copyPrefix}.running_totals_note`),

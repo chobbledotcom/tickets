@@ -120,4 +120,5 @@ export const SitePageRowSchema = v.looseObject({
   parent: v.nullable(v.number("parent must be a page id or null")),
 });
 
+/** @unread-fields external-output: jsonResponse serialises the complete site-page row. */
 export type AdminApiSitePage = v.InferOutput<typeof SitePageRowSchema>;

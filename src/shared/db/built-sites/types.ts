@@ -3,11 +3,13 @@ import * as v from "valibot";
 import { guardFor } from "#shared/validation/guard.ts";
 
 /** Release channels ordered from most to least eager. */
+/* jscpd:ignore-start -- standard valibot picklist and type guard */
 export const UPDATE_TIERS = ["alpha", "beta", "release"] as const;
 export const UpdateTierSchema = v.picklist(UPDATE_TIERS);
 export type UpdateTier = v.InferOutput<typeof UpdateTierSchema>;
 export const DEFAULT_UPDATE_TIER: UpdateTier = "release";
 export const isUpdateTier = guardFor(UpdateTierSchema);
+/* jscpd:ignore-end */
 
 export const siteAcceptsDeployTier = (
   siteTier: UpdateTier,
@@ -28,6 +30,7 @@ export const providerOrBunny = <
 export interface BuiltSite {
   assignable: boolean;
   assignedAttendeeId: number | null;
+  /** @unread-fields dynamic-read: Built-site column definitions read this field by key. */
   assignedListingId: number | null;
   created: string;
   /** Epoch milliseconds for a waiting rotation. Negative means a provider
@@ -52,11 +55,8 @@ export interface BuiltSite {
 export type BuiltSiteFormInput = Pick<
   BuiltSite,
   "name" | "siteUrl" | "dbUrl" | "dbToken" | "hostingId" | "assignable"
-> & {
-  updates?: UpdateTier;
-  hostingProvider?: HostingProvider;
-  dbProvider?: DbProvider;
-};
+> &
+  Partial<Pick<BuiltSite, "updates" | "hostingProvider" | "dbProvider">>;
 
 export type BuiltSitePlainFields = Pick<
   BuiltSite,
@@ -83,9 +83,8 @@ export type BuiltSiteBlobFields = Pick<
   | "scheduledTaskKey"
 >;
 
-export type BuiltSiteBlobInput = Omit<BuiltSiteBlobFields, "renewalToken"> & {
-  renewalToken?: string | null | undefined;
-};
+export type BuiltSiteBlobInput = Omit<BuiltSiteBlobFields, "renewalToken"> &
+  Partial<Pick<BuiltSiteBlobFields, "renewalToken">>;
 
 export type BuiltSiteUpdate = Partial<BuiltSitePlainFields> &
   Partial<BuiltSiteBlobInput>;

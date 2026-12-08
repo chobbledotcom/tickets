@@ -15,6 +15,7 @@ import { formatDatetimeShort } from "#shared/dates.ts";
 import { atBookingHints } from "#templates/admin/answer-rows.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import {
   type KeyValueItem,
@@ -26,7 +27,6 @@ import { LabelledParas } from "#templates/components/labelled-para.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { questionControl } from "#templates/components/question-controls.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import type { AdminSession, Attendee, ListingWithCount } from "#types";
 
 /** Render the alert "Refunded" badge when refunded, or the caller's fallback. */
@@ -189,7 +189,7 @@ export const adminBlockedRefundAttendeePage = attendeeRouteConfirm("refund", {
   disabled: true,
 });
 
-/** Record that the owner has handled an ambiguous payment outcome. */
+/** Record that the owner handled an ambiguous payment outcome. */
 const paymentReviewConfirm = {
   buttonText: t("admin.attendees.payment_review_submit"),
   confirmKey: "admin.attendees.payment_review_confirm",
@@ -338,9 +338,9 @@ export const PaymentDetails = ({
   }
   const footer =
     refresh.kind === "available" ? (
-      <SaveForm
+      <AdminSaveForm
         action={refresh.url}
-        class="inline"
+        layout="inline"
         submitIcon="rotate-ccw"
         submitLabel={t("admin.attendees.refresh_payment")}
       />
@@ -390,17 +390,17 @@ export const PaymentDetails = ({
   );
 };
 
-/** Render custom question fields with pre-selected answers for admin edit.
- * Shared by the unified add/edit attendee form.
- *
- * Question text may contain markdown — simple text is used as a clickable
- * label; complex markdown is rendered as a prose block above the control. */
-/** The answers to offer for a question in the admin edit form: every active
- *  answer plus any inactive one the attendee already has selected (so a
- *  previously chosen, now-deactivated answer is never silently dropped). */
+/** The answers to offer for a question in the admin edit form. Includes
+ *  every active answer plus any inactive answer the attendee selected, so
+ *  deactivated answers are never silently dropped. */
 const editableAnswers = (q: QuestionWithAnswers, selectedAnswerIds: number[]) =>
   q.answers.filter((a) => a.active || selectedAnswerIds.includes(a.id));
 
+/** Render custom question fields with pre-selected answers for admin edit.
+ * Shared by the unified add/edit attendee form.
+ *
+ * Question text can contain markdown. Simple text renders as a clickable
+ * label, and complex markdown renders as a prose block above the control. */
 export const EditQuestions = ({
   atBooking,
   questions,
@@ -419,7 +419,7 @@ export const EditQuestions = ({
               isChosen: (answerId) => selectedAnswerIds.includes(answerId),
               options: editableAnswers(q, selectedAnswerIds),
               placeholder: t("attendee_form.no_answer"),
-              // A saved free-text answer may legitimately not exist yet.
+              // A saved free-text answer can legitimately not exist yet.
               textValue: selectedTextAnswers.get(q.id) ?? "",
             })}
             {hint !== undefined && <small>{hint}</small>}

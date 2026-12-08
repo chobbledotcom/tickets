@@ -29,6 +29,7 @@ const ABOUT_THE_PAYMENT = HIDDEN_COLUMNS.map(
   (name) => sql`(${ownerEncryptedRuleOrNull(name)})`,
 );
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const paymentSessionTable = [
   "payment_sessions",
   {
@@ -83,3 +84,4 @@ export const paymentSessionTable = [
     ],
   },
 ] as const satisfies NamedTable;
+/* jscpd:ignore-end */

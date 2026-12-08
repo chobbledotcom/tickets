@@ -24,7 +24,6 @@ export interface AdminSurfaceContext {
 
 export type AdminAudience = readonly AdminLevel[];
 export type AdminRouteIntent = "view" | "write-form";
-export type AdminNavKind = "landing" | "link" | "create" | "import";
 
 /** How long read-only mode keeps a write open. `"always"` covers sign-in and
  * sign-out, which stay open while an update runs. `"read-only"` covers the
@@ -135,7 +134,6 @@ const groupDestinations = (
   group: AdminRouteGroup | undefined,
 ): AdminDestinationDef[] =>
   Object.entries(group ?? {}).map(([id, spec]) => {
-    // The string form is the bare pattern; the object form names the rest.
     const object = typeof spec === "string" ? { pattern: spec } : spec;
     return {
       area,
@@ -203,8 +201,8 @@ export const foldAdminAreas = (spec: AdminAreasSpec): FoldedAdminSurface => {
       ...groupDestinations(areaId, area.audience, "write-form", area.write),
     ];
     for (const destination of areaDestinations) {
-      // Two areas claiming one id would leave the loser silently unreachable,
-      // and every link to it pointing at the winner.
+      // Allowing two areas to claim one id leaves the loser silently
+      // unreachable and points every link at the winner.
       const claimed = destinations[destination.id];
       if (claimed) {
         throw new Error(
@@ -212,8 +210,8 @@ export const foldAdminAreas = (spec: AdminAreasSpec): FoldedAdminSurface => {
             `"${claimed.area}" and "${destination.area}"`,
         );
       }
-      // Two ids at one path would give the page two audiences, and the gate
-      // looked up by path would take whichever was declared second.
+      // Allowing two ids at one path gives the page two audiences, and path
+      // lookups pick whichever was declared second.
       const sharing = byPattern[destination.pattern];
       if (sharing) {
         throw new Error(
@@ -242,8 +240,6 @@ export type GateAudience = {
   roles: readonly AdminLevel[] | undefined;
 };
 
-/** True when a refused gate admits only the owner account: either the guard
- *  names the role exactly, or it names one role and that role is owner. */
 export const ownerOnlyAudience = ({ role, roles }: GateAudience): boolean =>
   role === "owner" ||
   (roles !== undefined && roles.length === 1 && roles[0] === "owner");

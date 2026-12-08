@@ -85,6 +85,7 @@ export const pickFrom = <T>(rand: Rand, arr: readonly T[]): T =>
  * `renderTemplate` walks each template once and substitutes each slot
  * for a fresh pick from the corresponding pool.
  */
+/* jscpd:ignore-start -- static slot-to-word-pool lookup table */
 const SLOT_POOLS: Record<string, readonly string[]> = {
   adj: BAND_ADJECTIVES,
   ageNote: AGE_NOTES,
@@ -113,6 +114,7 @@ const SLOT_POOLS: Record<string, readonly string[]> = {
   venue: VENUE_TYPES,
   weirdVenue: WEIRD_VENUES,
 };
+/* jscpd:ignore-end */
 
 /** Reconcile `a`/`an` with the actual word that ended up in the slot */
 const fixArticles = (s: string): string =>

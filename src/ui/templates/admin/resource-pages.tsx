@@ -17,6 +17,9 @@ import type {
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { renderFields } from "#shared/forms/rendering.tsx";
+import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   AdminRecord,
@@ -33,7 +36,9 @@ import { catalogStemOf } from "#templates/admin/delete-page.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
+import { FormSections } from "#templates/components/aggregate-sections.tsx";
+import { HeadedContent } from "#templates/components/prose-heading.tsx";
 import {
   translatedTableColumn,
   translatedTableHeader,
@@ -68,6 +73,20 @@ export const formFields =
     <Raw html={getForm().render()} />
   );
 
+/** Group the declared fields by task without changing how each box draws its value. */
+export const groupedRecordFields = <T extends Field>(
+  fields: readonly T[],
+  sectionKey: (field: T) => string,
+  values: FieldValues = {},
+): JSX.Element => (
+  <FormSections
+    sections={Array.from(Map.groupBy(fields, sectionKey), ([key, group]) => ({
+      children: <Raw html={renderFields(group, values)} />,
+      legend: t(key),
+    }))}
+  />
+);
+
 /** A list part without its rows, its context, and its empty note, kept apart
  *  for each shape of the list. */
 type ListPartFacet<TRow, Part = AdminPageListPart<TRow>> = Part extends unknown
@@ -93,7 +112,7 @@ export type AdminResourcePagesConfig<
 > = {
   /** The list route that the nav marks for the pages. */
   route: AdminDestinationId;
-  /** Base collection path (e.g. "/admin/holidays"). */
+  /** Base collection path (for example "/admin/holidays"). */
   basePath: string;
   /** The catalog key that names every page label (see `LABEL_KEYS`). */
   resource: string;
@@ -102,6 +121,7 @@ export type AdminResourcePagesConfig<
   /** The create page's fields. The page draws the heading and the submit
    *  button around them. */
   renderFields?: () => Child;
+  fieldLayout?: "sections";
 };
 
 /** A "Name" column whose text links to the row's edit page (shown as plain
@@ -243,14 +263,18 @@ export const defineAdminResourcePages = <
   const newPage = (session: AdminSession, error?: string): string =>
     renderAdminPageSpec({
       body: (
-        <SaveForm
-          action={config.basePath}
-          submitIcon="plus"
-          submitLabel={label("addSubmit")}
-        >
-          <h1>{label("addHeading")}</h1>
-          {(config.renderFields as () => Child)()}
-        </SaveForm>
+        <HeadedContent heading={label("addHeading")}>
+          <AdminSaveForm
+            action={config.basePath}
+            {...(config.fieldLayout === "sections"
+              ? { layout: "sections" as const }
+              : { legend: label("addHeading") })}
+            submitIcon="plus"
+            submitLabel={label("addSubmit")}
+          >
+            {(config.renderFields as () => Child)()}
+          </AdminSaveForm>
+        </HeadedContent>
       ),
       flash: { error },
       route: navEntryAtOrNull(newPath) ?? config.route,
@@ -262,3 +286,41 @@ export const defineAdminResourcePages = <
     ...(config.renderFields === undefined ? {} : { newPage }),
   } as ResourcePagesOf<Config, TEntity, TRow>;
 };
+
+/** The list and create pages of a record whose create page draws one form,
+ *  built for each request. The list links the guide. `words` holds the
+ *  catalog keys of the optional Add button and intro and the note for no rows.
+ *  A form that draws its own sections names the `sections` layout. */
+export const guidedFormPages =
+  <Shape extends RecordShape>(
+    record: AdminRecord<Shape>,
+    getForm: () => { render: () => string },
+    getColumns: () => TableColumn<ListRowOf<Shape>>[],
+    words: { add?: string; intro?: string; none: string },
+    fieldLayout?: "sections",
+  ) =>
+  (): AdminResourcePages<FullRowOf<Shape>, ListRowOf<Shape>> =>
+    defineRecordPages(record, {
+      ...(fieldLayout === undefined ? {} : { fieldLayout }),
+      list: {
+        ...(words.add === undefined ? {} : { add: words.add }),
+        columns: getColumns(),
+        empty: catalogParagraph(words.none),
+        guide: true,
+        ...(words.intro === undefined
+          ? {}
+          : { intro: catalogParagraph(words.intro) }),
+      },
+      renderFields: formFields(getForm),
+    });
+
+/** The list and create renders that a record's routes take. The pages are
+ *  built for each request, because their labels read the catalog. */
+export const pageRenders = <TEntity extends { id: number }, TRow>(
+  getPages: () => AdminResourcePages<TEntity, TRow>,
+) => ({
+  renderList: (...args: Parameters<AdminListPage<TRow>>) =>
+    getPages().listPage(...args),
+  renderNew: (session: AdminSession, error?: string) =>
+    getPages().newPage(session, error),
+});

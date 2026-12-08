@@ -217,7 +217,6 @@ describeWithEnv("provider refund state contracts", { db: true }, () => {
         }),
         answer: expect.objectContaining({
           kind: "pending",
-          state: "observing",
         }),
         before: advanced[index]!.before,
       })),

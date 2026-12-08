@@ -59,18 +59,32 @@ describeWithEnv(
       const restore = recordQueries(seen);
       const html = await overviewHtmlFor(current.id).finally(restore);
 
-      // Rendered dashboard carries the bare attendee name, stat strip, grid,
+      // Rendered record sheet carries the bare attendee name, the pinned
+      // detail rail, the reading column (this order first, activity last),
       // bookings, previous bookings, and recent activity.
       expectIncludesAll(html, [
         "<h1>Alex Current</h1>",
-        'class="stat-strip"',
-        'class="dashboard-grid dashboard-grid--asymmetric"',
+        'class="record-sheet attendee-record"',
+        'class="record-sheet-sidebar"',
+        'class="record-sheet-document"',
+        "This order",
         "Autumn Retreat",
-        "Previous bookings",
+        "Total value",
+        "<h3>Past Orders</h3>",
+        "<h3>Customer Details</h3>",
         `/admin/attendees/${previous.id}`,
         "Recent activity",
-        "Contact History",
+        "Contact history",
       ]);
+      expect(html.indexOf("<h3>This order</h3>")).toBeLessThan(
+        html.indexOf("<h3>Customer Details</h3>"),
+      );
+      expect(html.indexOf("<h3>Customer Details</h3>")).toBeLessThan(
+        html.indexOf("<h3>Past Orders</h3>"),
+      );
+      expect(html.lastIndexOf("<h3>Past Orders</h3>")).toBeLessThan(
+        html.indexOf("<h3>Recent activity</h3>"),
+      );
       assert(!html.includes("Attendee: Alex Current"));
 
       const allSql = seen.join("\n");
@@ -109,7 +123,7 @@ describeWithEnv(
         "<h1>Jordan Due</h1>",
         "£40 due",
         `/admin/attendees/${attendee.id}/ledger`,
-        "Send an email to this customer",
+        "Send email",
       ]);
 
       const managerCookie = await createTestManagerSession();
@@ -121,7 +135,7 @@ describeWithEnv(
       const managerHtml = await managerRes.text();
       expectIncludesAll(managerHtml, ["<h1>Jordan Due</h1>", "£40 due"]);
       assert(!managerHtml.includes(`/admin/attendees/${attendee.id}/ledger`));
-      assert(!managerHtml.includes("Send an email to this customer"));
+      assert(!managerHtml.includes("Send email"));
     });
 
     it("shows Free for zero-price attendees and omits empty previous-bookings and payment panels", async () => {

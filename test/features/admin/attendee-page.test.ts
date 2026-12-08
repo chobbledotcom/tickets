@@ -14,7 +14,10 @@ import { paymentRecoveryAction } from "#routes/admin/attendees-route-helpers.ts"
 import { setBookingLineQuantity } from "#test/features/admin/refunds-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createDailyTestAttendee,
+  createTestAttendee,
+} from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { planListing } from "#test-utils/db-helpers/site-plans.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -199,6 +202,38 @@ describeWithEnv("the attendee page", { db: true }, () => {
         html,
         `<a href="/admin/attendees/${id}/activity">View all activity</a>`,
       );
+    });
+  });
+
+  describe("the overview's check-in modal", () => {
+    it("dates each check-in row from its booking", async () => {
+      const daily = await createDailyTestAttendee(
+        "Daily Person",
+        "daily@example.com",
+        "2026-12-20",
+      );
+      assertStringIncludes(await tabHtml(daily.attendee.id, ""), "20 Dec 26");
+
+      const datedListing = await createTestListing({
+        date: "2027-02-14T18:00",
+        name: "Dated Event",
+      });
+      const dated = await createTestAttendee(
+        datedListing.id,
+        datedListing.slug,
+        "Dated Person",
+        "dated@example.com",
+      );
+      assertStringIncludes(await tabHtml(dated.id, ""), "(14 Feb 27, 18:00)");
+
+      const plainListing = await createTestListing({ name: "Plain Event" });
+      const plain = await createTestAttendee(
+        plainListing.id,
+        plainListing.slug,
+        "Plain Person",
+        "plain@example.com",
+      );
+      assert(!(await tabHtml(plain.id, "")).includes("Invalid Date"));
     });
   });
 

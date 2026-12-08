@@ -28,6 +28,7 @@ const staticHandler = (
     });
 };
 
+/* jscpd:ignore-start -- declarative static asset handler exports */
 export const handleFavicon = staticHandler("favicon.svg", SVG);
 export const handleIcons = staticHandler("icons.svg", SVG);
 export const handleStyleCss = staticHandler("style.css", CSS);
@@ -51,6 +52,7 @@ export const handleIframeResizerChildJs = staticHandler(
   "iframe-resizer-child.js",
   JS,
 );
+/* jscpd:ignore-end */
 
 /** The raw ESM body of the external-order widget (`/order.js`). Exposed here —
  * rather than read in the handler — so the edge build inlines it the same way

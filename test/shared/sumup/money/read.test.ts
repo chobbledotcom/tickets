@@ -62,10 +62,7 @@ describe("reading SumUp transaction money as charge money", () => {
     ["SUCCESSFUL", { amount: gbp(400), status: "completed" }],
     ["PENDING", { amount: gbp(400), status: "pending" }],
     ["SCHEDULED", { amount: gbp(400), status: "pending" }],
-    [
-      "FAILED",
-      { amount: gbp(400), reason: "provider_failed", status: "failed" },
-    ],
+    ["FAILED", { amount: gbp(400), status: "failed" }],
   ] as const) {
     it(`reads a ${status} event as a ${expected.status} refund`, async () => {
       expect(await readCharge(transaction([{ amount: 4, status }]))).toEqual(

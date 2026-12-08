@@ -47,10 +47,10 @@ export const withSiteDb = async <T>(
 ): Promise<Result<T>> => {
   if (!creds.dbUrl)
     return { error: "No database URL for this site", ok: false };
-  // Close on both the success and failure paths rather than in a `finally`:
-  // the catch always returns (never rethrows), so a `finally` would carry an
-  // exception-in-flight branch that can never be taken. `client` is undefined
-  // only when opening the connection itself threw, hence the optional close.
+  // Close on both success and failure paths instead of `finally`. The catch
+  // always returns without rethrowing, so `finally` adds an unreachable
+  // exception-in-flight branch. `client` is undefined only when opening the
+  // connection itself threw, hence the optional close.
   let client: Client | undefined;
   try {
     client = siteDbApi.createClient(creds.dbUrl, creds.dbToken);
@@ -65,8 +65,9 @@ export const withSiteDb = async <T>(
 
 /**
  * Read a single plaintext value from a site's `settings` table. Resolves to
- * `null` when the key is absent, or `{ ok: false }` when the database can't be
- * reached. Encrypted settings come back as ciphertext and are not useful here.
+ * `null` when the key is absent, or `{ ok: false }` when the database cannot
+ * be reached. Encrypted settings come back as ciphertext and are not useful
+ * here.
  */
 export const readSiteSetting = (
   creds: SiteDbCredentials,

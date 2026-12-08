@@ -89,12 +89,8 @@ describe("adminAttributesPage (writable list)", () => {
     assertStringIncludes(html(), 'class="active" href="/admin/attributes"');
   });
 
-  it("renders the add-attribute form with its action and id", () => {
-    assertStringIncludes(
-      html(),
-      '<form action="/admin/attributes" autocomplete="off" method="POST" id="new-attribute">',
-    );
-    assertStringIncludes(html(), 'id="new-attribute">');
+  it("keeps the create form off the list", () => {
+    expect(html()).not.toContain('<form action="/admin/attributes"');
   });
 
   it("renders the reorder column and move controls when writable", () => {
@@ -122,14 +118,17 @@ describe("adminAttributePage (detail)", () => {
       listings,
     });
 
-  it("marks the attributes nav link active", () => {
-    expect(
-      withListings([]).includes('class="active" href="/admin/attributes"'),
-    ).toBe(true);
+  it("marks Settings without opening the Attributes Add link", () => {
+    const html = withListings([]);
+    assertStringIncludes(html, 'class="active" href="/admin/settings"');
+    expect(html).not.toContain('href="/admin/attributes/new"');
   });
 
   it("renders the add-option form with its id", () => {
-    assertStringIncludes(withListings([]), 'id="new-attribute-option">');
+    assertStringIncludes(
+      withListings([]),
+      'id="new-attribute-option" class="inline"',
+    );
   });
 
   it("shows the options reorder column when writable", () => {
@@ -199,15 +198,8 @@ describe("adminAttributeOptionEditPage", () => {
       ACTIVE_LISTING,
     ]);
 
-  it("marks the attributes nav link active", () => {
-    assertStringIncludes(html(), 'class="active" href="/admin/attributes"');
-  });
-
-  it("links back to the parent attribute", () => {
-    assertStringIncludes(
-      html(),
-      '<a class="btn small" href="/admin/attributes/1">',
-    );
+  it("marks Settings active", () => {
+    assertStringIncludes(html(), 'class="active" href="/admin/settings"');
   });
 
   it("frames the listings count in the prose block", () => {
@@ -239,7 +231,7 @@ describe("attribute delete pages", () => {
   it("attribute delete page marks the nav active and posts to delete", () => {
     const html = adminAttributeDeletePage(ATTRIBUTE, OWNER_SESSION);
     expectIncludesAll(html, [
-      'class="active" href="/admin/attributes"',
+      'class="active" href="/admin/settings"',
       'action="/admin/attributes/1/delete"',
       "To delete this attribute, type its name &quot;Colour&quot;",
     ]);
@@ -251,7 +243,7 @@ describe("attribute delete pages", () => {
       OWNER_SESSION,
     );
     expectIncludesAll(html, [
-      'class="active" href="/admin/attributes"',
+      'class="active" href="/admin/settings"',
       'action="/admin/attributes/1/options/10/delete"',
       "This will remove &quot;Red&quot; from Colour",
     ]);
@@ -337,7 +329,7 @@ describe("ListingAttributesPanel", () => {
       }),
     );
 
-    assertStringIncludes(html, 'class="checkboxes listing-section"');
+    assertStringIncludes(html, 'class="checkboxes admin-form-section"');
   });
 });
 
@@ -349,7 +341,7 @@ describe("attribute pages in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = adminAttributesPage([ATTRIBUTE], OWNER_SESSION);
     expectIncludesAll(html, ["Colour", 'href="/admin/attributes/1"']);
-    assert(!html.includes('id="new-attribute"'));
+    assert(!html.includes('href="/admin/attributes/new"'));
     assert(!html.includes('<th class="col-reorder"></th>'));
     assert(!html.includes("/admin/attributes/1/move-"));
   });

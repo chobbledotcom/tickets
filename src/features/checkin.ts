@@ -23,22 +23,19 @@ import { authFailure } from "#routes/auth-failures.ts";
 import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import {
   htmlResponse,
-  notFoundResponse,
   publicPageResponse,
   redirectResponse,
 } from "#routes/response.ts";
 import {
   createTokenRoute,
   decryptTokenEntries,
-  lookupAttendees,
-  resolveEntries,
   type TokenEntry,
   type TokenMethodHandler,
+  withResolvedTokenEntries,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
@@ -91,10 +88,9 @@ const entriesVisibleToSession = async (
   if (session.adminLevel !== "agent") return [];
 
   const agentIds = await userAgents.getIds(session.userId);
-  // The agent sees the booking rows whose drop-off or collection leg is on
-  // their run sheet for today or tomorrow — matched at row granularity, so a
-  // multi-row attendee's row outside the run sheet never leaks alongside an
-  // assigned sibling row.
+  // The agent sees booking rows whose drop-off or collection leg is on their
+  // run sheet for today or tomorrow. Matching at row granularity ensures a
+  // row outside the run sheet never leaks alongside an assigned sibling row.
   const allowedBookings = await getAgentRunSheetBookings(
     agentIds,
     agentRunSheetDates(),
@@ -106,7 +102,7 @@ const entriesVisibleToSession = async (
   )(entries);
 };
 
-/** The facts a door-only login may read from a ticket row: who, which listing
+/** The facts a door-only login can read from a ticket row: who, which listing
  * and day, how many places, and the check-in state. Contact details stay
  * behind — the ticket itself never shows them either. Blank fields also hide
  * their table columns outright. */
@@ -151,30 +147,18 @@ const renderAdminCheckin = async (
   );
 };
 
-/** Look up attendees by tokens and resolve to entries */
-const withLookup = async (
-  tokens: string[],
-  handler: ResponseHandler<[entries: TokenEntry[]]>,
-): Promise<Response> => {
-  const lookup = await lookupAttendees(tokens);
-  if (!lookup.ok) return lookup.response;
-  const entries = await resolveEntries(lookup.attendees);
-  return entries.length === 0 ? notFoundResponse() : handler(entries);
-};
-
 /** Handle GET /checkin/:tokens - show current status */
 const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
-  withLookup(tokens, async (entries) => {
+  withResolvedTokenEntries(tokens, async (entries) => {
     const session = await getAuthenticatedSession(request);
     if (!session) return publicPageResponse(checkinPublicPage);
 
     const visibleEntries = await entriesVisibleToSession(session, entries);
-    // Door roles may toggle check-in; only staff may follow the attendee and
-    // listing links into the admin, which a scanner login cannot open. A
-    // door-only login (a scanner) reads door facts only; an agent's own
-    // delivery rows still show contact details, which the run sheet needs.
-    // The toggle form renders only when the POST has something it can change
-    // — a token whose every row is refunded or no-check-in offers no action.
+    // Door roles can toggle check-in. Only staff can follow attendee and
+    // listing links into admin, which a scanner login cannot open. A door-only
+    // login (a scanner) reads door facts only. An agent's own delivery rows
+    // still show contact details, which the run sheet needs. The toggle form
+    // renders only when POST can change a row.
     const door = isDoorRole(session.adminLevel);
     const canCheckIn =
       door &&
@@ -189,9 +173,9 @@ const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
   });
 
 /** Move the door's tickets with their activity rows. Each (person, listing)
- * pair logs only the tickets it really moved, so a line already in the
- * action's state is neither written nor logged again, and a refunded line
- * never moves. Answers the tickets that moved. */
+ * pair logs only tickets it really moved. A line already in that state is not
+ * written or logged again, and a refunded line never moves. Returns the count
+ * of moved tickets. */
 const commitDoorMoves = async (
   entries: readonly TokenEntry[],
   moves: readonly TicketMove[],
@@ -215,12 +199,12 @@ const commitDoorMoves = async (
 /** Handle POST /checkin/:tokens - set check-in status from form field */
 const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
   withAuth(request, DOOR_FORM, (_session, form) =>
-    withLookup(tokens, async (entries) => {
+    withResolvedTokenEntries(tokens, async (entries) => {
       const checkedIn = form.get("checkIn") === "true";
       // The write needs no contact details, so the rows stay sealed.
-      // Refunded rows are never touched, and purchase-only ("No Check-In")
-      // listings' rows are excluded too — a package QR shared with a checkable
-      // member must not silently mark the no-check-in member as attended.
+      // Refunded rows and purchase-only ("No Check-In") listing rows are
+      // excluded. A package QR shared with a checkable member must not
+      // silently mark the no-check-in member as attended.
       const eligibleEntries = filter(
         (e: TokenEntry) => !e.attendee.refunded && !e.listing.purchaseOnly,
       )(entries);

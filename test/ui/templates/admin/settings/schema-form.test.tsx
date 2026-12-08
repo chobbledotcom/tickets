@@ -15,6 +15,8 @@ const state = {
   businessEmail: "ops@example.com",
   calendarFeedsEnabled: false,
   calendarFeedsGroupBy: "attendees",
+  chobbleCreditInEmails: false,
+  chobbleCreditOnSite: false,
   customCss: "body { color: red; }",
   dashboardType: "listings",
   embedHosts: "example.com",
@@ -22,7 +24,6 @@ const state = {
   externalOrderEnabled: true,
   listingColumnOrder: "",
   listingMode: "image",
-  promoteChobbleTickets: false,
   publicListingsMode: "default",
   showPublicApi: true,
   siteFooter: "",
@@ -187,6 +188,19 @@ describe("settingsForm multi-field forms", () => {
     );
   });
 
+  it("renders the promotion choices in one checkboxes row with the reason", () => {
+    const html = String(
+      settingsForm(SETTINGS_FORMS.promoteChobbleTickets, state),
+    );
+
+    expectIncludesAll(html, [
+      '<fieldset class="checkboxes">',
+      '<input name="chobbleCreditOnSite" type="checkbox" value="true">',
+      '<input name="chobbleCreditInEmails" type="checkbox" value="true">',
+      "Word of mouth is our only advertising.",
+    ]);
+  });
+
   it("labels a labelFor select separately and selects the saved value", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.calendarFeeds, {
@@ -343,7 +357,7 @@ describe("settingsForm schema options", () => {
     );
 
     const description = t("settings.advanced.public_api_hint");
-    assertStringIncludes(html, `</h2>${description}</div>`);
+    assertStringIncludes(html, `<div class="prose">${description}</div>`);
     assert(!html.includes(`<p>${description}</p>`));
   });
 

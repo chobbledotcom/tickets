@@ -72,6 +72,8 @@ export type AttendeeOverviewBundle = {
   readonly contactRecords: ContactRecordsByChannel;
   readonly lineAnswers: KeyedLineAnswerRow[];
   readonly notes: SystemNote[];
+  readonly pastOrderCount: number;
+  readonly pastOrderValue: number;
   readonly previousBookings: PreviousBooking[];
   readonly statuses: AttendeeStatus[];
   readonly warnings: AttendeePageWarnings;
@@ -150,7 +152,7 @@ export const loadAttendeeOverviewBatch = async (
     atBooking,
     allLineAnswers,
     contactRecords,
-    previousBookings,
+    pastOrders,
   ] = await Promise.all([
     decryptLogRows(fetched.activityRows),
     openNotes(fetched.noteRows, privateKey),
@@ -185,7 +187,7 @@ export const loadAttendeeOverviewBatch = async (
     contactRecords,
     lineAnswers,
     notes,
-    previousBookings,
+    ...pastOrders,
     statuses: fetched.statuses,
     warnings: buildAttendeePageWarnings(entity, {
       hasAssignedPlanSite: fetched.hasAssignedPlanSite,

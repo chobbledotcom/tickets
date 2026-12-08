@@ -68,6 +68,7 @@ const lineAnswerIndex = (name: string): Index => ({
   where: sql`booking_row_id IS NOT NULL`,
 });
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const questionTables = declaredTables([
   [
     "questions",
@@ -113,17 +114,17 @@ export const questionTables = declaredTables([
         sortOrderColumn,
         // The price modifier this answer triggers (an "answer"-trigger
         // modifier), or NULL for an answer with no price effect. Many answers
-        // may point at one tier. An answer has at most one modifier.
+        // can point at one tier. An answer has at most one modifier.
         ["modifier_id", wholeNumberOrNull],
-        // Precomputed COUNT of attendee_answers rows for this answer,
-        // maintained by the ANSWER_AGGREGATE_TRIGGERS so the question/answer
-        // admin pages report how many times the answer was chosen without
-        // scanning attendee_answers. Owner-editable on the answer edit page;
-        // the recalculate flow rebuilds it from attendee_answers when it drifts.
+        // Precomputed COUNT of attendee_answers rows for this answer, kept by
+        // ANSWER_AGGREGATE_TRIGGERS. Question and answer admin pages report how
+        // often an answer was chosen without scanning attendee_answers. Owners
+        // can edit it on the answer edit page. The recalculate flow rebuilds it
+        // from attendee_answers if it drifts.
         ["times_selected", wholeNumberStartingAtZero],
         // Deactivated answers (active = 0) are hidden on the public booking
-        // form but still shown on the admin edit form for an attendee who
-        // already selected them, so historic answers are never silently lost.
+        // form. They still appear on the admin edit form for attendees who
+        // chose them, so historic answers are never lost.
         ["active", wholeNumberStartingAtOne],
       ],
       indexes: [
@@ -231,10 +232,10 @@ export const questionTables = declaredTables([
         ["site_data_revision", wholeNumberStartingAtZero],
         // Release channel this site opts into: 'alpha' takes every deploy,
         // 'beta' takes beta + release, 'release' only stable releases. The
-        // upgrade workflow passes the tier it is publishing and the master
-        // returns only the sites at that tier or more eager (see UPDATE_TIERS
-        // in built-sites.ts). Operational metadata, not PII, so it lives outside
-        // the encrypted site_data blob and stays SQL-filterable.
+        // upgrade workflow passes the published tier. The master returns only
+        // sites at that tier or more eager (see UPDATE_TIERS in built-sites.ts).
+        // Operational metadata, not PII, so it lives outside the encrypted
+        // site_data blob and stays SQL-filterable.
         ["updates", oneOf("updates", UPDATE_TIERS)(defaulted(text, "release"))],
       ],
       indexes: [
@@ -323,14 +324,13 @@ export const questionTables = declaredTables([
   ],
 
   [
-    // Notes the operator sees on a record, named by which kind of record they
-    // are about (`entity_type`) and which one (`entity_id`). `note` is always
-    // stored encrypted — a `system` note (auto-generated, e.g. the
-    // refunded-but-stored booking warning) with the symmetric DB_ENCRYPTION_KEY
-    // so a key-less system path can both write and read it back, an `owner` note
-    // (operator-authored) with the owner public key so only the owner can read
-    // it. System notes are kept PII-free by convention. No FKs — each record's
-    // delete path prunes these rows explicitly.
+    // Notes the operator sees on a record, named by record kind (`entity_type`)
+    // and record id (`entity_id`). `note` is always encrypted. System notes
+    // (auto-generated, for example the refunded-but-stored warning) use
+    // symmetric DB_ENCRYPTION_KEY so key-less system paths can read and write
+    // them. Owner notes use the owner public key so only the owner can read
+    // them. System notes are kept PII-free by convention. No FKs — each
+    // record's delete path prunes these rows explicitly.
     "system_notes",
     {
       columns: [
@@ -361,3 +361,4 @@ export const questionTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

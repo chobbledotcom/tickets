@@ -269,9 +269,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     await finishMoneyByHand(placeholder, {
       commandId: "not-the-holder",
       heldSince: "2026-08-16T12:00:00.000Z",
-      rows: new Map([
-        ["cs_resume_release", { claim: "release", phase: "checking" }],
-      ]),
+      rows: new Map([["cs_resume_release", { phase: "checking" }]]),
     });
     expect(await anchorMirror()).toBe("claim");
 

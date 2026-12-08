@@ -4,7 +4,7 @@
  *
  * This module has no IO — it turns a `URLSearchParams` payload plus the
  * question schema into a validated set of answer ids and free-text values.
- * The public and admin flows share one curried parser; the only policy
+ * The public and admin flows share one curried parser. The only policy
  * difference between them is the `optional` flag.
  */
 
@@ -22,11 +22,11 @@ export const findAnswerById = (
   answerId: number,
 ): Answer | undefined => question.answers.find((a) => a.id === answerId);
 
-/** Read and validate one question's submitted answer from form data.
- * `"missing"` = no value; `"invalid"` = the value isn't one of the question's
- * options (or, when `activeOnly`, is a deactivated option); otherwise the
- * matched answer id. Shared by the public (required, active-only) and admin
- * (optional, allows a pre-selected deactivated answer) parsers. */
+/** Read and validate one question's submitted answer from form data. Returns
+ * `"missing"` when absent, `"invalid"` for an unknown option (or an inactive
+ * one when `activeOnly` is true), or the matched answer id. Shared by the
+ * public (required, active-only) and admin (optional, keeps deactivated picks)
+ * parsers. */
 export const readQuestionAnswer = (
   form: URLSearchParams,
   question: QuestionWithAnswers,
@@ -37,10 +37,10 @@ export const readQuestionAnswer = (
   | { status: "ok"; answerId: number } => {
   const raw = form.get(`question${question.id}`);
   if (!raw) return { status: "missing" };
-  // Parse a strict positive-integer id: `Number.parseInt("12xyz", 10)` would
-  // return `12` and silently match answer id 12, so a malformed submission
-  // could select a real answer by accident. `parsePositiveInt` rejects any
-  // non-digit input (the repo's shared Valibot helper) before coercing.
+  // Parse a strict positive-integer id. Using `Number.parseInt("12xyz", 10)`
+  // returns `12` and lets a malformed submission match answer id 12 by
+  // accident. `parsePositiveInt` rejects any non-digit input (the repo's
+  // shared Valibot helper) before coercing.
   const answerId = parsePositiveInt(raw);
   if (answerId === null) return { status: "invalid" };
   const answer = findAnswerById(question, answerId);
@@ -70,7 +70,7 @@ const parseFreeTextAnswer: AnswerParser = (
   // Cap free-text length so an unauthenticated booking cannot submit an
   // arbitrarily large value (expensive to encrypt, large blob to retain). The
   // public input mirrors this with a maxlength. Optional means a blank answer
-  // may be omitted; it never makes supplied invalid text acceptable.
+  // can be omitted. It never makes supplied invalid text acceptable.
   if (text.length > MAX_TEXTAREA_LENGTH) {
     return `Answer is too long: ${question.text}`;
   }
@@ -82,8 +82,8 @@ const parseFreeTextAnswer: AnswerParser = (
 };
 
 const parseChoiceAnswer: AnswerParser = (form, question, parsed, optional) => {
-  // Public submissions may only pick an active answer; the admin edit form may
-  // re-save a deactivated answer the attendee had already chosen.
+  // Public submissions can only pick an active answer. The admin edit form
+  // can re-save a deactivated answer the attendee already chose.
   const answer = readQuestionAnswer(form, question, !optional);
   if (answer.status === "ok") {
     parsed.answerIds.push(answer.answerId);
@@ -91,7 +91,7 @@ const parseChoiceAnswer: AnswerParser = (form, question, parsed, optional) => {
   }
   if (optional) return null;
   // A choice question with no active answers has nothing selectable (it is
-  // hidden on the form), so it can't block the booking.
+  // hidden on the form), so it cannot block the booking.
   if (!question.answers.some((a) => a.active)) return null;
   const lead =
     answer.status === "missing" ? "Please answer" : "Invalid answer for";
@@ -110,11 +110,11 @@ type QuestionAnswersParser = (
 
 /**
  * Curried answer parser shared by the public and admin flows. The loop and
- * per-answer lookup/validation live here once (over `readQuestionAnswer`);
- * the `optional` flag is the only policy difference between the two callers:
+ * per-answer lookup and validation live here once (over `readQuestionAnswer`).
+ * The `optional` flag is the only policy difference between the two callers:
  *
  * - `{ optional: false }` (public booking) — every question must be answered
- *   with a valid option; the first missing/invalid one returns `ok: false`.
+ *   with a valid option. The first missing or invalid one returns `ok: false`.
  * - `{ optional: true }` (admin edit) — unanswered or invalid questions are
  *   skipped. Supplied free text is still validated and can return `ok: false`.
  */

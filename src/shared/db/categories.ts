@@ -82,31 +82,15 @@ export type CategoryListingLink = ListingCategoryAssignment & {
   listingId: number;
 };
 
-/** The ordered category links of one listing. */
-export const getCategoryAssignmentsForListing = async (
-  listingId: number,
-): Promise<ListingCategoryAssignment[]> =>
-  (
-    await readRows(
-      from(tables.category_listings)
-        .where({ listingId })
-        .sortedBy("sortOrder", "categoryId")
-        .pick("categoryId", "sortOrder"),
-    )
-  ).map((link) => ({
-    categoryId: link.categoryId,
-    sortOrder: link.sortOrder,
-  }));
-
-/** The ordered listing links of one category. */
-export const getCategoryListingRows = async (
-  categoryId: number,
+/** The ordered listing links of one category or one listing. */
+const categoryListingRows = async (
+  where: { categoryId: number } | { listingId: number },
 ): Promise<CategoryListingLink[]> =>
   (
     await readRows(
       from(tables.category_listings)
-        .where({ categoryId })
-        .sortedBy("sortOrder", "listingId")
+        .where(where)
+        .sortedBy("sortOrder", "categoryId", "listingId")
         .pick("categoryId", "listingId", "sortOrder"),
     )
   ).map((row) => ({
@@ -114,6 +98,22 @@ export const getCategoryListingRows = async (
     listingId: row.listingId,
     sortOrder: row.sortOrder,
   }));
+
+/** The ordered category links of one listing. */
+export const getCategoryAssignmentsForListing = async (
+  listingId: number,
+): Promise<ListingCategoryAssignment[]> =>
+  (await categoryListingRows({ listingId })).map(
+    ({ categoryId, sortOrder }) => ({
+      categoryId,
+      sortOrder,
+    }),
+  );
+
+/** The ordered listing links of one category. */
+export const getCategoryListingRows = (
+  categoryId: number,
+): Promise<CategoryListingLink[]> => categoryListingRows({ categoryId });
 
 /** The INSERT that stores one batch of category listing links. */
 const categoryListingInsert = (

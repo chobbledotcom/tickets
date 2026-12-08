@@ -16,7 +16,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { markdownToPlainText } from "#shared/markdown-plain-text.ts";
 import type {
   KeyedTableColumn,
@@ -46,9 +46,9 @@ const listingColumnText = tableColumnText("listings_table.column");
 // Column definitions
 // ---------------------------------------------------------------------------
 
-/** Name cell: thumbnail + a link to the given listing page. The link target
- * varies by role — staff get the attendee detail page, editors (who can't
- * open it) get the edit form — so the path is a parameter. */
+/** Name cell: thumbnail and link to the given listing page. Staff open the
+ * attendee detail page, while editors cannot open it and get the edit form.
+ * The path is a parameter. */
 const nameCell = (e: ListingWithCount, href: string): JSX.Element => (
   <>
     <Raw html={renderListingImage(e, "listing-thumbnail", { thumb: true })} />
@@ -89,33 +89,30 @@ const tickets: ListingRenderer = {
   rawValue: (e) => e.ticketsCount,
 };
 
-const revenue: ListingRenderer = {
-  ...listingColumnText("revenue"),
-  cell: (e) => formatCurrency(e.income),
-  rawValue: (e) => e.income,
-};
+/** A column that shows one value in its display form and sorts on the value. */
+const valueColumn = <Value extends number | string>(
+  key: string,
+  read: (listing: ListingWithCount) => Value,
+  format: (value: Value) => string,
+): ListingRenderer => ({
+  ...listingColumnText(key),
+  cell: (e) => format(read(e)),
+  rawValue: read,
+});
 
-const cost: ListingRenderer = {
-  ...listingColumnText("cost"),
-  cell: (e) => formatCurrency(e.cost),
-  rawValue: (e) => e.cost,
-};
+const currencyColumn = (
+  key: "cost" | "profit" | "revenue",
+  read: (listing: ListingWithCount) => number,
+): ListingRenderer => valueColumn(key, read, formatCurrency);
 
-const profit: ListingRenderer = {
-  ...listingColumnText("profit"),
-  cell: (e) => formatCurrency(e.profit),
-  rawValue: (e) => e.profit,
-};
-
-const created: ListingRenderer = {
-  ...listingColumnText("created"),
-  cell: (e) => formatDateLabel(e.created.slice(0, 10)),
-  rawValue: (e) => e.created,
-};
+const revenue = currencyColumn("revenue", (e) => e.income);
+const cost = currencyColumn("cost", (e) => e.cost);
+const profit = currencyColumn("profit", (e) => e.profit);
+const created = valueColumn("created", (e) => e.created, datetimeDayLabel);
 
 const date: ListingRenderer = {
   ...listingColumnText("date"),
-  cell: (e) => (e.date ? formatDateLabel(e.date.slice(0, 10)) : ""),
+  cell: (e) => (e.date ? datetimeDayLabel(e.date) : ""),
   rawValue: (e) => e.date || "",
 };
 
@@ -147,7 +144,7 @@ const renewal: ListingRenderer = {
 // ---------------------------------------------------------------------------
 
 /** The staff listing table — 9 default columns plus 4 extras the operator
- *  may add via a saved column template. */
+ *  can add via a saved column template. */
 export const listingTable = attachTableRenderers(
   configurableTableLayouts.listing,
   {
@@ -167,6 +164,7 @@ export const listingTable = attachTableRenderers(
   },
 );
 
+/* jscpd:ignore-start -- static editor listing column list, not code */
 const editorListingColumns = [
   { ...editorName, key: "name" },
   { ...description, key: "description" },
@@ -179,6 +177,7 @@ const editorListingColumns = [
   undefined,
   ListingColumnKey
 >[];
+/* jscpd:ignore-end */
 
 type EditorListingColumnKey = (typeof editorListingColumns)[number]["key"];
 

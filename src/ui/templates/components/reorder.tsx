@@ -8,8 +8,8 @@
  */
 
 import { t } from "#i18n";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { MovePlace } from "#shared/reorder.ts";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 /** The reorder inputs for one row: its path and its own anchor. It also
  *  holds the anchors of the rows above and below, which the ends lack. */
@@ -51,12 +51,12 @@ type ArrowProps = {
 /** One arrow on its own: a tiny CSRF form that moves the row beside
  *  `anchor`. */
 const ArrowForm = ({ anchor, path, place, title }: ArrowProps): JSX.Element => (
-  <CsrfForm action={moveAction(path, place)} class="inline">
+  <AdminPostForm action={moveAction(path, place)} layout="inline">
     <input name="anchor" type="hidden" value={anchor} />
     <button class="link-button small" title={title} type="submit">
       {ARROW_GLYPH[place]}
     </button>
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 /** One arrow inside a form that holds the row: a button that sends that

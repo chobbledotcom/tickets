@@ -10,6 +10,7 @@
 
 import { join } from "node:path";
 import { UntarStream } from "@std/tar";
+import { concatBytes } from "#crypto/utils.ts";
 import { ensureInstalled, isFileAt, withTempDir } from "#scripts/bin-tools.ts";
 import { withFileLock } from "#scripts/lock-file.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -49,14 +50,7 @@ const fetchTarball = async (url: string): Promise<Uint8Array> => {
   for await (const part of streamChunks(response.body.pipeThrough(gunzip))) {
     parts.push(part);
   }
-  const total = parts.reduce((sum, part) => sum + part.length, 0);
-  const joined = new Uint8Array(total);
-  let at = 0;
-  for (const part of parts) {
-    joined.set(part, at);
-    at += part.length;
-  }
-  return joined;
+  return concatBytes(parts);
 };
 
 /** The `package/bin/jscpd` entry's bytes, or a loud failure. */

@@ -1,6 +1,5 @@
 import { type BuiltSite, DEFAULT_UPDATE_TIER } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import type { BuiltSitesSort } from "#shared/built-sites-list.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { booleanToCheckbox } from "#shared/forms/values.ts";
@@ -15,9 +14,9 @@ import {
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   defineRecordPages,
-  formFields,
+  groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
-import { saveFormComponent } from "#templates/components/save-form.tsx";
+import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import type { AdminSession, ListingWithCount } from "#types";
 
@@ -51,6 +50,7 @@ export const adminBuiltSitesPage = (
   });
 };
 
+/* jscpd:ignore-start -- field-by-field BuiltSite form default map */
 export const builtSiteToFieldValues = (
   site?: BuiltSite,
 ): Record<string, string | number | null> => ({
@@ -64,22 +64,51 @@ export const builtSiteToFieldValues = (
   siteUrl: site?.siteUrl ?? "",
   updates: site?.updates ?? DEFAULT_UPDATE_TIER,
 });
+/* jscpd:ignore-end */
+
+/* jscpd:ignore-start -- static data, not code */
+const SITE_SECTIONS = {
+  assignable: "nav.site",
+  dbProvider: "fields.built_site.db_provider",
+  dbToken: "fields.built_site.db_provider",
+  dbUrl: "fields.built_site.db_provider",
+  hostingId: "fields.built_site.hosting_provider",
+  hostingProvider: "fields.built_site.hosting_provider",
+  name: "nav.site",
+  siteUrl: "nav.site",
+  updates: "built_sites.table_updates",
+} as const;
+/* jscpd:ignore-end */
+
+const siteFields = (
+  site?: BuiltSite,
+  values?: BuiltSiteRenderValues,
+): JSX.Element => {
+  const visitUrl = site && visitSiteUrl(site.siteUrl);
+  return groupedRecordFields(
+    getBuiltSiteForm(visitUrl).fields,
+    ({ name }) => SITE_SECTIONS[name],
+    values ?? (site && builtSiteToFieldValues(site)),
+  );
+};
 
 /** The built-site create page. The list page takes its sort and the renewal
  *  tiers, so it stays outside the record pages. */
 export const builtSitePages = defineRecordPages(builtSiteRecord, {
-  renderFields: formFields(getBuiltSiteForm),
+  fieldLayout: "sections",
+  renderFields: () => siteFields(),
 });
 
 type BuiltSiteRenderValues = FormRenderValuesFor<
   ReturnType<typeof getBuiltSiteForm>["fields"]
 >;
 
-const BuiltSiteSaveForm = saveFormComponent<{
+const BuiltSiteSaveForm = adminSaveFormComponent<{
   action: string;
   children: JSX.Element;
 }>(({ children }) => ({
   children,
+  layout: "sections",
   submitLabel: t("common.save_changes"),
 }));
 
@@ -97,11 +126,7 @@ export const BuiltSiteEditPanel = ({
 }: BuiltSiteEditPanelProps): JSX.Element =>
   editPanel(error)(
     <BuiltSiteSaveForm action={`/admin/built-sites/${site.id}/edit`}>
-      <Raw
-        html={getBuiltSiteForm(visitSiteUrl(site.siteUrl)).render(
-          values ?? builtSiteToFieldValues(site),
-        )}
-      />
+      {siteFields(site, values)}
     </BuiltSiteSaveForm>,
   );
 

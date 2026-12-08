@@ -4,33 +4,26 @@
  * checked. All three commit atomically with the listing row.
  */
 
-import { listingAttributeOptions, splitOptionIds } from "#db/attributes.ts";
-import { setListingCategoriesTx } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
-import { listingGroups } from "#db/groups/table.ts";
-import {
-  anyHiddenPackageGroup,
-  anyListingInPackageGroup,
-  setListingGroupsTx,
-} from "#db/groups.ts";
+import { anyHiddenPackageGroup, anyListingInPackageGroup } from "#db/groups.ts";
 import {
   requireListingChildrenPackageCheck,
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
-import { writeListingDayCounts } from "#db/listing-prices.ts";
-import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { listingInputToEdge } from "#shared/listing-edge.ts";
 import {
   hasChildEdges,
   packageChildEdgeConflict,
   packageChildEdgeError,
 } from "#shared/package-membership.ts";
-import type {
-  ListingCategoryAssignment,
-  ListingInput,
-} from "#shared/records/listing-fields.ts";
+import {
+  type PreparedListingBaseJoins,
+  persistListingBaseJoins,
+  prepareListingBaseJoins,
+} from "#shared/records/listing-base-joins.ts";
+import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { DayPrices, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import { validateChildEdges } from "./listings-parents.ts";
 
 /** A placeholder id for a not-yet-created parent. Listing ids are positive
@@ -44,14 +37,9 @@ const UNCREATED_PARENT_ID = Number.MIN_SAFE_INTEGER;
  * these cleaned ids. */
 type PreparedChildEdges = number[] | null;
 
-/** A listing write's related data, prepared before the row write so it commits
- * in the same transaction. */
-export type PreparedListingJoins = {
-  attributeOptionIds: number[] | undefined;
-  categoryAssignments?: readonly ListingCategoryAssignment[] | undefined;
+/** A listing write's related data: the shared base joins, plus child edges. */
+export type PreparedListingJoins = PreparedListingBaseJoins & {
   childEdges: PreparedChildEdges;
-  dayPrices: DayPrices | undefined;
-  groupIds: number[] | undefined;
 };
 
 /** The listing joins a page save or API write carries, without child edges:
@@ -61,11 +49,8 @@ export type PreparedListingJoins = {
 export const prepareListingJoins = (
   input: ListingInput,
 ): PreparedListingJoins => ({
-  attributeOptionIds: input.attributeOptionIds,
-  categoryAssignments: input.categoryAssignments,
+  ...prepareListingBaseJoins(input),
   childEdges: null,
-  dayPrices: input.dayPrices,
-  groupIds: input.groupIds,
 });
 
 /**
@@ -109,74 +94,27 @@ export const prepareChildEdges = async (
   return result.ok ? okResult(result.childIds) : errorResult(result.error);
 };
 
-/** Write groups and prices before validating child edges against their current
- * transaction-local state. */
+/** Write the base joins, then validate the child edges against their current
+ *  transaction-local state. */
 export const persistListingJoins = async (
   tx: TxScope,
   listingId: number,
   value: PreparedListingJoins,
 ): Promise<void> => {
-  if (value.attributeOptionIds !== undefined) {
-    // The check shares the transaction of the link write. An option deleted
-    // between the request parse and this read cannot leave an orphan id
-    // behind. The query is bounded to the submitted ids.
-    const { unselectable } = await splitOptionIds(
-      tx,
-      "listing",
-      value.attributeOptionIds,
-    );
-    refuseTheWriteOn(
-      unselectable.length === 0
-        ? null
-        : "attribute_option_ids must name options that a listing can select",
-    );
-    await listingAttributeOptions.setIdsTx(
-      tx,
-      listingId,
-      value.attributeOptionIds,
-    );
-  }
-  if (value.categoryAssignments !== undefined) {
-    const missing = await missingIdsInTableTx(
-      tx,
-      "categories",
-      value.categoryAssignments.map((assignment) => assignment.categoryId),
-    );
-    refuseTheWriteOn(
-      missing.length === 0
-        ? null
-        : "category_ids must name existing categories",
-    );
-    await setListingCategoriesTx(tx, listingId, value.categoryAssignments);
-  }
-  // The group set this write makes effective: the submitted set, or the links
-  // this transaction already holds when the body omitted group_ids. An
-  // omitted set writes nothing, because the diff against the same links is
-  // empty. The links still need their judgment here. Another save can add a
-  // package or a plan group between the parse-time read and this
-  // transaction. This write's fields must not break those rules.
-  const groupIds =
-    value.groupIds ?? (await listingGroups.getIds(listingId, tx));
-  await setListingGroupsTx(
-    tx,
-    listingId,
-    groupIds,
-    value.childEdges === null ? undefined : hasChildEdges(value.childEdges),
-  );
   const childEdges = value.childEdges;
-  await writeListingDayCounts(
-    tx,
-    listingId,
-    value.dayPrices,
-    childEdges === null
-      ? undefined
-      : async () =>
-          requireListingChildrenPackageCheck(
-            await setListingChildrenWithPackageCheckTx(
-              tx,
-              listingId,
-              childEdges,
+  await persistListingBaseJoins(tx, listingId, value, {
+    afterDayPrices:
+      childEdges === null
+        ? undefined
+        : async () =>
+            requireListingChildrenPackageCheck(
+              await setListingChildrenWithPackageCheckTx(
+                tx,
+                listingId,
+                childEdges,
+              ),
             ),
-          ),
-  );
+    childEdgesPresent:
+      childEdges === null ? undefined : hasChildEdges(childEdges),
+  });
 };

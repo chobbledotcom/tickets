@@ -8,7 +8,6 @@ import {
   getAllActivityLog,
   getAttendeeActivityLog,
   getListingActivityLog,
-  getListingWithActivityLogOrNull,
   logActivities,
   logActivity,
 } from "#db/activity-log.ts";
@@ -21,10 +20,10 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
-/** Raw (still-encrypted) stored message for an activity-log row. */
-const rawMessage = async (id: number): Promise<string> =>
+/** Raw (still-encrypted) stored message for the latest activity-log row. */
+const latestRawMessage = async (): Promise<string> =>
   (await queryOne<{ message: string }>(
-    sql`SELECT message FROM activity_log WHERE id = ${id}`,
+    sql`SELECT message FROM activity_log ORDER BY id DESC LIMIT 1`,
   ))!.message;
 
 describeWithEnv("db > activity log", { db: true }, () => {
@@ -42,7 +41,6 @@ describeWithEnv("db > activity log", { db: true }, () => {
   it("logActivity creates log entry with message", async () => {
     const entry = await logActivity("Test action");
 
-    expect(entry.id).toBe(1);
     expect(entry.message).toBe("Test action");
     expect(entry.listingId).toBeNull();
     expect(entry.created).toMatch(
@@ -65,8 +63,8 @@ describeWithEnv("db > activity log", { db: true }, () => {
   });
 
   it("stores messages encrypted with the owner key, not DB_ENCRYPTION_KEY", async () => {
-    const entry = await logActivity("Sensitive note");
-    const stored = await rawMessage(entry.id);
+    await logActivity("Sensitive note");
+    const stored = await latestRawMessage();
 
     // Owner-key (hybrid RSA+AES) format, not the env-key (enc:) format.
     expect(stored.startsWith(HYBRID_PREFIX)).toBe(true);
@@ -91,10 +89,10 @@ describeWithEnv("db > activity log", { db: true }, () => {
     // snapshot while the key is still in the DB; logActivity must reload it
     // rather than fall back to the env key.
     settings.invalidateCache();
-    const entry = await logActivity("after a cache reset");
+    await logActivity("after a cache reset");
 
     // Stored owner-key (hybrid), not env-key — the reload found the DB key.
-    expect((await rawMessage(entry.id)).startsWith(HYBRID_PREFIX)).toBe(true);
+    expect((await latestRawMessage()).startsWith(HYBRID_PREFIX)).toBe(true);
   });
 
   it("reads legacy env-key rows without a session", async () => {
@@ -214,33 +212,5 @@ describeWithEnv("db > activity log", { db: true }, () => {
 
     const entries = await withTestSession(() => getAllActivityLog(2));
     expect(entries.length).toBe(2);
-  });
-
-  it("getListingWithActivityLogOrNull returns listing and activity log together", async () => {
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      name: "Batch Test Listing",
-      thankYouUrl: "https://example.com",
-    });
-
-    await logActivity("First action", listing.id);
-    await logActivity("Second action", listing.id);
-
-    const result = await withTestSession(() =>
-      getListingWithActivityLogOrNull(listing.id),
-    );
-    expect(result).not.toBeNull();
-    expect(result?.listing.id).toBe(listing.id);
-    expect(result?.listing.name).toBe("Batch Test Listing");
-    expect(result?.listing.attendeeCount).toBe(0);
-    // REST API logs listing creation + our 2 = 3
-    expect(result?.entries.length).toBe(3);
-    expect(result?.entries[0]?.message).toBe("Second action");
-    expect(result?.entries[1]?.message).toBe("First action");
-  });
-
-  it("getListingWithActivityLogOrNull returns null for non-existent listing", async () => {
-    const result = await getListingWithActivityLogOrNull(999);
-    expect(result).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 // effects: pure
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { PairBookings } from "#booking/ticket-moves.ts";
+import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import type { WarningsByAttendee } from "#routes/admin/attendee-warnings.ts";
@@ -33,7 +34,7 @@ type ListingPanelSharedOptions = {
   moneyTotals?: ListingMoneyTotals | undefined;
   ledgerHref?: string | undefined;
   systemNotes?: SystemNote[] | undefined;
-  /** Only owners may open the ledger pages, so a note's ledger link renders
+  /** Only owners can open the ledger pages, so a note's ledger link renders
    * as plain text for everyone else. */
   isOwner: boolean;
 };
@@ -64,6 +65,7 @@ export type OverviewStats = {
 };
 
 export type ListingOverviewPanelOptions = ListingPanelSharedOptions & {
+  activity?: ActivityLogEntry[] | undefined;
   listing: ListingWithCount;
   allowedDomain: string;
   stats: OverviewStats;
@@ -74,9 +76,9 @@ export type ListingOverviewPanelOptions = ListingPanelSharedOptions & {
 };
 
 /** A selectable child candidate on the edit page's "required children" list.
- * It holds the listing plus why it can't be a child of the one being edited
+ * It holds the listing plus why it cannot be a child of the one being edited
  * (null when it can). Ineligible candidates are pre-disabled (unless already
- * ticked), so the operator can't build an edge the save only rejects
+ * ticked), so the operator cannot build an edge the save only rejects
  * (usability #4). */
 export type ChildCandidate = {
   listing: ListingWithCount;
@@ -85,8 +87,8 @@ export type ChildCandidate = {
 
 /** The data the edit page's "required children" section renders. `candidates`
  * excludes the listing itself (no self-edges) and carries each one's
- * eligibility; `childIds` are its currently-required children; `offeredUnder` are
- * the listings it is itself a child of. */
+ * eligibility. The `childIds` set holds its required children. The
+ * `offeredUnder` list holds the listings it is a child of. */
 export type ListingParentsSection = {
   candidates: ChildCandidate[];
   childIds: ReadonlySet<number>;
@@ -105,8 +107,8 @@ export type ListingEditPanelOptions = {
     | readonly ListingCategoryAssignment[]
     | undefined;
   selectedGroupIds?: number[] | undefined;
-  /** Set when this save is a switch to booked-by-the-day that undated
-   * bookings block: the card names them and offers the move's date, and the
-   * form carries the organiser's submitted values. */
+  /** Set when undated bookings block a switch to booked-by-the-day. The card
+   * names them and offers the move's date, and the form carries the organiser's
+   * submitted values. */
   assignUndatedDay?: AssignPageContext | undefined;
 };

@@ -38,3 +38,9 @@ export function requireEnv(key: string): string {
   }
   return value;
 }
+
+/** Reader for an env var that is enabled only when set to `"true"`. */
+export const envFlag =
+  (key: string): (() => boolean) =>
+  () =>
+    getEnv(key) === "true";

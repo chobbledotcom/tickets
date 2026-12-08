@@ -28,6 +28,10 @@ const SortedAttendeeIdsSchema = v.pipe(
 const refundClaimFields = {
   attendeeIds: SortedAttendeeIdsSchema,
   commandId: v.string(),
+  /**
+   * @unread-fields persisted-format: readRowState validates persisted
+   * processed_payments.failure_data JSON strictly through RefundClaimSchema.
+   */
   scope: v.literal("attendee_set"),
   writtenAt: v.string(),
 };

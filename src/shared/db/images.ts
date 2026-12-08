@@ -52,8 +52,6 @@ export type ImageInput = {
   altText?: string | undefined;
 };
 
-export type OrderedImage = Image & { sortOrder: number };
-
 /** Every image, newest first. */
 export const getAllImages = allRowsNewestFirst(tables.images);
 
@@ -174,12 +172,11 @@ export const getImageFilenamesForItem = async (
 export const getImagesForItem = (
   itemType: ItemLinkType,
   itemId: number,
-): Promise<OrderedImage[]> =>
+): Promise<Image[]> =>
   readRows(
     imagesOfItem(itemType, itemId).select((use) => ({
       ...imageFileColumns(use.image),
       name: use.image.name,
-      sortOrder: use.sortOrder,
     })),
   );
 

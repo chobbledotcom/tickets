@@ -4,7 +4,6 @@ import { sort } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
@@ -25,6 +24,7 @@ import {
   type PickerIconName,
   SubmitButton,
 } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import type { AdminSession, Category, Group, ListingWithCount } from "#types";
@@ -67,13 +67,14 @@ const createListingFormPage = ({
     body: (
       <>
         {beforeForm}
-        <CsrfForm
+        <AdminPostForm
           action="/admin/listing"
           {...listingFormClassAttr(template, defaults)}
           enctype="multipart/form-data"
+          layout="sections"
         >
           {children}
-        </CsrfForm>
+        </AdminPostForm>
       </>
     ),
     route: "listingNew",

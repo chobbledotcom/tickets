@@ -9,11 +9,11 @@ import {
   SETTINGS_FORMS,
   settingsFormFieldAttributes,
 } from "#shared/settings/forms.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages([
+  "common",
   "settings",
   "address-lookup",
   "sms",
@@ -28,7 +28,6 @@ type SettingsFormDefinition = (typeof SETTINGS_FORM_DEFINITIONS)[number];
 const single = (
   name: FormName,
   page: Page,
-  keyName: keyof typeof CONFIG_KEYS,
   kind: "boolean" | "text" | "textarea",
   action: string,
   formId: string,
@@ -39,7 +38,6 @@ const single = (
   action,
   fieldName,
   formId,
-  key: CONFIG_KEYS[keyName],
   kind,
   name,
   page,
@@ -65,185 +63,176 @@ const multi = (
   routeLabel,
 });
 
-const EXPECTED_FORM_ROWS = [
-  multi(
+/* jscpd:ignore-start -- static data, not code */
+const EXPECTED_FORM_ROWS: readonly (
+  | Parameters<typeof single>
+  | Parameters<typeof multi>
+)[] = [
+  [
     "tax",
     "main",
     "/admin/settings/tax",
     "settings-tax",
     ["taxMode", "taxRate", "expectedTax"],
     "Tax",
-  ),
-  single(
+  ],
+  [
     "businessEmail",
     "main",
-    "BUSINESS_EMAIL",
     "text",
     "/admin/settings/business-email",
     "settings-business-email",
     "businessEmail",
     "Business email",
     "businessEmail",
-  ),
-  multi(
+  ],
+  [
     "theme",
     "main",
     "/admin/settings/theme",
     "settings-theme",
     ["theme", "underlineLinks"],
     "Site theme",
-  ),
-  multi(
+  ],
+  [
     "dashboardType",
     "main",
     "/admin/settings/dashboard-type",
     "settings-dashboard-type",
     ["dashboardType"],
     "Dashboard type",
-  ),
-  multi(
+  ],
+  [
     "publicListingsMode",
     "main",
     "/admin/settings/public-listings-mode",
     "settings-public-listings-mode",
     ["publicListingsMode"],
     "Listings link",
-  ),
-  multi(
+  ],
+  [
     "calendarFeeds",
     "main",
     "/admin/settings/calendar-feeds",
     "settings-calendar-feeds",
     ["calendarFeedsEnabled", "calendarFeedsGroupBy"],
     "Calendar feeds",
-  ),
-  single(
+  ],
+  [
     "terms",
     "main",
-    "TERMS_AND_CONDITIONS",
     "textarea",
     "/admin/settings/terms",
     "settings-terms",
     "termsAndConditions",
     "Terms and conditions",
     "termsAndConditions",
-  ),
-  single(
+  ],
+  [
     "siteFooter",
     "main",
-    "SITE_FOOTER",
     "textarea",
     "/admin/settings/site-footer",
     "settings-site-footer",
     "siteFooter",
     "Site footer",
     "siteFooter",
-  ),
-  single(
+  ],
+  [
     "promoteChobbleTickets",
     "main",
-    "PROMOTE_CHOBBLE_TICKETS",
-    "boolean",
     "/admin/settings/promote-chobble-tickets",
     "settings-promote-chobble-tickets",
-    "promoteChobbleTickets",
+    ["chobbleCreditOnSite", "chobbleCreditInEmails"],
     "Promote Chobble Tickets",
-    "promoteChobbleTickets",
-  ),
-  single(
+  ],
+  [
     "embedHosts",
     "main",
-    "EMBED_HOSTS",
     "text",
     "/admin/settings/embed-hosts",
     "settings-embed-hosts",
     "embedHosts",
     "Embed host restrictions",
     "embedHosts",
-  ),
-  single(
+  ],
+  [
     "bookingFee",
     "main",
-    "BOOKING_FEE",
     "text",
     "/admin/settings/booking-fee",
     "settings-booking-fee",
     "bookingFee",
     "Order fee",
     "bookingFee",
-  ),
-  single(
+  ],
+  [
     "listingColumnOrder",
     "advanced",
-    "LISTING_COLUMN_ORDER",
     "text",
     "/admin/settings/listing-column-order",
     "settings-listing-column-order",
     "columnOrder",
     "Listing column order",
     "listingColumnOrder",
-  ),
-  single(
+  ],
+  [
     "attendeeColumnOrder",
     "advanced",
-    "ATTENDEE_COLUMN_ORDER",
     "text",
     "/admin/settings/attendee-column-order",
     "settings-attendee-column-order",
     "columnOrder",
     "Attendee column order",
     "attendeeColumnOrder",
-  ),
-  single(
+  ],
+  [
     "customCss",
     "advanced",
-    "CUSTOM_CSS",
     "textarea",
     "/admin/settings/custom-css",
     "settings-custom-css",
     "customCss",
     "Custom CSS",
     "customCss",
-  ),
-  single(
+  ],
+  [
     "showPublicApi",
     "advanced",
-    "SHOW_PUBLIC_API",
     "boolean",
     "/admin/settings/show-public-api",
     "settings-show-public-api",
     "showPublicApi",
     "Public API",
     "showPublicApi",
-  ),
-  multi(
+  ],
+  [
     "addressLookup",
     "advanced",
     "/admin/settings/address-lookup",
     "settings-address-lookup",
     ["addressLookupProvider", "addressLookupApiKey"],
     "Address lookup settings",
-  ),
-  multi(
+  ],
+  [
     "listingMode",
     "advanced",
     "/admin/settings/listing-mode",
     "settings-listing-mode",
     ["listingMode"],
     "Listing mode",
-  ),
-  single(
+  ],
+  [
     "externalOrder",
     "advanced",
-    "EXTERNAL_ORDER_ENABLED",
     "boolean",
     "/admin/settings/external-order",
     "settings-external-order",
     "externalOrderEnabled",
     "External order buttons",
     "externalOrderEnabled",
-  ),
-  multi(
+  ],
+  [
     "googleWallet",
     "advanced",
     "/admin/settings/google-wallet",
@@ -254,8 +243,8 @@ const EXPECTED_FORM_ROWS = [
       "googleWalletServiceAccountKey",
     ],
     "Google Wallet",
-  ),
-  multi(
+  ],
+  [
     "appleWallet",
     "advanced",
     "/admin/settings/apple-wallet",
@@ -268,8 +257,8 @@ const EXPECTED_FORM_ROWS = [
       "appleWalletWwdrCert",
     ],
     "Apple Wallet",
-  ),
-  multi(
+  ],
+  [
     "smsGateway",
     "advanced",
     "/admin/settings/sms-gateway",
@@ -282,8 +271,9 @@ const EXPECTED_FORM_ROWS = [
       "smsGatewayWebhookSecret",
     ],
     "SMS gateway settings",
-  ),
+  ],
 ];
+/* jscpd:ignore-end */
 
 /** Where a definition posts, and the page and form id its endpoint gives. */
 const endpointRow = (definition: SettingsFormDefinition) => {
@@ -304,7 +294,6 @@ const definitionRow = (definition: SettingsFormDefinition) =>
     : {
         ...endpointRow(definition),
         fieldName: definition.fieldName,
-        key: definition.key,
         kind: definition.kind,
         name: definition.name,
         routeLabel: definition.routeLabel,
@@ -358,9 +347,10 @@ const copyKeys = (): string[] =>
 
 describe("settings form schema", () => {
   it("declares the generated settings forms", () => {
-    expect(SETTINGS_FORM_DEFINITIONS.map(definitionRow)).toEqual(
-      EXPECTED_FORM_ROWS,
+    const rows = EXPECTED_FORM_ROWS.map((row) =>
+      row.length === 6 ? multi(...row) : single(...row),
     );
+    expect(SETTINGS_FORM_DEFINITIONS.map(definitionRow)).toEqual(rows);
   });
 
   it("gives every field of a multi-field form its state field", () => {
@@ -447,7 +437,7 @@ describe("settings form schema", () => {
 
   it("indexes forms by name", () => {
     expect(Object.keys(SETTINGS_FORMS)).toEqual(
-      EXPECTED_FORM_ROWS.map((row) => row.name),
+      EXPECTED_FORM_ROWS.map(([name]) => name),
     );
   });
 

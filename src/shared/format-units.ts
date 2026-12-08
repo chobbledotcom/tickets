@@ -8,16 +8,26 @@ type Rung = readonly [size: number, suffix: string];
 
 /** Build a formatter that names a number in the biggest rung it reaches,
  * rounded to a whole number of them. It falls back to `baseSuffix` below the
- * smallest rung. Every human-readable size and duration below is one of these. */
-const laddered =
-  (rungs: readonly Rung[], baseSuffix: string): ((value: number) => string) =>
+ * smallest rung. `words` writes the amount and its suffix another way, such
+ * as with decimals. Every human-readable size and duration is one of these. */
+export const laddered =
+  (
+    rungs: readonly Rung[],
+    baseSuffix: string,
+    words?: (amount: number, suffix: string) => string,
+  ): ((value: number) => string) =>
   (value: number): string => {
     for (const [size, suffix] of rungs) {
-      if (value >= size) return `${Math.round(value / size)}${suffix}`;
+      if (value >= size) {
+        return words
+          ? words(value / size, suffix)
+          : `${Math.round(value / size)}${suffix}`;
+      }
     }
-    return `${value}${baseSuffix}`;
+    return words ? words(value, baseSuffix) : `${value}${baseSuffix}`;
   };
 
+/* jscpd:ignore-start -- declarative unit conversion ladders */
 /** Format bytes as a human-readable size string */
 export const formatBytes = laddered(
   [
@@ -46,6 +56,7 @@ export const formatSeconds = laddered(
   ],
   "s",
 );
+/* jscpd:ignore-end */
 
 /** The units that carry their own ladder. Every other unit is a plain count,
  * so it reads as "<value> <unit>". */

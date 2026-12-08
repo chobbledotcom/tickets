@@ -32,8 +32,8 @@ export const sumQuantity = sumOf((a: Attendee) => a.quantity);
 /** How many people the doors admitted: the sum of every line's count. */
 export const countCheckedIn = sumOf((a: Attendee) => a.checked_in);
 
-/** How many attendee rows are fully checked in — a part booking still owes
- * tickets, so it does not count until every ticket on it is admitted. */
+/** Count attendee rows that are fully checked in. Partial bookings do not
+ * count until every ticket on the row is admitted. */
 export const countCheckedInRows = (attendees: Attendee[]): number =>
   attendees.filter((a) => a.checked_in === a.quantity).length;
 
@@ -46,10 +46,9 @@ export const calculateTotalRevenue = sumOf((a: Attendee) =>
 // Checked-in stats
 // ---------------------------------------------------------------------------
 
-/** Computed checked-in statistics for an attendee list. Exported so a caller
- *  that computes these figures in SQL (the Overview tab, which never loads the
- *  attendee rows) can feed {@link buildStatDetailRows} the same shape the
- *  in-memory {@link getCheckedInStats} produces. */
+/** Computed checked-in statistics for an attendee list. Exported so SQL
+ *  callers like the Overview tab can pass {@link buildStatDetailRows} the
+ *  same shape {@link getCheckedInStats} builds. */
 export type CheckedInStats = {
   ticketsCheckedIn: number;
   ticketsTotal: number;
@@ -59,10 +58,9 @@ export type CheckedInStats = {
 };
 
 /** Compute checked-in stats from an attendee list. Only real (quantity > 0)
- * lines count: a no-quantity sentinel row isn't a ticket, so it must not inflate
- * rowsTotal/remaining or force a spurious multi-quantity split (one real + one
- * ghost would otherwise read as 1 ticket across 2 rows). The ghost still shows
- * in the unfiltered admin roster. */
+ * lines count, because a no-quantity sentinel row is not a ticket. Sentinel
+ * rows must not inflate counts or force a false multi-quantity split, though
+ * they still show in the unfiltered admin roster. */
 export const getCheckedInStats = (allAttendees: Attendee[]): CheckedInStats => {
   const attendees = allAttendees.filter(hasTicketQuantity);
   const ticketsTotal = sumQuantity(attendees);
@@ -87,7 +85,7 @@ const progressRow = (
 });
 
 /** Build the checked-in detail row(s) — splits into two when multi-quantity */
-const buildCheckedInRows = (
+export const buildCheckedInRows = (
   stats: CheckedInStats,
   suffix: string,
 ): DetailRow[] =>
@@ -144,7 +142,7 @@ const formatAnswerSummary = (
   ).join(", ");
 
 /** Build answer count summary as DetailRows */
-const buildAnswerSummaryRows = (
+export const buildAnswerSummaryRows = (
   questionData: AttendeeQuestionData | undefined,
 ): DetailRow[] => {
   if (!questionData || questionData.questions.length === 0) return [];
@@ -170,10 +168,10 @@ export type SharedDetailInput = {
   hasPaidListing: boolean;
   questionData?: AttendeeQuestionData | undefined;
   labelSuffix?: string;
-  /** Total revenue (minor units) to show, when the caller has an authoritative
-   * figure that doesn't depend on the loaded attendee rows — the group page
-   * passes the ledger-projected income, which still counts revenue from bookings
-   * since deleted (an attendee-sum would silently lose it). */
+  /** Authoritative total revenue (minor units) independent of loaded attendee
+   * rows. The group page passes ledger-projected income so deleted bookings
+   * still count. Summing attendee rows silently drops revenue from deleted
+   * bookings. */
   revenue?: number;
 };
 

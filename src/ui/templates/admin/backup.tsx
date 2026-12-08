@@ -7,27 +7,30 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 
 export type BackupEntry = {
   filename: string;
-  /** Friendly, timezone-aware datetime label, e.g. "Monday 15 January 2024 at 12:30 UTC" */
+  /** Friendly, timezone-aware datetime label, for example
+   *  "Monday 15 January 2024 at 12:30 UTC" */
   label: string;
-  /** Human-readable file size, e.g. "1MB" */
   sizeLabel: string;
   /** Raw UTC timestamp exactly as it appears in the backup's filename,
-   *  e.g. "2024-01-15T12-30-00-000Z" — the backup's unambiguous identifier. */
+   *  for example "2024-01-15T12-30-00-000Z" — the backup's unambiguous identifier. */
   timestamp: string;
 };
 
 export type BackupPageState = {
-  /** Storage folder this database's backups live in, e.g. "my-site/". */
+  /** Storage folder this database's backups live in, for example "my-site/". */
   backupFolder: string;
   backups: BackupEntry[];
   /** Set when the dump cannot fit one request's subrequest allowance —
-   *  the create button is replaced with an explanation. */
+   *  the create button is replaced with an explanation.
+   *
+   *  @unread-fields dynamic-read: t('backup.create_too_large', state.createBlocked)
+   *  interpolates available and needed by ICU placeholder name. */
   createBlocked: { available: number; needed: number } | null;
   encryptionKey: string;
   isRemote: boolean;
@@ -36,10 +39,11 @@ export type BackupPageState = {
   /** Maximum backups retained before the oldest is purged */
   maxBackups: number;
   storageEnabled: boolean;
-  /** Bunny storage zone the backups are read from; null on local storage. */
+  /** Bunny storage zone the backups are read from. Null on local storage. */
   storageZone: string | null;
 };
 
+/* jscpd:ignore-start -- declarative table column definitions, not code */
 const backupsTable = defineTable<BackupEntry>([
   {
     cell: (backup) => backup.label,
@@ -63,6 +67,7 @@ const backupsTable = defineTable<BackupEntry>([
     header: () => t("common.actions"),
   },
 ]);
+/* jscpd:ignore-end */
 
 /** Summary note: how many backups exist and when the oldest will be purged. */
 const RetentionNote = ({
@@ -120,10 +125,11 @@ const renderBody = (state: BackupPageState): JSX.Element => (
           bare
           footer={
             !state.createBlocked && (
-              <SaveForm
+              <AdminSaveForm
                 action="/admin/backup/create"
                 class="no-bg"
                 id="backup-create"
+                layout="inline"
                 submitIcon="plus"
                 submitLabel={t("backup.create_button")}
               />

@@ -72,13 +72,12 @@ const shouldRetry = (answer: FetchResult): boolean => {
 
 /**
  * Stripe returns HTTP 429 with `error.code === "lock_timeout"` when two
- * concurrent requests contend on the same resource (e.g. a refund racing a
- * webhook). Stripe's own SDK and the rate-limits docs both treat these as
- * retryable. Without a retry, replacing stripe-node can make a retryable
- * refund or PaymentIntent lookup fail immediately instead of using the
- * configured retry budget. The rate-limit 429 (no lock_timeout) is NOT
- * retried here — Stripe marks those with `stripe-should-retry` when it wants
- * a retry, otherwise they should surface immediately.
+ * concurrent requests contend on one resource (for example, a refund racing a
+ * webhook). Stripe's SDK and docs treat these as retryable. Without a retry,
+ * a refund or PaymentIntent lookup fails immediately instead of using the
+ * retry budget. Plain rate-limit 429s are NOT retried here. Stripe sets
+ * `stripe-should-retry` when it wants a retry. Otherwise they must surface
+ * immediately.
  *
  * https://docs.stripe.com/rate-limits#object-lock-timeouts
  */
@@ -178,7 +177,7 @@ const requestUrl = (
   `${apiBase}${path}${method === "GET" && encoded ? `?${encoded}` : ""}`;
 
 /** The key that lands a repeated POST on the original operation. A caller's
- *  own key wins; otherwise only a POST that may be asked again needs one. */
+ *  own key wins. Otherwise only a POST that can be asked again needs one. */
 const idempotencyKeyFor = (
   method: Method,
   retries: number,

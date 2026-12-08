@@ -86,7 +86,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     expectIncludesAll(banner, ["Got it", 'action="/admin/welcome/dismiss"']);
   });
 
-  it("keeps the whole banner inside the dismiss form and the steps in one prose block", async () => {
+  it("keeps the welcome steps together and only the dismiss button in the form", async () => {
     const banner = bannerHtml(await (await adminGet("/admin/")).text());
     const formStart = banner.indexOf('action="/admin/welcome/dismiss"');
     const proseStart = banner.indexOf('<div class="prose">');
@@ -94,13 +94,15 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     const introStart = banner.indexOf("Here are the first things to do");
     const stepStart = banner.indexOf("Add a listing");
     const proseEnd = banner.indexOf("</div>", proseStart);
-    expect(formStart).toBeGreaterThanOrEqual(0);
-    expect(proseStart).toBeGreaterThan(formStart);
+    expect(proseStart).toBeGreaterThanOrEqual(0);
     expect(headingStart).toBeGreaterThan(proseStart);
     expect(introStart).toBeGreaterThan(headingStart);
     expect(stepStart).toBeGreaterThan(introStart);
     expect(proseEnd).toBeGreaterThan(stepStart);
-    expect(banner.indexOf("Got it")).toBeGreaterThan(proseEnd);
+    expect(formStart).toBeGreaterThan(proseEnd);
+    expect(banner.slice(formStart, banner.indexOf("</form>"))).toContain(
+      "Got it",
+    );
   });
 
   it("shows a manager the dashboard without the welcome message", async () => {

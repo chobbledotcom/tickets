@@ -1,4 +1,4 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert, assertMatch, assertStringIncludes } from "@std/assert";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import {
@@ -99,6 +99,14 @@ describe("modifierPages new page", () => {
       // The create page marks the Modifiers section active in the admin nav.
       '<a class="active" href="/admin/modifiers">',
     ]);
+    assertMatch(
+      html,
+      /<legend>Rule<\/legend>(?:(?!<\/fieldset>)[\s\S])*name="calcValue"/,
+    );
+    assertMatch(
+      html,
+      /<legend>Applies to<\/legend>(?:(?!<\/fieldset>)[\s\S])*name="code"/,
+    );
   });
 });
 

@@ -1,21 +1,47 @@
+import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { ListingOverviewStats } from "#db/listing-overview-stats.ts";
 import type { SystemNote } from "#db/notes/types.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
+import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
+import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
+import {
+  AggregateMismatchRow,
+  ownerMismatch,
+} from "#templates/admin/aggregate-owners.tsx";
 import {
   AttendeeNotesSummary,
   NotesSection,
 } from "#templates/admin/attendee-notes.tsx";
 import {
-  buildStatDetailRows,
+  buildCheckedInRows,
   calculateTotalRevenue,
   getCheckedInStats,
 } from "#templates/admin/detail-rows.tsx";
+import { GroupCapacityMeter } from "#templates/components/capacity.tsx";
+import {
+  KeyValueList,
+  Panel,
+  RecordSheet,
+  type StatItem,
+  StatStrip,
+} from "#templates/components/dashboard.tsx";
+import { DetailTable } from "#templates/components/detail-table.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
-import { PageRegions } from "#templates/components/page-structure.tsx";
 import { type Attendee, isPaidListing, type ListingWithCount } from "#types";
 import { attendeeStatsForListing } from "./attendees.tsx";
-import { listingCapacityRowsFor } from "./capacity-rows.tsx";
-import { ListingDetailsTable } from "./details.tsx";
+import {
+  AttendeeCountDisplay,
+  GroupAcrossAllListings,
+  type ListingCapacityRowsProps,
+  listingCapacityRowsFor,
+} from "./capacity-rows.tsx";
+import {
+  ListingQuestionsPanel,
+  ListingSharePanel,
+  listingDetailItems,
+  listingPriceStat,
+} from "./details.tsx";
 import { attendeeCountLabelSuffix } from "./helpers.ts";
 import { ListingIncomeLedgerSection } from "./ledger-section.tsx";
 import type { ListingOverviewPanelOptions, OverviewStats } from "./types.ts";
@@ -92,10 +118,81 @@ export const overviewStatsFromDbStats = (
   completeRevenue: hasPaidListing ? grossSales - stats.incompleteSales : 0,
 });
 
+/** Capacity and optional group-capacity metrics for the listing rail. */
+const listingCapacityStats = (
+  capacity: ListingCapacityRowsProps,
+): StatItem[] => {
+  const listingItem: StatItem = {
+    detail:
+      capacity.isDaily && !capacity.dateFilter
+        ? t("listings_table.capacity_per_date", {
+            capacity: capacity.listing.maxAttendees,
+          })
+        : undefined,
+    label: `${t("listings_table.listing_attendees")}${capacity.dailySuffix}`,
+    value: <AttendeeCountDisplay {...capacity} />,
+  };
+  if (!capacity.groupContext) return [listingItem];
+  const { attendeeCount, group } = capacity.groupContext;
+  return [
+    listingItem,
+    {
+      detail: <GroupAcrossAllListings group={group} />,
+      label: `${t("listings_table.group_attendees")}${capacity.dailySuffix}`,
+      value: (
+        <GroupCapacityMeter count={attendeeCount} max={group.maxAttendees} />
+      ),
+    },
+  ];
+};
+
+/** Revenue stat for paid listings, pairing net balance when ledger totals exist. */
+const listingRevenueStat = (
+  listing: ListingWithCount,
+  stats: OverviewStats,
+  moneyTotals: ListingMoneyTotals | undefined,
+  ledgerHref: string | undefined,
+): StatItem | null => {
+  if (!isPaidListing(listing)) return null;
+  const netLabel = moneyTotals
+    ? `${t("listings_table.income_ledger_net_balance")}: ${formatSignedCurrency(
+        moneyTotals.netBalance - listing.cost,
+        false,
+      )}`
+    : undefined;
+  return {
+    detail:
+      netLabel && ledgerHref ? <a href={ledgerHref}>{netLabel}</a> : netLabel,
+    label: t("detail_rows.total_revenue"),
+    value: formatCurrency(stats.completeRevenue),
+  };
+};
+
+/** Pinned rail identity and door-scanner CTA for a listing. The scanner button
+ * enforces the same check-in gate as its tab. */
+const listingRailTop = (listing: ListingWithCount): JSX.Element => (
+  <>
+    <div class="record-sheet-identity">
+      <h2>{listing.name}</h2>
+    </div>
+    {!listing.purchaseOnly && (
+      <div class="record-sheet-actions">
+        <a class="btn" href={`/admin/listing/${listing.id}/scanner`}>
+          {t("listings_table.open_scanner")}
+        </a>
+      </div>
+    )}
+  </>
+);
+
+/** Listing Overview record sheet: pinned rail with identity, actions, metrics,
+ * and configuration. The reading column puts urgent notes and income first,
+ * and sharing and activity last. */
 export const ListingOverviewPanel = (
   opts: ListingOverviewPanelOptions,
 ): JSX.Element => {
   const {
+    activity,
     listing,
     allowedDomain,
     stats,
@@ -120,34 +217,68 @@ export const ListingOverviewPanel = (
     stats.completeQuantitySum,
     groupContext,
   );
-  const sharedRows = buildStatDetailRows({
-    checkedInStats: stats.checkedInStats,
-    ...(isPaidListing(listing) ? { revenue: stats.completeRevenue } : {}),
-    labelSuffix: dailySuffix,
-    questionData,
-  });
+  const checkedInStats: StatItem[] = buildCheckedInRows(
+    stats.checkedInStats,
+    dailySuffix,
+  ).map((row) => ({ label: row.key, value: row.value }));
+  const mismatchRow = aggregateRecalculation
+    ? AggregateMismatchRow(
+        ownerMismatch("listing", listing, aggregateRecalculation),
+      )
+    : null;
   return (
-    <PageRegions>
-      <ListingDetailsTable
-        aggregateRecalculation={aggregateRecalculation}
-        allowedDomain={allowedDomain}
-        capacity={capacity}
-        listing={listing}
-        publicPage={publicPage}
-        sharedRows={sharedRows}
-      />
-      {moneyTotals && (
-        <ListingIncomeLedgerSection
-          breakdown={moneyTotals}
-          ledgerHref={ledgerHref}
-          listing={listing}
-        />
-      )}
-      <AttendeeNotesSummary
-        isOwner={isOwner}
-        names={noteNames}
-        notes={systemNotes}
-      />
-    </PageRegions>
+    <RecordSheet
+      className="listing-record"
+      document={
+        <>
+          <AttendeeNotesSummary
+            isOwner={isOwner}
+            names={noteNames}
+            notes={systemNotes}
+          />
+          {mismatchRow && (
+            <Panel flush title={t("aggregates.running_total_check")}>
+              <DetailTable>{mismatchRow}</DetailTable>
+            </Panel>
+          )}
+          {moneyTotals && (
+            <ListingIncomeLedgerSection
+              breakdown={moneyTotals}
+              ledgerHref={ledgerHref}
+              listing={listing}
+            />
+          )}
+          <ListingQuestionsPanel questionData={questionData} />
+          <ListingSharePanel
+            allowedDomain={allowedDomain}
+            listing={listing}
+            publicPage={publicPage}
+          />
+          {activity !== undefined && (
+            <RecordActivityPanel
+              allHref={`/admin/listing/${listing.id}/activity`}
+              entries={activity}
+              title={t("attendee_detail.recent_activity")}
+            />
+          )}
+        </>
+      }
+      sidebar={
+        <>
+          {listingRailTop(listing)}
+          <StatStrip
+            items={compact([
+              ...listingCapacityStats(capacity),
+              ...checkedInStats,
+              listingRevenueStat(listing, stats, moneyTotals, ledgerHref),
+              listingPriceStat(listing),
+            ])}
+          />
+          <Panel title={t("listings_table.details_heading")}>
+            <KeyValueList items={listingDetailItems(listing)} />
+          </Panel>
+        </>
+      }
+    />
   );
 };

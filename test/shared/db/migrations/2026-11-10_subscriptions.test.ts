@@ -31,11 +31,11 @@ const BOOKING_COLUMNS = [
   "subscription_status",
 ];
 
-/** Put the tables back to how a site stood before subscriptions. A later
- * migration indexes the booking columns, so that index goes first. */
+/** Remove the dependent indexes before the subscription columns. */
 const removeSubscriptions = (): Promise<unknown> =>
   executeBatch([
     sql`DROP INDEX idx_listing_attendees_subscription`,
+    sql`DROP INDEX idx_listing_attendees_subscribed_id`,
     ...TRIGGERS.map((name) => sql`DROP TRIGGER ${sqlName(name)}`),
     ...["recurring_price", "recurring_interval"].map(
       (column) => sql`ALTER TABLE listings DROP COLUMN ${sqlName(column)}`,

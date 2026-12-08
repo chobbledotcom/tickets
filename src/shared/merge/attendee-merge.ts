@@ -39,10 +39,7 @@ import type {
   AttendeeMergeDiffBookingItem,
   BuildAttendeeMergeDiffInput,
 } from "#shared/merge/attendee-merge-types.ts";
-import {
-  applyAnswerDecisions,
-  piiFieldsTakenFromSource,
-} from "#shared/merge/decisions.ts";
+import { applyAnswerDecisions } from "#shared/merge/decisions.ts";
 import {
   buildAnswerDiffItems,
   classifyBooking,
@@ -155,7 +152,7 @@ export const buildAttendeeMergeDiff = async (
     sourceBookings,
   );
 
-  return { answerItems, bookingItems, piiFields, sourceId, targetId, version };
+  return { answerItems, bookingItems, piiFields, version };
 };
 
 /** Apply a validated merge with explicit decisions. */
@@ -164,8 +161,7 @@ export const applyAttendeeMerge = async (
 ): Promise<AttendeeMergeApplyResult> => {
   const { targetId, sourceId, diff, decision, privateKey } = input;
 
-  const piiFieldsFromSource = piiFieldsTakenFromSource(diff, decision);
-  const { finalAnswers, answersKept, answersTakenFromSource, answersCleared } =
+  const { finalAnswers, answersTakenFromSource, answersCleared } =
     await applyAnswerDecisions(targetId, diff, decision);
 
   const {
@@ -237,15 +233,13 @@ export const applyAttendeeMerge = async (
 
   const summary: AttendeeMergeApplySummary = {
     answersCleared,
-    answersKept,
     answersTakenFromSource,
     bookingsCredited,
     bookingsMoved,
     bookingsReplacedTarget,
     bookingsSkipped,
     bookingsWrittenOff,
-    piiFieldsFromSource,
   };
 
-  return { success: true, summary };
+  return { summary };
 };

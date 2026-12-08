@@ -48,9 +48,9 @@ export type SumupCheckout = {
   reference: string;
   /** SumUp checkout lifecycle status. */
   status: SumupCheckoutStatus;
-  /** Total amount in the app's minor units, or null when the response carried
-   *  no amount, or one finer than the currency can hold — rounding that would
-   *  book an amount SumUp never took. The boundary refuses a null either way. */
+  /** Total amount in minor units, or null when missing or finer than the
+   *  currency allows. Do not round: that books an amount SumUp never took.
+   *  The boundary refuses null either way. */
   amountMinor: number | null;
   /** The currency the checkout was taken in, exactly as SumUp gave it (upper-
    *  cased), or null when the response carried none. A code that is not three
@@ -74,7 +74,7 @@ export type SumupReadFacts = {
 
 type WireTransaction = v.InferOutput<typeof SumupWireTransactionSchema>;
 
-/** The wire fields the read uses; unknown fields are dropped, and which
+/** The wire fields the read uses. Unknown fields are dropped, and which
  *  absences matter is decided by the rules below, not by the parse. */
 const WireCheckoutSchema = v.object({
   ...sumupPaymentFields,
@@ -85,11 +85,11 @@ const WireCheckoutSchema = v.object({
 });
 type WireCheckout = v.InferOutput<typeof WireCheckoutSchema>;
 
-/** What checking a checkout's charges concluded: the reason they are refused,
- *  or null beside whether the named charge vouched for the money. Money a
- *  charge did not vouch for is carried as unreadable — the session boundary's
- *  refusal is what sends a captured charge to the refund path, while refusing
- *  the whole read would strand it once SumUp's retries run out. */
+/** What checking a checkout's charges concluded: the refusal reason, or null
+ *  beside whether the named charge vouched for the money. Unvouched money is
+ *  carried as unreadable so the session boundary routes captured charges to
+ *  refund. Refusing the whole read instead will strand them once SumUp's
+ *  retries run out. */
 type ChildVerdict = {
   failure: ProviderInvalidReason | null;
   moneyVouchedFor: boolean;
@@ -112,15 +112,14 @@ const UNRECORDED_CHILD: ChildVerdict = {
   moneyVouchedFor: false,
 };
 
-/** One lifecycle status's rule for the charges a checkout may carry. */
 type ChildRule = (
   c: WireCheckout,
   charge: WireTransaction | undefined,
   extras: readonly WireTransaction[],
 ) => ChildVerdict;
 
-/** A still-open checkout may carry one charge of its own — alone, and under
- *  our merchant. The checkout's own amount stays readable; a pending session
+/** A still-open checkout can carry one charge of its own — alone, and under
+ *  our merchant. The checkout's own amount stays readable. A pending session
  *  is marked unpaid downstream, so nothing books from it. */
 const pendingChildVerdict: ChildRule = (c, charge, extras) => {
   if (extras.length > 0) return UNRECORDED_CHILD;
@@ -143,7 +142,7 @@ const paidChildVerdict: ChildRule = (c, charge, extras) => {
 };
 
 /** The one unrecorded child the boundary accepts is a charge under its own
- *  still-open checkout; a dead checkout must carry none. */
+ *  still-open checkout. A dead checkout must carry none. */
 const checkChildren = (c: WireCheckout): ChildVerdict => {
   const [charge, ...extras] = (c.transactions ?? []).filter(
     (txn) => txn.status === "SUCCESSFUL",
@@ -198,15 +197,14 @@ const toSumupCheckout = (
     typeof c.currency === "string" && c.currency.trim() !== ""
       ? c.currency.toUpperCase()
       : null;
-  // Only a well-formed code may reach the currency helpers: Intl throws on
-  // anything else, and an unusable code falls back to the site's.
+  // Pass only a well-formed code to the currency helpers: Intl throws on
+  // anything else, so unusable codes fall back to the site currency.
   const conversionCurrency = isCurrency(currency)
     ? currency
     : facts.siteCurrency;
-  // An amount finer than the currency can hold would round to something SumUp
-  // never charged — as unreadable as an absent one. Money the named charge
-  // did not vouch for is unreadable too: a booking must never be priced by a
-  // record the captured charge itself does not confirm.
+  // Reject amounts finer than the currency allows: rounding produces a value
+  // SumUp never charged. Reject unvouched money too: never price a booking
+  // from a record the captured charge does not confirm.
   const readable =
     children.moneyVouchedFor &&
     amount !== null &&
@@ -228,9 +226,8 @@ const toSumupCheckout = (
   };
 };
 
-/** What SumUp must state about a checkout before we can read it, in the order
- *  the facts bind: shape, reference, id, merchant, lifecycle, then the charge
- *  the record names. */
+/** What SumUp must state about a checkout before we read it, in binding
+ *  order: shape, reference, id, merchant, lifecycle, and the named charge. */
 const CHECKOUT_RUNGS = (
   facts: SumupReadFacts,
 ): readonly Rung<ReadCheckout>[] => [

@@ -2,9 +2,9 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  DashboardGrid,
   KeyValueList,
   Panel,
+  RecordSheet,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -57,9 +57,18 @@ describe("dashboard layout primitives", () => {
       assert(!plain.includes("panel-footer"));
       assert(!plain.includes("panel-body--flush"));
 
+      const withoutHref = String(
+        Panel({
+          action: { label: "View all" },
+          children: <p>Body</p>,
+          title: "Overview",
+        }),
+      );
+      assert(!withoutHref.includes("panel-action"));
+
       const full = String(
         Panel({
-          action: <a href="/all">View all</a>,
+          action: { href: "/all", label: "View all" },
           children: (
             <table>
               <tr>
@@ -82,28 +91,25 @@ describe("dashboard layout primitives", () => {
     });
   });
 
-  describe("DashboardGrid", () => {
-    it("supports asymmetric (default) and even layouts with optional class", () => {
-      const asymmetric = String(
-        DashboardGrid({ main: <p>Main</p>, side: <p>Side</p> }),
+  describe("RecordSheet", () => {
+    it("renders the sidebar beside the detail column with an optional class", () => {
+      const plain = String(
+        RecordSheet({ document: <p>Doc</p>, sidebar: <p>Side</p> }),
       );
-      expectIncludesAll(asymmetric, [
-        '<div class="dashboard-grid dashboard-grid--asymmetric">',
-        '<div class="dashboard-col dashboard-col--main"><p>Main</p></div>',
-        '<div class="dashboard-col dashboard-col--side"><p>Side</p></div>',
+      expectIncludesAll(plain, [
+        '<div class="record-sheet">',
+        '<aside class="record-sheet-sidebar"><p>Side</p></aside>',
+        '<div class="record-sheet-document"><p>Doc</p></div>',
       ]);
 
-      const even = String(
-        DashboardGrid({
-          className: "wide",
-          layout: "even",
-          main: <p>Left</p>,
-          side: <p>Right</p>,
+      const scoped = String(
+        RecordSheet({
+          className: "listing-record",
+          document: <p>Main</p>,
+          sidebar: <p>Side</p>,
         }),
       );
-      expectIncludesAll(even, [
-        '<div class="dashboard-grid dashboard-grid--even wide">',
-      ]);
+      expectIncludesAll(scoped, ['<div class="record-sheet listing-record">']);
     });
   });
 

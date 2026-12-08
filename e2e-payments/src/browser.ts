@@ -13,6 +13,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
+import { lazyRef } from "#fp";
 import { browserLaunchOptions } from "#scripts/browser-options.ts";
 import { armWitnessedAttempt, interactable } from "./click-witness.ts";
 import { config } from "./config.ts";
@@ -31,7 +32,7 @@ export interface BrowserSession {
   clickLink: (text: string) => Promise<void>;
   /** Save a screenshot AND the page HTML to the artifacts dir. */
   dumpPage: (label: string) => Promise<void>;
-  fill: (name: string, value: string) => Promise<void>;
+  fillField: (name: string, value: string) => Promise<void>;
   goto: (path: string) => Promise<void>;
   /** Open one more page in this session's context and leave it open: the
    * same person's second tab, kept across steps. The caller closes it; the
@@ -49,6 +50,15 @@ export interface BrowserSession {
   typeInto: (selector: string, text: string) => Promise<void>;
 }
 
+/** Fill a Playwright form input locator (not an array mutation). */
+export const fillLocator = (
+  locator: Locator,
+  value: string,
+  options?: Parameters<Locator["fill"]>[1],
+): Promise<void> =>
+  // single-assignment-ignore: Playwright locator fill is not array mutation
+  locator.fill(value, options);
+
 /**
  * Fill the named boxes, then press the named button. Nearly every form this
  * suite submits is that shape, so the caller names the boxes and the button
@@ -60,7 +70,7 @@ export const fillAndSubmit = async (
   button: string,
 ): Promise<void> => {
   for (const [name, value] of Object.entries(boxes)) {
-    await session.fill(name, value);
+    await session.fillField(name, value);
   }
   await session.clickButton(button);
 };
@@ -152,12 +162,8 @@ const frameProbes = new WeakMap<Page, () => Promise<boolean>>();
 const frameProbeOf = (page: Page): (() => Promise<boolean>) => {
   const cached = frameProbes.get(page);
   if (cached) return cached;
-  let framesLive: Promise<boolean> | null = null;
-  page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) framesLive = null;
-  });
-  const framesAreLive = (): Promise<boolean> => {
-    framesLive ??= page.evaluate(
+  const [framesAreLive, setFramesLive] = lazyRef<Promise<boolean>>(() =>
+    page.evaluate(
       () =>
         new Promise<boolean>((resolve) => {
           const frames = globalThis as {
@@ -166,9 +172,12 @@ const frameProbeOf = (page: Page): (() => Promise<boolean>) => {
           frames.requestAnimationFrame?.(() => resolve(true));
           setTimeout(() => resolve(false), 1_200);
         }),
-    );
-    return framesLive;
-  };
+    ),
+  );
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) setFramesLive(null);
+  });
+  // single-assignment-ignore: caches frame probe per Playwright page instance
   frameProbes.set(page, framesAreLive);
   return framesAreLive;
 };
@@ -348,9 +357,9 @@ export const launchAppBrowser = async (
       clickButton: namedClick("button", "submit"),
       clickLink: namedClick("link", "link"),
       dumpPage,
-      fill: async (name, value) => {
+      fillField: async (name, value) => {
         log(`  fill ${name}`);
-        await thisField(name).fill(value, { timeout: T });
+        await fillLocator(thisField(name), value, { timeout: T });
       },
       goto: async (path) => {
         log(`  goto ${path}`);

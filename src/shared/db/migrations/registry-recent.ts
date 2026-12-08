@@ -200,5 +200,14 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   ),
   // Categories and their ordered listing links.
   entry("2026-12-07_categories", () => import("./2026-12-07_categories.ts")),
+  // The places that hold warehouse stock, one inside another.
+  entry(
+    "2026-12-08_stock_locations",
+    () => import("./2026-12-08_stock_locations.ts"),
+  ),
+  entry(
+    "2026-12-08_subscribed_booking_index",
+    () => import("./2026-12-08_subscribed_booking_index.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

@@ -8,6 +8,7 @@ export type WebhookApiCalls = {
   liveEndpointIds: Set<string>;
 };
 
+/* jscpd:ignore-start -- boolean option flags for webhook endpoint mock */
 export type WebhookApiOptions = {
   createFails?: boolean;
   createLimitError?: boolean;
@@ -21,6 +22,7 @@ export type WebhookApiOptions = {
   recordedInListing?: boolean;
   sameUrlStray?: boolean;
 };
+/* jscpd:ignore-end */
 
 const stripeErrorResponse = (message: string, status = 400): Response =>
   Response.json(
@@ -28,20 +30,16 @@ const stripeErrorResponse = (message: string, status = 400): Response =>
     { status },
   );
 
+const CREATE_ERRORS: readonly (readonly [keyof WebhookApiOptions, string])[] = [
+  ["createThrowsMaximum", "Maximum number of webhook endpoints reached"],
+  ["createThrowsMaximumWithoutWebhook", "Maximum number of resources reached"],
+  ["createLimitError", "You have reached the webhook endpoint limit"],
+  ["createThrowsWebhookOnly", "Invalid webhook URL format"],
+];
+
 const firstCreateError = (options: WebhookApiOptions): Response | null => {
-  if (options.createThrowsMaximum) {
-    return stripeErrorResponse("Maximum number of webhook endpoints reached");
-  }
-  if (options.createThrowsMaximumWithoutWebhook) {
-    return stripeErrorResponse("Maximum number of resources reached");
-  }
-  if (options.createLimitError) {
-    return stripeErrorResponse("You have reached the webhook endpoint limit");
-  }
-  if (options.createThrowsWebhookOnly) {
-    return stripeErrorResponse("Invalid webhook URL format");
-  }
-  return null;
+  const match = CREATE_ERRORS.find(([flag]) => options[flag]);
+  return match ? stripeErrorResponse(match[1]) : null;
 };
 
 export const webhookEndpointsApi = (
@@ -144,41 +142,49 @@ export const webhookEndpointsApi = (
   };
 };
 
+const withWebhookEndpointsApi = <T>(
+  webhookUrl: string,
+  calls: WebhookApiCalls,
+  options: WebhookApiOptions,
+  run: () => Promise<T>,
+): Promise<T> =>
+  withFetchMock(async (originalFetch) => {
+    installUrlHandler(
+      originalFetch,
+      webhookEndpointsApi(webhookUrl, calls, options),
+    );
+    return await run();
+  });
+
 export const setupWithWebhookApi = (
   webhookUrl: string,
   calls: WebhookApiCalls,
   existingEndpointId?: string,
   options: WebhookApiOptions = {},
 ) =>
-  withFetchMock(async (originalFetch) => {
-    installUrlHandler(
-      originalFetch,
-      webhookEndpointsApi(webhookUrl, calls, options),
-    );
-    return await stripeApi.setupWebhookEndpoint(
+  withWebhookEndpointsApi(webhookUrl, calls, options, () =>
+    stripeApi.setupWebhookEndpoint(
       "sk_test_mock",
       webhookUrl,
       existingEndpointId,
-    );
-  });
+    ),
+  );
 
+/* jscpd:ignore-start -- thin wrapper over withWebhookEndpointsApi matching setupWithWebhookApi */
 export const cleanupWithWebhookApi = (
   webhookUrl: string,
   calls: WebhookApiCalls,
   keepEndpointId: string,
   options: WebhookApiOptions = {},
 ) =>
-  withFetchMock(async (originalFetch) => {
-    installUrlHandler(
-      originalFetch,
-      webhookEndpointsApi(webhookUrl, calls, options),
-    );
-    return await stripeApi.cleanupOldWebhookEndpoints(
+  withWebhookEndpointsApi(webhookUrl, calls, options, () =>
+    stripeApi.cleanupOldWebhookEndpoints(
       "sk_test_mock",
       webhookUrl,
       keepEndpointId,
-    );
-  });
+    ),
+  );
+/* jscpd:ignore-end */
 
 export const newWebhookApiCalls = (): WebhookApiCalls => ({
   createAttempts: 0,

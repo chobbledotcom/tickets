@@ -25,7 +25,6 @@ src/shared/site-assignment.ts::sendSiteAssignmentEmail.replyTo~0thivdi  ?? → |
 src/shared/accounting/mappers.ts::refundKind~1mw4vn3  ?? → || audited:0gtxsck # REFUND_KIND[kind]: every value is non-empty and a miss is undefined — never "", so ?? and || coincide
 src/shared/accounting/store.ts::newLegConflict~1dordwu  ?? → || audited:1n9la3z # newLegConflict originalsById.get(id): Transfer|undefined — a Transfer object is always truthy
 src/shared/accounting/store.ts::eventGroupOf~004j2p7  Ledger event cannot be empty → "" audited:1n9la3z # every caller drops empty groups first (postTransfersTx returns early, assertUniqueGroups and loadBatchSnapshot take nonEmpty, planTransferBatch skips them), so requireValue never throws and no test can read its message
-src/shared/accounting/store.ts::postTransfers~0by69o5  Ledger post omitted its event → "" audited:1n9la3z # postTransferGroups returns one PostResult per group, so a one-group post always has a [0] and this message is unreachable
 src/shared/accounting/rows.ts::selectById~1wflyox  ?? → || audited:0ppimzx # selectById (await …)[0]: Transfer|undefined — a Transfer object is always truthy
 src/features/settings-bundles.ts::settingsForPath~1at4rp9  ?? → || audited:08l3lg9 # bundle is a readonly string[] or undefined; every present array, including [], is truthy
 src/shared/maintenance/runner.ts::runMaintenance.combinedAllowance~1tymqvs  0 → 1 audited:1jrqyev # every non-empty run needs at least two startup calls, so both allowances skip it; an empty run makes no calls
@@ -206,7 +205,6 @@ src/shared/email.ts::getEmailConfig.fromAddress~0agyu29  → "mutated" audited:1
 src/shared/email.ts::getHostEmailConfigFromEnv.fromAddress~1alw5li  → "mutated" audited:1c15j2l # only reached when the env var is unset, and parseEmail("mutated") === parseEmail("") === null
 src/shared/email-renderer.ts::buildTemplateData.displays~00l98s9  ?? → || audited:0klsbdc # packageDisplays: ReadonlyMap|undefined — a Map is truthy even when empty
 src/shared/email-renderer.ts::collapsedPackageEntry.attendee.date~1xxdsvp  ?? → || audited:0klsbdc # date is nullish or a stored YYYY-MM-DD string; only the nullish values reach the null fallback
-src/shared/bulk-email.ts::resolveRecipientEmails.decrypted~0cin95y  false → true audited:1wzffcj # paidListing only decides payment_id, and this caller reads nothing but email
 src/shared/bulk-email.ts::buildMailtoLink.to~0u9lgeh  = → += audited:1wzffcj # to is still the empty string here, so assigning the address and appending it give the same to
 src/shared/bulk-email.ts::buildMailtoLink~1gzgdij  1 → 0 audited:1wzffcj # the branch above already took every one-address call, so this else-if can only see two or more either way
 src/shared/bulk-email.ts::buildMailtoLink.to~1lrzg1h  = → += audited:1wzffcj # to is still the empty string here, so assigning the business email and appending it give the same to
@@ -242,7 +240,7 @@ src/shared/bulk-email-targets/registry.ts::firstTarget~0ltwke4  ?? → || audite
 # The optional parameters are Record<string, unknown> | undefined: undefined
 # is the only absent value, so ?? and || read identically over the type.
 src/shared/entity-pages/core.ts::resolveTabSlug~14y75uy  ?? → || audited:13evilg # the named branch only runs for a non-empty requested slug, and the found tab carries that same slug; only undefined reaches the null fallback
-src/shared/admin-pages.ts::adminLandingPath~17bpn1g  ?? → || audited:14t8438 # landingFor[adminLevel] answers undefined or a declared route id, and every route id is a non-empty literal
+src/shared/admin-pages.ts::adminLandingPath~150az1k  ?? → || audited:1ycor86 # landingFor[adminLevel] answers undefined or a declared route id, and every route id is a non-empty literal
 
 # registration.ts: a missing date and an empty date both draw no line, and the
 # QR content id is always a file name ending in .png.

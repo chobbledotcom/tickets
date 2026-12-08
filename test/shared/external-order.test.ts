@@ -12,7 +12,6 @@ const base = {
   currency: "GBP",
   debug: false,
   decimalPlaces: 2,
-  generatedAt: "2026-06-28T20:00:00Z",
   origin: "https://tickets.test",
 };
 
@@ -103,7 +102,6 @@ describe("external-order", () => {
       expect(catalog.origin).toBe("https://tickets.test");
       expect(catalog.currency).toBe("GBP");
       expect(catalog.decimalPlaces).toBe(2);
-      expect(catalog.generatedAt).toBe("2026-06-28T20:00:00Z");
       expect(catalog.debug).toBe(false);
     });
 

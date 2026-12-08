@@ -12,7 +12,7 @@
  */
 
 import { decrypt, encrypt } from "#crypto/encryption.ts";
-import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
   execute,
   executeBatchWithResults,
@@ -52,12 +52,11 @@ import { requireValue } from "#shared/required-value.ts";
 export { STALE_RESERVATION_MS };
 
 /**
- * A processed_payments row is in exactly one of three lifecycle states, encoded
- * across two columns: **reserved** (in-progress: attendee_id NULL, no
- * failure_data), **finalized** (success: attendee_id set), **failed** (terminal
- * handled failure: attendee_id NULL, failure_data set). This predicate is the
- * single source of truth for the unresolved shape, so the encoding can't drift
- * between call sites.
+ * A processed_payments row is in exactly one of three lifecycle states across
+ * two columns. **Reserved** has NULL attendee_id and empty failure_data.
+ * **Finalized** has attendee_id set. **Failed** has NULL attendee_id and
+ * failure_data set. This predicate is the single source of truth for the
+ * unresolved shape, so the encoding cannot drift between call sites.
  */
 export const UNRESOLVED_RESERVATION = sql`attendee_id IS NULL AND failure_data = ''`;
 
@@ -76,18 +75,14 @@ export const unresolvedSessionRow =
 
 /** Processed payment record */
 export type ProcessedPayment = {
-  paymentSessionId: string;
   attendeeId: number | null;
-  processedAt: string;
-  /** Encrypted "+"-joined ticket tokens; "" while none are stored. */
+  /** Encrypted "+"-joined ticket tokens, or "" while none are stored. */
   ticketTokens: EnvKeyEncrypted | "";
-  /** Encrypted payment-row state carrying an outcome once a session reaches a
-   * handled terminal failure (refund issued, sold out, price changed, …); ""
-   * while a row is in-progress or finalized. The message can embed an
-   * encrypted-at-rest listing name, so the whole state is encrypted too. */
+  /** Encrypted payment-row state for a handled terminal failure (refund issued,
+   * sold out, price changed, …). Empty ("") while in-progress or finalized.
+   * The message can embed an encrypted-at-rest listing name, so the whole
+   * state is encrypted too. */
   failureData: EnvKeyEncrypted | "";
-  /** Provider-specific refundable payment reference (e.g. Stripe pi_...). */
-  paymentReference: OwnerKeyEncrypted | "";
 };
 
 const FAILURE_DATA_CONTEXT = "processed_payments.failure_data";
@@ -108,12 +103,12 @@ const sessionIdWrite =
 /**
  * Release an in-progress reservation so the very next delivery can re-claim it.
  * Deletes only a still-unresolved row, so it never clobbers a finalized success
- * or a recorded terminal failure that a racing delivery may have written.
+ * or a terminal failure that a racing delivery wrote.
  *
  * The webhook releases a *fresh* reservation whose refund of a real payment
- * just failed: recording no outcome but holding the lock would make the next
- * redelivery collide and return 409 until the row goes stale (~5 min), gating
- * refund recovery on a local timer instead of provider redelivery.
+ * just failed. Otherwise, holding the lock without an outcome makes the next
+ * redelivery collide and return 409 until the row goes stale (~5 min). That
+ * gates refund recovery on a local timer instead of provider redelivery.
  */
 export const releaseReservation = sessionIdWrite((sessionId) =>
   deleteFrom(tables.processed_payments).where(unresolvedSessionRow(sessionId)),
@@ -139,14 +134,7 @@ export const deleteAllStaleReservations = async (): Promise<number> => {
 const paymentSessionRead = (sessionId: string) =>
   from(tables.processed_payments)
     .where({ paymentSessionId: sessionId })
-    .pick(
-      "paymentSessionId",
-      "attendeeId",
-      "processedAt",
-      "ticketTokens",
-      "failureData",
-      "paymentReference",
-    );
+    .pick("attendeeId", "ticketTokens", "failureData");
 
 /** A receipt can read the payment row but cannot reserve it. */
 export const readSessionPaymentOrNull = (
@@ -228,9 +216,9 @@ export const finalizeSessionIfUnresolved = async (
     );
     return;
   }
-  // The index goes in with the reference it indexes, never separately: a
-  // refund claim finds another row holding the same money by that column, so a
-  // reference stored without one is money no claim can see.
+  // The index goes in with the reference it indexes, never separately. A
+  // refund claim finds another row holding the same money by that column. A
+  // reference stored without an index is money no claim can see.
   const referenceClaim = await unclaimedPaymentReference(paymentReference);
   const storedReference = await storePaymentReference(paymentReference);
   await withTransaction(async (tx) => {
@@ -256,13 +244,13 @@ export const finalizeSessionIfUnresolved = async (
 };
 
 const storedSessionFailure = (failure: StoredPaymentFailure): string =>
-  // The SQL fence already guarantees the slot is empty; the pure guard makes
+  // The SQL fence already guarantees the slot is empty. The pure guard makes
   // the same law hold for every future caller.
   writeRowState(withOutcome(EMPTY_ROW_STATE, failure), FAILURE_DATA_CONTEXT);
 
 /**
  * One terminal-failure transition that can join an existing transaction.
- * `statement` establishes the conservative outcome; once follow-up money work
+ * `statement` establishes the conservative outcome. Once follow-up money work
  * finishes, {@link advanceSessionFailure} moves it to its final shape.
  */
 export interface PreparedSessionFailure {
@@ -306,12 +294,12 @@ const canonicalStoredOutcome = async (
   );
 
 /**
- * One fenced attempt to move a session's stored outcome to `to`: the write
+ * One fenced attempt to move a session's stored outcome to `to`. The write
  * lands only while the row still holds the exact `fence` bytes. When the
- * fence misses, the row must have converged to `to` (a racing advance won) or
- * vanished (pruned) — anything else is a real conflict and throws. Exported
- * for that race arm: a test can hand it a stale fence deterministically,
- * where a live race cannot be scripted.
+ * fence misses, the row must hold `to` (a racing advance won) or be gone
+ * (pruned). Anything else is a real conflict and throws. Exported for that
+ * race arm: a test can hand it a stale fence deterministically, where a live
+ * race cannot be scripted.
  */
 export const advanceStoredOutcomeOnce = async (
   sessionId: string,
@@ -338,12 +326,12 @@ export const advanceStoredOutcomeOnce = async (
 
 /**
  * Advance a stored terminal outcome from its conservative shape to its final
- * one, once the follow-up money work has finished. Reads the row fresh, so
- * ANY later process — not just the one that stored it — can finish the move.
- * The write is fenced on the exact bytes just read; a racing advance makes
- * this one converge instead of clobbering. A missing or re-reserved row means
- * the idempotency record was pruned mid-move: the durable money records are
- * already correct, so there is nothing left to advance.
+ * one once the follow-up money work finishes. Reads the row fresh, so ANY
+ * later process — not just the one that stored it — can finish the move. The
+ * write is fenced on the exact bytes just read. A racing advance makes this
+ * one converge instead of clobbering. A missing or re-reserved row means the
+ * idempotency record was pruned mid-move. The durable money records are
+ * already correct, so nothing remains to advance.
  */
 export const advanceSessionFailure = async (
   sessionId: string,
@@ -365,8 +353,8 @@ export const advanceSessionFailure = async (
  * redirect/webhook for the same session reads this back via
  * {@link parseSessionFailure} and returns the same outcome, so refunds and
  * validation never run twice. Guarded on {@link UNRESOLVED_RESERVATION}, so it
- * never clobbers a finalized success and never overwrites an already-recorded
- * failure (the first outcome wins); a no-op if the row was pruned away.
+ * never clobbers a finalized success or an existing failure (first outcome
+ * wins). No-op if the row was pruned away.
  */
 export const markSessionFailed = async (
   sessionId: string,
@@ -378,8 +366,8 @@ export const markSessionFailed = async (
 
 /**
  * Parse a stored terminal failure, or null when the row carries none. A
- * non-empty value is an app-written durable outcome, so decryption or schema
- * failure is corruption and must surface here instead of being mistaken for a
+ * non-empty value is an app-written durable outcome. Decryption or schema
+ * failure is corruption and must surface here instead of looking like a
  * handled booking result.
  */
 export const parseSessionFailure = async (
@@ -412,10 +400,6 @@ export const rowHolding = async ({
   return failure === null ? { kind: "none" } : { failure, kind: "handled" };
 };
 
-/**
- * Decrypt the ticket_tokens field from a processed payment record.
- * Returns the plaintext token string (e.g. "tok1+tok2") or empty string.
- */
 export const decryptSessionTokens = async (
   encryptedTokens: EnvKeyEncrypted | "",
 ): Promise<string> => {
@@ -424,7 +408,7 @@ export const decryptSessionTokens = async (
 };
 
 /**
- * Clear stored ticket tokens for a session (after redirect has consumed them)
+ * Clear stored ticket tokens for a session after the redirect consumes them.
  */
 export const clearSessionTokens = sessionIdWrite((sessionId) =>
   update(tables.processed_payments, { ticketTokens: "" }).where({

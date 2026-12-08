@@ -162,27 +162,23 @@ export const setupAnswerTier = async (
   listing: { id: number },
   overrides: Partial<ModifierInput> = {},
 ): Promise<{ answerId: number; modifierId: number; questionId: number }> => {
-  const { listingQuestions } = await import("#db/questions/queries.ts");
-  const question = await records.questions.insert({
-    displayType: "radio",
-    text: "T-shirt size?",
-  });
-  const answer = await records.answers.insert({
-    questionId: question.id,
-    sortOrder: 0,
-    text: "Small",
-  });
-  await listingQuestions.setIds(listing.id, [question.id]);
+  const { createQuestionWithAnswer } = await import(
+    "#test-utils/db-helpers/questions.ts"
+  );
+  const { answerId, questionId } = await createQuestionWithAnswer(
+    [listing.id],
+    { answer: "Small", question: "T-shirt size?" },
+  );
   const modifier = await insertModifier({
     name: "VIP upgrade",
     stock: 0,
     trigger: "answer",
     ...overrides,
   });
-  await setModifierAnswers(modifier.id, [answer.id]);
+  await setModifierAnswers(modifier.id, [answerId]);
   return {
-    answerId: answer.id,
+    answerId,
     modifierId: modifier.id,
-    questionId: question.id,
+    questionId,
   };
 };

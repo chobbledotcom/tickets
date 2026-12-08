@@ -52,6 +52,7 @@ import {
   type RowsStatement,
   type SqlStatement,
   sql,
+  sqlAliased,
   sqlCommas,
   sqlJoin,
   sqlName,
@@ -269,9 +270,7 @@ const query = <Root, First>(
     let picked: [string, SqlStatement][] = [];
     const read = statement((node) => {
       picked = Object.entries(pick(node));
-      return sqlCommas(
-        picked.map(([name, value]) => sql`${value} AS ${sqlName(name)}`),
-      );
+      return sqlAliased(picked);
     });
     return withSources(read, picked);
   };

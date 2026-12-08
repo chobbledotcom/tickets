@@ -24,7 +24,7 @@ import {
 } from "./scalar-columns.ts";
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
-/* jscpd:ignore-start -- static table data, not code */
+/* jscpd:ignore-start -- static table schema data, not code */
 const reviewsTable = [
   // Customer reviews shown on the public /reviews page. The reviewer name,
   // review text, and URL are env-key ciphertext. `url_index` is the HMAC
@@ -49,9 +49,7 @@ const reviewsTable = [
     indexes: [uniqueIndex("idx_reviews_url_index", "url_index")],
   },
 ] as const;
-/* jscpd:ignore-end */
 
-/* jscpd:ignore-start -- static table data, not code */
 /** The records a review talks about. A review can appear on a product,
  *  category, news post, or page. No sort order: the public page shows the
  *  linked reviews newest first. */
@@ -73,13 +71,12 @@ const reviewUsesTable = [
     ],
   },
 ] as const;
-/* jscpd:ignore-end */
 
 export const contentTables = declaredTables([
   [
     // Per-contact marketing preferences, contact history, and visit counts,
-    // keyed by an opaque HMAC blind index. Public checkout/unsubscribe paths can
-    // read the plaintext operational scalars; richer outreach stats stay in the
+    // keyed by an opaque HMAC blind index. Public checkout and unsubscribe paths
+    // read the plaintext operational scalars. Richer outreach stats stay in the
     // owner-keypair-encrypted stats_blob.
     "contact_preferences",
     {
@@ -121,7 +118,6 @@ export const contentTables = declaredTables([
     // attendee. Message content and recipient numbers live only in the
     // (encrypted) activity log — never here. Rows are deleted on a terminal
     // status event and pruned by age as a backstop.
-    /* jscpd:ignore-start -- static table data, not code */
     "sms_messages",
     {
       columns: [
@@ -136,7 +132,6 @@ export const contentTables = declaredTables([
         plainIndex("idx_sms_messages_created", "created"),
       ],
     },
-    /* jscpd:ignore-end */
   ],
 
   [
@@ -155,11 +150,11 @@ export const contentTables = declaredTables([
   [
     // Double-entry ledger: each row moves a positive `amount` from a
     // (source_type, source_id) account to a (dest_type, dest_id) account at
-    // occurred_at (business time). Normal checkout/refund flows post immutable
-    // rows; owner-only maintenance can edit/delete rows explicitly. Balances are
-    // always derived. PII- and provider-id-free: `reference` is an opaque HMAC,
-    // and any memo that could carry PII is owner-key encrypted by the host
-    // before it reaches the column. No FKs, so erasing an attendee never
+    // occurred_at (business time). Normal checkout and refund flows post
+    // immutable rows. Owner-only maintenance can edit or delete rows explicitly.
+    // Balances are always derived. No PII or provider ids are stored in clear:
+    // `reference` is an opaque HMAC, and any memo that can carry PII is
+    // owner-key encrypted before storage. No FKs, so erasing an attendee never
     // cascades here.
     "transfers",
     {
@@ -181,9 +176,9 @@ export const contentTables = declaredTables([
         ["kind", textStartingBlank],
         ["memo", textStartingBlank],
         ["reverses_id", wholeNumberStartingAtNull],
-        // The event group of the booking order a refund leg reverses — the
-        // join a per-order read (the refunded status) uses to tell two orders
-        // of one listing apart. Empty on every non-refund leg.
+        // Event group of the booking order that a refund leg reverses. Per-order
+        // refunded reads join on it to separate orders of one listing. Empty on
+        // non-refund legs.
         ["reverses_group", textStartingBlank],
         ["posted_by", defaulted(text, "system")],
       ],
@@ -211,9 +206,9 @@ export const contentTables = declaredTables([
     // linking the cost's ledger leg to the servicing event that recorded it.
     // The transfers ledger is append-only and carries no servicing-event id on
     // its legs, so this table is what scopes `/admin/servicing/:id`'s cost list
-    // to one event. `transfer_id` is the original `service_cost` leg; edits post
-    // adjustment legs keyed to it by memo, and `getServicingCosts` derives each
-    // record's current amount from the leg + its adjustments.
+    // to one event. `transfer_id` is the original `service_cost` leg. Edits post
+    // adjustment legs keyed to it by memo. `getServicingCosts` sums the leg and
+    // its adjustments for each record's current amount.
     "service_costs",
     {
       columns: [
@@ -233,9 +228,9 @@ export const contentTables = declaredTables([
   ],
 
   [
-    // User-created content pages. All free text is stored encrypted;
-    // slug_index is the plaintext HMAC blind index. sort_order positions the
-    // page among root-level pages.
+    // User-created content pages. All free text is stored encrypted. Column
+    // slug_index is the plaintext HMAC blind index. Column sort_order positions
+    // the page among root-level pages.
     "site_pages",
     {
       columns: [
@@ -251,11 +246,10 @@ export const contentTables = declaredTables([
   ],
 
   [
-    // News posts shown on the public /news page. All free text (including the
-    // slug) is stored encrypted; `created` stays plaintext (like
-    // listings.created) so the newest-first ordering and the RSS pubDate never
-    // need a scan-and-decrypt. `slug_index` is the plaintext HMAC blind index
-    // of the `/news/:slug` permalink, so a post loads by slug without decrypting.
+    // News posts shown on the public /news page. All free text (including slug)
+    // is stored encrypted. Plaintext `created` supports newest-first order and
+    // RSS pubDate without decrypting. Plaintext HMAC `slug_index` lets
+    // `/news/:slug` load a post by slug without decrypting.
     "news_posts",
     {
       columns: [
@@ -281,7 +275,7 @@ export const contentTables = declaredTables([
   [
     // Ordered membership edges: a listing/group/page sits inside a page. The
     // single-parent invariant for `page` items is enforced in application code
-    // (the schema can't express a partial-unique index).
+    // (the schema cannot express a partial-unique index).
     "site_page_items",
     {
       columns: [["page_id", wholeNumber], ...itemLinkColumns],
@@ -299,11 +293,10 @@ export const contentTables = declaredTables([
   ],
 
   [
-    // Address-lookup result cache. search_index is the HMAC blind index of
-    // "provider:normalised-search" and results is the encrypted JSON array of
-    // address lines, so neither the searched value nor the returned addresses
-    // are readable from a database dump. Rows expire after ADDRESS_CACHE_DAYS:
-    // reads filter on the cutoff and the prune task deletes past it.
+    // Address-lookup result cache. Column search_index is the HMAC blind index
+    // of "provider:normalised-search". Column results holds the encrypted JSON
+    // array of address lines so dumps never expose queries or results. Rows
+    // expire after ADDRESS_CACHE_DAYS, filtered on read and deleted by pruning.
     "address_cache",
     {
       columns: [
@@ -318,4 +311,5 @@ export const contentTables = declaredTables([
       ],
     },
   ],
+  /* jscpd:ignore-end */
 ]);

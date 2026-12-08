@@ -16,8 +16,8 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -28,6 +28,7 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { PageHeading, Prose } from "#templates/components/prose-heading.tsx";
 import { type AdminSession, isOwnerRole } from "#types";
@@ -41,8 +42,10 @@ type NotePageProps = {
 };
 
 /** The attendee edit page — where the note controls return after an action. */
+/* jscpd:ignore-start -- one-line template string coincidence */
 const attendeeUrl = (attendeeId: number): string =>
   `/admin/attendees/${attendeeId}`;
+/* jscpd:ignore-end */
 
 /** The are-you-sure delete page for one note, returning to `returnUrl`. */
 const noteDeleteAction = (note: SystemNote): string =>
@@ -51,8 +54,6 @@ const noteDeleteAction = (note: SystemNote): string =>
 const deleteNoteUrl = (note: SystemNote, returnUrl: string): string =>
   withReturnUrl(noteDeleteAction(note), returnUrl);
 
-/** One note plus whether the viewer is an owner. Only an owner can open the
- * ledger pages a note may link to. */
 type NoteViewProps = {
   isOwner: boolean;
   note: SystemNote;
@@ -74,11 +75,9 @@ const isOwnerOnlyLink = (href: string): boolean =>
   href.startsWith("/admin/ledger") ||
   (href.startsWith("/admin/attendees/") && href.includes("/ledger"));
 
-/** Render a note's body as (safe) markdown — links and emphasis, HTML escaped.
- * The ledger pages are owner-only, so for any other admin a stored ledger link
- * (the refund notes carry one) is demoted to its plain text — a rendered link
- * is a promise that it works. The render resolves the note's img#N references
- * through the request's page-image slot. */
+/** Render a note's body as safe markdown (HTML escaped), resolving img#N
+ * references through the request's page-image slot. Strips owner-only ledger
+ * links to plain text for non-owners. */
 const NoteBody = ({ isOwner, note }: NoteViewProps): JSX.Element => (
   <Raw
     html={renderMarkdown(
@@ -87,11 +86,6 @@ const NoteBody = ({ isOwner, note }: NoteViewProps): JSX.Element => (
   />
 );
 
-/**
- * The trailing action row shared by the add and delete note pages: a "Cancel"
- * button back to `returnUrl`, optionally led by a `submit` control (the add
- * page's Save button; the delete page has none — its submit lives elsewhere).
- */
 const NoteActions = ({
   returnUrl,
   submit,
@@ -108,15 +102,16 @@ const NoteActions = ({
 );
 
 /**
- * One note as a box: a red alert for a `system` note (so a refunded-but-stored
- * booking can't be missed), a neutral box for an `owner` note. The "×" opens the
- * delete confirmation, returning to the record page.
+ * Renders a `system` note as a red alert (so a refunded-but-stored booking
+ * cannot be missed) and an `owner` note as a neutral box.
  */
 const NoteBox = ({
+  createdLabel,
   deleteHref,
   isOwner,
   note,
 }: NoteViewProps & {
+  createdLabel: string;
   deleteHref: (note: SystemNote) => string;
 }): JSX.Element => {
   const isSystem = note.type === "system";
@@ -139,7 +134,7 @@ const NoteBox = ({
         <span class="system-note-tag">{t("notes.system_label")}</span>
       )}
       <NoteBody isOwner={isOwner} note={note} />
-      <p class="muted small">{formatDatetimeShort(note.created)}</p>
+      <p class="muted small">{createdLabel}</p>
     </div>
   );
 };
@@ -152,16 +147,23 @@ const NoteBox = ({
  */
 export const NotesSection = ({
   deleteHref,
+  formatDate = formatDatetimeShort,
   notes,
   isOwner,
 }: NotesViewProps & {
   /** Mint one note's are-you-sure delete URL, returning to the record page. */
   deleteHref: (note: SystemNote) => string;
+  formatDate?: (value: string) => string;
 }): JSX.Element | null =>
   notes.length === 0 ? null : (
     <section class="attendee-notes">
       {notes.map((note) => (
-        <NoteBox deleteHref={deleteHref} isOwner={isOwner} note={note} />
+        <NoteBox
+          createdLabel={formatDate(note.created)}
+          deleteHref={deleteHref}
+          isOwner={isOwner}
+          note={note}
+        />
       ))}
     </section>
   );
@@ -174,6 +176,7 @@ export const AttendeeNotesSection = ({
 }: NotesViewProps): JSX.Element | null =>
   NotesSection({
     deleteHref: (note) => deleteNoteUrl(note, attendeeUrl(note.entityId)),
+    formatDate: formatRecordDate,
     isOwner,
     notes,
   });
@@ -275,7 +278,7 @@ export const adminNoteNewPage = ({
         <Prose>
           <PageHeading heading={t("notes.add_heading", { name: recordName })} />
         </Prose>
-        <CsrfForm action={noteAction}>
+        <AdminPostForm action={noteAction} legend={t("notes.add_title")}>
           {hiddenInputs([["returnUrl", returnUrl]])}
           <Raw
             html={renderField({
@@ -293,7 +296,7 @@ export const adminNoteNewPage = ({
             returnUrl={returnUrl}
             submit={<SubmitButton icon="save">{t("notes.save")}</SubmitButton>}
           />
-        </CsrfForm>
+        </AdminPostForm>
       </>
     ),
     flash: { error },
@@ -306,7 +309,7 @@ export const adminNoteNewPage = ({
  * The are-you-sure delete page. Shows the note being deleted then a plain
  * confirm button (no copy/paste name confirmation), bouncing back to
  * `returnUrl` on confirm or cancel. Calls ConfirmPage directly: its props-bag
- * signature with a returnUrl doesn't fit the (entity, session, error?) shape
+ * signature with a returnUrl does not fit the (entity, session, error?) shape
  * entityDeletePage builds.
  */
 export const adminNoteDeletePage = ({

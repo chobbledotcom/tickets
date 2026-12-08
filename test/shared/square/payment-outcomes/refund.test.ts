@@ -55,7 +55,6 @@ const squareRefund = (
 ): { refund: SquareRefund } => ({
   refund: {
     amountMoney: { amount: 4200n, currency: "GBP" },
-    id: `refund_${status.toLowerCase()}`,
     paymentId: "pay_refund_me",
     status,
     ...overrides,
@@ -81,7 +80,7 @@ describeSquare(() => {
       await withSquareClient(
         {
           refundsRefundPayment: () =>
-            Promise.resolve(squareRefund("COMPLETED", { id: "refund_123" })),
+            Promise.resolve(squareRefund("COMPLETED")),
         },
         async ({ paymentsGet, refundsRefundPayment }) => {
           const result = await squareApi.refundCharge(
@@ -104,33 +103,15 @@ describeSquare(() => {
           expect(result).toEqual({
             amount: gbp(4200),
             kind: "completed",
-            proof: {
-              kind: "named_refund",
-              refund: {
-                id: "refund_123",
-                kind: "square_refund",
-                parentId: "pay_refund_me",
-                provider: "square",
-              },
-            },
           });
         },
       );
     });
 
-    it("reports a named PENDING refund as accepted", async () => {
+    it("reports a PENDING refund as accepted", async () => {
       expect(await refundOutcomeFor(squareRefund("PENDING"))).toEqual({
         amount: gbp(4200),
         kind: "accepted",
-        proof: {
-          kind: "named_refund",
-          refund: {
-            id: "refund_pending",
-            kind: "square_refund",
-            parentId: "pay_refund_me",
-            provider: "square",
-          },
-        },
       });
     });
 

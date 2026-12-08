@@ -79,7 +79,7 @@ describe("the A-L record areas", () => {
     );
   });
 
-  it("declare attributes with moves and options, and no new page", () => {
+  it("declare attributes with moves, options, and a new page", () => {
     expect(AREAS_A_L.attributes).toStrictEqual({
       audience: ["owner"],
       record: recordOf("attribute", "attributes", "attributeDelete"),
@@ -93,6 +93,7 @@ describe("the A-L record areas", () => {
         attributeEdit: "/admin/attributes/:id/edit",
         attributeMoveAfter: "/admin/attributes/:id/move-after",
         attributeMoveBefore: "/admin/attributes/:id/move-before",
+        attributeNew: "/admin/attributes/new",
         attributeOptionAdd: "/admin/attributes/:id/options",
         attributeOptionDelete: "/admin/attributes/:id/options/:optionId/delete",
         attributeOptionEdit: "/admin/attributes/:id/options/:optionId/edit",

@@ -13,10 +13,11 @@ import {
   recoveryNodeOf,
   type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
-import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
+import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import {
   registerConformanceSweep,
   registerTableChecks,
+  terminalNodeIds,
 } from "#test-utils/machine-spec.ts";
 
 const spec = {
@@ -30,7 +31,7 @@ const reader = movesIn(RECOVERY_MOVES);
 
 /** The closed nodes, read off the declared table the way production reads
  * its own derived lists. */
-const RECOVERY_TERMINAL = derivedNodeIds(spec).terminal();
+const RECOVERY_TERMINAL = terminalNodeIds(spec);
 
 /** The nodes that may be holding money nobody has accounted for. */
 const unaccountedNodes = RECOVERY_NODES.filter(

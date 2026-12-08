@@ -3,12 +3,11 @@ import * as v from "valibot";
 import { parseOrNull } from "#shared/validation/parse.ts";
 
 /**
- * Email validation — the single source of truth for what counts as a valid
- * email address across the app, plus the branded ValidEmail type and helpers
- * for working with one. Format checks are delegated to valibot's `email`
- * action; other value-type validators (phone, slug, …) can follow the same
- * shape (schema + ValidXxx + parseXxx + isValidXxx) as the rest of the app's
- * validation migrates to valibot.
+ * Email validation: the single source of truth for valid email addresses
+ * across the app. Also exports the branded ValidEmail type and its helpers.
+ * Format checks delegate to valibot's `email` action. Other value-type
+ * validators (phone, slug) can follow the same shape (schema, ValidXxx,
+ * parseXxx, isValidXxx) with valibot.
  */
 
 /**
@@ -35,13 +34,13 @@ export const EmailSchema = v.pipe(
 export const EmailFormatSchema = v.pipe(v.string(), v.email());
 
 /**
- * An email address that has passed validation (a non-empty host containing at
- * least one dot) and been normalized (trimmed, lowercased).
+ * A validated and normalized email address (trimmed, lowercased, with a
+ * non-empty host containing at least one dot).
  *
- * The brand exists so host-extraction code can require this type rather than a
- * bare string: the presence of a host is then guaranteed by the compiler, so
- * such code needs no fallback for addresses that lack one. The only way to
- * obtain a value is through parseEmail, which performs the validation.
+ * The brand lets host-extraction code require this type instead of a bare
+ * string. The compiler guarantees a host is present, so callers need no
+ * missing-host fallback. Values come only from `parseEmail`, which runs
+ * validation.
  */
 export type ValidEmail = v.InferOutput<typeof EmailSchema>;
 

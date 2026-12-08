@@ -42,6 +42,7 @@ const subscriptionPlanColumns = [
   ["subscription_status", textStartingBlank],
 ] as const satisfies readonly Column[];
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const attendeeTables = declaredTables([
   [
     "attendee_statuses",
@@ -119,10 +120,10 @@ export const attendeeTables = declaredTables([
         // quantity 0 ghost row always stores 0, and the admit write caps at
         // quantity so concurrent doors cannot pass it.
         ["checked_in", wholeNumberStartingAtZero],
-        // The ledger event group of the booking order this row belongs to, so a
-        // per-row money projection (amount paid) can find exactly this booking's
-        // legs even when an attendee holds several orders for one listing. Set on
-        // booking creation and by the backfill; '' for rows with no ledger legs.
+        // Ledger event group of the booking order for this row. Per-row money
+        // projections find this booking's legs even across multiple orders for
+        // one listing. Set on booking creation and backfill. Empty when no legs
+        // exist.
         ["ledger_event_group", textStartingBlank],
         ["attachment_downloads", wholeNumberStartingAtZero],
         ["start_agent_id", wholeNumberStartingAtNull],
@@ -131,19 +132,17 @@ export const attendeeTables = declaredTables([
         ["end_time", textStartingBlank],
         ["start_done", wholeNumberStartingAtZero],
         ["end_done", wholeNumberStartingAtZero],
-        // A per-booking token shared by every attendee row created in one
-        // checkout (a parent and its chosen children), so the admin can group an
-        // order's rows. Empty for legacy rows and bookings with no parent.
+        // Per-booking token shared by all attendee rows in one checkout (parent
+        // and chosen children) for admin grouping. Empty for legacy rows and
+        // parentless bookings.
         ["order_token", textStartingBlank],
         // For a folded child row, the parent listing the buyer chose it under
         // (0 = not a folded child). A child summed across two parents records the
         // first — the common case is one parent → one child.
         ["parent_listing_id", wholeNumberStartingAtZero],
-        // The package group this order belongs to (0 = not a package), stamped on
-        // every booking row of one package checkout like order_token. Tickets and
-        // confirmation emails group the order's lines under the package by this
-        // persisted id, so a standalone order of the same listings is not
-        // mistaken for the package by membership equality.
+        // Package group id for this order (0 = not a package), stamped on every
+        // row in a package checkout. Tickets and emails group lines by this id.
+        // Standalone orders of the same listings are not mistaken for a package.
         ["package_group_id", wholeNumberStartingAtZero],
         ...subscriptionPlanColumns,
       ],
@@ -152,13 +151,10 @@ export const attendeeTables = declaredTables([
       // logic and the indexes below.
       indexes: [
         {
-          // Includes parent_listing_id so the SAME child chosen under two
-          // parents is two distinct booking rows (one per parent, faithful
-          // provenance) rather than colliding into one folded row, AND
-          // package_group_id so the same listing booked through two
-          // overlapping packages (or a package plus its own standalone row) in
-          // one order keeps one faithful row per path. A plain line has 0 for
-          // both, so its slot is unchanged.
+          // Includes parent_listing_id so the same child under two parents gets
+          // two distinct rows instead of colliding. Includes package_group_id so
+          // overlapping packages or standalone rows keep one row per path. Plain
+          // lines store 0 for both, so their slot stays unchanged.
           columns: [
             "listing_id",
             "attendee_id",
@@ -175,10 +171,8 @@ export const attendeeTables = declaredTables([
           "listing_id",
         ),
         // Overlap queries filter `start_at < dayEnd AND end_at > dayStart`
-        // where both bounds are in the future. With end_at first, the index
-        // range scan skips historical rows (end_at in the past) instead of
-        // visiting every row ever booked and rejecting on the residual
-        // predicate — per-day capacity SUMs stay O(active rows).
+        // with future bounds. Putting end_at first skips historical rows in
+        // the index range scan. Per-day capacity SUMs stay O(active rows).
         plainIndex(
           "idx_listing_attendees_listing_end_start",
           "listing_id",
@@ -186,14 +180,13 @@ export const attendeeTables = declaredTables([
           "start_at",
         ),
         // The Logistics tab's Other Attendees list overlaps a date window
-        // across ALL listings, so the listing_id-first index above can't serve
-        // it. Same end_at-first shape for the same reason: the range scan
-        // skips historical rows instead of walking every booking ever made.
+        // across ALL listings, so the listing_id-first index cannot serve it.
+        // Same end_at-first shape skips historical rows instead of scanning
+        // every booking.
         plainIndex("idx_listing_attendees_end_start", "end_at", "start_at"),
-        // The ledger-replay owner lookup (attendeeIdByLedgerEventGroup) seeks a
-        // booking by its event group: WHERE ledger_event_group = ?. Without this
-        // it full-scans every row ever booked; the '' default rows (no ledger
-        // legs) collapse to one key, so a real group still seeks straight to it.
+        // The ledger-replay owner lookup seeks bookings by ledger_event_group.
+        // Without this index it scans every row ever booked. Blank default rows
+        // collapse to one key, so real groups seek directly.
         plainIndex(
           "idx_listing_attendees_ledger_event_group",
           "ledger_event_group",
@@ -207,6 +200,11 @@ export const attendeeTables = declaredTables([
           "subscription_status",
           "subscription_id",
         ),
+        {
+          columns: ["id"],
+          name: "idx_listing_attendees_subscribed_id",
+          where: sql`subscription_id != ''`,
+        },
       ],
     },
   ],
@@ -243,13 +241,12 @@ export const attendeeTables = declaredTables([
         ["failure_data", textStartingBlank],
         ["payment_reference", textStartingBlank],
         ["provider_refunded_at", textStartingBlank],
-        // Two payment-state columns a claim depends on:
-        // the plain-text mirror of live work that SQL-only consumers (pruning,
-        // orphan selection) can see without decrypting, and a blind one-way
-        // index of the reference's identity so a claim can spot another row
-        // holding the same provider money. Validated current writes store both
-        // with the reference. Historical blank rows make refunds fail closed
-        // until the bounded owner-authenticated M11 copy.
+        // Two payment-state columns used by claims. `protected_state` mirrors
+        // live work in plaintext for SQL consumers (pruning, orphan selection)
+        // without decrypting. `payment_reference_index` is a blind index so
+        // claims spot duplicate provider money. Current writes store both.
+        // Blank historical rows make refunds fail closed until the bounded
+        // owner-authenticated M11 copy runs.
         ["protected_state", textStartingBlank],
         ["payment_reference_index", textStartingBlank],
       ],
@@ -264,10 +261,9 @@ export const attendeeTables = declaredTables([
           "attendee_id",
           "payment_reference",
         ),
-        // Deliberately NOT unique: two real rows can carry one legacy
-        // reference (the F21 duplicates this column exposes), and anchor-row
-        // mints get their uniqueness from a primary key derived from this
-        // value instead.
+        // Deliberately NOT unique. Two real rows can share one legacy
+        // reference (F21 duplicates). Anchor-row mints get uniqueness from a
+        // primary key derived from this value instead.
         plainIndex(
           "idx_processed_payments_reference_index",
           "payment_reference_index",
@@ -280,7 +276,7 @@ export const attendeeTables = declaredTables([
       ],
       // FK declarations removed — libsql's FK enforcement breaks table
       // recreation migrations (PRAGMA foreign_keys is connection-scoped and
-      // doesn't persist into batch operations on remote databases).
+      // does not persist into batch operations on remote databases).
       // Referential integrity is enforced by application logic.
     },
   ],
@@ -326,10 +322,9 @@ export const attendeeTables = declaredTables([
       indexes: [
         plainIndex("idx_activity_log_attendee_id", "attendee_id"),
         // Per-listing log reads filter on listing_id and order by id DESC.
-        // Because id is AUTOINCREMENT (== rowid), this index already orders its
-        // entries by (listing_id, id), so the filter + newest-first scan is an
-        // index range scan with no sort — instead of scanning the whole
-        // (unbounded) log table on every admin listing page view.
+        // Because id is AUTOINCREMENT (rowid), this index orders entries by
+        // (listing_id, id). Newest-first reads use an index range scan with
+        // no sort instead of scanning the whole log table.
         plainIndex("idx_activity_log_listing_id", "listing_id"),
       ],
     },
@@ -339,9 +334,9 @@ export const attendeeTables = declaredTables([
     // SumUp only echoes an opaque checkout reference. The reference wraps
     // the order's data key and is only available from SumUp's API. The
     // site uses its HMAC as the public session id and as the lookup key.
-    // Terminal rows are pruned on the SumUp retention clock.
-    // wrapped_key has a DEFAULT so ADD COLUMN self-heals pre-release dev DBs
-    // that created the earlier plaintext shape of this table.
+    // Terminal rows are pruned on the SumUp retention clock. A DEFAULT on
+    // wrapped_key lets ADD COLUMN self-heal pre-release dev DBs that used
+    // the earlier plaintext shape.
     "sumup_checkouts",
     {
       columns: [
@@ -350,11 +345,10 @@ export const attendeeTables = declaredTables([
         ["metadata", text],
         ["sumup_id", textStartingBlank],
         ["created_at", text],
-        // What happened to this checkout, and when to ask SumUp again. The
-        // words and the moves between them are declared in
-        // shared/payment/sumup-recovery-machine-spec.ts; a NULL check time
-        // means nothing will ask again, which is true of a row that has no
-        // checkout id yet and of one that reached a definitive answer.
+        // Checkout recovery state and next check time. States and transitions
+        // live in shared/payment/sumup-recovery-machine-spec.ts. A NULL check
+        // time stops further checks, used for rows without a checkout id or
+        // rows with a final answer.
         ["recovery_state", defaulted(text, "staged")],
         ["next_check_at", textOrNull],
       ],
@@ -440,3 +434,4 @@ export const attendeeTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

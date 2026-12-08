@@ -112,9 +112,9 @@ const loginAttemptsExpired = (): SqlStatement => {
 
 const pruneStatements = (): SqlStatement[] => [
   paymentStatement(),
-  // Only the rows the machine says may go. A checkout that may be holding
-  // money nobody has accounted for is kept however old it gets — deleting it
-  // is the exact harm the recovery task exists to prevent.
+  // Prune only rows the recovery machine marks prunable. Keep any checkout
+  // that can still hold unaccounted money, regardless of age. Deleting it
+  // causes the harm the recovery task prevents.
   boundedDelete(
     "sumup_checkouts",
     sql`created_at < ${isoBefore(PRUNE_SUMUP_RETENTION_MS)} AND recovery_state IN (${sqlList(RECOVERY_PRUNABLE_NODES)})`,
@@ -152,10 +152,9 @@ const pruneStatements = (): SqlStatement[] => [
          OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
        )`,
   ),
-  // A Square link stops taking payment at Square's native lifetime (180 days)
-  // at the latest, whatever the expiry task did, so a handle row older than
-  // that bound plus the webhook window can hold nothing worth ending. Younger
-  // rows keep their place until the task observes their end.
+  // A Square link stops taking payment after Square's 180-day lifetime at the
+  // latest. A handle row older than that plus the webhook window holds nothing
+  // worth ending. Younger rows stay until the expiry task observes their end.
   boundedDelete(
     "square_link_ends",
     sql`created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}`,

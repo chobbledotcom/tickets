@@ -6,12 +6,12 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatLimitValue } from "#shared/format-units.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type {
   DebugPageState,
   WalletDebugConfig,
 } from "#templates/admin/debug-state.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge, statusBadge } from "#templates/components/badge.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
@@ -42,21 +42,20 @@ const sentryStatus = (configured: boolean): JSX.Element => (
       t("common.not_configured"),
     )}
     {configured ? (
-      <CsrfForm
+      <AdminPostForm
         action="/admin/debug/sentry"
-        class="inline"
         id={SENTRY_TEST_FORM_ID}
+        layout="inline"
       >
         <button type="submit">{t("debug.test_sentry")}</button>
-      </CsrfForm>
+      </AdminPostForm>
     ) : null}
   </>
 );
 
 /** A debug section that opens with a prose intro (h2 + paragraph) before the
  *  table-scroll/table. Curried: specialise the prose side, then pass the table
- *  content (thead/tbody) at the call site. Used by the limits and prune
- *  sections, which share the opener boilerplate via this factory. */
+ *  content (thead/tbody) at the call site. */
 const proseTableSection =
   (title: string, intro: Child): ((children: Child) => JSX.Element) =>
   (children) => (
@@ -71,9 +70,6 @@ const proseTableSection =
     </article>
   );
 
-/** The thead/tbody scaffolding shared by the debug tables that carry their own
- *  column headers (limits and prune): a header row of the given column titles,
- *  then the body rows passed as children. */
 const HeadedTable = ({
   headers,
   children,
@@ -115,9 +111,6 @@ const walletConfigRows = (w: WalletDebugConfig): RowSpec[] => [
 /** A pre-set badge: the text to show and which colour it shows in. */
 type BadgeSpec = { label: string; variant: "missing" | "ok" };
 
-/** Picks a fixed badge from a lookup table by key and renders it. Shared by the
- *  debug sections that report a state as a coloured badge: give it the table of
- *  possible badges, and it returns a function that renders the one for a key. */
 const badgeFromTable =
   <Key extends string>(table: Record<Key, BadgeSpec>) =>
   (key: Key): JSX.Element => {
@@ -156,8 +149,9 @@ type DebugSectionSpec = {
 
 /** Every plain label/value debug section, in the order the page shows them.
  *  One loop in {@link adminDebugPage} renders them all through
- *  {@link ProseArticle}; only the limits and prune tables (which need their
- *  own column headers) live outside this list. */
+ *  {@link ProseArticle}. Only the limits table (which needs its own column
+ *  headers) lives outside this list. */
+/* jscpd:ignore-start -- declarative debug page section table, not code */
 const DEBUG_SECTIONS: readonly DebugSectionSpec[] = [
   {
     rows: ({ build }) => [
@@ -347,6 +341,7 @@ const DEBUG_SECTIONS: readonly DebugSectionSpec[] = [
     titleKey: "debug.section.database_domain",
   },
 ];
+/* jscpd:ignore-end */
 
 const LimitValueCell = ({
   limit,

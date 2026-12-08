@@ -1,10 +1,10 @@
 /**
  * The keep-and-refund paths of the payment machine. When a signed-by-us payment
- * can't be honoured — a price changed, a listing was deleted, an extra sold out,
- * the event filled, or an unexpected error hit after the charge — we never drop
- * the customer: we store a quantity-0 placeholder, refund the payment, record the
- * cash round-trip in the ledger, and flag the attendee with a plain-language
- * note. A balance session settles the existing attendee instead of creating one.
+ * cannot be honoured, we never drop the customer. That covers price changes,
+ * deleted listings, sold-out extras, full events, or post-charge errors. We
+ * store a quantity-0 placeholder, refund the payment, record the cash
+ * round-trip in the ledger, and flag the attendee with a plain-language note.
+ * A balance session settles the existing attendee instead of creating one.
  */
 
 import type { ResultSet } from "@libsql/client";
@@ -68,11 +68,13 @@ const REFUND_ALERT_CODES: Record<RefundAlert, ErrorCodeType> = {
   webhook_price_signature: ErrorCode.WEBHOOK_PRICE_SIGNATURE,
 };
 
-/** The quantity-0, money-free booking lines for a stored-but-refunded placeholder
- *  — one per validated item, carrying the listing's current date range so the
- *  ghost still sits on the right day, and each line's package path so a listing
- *  booked through two paths keeps two distinct slots (identical slots would be
- *  refused as duplicates and crash the store-and-refund). */
+/**
+ * Quantity-0, money-free booking lines for a stored-but-refunded placeholder.
+ * Each validated item keeps its current date range so the ghost sits on the
+ * right day. Each line also keeps its package path so a listing booked through
+ * two paths keeps two distinct slots. Identical slots fail as duplicates and
+ * crash store-and-refund.
+ */
 export const placeholderBookings = (
   validatedItems: ValidatedItem[],
   intent: BookingIntent,
@@ -84,10 +86,11 @@ export const placeholderBookings = (
     ...bookingDateFields(listing, intent.date, intent.dayCount),
   }));
 
-/** Quantity-0 ghost rows for a since-deleted listing: no date fields, because
- * the listing row is gone and there is nothing left to derive a range from. Used
- * per SIGNED LINE so a multi-item cart's deleted line is named with its package
- * path rather than collapsed onto the first listing. */
+/**
+ * Quantity-0 ghost rows for a deleted listing, with no date fields because the
+ * listing row is gone. Built per signed line so a deleted line keeps its
+ * package path instead of collapsing onto the first listing.
+ */
 export const datelessGhostBookings = (items: readonly BookingItem[]) =>
   items.map((item) => ({ ...bookingSlot(item), pricePaid: 0, quantity: 0 }));
 
@@ -103,9 +106,9 @@ type PlaceholderBookings = Parameters<
  * or one a stale checkout already settled, cannot be cleared for the wrong
  * figure.
  *
- * The session finalizes in the SAME transaction, so a crash between settle and
- * finalize cannot leave a paid-but-unfinalized row that a later stale replay
- * would wrongly refund.
+ * The session finalizes in the same transaction. A crash between settle and
+ * finalize cannot leave a paid-but-unfinalized row for a stale replay to
+ * refund.
  */
 export const settleBalanceSession = async (
   sessionId: string,
@@ -118,10 +121,10 @@ export const settleBalanceSession = async (
   const expectedAmount = intent.items[0].p;
   const listingId = intent.items[0].e;
 
-  // settleAttendeeBalance posts the balance payment itself (world funds the
-  // attendee, zeroing what they owed) guarded on the ledger balance, keyed to
-  // this session so a webhook retry is a no-op. We only finalize the payment
-  // session here, atomically with the settle.
+  // settleAttendeeBalance posts the balance payment, guarded on the ledger
+  // balance, to zero what the attendee owes. It keys the write to this session
+  // so a webhook retry is a no-op. Here we only finalize the payment session
+  // atomically with the settle.
   const settled = await settleAttendeeBalance(
     attendeeId,
     expectedAmount,
@@ -143,24 +146,12 @@ export const settleBalanceSession = async (
     );
   }
 
-  // Settle + finalize already committed atomically above. The listing (which
-  // may since be deleted) is resolved lazily by the redirect for its thank-you
-  // link, so we carry only its id here.
-  return sessionSuccess(attendeeId, listingId);
+  // Settle and finalize already committed atomically above. The listing can be
+  // deleted by now, so the redirect resolves it lazily for its thank-you link.
+  // Carry only its id here.
+  return sessionSuccess(listingId);
 };
 
-/**
- * Keep a signed-by-us booking we cannot honour, rather than drop it into limbo.
- *
- * The placeholder is overbook-tolerant, so capacity or a since-deleted listing
- * can never downgrade the store into a drop. Its ledger legs are a `payment`
- * plus a `refund_cash` with NO `sale`, so it recognises no revenue and its
- * projected price_paid stays 0.
- *
- * A retry must resume the stored claim, never recreate the booking. Subscription
- * cancellation remains retryable until Stripe confirms it ended. An unreturned
- * refund after that remains a terminal, operator-resolved money outcome.
- */
 /** The claimed anchor a stored placeholder hands back for its follow-up
  * money work. */
 type ClaimedPlaceholderAnchor = Awaited<
@@ -175,8 +166,8 @@ type ClaimedPlaceholderAnchor = Awaited<
  * Store the quantity-0 ghost with its claimed anchor, provenance, terminal
  * outcome, and any extra statement, in one transaction. A quantity-0
  * overbook insert has no capacity gate and consumes no modifier stock, so
- * it always writes the row — trust it. (If the PII can't encrypt the whole
- * system is broken; we don't defend against that.) The caller does its
+ * it always writes the row — trust it. If PII cannot encrypt, the whole
+ * system is broken. We do not defend against that. The caller does its
  * money work afterwards and then settles the anchor's born claim.
  */
 export const storeClaimedPlaceholder = async (config: {
@@ -243,8 +234,8 @@ export const storeClaimedPlaceholder = async (config: {
       anchorWritten.resolve({ attendeeId, claimedAnchor });
     },
   );
-  // The overbook-tolerant store must not refuse; a refusal here means the
-  // atomic callback never ran, so waiting on it would hang forever.
+  // The overbook-tolerant store must not refuse. A refusal here means the
+  // atomic callback never ran, so waiting on it will hang forever.
   if (!stored.success) {
     throw new Error(
       `Placeholder store was refused (${stored.reason}) for session ${config.sessionId}`,
@@ -253,6 +244,18 @@ export const storeClaimedPlaceholder = async (config: {
   return await anchorWritten.promise;
 };
 
+/**
+ * Keep a signed-by-us booking we cannot honour, rather than drop it into limbo.
+ *
+ * The placeholder is overbook-tolerant, so capacity or a since-deleted listing
+ * can never downgrade the store into a drop. Its ledger legs are a `payment`
+ * plus a `refund_cash` with NO `sale`, so it recognises no revenue and its
+ * projected price_paid stays 0.
+ *
+ * A retry must resume the stored claim, never recreate the booking. Subscription
+ * cancellation remains retryable until Stripe confirms it ended. An unreturned
+ * refund after that remains a terminal, operator-resolved money outcome.
+ */
 export const storeRefundedBooking = async (
   session: ValidatedPaymentSession,
   intent: BookingIntent,
@@ -309,7 +312,6 @@ const FAILURE_REFUND_CODES: Record<
   unexpected_error: "unexpected_error",
 };
 
-/** The placeholder refund reason for a booking we tried but couldn't honour. */
 export const specForFailure = (
   failure: Extract<HonourResult, { ok: false }>,
 ): PlaceholderRefund =>

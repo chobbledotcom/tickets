@@ -49,12 +49,7 @@ import {
   type WebhookPayload,
 } from "#shared/webhook.ts";
 
-export type WebhookDelivery =
-  | { delivered: true }
-  | {
-      delivered: false;
-      reason: "oversized_response" | "rejected" | "transport" | "unsafe_url";
-    };
+type WebhookDelivery = { delivered: boolean };
 
 const MAX_REGISTRATION_WEBHOOK_URLS = 16;
 const MAX_REGISTRATION_WEBHOOK_RESPONSE_BYTES = 64 * 1024;
@@ -66,7 +61,7 @@ export const sendWebhook = async (
   payload: WebhookPayload,
 ): Promise<WebhookDelivery> => {
   if (!isSafeServerFetchUrl(webhookUrl)) {
-    return { delivered: false, reason: "unsafe_url" };
+    return { delivered: false };
   }
   try {
     const { ok } = await fetchText(
@@ -80,18 +75,16 @@ export const sendWebhook = async (
       },
       MAX_REGISTRATION_WEBHOOK_RESPONSE_BYTES,
     );
-    return ok ? { delivered: true } : { delivered: false, reason: "rejected" };
+    return { delivered: ok };
   } catch (error) {
-    if (error instanceof ResponseBodyTooLargeError) {
-      return { delivered: false, reason: "oversized_response" };
-    }
     if (
+      !(error instanceof ResponseBodyTooLargeError) &&
       !(error instanceof TypeError) &&
       !(error instanceof DOMException && error.name === "TimeoutError")
     ) {
       throw error;
     }
-    return { delivered: false, reason: "transport" };
+    return { delivered: false };
   }
 };
 
@@ -380,11 +373,6 @@ const reportAfterBookingFailure =
     logError({ code: ErrorCode.SITE_ASSIGNMENT, detail, error });
   };
 
-/** What a booking passes to its notification queue. `source` is required, so
- * every booking path states how the booking was made. Everything else is
- * optional: the plaintext free-text answers only the caller can hold, preloaded
- * package facts, the entries the site assignment sees, the renewal token's
- * hash, and the attendees whose pending-notification flags each send clears. */
 export interface NotifyRegistrationOptions {
   /** The attendees whose pending-notification flags this queue's sends own:
    * the email send clears `email_pending` when its far side accepts, the
@@ -393,17 +381,17 @@ export interface NotifyRegistrationOptions {
    * is written. Callers whose bookings carry no flags leave this unset, and a
    * failed send keeps writing the failure line it always did. */
   clearPendingFlagsFor?: FlagOwningAttendees;
-  /** The buyer's typed free-text answers. The strings table keeps them sealed
-   * to the owner key, which no notification path can spend, so the booking
-   * request hands the plaintext it already holds to the confirmation email. */
+  /** The buyer's typed free-text answers. The strings table seals them to the
+   * owner key, which notification paths cannot spend. The booking request hands
+   * its plaintext directly to the confirmation email. */
   freeTexts?: FreeTextAnswers | undefined;
   /** Package facts the caller already loaded, so the queue does not re-read
    * them. */
   packageFacts?: RegistrationPackageFacts | undefined;
   /** The outstanding sides a recovery claimed for its attendee. Only these
-   * sides queue, and a selected side whose send was refused or never ran has
-   * its flag raised back up: the claim flipped it down, and the flag must
-   * keep saying a send is owed. Leave this unset outside a recovery. */
+   * sides queue. A selected side whose send fails or never runs raises its
+   * flag back up, since the claim cleared it and a send is still owed. Leave
+   * this unset outside a recovery. */
   recoverSides?: RecoveredSides;
   /** The sides a manual press chose on the re-send page. When set, it alone
    * decides which sides queue, so a press whose choice is not owed sends

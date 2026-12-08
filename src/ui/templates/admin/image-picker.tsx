@@ -11,7 +11,6 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { IMAGE_UPLOAD_ACCEPT } from "#shared/images/formats.ts";
@@ -21,6 +20,7 @@ import {
   PICKER_TITLE_COPY,
   type PickerNote,
 } from "#shared/images/picker.ts";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 /** The name and alt text that every image form edits. */
 const imageFieldsFor = (altTextType: "text" | "textarea"): Field[] => [
@@ -89,15 +89,15 @@ export const ImagePickerTemplate = (): JSX.Element => (
     <span data-copy={PICKER_TITLE_COPY}>{t("images.picker.heading")}</span>
     <div class="md-image-picker">
       <div class="md-image-columns">
-        <CsrfForm
+        <AdminPostForm
           action="/admin/images"
           class="md-image-upload"
           enctype="multipart/form-data"
+          legend={t("images.item.upload_new")}
         >
-          <h3>{t("images.item.upload_new")}</h3>
           <EmptyUploadFields />
           <button type="submit">{t("images.item.upload_submit")}</button>
-        </CsrfForm>
+        </AdminPostForm>
         <div class="md-image-selection">
           <div class="md-image-grid"></div>
           <button class="md-image-confirm" hidden type="button">

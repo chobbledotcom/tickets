@@ -79,14 +79,14 @@ describeWithEnv("AdminNav", {}, () => {
   const addLinkSections = ADMIN_SURFACE.sections
     .filter((section) => section.visible === undefined)
     .flatMap((section) =>
-      section.nav
-        .filter((entry) => entry.kind === "create")
+      section.children
+        .filter((entry) => entry.id.endsWith("New"))
         .map((entry) => ({
           addHref: adminDestination(entry.id).pattern,
           addText: t(entry.labelKey),
           createActive: adminDestination(entry.id).pattern,
           roles: adminDestination(entry.id).audience,
-          sectionActive: adminDestination(section.landing).pattern,
+          sectionActive: adminDestination(section.id).pattern,
         })),
     );
 

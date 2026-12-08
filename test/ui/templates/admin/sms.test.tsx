@@ -81,8 +81,6 @@ describe("admin sms page", () => {
       "<title>Contact: Nina</title>",
       "Contact Nina",
       `<strong>Phone:</strong> ${PHONE}`,
-      // The way back to the person this page is about.
-      'href="/admin/attendees/3"',
       COMPOSE_FORM,
       "Send a text message",
     ]);

@@ -27,15 +27,47 @@ const tabsOf = (html: string, id: number): string[] =>
   );
 
 describeWithEnv("the listing page", { db: true }, () => {
-  it("opens on the overview and names the listing", async () => {
-    const listing = await createTestListing({ name: "Castle Hire" });
+  it("opens on the overview record sheet and names the listing", async () => {
+    const listing = await createTestListing({
+      name: "Castle Hire",
+      unitPrice: 1500,
+    });
 
     const response = await adminGet(`/admin/listing/${listing.id}`);
     const html = await response.text();
 
     expect(response.status).toBe(200);
-    assertStringIncludes(html, "<h1>Listing: Castle Hire</h1>");
+    expectIncludesAll(html, [
+      "<h1>Castle Hire</h1>",
+      'class="record-sheet listing-record"',
+      'class="record-sheet-sidebar"',
+      'class="record-sheet-document"',
+      "Open scanner",
+      "Listing details",
+      "Sharing and links",
+      "Recent activity",
+      `/admin/ledger?listing=${listing.id}`,
+    ]);
+    assert(!html.includes("Listing: Castle Hire"));
+    expect(html.indexOf('id="income-ledger"')).toBeLessThan(
+      html.indexOf("<h3>Sharing and links</h3>"),
+    );
+    expect(html.indexOf("<h3>Sharing and links</h3>")).toBeLessThan(
+      html.indexOf("<h3>Recent activity</h3>"),
+    );
     assertArrayIncludes(tabsOf(html, listing.id), ["attendees"]);
+  });
+
+  it("hides the rail scanner button on a purchase-only listing", async () => {
+    const listing = await createTestListing({
+      name: "Digital Pack",
+      purchaseOnly: true,
+    });
+
+    const html = await (await adminGet(`/admin/listing/${listing.id}`)).text();
+
+    assert(!html.includes("Open scanner"));
+    assert(!html.includes('class="record-sheet-actions"'));
   });
 
   it("shows the notes banner above every tab and the add-note link", async () => {

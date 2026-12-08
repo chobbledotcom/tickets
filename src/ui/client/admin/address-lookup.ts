@@ -3,12 +3,12 @@
 /// <reference lib="dom.iterable" />
 /** Postcode address search — progressive enhancement for address textareas.
  *
- * When a lookup provider is configured the server renders a hidden panel
- * (all copy lives in its markup and data attributes) directly above the
- * address textarea; this script reveals the panel and wires it to the
- * same-origin GET /address-lookup endpoint, so the provider API key never
- * reaches the browser. Searching fills a select with the returned address
- * lines and choosing one fills the textarea.
+ * When a lookup provider is configured, the server renders a hidden panel
+ * directly above the address textarea. All copy lives in its markup and data
+ * attributes. This script reveals the panel and calls the same-origin
+ * GET /address-lookup endpoint so the provider API key never reaches the
+ * browser. Searching fills a select with returned lines, and choosing one
+ * fills the textarea.
  *
  * The textarea always stays editable: a search fills it in, but the customer
  * can type or correct the address at any point.
@@ -120,10 +120,9 @@ const fillInput = (input: HTMLInputElement, value: string): void => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
-/** Make the page's lat/lng inputs (the Logistics tab's pin) reflect the
- * chosen address: its coordinates when the match is located, cleared when it
- * isn't — a pin left over from a previous address would silently save the
- * old spot against the new one. Pages without the inputs are untouched. */
+/** Update the page's lat/lng pin inputs for the chosen address. Sets the
+ * match coordinates when present and clears them otherwise, so an old pin
+ * never saves against a new address. Pages without the inputs are untouched. */
 const fillCoordinates = (match: AddressMatch | undefined): void => {
   const inputs = findPinInputs();
   if (!inputs) return;
@@ -132,11 +131,6 @@ const fillCoordinates = (match: AddressMatch | undefined): void => {
   fillInput(inputs.lngInput, located ? match!.lng : "");
 };
 
-/** Copy the chosen address into the textarea, hide the dropdown again, and
- *  fire an input event so dependent enhancements (e.g. the char counter)
- *  react to the prefilled value straight away. On pages with the extras, it
- *  also highlights how the choice differs from what was typed and fills the
- *  lat/lng pin inputs from the chosen match. */
 const chooseAddress = (parts: PanelParts): void => {
   const { resultsLabel, select, textarea } = parts;
   if (!select.value) return;

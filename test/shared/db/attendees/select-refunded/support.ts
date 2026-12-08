@@ -36,7 +36,6 @@ export const asTransfer = (input: TransferInput): Transfer => ({
   ...input,
   amount: minorUnits(input.amount),
   id: 0,
-  recordedAt: REVERSED_AT,
 });
 
 /** Every booking order this person holds, as the leg group of each order. */

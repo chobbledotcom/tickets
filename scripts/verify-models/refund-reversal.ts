@@ -108,6 +108,7 @@ const planFacts = (
   };
 };
 
+/* jscpd:ignore-start -- field-by-field immutable array concatenation */
 const mergeFacts = (target: Facts, source: Facts): Facts => ({
   expected: [...target.expected, ...source.expected],
   legs: [...target.legs, ...source.legs],
@@ -115,6 +116,7 @@ const mergeFacts = (target: Facts, source: Facts): Facts => ({
   references: [...target.references, ...source.references],
   reversals: [...target.reversals, ...source.reversals],
 });
+/* jscpd:ignore-end */
 
 const postFixture = async (fixture: Fixture): Promise<void> => {
   const groups = [

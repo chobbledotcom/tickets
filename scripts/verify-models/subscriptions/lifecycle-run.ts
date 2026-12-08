@@ -5,7 +5,6 @@ import { eventGroup } from "#accounting/refs.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
-import { maintenanceStartupCalls } from "#shared/maintenance/definition.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
@@ -106,10 +105,8 @@ const ignoreReport = (): undefined => undefined;
  * finished cases, so the pass reads this row only. */
 const runCheck = async (row: number): Promise<string> => {
   await runSubscriptionCheck({
-    budget: { remaining: maintenanceStartupCalls.bind(null, []) },
     checkpoint: String(row - 1),
     completeTask: ignoreReport,
-    deadline: 0,
     requestFollowUp: ignoreReport,
     setCheckpoint: ignoreReport,
   });

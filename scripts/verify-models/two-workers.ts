@@ -56,6 +56,7 @@ const RETURNED_AT = "2026-01-03T00:00:00.000Z";
 const claimFor = (run: Run): RefundClaim =>
   checkingClaimFor(REQUEST, run.commandId, run.writtenAt);
 
+/* jscpd:ignore-start -- static TLA record field type tables, not code */
 const workerFenceFields = {
   commandId: "Str",
   phase: "Str",
@@ -85,6 +86,7 @@ const settleFields = {
 type WorkerFenceFact = TlaFact<typeof workerFenceFields>;
 type TakeFact = TlaFact<typeof takeFields>;
 type SettleFact = TlaFact<typeof settleFields>;
+/* jscpd:ignore-end */
 
 /** A fence a settling run may try. `phase` is a plain string because the
  *  phase control steps outside the current "checking" literal. */
@@ -130,7 +132,7 @@ const settleAccepts = (stored: RefundClaim, fence: Fence): boolean => {
   return (
     settledRowState(
       grantClaim(EMPTY_ROW_STATE, stored),
-      { claim: "release", phase: "checking" },
+      { phase: "checking" },
       { commandId: fence.commandId, heldSince: fence.writtenAt },
       RETURNED_AT,
     ) !== null
@@ -216,6 +218,7 @@ const workerDataFor = (settles: readonly SettleFact[]): string =>
     tlaRecords("SettleFacts", settleFields, settles),
   ]);
 
+/* jscpd:ignore-start -- thin ModelDataSource entry exports */
 /** Derive every decision from the real claim and row transitions. */
 export const twoWorkersModelData: ModelDataSource = async () =>
   workerDataFor(settleFacts());
@@ -230,3 +233,4 @@ export const corruptSettleData: ModelDataSource = async () =>
       (fact) => ({ ...fact, accepted: true }),
     ),
   );
+/* jscpd:ignore-end */

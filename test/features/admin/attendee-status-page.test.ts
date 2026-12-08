@@ -32,12 +32,13 @@ describeWithEnv("the attendee status page", { db: true }, () => {
     ]);
   });
 
-  it("marks the statuses list as the section it belongs to", async () => {
+  it("marks Settings without the Add link on a status detail page", async () => {
     const status = await seedStatus();
 
     const html = await (await adminGet(`${PATH}/${status.id}`)).text();
 
-    assertStringIncludes(html, `<a class="active" href="${PATH}">`);
+    assertStringIncludes(html, '<a class="active" href="/admin/settings">');
+    expect(html).not.toContain(`href="${PATH}/new"`);
   });
 
   it("offers deleting the status on its actions tab", async () => {

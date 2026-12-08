@@ -45,6 +45,7 @@ export const tursoMigrationCliState = (
     "Destination Database",
   ];
   const secretAnswers = options.secretAnswers ?? ["source-token"];
+  /* jscpd:ignore-start -- empty recorder arrays for fake Turso CLI state */
   const state: Omit<TursoMigrationCliState, "deps"> = {
     apiTokens: [],
     createRequests: [],
@@ -60,6 +61,7 @@ export const tursoMigrationCliState = (
     uploads: [],
     verifySignals: [],
   };
+  /* jscpd:ignore-end */
   const apiBehavior = fakeTursoApi(options.api);
   const api: TursoApi = {
     ...apiBehavior,

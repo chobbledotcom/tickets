@@ -2,7 +2,6 @@
 import { map } from "#fp";
 import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { inferTemplate } from "#shared/listing-templates.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
@@ -10,11 +9,14 @@ import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
+  AdminPostForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
+import {
   CheckboxForm,
   CheckboxLabel,
   StackDetails,
 } from "#templates/components/aggregate-sections.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import type { ListingWithCount } from "#types";
 import { AssignUndatedDayCard } from "./assign-day-card.tsx";
 import {
@@ -82,6 +84,7 @@ const ListingChildrenSection = ({
     ) : (
       <CheckboxForm
         action={`/admin/listing/${listingId}/children`}
+        legend={t("listings_table.children_legend")}
         submitLabel={t("listings_table.children_save")}
       >
         {map((candidate: ChildCandidate) => (
@@ -134,11 +137,12 @@ export const ListingEditPanel = ({
           {t("listings_table.child_banner", { names: childOfNames })}
         </p>
       )}
-      <CsrfForm
+      <AdminPostForm
         action={`/admin/listing/${listing.id}/edit`}
         {...listingFormClassAttr(template, form.defaults)}
         enctype="multipart/form-data"
         id="listing-edit-form"
+        layout="sections"
       >
         {assignUndatedDay && (
           <AssignUndatedDayCard card={assignUndatedDay.card} />
@@ -178,11 +182,10 @@ export const ListingEditPanel = ({
         <SubmitButton icon="save" id="listing-edit-submit">
           {t("common.save_changes")}
         </SubmitButton>
-      </CsrfForm>
+      </AdminPostForm>
       {showFinancials && (
         <MoneyAdjustSection
           action={`/admin/listing/${listing.id}/income`}
-          className="listing-section"
           currentLabel={t("listings_table.adjust_income_current")}
           currentValue={listing.income}
           inputId="income"
@@ -204,8 +207,9 @@ export const ListingEditPanel = ({
               name: listing.attachmentName,
             })}
           </p>
-          <SaveForm
+          <AdminSaveForm
             action={`/admin/listing/${listing.id}/attachment/delete`}
+            layout="inline"
             submitClass="secondary"
             submitIcon="trash-2"
             submitLabel={t("listings_table.remove_attachment")}

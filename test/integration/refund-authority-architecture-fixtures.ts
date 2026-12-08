@@ -117,7 +117,6 @@ export const TEST_AUTHORITY_BUILDING_PATHS = [
   "shared/provider-refunds/state-owner-revision.test.ts",
   "shared/provider-refunds/state.test.ts",
   "shared/provider-refunds/state/contracts.test.ts",
-  "shared/provider-refunds/target-conflict.test.ts",
   "shared/provider-refunds/target.test.ts",
   "shared/square-provider/provider.test.ts",
   "shared/square/payment-outcomes/refund-failures.test.ts",

@@ -19,6 +19,7 @@ import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { getDefaultDbProvider } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
+import type { DatabaseCredentials } from "#shared/provider-types.ts";
 import { errorResult, type Outcome } from "#shared/result.ts";
 import { generateScheduledTaskKey } from "#shared/scheduled-keys.ts";
 import { withSiteDb } from "#shared/site-db.ts";
@@ -73,7 +74,7 @@ const HOST_SECRETS: readonly HostSecret[] = [
 ];
 
 /** The host-level infrastructure credential names — the high-privilege subset
- * the backfill UI flags. Derived from the same list, so it can't drift. */
+ * the backfill UI flags. Derived from the same list, so it cannot drift. */
 export const HOST_INFRA_SECRET_KEYS: readonly string[] = HOST_SECRETS.filter(
   (s) => s.hostInfra,
 ).map((s) => s.name);
@@ -86,9 +87,6 @@ const SECRET_PAIRS: readonly (readonly [string, string])[] = [
   ["BOTPOISON_PUBLIC_KEY", "BOTPOISON_SECRET_KEY"],
 ];
 
-/** The other name of a two-key secret, for keys that only work as a pair.
- * Null for every name that is not one half of a declared pair — absence is
- * the normal case for a copy list that mostly holds standalone secrets. */
 export const pairSiblingOrNull = (name: string): string | null => {
   const pair = SECRET_PAIRS.find(([a, b]) => a === name || b === name);
   if (pair === undefined) return null;
@@ -130,11 +128,9 @@ export type PreparedBuildSite = Extract<BuildSiteResult, { ok: true }> & {
   scheduledTaskKey: string;
 };
 
-/** Retain the prepared site and answer its row's id, so the build deletes
- * the row when a later step fails and no unfinished site stays recorded. */
+/** Retain the prepared site and return its row id. The build deletes the row
+ * if a later step fails so no unfinished site stays recorded. */
 export type RetainPreparedSite = (site: PreparedBuildSite) => Promise<number>;
-
-type BuildSiteCredentials = { dbUrl: string; dbToken: string };
 
 /** Generate a random 32-byte base64 encryption key */
 export const generateEncryptionKey = (): string => {
@@ -175,7 +171,7 @@ export const collectHostSecrets = (
 
 /** Build the base per-site secrets: DB credentials and encryption key. */
 const buildBaseSecrets = (
-  dbCredentials: BuildSiteCredentials,
+  dbCredentials: DatabaseCredentials,
   encryptionKey: string,
 ): [string, string][] => [
   ["DB_URL", dbCredentials.dbUrl],
@@ -211,7 +207,7 @@ const getDbCredentials = async (
 ): Promise<
   | {
       ok: true;
-      credentials: BuildSiteCredentials;
+      credentials: DatabaseCredentials;
       dbProvider: DbProvider;
     }
   | { ok: false; error: string }
@@ -244,7 +240,7 @@ const getDbCredentials = async (
 const buildSiteOnProvider = async (
   input: BuildSiteInput,
   code: string,
-  dbCredentials: BuildSiteCredentials,
+  dbCredentials: DatabaseCredentials,
   dbProvider: DbProvider,
   hostSupportText: string | null,
   hostingProvider: HostingProvider,
@@ -297,9 +293,9 @@ const buildSiteOnProvider = async (
     }
     return failed;
   };
-  // Every site's support message lives as a readable variable, so the new
-  // site starts with the host's own text instead of a secret copy nobody can
-  // read back. Set before publishing so the first request already sees it.
+  // Every site stores its support message as a readable variable, so a new site
+  // starts with the host text instead of an unreadable secret. Set before
+  // publishing so the first request already sees it.
   if (hostSupportText !== null) {
     const seeded = await supportMessageApi.setSupportMessage(
       hostingProvider,
@@ -316,9 +312,9 @@ const buildSiteOnProvider = async (
 
 /**
  * Build a new site: provision database if needed, create hosting, configure
- * secrets, deploy. The whole flow runs inside the site-build scope, so a
- * SITE_BUILD_DRY_RUN set answers these calls without live network while the
- * same instance's unrelated admin actions stay real.
+ * secrets, deploy. The flow runs inside the site-build scope. With
+ * SITE_BUILD_DRY_RUN set, these calls skip live network while unrelated admin
+ * actions stay real.
  */
 export const buildSite = async (
   input: BuildSiteInput,
@@ -326,13 +322,12 @@ export const buildSite = async (
 ): Promise<BuildSiteResult> =>
   runWithSiteBuildScope(async () => {
     const hostSupportText = getSupportPageText();
-    // The seed copy must fit a site's variable, so a swollen host text fails
-    // the build before any provisioned resource — database, hosting script,
-    // or release download — exists to leave behind.
+    // The seed copy must fit a site variable. A host text that is too long fails
+    // the build before it provisions a database, hosting script, or release.
     if (hostSupportText !== null && supportMessageTooLong(hostSupportText)) {
-      // A site-plan purchase auto-builds inside the booking request, where
-      // only the public message groups are visible: load the builder's own
-      // copy around this one lookup so the refusal still reads its sentence.
+      // A site-plan purchase auto-builds inside a booking request, where only
+      // public message groups load. Load the builder copy for this lookup so
+      // the refusal keeps its text.
       return {
         error: await withMessageGroups(["built-sites"], () =>
           t("built_sites.support_message_too_long"),

@@ -3,9 +3,8 @@
  * Capacity is enforced in three places: the JS preflight, the inline SQL guard
  * in the booking write, and the booking-page limits.
  *
- * Both the JS branches and the SQL fragments derive from this one table, so the
- * preflight and the write-time guard can never disagree about which check
- * applies.
+ * Both the JS branches and the SQL fragments derive from this table. The
+ * preflight and the write-time guard never disagree on which check applies.
  *
  * This module is pure and never touches the database.
  */
@@ -38,8 +37,10 @@ export type CapacityRule = {
 };
 
 /** A daily listing's spots are counted for each date it occupies. */
+/* jscpd:ignore-start -- one-line equality predicate coincidence */
 const bookedPerDate = (facet: CapacityFacet): boolean =>
   facet.listingType === "daily";
+/* jscpd:ignore-end */
 
 /** Every listing, whatever its facets. */
 const everyListing = (): boolean => true;
@@ -55,7 +56,7 @@ export const allCapacityFacets = (): CapacityFacet[] =>
 
 /**
  * Check the rule table is coherent before anything derives from it. Each check
- * exists because of what its absence would cost:
+ * guards against a specific failure:
  *
  * - A duplicate rule key lets two declarations silently disagree.
  * - A facet with both `dateLessCap` and `perDateCap` double-counts the same
@@ -98,10 +99,9 @@ export const assertCapacityRulesCoherent = (
 };
 
 /**
- * The capacity checks, in the order a booking meets them. Each entry says in
- * plain words what the check protects and which listings it applies to; the
- * enforcement sites named per entry all consult this table rather than
- * re-deciding by hand.
+ * The capacity checks, in the order a booking meets them. Each entry states
+ * what the check protects and which listings it covers. Enforcement sites
+ * consult this table instead of re-deciding by hand.
  */
 export const CAPACITY_RULES: readonly CapacityRule[] =
   assertCapacityRulesCoherent([
@@ -126,25 +126,24 @@ export const CAPACITY_RULES: readonly CapacityRule[] =
     { appliesTo: bookedPerDate, key: "perDateCap" },
     /**
      * groupPoolCap — a capped group's `max_attendees` is a pool shared by
-     * every member listing's bookings. Applies to every listing; each
-     * member's bookings drain the pool the way its own cap counts them
-     * (running total for `dateLessCap` members, per-date for `perDateCap`
-     * members), so a date-less pool read includes only `dateLessCap` members.
-     * Enforced by the NOT EXISTS group clause in `buildDayCapacitySql` (SQL)
-     * and the `getGroupRemaining*` lookups (JS).
+     * every member listing's bookings. Applies to every listing. Each member
+     * drains the pool the way its own cap counts (`dateLessCap` as a running
+     * total, `perDateCap` per date). A date-less pool read includes only
+     * `dateLessCap` members. Enforced by the NOT EXISTS group clause in
+     * `buildDayCapacitySql` (SQL) and the `getGroupRemaining*` lookups (JS).
      */
     { appliesTo: everyListing, key: "groupPoolCap" },
     /**
      * parentChildUnits — a parent and its required child booked together each
-     * take a spot in any capped group they share, so one combined order needs
-     * `PARENT_CHILD_GROUP_UNITS` free spots there. Applies to every listing;
-     * enforced by `parentAndChildFitGroup` and the `ticketsThatFitInPool`
+     * take a spot in any capped group they share. One combined order needs
+     * `PARENT_CHILD_GROUP_UNITS` free spots there. Applies to every listing.
+     * Enforced by `parentAndChildFitGroup` and the `ticketsThatFitInPool`
      * ceilings in `#shared/booking/package-cap.ts`.
      */
     { appliesTo: everyListing, key: "parentChildUnits" },
     /**
-     * adminOverbookBypass — an admin manually adding or editing a booking may
-     * deliberately exceed every cap above. Applies to every listing; wired as
+     * adminOverbookBypass — an admin manually adding or editing a booking can
+     * deliberately exceed every cap above. Applies to every listing. Wired as
      * the `allowOverbook` flag on `buildCapacityCheckedInsert` and the
      * attendee create/update/servicing writers.
      */
@@ -170,12 +169,12 @@ export const hasDateLessCap = (facet: CapacityFacet): boolean =>
   applicableCapacityRules(facet).has("dateLessCap");
 
 /**
- * The listing types a rule applies to, for consumers that only see a
- * `listing_type` — narrow query rows, and the SQL guard (which can only read
- * the `listing_type` column). A rule whose customisable-days variants
- * disagree cannot be keyed by listing type alone, so this throws rather than
- * silently ignoring the distinction. `rules` defaults to the production
- * table; tests pass a bad table to exercise the throw.
+ * The listing types a rule applies to, for consumers that only read
+ * `listing_type` (narrow query rows and the SQL guard). A rule whose
+ * customisable-days variants disagree cannot be keyed by listing type alone,
+ * so this throws rather than ignoring the difference. The `rules` parameter
+ * defaults to the production table. Tests pass a bad table to exercise the
+ * throw.
  */
 export const listingTypesWithRule = (
   key: CapacityRuleKey,
@@ -197,12 +196,11 @@ export const listingTypesWithRule = (
 };
 
 /**
- * SQL predicate matching the listing types a rule applies to, e.g.
- * `listing.listing_type IN ('daily')`. The shared bridge between this table
- * and the inline SQL guard: the guard interpolates these fragments instead of
- * hardcoding type literals, so it enforces the same declaration the JS
- * preflight reads. The type list is never empty ({@link
- * assertCapacityRulesCoherent} rejects a rule applying to no listing).
+ * SQL predicate matching the listing types a rule applies to, for example
+ * `listing.listing_type IN ('daily')`. This bridges the rule table and the
+ * inline SQL guard. The guard interpolates these fragments instead of
+ * hardcoding type literals, so it matches the JS preflight. The type list is
+ * never empty ({@link assertCapacityRulesCoherent} rejects empty rules).
  */
 export const capacityRuleTypeSql = (
   key: CapacityRuleKey,
@@ -223,9 +221,9 @@ export const countsPerDate = (listingType: ListingType): boolean =>
 
 /**
  * The date a capacity check actually uses: a `perDateCap` listing keeps the
- * booking's date, a `dateLessCap` listing drops it — its rows carry no
- * booking range, so a date filter would never match them and its cap must be
- * counted as the running total instead.
+ * booking's date, and a `dateLessCap` listing drops it. Its rows carry no
+ * booking range, so a date filter never matches them. Its cap must be counted
+ * as a running total instead.
  */
 export const capacityDateFor = (
   listingType: ListingType,

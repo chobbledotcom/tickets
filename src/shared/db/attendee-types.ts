@@ -41,7 +41,7 @@ export type EncryptedAttendeeData = {
   ticketToken: string;
   ticketTokenIndex: BlindIndex;
   encryptedPiiBlob: OwnerKeyEncrypted;
-  /** NULL is unqualified history; empty proves the PII has no payment id. */
+  /** NULL is unqualified history. Empty proves the PII has no payment id. */
   piiPaymentSessionId: string | null;
 };
 
@@ -75,10 +75,9 @@ export type BuildAttendeeInput = ContactInfo & {
   parentListingId: number;
 };
 
-/** Result of atomic attendee creation. A failure carries the listings whose
- * lines did not fit when the refusal was checked — empty when the failure was
- * not one listing's capacity shortfall (a duplicate slot, a replayed ledger
- * event, or a race that freed the room again before the check). */
+/** Result of atomic attendee creation. On failure, `listingIds` names the
+ * listings whose lines did not fit. It is empty when the cause is not
+ * capacity, such as a duplicate slot, replayed event, or race. */
 export type CreateAttendeeResult =
   | { success: true; attendees: Attendee[] }
   | {
@@ -139,13 +138,13 @@ export type AttendeeInput = ContactFields & {
   allowOverbook?: boolean;
   /** Booking origin, used to split the per-contact booking count between online
    * checkouts and admin manual adds. Defaults to "public" so a newly added
-   * checkout path can never be silently left uncounted; the admin manual-add
+   * checkout path can never be silently left uncounted. Admin manual-add
    * paths pass "admin" explicitly. */
   source?: BookingSource;
   /** Whether the confirmation email is owed from birth, and who the booking
    * came from: 0 none, 1 booked online, 2 added by an admin. Defaults to 0.
-   * The paid path sets 1 when a booked listing collects an email; the admin
-   * add paths set 2 under the same condition. */
+   * The paid path sets 1 when a booked listing collects an email. Admin add
+   * paths set 2 under the same condition. */
   emailPending?: PendingNotificationFlag;
   /** Whether the registration webhooks are owed from birth, with the same
    * values as `emailPending`. Only the paid path sets this (1), when a booked
@@ -168,7 +167,12 @@ export const SUBSCRIPTION_PLAN_COLUMNS = [
   "subscription_status",
 ] as const;
 
-/** Row from listing_attendees — per-listing booking data */
+/**
+ * Row from listing_attendees — per-listing booking data
+ *
+ * @unread-fields dynamic-read: copiedBookingColumns picks each stored column
+ *   by COPIED_COLUMNS name for merge inserts.
+ */
 export type ListingAttendeeRow = {
   listing_id: number;
   start_at: string | null;
@@ -179,12 +183,12 @@ export type ListingAttendeeRow = {
   price_paid: number;
   ledger_event_group: string;
   attachment_downloads: number;
-  /** Per-order token shared by every row created in one checkout; "" for legacy
-   * rows and parent-less bookings. */
+  /** Per-order token shared by every row created in one checkout. Empty for
+   * legacy rows and parent-less bookings. */
   order_token: string;
-  /** Parent listing this row was folded under (a chosen child); 0 otherwise. */
+  /** Parent listing this row was folded under as a chosen child. 0 otherwise. */
   parent_listing_id: number;
-  /** The package group this order belongs to; 0 when not a package order. */
+  /** The package group this order belongs to. 0 when not a package order. */
   package_group_id: number;
   /** The Stripe subscription plan of the row. Blank and zero when the row
    *  started no subscription. */
@@ -212,7 +216,7 @@ export type AttendeeWithBookings = {
   pii_blob: OwnerKeyEncrypted;
   /** Order-level remaining balance in minor units (plaintext). */
   remaining_balance: number;
-  /** Owner-defined status id (plaintext); null for legacy/default. */
+  /** Owner-defined status id (plaintext). Null for legacy or default. */
   status_id: number | null;
   /** The registration webhooks still owed, so a failed send stays visible. */
   webhooks_pending: number;
@@ -240,9 +244,9 @@ export type AttendeePii = ContactInfo & {
   payment_id: string;
   /** Decrypted ticket_token for PII blob rebuild (from existing attendee) */
   ticket_token: string;
-  /** Latitude pinned by an operator ("" = not pinned; never set at booking) */
+  /** Latitude pinned by an operator ("" means not pinned, never set at booking) */
   lat: string;
-  /** Longitude pinned by an operator ("" = not pinned; never set at booking) */
+  /** Longitude pinned by an operator ("" means not pinned, never set at booking) */
   lng: string;
 };
 
@@ -265,15 +269,13 @@ export type DesiredListingLine = {
   durationDays: number;
   /** True when the line carries an existing listing_attendees identity. */
   exists: boolean;
-  /** The package path this row belongs to (0/absent = none) — part of the
-   * row's slot identity, so an edit targets the right row when the same
-   * listing was booked through two packages. */
+  /** The package path this row belongs to (0 or absent means none). This is
+   * part of slot identity so an edit targets the right row across packages. */
   packageGroupId?: number;
-  /** The parent this row was folded under as an add-on (0/absent = none) —
-   * the last slot-identity dimension, so a child booked under a parent and
-   * the same listing's own standalone row never read as one duplicate slot.
-   * Only an EXISTING row carries a parent; the admin form never creates
-   * folded-child rows. */
+  /** The parent this row was folded under as an add-on (0 or absent means
+   * none). This slot-identity field keeps a folded child apart from its
+   * standalone row. Only an existing row carries a parent. The admin form
+   * never creates folded-child rows. */
   parentListingId?: number;
 };
 

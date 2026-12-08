@@ -40,8 +40,8 @@ describe("LogisticsAgentEditPanel", () => {
       "Van 1",
       // The agent-details fieldset and the assigned-users fieldset carry their
       // exact classes.
-      '<fieldset class="listing-section">',
-      'class="checkboxes listing-section"',
+      '<fieldset class="admin-form-section">',
+      'class="checkboxes admin-form-section"',
     ]);
   });
 
@@ -158,14 +158,9 @@ describeWithEnv(
         "Agents (e.g. vans, drivers, or crew)",
         'href="/admin/logistics/7"',
         "Van 1",
-        // The inline add form, its section fieldset and the add (plus) button.
-        'action="/admin/logistics"',
-        'class="listing-section"',
-        'href="/icons.svg#plus"',
-        "Add agent",
-        // The page marks the logistics nav entry active.
         '<a class="active" href="/admin/logistics">',
       ]);
+      assert(!html.includes('<form action="/admin/logistics"'));
       // A populated list shows the table, not the empty-state placeholder.
       assert(!html.includes("No logistics agents yet."));
     });

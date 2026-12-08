@@ -16,13 +16,15 @@ const yesNoControls: ReadonlySet<Field["type"]> = new Set([
 ]);
 
 /** How one form field draws an entity's stored value. A stored boolean
- * becomes the "1" its box or yes option sends. Every other value is the
- * form's own text. A formatter, where one is given, still decides for its
- * field. */
+ * becomes the "1" its box or yes option sends. A stored null is an
+ * empty box. Every other value is the form's own text. A formatter, where one
+ * is given, still decides for its field. */
 const valueForField = (field: Field, raw: unknown): string | number | null =>
   typeof raw === "boolean" && yesNoControls.has(field.type)
     ? booleanToCheckbox(raw)
-    : String(raw);
+    : raw === null
+      ? ""
+      : String(raw);
 
 export const entityToFieldValues = <T>(
   entity: T | undefined,

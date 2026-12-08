@@ -82,8 +82,11 @@ table input {
    matching TS union) rather than hand-setting a width on a one-off column. */
 $column-kinds: (
   "reorder": ("align": center),
-  "amount": ("align": right),
-  "quantity": ("align": right),
+  "checkin": ("align": center),
+  "status": ("align": center),
+  "invoice": ("align": center),
+  "amount": ("align": center),
+  "quantity": ("align": center),
   "actions": ("align": right),
 );
 
@@ -94,6 +97,10 @@ $column-kinds: (
     white-space: nowrap;
     text-align: map.get($spec, "align");
   }
+}
+
+td.col-checkin .link-button {
+  color: var(--color-link);
 }
 
 td.cell-description {
@@ -115,6 +122,7 @@ td.cell-description {
    right-aligned and whose two subtotal rows (recognised income, net balance)
    carry a top border so they read as running totals. */
 .listing-breakdown-table .col-amount {
+  text-align: right;
   width: 1px;
 }
 

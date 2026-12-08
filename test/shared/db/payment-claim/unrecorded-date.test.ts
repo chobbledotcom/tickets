@@ -36,9 +36,7 @@ const claimAndReleaseUnrecorded = async (
   await settleAttendeeRows({
     commandId: claim.commandId,
     heldSince: claim.heldSince,
-    rows: new Map([
-      [sessionId, { books: "unrecorded", claim: "release", phase }],
-    ]),
+    rows: new Map([[sessionId, { books: "unrecorded", phase }]]),
   });
 };
 

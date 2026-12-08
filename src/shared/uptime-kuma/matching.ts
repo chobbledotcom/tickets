@@ -8,13 +8,12 @@ import type { UptimeKumaMonitor } from "./schemas.ts";
 
 /**
  * Pure predicates for finding a built site's scheduled monitor among the
- * monitors Kuma has pushed.
+ * monitors Kuma pushed.
  *
- * A monitor drives a site's `/scheduled` request safely when it is the right
- * kind of check (HTTP POST to the site's scheduled URL, with the right bearer
- * token, accepting the 204 success response) and when its configuration
- * cannot make the request go stale or fail — not upside-down, no custom
- * conditions, and a timeout that gives the request time to finish.
+ * A monitor drives a site's `/scheduled` request safely when it sends an HTTP
+ * POST to the scheduled URL with the right bearer token and accepts 204. Its
+ * configuration must also stay safe: not upside-down, no custom conditions,
+ * and a timeout long enough for the request to finish.
  */
 
 export type ScheduledMatchContext = {
@@ -61,11 +60,6 @@ const SCHEDULED_MONITOR_RULES: ScheduledMonitorRule[] = [
   { holds: carriesAuthorization },
 ];
 
-/**
- * A monitor matches the scheduled request when every rule holds. The rules
- * are data, so a new rule is one entry in the table above, and this fold is
- * the only place the decision is made.
- */
 export const siteMonitorMatches = (
   monitor: UptimeKumaMonitor,
   context: ScheduledMatchContext,
@@ -83,8 +77,8 @@ export const scheduledTarget = (value: string): string => {
 };
 
 /**
- * Reads the 204 status code against Kuma's range notation: `"200-299"` and
- * `"204"` both accept it; `"200"` and `"205-399"` do not.
+ * Reads the 204 status code against Kuma's range notation. Ranges `"200-299"`
+ * and `"204"` accept it. Ranges `"200"` and `"205-399"` do not.
  */
 export const acceptsScheduledResponse = (statusCodes: string[]): boolean =>
   statusCodes.some((range) => {
@@ -151,8 +145,8 @@ const matchingMonitors = (
 
 /**
  * Finds the one monitor that matches the scheduled request. Missing is a
- * normal result (the add action is offered); ambiguous is reported as an
- * error state so the operator is told to fix Kuma by hand instead of guessing.
+ * normal result (the add action is offered). Ambiguous is an error state so
+ * the operator fixes Kuma by hand instead of guessing.
  */
 export const findSiteMonitor = (
   monitors: UptimeKumaMonitor[],
@@ -166,10 +160,11 @@ export const findSiteMonitor = (
 };
 
 /**
- * Finds the lowest-id monitor that matches the scheduled request, allowing
- * duplicates so a concurrent add that attached another monitor between read
- * and add does not get replaced. Used during the add flow to pick a winner.
+ * Finds the lowest-id monitor matching the scheduled request. Duplicates are
+ * allowed so a concurrent add attaching another monitor between read and add
+ * is not replaced. Used during the add flow to pick a winner.
  */
+/* jscpd:ignore-start -- shared three-parameter monitor lookup signature */
 export const findRaceWinner = (
   monitors: UptimeKumaMonitor[],
   url: string,
@@ -181,6 +176,7 @@ export const findRaceWinner = (
   }
   return result;
 };
+/* jscpd:ignore-end */
 
 const foundMonitor = (
   matches: UptimeKumaMonitor[],

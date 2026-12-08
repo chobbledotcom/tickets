@@ -1,30 +1,30 @@
 // effects: pure
 /**
- * Request-scoped session memoization via AsyncLocalStorage
- *
- * Caches the result of getAuthenticatedSession so that multiple calls
- * within the same request (for example, routeAdmin pre-check + route handler)
- * only hit the database once.
+ * Keep the verified identity for the current request.
  */
 
-import type { AuthSession } from "#routes/auth.ts";
+import type { AuthKind, AuthSession } from "#routes/auth.ts";
 import {
   currentRequestStore,
   withRequestStore,
 } from "#shared/request-context.ts";
 
-/** Sentinel value distinguishing "resolved to null" from "not yet resolved" */
-export type SessionState = { value: AuthSession | null; resolved: boolean };
+/** The slot stays empty until the first credential check. */
+export type SessionState = { kind: AuthKind; value: AuthSession | null };
 
-/** Return the cached session if already resolved, or undefined if not yet resolved */
-export const getCachedSession = (): AuthSession | null | undefined => {
+/** Private-key readers accept either kind. Authentication gates name one. */
+export const getCachedSession = (
+  kind?: AuthKind,
+): AuthSession | null | undefined => {
   const state = currentRequestStore()?.session;
-  if (!state?.resolved) return;
-  return state.value;
+  return kind === undefined || state?.kind === kind ? state?.value : undefined;
 };
 
 /** Store the resolved session in the current request's store */
-export const setCachedSession = (session: AuthSession | null): void =>
+export const setCachedSession = (
+  session: AuthSession | null,
+  kind: AuthKind = "cookie",
+): void =>
   withRequestStore((store) => {
-    store.session = { resolved: true, value: session };
+    store.session = { kind, value: session };
   });

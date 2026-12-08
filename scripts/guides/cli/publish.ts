@@ -20,6 +20,7 @@ import {
 } from "#scripts/guides/storyboards/index.ts";
 import { loadStaticCdnConfig } from "#scripts/static-cdn.ts";
 import { requireOneGuide } from "./args.ts";
+import { hideGuideVideos, writeGuideVideosOutput } from "./github-output.ts";
 
 const options = parseArgs(Deno.args, {
   string: ["from", "slug"],
@@ -54,27 +55,9 @@ const anchorsFromEvidence = async (
   return Object.fromEntries(entries);
 };
 
-/** The workflow reads one JSON object naming the video for each guide. An
- * empty object means no guide links render, which is what a build without CDN
- * secrets must do: the MP4s could not be served from the edge script. */
-const writeGithubOutput = async (
-  videos: Record<string, { video: string }>,
-): Promise<void> => {
-  const githubOutput = Deno.env.get("GITHUB_OUTPUT");
-  if (githubOutput === undefined) return;
-  await Deno.writeTextFile(
-    githubOutput,
-    `guide_videos=${JSON.stringify(videos)}\n`,
-    { append: true },
-  );
-};
-
 const config = loadStaticCdnConfig(Deno.env.toObject());
 if (config === null) {
-  console.log(
-    "No Bunny CDN storage secrets: skipping the guide videos. The app hides their links.",
-  );
-  await writeGithubOutput({});
+  await hideGuideVideos("No Bunny CDN storage secrets");
 } else {
   const slugs = options.slug === undefined ? GUIDE_SLUGS : [options.slug];
   const anchors = await anchorsFromEvidence(slugs);
@@ -89,5 +72,5 @@ if (config === null) {
   console.log(
     `Published guide video(s) ${published.slugs.join(", ")}:\n${JSON.stringify(published.videos, null, 2)}`,
   );
-  await writeGithubOutput(published.videos);
+  await writeGuideVideosOutput(published.videos);
 }

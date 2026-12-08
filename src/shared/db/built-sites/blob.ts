@@ -13,6 +13,7 @@ import type {
 
 const SITE_DATA_BLOB_VERSION = 2;
 
+/** @unread-fields persisted-format: SiteDataBlobSchema reads the stored versioned object. */
 export interface SiteDataBlob {
   d?: string;
   dp?: DbProvider;
@@ -26,6 +27,7 @@ export interface SiteDataBlob {
   v: 1 | typeof SITE_DATA_BLOB_VERSION;
 }
 
+/* jscpd:ignore-start -- declarative valibot blob schema */
 const siteDataFields = {
   d: v.optional(v.string()),
   dp: v.optional(v.picklist(["bunny", "turso"])),
@@ -36,6 +38,7 @@ const siteDataFields = {
   t: v.optional(v.string()),
   u: v.string(),
 };
+/* jscpd:ignore-end */
 
 const SiteDataBlobSchema = v.union([
   v.strictObject({

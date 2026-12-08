@@ -23,9 +23,9 @@ import {
 } from "#shared/rest/record-contract.ts";
 import {
   type ConfirmPageProps,
+  type EntityDeletePage,
   entityDeletePage,
 } from "#templates/admin/confirm-page.tsx";
-import type { AdminSession } from "#types";
 
 /** The paragraphs a delete page can show, in page order: the warning above
  *  the heading, then the confirm, the note, and the prompt. Each one reads
@@ -35,8 +35,8 @@ export type DeleteParagraph = "warning" | "confirm" | "note" | "prompt";
 /** What one delete page shows. */
 type DeletePageData = {
   readonly resource: string;
-  /** The page that the nav marks. */
-  readonly list: AdminDestinationId;
+  /** The list that the nav marks instead of the delete route. */
+  readonly list?: AdminDestinationId;
   readonly paragraphs: readonly DeleteParagraph[];
   /** The browser title reads `<resource>.delete.title`, not the heading. */
   readonly namedTitle?: true;
@@ -47,7 +47,6 @@ type DeletePageData = {
 /* jscpd:ignore-start -- static data, not code */
 const DELETE_PAGES = {
   answerDelete: {
-    list: "questions",
     paragraphs: ["warning", "prompt"],
     resource: "questions.answer",
   },
@@ -59,12 +58,10 @@ const DELETE_PAGES = {
     resource: "api_keys",
   },
   attributeDelete: {
-    list: "attributes",
     paragraphs: ["warning", "prompt"],
     resource: "attributes",
   },
   attributeOptionDelete: {
-    list: "attributes",
     paragraphs: ["warning", "prompt"],
     resource: "attributes.option",
   },
@@ -93,7 +90,6 @@ const DELETE_PAGES = {
   },
   holidayDelete: {
     danger: false,
-    list: "holidays",
     paragraphs: ["confirm", "prompt"],
     resource: "holidays",
   },
@@ -113,7 +109,6 @@ const DELETE_PAGES = {
   },
   logisticsDelete: {
     danger: false,
-    list: "logistics",
     paragraphs: ["confirm", "prompt"],
     resource: "logistics",
   },
@@ -125,7 +120,6 @@ const DELETE_PAGES = {
   },
   newsDelete: { list: "news", paragraphs: ["prompt"], resource: "news" },
   questionDelete: {
-    list: "questions",
     paragraphs: ["warning", "prompt"],
     resource: "questions",
   },
@@ -146,9 +140,13 @@ const DELETE_PAGES = {
   },
   statusDelete: {
     danger: false,
-    list: "statuses",
     paragraphs: ["confirm"],
     resource: "statuses",
+  },
+  stockLocationDelete: {
+    list: "stockLocations",
+    paragraphs: ["confirm", "prompt"],
+    resource: "stock.location",
   },
   userDelete: {
     list: "users",
@@ -223,18 +221,11 @@ const paragraphSlot = (
   PARAGRAPH_SLOTS[paragraph](`${page.resource}.delete.${paragraph}`, page.args),
 ];
 
-/** A rendered delete page, as the routes call it. */
-type DeletePage<Entity> = (
-  entity: Entity,
-  session: AdminSession,
-  error?: string,
-) => string;
-
 /** Build the delete page of one route from its table entry. */
 export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
   route: Id,
   spec: DeleteEntitySpec<Entity, Id>,
-): DeletePage<Entity> => {
+): EntityDeletePage<Entity> => {
   const page: DeletePageData = DELETE_PAGES[route];
   const label = (part: string): string => `${page.resource}.delete.${part}`;
   return entityDeletePage((entity: Entity) => {
@@ -255,7 +246,7 @@ export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
       danger: page.danger ?? true,
       label: t(label("confirm_label")),
       name,
-      route: page.list,
+      route: page.list ?? route,
       title: t(label(page.namedTitle ? "title" : "heading"), args),
     };
   });
@@ -274,7 +265,7 @@ export type RecordDeleteSpec<Entity> = Omit<
 export const recordDeletePage = <Entity extends { id: number }>(
   route: RecordDeleteRoute,
   spec: RecordDeleteSpec<Entity>,
-): DeletePage<Entity> =>
+): EntityDeletePage<Entity> =>
   resourceDeletePage(route, {
     ...spec,
     params: (entity: Entity) => ({ id: entity.id }),
@@ -308,7 +299,7 @@ export const rowDeletePage = <
 >(
   route: Id,
   parentName: (parent: Parent) => string,
-): DeletePage<ParentRow<Parent>> =>
+): EntityDeletePage<ParentRow<Parent>> =>
   resourceDeletePage(route, {
     args: ({ parent }: ParentRow<Parent>) => ({ parent: parentName(parent) }),
     name: ({ row }) => row.text,

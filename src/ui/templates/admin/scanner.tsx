@@ -11,6 +11,7 @@ import { SCANNER_WORDS, type ScannerWords } from "#shared/scanner-words.ts";
 import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { Layout } from "#templates/layout.tsx";
 import type { AdminSession } from "#types";
@@ -65,6 +66,18 @@ const OverlayButton = (
   <button class={variant} id={id} type="button">
     {label}
   </button>
+);
+
+const OverlayActions = (
+  primaryId: string,
+  primaryLabel: string,
+  cancelId: string,
+  cancelLabel: string,
+): JSX.Element => (
+  <div class="scanner-confirm-actions">
+    {OverlayButton(primaryId, primaryLabel, "primary")}
+    {OverlayButton(cancelId, cancelLabel)}
+  </div>
 );
 /** The shell both scanner pages wrap: the admin nav over the page's title.
  * The camera page adds its own script through `headExtra`. */
@@ -149,14 +162,12 @@ export const adminScannerPage = (
                   &times;
                 </button>
                 <p id="scanner-confirm-message"></p>
-                <div class="scanner-confirm-actions">
-                  {OverlayButton(
-                    "scanner-confirm-yes",
-                    t("common.yes"),
-                    "primary",
-                  )}
-                  {OverlayButton("scanner-confirm-no", t("common.no"))}
-                </div>
+                {OverlayActions(
+                  "scanner-confirm-yes",
+                  t("common.yes"),
+                  "scanner-confirm-no",
+                  t("common.no"),
+                )}
               </>
             ),
             name: "confirm",
@@ -169,14 +180,12 @@ export const adminScannerPage = (
                   {t("admin.scanner.quantity_label")}
                 </label>
                 <select id="scanner-quantity-select"></select>
-                <div class="scanner-confirm-actions">
-                  {OverlayButton(
-                    "scanner-quantity-confirm",
-                    t("admin.scanner.check_in"),
-                    "primary",
-                  )}
-                  {OverlayButton("scanner-quantity-cancel", t("common.cancel"))}
-                </div>
+                {OverlayActions(
+                  "scanner-quantity-confirm",
+                  t("admin.scanner.check_in"),
+                  "scanner-quantity-cancel",
+                  t("common.cancel"),
+                )}
               </>
             ),
             name: "quantity",
@@ -207,7 +216,7 @@ export const adminScannerPage = (
 
       <article>
         <h2>{t("admin.scanner.manual_checkin")}</h2>
-        <form id="manual-checkin">
+        <AdminGetForm id="manual-checkin" layout="inline">
           <label for="manual-checkin-input">
             {t("admin.scanner.search_label")}
           </label>
@@ -233,7 +242,7 @@ export const adminScannerPage = (
           <SubmitButton icon="search" id="manual-checkin-submit">
             {t("admin.scanner.search_button")}
           </SubmitButton>
-        </form>
+        </AdminGetForm>
       </article>
       {guideFooter(guideOf("listingScanner"), session.adminLevel)}
     </>,

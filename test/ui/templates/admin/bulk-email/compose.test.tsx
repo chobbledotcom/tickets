@@ -59,6 +59,8 @@ describe("bulkEmailComposePage", () => {
       'href="/admin/guide#bulk-email"',
       'action="/admin/emails/preview"',
       'id="bulk-email"',
+      "<legend>Message</legend>",
+      "<legend>Save a template</legend>",
       'method="POST"',
       '<button type="submit">Preview</button>',
       'formaction="/admin/emails/templates"',
@@ -88,8 +90,8 @@ describe("bulkEmailComposePage", () => {
     );
     expectIncludesAll(plural, [
       '<input name="listingId" type="hidden" value="7">',
-      "<strong>Recipients:</strong> Customers of Gig",
-      "Customers of Gig",
+      "<legend>Recipients</legend>",
+      "<p>Customers of Gig</p>",
     ]);
 
     const single = bulkEmailComposePage(
@@ -100,11 +102,11 @@ describe("bulkEmailComposePage", () => {
         targetLabel: "Customers of Gig",
       }),
     );
-    assertStringIncludes(
-      single,
-      "<strong>Recipient:</strong> Customers of Gig",
-    );
-    assert(!single.includes("<strong>Recipients:</strong>"));
+    expectIncludesAll(single, [
+      "<legend>Recipient</legend>",
+      "<p>Customers of Gig</p>",
+    ]);
+    assert(!single.includes("<legend>Recipients</legend>"));
   });
 
   it("warns with the reason when provider sending is unavailable", () => {
@@ -145,7 +147,6 @@ describe("bulkEmailComposePage", () => {
       `maxlength="${MAX_INPUT_LENGTH}"`,
       `data-markdown-preview maxlength="${MAX_TEXTAREA_LENGTH}" name="body" required>\nHello **world**</textarea>`,
       'checked name="marketing" type="checkbox" value="1"> This is a marketing email',
-      '<fieldset class="checkboxes"><label><input checked name="marketing"',
       `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" name="subject" required type="text" value="Spring sale">`,
     ]);
   });
@@ -184,7 +185,7 @@ describe("bulkEmailComposePage", () => {
       single,
       '<div class="prose"><p>Preview to confirm the message before sending.</p>',
     );
-    assert(!single.includes("This selection currently reaches"));
+    assert(!single.includes("This selection currently covers"));
 
     const one = bulkEmailComposePage(
       OWNER_SESSION,
@@ -192,15 +193,15 @@ describe("bulkEmailComposePage", () => {
     );
     assertStringIncludes(
       one,
-      '<div class="prose"><p>This selection currently reaches <strong>1</strong> recipient.',
+      '<div class="prose"><p>This selection currently covers <strong>1</strong> customer.',
     );
-    assert(!one.includes("recipients."));
+    assert(!one.includes("customers."));
 
     const many = bulkEmailComposePage(
       OWNER_SESSION,
       composeState({ recipientCount: 4 }),
     );
-    assertStringIncludes(many, "<strong>4</strong> recipients.");
+    assertStringIncludes(many, "<strong>4</strong> customers.");
   });
 
   it("lists saved templates with load and delete links", () => {
@@ -227,7 +228,6 @@ describe("bulkEmailComposePage", () => {
       'name="templateId"',
       '<option selected value="9">March offers &amp; news</option>',
       'name="updateExisting"',
-      '<fieldset class="checkboxes"><label><input name="updateExisting"',
       '<div class="template-update-fields">',
       'name="updateExisting" type="checkbox" value="1"',
     ]);
@@ -244,7 +244,7 @@ describe("bulkEmailComposePage", () => {
     );
     expectIncludesAll(html, [
       "<summary>Load a template</summary>",
-      '<fieldset class="checkboxes"><label><input name="updateExisting"',
+      'name="updateExisting" type="checkbox" value="1"',
       '<div class="template-update-fields">',
       'name="templateId"',
     ]);

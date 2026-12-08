@@ -8,7 +8,11 @@
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
+import {
+  decryptWithOwnerKey,
+  encryptWithOwnerKey,
+  type HybridDecryptOptions,
+} from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { generateTicketToken } from "#crypto/utils.ts";
 import type {
@@ -18,11 +22,11 @@ import type {
 } from "#db/attendee-types.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { DayRange } from "#db/capacity.ts";
-import { queryAll, queryOne } from "#db/client.ts";
+import { countRows, queryAll, queryOne } from "#db/client.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
-import { map } from "#fp";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import {
   CONTACT_INFO_FIELDS,
   CONTACT_INFO_KEYS,
@@ -88,8 +92,9 @@ export const decryptPiiBlob = async (
   encrypted: OwnerKeyEncrypted,
   privateKey: CryptoKey,
   paidListing: boolean,
+  options?: HybridDecryptOptions,
 ): Promise<AttendeePii> => {
-  const json = await decryptWithOwnerKey(encrypted, privateKey);
+  const json = await decryptWithOwnerKey(encrypted, privateKey, options);
   const blob = parsePiiBlob(json);
   return {
     ...contactInfoFrom((key) => blob[CONTACT_INFO_FIELDS[key].blob]),
@@ -100,10 +105,10 @@ export const decryptPiiBlob = async (
   };
 };
 
-/** The raw attendee columns the decrypt step reads and coerces. `price_paid`
- * and `refunded` are optional because a field-selected read may leave them out
- * (see {@link file://./select.ts}); the decrypt then leaves them out too rather
- * than coercing an absent column into `"undefined"` / `false`. */
+/** Raw attendee columns read and coerced during decryption. `price_paid` and
+ * `refunded` are optional because field-selected reads can omit them (see
+ * {@link file://./select.ts}). Decryption omits absent columns instead of
+ * coercing them to `"undefined"` or `false`. */
 export type RawAttendeeRow = {
   pii_blob: OwnerKeyEncrypted | "";
   checked_in: number | boolean;
@@ -112,10 +117,11 @@ export type RawAttendeeRow = {
   refunded?: number | boolean;
 };
 
-/** A decrypted attendee row: the raw row with its PII overlaid and its
- * counts/booleans/price coerced, keeping exactly whichever optional money
- * fields the read selected. `DecryptedAttendeeRow<Attendee>` is the full
- * `Attendee`. */
+/** A decrypted attendee row with PII overlaid and counts, booleans, and price
+ * coerced. It preserves only the optional money fields that the read selected.
+ * `DecryptedAttendeeRow<Attendee>` is the full `Attendee`.
+ *
+ * @unread-fields schema-driven: Conditional type preserves each selected money column. */
 export type DecryptedAttendeeRow<R extends RawAttendeeRow> = Omit<
   R,
   keyof AttendeePii | "checked_in" | "split_logistics_agents"
@@ -133,19 +139,18 @@ export type DecryptedAttendeeRow<R extends RawAttendeeRow> = Omit<
  * Requires migration to be complete (admin is gated behind migration).
  * When paidListing is false, payment_id and refunded are skipped.
  *
- * `price_paid` and `refunded` are coerced only when the read actually selected
- * them: a table read that skipped their (expensive) subqueries carries neither
- * column, and `String(undefined)` / `Boolean(undefined)` would fabricate a
- * bogus value.
+ * `price_paid` and `refunded` are coerced only when selected. A table read
+ * that skipped their subqueries carries neither column. Coercing `undefined`
+ * with `String` or `Boolean` produces a bogus value.
  */
 export const decryptAttendeeFields = async <R extends RawAttendeeRow>(
   row: R,
   privateKey: CryptoKey,
   paidListing = true,
 ): Promise<DecryptedAttendeeRow<R>> => {
-  // Rows reaching here were read from the database, where pii_blob is always
-  // stored owner-key ciphertext; the "" sentinel exists only on just-created
-  // in-memory echoes, which are never decrypted.
+  // Rows here come from the database, where pii_blob is owner-key ciphertext.
+  // The "" sentinel exists only on just-created in-memory echoes, which are
+  // never decrypted.
   const pii = await decryptPiiBlob(
     row.pii_blob as OwnerKeyEncrypted,
     privateKey,
@@ -200,9 +205,9 @@ export const decryptAttendees = <R extends RawAttendeeRow>(
   privateKey: CryptoKey,
   paidListing = true,
 ): Promise<DecryptedAttendeeRow<R>[]> =>
-  Promise.all(
-    map((row: R) => decryptAttendeeFields(row, privateKey, paidListing))(rows),
-  );
+  mapConcurrent(CRYPTO_CONCURRENCY, (row: R) =>
+    decryptAttendeeFields(row, privateKey, paidListing),
+  )(rows);
 
 /**
  * Decrypt a single raw attendee, handling null input.
@@ -214,18 +219,14 @@ export const decryptAttendeeOrNull = <R extends RawAttendeeRow>(
 ): Promise<DecryptedAttendeeRow<R> | null> =>
   row ? decryptAttendeeFields(row, privateKey) : Promise.resolve(null);
 
-/** Keeps only attendees who have at least one real (quantity > 0) booking line —
- * a no-quantity-only placeholder (interested/cancelled) has no valid ticket URL,
- * so it is never part of an email audience. Shared by every pii_blob read. */
+/** Keeps only attendees with at least one real (quantity > 0) booking line. A
+ * no-quantity placeholder (interested or cancelled) has no valid ticket URL
+ * and is excluded from email audiences. Shared by every pii_blob read. */
 const HAS_REAL_LINE = sql`EXISTS (
        SELECT 1 FROM listing_attendees
        WHERE attendee_id = attendees.id AND quantity > 0
      )`;
 
-/** Select the encrypted pii_blob of each real-audience attendee (an
- * ATTENDEE_KIND row with a real line) matching one extra narrowing clause, then
- * return just the blobs. The bulk-email audience reads all read and unwrap the
- * blob the same way; they differ only in how they pick which attendees match. */
 const selectAudiencePiiBlobs = async (
   extraWhere: SqlStatement,
 ): Promise<OwnerKeyEncrypted[]> => {
@@ -236,6 +237,56 @@ const selectAudiencePiiBlobs = async (
   return rows.map((r) => r.pii_blob);
 };
 
+const countAudienceAttendees = (extraWhere: SqlStatement): Promise<number> =>
+  countRows(
+    "attendees",
+    sql`kind = ${sqlLiteral(ATTENDEE_KIND)} AND ${extraWhere}`,
+  );
+
+const hasRealLineOnListings = (listingIds: number[]): SqlStatement =>
+  sql`id IN (
+       SELECT DISTINCT attendee_id FROM listing_attendees
+       WHERE listing_id IN (${sqlList(listingIds)}) AND quantity > 0
+     )`;
+
+const hasRealLineOnListingDay = (
+  listingId: number,
+  day: DayRange,
+): SqlStatement =>
+  sql`id IN (
+       SELECT DISTINCT listingAttendee.attendee_id
+       FROM listing_attendees AS listingAttendee
+       WHERE listingAttendee.listing_id = ${listingId} AND listingAttendee.quantity > 0
+         AND listingAttendee.start_at < ${day.endAt} AND listingAttendee.end_at > ${day.startAt}
+     )`;
+
+const EMAIL_CHECK_PAGE_SIZE = 100;
+
+/** Scan keyset-paged blobs and stop at the first non-blank email address. */
+const hasEmailInAudience = async (
+  extraWhere: SqlStatement,
+  privateKey: CryptoKey,
+  pageSize: number = EMAIL_CHECK_PAGE_SIZE,
+): Promise<boolean> => {
+  const scan = async (afterId: number): Promise<boolean> => {
+    const rows = await queryAll<{ id: number; pii_blob: OwnerKeyEncrypted }>(
+      sql`SELECT id, pii_blob FROM attendees
+       WHERE kind = ${sqlLiteral(ATTENDEE_KIND)} AND id > ${afterId} AND ${extraWhere}
+       ORDER BY id ASC
+       LIMIT ${pageSize}`,
+    );
+    for (const row of rows) {
+      const pii = await decryptPiiBlob(row.pii_blob, privateKey, false, {
+        cache: false,
+      });
+      if (pii.email.trim() !== "") return true;
+    }
+    if (rows.length < pageSize) return false;
+    return scan(rows[rows.length - 1]!.id);
+  };
+  return scan(0);
+};
+
 /**
  * Get every attendee's encrypted PII blob (one row per attendee).
  * Used to resolve bulk-email recipient lists, where only the email inside each
@@ -243,6 +294,10 @@ const selectAudiencePiiBlobs = async (
  */
 export const getAllAttendeePiiBlobs = (): Promise<OwnerKeyEncrypted[]> =>
   selectAudiencePiiBlobs(HAS_REAL_LINE);
+
+/** Count every attendee with at least one real booking line. */
+export const countAllAttendees = (): Promise<number> =>
+  countAudienceAttendees(HAS_REAL_LINE);
 
 /**
  * Get the encrypted PII blobs for attendees booked onto any of the given
@@ -255,18 +310,35 @@ export const getAttendeePiiBlobsForListings = (
   // quantity > 0: only attendees with a real line on these listings. A
   // no-quantity sentinel line does not make someone an attendee of the listing.
   readForIds(listingIds, () =>
-    selectAudiencePiiBlobs(
-      sql`id IN (
-       SELECT DISTINCT attendee_id FROM listing_attendees
-       WHERE listing_id IN (${sqlList(listingIds)}) AND quantity > 0
-     )`,
-    ),
+    selectAudiencePiiBlobs(hasRealLineOnListings(listingIds)),
   );
+
+/** Count distinct attendees with a real booking line on any of the given listings. */
+export const countAttendeesForListings = (
+  listingIds: number[],
+): Promise<number> =>
+  listingIds.length === 0
+    ? Promise.resolve(0)
+    : countAudienceAttendees(hasRealLineOnListings(listingIds));
+
+const emailCheckFor =
+  <Scope>(whereOf: (scope: Scope) => SqlStatement) =>
+  (
+    scope: Scope,
+    privateKey: CryptoKey,
+    pageSize: number = EMAIL_CHECK_PAGE_SIZE,
+  ): Promise<boolean> =>
+    hasEmailInAudience(whereOf(scope), privateKey, pageSize);
+
+/** True when at least one attendee on the listing has an email address. */
+export const hasListingRecipientEmail = emailCheckFor((listingId: number) =>
+  hasRealLineOnListings([listingId]),
+);
 
 /**
  * Get the encrypted PII blobs for attendees whose booking on one listing covers
- * a given day. A booking spanning several days covers each of them, so a stay
- * from Friday to Sunday answers to Saturday as well as to its own first day.
+ * a given day. A multi-day booking covers every day in its range. A Friday to
+ * Sunday stay matches Saturday as well as Friday.
  * Uses the same half-open overlap predicate as the capacity checks, so the
  * people a day's message reaches are the people that day counts.
  */
@@ -274,29 +346,34 @@ export const getAttendeePiiBlobsForListingDay = (
   listingId: number,
   day: DayRange,
 ): Promise<OwnerKeyEncrypted[]> =>
-  selectAudiencePiiBlobs(
-    sql`id IN (
-       SELECT DISTINCT listingAttendee.attendee_id
-       FROM listing_attendees AS listingAttendee
-       WHERE listingAttendee.listing_id = ${listingId} AND listingAttendee.quantity > 0
-         AND listingAttendee.start_at < ${day.endAt} AND listingAttendee.end_at > ${day.startAt}
-     )`,
-  );
+  selectAudiencePiiBlobs(hasRealLineOnListingDay(listingId, day));
+
+/** Count attendees whose booking on one listing covers a given day. */
+export const countAttendeesForListingDay = (
+  listingId: number,
+  day: DayRange,
+): Promise<number> =>
+  countAudienceAttendees(hasRealLineOnListingDay(listingId, day));
+
+/** True when at least one attendee booked for the day has an email address. */
+export const hasListingDayRecipientEmail = emailCheckFor(
+  ({ day, listingId }: { day: DayRange; listingId: number }) =>
+    hasRealLineOnListingDay(listingId, day),
+);
 
 /**
  * Get the encrypted PII blob for the attendee identified by a plaintext ticket
  * token. Used to resolve a single-attendee bulk-email recipient. Ticket tokens
- * are unique, so this matches at most one attendee; returns null when the token
- * matches none, so a stale or unknown token resolves to no recipient rather
- * than erroring.
+ * are unique, so this matches at most one attendee. Returns null when unmatched
+ * so stale or unknown tokens resolve to no recipient instead of failing.
  */
 export const getAttendeePiiBlobForToken = async (
   token: string,
 ): Promise<OwnerKeyEncrypted | null> => {
   const tokenIndex = await hmacHash(token);
-  // Apply the real-line guard: an all-ghost (no-quantity-only) attendee has no
-  // valid ticket URL, so the single-attendee bulk-email target resolves to no
-  // recipient (a genuine one-off transactional mail would be a separate path).
+  // Apply the real-line guard. A no-quantity-only attendee has no valid ticket
+  // URL, so single-attendee bulk email resolves to no recipient. Any one-off
+  // transactional mail belongs on a separate path.
   const row = await queryOne<{ pii_blob: OwnerKeyEncrypted }>(
     sql`SELECT pii_blob FROM attendees
      WHERE ticket_token_index = ${tokenIndex}

@@ -36,7 +36,7 @@ body:not(.iframe) {
        its options sit in a .checkboxes row, so it takes no panel of its own. */
     fieldset:not(.checkboxes):not(.radios):not(:has(> .checkboxes)):has(
         > legend
-      ) {
+      ), fieldset.admin-form-section {
       border: 1px solid var(--form-border);
       border-radius: var(--border-radius);
       gap: var(--space-m);
@@ -56,7 +56,7 @@ body:not(.iframe) {
 
     /* A checkbox group's legend names the field, not a section, so it reads at
        label size. */
-    fieldset:has(> .checkboxes) > legend {
+    fieldset:not(.admin-form-section):has(> .checkboxes) > legend {
       border: 0;
       font-size: 0.95rem;
       font-weight: 600;
@@ -150,4 +150,15 @@ body.iframe form .field-requirement {
   .field-requirement {
     color: #ff5555;
   }
+}
+
+/* A contextual action can include controls as well as a button. */
+body[data-page-family="admin"] form.inline {
+  display: inline-flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+  max-width: 100%;
+  background: transparent;
 }

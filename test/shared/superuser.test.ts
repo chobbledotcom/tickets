@@ -168,29 +168,17 @@ describe("getSuperuserUsername", () => {
 describeWithEnv("getSuperuserState", { db: true }, () => {
   const setAdminEmail = useAdminEmailEnv();
 
-  const UNAVAILABLE_CASES: readonly [
-    string,
-    string | undefined,
-    "missing-env" | "invalid-env" | "invalid-username",
-  ][] = [
-    ["ADMIN_EMAIL_ADDRESS is unset", undefined, "missing-env"],
-    [
-      "ADMIN_EMAIL_ADDRESS fails email validation",
-      "not-an-email",
-      "invalid-env",
-    ],
-    [
-      "derived username is too long",
-      `${"a".repeat(65)}@example.com`,
-      "invalid-username",
-    ],
-    ["local part contains dots", "john.doe@example.com", "invalid-username"],
+  const UNAVAILABLE_CASES: readonly [string, string | undefined][] = [
+    ["ADMIN_EMAIL_ADDRESS is unset", undefined],
+    ["ADMIN_EMAIL_ADDRESS fails email validation", "not-an-email"],
+    ["derived username is too long", `${"a".repeat(65)}@example.com`],
+    ["local part contains dots", "john.doe@example.com"],
   ];
 
-  for (const [label, email, reason] of UNAVAILABLE_CASES) {
-    it(`returns unavailable (${reason}) when ${label}`, async () => {
+  for (const [label, email] of UNAVAILABLE_CASES) {
+    it(`returns unavailable when ${label}`, async () => {
       setAdminEmail(email);
-      expect(await getSuperuserState()).toEqual({ available: false, reason });
+      expect(await getSuperuserState()).toEqual({ available: false });
     });
   }
 
@@ -232,10 +220,7 @@ describeWithEnv("getSuperuserState", { db: true }, () => {
   it("returns unavailable when ADMIN_EMAIL_ADDRESS is unset even if choice persisted", async () => {
     setAdminEmail(undefined);
     settings.setForTest({ superuser_choice: "enabled" });
-    expect(await getSuperuserState()).toEqual({
-      available: false,
-      reason: "missing-env",
-    });
+    expect(await getSuperuserState()).toEqual({ available: false });
   });
 });
 

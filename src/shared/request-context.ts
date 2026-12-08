@@ -41,8 +41,12 @@ export type RequestStore = {
   /** Query recording and guard counters, allocated on the request's first
    * database call (src/shared/db/query-log.ts). */
   queryLog?: QueryLogState;
-  /** Settings-audit bookkeeping, allocated only while the audit is enabled
-   * (src/shared/db/settings-audit.ts). */
+  /**
+   * Settings-audit bookkeeping, allocated only while the audit is enabled
+   * (src/shared/db/settings-audit.ts).
+   *
+   * @unread-fields dynamic-read: storeSlot reads and writes the slot field by key.
+   */
   settingsAudit?: AuditState;
   /** The flash message, allocated when middleware populates it
    * (src/shared/flash-context.ts). */

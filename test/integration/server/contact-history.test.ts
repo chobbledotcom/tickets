@@ -13,9 +13,11 @@ import {
   expectFlashRedirect,
   expectHtml,
   expectIncludesAll,
+  expectStatus,
 } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 const seededRecord = (overrides: Record<string, unknown> = {}) => ({
@@ -25,6 +27,7 @@ const seededRecord = (overrides: Record<string, unknown> = {}) => ({
   lastContact: "",
   lastSubject: "",
   publicBookingCount: 0,
+  sentCount: 0,
   visits: 0,
   ...overrides,
 });
@@ -50,8 +53,13 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
 
       const param = base64ToBase64Url(hash);
       const html = await expectHtml(await adminGet(`/admin/history/${param}`), {
-        contains: ["Contact record", "<strong>VIP</strong> note", param],
-        notContains: ["Never"],
+        contains: [
+          "Contact record",
+          "1 Jun 26, 10:00",
+          "<strong>VIP</strong> note",
+          param,
+        ],
+        notContains: ["Never", 'class="entity-tabs"'],
         status: 200,
       });
       expect(html).toMatch(/name="publicBookingCount"[^>]*value="5"/);
@@ -80,12 +88,16 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       );
     });
 
-    it("renders the private note in the shared markdown editor box, label without '(markdown)'", async () => {
+    it("uses one Private notes caption to name the editor", async () => {
       const param = base64ToBase64Url(await hashEmail("mdbox@example.com"));
       const html = await expectHtml(await adminGet(`/admin/history/${param}`), {
-        contains: ["Private notes"],
+        contains: ['<legend id="private-notes-heading">Private notes</legend>'],
         notContains: ["Private notes (markdown)"],
       });
+      expect(html.match(/>Private notes</g)).toHaveLength(1);
+      expect(html).toMatch(
+        /<textarea[^>]*aria-labelledby="private-notes-heading"[^>]*name="adminNotes"/,
+      );
       expect(html).toMatch(
         /<textarea[^>]*\bdata-markdown-preview\b[^>]*\bname="adminNotes"/,
       );
@@ -94,6 +106,12 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
           `<textarea[^>]*\\bmaxlength="${MAX_TEXTAREA_LENGTH}"[^>]*\\bname="adminNotes"`,
         ),
       );
+    });
+
+    it("keeps the editor unavailable when the site is read-only", async () => {
+      const param = base64ToBase64Url(await hashEmail("readonly@example.com"));
+      using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+      expectStatus(404)(await adminGet(`/admin/history/${param}`));
     });
 
     it("renders an empty record with a 'Never' placeholder and no note preview", async () => {
@@ -132,6 +150,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       expect(record.publicBookingCount).toBe(11);
       expect(record.adminBookingCount).toBe(3);
       expect(record.contactCount).toBe(7);
+      expect(record.sentCount).toBe(0);
       expect(record.visits).toBe(13);
       expect(record.adminNotes).toBe("Updated **note**");
       expect(record.lastSubject).toBe("Subject");
@@ -150,6 +169,7 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       // Re-rendered in place with an error, not redirected.
       expect(response.status).toBe(200);
       const html = await response.text();
+      expect(html).not.toContain('class="entity-tabs"');
       expectIncludesAll(html, [
         "characters or fewer",
         // The note preview renders the saved-but-rejected note, and its image

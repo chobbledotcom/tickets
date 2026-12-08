@@ -1,12 +1,12 @@
 /**
  * `site_page_items` edge operations — the ordered membership of listings,
- * groups, and sub-pages inside a page. Edges carry no encrypted
- * data, so reads are cheap; the whole set feeds the public nav's forest.
+ * groups, and sub-pages inside a page. Edges carry no encrypted data, so
+ * reads are cheap. The whole set feeds the public nav's forest.
  *
- * The single-parent invariant for pages has no DB constraint (the schema
- * can't express a partial-unique index), so {@link addPageItem} serialises the
- * existence check, next-order computation, and insert in **one write
- * transaction** — two concurrent adds of the same page can't both slip through.
+ * Pages have a single-parent invariant with no DB constraint because the
+ * schema cannot express a partial-unique index. {@link addPageItem} runs the
+ * existence check, order computation, and insert in **one write transaction**.
+ * Two concurrent adds of the same page cannot both slip through.
  */
 
 import { targetRowsRemoval } from "#db/child-rows.ts";
@@ -46,9 +46,9 @@ const itemOnPage = (pageId: number, target: SitePageItemTarget): Condition[] =>
   sitePageItemTargets.whereAlso(target, "page_id", pageId);
 
 /**
- * The statement that clears every edge pointing at one listing, group, or page,
- * for callers to fold into that record's own delete batch (so the cleanup is
- * atomic with the row delete — no dangling public-nav entry).
+ * Build the statement that clears every edge pointing at one listing, group,
+ * or page. Callers fold it into that record's delete batch so cleanup is
+ * atomic with the row delete and leaves no dangling nav entry.
  */
 export const clearItemEdgesStatement = targetRowsRemoval(
   tables.site_page_items,
@@ -103,7 +103,7 @@ type PageItemChangeInTransaction<T> = (
 ) => Promise<T>;
 
 /** Give a page-item change the caller's transaction, or open its own. A simple
- * change may provide a one-statement direct path to avoid opening an interactive
+ * change can provide a one-statement direct path to avoid opening an interactive
  * transaction when called by itself. */
 const pageItemChange =
   <T>(
@@ -118,13 +118,12 @@ const pageItemChange =
         );
 
 /**
- * Add an item to a page, or report a conflict. The existence + tree checks and
- * the insert all run in **one write transaction**, so concurrent adds serialise
- * on the write lock and can never create a duplicate edge or a second parent —
- * the loser simply sees the row already there. Returns `false` (nothing
- * inserted) when the edge already exists, the page is already nested elsewhere
- * (single-parent), or nesting would close a cycle; `true` when the edge
- * was created. The new row gets `sort_order = MAX(page's orders) + 1` (0 first).
+ * Add an item to a page, or report a conflict. Existence checks, tree checks,
+ * and the insert run in **one write transaction**. Concurrent adds serialise
+ * on the write lock and cannot create a duplicate edge or second parent. The
+ * loser sees the row already there. Returns `false` when the edge exists, the
+ * page is nested elsewhere, or nesting closes a cycle. Returns `true` when
+ * created. New rows get `sort_order = MAX(page's orders) + 1` (0 first).
  */
 const addPageItemInTransaction: PageItemChangeInTransaction<boolean> = async (
   tx,
@@ -132,9 +131,9 @@ const addPageItemInTransaction: PageItemChangeInTransaction<boolean> = async (
   itemType: SitePageItemType,
   itemId: number,
 ): Promise<boolean> => {
-  // Existence, read in the SAME transaction and bounded to the ids at hand:
-  // the host page (and, for a page item, the child page) must still exist,
-  // so a stale add racing a delete can never insert a dangling page edge.
+  // Check existence inside the SAME transaction for only the ids at hand. The
+  // host page (and child page for page items) must still exist so a stale add
+  // racing a delete cannot insert a dangling edge.
   const requiredIds = [
     ...new Set([pageId, ...(itemType === "page" ? [itemId] : [])]),
   ];
@@ -143,7 +142,7 @@ const addPageItemInTransaction: PageItemChangeInTransaction<boolean> = async (
   );
   if (pageRows.length !== requiredIds.length) return false;
   // Duplicate edge (the unique (page_id, item_type, item_id) key): checked
-  // in-transaction so a concurrent repeat can't slip past to the raw index.
+  // in-transaction so a concurrent repeat cannot slip past to the raw index.
   const onThisPage = itemOnPage(
     pageId,
     sitePageItemTargets.of(itemType)(itemId),
@@ -216,11 +215,11 @@ export const removePageItem: PageItemChange<void> = pageItemChange(
 );
 
 /**
- * Delete a page and every edge touching it — its own items, any edge naming it
- * as a child `page`, and its image links — in one batch (single implicit
- * transaction), so a partial failure can never leave a dangling edge or image
- * use. Former children become roots; the images themselves stay in the library
- * (only the uses are pruned, as with listing/group/news deletion).
+ * Delete a page and every edge touching it in one batch (single implicit
+ * transaction). This removes its items, edges naming it as a child `page`, and
+ * image links. Partial failure never leaves a dangling edge or image use.
+ * Former children become roots. Images stay in the library and only their
+ * uses are pruned, matching listing, group, and news deletion.
  */
 export const deleteSitePageWithEdges = (pageId: number): Promise<void> =>
   executeBatch([

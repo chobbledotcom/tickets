@@ -596,6 +596,9 @@ forwards and backwards, pure and functional, modularised, well-named, built on
 valibot and the standard libraries, curried, built for cold starts, efficient
 SQL, decrypted-late PII.
 
+For interface, form, and workflow design, follow
+[Interface design principles](docs/design-principles.md).
+
 ## FP Imports
 
 ```typescript
@@ -618,10 +621,9 @@ for why.
 
 ## Code Duplication
 
-`deno task cpd` runs jscpd, and every scan fails when it reports more
-duplicated places than its count. The scan configs and the counts file live in
-`cfg/`, and `cfg/cpd-counts.json` holds one count for each scan. A count only
-falls. The strict scans ignore names, literals, and annotations, so a renamed
+`deno task cpd` runs jscpd across every scan config in `cfg/`, and every scan
+fails on any clone. There is no baseline or counts ratchet: zero duplication is
+allowed. The strict scans ignore names, literals, and annotations, so a renamed
 copy is a clone. A tool or a platform that must read its config from the
 repository root keeps the file there, as `biome.json`, `deno.json`,
 `devenv.nix`, `fly.toml` and `render.yaml` do. Biome refuses a second root
@@ -638,29 +640,8 @@ A flagged pair is one merge:
 - After a dedup, search for the other places that now fold into the new helper.
 - The one honest exception is a shared signature with nothing behind it: no
   shared call at all. Give that signature a named type instead.
-- The renamed scan counts its accepted matches under `renamed`. A new pair
-  raises the count, and `deno task cpd:renamed --update` refuses it. Merge the
-  pair instead. The command writes only a lower count.
-- The counts for `main`, `test`, `helpers` and `support` hold the cloned code
-  that existed when the strict scans started to count renamed copies. After a
-  merge, remove the fixed clones with `deno task cpd:update`.
-- A count is the number of duplicated places that one scan reports. A place
-  counts once, however many clone pairs link it. A line that moves, a blank
-  line, a file rename, and a new partner for a recorded place keep the count.
-  `scripts/jscpd/counts.ts` reads the file and counts the places in the scan
-  report. `deno task cpd:update` writes each count, and `deno task cpd` checks
-  each scan against it. An update fails on a rise.
-- A branch must not raise a count. The ratchet in `deno task cpd` compares two
-  integers for each scan with the merge base on `origin/main`, so precommit and
-  CI catch a rise. It fails on a scan task that names another counts file, and
-  on a scan name that the file does not hold. Run it on its own with
-  `deno task check:cpd-counts`.
-- A merge that removes a clone lowers the count. A merge that changes no
-  duplicated place leaves the count alone, so a rewrite does not touch the
-  record.
-- A failing scan prints its place total, the committed count, and the worst
-  duplication. The worst duplication is the code in the most places, then the
-  code with the most tokens. Merge that one first.
+- A failing scan prints the worst duplication: the code in the most places, then
+  the code with the most tokens. Merge that one first.
 - Import and re-export statements are a sanctioned repeat. This includes a
   destructured dynamic import, `const { name } = await import("…");`. The
   `ignorePattern` list in each config skips them, so do not add ignore markers
@@ -670,11 +651,10 @@ A flagged pair is one merge:
   strings, or an object hash whose values are literals. The strict scans
   ignore literals, so two such declarations match. Wrap the whole declaration
   in `/* jscpd:ignore-start -- static data, not code */` and
-  `/* jscpd:ignore-end */`. Wrap only a declaration that holds static data.
-  Never wrap code, SQL text, or a declaration inside a call.
+  `/* jscpd:ignore-end */`. Wrap only a declaration that holds static data or an
+  irreducible syntactic coincidence. Never wrap duplicated logic.
 
-`docs/test-duplication.md` measures the remaining steps. Read its counts as work
-to do.
+`docs/test-duplication.md` records the scan thresholds and why each scan exists.
 
 ## Database Queries
 
@@ -790,9 +770,7 @@ automatic.
   merge base on `origin/main`. Pass `--update` after a fall. The update refuses
   a rise
 - `deno task check:comment-ste` — the mechanical comment-language rules over
-  `src/` comments, against per-file counts that only fall, and hold the
-  baseline to the merge base on `origin/main`. Pass `--update` after a fix.
-  The update refuses a rise
+  `src/` comments. Nothing is accepted
 - `deno task check:ste` — mechanical STE rules over every Markdown document
   outside `scripts/check-ste/records.json`. Nothing is accepted
 - `deno task check:merged-tree <pr-number | branch> [base]` — trial-merge the

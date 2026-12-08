@@ -6,10 +6,10 @@ import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 
 /**
  * The listing_attendees columns that shift the listing count aggregates
- * (booked_quantity, tickets_count). The UPDATE trigger fires on exactly these
- * columns; the cache-invalidation gate in listings/records.ts reads the same constant so
- * the two cannot drift. price_paid is no longer here — income is projected from
- * the transfers ledger at read time, not maintained from this column.
+ * (booked_quantity, tickets_count). The UPDATE trigger fires on these columns.
+ * The cache-invalidation gate in listings/records.ts reads this same constant
+ * so the two cannot drift. Income is projected from the transfers ledger at
+ * read time, so price_paid is not here.
  */
 export const LISTING_AGGREGATE_WRITE_COLUMNS = [
   "quantity",
@@ -19,8 +19,8 @@ export const LISTING_AGGREGATE_WRITE_COLUMNS = [
 /**
  * A quantity = 0 line is the "no quantity" sentinel. It keeps the
  * attendee↔listing link but is not a ticket, so tickets_count counts only
- * quantity > 0. booked_quantity already treats 0 correctly and must NOT use
- * this predicate.
+ * quantity > 0. The booked_quantity aggregate already handles 0 and must not
+ * use this predicate.
  *
  * Every site that computes tickets_count references this one constant, so the
  * rule cannot silently diverge. A guard test asserts it appears at every one.
@@ -39,8 +39,9 @@ export const ticketCountPredicateFor = (
 /**
  * tickets_count as a COALESCE(SUM(CASE …)) over {@link TICKET_COUNTS_PREDICATE},
  * for the recalculation/restore SELECTs that compute it in one pass alongside
- * SUM(quantity). COALESCE because SUM over zero rows is NULL (unlike COUNT(*)'s
- * 0), so an empty listing would otherwise report bogus drift against a stored 0.
+ * SUM(quantity). COALESCE is needed because SUM over zero rows is NULL, unlike
+ * COUNT(*)'s 0. Without it, an empty listing reports bogus drift against a
+ * stored 0.
  */
 export const ticketCountSumExpr = (): SqlStatement =>
   sql`COALESCE(SUM(CASE WHEN ${ticketCountPredicateFor(

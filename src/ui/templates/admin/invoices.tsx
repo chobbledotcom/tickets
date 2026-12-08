@@ -6,7 +6,7 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import {
   INVOICE_STATUS_LABEL_KEYS,
@@ -17,9 +17,9 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import {
   dateLabelColumn,
@@ -232,7 +232,7 @@ export const adminInvoicePage = ({
             ...whoRows(invoice.id, attendeeName, attendeeEmail),
             {
               key: t("invoices.column.created"),
-              value: formatDateLabel(invoice.created.slice(0, 10)),
+              value: datetimeDayLabel(invoice.created),
             },
             {
               key: t("invoices.column.status"),
@@ -245,21 +245,23 @@ export const adminInvoicePage = ({
             <p class="small">{t("invoices.detail.share_hint")}</p>
           </LabelledRow>
         </DetailTable>
-        <p class="actions">
+        <div class="actions">
           {invoice.status === "new" ? (
-            <SaveForm
+            <AdminSaveForm
               action={adminPath("invoiceCancel", { id: invoice.id })}
+              layout="inline"
               submitIcon="x"
               submitLabel={t("invoices.action.cancel")}
             />
           ) : null}
-          <SaveForm
+          <AdminSaveForm
             action={adminPath("invoiceDelete", { id: invoice.id })}
+            layout="inline"
             submitClass="danger"
             submitIcon="trash-2"
             submitLabel={t("invoices.action.delete")}
           />
-        </p>
+        </div>
         <h2>{t("invoices.detail.body_heading")}</h2>
         <Raw html={bodyHtml} />
       </>

@@ -3,7 +3,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  targetAllowsEmpty,
   targetFromForm,
   targetFromQuery,
   targetIsSingleRecipient,
@@ -51,12 +50,10 @@ describe("the bulk-email target registry", () => {
     const attendee = { kind: "attendee", token: "ticket-token" } as const;
     expect(targetQuery(attendee)).toBe("?attendee=ticket-token");
     expect(targetIsSingleRecipient(attendee)).toBe(true);
-    expect(targetAllowsEmpty(attendee)).toBe(false);
     expect(targetLogListingId(attendee)).toBeNull();
 
     const audience = { audience: "active", kind: "audience" } as const;
     expect(targetQuery(audience)).toBe("?audience=active");
     expect(targetIsSingleRecipient(audience)).toBe(false);
-    expect(targetAllowsEmpty(audience)).toBe(true);
   });
 });

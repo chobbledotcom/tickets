@@ -190,6 +190,12 @@ export const CODECS = {
   },
   site_page_items: { item_type: typed<SitePageItemType>() },
   site_pages: { ...SEALED_PAGE_TEXT, hidden: yesNo },
+  stock_locations: {
+    name: sealed,
+    notes: blankAsItself(sealed),
+    path: sealed,
+    path_index: typed<BlindIndex>(),
+  },
   system_notes: { note: typed<EnvKeyEncrypted | OwnerKeyEncrypted>() },
   users: {
     admin_level: typed<EnvKeyEncrypted>(),

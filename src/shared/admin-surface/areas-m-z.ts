@@ -83,7 +83,6 @@ export const AREAS_M_Z = {
       ...ORDERED_LISTS.question.writes,
     },
     name: "questions",
-    newPage: false,
     segments: ["listing"],
     singular: "question",
   }),
@@ -190,6 +189,16 @@ export const AREAS_M_Z = {
     name: "siteReviews",
     prefix: "review",
     singular: "review",
+  }),
+  // Staff manage the places that hold stock. Only an owner deletes one.
+  stockLocations: recordArea({
+    audience: STAFF_ADMIN_LEVELS,
+    basePath: "/admin/stock/locations",
+    deleteAudience: OWNER_AUDIENCE,
+    extraWrites: { stockLocationStatus: "/admin/stock/locations/:id/status" },
+    name: "stockLocations",
+    saveToRecord: true,
+    singular: "stockLocation",
   }),
   support: {
     audience: OWNER_AUDIENCE,

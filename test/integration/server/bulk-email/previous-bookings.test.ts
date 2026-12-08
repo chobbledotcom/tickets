@@ -1,8 +1,11 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { hmacHashSync } from "#crypto/hashing.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { seedOrderActivity } from "#test-utils/contact-tokens.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { cloneTestBookings } from "#test-utils/db-helpers/attendee-seeding.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -12,38 +15,61 @@ import {
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server previous bookings", { db: true }, () => {
-  it("the contact summary reports the capped number shown", async () => {
-    const listing = await createTestListing({
-      maxAttendees: 200,
-      name: "Many Previous",
+  it("counts all 137 past orders across both contacts but shows only the latest 100", async () => {
+    const email = "many-previous@example.com";
+    const phone = "+447700900137";
+    const paid = await createTestListing({
+      maxAttendees: 5,
+      name: "Old paid order",
+      thankYouUrl: "https://example.com",
+      unitPrice: 1250,
     });
-    const { attendee: viewer } = await createTestAttendeeDirect(
-      listing.id,
-      "Viewer",
-      "many-previous@example.com",
-    );
-    const previous = [];
-    for (let index = 0; index < 102; index += 1) {
-      previous.push(
-        await createTestAttendeeDirect(
-          listing.id,
-          `Previous ${index}`,
-          "many-previous@example.com",
-        ),
-      );
-    }
+    expect((await submitBuyerOrder(paid, { email })).status).toBe(302);
 
+    const free = await createTestListing({ maxAttendees: 200 });
+    const { attendee: firstPhoneOrder } = await createTestAttendeeDirect(
+      free.id,
+      "Phone orders",
+      "",
+      1,
+      phone,
+    );
+    const tokens = Array.from({ length: 134 }, (_, i) => `past-order-${i}`);
+    const cloneIds = await cloneTestBookings(
+      firstPhoneOrder.id,
+      tokens.map(hmacHashSync),
+    );
+    // Deleted orders still have contact tokens. They must not hide older live orders.
+    const removed = Array.from({ length: 265 }, (_, i) => `removed-order-${i}`);
+    await seedOrderActivity("", phone, "admin", [...tokens, ...removed]);
+    const { attendee: both } = await createTestAttendeeDirect(
+      free.id,
+      "Both contacts",
+      email,
+      1,
+      phone,
+    );
+    const { attendee: viewer } = await createTestAttendeeDirect(
+      free.id,
+      "Open order",
+      email,
+      1,
+      phone,
+    );
     const html = await (await adminGet(`/admin/attendees/${viewer.id}`)).text();
-    assertStringIncludes(html, "<dt>Previous orders shown</dt><dd>100</dd>");
-    // The oldest booking falls outside the cap window and is not linked.
-    assert(
-      !html.includes(`href="/admin/attendees/${previous[0]!.attendee.id}"`),
+    expectIncludesAll(html, [
+      '<div class="stat-value">137</div>',
+      '<div class="stat-value">£12.50</div>',
+      "Showing the latest 100 of 137 orders.",
+    ]);
+    const linkedOrders = Array.from(
+      html.matchAll(/href="\/admin\/attendees\/(\d+)">#\d+<\/a>/g),
+      ([, id]) => Number(id),
     );
-    // The newest booking is inside the cap window and is linked.
-    assertStringIncludes(
-      html,
-      `href="/admin/attendees/${previous[previous.length - 1]!.attendee.id}"`,
-    );
+    expect(linkedOrders).toEqual([
+      both.id,
+      ...cloneIds.toReversed().slice(0, 99),
+    ]);
   });
 
   it("the total value does not add owed balance to the gross booking value", async () => {

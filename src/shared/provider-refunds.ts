@@ -5,7 +5,7 @@ import { markRefundAuthorityRecorded } from "#db/provider-refund-authority-chang
 import { mapParallel } from "#fp";
 import {
   admitObservedRefund,
-  type ObservedRefundAdmission,
+  type RefundAdmission,
   type WithheldRefund,
 } from "#payment/admit-refund.ts";
 import { type Money, sameMoney } from "#payment/money.ts";
@@ -69,7 +69,7 @@ interface DirectRefundTarget extends ProviderRefundTargetFacts {
 
 type RefundAuthorityRevision = Pick<RefundAuthorityRow, "id" | "revision">;
 
-/** An owner may send only the exact authority revision they inspected. */
+/** An owner can send only the exact authority revision they inspected. */
 export interface OwnerRecoveryRefundTarget extends ProviderRefundTargetFacts {
   readonly authority: RefundAuthorityRevision;
   readonly callbackSessionId?: undefined;
@@ -80,8 +80,8 @@ export interface OwnerRecoveryRefundTarget extends ProviderRefundTargetFacts {
   readonly mode: "send";
 }
 
-/** A callback proves its charge afresh; direct callers state whether money may
- * move; owner recovery also pins the exact authority revision it showed. */
+/** A callback proves its charge afresh. Direct callers state whether to send
+ * money. Owner recovery also pins the exact authority revision it showed. */
 export type ProviderRefundTarget =
   | CallbackRefundTarget
   | DirectRefundTarget
@@ -97,7 +97,7 @@ export type RefundEngineProvider = Pick<
 
 /** The facts shared by every step reconciling one durable refund. */
 export interface ProviderRefundWork {
-  readonly admission: ObservedRefundAdmission;
+  readonly admission: RefundAdmission;
   readonly charge: ChargeMoney;
   readonly now: number;
   readonly provider: RefundEngineProvider;
@@ -114,6 +114,7 @@ interface RefundResultFacts {
   readonly reference: TaggedPaymentReference;
 }
 
+/* jscpd:ignore-start -- discriminated refund result interfaces */
 interface ReturnedRefundResult extends RefundResultFacts {
   readonly authority: RefundAuthorityReceipt;
   readonly kind: "returned";
@@ -123,20 +124,20 @@ interface ReturnedRefundResult extends RefundResultFacts {
 interface PendingRefundResult extends RefundResultFacts {
   readonly authority: RefundAuthorityReceipt;
   readonly kind: "pending";
-  readonly state: "observing" | "send_armed";
 }
 
 interface ReadyRefundResult extends RefundResultFacts {
   readonly authority: RefundAuthorityReceipt;
   readonly kind: "ready";
 }
+/* jscpd:ignore-end */
 
-/** The inspected authority changed before money could be sent. */
+/** The inspected authority changed before sending a refund. */
 interface ChangedRefundResult extends RefundResultFacts {
   readonly kind: "changed";
 }
 
-/** A read-only probe proved that no refund has started. With no existing
+/** A read-only probe proved that no refund started. With no existing
  * authority there is no durable work to invent. */
 interface UnchangedRefundResult extends RefundResultFacts {
   readonly kind: "unchanged";
@@ -253,10 +254,7 @@ const requestOne = async (
   if (read.status !== "found") {
     return await answerUnreadableRefund(target, prepared, read, now);
   }
-  const admission = admitObservedRefund(
-    target.reference.reference,
-    read.resource,
-  );
+  const admission = admitObservedRefund(read.resource);
   if (
     prepared === null &&
     target.mode === "observe_only" &&

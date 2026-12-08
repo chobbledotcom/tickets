@@ -189,7 +189,7 @@ export const answerModifierQuantities = async (
   for (const [listingIdStr, ids] of entries) {
     const listingId = Number(listingIdStr);
     // Answers are filed under the order's own lines, so every key here has a
-    // chosen quantity. A miss would price the modifier by NaN, so say so.
+    // chosen quantity. A miss prices the modifier by NaN, so fail loudly.
     const count = requiredMapValue(listingQuantities, listingId);
     const modifierIds = ids.flatMap((id) => modifiersByAnswer.get(id) ?? []);
     for (const modifierId of modifierIds) {
@@ -321,11 +321,11 @@ export const hasPromoCodeModifiers = async (): Promise<boolean> =>
 export type AddOnOption = {
   id: number;
   name: string;
-  /** Buyer-facing price effect, e.g. "+£5", "−10%", "×1.5". */
+  /** Buyer-facing price effect, for example "+£5", "−10%", "×1.5". */
   priceLabel: string;
   /** True when selecting this add-on can route an otherwise-free cart to payment. */
   requiresPayment: boolean;
-  /** The most units a buyer may select, capped by remaining stock. */
+  /** The most units a buyer can select, capped by remaining stock. */
   maxQuantity: number;
 };
 
@@ -399,7 +399,7 @@ export const childOnlyAddOnName = async (
     parentPageListingIds,
   );
 
-/** Shared reachability check for live and would-be add-on scopes. */
+/** Shared reachability check for live and candidate add-on scopes. */
 export const childOnlyAddOnNameWithScopes = (
   { optional, scopes }: OptionalAddOns,
   childId: number,
@@ -413,11 +413,13 @@ export const childOnlyAddOnNameWithScopes = (
   return blocking?.name ?? null;
 };
 
-/** Listing id with its group memberships for would-be reachability checks. */
-export type ListingGroupMembership = {
+type ListingActivity = {
   id: number;
-  groupIds: number[];
   active?: boolean;
+};
+
+export type ListingGroupMembership = ListingActivity & {
+  groupIds: number[];
 };
 
 /** Build in-memory group membership view for one listing. */
@@ -463,7 +465,7 @@ export const childUnreachableAddOnError = (
 
 /** Active non-child listing ids that serve a public booking page. */
 export const reachablePageIds = (
-  listings: ReadonlyArray<{ id: number; active?: boolean }>,
+  listings: readonly ListingActivity[],
   suppressedChildIds: Set<number>,
 ): Set<number> =>
   new Set(

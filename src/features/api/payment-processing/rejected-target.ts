@@ -3,11 +3,11 @@
  *
  * When the payment boundary refuses a session but its charge was paid, the
  * charge is refunded. That money went out and came back, so the books must
- * say so — this module stores the same quantity-0 ghost the other
- * keep-and-refund paths use, posts the payment and refund legs under the
- * session's own event group, and lets the refund authority finish through
- * the normal recorded flow. Without it the authority sits parked in Refund
- * recovery, offering a "recorded in Money" answer with nothing to record
+ * show it. This module stores the same quantity-0 ghost the other
+ * keep-and-refund paths use. It posts the payment and refund legs under the
+ * session's own event group, so the refund authority finishes through the
+ * normal recorded flow. Without it, the authority sits parked in Refund
+ * recovery and offers a "recorded in Money" answer with nothing to record
  * against.
  */
 
@@ -49,7 +49,7 @@ import { paymentErrorResponse } from "#routes/payment-response.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
 
-/** What a later delivery reads back for this session; the buyer answer is
+/** What a later delivery reads back for this session. The buyer answer is
  * the refunded message below. The marker tells a replay to check that the
  * follow-up money records finished. */
 const STORED_OUTCOME = {
@@ -123,9 +123,9 @@ type RejectedTargetStep = (
 ) => Promise<void>;
 
 /**
- * A redelivery that lost the fence: when an earlier delivery stored the
+ * A redelivery that lost the fence. When an earlier delivery stored the
  * target but crashed before its money records finished, the ghost's anchor
- * row still holds the claim — rebuild the completion from durable rows and
+ * row still holds the claim. Rebuild the completion from durable rows and
  * finish it. A free anchor leaves nothing to resume.
  */
 const resumeRejectedTarget: RejectedTargetStep = async (
@@ -211,7 +211,7 @@ const storeRejectedTarget: RejectedTargetStep = async (rejection, returned) => {
     });
     return;
   }
-  // The malformed session cannot say what was captured; the authority's own
+  // The malformed session cannot say what was captured. The authority's own
   // provider-read money can. A returned receipt means the engine recorded a
   // full provider return, so the row's captured sum is the true round-trip.
   const authority = await readRejectedAuthority(returned, rejection.sessionId);
@@ -247,10 +247,10 @@ const storeRejectedTarget: RejectedTargetStep = async (rejection, returned) => {
     // not caught up — the truth the completion below clears.
     unrecordedAt: returnInstant,
   });
-  // An owner may have recorded the authority by hand between a failed store
-  // and this redelivery; a recorded authority must not be recorded again. A
-  // ledger miss throws: the delivery fails, the provider redelivers, and the
-  // authority stays due and visible meanwhile.
+  // An owner can record the authority by hand between a failed store and this
+  // redelivery. A recorded authority must not be recorded again. A ledger miss
+  // throws: the delivery fails, the provider redelivers, and the authority
+  // stays due and visible meanwhile.
   await completeRejectedMoney({
     authority,
     intent,

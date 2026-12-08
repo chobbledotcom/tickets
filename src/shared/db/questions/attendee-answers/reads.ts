@@ -88,9 +88,9 @@ const choiceAnswerIdsWith =
 
 const choiceAnswerIdsBatch = choiceAnswerIdsWith(queryAll);
 
-/** Attendee → chosen-answer-ids read pinned to the primary: the registration
- * emails read answers the booking saved earlier in the same request, before a
- * replica can have caught up. */
+/** Attendee → chosen-answer-ids read pinned to the primary. Registration
+ * emails read answers saved earlier in the same request, before a replica
+ * catches up. */
 export const choiceAnswerIdsPrimary = choiceAnswerIdsWith(queryAllPrimary);
 
 /**
@@ -153,11 +153,10 @@ export type AttendeeAnswersBatch = {
   textAnswers: Map<number, Map<number, string>>;
 };
 
-/** Whether {@link getAttendeeAnswersBatch} also fetches (and decrypts) the
- * free-text answer strings. Mandatory — pass `{ texts: false }` for the choice-
- * only contexts (edit form loads text on its own; the count summary can't show
- * free text) and `{ texts: true, privateKey }` for the table/CSV that display
- * each attendee's text. */
+/** Whether {@link getAttendeeAnswersBatch} also fetches and decrypts free-text
+ * answer strings. Pass `{ texts: false }` for choice-only contexts (the edit
+ * form loads text itself, and the count summary cannot show free text). Pass
+ * `{ texts: true, privateKey }` for tables and CSVs that show attendee text. */
 export type BatchTextOption =
   | { texts: false }
   | { texts: true; privateKey: CryptoKey };
@@ -189,7 +188,7 @@ export type AttendeeQuestionData = {
   questions: QuestionWithAnswers[];
   attendeeAnswerMap: Map<number, number[]>;
   /** attendeeId → (questionId → decrypted free-text answer). Present only when
-   * the loader was asked to include text answers; absent/empty otherwise. */
+   * the loader was asked to include text answers. Absent or empty otherwise. */
   textAnswerMap?: Map<number, Map<number, string>>;
   /** The attendees whose answers changed since booking. Present only when the
    * loader feeds the answers cells, which mark a changed answer. */
@@ -251,8 +250,8 @@ export const answeredQuestionData =
 
 /**
  * Load the questions for a set of listings together with each attendee's chosen
- * answers. Returns `undefined` when there's nothing to render — no listings,
- * no attendees, or no questions assigned — so callers can skip the answers UI
+ * answers. Returns `undefined` when there is nothing to render (no listings,
+ * no attendees, or no assigned questions). Callers can skip the answers UI
  * without an extra emptiness check.
  */
 export const loadAttendeeQuestionData: QuestionDataLoader = async (

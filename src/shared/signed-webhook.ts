@@ -133,10 +133,12 @@ const timedMessage = <Delivery>(
   };
 };
 
+/* jscpd:ignore-start -- shared scheme/delivery signature with timedMessage */
 const signedMessage = <Delivery>(
   scheme: SignedWebhookScheme<Delivery>,
   delivery: Delivery,
 ): SignedMessage | SignedWebhookRefusal<"malformed" | "stale"> => {
+  /* jscpd:ignore-end */
   if (scheme.toleranceSeconds !== null) return timedMessage(scheme, delivery);
   return {
     kind: "signed",

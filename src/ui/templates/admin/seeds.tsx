@@ -8,9 +8,7 @@ import {
   type FlashPageRenderer,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import { BackButton } from "#templates/components/actions.tsx";
-import { ProseHeading } from "#templates/components/prose-heading.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { seedsForm } from "#templates/fields/seeds.ts";
 
 /** Seed data admin page */
@@ -18,20 +16,15 @@ export const adminSeedsPage: FlashPageRenderer = (session, error, success) =>
   renderAdminPageSpec({
     body: (
       <>
-        <SaveForm
+        <AdminSaveForm
           action="/admin/seeds"
+          legend={t("admin.seeds.heading")}
           submitIcon="plus"
           submitLabel={t("admin.seeds.submit")}
         >
-          <ProseHeading heading={t("admin.seeds.heading")}>
-            <p>{t("admin.seeds.intro")}</p>
-          </ProseHeading>
+          <p>{t("admin.seeds.intro")}</p>
           <Raw html={seedsForm.render()} />
-        </SaveForm>
-
-        <p>
-          <BackButton href="/admin">{t("admin.seeds.back")}</BackButton>
-        </p>
+        </AdminSaveForm>
       </>
     ),
     flash: { error, success },

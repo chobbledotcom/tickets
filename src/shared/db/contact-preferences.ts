@@ -4,20 +4,29 @@
  * One row represents one contact identity, keyed by an irreversible HMAC blind
  * index rather than the email address or phone number itself. Email hashes keep
  * the legacy email_preferences input shape so existing opt-out hashes still
- * match after migration; SMS hashes are channel-namespaced before hashing.
+ * match after migration. SMS hashes are channel-namespaced before hashing.
  */
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
+import {
+  decryptWithOwnerKey,
+  encryptWithOwnerKey,
+  type HybridDecryptOptions,
+  hybridEncrypt,
+  importPublicKey,
+} from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { execute, executeBatch, queryAll, queryOne } from "#db/client.ts";
+import { execute, executeBatch, queryOne } from "#db/client.ts";
 import { queryColumnSet } from "#db/query.ts";
+import { readBatch } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
+import { chunk, mapFields } from "#fp";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { guardFor } from "#shared/validation/guard.ts";
@@ -55,10 +64,10 @@ export const hashEmail = contactHashFor("email");
 export const hashPhone = contactHashFor("sms");
 
 /**
- * The contact hash is standard base64, so it can contain `+`, `/` and `=` —
- * characters that break a URL path segment (a `/` splits the path, and CDNs/
- * proxies routinely mangle `%2F`). `base64ToBase64Url` writes the safe form a
- * `/admin/history/:hmac` path carries; this reads it back.
+ * The contact hash is standard base64, so it can contain `+`, `/` and `=`.
+ * Those characters break URL path segments (`/` splits paths and proxies
+ * mangle `%2F`). `base64ToBase64Url` writes the safe form for
+ * `/admin/history/:hmac` paths. This function reads it back.
  */
 export const fromContactHashParam = (param: string): string => {
   const base64 = param.replaceAll("-", "+").replaceAll("_", "/");
@@ -118,9 +127,9 @@ export const getVisits = async (hash: string): Promise<number> => {
   return row?.visits ?? 0;
 };
 
-/** Delete a contact's record (GDPR erasure). Returns how many rows were
- * removed: 1 when a record existed for the hash, 0 when none did — letting
- * callers report "erased" versus "nothing on file" without a prior lookup. */
+/** Delete a contact's record (GDPR erasure). Returns 1 when a record existed
+ * for the hash, or 0 when none did. Callers can report "erased" versus
+ * "nothing on file" without a prior lookup. */
 export const forgetContact = async (hash: string): Promise<number> => {
   const result = await execute(
     deleteFrom(tables.contact_preferences).where({ contactHash: hash }),
@@ -133,10 +142,13 @@ export const forgetContact = async (hash: string): Promise<number> => {
  * plaintext columns so the keyless public checkout/webhook paths can maintain
  * them without the owner private key. */
 export type ContactStats = {
+  /** Messages the customer received from the site. */
   contactCount: number;
   lastContact: string;
   lastSubject: string;
   adminNotes: string;
+  /** Messages the customer sent to the site. */
+  sentCount: number;
 };
 
 /** A contact's full operator-facing record: the encrypted outreach stats plus
@@ -152,6 +164,7 @@ const StatsBlobSchema = v.strictObject({
   c: v.optional(integerAtLeast(0)),
   n: OptionalStringSchema,
   s: OptionalStringSchema,
+  sc: v.optional(integerAtLeast(0)),
   t: OptionalStringSchema,
 });
 type StatsBlob = v.InferOutput<typeof StatsBlobSchema>;
@@ -162,15 +175,17 @@ const EMPTY_STATS: ContactStats = {
   contactCount: 0,
   lastContact: "",
   lastSubject: "",
+  sentCount: 0,
 };
 
 const parseStats = async (
   blob: OwnerKeyEncrypted | "",
   privateKey: CryptoKey,
+  options?: HybridDecryptOptions,
 ): Promise<ContactStats> => {
   if (!blob) return EMPTY_STATS;
-  const { c, n, s, t } = statsJson.read(
-    await decryptWithOwnerKey(blob, privateKey),
+  const { c, n, s, sc, t } = statsJson.read(
+    await decryptWithOwnerKey(blob, privateKey, options),
     "contact_preferences.stats_blob",
   );
   return {
@@ -178,17 +193,21 @@ const parseStats = async (
     contactCount: c ?? 0,
     lastContact: t ?? "",
     lastSubject: s ?? "",
+    sentCount: sc ?? 0,
   };
 };
+
+const HASH_QUERY_CHUNK_SIZE = 500;
 
 const loadStatsBlobs = async (
   hashes: string[],
 ): Promise<Map<string, OwnerKeyEncrypted | "">> => {
-  const rows = await queryAll(
+  const reads = chunk(HASH_QUERY_CHUNK_SIZE)(hashes).map((batch) =>
     from(tables.contact_preferences)
-      .where({ contactHash: hashes })
+      .where({ contactHash: batch })
       .pick("contactHash", "statsBlob"),
   );
+  const rows = (await readBatch(reads)).flat();
   return new Map(rows.map((r) => [r.contactHash, r.statsBlob]));
 };
 
@@ -250,8 +269,6 @@ export const decodeContactRow = async (
   ...countFieldsFromRow(row),
 });
 
-/** Load a contact's full record (counts and decrypted note) by its one-way
- * contact hash, using the request's private key to open the encrypted note. */
 export const getContactRecord = async (
   hash: string,
   privateKey: CryptoKey,
@@ -272,24 +289,27 @@ export const getContactCounts = async (
 ): Promise<number[]> => {
   if (hashes.length === 0) return [];
   const byHash = await loadStatsBlobs(hashes);
-  return Promise.all(
-    hashes.map(
-      async (h) =>
-        (await parseStats(byHash.get(h) ?? "", privateKey)).contactCount,
-    ),
-  );
+  return mapConcurrent(
+    CRYPTO_CONCURRENCY,
+    async (h: string) =>
+      (await parseStats(byHash.get(h) ?? "", privateKey, { cache: false }))
+        .contactCount,
+  )(hashes);
 };
 
-const statsToBlob = (stats: ContactStats): StatsBlob => ({
-  c: stats.contactCount,
-  n: stats.adminNotes,
-  s: stats.lastSubject,
-  t: stats.lastContact,
-});
+const statsToBlob = (stats: ContactStats): StatsBlob =>
+  mapFields(stats, {
+    c: "contactCount",
+    n: "adminNotes",
+    s: "lastSubject",
+    sc: "sentCount",
+    t: "lastContact",
+  });
 
 const saveStats = async (
   hash: string,
   stats: ContactStats,
+  publicKey: CryptoKey,
   lastActivity = nowMs(),
 ): Promise<SqlStatement> =>
   insertInto(
@@ -297,9 +317,9 @@ const saveStats = async (
     {
       contactHash: hash,
       lastActivity,
-      statsBlob: await encryptWithOwnerKey(
+      statsBlob: await hybridEncrypt(
         statsJson.write(statsToBlob(stats), "contact_preferences.stats_blob"),
-        settingsRead.publicKey,
+        publicKey,
       ),
     },
     {
@@ -317,16 +337,24 @@ const updateStatsForHashes = async (
 ): Promise<void> => {
   if (hashes.length === 0) return;
   const lastActivity = nowMs();
-  const byHash = await loadStatsBlobs(hashes);
-  const statements = await Promise.all(
-    hashes.map(async (hash) =>
+  const [byHash, publicKey] = await Promise.all([
+    loadStatsBlobs(hashes),
+    importPublicKey(settingsRead.publicKey),
+  ]);
+  const statements = await mapConcurrent(
+    CRYPTO_CONCURRENCY,
+    async (hash: string) =>
       saveStats(
         hash,
-        change(await parseStats(byHash.get(hash) ?? "", privateKey)),
+        change(
+          await parseStats(byHash.get(hash) ?? "", privateKey, {
+            cache: false,
+          }),
+        ),
+        publicKey,
         lastActivity,
       ),
-    ),
-  );
+  )(hashes);
   await executeBatch(statements);
 };
 

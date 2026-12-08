@@ -32,7 +32,6 @@ export type PaymentBooksChange = "recorded" | "unrecorded";
  * preserved. No absence silently clears an older repair target. */
 export type PaymentRowSettlement = {
   readonly books?: PaymentBooksChange;
-  readonly claim: "release";
   readonly phase: RefundClaimPhase;
   readonly review?: PaymentReviewChange;
 };

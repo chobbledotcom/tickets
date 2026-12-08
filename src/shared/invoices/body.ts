@@ -2,12 +2,16 @@
 /** The data an invoice body renders from, and the one render into HTML. */
 
 import { t } from "#i18n";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { LineItem } from "#shared/line-item.ts";
 import { plainLiquidEngine } from "#shared/liquid-engine.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
 
+/**
+ * @unread-fields dynamic-read: renderInvoiceText reads each invoice body field by its Liquid
+ * template name.
+ */
 export type InvoiceBodyData = {
   customer: { email: string; name: string };
   invoice: { date: string; number: number };
@@ -41,7 +45,7 @@ export const buildInvoiceBodyData = ({
 }: InvoiceBodyFacts): InvoiceBodyData => ({
   customer,
   invoice: {
-    date: formatDateLabel(created.slice(0, 10)),
+    date: datetimeDayLabel(created),
     number,
   },
   labels: {

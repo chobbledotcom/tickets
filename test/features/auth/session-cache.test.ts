@@ -64,9 +64,7 @@ describeWithEnv("who is calling, kept for the request", { db: true }, () => {
     });
   });
 
-  it("keeps an API key's answer for whatever asks next", async () => {
-    // The request carries no cookie, so anything that asks for the session
-    // after the key was accepted would otherwise be told nobody is there.
+  it("reuses only the bearer token that passed the gate", async () => {
     const apiKey = await createTestApiKeyToken();
     const request = requestAsApiKey("/api/admin/x", apiKey);
 
@@ -74,7 +72,21 @@ describeWithEnv("who is calling, kept for the request", { db: true }, () => {
       const byKey = await getAuthenticatedApiKey(request);
       expect(byKey?.adminLevel).toBe("owner");
 
-      expect(await getAuthenticatedSession(request)).toEqual(byKey);
+      await execute(sql`DELETE FROM api_keys`);
+      expect(await getAuthenticatedApiKey(request)).toEqual(byKey);
+      const other = requestAsApiKey("/api/admin/x", "different-key");
+      expect(await getAuthenticatedApiKey(other)).toBeNull();
+      expect(await getAuthenticatedSession(request)).toBeNull();
+    });
+  });
+
+  it("does not accept a cached cookie token as a bearer key", async () => {
+    const { cookie } = await getTestSession();
+    await withRequestContext(async () => {
+      const session = await getAuthenticatedSession(requestWith(cookie));
+      expect(session?.adminLevel).toBe("owner");
+      const asBearer = requestAsApiKey("/api/admin/x", session!.token);
+      expect(await getAuthenticatedApiKey(asBearer)).toBeNull();
     });
   });
 });

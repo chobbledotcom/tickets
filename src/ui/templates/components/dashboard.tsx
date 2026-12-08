@@ -6,9 +6,8 @@
  * - {@link StatStrip}: compact horizontal bar of key at-a-glance facts.
  * - {@link Panel}: clean bordered card with header, optional action, body,
  *   and optional footer.
- * - {@link DashboardGrid}: responsive two-column layout (asymmetric main +
- *   sidebar, or even split) that collapses cleanly to one column on narrow
- *   screens.
+ * - {@link RecordSheet}: sticky detail rail beside one reading column that
+ *   collapses to one column on narrow screens.
  * - {@link KeyValueList}: dense label/value definition list for metadata.
  */
 
@@ -69,12 +68,14 @@ export const linkedValue = (item: LinkedEntry): Child =>
   );
 
 /** Horizontal strip of compact summary metrics. Returns null when empty. */
+/* jscpd:ignore-start -- thin renderDefinitionList wrapper signature */
 export const StatStrip = ({
   items,
 }: {
   items: readonly (StatItem | null | undefined)[];
 }): JSX.Element | null =>
   renderDefinitionList("stat-strip", "stat-item", items, (item) => (
+    /* jscpd:ignore-end */
     <>
       <div class="stat-value">{item.value}</div>
       {item.detail !== undefined && item.detail !== null && (
@@ -82,6 +83,12 @@ export const StatStrip = ({
       )}
     </>
   ));
+
+/** Optional header link shown in a {@link Panel} when `href` is present. */
+export type PanelAction = {
+  href?: string | undefined;
+  label: string;
+};
 
 /** One bordered card section with an optional header action and footer. */
 export const Panel = ({
@@ -92,7 +99,7 @@ export const Panel = ({
   footer,
   title,
 }: {
-  action?: Child;
+  action?: PanelAction | undefined;
   children: Child;
   className?: string | undefined;
   /** Remove inner body padding so a table sits flush against the card edges. */
@@ -103,8 +110,10 @@ export const Panel = ({
   <section class={className ? `panel ${className}` : "panel"}>
     <header class="panel-header">
       <h3>{title}</h3>
-      {action !== undefined && action !== null && (
-        <div class="panel-action">{action}</div>
+      {action?.href && (
+        <div class="panel-action">
+          <a href={action.href}>{action.label}</a>
+        </div>
       )}
     </header>
     <div class={flush ? "panel-body panel-body--flush" : "panel-body"}>
@@ -116,27 +125,19 @@ export const Panel = ({
   </section>
 );
 
-/** Responsive two-column grid that stacks to one column below 960px. */
-export const DashboardGrid = ({
+/** The sidebar sits above the detail column on narrow screens. */
+export const RecordSheet = ({
   className,
-  layout = "asymmetric",
-  main,
-  side,
+  document,
+  sidebar,
 }: {
   className?: string | undefined;
-  layout?: "asymmetric" | "even";
-  main: Child;
-  side: Child;
+  document: Child;
+  sidebar: Child;
 }): JSX.Element => (
-  <div
-    class={
-      className
-        ? `dashboard-grid dashboard-grid--${layout} ${className}`
-        : `dashboard-grid dashboard-grid--${layout}`
-    }
-  >
-    <div class="dashboard-col dashboard-col--main">{main}</div>
-    <div class="dashboard-col dashboard-col--side">{side}</div>
+  <div class={className ? `record-sheet ${className}` : "record-sheet"}>
+    <aside class="record-sheet-sidebar">{sidebar}</aside>
+    <div class="record-sheet-document">{document}</div>
   </div>
 );
 

@@ -1,19 +1,19 @@
 // effects: pure
 /**
  * The shapes a settings form definition can take. The registry in
- * `forms.ts` declares the forms; the renderer in
+ * `forms.ts` declares the forms. The renderer in
  * `src/ui/templates/admin/settings/schema-form.tsx` turns them into markup.
  */
 
 import type { ChoiceOption } from "#shared/choice.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
-import type { ConfigKey } from "#shared/settings/keys.ts";
 
 export type FormCopyBase = {
   titleKey: string;
   descriptionKey: string;
-  /** `true` renders the trusted-HTML description inside the usual paragraph;
+  params?: Record<string, unknown>;
+  /** `true` renders the trusted-HTML description inside the usual paragraph.
    * `"block"` renders it bare, for catalog values carrying their own block
    * markup (their own `<p>` tags). */
   descriptionHtml?: true | "block";
@@ -23,7 +23,7 @@ export type FieldFormCopy = FormCopyBase & {
   labelKey: string;
   labelHint?: "formatting";
   /** Placeholder: a catalog key, or text built at render time (for example a
-   * default template). Set at most one; omit both for no placeholder. */
+   * default template). Set at most one. Omit both for no placeholder. */
   placeholderKey?: string;
   placeholderText?: () => string;
   submitLabelKey: string;
@@ -43,7 +43,6 @@ type SettingsFormIdentity<Copy extends FormCopyBase> = {
 /** A form that edits exactly one setting through one form field. */
 type SettingsFormBase<Copy extends FormCopyBase> =
   SettingsFormIdentity<Copy> & {
-    key: ConfigKey;
     fieldName: string;
     stateField: string;
   };
@@ -98,7 +97,7 @@ export type CheckboxFieldSpec = FieldSpecBase & {
 };
 
 /** A dropdown. With `labelFor`, the label sits before the select and points
- *  at it by id; without, the label wraps the select. */
+ *  at it by id. Without it, the label wraps the select. */
 export type SelectFieldSpec = FieldSpecBase & {
   kind: "select";
   labelKey: string;
@@ -108,7 +107,7 @@ export type SelectFieldSpec = FieldSpecBase & {
    *  value means. */
   invalidKey?: string;
   /** Fixed choices, or a build function for labels only known at render
-   *  time (e.g. provider brand names). */
+   *  time (for example provider brand names). */
   options: readonly ChoiceOption[] | (() => readonly SelectOption[]);
 };
 
@@ -196,6 +195,9 @@ export type FieldsSettingsFormConfig = SettingsFormIdentity<
 > & {
   kind: "fields";
   fields: readonly FieldSpec[];
+  /** Class for a wrapper around the whole field list. Use `checkboxes` for a
+   *  row of checkbox choices. */
+  fieldsClass?: string;
   /** Adds the fall-back or override sentence to the description. */
   hostOverride?: HostOverride;
 };

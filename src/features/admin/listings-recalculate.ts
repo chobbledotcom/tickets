@@ -22,6 +22,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import { withEntityFromParam } from "./entity-handlers.ts";
 
+/* jscpd:ignore-start -- declarative aggregate recalculate config */
 const renderListingRecalculatePage = createRecalculatePageRenderer(
   getListingAggregateRecalculation,
   aggregateRecalculatePage("listing"),
@@ -41,6 +42,7 @@ const listingRecalculateHandlers = createRecalculateHandlers({
   withEntity: (id: string | number | undefined) => (handler) =>
     withEntityFromParam(id, getListingWithCount, handler),
 });
+/* jscpd:ignore-end */
 
 export const handleListingRecalculateGet: TypedRouteHandler<"GET /admin/listings/recalculate/:listingId"> =
   recalculateRoute(listingRecalculateHandlers.get)("listingId");

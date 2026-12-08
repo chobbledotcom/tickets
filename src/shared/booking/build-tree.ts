@@ -17,26 +17,22 @@ import { map } from "#fp";
 import type { ListingWithCount } from "#types";
 
 /**
- * The pure, DB-free builder that turns the data a booking page has already
- * resolved (its listings, package bundles, and per-parent children) into the
- * canonical {@link BookingTree}. It is the one place that decides a node's
- * identity and facets, so render and the fold/price/capacity walks
- * build off the *same* tree instead of re-deriving membership from
- * scratch. No I/O — the caller loads the tables and hands the resolved shapes in.
+ * Pure, DB-free builder that turns resolved page data (listings, package
+ * bundles, and per-parent children) into the canonical {@link BookingTree}. It
+ * decides each node's identity and facets in one place. Render and the fold,
+ * price, and capacity walks all share this tree instead of re-deriving
+ * membership. No I/O: the caller loads the tables and passes resolved shapes.
  */
 
-/** The resolved inputs a page already computed before render — mirrors what
- * `ticketPage`/`getTicketContext` produce, so building the tree needs no extra
- * queries. `packages` carries each package bundle sold on the page (empty/absent
- * for a plain listing page). A listing builds ONE NODE PER PATH it can be
- * booked through: one member node per package that includes it, plus a
- * standalone node when it is sold on its own — an order may book the same
- * listing through overlapping packages AND standalone, and each path keeps its
- * own price, quantity, and booking row. `standaloneListingIds` names the
- * member listings that ALSO sell standalone on this page (a member the cart
- * added by its own slug); non-members always sell standalone. `root` names a
- * regular (non-package) group page's identity; a package page needs no root —
- * its identity is derived from `packages`. */
+/** Resolved inputs computed before render, mirroring `ticketPage` and
+ * `getTicketContext` with no extra queries. `packages` carries each package
+ * bundle on the page (empty for a plain listing page). A listing builds one
+ * node per bookable path: one member node per package, plus a standalone node
+ * when sold on its own. An order can book a listing through overlapping
+ * packages and standalone, with separate price, quantity, and row per path.
+ * `standaloneListingIds` names package members also sold standalone.
+ * Non-members always sell standalone. `rootGroupId` names a regular group
+ * page's identity. A package page needs no root because `packages` supplies it. */
 export type BuildTreeInput = {
   readonly listings: readonly TicketListing[];
   readonly rootGroupId?: number | undefined;
@@ -50,16 +46,14 @@ export type BuildTreeInput = {
     | undefined;
 };
 
-/** Which price a listing charges, in the doc's precedence: a package `OVERRIDE`
- * wins, then pay-what-you-want (`PAY_MORE`), then a **customisable** listing's
- * per-day-count `DAY_PRICE`, then `BASE`. A *fixed* daily listing
- * (`customisable_days` false) is NOT day-priced — it charges its `unit_price`
- * and only uses the date for availability (`dayPriceFor` returns null unless
- * customisable), so it stays `BASE`/`PAY_MORE`; its date/duration is carried by
- * the node's `dateSpan`, not its price rule. A customisable package member's
- * per-day overrides (`dayOverrides`) ride the `DAY_PRICE` rule: `effectivePrice`
- * consults them before the listing's own day price, while a flat `OVERRIDE`
- * (one price whatever the span) still wins outright. */
+/** Which price a listing charges, in precedence order: a package `OVERRIDE`
+ * wins, then pay-what-you-want (`PAY_MORE`), then a customisable listing's
+ * `DAY_PRICE`, then `BASE`. A fixed daily listing (`customisable_days` false)
+ * is not day-priced. It charges `unit_price` and uses the date only for
+ * availability, so it stays `BASE` or `PAY_MORE`. Its date and duration live in
+ * `dateSpan`, not its price rule. A customisable package member's `dayOverrides`
+ * ride the `DAY_PRICE` rule. `effectivePrice` checks them before the listing's
+ * day price, while a flat `OVERRIDE` still wins outright. */
 const derivePriceRule = (
   listing: ListingWithCount,
   overrideMinor: number | undefined,
@@ -77,13 +71,12 @@ const derivePriceRule = (
   });
 
 /** Build a required-child node under `parent` (`edgeRef: parent_child`). Its
- * `nodeKey` embeds the parent's full nodeKey (`parentNodeKey`) so the same child
- * under a standalone vs a package/group parent stays a distinct canonical
- * identity. Visibility is inherited: a child of a `HIDDEN` node (a member of a
- * hidden package) is itself `HIDDEN` regardless of its own `hidden` flag, so a
- * `HIDDEN`-dropping projection can never name a descendant of a hidden package
- * member (hidden-package privacy). A `HIDDEN` child is still a node, so the
- * fold/compat scripts keep driving off it. */
+ * `nodeKey` embeds `parentNodeKey` so the same child under a standalone,
+ * package, or group parent stays distinct. Visibility is inherited: a child of
+ * a `HIDDEN` node (such as a hidden package member) is `HIDDEN` regardless of
+ * its own flag. A `HIDDEN`-dropping projection can never name a descendant of a
+ * hidden package member. A `HIDDEN` child is still a node, so fold and compat
+ * scripts keep using it. */
 const buildChildNode =
   (parentNodeKey: string, parentId: number, parentHidden: boolean) =>
   (child: TicketListing): BookingNode => ({
@@ -97,11 +90,6 @@ const buildChildNode =
     visibility: parentHidden || child.listing.hidden ? "HIDDEN" : "SHOWN",
   });
 
-/** The required-child nodes of the parent addressed by `parentNodeKey`, or none
- * when it has no children — shared by every node kind so a parent is just a node
- * with `children`, including a package member that is itself a parent (the old
- * "auto-include"). `parentHidden` carries the parent node's own visibility down so
- * every descendant of a hidden package member is hidden too. */
 const buildChildren = (
   input: BuildTreeInput,
   parentNodeKey: string,
@@ -112,8 +100,6 @@ const buildChildren = (
     ...(input.childrenByParentId?.get(parentId) ?? []),
   ]);
 
-/** The facets that differ between the two top-level node kinds (a standalone
- * listing and a package member); everything else about the node is shared. */
 type TopLevelNodeFacets = {
   readonly nodeKey: string;
   readonly edgeRef: BookingNode["edgeRef"];
@@ -122,11 +108,11 @@ type TopLevelNodeFacets = {
   readonly visibility: Visibility;
 };
 
-/** Assemble a top-level (date-less) booking node from its listing and the few
- * facets that vary, so a standalone listing and a package member build the SAME
- * node shape from one place. Its required children are built here and inherit the
- * node's own visibility: a hidden package member hides its whole subtree, while a
- * shown node lets its children hide only themselves. */
+/** Assemble a top-level (date-less) booking node from its listing and varying
+ * facets. Standalone listings and package members build the same node shape
+ * here. Required children are built here and inherit the node's visibility. A
+ * hidden package member hides its whole subtree, while a shown node lets
+ * children hide only themselves. */
 const buildTopLevelNode = (
   input: BuildTreeInput,
   listing: ListingWithCount,
@@ -197,9 +183,9 @@ const buildPackageMemberNode =
     });
   };
 
-/** Construct the canonical {@link BookingTree} for a booking page: one node
- * per bookable path — a member node for EACH package that includes a listing,
- * plus a standalone node for a non-member (or a member also sold standalone). */
+/** Construct the canonical {@link BookingTree} for a booking page with one node
+ * per bookable path. Build a member node for each package that includes a
+ * listing, plus a standalone node for non-members or standalone members. */
 export const buildBookingTree = (input: BuildTreeInput): BookingTree => {
   const packages = input.packages ?? [];
   const nodes = [...input.listings].flatMap((info) => {

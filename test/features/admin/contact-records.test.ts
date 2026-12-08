@@ -25,6 +25,7 @@ const SAVED_RECORD = {
   lastContact: "2026-07-20T12:00:00Z",
   lastSubject: "Arrival details",
   publicBookingCount: 4,
+  sentCount: 0,
   visits: 5,
 };
 

@@ -16,7 +16,19 @@ import { exportedFields } from "./fields.ts";
 import { type Finding, verdictFor } from "./findings.ts";
 import { answered, compilerOptions, pathIs, serviceHost } from "./host.ts";
 import { ownerPath } from "./identity.ts";
+import type { ExemptionRule } from "./policy.ts";
 import { readersOfFields } from "./readers.ts";
+import {
+  collectInlineRules,
+  type InvalidRuleProblem,
+  type TaggedTarget,
+} from "./tags.ts";
+
+export interface ScanReport {
+  readonly findings: readonly Finding[];
+  readonly invalidRules: readonly InvalidRuleProblem[];
+  readonly rules: readonly ExemptionRule[];
+}
 
 /** The folder the report is about. Without it there is nothing to say, and a
  * run that says every one of no fields is read reads like a clean bill. */
@@ -58,8 +70,9 @@ const sourceFilesIn = async (root: string): Promise<string[]> => {
   return [reported, ...alsoRead].flat();
 };
 
-/** Look at every exported field the repository declares under `src/`. */
-export const scanUnreadFields = async (root: string): Promise<Finding[]> => {
+/** Look at every exported field the repository declares under `src/`, together
+ * with any inline `@unread-fields` exemption tags on those shapes and fields. */
+export const scanUnreadFields = async (root: string): Promise<ScanReport> => {
   const config = JSON.parse(await Deno.readTextFile(`${root}/deno.json`));
   const files = await sourceFilesIn(root);
   const bare = await barePaths(root, entryOf(config));
@@ -81,22 +94,44 @@ export const scanUnreadFields = async (root: string): Promise<Finding[]> => {
   const scanned = new Set(
     files.filter((f) => f.startsWith(`${root}/${REPORTED}/`)),
   );
-  const fields = program
+  const scannedSources = program
     .getSourceFiles()
-    .filter((source) => scanned.has(source.fileName))
-    .flatMap((source) =>
-      fieldsOf(source).map((field) => ({
-        exportedFrom: source.fileName,
-        field,
+    .filter((source) => scanned.has(source.fileName));
+  const perSource = scannedSources.map((source) => ({
+    exportedFrom: source.fileName.replace(`${root}/`, ""),
+    ...fieldsOf(source),
+  }));
+  const fields = perSource.flatMap(({ exportedFrom, fields: sourceFields }) =>
+    sourceFields.map((field) => ({ exportedFrom, field })),
+  );
+  const targets: TaggedTarget[] = perSource.flatMap(
+    ({ exportedFrom, fields: sourceFields, shapes }) => [
+      ...shapes.map(({ node, owner }) => ({
+        exportedFrom,
+        node,
+        path: owner,
       })),
-    );
+      ...sourceFields.flatMap((field) =>
+        field.names.map((name) => ({
+          exportedFrom,
+          node: name.parent,
+          path: [...field.owner, { name: fieldNameText(name) }],
+        })),
+      ),
+    ],
+  );
+  const { invalidRules, rules } = collectInlineRules(
+    root,
+    scannedSources,
+    targets,
+  );
   const readers = readersOfFields({ checker, program, root })(
     fields.map(({ field }) => field),
   );
-  return fields.map(({ exportedFrom, field }) => {
+  const findings = fields.map(({ exportedFrom, field }) => {
     const { owner, names } = field;
     return {
-      exportedFrom: exportedFrom.replace(`${root}/`, ""),
+      exportedFrom,
       field: fieldNameText(names[0]),
       // Where a reader has to go to find it, which is where it was written
       // down rather than the shape that hands it on.
@@ -108,4 +143,5 @@ export const scanUnreadFields = async (root: string): Promise<Finding[]> => {
       ),
     };
   });
+  return { findings, invalidRules, rules };
 };

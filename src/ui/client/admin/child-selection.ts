@@ -3,13 +3,11 @@
 /// <reference lib="dom.iterable" />
 /** Shared helpers for the parent/child booking gate's client enhancement.
  *
- * A folded child is never an ordinary `quantity<id>` line — under the per-unit
- * selection model it is chosen via a per-child `childQty<parentId>_<childId>`
- * control whose total across a parent's children equals the parent's quantity. So
- * "is this listing active?" has two sources: page listings with `quantity<id> >
- * 0`, and every child given a positive `childQty*` under an in-cart parent.
- * These helpers compute that effective set so the visibility/required scripts
- * drive off one definition. */
+ * A folded child is never a `quantity<id>` line. It uses a per-child
+ * `childQty<parentId>_<childId>` control whose total matches the parent's
+ * quantity. Active listings come from `quantity<id> > 0` and positive
+ * `childQty*` controls under in-cart parents. These helpers compute that set
+ * so visibility and required scripts share one definition. */
 
 /** The numeric value of a quantity-style control (`quantity<id>`,
  * `childQty*`), or 0 when absent/blank/invalid. A disabled control counts as 0
@@ -18,9 +16,9 @@ export const controlQty = (
   control: HTMLSelectElement | HTMLInputElement | null,
 ): number => {
   if (control === null || control.disabled) return 0;
-  // Strict: only a non-negative integer string is a quantity (mirrors the
-  // server's child_qty parsing), so a tampered control value such as "2.9" or
-  // "1abc" reads as 0, never a truncated quantity — no client/server drift.
+  // Only a non-negative integer string counts as a quantity, matching server
+  // child_qty parsing. Tampered values like "2.9" or "1abc" read as 0 instead
+  // of truncating. This prevents client/server drift.
   const raw = control.value.trim();
   return /^(0|[1-9]\d*)$/.test(raw) ? Number.parseInt(raw, 10) : 0;
 };
@@ -72,12 +70,11 @@ export const chosenChildIds = (parentId: string): Set<string> =>
       .map((control) => childIdOf(parentId, control)),
   );
 
-/** The id of a parent's SOLE auto-selected child, or null when the parent has
- * none (a multi-child parent uses `childQty*` controls instead). A parent with
- * a single bookable child emits an informational `data-sole-child` element with
- * NO `childQty*` control — the server fold auto-fills the whole parent quantity
- * to it (see `renderSoleChildOption`) — so the child is active whenever the parent
- * is in the cart even though no quantity control would report it. */
+/** Return a parent's SOLE auto-selected child id, or null when none exists. A
+ * parent with one bookable child emits `data-sole-child` with no `childQty*`
+ * control. The server assigns the parent's full quantity to it (see
+ * `renderSoleChildOption`). That child is active whenever the parent is in the
+ * cart, even without a quantity control. */
 export const soleChildId = (parentId: string): string | null => {
   const sole = document.querySelector<HTMLElement>(
     `[data-sole-parent="${parentId}"]`,
@@ -117,11 +114,9 @@ const selectorMembers = (
       return { fixedQty: Number.isNaN(fixedQty) ? 1 : fixedQty, id };
     });
 
-/** A parent's effective booked units, totalled across EVERY path that books
- * it: its own `quantity<parentId>` control (when it sells standalone) plus,
- * per package that includes it, its fixed per-bundle quantity × that package's
- * chosen count — matching the total the submit fold requires the child mix to
- * reach. */
+/** Effective booked units for a parent across every booking path. Sums its
+ * `quantity<parentId>` control and each package's fixed quantity times chosen
+ * count. Matches the total required by the submit fold. */
 export const parentUnits = (parentId: string): number => {
   const own = document.querySelector<HTMLSelectElement | HTMLInputElement>(
     `[name="quantity${parentId}"]`,
@@ -137,8 +132,6 @@ export const parentUnits = (parentId: string): number => {
   return units;
 };
 
-/** Whether the given parent is in the cart: its own quantity control > 0, or —
- * for a package member parent — at least one of its packages selected. */
 export const parentInCart = (parentId: string): boolean =>
   parentUnits(parentId) > 0;
 
@@ -164,10 +157,9 @@ export const selectedListingIds = (): Set<string> => {
     const id = listingIdOfQuantity(control);
     if (id !== null && quantityValue(id) > 0) ids.add(id);
   }
-  // A package page offers only the `packageQuantity` selector (members have no
-  // own quantity control), but the submit path derives a quantity for every
-  // member from the package count — so once a package is selected, EVERY member
-  // listing is active and its scoped questions must show/require.
+  // A package page offers only `packageQuantity`, with no per-member controls.
+  // Submit derives each member's quantity from the package count. Selecting a
+  // package activates every member so its scoped questions show and require.
   for (const id of selectedPackageMemberIds()) ids.add(id);
   for (const parentId of childSelectorParentIds()) {
     if (!parentInCart(parentId)) continue;
@@ -180,12 +172,6 @@ export const selectedListingIds = (): Set<string> => {
   return ids;
 };
 
-/** Disable + zero a control, or re-enable it. When disabling clears a chosen
- * quantity, a `change` event is dispatched — the zeroing happens in code, not via
- * the buyer, so dependent enhancement scripts (child-required, question-visibility,
- * running total) must be told to recompute against the now-removed selection. The
- * event fires only when a quantity was actually cleared (a re-enable, or disabling
- * an already-zero control, doesn't alter the selection). */
 /** Fire a bubbling `change` event so dependent enhancement scripts recompute
  * after a programmatic edit to a control's value. */
 export const fireChange = (
@@ -194,6 +180,10 @@ export const fireChange = (
   control.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
+/** Disable and zero a control, or re-enable it. Disabling a non-zero control
+ * dispatches a `change` event because the change happens in code. Dependent
+ * scripts (child-required, question-visibility, running total) then recompute.
+ * Re-enabling or disabling an already-zero control does not fire the event. */
 export const setControlDisabled = (
   control: HTMLSelectElement | HTMLInputElement,
   disabled: boolean,
@@ -219,20 +209,12 @@ export const onChangeOf = (selector: string, listener: () => void): void => {
   }
 };
 
-/** Run `listener` whenever a selection that can change the active-listing set
- * changes: any quantity control, any per-child quantity control, or a package
- * count selector (which activates every one of that package's members at once). */
 export const onSelectionChange = (listener: () => void): void =>
   onChangeOf(
     '[name^="quantity"], [name^="childQty"], [name^="packageQuantity"]',
     listener,
   );
 
-/** Shared init scaffold for the parent/child enhancement scripts: no-op when the
- * page has no child selector, otherwise run `perParent` for every parent id on
- * each change `register` reports (and once immediately). `initChildRequired` and
- * `initChildCompat` differ only in `register` (which controls drive the update)
- * and `perParent` (what they toggle). */
 export const initParentSelectors = (
   register: (update: () => void) => void,
   perParent: (parentId: string) => void,

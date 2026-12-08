@@ -18,10 +18,12 @@ import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 // ── Audiences ───────────────────────────────────────────────────────
 
 /** Named recipient groups selectable from the Emails page. */
+/* jscpd:ignore-start -- standard valibot picklist and type guard */
 const AUDIENCE_IDS = ["active", "upcoming", "all"] as const;
 export const AudienceIdSchema = v.picklist(AUDIENCE_IDS);
 export type AudienceId = v.InferOutput<typeof AudienceIdSchema>;
 export const isAudienceId = guardFor(AudienceIdSchema);
+/* jscpd:ignore-end */
 
 export type Audience = {
   readonly id: AudienceId;
@@ -88,10 +90,12 @@ const attendeeTargetSchema = v.object({
   token: NonEmptyTextSchema,
 });
 
+/* jscpd:ignore-start -- valibot inferred type exports */
 export type AudienceTarget = v.InferOutput<typeof audienceTargetSchema>;
 export type ListingTarget = v.InferOutput<typeof listingTargetSchema>;
 export type ListingDayTarget = v.InferOutput<typeof listingDayTargetSchema>;
 export type AttendeeTarget = v.InferOutput<typeof attendeeTargetSchema>;
+/* jscpd:ignore-end */
 
 /** What a bulk email is aimed at. */
 export type BulkEmailTarget =
@@ -102,7 +106,7 @@ export type BulkEmailTarget =
 
 /** Runtime schema for a target — a variant over the per-kind schemas above.
  * Drives {@link isBulkEmailTarget} and is exported so later validation tiers
- * can compose it (e.g. into a draft schema). */
+ * can compose it (for example, into a draft schema). */
 export const BulkEmailTargetSchema = v.variant("kind", [
   audienceTargetSchema,
   listingTargetSchema,
@@ -115,18 +119,17 @@ export const isBulkEmailTarget = guardFor(BulkEmailTargetSchema);
 
 /** Human label (+ optional description) for the compose/preview pages. */
 export type TargetDescription = {
-  /** e.g. "Active listing attendees", "Attendees of Gig", "alice@example.com". */
+  /** For example, "Active listing attendees", "Attendees of Gig", "alice@example.com". */
   readonly targetLabel: string;
   /** Extra one-line explanation (audiences only). */
   readonly audienceDescription?: string;
 };
 
 /**
- * How the compose form lets the owner see/adjust a target. The view renders
- * this generically — a `select` chooser (you can change the value) or a `fixed`
- * target (hidden inputs that round-trip a pre-chosen value, shown as a label).
- * A new target kind just declares one of these; the template never branches on
- * the kind.
+ * How the compose form lets the owner see or adjust a target. The view renders
+ * either a `select` chooser or a `fixed` target. A `fixed` target uses hidden
+ * inputs to round-trip a pre-chosen value shown as a label. A new target kind
+ * declares one of these. The template never branches on the kind.
  */
 export type ComposeControl =
   | {
@@ -158,7 +161,7 @@ export const BULK_COMPOSE_COPY: ComposeCopy = {
 
 /**
  * The outcome of parsing one target's params from a request:
- *   - `undefined` — not this target's params; try the next spec
+ *   - `undefined` — not this target's params. Try the next spec
  *   - `null` — this target's params, but invalid/gone (the caller 404s)
  *   - a target — parsed and (where cheap) validated
  */
@@ -167,6 +170,20 @@ export type Parsed<T> = ParseOutcome<T> | Promise<ParseOutcome<T>>;
 
 /** A target's recipients, still encrypted — what `loadPiiBlobs` yields. */
 export type TargetPiiBlobs = Promise<OwnerKeyEncrypted[]>;
+
+/** Fast summary for the compose page, or null when a non-empty target has
+ * nobody with an email address. */
+export type ComposeSummary = {
+  readonly attendeeCount: number;
+  readonly targetLabel: string;
+};
+
+/** Async reader that resolves a bulk-email target with the owner private key. */
+export type TargetReader<Result> = (
+  target: BulkEmailTarget,
+  privateKey: CryptoKey,
+  now?: number,
+) => Promise<Result>;
 
 /** Everything one target kind needs, in one place. */
 export type TargetSpec<T extends BulkEmailTarget> = {
@@ -182,13 +199,17 @@ export type TargetSpec<T extends BulkEmailTarget> = {
   readonly composeCopy: ComposeCopy;
   /** Encrypted PII blobs for this target's recipients. */
   readonly loadPiiBlobs: (target: T, now: number) => TargetPiiBlobs;
+  /** Fast count and label for the compose page without full PII decryption. */
+  readonly loadComposeSummary: (
+    target: T,
+    privateKey: CryptoKey,
+    now: number,
+  ) => Promise<ComposeSummary | null>;
   /** Human label (+ optional description) for the compose/preview pages. */
   readonly describe: (
     target: T,
     recipients: readonly string[],
   ) => TargetDescription | Promise<TargetDescription>;
-  /** Whether an empty recipient set is acceptable (true) or a 404 (false). */
-  readonly allowEmpty: boolean;
   /** Whether this target always resolves to a single person (tunes wording). */
   readonly singleRecipient: boolean;
   /** Listing id to attribute a send to in the activity log, or null. */

@@ -20,7 +20,7 @@ const refusalFrom = (read: () => unknown): ProviderTransportError => {
 /** Prove one answer is refused, and refused as an answer we cannot read. */
 const expectRefused = (read: () => unknown): void => {
   const error = refusalFrom(read);
-  expect(error.provider).toBe("square");
+  expect(error.detail.provider).toBe("square");
   expect(error.facts).toEqual({ malformed: true, statusCode: undefined });
 };
 
@@ -149,9 +149,9 @@ describe("squareAnswer", () => {
           metadata: { name: "Alice" },
           state: "COMPLETED",
           tenders: [
-            { id: "t_1", paymentId: "pay_1" },
-            { id: "t_2", paymentId: undefined },
-            { id: undefined, paymentId: undefined },
+            { paymentId: "pay_1" },
+            { paymentId: undefined },
+            { paymentId: undefined },
           ],
           totalMoney: { amount: 750n, currency: "GBP" },
         },
@@ -184,7 +184,7 @@ describe("squareAnswer", () => {
           id: "ord_1",
           metadata: undefined,
           state: undefined,
-          tenders: [{ id: "t_1", paymentId: undefined }],
+          tenders: [{ paymentId: undefined }],
           totalMoney: { amount: null, currency: null },
         },
       });
@@ -333,7 +333,6 @@ describe("squareAnswer", () => {
       ).toEqual({
         refund: {
           amountMoney: { amount: 4200n, currency: "GBP" },
-          id: "ref_1",
           paymentId: "pay_1",
           status: "PENDING",
         },

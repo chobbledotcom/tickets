@@ -77,13 +77,18 @@ export type TransferInput = {
 export type Transfer = Omit<TransferInput, "amount"> & {
   readonly amount: MinorUnits;
   readonly id: number;
-  /** ISO timestamp the row was written (vs `occurredAt`, the business time). */
-  readonly recordedAt: string;
 };
 
 /** Why a {@link TransferInput} was rejected by `validateTransfer`. */
+/* jscpd:ignore-start -- flat error code union */
 export type LedgerError =
-  | { readonly code: "non_positive_amount" }
+  | {
+      /**
+       * @unread-fields dynamic-read: assertValidTransfer passes LedgerError[] to requireSuccess,
+       * where objectErrorMessage reads error.code dynamically.
+       */
+      readonly code: "non_positive_amount";
+    }
   | { readonly code: "non_integer_amount" }
   | { readonly code: "unsafe_amount" }
   | { readonly code: "invalid_occurred_at" }
@@ -93,3 +98,4 @@ export type LedgerError =
   | { readonly code: "reserved_char_in_account" }
   | { readonly code: "empty_reference" }
   | { readonly code: "empty_event_group" };
+/* jscpd:ignore-end */

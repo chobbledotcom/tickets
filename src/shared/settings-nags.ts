@@ -1,8 +1,8 @@
 import { getSettingsNagItems } from "#shared/settings/nags.ts";
 import { getSuperuserState } from "#shared/superuser.ts";
-import type { NagItem } from "#types";
+import type { LabeledLink } from "#types";
 
-export const getSettingsNagItemsForOwner = async (): Promise<NagItem[]> => {
+export const getSettingsNagItemsForOwner = async (): Promise<LabeledLink[]> => {
   const items = getSettingsNagItems();
   const superuser = await getSuperuserState();
   return superuser.available && superuser.choice === "" && !superuser.activated
@@ -10,7 +10,6 @@ export const getSettingsNagItemsForOwner = async (): Promise<NagItem[]> => {
         ...items,
         {
           href: "/admin/settings#settings-superuser",
-          id: "superuser",
           label: "Choose whether to enable a superuser recovery account.",
         },
       ]

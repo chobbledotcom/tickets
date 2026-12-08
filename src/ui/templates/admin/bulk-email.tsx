@@ -10,7 +10,6 @@ import type {
   ComposeControl,
   ComposeCopy,
 } from "#shared/bulk-email-targets/types.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
@@ -18,6 +17,8 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
@@ -29,9 +30,6 @@ import type { AdminSession } from "#types";
 /** Deep link to the Email Notifications form on the advanced settings page. */
 const EMAIL_SETTINGS_LINK = "/admin/settings-advanced#settings-email";
 
-/** Wrap a bulk-email page body in the standard scaffolding shared by the
- *  compose and preview pages: the prose heading, the body, then the guide
- *  footer link. */
 const bulkEmailPage = (
   session: AdminSession,
   title: string,
@@ -75,7 +73,7 @@ export type BulkEmailComposeState = {
   control: ComposeControl;
   /** Heading + intro for this kind of target (spec-driven). */
   copy: ComposeCopy;
-  /** Human label for a fixed target (listing name / attendee address); unused
+  /** Human label for a fixed target (listing name / attendee address). Unused
    * for the audience selector. */
   targetLabel: string;
   /** Whether the target is a single person (tunes the page's wording). */
@@ -95,10 +93,10 @@ export type BulkEmailComposeState = {
 };
 
 /**
- * The recipient control at the top of the compose form, rendered from the
- * target's spec-declared {@link ComposeControl}: a `select` chooser (you can
- * change the value) or a `fixed` target (hidden inputs + a label). The template
- * never branches on the target's kind, so a new kind needs no change here.
+ * The recipient control at the top of the compose form, rendered from
+ * {@link ComposeControl}. Renders a `select` chooser or a `fixed` target
+ * (hidden inputs and a label). The template never branches on the target's
+ * kind, so a new kind needs no change here.
  */
 const TargetField = ({
   state,
@@ -124,22 +122,14 @@ const TargetField = ({
   return (
     <>
       {hiddenInputs(control.fields)}
-      <p>
-        <strong>
-          {state.single
-            ? t("bulk_email.recipient_label")
-            : t("bulk_email.recipients_label")}
-          :
-        </strong>{" "}
-        {state.targetLabel}
-      </p>
+      <p>{state.targetLabel}</p>
     </>
   );
 };
 
 /**
  * Bulk email compose page. The Preview button always works (so the mailto
- * fallback is reachable); provider sending is gated later, on the preview page.
+ * fallback is reachable). Provider sending is gated later, on the preview page.
  */
 export const bulkEmailComposePage = (
   session: AdminSession,
@@ -191,95 +181,100 @@ export const bulkEmailComposePage = (
         </details>
       )}
 
-      <CsrfForm action="/admin/emails/preview" id="bulk-email">
-        <TargetField state={state} />
-
-        <label>
-          {t("bulk_email.subject_label")}
-          <input
-            autocomplete="off"
-            maxlength={MAX_INPUT_LENGTH}
-            name="subject"
-            required
-            type="text"
-            value={draft?.subject || undefined}
-          />
-        </label>
-
-        <label>
-          {t("bulk_email.message_label")}
-          <textarea
-            data-markdown-preview
-            maxlength={MAX_TEXTAREA_LENGTH}
-            name="body"
-            required
-          >
-            {textareaBody(draft?.body ?? "")}
-          </textarea>
-        </label>
-
-        <fieldset class="checkboxes">
-          <label>
-            <input
-              checked={draft?.marketing ?? false}
-              name="marketing"
-              type="checkbox"
-              value="1"
-            />{" "}
-            {t("bulk_email.marketing_checkbox")}
-          </label>
-        </fieldset>
-
-        <div class="prose">
-          {single ? (
-            <p>{t("bulk_email.preview_single_guidance")}</p>
-          ) : (
-            <p>
-              {t("bulk_email.recipient_reach_intro")}{" "}
-              <strong>{state.recipientCount}</strong>{" "}
-              {t("bulk_email.recipient_word", {
-                count: state.recipientCount,
-              })}
-              {t("bulk_email.recipient_reach_outro")}
-            </p>
+      <AdminPostForm
+        action="/admin/emails/preview"
+        id="bulk-email"
+        layout="sections"
+      >
+        <AdminFieldset
+          legend={t(
+            single
+              ? "bulk_email.recipient_label"
+              : "bulk_email.recipients_label",
           )}
-        </div>
-
-        <button type="submit">{t("bulk_email.preview_button")}</button>
-
-        {state.templates.length > 0 && (
-          <fieldset class="checkboxes">
+        >
+          <TargetField state={state} />
+          <div class="checkboxes">
             <CheckboxLabel
-              checked={false}
-              label={` ${t("bulk_email.update_existing_checkbox")}`}
-              name="updateExisting"
+              checked={draft?.marketing ?? false}
+              label={` ${t("bulk_email.marketing_checkbox")}`}
+              name="marketing"
               value="1"
             />
-          </fieldset>
-        )}
-
-        {state.templates.length > 0 && (
-          <div class="template-update-fields">
-            <label>
-              {t("bulk_email.template_to_update_label")}
-              <SelectField
-                name="templateId"
-                options={idOptions(state.templates, (tpl) => tpl.subject)}
-                value={String(state.selectedTemplateId)}
-              />
-            </label>
           </div>
-        )}
-
-        <button formaction="/admin/emails/templates" type="submit">
-          <span class="save-as-new">
-            {t("bulk_email.save_as_new_template")}
-          </span>
-          <span class="save-update">
-            {t("bulk_email.update_template_button")}
-          </span>
-        </button>
-      </CsrfForm>
+          <div class="prose">
+            {single ? (
+              <p>{t("bulk_email.preview_single_guidance")}</p>
+            ) : (
+              <p>
+                {t("bulk_email.recipient_reach_intro")}{" "}
+                <strong>{state.recipientCount}</strong>{" "}
+                {t("bulk_email.recipient_word", {
+                  count: state.recipientCount,
+                })}
+                {t("bulk_email.recipient_reach_outro")}
+              </p>
+            )}
+          </div>
+        </AdminFieldset>
+        <AdminFieldset legend={t("common.message")}>
+          <label>
+            {t("bulk_email.subject_label")}
+            <input
+              autocomplete="off"
+              maxlength={MAX_INPUT_LENGTH}
+              name="subject"
+              required
+              type="text"
+              value={draft?.subject || undefined}
+            />
+          </label>
+          <label>
+            {t("bulk_email.message_label")}
+            <textarea
+              data-markdown-preview
+              maxlength={MAX_TEXTAREA_LENGTH}
+              name="body"
+              required
+            >
+              {textareaBody(draft?.body ?? "")}
+            </textarea>
+          </label>
+          <button type="submit">{t("bulk_email.preview_button")}</button>
+        </AdminFieldset>
+        <AdminFieldset legend={t("bulk_email.save_template_heading")}>
+          {state.templates.length > 0 && (
+            <>
+              <div class="checkboxes">
+                <CheckboxLabel
+                  checked={false}
+                  label={` ${t("bulk_email.update_existing_checkbox")}`}
+                  name="updateExisting"
+                  value="1"
+                />
+              </div>
+              <div class="template-update-fields">
+                <label>
+                  {t("bulk_email.template_to_update_label")}
+                  <SelectField
+                    name="templateId"
+                    options={idOptions(state.templates, (tpl) => tpl.subject)}
+                    value={String(state.selectedTemplateId)}
+                  />
+                </label>
+              </div>
+            </>
+          )}
+          <button formaction="/admin/emails/templates" type="submit">
+            <span class="save-as-new">
+              {t("bulk_email.save_as_new_template")}
+            </span>
+            <span class="save-update">
+              {t("bulk_email.update_template_button")}
+            </span>
+          </button>
+        </AdminFieldset>
+      </AdminPostForm>
     </>,
   );
 };
@@ -308,7 +303,7 @@ export type BulkEmailPreviewState = {
   sendableEmails: string[];
   canBulkSend: boolean;
   disabledReason: string;
-  /** Provider display name, e.g. "Resend" (only when canBulkSend). */
+  /** Provider display name, for example "Resend" (only when canBulkSend). */
   providerLabel: string;
   mailtoLink: string;
   /** One-line contact-frequency insight for the recipients ("" to omit). */
@@ -322,9 +317,9 @@ const TypeExplainer = ({ marketing }: { marketing: boolean }): JSX.Element =>
     : rawParagraph("bulk_email.transactional_email_explainer");
 
 /**
- * Bulk email preview page — renders the message and reiterates the facts, with
- * the final Send button (disabled without a bulk-capable provider) and an
- * always-present BCC mailto fallback.
+ * Bulk email preview page. Renders the message and facts, a Send button
+ * (disabled without a bulk-capable provider), and an always-present BCC mailto
+ * fallback.
  */
 export const bulkEmailPreviewPage = (
   session: AdminSession,
@@ -383,10 +378,10 @@ export const bulkEmailPreviewPage = (
         <h2>{t("bulk_email.send_provider_heading")}</h2>
       </div>
       {state.canBulkSend ? (
-        <CsrfForm
+        <AdminPostForm
           action="/admin/emails/send"
-          class="inline"
           id="bulk-email-send"
+          layout="inline"
         >
           <button type="submit">
             {t("bulk_email.send_button", {
@@ -394,7 +389,7 @@ export const bulkEmailPreviewPage = (
               recipients,
             })}
           </button>
-        </CsrfForm>
+        </AdminPostForm>
       ) : (
         <>
           <ProviderUnavailableNotice reason={state.disabledReason} />
@@ -422,12 +417,14 @@ export const bulkEmailPreviewPage = (
         </p>
       </div>
 
+      {/* jscpd:ignore-start -- prose heading/paragraph shell coincidence */}
       {state.sendableEmails.length > 0 && (
         <>
           <div class="prose">
             <h2>{t("bulk_email.copy_addresses_heading")}</h2>
             <p>{t("bulk_email.copy_addresses_description")}</p>
           </div>
+          {/* jscpd:ignore-end */}
           <label>
             {t("bulk_email.recipient_addresses_label")}
             <textarea class="recipient-emails" readonly>

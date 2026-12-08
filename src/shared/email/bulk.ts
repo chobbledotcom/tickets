@@ -1,11 +1,7 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { chunk } from "#fp";
-import {
-  postmarkTrackLinks,
-  sendGridTrackingSettings,
-  withPromotionFooter,
-} from "#shared/email/footer.ts";
+import { withPromotionFooter } from "#shared/email/footer.ts";
 import {
   bearerAuth,
   type EmailConfig,
@@ -38,7 +34,6 @@ type BulkBatchBuilder = (
   config: EmailConfig,
   template: BulkTemplate,
   batch: BulkRecipient[],
-  promoted: boolean,
 ) => EmailRequest;
 
 /** What one batch's reply said about the messages inside it. */
@@ -48,8 +43,8 @@ export interface BatchMessageOutcome {
   /** How many of the batch's messages the provider refused outright. */
   refused: number;
   /** How many messages the reply did not account for. The provider took the
-   * batch, so these may or may not have been sent. They are neither sent nor
-   * refused, and either claim would be one we cannot stand behind. */
+   * batch, so delivery status is unknown. They are neither sent nor refused,
+   * and either claim is one we cannot stand behind. */
   unconfirmed: number;
 }
 
@@ -99,9 +94,9 @@ const PostmarkResultsSchema = v.array(
 
 /** Postmark can answer 200 and still refuse a message inside the batch, for
  * example a suppressed recipient, so read every result. Postmark took the
- * batch, so a reply we cannot read leaves those messages unconfirmed: they
- * are neither claimed as sent nor called refused, because either claim is
- * one we cannot make. */
+ * batch, so an unreadable reply leaves those messages unconfirmed. They are
+ * neither claimed as sent nor called refused, because we cannot stand behind
+ * either claim. */
 const readPostmarkReply: AcceptedReplyReader = (body, batchSize) => {
   const results = v.safeParse(PostmarkResultsSchema, parseJsonOrNull(body));
   if (!results.success || results.output.length !== batchSize) {
@@ -125,8 +120,8 @@ const readPostmarkReply: AcceptedReplyReader = (body, batchSize) => {
 
 const mailgunBulk =
   (host: string): BulkBatchBuilder =>
-  (config, template, batch, promoted) => {
-    const form = mailgunForm(config, promoted);
+  (config, template, batch) => {
+    const form = mailgunForm(config);
     for (const recipient of batch) form.append("to", recipient.to);
     form.append("subject", template.subject);
     form.append("html", fillUnsubscribe(template.html, "%recipient.unsub%"));
@@ -161,7 +156,7 @@ const BULK_PROVIDERS = {
     readAcceptedReply: acceptedMeansSent,
   },
   postmark: {
-    build: (config, template, batch, promoted) => [
+    build: (config, template, batch) => [
       "https://api.postmarkapp.com/email/batch",
       { Accept: "application/json", "X-Postmark-Server-Token": config.apiKey },
       batch.map((recipient) => ({
@@ -176,12 +171,12 @@ const BULK_PROVIDERS = {
           recipient.unsubscribeUrl ?? "",
         ),
         To: recipient.to,
-        TrackLinks: postmarkTrackLinks(promoted),
       })),
     ],
     maxBatchSize: 500,
     readAcceptedReply: readPostmarkReply,
   },
+  /* jscpd:ignore-start -- provider-specific bulk email payload builder */
   resend: {
     build: (config, template, batch) => [
       "https://api.resend.com/emails/batch",
@@ -197,8 +192,9 @@ const BULK_PROVIDERS = {
     maxBatchSize: 100,
     readAcceptedReply: acceptedMeansSent,
   },
+  /* jscpd:ignore-end */
   sendgrid: {
-    build: (config, template, batch, promoted) => [
+    build: (config, template, batch) => [
       "https://api.sendgrid.com/v3/mail/send",
       bearerAuth(config.apiKey),
       {
@@ -220,7 +216,6 @@ const BULK_PROVIDERS = {
             : {}),
         })),
         subject: template.subject,
-        tracking_settings: sendGridTrackingSettings(promoted),
       },
     ],
     maxBatchSize: 1000,
@@ -230,7 +225,6 @@ const BULK_PROVIDERS = {
 
 export interface BulkBatchResponse {
   body: string;
-  ok: boolean;
   /** What this batch's reply said about its own messages. */
   outcome: BatchMessageOutcome;
   status: number;
@@ -238,15 +232,12 @@ export interface BulkBatchResponse {
 
 export interface BulkSendResult {
   attempted: number;
-  batches: number;
   /** Recipients the provider refused. */
   failed: number;
   responses: BulkBatchResponse[];
   /** Recipients whose message the reply confirmed, for the contact history
    * and the sent count. A message left unconfirmed is not here. */
   taken: ValidEmail[];
-  /** Messages an accepted reply did not account for. */
-  unconfirmed: number;
 }
 
 export const sendBulkEmails = async (
@@ -256,16 +247,17 @@ export const sendBulkEmails = async (
 ): Promise<BulkSendResult> => {
   const spec = BULK_PROVIDERS[config.provider];
   const { recipients, ...template } = payload;
-  const promoted = settingsRead.promoteChobbleTickets;
-  const message = withPromotionFooter(template, promoted);
+  const message = withPromotionFooter(
+    template,
+    settingsRead.chobbleCreditInEmails,
+  );
   const batches = chunk(spec.maxBatchSize)(recipients);
   const responses: BulkBatchResponse[] = [];
   const taken: ValidEmail[] = [];
   let failed = 0;
-  let unconfirmed = 0;
   for (const batch of batches) {
     const { ok, status, text } = await sendEmailRequest(
-      spec.build(config, message, batch, promoted),
+      spec.build(config, message, batch),
       signal,
     );
     // A refused request loses the whole batch. An accepted one can still
@@ -273,9 +265,9 @@ export const sendBulkEmails = async (
     const accepted = ok
       ? spec.readAcceptedReply(text, batch.length)
       : wholeBatchRefused(batch.length);
-    // Only a message the reply confirmed counts as taken. One it did not
-    // account for is not claimed as sent, because that claim is a delivery
-    // record and an operator message we cannot stand behind.
+    // Only a message the reply confirmed counts as taken. An unaccounted
+    // message is not claimed as sent. Claiming it as sent creates a delivery
+    // record and operator message we cannot stand behind.
     for (const place of accepted.confirmed) {
       const recipient = batch[place];
       if (recipient) taken.push(recipient.to);
@@ -286,9 +278,8 @@ export const sendBulkEmails = async (
       unconfirmed:
         batch.length - accepted.confirmed.length - accepted.refused.length,
     };
-    responses.push({ body: text, ok, outcome, status });
+    responses.push({ body: text, outcome, status });
     failed += outcome.refused;
-    unconfirmed += outcome.unconfirmed;
     if (outcome.refused > 0) {
       logError({
         code: ErrorCode.EMAIL_SEND,
@@ -298,10 +289,8 @@ export const sendBulkEmails = async (
   }
   return {
     attempted: recipients.length,
-    batches: batches.length,
     failed,
     responses,
     taken,
-    unconfirmed,
   };
 };

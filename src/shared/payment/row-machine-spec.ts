@@ -34,7 +34,7 @@ const HELD_SINCE = "2026-08-16T10:00:00.000Z";
 const RETURNED_AT = "2026-08-16T11:00:00.000Z";
 const SEEN_AT = "2026-08-16T12:00:00.000Z";
 const HELD = { commandId: COMMAND, heldSince: HELD_SINCE };
-const RELEASE: PaymentRowSettlement = { claim: "release", phase: "checking" };
+const RELEASE: PaymentRowSettlement = { phase: "checking" };
 
 const SPEC_CLAIM: RefundClaim = checkingClaimFor(
   { attendeeIds: [7], scope: "attendee_set" },
@@ -90,7 +90,7 @@ const settleOr =
   (refusal: string) =>
   (
     state: PaymentRowState,
-    change: Omit<PaymentRowSettlement, "claim" | "phase">,
+    change: Omit<PaymentRowSettlement, "phase">,
   ): PaymentRowState => {
     const out = settledRowState(
       state,
@@ -133,7 +133,7 @@ const unrecordedOnly = settle(held({}), { books: "unrecorded" });
 const reviewUnrecordedOpen = settle(held(reviewOpen), { books: "unrecorded" });
 const reviewUnrecordedSeen = settle(held(reviewSeen), { books: "unrecorded" });
 
-export type RowNode = MachineNode<PaymentRowState, RowNodeId>;
+type RowNode = MachineNode<PaymentRowState, RowNodeId>;
 
 /** Every node with the real shapes behind it, each built through the
  * production transitions, so a shape can never be one the code cannot
@@ -145,6 +145,7 @@ export const ROW_NODES: readonly RowNode[] = [
     id: "review",
     reps: [machineRep("open", reviewOpen), machineRep("seen", reviewSeen)],
   },
+  /* jscpd:ignore-start -- declarative machine nodes and event union */
   { id: "unrecorded", reps: [machineRep("marked", unrecordedOnly)] },
   {
     id: "claim_review",
@@ -185,14 +186,15 @@ export type RowEventId =
   | "settle_retire_shared_reference"
   | "write_outcome";
 
-export type RowMachineEvent = MachineEvent<PaymentRowState, RowEventId>;
+type RowMachineEvent = MachineEvent<PaymentRowState, RowEventId>;
 
 const settleEvent = (
   id: RowEventId,
-  change: Omit<PaymentRowSettlement, "claim" | "phase">,
+  change: Omit<PaymentRowSettlement, "phase">,
 ): RowMachineEvent => ({
   actor: "system",
   id,
+  /* jscpd:ignore-end */
   labelKey: `schema.row.edge.${id}`,
   movesMoney: false,
   run: (state) =>

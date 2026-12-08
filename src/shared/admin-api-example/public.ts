@@ -56,6 +56,7 @@ const PACKAGE_BOOK_CHILDREN_EXAMPLE = v.parse(PackageChildrenSchema, [
 const bookingFields = (fields: Record<string, ExtraField>) =>
   extraFieldDocs(fields, new Set()).create;
 
+/* jscpd:ignore-start -- static public API documentation examples */
 export const PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
   {
     description: "List all active, non-hidden listings",
@@ -76,6 +77,7 @@ export const PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
     path: "/api/listings/:slug/availability",
     response: API_AVAILABILITY_EXAMPLE_JSON,
   },
+  /* jscpd:ignore-end */
   {
     description:
       "Create a booking. The name is always required. The listing's contact fields setting decides which of email, phone, address and special_instructions are required too. A listing booked per date also needs date.",

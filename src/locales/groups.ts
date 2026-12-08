@@ -52,6 +52,7 @@ export const JOIN_MESSAGE_GROUPS = [
 /** The admin API imports its resource definitions as one router. A resource
  *  that reuses its form's own refusal messages adds that catalog to the
  *  scope: site-pages, attendee-statuses and attributes do. */
+/* jscpd:ignore-start -- a list of strings, not code */
 export const ADMIN_API_MESSAGE_GROUPS = [
   "activity-log",
   "attendees",
@@ -69,8 +70,10 @@ export const ADMIN_API_MESSAGE_GROUPS = [
   "reviews",
   "site-pages",
   "statuses",
+  "stock",
   "validation",
 ] as const satisfies readonly MessageGroup[];
+/* jscpd:ignore-end */
 
 export const PUBLIC_API_MESSAGE_GROUPS = [
   "availability",
@@ -78,5 +81,10 @@ export const PUBLIC_API_MESSAGE_GROUPS = [
   "order",
   "payment",
   "tickets",
+  "validation",
+] as const satisfies readonly MessageGroup[];
+
+export const PAYMENT_CALLBACK_MESSAGE_GROUPS = [
+  "payment",
   "validation",
 ] as const satisfies readonly MessageGroup[];

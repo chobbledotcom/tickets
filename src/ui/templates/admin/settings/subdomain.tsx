@@ -5,12 +5,12 @@
 
 import { t } from "#i18n";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { ProseIntro } from "#templates/components/prose-heading.tsx";
 import { SUBDOMAIN_INPUT_PATTERN } from "#templates/fields/ticket.ts";
@@ -91,8 +91,10 @@ export const HostSubdomainForm = (
   s: AdvancedSettingsPageState,
 ): JSX.Element | null =>
   s.bunnyDnsEnabled ? (
-    <CsrfForm {...settingsFormTarget("hostSubdomain")}>
-      <h2>{t("settings.subdomain.heading")}</h2>
+    <AdminPostForm
+      legend={t("settings.subdomain.heading")}
+      {...settingsFormTarget("hostSubdomain")}
+    >
       {SubdomainFormContent(s)}
-    </CsrfForm>
+    </AdminPostForm>
   ) : null;

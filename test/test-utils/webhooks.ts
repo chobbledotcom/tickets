@@ -154,6 +154,7 @@ const getKeptPlaceholders = async (listingId: number): Promise<Attendee[]> => {
   return (await getAttendeesRaw(listingId)).filter((a) => a.quantity === 0);
 };
 
+/* jscpd:ignore-start -- single-element assertion matching expectOnlyAttendee */
 export const findKeptPlaceholder = async (
   listingId: number,
 ): Promise<{ id: number }> => {
@@ -163,6 +164,7 @@ export const findKeptPlaceholder = async (
   expect(placeholders.length).toBe(1);
   return placeholders[0]!;
 };
+/* jscpd:ignore-end */
 
 /**
  * Assert the refund fired exactly once and a system note recorded the reason
@@ -183,12 +185,10 @@ export const expectRefundedWithNote = async (
 /** The listing's one and only attendee, asserted to be alone. Every webhook
  * aftermath check below starts from it. */
 const onlyAttendee = async (listingId: number): Promise<Attendee> => {
-  const { getAttendeesRaw } = await import(
-    "#test-utils/db-helpers/attendees.ts"
+  const { expectOnlyAttendee } = await import(
+    "#test-utils/attendees/helpers.ts"
   );
-  const attendees = await getAttendeesRaw(listingId);
-  expect(attendees.length).toBe(1);
-  return attendees[0]!;
+  return expectOnlyAttendee(listingId);
 };
 
 /**

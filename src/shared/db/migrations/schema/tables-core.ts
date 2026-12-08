@@ -24,6 +24,7 @@ import {
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "./version.ts";
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const coreTables = declaredTables([
   [
     "settings",
@@ -119,21 +120,21 @@ export const coreTables = declaredTables([
         ["initial_site_months", wholeNumberStartingAtZero],
         ["duration_days", wholeNumberStartingAtOne],
         ["customisable_days", wholeNumberStartingAtZero],
-        // day_prices is no longer a column: per-day-count prices live in the
-        // listing_prices "day_count" dimension (migrated in and projected back on
-        // read via a json_group_object subquery). unit_price stays as the hot-path
-        // base price, mirrored by the listing_prices "base" row.
+        // Per-day-count prices live in the listing_prices "day_count" dimension
+        // and project back on read via a json_group_object subquery. The
+        // `unit_price` column stays as the hot-path base price, mirrored by the
+        // "base" row.
         ["uses_logistics", wholeNumberStartingAtZero],
         ["use_defaults", wholeNumberStartingAtZero],
         ["bookable_alone", wholeNumberStartingAtZero],
-        // Precomputed counts over listing_attendees, maintained by the
-        // LISTING_AGGREGATE_TRIGGERS so listing reads and the active-listing
-        // stats never COUNT the listing_attendees table. booked_quantity is
-        // SUM(quantity) and tickets_count counts only real-ticket rows
-        // (quantity > 0 — the no-quantity sentinel, quantity = 0, keeps its
-        // link but is not a ticket; see TICKET_COUNTS_PREDICATE), scoped to
-        // this listing. Income is no longer stored: it is projected from the
-        // transfers ledger (gross credits to revenue:<listingId>) at read time.
+        // Precomputed counts over listing_attendees, kept by
+        // LISTING_AGGREGATE_TRIGGERS so listing reads and active stats never
+        // COUNT listing_attendees. The `booked_quantity` column stores
+        // SUM(quantity), and `tickets_count` counts real-ticket rows
+        // (quantity > 0) for this listing. Zero-quantity sentinels keep their
+        // link but are not tickets (see TICKET_COUNTS_PREDICATE). Income
+        // projects from the transfers ledger (gross credits to
+        // revenue:<listingId>) at read time.
         ["booked_quantity", wholeNumberStartingAtZero],
         ["tickets_count", wholeNumberStartingAtZero],
         // The place an operator dragged the listing to. A new listing starts
@@ -145,16 +146,13 @@ export const coreTables = declaredTables([
   ],
 
   [
-    // Generalised per-listing pricing, keyed by a pricing *dimension*: a
-    // `price_type` (e.g. "base", "day_count", "group", "group_day", and —
-    // reserved for later — "start_day") and a `price_id` selecting within it (""
-    // for base, the day count "2", a group id, "<groupId>/<n>", a weekday). One
-    // row per (listing, dimension, key) so future dimensions (weekday pricing)
-    // slot in with no schema change. "base" mirrors the surviving
-    // `listings.unit_price` column (the hot-path read); "day_count" (per-day-count
-    // price, migrated from `listings.day_prices`), "group" (flat package override,
-    // migrated from group_listings.package_price), and "group_day" (per-day
-    // package override) are the SOURCE of truth — their columns were dropped.
+    // Generalised per-listing pricing keyed by a pricing dimension. `price_type`
+    // names the dimension (for example, "base", "day_count", "group",
+    // "group_day", or reserved "start_day"). `price_id` selects within it (""
+    // for base, day count "2", group id, "<groupId>/<n>", or a weekday). One
+    // row per (listing, dimension, key) allows future dimensions with no schema
+    // change. "base" mirrors `listings.unit_price` for hot-path reads.
+    // "day_count", "group", and "group_day" are the SOURCE of truth.
     "listing_prices",
     {
       columns: [
@@ -197,16 +195,16 @@ export const coreTables = declaredTables([
         ["admin_level", text],
         ["invite_code_hash", textOrNull],
         ["invite_expiry", textOrNull],
-        // KEK derivation scheme for wrapped_data_key: 1 = legacy (KEK derived
+        // KEK derivation scheme for wrapped_data_key. Version 1 is legacy (KEK
         // from the stored password hash, so a DB dump + DB_ENCRYPTION_KEY can
-        // re-derive it), 2 = password-bound (KEK derived from the raw password,
-        // never stored). New activated users are created at 2; legacy rows are
-        // upgraded lazily on their owner's next login.
+        // re-derive it). Version 2 is password-bound (KEK from the raw
+        // password, never stored). New activated users start at 2. Legacy rows
+        // upgrade lazily on the owner's next login.
         ["kek_version", wholeNumberStartingAtOne],
-        // DATA_KEY wrapped under the single-use invite code, set when a user is
-        // invited so they can self-activate at /join (unwrap with the code, then
-        // re-wrap under their new password's KEK). NULL once activated. The code
-        // is only ever stored hashed, so this is not unwrappable from a DB dump.
+        // DATA_KEY wrapped under the single-use invite code for self-activation
+        // at /join. Users unwrap with the code, then re-wrap under their new
+        // password KEK. NULL once activated. The code is stored hashed only, so
+        // a DB dump cannot unwrap it.
         ["invite_wrapped_data_key", textOrNull],
       ],
       indexes: [uniqueIndex("idx_users_username_index", "username_index")],
@@ -228,7 +226,7 @@ export const coreTables = declaredTables([
 
   [
     // First-class uploaded images. All string columns are encrypted with the
-    // same DB_ENCRYPTION_KEY-backed helpers as listings/groups; filenames are
+    // same DB_ENCRYPTION_KEY-backed helpers as listings/groups. Filenames are
     // storage object keys, not public URLs.
     "images",
     {
@@ -243,10 +241,9 @@ export const coreTables = declaredTables([
   ],
 
   [
-    // Ordered, reusable image attachments. A row links one image to one item
-    // (listing or group). No FKs (house style); delete paths prune these rows
-    // explicitly and the unique key prevents duplicate use of the same image on
-    // one item.
+    // Ordered, reusable image attachments linking one image to one listing or
+    // group. No FKs (house style). Delete paths prune these rows explicitly,
+    // and the unique key prevents duplicate use on one item.
     "image_uses",
     {
       columns: [["image_id", wholeNumber], ...itemLinkColumns],
@@ -269,9 +266,9 @@ export const coreTables = declaredTables([
 
   [
     // Many-to-many link between agent users and the logistics agents
-    // (vans/crews) they drive. One user may cover several agents and one
-    // agent may be driven by several users. No FKs (see note on
-    // listing_attendees); application logic + the indexes keep it consistent,
+    // (vans/crews) they drive. One user can cover several agents and one
+    // agent can be driven by several users. No FKs (see note on
+    // listing_attendees). Application logic and indexes keep it consistent,
     // and both deleteUser and logistics-agent deletion prune their rows.
     "user_logistics_agents",
     {
@@ -317,3 +314,4 @@ export const coreTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

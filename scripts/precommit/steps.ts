@@ -19,6 +19,7 @@ export interface Step {
   summary?: StepSummary;
 }
 
+/* jscpd:ignore-start -- static precommit step table, not code */
 const STEPS = [
   // Always run read-only `lint:ci` (Biome) so local precommit is exactly as
   // strict as CI without changing the checkout. Run `deno task lint`
@@ -41,8 +42,8 @@ const STEPS = [
   // AGENTS.md, and docs/comment-policy.md for how the limits ratchet down).
   { cmd: ["task", "check:comments"], name: "check:comments" },
   // Hold comments to the mechanical comment-language rules — contractions,
-  // banned modals, sentence length — against per-file baselines that only
-  // fall (see "Simplified Technical English" in AGENTS.md).
+  // banned modals, sentence length — with no exceptions (see "Simplified
+  // Technical English" in AGENTS.md).
   { cmd: ["task", "check:comment-ste"], name: "check:comment-ste" },
   // Keep one module to one name: no file importing the same module twice, and
   // no import spelling a module longer than its own alias allows (see
@@ -177,6 +178,7 @@ const STEPS = [
     },
   },
 ] as const;
+/* jscpd:ignore-end */
 
 export const PRECOMMIT_STEP_NAMES = STEPS.map((step) => step.name);
 

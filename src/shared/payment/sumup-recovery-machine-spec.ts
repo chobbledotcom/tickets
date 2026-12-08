@@ -15,10 +15,10 @@ import {
   type MachineMoves,
   type MachineNode,
   machineRep,
-  moveOrRefuse,
   movesIn,
   nodeIdsWhere,
   parseMachineState,
+  refusingMove,
 } from "#shared/schema-atlas/machine-spec.ts";
 
 /** The word stored in `sumup_checkouts.recovery_state`. It is also the node
@@ -37,8 +37,10 @@ export const RECOVERY_STATE_WITHOUT_CHECKOUT_ID: SumupRecoveryState = "staged";
 /** Read a stored word back as a state, refusing one this machine does not
  * have. A row carrying an unknown word is a database this code cannot reason
  * about. It is raised where it is read, rather than carried inward. */
-export const parseSumupRecoveryState = (word: string): SumupRecoveryState =>
-  parseMachineState(SumupRecoveryStateSchema, word, "sumup_checkouts");
+export const parseSumupRecoveryState = parseMachineState(
+  SumupRecoveryStateSchema,
+  "sumup_checkouts",
+);
 
 /** The two stored columns that decide which node a row sits on. */
 export type SumupRecoveryRow = {
@@ -70,6 +72,7 @@ const rowIn = (state: SumupRecoveryState): SumupRecoveryRow => ({
 /** Every node, with the stored row behind it and the two facts the safety
  * property is stated over. A row that can hold money is never deleted, and
  * always has something that will act on it. */
+/* jscpd:ignore-start -- declarative machine node table */
 export const RECOVERY_NODES: readonly RecoveryNode[] = [
   {
     id: "staged",
@@ -102,6 +105,7 @@ export const RECOVERY_NODES: readonly RecoveryNode[] = [
     reps: [machineRep("unaccounted_for", rowIn("owed"))],
   },
 ];
+/* jscpd:ignore-end */
 
 export type RecoveryEventId =
   | "checkout_created"
@@ -147,18 +151,50 @@ export const recoveryNodeOf = (row: SumupRecoveryRow): SumupRecoveryState => {
   return row.recoveryState;
 };
 
+/** The declared machine. Every cell present is a required landing node.
+ * Every cell absent is a refusal the sweep executes.
+ *
+ * Read the refusals, because they are the contract too. `staged` takes no
+ * read event — a row with no checkout id has nothing to ask SumUp about.
+ * `unpaid` and `finished` take nothing at all: they are closed. No callback
+ * raises an event, so a late one reaches the payment engine and never this
+ * table. `owed` refuses `read_pending` and `read_expired_or_failed`, because
+ * every `owed` row got there from a read that said PAID and a checkout never
+ * moves back off it. */
+export const RECOVERY_MOVES: MachineMoves<SumupRecoveryState, RecoveryEventId> =
+  {
+    finished: {},
+    owed: {
+      read_paid_booked: "finished",
+      read_paid_contradiction: "owed",
+      read_paid_settled: "finished",
+      read_paid_unreadable: "owed",
+      read_paid_unsettled: "owed",
+      read_unavailable: "owed",
+    },
+    staged: { checkout_created: "waiting" },
+    unpaid: {},
+    waiting: {
+      read_expired_or_failed: "unpaid",
+      read_paid_booked: "finished",
+      read_paid_contradiction: "owed",
+      read_paid_settled: "finished",
+      read_paid_unreadable: "waiting",
+      read_paid_unsettled: "owed",
+      read_pending: "waiting",
+      read_unavailable: "waiting",
+    },
+  };
+
+/** The one reader over the declared table, built once. */
+const RECOVERY_MOVES_READER = movesIn(RECOVERY_MOVES);
+
 /** Where one event moves a row, and the refusal when the table has no cell
  * for it. */
-export const recoveryMoveTo = (
-  from: SumupRecoveryState,
-  event: RecoveryEventId,
-): SumupRecoveryState =>
-  moveOrRefuse(
-    RECOVERY_MOVES_READER,
-    from,
-    event,
-    `A ${from} SumUp checkout refuses ${event}`,
-  );
+export const recoveryMoveTo = refusingMove(
+  () => RECOVERY_MOVES_READER,
+  "SumUp checkout",
+);
 
 /** The row one event leaves behind, rebuilt from the columns its `UPDATE`
  * sets. Going back through {@link recoveryNodeOf} is the point: an
@@ -200,6 +236,7 @@ const systemEvent = <Id extends RecoveryEventId>(
  * to the union alone refuses to compile until its event is declared here,
  * and a key holding another id's event refuses too. The sweep and the queue
  * both derive from this record, so a declared event is a swept event. */
+/* jscpd:ignore-start -- declarative machine event table */
 const RECOVERY_EVENT_OF: {
   readonly [Id in RecoveryEventId]: RecoveryMachineEvent & { readonly id: Id };
 } = {
@@ -213,6 +250,7 @@ const RECOVERY_EVENT_OF: {
   read_pending: systemEvent("read_pending"),
   read_unavailable: systemEvent("read_unavailable"),
 };
+/* jscpd:ignore-end */
 
 /** Every way a staged checkout can move. The five `read_paid_*` events are
  * exhaustive over what the payment engine can answer for a paid checkout.
@@ -220,44 +258,6 @@ const RECOVERY_EVENT_OF: {
  * whether the row can ever be deleted. */
 export const RECOVERY_EVENTS: readonly RecoveryMachineEvent[] =
   Object.values(RECOVERY_EVENT_OF);
-
-/** The declared machine. Every cell present is a required landing node.
- * Every cell absent is a refusal the sweep executes.
- *
- * Read the refusals, because they are the contract too. `staged` takes no
- * read event — a row with no checkout id has nothing to ask SumUp about.
- * `unpaid` and `finished` take nothing at all: they are closed. No callback
- * raises an event, so a late one reaches the payment engine and never this
- * table. `owed` refuses `read_pending` and `read_expired_or_failed`, because
- * every `owed` row got there from a read that said PAID and a checkout never
- * moves back off it. */
-export const RECOVERY_MOVES: MachineMoves<SumupRecoveryState, RecoveryEventId> =
-  {
-    finished: {},
-    owed: {
-      read_paid_booked: "finished",
-      read_paid_contradiction: "owed",
-      read_paid_settled: "finished",
-      read_paid_unreadable: "owed",
-      read_paid_unsettled: "owed",
-      read_unavailable: "owed",
-    },
-    staged: { checkout_created: "waiting" },
-    unpaid: {},
-    waiting: {
-      read_expired_or_failed: "unpaid",
-      read_paid_booked: "finished",
-      read_paid_contradiction: "owed",
-      read_paid_settled: "finished",
-      read_paid_unreadable: "waiting",
-      read_paid_unsettled: "owed",
-      read_pending: "waiting",
-      read_unavailable: "waiting",
-    },
-  };
-
-/** The one reader over the declared table, built once. */
-const RECOVERY_MOVES_READER = movesIn(RECOVERY_MOVES);
 
 const RECOVERY_DERIVED = derivedNodeIds({
   events: RECOVERY_EVENTS,

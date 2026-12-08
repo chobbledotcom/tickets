@@ -1,10 +1,14 @@
 // effects: pure
+import { mapNotNullish } from "#fp";
 import type {
   AdminDestinationDef,
   AdminSurfaceContext,
 } from "#shared/admin-surface/definitions.ts";
-import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import type { AdminSectionDef } from "#shared/admin-surface/sections.ts";
+import {
+  type NavActive,
+  navPathAtOrNull,
+} from "#shared/admin-surface/faces.ts";
+import type { AdminNavEntry } from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
   adminDestination,
@@ -12,59 +16,54 @@ import {
   adminPath,
 } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
+import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 import type { AdminLevel } from "#types";
 
-export interface NavLink {
-  readonly href: string;
-  readonly labelKey: string;
+interface AdminNavigation {
+  readonly levels: readonly NavLevel[];
+  readonly root: readonly NavNode[];
 }
 
-export interface NavSection {
-  readonly items: readonly NavLink[];
-  readonly labelKey: string;
-  readonly topHref: string;
-}
-
-const landingPattern = (section: AdminSectionDef): string =>
-  adminDestination(section.landing).pattern;
-
-/** Whether one nav link is a link this viewer can follow. The destination
- * must admit the viewer, and any bespoke gate must agree. */
-const linkVisible = (
-  id: AdminDestinationId,
+/** Show the links on the active path and their siblings. A detail page marks
+ * only its top link. A hidden link cuts off its entire branch. */
+export const adminNavigation = (
+  active: NavActive,
   ctx: AdminSurfaceContext,
-  visible: AdminSectionDef["visible"],
-): boolean =>
-  adminDestinationAllowed(id, ctx.adminLevel, ctx.isReadOnly) &&
-  (visible === undefined || visible(ctx));
+  labelFor: (key: string) => string,
+): AdminNavigation => {
+  const canFollow = ({ id, visible }: AdminNavEntry): boolean =>
+    adminDestinationAllowed(id, ctx.adminLevel, ctx.isReadOnly) &&
+    (visible === undefined || visible(ctx));
+  const nodesFor = (
+    entries: readonly AdminNavEntry[],
+    selected: AdminNavEntry | undefined,
+  ): NavNode[] =>
+    mapNotNullish((entry: AdminNavEntry) => {
+      if (!canFollow(entry)) return null;
+      return {
+        active: entry === selected,
+        href: adminDestination(entry.id).pattern,
+        label: labelFor(entry.labelKey),
+        live: true,
+      };
+    })(entries);
 
-const visibleAdminSections = (
-  ctx: AdminSurfaceContext,
-): readonly AdminSectionDef[] =>
-  ADMIN_SURFACE.sections.filter((section) =>
-    linkVisible(section.landing, ctx, section.visible),
-  );
+  const route = typeof active === "string" ? active : active.section;
+  const found = navPathAtOrNull(route);
+  const path = found?.every(canFollow) ? found : [];
+  const levels =
+    typeof active === "string"
+      ? path.flatMap((entry, index) => {
+          if (entry.children.length === 0) return [];
+          const nodes = nodesFor(entry.children, path[index + 1]);
+          return nodes.length === 0
+            ? []
+            : [{ label: labelFor(entry.labelKey), nodes }];
+        })
+      : [];
 
-export const visibleTopLevel = (ctx: AdminSurfaceContext): NavLink[] =>
-  visibleAdminSections(ctx).map((section) => ({
-    href: landingPattern(section),
-    labelKey: section.labelKey,
-  }));
-
-export const visibleSections = (ctx: AdminSurfaceContext): NavSection[] =>
-  visibleAdminSections(ctx)
-    // A section with one link needs no sub-navigation of its own.
-    .filter((section) => section.nav.length > 1)
-    .map((section) => ({
-      items: section.nav
-        .filter((entry) => linkVisible(entry.id, ctx, entry.visible))
-        .map((entry) => ({
-          href: adminDestination(entry.id).pattern,
-          labelKey: entry.labelKey,
-        })),
-      labelKey: section.labelKey,
-      topHref: landingPattern(section),
-    }));
+  return { levels, root: nodesFor(ADMIN_SURFACE.sections, path[0]) };
+};
 
 /** Where a role lands after signing in: the page its section names, or the
  * first section whose landing route admits the role. The declaration writes
@@ -73,14 +72,13 @@ export const adminLandingPath = (adminLevel: AdminLevel): string => {
   const section = ADMIN_SURFACE.sections.find(
     (candidate) =>
       candidate.landingFor?.[adminLevel] !== undefined ||
-      adminDestination(candidate.landing).audience.includes(adminLevel),
+      adminDestination(candidate.id).audience.includes(adminLevel),
   );
   if (!section) {
     throw new Error(`No admin landing is declared for "${adminLevel}"`);
   }
   return normalizePath(
-    adminDestination(section.landingFor?.[adminLevel] ?? section.landing)
-      .pattern,
+    adminDestination(section.landingFor?.[adminLevel] ?? section.id).pattern,
   );
 };
 
@@ -90,7 +88,7 @@ export const adminLandingPath = (adminLevel: AdminLevel): string => {
  * reaches this has somewhere to land. */
 export const entityReturnPath = (sectionPath: string, id: number): string => {
   const section = ADMIN_SURFACE.sections.find(
-    (candidate) => landingPattern(candidate) === sectionPath,
+    (candidate) => adminDestination(candidate.id).pattern === sectionPath,
   );
   return section?.detail ? adminPath(section.detail, { id }) : sectionPath;
 };

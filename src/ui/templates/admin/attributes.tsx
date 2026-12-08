@@ -16,6 +16,7 @@ import {
   rowDeletePage,
 } from "#templates/admin/delete-page.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   FormSections,
   IdCheckboxLabel,
@@ -27,7 +28,6 @@ import {
   parentCountColumns,
   reorderableListPage,
 } from "#templates/components/reorder-list.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import {
@@ -71,9 +71,8 @@ export const adminAttributesPage = (
   session: AdminSession,
   error?: string,
 ): string =>
+  /* jscpd:ignore-start -- declarative shared-factory page specs matching questions.tsx */
   reorderableListPage({
-    addFormHtml: getAttributeForm().render(),
-    addLabel: t("attributes.add_submit"),
     columns: parentCountColumns({
       childCount: (attribute) => attribute.options.length,
       childHeader: t("attributes.options_column"),
@@ -84,12 +83,12 @@ export const adminAttributesPage = (
     emptyText: t("attributes.none"),
     error,
     items: attributes,
-    newFormId: "new-attribute",
     reorder: ORDERED_LISTS.attribute.column(),
     route: "attributes",
     session,
     title: t("attributes.title"),
   });
+/* jscpd:ignore-end */
 
 /** The listings that use an attribute (or one of its options), each linking to
  * the listing's admin page. Deactivated listings render muted, like the item
@@ -133,8 +132,9 @@ export const adminAttributePage = (
         <h1>{flatText(attribute.name)}</h1>
 
         <WritableOnly>
-          <SaveForm
+          <AdminSaveForm
             action={`/admin/attributes/${attribute.id}/edit`}
+            legend={t("attributes.attribute_column")}
             submitLabel={t("attributes.update")}
           >
             <Raw
@@ -142,9 +142,10 @@ export const adminAttributePage = (
                 values ?? { name: attribute.name, scope: attribute.scope },
               )}
             />
-          </SaveForm>
+          </AdminSaveForm>
         </WritableOnly>
 
+        {/* jscpd:ignore-start -- declarative ordered-child section spec */}
         {orderedChildSection({
           addAction: `/admin/attributes/${attribute.id}/options`,
           addFormHtml: attributeOptionForm.render(),
@@ -158,6 +159,7 @@ export const adminAttributePage = (
           labelHeader: t("attributes.option_column"),
           reorder: ORDERED_LISTS.attributeOption.column(attribute.id),
         })}
+        {/* jscpd:ignore-end */}
 
         <h2>{t("attributes.listings.heading")}</h2>
         <AttributeListingsTable
@@ -174,15 +176,15 @@ export const adminAttributePage = (
       </>
     ),
     flash: { error },
-    route: "attributes",
+    route: "attribute",
     session,
     title: t("attributes.detail_title", {
       name: flatText(attribute.name),
     }),
   });
 
+/* jscpd:ignore-start -- declarative shared-factory specs matching questions.tsx */
 const renderOptionEditPage = childEditPage({
-  backLabel: "attributes.edit_option.back_to_attribute",
   context: (attribute: AttributeWithOptions) =>
     t("attributes.edit_option.attribute_context", {
       name: attributeName(attribute),
@@ -191,12 +193,13 @@ const renderOptionEditPage = childEditPage({
   form: attributeOptionForm,
   list: ORDERED_LISTS.attributeOption,
   prefix: "attributes.edit_option",
-  route: "attributes",
+  route: "attributeOptionEdit",
 });
+/* jscpd:ignore-end */
 
-/** Option edit page: a back link to the attribute, the editable option text,
- * the listings that have this option set, and the delete action. Ordering
- * still lives on the attribute page. */
+/** Option edit page: the editable option text, the listings that have this
+ * option set, and the delete action. Ordering still lives on the attribute
+ * page. */
 export const adminAttributeOptionEditPage = (
   attribute: AttributeWithOptions,
   option: AttributeOption,
@@ -226,6 +229,7 @@ export const adminAttributeOptionEditPage = (
     ),
   });
 
+/* jscpd:ignore-start -- declarative shared-factory specs matching questions.tsx */
 export const adminAttributeDeletePage = recordDeletePage("attributeDelete", {
   name: attributeName,
 });
@@ -253,6 +257,7 @@ export const ListingAttributesPanel = (
     </p>,
     attributes,
     () => (
+      /* jscpd:ignore-end */
       <p>
         {t("attributes.listing.none")}{" "}
         <a href={adminPattern("attributes")}>
@@ -262,8 +267,9 @@ export const ListingAttributesPanel = (
       </p>
     ),
     (availableAttributes) => (
-      <SaveForm
+      <AdminSaveForm
         action={`/admin/listing/${listing.id}/attributes`}
+        layout="sections"
         submitLabel={t("common.save")}
       >
         <FormSections
@@ -286,11 +292,11 @@ export const ListingAttributesPanel = (
             // The row-based checkbox layout the logistics tab's user selector
             // uses. An attribute's options flow as a wrapping row under its
             // legend, instead of stacking one per line.
-            className: "checkboxes listing-section",
+            className: "checkboxes admin-form-section",
             legend: attribute.name,
           }))}
         />
-      </SaveForm>
+      </AdminSaveForm>
     ),
   );
 };

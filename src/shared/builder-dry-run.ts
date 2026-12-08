@@ -1,24 +1,21 @@
 /**
  * Test-only dry run for the external calls a site build makes.
  *
- * With `SITE_BUILD_DRY_RUN` set, every site-build provider call answers from
- * a canned body: no network leaves the machine, the subrequest budget still
- * pays for the call with the label a real call would carry, and the canned
- * body flows through the same response parsers as a live provider answer.
- * A URL outside the mapped surface, or the flag off, performs the real call —
- * so a dry-run environment with no provider credentials fails loudly the
- * first time an unmapped call appears.
+ * With `SITE_BUILD_DRY_RUN` set, site-build provider calls return canned bodies
+ * without network access. The subrequest budget still charges the call under
+ * the real call's label. Canned bodies run through the same parsers as live
+ * answers. Unmapped URLs, or runs with the flag off, perform real calls. A
+ * dry-run environment without credentials fails loudly on any unmapped call.
  */
 
 import { makeCounter } from "#shared/counter.ts";
-import { getEnv } from "#shared/env.ts";
+import { envFlag } from "#shared/env.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { createBooleanScope } from "#shared/request-scoped.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 
 /** True when the site-build surface answers without network. */
-export const siteBuildDryRunEnabled = (): boolean =>
-  getEnv("SITE_BUILD_DRY_RUN") === "true";
+export const siteBuildDryRunEnabled = envFlag("SITE_BUILD_DRY_RUN");
 
 /** The synthetic release asset the dry run's own release lookup hands back —
  * the one asset URL the update side also keeps canned. */
@@ -57,14 +54,12 @@ const DRY_RUN_RELEASE_ASSET = new RegExp(
 /** One mapped endpoint's canned body builder. */
 type CannedBody = (url: string) => string;
 
-/** Whether the call in flight belongs to a site build. SITE_BUILD_DRY_RUN
- * answers a *build's* external calls, and nothing else: the same builder
- * instance also serves live admin actions against real sites (a
- * Support-message save, for example), and a canned success there would
- * report a write Bunny never received. */
+/** Whether the active call belongs to a site build. SITE_BUILD_DRY_RUN only
+ * answers a build's external calls. The same builder also runs live admin
+ * actions, such as saving a support message. A canned success there will
+ * falsely report a write that Bunny never received. */
 const insideSiteBuild = createBooleanScope();
 
-/** Run `fn` as a site build, so its external calls may take dry-run answers. */
 export const runWithSiteBuildScope = insideSiteBuild.runUnder;
 
 /** The canned answers for the site-build surface, tried in order. Each pattern
@@ -111,9 +106,6 @@ const CANNED_BODIES: readonly (readonly [RegExp, CannedBody])[] = [
   [DRY_RUN_RELEASE_ASSET, () => "export {}; // dry-run site build"],
 ];
 
-/** One site-build call: inside a build's scope, with the flag on and the URL
- * mapped, the budget pays for the call and the canned body answers; otherwise
- * the real fetch runs and `init` supplies its request exactly as before. */
 export const dryRunOrFetchText = (
   url: string,
   init: () => RequestInit,

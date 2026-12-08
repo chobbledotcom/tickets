@@ -28,12 +28,13 @@ describeWithEnv("the holiday page", { db: true }, () => {
     ]);
   });
 
-  it("marks the holidays list as the section it belongs to", async () => {
+  it("marks Settings without opening the Holidays Add link", async () => {
     const holiday = await createTestHoliday();
 
     const html = await (await adminGet(`/admin/holidays/${holiday.id}`)).text();
 
-    assertStringIncludes(html, `<a class="active" href="/admin/holidays">`);
+    assertStringIncludes(html, '<a class="active" href="/admin/settings">');
+    expect(html).not.toContain('href="/admin/holidays/new"');
   });
 
   it("offers deleting the holiday on its actions tab", async () => {

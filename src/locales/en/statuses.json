@@ -6,7 +6,6 @@
   "statuses.badge_public_default": "Public default",
   "statuses.badge_paid": "Paid",
   "statuses.badge_reservation": "Reservation: {amount}",
-  "statuses.add_status_button": "Add status",
   "statuses.flags_header": "Flags",
   "statuses.form_reservation_checkbox": "This is a reservation — collect a deposit now, balance later",
   "statuses.form_public_default_checkbox": "Default status for new public orders",

@@ -32,6 +32,7 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
+import type { PackageMemberInput } from "#shared/records/group-fields.ts";
 import { type DayPrices, parseDayPrices } from "#types";
 
 /** The `price_id` composition for one (package group, day count) override. The
@@ -41,13 +42,10 @@ const groupDayPriceId = (groupId: number, dayCount: number | string): string =>
   `${groupId}/${dayCount}`;
 
 /** One member's per-day overrides as written by the group save. */
-export type GroupDayPriceInput = {
-  listingId: number;
-  /** Day count → per-unit minor price; only counts the listing itself offers
-   * ever take effect (pricing consults the override before the listing's own
-   * day price, never inventing a new span). */
-  dayPrices?: DayPrices | undefined;
-};
+export type GroupDayPriceInput = Pick<
+  PackageMemberInput,
+  "dayPrices" | "listingId"
+>;
 
 /** One managed price row. */
 type PriceRow = NewValues<"listing_prices">;
@@ -62,12 +60,10 @@ const priceDimensionDelete =
       priceType,
     });
 
-/** A SINGLE multi-row INSERT over the managed price rows, or no statement when
- * there are none. Every full-replace dimension (`day_count`, `group`,
- * `group_day`) pairs its delete with one of these, so a replace is at most two
- * statements regardless of row count — the write paths run them inside an
- * interactive transaction, and a per-row insert would trip the round-trip
- * guard. */
+/** A SINGLE multi-row INSERT for managed price rows, or empty when none exist.
+ * Full-replace dimensions (`day_count`, `group`, `group_day`) pair a delete
+ * with this insert for at most two statements. Write paths run inside an
+ * interactive transaction, where per-row inserts trip the round-trip guard. */
 const multiInsertPriceStatements = (
   rows: readonly PriceRow[],
 ): SqlStatement[] => insertingAll(tables.listing_prices, rows);
@@ -78,11 +74,10 @@ const priceIdLike = (
   pattern: string,
 ): Expr<boolean> => wholeCondition(sql`${price.priceId} LIKE ${pattern}`);
 
-/** The delete-then-insert statements that make a package group's `group_day`
- * rows exactly match the submitted members — a full replace per group, so a
- * removed member's stale overrides can't outlive it. Entries are normalised
- * through {@link parseDayPrices} like every other day-price write, and the
- * inserts are a single multi-row statement (see {@link multiInsertPriceStatements}). */
+/** Delete-then-insert statements to replace a package group's `group_day` rows.
+ * A full replace per group stops removed members from leaving stale overrides.
+ * Entries normalise through {@link parseDayPrices} and insert in one statement
+ * (see {@link multiInsertPriceStatements}). */
 export const groupDayPriceStatements = (
   groupId: number,
   members: readonly GroupDayPriceInput[],
@@ -109,19 +104,16 @@ export const groupDayPriceStatements = (
   ];
 };
 
-/** One member's flat package override as applied by the group save. `price` is
- * the per-unit minor override; `null`/absent means "no override" — no row is
- * written (the member charges its own price), matching the old NULLable column. */
-export type GroupFlatPriceInput = {
-  listingId: number;
-  price?: number | null;
-};
+/** One member's flat package override applied by the group save. `price` is the
+ * per-unit minor override. `null` or absent means no override, so no row is
+ * written and the member uses its own price. */
+export type GroupFlatPriceInput = Pick<PackageMemberInput, "listingId"> &
+  Partial<Pick<PackageMemberInput, "price">>;
 
-/** The delete-then-insert statements that make a package group's flat `group`
- * rows exactly match the submitted members — a full replace per group (keyed by
- * the group id in `price_id`), so a removed member's stale override can't outlive
- * it. Only members with a real override (a non-null `price`, including an explicit
- * free `0`) get a row; the rest are simply absent, exactly like the old NULL. */
+/** Delete-then-insert statements to replace a package group's flat `group` rows
+ * keyed by group id in `price_id`. Full replace stops removed members from
+ * keeping stale overrides. Only members with a non-null `price` (including `0`)
+ * get a row. All other members are absent. */
 export const groupFlatPriceStatements = (
   groupId: number,
   members: readonly GroupFlatPriceInput[],
@@ -145,16 +137,12 @@ export const groupFlatPriceStatements = (
   ];
 };
 
-/** The statement that drops package price overrides — flat `group` and per-day
- * `group_day` — for every (listing, group) pair named. When a listing is
- * unticked from a package, its `group_listings` row goes but the price rows
- * live in `listing_prices`; without this they'd survive and a later re-add
- * would resurrect the stale override (the retired `group_listings.package_price`
- * column was deleted with the membership row, so re-adding started from no
- * override). The listing-form diff names one listing across many groups; the
- * group-page removal names one group across many listings. A single statement
- * either way, to stay within the interactive round-trip guard. `null` when
- * either set is empty (nothing to drop). */
+/** Drop flat `group` and per-day `group_day` overrides for each (listing, group)
+ * pair. Unticking a listing removes its `group_listings` row while price rows
+ * stay in `listing_prices`. Deleting them stops a later re-add from restoring
+ * stale overrides. Listing diffs pass one listing and many groups. Group
+ * removals pass one group and many listings. One statement stays inside the
+ * round-trip guard. Returns `null` when either set is empty. */
 export const removeGroupPricesStatement = (
   listingIds: readonly number[],
   groupIds: readonly number[],
@@ -200,22 +188,19 @@ const foldGroupDayRows = (
   return result;
 };
 
-/** One package group's per-day member overrides. Empty when none are set. The
- * membership JOIN keeps a REMOVED member's leftover rows invisible: the listing
- * edit/API path deletes only the `group_listings` row, so re-adding that member
- * later must start from "no overrides" rather than resurrecting stale prices
- * (the next package save's full replace then clears them for good). */
+/** One package group's per-day member overrides, or empty when none exist. The
+ * membership JOIN hides leftover rows from removed members until the next
+ * package save clears them. Listing edits delete only `group_listings`, so
+ * re-adding a removed member must start with no overrides. */
 export const getGroupDayPrices = async (
   groupId: number,
 ): Promise<Map<number, Map<number, number>>> =>
   requiredMapValue(await getGroupDayPricesByGroupIds([groupId]), groupId);
 
-/** Per-day member overrides for several groups in one query (the API list
- * endpoint's bulk hydration), keyed by group id. Every requested group is
- * present. Reads every CURRENT member's `group_day` row (the JOIN's composed
- * pattern scopes each row to its own group's membership, exactly like
- * {@link getGroupDayPrices}) and splits by the price_id's group prefix —
- * and bounds the query to the requested groups. */
+/** Per-day member overrides for several groups in one query, keyed by group id.
+ * Every requested group is present. Joins `group_listings` to read only current
+ * members' `group_day` rows, matching {@link getGroupDayPrices}. Splits results
+ * by the `price_id` group prefix for the requested groups. */
 export const getGroupDayPricesByGroupIds = async (
   groupIds: readonly number[],
 ): Promise<Map<number, Map<number, Map<number, number>>>> => {
@@ -251,7 +236,7 @@ export const getGroupDayPricesByGroupIds = async (
  *
  * The inserts are a SINGLE multi-row statement, so a full replace is at most
  * two statements however many day counts are offered. The write paths run
- * inside an interactive transaction, and a per-row insert would cross the
+ * inside an interactive transaction, where per-row inserts cross the
  * round-trip guard. Reserved rows are left untouched. */
 export const dayCountPriceStatements = (
   listingId: number,
@@ -278,10 +263,9 @@ const DayCountPriceRowSchema = v.object({
   unitPrice: v.number(),
 });
 
-/** One listing's per-day-count prices from its `day_count` rows, as a
- * {@link DayPrices} map. The bounded single-listing read used to keep an entity
- * honest when the write path can't supply the day prices (a partial update),
- * paralleling how the loaders project the same rows in bulk. Empty when none. */
+/** One listing's per-day-count prices from its `day_count` rows as a
+ * {@link DayPrices} map. Used when a partial update cannot supply day prices,
+ * matching how loaders project the rows in bulk. Empty when none exist. */
 export const getListingDayPrices = async (
   listingId: number,
 ): Promise<DayPrices> => {

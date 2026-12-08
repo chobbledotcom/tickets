@@ -195,8 +195,10 @@ export const isSlugTaken = slugTakenIn("listings");
 export const invalidateListingsCache = (): void => listingsCache.invalidate();
 
 /** Read every listing with effective defaults and aggregate projections. */
+/* jscpd:ignore-start -- one-line entity cache facade */
 export const getAllListings = (): Promise<ListingWithCount[]> =>
   listingsCache.getAll();
+/* jscpd:ignore-end */
 
 /** Read every listing keyed by id. */
 export const getListingsById = async (): Promise<
@@ -227,9 +229,11 @@ export const requireListingWithCount = async (
   (await requireListingsWithCountsByIds([id]))[0]!;
 
 /** Read one listing when absence is expected. */
+/* jscpd:ignore-start -- one-line entity cache facade */
 export const getListingWithCount = (
   id: number,
 ): Promise<ListingWithCount | null> => listingsCache.getById(id);
+/* jscpd:ignore-end */
 
 /** Read a just-written listing from the primary, or null if it was deleted. */
 export const getListingWithCountPrimary = async (

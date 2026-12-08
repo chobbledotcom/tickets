@@ -5,7 +5,7 @@
  * Two layers of defence keep rendered output safe to inject as HTML:
  *  1. Raw HTML in the source is escaped (so `<script>` etc. become text).
  *  2. Link/image URLs are restricted to a safe scheme allowlist, so
- *     `javascript:`/`data:` URLs can't smuggle script execution past step 1.
+ *     `javascript:`/`data:` URLs cannot smuggle script execution past step 1.
  */
 
 import { assert } from "@std/assert";
@@ -20,12 +20,12 @@ const SAFE_URL_SCHEMES = ["http:", "https:", "mailto:", "tel:"] as const;
 
 /**
  * True when a link/image URL is safe to render. Relative URLs (no scheme) are
- * allowed; absolute URLs must use a scheme from {@link SAFE_URL_SCHEMES}.
- * Leading ASCII control characters and spaces — which browsers strip before
- * resolving a scheme — are removed first so `java\tscript:` can't sneak through.
+ * allowed. Absolute URLs must use a scheme from {@link SAFE_URL_SCHEMES}.
+ * ASCII control characters and spaces are stripped first so `java\tscript:`
+ * cannot bypass the scheme check.
  */
 export const isSafeUrl = (url: string): boolean => {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping the C0 control characters and spaces that browsers ignore when resolving a URL scheme is the whole point - it stops a "java<TAB>script:" URL sneaking past the allowlist.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: strip C0 controls browsers ignore
   const cleaned = url.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
   const scheme = cleaned.match(/^([a-z][a-z0-9+.-]*):/);
   return scheme
@@ -68,11 +68,10 @@ const walkTokensFor =
     }
   };
 
-/** Built on first render, not at module load — `new Marked(...)` compiles
- * marked's tokenizer regexes, so deferring it keeps that work off the cold boot
- * of requests that never render markdown. `once` returns synchronously, so the
- * synchronous render callers are unaffected. The token walk is per call, so
- * each render carries its own image-url table. */
+/** Built on first render, not at module load. `new Marked(...)` compiles
+ * tokenizer regexes, so deferring keeps that work off non-markdown cold boots.
+ * `once` returns synchronously for synchronous callers. The token walk runs
+ * per call so each render carries its own image-url table. */
 const md = once(
   () =>
     new Marked({
@@ -96,20 +95,19 @@ export const renderMarkdown = (
 ): string =>
   md().parse(text, { walkTokens: walkTokensFor(imageUrls) }) as string;
 
-/** Inline token types that don't add any HTML structure beyond plain text
+/** Inline token types that do not add any HTML structure beyond plain text
  * inside a `<p>`. If a paragraph contains only these, the rendered markdown is
  * just `<p>plain text</p>` — safe to embed inside a `<label>`. Anything else
  * (strong, em, links, lists, headings, code, etc.) counts as "complex". */
 const PLAIN_INLINE_TYPES = ["text", "escape", "space", "br"] as const;
 
-/** True when `text` is markdown so simple it renders as nothing more than a
- * single `<p>` of plain text — no bold, italic, links, lists, headings, code,
- * blockquotes, tables, or multiple paragraphs. When this returns true the
- * question can safely be used as the clickable label of its control; when
- * false the question should be rendered as a prose block above the control. */
+/** True when `text` renders as a single plain-text `<p>` without formatting,
+ * links, lists, headings, code, blockquotes, tables, or extra paragraphs.
+ * When true, the question can serve as the control's clickable label. When
+ * false, render it as a prose block above the control. */
 export const isSimpleMarkdown = (text: string): boolean => {
   const tokens = Lexer.lex(text);
-  // Filter out trivial space tokens so a blank line doesn't count as a block.
+  // Filter out trivial space tokens so a blank line does not count as a block.
   const meaningful = tokens.filter((tok) => tok.type !== "space");
   if (meaningful.length !== 1) return false;
   const para = meaningful[0];
@@ -120,9 +118,9 @@ export const isSimpleMarkdown = (text: string): boolean => {
   );
 };
 
-/** A link target to strip: either a URL prefix (the common case) or a predicate
- * for patterns that can't be expressed as a single prefix (e.g. an owner-only
- * tab whose URL also starts with a shared base the viewer CAN open). */
+/** A link target to strip: a URL prefix or a predicate function. Use a
+ * predicate when one prefix cannot match, for example an owner-only tab under
+ * a shared base URL. */
 type LinkMatcher = string | ((href: string) => boolean);
 
 /** What one rewrite pass does to the tokens it meets: it rewrites the leaf
@@ -138,8 +136,6 @@ type TokenRewrites = {
  * address the author wrote. */
 type ImageDestination = (href: string) => string | undefined;
 
-/** True when `href` should be demoted to plain text. A string matcher is a
- * prefix check; a function matcher is called directly. */
 const linkMatches = (matcher: LinkMatcher, href: string): boolean =>
   typeof matcher === "string" ? href.startsWith(matcher) : matcher(href);
 
@@ -161,10 +157,10 @@ const rewriteSourceKind =
   (markdown: string, matcher: NonNullable<TokenRewrites[K]>): string =>
     rewriteLexedSource(markdown, { [kind]: matcher } as TokenRewrites);
 
-/** Replace each markdown link whose target matches `matcher` with its plain
- * text. Used to strip links the viewer isn't allowed to open (e.g. owner-only
- * admin pages) before rendering — a rendered link is a promise that it works,
- * so a viewer who can't follow it gets the words without the link. */
+/** Replace each markdown link matching `matcher` with its plain text. Strips
+ * links the viewer cannot open, for example owner-only admin pages, before
+ * rendering. A rendered link promises access, so restricted viewers see plain
+ * text instead. */
 export const withoutLinksTo = rewriteSourceKind("link");
 
 /** Rewrites each picture reference's address through `toUrl`, and keeps
@@ -239,11 +235,10 @@ export const tableCells = (token: Tokens.Table): Tokens.TableCell[] => [
 const rewriteTable = (token: Tokens.Table, rewrites: TokenRewrites): string => {
   const cells = tableCells(token);
   const parts = locateSourceParts(token.raw, cells, (cell) => cell.text);
-  // Marked normalizes escaped pipes (`\|` → `|`) in cell.text, so a cell whose
-  // source has an escaped pipe won't be found in token.raw. Skip those cells
-  // (their raw source is preserved by rewriteSourceParts' gap handling) rather
-  // than crashing — the table still renders, and any link in a matched cell is
-  // still demoted.
+  // Marked normalizes escaped pipes (`\|` → `|`) in cell.text, so cells with
+  // escaped pipes are not found in token.raw. Skip them instead of crashing.
+  // Gap handling keeps their raw source, the table renders, and links in
+  // matched cells are still demoted.
   return rewriteSourceParts(
     token.raw,
     parts.filter(({ index }) => index >= 0),
@@ -264,8 +259,8 @@ export const childTokens = (token: Token): readonly Token[] => {
 };
 
 /** Deepest parsed tokens in source order. Links and pictures stay whole so
- * their complete spelling is replaced; code tokens stay whole so link-looking
- * code advances the source cursor without being changed. */
+ * their full source is replaced. Code tokens stay whole so link-looking code
+ * advances the cursor without changing. */
 const leafTokens = (token: Token): Token[] => {
   if (token.type === "link" || token.type === "image") return [token];
   const children = childTokens(token);
@@ -339,6 +334,7 @@ type SourceSplice = (
 
 /** Splices one picture's resolved address into the inline form's source:
  * the alt text and the title keep their written bytes. */
+/* jscpd:ignore-start -- regex match assertion on distinct capture groups */
 const spliceInlineImage: SourceSplice = (match, url, href) => {
   const [, label, gap, dest] = match;
   // The three groups always join the match, and the address must read back
@@ -355,6 +351,7 @@ const spliceInlineImage: SourceSplice = (match, url, href) => {
   const start = 4 + label.length + gap.length;
   return `${match.input.slice(0, start)}${url}${match.input.slice(start + dest.length)}`;
 };
+/* jscpd:ignore-end */
 
 /** Splices the resolved address into a reference picture's source. The
  * reference becomes the editor's inline form, the way the HTML render shows
@@ -434,9 +431,9 @@ const rewriteSource = (
 
 const rewriteToken = (token: Token, rewrites: TokenRewrites): string => {
   if (token.type === "link") {
-    // `Token` is `MarkedToken | Tokens.Generic`; Generic has `tokens?`
-    // optional and `type: string`, so narrowing on `type === "link"` still
-    // leaves `tokens` as `Token[] | undefined`. The assert narrows it.
+    // `Token` is `MarkedToken | Tokens.Generic`. Generic has optional `tokens?`
+    // and `type: string`, so narrowing on `type === "link"` leaves `tokens`
+    // optional. The assert narrows it.
     assert(token.tokens, "Markdown link has no parsed text");
     if (rewrites.link !== undefined && linkMatches(rewrites.link, token.href)) {
       return rewriteChildren(token.text, token.tokens, rewrites);

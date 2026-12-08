@@ -108,7 +108,6 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
       } else {
         expect(await first).toMatchObject({
           kind: "pending",
-          state: "observing",
         });
       }
 
@@ -130,10 +129,10 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
 
     expect(
       await requestProviderRefund(sendRefundTarget(payment), dependencies),
-    ).toMatchObject({ kind: "pending", state: "observing" });
+    ).toMatchObject({ kind: "pending" });
     now += REFUND_OBSERVATION_DELAY_MS;
     const pending = await observeRefund(payment, chargeMoney(), dependencies);
-    expect(pending).toMatchObject({ kind: "pending", state: "observing" });
+    expect(pending).toMatchObject({ kind: "pending" });
     expect(sends.count()).toBe(1);
 
     now = 100 + DAY_MS + 1;
@@ -194,7 +193,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
         sendRefundTarget(payment, "checkout-owner-proof"),
         dependencies,
       ),
-    ).toMatchObject({ kind: "pending", state: "observing" });
+    ).toMatchObject({ kind: "pending" });
     now += REFUND_OBSERVATION_DELAY_MS;
     await expectKeylessOwnerChoice(payment, dependencies);
 
@@ -316,13 +315,11 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
 
     expect(await requestProviderRefund(target, dependencies)).toMatchObject({
       kind: "pending",
-      state: "observing",
     });
     const replayAt = now + REFUND_OBSERVATION_DELAY_MS;
     now = replayAt - 1;
     expect(await requestProviderRefund(target, dependencies)).toMatchObject({
       kind: "pending",
-      state: "observing",
     });
     expect(sends).toBe(1);
 
@@ -364,7 +361,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     if (row === null) throw new Error("Expected a ready refund authority");
     const charge = chargeMoney();
     const work = {
-      admission: admitObservedRefund(payment.reference, charge),
+      admission: admitObservedRefund(charge),
       charge,
       now: 200,
       provider,

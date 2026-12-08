@@ -1,11 +1,10 @@
 /**
- * One pass of the Square link expiry task: take the link ends whose attempt
- * time has come, end each link at Square, and move its row on by what the
- * answer proved.
+ * One pass of the Square link expiry task. Takes due link ends, ends each
+ * link at Square, and advances its row based on the answer.
  *
  * Nothing here decides money. Ending a link changes no attendee, capacity,
- * or payment state — the webhook and the return path own completion, and a
- * payment that arrives on a link we ended is processed exactly as today.
+ * or payment state. The webhook and return path own completion, and a
+ * payment arriving on an ended link is processed as normal.
  */
 
 import { decrypt } from "#crypto/encryption.ts";
@@ -56,16 +55,15 @@ const endOne = async (row: DueSquareLinkEnd): Promise<void> => {
       code: ErrorCode.SQUARE_CHECKOUT,
       detail: `Square link end failed for ${row.sessionIndex}: ${errorMessage(error)}`,
     });
-    // The send failed or the answer never came back, so the row waits out
-    // the failure retry — the documented outcome of a delete that proved
-    // nothing.
+    // The send failed or no answer arrived, so the row waits for the failure
+    // retry. This is the documented outcome of an inconclusive delete.
     await applySquareLinkEndEvent(claimed, "delete_inconclusive");
     return;
   }
   const wrote = await applySquareLinkEndEvent(claimed, event);
   // Losing the write means another runner answered this row first, with the
-  // same evidence. Its answer stands; ours would only overwrite the attempt
-  // time it just set.
+  // same evidence. Its answer stands, so do not retry: another write only
+  // overwrites the attempt time it just set.
   logDebug("Square", `Link end answered ${event}: ${wrote}`);
 };
 

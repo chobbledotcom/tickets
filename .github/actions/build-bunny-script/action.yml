@@ -22,9 +22,12 @@ inputs:
   bunny_access_key:
     description: Bunny account API key used to purge the configured static pull zone.
     required: false
-  guide_videos:
-    description: JSON map of guide slug to its published CDN MP4 (empty when none were published).
+  resolve_guide_videos:
+    description: >-
+      Resolve the current guide videos from the CDN before the build. Set this
+      to false when the checked-out commit predates the resolve task.
     required: false
+    default: "true"
 outputs:
   build_tag:
     description: The release-style tag of the built bundle (matches its baked-in BUILD_TIMESTAMP).
@@ -36,6 +39,17 @@ runs:
       uses: $/.github/actions/setup-devenv
       with:
         profile: ci
+
+    # The app links only the videos a publish run already made current. The
+    # resolve step reads those pointers, so a deploy needs no browser and no
+    # evidence capture.
+    - name: Resolve guide videos
+      id: guides
+      if: ${{ inputs.resolve_guide_videos == 'true' }}
+      shell: devenv --profile ci shell bash -- -e {0}
+      env:
+        CDN_URL: ${{ inputs.cdn_url }}
+      run: deno task guide:resolve
 
     - name: Build edge script
       id: build-tag
@@ -53,4 +67,4 @@ runs:
         CDN_BUNNY_STORAGE_HOST: ${{ inputs.cdn_bunny_storage_host }}
         CDN_BUNNY_PULL_ZONE_ID: ${{ inputs.cdn_bunny_pull_zone_id }}
         BUNNY_ACCESS_KEY: ${{ inputs.bunny_access_key }}
-        GUIDE_VIDEOS: ${{ inputs.guide_videos }}
+        GUIDE_VIDEOS: ${{ steps.guides.outputs.guide_videos }}

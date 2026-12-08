@@ -225,8 +225,10 @@ const printNoFailedTestFacts = ({
 
 /** Deno's TAP output escapes backslashes and hashes in test names; the
  * JUnit record stores the raw name. The comparison accepts both forms. */
+/* jscpd:ignore-start -- one-line regex replace coincidence */
 const unescapeTapName = (name: string): string =>
   name.replace(/\\([\\#])/g, "$1");
+/* jscpd:ignore-end */
 
 /** The JUnit record for one failure, if it is the attribution the summary
  * may print: the failure must carry no TAP diagnostic (a diagnostic that

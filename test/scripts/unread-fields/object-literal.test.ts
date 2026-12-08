@@ -29,7 +29,7 @@ describe("the keys an object literal gives a class field", () => {
 export const read = new Holder().config.dead;
 `,
       );
-      const found = await scanUnreadFields(root);
+      const { findings: found } = await scanUnreadFields(root);
       expect(found.map((f) => `${f.owner}.${f.field}:${f.verdict}`)).toEqual([
         "Holder.config:read",
         "Holder.config.dead:read",
@@ -64,7 +64,7 @@ export class Holder {
 export const value = new Holder().config.touched;
 `,
       );
-      const found = await scanUnreadFields(root);
+      const { findings: found } = await scanUnreadFields(root);
       expect(found.map((f) => `${f.owner}.${f.field}:${f.verdict}`)).toEqual([
         "Holder.config:read",
         "Holder.config.touched:read",

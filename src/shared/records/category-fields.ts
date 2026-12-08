@@ -26,7 +26,12 @@ export const CATEGORY_FIELDS = [
 ] as const satisfies readonly FormField[];
 /* jscpd:ignore-end */
 
-/** Category create/update input (camelCase). */
+/**
+ * Category create/update input (camelCase).
+ *
+ * @unread-fields schema-driven: table.insert and table.update read each field
+ * by its camelCase column key at run time.
+ */
 export interface CategoryInput {
   description: string;
   /** The listing links an edit submits. An absent set leaves the links alone. */

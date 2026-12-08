@@ -59,12 +59,11 @@ export const CAPACITY_GUARD: SqlStatement = abortUnless(
  * DesiredListingLine the listings types module exports. */
 
 /**
- * Extra SET columns when a line is saved as the no-quantity sentinel (quantity
- * 0): clear the logistics assignment — agents, times, and the
- * start_done/end_done completion flags — in the same write. A quantity-0 line
- * is hidden from run sheets, so a completed leg would otherwise haunt them;
- * resetting the done flags too stops a completed leg reappearing as done if the
- * line is later re-activated. Real lines (quantity ≥ 1) keep their state.
+ * Extra SET columns when saving a quantity-0 sentinel line. Clears agents,
+ * times, and `start_done`/`end_done` flags in the same write. Quantity-0 lines
+ * stay hidden from run sheets, so old completed legs must not linger. Clearing
+ * done flags also stops old legs reappearing as done if re-activated later.
+ * Real lines (quantity ≥ 1) keep their state.
  */
 const noQuantityResetColumns = (
   quantity: number,
@@ -92,12 +91,11 @@ const lineBooking = (line: DesiredListingLine) => ({
 const lineRange = (line: DesiredListingLine) =>
   dateToStartEnd(line.date, line.durationDays);
 
-/** Result of an atomic attendee update. Every failure carries `listingIds` —
- *  the SPECIFIC listings that failed the capacity preflight — so a caller can
- *  tell the operator what was actually sold out instead of a bare reason
- *  string. Empty when no particular listing is to blame: a duplicate booking
- *  slot (see {@link applyAttendeeAtomicEdit}'s duplicate-slot guard) or a
- *  `no_lines` rejection. */
+/** Result of an atomic attendee update. Failures carry `listingIds`, naming
+ *  the SPECIFIC listings that failed the capacity preflight. That lets callers
+ *  report what actually sold out instead of a bare reason string. Empty when
+ *  no specific listing is to blame, such as a duplicate booking slot (see
+ *  {@link applyAttendeeAtomicEdit}) or a `no_lines` rejection. */
 export type UpdateAttendeeAtomicResult =
   | { success: true }
   | {
@@ -136,24 +134,22 @@ export const loadExistingLines = async (
   }));
 };
 
-/** Build the canonical line key from a stored booking row (matches the
- * `${listingId}|${startAt}|${parentListingId}|${packageGroupId}` identity
- * carried by the form's hidden key field). parent_listing_id distinguishes the
- * two rows produced when the same child is booked under two different parents;
- * package_group_id the rows produced when the same listing is booked through
- * two packages (or a package plus its own standalone row) in one order. */
+/** Build the canonical line key from a stored booking row. Matches the form's
+ * hidden `${listingId}|${startAt}|${parentListingId}|${packageGroupId}` field.
+ * The `parent_listing_id` part separates rows when one child is booked under
+ * two parents. The `package_group_id` part separates rows when one listing is
+ * booked through two packages, or a package plus a standalone row. */
 export const lineKeyFromBooking = (booking: ListingAttendeeRow): string =>
   `${booking.listing_id}|${
     booking.start_at ?? ""
   }|${booking.parent_listing_id}|${booking.package_group_id}`;
 
 /**
- * Read-only preflight: the listing ids among `desired` that do NOT fit, using
- * the same self-excluding capacity expression the write guards use. Each
- * line's check is independent (lines target distinct listing/date slots and
- * exclude the attendee's own rows), so an empty result means the whole edit
- * can be applied. The per-line `CAPACITY_GUARD` in the write batch still
- * closes the narrow window between this check and the commit.
+ * Read-only preflight: the listing ids among `desired` that do NOT fit. Uses
+ * the same self-excluding capacity expression as the write guards. Each line
+ * targets a distinct listing/date slot and excludes the attendee's own rows.
+ * An empty result means the whole edit fits. The per-line `CAPACITY_GUARD` in
+ * the write batch closes the narrow window between preflight and commit.
  */
 const unfitLineListingIds = (
   attendeeId: number,
@@ -184,10 +180,10 @@ const preflightCapacityFailure = async (
 };
 
 /** True when a desired line preserves an existing booking unchanged (same slot,
- *  date range, and quantity) — a no-op that adds no capacity, so the capacity
- *  guard's `active = 1` subquery must not strand it on a deactivated listing.
- *  A line that keeps the same key but moves its date or changes quantity IS
- *  changed and must be capacity-checked. */
+ *  date range, and quantity). Unchanged lines add no capacity, so `active = 1`
+ *  guards must not strand them on deactivated listings. A line with the same
+ *  key that moves its date or changes quantity IS changed and must be
+ *  capacity-checked. */
 export const isUnchangedLine = (
   line: DesiredListingLine,
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
@@ -207,9 +203,8 @@ const changedLinesForPreflight = (
   desired.filter((line) => !isUnchangedLine(line, existingByKey));
 
 /** The existing row's start_at, parent_listing_id, and package_group_id for
- *  the UPDATE pin, so an attendee holding two rows for the same daily listing
- *  on different dates, under different parents, or through different packages
- *  updates only the target row. */
+ *  the UPDATE pin. Ensures an attendee with two rows for the same daily
+ *  listing (different dates, parents, or packages) updates only the target. */
 const oldPinOf = (
   line: DesiredListingLine,
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
@@ -228,7 +223,7 @@ const oldPinOf = (
 
 /** The UPDATE statement for one existing line. Unconditional (no capacity
  *  guard) when the caller opted into overbooking OR the line is an unchanged
- *  no-op preserve; capacity-checked + guarded otherwise. */
+ *  no-op preserve. Capacity-checked and guarded otherwise. */
 export const updateStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
@@ -317,10 +312,10 @@ const HOLDS_ANSWERS = valued<boolean>(
     WHERE answer.booking_row_id = listingAttendee.id)`,
 );
 
-/** A guard that aborts the batch while a removed booking row must stay: it
- * still has a running subscription, or it holds answers that the edit must
- * not delete. Its row with no listing breaks NOT NULL. It tests the current
- * row, not changes(), so an absent ordinary row stays a no-op. */
+/** A guard that aborts the batch while a removed booking row must stay.
+ * Triggers when the row has a live subscription or protected answers. Its row
+ * with no listing breaks NOT NULL. It tests the current row, not changes(), so
+ * an absent ordinary row stays a no-op. */
 const removedRowGuard = (
   attendeeId: number,
   booking: ListingAttendeeRow,
@@ -422,9 +417,9 @@ export const applyAttendeeAtomicEdit = async (
     return { listingIds: [], reason: "no_lines", success: false };
   }
 
-  // Reject duplicate (listingId, date, parentListingId) pairs up front — two
-  // desired lines on the same slot would collide on the unique index. Not a
-  // capacity shortfall, so no specific listing is named.
+  // Reject duplicate booking slots up front. Two desired lines on the same
+  // slot will collide on the unique index. Not a capacity shortfall, so no
+  // specific listing is named.
   if (hasDuplicateBookingSlot(desired)) {
     return { listingIds: [], reason: "capacity_exceeded", success: false };
   }
@@ -454,8 +449,6 @@ export const applyAttendeeAtomicEdit = async (
     return { listingIds: answered, reason: "answers_held", success: false };
   }
 
-  // Preflight: reject (without writing anything) when any changed line can't
-  // fit, before any write happens.
   const preflightFailure = await preflightCapacityFailure(
     attendeeId,
     desired,

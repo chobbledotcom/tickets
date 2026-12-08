@@ -106,7 +106,6 @@ const expectSingleGroupNote = async (
   expect(notes).toHaveLength(1);
   expect(notes[0]).toMatchObject({
     entityId: groupId,
-    entityType: "group",
     note,
     type: "owner",
   });

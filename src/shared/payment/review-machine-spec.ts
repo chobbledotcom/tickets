@@ -96,6 +96,7 @@ const retiresFor =
   };
 
 /** Every way a review slot can move, each running the real function. */
+/* jscpd:ignore-start -- declarative machine event table */
 export const REVIEW_EVENTS: readonly ReviewMachineEvent[] = [
   {
     actor: "system",
@@ -111,6 +112,7 @@ export const REVIEW_EVENTS: readonly ReviewMachineEvent[] = [
     movesMoney: false,
     run: opensFor({ kind: "shared_reference" }),
   },
+  /* jscpd:ignore-end */
   {
     actor: "owner",
     id: "acknowledge",

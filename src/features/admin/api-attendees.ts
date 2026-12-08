@@ -189,9 +189,9 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     lineListingIds(lines),
   );
   const creationWork = creationWorkInOrder(
+    linkCreationWork(externalLink),
     apiCreateLedgerPoster(order, receipts),
     answerWork,
-    linkCreationWork(externalLink),
   );
   let result: CreateAttendeeResult;
   try {

@@ -30,9 +30,6 @@ export type PublicNavProps = {
   showListings: boolean;
 };
 
-/** The fixed root links, with the root page nodes spliced between Listings and
- * the Order/News/Terms/Contact group ("between listings and contact"). Each
- * page `<li>` may carry extra children. The desktop nesting supplies them. */
 /** A root nav `<li>` link, included only when `show` is true. The result is a
  *  one-element array so it splices cleanly into the root list, or nothing when
  *  the page is disabled. `label` is the link body. It is plain text, or
@@ -50,6 +47,9 @@ const optionalNavItem = (
       ]
     : [];
 
+/** The fixed root links, with the root page nodes spliced between Listings and
+ * the Order/News/Terms/Contact group ("between listings and contact"). Each
+ * page `<li>` can carry extra children. The desktop nesting supplies them. */
 const rootItems = (
   {
     categoryLinks,
@@ -81,13 +81,12 @@ const rootItems = (
 ];
 
 /**
- * Public site navigation: the fixed links (Home, Listings, Order/Terms/Contact
- * when enabled) with the operator's root pages spliced in between, plus the
- * recursive contextual submenus along the active chain — rendered by the same
- * shared `leveledNav` the admin nav uses. It must NOT carry the admin nav's
- * `#main-nav` id: the stylesheet reads that id as "this is an admin page"
- * (full-bleed main, admin textarea sizing), while a public page keeps the
- * shared 1080px reading width.
+ * Public site navigation: fixed links (Home, Listings, Order/Terms/Contact
+ * when enabled) with root pages spliced in between. Renders recursive
+ * contextual submenus along the active chain via the shared `leveledNav`.
+ * Must NOT carry the admin `#main-nav` id. The stylesheet treats `#main-nav`
+ * as an admin page (full-bleed main, admin textareas), while public pages
+ * keep the 1080px reading width.
  */
 export const PublicNav = (props: PublicNavProps): JSX.Element =>
   leveledNav({
@@ -96,11 +95,6 @@ export const PublicNav = (props: PublicNavProps): JSX.Element =>
     rootLis: (nested) => rootItems(props, nested),
   });
 
-/** Compute which public pages have content.
- * The Contact link also shows when the contact form is active, even if the
- * contact page has no descriptive text of its own. The Order link shows
- * whenever the owner has enabled the order page. The Reviews link follows its
- * page switch and shows only while a review is saved. */
 export const navFlags = () => ({
   hasContact: !!settingsRead.contactPageText || isContactFormActive(),
   hasOrder: settingsRead.orderEnabled,
@@ -130,10 +124,9 @@ export const MarkdownProse = ({
     </div>
   ) : null;
 
-/** One gallery entry: the radio, its full-size image, and (when the collection
- * has more than one image, so there is something to swap to) its thumbnail
- * label. The three stay adjacent siblings — the stylesheet's `+` selectors
- * depend on that order. */
+/** One gallery entry: the radio input, its full-size image, and (with more
+ * than one image) its thumbnail label. The three stay adjacent siblings — the
+ * stylesheet's `+` selectors depend on that order. */
 const galleryEntry = (
   image: Image,
   index: number,
@@ -163,9 +156,9 @@ const galleryEntry = (
   </>
 );
 
-/** A CSS-only image gallery shared by the public news post and content pages:
- * nothing without images; with them, the first image shows full-width and the
- * rest (if any) as thumbnails that swap it in via radio inputs — no script. */
+/** CSS-only image gallery shared across public pages. Renders nothing without
+ * images. Shows the first image full-width. With multiple images, each entry
+ * adds a radio-driven thumbnail to swap the main image without script. */
 export const PublicImageGallery = ({
   images,
 }: {
@@ -205,7 +198,7 @@ export const feedDiscoveryTag = (
 
 /**
  * Feed-discovery `<link>` tags for the page head — built on demand, not at
- * module scope. Each calls `t()`, and a module-level `t()` would construct the
+ * module scope. Each calls `t()`, and a module-level `t()` constructs the
  * isolate's first `IntlMessageFormat` at import time, which loads ~13ms of ICU
  * locale data. This module is eager (the public layout imports it), so a
  * module-level `t()` here paid that ICU init on every cold boot. As a function
@@ -234,10 +227,6 @@ export const feedDiscoveryTags = (hasNews: boolean): string =>
     feedDiscoveryTag("text/calendar", "terms.listings", "/feeds/listings.ics"),
   ].join("\n");
 
-/** The `<title>` and head extras for an operator-authored page with SEO
- * fields: the title prefers `metaTitle` over the display name (suffixed with
- * the website title), and a non-empty `metaDescription` becomes an escaped
- * description tag after the shared feed-discovery links. */
 const seoPageHead = (
   page: { name: string; metaTitle: string; metaDescription: string },
   websiteTitle: string,
@@ -253,11 +242,6 @@ const seoPageHead = (
   };
 };
 
-/** Curried shell for an operator-authored page with SEO fields (a site page,
- * a news post): the SEO head, the public nav, and — unless `showHeading` is
- * false — the page's own name as the `<h1>`. A caller that renders its own
- * heading inside the body (the news post page, which folds the heading into its
- * `.prose` block) passes `showHeading: false`. */
 /** The `<Layout>` shell every public page shares: the `public-page` content
  *  class, the head extras, the page title, and a `beforeContent` slot for the
  *  nav (and any homepage heading). Both public-page helpers render through it so
@@ -284,6 +268,10 @@ const PublicLayout = ({
   </Layout>
 );
 
+/** Curried shell for an operator-authored SEO page (site page or news post).
+ * Renders the SEO head, public nav, and (unless `showHeading` is false) the
+ * page name as `<h1>`. A caller that renders its own heading inside the body
+ * (such as news posts inside `.prose`) passes `showHeading: false`. */
 export const publicSeoPage =
   (
     page: { name: string; metaTitle: string; metaDescription: string },
@@ -317,9 +305,6 @@ export const AmountLine = (props: LabelledAmountProps): JSX.Element => (
   </p>
 );
 
-/** The "Packages" heading that opens both the homepage listings and the order
- *  gallery: shown only when the page has package groups, with the caller
- *  supplying the package-card markup. */
 export const PackagesSection = ({
   groups,
   children,
@@ -334,15 +319,8 @@ export const PackagesSection = ({
     </>
   ) : null;
 
-/** Curried public-page helper. The homepage, order-gallery, and basic-pages
- *  all open with
- *    String(<PublicLayout beforeContent={...}>
- *      {websiteTitle && <h1>{websiteTitle}</h1>}{body}{showLoginFooter &&
- *      <LoginFooter />}</PublicLayout>)
- *  — this captures that so they only declare their differences (title, body).
- *  The login link is a "you've found the site, here's the door to the admin"
- *  affordance that belongs only on the true homepage — every other public
- *  page (listings, order, terms, contact, ...) leaves it out. */
+/** Shared public-page shell. Set `showLoginFooter` only on the true homepage so
+ *  visitors find the admin login link there. Every other public page omits it. */
 export const publicPage =
   (
     title: string,
@@ -368,11 +346,6 @@ export const publicPage =
       </PublicLayout>,
     );
 
-/** Render listing image HTML if an image is set.
- *
- * In `thumb` contexts (list rows, gallery cards) the linked thumbnail is used
- * when one is stored, falling back to the full image for records without a
- * thumbnail filename. */
 export const renderListingImage = (
   listing: Pick<ItemImageColumns, "imageUrl" | "imageThumbUrl"> & {
     imageAltText?: string | undefined;

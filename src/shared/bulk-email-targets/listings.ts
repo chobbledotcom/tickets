@@ -3,8 +3,12 @@
  * against, and the query string they are reached by. */
 
 import {
+  countAttendeesForListingDay,
+  countAttendeesForListings,
   getAttendeePiiBlobsForListingDay,
   getAttendeePiiBlobsForListings,
+  hasListingDayRecipientEmail,
+  hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
 import { dateToRange } from "#db/capacity.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -46,8 +50,6 @@ const describeListingAttendees = async (
   };
 };
 
-/** What the two listing-scoped targets answer the same way: the listing a send
- * is logged against, and that they always mean a group rather than one person. */
 const listingScoped = {
   logListingId: (target: { listingId: number }): number => target.listingId,
   singleRecipient: false,
@@ -57,9 +59,19 @@ const listingScoped = {
  * this rather than spelling the listing part out again. */
 const listingQuery = (listingId: number): string => `?listing=${listingId}`;
 
+/** Build a compose summary when the scope has at least one emailable attendee. */
+const listingComposeSummary = async (
+  attendeeCount: number,
+  hasEmail: () => Promise<boolean>,
+  describe: () => Promise<TargetDescription>,
+): Promise<{ attendeeCount: number; targetLabel: string } | null> => {
+  if (attendeeCount === 0 || !(await hasEmail())) return null;
+  const { targetLabel } = await describe();
+  return { attendeeCount, targetLabel };
+};
+
 export const listingSpec: TargetSpec<ListingTarget> = {
   ...listingScoped,
-  allowEmpty: false,
   composeControl: (target) =>
     fixedControl("listingId", String(target.listingId)),
   composeCopy: BULK_COMPOSE_COPY,
@@ -68,6 +80,12 @@ export const listingSpec: TargetSpec<ListingTarget> = {
     form: "listingId",
     query: "listing",
   }),
+  loadComposeSummary: async (target, privateKey) =>
+    listingComposeSummary(
+      await countAttendeesForListings([target.listingId]),
+      () => hasListingRecipientEmail(target.listingId, privateKey),
+      () => describeListingAttendees(target.listingId),
+    ),
   loadPiiBlobs: (target) => getAttendeePiiBlobsForListings([target.listingId]),
   toQuery: (target) => listingQuery(target.listingId),
 };
@@ -77,13 +95,12 @@ export const listingSpec: TargetSpec<ListingTarget> = {
 /**
  * Read a day target from a request's params.
  *
- * Naming a `day` field at all is what claims the request for this target, so a
- * request that carries one and cannot produce a valid day target is refused
- * rather than handed on. Widening is the danger the other way round: a blank
- * day would otherwise reach the whole listing, and a day with no listing beside
- * it would reach the default audience, both of them far more people than the
- * request asked for. The whole-listing form omits the field entirely, which is
- * how it still falls through to its own target.
+ * Naming a `day` field claims the request for this target. A request that
+ * carries `day` without a valid day target is refused instead of handed on.
+ * If handed on, a blank day will fall through to the whole listing, and a day
+ * without a listing will reach the default audience. Both will reach far more
+ * people than asked. The whole-listing form omits `day` entirely, so it still
+ * falls through to its own target.
  */
 const listingDayTargetFrom = async (
   params: URLSearchParams,
@@ -100,7 +117,6 @@ const listingDayTargetFrom = async (
 
 export const listingDaySpec: TargetSpec<ListingDayTarget> = {
   ...listingScoped,
-  allowEmpty: false,
   composeControl: (target) => ({
     fields: [
       ["listingId", String(target.listingId)],
@@ -116,6 +132,22 @@ export const listingDaySpec: TargetSpec<ListingDayTarget> = {
     ),
   fromForm: (form) => listingDayTargetFrom(form, "listingId"),
   fromQuery: (params) => listingDayTargetFrom(params, "listing"),
+  loadComposeSummary: async (target, privateKey) => {
+    const day = dateToRange(target.day);
+    return listingComposeSummary(
+      await countAttendeesForListingDay(target.listingId, day),
+      () =>
+        hasListingDayRecipientEmail(
+          { day, listingId: target.listingId },
+          privateKey,
+        ),
+      () =>
+        describeListingAttendees(
+          target.listingId,
+          ` on ${formatDateLabel(target.day)}`,
+        ),
+    );
+  },
   loadPiiBlobs: (target) =>
     getAttendeePiiBlobsForListingDay(target.listingId, dateToRange(target.day)),
   toQuery: (target) => `${listingQuery(target.listingId)}&day=${target.day}`,

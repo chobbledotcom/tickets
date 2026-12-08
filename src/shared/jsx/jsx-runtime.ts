@@ -7,11 +7,15 @@
 import { escapeHtml } from "#jsx/escape-html.ts";
 
 /**
- * Wrapper for HTML that should not be escaped.
- * Has toString() so it works seamlessly in string contexts.
+ * Wrapper for HTML that must not be escaped.
+ * Has toString() so it works directly in string contexts.
  */
 export class SafeHtml {
   constructor(public html: string) {}
+  /**
+   * @unread-fields dynamic-read: Template string interpolation invokes SafeHtml.toString
+   * implicitly during JSX rendering.
+   */
   toString(): string {
     return this.html;
   }
@@ -29,8 +33,8 @@ export type Child =
 
 /** HTML attribute types.
  * Every optional attribute explicitly allows `undefined` so callers can pass a
- * possibly-absent value (e.g. `id={field.id}`) under exactOptionalPropertyTypes
- * — `renderAttr` already treats `undefined` as "omit this attribute". */
+ * possibly-absent value (for example, `id={field.id}`) under
+ * exactOptionalPropertyTypes. `renderAttr` treats `undefined` as omitted. */
 interface HtmlAttributes {
   action?: string | undefined;
   alt?: string | undefined;
@@ -81,8 +85,8 @@ declare global {
   }
 }
 
-/** Void elements that should not have closing tags.
- * Frozen so the renderer's global void-element rules can't be mutated by an
+/** Void elements that have no closing tags.
+ * Frozen so the renderer's global void-element rules cannot be mutated by an
  * importer (the table is exported only so tests can enumerate it). */
 export const VOID_ELEMENTS: Readonly<Record<string, true>> = Object.freeze({
   area: true,

@@ -8,8 +8,10 @@ import {
   modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
+import { stockLocationVerification } from "#scripts/verify-models/stock-location-registration.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 const sumup = dataFrom(() => import("#scripts/verify-models/sumup.ts"));
 const review = dataFrom(() => import("#scripts/verify-models/review.ts"));
 const split = dataFrom(
@@ -40,9 +42,6 @@ const capacity = dataFrom(
 const reversal = dataFrom(
   () => import("#scripts/verify-models/refund-reversal.ts"),
 );
-const invoiceFlow = dataFrom(
-  () => import("#scripts/verify-models/invoice-flow.ts"),
-);
 
 const splitControl = (
   corruption: Parameters<typeof corruptSplitData>[0],
@@ -54,7 +53,6 @@ const splitControl = (
   phase,
 });
 
-/* jscpd:ignore-start -- static data, not code */
 const MODAL_FOCUS_CONTEXT = [
   "verification/ModelRules.tla",
   "scripts/verify-models/modal-focus.ts",
@@ -90,7 +88,6 @@ const SQUARE_LINK_END_CONTROLS = [
     "lateTextPruneData",
   ],
 ] as const;
-/* jscpd:ignore-end */
 
 /** The source inventory, review context, and checks share this declaration. */
 export const VERIFICATION_MODULES = [
@@ -459,7 +456,7 @@ export const VERIFICATION_MODULES = [
     kind: "model",
     module: "RefundReversal",
   },
-  {
+  modelFrom(() => import("#scripts/verify-models/invoice-flow.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/invoice-flow.ts",
@@ -468,23 +465,16 @@ export const VERIFICATION_MODULES = [
       "src/shared/db/migrations/schema/tables-invoices.ts",
     ],
     controls: [
-      {
-        data: invoiceFlow((m) => m.secondOpenInvoiceData),
-        name: "a second open invoice",
-        phase: "step",
-      },
-      {
-        data: invoiceFlow((m) => m.reopenedInvoiceData),
-        name: "a reopened invoice",
-        phase: "step",
-      },
+      ["a second open invoice", "step", "secondOpenInvoiceData"],
+      ["a reopened invoice", "step", "reopenedInvoiceData"],
     ],
-    data: invoiceFlow((m) => m.invoiceFlowModelData),
-    kind: "model",
+    data: "invoiceFlowModelData",
     module: "InvoiceFlow",
-  },
+  }),
+  stockLocationVerification,
   ...SUBSCRIPTION_MODULES,
 ] as const satisfies readonly VerificationModule[];
+/* jscpd:ignore-end */
 
 /** A maintained source must declare its role before the tools can assess it. */
 export const verificationModuleFor = (file: string): VerificationModule => {

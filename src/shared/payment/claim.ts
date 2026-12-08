@@ -9,7 +9,6 @@
  */
 
 import type { RefundClaim } from "#payment/row-state.ts";
-import { flagOfKind } from "#shared/fp-bind.ts";
 
 /** A run asking to work on one reference group. Only the same sorted set of
  *  initiating attendees can resume its crashed command. */
@@ -19,7 +18,6 @@ export type ClaimRequest = {
 };
 
 export type HeldPaymentRow = {
-  readonly attendeeId: number;
   readonly sessionId: string;
 };
 
@@ -27,8 +25,8 @@ export type HeldPaymentRow = {
 export const heldPaymentRows = (
   held: ReadonlyMap<number, readonly string[]>,
 ): HeldPaymentRow[] =>
-  [...held].flatMap(([attendeeId, sessionIds]) =>
-    sessionIds.map((sessionId) => ({ attendeeId, sessionId })),
+  [...held.values()].flatMap((sessionIds) =>
+    sessionIds.map((sessionId) => ({ sessionId })),
   );
 
 /** What a run can do with the row it just read. `grant` and `resume` both end
@@ -54,7 +52,8 @@ const CLAIMS_THE_ROW = {
 } as const satisfies Record<ClaimDecision["kind"], boolean>;
 
 /** Whether the run can go on to touch this row's money. */
-export const holdsTheRow = flagOfKind(CLAIMS_THE_ROW);
+export const holdsTheRow = (decision: ClaimDecision): boolean =>
+  CLAIMS_THE_ROW[decision.kind];
 
 /**
  * The shortest a claim can be treated as live for, however the reservation
@@ -99,23 +98,4 @@ export const decideClaim = (
   return sameAttendees(existing, request)
     ? { kind: "resume" }
     : { kind: "foreign" };
-};
-
-/** Why no money was sent, in words for a log line. The two claiming answers
- *  have no reason to give, and say so rather than falling into a default. */
-const REFUSAL_REASONS = {
-  foreign: "another kind of run holds this payment",
-  grant: null,
-  held: "a refund for this payment is already in progress",
-  resume: null,
-} as const satisfies Record<ClaimDecision["kind"], string | null>;
-
-/** Say why a run was turned away. Asking this of a claim that was granted is a
- *  bug, so it fails rather than inventing words. */
-export const claimRefusal = (decision: ClaimDecision): string => {
-  const reason = REFUSAL_REASONS[decision.kind];
-  if (reason === null) {
-    throw new Error(`A granted claim has no refusal: ${decision.kind}`);
-  }
-  return reason;
 };

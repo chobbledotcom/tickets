@@ -81,9 +81,6 @@ export const successPage = ({
   );
 };
 
-/** The action row the payment pages share: one outline link with a rotate
- * icon that starts their respective step over — the cancel page's "Try
- * again" and the waiting page's "Check again". */
 const outlineActionRow = (href: string, label: string): JSX.Element => (
   <p>
     <ActionButton href={href} icon="rotate-ccw" variant="outline">
@@ -123,13 +120,13 @@ export const paymentCancelPage = (
 /** How often the waiting page reloads itself while a payment settles. */
 export const WAITING_PAGE_RELOAD_SECONDS = 30;
 
-/** How many timed reloads one visit may spend, so a tab nobody watches stops
+/** How many timed reloads one visit can spend, so a tab nobody watches stops
  * costing the provider and the database reads after a few minutes. */
 export const WAITING_PAGE_RELOAD_LIMIT = 10;
 
 /** Whether the waiting page still reloads itself after this many reloads.
- * The ninth reload schedules the tenth; the tenth renders the page without a
- * timer, leaving only the "Check again" link. */
+ * The ninth reload schedules the tenth. The tenth renders the page without a
+ * timer and leaves only the "Check again" link. */
 export const waitingPageStillReloads = (reloadsSoFar: number): boolean =>
   reloadsSoFar < WAITING_PAGE_RELOAD_LIMIT;
 
@@ -154,11 +151,11 @@ const StaffDiagnosticsDetails = ({
   );
 
 /**
- * Waiting page for a return that landed while the provider had not confirmed
- * the payment — a normal state when a hosted checkout redirects before its
- * transaction settles. No `data-payment-result` attribute: the popup
- * notifier would tell the embedding page the payment was cancelled, which
- * could push a buyer who has paid to pay twice.
+ * Waiting page for a return that landed before the provider confirmed payment.
+ * This is normal when a hosted checkout redirects before its transaction
+ * settles. Omit `data-payment-result` here. Otherwise the popup notifier tells
+ * the embedding page that payment was cancelled, which can push a buyer who
+ * already paid to pay twice.
  */
 export const paymentWaitingPage = ({
   checkAgainHref,
@@ -228,9 +225,9 @@ export const checkoutPopupPage = (checkoutUrl: string): string =>
       <div
         data-checkout-popup={escapeHtml(checkoutUrl)}
         data-scroll-into-view
-        /* The popup page only exists in iframe mode, so the confirmation the
-           client navigates the iframe to must keep ?iframe=true — without it
-           the normal header would return after payment. */
+        /* The popup page exists only in iframe mode, so the confirmation URL
+           must keep `?iframe=true`. Without it, the normal header returns after
+           payment. */
         data-success-href={appendIframeParam("/ticket/reserved")}
       >
         <p>{t("payment.popup.instructions")}</p>

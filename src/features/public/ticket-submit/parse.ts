@@ -1,8 +1,9 @@
 /**
  * Parsing and validation for a submitted booking form: page state, custom
- * prices, QR overrides, question answers, and the per-node quantities each
- * package count or standalone selector resolves to. Everything here reads the
- * form and the resolved page context. Nothing here prices or persists.
+ * prices, QR overrides, and question answers. Also resolves the per-node
+ * quantities for each package count or standalone selector. Everything here
+ * reads the form and the resolved page context. Nothing here prices or
+ * persists.
  */
 
 import type { buildBookingTree } from "#booking/build-tree.ts";
@@ -263,7 +264,7 @@ const ctxPackageLimit = (
 /**
  * Resolve the page listings' quantities from the form. Listings no package
  * books keep their own `quantity<id>` inputs. For each package the buyer
- * chooses one `packageQuantity<groupId>` count; each member's booked quantity
+ * chooses one `packageQuantity<groupId>` count. Each member's booked quantity
  * is its fixed per-package quantity × that count (members have no own inputs).
  * A posted count above the page's bundle limit is refused by
  * `validateFormState` before this runs, so the counts here are already inside

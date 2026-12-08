@@ -1,8 +1,4 @@
 // effects: pure
-/** Quantity resolve/clamp helpers for the ticket form: deriving the pre-fill,
- * restoring a just-submitted value on a validation re-render, and clamping to
- * the allowed range. Shared by the per-listing and package-count restores so the
- * two can't drift. */
 
 import { quantityBelowMin } from "#booking/model.ts";
 import {
@@ -33,9 +29,6 @@ export const pricedMonthsForListing = (
 ): number | undefined =>
   monthsPerUnitOf(resolvePurchaseUnit(listing, { renewal: renewal === true }));
 
-/** Labels each count with the months it buys; undefined keeps the plain count.
- *  One unit of a plan prices its whole initial term (`initial_site_months`); a
- *  renewal page prices the same listings by their months per unit. */
 export const monthLabelsForListing = (
   listing: MonthsListing,
   renewal?: boolean | undefined,
@@ -83,7 +76,7 @@ const resolveQuantity = (
  * `fallback` when the field was absent (`""`). Any other value that is not a
  * plain whole number means none chosen, which restores to 0, the option every
  * quantity select offers. Shared by the per-listing and package-count restores
- * so the two can't drift. */
+ * so the two cannot drift. */
 const clampSavedQuantity = (
   saved: string,
   max: number,
@@ -93,11 +86,10 @@ const clampSavedQuantity = (
     ? fallback
     : Math.max(0, Math.min(parseNonNegativeInt(saved) ?? 0, max));
 
-/** The quantity to pre-select for a row: the value the visitor just submitted
- * (restored when a validation error re-renders the page), else the QR/order
- * pre-fill — both clamped to the available range, and a count above none but
- * below the minimum restores to 0 so a re-render or a stale prefill never
- * selects a value the select does not offer. */
+/** The quantity to pre-select for a row. Restores the visitor's submitted
+ * value on validation re-renders, else uses the QR or order pre-fill, clamped
+ * to the available range. Any non-zero count below the minimum snaps to 0 so
+ * a re-render or stale pre-fill never selects an unoffered option. */
 export const restoredQuantity = (
   listingId: number,
   prefill: TicketPrefill | undefined,
@@ -112,13 +104,11 @@ export const restoredQuantity = (
   return quantityBelowMin(restored, minQuantity) ? 0 : restored;
 };
 
-/** One package's count to pre-select: the value the buyer just submitted
- *  (restored when a validation error re-renders the page) clamped to the
- *  limit, else the members' joint bundle floor (or 0 when nothing can be
- *  ordered). The select offers none plus the floor upward, so the fresh
- *  default must be one of its options, and a restored count below the floor —
- *  the owner raised it while this form was open — snaps to zero, exactly as
- *  the row restore does for a listing minimum. */
+/** The bundle count to pre-select for a package. Restores the buyer's
+ *  submitted value clamped to the limit, else uses the joint bundle floor
+ *  (or 0 when nothing is bookable). The select offers 0 and the floor upward,
+ *  so the default must match an offered option. A restored count below a
+ *  newly raised floor snaps to 0, matching listing minimums. */
 export const restoredPackageQuantity = (
   groupId: number,
   limit: number,

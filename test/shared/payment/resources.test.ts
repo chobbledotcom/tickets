@@ -6,28 +6,19 @@ import {
   type RefundObservation,
   refundMoneyMatchesCapture,
 } from "#payment/resources.ts";
-import {
-  chargeMoneyWith,
-  gbp,
-  refundObservation,
-  refundResource,
-} from "#test-utils/payment-state.ts";
+import { chargeMoneyWith, gbp } from "#test-utils/payment-state.ts";
+
+const refundEntry = (
+  amount = gbp(100),
+  status: RefundObservation["status"] = "completed",
+): RefundObservation => ({ amount, status });
 
 describe("what a refund says about the money going back", () => {
   it("keeps completed, pending, and failed refunds on a charge", () => {
     const refunds = [
       { amount: gbp(100), status: "completed" },
-      {
-        amount: gbp(100),
-        refund: refundResource,
-        status: "pending",
-      },
-      {
-        amount: gbp(100),
-        reason: "declined",
-        refund: refundResource,
-        status: "failed",
-      },
+      { amount: gbp(100), status: "pending" },
+      { amount: gbp(100), status: "failed" },
     ] satisfies RefundObservation[];
     const charge = chargeMoneyRead(100, "GBP", 0, refunds);
 
@@ -48,7 +39,7 @@ describe("what a refund says about the money going back", () => {
   for (const [refund, allowed] of [
     [{ amount: noMoney, status: "completed" }, false],
     [{ amount: noMoney, status: "pending" }, false],
-    [{ amount: noMoney, reason: "not_observed", status: "failed" }, true],
+    [{ amount: noMoney, status: "failed" }, true],
   ] as const satisfies readonly (readonly [RefundObservation, boolean])[]) {
     it(`${allowed ? "keeps" : "refuses"} a ${refund.status} refund for no money`, () => {
       expect(chargeMoneyRead(100, "GBP", 0, [refund]).status === "found").toBe(
@@ -88,8 +79,6 @@ describe("what a refund says about the money going back", () => {
     });
   });
 
-  const secondRefund = { ...refundResource, id: "re_2" };
-
   /** One £100 charge read many ways. Every refusing case is one where each
    *  figure looks right on its own and only the totals together give it
    *  away — which is the whole point of the rule. */
@@ -102,14 +91,14 @@ describe("what a refund says about the money going back", () => {
     ],
     [
       "one finished refund with no total beside it",
-      chargeMoneyWith({ refunds: [refundObservation()] }),
+      chargeMoneyWith({ refunds: [refundEntry()] }),
       true,
     ],
     [
       "a finished refund already inside the returned total, not counted twice",
       chargeMoneyWith({
         confirmedRefunded: gbp(100),
-        refunds: [refundObservation({ amount: gbp(100) })],
+        refunds: [refundEntry(gbp(100))],
       }),
       true,
     ],
@@ -126,22 +115,20 @@ describe("what a refund says about the money going back", () => {
     [
       "a refund in another currency",
       chargeMoneyWith({
-        refunds: [
-          refundObservation({ amount: { amount: 100, currency: "USD" } }),
-        ],
+        refunds: [refundEntry({ amount: 100, currency: "USD" })],
       }),
       false,
     ],
     [
       "a single refund larger than the capture",
-      chargeMoneyWith({ refunds: [refundObservation({ amount: gbp(101) })] }),
+      chargeMoneyWith({ refunds: [refundEntry(gbp(101))] }),
       false,
     ],
     [
       "£80 back and £50 still on its way — each fits inside £100, together they do not",
       chargeMoneyWith({
         confirmedRefunded: gbp(80),
-        refunds: [refundObservation({ amount: gbp(50), status: "pending" })],
+        refunds: [refundEntry(gbp(50), "pending")],
       }),
       false,
     ],
@@ -149,10 +136,7 @@ describe("what a refund says about the money going back", () => {
       "two finished £60 refunds against a £100 returned total",
       chargeMoneyWith({
         confirmedRefunded: gbp(100),
-        refunds: [
-          refundObservation({ amount: gbp(60) }),
-          refundObservation({ amount: gbp(60), refund: secondRefund }),
-        ],
+        refunds: [refundEntry(gbp(60)), refundEntry(gbp(60))],
       }),
       false,
     ],
@@ -160,14 +144,7 @@ describe("what a refund says about the money going back", () => {
       "£80 finished and £80 more still going",
       chargeMoneyWith({
         confirmedRefunded: gbp(0),
-        refunds: [
-          refundObservation({ amount: gbp(80) }),
-          refundObservation({
-            amount: gbp(80),
-            refund: secondRefund,
-            status: "pending",
-          }),
-        ],
+        refunds: [refundEntry(gbp(80)), refundEntry(gbp(80), "pending")],
       }),
       false,
     ],

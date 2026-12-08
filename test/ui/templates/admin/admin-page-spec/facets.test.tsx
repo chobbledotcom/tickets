@@ -172,6 +172,7 @@ describe("the spec's form facet", () => {
     expectIncludesAll(html, [
       '<form action="/admin/recalculate"',
       "<h1>Recalculate</h1>",
+      "<legend>Recalculate</legend>",
       "<p>Opener body</p>",
     ]);
     expect(html.indexOf("<h1>Recalculate</h1>")).toBeLessThan(
@@ -179,7 +180,7 @@ describe("the spec's form facet", () => {
     );
   });
 
-  it("carries the reason a submit was refused, inside the form", () => {
+  it("shows the reason for refusal before the fields", () => {
     const html = formSpec({ error: "Nothing to do" });
 
     assertStringIncludes(html, "Nothing to do");

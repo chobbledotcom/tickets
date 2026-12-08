@@ -16,6 +16,7 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
+/* jscpd:ignore-start -- static TLA record field type table, not code */
 const admitFields = {
   after: "Int",
   before: "Int",
@@ -26,6 +27,7 @@ const admitFields = {
   refunded: "Bool",
 } as const;
 export type AdmitFact = TlaFact<typeof admitFields>;
+/* jscpd:ignore-end */
 
 /** The booking row fields the door decision reads. The attendee and listing
  *  shapes carry everything else; the decision never touches those fields.
@@ -191,6 +193,7 @@ const noCheckInRow = partyRow(0, { purchaseOnly: true });
  *  representative listings. The one-at-a-time walk, the full and capped
  *  picks, and each gate (refunded, no-check-in, ID hold) all land here. */
 export const admitFacts = (): AdmitFact[] => [
+  /* jscpd:ignore-start -- static representative door-scan scenario list */
   // Listing "one": a party of three, admitted place by place.
   ...factsOf([partyRow(0)], { count: 1 }),
   ...factsOf([partyRow(1)], { count: 1 }),
@@ -205,6 +208,7 @@ export const admitFacts = (): AdmitFact[] => [
     [partyRow(0, { quantity: 2 }), partyRow(0, { id: 9, quantity: 1 })],
     { count: 2 },
   ),
+  /* jscpd:ignore-end */
   // A line that owes more than one place and gets no pick asks first, and
   // admits nothing yet.
   ...factsOf([partyRow(0)]),
@@ -276,6 +280,7 @@ const moduleFor = (facts: readonly AdmitFact[]): string =>
     tlaRecords("AdmitFacts", admitFields, facts),
   ]);
 
+/* jscpd:ignore-start -- thin ModelDataSource entry exports */
 export const doorScanModelData: ModelDataSource = async () =>
   moduleFor(admitFacts());
 
@@ -293,3 +298,4 @@ export const takeBackDoorScanData: ModelDataSource = async () =>
  *  the checker must reject. */
 export const refundedAdmissionDoorScanData: ModelDataSource = async () =>
   moduleFor(corruptOneRefundedAdmission());
+/* jscpd:ignore-end */

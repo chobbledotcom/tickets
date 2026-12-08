@@ -40,8 +40,8 @@ export type AnswerInfo = {
 };
 
 /** Makes a collector that files each (question, value) pair under every
- * selected listing the question applies to — a question assigned to no listing
- * applies to all of them. Buckets are keyed by `String(listingId)`. */
+ * selected listing the question applies to. A question with no listing applies
+ * to all of them. Buckets are keyed by `String(listingId)`. */
 const collectValuesByListing =
   (questionListingMap: QuestionListingMap, selectedListingIds: Set<number>) =>
   <T>(pairs: (readonly [number, T])[]): Record<string, T[]> => {
@@ -61,10 +61,9 @@ const collectValuesByListing =
     return result;
   };
 
-/** Pairs each answered choice question with its chosen answer id. Skips exactly
- * what parseQuestionAnswers skips, so the ids stay aligned: free-text questions
- * (no answer id) and choice questions whose answers are all deactivated (not
- * applicable, so no answer id either). */
+/** Pairs each answered choice question with its chosen answer id. Skips the
+ * same questions as parseQuestionAnswers so the ids stay aligned. Free-text
+ * questions and choice questions with only deactivated answers have no id. */
 const answeredQuestionPairs = (
   info: AnswerInfo,
 ): (readonly [number, number])[] =>
@@ -76,9 +75,6 @@ const answeredQuestionPairs = (
     )
     .map((question, index) => [question.id, info.answerIds[index]!] as const);
 
-/** Files a submission's chosen answer ids and free-text answers under every
- * selected listing their question applies to — the one place both per-listing
- * answer maps are built. */
 export const listingAnswerMaps = (
   info: AnswerInfo,
   questionListingMap: QuestionListingMap,
@@ -96,14 +92,10 @@ export const listingAnswerMaps = (
   };
 };
 
-/** The outcome of resolving a page's booking date: the chosen date (null when
- * the page offers no dates), or an error when the submitted date isn't offered. */
 export type PageDateResolution =
   | { ok: true; date: string | null }
   | { ok: false; error: string };
 
-/** The booking date for a page: null when the page has no dates to choose, the
- * submitted date when it is one the page offers, or an error for anything else. */
 export const resolvePageDate = (
   dates: string[],
   submitted: string | null,
@@ -130,10 +122,9 @@ export const ticketResponse =
   (error?: string, status = 200) =>
     htmlResponse(renderTicketPage(ctx, error), status);
 
-/** Ticket form error redirect (PRG). The submitted form is stashed by
- * `redirect()` and re-filled on the follow-up GET — contact fields via
- * renderFields, and the booking controls via their savedFormValue restores —
- * so the visitor keeps everything they entered. */
+/** Ticket form error redirect (PRG). `redirect()` stashes the submitted form
+ * and refills it on the follow-up GET. Contact fields use renderFields and
+ * booking controls use savedFormValue, so visitors keep their input. */
 export const ticketFormErrorResponse = (ctx: TicketCtx) => {
   const url = ctx.actionUrl ?? `/ticket/${ctx.slugs.join("+")}`;
   return (error: string) => errorRedirect(url, error);
@@ -180,9 +171,6 @@ export const listingsWithQuantity = (
   return filter(({ qty }: ListingQty) => qty > 0)(withQty);
 };
 
-/** Parse opt-in add-on selections from the form into a modifier-id → quantity
- * map. Only add-ons offered on the page are read, each clamped to its quantity
- * ceiling; zero or invalid entries are dropped so they don't apply. */
 export const parseAddOnSelections = (
   form: FormParams,
   addOns: AddOnOption[],

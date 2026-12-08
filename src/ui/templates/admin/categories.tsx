@@ -85,14 +85,15 @@ export const CategoryCreateFields = ({
 }: {
   parentOptions: readonly CategoryParentOption[];
 }): JSX.Element => (
-  <>
+  <fieldset>
+    <legend>{t("categories.form.details")}</legend>
     <Raw html={getCategoryCreateForm().render()} />
     <CategoryExtraFields
       parentOptions={parentOptions}
       selectedParentId={null}
       sortOrder={0}
     />
-  </>
+  </fieldset>
 );
 
 /** The entity page's Edit tab: the category fields and the listing links. */
@@ -117,20 +118,23 @@ export const CategoryEditPanel = ({
       action={adminPath("categoryEdit", { id: category.id })}
       submitLabel={t("common.save_changes")}
     >
-      <Raw
-        html={getCategoryForm().render(
-          values ?? {
-            description: category.description,
-            name: category.name,
-            slug: category.slug,
-          },
-        )}
-      />
-      <CategoryExtraFields
-        parentOptions={parentOptions}
-        selectedParentId={category.parentCategoryId}
-        sortOrder={category.sortOrder}
-      />
+      <fieldset>
+        <legend>{t("categories.form.details")}</legend>
+        <Raw
+          html={getCategoryForm().render(
+            values ?? {
+              description: category.description,
+              name: category.name,
+              slug: category.slug,
+            },
+          )}
+        />
+        <CategoryExtraFields
+          parentOptions={parentOptions}
+          selectedParentId={category.parentCategoryId}
+          sortOrder={category.sortOrder}
+        />
+      </fieldset>
       <CategoryListingsFields
         listings={listings}
         selectedListingIds={selectedListingIds}

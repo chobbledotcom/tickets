@@ -4,6 +4,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import {
   MoneySummary,
+  type MoneySummaryProps,
   type MoneySummaryRow,
 } from "#templates/admin/money-summary.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
@@ -31,6 +32,7 @@ const incomeBreakdownRows = (
       amount,
       label: t("listings_table.income_ledger_manual_adjustments"),
     })),
+    /* jscpd:ignore-start -- static ledger breakdown row table, not code */
     {
       amount: breakdown.recognisedIncome,
       label: t("listings_table.income_ledger_recognised_income"),
@@ -51,6 +53,7 @@ const incomeBreakdownRows = (
       amount: -breakdown.refunds,
       label: t("listings_table.income_ledger_refunds"),
     },
+    /* jscpd:ignore-end */
     whenNonZero(breakdown.externalCosts, (amount) => ({
       amount: -amount,
       label: t("listings_table.income_ledger_external_costs"),
@@ -68,7 +71,7 @@ const incomeBreakdownRows = (
 export const MoneySummaryBlock = ({
   id,
   ...summary
-}: Parameters<typeof MoneySummary>[0] & {
+}: MoneySummaryProps & {
   id?: string | undefined;
 }): JSX.Element => (
   <PageBlock as="article" id={id}>

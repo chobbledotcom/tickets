@@ -40,7 +40,7 @@ const writeNote = async (
   transaction?: TxScope,
 ): Promise<boolean> => {
   if (name?.key === "") throw new Error("A named system note needs a key");
-  // A named note is unique by its name: a replayed write is a no-op, so a
+  // A named note is unique by its name, so a replayed write is a no-op. A
   // resumable flow can re-run its note step without a second copy landing.
   const statement = insertInto(
     tables.system_notes,
@@ -63,12 +63,11 @@ const writeNote = async (
 
 /**
  * Record a note the app wrote itself. The text MUST be free of personal
- * details: it is sealed with the symmetric DB key (readable from a database
- * dump plus that key), and exists so a path with no owner session can write
- * it. Give the note an indexed name to make it once-only: its lifecycle can
- * then be managed — and replays dropped — without opening any note text.
- * The answer says whether this call wrote the note, so a caller can do its
- * own once-only work beside it.
+ * details. It is sealed with the symmetric DB key so a path with no owner
+ * session can write it. Anyone with a database dump and that key can read it.
+ * Give the note an indexed name to make it once-only. Its lifecycle is managed
+ * and replays dropped without opening any text. The answer says whether this
+ * call wrote the note, so a caller can do its own once-only work beside it.
  */
 export const createSystemNote = (
   target: NoteTarget,
@@ -94,7 +93,6 @@ const notes = () => from(tables.system_notes).as("system_notes");
 /** The columns of a note that is still sealed. */
 const SEALED_NOTE = [
   "id",
-  "entityType",
   "entityId",
   "type",
   "note",
@@ -125,9 +123,9 @@ export const noteRowsStatement = (
   noteRowsStatementWhere(noteTargets.whereMany(entity, ids));
 
 /**
- * The still-sealed rows for several records of one kind, oldest first. Cheap
- * (no key material): a caller can use it to decide whether any notes exist at
- * all before working out the owner private key to open them.
+ * The still-sealed rows for several records of one kind, oldest first. This
+ * read is cheap and needs no key material. A caller can check whether any
+ * notes exist before unwrapping the owner private key to open them.
  */
 export const getNoteRows = (
   entity: NoteEntity,
@@ -137,9 +135,9 @@ export const getNoteRows = (
 
 /**
  * The still-sealed rows for every real (`kind = 'attendee'`) attendee booked
- * onto one listing, oldest first — chosen in SQL rather than by passing a list
- * of attendee ids, so the Overview never loads (nor binds) a row per attendee
- * just to find the handful with notes.
+ * onto one listing, oldest first. Chosen in SQL instead of by attendee id list.
+ * Overview then avoids loading or binding every attendee row just to find the
+ * few with notes.
  */
 export const getNoteRowsForListing = (
   listingId: number,
@@ -170,9 +168,9 @@ type NotesLoader<A> = (
 ) => Promise<SystemNote[]>;
 
 /**
- * Build a loader from a row-fetcher: fetch the still-sealed rows, then open
- * them, working out the owner private key only when at least one note exists —
- * so a note-free view never pays for a key unwrap.
+ * Build a loader from a row-fetcher. Fetches the still-sealed rows and unwraps
+ * the owner private key only when at least one note exists. A note-free view
+ * never pays for a key unwrap.
  */
 const notesLoaderVia =
   <A>(fetchRows: (selector: A) => Promise<SystemNoteRow[]>): NotesLoader<A> =>
@@ -198,12 +196,12 @@ export const loadNotesForListing: NotesLoader<number> = notesLoaderVia(
   getNoteRowsForListing,
 );
 
-/** One note, tied to the record it has to belong to, so a stray id can't reach
- *  another record's note. */
+/** One note, tied to the record it has to belong to, so a stray id cannot
+ *  reach another record's note. */
 const noteOfTarget = (target: NoteTarget, noteId: number): Condition[] =>
   noteTargets.whereAlso(target, "id", noteId);
 
-/** One record's note, opened up, or null when it isn't that record's. */
+/** One record's note, opened up, or null when it is not that record's. */
 export const getNote = async (
   target: NoteTarget,
   noteId: number,
@@ -219,7 +217,7 @@ export const getNote = async (
 };
 
 /**
- * Delete notes, tied to their record so a stray id can't reach another's. They
+ * Delete notes, tied to their record so a stray id cannot reach another's. They
  * go in one batch: several stale notes cost one round trip, not one each.
  */
 export const deleteNotes = async (

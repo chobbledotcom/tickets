@@ -7,6 +7,7 @@ import {
 } from "#shared/address-lookup/types.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
 import { definition } from "#shared/settings/definition.ts";
 import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
@@ -43,7 +44,7 @@ const singleFieldForm = <
   details: Details,
 ) => definition({ ...details, fieldName: name, name, stateField: name });
 
-/* jscpd:ignore-start -- static data, not code */
+/* jscpd:ignore-start -- static settings form schema table, not code */
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({
     copy: {
@@ -89,7 +90,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.business_email",
     },
     inputType: "email",
-    key: CONFIG_KEYS.BUSINESS_EMAIL,
     kind: "text",
     routeLabel: "Business email",
   }),
@@ -208,7 +208,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.terms",
     },
     fieldName: "termsAndConditions",
-    key: CONFIG_KEYS.TERMS_AND_CONDITIONS,
     kind: "textarea",
     markdownPreview: true,
     name: "terms",
@@ -223,20 +222,37 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.save_site_footer",
       titleKey: "settings.site_footer",
     },
-    key: CONFIG_KEYS.SITE_FOOTER,
     kind: "textarea",
     markdownPreview: true,
     routeLabel: "Site footer",
   }),
-  singleFieldForm("promoteChobbleTickets", {
+  definition({
     copy: {
       descriptionHtml: "block",
       descriptionKey: "settings.promote_chobble_tickets_hint",
-      labelKey: "settings.promote_chobble_tickets",
+      params: CHOBBLE_TICKETS_COPY,
+      submitLabelKey: "common.save",
       titleKey: "settings.promote_chobble_tickets",
     },
-    key: CONFIG_KEYS.PROMOTE_CHOBBLE_TICKETS,
-    kind: "boolean",
+    fields: [
+      {
+        fieldName: "chobbleCreditOnSite",
+        kind: "checkbox",
+        labelClass: "checkbox",
+        labelKey: "settings.chobble_credit_on_site",
+        stateField: "chobbleCreditOnSite",
+      },
+      {
+        fieldName: "chobbleCreditInEmails",
+        kind: "checkbox",
+        labelClass: "checkbox",
+        labelKey: "settings.chobble_credit_in_emails",
+        stateField: "chobbleCreditInEmails",
+      },
+    ],
+    fieldsClass: "checkboxes",
+    kind: "fields",
+    name: "promoteChobbleTickets",
     routeLabel: "Promote Chobble Tickets",
   }),
   singleFieldForm("embedHosts", {
@@ -249,7 +265,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.embed_hosts",
     },
     inputType: "text",
-    key: CONFIG_KEYS.EMBED_HOSTS,
     kind: "text",
     routeLabel: "Embed host restrictions",
   }),
@@ -261,7 +276,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.booking_fee",
     },
     inputType: "number",
-    key: CONFIG_KEYS.BOOKING_FEE,
     kind: "text",
     max: 10,
     min: 0,
@@ -281,7 +295,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
     },
     fieldName: "columnOrder",
     inputType: "text",
-    key: CONFIG_KEYS.LISTING_COLUMN_ORDER,
     kind: "text",
     name: "listingColumnOrder",
     routeLabel: "Listing column order",
@@ -300,7 +313,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
     },
     fieldName: "columnOrder",
     inputType: "text",
-    key: CONFIG_KEYS.ATTENDEE_COLUMN_ORDER,
     kind: "text",
     name: "attendeeColumnOrder",
     routeLabel: "Attendee column order",
@@ -315,7 +327,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
       submitLabelKey: "settings.advanced.save_custom_css",
       titleKey: "settings.advanced.custom_css",
     },
-    key: CONFIG_KEYS.CUSTOM_CSS,
     kind: "textarea",
     routeLabel: "Custom CSS",
   }),
@@ -325,7 +336,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
       descriptionKey: "settings.advanced.public_api_hint",
       titleKey: "settings.advanced.public_api",
     },
-    key: CONFIG_KEYS.SHOW_PUBLIC_API,
     kind: "boolean",
     routeLabel: "Public API",
   }),
@@ -390,7 +400,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.advanced.external_order",
     },
     fieldName: "externalOrderEnabled",
-    key: CONFIG_KEYS.EXTERNAL_ORDER_ENABLED,
     kind: "boolean",
     name: "externalOrder",
     routeLabel: "External order buttons",

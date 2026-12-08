@@ -21,5 +21,6 @@
   "terms.users": "Users",
   "terms.bookings": "Orders",
   "terms.news": "News",
-  "terms.site.pages": "Pages"
+  "terms.site.pages": "Pages",
+  "terms.stock.location": "Locations"
 }

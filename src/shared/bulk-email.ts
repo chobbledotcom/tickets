@@ -9,6 +9,7 @@
  * plus unsubscribe footer.
  */
 
+import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
 import type { ImageUrls } from "#db/image-urls.ts";
@@ -28,7 +29,9 @@ import { loadTargetPiiBlobs } from "#shared/bulk-email-targets/registry.ts";
 import {
   type BulkEmailTarget,
   isBulkEmailTarget,
+  type TargetReader,
 } from "#shared/bulk-email-targets/types.ts";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   type BatchMessageOutcome,
@@ -62,16 +65,22 @@ const dedupeEmails = (emails: string[]): string[] =>
  * Resolve the de-duplicated recipient email list for a target. Requires the
  * admin private key to decrypt attendee PII. `now` is injectable for tests.
  */
-export const resolveRecipientEmails = async (
-  target: BulkEmailTarget,
-  privateKey: CryptoKey,
-  now: number = nowMs(),
-): Promise<string[]> => {
+export const resolveRecipientEmails: TargetReader<string[]> = async (
+  target,
+  privateKey,
+  now = nowMs(),
+) => {
   const blobs = await loadTargetPiiBlobs(target, now);
-  const decrypted = await Promise.all(
-    blobs.map((blob) => decryptPiiBlob(blob, privateKey, false)),
-  );
-  return dedupeEmails(map((d: { email: string }) => d.email)(decrypted));
+  const emails = await mapConcurrent(
+    CRYPTO_CONCURRENCY,
+    async (blob: OwnerKeyEncrypted) => {
+      const pii = await decryptPiiBlob(blob, privateKey, false, {
+        cache: false,
+      });
+      return pii.email;
+    },
+  )(blobs);
+  return dedupeEmails(emails);
 };
 
 // ── Drafts ──────────────────────────────────────────────────────────
@@ -218,9 +227,9 @@ const marketingFooterText = (url: string): string =>
  * Build a bulk send payload from a recipient list.
  *
  * For marketing sends, unsubscribed addresses are dropped and each remaining
- * recipient gets an unsubscribe URL (carrying that address's hash); the shared
- * template's footer holds BULK_UNSUBSCRIBE_PLACEHOLDER, which the email layer
- * fills in per recipient. Transactional sends go to everyone with no footer.
+ * recipient gets an unsubscribe URL carrying that address's hash. The shared
+ * template footer holds BULK_UNSUBSCRIBE_PLACEHOLDER, which the email layer
+ * fills per recipient. Transactional sends go to everyone with no footer.
  */
 export const buildBulkPayload = async (params: {
   subject: string;
@@ -230,9 +239,9 @@ export const buildBulkPayload = async (params: {
   marketing: boolean;
   unsubscribed: Set<string>;
 }): Promise<BulkEmailPayload> => {
-  // Recipients come from validated, stored addresses; parse them through the
-  // canonical validator so each carries the ValidEmail type the send API
-  // requires, dropping any that somehow fail rather than sending blind.
+  // Recipients come from validated, stored addresses. Parse them through the
+  // canonical validator so each carries the ValidEmail type the send API needs.
+  // Drop any address that fails instead of sending blind.
   const validRecipients = mapNotNullish(parseEmail)(params.recipients);
   if (!params.marketing) {
     return {
@@ -258,10 +267,6 @@ export const buildBulkPayload = async (params: {
 
 // ── Contact-frequency insight ───────────────────────────────────────
 
-/**
- * One-line summary of how often a set of recipients has been contacted, from
- * their per-email contact counts. Empty when there are no recipients.
- */
 export const contactFrequencySummary = (counts: number[]): string => {
   if (counts.length === 0) return "";
   const total = sum(counts);
@@ -347,12 +352,11 @@ export const summarizeProviderResponse = (
 /**
  * Build a `mailto:` link with the subject and body prefilled.
  *
- * A lone recipient is addressed directly in the `To:` field — there's no one
- * to hide them from, so no BCC. Multiple recipients go in BCC so they can't
- * see each other, and the draft is addressed to the owner's own
- * `businessEmail` (when set) so the `To:` field isn't left empty. Used as a
- * fallback for admins without a configured (bulk-capable) email provider, and
- * offered alongside provider sending in all cases.
+ * A lone recipient goes directly in `To:`, because there is nobody to hide
+ * them from. Multiple recipients go in BCC so they cannot see each other. In
+ * that case, the draft addresses the owner's `businessEmail` when set, so `To:`
+ * is not empty. This serves as a fallback without a bulk email provider, and
+ * also appears alongside provider sending.
  */
 export const buildMailtoLink = (
   emails: string[],
@@ -370,8 +374,8 @@ export const buildMailtoLink = (
   }
   if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
   if (body) {
-    // Normalise CRLF/CR to LF first so every line break encodes to a single
-    // %0A rather than %0D%0A, which some mail clients render as a stray ^M.
+    // Normalise CRLF/CR to LF first so each line break encodes to %0A instead
+    // of %0D%0A. Some mail clients render %0D%0A as a stray ^M.
     const normalizedBody = body.replace(/\r\n?/g, "\n");
     parts.push(`body=${encodeURIComponent(normalizedBody)}`);
   }

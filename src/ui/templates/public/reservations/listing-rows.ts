@@ -177,11 +177,10 @@ const renderListingRow: RenderListingControls = (
   `;
 };
 
-/** A package member row: name + fixed per-package quantity, read-only — the
+/** Package member row showing name and read-only per-package quantity. The
  *  buyer chooses the package count, not per-member quantities. A member that is
- *  itself a parent renders its child selector under the row, exactly like a
- *  standalone parent (only VISIBLE packages may contain parents, so a hidden
- *  package never reaches the child block). */
+ *  a parent renders its child selector under the row like a standalone parent.
+ *  Only visible packages can contain parents, so hidden packages skip this. */
 const renderPackageMemberRow = (
   info: TicketListing,
   fixedQty: number,
@@ -199,12 +198,6 @@ const renderPackageMemberRow = (
     </div>
   `;
 
-/** One package's booking controls: its "number of packages" selector, then each
- * member row (each showing its fixed quantity) — unless the package hides its
- * listings from buyers, in which case only the selector shows. `limit` is the
- * most bundles of this package the buyer can book; `childCtxFor` says whether
- * a member's row carries the parent's child selector (a parent shared by two
- * bundles renders it once — see {@link buildPageListingRows}). */
 type PackageRenderInput = {
   pkg: PagePackage;
   members: TicketListing[];
@@ -216,6 +209,11 @@ type PackageRenderInput = {
   attributesByListing: ListingAttributesById;
 };
 
+/** One package's booking controls: package count selector and member rows with
+ * fixed quantities. Hidden-listing packages show only the selector. `limit` is
+ * the max bundles bookable. `childCtxFor` decides whether a member row renders
+ * the child selector (shared parents render once, see
+ * {@link buildPageListingRows}). */
 const renderPackageControls = ({
   attributesByListing,
   bundleMinimum,
@@ -224,17 +222,15 @@ const renderPackageControls = ({
   members,
   pkg,
 }: PackageRenderInput): string => {
-  // Every member as `id:fixedQty`, so the client knows which listing-scoped
-  // questions to show/require once this package is selected — even when
-  // members are hidden and render no rows of their own — and how many units
-  // each chosen bundle books of a member (the child scripts total a parent's
-  // units across every path that books it).
+  // Encode every member as `id:fixedQty`. The client uses this to show and
+  // require listing-scoped questions once selected, even when members are
+  // hidden. It also tells child scripts how many units each bundle books of a
+  // parent across all paths.
   const memberIds = members
     .map((e) => `${e.listing.id}:${pkg.quantities.get(e.listing.id) ?? 1}`)
     .join(" ");
-  // An owner can raise a member's minimum after the package was saved, so
-  // the select offers none or the members' joint minimum upward, and a
-  // fresh page opens with that floor selected.
+  // An owner can raise a member's minimum after saving the package. The select
+  // therefore offers none or the joint minimum upward, and opens at that floor.
   const selector = `<label>${t(
     "public.package.quantity",
   )}<select name="${packageQuantityFieldName(
@@ -258,12 +254,10 @@ const renderPackageControls = ({
   return selector + memberRows;
 };
 
-/** One package as a titled section of a page selling several things: the
- * package's name (and description) above its controls, or a dimmed sold-out
- * card when no whole bundle fits any more — a raised member minimum can lift
- * the floor past a still-positive cap, and the same card covers both. The
- * page stays usable for the other items, matching the order gallery's
- * sold-out cards. */
+/** Render one package as a titled section on a multi-item page. Shows name,
+ * description, and controls, or a dimmed sold-out card when no bundle fits (or
+ * a raised minimum exceeds the cap). Other items stay usable, matching the
+ * order gallery's sold-out cards. */
 const renderPackageSection = (input: PackageRenderInput): string => {
   const { bundleMinimum, limit, pkg } = input;
   const unavailable = limit < bundleMinimum;
@@ -299,11 +293,6 @@ const renderSingleListingControls: RenderListingControls = (
   return `${labelledQuantity}${controls.priceHtml}${controls.termNote}${controls.childBlock}`;
 };
 
-/** Render the per-listing rows (with their child blocks). A single-listing page
- * shows just the controls (details live in the header); multi-listing pages
- * show a compact row each. Both honour per-listing quantity pre-fills.
- * `childCtxFor` suppresses the child block on a row whose listing also has a
- * package member row on the page (that row carries the one child selector). */
 const buildListingRows = (
   rows: readonly PageListingRow[],
   isSingleListing: boolean,
@@ -342,12 +331,11 @@ type ListingArea = {
   quantityMaxFor: (info: TicketListing) => number;
 };
 
-/** Build the page's listing area. A page that IS one package (every listing a
- * member, nothing sold beside it) shows that package's count selector plus
- * read-only member rows, as before. A page selling several things shows each
- * package as a titled section, then the per-listing controls for every
- * standalone row — including a member the cart ALSO added on its own, whose
- * child selector stays on its member row so it renders exactly once. */
+/** Build the page's listing area. A single-package page shows that package's
+ * count selector plus read-only member rows. A multi-item page shows each
+ * package as a titled section, then per-listing controls for standalone rows.
+ * A member also added standalone keeps its child selector on its member row so
+ * it renders once. */
 export const buildPageListingRows = (opts: {
   attributesByListing: ListingAttributesById;
   childCtx?: ChildRenderCtx | undefined;
@@ -369,10 +357,10 @@ export const buildPageListingRows = (opts: {
       .map(({ info }) => info)
       .filter((info) => memberIds.has(info.listing.id));
   };
-  // One child selector per parent across ALL package sections: the first
-  // section selling a parent claims its child block, and an overlapping
-  // bundle's later row suppresses it — duplicate same-named child fields
-  // would silently drop the buyer's chosen mix.
+  // Render one child selector per parent across all package sections. The first
+  // section selling a parent claims its child block, and later overlapping
+  // bundles suppress it. Otherwise, duplicate same-named child fields silently
+  // drop the buyer's chosen mix.
   const claimedChildParents = new Set<number>();
   const claimChildCtx = (
     memberListingId: number,
@@ -381,9 +369,6 @@ export const buildPageListingRows = (opts: {
     claimedChildParents.add(memberListingId);
     return opts.childCtx;
   };
-  // Bundle one package's render inputs in one place so the single-package and
-  // multi-package layouts share the same assembly (a duplicate would silently
-  // drift one path's limit or child-ctx wiring from the other's).
   const packageInput = ({
     limit,
     pkg,
@@ -402,10 +387,9 @@ export const buildPageListingRows = (opts: {
     };
   };
   // Suppress the child block only on rows whose child selector a package
-  // section ACTUALLY rendered (claimed). A sold-out or hidden package never
-  // calls claimChildCtx, so a standalone parent that is also its member must
-  // keep its own child selector — otherwise the buyer sees no child choice
-  // at all for a still-bookable standalone path.
+  // section claimed. A sold-out or hidden package never calls claimChildCtx, so
+  // a standalone parent that is also its member must keep its child selector.
+  // Otherwise the buyer sees no child choice for a bookable standalone path.
   const standaloneChildCtx = (
     info: TicketListing,
   ): ChildRenderCtx | undefined =>
@@ -417,8 +401,8 @@ export const buildPageListingRows = (opts: {
     const standalone = opts.rows.filter(({ info }) =>
       opts.standaloneRowIds.has(info.listing.id),
     );
-    // A cart of overlapping bundles may have NO standalone rows at all (every
-    // listing books through a package) — the sections are the whole page then.
+    // A cart of overlapping bundles can have no standalone rows at all (every
+    // listing books through a package). The sections are the whole page then.
     if (standalone.length === 0) return packageSections;
     return packageSections + standaloneRows(standalone);
   };

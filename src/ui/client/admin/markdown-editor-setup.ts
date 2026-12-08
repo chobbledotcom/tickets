@@ -52,13 +52,12 @@ export const serializeMarkdown = (doc: Node): string =>
  *
  * False for syntax outside the CommonMark schema: GFM tables collapse to a
  * paragraph. False also for spellings the serializer normalizes, for example
- * `- ` bullets become `* `. A rich-mode edit anywhere in the field would
- * silently rewrite the stored text.
+ * `- ` bullets become `* `. In those cases, a rich-mode edit silently rewrites
+ * the stored text.
  */
 export const roundTripsCleanly = (text: string): boolean =>
   serializeMarkdown(parseMarkdown(text)).trim() === text.trim();
 
-/** Insert a hard line break (Shift-Enter), leaving code blocks first. */
 const insertHardBreak: Command = chainCommands(exitCode, (state, dispatch) => {
   dispatch?.(
     state.tr
@@ -71,11 +70,10 @@ const insertHardBreak: Command = chainCommands(exitCode, (state, dispatch) => {
 /**
  * Fix the attrs of nested lists on the sunk transaction. A cross-depth
  * selection can sink a range whose mapped caret starts inside a pre-existing
- * nested list while a freshly created ancestor sits further up the chain, so
- * every list around the caret is checked: a list gets `tight: true` when the
- * document before the command holds no list of the same type at the
- * mapped-back position. Lists the command reused instead of created keep
- * their own flags.
+ * nested list with a new ancestor above it. Every list around the caret is
+ * checked. A list gets `tight: true` when no list of the same type existed at
+ * the mapped-back position before the command. Lists reused instead of created
+ * keep their own flags.
  */
 const tightenFreshNestedList = (before: Node, tr: Transaction): Transaction => {
   const back = tr.mapping.invert();
@@ -118,9 +116,9 @@ const sinkListItemTight = (): Command => (state, dispatch) => {
 };
 
 /**
- * The editor's own key bindings; `baseKeymap` (added separately, after this
- * map) handles everything else, so each binding here only needs to cover its
- * specific structure and can fall through by returning false.
+ * The editor's own key bindings. `baseKeymap` is added after this map and
+ * handles everything else. Each binding here covers only its specific
+ * structure and falls through by returning false.
  */
 export const editorKeymap = (): Record<string, Command> => ({
   Backspace: undoInputRule,

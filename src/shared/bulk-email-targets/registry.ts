@@ -1,17 +1,18 @@
 /**
  * Bulk-email targets — the registry of "who gets this email".
  *
- * Every way of choosing recipients (a named audience, a listing, one of its
- * days, a single attendee) is one self-contained `TargetSpec`, declared in its
- * own module and gathered into `REGISTRY` here. The generic operations exported
- * below — parse from a request, serialise back to a query string, resolve
- * recipients, describe — are thin folds over that registry
- * (`specOf(target).operation(…)`), so adding a new way to pick recipients means
- * adding one spec: none of the dispatchers, routes or templates change.
+ * Each way of choosing recipients is one self-contained `TargetSpec` in its
+ * own module, gathered into `REGISTRY` here. Targets include a named audience,
+ * a listing, one of its days, or one attendee. The exported operations below
+ * parse requests, serialise query strings, resolve recipients, and describe
+ * targets. Each operation is a thin fold over `REGISTRY` via
+ * `specOf(target)`. Adding a target means adding one spec without changing
+ * dispatchers, routes, or templates.
  */
 
 import { firstMatch } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
+import { nowMs } from "#shared/now.ts";
 import { attendeeSpec } from "./attendee.ts";
 import { audienceSpec } from "./audience.ts";
 import { listingDaySpec, listingSpec } from "./listings.ts";
@@ -19,9 +20,11 @@ import type {
   BulkEmailTarget,
   ComposeControl,
   ComposeCopy,
+  ComposeSummary,
   Parsed,
   TargetDescription,
   TargetPiiBlobs,
+  TargetReader,
   TargetSpec,
 } from "./types.ts";
 
@@ -50,7 +53,6 @@ const specOf = <K extends BulkEmailTarget["kind"]>(
 export const targetQuery = (target: BulkEmailTarget): string =>
   specOf(target).toQuery(target);
 
-/** How the compose form should show/edit this target (selector or fixed). */
 export const targetComposeControl = (target: BulkEmailTarget): ComposeControl =>
   specOf(target).composeControl(target);
 
@@ -64,6 +66,13 @@ export const loadTargetPiiBlobs = (
   now: number,
 ): TargetPiiBlobs => specOf(target).loadPiiBlobs(target, now);
 
+/** Fast count and label for the compose page, or null when empty is refused. */
+export const loadComposeSummary: TargetReader<ComposeSummary | null> = (
+  target,
+  privateKey,
+  now = nowMs(),
+) => specOf(target).loadComposeSummary(target, privateKey, now);
+
 /** Human label (+ optional description) for a target, given its recipients. */
 export const describeTarget = (
   target: BulkEmailTarget,
@@ -71,17 +80,9 @@ export const describeTarget = (
 ): TargetDescription | Promise<TargetDescription> =>
   specOf(target).describe(target, recipients);
 
-/** One boolean spec flag on a target, read for page wording and checks. */
-const targetFlag =
-  (flag: "allowEmpty" | "singleRecipient") =>
-  (target: BulkEmailTarget): boolean =>
-    specOf(target)[flag];
-
-/** Whether an empty recipient set is acceptable for a target (vs. a 404). */
-export const targetAllowsEmpty = targetFlag("allowEmpty");
-
 /** Whether a target always resolves to a single person (tunes page wording). */
-export const targetIsSingleRecipient = targetFlag("singleRecipient");
+export const targetIsSingleRecipient = (target: BulkEmailTarget): boolean =>
+  specOf(target).singleRecipient;
 
 /** Listing id to attribute a send to in the activity log, or null. */
 export const targetLogListingId = (target: BulkEmailTarget): number | null =>
@@ -108,9 +109,9 @@ const FORM_PARSERS: ReadonlyArray<
   audienceSpec.fromForm,
 ];
 
-/** Run an ordered set of parsers over a source, returning the first claimed
- * target (or null if the only claim was an invalid one — `firstMatch` treats
- * `null` as a match, `undefined` as "try the next"). */
+/** Run an ordered set of parsers over a source and return the first claimed
+ * target. Returns null if the claim was invalid. The `firstMatch` helper
+ * treats `null` as a match and `undefined` as "try the next". */
 const firstTarget = async <S>(
   parsers: ReadonlyArray<(source: S) => Parsed<BulkEmailTarget>>,
   source: S,
@@ -125,7 +126,6 @@ const targetFrom =
   (source: Source): Promise<BulkEmailTarget | null> =>
     firstTarget(parsers, source);
 
-/** Resolve a compose-page target from query params, or null if it's gone. */
 export const targetFromQuery = targetFrom(QUERY_PARSERS);
 
 /** Resolve a target from posted form fields, or null if a named target is gone. */

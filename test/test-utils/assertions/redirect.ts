@@ -17,11 +17,14 @@ import { mockRequest } from "#test-utils/mocks.ts";
 
 export const FLASH_TEST_ID = "t001";
 
-export const expectDatabaseResetRedirect = (response: Response): Response => {
-  expectRedirectWithFlash("/setup/", "Database reset")(response);
-  const sessionCookie = response.headers
+const sessionCookieOf = (response: Response): string | undefined =>
+  response.headers
     .getSetCookie()
     .find((c) => c.startsWith(`${getSessionCookieName()}=`));
+
+export const expectDatabaseResetRedirect = (response: Response): Response => {
+  expectRedirectWithFlash("/setup/", "Database reset")(response);
+  const sessionCookie = sessionCookieOf(response);
   assertExists(sessionCookie);
   assertStringIncludes(sessionCookie, "Max-Age=0");
   return response;
@@ -31,10 +34,7 @@ export const expectAdminLoginSuccess = async (
   response: Response,
 ): Promise<void> => {
   await expectFlashRedirect("/admin", "Logged in")(response);
-  const sessionCookie = response.headers
-    .getSetCookie()
-    .find((c) => c.startsWith(`${getSessionCookieName()}=`));
-  expect(sessionCookie).toBeDefined();
+  expect(sessionCookieOf(response)).toBeDefined();
 };
 
 export const assertFormRedirect = async (

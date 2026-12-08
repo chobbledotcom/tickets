@@ -1,7 +1,7 @@
 import { askProvider } from "#payment/provider-call.ts";
 import { withExactRefundMoney } from "#payment/provider-failures.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import { judgedBy, refuseUnless } from "#payment/provider-resource-read.ts";
+import { refuseUnless } from "#payment/provider-resource-read.ts";
 import {
   REFUND_NOT_SENT,
   type RefundAttemptResult,
@@ -11,8 +11,7 @@ import type { AuthorizedRefundRequest } from "#payment/refund-provider-authoriza
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { SquareClient } from "#shared/square/client.ts";
 import {
-  namedSquareRefund,
-  readSquareResource,
+  readSquareById,
   squareRefundFailure,
 } from "#shared/square/outcomes.ts";
 import type { SquarePayment, SquareRefund } from "#shared/square/wire.ts";
@@ -42,17 +41,16 @@ export const readSquarePayment = (
   getClient: GetSquarePaymentClient,
   paymentId: string,
 ): Promise<ProviderRead<SquarePayment>> =>
-  readSquareResource(getClient)(
+  readSquareById(
+    getClient,
+    paymentId,
     async (square) => (await square.payments.get({ paymentId })).payment,
-    judgedBy([
-      refuseUnless(
-        "mismatched_id",
-        (payment: SquarePayment) => payment.id === paymentId,
-      ),
+    (payment) => payment.id,
+    [
       refuseUnless("unsupported_status", (payment: SquarePayment) =>
         isSquarePaymentStatus(payment.status),
       ),
-    ]),
+    ],
   );
 
 const refundResult = (
@@ -69,7 +67,6 @@ const refundResult = (
         return {
           amount,
           kind: refund.status === "COMPLETED" ? "completed" : "accepted",
-          proof: namedSquareRefund(refund),
         };
       }
       return {

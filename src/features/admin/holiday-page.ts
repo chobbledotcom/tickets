@@ -4,21 +4,14 @@
  */
 
 import type { Holiday } from "#db/holidays.ts";
-import {
-  type EditEntityPage,
-  submittedValueProps,
-} from "#routes/admin/entity-write-tab.ts";
+import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { holidayRecord } from "#shared/records/holidays.ts";
 import { HolidayEditPanel } from "#templates/admin/holidays.tsx";
 
-import { recordEditPage } from "./record-edit-page.ts";
+import { recordPanelPage } from "./record-edit-page.ts";
 
-export const holidayPage: EditEntityPage<Holiday> = recordEditPage(
+export const holidayPage: EditEntityPage<Holiday> = recordPanelPage(
   holidayRecord,
-  {
-    edit: (holiday, _ctx, rejected) =>
-      Promise.resolve(
-        HolidayEditPanel({ holiday, ...submittedValueProps(rejected) }),
-      ),
-  },
+  (holiday, submitted) => HolidayEditPanel({ holiday, ...submitted }),
+  { navRoute: "holiday" },
 );

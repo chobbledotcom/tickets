@@ -6,16 +6,22 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ADMIN_SECTIONS } from "#shared/admin-surface/sections.ts";
+import {
+  ADMIN_SECTIONS,
+  type AdminNavEntry,
+} from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
   adminDestination,
   adminPattern,
 } from "#shared/admin-surface.ts";
 
-const navEntries = ADMIN_SECTIONS.flatMap((section) =>
-  section.nav.map((entry) => ({ entry, section })),
-);
+const entriesOf = (entry: AdminNavEntry): AdminNavEntry[] => [
+  entry,
+  ...entry.children.flatMap(entriesOf),
+];
+
+const navEntries = ADMIN_SECTIONS.flatMap(entriesOf);
 
 /* jscpd:ignore-start -- a list of strings, not code */
 const SECTION_ORDER = [
@@ -33,6 +39,7 @@ const SECTION_ORDER = [
   "images",
   "modifiers",
   "ledger",
+  "stockLocations",
   "site",
   "builtSites",
   "settings",
@@ -47,8 +54,7 @@ describe("the admin sections table", () => {
 
   it("keeps each section's sub-navigation in its declared order", () => {
     const users = ADMIN_SECTIONS.find((section) => section.id === "users")!;
-    expect(users.nav.map((entry) => entry.id)).toEqual([
-      "users",
+    expect(users.children.map((entry) => entry.id)).toEqual([
       "userNew",
       "sessions",
       "apiKeys",
@@ -57,51 +63,37 @@ describe("the admin sections table", () => {
 
   it("names a real route in every link", () => {
     const missing = navEntries
-      .filter(({ entry }) => ADMIN_SURFACE.destinations[entry.id] === undefined)
-      .map(({ entry, section }) => `${section.id}: ${entry.id}`);
+      .filter((entry) => ADMIN_SURFACE.destinations[entry.id] === undefined)
+      .map((entry) => entry.id);
     expect(missing).toEqual([]);
   });
 
-  it("gives every section a landing route it can link to", () => {
-    const missing = ADMIN_SECTIONS.filter(
-      (section) => ADMIN_SURFACE.destinations[section.landing] === undefined,
-    ).map((section) => section.id);
-    expect(missing).toEqual([]);
-  });
-
-  it("opens every section with its own landing link", () => {
-    const wrong = ADMIN_SECTIONS.filter(
-      (section) => section.nav[0]?.id !== section.landing,
-    ).map((section) => section.id);
-    expect(wrong).toEqual([]);
-  });
-
-  it("marks exactly the landing link as the landing kind", () => {
-    const wrong = navEntries
-      .filter(
-        ({ entry, section }) =>
-          (entry.kind === "landing") !== (entry.id === section.landing),
-      )
-      .map(({ entry, section }) => `${section.id}: ${entry.id}`);
-    expect(wrong).toEqual([]);
-  });
-
-  it("points every add and import link at a write form", () => {
+  it("points every add, invite, and import link at a write form", () => {
     // Read-only mode hides a link by its route's intent, so a create link
     // pointing at a view route would stay clickable with writing switched off.
+    const createLabels = new Set([
+      "nav.sub.add",
+      "nav.sub.invite",
+      "nav.sub.import",
+    ]);
     const readable = navEntries
-      .filter(({ entry }) => entry.kind === "create" || entry.kind === "import")
-      .filter(({ entry }) => adminDestination(entry.id).intent !== "write-form")
-      .map(({ entry }) => entry.id);
+      .filter((entry) => createLabels.has(entry.labelKey))
+      .filter((entry) => adminDestination(entry.id).intent !== "write-form")
+      .map((entry) => entry.id);
     expect(readable).toEqual([]);
   });
 
   it("links to each route from one section only", () => {
     const seen = new Set<string>();
     const twice: string[] = [];
-    for (const { entry } of navEntries) {
-      if (seen.has(entry.id)) twice.push(entry.id);
-      seen.add(entry.id);
+    for (const entry of navEntries) {
+      // The Site sub-nav has a Homepage link to the same page as Site.
+      const key =
+        entry.id === "site" && entry.labelKey === "site.sub_nav.homepage"
+          ? entry.labelKey
+          : entry.id;
+      if (seen.has(key)) twice.push(key);
+      seen.add(key);
     }
     expect(twice).toEqual([]);
   });
@@ -119,17 +111,10 @@ const catalogKeys = new Set(
 );
 
 describe("the words the navigation shows", () => {
-  it("names a real message for every section", () => {
-    const missing = ADMIN_SECTIONS.filter(
-      (section) => !catalogKeys.has(section.labelKey),
-    ).map((section) => `${section.id}: ${section.labelKey}`);
-    expect(missing).toEqual([]);
-  });
-
   it("names a real message for every link", () => {
     const missing = navEntries
-      .filter(({ entry }) => !catalogKeys.has(entry.labelKey))
-      .map(({ entry }) => `${entry.id}: ${entry.labelKey}`);
+      .filter((entry) => !catalogKeys.has(entry.labelKey))
+      .map((entry) => `${entry.id}: ${entry.labelKey}`);
     expect(missing).toEqual([]);
   });
 });
@@ -166,8 +151,8 @@ describe("the sections that own a record page", () => {
     // A list that links to a record page must not link its readers somewhere
     // they are refused, and a record page opens on the first tab its viewer
     // can see, so the two audiences match.
-    const narrower = withDetail.filter(({ detail, landing }) =>
-      adminDestination(landing).audience.some(
+    const narrower = withDetail.filter(({ detail, id }) =>
+      adminDestination(id).audience.some(
         (level) => !adminDestination(detail!).audience.includes(level),
       ),
     );

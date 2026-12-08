@@ -50,7 +50,6 @@ describeWithEnv(
       const attendeeId = await bookedWithPayment("sess-c", "pi_c");
       await claimCurrentAttendeeRows([attendeeId]);
       expect(await claimCurrentAttendeeRows([attendeeId])).toEqual({
-        blockedBy: { kind: "held" },
         kind: "blocked",
       });
     });
@@ -83,7 +82,6 @@ describeWithEnv(
           .sort(),
       ).toEqual(["sess-e1", "sess-e2"]);
       expect(await claimCurrentAttendeeRows([second])).toEqual({
-        blockedBy: { kind: "held" },
         kind: "blocked",
       });
     });

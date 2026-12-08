@@ -74,6 +74,7 @@ const named =
  * supplies one as surely as `{ total: 1 }` does, and `get total()` supplies
  * one from a class. A mention that matches none of these takes the value
  * out. */
+/* jscpd:ignore-start -- static TypeScript write-site predicate list, not code */
 const WAYS_TO_WRITE = [
   named(ts.isPropertySignature),
   named(ts.isPropertyDeclaration),
@@ -86,6 +87,7 @@ const WAYS_TO_WRITE = [
   named(ts.isJsxAttribute),
   isAssignedProperty,
 ];
+/* jscpd:ignore-end */
 
 /** Whether a declaration was written with one of these words. `static`,
  * `declare`, `private` and `protected` are all modifiers. The answer covers
@@ -210,11 +212,26 @@ const namedByAPattern = (node: ts.Node, parent: ts.Node): boolean =>
     : isDestructuringTarget(parent) &&
       NAMES_AN_ASSIGNED_SLOT.some((names) => names(node, parent));
 
+/** The binary `in` expression when this literal name sits on its left:
+ * `"noChange" in result` tests whether that member is present. */
+export const inCheckExpression = (
+  node: ts.Node,
+  parent: ts.Node,
+): ts.BinaryExpression | undefined =>
+  ts.isBinaryExpression(parent) &&
+  parent.operatorToken.kind === ts.SyntaxKind.InKeyword &&
+  parent.left === node &&
+  isLiteralFieldName(node)
+    ? parent
+    : undefined;
+
 /** True when this mention names a member of something rather than stands on
  * its own as a plain name. */
 export const namesAMember: AskAboutAMention = onParent(
   (node, parent) =>
-    reachesTheField(node, parent) || namedByAPattern(node, parent),
+    reachesTheField(node, parent) ||
+    namedByAPattern(node, parent) ||
+    inCheckExpression(node, parent) !== undefined,
 );
 
 /** Put a question to a mention and to everything it sits inside, up to the

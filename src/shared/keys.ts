@@ -14,5 +14,7 @@ export const matchKey = (text: string): string => text.trim().toLowerCase();
 
 /** Two ids as one map key, in the order given: a parent and its child, or a
  * person and a listing. */
+/* jscpd:ignore-start -- one-line two-id key template coincidence */
 export const pairKey = (first: number, second: number): string =>
   `${first}:${second}`;
+/* jscpd:ignore-end */

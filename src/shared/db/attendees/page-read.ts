@@ -47,6 +47,7 @@ import type { Attendee } from "#types";
 export type BookedListingMeta = {
   readonly active: boolean;
   readonly assignBuiltSite: boolean;
+  readonly date: string;
   readonly name: string;
 };
 
@@ -70,6 +71,7 @@ type CoreAttendeeRow = Pick<
 type ExistingLineWithListingRow = ListingAttendeeRow & {
   listing_active: number;
   listing_assign_built_site: number;
+  listing_date: string;
   listing_name: string;
 };
 
@@ -83,6 +85,11 @@ const CORE_ATTENDEE_COLS = sqlCommas([
 ]);
 
 export const BOOKED_LISTING_NAME = pickedColumns({
+  listing_name: tableNode(tables.listings, "listing").name,
+});
+
+const BOOKED_LISTING_META = pickedColumns({
+  listing_date: tableNode(tables.listings, "listing").date,
   listing_name: tableNode(tables.listings, "listing").name,
 });
 
@@ -132,6 +139,7 @@ export type AttendeeCoreBundle = {
 const bookingRowOf = ({
   listing_active: _active,
   listing_assign_built_site: _assignBuiltSite,
+  listing_date: _date,
   listing_name: _name,
   ...booking
 }: ExistingLineWithListingRow): ListingAttendeeRow => ({
@@ -148,6 +156,7 @@ const bookedListingsMapOf = (
       {
         active: Boolean(row.listing_active),
         assignBuiltSite: Boolean(row.listing_assign_built_site),
+        date: row.listing_date,
         name: row.listing_name,
       },
     ]),
@@ -197,9 +206,9 @@ export const loadAttendeeCoreBatch = async (
             AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`,
     ),
     typedSql<RowsStatement<ExistingLineWithListingRow>>(
-      BOOKED_LISTING_NAME.decoded(
+      BOOKED_LISTING_META.decoded(
         sql`SELECT ${listingAttendeeRowColumnsFrom("listingAttendee")},
-                   ${BOOKED_LISTING_NAME.list},
+                   ${BOOKED_LISTING_META.list},
                    listing.active AS listing_active,
                    listing.assign_built_site AS listing_assign_built_site
              FROM listing_attendees AS listingAttendee

@@ -62,9 +62,9 @@ const buildPrefill = (
   token,
 });
 
-/** Check whether the scan should skip straight to Stripe checkout.
- * Pre-requisites enforced by the caller: listing is loaded, and for daily
- * listings the payload date has been validated against bookable dates. */
+/** Check whether the scan can skip straight to Stripe checkout.
+ * Prerequisites enforced by the caller: the listing is loaded, and for daily
+ * listings the payload date is a bookable date. */
 const canSkipToCheckout = async (
   listing: ListingWithCount,
   payload: QrBookPayload,
@@ -74,18 +74,18 @@ const canSkipToCheckout = async (
   // listing no longer sells. Never skip to a fixed-price checkout with it —
   // the booking form re-derives the valid choices and lets the buyer pick.
   if (quantityBelowMin(payload.q, listing.minQuantity)) return false;
-  // The same staleness runs the other way: the owner can lower the maximum,
-  // and an older token then carries a quantity the listing no longer sells.
+  // The same staleness runs the other way. If an owner lowers the maximum, an
+  // older token carries a quantity the listing no longer sells.
   if (payload.q > listing.maxQuantity) return false;
-  // Customisable listings are priced by a chosen day count, so the visitor must
-  // pass through the booking form to select it — never skip to a fixed price.
+  // Customisable listings are priced by a chosen day count. The visitor must
+  // use the booking form to select it instead of skipping to a fixed price.
   if (listing.customisableDays) return false;
   return await listingSupportsDirectCheckout(listing);
 };
 
 /** Validate a daily-listing booking date against available dates (minus holidays).
- * Customisable listings use single-day availability — the chosen span is picked
- * on the booking form — so an individually-bookable start isn't over-restricted. */
+ * Customisable listings use single-day availability because the span is picked
+ * on the booking form. An individually-bookable start is not over-restricted. */
 const isDailyDateBookable = async (
   listing: ListingWithCount,
   date: string,
@@ -109,10 +109,9 @@ const buildCheckoutIntent = (
   special_instructions: "",
 });
 
-/** Redirect directly to Stripe checkout using the signed values. The payment
- * flow's error (a provider validation refusal at 400, or a null/failed session
- * at 500 with a generic message) is passed straight through to the page rather
- * than replaced with a generic 500, so the visitor sees why it failed. */
+/** Redirect directly to Stripe checkout using the signed values. Pass the
+ * payment flow's error straight to the page so the visitor sees why it failed.
+ * This covers both a provider 400 refusal and a failed session 500. */
 const skipToCheckout = (
   request: Request,
   listing: ListingWithCount,
@@ -138,10 +137,9 @@ const skipToCheckout = (
   );
 };
 
-/** Whether the scanned parent has any required child, so its QR must NOT skip
- * straight to checkout (which would build parent-only metadata that omits the
- * required child). Falling back to the form runs `prepareOrder`, which folds the
- * child in. */
+/** Whether the scanned parent has any required child. Its QR must not skip
+ * straight to checkout because parent-only metadata omits required children.
+ * Falling back to the form runs `prepareOrder`, which folds the child in. */
 const parentHasChildren = async (listing: ListingWithCount): Promise<boolean> =>
   (await listingChildren.getIds(listing.id)).length > 0;
 
@@ -192,8 +190,8 @@ export const handleQrBookGet = async (
   if (!payload) return errorResponse(slug, 400);
   const listing = await getListingWithCountBySlug(slug);
   if (!listing?.active) return errorResponse(slug, 404);
-  // A booking can never start from a non-standalone child. A signed QR for one
-  // would otherwise skip straight to checkout for it alone.
+  // A booking can never start from a non-standalone child. Without this check,
+  // a signed QR for one can skip straight to checkout for it alone.
   if (await anyNonStandaloneChild([listing.id])) {
     return noPageErrorResponse(404);
   }

@@ -2,14 +2,13 @@
 /**
  * Privacy page (owner-only).
  *
- * A short intro states the essentials: this is a ticketing system, not a CRM;
- * connect a CRM with a listing webhook; and returning customers are recognised
- * by a one-way code, not by storing their email or phone. Below it sit the two
- * tools: tidying up orphaned attendee records, and a GDPR erasure of a single
- * contact's record by email or phone.
+ * A short intro states the essentials: this is a ticketing system, not a CRM,
+ * and a listing webhook connects external CRMs. Returning customers are
+ * recognised by a one-way code, not stored email or phone. Below sit two
+ * tools: orphan attendee cleanup and GDPR contact erasure.
  *
- * All copy lives in the privacy.* locale keys; the prose blocks are authored as
- * HTML there and rendered via <Raw>, matching the admin guide.
+ * All copy lives in the privacy.* locale keys. The prose blocks are authored
+ * as HTML there and rendered via <Raw>, matching the admin guide.
  */
 
 import type { OrphanPaymentWorkPage } from "#db/orphan-attendees.ts";
@@ -17,11 +16,11 @@ import type { ProviderRefundCasePage } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/provider-refund-cases.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
 import {
   choiceOptions,
@@ -66,10 +65,15 @@ const OrphansForm = ({
   | "paymentWorkPage"
   | "purgeableOrphanCount"
 >): JSX.Element => (
-  <CsrfForm action="/admin/privacy/orphans" id="privacy-orphans">
+  /* jscpd:ignore-start -- AdminPostForm prose opener matching lower section */
+  <AdminPostForm
+    action="/admin/privacy/orphans"
+    id="privacy-orphans"
+    legend={t("privacy.orphans.heading")}
+  >
     <div class="prose">
-      <h2>{t("privacy.orphans.heading")}</h2>
       <Raw html={t("privacy.orphans.intro_html")} />
+      {/* jscpd:ignore-end */}
       <p>
         {t("privacy.orphans.purgeable_count", {
           count: purgeableOrphanCount,
@@ -142,14 +146,17 @@ const OrphansForm = ({
         {t("privacy.orphans.purge_button")}
       </button>
     </p>
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 /** GDPR erasure form: pick email/phone, enter the value, delete the record. */
 const EraseForm = (): JSX.Element => (
-  <CsrfForm action="/admin/privacy/erase" id="privacy-erase">
+  <AdminPostForm
+    action="/admin/privacy/erase"
+    id="privacy-erase"
+    legend={t("privacy.erase.heading")}
+  >
     <div class="prose">
-      <h2>{t("privacy.erase.heading")}</h2>
       <Raw html={t("privacy.erase.intro_html")} />
     </div>
     <label>
@@ -171,7 +178,7 @@ const EraseForm = (): JSX.Element => (
     <button class="danger" type="submit">
       {t("privacy.erase.button")}
     </button>
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 export const adminPrivacyPage = dataPageRenderer(

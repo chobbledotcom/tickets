@@ -48,7 +48,7 @@ import {
  * - `childIds` is structural. The group-liveness gate treats a flagged child as
  *   a non-member, so a group of only `bookable_alone` children is not live.
  * - `nonStandaloneChildIds` suppresses a call to action the booking entry point
- *   would reject anyway.
+ *   rejects anyway.
  * - `addOnChildIds` has at least one bookable parent. A child whose every
  *   parent is dead renders unavailable and never points at nothing.
  * - `soldOutParentIds` is judged on combined parent-and-child demand.
@@ -83,10 +83,9 @@ const parentBookable = (
  * Classify the given listings for a discovery surface (see
  * {@link DiscoveryClassification}).
  *
- * `soldOutParentIds` contains a parent only when it has at least one child edge and
- * *none* of its children are bookable for the combined parent+child demand
- * — a parent with no edges is an ordinary listing, never forced sold
- * out here.
+ * `soldOutParentIds` contains a parent only when it has at least one child edge
+ * and *none* of its children are bookable for combined parent+child demand. A
+ * parent with no edges is an ordinary listing and is never forced sold out here.
  */
 export const classifyForDiscovery = async (
   listings: readonly ListingWithCount[],
@@ -128,14 +127,12 @@ export const classifyForDiscovery = async (
     ),
   ]);
   const caps = childCapacityInfo(childCaps, childOwnRemaining, membership);
-  // A child is an add-on only when at least one parent is itself bookable AND
-  // can offer THIS child given the *combined* parent+child group demand. Using
-  // only `parentBookable` (the parent's own row) would mark a child available
-  // while the parent's sold-out projection below reads the parent sold out,
-  // leaving the note a dead end (e.g. a child whose only parent shares a
-  // 1-spot capped group with it: one parent+child order needs two spots).
-  // The evaluations answer once per parent: the add-on gate and the sold-out
-  // loop both read them, and each evaluation walks every offered pair.
+  // A child is an add-on only when a bookable parent can offer it under
+  // combined parent-child group demand. Checking only `parentBookable` can
+  // mark a child available even when the parent reads sold out below. That
+  // turns the note into a dead end, for example in a shared 1-spot capped
+  // group. Evaluations run once per parent for both gates and walk every
+  // offered pair.
   const evaluationsByParentId = new Map<number, ParentPairEvaluation[]>();
   const evaluationsFor = (parent: ListingWithCount): ParentPairEvaluation[] => {
     const known = evaluationsByParentId.get(parent.id);
@@ -150,9 +147,9 @@ export const classifyForDiscovery = async (
     return evaluations;
   };
   const addOnChildIds = childIdsMatching(parentsByChild, (parents, childId) => {
-    // A `bookable_alone` child gets its own Book CTA rather than the add-on note,
-    // so it never enters this set — otherwise `childCardState` would short-circuit
-    // to "addon" before it could read as a normal standalone card.
+    // A `bookable_alone` child gets its own Book CTA, so it stays out of this
+    // set. Otherwise `childCardState` short-circuits to "addon" instead of a
+    // normal standalone card.
     if (!nonStandaloneChildIds.has(childId)) return false;
     // childId comes from the displayed `ids`, so it is always present in `listingById`.
     const child = requiredMapValue(listingById, childId);
@@ -178,9 +175,6 @@ export const classifyForDiscovery = async (
   return { addOnChildIds, childIds, nonStandaloneChildIds, soldOutParentIds };
 };
 
-/** Force a {@link TicketListing} into the sold-out state (no Book CTA, no
- * purchasable quantity) — projecting a parent with no bookable child onto the
- * card/gallery state the booking gate will enforce. */
 const asSoldOut = (info: TicketListing): TicketListing => ({
   ...info,
   isSoldOut: true,

@@ -12,7 +12,10 @@ const sumupCaller = providerCaller(() => providerDetail.sumup());
 
 const SUMUP_API_BASE = "https://api.sumup.com";
 
-/** The body SumUp needs to open one hosted checkout. */
+/** The body SumUp needs to open one hosted checkout.
+ *
+ * @unread-fields provider-input: sumupInit serialises the complete checkout
+ * request. */
 export type SumupCheckoutRequest = {
   amount: number;
   checkout_reference: string;
@@ -78,8 +81,8 @@ export const createSumupTransport = (apiKey: string): SumupTransport => {
         sumupInit(apiKey, "POST"),
       );
       // The documented answer is empty. If SumUp adds a JSON envelope, it still
-      // proves the request was accepted; an unreadable envelope proves only that
-      // the POST may have landed.
+      // proves the request was accepted. An unreadable envelope leaves the
+      // POST outcome unknown.
       if (body !== "") readProviderJson(providerDetail.sumup(), body);
     },
   };

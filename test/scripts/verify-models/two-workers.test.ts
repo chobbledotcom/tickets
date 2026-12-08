@@ -239,7 +239,7 @@ describe("two-worker claim ownership data", () => {
     expect(
       settledRowState(
         underW2,
-        { claim: "release", phase: "checking" },
+        { phase: "checking" },
         { commandId: w1Fence.commandId, heldSince: w1Fence.heldSince },
         RETURNED_AT,
       ),
@@ -247,7 +247,7 @@ describe("two-worker claim ownership data", () => {
     expect(
       settledRowState(
         grantClaim(EMPTY_ROW_STATE, w1Claim),
-        { claim: "release", phase: "checking" },
+        { phase: "checking" },
         { commandId: w1Fence.commandId, heldSince: w1Fence.heldSince },
         RETURNED_AT,
       ),

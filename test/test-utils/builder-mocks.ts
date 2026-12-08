@@ -13,6 +13,7 @@ import {
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 
+/* jscpd:ignore-start -- derived API return-type aliases */
 type CreateResult = Awaited<ReturnType<typeof bunnyCdnApi.createEdgeScript>>;
 type BunnyResult = Awaited<ReturnType<typeof bunnyCdnApi.publishEdgeScript>>;
 type CreateDbResult = Awaited<
@@ -21,6 +22,7 @@ type CreateDbResult = Awaited<
 type DenoAppResult = Awaited<ReturnType<typeof denoDeployApi.createApp>>;
 type DenoDeployResult = Awaited<ReturnType<typeof denoDeployApi.deployCode>>;
 type DenoEnvResult = Awaited<ReturnType<typeof denoDeployApi.setEnvVars>>;
+/* jscpd:ignore-end */
 
 /** Standard auto-created-database result used across builder tests. */
 export const MOCK_DB_RESULT = {
@@ -88,20 +90,30 @@ interface BuildSiteMockOptions {
 }
 
 /** Their providers' mock bundles differ; both spread this shared base so the
- * support-message seed carries one stub spelling. */
-interface SupportSeedOptions {
+ * encryption-key, fetch, and support-message stubs carry one spelling. */
+interface SharedBuildOptions {
+  encryptionKey?: string;
+  onOther?: Parameters<typeof stubBuilderFetch>[0];
+  releaseOpts?: ReleaseOptions;
   /** The support-message variable seed's write result. */
   supportSeedResult?: SupportMessageResult;
 }
 
-/** Stub the build's support-message seed write for both hosting providers. */
-const stubSupportSeed = (opts: SupportSeedOptions) =>
-  stub(
+/** Stubs shared by both Bunny and Deno Deploy site-build harnesses. */
+const sharedBuildStubs = (opts: SharedBuildOptions) => ({
+  encKeyStub: stub(
+    builderApi,
+    "generateEncryptionKey",
+    () => opts.encryptionKey ?? "dGVzdGtleQ==",
+  ),
+  fetchStub: stubBuilderFetch(opts.onOther, opts.releaseOpts),
+  supportSeedStub: stub(
     supportMessageApi,
     "setSupportMessage",
     (_provider: string, _hostingId: string, value: string) =>
       Promise.resolve(opts.supportSeedResult ?? { ok: true as const, value }),
-  );
+  ),
+});
 
 /**
  * Every stub `builderApi.buildSite` exercises: the GitHub release fetch, the
@@ -110,7 +122,11 @@ const stubSupportSeed = (opts: SupportSeedOptions) =>
  * result; pass a `*Result` override to drive a specific error path. The returned
  * stubs expose `.calls` for asserting what `buildSite` did.
  */
+const bunnyOk = (result?: BunnyResult) => () =>
+  Promise.resolve(result ?? { ok: true as const });
+
 export const stubBuildSiteApis = (opts: BuildSiteMockOptions = {}) => ({
+  ...sharedBuildStubs(opts),
   createDbStub: stub(bunnyDbProvider, "createDatabase", () =>
     Promise.resolve(opts.createDbResult ?? MOCK_DB_RESULT),
   ),
@@ -124,21 +140,20 @@ export const stubBuildSiteApis = (opts: BuildSiteMockOptions = {}) => ({
       },
     ),
   ),
-  encKeyStub: stub(
-    builderApi,
-    "generateEncryptionKey",
-    () => opts.encryptionKey ?? "dGVzdGtleQ==",
+  publishStub: stub(
+    bunnyCdnApi,
+    "publishEdgeScript",
+    bunnyOk(opts.publishResult),
   ),
-  fetchStub: stubBuilderFetch(opts.onOther, opts.releaseOpts),
-  publishStub: stub(bunnyCdnApi, "publishEdgeScript", () =>
-    Promise.resolve(opts.publishResult ?? { ok: true as const }),
+  secretStub: stub(
+    bunnyCdnApi,
+    "setEdgeScriptSecret",
+    bunnyOk(opts.secretResult),
   ),
-  secretStub: stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
-    Promise.resolve(opts.secretResult ?? { ok: true as const }),
-  ),
-  supportSeedStub: stubSupportSeed(opts),
-  updatePzStub: stub(bunnyCdnApi, "updatePullZone", () =>
-    Promise.resolve(opts.updatePullZoneResult ?? { ok: true as const }),
+  updatePzStub: stub(
+    bunnyCdnApi,
+    "updatePullZone",
+    bunnyOk(opts.updatePullZoneResult),
   ),
 });
 
@@ -255,16 +270,10 @@ export const stubDenoBuilderApis = (opts: DenoBuilderMockOptions = {}) => ({
   deployStub: stub(denoDeployApi, "deployCode", () =>
     Promise.resolve(opts.deployResult ?? okResult(undefined)),
   ),
-  encKeyStub: stub(
-    builderApi,
-    "generateEncryptionKey",
-    () => opts.encryptionKey ?? "dGVzdGtleQ==",
-  ),
-  fetchStub: stubBuilderFetch(opts.onOther, opts.releaseOpts),
   setEnvStub: stub(denoDeployApi, "setEnvVars", () =>
     Promise.resolve(opts.setEnvResult ?? okResult(undefined)),
   ),
-  supportSeedStub: stubSupportSeed(opts),
+  ...sharedBuildStubs(opts),
 });
 
 /** Assert `api.createDatabase` returns a 403 error when fetch responds Forbidden. */

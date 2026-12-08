@@ -149,9 +149,11 @@ export const makeParentWithDeactivatedChild = async (): Promise<{
   okChild: ListingWithCount;
   parent: ListingWithCount;
 }> => {
-  const { parent, children } = await makeParent({ children: [{}, {}] });
-  const okChild = children[0]!;
-  const inactiveChild = children[1]!;
+  const {
+    parent,
+    childA: okChild,
+    childB: inactiveChild,
+  } = await makeTwoDefaultChildren();
   const { execute } = await import("#db/client.ts");
   await execute(
     sql`UPDATE listings SET active = 0 WHERE id = ${inactiveChild.id}`,

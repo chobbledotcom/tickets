@@ -44,7 +44,6 @@ describeWithEnv("payment processing balance outcomes", { db: true }, () => {
         balanceData(id, attendeeId, listingId, 1500),
       ),
     ).toEqual({
-      attendee: { id: attendeeId },
       listingId,
       success: true,
       ticketTokens: [],
@@ -67,7 +66,6 @@ describeWithEnv("payment processing balance outcomes", { db: true }, () => {
     using refund = stubRefundPayment("re_should_not_run");
 
     expect(await processPaymentSession(id, data)).toEqual({
-      attendee: { id: attendeeId },
       listingId,
       success: true,
       ticketTokens: [],

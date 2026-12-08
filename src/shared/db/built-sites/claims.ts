@@ -1,7 +1,7 @@
 /**
  * Claiming pooled sites for plan buyers. The claim is a single conditional
  * UPDATE guarded by `assignable`, so two racing requests for the same site
- * cannot both win; the check-then-claim pair runs in one write transaction,
+ * cannot both win. The check-then-claim pair runs in one write transaction,
  * so two racing notification runs for the same buyer cannot take a site each.
  */
 
@@ -118,15 +118,12 @@ const firstAssignableCandidate = (
   )`);
 
 /** The site a claim just won for this attendee: the row the claim statement
- * above now carries, found on any of the plan listings the buyer booked — a
- * combined purchase records only its first. Reads the plain assignment
- * columns, not the blob. */
+ * above now carries, found on any of the buyer's plan listings. A combined
+ * purchase records only its first. Reads the plain assignment columns, not
+ * the blob. */
 export const claimedSiteIdStatement: BuyerPlanStatement =
   buyerAssignmentStatementFor({ select: sql`id` });
 
-/** One buyer's take from the pool: a claimed site, a read that the buyer was
- * already served (with the site their earlier claim gave them), or an empty
- * pool. */
 export type PooledSiteTake =
   | { kind: "claimed"; site: BuiltSite }
   | { kind: "served"; site: BuiltSite }
@@ -167,6 +164,8 @@ export const takePooledSiteForBuyer = async (
     return heldSite("won", [listingIdToRecord]);
   });
   if (claim === null) return { kind: "empty" };
+  // Read the claimed row back from primary. A concurrent whole-row write can
+  // land between the pool load and the claim, so the pool snapshot can be stale.
   const site = await requireBuiltSiteByIdPrimary(claim.siteId);
   if (claim.kind === "served") return { kind: "served", site };
   builtSites.invalidate();
@@ -174,7 +173,5 @@ export const takePooledSiteForBuyer = async (
     available.findIndex((site) => site.id === claim.siteId),
     1,
   );
-  // Read the claimed row back: a concurrent whole-row write may have landed
-  // between the pool load and the claim, and the pool snapshot is stale.
   return { kind: "claimed", site };
 };

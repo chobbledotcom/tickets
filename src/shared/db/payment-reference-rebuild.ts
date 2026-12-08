@@ -1,13 +1,13 @@
 /** Owner-run rebuild of payment rows written before blind indexes existed.
  *
  * Old releases stored an encrypted provider payment reference with no blind
- * index beside it and no provider tag inside it, so the refund authority
- * refuses those attendees. This rebuild gives each row the identity a modern
- * write would: the owner's key opens the reference, the provider the owner
- * states *for that row* tags it, and both are written back.
+ * index or provider tag. The refund authority therefore refuses those
+ * attendees. This rebuild gives each row the same identity as a modern write.
+ * The owner's key opens the reference, the stated provider tags that row, and
+ * both are written back.
  *
  * A site can change provider, so one page can span several and the row never
- * says which - the owner states one per row, and an unstated row fails the run.
+ * says which. The owner states one per row, and an unstated row fails the run.
  * It contacts no payment provider and moves no money. */
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
@@ -41,7 +41,7 @@ import type { PaymentProviderType } from "#types";
  * until nothing remains, so a large site stays inside one request budget. */
 const REBUILD_PAGE_SIZE = 50;
 
-/** The rows a rebuild may touch: attendee-bearing rows that still hold a
+/** The rows a rebuild can touch: attendee-bearing rows that still hold a
  * payment reference with no blind index beside it. A rebuilt row leaves this
  * predicate, so every run naturally takes the next unrepaired page. */
 const LEGACY_ROW_PREDICATE = sql`
@@ -68,7 +68,6 @@ type LegacyPaymentReferenceRow = IndexedPaymentReferenceSource & {
   processed_at: string;
 };
 
-/** The oldest still-legacy rows - the page one run would rewrite. */
 const loadLegacyPaymentReferencePage = (): Promise<
   LegacyPaymentReferenceRow[]
 > =>
@@ -115,8 +114,8 @@ const rebuiltReferenceStorage = async (
 
 /** The payment id inside each attendee's PII blob, keyed by attendee id, or
  * "" where the blob carries none. This is the id the refund path compares a
- * reference set against, so it is the only payment a provenance pointer may
- * name. One read for the page: a per-row query would spend the run's whole
+ * reference set against, so it is the only payment a provenance pointer can
+ * name. One read covers the page: a per-row query spends the run's whole
  * subrequest allowance. */
 const attendeePiiPaymentIds = async (
   rows: readonly LegacyPaymentReferenceRow[],
@@ -144,7 +143,7 @@ const attendeePiiPaymentIds = async (
   );
 };
 
-/** The rows the next run would rewrite, read for the owner to state a
+/** The rows the next run rewrites, read for the owner to state a
  * provider against. The page is the one the run takes, so a provider is never
  * chosen for a row the run will not touch. */
 export const legacyPaymentReferencePage = async (
@@ -165,8 +164,8 @@ export const legacyPaymentReferencePage = async (
 };
 
 /** Give one row the modern reference write: the encrypted tag beside its
- * index, guarded so a replayed or concurrent rebuild cannot overwrite a row
- * another path has already indexed. */
+ * index. The guard prevents a replayed or concurrent rebuild from overwriting
+ * a row another path already indexed. */
 const referenceWrite = (
   sessionId: string,
   stored: StoredPaymentReference,
@@ -180,7 +179,6 @@ const referenceWrite = (
  * A row that already names its provider needs no entry. */
 export type StatedPaymentProviders = ReadonlyMap<string, PaymentProviderType>;
 
-/** One row of the page a run would rewrite. */
 export type LegacyPaymentReferencePreview = {
   /** The row's reference already names its provider, so none is needed. */
   readonly alreadyTagged: boolean;
@@ -201,9 +199,9 @@ export type RebuiltLegacyReferences = {
 };
 
 /** How many of the page's attendees still hold no provenance pointer. Read
- * after the batch rather than counted in the loop: several rows can belong to
+ * after the batch instead of counted in the loop. Several rows can belong to
  * one attendee, and an attendee already pointed by earlier work was never
- * unqualified at all. */
+ * unqualified. */
 const countUnqualifiedAttendees = async (
   attendeeIds: readonly number[],
 ): Promise<number> => {
@@ -224,10 +222,9 @@ const countUnqualifiedAttendees = async (
 
 /** Rebuild one bounded page of legacy payment rows, oldest first. Returns the
  * rebuilt count, how many rows still wait, and how many of the page's
- * attendees are still left unqualified; an empty page reports all three as
- * zero. The page commits as one batch: a row that cannot be decrypted, or that
- * has no stated provider, fails the whole run loudly, leaving every row as it
- * was. */
+ * attendees remain unqualified. An empty page reports all three as zero. The
+ * page commits as one batch. A row that fails decryption or lacks a stated
+ * provider fails the run loudly and leaves every row unchanged. */
 export const rebuildLegacyPaymentReferences = async (
   providers: StatedPaymentProviders,
   privateKey: CryptoKey,

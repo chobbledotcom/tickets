@@ -22,10 +22,9 @@ type BudgetState = {
 /**
  * This request has no subrequests left for the work it was about to start.
  *
- * Both refusals below raise it: the call blocked at the cap, and the block of
- * work refused up front because its reserved tail no longer fits. A caller that
- * can stop and continue on a later request — the migration runner — tells the
- * two apart from a real defect by this type, never by the message text.
+ * Both refusals raise it: a call blocked at the cap, or work refused when its
+ * reserve does not fit. Resumable callers such as the migration runner check
+ * this type, not message text, to distinguish a budget stop from a defect.
  */
 export class SubrequestBudgetError extends namedError(
   "SubrequestBudgetError",
@@ -116,19 +115,15 @@ export const withSubrequestAllowance = <T>(
     );
   }
   const usage = usageOf(parent.counts);
+  const cap = (key: keyof SubrequestCounts): number =>
+    Math.min(parent.limits[key], usage[key] + allowance[key]);
   return budgetScope.run(
     {
       counts: parent.counts,
       limits: {
-        database: Math.min(
-          parent.limits.database,
-          usage.database + allowance.database,
-        ),
-        external: Math.min(
-          parent.limits.external,
-          usage.external + allowance.external,
-        ),
-        total: Math.min(parent.limits.total, usage.total + allowance.total),
+        database: cap("database"),
+        external: cap("external"),
+        total: cap("total"),
       },
     },
     fn,
@@ -138,11 +133,10 @@ export const withSubrequestAllowance = <T>(
 /**
  * Count one subrequest, throwing when it takes the budget over its limit.
  *
- * `enforce: false` still counts the call — so the running total stays accurate
- * for every later call — but never throws. It is for mandatory cleanup (a
- * transaction rollback) that must run even once the budget is spent: blocking it
- * would leave the transaction open, and hiding it entirely would under-count and
- * let a later call slip past the guard into a real over-limit rejection.
+ * Setting `enforce: false` still counts the call for later totals, but never
+ * throws. Use it for mandatory cleanup (such as a transaction rollback) that
+ * must run after the budget runs out. Blocking cleanup leaves the transaction
+ * open. Hiding it under-counts calls and lets a later call slip past the guard.
  */
 export const countSubrequest = (
   kind: SubrequestKind,

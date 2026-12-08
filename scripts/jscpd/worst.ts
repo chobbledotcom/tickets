@@ -68,7 +68,7 @@ export const pairsTouchingTree = (
 };
 
 /** Where one place sits. Two reports of the same place share this key. */
-export const placeKey = ({ end, file, start }: Place): string =>
+const placeKey = ({ end, file, start }: Place): string =>
   `${file}:${start}-${end}`;
 /** Follows the links from a place to the place that leads its family. A place
  * with no link leads its own family. */

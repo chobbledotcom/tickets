@@ -73,7 +73,6 @@ describeSquare(() => {
 
       expect(result.refund).toEqual({
         amountMoney: { amount: BigInt(4250), currency: "GBP" },
-        id: "ref_done",
         paymentId: "pay_1",
         status: "COMPLETED",
       });

@@ -23,6 +23,8 @@ import {
   getAttendeePiiBlobsForListings,
 } from "#db/attendees/pii.ts";
 import {
+  BROWSING_FIELDS,
+  type BrowsingAttendee,
   getAttendeeKindsByIds,
   getAttendeesPage,
   getNewestAttendeesRaw,
@@ -53,9 +55,7 @@ const createMixedAudience = async () => {
   return { holdId: id, listing, ticketToken };
 };
 
-const decryptNames = async (
-  rows: import("#types").Attendee[],
-): Promise<string[]> => {
+const decryptNames = async (rows: BrowsingAttendee[]): Promise<string[]> => {
   const { decryptAttendees } = await import("#db/attendees/pii.ts");
   const pk = await getTestPrivateKey();
   return (await decryptAttendees(rows, pk)).map((a) => a.name);
@@ -68,6 +68,7 @@ describeWithEnv(
     it("the attendees browser excludes servicing (kind predicate on getAttendeesPage)", async () => {
       await createMixedAudience();
       const page = await getAttendeesPage({
+        fields: BROWSING_FIELDS,
         listingIds: null,
         page: 0,
         sort: "newest",

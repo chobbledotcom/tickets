@@ -192,6 +192,7 @@ export const callJev = async (
 };
 
 /** The state one file's questions are asked against. */
+/* jscpd:ignore-start -- field-by-field JEV payload mapping */
 export const buildJevState = (facts: CodeFacts): Record<string, unknown> => ({
   as_casts: facts.asCasts,
   catch_clauses: facts.catchClauses,
@@ -214,6 +215,7 @@ export const buildJevState = (facts: CodeFacts): Record<string, unknown> => ({
     "not what a perfect file would contain.",
   write_calls: facts.writeCalls,
 });
+/* jscpd:ignore-end */
 
 export interface JevCheckResult extends Verdict {
   critical: false;

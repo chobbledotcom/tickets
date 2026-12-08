@@ -13,7 +13,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { ConfirmForm } from "#templates/components/save-form.tsx";
+import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
 import type { AdminSession } from "#types";
 
 /** A translate-key + the args to pass to t(). */
@@ -26,7 +26,7 @@ export type ConfirmPageProps = {
   session: AdminSession;
   error?: string | undefined;
   /** Optional content rendered between AdminPage's header and the Flash/error
-   *  notice — used by group-actions to render its back-link to the group page. */
+   *  notice, such as the note an attendee note delete page shows. */
   prefix?: Child;
   /** The ConfirmForm action URL. */
   action: string;
@@ -57,25 +57,30 @@ export type ConfirmPageProps = {
   confirm?: TCall;
   /** A plain-text note between the confirmation and prompt. */
   note?: TCall;
-  /** A plain-text confirm prompt paragraph (e.g. "Type the name to confirm"). */
+  /** A plain-text confirm prompt paragraph (for example, "Type the name to confirm"). */
   prompt?: TCall;
   /** Page-specific body inside the ConfirmForm, rendered after the
    *  heading/confirm/prompt block. */
   children?: Child;
 };
 
-/** Curried builder for the many admin "delete this X" confirmation pages that
- *  all share the `(entity, session, error?) => ConfirmPage({...})` shape. Pass a
- *  function that turns the entity into the page-specific ConfirmPage props (its
- *  action URL, labels, confirm copy); the returned function binds the viewer's
- *  session and error notice. Keeps the one shared wrapper in one place. */
+/** A rendered delete page, as the routes call it. `blocked` is true when
+ *  the record refuses the delete, so the page shows no form. */
+export type EntityDeletePage<Entity> = (
+  entity: Entity,
+  session: AdminSession,
+  error?: string,
+  blocked?: boolean,
+) => string;
+
 export const entityDeletePage =
   <Entity,>(
     build: (entity: Entity) => Omit<ConfirmPageProps, "session" | "error">,
-  ): ((entity: Entity, session: AdminSession, error?: string) => string) =>
-  (entity, session, error) =>
-    ConfirmPage({ ...build(entity), error, session });
+  ): EntityDeletePage<Entity> =>
+  (entity, session, error, blocked) =>
+    ConfirmPage({ ...build(entity), disabled: blocked, error, session });
 
+/* jscpd:ignore-start -- prop-list destructuring coincidence */
 export const ConfirmPage = ({
   title,
   route,
@@ -98,11 +103,13 @@ export const ConfirmPage = ({
   prompt,
   children,
 }: ConfirmPageProps): string =>
+  /* jscpd:ignore-end */
   renderAdminPageSpec({
     body: (
       <>
         {prefix}
         <Flash error={error} />
+        {!disabled && heading !== undefined && <h1>{heading}</h1>}
         {disabled ? (
           children
         ) : (
@@ -113,11 +120,11 @@ export const ConfirmPage = ({
             {...(confirmName !== undefined ? { confirmName } : {})}
             {...(hiddenFields === undefined ? {} : { hiddenFields })}
             label={label}
+            legend={heading ?? title}
             name={name}
             returnUrl={returnUrl}
           >
             {warning}
-            {heading !== undefined && <h1>{heading}</h1>}
             {confirm && (
               <p>
                 <Raw html={t(confirm.key, confirm.args)} />

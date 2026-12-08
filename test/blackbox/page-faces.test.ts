@@ -36,6 +36,18 @@ const faceOf = (html: string): string => {
   ].join(" | ");
 };
 
+/** Every admin task either stays inline or names its fields with a legend. */
+const expectNamedForms = (path: string, html: string): void => {
+  for (const [form, tag] of html.matchAll(/(<form\b[^>]*>)[\s\S]*?<\/form>/g)) {
+    const classes = tag?.match(/\bclass="([^"]*)"/)?.[1]?.split(/\s+/);
+    if (!classes?.includes("inline")) {
+      expect(form, `${path}: ${tag}`).toMatch(
+        /<fieldset\b[^>]*>\s*<legend\b[^>]*>[^<\s]/,
+      );
+    }
+  }
+};
+
 /** Routes that answer a file or a fragment, not a page. */
 const NOT_PAGES = new Set([
   "backupDownload",
@@ -65,7 +77,10 @@ const facesOf = async (
         ([, page]) =>
           page.status === 200 && page.html.includes('id="main-nav"'),
       )
-      .map(([key, page]) => [key, faceOf(page.html)]),
+      .map(([key, page]) => {
+        expectNamedForms(key, page.html);
+        return [key, faceOf(page.html)];
+      }),
   );
 };
 
@@ -79,6 +94,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/attendees > /admin/attendees/new | sub-nav | -",
   "/admin/attributes":
     "/admin/settings > /admin/attributes | sub-nav | listings",
+  "/admin/attributes/new":
+    "/admin/settings > /admin/attributes > /admin/attributes/new | sub-nav | -",
   "/admin/backup": "/admin/settings > /admin/backup | sub-nav | backups",
   "/admin/calendar": "/admin/calendar | sub-nav | calendar",
   // The import page marks its own Import link. It marked only Listings before.
@@ -98,7 +115,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/groups/new": "/admin/groups > /admin/groups/new | sub-nav | -",
   "/admin/guide": "/admin/guide | no sub-nav | -",
   "/admin/holidays": "/admin/settings > /admin/holidays | sub-nav | holidays",
-  "/admin/holidays/new": "/admin/settings > /admin/holidays | sub-nav | -",
+  "/admin/holidays/new":
+    "/admin/settings > /admin/holidays > /admin/holidays/new | sub-nav | -",
   "/admin/images": "- | no sub-nav | images",
   "/admin/invoices": "/admin/invoices | no sub-nav | -",
   // The new invoice page marks Invoices. It marked nothing before.
@@ -111,7 +129,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/log": "- | no sub-nav | activity-log",
   "/admin/logistics":
     "/admin/settings > /admin/logistics | sub-nav | logistics",
-  "/admin/logistics/new": "/admin/settings > /admin/logistics | sub-nav | -",
+  "/admin/logistics/new":
+    "/admin/settings > /admin/logistics > /admin/logistics/new | sub-nav | -",
   "/admin/logout": "- | no sub-nav | -",
   "/admin/migrate/rebuild-payment-references": "- | no sub-nav | -",
   "/admin/modifiers": "/admin/modifiers | sub-nav | modifiers",
@@ -120,6 +139,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/privacy": "/admin/settings > /admin/privacy | sub-nav | data-privacy",
   "/admin/questions":
     "/admin/settings > /admin/questions | sub-nav | questions",
+  "/admin/questions/new":
+    "/admin/settings > /admin/questions > /admin/questions/new | sub-nav | -",
   "/admin/redirects": "- | no sub-nav | settings",
   "/admin/redirects/new": "- | no sub-nav | -",
   "/admin/scanner": "/admin/ | no sub-nav | -",
@@ -135,7 +156,7 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/settings/statuses":
     "/admin/settings > /admin/settings/statuses | sub-nav | attendee-statuses",
   "/admin/settings/statuses/new":
-    "/admin/settings > /admin/settings/statuses | sub-nav | -",
+    "/admin/settings > /admin/settings/statuses > /admin/settings/statuses/new | sub-nav | -",
   "/admin/site": "/admin/site | sub-nav | public-site",
   "/admin/site/contact":
     "/admin/site > /admin/site/contact | sub-nav | public-site",
@@ -149,6 +170,9 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/site > /admin/site/reviews | sub-nav | settings",
   "/admin/site/reviews/new": "/admin/site > /admin/site/reviews | sub-nav | -",
   "/admin/sms": "/admin/ | no sub-nav | sms",
+  "/admin/stock/locations": "/admin/stock/locations | sub-nav | warehouse",
+  "/admin/stock/locations/new":
+    "/admin/stock/locations > /admin/stock/locations/new | sub-nav | -",
   "/admin/subscriptions": "/admin/subscriptions | no sub-nav | -",
   "/admin/update": "- | no sub-nav | software-updates",
   "/admin/users": "/admin/users | sub-nav | user-classes",

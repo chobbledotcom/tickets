@@ -1,11 +1,10 @@
 // effects: pure
 /** The shared shape of a state machine this site declares in code.
  *
- * An atlas machine is derived, never hand-drawn: each module builds its states
- * with the real production constructors and discovers its edges by running the
- * real transition functions (a transition that throws is not an option). The
- * `/admin/schema` page folds over these, so the map updates itself whenever
- * the code changes. */
+ * An atlas machine is derived, never hand-drawn. Each module builds its states
+ * with real production constructors and discovers edges by running real
+ * transition functions (throwing transitions are omitted). The `/admin/schema`
+ * page folds over these, so the map updates itself whenever the code changes. */
 
 export type AtlasActor = "owner" | "provider" | "system";
 
@@ -27,6 +26,8 @@ export type AtlasState = {
   readonly facts: readonly AtlasFact[];
   readonly id: string;
   readonly labelKey: string;
+  /** @unread-fields external-output: adminSchemaAtlasPage serialises each
+   * state layout into #schema-atlas-data JSON for the client SVG renderer. */
   readonly layout: { readonly x: number; readonly y: number };
   /** The state a fresh record starts in. */
   readonly start?: true;
@@ -60,9 +61,9 @@ export const attemptTransition = <State>(
   }
 };
 
-/** The distinct edges of one state: a transition tried against several
- * representative states (keyed and keyless, say) can produce the same target
- * twice — collapse those to one edge per label. */
+/** The distinct edges of one state. A transition tried against several
+ * representative states (keyed and keyless) can produce the same target twice,
+ * so duplicates collapse to one edge per label. */
 export const dedupeEdges = (edges: readonly AtlasEdge[]): AtlasEdge[] => {
   const seen = new Set<string>();
   return edges.filter((edge) => {
@@ -73,8 +74,6 @@ export const dedupeEdges = (edges: readonly AtlasEdge[]): AtlasEdge[] => {
   });
 };
 
-/** The edges out of one node: try every trigger against every representative
- * state behind it; each success is one way the record can move. */
 export const edgesFromTriggers = <State>(
   triggers: readonly AtlasTrigger<State>[],
   nodeIdOf: (state: State) => string,

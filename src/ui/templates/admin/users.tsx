@@ -8,43 +8,42 @@ import type { FlashFields } from "#shared/flash-fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxFieldset,
   ItemCheckboxList,
 } from "#templates/components/aggregate-sections.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { NewResourceForm } from "#templates/components/new-resource-form.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { getInviteUserForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, AdminSession, LogisticsAgent } from "#types";
 
 /** Displayable user info (decrypted) */
 export interface DisplayUser {
-  /** True once the user has set a password via /join. For keyed roles this also
-   * means they hold a data key; the keyless editor activates without one. */
+  /** True once the user sets a password via /join. For keyed roles this also
+   * means they hold a data key. The keyless editor activates without one. */
   activated: boolean;
   adminLevel: AdminLevel;
-  /** For agent users: the names of the logistics agents they're assigned to. */
+  /** For agent users: the names of the logistics agents they are assigned to. */
   agentNames?: string[] | undefined;
   id: number;
   inviteExpired: boolean;
   username: string;
 }
 
-/** Checkbox list for picking the logistics agents an agent user drives.
- * Submits the chosen ids under the repeated `agent_ids` field. */
 type AgentSelectorProps = {
   agents: LogisticsAgent[];
   selected: ReadonlySet<number>;
 };
 
+/** Checkbox list for picking the logistics agents an agent user drives. */
 const AgentSelector = ({
   agents,
   selected,
 }: AgentSelectorProps): JSX.Element => (
   <CheckboxFieldset
-    className="checkboxes"
+    className="admin-form-section checkboxes"
     hint={t("users.agents.hint")}
     legend={t("users.agents.legend")}
   >
@@ -60,8 +59,6 @@ export const agentNamesDisplay = (user: DisplayUser): string =>
 
 /** Status label for a user */
 export const userStatus = (user: DisplayUser): string => {
-  // An activated user has joined and set a password; otherwise they are an
-  // outstanding invite, which is either still open or expired.
   if (user.activated) return t("users.status.active");
   if (user.inviteExpired) return t("users.status.expired");
   return t("users.status.invited");
@@ -95,9 +92,6 @@ const usersTable = defineTable<DisplayUser>([
   },
 ]);
 
-/**
- * Admin user management page
- */
 export type UsersPageOpts = FlashFields & {
   inviteLink: string;
 };
@@ -190,9 +184,13 @@ export const UserAgentsPanel = ({
         </em>
       </p>
     ) : (
-      <SaveForm action={action} submitLabel={t("users.agents.save")}>
+      <AdminSaveForm
+        action={action}
+        layout="sections"
+        submitLabel={t("users.agents.save")}
+      >
         <AgentSelector agents={agents} selected={selectedIds} />
-      </SaveForm>
+      </AdminSaveForm>
     )}
   </>
 );

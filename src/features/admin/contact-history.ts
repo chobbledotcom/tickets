@@ -1,20 +1,4 @@
 import {
-  defineAdminRoutes,
-  entityTabHandler,
-} from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-
-/**
- * The entity page for a single contact_preferences record, keyed by its HMAC
- * blind index (contact_hash). The attendee page's contact-history panel links
- * here so the operator can inspect and repair a contact's aggregated
- * booking/message counts and owner-encrypted private note directly.
- *
- *   GET  /admin/history/:hmac — render the record editor
- *   POST /admin/history/:hmac — save the edited record
- */
-
-import {
   type ContactRecord,
   fromContactHashParam,
   getContactRecord,
@@ -22,21 +6,20 @@ import {
 } from "#db/contact-preferences.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { t } from "#i18n";
-import {
-  customSection,
-  defineEntityPage,
-  type EntityPage,
-} from "#routes/admin/entity-pages.ts";
-import { withAuth } from "#routes/auth.ts";
-import { redirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { type AuthSession, withAuth } from "#routes/auth.ts";
+import { applyFlash } from "#routes/csrf.ts";
+import { htmlResponse, notFoundResponse, redirect } from "#routes/response.ts";
+import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
+import type { TypedRouteHandler } from "#routes/router.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
-  ContactHistoryForm,
-  ContactHistoryProse,
+  type ContactHistoryFormProps,
+  contactHistoryPage,
 } from "#templates/admin/contact-history.tsx";
 
 /** Read one editable counter as a non-negative integer (blank/garbage → 0). */
@@ -56,54 +39,30 @@ const recordFromForm = (
   lastContact: current.lastContact,
   lastSubject: form.getString("lastSubject"),
   publicBookingCount: nonNegativeInt(form, "publicBookingCount"),
+  sentCount: nonNegativeInt(form, "sentMessages"),
   visits: nonNegativeInt(form, "visits"),
 });
 
-/** The editor's page entity: the route's HMAC blind index plus the loaded
- * record, so the prose and form can show the contact's own hash. */
-type ContactHistoryEntity = { hmac: string; record: ContactRecord };
-
-/** The editor form, with the request's private key opening the record's note
- * (the session must hold one). */
-const loadContactHistoryEntity = async (
-  hmac: string,
-): Promise<ContactHistoryEntity> => ({
-  hmac,
-  record: await getContactRecord(
-    fromContactHashParam(hmac),
-    await requireRequestPrivateKey(),
-  ),
-});
-
-/** The prose beside the heading: what the editor is for, and which contact. */
-const entityProse = ({ hmac }: ContactHistoryEntity): JSX.Element =>
-  ContactHistoryProse({ hmac });
-
-/** The editor form panel: the page's one section. The note's img#N references
- * resolve through the image-url table before render. */
-const loadFormPanel = async ({
-  hmac,
-  record,
-}: ContactHistoryEntity): Promise<JSX.Element> => {
-  await addPageImageUrls([record.adminNotes]);
-  return ContactHistoryForm({ hmac, record });
+const renderEditor = async (
+  session: AuthSession,
+  data: ContactHistoryFormProps,
+): Promise<Response> => {
+  await addPageImageUrls([data.record.adminNotes]);
+  return htmlResponse(contactHistoryPage(session, data));
 };
 
-/** The tabbed contact-record editor. */
-const contactHistoryEntityPage: EntityPage<ContactHistoryEntity, string> =
-  defineEntityPage({
-    destination: "contactHistory",
-    load: (hmac) => loadContactHistoryEntity(hmac),
-    proseExtra: (entity) => Promise.resolve(entityProse(entity)),
-    tabs: [
-      {
-        intent: "write-form",
-        labelKey: "entity.tab.edit",
-        sections: [customSection(loadFormPanel)],
-        slug: "",
-      },
-    ],
-    titleOf: () => t("contact_history.title"),
+const handleContactHistoryGet: TypedRouteHandler<"GET /admin/history/:hmac"> = (
+  request,
+  { hmac },
+) =>
+  pageGuardRun("/admin/history/:hmac", request, async (session) => {
+    if (isReadOnly()) return notFoundResponse();
+    applyFlash(request);
+    const record = await getContactRecord(
+      fromContactHashParam(hmac),
+      await requireRequestPrivateKey(),
+    );
+    return renderEditor(session, { hmac, record });
   });
 
 /** POST /admin/history/:hmac — overwrite the contact record from the form. */
@@ -119,18 +78,12 @@ const handleContactHistoryPost: TypedRouteHandler<
       const current = await getContactRecord(hash, pk);
       const updated = recordFromForm(form, current);
       if (updated.adminNotes.length > MAX_TEXTAREA_LENGTH) {
-        await addPageImageUrls([updated.adminNotes]);
-        return contactHistoryEntityPage.renderPage(session, hmac, "", {
-          panel: () =>
-            Promise.resolve(
-              ContactHistoryForm({
-                formError: t("contact_history.note_too_long", {
-                  max: MAX_TEXTAREA_LENGTH,
-                }),
-                hmac,
-                record: updated,
-              }),
-            ),
+        return renderEditor(session, {
+          formError: t("contact_history.note_too_long", {
+            max: MAX_TEXTAREA_LENGTH,
+          }),
+          hmac,
+          record: updated,
         });
       }
       await saveContactRecord(hash, updated);
@@ -143,10 +96,6 @@ const handleContactHistoryPost: TypedRouteHandler<
   );
 
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/history/:hmac": entityTabHandler(
-    contactHistoryEntityPage,
-    "hmac",
-    "",
-  ),
+  "GET /admin/history/:hmac": handleContactHistoryGet,
   "POST /admin/history/:hmac": handleContactHistoryPost,
 });

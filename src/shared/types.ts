@@ -20,16 +20,8 @@ import { clampInteger, integerAtLeast } from "#shared/validation/number.ts";
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Settings nag ids prompting required or recommended setup. */
-export type NagId =
-  | "payment-provider"
-  | "business-email"
-  | "domain"
-  | "superuser";
-
-/** One settings nag item shown to the admin. */
-export type NagItem = {
-  id: NagId;
+/** One labeled link shown in admin navigation or setup banners. */
+export type LabeledLink = {
   label: string;
   href: string;
 };
@@ -69,6 +61,7 @@ export type ContactFields = Pick<ContactInfo, "name" | "email"> &
 
 export type Theme = SettingChoice<"theme">;
 
+/* jscpd:ignore-start -- standard valibot picklists and type guards */
 /** Supported payment provider identifiers. */
 export const PaymentProviderSchema = v.picklist(["stripe", "square", "sumup"]);
 export type PaymentProviderType = v.InferOutput<typeof PaymentProviderSchema>;
@@ -83,6 +76,7 @@ export type PaymentProviderSetting = v.InferOutput<
   typeof PaymentProviderSettingSchema
 >;
 export const isPaymentProviderSetting = guardFor(PaymentProviderSettingSchema);
+/* jscpd:ignore-end */
 
 /** Listing type: standard (one-time) or daily (date-based booking). */
 export const ListingTypeSchema = v.picklist(["standard", "daily"]);
@@ -213,6 +207,8 @@ export type Listing = Omit<DecodedRowOf<"listings">, "bookedQuantity"> &
 export type Image = DecodedRowOf<"images">;
 export type LogisticsAgent = DecodedRowOf<"logistics_agents">;
 export interface Attendee extends ContactInfo {
+  /** @unread-fields dynamic-read: The tickets page, token views, and merge
+   * tables read this field off the structurally identical ListingAttendeeRow. */
   attachment_downloads: number;
   /** Admitted tickets, 0..quantity. A quantity 0 ghost line stores 0. */
   checked_in: number;
@@ -282,18 +278,20 @@ const hasRole = (levels: readonly AdminLevel[], level: AdminLevel): boolean =>
   levels.includes(level);
 const roleIn = bindFirst(hasRole);
 
+/* jscpd:ignore-start -- declarative role predicate exports */
 export const isStaffRole = roleIn(STAFF_ADMIN_LEVELS);
 export const isOwnerRole = roleIn(OWNER_ADMIN_LEVELS);
 export const isDeliveryRole = roleIn(DELIVERY_ADMIN_LEVELS);
 export const isDoorRole = roleIn(DOOR_ADMIN_LEVELS);
 export const isContentRole = roleIn(CONTENT_ADMIN_LEVELS);
 export const isSiteRole = roleIn(SITE_ADMIN_LEVELS);
+/* jscpd:ignore-end */
 export const isAdminLevel = guardFor(AdminLevelSchema);
 
 /** Session data needed by admin page templates */
 export type AdminSession = {
   readonly adminLevel: AdminLevel;
-  readonly settingsNagItems?: readonly NagItem[];
+  readonly settingsNagItems?: readonly LabeledLink[];
 };
 
 /** A stored user. `adminLevel` holds an encrypted "owner", "manager",
@@ -319,10 +317,6 @@ export type User = Omit<
   usernameIndex: BlindIndex; // HMAC hash for lookups
   wrappedDataKey: WrappedKey | null; // wrapped with user's KEK
 };
-
-/** A stored API key. `lastUsed` is ISO 8601 or an empty string, and
- * `wrappedDataKey` holds DATA_KEY wrapped with the API key token. */
-export type ApiKey = DecodedRowOf<"api_keys">;
 
 /** A stored group. */
 export type Group = DecodedRowOf<"groups">;
@@ -413,6 +407,9 @@ export type NamedRecord = {
   id: number;
   name: string;
 };
+
+/** A linkable record with its active flag (deactivated records render muted). */
+export type LinkableItem = NamedRecord & { active: boolean };
 
 /** Attendee fields read by the shared attendee table and column registry. */
 export type DisplayAttendee = Pick<

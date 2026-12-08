@@ -36,7 +36,7 @@ const daysInMonth = (year: number, month: number): number =>
 
 /**
  * Add N months to an ISO timestamp, clamping to the last day of the target month.
- * e.g. 2026-01-31 + 1mo → 2026-02-28
+ * For example: 2026-01-31 + 1mo → 2026-02-28.
  * Preserves the time component (hour/minute/second/ms).
  * Zero months returns the input with canonical ISO string formatting.
  */
@@ -193,11 +193,10 @@ export const parseIsoDateParam = (value: string | null): string | null => {
 };
 
 /**
- * Whether booking `days` consecutive days starting on `date` is valid for a
- * daily listing: every day must be a bookable weekday, fall outside all
- * holidays, and stay within the listing's booking window. Used to enforce the
- * visitor's chosen span on "customisable days" listings at submit time, where
- * the day count isn't known when the date list is rendered.
+ * Check whether `days` consecutive days from `date` are valid for a daily
+ * listing. Every day must be a bookable weekday, outside holidays, and inside
+ * the booking window. Enforces the chosen span on "customisable days" listings
+ * at submit time, because the day count is unknown when the date list renders.
  */
 export const isBookingRangeValid = (
   listing: Listing,
@@ -241,12 +240,9 @@ export const normalizeDatetime = (value: string, label: string): string => {
   }
 };
 
-/** Every YYYY-MM-DD day a stored `[date, endDate)` booking covers. The end is
- * exclusive, and a booking with no end recorded covers only the day it starts. */
-/** The stored `[date, endDate)` booking's start and exclusive end day. The
- *  end is one day before the stored exclusive end; with no end stored the
- *  span covers only the start day. A stored date the rule refuses stops the
- *  request loudly. */
+/** The stored `[date, endDate)` booking's start and inclusive last day.
+ *  `lastDay` is one day before the stored exclusive end, or null when no end
+ *  is stored. A stored date the rule refuses stops the request loudly. */
 export const storedBookingSpan = (
   date: string,
   endDate: string | null,
@@ -258,6 +254,8 @@ export const storedBookingSpan = (
   return { lastDay, start };
 };
 
+/** Every YYYY-MM-DD day a stored `[date, endDate)` booking covers. The end is
+ * exclusive, and a booking with no end recorded covers only the day it starts. */
 export const coveredDays = (
   date: string | null,
   endDate: string | null,
@@ -306,14 +304,14 @@ export const widestDatedEntry = <
 
 /**
  * Format an ISO datetime string for display in the given timezone.
- * Returns e.g. "Monday 15 June 2026 at 14:00 BST"
+ * Returns a string such as "Monday 15 June 2026 at 14:00 BST".
  */
 export const formatDatetimeLabel = (iso: string): string =>
   formatDatetimeInTz(iso, settingsRead.timezone);
 
 /**
  * Compact ISO datetime formatter for table cells.
- * Returns e.g. "07/04/2026 14:00" in the configured timezone.
+ * Returns a string such as "07/04/2026 14:00" in the configured timezone.
  */
 export const formatDatetimeShort = (iso: string): string =>
   formatDatetimeShortInTz(iso, settingsRead.timezone);
@@ -333,22 +331,21 @@ export const daysAgo = (utcIso: string): number | null => {
 };
 
 /**
- * Built on first use, not at module load. Constructing the first Intl formatter
- * in an isolate loads ~12ms of ICU data; this is the only Intl construction that
- * would otherwise run at module scope on the edge, and it feeds a single
- * owner-only page (the Support page's "you last submitted … ago"). Deferring it
- * keeps that ICU init off the cold-boot path, so requests that format nothing
- * (webhooks, redirects, health checks) never pay it.
+ * Built on first use, not at module load. The first Intl formatter in an
+ * isolate loads ~12ms of ICU data. Without `once`, this is the only Intl
+ * construction at module scope on the edge. It feeds one owner-only Support
+ * page label. Deferring it keeps ICU init off cold boot, so webhooks,
+ * redirects, and health checks never pay it.
  */
 const relativeTime = once(
   () => new Intl.RelativeTimeFormat("en", { numeric: "auto" }),
 );
 
 /**
- * Human "time ago" label for a past ISO timestamp, relative to `nowMsValue`
- * (epoch ms), via Intl.RelativeTimeFormat in the largest whole unit that
- * applies — e.g. "now", "5 minutes ago", "yesterday", "2 days ago". Returns
- * null for an unparseable or future timestamp.
+ * Human "time ago" label for a past ISO timestamp relative to `nowMsValue`
+ * (epoch ms). Formats with Intl.RelativeTimeFormat in the largest whole unit,
+ * for example "now", "5 minutes ago", or "2 days ago". Returns null for an
+ * invalid or future timestamp.
  */
 export const formatTimeAgo = (
   iso: string,
@@ -361,10 +358,14 @@ export const formatTimeAgo = (
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-  if (days >= 1) return relativeTime().format(-days, "day");
-  if (hours >= 1) return relativeTime().format(-hours, "hour");
-  if (minutes >= 1) return relativeTime().format(-minutes, "minute");
-  return relativeTime().format(-seconds, "second");
+  const [count, unit] = (
+    [
+      [days, "day"],
+      [hours, "hour"],
+      [minutes, "minute"],
+    ] as const
+  ).find(([n]) => n >= 1) ?? [seconds, "second"];
+  return relativeTime().format(-count, unit);
 };
 
 /**

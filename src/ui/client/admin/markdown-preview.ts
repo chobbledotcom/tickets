@@ -2,9 +2,9 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /**
- * Markdown preview: adds a "Preview" link under each markdown field that
- * renders the current content through the admin-only /admin/markdown-preview
- * endpoint and shows it in the shared admin modal.
+ * Markdown preview adds a "Preview" link under each markdown field. Clicking
+ * it renders the current content through `/admin/markdown-preview` and shows
+ * it in the shared admin modal.
  *
  * Rendering happens server-side so the preview matches the public page exactly
  * and is sanitised (raw HTML escaped, unsafe URLs stripped) before it reaches
@@ -77,8 +77,8 @@ export const initMarkdownPreview = (): void => {
   };
 
   for (const [index, textarea] of textareas.entries()) {
-    // Capture the counter before inserting the footer, which would otherwise
-    // become the textarea's next sibling.
+    // Capture the counter before inserting the footer, which otherwise becomes
+    // the textarea's next sibling.
     const counter = counterAfter(textarea);
 
     const footer = document.createElement("div");

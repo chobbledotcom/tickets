@@ -8,8 +8,8 @@
  * check, so no Square answer becomes a claim instead of a fact.
  *
  * An answer that does not match is unusable, whatever came with it. Every
- * Square boundary reads that one failure the way it already reads a lost
- * connection or a refusal, so a broken answer needs no boundary of its own.
+ * Square boundary reads that failure just like a lost connection or refusal.
+ * A broken answer therefore needs no boundary of its own.
  */
 
 import * as v from "valibot";
@@ -88,7 +88,6 @@ export type SquareOrder = {
   metadata?: Record<string, string> | undefined;
   tenders?:
     | Array<{
-        id?: string | undefined;
         paymentId?: string | undefined;
       }>
     | undefined;
@@ -97,8 +96,8 @@ export type SquareOrder = {
   createdAt?: string | undefined;
 };
 
-/** An order nobody has paid yet carries no total, and that absence is the
- * answer. A total Square does send states both halves, like any other money. */
+/** An unpaid order carries no total, and that absence is the answer. A total
+ * Square sends states both halves, like any other money. */
 const heldOrderTotal = (
   money: WireMoneyValue | undefined,
 ): SquareOrder["totalMoney"] =>
@@ -113,7 +112,6 @@ const OrderAnswer = v.pipe(
         metadata: v.optional(v.record(v.string(), v.string())),
         state: OptionalStringSchema,
         tenders: optionalRecordList({
-          id: OptionalStringSchema,
           payment_id: OptionalNullableStringSchema,
         }),
         total_money: v.optional(WireMoney),
@@ -129,7 +127,6 @@ const OrderAnswer = v.pipe(
             metadata: order.metadata,
             state: order.state,
             tenders: order.tenders?.map((tender) => ({
-              id: tender.id,
               // A tender Square leaves blank names no payment, so it reads
               // the same way as a tender that names none at all.
               paymentId: tender.payment_id || undefined,
@@ -198,10 +195,9 @@ const LocationsAnswer = v.pipe(
   })),
 );
 
-/** One refund Square has named. Its status is Square's own word, because the
+/** One refund Square returned. Its status is Square's own word, because the
  * refund engine reads that word to decide whether the money moved. */
 export type SquareRefund = {
-  id: string;
   paymentId: string;
   status: "PENDING" | "COMPLETED" | "REJECTED" | "FAILED";
   amountMoney: SquareMoney;
@@ -219,7 +215,6 @@ const RefundAnswer = v.pipe(
   v.transform(({ refund }): { refund: SquareRefund } => ({
     refund: {
       amountMoney: heldMoney(refund.amount_money),
-      id: refund.id,
       paymentId: refund.payment_id,
       status: refund.status,
     },
@@ -238,6 +233,6 @@ export const squareAnswer = {
   locations: readAnswer(LocationsAnswer),
   order: readAnswer(OrderAnswer),
   payment: readAnswer(PaymentAnswer),
-  paymentLink: readAnswer(PaymentLinkAnswer),
+  paymentLink: readAnswer<SquarePaymentLink>(PaymentLinkAnswer),
   refund: readAnswer(RefundAnswer),
 };

@@ -74,13 +74,9 @@ export const buyerConfirmationAttempted = (entries: EmailEntry[]): boolean => {
   return delivery !== null && delivery.attendeeEmail !== null;
 };
 
-const buildSvgTicketData = (
-  entry: EmailEntry,
-  currency: string,
-): SvgTicketData => ({
+const buildSvgTicketData = (entry: EmailEntry): SvgTicketData => ({
   attendeeDate: entry.attendee.date,
   checkinUrl: buildCheckinUrl(entry.attendee.ticket_token),
-  currency,
   listingDate: entry.listing.date,
   listingLocation: entry.listing.location,
   listingName: entry.listing.name,
@@ -91,14 +87,12 @@ const buildSvgTicketData = (
 
 const collapsedSvgTicketData = (
   entries: EmailEntry[],
-  currency: string,
   packageName: string,
 ): SvgTicketData => {
   const summary = collapsedPackageSummary(entries);
   return {
     attendeeDate: summary.widestDated?.attendee.date ?? null,
     checkinUrl: buildCheckinUrl(entries[0]!.attendee.ticket_token),
-    currency,
     listingDate: "",
     listingLocation: "",
     listingName: packageName,
@@ -126,16 +120,11 @@ interface Ticket {
 
 const buildTickets = async (
   groups: readonly BuyerEntryGroup[],
-  currency: string,
 ): Promise<Ticket[]> => {
   const ticketDataList = groups.map((group) =>
     group.hiddenPackageName === undefined
-      ? buildSvgTicketData(group.entries[0]!, currency)
-      : collapsedSvgTicketData(
-          group.entries,
-          currency,
-          group.hiddenPackageName,
-        ),
+      ? buildSvgTicketData(group.entries[0]!)
+      : collapsedSvgTicketData(group.entries, group.hiddenPackageName),
   );
   return await Promise.all(
     ticketDataList.map(async (data, index) => {
@@ -216,7 +205,7 @@ export const sendRegistrationEmails = async (
     });
     const [rendered, tickets] = await Promise.all([
       renderEmailContent("confirmation", data),
-      buildTickets(groups, currency),
+      buildTickets(groups),
     ]);
     addRenderedMessage(
       {

@@ -1,4 +1,4 @@
-/** Standardised dashboard layout primitives: StatStrip, Panel, DashboardGrid,
+/** Standardised dashboard layout primitives: StatStrip, Panel, RecordSheet,
  * and KeyValueList. Reused across entity overview pages and admin dashboards. */
 
 @use "mixins" as *;
@@ -50,31 +50,6 @@
   margin-top: 0.15rem;
 }
 
-/* Responsive two-column dashboard grid */
-.dashboard-grid {
-  align-items: start;
-  display: grid;
-  gap: var(--space-m);
-  grid-template-columns: 1fr;
-}
-
-@media (min-width: 960px) {
-  .dashboard-grid--asymmetric {
-    grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 1fr);
-  }
-
-  .dashboard-grid--even {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.dashboard-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-  min-width: 0;
-}
-
 /* Card panel shell */
 .panel {
   @include panel-border;
@@ -93,6 +68,10 @@
   display: flex;
   gap: var(--space-s);
   justify-content: space-between;
+  /* The page-level `header` rule centers and caps width for page headers.
+     A panel header is a section title, so it stays flush and full width. */
+  margin: 0;
+  max-width: none;
   padding: 0.6rem 1rem;
 
   h3 {
@@ -151,38 +130,6 @@
   td,
   th {
     padding: 0.45rem 0.75rem;
-  }
-}
-
-/* Subsections within a panel (e.g. per-channel contact notes) */
-.panel-subsection {
-  border-top: 1px solid var(--color-bg-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding-top: 0.75rem;
-
-  &:first-child {
-    border-top: 0;
-    padding-top: 0;
-  }
-
-  > * {
-    margin-block: 0;
-  }
-}
-
-.panel-subsection-header {
-  align-items: baseline;
-  display: flex;
-  gap: var(--space-s);
-  justify-content: space-between;
-
-  h4 {
-    font-size: 0.9rem;
-    line-height: 1.3;
-    margin: 0;
-    overflow-wrap: anywhere;
   }
 }
 
@@ -249,10 +196,263 @@
   }
 }
 
-.entity-page .attendee-dashboard {
+.entity-page .record-sheet {
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 960px) {
+  .entity-page .record-sheet {
+    grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+  }
+
+  .record-sheet-sidebar {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .attendee-record > .record-sheet-document {
+    align-self: stretch;
+  }
+
+  .attendee-record .record-sheet-activity {
+    flex-grow: 1;
+    justify-content: flex-start;
+  }
+}
+
+.record-sheet-sidebar,
+.record-sheet-document {
   display: flex;
   flex-direction: column;
-  gap: var(--space-m);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.record-sheet-sidebar {
+  border: 1px solid var(--color-text-secondary);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.record-sheet-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.record-sheet-identity h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+
+.record-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.record-sheet-actions .btn,
+.record-sheet-actions .action-btn {
+  display: block;
+  text-align: center;
+  width: 100%;
+}
+
+.record-sheet-sidebar .stat-strip {
+  gap: 0;
+}
+
+.record-sheet-sidebar .stat-item {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-bg-secondary);
+  border-radius: 0;
+  padding: 0.5rem 0;
+}
+
+.record-sheet-sidebar .stat-item:last-child {
+  border-bottom: 0;
+}
+
+.record-sheet-sidebar .stat-value .link-button {
+  color: var(--color-link);
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.record-sheet-sidebar .panel,
+.record-sheet-document .panel {
+  background: transparent;
+  border-color: var(--color-text-secondary);
+  border-radius: 8px;
+}
+
+.record-sheet-sidebar .panel {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.record-sheet-sidebar .panel-header {
+  background: transparent;
+  border-bottom: 1px solid var(--color-text-secondary);
+  padding: 0 0 0.5rem;
+}
+
+.record-sheet-sidebar .panel-body {
+  padding: 0.5rem 0 0;
+}
+
+.record-sheet-sidebar .kv-row {
+  display: block;
+  padding: 0.4rem 0;
+
+  dt {
+    color: var(--color-text);
+    display: inline;
+    font-size: 0.9rem;
+    font-weight: 700;
+
+    &::after {
+      content: ": ";
+    }
+  }
+
+  dd {
+    display: inline;
+    font-size: 0.9rem;
+  }
+}
+
+.record-sheet-activity table {
+  border: 0;
+}
+
+.record-sheet-activity table thead {
+  border: 0;
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.record-sheet-activity table tbody tr {
+  background: transparent;
+}
+
+.record-sheet-activity table tbody td {
+  border-bottom: 1px solid var(--color-bg-secondary);
+  padding: 0.45rem 1rem;
+}
+
+.record-sheet-activity table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.record-sheet-activity table tbody td:first-child {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  width: 1%;
+}
+
+.record-sheet-document .panel-header {
+  background: transparent;
+  border-bottom: 1px solid var(--color-text-secondary);
+  padding: 1rem;
+}
+
+.record-sheet-document .panel-header h3,
+.record-sheet-sidebar .panel-header h3 {
+  color: var(--color-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.record-sheet-document .panel-body {
+  padding: 1rem;
+}
+
+.record-sheet-document .panel-body--flush {
+  padding: 0;
+}
+
+.record-sheet-document .panel-footer {
+  padding: 0.75rem 1rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.record-sheet-document table tbody tr {
+  background: transparent;
+}
+
+.record-sheet-document table tbody th,
+.record-sheet-document table tbody td {
+  border-bottom: 1px solid var(--color-bg-secondary);
+}
+
+.record-sheet-document table tbody tr:last-child th,
+.record-sheet-document table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.record-sheet-document .listing-details-table th {
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding-right: 1.5rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.record-sheet-document .listing-breakdown-table th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.record-sheet-document .panel-body--flush table thead tr:first-child th,
+.record-sheet-document .panel-body--flush table tbody tr:first-child td,
+.record-sheet-document .panel-body--flush table tbody tr:first-child th {
+  padding-top: 1rem;
+}
+
+.record-sheet-document .panel-body--flush table tbody tr:last-child td,
+.record-sheet-document .panel-body--flush table tbody tr:last-child th {
+  padding-bottom: 1rem;
+}
+
+.record-sheet-document .panel-body--flush table th:first-child,
+.record-sheet-document .panel-body--flush table td:first-child {
+  padding-left: 1rem;
+}
+
+.record-sheet-document .panel-body--flush table th:last-child,
+.record-sheet-document .panel-body--flush table td:last-child {
+  padding-right: 1rem;
+}
+
+.record-sheet-document table thead {
+  background: transparent;
+}
+
+.record-sheet-document table thead th {
+  color: var(--color-text-secondary);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 /* Dark theme adjustments for surface contrast and muted label legibility */
@@ -262,13 +462,31 @@
     background: rgba(33, 34, 44, 0.6);
   }
 
+  .record-sheet-sidebar .panel,
+  .record-sheet-sidebar .stat-item {
+    background: transparent;
+  }
+
   .panel-header {
     background: rgba(255, 255, 255, 0.04);
+  }
+
+  .record-sheet-sidebar .panel-header,
+  .record-sheet-document .panel-header {
+    background: transparent;
+  }
+
+  .record-sheet-document table tbody tr {
+    background: transparent;
   }
 
   .stat-item dt,
   .stat-detail,
   .kv-row dt {
     color: #a6b0cf;
+  }
+
+  .record-sheet-sidebar .kv-row dt {
+    color: var(--color-text);
   }
 }

@@ -14,6 +14,7 @@ import { guardFor } from "#shared/validation/guard.ts";
  *  the batch booking writer can tell which side of a leg is the attendee
  *  account. It then renders that id as an in-batch subquery rather than a
  *  literal. */
+/* jscpd:ignore-start -- static chart-of-accounts constants and schemas, not code */
 export const ATTENDEE = "attendee";
 export const COST = "cost";
 export const REVENUE = "revenue";
@@ -70,6 +71,7 @@ export const WRITEOFF: AccountRef = account(WRITEOFF_TYPE, "default");
 
 /** VAT collected on a booking's ticket sales, held for the operator to remit. */
 export const TAX_VAT: AccountRef = account(TAX, "vat");
+/* jscpd:ignore-end */
 
 /**
  * Build the account constructor for one type of row-backed account. The row id
@@ -91,6 +93,7 @@ const rowAccount =
     return account(kind, id);
   };
 
+/* jscpd:ignore-start -- static row-account constructor bindings */
 /** One attendee's receivable/clearing account. Its balance is what they owe. */
 export const attendeeAccount = rowAccount(ATTENDEE);
 
@@ -102,6 +105,7 @@ export const costAccount = rowAccount(COST);
 
 /** One discount/surcharge modifier's net effect. */
 export const modifierAccount = rowAccount(MODIFIER);
+/* jscpd:ignore-end */
 
 /**
  * Every singleton account, keyed by its type — the one dispatch table for

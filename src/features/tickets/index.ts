@@ -12,7 +12,7 @@ import { getModifierNamesByIds } from "#db/modifiers.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { htmlResponse } from "#routes/response.ts";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,
@@ -20,9 +20,8 @@ import {
 } from "#routes/tickets/modifier-shares.ts";
 import {
   createTokenRoute,
-  lookupAttendees,
-  resolveEntries,
   type TokenEntry,
+  withResolvedTokenEntries,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
@@ -34,11 +33,10 @@ import { buildCheckinUrl } from "#shared/ticket-url.ts";
 import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
 
 /** Build a ticket card for one entry, keyed by that entry's OWN token. Keying on
- * the row's real token (not the URL's first token) keeps a multi-token page's
- * distinct attendees on distinct cards/QRs and lets package collapsing bucket by
- * (token, package) without merging two attendees. This view doesn't decrypt, so
- * the token is re-derived from the URL by index rather than read off the
- * attendee (whose `ticket_token` is only populated after decryption). */
+ * the row's real token keeps multi-token attendees on separate cards and QRs.
+ * Package collapsing also buckets by (token, package) without merging attendees.
+ * This view does not decrypt, so the token comes from the URL by index.
+ * `ticket_token` on the attendee is only populated after decryption. */
 const buildTicketCard = async (
   entry: TokenEntry,
   token: string,
@@ -95,23 +93,13 @@ const taxSharesFor: SharesFor<number> = async (entries) =>
     ),
   );
 
-/** Curry a ticket handler over the shared preamble: look the tokens up, drop
- * no-quantity ghost lines, and 404 when nothing real is left, then hand the real
- * entries and tokens to `render`. */
 const withResolvedEntries =
   (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
-  async (_request: Request, tokens: string[]): Promise<Response> => {
-    const result = await lookupAttendees(tokens);
-    if (!result.ok) return result.response;
-    const entries = await resolveEntries(result.attendees);
-    if (entries.length === 0) return notFoundResponse();
-    return render(entries, tokens);
-  };
+  (_request: Request, tokens: string[]): Promise<Response> =>
+    withResolvedTokenEntries(tokens, (entries) => render(entries, tokens));
 
-/** Handle GET /t/:tokens. One token can map to several cards (multi-listing);
- * they share the first URL token (same attendee). */
 const handleTicketView = withResolvedEntries(async (entries, tokens) => {
-  // This view doesn't decrypt, so each resolved attendee carries only its token
+  // This view does not decrypt, so each resolved attendee carries only its token
   // INDEX. Map every URL token to its index, then re-attach the matching token to
   // each card so cards key by their real token.
   const tokenByIndex = new Map(
@@ -133,8 +121,8 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
   // keyed by (token, package). Each card carries its own attendee token, so a
   // multi-token URL (`/t/a+b`) keeps distinct attendees' cards — and check-in
   // QRs — separate while still collapsing each package. Disabling collapsing for
-  // multi-token pages would render a hidden package's member rows as normal cards
-  // and leak the concealed names, so it is always enabled.
+  // multi-token pages renders a hidden package's member rows as normal cards
+  // and leaks the concealed names, so it is always enabled.
   // The cards' listing descriptions and the site footer can carry the editor's
   // img#N references. The lookup does not feed the package reads, so both run
   // in parallel.

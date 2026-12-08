@@ -122,7 +122,7 @@ describe("aggregateRecalculatePage", () => {
       expectIncludesAll(html, [
         "Recalculate: Large",
         'action="/admin/questions/1/answers/11/recalculate"',
-        'class="active" href="/admin/questions"',
+        'class="active" href="/admin/settings"',
         "Compare the stored selection total",
         '<div class="table-scroll">',
         // Current (stored) and recalculated (from customer answers) columns.
@@ -189,7 +189,7 @@ describe("RunningTotalsSection", () => {
         }),
       );
       expectIncludesAll(html, [
-        '<fieldset class="listing-section">',
+        '<fieldset class="admin-form-section">',
         "Listing running totals do not match customer records.",
         "Expected values come from customer records.",
         '<a href="/admin/listings/recalculate/4">Review and recalculate totals</a>',

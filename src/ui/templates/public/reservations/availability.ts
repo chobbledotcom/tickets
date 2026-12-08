@@ -1,7 +1,4 @@
 // effects: pure
-/** Page-level availability and tree-shaping: the unavailability message, the
- * booking tree plus which listings get their own standalone row, the overall
- * sold-out check, and the lone header listing whose details head the page. */
 
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import type { TicketListing } from "#booking/model.ts";
@@ -51,8 +48,6 @@ const standaloneRowUnavailable = (
   );
 };
 
-/** Each page package's bundle limit, plus whether the whole page should show as
- * sold out (nothing standalone left AND no package bookable). */
 export const packagePageAvailability = <P extends PagePackage>(
   packages: P[],
   tree: BookingTree,
@@ -67,16 +62,16 @@ export const packagePageAvailability = <P extends PagePackage>(
   const packagesUnavailable = packageLimits.every(({ limit }) => limit === 0);
   return {
     packageLimits,
-    // Sold out only when every standalone row AND every bundle is dead (a
-    // bundle with an unavailable member already reads limit 0; a package-less
-    // page has no bundles, leaving just its listings' own availability).
+    // Sold out only when every standalone row AND every bundle is dead. A
+    // bundle with an unavailable member already reads limit 0. A package-less
+    // page has no bundles, so only its listings decide availability.
     soldOut: standaloneUnavailable && packagesUnavailable,
   };
 };
 
-/** The lone listing whose rich details (image/date/location) head the page and
- * feed its OpenGraph tags, or null for a multi-listing page OR a hidden package
- * — a hidden package with one active member must not expose that member here. */
+/** The lone listing whose rich details (image, date, location) head the page
+ * and feed OpenGraph tags. Returns null for a multi-listing page or hidden
+ * package, so a single-member hidden package never exposes its member here. */
 export const headerListing = (
   listings: TicketListing[],
   packages: PagePackage[],
@@ -88,11 +83,6 @@ export const headerListing = (
 /** One page listing with the booking node its row reads. */
 export type PageListingRow = { info: TicketListing; node: BookingNode };
 
-/** Build the page's booking tree and the row-shaping facts read off it: each
- * listing with its row's node, which listings get their own quantity row
- * (those with a standalone BUYER_CHOICE node), and whether the page IS one
- * package (every listing a member, nothing sold beside it — the classic
- * package-page layout). */
 export const buildPageTree = (
   input: BuildTreeInput,
   packageCount: number,
@@ -104,9 +94,9 @@ export const buildPageTree = (
 } => {
   const tree = buildBookingTree(input);
   const standaloneRowIds = standaloneListingIds(tree);
-  // A BUYER_CHOICE node wins over any earlier node for the same listing id
-  // (a dual-path listing resolves to its standalone node, not its member node);
-  // every other kind keeps the first node seen.
+  // A BUYER_CHOICE node wins over any earlier node for the same listing id. A
+  // dual-path listing resolves to its standalone node, not its member node.
+  // Every other kind keeps the first node seen.
   const nodeByListingId = reduce((acc, node: BookingNode) => {
     if (!acc.has(node.listingId) || node.quantityRule.kind === "BUYER_CHOICE") {
       acc.set(node.listingId, node);

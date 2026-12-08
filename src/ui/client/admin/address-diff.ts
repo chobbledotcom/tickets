@@ -1,20 +1,18 @@
 // effects: pure
 /// <reference lib="dom" />
 /**
- * "The chosen address differs from what's typed" notice — when a postcode
- * search result replaces a hand-typed address, this shows the chosen line
- * with the words that were not in the typed address highlighted, so the
- * operator can see at a glance what the search corrected.
+ * "The chosen address differs from what is typed" notice. When a postcode
+ * search replaces a hand-typed address, this highlights words missing from
+ * the typed text so the operator sees corrections at a glance.
  *
- * Rendered into the Logistics tab's `[data-address-diff]` output (its
- * heading copy comes server-translated in `data-diff-heading`); pages
- * without that element simply skip the notice.
+ * Rendered into the Logistics tab's `[data-address-diff]` output with the
+ * server-translated heading from `data-diff-heading`. Pages without that
+ * element skip the notice.
  */
 
 /** A run of consecutive words that are all changed or all unchanged. */
 export type DiffRun = { text: string; changed: boolean };
 
-/** A word stripped down for comparison: case and punctuation don't count. */
 const comparableWord = (word: string): string =>
   word.toLowerCase().replace(/[^a-z0-9]/g, "");
 

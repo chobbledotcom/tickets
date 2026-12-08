@@ -10,8 +10,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import type { BlindIndex } from "#crypto/sealed.ts";
-import { unclaimedIndexCondition } from "#db/blind-index-writes.ts";
+import { unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   executeBatch,
   resultRows,
@@ -62,20 +61,11 @@ const summaryColumns = columnsNamed([
   "snippet",
 ]);
 
-const unclaimedNewsSlugCondition = (
-  slugIndex: BlindIndex,
-  excludeId?: number,
-) =>
-  unclaimedIndexCondition("slug_index", slugIndex, [
-    {
-      ...(excludeId === undefined ? {} : { excludeId }),
-      table: "news_posts",
-    },
-  ]);
+const unclaimedNewsSlugCondition = unclaimedInTable("slug_index", "news_posts");
 
 /** The permalink base for a post: its created date (yyyy-MM-dd) and name,
- * sluggified — e.g. `2026-07-06-big-launch`. Two same-day posts with the same
- * name get a `-2`, `-3`, … suffix from {@link uniqueSlugFromBase}. */
+ * sluggified — for example, `2026-07-06-big-launch`. Two same-day posts with
+ * the same name get a `-2`, `-3`, … suffix from {@link uniqueSlugFromBase}. */
 export const newsSlugBase = (created: string, name: string): string =>
   slugify(`${created.slice(0, 10)}-${name}`);
 
@@ -113,8 +103,8 @@ const openCard = async ({
 });
 
 /** Load the card projection for every post, newest first: the summary plus
- * the post's first linked image — for the public /news list, the one reader
- * that shows pictures. */
+ * the post's first linked image. Used by the public /news list, the one
+ * reader that shows pictures. */
 export const getNewsPostCards = async (): Promise<NewsPostCard[]> => {
   const rows = await readRows(
     newestFirst.select((post) => ({
@@ -140,15 +130,15 @@ export const getNewsPostNames = async (): Promise<Map<number, string>> => {
 export const getNewsPostBySlugIndex = rowBySlugIndex(tables.news_posts);
 
 /** Create a post, stamping `created` now (the admin flow) or at a pinned time
- * (tests/restore), and deriving its immutable `/news` permalink from that date
- * and the name (unique within news_posts). */
+ * (tests or restore). Derives its immutable `/news` permalink from that date
+ * and the name, unique within news_posts. */
 export const createNewsPost = async (
   input: NewsPostWriteInput & { created?: string },
   transaction?: TxScope,
 ): Promise<NewsPost> => {
   const created = input.created ?? nowIso();
-  // The permalink is built from this date and can never be rebuilt, so a caller
-  // that pins a date it made up gets an error rather than a broken /news link.
+  // The permalink is built from this date and can never be rebuilt. A caller
+  // that pins a made-up date gets an error instead of a broken /news link.
   if (!isInstant(created)) {
     throw new Error(`News post created is not a real timestamp: "${created}"`);
   }
@@ -188,9 +178,9 @@ const newsPostWrites = freshSlugIndexWrites(
 
 export const updateNewsPost = newsPostWrites.update;
 
-/** Delete a post and its image and review links in one batch (the linked
- * records themselves stay — only the links are pruned, as with listing/group
- * deletion). */
+/** Delete a post and its image and review links in one batch. Only the links
+ * are pruned while linked records stay, matching listing and group
+ * deletion. */
 export const deleteNewsPostWithImages = (id: number): Promise<void> =>
   executeBatch([
     ...clearItemLinkStatements("news", id),

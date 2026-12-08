@@ -73,6 +73,7 @@ const PATHS = {
   questionListings: "/admin/questions/:id/listings",
   questionMoveAfter: "/admin/questions/:id/move-after",
   questionMoveBefore: "/admin/questions/:id/move-before",
+  questionNew: "/admin/questions/new",
   questions: "/admin/questions",
   redirectDelete: "/admin/redirects/:id/delete",
   redirectNew: "/admin/redirects/new",
@@ -168,6 +169,12 @@ const PATHS = {
   statusMoveAfter: "/admin/settings/statuses/:id/move-after",
   statusMoveBefore: "/admin/settings/statuses/:id/move-before",
   statusNew: "/admin/settings/statuses/new",
+  stockLocation: "/admin/stock/locations/:id",
+  stockLocationDelete: "/admin/stock/locations/:id/delete",
+  stockLocationEdit: "/admin/stock/locations/:id/edit",
+  stockLocationNew: "/admin/stock/locations/new",
+  stockLocationStatus: "/admin/stock/locations/:id/status",
+  stockLocations: "/admin/stock/locations",
   subscriptionCancel: "/admin/subscriptions/:id/cancel",
   subscriptions: "/admin/subscriptions",
   support: "/admin/support",
@@ -214,6 +221,7 @@ describe("the M-Z admin areas", () => {
       sitePages: ["site"],
       siteReviews: ["site"],
       sms: ["sms"],
+      stockLocations: ["stock"],
       subscriptions: ["subscriptions"],
       support: ["support"],
       update: ["update"],
@@ -231,7 +239,11 @@ describe("the M-Z admin areas", () => {
   });
 
   it("land a status save on the status page, and a list save on the list", () => {
-    expect(routesDeclaring("afterSave")).toEqual([["statusEdit", "status"]]);
+    expect(routesDeclaring("afterSave")).toEqual([
+      ["statusEdit", "status"],
+      ["stockLocations", "stockLocation"],
+      ["stockLocationEdit", "stockLocation"],
+    ]);
   });
 
   it("let only the owner see modifier revenue", () => {

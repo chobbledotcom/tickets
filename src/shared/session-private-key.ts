@@ -20,8 +20,8 @@ import { getCachedSession } from "#shared/session-context.ts";
 /** Minimal session shape needed to derive the private key. */
 type KeyedSession = { token: string; wrappedDataKey: WrappedKey | null };
 
-/** Thrown when the current session's private key cannot be derived (e.g.
- * wrappedDataKey missing, no key pair configured, or unwrap failure). */
+/** Thrown when the current session's private key cannot be derived (for
+ * example missing wrappedDataKey, no key pair configured, or unwrap failure). */
 export class SessionKeyError extends namedError("SessionKeyError") {
   constructor() {
     super("Private key unavailable for session");
@@ -29,9 +29,9 @@ export class SessionKeyError extends namedError("SessionKeyError") {
 }
 
 /**
- * Derive the private key for an explicit session, or null when it cannot be
- * derived (no wrapped data key, no stored private key, or an unwrap failure —
- * e.g. after a DB_ENCRYPTION_KEY rotation invalidates an old session).
+ * Derive the private key for an explicit session, or return null on failure.
+ * Failure occurs when there is no wrapped data key, no stored private key, or
+ * an unwrap error (for example after a DB_ENCRYPTION_KEY rotation).
  */
 export const getSessionPrivateKey = async (
   session: KeyedSession,
@@ -62,8 +62,8 @@ export const getRequestPrivateKey = (): Promise<CryptoKey | null> => {
 /**
  * Private key for the current request's session, throwing {@link SessionKeyError}
  * when unavailable. Use this where decryption must succeed for the page to
- * render (the activity log, attendee PII) — the central request error handler
- * special-cases SessionKeyError into a re-authenticate response.
+ * render (the activity log, attendee PII). The central request error handler
+ * turns SessionKeyError into a re-authenticate response.
  */
 export const requireRequestPrivateKey = async (): Promise<CryptoKey> => {
   const key = await getRequestPrivateKey();

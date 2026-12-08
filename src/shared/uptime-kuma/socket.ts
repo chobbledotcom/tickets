@@ -15,6 +15,8 @@ export interface UptimeKumaSocket {
   timeout(milliseconds: number): UptimeKumaSocket;
 }
 
+/** @unread-fields provider-input: KumaSocket.connect assigns onclose, onerror,
+ * and onmessage on the runtime WebSocket, which invokes them on socket events. */
 export interface UptimeKumaWebSocket {
   close(): void;
   onclose: ((event: CloseEvent) => void) | null;

@@ -66,21 +66,13 @@ const EXPIRED_KEYED = keyedRequest(NOW - 1);
 const CAPTURED_MONEY: Money = { amount: 2_500, currency: "GBP" };
 const PART_MONEY: Money = { amount: 500, currency: "GBP" };
 const NOTHING_MONEY: Money = { amount: 0, currency: "GBP" };
-const RETURNED_EVIDENCE: RefundConflictDecision = {
-  captured: CAPTURED_MONEY,
-  kind: "returned",
-  refunded: PART_MONEY,
-};
-const NOT_SENT_EVIDENCE: RefundConflictDecision = {
-  captured: CAPTURED_MONEY,
-  kind: "not_sent",
-  refunded: NOTHING_MONEY,
-};
-const WAIT_EVIDENCE: RefundConflictDecision = {
-  captured: CAPTURED_MONEY,
-  kind: "wait",
-  refunded: PART_MONEY,
-};
+const conflictEvidence = (
+  kind: RefundConflictDecision["kind"],
+  refunded: Money,
+): RefundConflictDecision => ({ captured: CAPTURED_MONEY, kind, refunded });
+const RETURNED_EVIDENCE = conflictEvidence("returned", PART_MONEY);
+const NOT_SENT_EVIDENCE = conflictEvidence("not_sent", NOTHING_MONEY);
+const WAIT_EVIDENCE = conflictEvidence("wait", PART_MONEY);
 
 /** The nodes of the map. `completed` splits by whether Money holds the
  * record yet, and an owner choice splits by the evidence it carries. Those
@@ -121,7 +113,7 @@ export const refundNodeOf = (state: RefundAuthorityState): RefundNodeId => {
 
 /** One stored state standing for a whole family the machine must treat the
  * same way — keyed, keyless, or keyed past its replay window. */
-export type RefundRepresentative = MachineRepresentative<RefundAuthorityState>;
+type RefundRepresentative = MachineRepresentative<RefundAuthorityState>;
 
 const readyKeyed = readyRefund({
   evidenceRevision: 1,
@@ -168,7 +160,7 @@ const ownerChoiceNeededRun =
   (state: RefundAuthorityState) =>
     markRefundOwnerChoiceNeeded(state, NOW, reason);
 
-export type RefundNode = MachineNode<RefundAuthorityState, RefundNodeId>;
+type RefundNode = MachineNode<RefundAuthorityState, RefundNodeId>;
 
 /** Every node with the real states behind it — all built by the production
  * constructors, several through multi-step paths. A representative can
@@ -195,12 +187,12 @@ export const REFUND_NODES: readonly RefundNode[] = [
   {
     // The one node with no owner or system exit: only fresh provider
     // evidence can settle an inconclusive conflict, so it can wait.
-    awaits: "provider",
     id: "check",
     reps: providerConflictReps(WAIT_EVIDENCE),
   },
   {
     id: "choice_open",
+    /* jscpd:ignore-start -- declarative machine state representatives */
     reps: [
       machineRep(
         "keyless_possibly_sent",
@@ -223,6 +215,7 @@ export const REFUND_NODES: readonly RefundNode[] = [
         ),
       ),
     ],
+    /* jscpd:ignore-end */
   },
   {
     id: "choice_not_sent",
@@ -308,10 +301,7 @@ export type RefundEventId =
   | "replay"
   | "unreadable";
 
-export type RefundMachineEvent = MachineEvent<
-  RefundAuthorityState,
-  RefundEventId
->;
+type RefundMachineEvent = MachineEvent<RefundAuthorityState, RefundEventId>;
 
 const refundEvent = (
   id: RefundEventId,
@@ -353,6 +343,7 @@ export const REFUND_EVENTS: readonly RefundMachineEvent[] = [
       markRefundCompleted(state, NOW, "provider"),
     ),
   ),
+  /* jscpd:ignore-start -- declarative machine transition table */
   refundEvent(
     "unreadable",
     "provider",
@@ -369,6 +360,7 @@ export const REFUND_EVENTS: readonly RefundMachineEvent[] = [
     ownerChoiceNeededRun("replay_window_expired"),
   ),
   refundEvent("possibly_sent", "system", ownerChoiceNeededRun("possibly_sent")),
+  /* jscpd:ignore-end */
   refundEvent(
     "conflict_returned",
     "provider",

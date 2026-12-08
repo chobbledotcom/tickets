@@ -9,15 +9,16 @@ import { sql } from "#db/sql.ts";
  * the smallest question a booking can answer. */
 export const createQuestionWithAnswer = async (
   assignedTo: number[] = [],
+  texts: { answer?: string; question?: string } = {},
 ): Promise<{ answerId: number; questionId: number }> => {
   const question = await records.questions.insert({
     displayType: "radio",
-    text: "Choose one",
+    text: texts.question ?? "Choose one",
   });
   const answer = await records.answers.insert({
     questionId: question.id,
     sortOrder: 0,
-    text: "Chosen",
+    text: texts.answer ?? "Chosen",
   });
   if (assignedTo.length > 0) {
     await questionListings.setIds(question.id, assignedTo);

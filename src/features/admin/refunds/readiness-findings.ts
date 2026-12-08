@@ -29,8 +29,8 @@ const rememberReturnedForCandidate = (
   }
 };
 
-const needsAuthority = ({ charge, identity }: RefundReadinessObservation) =>
-  admitObservedRefund(identity.reference, charge).kind !== "send";
+const needsAuthority = ({ charge }: RefundReadinessObservation) =>
+  admitObservedRefund(charge).kind !== "send";
 
 type ObservedAuthorityAnswer = Extract<
   ProviderRefundResult,
@@ -87,8 +87,7 @@ const reconcileObservedWork = async (
   // and must not erase what the provider told us.
   const returned = new Set(
     relevant.flatMap((observation) =>
-      admitObservedRefund(observation.identity.reference, observation.charge)
-        .kind === "already_returned"
+      admitObservedRefund(observation.charge).kind === "already_returned"
         ? [observation.reference.index]
         : [],
     ),

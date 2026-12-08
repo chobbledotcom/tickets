@@ -17,7 +17,6 @@
   "sms.page.title": "Text messages",
   "sms.queue.awaiting": "Messages awaiting delivery: {count}",
   "sms.contact.title": "Contact: {name}",
-  "sms.contact.back": "← Back to customer",
   "sms.contact.heading": "Contact {name}",
   "sms.contact.phone_label": "Phone:",
   "sms.contact.no_phone": "(none on file)",

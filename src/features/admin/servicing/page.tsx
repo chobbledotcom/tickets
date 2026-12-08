@@ -1,5 +1,6 @@
 import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
 import type {
+  ServicingBookingSummary,
   ServicingEvent,
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
@@ -16,7 +17,6 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
@@ -30,9 +30,12 @@ import {
   servicingEventDateLabel,
 } from "#templates/admin/servicing-events.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import {
+  AdminPostForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
   dateLabelColumn,
@@ -189,12 +192,13 @@ const servicingCostsTable = defineTable<
     const { ledgerHref } = costListingDisplay(cost, context);
     return (
       <>
-        <CsrfForm
+        <AdminPostForm
           action={`/admin/servicing/${context.eventId}/cost/${cost.id}`}
+          layout="inline"
         >
           <PriceInput name="amount" value={toMajorUnits(cost.amount)} />
           <SubmitButton icon="save">{t("servicing.action.edit")}</SubmitButton>
-        </CsrfForm>
+        </AdminPostForm>
         {ledgerHref !== null && (
           <a href={ledgerHref}>{t("servicing.action.view_money_history")}</a>
         )}
@@ -215,7 +219,7 @@ const servicingEventsTable = defineTable<
   ),
   translatedTableColumn("servicing.column.listings", (event, listingNames) =>
     map(
-      (booking: { listingId: number }) =>
+      (booking: ServicingBookingSummary) =>
         listingNames.get(booking.listingId) ?? t("servicing.deleted_listing"),
     )(event.bookings).join(", "),
   ),
@@ -258,17 +262,21 @@ export const renderServicingPage = ({
           {t("servicing.deleted_holds_warning", { count: deletedHolds.length })}
         </p>
       )}
-      <CsrfForm action={action} id={SERVICING_FORM_ID}>
-        <Raw
-          html={renderFields(buildServicingFieldSchema(), {
-            dayCount: firstBookingDuration(event),
-            name: event?.name ?? "",
-            startDate: firstBookingDate(event, prefill),
+      <AdminPostForm action={action} id={SERVICING_FORM_ID} layout="sections">
+        <AdminFieldset legend={t("servicing.details_heading")}>
+          <Raw
+            html={renderFields(buildServicingFieldSchema(), {
+              dayCount: firstBookingDuration(event),
+              name: event?.name ?? "",
+              startDate: firstBookingDate(event, prefill),
+            })}
+          />
+        </AdminFieldset>
+        <AdminFieldset legend={t("servicing.column.listings")}>
+          {renderTable(servicingListingsTable, listings, {
+            context: listingFormQuantities(listings, event, prefill.quantities),
           })}
-        />
-        {renderTable(servicingListingsTable, listings, {
-          context: listingFormQuantities(listings, event, prefill.quantities),
-        })}
+        </AdminFieldset>
         <SubmitButton icon={event ? "save" : "plus"}>
           {t(
             event
@@ -276,42 +284,42 @@ export const renderServicingPage = ({
               : "servicing.action.create_event",
           )}
         </SubmitButton>
-      </CsrfForm>
+      </AdminPostForm>
       {event && (
         <>
-          <SaveForm
+          <AdminSaveForm
             action={`/admin/servicing/${event.id}/duplicate`}
+            layout="inline"
             submitIcon="rotate-ccw"
             submitLabel={t("servicing.action.duplicate")}
           />
-          <SaveForm
+          <AdminSaveForm
             action={`/admin/servicing/${event.id}/delete`}
+            layout="inline"
             submitClass="danger"
             submitIcon="trash-2"
             submitLabel={t("servicing.action.delete_event")}
           />
           {listings.length > 0 && (
-            <CsrfForm action={`/admin/servicing/${event.id}`}>
-              <SectionFieldset
-                className="listing-section"
-                legend={t("servicing.money_out")}
-              >
-                <p>{t("servicing.money_out_intro")}</p>
-                <input
-                  name="costIdempotencyKey"
-                  type="hidden"
-                  value={crypto.randomUUID()}
-                />
-                <label>
-                  {t("servicing.field.amount")}
-                  <PriceInput name="amount" />
-                </label>
-                <Raw html={renderFields(costFields(listings))} />
-                <SubmitButton icon="plus">
-                  {t("servicing.action.record_cost")}
-                </SubmitButton>
-              </SectionFieldset>
-            </CsrfForm>
+            <AdminPostForm
+              action={`/admin/servicing/${event.id}`}
+              legend={t("servicing.money_out")}
+            >
+              <p>{t("servicing.money_out_intro")}</p>
+              <input
+                name="costIdempotencyKey"
+                type="hidden"
+                value={crypto.randomUUID()}
+              />
+              <label>
+                {t("servicing.field.amount")}
+                <PriceInput name="amount" />
+              </label>
+              <Raw html={renderFields(costFields(listings))} />
+              <SubmitButton icon="plus">
+                {t("servicing.action.record_cost")}
+              </SubmitButton>
+            </AdminPostForm>
           )}
           {costs.length > 0 && (
             <section id={SERVICING_COSTS_ID}>

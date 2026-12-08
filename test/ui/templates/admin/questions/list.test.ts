@@ -81,12 +81,9 @@ describe("adminQuestionsPage", () => {
     assertStringIncludes(html, 'class="active" href="/admin/questions"');
   });
 
-  it("renders the add-question form", () => {
+  it("keeps the create form off the list", () => {
     const html = adminQuestionsPage([colourQuestion], OWNER_SESSION);
-    assertStringIncludes(
-      html,
-      '<form action="/admin/questions" autocomplete="off" method="POST" id="new-question">',
-    );
+    assert(!html.includes('<form action="/admin/questions"'));
   });
 
   it("links to the questions guide", () => {
@@ -132,7 +129,7 @@ describe("adminQuestionsPage", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = adminQuestionsPage([colourQuestion], OWNER_SESSION);
     expectIncludesAll(html, ["Favourite colour?", 'href="/admin/questions/1"']);
-    assert(!html.includes('id="new-question"'));
+    assert(!html.includes('href="/admin/questions/new"'));
     assert(!html.includes("/admin/questions/1/move-"));
   });
 });

@@ -15,6 +15,7 @@ import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /** The kinds of field a record can declare. */
+/* jscpd:ignore-start -- declarative field kind union */
 export type FieldKind =
   | "contactFields"
   | "count"
@@ -24,6 +25,7 @@ export type FieldKind =
   | "durationDays"
   | "listingType"
   | "name"
+  | "optionalCount"
   | "optionalDatetime"
   | "optionalUrl"
   | "price"
@@ -37,6 +39,7 @@ export type FieldKind =
   | "switch"
   | "text"
   | "weekdays";
+/* jscpd:ignore-end */
 
 /** The site features that a field can need. With the feature off, every
  *  write refuses the field. */
@@ -106,9 +109,13 @@ export type FieldSpec = {
    *  indentation of the text, because four spaces start a code block. Its
    *  form box is a text area. */
   readonly markdown?: true;
-  /** The length cap of a text field, in place of the cap of its kind. */
+  /** The length cap of a text field, in place of the cap of its kind. For an
+   *  optional count, the largest number that the field accepts. */
   readonly max?: number;
   readonly min?: 0 | 1;
+  /** The catalog key of the legend of the fieldset that holds the box. A
+   *  form whose fields name sections draws one fieldset for each. */
+  readonly section?: string;
   /** The catalog key of the option a switch's box offers. */
   readonly optionLabel?: string;
   /** The parse of the form box, for a value that is not the kind's own. */
@@ -135,6 +142,7 @@ export type FormFieldKind =
   | "count"
   | "date"
   | "name"
+  | "optionalCount"
   | "optionalUrl"
   | "price"
   | "privateText"
@@ -160,7 +168,7 @@ export type ShownField = FormField & {
 };
 
 /** The value each kind carries into a write: a date is checked first. */
-export type InputValue = Omit<StoredValue, "date"> & { date: DateString };
+type InputValue = Omit<StoredValue, "date"> & { date: DateString };
 
 /** The kind of the field that declares one key. */
 export type KindOf<Fields extends FieldSpecs, Key> = Extract<

@@ -115,7 +115,7 @@ const attendeeLegs = async (
   if (!rows.some((row) => Number(row.refunded) !== 0)) return bookingLegs;
   const refundLegs = await mapRefund({
     occurredAt,
-    orderLegs: asOrderLegs(bookingLegs, occurredAt),
+    orderLegs: asOrderLegs(bookingLegs),
   });
   return [...bookingLegs, ...refundLegs];
 };

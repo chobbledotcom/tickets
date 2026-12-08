@@ -1,23 +1,20 @@
-/**
- * The contact-record editor's form panel, rendered inside the entity-page
- * frame at /admin/history/:hmac. Surfaces the raw per-source booking counts,
- * message stats and the owner-encrypted private note. The operator can
- * inspect and repair a contact's aggregated history directly. The hidden DB
- * row is made malleable.
- */
+/** The contact record editor at /admin/history/:hmac. */
 
 import type { ContactRecord } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { renderField } from "#shared/forms/rendering.tsx";
+import { formatRecordDate } from "#shared/date-labels.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ContactNotes } from "#templates/admin/attendee-page.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
-import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
+import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
+import { textareaBody } from "#templates/components/textarea.tsx";
+import type { AdminSession } from "#types";
 
 /** A labelled non-negative integer field for one of the plaintext counters. */
 const CountField = ({
@@ -39,92 +36,110 @@ const CountField = ({
   />
 );
 
-/** The prose beside the heading: what the editor is for, and which contact. */
-export const ContactHistoryProse = ({
-  hmac,
-}: {
+/* jscpd:ignore-start -- static field data, not code */
+/** Each counter: its form name, its label, and the record field it shows. */
+const COUNT_FIELDS = [
+  ["visits", "contact_history.visits_label", "visits"],
+  [
+    "publicBookingCount",
+    "contact_history.public_bookings_label",
+    "publicBookingCount",
+  ],
+  [
+    "adminBookingCount",
+    "contact_history.admin_bookings_label",
+    "adminBookingCount",
+  ],
+  ["sentMessages", "contact_history.sent_messages_label", "sentCount"],
+  ["messages", "contact_history.messages_label", "contactCount"],
+] as const satisfies readonly (readonly [
+  string,
+  string,
+  keyof ContactRecord,
+])[];
+/* jscpd:ignore-end */
+
+export type ContactHistoryFormProps = {
   hmac: string;
-}): JSX.Element => (
-  <>
-    <p>{t("contact_history.description")}</p>
-    <p class="muted small">
-      {t("contact_history.hash_label")}: <code>{hmac}</code>
-    </p>
-  </>
-);
+  record: ContactRecord;
+  formError?: string;
+};
 
 /** The editor form for one contact record. `formError` carries an inline
  * validation error from a rejected save (re-rendered in place). */
-export const ContactHistoryForm = ({
+const ContactHistoryForm = ({
   hmac,
   record,
   formError,
-}: {
-  /** The contact's HMAC blind index (contact_hash), also the route param. */
-  hmac: string;
-  record: ContactRecord;
-  /** Inline validation error from a rejected save (re-rendered in place). */
-  formError?: string | null;
-}): JSX.Element => (
-  <CsrfForm action={`/admin/history/${hmac}`} id="contact-history-form">
+}: ContactHistoryFormProps): JSX.Element => (
+  <AdminPostForm
+    action={`/admin/history/${hmac}`}
+    id="contact-history-form"
+    layout="sections"
+  >
     {formError && <ErrorAlert>{formError}</ErrorAlert>}
 
-    <CountField
-      label={t("contact_history.visits_label")}
-      name="visits"
-      value={record.visits}
-    />
-    <CountField
-      label={t("contact_history.public_bookings_label")}
-      name="publicBookingCount"
-      value={record.publicBookingCount}
-    />
-    <CountField
-      label={t("contact_history.admin_bookings_label")}
-      name="adminBookingCount"
-      value={record.adminBookingCount}
-    />
-    <CountField
-      label={t("contact_history.messages_label")}
-      name="messages"
-      value={record.contactCount}
-    />
-
-    <label>
-      {t("contact_history.last_subject_label")}
-      <input name="lastSubject" type="text" value={record.lastSubject} />
-    </label>
-
-    <Raw
-      html={renderField(
-        {
-          hintHtml: formattingHint(),
-          label: t("contact_history.notes_label"),
-          markdown: true,
-          maxlength: MAX_TEXTAREA_LENGTH,
-          name: "adminNotes",
-          type: "textarea",
-        },
-        record.adminNotes,
+    <AdminFieldset legend={t("attendee_form.contact_history")}>
+      {COUNT_FIELDS.map(([name, labelKey, column]) => (
+        <CountField label={t(labelKey)} name={name} value={record[column]} />
+      ))}
+      <label>
+        {t("contact_history.last_subject_label")}
+        <input name="lastSubject" type="text" value={record.lastSubject} />
+      </label>
+      <p class="muted small">
+        {t("contact_history.last_contacted_label")}:{" "}
+        {record.lastContact
+          ? formatRecordDate(record.lastContact)
+          : t("contact_history.never")}
+      </p>
+    </AdminFieldset>
+    <AdminFieldset
+      legend={t("contact_history.notes_label")}
+      legendId="private-notes-heading"
+    >
+      <textarea
+        aria-labelledby="private-notes-heading"
+        data-markdown-preview
+        maxlength={MAX_TEXTAREA_LENGTH}
+        name="adminNotes"
+      >
+        {textareaBody(record.adminNotes)}
+      </textarea>
+      <SmallFormattingHint />
+      {record.adminNotes && (
+        <section>
+          <h2>{t("contact_history.note_preview_label")}</h2>
+          <ContactNotes notes={record.adminNotes} />
+        </section>
       )}
-    />
-
-    <p class="muted small">
-      {t("contact_history.last_contacted_label")}:{" "}
-      {record.lastContact
-        ? formatDatetimeShort(record.lastContact)
-        : t("contact_history.never")}
-    </p>
-
-    {record.adminNotes && (
-      <section>
-        <h2>{t("contact_history.note_preview_label")}</h2>
-        <ContactNotes notes={record.adminNotes} />
-      </section>
-    )}
+    </AdminFieldset>
 
     <p>
       <SubmitButton icon="save">{t("contact_history.save")}</SubmitButton>
     </p>
-  </CsrfForm>
+  </AdminPostForm>
 );
+
+export const contactHistoryPage = (
+  session: AdminSession,
+  data: ContactHistoryFormProps,
+): string => {
+  const title = t("contact_history.title");
+  return renderAdminPageSpec({
+    body: (
+      <>
+        <ProseHeading heading={title}>
+          <p>{t("contact_history.description")}</p>
+          <p class="muted small">
+            {t("contact_history.hash_label")}: <code>{data.hmac}</code>
+          </p>
+        </ProseHeading>
+        <ContactHistoryForm {...data} />
+      </>
+    ),
+    route: "contactHistory",
+    session,
+    title,
+  });
+};

@@ -95,6 +95,13 @@ export const ADMIN_FEATURES = [
     labelKey: "features.categories.name",
     slug: "categories",
   },
+  {
+    descriptionKey: "features.warehouse.description",
+    inUseSql: sql`EXISTS (SELECT 1 FROM stock_locations AS stockLocation)`,
+    key: "warehouse",
+    labelKey: "features.warehouse.name",
+    slug: "warehouse",
+  },
 ] as const;
 /* jscpd:ignore-end */
 
@@ -134,8 +141,10 @@ export const parseEnabledFeatures = (value: string): EnabledFeatures => {
   return { ...DEFAULT_ENABLED_FEATURES, ...stored };
 };
 
+/* jscpd:ignore-start -- one-line codec write delegation coincidence */
 export const serializeEnabledFeatures = (features: EnabledFeatures): string =>
   enabledFeaturesJson.write(features, "settings.enabled_features");
+/* jscpd:ignore-end */
 
 export const setFeatureEnabled = (
   features: EnabledFeatures,

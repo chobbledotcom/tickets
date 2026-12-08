@@ -82,6 +82,7 @@ type KindCodecs = {
   durationDays: Codec<number, number>;
   listingType: Typed<ListingType>;
   name: Codec<EnvKeyEncrypted, string>;
+  optionalCount: Typed<number | null>;
   optionalDatetime: Codec<EnvKeyEncrypted, string | null>;
   optionalUrl: Codec<EnvKeyEncrypted | null, string | null>;
   price: Typed<number>;
@@ -110,6 +111,7 @@ const KIND_CODECS: {
   durationDays: () => tidied(asItself<number>(), clampDurationDays),
   listingType: () => typed(),
   name: () => sealed,
+  optionalCount: () => typed(),
   optionalDatetime: (field) => {
     const datetime = sealedDatetime(field);
     // The column always stores ciphertext. An empty time reads as no time.

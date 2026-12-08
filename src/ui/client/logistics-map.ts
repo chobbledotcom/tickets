@@ -4,11 +4,10 @@
  * Entry point for the logistics map bundle (`/logistics-map.js`).
  *
  * Leaflet is heavy and only the attendee Logistics tab shows a map, so it
- * ships as its own bundle, injected by the admin bundle's loader
- * (`admin/logistics-map-loader.ts`) together with `/logistics-map.css`
- * (Leaflet's own stylesheet, vendored in `src/ui/static/`). Map tiles come
- * from OpenStreetMap; the pin is a vector icon styled in the app stylesheet,
- * so no image assets ship with the bundle.
+ * ships as its own bundle. `admin/logistics-map-loader.ts` injects it with
+ * `/logistics-map.css` (vendored in `src/ui/static/`). Map tiles come from
+ * OpenStreetMap. The pin is a vector icon styled in CSS, so no image assets
+ * ship with the bundle.
  */
 
 // @ts-types="npm:@types/leaflet@^1.9.20"
@@ -24,7 +23,7 @@ const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const PIN_ZOOM = 16;
 
-/** The vector pin (styled by `.logistics-map-pin`); its tip is the spot. */
+/** The vector pin (styled by `.logistics-map-pin`). Its tip is the spot. */
 const pinIcon = (): leaflet.DivIcon =>
   leaflet.divIcon({
     className: "",

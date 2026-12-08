@@ -4,7 +4,7 @@
  *
  * One control per defaultable field, driven by {@link LISTING_DEFAULT_FIELDS}.
  * A field left at "No default" is omitted from the saved blob, so listings keep
- * deciding it themselves; any other value becomes the inherited default.
+ * deciding it themselves. Any other value becomes the inherited default.
  */
 
 import { t } from "#i18n";
@@ -20,9 +20,9 @@ import {
   listingDefaultLabelKey,
 } from "#shared/listing-defaults.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { ListingSectionFieldset } from "#templates/admin/money-summary.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession } from "#types";
 
@@ -77,7 +77,6 @@ const BookNowTextControl = ({ value }: { value: string }): JSX.Element => (
   </LabeledBox>
 );
 
-/** Number input; blank means no default. */
 /** A single `<input>` control wrapped in a {@link LabeledInput}: the shared
  *  shape of the number and URL default fields. */
 const InputControl = ({
@@ -118,7 +117,6 @@ const NumberControl = ({
     value: value === undefined ? "" : String(value),
   });
 
-/** URL input; blank means no default. */
 const UrlControl = ({
   field,
   value,
@@ -141,7 +139,7 @@ const DaysControl = ({
   field: ListingDefaultField;
   value: string[] | undefined;
 }): JSX.Element => (
-  <ListingSectionFieldset legend={labelFor(field)}>
+  <AdminFieldset legend={labelFor(field)}>
     <label>
       <input
         checked={value !== undefined}
@@ -160,13 +158,13 @@ const DaysControl = ({
       />
     ))}
     <small>{hintFor(field)}</small>
-  </ListingSectionFieldset>
+  </AdminFieldset>
 );
 
 /**
  * Hands one kind's stored value to the control that draws it. The map below
- * holds every kind at once, so its value type is every kind's value at once;
- * each control says which one it reads.
+ * holds every kind at once, so its value type is a union of all kinds. Each
+ * control says which one it reads.
  */
 const controlFor =
   <TValue,>(
@@ -219,8 +217,8 @@ const DefaultControl = ({
 
 /**
  * Render the Listing Defaults page. The logistics default is only offered when
- * the logistics feature is enabled — a default that can never take effect would
- * just be confusing.
+ * the logistics feature is enabled — a default that can never take effect is
+ * just confusing.
  */
 export const adminListingDefaultsPage = (
   session: AdminSession,
@@ -238,23 +236,21 @@ export const adminListingDefaultsPage = (
   );
   return renderAdminPageSpec({
     body: (
-      <SaveForm
+      <AdminSaveForm
         action="/admin/listing-defaults"
         id="listing-defaults"
+        layout="sections"
         submitLabel={t("listing_defaults.save")}
       >
-        <div class="prose">
-          <h2>{t("listing_defaults.title")}</h2>
-          <p>{t("listing_defaults.intro")}</p>
-        </div>
-        <ListingSectionFieldset
-          legend={t("listing_defaults.book_now_text.title")}
-        >
+        <p>{t("listing_defaults.intro")}</p>
+        <AdminFieldset legend={t("listing_defaults.book_now_text.title")}>
           <p>{t("listing_defaults.book_now_text.intro")}</p>
           <BookNowTextControl value={bookNowText} />
-        </ListingSectionFieldset>
-        {fields.map(renderField)}
-      </SaveForm>
+        </AdminFieldset>
+        <AdminFieldset legend={t("listing_defaults.title")}>
+          {fields.map(renderField)}
+        </AdminFieldset>
+      </AdminSaveForm>
     ),
     flash: { error, success },
     guide: "listings",

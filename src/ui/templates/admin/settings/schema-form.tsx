@@ -22,7 +22,7 @@ import type {
   TextSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
-import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
 import { MaskedTextarea } from "#templates/components/masked-textarea.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
@@ -80,11 +80,8 @@ const resolveCopy = (
 
 /** `note` ends the description paragraph. */
 const description = (copy: FormCopyBase, note: Child): Child => {
-  const body = copy.descriptionHtml ? (
-    <Raw html={t(copy.descriptionKey)} />
-  ) : (
-    t(copy.descriptionKey)
-  );
+  const text = t(copy.descriptionKey, copy.params);
+  const body = copy.descriptionHtml ? <Raw html={text} /> : text;
   // "block" copy carries its own block markup, so no paragraph wrapper.
   return copy.descriptionHtml === "block" ? (
     body
@@ -109,7 +106,7 @@ const formSection = (
       description: description(definition.copy, note),
       endpoint: definition.name,
       submitLabel: submitLabel(definition.copy),
-      title: t(definition.copy.titleKey),
+      title: t(definition.copy.titleKey, definition.copy.params),
     },
     children,
   );
@@ -126,9 +123,7 @@ const footer = (copy: FieldFormCopy): JSX.Element | undefined => {
 const labelHint = (copy: FieldFormCopy): JSX.Element | undefined =>
   copy.labelHint === "formatting" ? (
     <p>
-      <small>
-        <Raw html={formattingHint()} />
-      </small>
+      <SmallFormattingHint />
     </p>
   ) : undefined;
 
@@ -363,6 +358,19 @@ const hostOverrideNote = (
     : ` Currently using: ${hostLabel}. Override below or leave empty to keep using host config.`;
 };
 
+/** The form's fields, in a wrapper when the schema gives the list a class. */
+const fieldList = (
+  definition: FieldsSettingsFormConfig,
+  state: object,
+): Child => {
+  const fields = definition.fields.map((spec) => renderField(spec, state));
+  return definition.fieldsClass === undefined ? (
+    fields
+  ) : (
+    <fieldset class={definition.fieldsClass}>{fields}</fieldset>
+  );
+};
+
 const fieldsForm = (
   definition: FieldsSettingsFormConfig,
   state: object,
@@ -370,7 +378,7 @@ const fieldsForm = (
   formSection(
     definition,
     [
-      definition.fields.map((spec) => renderField(spec, state)),
+      fieldList(definition, state),
       definition.copy.footerHtmlKey !== undefined ? (
         <Raw html={t(definition.copy.footerHtmlKey)} />
       ) : undefined,
@@ -388,6 +396,7 @@ export const settingsForm = <
   definition: Definition & FitsState<Definition, State>,
   state: State,
 ): JSX.Element => {
+  /* jscpd:ignore-start -- exhaustive union switch dispatch matching renderField */
   switch (definition.kind) {
     case "boolean":
       return booleanForm(definition, state);
@@ -398,4 +407,5 @@ export const settingsForm = <
     case "textarea":
       return textareaForm(definition, state);
   }
+  /* jscpd:ignore-end */
 };

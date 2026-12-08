@@ -52,6 +52,7 @@ const renameStepSql = (step: SchemaRenameStep): SqlStatement =>
 export const applySchemaRenameSteps = (steps: readonly SchemaRenameStep[]) =>
   getDb().batch(steps.map(renameStepSql), "write");
 
+/* jscpd:ignore-start -- static legacy schema rename step table */
 export const LISTING_TO_LEGACY_EVENT_RENAME_STEPS: readonly SchemaRenameStep[] =
   [
     renameColumnStep("listings", "listing_type", "event_type"),
@@ -63,6 +64,7 @@ export const LISTING_TO_LEGACY_EVENT_RENAME_STEPS: readonly SchemaRenameStep[] =
     renameColumnStep("activity_log", "listing_id", "event_id"),
     renameColumnStep("built_sites", "assigned_listing_id", "assigned_event_id"),
   ];
+/* jscpd:ignore-end */
 
 export const downgradeListingDomainToLegacyNames = () =>
   applySchemaRenameSteps(LISTING_TO_LEGACY_EVENT_RENAME_STEPS);

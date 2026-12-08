@@ -66,26 +66,16 @@ export interface LedgerNames {
   modifiers: Map<number, string>;
 }
 
-/** The resolved presentation of one account leg: the text to show, and its link
- * to the record that owns the account (absent for singletons and deleted
- * entities). */
+/** Resolved presentation of one account leg: the display text and an optional
+ * link to the owning record. Singletons and deleted entities have no link. */
 type AccountLabel = { text: string; href?: string };
 
-/** One row-backed account type's resolver config: which names map to read, the
- * detail page for the record the account belongs to, and the i18n key for the
- * "#<id>" deleted-entity fallback. Currying over this keeps the three
- * row-backed types identical. */
 type RowAccountKind = {
   names: (refs: LedgerNames) => Map<number, string>;
   href: (id: number, refs: LedgerNames) => string;
   fallbackKey: string;
 };
 
-/** Row-backed account resolvers keyed by ledger account type — exhaustive over
- * {@link RowAccountType}, so a new row-backed type cannot render without
- * deciding its label source and link target here. Every target is the record's
- * own admin page, never the ledger again. Each target comes from the one route
- * declaration, not a path written here. */
 /** Both `cost` and `revenue` legs are backed by a listing, so they read the
  * same names, link to the same listing page, and share one fallback key. */
 const listingBackedKind: RowAccountKind = {
@@ -94,6 +84,11 @@ const listingBackedKind: RowAccountKind = {
   names: (refs) => refs.listings,
 };
 
+/** Row-backed account resolvers keyed by ledger account type. Exhaustive over
+ * {@link RowAccountType}, so a new type must define its label source and link
+ * target here. Every target is the record's own admin page, never the ledger
+ * again. Each target comes from the one route declaration, not a path written
+ * here. */
 const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
   attendee: {
     fallbackKey: "admin.ledger.fallback.attendee",
@@ -132,9 +127,9 @@ const SINGLETON_LABEL_KEYS: Record<SingletonAccountType, string> = {
 /**
  * Resolve an account reference to its display text and optional ledger link.
  * Singletons (`external:world`, `fee_income:booking`, `writeoff:*`) get a
- * friendly i18n name and never link. Row-backed accounts link to their entity by
- * name; when the id is absent from `names` (a deleted entity that kept its ledger
- * rows) the leg degrades to plain "<Entity> #<id>" with no link.
+ * friendly i18n name and never link. Row-backed accounts link to their entity
+ * by name. When the id is absent from `names` (a deleted entity that kept its
+ * ledger rows), the leg falls back to plain "<Entity> #<id>" with no link.
  */
 const resolveAccountLabel = (
   account: AccountRef,
@@ -204,12 +199,6 @@ export const amountColumn = <Row,>(
   cell: (row: Row) => JSX.Element | string,
 ): LedgerColumn<Row> => ({ cell, class: "amount", headerKey });
 
-/**
- * Render a scrollable table from a column spec — the one place a ledger
- * table's header row, body rows, and empty-state row are assembled. The
- * empty-state colspan derives from the spec's length, so it can never drift
- * from the column count the way a hand-written `colspan="4"` could.
- */
 export const LedgerColumnsTable = <Row,>({
   columns,
   rows,
@@ -311,9 +300,6 @@ const HumanLedgerTable = makeTransferTable((accountCell, returnUrl) =>
   ),
 );
 
-/** Everything the (render-only) ledger page needs: the visible transfers and
- *  their name lookup, the range-scoped stats, the current filter state, and the
- *  data the two date pickers + listing select render from. */
 export type LedgerPageData = LedgerFilterData & {
   transfers: Transfer[];
   names: LedgerNames;
@@ -325,9 +311,6 @@ export type LedgerPageData = LedgerFilterData & {
   returnUrl: string;
 };
 
-/** The range-scoped stats table: a key/value figure table, headed by the
- *  listing name when scoped to one listing (the whole-business view needs no
- *  heading — the page title already says "Ledger"). */
 const LedgerStats = ({ data }: { data: LedgerPageData }): JSX.Element => (
   <>
     {data.statsHeading && <h2>{data.statsHeading}</h2>}

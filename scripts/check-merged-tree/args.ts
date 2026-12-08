@@ -26,10 +26,10 @@ export const parseArgs = (args: readonly string[]): ParsedArgsResult => {
   if (headArg === undefined) {
     return { kind: "usage", message: usageLine };
   }
-  const baseWithPrefix = baseArg ?? "main";
-  const base = baseWithPrefix.startsWith("origin/")
-    ? baseWithPrefix.slice("origin/".length)
-    : baseWithPrefix;
+  const stripOriginPrefix = (ref: string): string =>
+    ref.startsWith("origin/") ? ref.slice("origin/".length) : ref;
+
+  const base = stripOriginPrefix(baseArg ?? "main");
   if (base.length === 0) return { kind: "usage", message: usageLine };
   if (/^\d+$/.test(headArg)) {
     if (baseArg !== undefined) {
@@ -44,9 +44,7 @@ export const parseArgs = (args: readonly string[]): ParsedArgsResult => {
       parsed: { base, head: { kind: "pr", number: Number(headArg) } },
     };
   }
-  const name = headArg.startsWith("origin/")
-    ? headArg.slice("origin/".length)
-    : headArg;
+  const name = stripOriginPrefix(headArg);
   if (name.length === 0) return { kind: "usage", message: usageLine };
   return { kind: "ok", parsed: { base, head: { kind: "ref", name } } };
 };

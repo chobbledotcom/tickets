@@ -3,14 +3,13 @@ import type { PackagePrices } from "#db/groups/statements.ts";
 import type { Group } from "#types";
 
 /**
- * The **page package** — one package bundle offered on a booking page. A page
- * can sell any number of bundles alongside ordinary listings, so everything
- * that used to live as page-wide "the package" fields (one group id, one
- * quantity map, one hide flag) is instead carried per bundle in one of these.
- * A single-package page is simply a page whose `packages` array has one entry
- * ("a single item is an array of one").
+ * The **page package** is one package bundle offered on a booking page. A page
+ * can sell any number of bundles alongside ordinary listings. Each bundle
+ * carries its own group id, quantity map, and hide flag instead of using
+ * page-wide fields. A single-package page is a page whose `packages` array has
+ * one entry ("a single item is an array of one").
  *
- * `TreePackage` is the structural core the pure tree builder needs; it can be
+ * `TreePackage` is the structural core the pure tree builder needs. It can be
  * rebuilt from stored data with no group row in hand (the payment webhook does
  * this). `PagePackage` adds the display fields a rendered page needs.
  */
@@ -65,7 +64,7 @@ export const packageMemberIds = (
 
 /** The member listings a page ALSO sells standalone: those the visitor added
  * by the listing's own slug (beside its package). Non-members always sell
- * standalone, so they are not listed here; on a package-less page the set is
+ * standalone, so they are not listed here. On a package-less page the set is
  * empty and unused. */
 export const explicitStandaloneIds = (
   listings: readonly { id: number; slug: string }[],
@@ -95,11 +94,11 @@ export const combinedPackageTerms = (
   return terms.length > 0 ? terms.join("\n\n") : fallback;
 };
 
-/** Each parent listing id → its single package path, from the order's
- * top-level lines: set only when EVERY line of that listing books through the
- * same one package. A parent also sold standalone — or through two packages —
- * has no single path, so its folded children's rows stay unstamped (they
- * belong to the order, not to one identifiable bundle). */
+/** Map each parent listing id to its single package path from top-level lines.
+ * Set only when every line of that listing books through the same package. A
+ * parent also sold standalone or through two packages has no single path. Its
+ * folded child rows stay unstamped because they belong to the order, not one
+ * bundle. */
 export const soleParentPackageIds = (
   lines: readonly { listingId: number; packageGroupId?: number | undefined }[],
 ): Map<number, number> => {
@@ -122,10 +121,10 @@ export const soleParentPackageIds = (
   return byParent;
 };
 
-/** Stamp each folded child row with its parent's package (when the parent
- * books through exactly one path — see {@link soleParentPackageIds}), so a
- * bundle's add-ons group under it on tickets and emails. Top-level rows keep
- * the package their own line carries. */
+/** Stamp each folded child row with its parent's package when the parent books
+ * through only one path (see {@link soleParentPackageIds}). Bundle add-ons then
+ * group under it on tickets and emails. Top-level rows keep the package their
+ * own line carries. */
 export const stampChildRowPackages = <
   T extends {
     parentListingId?: number | undefined;

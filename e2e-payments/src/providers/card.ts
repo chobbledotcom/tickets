@@ -8,6 +8,7 @@
  */
 
 import type { Frame, Locator, Page } from "playwright";
+import { fillLocator } from "#e2e/browser.ts";
 import { log, warn } from "#e2e/log.ts";
 import {
   tryFirstVisibleIn,
@@ -82,7 +83,7 @@ export const fillFirst = async (
           timeout: timeoutMs,
         });
       } else {
-        await loc.fill(value, { timeout: timeoutMs });
+        await fillLocator(loc, value, { timeout: timeoutMs });
       }
       log(`  filled ${label} via "${selector}"`);
       return true;
@@ -154,7 +155,7 @@ export const fillFrameInput = async (
     .join(", ");
   const input = page.frameLocator(selector).locator(inputSelector).first();
   try {
-    await input.fill(value, { timeout: timeoutMs });
+    await fillLocator(input, value, { timeout: timeoutMs });
     log(`  filled ${label} (iframe by title)`);
     return true;
   } catch {
@@ -179,6 +180,7 @@ export interface CardDetails {
  * so those are tried first; the rest are common name/id/placeholder/aria
  * fallbacks. fillFirst also searches child frames, covering SDK iframes.
  */
+/* jscpd:ignore-start -- static hosted-checkout card input CSS selectors, not code */
 const CARD_SELECTORS = {
   cvc: [
     'input[autocomplete="cc-csc"]',
@@ -248,6 +250,7 @@ const CARD_SELECTORS = {
     "#billingPostalCode",
   ],
 } satisfies Record<keyof CardDetails, string[]>;
+/* jscpd:ignore-end */
 
 /**
  * Fill a hosted checkout's card form using the standard selectors. Pass

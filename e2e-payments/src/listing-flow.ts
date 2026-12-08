@@ -2,6 +2,7 @@ import {
   type BrowserSession,
   clickControlOn,
   fillAndSubmit,
+  fillLocator,
   hrefOf,
   requirePageText,
 } from "./browser.ts";
@@ -56,12 +57,15 @@ export const createFreeTextQuestion = async (
   answerLevel: "booking" | "listing" | "quantity",
 ): Promise<number> => {
   step(`Creating ${answerLevel}-level free-text question "${text}"`);
-  await session.goto("/admin/questions");
-  await session.typeInto("#new-question .md-editor .ProseMirror", text);
+  await session.goto("/admin/questions/new");
+  await session.typeInto(
+    'form[action="/admin/questions"] .md-editor .ProseMirror',
+    text,
+  );
   await session.select("displayType", "free_text");
   await session.select("answerLevel", answerLevel);
   await session.clickButton(
-    await catalogWords("questions", "questions.add_submit"),
+    await catalogWords("questions", "questions.add.submit"),
   );
   const match = session.page.url().match(/\/admin\/questions\/(\d+)/);
   if (!match) {
@@ -101,21 +105,20 @@ export const submitListingForm = async (
   );
   const template = recurring !== undefined ? "subscription" : "custom";
   await session.goto(`/admin/listing/new?template=${template}`);
-  await session.fill("name", name);
+  await session.fillField("name", name);
   // The description is a rich markdown editor whose backing textarea is
   // hidden — type into the visible editing surface like a person.
   await session.typeInto(
     ".md-editor .ProseMirror",
     "End-to-end payment test listing",
   );
-  await session.fill("maxAttendees", "100");
-  await session.fill("maxQuantity", "5");
+  await session.fillField("maxAttendees", "100");
+  await session.fillField("maxQuantity", "5");
   await session.check("fields", "email");
   // The price field is entered in major units (e.g. "1.00"), not minor.
-  await session.fill("unitPrice", (priceMinor / 100).toFixed(2));
+  await session.fillField("unitPrice", (priceMinor / 100).toFixed(2));
   if (recurring !== undefined) {
-    // single-assignment-ignore: Playwright form fill is not array mutation
-    await session.fill(
+    await session.fillField(
       "recurringPrice",
       (recurring.priceMinor / 100).toFixed(2),
     );
@@ -131,12 +134,12 @@ export const submitListingForm = async (
   }
   if (sitePlanMonths !== undefined) {
     await session.check("assignBuiltSite", "1");
-    await session.fill("initialSiteMonths", String(sitePlanMonths));
+    await session.fillField("initialSiteMonths", String(sitePlanMonths));
   }
   if (renewalTierMonths !== undefined) {
     await session.check("hidden", "1");
     await session.check("purchaseOnly", "1");
-    await session.fill("monthsPerUnit", String(renewalTierMonths));
+    await session.fillField("monthsPerUnit", String(renewalTierMonths));
   }
   await session.clickButton(
     await catalogWords("listings-table", "listings_table.create_listing"),
@@ -299,8 +302,7 @@ export const lowerFirstLineQuantity = async (
   quantity: string,
 ): Promise<void> => {
   const input = owner.page.locator("input.line-qty").first();
-  // single-assignment-ignore: Playwright locator fill is not array mutation
-  await input.fill(quantity, { timeout: config.actionTimeoutMs });
+  await fillLocator(input, quantity, { timeout: config.actionTimeoutMs });
   await owner.clickButton(
     await catalogWords("attendees", "attendee_form.save"),
   );

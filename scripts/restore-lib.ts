@@ -1,5 +1,6 @@
 import { decodeKeyBytes } from "#crypto/encryption.ts";
 import {
+  type BackupInspection,
   type BackupManifest,
   PostResetError,
   type RestoreProgress,
@@ -17,10 +18,7 @@ export const RESTORE_USAGE = "Usage: deno task restore <backup.zip>";
 const REMOTE_DB_URL_PREFIXES = ["https://", "libsql://"];
 
 export interface RestoreCliDeps extends ScriptIo {
-  inspectBackupZip: (data: Uint8Array) => {
-    manifest: BackupManifest | null;
-    statementCount: number;
-  };
+  inspectBackupZip: (data: Uint8Array) => BackupInspection;
   prompt: (message: string) => string | null;
   readFile: (path: string) => Promise<Uint8Array>;
   readRecordedScriptCommit: () => Promise<string>;

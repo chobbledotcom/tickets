@@ -8,7 +8,6 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
 import {
@@ -20,8 +19,11 @@ import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { SettingsPageState } from "#templates/admin/settings.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import {
+  AdminPostForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import {
   getSquareWebhookFields,
   getStripeKeyFields,
@@ -57,15 +59,15 @@ const ProviderOption = ({
 };
 
 export const PaymentProviderForm = (s: SettingsPageState): JSX.Element => (
-  <SaveForm
+  <AdminSaveForm
+    legend={t("settings.payment_provider")}
     {...settingsFormTarget("paymentProvider")}
     submitLabel={t("settings.save_payment_provider")}
   >
     <div class="prose">
-      <h2>{t("settings.payment_provider")}</h2>
       <p>{t("settings.payment_provider_hint")}</p>
     </div>
-    <fieldset class="radios">
+    <div class="radios">
       <RadioOption
         checked={!s.paymentProvider}
         name="paymentProvider"
@@ -80,8 +82,8 @@ export const PaymentProviderForm = (s: SettingsPageState): JSX.Element => (
           selected={s.paymentProvider === id}
         />
       ))}
-    </fieldset>
-  </SaveForm>
+    </div>
+  </AdminSaveForm>
 );
 
 /** Square alone points at a separate test estate, and the operator switches
@@ -151,9 +153,11 @@ export const ProviderCredentialsForm = (
   const { extraControl, fields } = CREDENTIALS_VIEW[provider];
   const { label, secretField } = PAYMENT_PROVIDERS[provider];
   return (
-    <CsrfForm {...settingsFormTarget(provider)}>
+    <AdminPostForm
+      legend={t("settings.provider.heading", { provider: label })}
+      {...settingsFormTarget(provider)}
+    >
       <div class="prose">
-        <h2>{t("settings.provider.heading", { provider: label })}</h2>
         <p>
           {configured
             ? t("settings.provider.configured_hint", { provider: label })
@@ -161,6 +165,7 @@ export const ProviderCredentialsForm = (
         </p>
       </div>
       {configured && <ModeNotice mode={mode} provider={provider} />}
+      {/* jscpd:ignore-start -- guide link matches SquareWebhookForm below */}
       <p>
         <small>
           <a href={guideHref("payment-setup")}>
@@ -168,6 +173,7 @@ export const ProviderCredentialsForm = (
           </a>
         </small>
       </p>
+      {/* jscpd:ignore-end */}
       <Raw
         html={renderFields(
           fields(),
@@ -195,7 +201,7 @@ export const ProviderCredentialsForm = (
         data-failed={t("settings.connection.failed")}
         id={`${provider}-test-result`}
       />
-    </CsrfForm>
+    </AdminPostForm>
   );
 };
 
@@ -204,12 +210,12 @@ export const ProviderCredentialsForm = (
 export const SquareWebhookForm = (s: SettingsPageState): JSX.Element | null => {
   const shown = s.shownPaymentProvider;
   return shown?.provider === "square" && shown.configured ? (
-    <SaveForm
+    <AdminSaveForm
+      legend={t("settings.square.webhook_heading")}
       {...settingsFormTarget("squareWebhook")}
       submitLabel={t("settings.square.update_webhook_key")}
     >
       <div class="prose">
-        <h2>{t("settings.square.webhook_heading")}</h2>
         <p>
           <a href={guideHref("payment-setup")}>
             {t("settings.square.webhook_guide_link")}
@@ -239,6 +245,6 @@ export const SquareWebhookForm = (s: SettingsPageState): JSX.Element | null => {
             : {},
         )}
       />
-    </SaveForm>
+    </AdminSaveForm>
   ) : null;
 };

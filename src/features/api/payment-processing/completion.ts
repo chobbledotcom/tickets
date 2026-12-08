@@ -34,9 +34,5 @@ export const completePaidBooking = async (
     siteTokenIndex: intent.siteTokenIndex,
     source: "public",
   });
-  return sessionSuccess(
-    firstEntry.attendee.id,
-    firstEntry.listing.id,
-    ticketTokens,
-  );
+  return sessionSuccess(firstEntry.listing.id, ticketTokens);
 };

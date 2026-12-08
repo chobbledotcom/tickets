@@ -9,11 +9,13 @@ import {
   type AttendeeLinkRefs,
   attendeeAdminPath,
 } from "#shared/attendee-links.ts";
+import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
@@ -36,9 +38,9 @@ const activityLogPage =
 const SQUARE_SIGNATURE_LABEL = errorCodeLabel[ErrorCode.SQUARE_SIGNATURE];
 
 /**
- * Hint prepended to Square webhook signature failures: these almost always
+ * Hint prepended to Square webhook signature failures. These almost always
  * mean a mis-pasted Square credential that the owner needs to re-enter, so we
- * link straight to the relevant settings.
+ * link straight to settings.
  */
 const SquareSignatureHint = (): SafeHtml => (
   <>
@@ -59,14 +61,8 @@ export interface ActivityLogRefs {
   listings: Map<number, string>;
 }
 
-/**
- * Cell content linking a log entry to an attendee/listing detail page, with the
- * record's name as the link text. Renders nothing (an empty cell) when the entry
- * has no such id, or when the id points at a record that no longer exists — a
- * deleted attendee keeps its log rows, so its id can outlive the attendee.
- */
-/** Link an id to its detail page, or render nothing when the id is absent —
- * a deleted attendee keeps its log rows, so its id can outlive the record. */
+/** Link an id to its detail page, or render nothing when absent. A deleted
+ * attendee keeps its log rows, so its id can outlive the record. */
 const idLink = (
   id: number | null,
   buildLink: (id: number) => JSX.Element | null,
@@ -103,7 +99,7 @@ const attendeeRefLink = (
 ): JSX.Element | null =>
   namedRefLink(
     id,
-    // A deleted attendee can be missing its name or its kind; skip the link
+    // A deleted attendee can be missing its name or its kind. Skip the link
     // unless both are present.
     (id) => {
       const name = refs.names.get(id);
@@ -119,13 +115,12 @@ const attendeeRefLink = (
 
 /** The columns every activity table carries. Each reads only its row, so a
  *  table with no references shows them too. */
-const rowOnlyColumns = <TContext,>(): readonly TableColumn<
-  ActivityLogEntry,
-  TContext
->[] => [
+const rowOnlyColumns = <TContext,>(
+  formatTime = formatDatetimeShort,
+): readonly TableColumn<ActivityLogEntry, TContext>[] => [
   translatedTableColumn<ActivityLogEntry, TContext>(
     "admin.log.col.time",
-    (entry) => formatDatetimeShort(entry.created),
+    (entry) => formatTime(entry.created),
   ),
   translatedTableColumn<ActivityLogEntry, TContext>(
     "admin.log.col.activity",
@@ -156,13 +151,24 @@ const activityLogTable = defineTable<ActivityLogEntry, ActivityLogRefs>([
 /** The table for one listing or one attendee: no reference columns, because
  *  every row already shares that record. */
 const activityLogRowsTable = defineTable<ActivityLogEntry>(rowOnlyColumns());
+const compactRowsTable = defineTable<ActivityLogEntry>(
+  rowOnlyColumns(formatRecordDate),
+);
+
+const recordActivityRows = (
+  entries: ActivityLogEntry[],
+  compactDates = false,
+) =>
+  renderTable(compactDates ? compactRowsTable : activityLogRowsTable, entries, {
+    empty: t("admin.log.no_activity"),
+  });
 
 /**
  * The Time/Activity log table, scrollable on narrow screens. Shared by the
  * listing and global log pages and the per-attendee log section. Passing `refs`
- * (only the global log does) appends Attendee and Listing columns that link
- * each entry to its records; the listing and attendee views omit them, since
- * there every row already shares the same listing or attendee.
+ * (only the global log does) appends linked Attendee and Listing columns. The
+ * listing and attendee views omit them because every row already shares one
+ * listing or attendee.
  */
 export const ActivityLogTable = ({
   entries,
@@ -172,13 +178,37 @@ export const ActivityLogTable = ({
   refs?: ActivityLogRefs;
 }): JSX.Element =>
   refs === undefined
-    ? renderTable(activityLogRowsTable, entries, {
-        empty: t("admin.log.no_activity"),
-      })
+    ? recordActivityRows(entries)
     : renderTable(activityLogTable, entries, {
         context: refs,
         empty: t("admin.log.no_activity"),
       });
+
+/** Recent-activity card for a record-sheet overview. Keeps the full-log link
+ * in the panel header so flush table bodies stay aligned. */
+export const RecordActivityPanel = ({
+  allHref,
+  compactDates,
+  entries,
+  title,
+}: {
+  allHref: string;
+  compactDates?: boolean;
+  entries: ActivityLogEntry[];
+  title: string;
+}): JSX.Element => (
+  <Panel
+    action={{
+      href: entries.length > 0 ? allHref : undefined,
+      label: t("entity.view_all_activity"),
+    }}
+    className="record-sheet-activity"
+    flush={entries.length > 0}
+    title={title}
+  >
+    {recordActivityRows(entries, compactDates)}
+  </Panel>
+);
 
 /**
  * Admin global activity log page (all listings)

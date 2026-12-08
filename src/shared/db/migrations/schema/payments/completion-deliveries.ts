@@ -15,6 +15,7 @@ export const paymentCompletionDeliveriesTable = paymentRecord(
       ownerEncryptedColumn("data"),
       ["completed_at", wholeNumberOrNull],
     ],
+    /* jscpd:ignore-start -- static table index schema data */
     indexes: [
       {
         columns: ["payment_id", "delivery_key"],
@@ -26,5 +27,6 @@ export const paymentCompletionDeliveriesTable = paymentRecord(
         name: "idx_payment_completion_deliveries_pending",
       },
     ],
+    /* jscpd:ignore-end */
   },
 );

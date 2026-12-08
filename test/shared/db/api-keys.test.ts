@@ -1,22 +1,24 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { hmacHash } from "#crypto/hashing.ts";
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import {
   createApiKey,
   deleteApiKey,
+  findApiKeyAuthOrNull,
   findApiKeyForUser,
-  getApiKeyByToken,
   getApiKeysForUser,
   touchApiKeyLastUsed,
 } from "#db/api-keys.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
+import { withSubrequestAllowance } from "#shared/subrequest-budget.ts";
 import { setTouchOverride } from "#shared/test-overrides.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { startDuringWrite } from "#test-utils/db-fault.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { createTestApiKeyFull } from "#test-utils/session.ts";
+import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 /** Two keys of user 1, made in order. The second key's token comes from
  * `token`. */
@@ -49,21 +51,18 @@ describeWithEnv("db > api keys", { db: true }, () => {
       );
 
       expect(second).toEqual({ apiKey: "fixed-token", id: id + 1 });
-      const found = await getApiKeyByToken("fixed-token");
+      const found = await findApiKeyAuthOrNull("fixed-token");
       expect(found).toEqual({
-        created: found?.created,
+        adminLevel: expect.any(String),
         id: id + 1,
-        keyIndex: await hmacHash("fixed-token"),
-        lastUsed: "",
         userId: 1,
-        wrappedDataKey: found?.wrappedDataKey,
+        wrappedDataKey: expect.any(String),
       });
-      expect(Number.isNaN(Date.parse(found?.created ?? ""))).toBe(false);
     });
 
     it("wraps the data key under the token, and only that token", async () => {
       const { apiKey } = await createTestApiKeyFull();
-      const found = await getApiKeyByToken(apiKey);
+      const found = await findApiKeyAuthOrNull(apiKey);
       if (found === null) throw new Error("the key was not stored");
 
       const unwrapped = await unwrapKeyWithToken(found.wrappedDataKey, apiKey);
@@ -74,7 +73,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
     });
 
     it("answers null for a token no key carries", async () => {
-      expect(await getApiKeyByToken("nonexistent-token")).toBeNull();
+      expect(await findApiKeyAuthOrNull("nonexistent-token")).toBeNull();
     });
   });
 
@@ -148,6 +147,22 @@ describeWithEnv("db > api keys", { db: true }, () => {
       const touched = after.find((key) => key.id === id);
       expect(Number.isNaN(Date.parse(touched?.lastUsed ?? ""))).toBe(false);
       expect(after.find((key) => key.id === other.id)?.lastUsed).toBe("");
+    });
+
+    it("stamps once when another request already holds the write lock", async () => {
+      const { id } = await createTestApiKeyFull("Concurrent use");
+      const timestamp = await withVirtualBackoff(async () => {
+        const expected = new Date().toISOString();
+        await startDuringWrite(() =>
+          withSubrequestAllowance({ database: 1, external: 0, total: 1 }, () =>
+            touchApiKeyLastUsed(id),
+          ),
+        );
+        return expected;
+      });
+      expect(
+        (await getApiKeysForUser(1)).find((key) => key.id === id)?.lastUsed,
+      ).toBe(timestamp);
     });
 
     it("throws the test-override error to its caller", async () => {

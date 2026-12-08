@@ -1,12 +1,11 @@
 /**
- * The attendee entity page's Ledger tab. One owner-only panel that opens with a
- * plain-language money summary (order price, paid so far, what's outstanding),
- * then the shared account statement — the definitive double-entry record —
- * followed by how to collect any balance and a short activity history.
+ * The attendee entity page's Ledger tab. This owner-only panel opens with a
+ * plain-language money summary (order price, paid so far, what is
+ * outstanding). It then shows the shared double-entry account statement,
+ * balance collection instructions, and a short activity history.
  *
- * The Balance tab used to hold the summary, pay link and history; it was folded
- * in here so an owner sees the headline figures and the underlying ledger in one
- * place, with the statement as the single source of truth.
+ * Headline figures and the underlying ledger sit together so the statement
+ * stays the single source of truth.
  */
 
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
@@ -114,16 +113,13 @@ const PaymentLink = ({ link }: { link: string }): JSX.Element => (
   />
 );
 
-/** Why no online payment link is offered — each blocking reason spelled out, so
- * an owner knows whether to connect a provider or just collect the balance by
- * hand. */
 const OfflineCollection = ({ view }: ViewProps): JSX.Element => {
   const reasonKeys: string[] = [];
   if (!view.paymentsEnabled) {
     reasonKeys.push("attendee_balance.offline_reason_no_provider");
   }
   // A no-quantity-only order has nothing to pay into, so the public /pay page
-  // refuses it — don't offer a link that would dead-end.
+  // refuses it. Do not offer a link that dead-ends.
   if (view.summary.lines.length === 0) {
     reasonKeys.push("attendee_balance.offline_reason_no_lines");
   }
@@ -150,9 +146,9 @@ const OfflineCollection = ({ view }: ViewProps): JSX.Element => {
 const CollectBalance = ({ view }: ViewProps): JSX.Element => {
   const { summary, remainingBalance, paymentsEnabled, link } = view;
   const outstanding = remainingBalance > 0;
-  // The online /pay link only works with a provider that can take the payment
-  // AND at least one real (quantity > 0) line to pay into; otherwise it
-  // dead-ends exactly as the public /pay page refuses it.
+  // The online /pay link requires a configured payment provider AND at least
+  // one real (quantity > 0) line to pay into. Otherwise it dead-ends because
+  // the public /pay page refuses it.
   const showPayLink =
     outstanding && paymentsEnabled && summary.lines.length > 0;
   if (!outstanding) {
@@ -188,8 +184,8 @@ const LedgerHistory = ({
 );
 
 export const AttendeeLedgerPanel = (view: AttendeeLedgerView): JSX.Element => (
-  // Named so one booking's money can be pointed at on its own: this tab sits
-  // inside the attendee page, among five other tabs' worth of chrome.
+  // Named so one booking's money can be targeted on its own. This tab sits
+  // inside the attendee page among five other tabs of chrome.
   <PageRegions id="attendee-money">
     <div class="prose">
       <h3>{t("attendee_balance.heading")}</h3>

@@ -1,9 +1,6 @@
 // effects: pure
+import type { AggregateRecalculation } from "#db/common-schema.ts";
 import type { RecalculateRow } from "#templates/admin/recalculate.tsx";
-
-/** One aggregate value in a recalculate snapshot: the stored `current` count,
- * and the `recalculated` count worked out fresh from the attendee records. */
-type SnapshotValue = { current: number; recalculated: number };
 
 /** Build a "stored vs recounted" row builder for one aggregate family, given
  * the fields it can repair. Every recalculate page — listing, modifier,
@@ -11,8 +8,8 @@ type SnapshotValue = { current: number; recalculated: number };
 export const recalculateRowsFor =
   <Name extends string>(
     getFields: () => readonly { name: string; label: string }[],
-  ): ((snapshot: Record<Name, SnapshotValue>) => RecalculateRow[]) =>
-  (snapshot: Record<Name, SnapshotValue>): RecalculateRow[] =>
+  ): ((snapshot: AggregateRecalculation<Name>) => RecalculateRow[]) =>
+  (snapshot: AggregateRecalculation<Name>): RecalculateRow[] =>
     getFields().map((field) => {
       const name = field.name as Name;
       // The field list and the snapshot are paired module constants, so every

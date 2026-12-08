@@ -1,23 +1,7 @@
 // effects: pure
-import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatSignedCurrency } from "#shared/currency.ts";
-import { ActionButton } from "#templates/components/actions.tsx";
-import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
-
-/** A form section styled for the listing admin pages: a `SectionFieldset` with
- *  the shared `listing-section` class already applied. */
-export const ListingSectionFieldset = ({
-  children,
-  legend,
-}: {
-  children: Child;
-  legend: string;
-}): JSX.Element => (
-  <SectionFieldset className="listing-section" legend={legend}>
-    {children}
-  </SectionFieldset>
-);
 
 export type MoneySummaryRow = {
   amount: number;
@@ -43,6 +27,14 @@ const SummaryRow = ({
   );
 };
 
+export type MoneySummaryProps = {
+  ledgerHref?: string | undefined;
+  ledgerLabel: string;
+  note: string;
+  rows: MoneySummaryRow[];
+  title: string;
+};
+
 /** A compact, shared explanation of value added, value removed, and the result. */
 export const MoneySummary = ({
   ledgerHref,
@@ -50,28 +42,17 @@ export const MoneySummary = ({
   note,
   rows,
   title,
-}: {
-  ledgerHref?: string | undefined;
-  ledgerLabel: string;
-  note: string;
-  rows: MoneySummaryRow[];
-  title: string;
-}): JSX.Element => (
-  <ListingSectionFieldset legend={title}>
+}: MoneySummaryProps): JSX.Element => (
+  <Panel
+    action={{ href: ledgerHref, label: ledgerLabel }}
+    flush
+    footer={<p class="muted small">{note}</p>}
+    title={title}
+  >
     <div class="table-scroll">
       <table class="listing-breakdown-table">
         <tbody>{rows.map(SummaryRow)}</tbody>
       </table>
     </div>
-    <div class="money-summary-footer">
-      <p>
-        <small>{note}</small>
-      </p>
-      {ledgerHref && (
-        <p class="actions">
-          <ActionButton href={ledgerHref}>{ledgerLabel}</ActionButton>
-        </p>
-      )}
-    </div>
-  </ListingSectionFieldset>
+  </Panel>
 );

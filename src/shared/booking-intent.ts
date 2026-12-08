@@ -2,13 +2,14 @@
 /**
  * What a booking is, as the data a payment carries.
  *
- * Everything here is a schema first: the writer and every reader parse against
- * the same declaration, so a drifted or tampered blob is a loud parse failure
- * rather than a silently-wrong booking. Kept apart from the provider layer
+ * Everything here is a schema first. The writer and every reader parse against
+ * the same declaration, so a drifted or tampered blob fails loudly instead of
+ * producing a silently-wrong booking. Kept apart from the provider layer
  * because these facts outlive any one provider.
  */
 
 import * as v from "valibot";
+import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { LineTicket, TextAnswer } from "#db/question-types.ts";
 import { parseReservationAmount } from "#shared/reservation-amount.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
@@ -21,16 +22,16 @@ import {
 /** A positive integer (≥ 1): a listing id or a group id. */
 const positiveInt = integerAtLeast(1);
 
-/** One line of a booking: listing `e`, quantity `q`, line total `p` in minor
- *  units, and the edge tag (`k` kind, `r` group id) the webhook rebuilds the
- *  line's nodeKey from — see signed-metadata.ts.
- *
- *  Quantity 0 is allowed on purpose: an admin sentinel, or a line whose listing
- *  was refunded or deleted, which later code keeps rather than reading as 1.
- *  The edge tag is a pair, because half of one would quietly rebuild the wrong
- *  nodeKey instead of failing. */
 type BookingItemBase = { e: number; p: number; q: number };
 
+/** One line of a booking: listing `e`, quantity `q`, line total `p` in minor
+ *  units, and edge tag (`k` kind, `r` group id). The webhook rebuilds the
+ *  line's nodeKey from the edge tag — see signed-metadata.ts.
+ *
+ *  Quantity 0 is allowed on purpose for an admin sentinel or a refunded or
+ *  deleted listing. Later code keeps quantity 0 instead of reading it as 1.
+ *  The edge tag is always a complete pair. Half of one otherwise quietly
+ *  rebuilds the wrong nodeKey instead of failing. */
 export type BookingItem =
   | (BookingItemBase & { k?: undefined; r?: undefined })
   | (BookingItemBase & { k: "p" | "g"; r: number });
@@ -91,29 +92,28 @@ const CheckoutTextAnswersSchema: v.GenericSchema<unknown, CheckoutTextAnswers> =
   });
 /**
  * Answers are filed under the listing they belong to, written the way a
- * listing id is written. A key in any other shape can never match a listing,
- * so the answers under it would be dropped without a word after the buyer had
- * paid. A key always names a listing the order has a line for, because
- * checkout builds these maps from the order's own lines.
+ * listing id is written. Without this check, a malformed key never matches a
+ * listing and its answers are silently dropped after payment. A key always
+ * names a listing the order has a line for, because checkout builds these maps
+ * from the order's own lines.
  */
 const ListingKeySchema = v.pipe(
   v.string(),
   v.regex(/^[1-9][0-9]*$/u, "A listing key must be a listing id"),
 );
 
+const ChildAllocationSchema: v.GenericSchema<unknown, ChildAllocation> =
+  v.object({
+    childId: positiveInt,
+    parentId: positiveInt,
+    qty: positiveInt,
+  });
+
 /** Canonical booking facts persisted for a payment and sent through metadata. */
 export const BookingIntentSchema = v.pipe(
   v.strictObject({
     address: v.string(),
-    allocations: v.optional(
-      v.array(
-        v.object({
-          childId: positiveInt,
-          parentId: positiveInt,
-          qty: positiveInt,
-        }),
-      ),
-    ),
+    allocations: v.optional(v.array(ChildAllocationSchema)),
     balanceAttendeeId: v.optional(positiveInt),
     date: v.nullable(v.string()),
     dayCount: v.optional(positiveInt),
@@ -140,22 +140,24 @@ export const BookingIntentSchema = v.pipe(
     thankYouUrl: v.optional(v.string()),
   }),
   // Paying off a balance is one made-up line holding what is still owed, and
-  // only that line is settled. A second line would be charged for and then
-  // neither booked nor given back.
+  // only that line is settled. Otherwise a second line is charged and then
+  // neither booked nor refunded.
   v.check(
     (intent) =>
       intent.balanceAttendeeId === undefined || intent.items.length === 1,
     "Paying off a balance must be for one line only",
   ),
-  // Same reason, for anything added on top: settling a balance clears the
-  // line's own amount, so an add-on would be charged for and then left out of
-  // the money record entirely. The page that starts a balance payment adds
-  // none, and this keeps it that way.
+  // Same reason for anything added on top: settling a balance clears only the
+  // line's own amount. Otherwise an add-on is charged and then left out of the
+  // money record entirely. The page that starts a balance payment adds none,
+  // and this keeps it that way.
+  /* jscpd:ignore-start -- independent balance-payment schema invariant */
   v.check(
     (intent) =>
       intent.balanceAttendeeId === undefined || intent.modifiers.length === 0,
     "Paying off a balance cannot carry anything added on top",
   ),
+  /* jscpd:ignore-end */
 );
 
 /** Processed booking intent extracted from payment session metadata. */

@@ -53,13 +53,13 @@ export const adminDestination = (id: AdminDestinationId): AdminDestinationDef =>
   destinationFor(id);
 
 /**
- * The path a route declares, keeping the literal type the table wrote. This is
- * what a route table binds its handlers under, so the pattern the router serves
- * and the pattern the surface promises are the same string.
+ * The path a route declares. It keeps the literal type the table wrote. A route
+ * table binds its handlers under this path, so the router and the surface share
+ * one string.
  *
- * The declared type says which literal it is; the fold that produced it works
- * over plain data and cannot carry that through, so the value is named here
- * and the test reads every id back to prove the two agree.
+ * The declared type names the literal. The fold works over plain data and
+ * cannot carry that type through, so the value is named here. A test reads
+ * every id back to prove the two agree.
  */
 export const adminPattern = <Id extends AdminDestinationId>(
   id: Id,

@@ -88,18 +88,18 @@ type ProviderChange = {
   chosenCredentialKey: string;
 };
 
-/** One statement decides both provider rows and bumps the version, so a
- * concurrent change cannot land between reading the current provider and
- * writing the new one. It returns no rows when a guard refuses the change. */
+/** One statement updates both provider rows and bumps the version, so no
+ * concurrent change lands between read and write. It returns no rows when a
+ * guard refuses the change. */
 const changeProviderStatement = ({
   kind,
   chosen,
   firstCredential,
   chosenCredentialKey,
 }: ProviderChange): SqlStatement => {
-  // A credential save speaks for the provider it names only when that provider
-  // is already the chosen one, or when it is the first credential on a site
-  // that has never chosen. Otherwise a stale save cannot replace a newer choice.
+  // A credential save selects its provider only if already chosen, or if it is
+  // the first credential with no provider chosen yet. Otherwise a stale save
+  // cannot replace a newer choice.
   const credentialSaveWins = sql`${STORED_PROVIDER} = ${chosen}
           OR (
             ${firstCredential} = 1

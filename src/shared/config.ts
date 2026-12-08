@@ -7,7 +7,7 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { getEnv, requireEnv } from "#shared/env.ts";
+import { envFlag, getEnv, requireEnv } from "#shared/env.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import {
   currentRequestStore,
@@ -24,8 +24,8 @@ const envGetter = (name: string, required: boolean) => (): string =>
 /**
  * Pick the value for the active payment provider from a per-provider set, or
  * `null` when no provider is active. The set is keyed by the provider union,
- * so a caller cannot forget a provider: leaving one out is a compile error at
- * the call site rather than a silent `null` on a live site.
+ * so a caller cannot forget a provider. Leaving one out is a compile error at
+ * the call site instead of a silent `null` on a live site.
  */
 export const providerValue = <T>(
   provider: PaymentProviderType | null,
@@ -51,7 +51,7 @@ export const getBookingFee = (): number =>
   Number.parseFloat(settingsRead.bookingFee) || 0;
 
 /**
- * The domain used before any request has resolved a real one — and the single
+ * The domain used before any request resolves a real one — and the single
  * place the "localhost" fallback lives. The effective domain is seeded to this
  * at module load and reset to it between tests, so it is always a real string.
  */
@@ -114,12 +114,12 @@ export const effectiveDomainFromSettings = (
 /**
  * Seed the effective domain from the request's own hostname.
  *
- * loadEffectiveDomain() runs late in the request (after settings are loaded),
- * so anything that fails before it — most notably database migrations on the
- * first request after a cold boot — would otherwise read the bare "localhost"
- * fallback in error notifications. Seeding the request host early makes those
- * notifications (e.g. ntfy titles) identify the real site. The value is
- * refined later by loadEffectiveDomain() once the custom domain is known.
+ * loadEffectiveDomain() runs late in the request (after settings are loaded).
+ * Without early seeding, earlier failures — such as cold-boot database
+ * migrations — will read the bare "localhost" fallback in error notifications.
+ * Seeding the request host early makes those notifications (for example ntfy
+ * titles) identify the real site. The value is refined later by
+ * loadEffectiveDomain() once the custom domain is known.
  */
 export const seedEffectiveDomainHost = (requestUrl: URL): void => {
   setRequestEffectiveDomain(requestUrl.hostname);
@@ -127,8 +127,8 @@ export const seedEffectiveDomainHost = (requestUrl: URL): void => {
 };
 
 /** Get the effective domain synchronously: the live request's own domain, or
- * DEFAULT_DOMAIN otherwise. A live request that has not seeded its domain yet
- * reads DEFAULT_DOMAIN, never the fallback — the fallback names the site for
+ * DEFAULT_DOMAIN otherwise. A live request without a seeded domain reads
+ * DEFAULT_DOMAIN, never the fallback. The fallback names the site for
  * out-of-request reporting, and one request's host must not answer another's
  * security-header decision. */
 export const getEffectiveDomain = (): string =>
@@ -199,13 +199,12 @@ export const isBunnyDnsEnabled = allEnvSet(
 export const isBunnyDbEnabled = allEnvSet("BUNNY_API_KEY");
 
 /** Check if this instance can build other sites. */
-export const isBuilderEnabled = (): boolean =>
-  getEnv("CAN_BUILD_SITES") === "true";
+export const isBuilderEnabled = envFlag("CAN_BUILD_SITES");
 
 /** Get the Bunny DNS zone ID from environment */
 export const getBunnyDnsZoneId = envGetter("BUNNY_DNS_ZONE_ID", true);
 
-/** Get the Bunny DNS subdomain suffix (e.g. ".tickets") from environment */
+/** Get the Bunny DNS subdomain suffix (for example ".tickets") from environment */
 export const getBunnyDnsSubdomainSuffix = envGetter(
   "BUNNY_DNS_SUBDOMAIN_SUFFIX",
   false,
@@ -256,6 +255,7 @@ export const isInstanceApiEnabled = allEnvSet("MAIN_INSTANCE_KEY");
 /** The shared secret authorizing the inter-instance site-credentials endpoint. */
 export const getMainInstanceKey = envGetter("MAIN_INSTANCE_KEY", true);
 
+/* jscpd:ignore-start -- declarative provider env getter exports */
 /** Check if Deno Deploy hosting has its token, organization ID, and domain slug. */
 export const isDenoDeployEnabled = allEnvSet(
   "DENO_DEPLOY_TOKEN",
@@ -271,6 +271,7 @@ export const getDenoDeployOrgId = envGetter("DENO_DEPLOY_ORG_ID", true);
 
 /** Get the Deno Deploy organization slug used in managed production domains. */
 export const getDenoDeployOrgSlug = envGetter("DENO_DEPLOY_ORG_SLUG", true);
+/* jscpd:ignore-end */
 
 /** DEFAULT_DB_HOST's provider: "turso" when set to it, "bunny" otherwise. */
 export const getDefaultDbProvider = (): "bunny" | "turso" =>
@@ -302,10 +303,9 @@ const slugifyForProvider = (name: string, maxLength: number): string =>
 /** Turns a site name into a provider-safe slug. */
 type SlugRule = (name: string) => string;
 
-/** A provider's resource-name rule: the provider slug capped at `maxLength`,
- * padded with `pad` when it lands under `minLength` (a provider that only
- * needs a non-empty name sets `minLength` to 1 and reads `pad` as the
- * empty-name fallback). */
+/** A provider's resource-name rule: the provider slug capped at `maxLength`
+ * and padded with `pad` when under `minLength`. A provider needing only a
+ * non-empty name sets `minLength` to 1 and uses `pad` as the empty fallback. */
 const providerSlugRule =
   ({
     maxLength,

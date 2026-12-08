@@ -161,10 +161,7 @@ describeWithEnv("db > payment anchor > attendee", { db: true }, () => {
         commandId: anchor.settlement.commandId,
         heldSince: anchor.settlement.heldSince,
         rows: new Map([
-          [
-            anchor.sessionId,
-            { books: "recorded", claim: "release", phase: "checking" },
-          ],
+          [anchor.sessionId, { books: "recorded", phase: "checking" }],
         ]),
       });
       expect(await anchorRows(attendeeId)).toMatchObject([

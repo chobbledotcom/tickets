@@ -1,7 +1,7 @@
 // effects: pure
 /**
  * The pure declaration of a typed table: its columns and, for configurable
- * tables, the keys the user may reference in a saved layout.
+ * tables, the keys the user can reference in a saved layout.
  *
  * No rendering lives here — `renderTable` (in `#templates/components/table.tsx`)
  * takes a `TableDefinition` and produces the JSX. Configurable layouts stay

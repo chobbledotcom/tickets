@@ -9,7 +9,7 @@ export interface DerValue {
   tag: number;
 }
 
-/** Big-endian bytes of a non-negative whole number; zero is no bytes. Each
+/** Big-endian bytes of a non-negative whole number. Zero is no bytes. Each
  * step shrinks the value 256-fold, so the recursion always bottoms out. */
 const unsignedBytes = (value: number): number[] =>
   value <= 0 ? [] : [...unsignedBytes(Math.floor(value / 256)), value & 0xff];
@@ -27,7 +27,7 @@ export const encodeDer = (
   parts: readonly Uint8Array[],
 ): Uint8Array => {
   // The formats used here need only one-byte, low-number tags. Tag 0 is
-  // BER end-of-contents; 0x1f marks the unsupported high-number tag form.
+  // BER end-of-contents, and 0x1f marks the unsupported high-number tag form.
   if (
     !Number.isInteger(tag) ||
     tag === 0 ||
@@ -75,7 +75,7 @@ export const encodeInteger = (value: number): Uint8Array => {
 };
 
 const encodeBase128 = (value: bigint): number[] => {
-  // OID arcs use seven data bits per byte; bit 7 says another byte follows.
+  // OID arcs use seven data bits per byte. Bit 7 says another byte follows.
   const last = Number(value & 0x7fn);
   const rest = value >> 7n;
   if (rest === 0n) return [last];
@@ -161,7 +161,7 @@ const decodeLength = (
   offset: number,
   firstLength: number,
 ): DecodedLength =>
-  // Bit 7 selects long form; the low seven bits count its length bytes.
+  // Bit 7 selects long form. The low seven bits count its length bytes.
   firstLength < 0x80
     ? { contentStart: offset + 2, length: firstLength }
     : decodeLongLength(bytes, offset + 2, firstLength & 0x7f);

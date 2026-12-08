@@ -19,12 +19,14 @@ import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 
 /** One way a stored record can move, as the drift report names it. */
+/* jscpd:ignore-start -- static Valibot edge schema, not code */
 export const DumpedEdgeSchema = v.object({
   actor: v.string(),
   event: v.string(),
   to: v.string(),
 });
 export type DumpedEdge = v.InferOutput<typeof DumpedEdgeSchema>;
+/* jscpd:ignore-end */
 
 /** One declared cell: the node one event must land on, or a node per
  * stored shape when capability rules split the outcome. */
@@ -173,6 +175,7 @@ const expectedMovesLoader =
       movesModule,
     );
 
+/* jscpd:ignore-start -- static machine-loader registry, not code */
 const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
   refund: ownMachineLoader(
     "refund",
@@ -198,6 +201,12 @@ const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
     "LINK_END_MOVES",
     "#payment/square-link-end-machine-spec.ts",
   ),
+  stock_locations: ownMachineLoader(
+    "stock_locations",
+    "STOCK_LOCATION_EVENTS",
+    "STOCK_LOCATION_MOVES",
+    "#shared/stock/machines.ts",
+  ),
   sumup_recovery: ownMachineLoader(
     "sumup_recovery",
     "RECOVERY_EVENTS",
@@ -211,6 +220,7 @@ const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
     "#test/shared/tax/machine-spec/expected-moves.ts",
   ),
 };
+/* jscpd:ignore-end */
 
 /** Sorted copy, so one dump of one tree is always the same JSON. */
 export const sortedStrings = (values: readonly string[]): string[] =>

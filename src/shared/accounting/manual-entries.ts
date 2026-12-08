@@ -100,6 +100,7 @@ const moneyOutOf = (destination: AccountRef) =>
  * construction. A new entry type is a compile error here, never a silent
  * `undefined` lookup.
  */
+/* jscpd:ignore-start -- static manual ledger entry spec table, not code */
 export const manualEntrySpecByType: Record<
   ManualLedgerEntryType,
   ManualEntrySpec
@@ -168,6 +169,7 @@ export const manualEntrySpecByType: Record<
     legs: moneyOutOf(WRITEOFF),
   },
 };
+/* jscpd:ignore-end */
 
 export const manualLedgerEntryOptionsFor = (
   account: AccountRef,

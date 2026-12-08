@@ -22,10 +22,9 @@ export type OrderOption = {
   name: string;
   /** Listing units ONE selection of this option books (listing id → units). */
   unitsByListingId: ReadonlyMap<number, number>;
-  /** The days each listing's units occupy from the chosen start date — the
-   * form's own span rules, from the option's demand judge (listing id →
-   * days; a listing absent from the map occupies one day). Only read when a
-   * date is chosen. */
+  /** Days each listing's units occupy from the start date (listing id → days),
+   * from the option's demand judge. A listing absent from the map occupies one
+   * day. Only read when a date is chosen. */
   spanDaysByListingId: ReadonlyMap<number, number>;
   /** The realisable bookings one selection can make, per span the form can
    * book, as the demand judge answered them. An option is available when
@@ -71,12 +70,14 @@ export type OrderOptionState =
   | { kind: "needs_date" }
   /** Not bookable regardless of the cart (sold out / closed / bundle dead). */
   | { kind: "unavailable" }
-  /** Fits on its own, but not alongside the current selection — removing the
-   * named selected option would free the contested capacity. */
-  | { kind: "blocked"; byKey: string; byName: string };
+  /** Fits on its own, but not alongside the current selection. Removing the
+   * named selected option frees the contested capacity. */
+  | { kind: "blocked"; byName: string };
 
+/* jscpd:ignore-start -- one-line template string coincidence */
 export const packageOptionKey = (groupId: number): string =>
   `package:${groupId}`;
+/* jscpd:ignore-end */
 
 /** One option's shared shell: the preview demand, which is also the base
  * alternative the demand judge replaces. */

@@ -45,6 +45,7 @@ import {
   type WritePlan,
   type WriteVerdict,
 } from "#shared/rest/record.ts";
+import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 
@@ -77,6 +78,8 @@ type RenderDelete<Shape extends RecordShape> = (
   row: FullRowOf<Shape>,
   session: AdminSession,
   error?: string,
+  /** True when the record blocks the delete of this row. */
+  blocked?: boolean,
 ) => string | Promise<string>;
 
 /** One record's list-page render. */
@@ -87,6 +90,13 @@ type RenderList<Shape extends RecordShape, Extra extends unknown[] = []> = (
   ...extra: Extra
 ) => string | Promise<string>;
 
+/** The override for the page where a save lands. */
+type PagePathConfig = {
+  /** The page a save lands on, when the destination table cannot name it (a
+   * content record saves back to its Edit tab). */
+  savePath?: (id: number) => string;
+};
+
 /** The page-door facts a record supplies: its renderers, its form, and its
  * confirmation words. `CreateValues` and `EditValues` are separate because an
  * edit form carries a field a create form does not (the group slug). */
@@ -95,60 +105,55 @@ export type RecordPagesConfig<
   CreateValues,
   EditValues = CreateValues,
   DeleteInput = undefined,
-> = FormInputConfig<CreateValues, EditValues, InputOf<Shape>> & {
-  renderDelete?: RenderDelete<Shape>;
-  renderList?: RenderList<Shape>;
-  /** List-page render when the page also reads the incoming request. */
-  renderListRequest?: RenderList<Shape, [request: Request]>;
-  renderNew?: (
-    session: AdminSession,
-    error?: string,
-  ) => string | Promise<string>;
-  /** The noun the flash messages use ("Holiday created"), when it is not the
-   * record's activity name. */
-  singular?: string;
-  /** Render a rejected edit in place. Keep the submitted values. */
-  renderEditError?: EditErrorRenderer;
-  /** The side writes an edit commits with its row, read from the edit form.
-   * A create form never reaches them. */
-  editPlan?: (
-    form: FormParams,
-  ) =>
-    | WritePlan<undefined, StateOf<Shape>, InputOf<Shape>, FullRowOf<Shape>>
-    | Promise<
-        WritePlan<undefined, StateOf<Shape>, InputOf<Shape>, FullRowOf<Shape>>
-      >;
-  /** The display name the confirmation must match. Defaults to the record's
-   * display name. A page whose input cannot carry newlines uses the flattened
-   * form, which is what the operator can type. */
-  identifier?: (row: FullRowOf<Shape>) => string;
-  /** The page a refused create returns to. Defaults to the collection's
-   * `/new` page. */
-  createErrorPath?: string;
-  /** The page a save lands on, when the destination table cannot name it (a
-   * content record saves back to its Edit tab). */
-  savePath?: (id: number) => string;
-  /** The page an update lands on, when it differs from the create landing. */
-  updateSavePath?: (id: number) => string;
-  /** A pre-render delete guard, shown on the confirmation page. */
-  deleteGuard?: (row: FullRowOf<Shape>, id: number) => Promise<string | null>;
-  /** The choice the delete command reads from the submitted form. */
-  deleteInput?: (form: FormParams) => DeleteInput;
-  /** Custom 404 response when a delete target does not exist. */
-  deleteOnNotFound?: (
-    id: number,
-    session: AuthSession,
-  ) => Response | Promise<Response>;
-  /** Pre-validation before loading a delete target (for example, self-delete). */
-  deletePreValidate?: (
-    id: number,
-    session: AuthSession,
-  ) => Response | null | Promise<Response | null>;
-  /** The page a delete lands on, when it is not the collection list. */
-  deleteSuccessPath?: string;
-  /** The flash a delete answers, when it is not "<singular> deleted". */
-  deleteSuccessMessage?: string;
-};
+> = FormInputConfig<CreateValues, EditValues, InputOf<Shape>> &
+  PagePathConfig & {
+    renderDelete?: RenderDelete<Shape>;
+    renderList?: RenderList<Shape>;
+    /** List-page render when the page also reads the incoming request. */
+    renderListRequest?: RenderList<Shape, [request: Request]>;
+    renderNew?: (
+      session: AdminSession,
+      error?: string,
+    ) => string | Promise<string>;
+    /** The noun the flash messages use ("Holiday created"), when it is not the
+     * record's activity name. */
+    singular?: string;
+    /** Render a rejected edit in place. Keep the submitted values. */
+    renderEditError?: EditErrorRenderer;
+    /** The side writes an edit commits with its row, read from the edit form.
+     * A create form never reaches them. */
+    editPlan?: (
+      form: FormParams,
+    ) =>
+      | WritePlan<undefined, StateOf<Shape>, InputOf<Shape>, FullRowOf<Shape>>
+      | Promise<
+          WritePlan<undefined, StateOf<Shape>, InputOf<Shape>, FullRowOf<Shape>>
+        >;
+    /** The display name the confirmation must match. Defaults to the record's
+     * display name. A page whose input cannot carry newlines uses the flattened
+     * form, which is what the operator can type. */
+    identifier?: (row: FullRowOf<Shape>) => string;
+    /** The page an update lands on, when it differs from the create landing. */
+    updateSavePath?: (id: number) => string;
+    /** A pre-render delete guard, shown on the confirmation page. */
+    deleteGuard?: (row: FullRowOf<Shape>, id: number) => Promise<string | null>;
+    /** The choice the delete command reads from the submitted form. */
+    deleteInput?: (form: FormParams) => DeleteInput;
+    /** Custom 404 response when a delete target does not exist. */
+    deleteOnNotFound?: (
+      id: number,
+      session: AuthSession,
+    ) => Response | Promise<Response>;
+    /** Pre-validation before loading a delete target (for example, self-delete). */
+    deletePreValidate?: (
+      id: number,
+      session: AuthSession,
+    ) => Response | null | Promise<Response | null>;
+    /** The page a delete lands on, when it is not the collection list. */
+    deleteSuccessPath?: string;
+    /** The flash a delete answers, when it is not "<singular> deleted". */
+    deleteSuccessMessage?: string;
+  };
 
 /** The gates the six standard routes run, each from the route it guards. */
 type RecordGates = {
@@ -219,17 +224,9 @@ const deleteFailure = async (
   verdict: DeleteVerdict,
   deletePath: string,
 ): Promise<Response | null> =>
-  verdict.kind === "refused"
-    ? errorRedirect(deletePath, verdict.message)
-    : verdict.kind === "not-found"
-      ? await notFoundResponse()
-      : null;
-
-/** The page paths a config can set. */
-type PagePathConfig = {
-  createErrorPath?: string;
-  savePath?: (id: number) => string;
-};
+  verdict.kind === "deleted"
+    ? null
+    : await pageFailureResponse(verdict, deletePath);
 
 /** The paths one record's page bundle serves, resolved from the surface. */
 type ResolvedPaths = PagePaths & {
@@ -243,12 +240,13 @@ const resolvePagePaths = (
   config: PagePathConfig,
 ): ResolvedPaths => {
   const listPath = adminDestination(record.list).pattern;
+  const newPath = `${listPath}/new`;
   return {
-    createErrorPath: config.createErrorPath ?? `${listPath}/new`,
+    createErrorPath: newPath,
     deletePath: adminDestination(deleteDestinationFor(record)).pattern,
     editPath: declaredPathOrNull(`${listPath}/:id/edit`),
     listPath,
-    newPath: declaredPathOrNull(`${listPath}/new`),
+    newPath: declaredPathOrNull(newPath),
     savePath: (id) =>
       config.savePath?.(id) ??
       afterSavePath(
@@ -319,12 +317,10 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
 ) =>
   createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
     auth: { requireSession: auth.delete, withForm: auth.deleteForm },
-    ...(config.deleteGuard
-      ? {
-          guardError: (row: FullRowOf<Shape>, id: number) =>
-            config.deleteGuard!(row, id),
-        }
-      : {}),
+    guardError: async (row: FullRowOf<Shape>, id: number) =>
+      record.deleteBlock?.(row) ??
+      (await config.deleteGuard?.(row, id)) ??
+      null,
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
@@ -346,7 +342,13 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
     ...(config.deletePreValidate
       ? { preValidate: config.deletePreValidate }
       : {}),
-    render: config.renderDelete ?? (() => ""),
+    render: (row, session, error) =>
+      config.renderDelete?.(
+        row,
+        session,
+        error,
+        record.deleteBlock !== undefined && record.deleteBlock(row) !== null,
+      ) ?? "",
     successMessage: config.deleteSuccessMessage ?? `${singular} deleted`,
     successRedirect: config.deleteSuccessPath ?? paths.listPath,
   });

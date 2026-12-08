@@ -1,6 +1,5 @@
 import type { ModifierRow } from "#db/modifiers.ts";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -16,8 +15,9 @@ import {
   catalogParagraph,
   defineRecordPages,
   editNameColumn,
+  groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
-import { saveFormComponent } from "#templates/components/save-form.tsx";
+import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { getModifierForm } from "#templates/fields/modifier.ts";
 import type { Modifier } from "#types";
 import {
@@ -32,12 +32,33 @@ import {
   ruleSummary,
 } from "./values.ts";
 
+/* jscpd:ignore-start -- static data, not code */
+const MODIFIER_SECTIONS = {
+  active: "modifiers.form.status",
+  calcKind: "modifiers.rule_column",
+  calcValue: "modifiers.rule_column",
+  code: "modifiers.form.scope",
+  direction: "modifiers.rule_column",
+  maxPerOrder: "modifiers.stock.label",
+  minSubtotal: "modifiers.form.scope",
+  minVisits: "modifiers.form.scope",
+  name: "modifiers.rule_column",
+  scope: "modifiers.form.scope",
+  stock: "modifiers.stock.label",
+  trigger: "modifiers.form.scope",
+} as const;
+/* jscpd:ignore-end */
+
 const renderModifierFormFields = (
   modifier?: Modifier,
   values?: Record<string, string | number | null>,
-): string => {
+): JSX.Element => {
   const form = getModifierForm();
-  return form.render(values ?? modifierToFieldValues(modifier, form.fields));
+  return groupedRecordFields(
+    form.fields,
+    ({ name }) => MODIFIER_SECTIONS[name],
+    values ?? modifierToFieldValues(modifier, form.fields),
+  );
 };
 
 const ModifierRevenueAdjustSection = ({
@@ -80,14 +101,14 @@ const submittedValues = (
   values: ModifierRenderValues | undefined,
 ): { values: ModifierRenderValues } | object => (values ? { values } : {});
 
-const ModifierFieldsForm = saveFormComponent<
+const ModifierFieldsForm = adminSaveFormComponent<
   ModifierValuesProps & {
     action: string;
   }
 >(({ modifier, values }) => ({
   children: (
     <>
-      <Raw html={renderModifierFormFields(modifier, values)} />
+      {renderModifierFormFields(modifier, values)}
       <RunningTotalsSection
         owner="modifier"
         record={modifier}
@@ -95,9 +116,11 @@ const ModifierFieldsForm = saveFormComponent<
       />
     </>
   ),
+  layout: "sections",
   submitLabel: t("common.save_changes"),
 }));
 
+/* jscpd:ignore-start -- declarative modifier table columns, not code */
 const modifierColumns: readonly TableColumn<Modifier>[] = [
   // Every role that reaches the list can open the edit page.
   editNameColumn("modifierEdit"),
@@ -121,16 +144,18 @@ const modifierColumns: readonly TableColumn<Modifier>[] = [
     header: () => t("modifiers.revenue_column"),
   },
 ];
+/* jscpd:ignore-end */
 
 /** The modifiers list and create pages. The section sub-nav holds the Add
  *  link, so the list has no Add button. */
 export const modifierPages = defineRecordPages(modifierRecord, {
+  fieldLayout: "sections",
   list: {
     columns: modifierColumns,
     empty: catalogParagraph("modifiers.no_modifiers"),
     guide: true,
   },
-  renderFields: () => <Raw html={renderModifierFormFields()} />,
+  renderFields: () => renderModifierFormFields(),
 });
 
 export const ModifierEditPanel = ({

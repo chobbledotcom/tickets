@@ -121,7 +121,7 @@ const replaySuccess = async (
 ): Promise<PaymentResult> => {
   await finalizeSessionIfUnresolved(sessionId, attendeeId, paymentReference);
   logDebug("Payment", `Replayed already-ledgered session ${sessionId}`);
-  return sessionSuccess(attendeeId, listingId);
+  return sessionSuccess(listingId);
 };
 
 /**

@@ -4,11 +4,9 @@
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import {
-  CheckboxLabel,
-  SectionFieldset,
-} from "#templates/components/aggregate-sections.tsx";
-import type { NamedRecord } from "#types";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
+import type { LinkableItem } from "#types";
 
 export type LinkedItemOption = {
   /** The refusal that blocks this item from joining, or null/absent when it
@@ -40,9 +38,6 @@ export type LinkedItemsGridLabels = {
   more: (type: string) => string;
   note: (count: number) => string;
 };
-
-/** A linkable record with its active flag (deactivated records render muted). */
-export type LinkableItem = NamedRecord & { active: boolean };
 
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
  * options — the shared shape every simple (id-valued) caller feeds the list. */
@@ -76,9 +71,9 @@ const matchingFirst =
 /** Deactivated options sort to the end of their row (rendered muted). */
 const activeFirst = matchingFirst((option) => option.active);
 
-/** The already-linked (checked) options lead, keeping every option's relative
- * order otherwise. Applied over {@link activeFirst}, so the displayed order is:
- * linked first, then within each half active-before-muted. */
+/** Put linked (checked) options first while keeping each half in its original
+ * order. Applied over {@link activeFirst}, so the displayed order is linked
+ * first, then active before muted within each half. */
 const selectedFirst = matchingFirst((option) => option.checked);
 
 const countChecked = sumOf((option: LinkedItemOption) =>
@@ -138,7 +133,7 @@ const GridGroup = ({
   const fill = firstCount - checked.length;
   const remaining = unchecked.slice(fill);
   return (
-    <SectionFieldset className="linked-items-type" legend={group.label}>
+    <AdminFieldset legend={group.label}>
       <GridOptions
         name={name}
         options={[...checked, ...unchecked.slice(0, fill)]}
@@ -149,7 +144,7 @@ const GridGroup = ({
           <GridOptions name={name} options={remaining} />
         </details>
       )}
-    </SectionFieldset>
+    </AdminFieldset>
   );
 };
 
@@ -201,7 +196,7 @@ export const LinkedItemsCheckboxes = ({
   name: string;
   /** Override the default "Linked …" heading wording. */
   heading?: LinkedItemsHeading | undefined;
-  /** Rendered inside a single-type list, before its checkboxes (e.g. a
+  /** Rendered inside a single-type list, before its checkboxes (for example a
    * "select all" toggle). */
   leading?: Child | undefined;
 }): JSX.Element => {
@@ -215,7 +210,7 @@ export const LinkedItemsCheckboxes = ({
   if (only) {
     return (
       <fieldset class="checkboxes">
-        <strong>{heading({ count, type: only.label.toLowerCase() })}</strong>
+        <legend>{heading({ count, type: only.label.toLowerCase() })}</legend>
         {leading}
         {checkboxes(only.options)}
       </fieldset>

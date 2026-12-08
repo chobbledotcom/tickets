@@ -11,10 +11,10 @@ import {
   parseSquareLinkEndState,
   type SquareLinkEndRow,
 } from "#payment/square-link-end-machine-spec.ts";
-import { derivedNodeIds } from "#shared/schema-atlas/machine-spec.ts";
 import {
   registerConformanceSweep,
   registerTableChecks,
+  terminalNodeIds,
 } from "#test-utils/machine-spec.ts";
 
 const spec = {
@@ -26,7 +26,7 @@ const spec = {
 
 /** The closed node, read off the declared table the way production reads its
  * own derived lists. */
-const LINK_END_TERMINAL = derivedNodeIds(spec).terminal();
+const LINK_END_TERMINAL = terminalNodeIds(spec);
 
 describe("square link end machine", () => {
   registerConformanceSweep(spec);

@@ -163,7 +163,7 @@ const inMemoryGroupScopeResolver =
     );
   };
 
-/** The would-be add-on set: scopes resolved against in-memory listings, with
+/** The pending add-on set: scopes resolved against in-memory listings, with
  * every scope read through the optional transaction. The one way a caller
  * resolves the set, so a multi-edge save reads it once. */
 export const resolveWouldBeAddOns = (
@@ -172,10 +172,9 @@ export const resolveWouldBeAddOns = (
 ) => optionalAddOnsWithScopes(inMemoryGroupScopeResolver(allListings, tx), tx);
 
 /**
- * Like {@link childOnlyAddOnName}, but judging against add-on scopes the
- * caller already resolved for its pending listing set (via
- * {@link resolveWouldBeAddOns}), so a save walking several edges reads the
- * scopes once instead of per edge.
+ * Like {@link childOnlyAddOnName}, with add-on scopes already resolved for the
+ * pending listing set via {@link resolveWouldBeAddOns}. A save walking several
+ * edges reads the scopes once instead of per edge.
  */
 export const childOnlyAddOnNameForListings = (
   childId: number,
@@ -211,8 +210,8 @@ const firstChildUnreachableAddOnForListings = (
 };
 
 /** One listing save as both guard walks see it: the open transaction, the
- * saved listing, its would-be groups, and the would-be base, read on first
- * use. */
+ * saved listing, its pending groups, and its pending base. The base is read on
+ * first use. */
 type ListingSave = {
   base: () => Promise<WouldBeBase>;
   existingId: number;
@@ -230,10 +229,10 @@ const orphanedAddOnAfterChange = ({
   existingId,
   tx,
 }: ListingSave): GuardRefusal =>
-  // Each touching edge is a (suppressed child, parent page id) pair: as a parent
-  // of each child the page is self and the suppressed child is the other
-  // endpoint; as a child under each parent the page is the parent and self is the
-  // suppressed child.
+  // Each touching edge is a (suppressed child, parent page id) pair. As a
+  // parent of each child, the page is self and the suppressed child is the
+  // other endpoint. As a child under each parent, the page is the parent and
+  // self is the suppressed child.
   firstTouchingEdgeError(
     existingId,
     async ({ self, otherId }) => {
@@ -278,10 +277,10 @@ const isFlaggedChild = async ({
   (await listingParents.getIds(existingId, tx)).length > 0;
 
 /**
- * Three transitions take away a page that can rescue a child-scoped add-on: a
- * deactivation, an unset of "can be booked by itself" on a child, and a group
- * removal. The last is the subtle one, because an edge-less page has no
- * touching edge, so the edge walk never sees the move.
+ * Three transitions remove a page that can rescue a child-scoped add-on. They
+ * are deactivation, unsetting "can be booked by itself" on a child, and group
+ * removal. The last is subtle because an edge-less page has no touching edge,
+ * so the edge walk never sees the move.
  *
  * Each re-runs the guard over the save's PENDING state. The stored row still
  * reads `bookable_alone = 1` until the save commits, so a flagged child with
@@ -307,18 +306,18 @@ const lostPageOrphanedAddOn = async (save: ListingSave): GuardRefusal => {
 
 /**
  * The add-on reachability half of a listing update, run as the row write's
- * `checkTx` guard: every read goes through the open write transaction, so the
- * second of two serialized page-removing saves sees the first one's rows and
- * is refused. Both walks share one would-be base, read only when a walk needs
- * it, so a plain edit reads no listing set. Creates never run it (no edges
- * yet, and a fresh listing rescues nothing).
+ * `checkTx` guard. Every read uses the open write transaction, so the second
+ * serialized page-removing save sees the first save's rows and is refused. Both
+ * walks share one pending base, read only when needed, so a plain edit reads no
+ * listing set. Creates never run it (no edges yet, and a fresh listing rescues
+ * nothing).
  */
 export const listingSaveOrphanedAddOnTx = async (
   tx: TxScope,
   existingId: number,
   input: ListingInput,
 ): GuardRefusal => {
-  // Both update entry points resolve the would-be groups. The form sends its
+  // Both update entry points resolve the pending groups. The form sends its
   // checkboxes. The JSON API folds the stored set into wouldBeGroupIds when
   // the body omits group_ids.
   const wouldBeGroupIds =

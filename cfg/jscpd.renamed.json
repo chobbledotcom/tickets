@@ -1,5 +1,5 @@
 {
-  "threshold": 100,
+  "threshold": 0,
   "noTips": true,
   "reporters": [
     "console",
@@ -21,6 +21,7 @@
     "javascript"
   ],
   "absolute": true,
+  "exitCode": 1,
   "minLines": 1,
   "minTokens": 20,
   "similarity": 0.99,

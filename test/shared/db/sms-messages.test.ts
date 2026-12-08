@@ -24,8 +24,7 @@ describeWithEnv("db > sms_messages", { db: true }, () => {
     expect(row).not.toBeNull();
     expect(row!.attendee_id).toBe(7);
     expect(row!.listing_id).toBe(3);
-    expect(row!.provider_id).toBe("abc");
-    expect(row!.created).not.toBe("");
+    expect(row!.id).toBeGreaterThan(0);
   });
 
   it("lookup returns null for an empty or unknown id", async () => {

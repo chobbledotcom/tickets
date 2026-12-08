@@ -29,10 +29,12 @@ $field-wrapper: "label, fieldset:has(> .checkboxes)";
   );
 }
 
-// Reveal $target only while the <select> named $name has $value chosen.
+// Reveal $target only while the <select> named $name has $value chosen. A
+// form without that <select> keeps $target, so a field of another form that
+// has the same name stays visible.
 @mixin reveal-when-selected($name, $value, $target) {
   @include hidden-in-form(
-    ':not(:has(select[name="#{$name}"] option[value="#{$value}"]:checked))',
+    ':has(select[name="#{$name}"]):not(:has(select[name="#{$name}"] option[value="#{$value}"]:checked))',
     $target,
   );
 }
@@ -122,7 +124,7 @@ form.listing-form--no-location label:has([name="location"]) {
 form.listing-form--templated.listing-form--no-daily:not(
   :has(#customise-listing:checked)
 ) {
-  .listing-section:has([name="customisableDays"]),
+  .admin-form-section:has([name="customisableDays"]),
   :is(#{$field-wrapper}):has([name="customisableDays"]),
   #day-prices {
     display: none;

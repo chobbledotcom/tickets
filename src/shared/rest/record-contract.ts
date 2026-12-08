@@ -129,7 +129,10 @@ export type DeleteCommand<Answer extends DeleteVerdict = DeleteVerdict> =
   ActorCommand<[id: number, input?: unknown], Answer>;
 
 /** The answers one record's three commands give. A record's declaration
- * narrows them, so a door never handles an answer its record cannot give. */
+ * narrows them, so a door never handles an answer its record cannot give.
+ *
+ * @unread-fields schema-driven: AdminRecord types its create, update, and
+ * remove commands through indexed access on its answers. */
 export type RecordAnswers<FullRow> = {
   readonly create: WriteVerdict<FullRow>;
   readonly remove: DeleteVerdict;
@@ -212,7 +215,10 @@ type CommandAnswer<
     ? Answer
     : Fallback;
 
-/** The answers a record gives, derived from its declared spec. */
+/** The answers a record gives, derived from its declared spec.
+ *
+ * @unread-fields schema-driven: defineRecord passes the declared answers to
+ * AdminRecord, which reads each command answer through indexed access. */
 export type AnswersOf<Shape extends RecordShape, Spec> = {
   readonly create: CommandAnswer<
     SpecWrites<Spec>,
@@ -308,11 +314,17 @@ export interface RecordSpec<
     input: InputOf<Shape>,
     state: StateOf<Shape> | null,
   ) => Promise<void>;
+  /* jscpd:ignore-start -- flat optional record contract property list */
   /** The admin API entry: its path, envelopes, and wire schemas. Absent for a
    * page-only record. */
   readonly api?: Entry;
   /** A guard inside the row write's transaction, before the row statement. */
   readonly checkTx?: CheckTxHook<InputOf<Shape>>;
+  /** Why the stored row cannot be deleted now, or null when it can. The
+   * pages read it. The delete action shows only for a row that it lets go.
+   * The delete page shows the reason in place of its form. The delete
+   * command of the record still refuses inside its own write. */
+  readonly deleteBlock?: (row: FullRowOf<Shape>) => string | null;
   /** A refusal the JSON delete answers beyond the confirmation check. The
    * page can declare its own pre-render guard. */
   readonly deleteRefusal?: DeleteRefusal;
@@ -331,6 +343,7 @@ export interface RecordSpec<
   readonly load?: LoadCommand<FullRowOf<Shape>>;
   /** Read a just-committed row back. Pinned to the primary by default. */
   readonly loadAfterWrite?: LoadAfterWriteCommand<FullRowOf<Shape>>;
+  /* jscpd:ignore-end */
   /** Log after the row transaction commits. A failed log must not undo a
    * committed listing. */
   readonly logAfterCommit?: boolean;
@@ -426,6 +439,8 @@ export interface AdminRecord<
    *  API, which the API record type then excludes. */
   readonly nameField: NameField;
   readonly remove: DeleteCommand<Answers["remove"]>;
+  /** @unread-fields schema-driven: recordPages and recordApi read the record
+   * rule through the page and JSON doors. */
   readonly rule: RecordRule<InputOf<Shape>, RowOf<Shape>>;
   readonly update: UpdateCommand<
     InputOf<Shape>,

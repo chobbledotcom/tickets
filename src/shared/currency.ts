@@ -17,7 +17,7 @@ export const getDecimalPlaces = (currencyCode: string): number =>
 
 /**
  * Format an amount in minor units (pence/cents) as a currency string.
- * e.g. formatCurrency(1050) → "£10.50" (when the site currency is GBP).
+ * For example, formatCurrency(1050) → "£10.50" (when the site currency is GBP).
  * A stored provider amount passes its own currency so the symbol and minor-unit
  * divisor describe that charge rather than today's site setting.
  */
@@ -40,8 +40,8 @@ export const formatSignedCurrency = (
 
 /**
  * Convert major units (decimal) to minor units (integer).
- * e.g. toMinorUnits(10.50) → 1050 (for GBP)
- * `currency` defaults to the site's currency; a caller converting a charge
+ * For example, toMinorUnits(10.50) → 1050 (for GBP).
+ * `currency` defaults to the site currency. A caller converting a charge
  * taken in another currency passes that currency so the divisor matches it.
  */
 export const toMinorUnits = (
@@ -49,10 +49,6 @@ export const toMinorUnits = (
   currency: string = settingsRead.currency,
 ): number => minorUnitsIn(currency)(majorUnits);
 
-/**
- * Convert minor units to major units string for form display.
- * e.g. toMajorUnits(1050) → "10.50" (for GBP)
- */
 export const toMajorUnits = (minorUnits: number): string => {
   const { divisor, places } = currencyFormat(settingsRead.currency);
   return (minorUnits / divisor).toFixed(places);

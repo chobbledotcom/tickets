@@ -2,6 +2,7 @@ import type { ResultSet } from "@libsql/client";
 import { getDb, setDb } from "#db/client.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { StatementClient } from "#db/statement-client.ts";
+import { makeCounter } from "#shared/counter.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 
 export type DbCallHooks = {
@@ -119,4 +120,46 @@ export const recordQueries = (seen: string[]): (() => void) => {
       return null;
     },
   });
+};
+
+/** Keep the same DB client for warm-up and measurement. Count each batch once. */
+export const measureWarmRequest = async <T>(
+  warm: () => Promise<unknown>,
+  request: () => Promise<T>,
+): Promise<{ result: T; calls: number }> => {
+  const count = makeCounter();
+  const counted =
+    <Args extends unknown[], R>(call: (...args: Args) => R) =>
+    (...args: Args): R => {
+      count.next();
+      return call(...args);
+    };
+  const statements = (db: Pick<StatementClient, "batch" | "execute">) => ({
+    batch: counted(db.batch.bind(db)),
+    execute: counted(db.execute.bind(db)),
+  });
+  const real = getDb();
+  setDb(
+    proxyMembers(real, {
+      ...statements(real),
+      transaction: counted(
+        async (...args: Parameters<StatementClient["transaction"]>) => {
+          const tx = await real.transaction(...args);
+          return proxyMembers(tx, {
+            ...statements(tx),
+            commit: counted(tx.commit.bind(tx)),
+            rollback: counted(tx.rollback.bind(tx)),
+          });
+        },
+      ),
+    }),
+  );
+  try {
+    await warm();
+    const before = count.current();
+    const result = await request();
+    return { calls: count.current() - before, result };
+  } finally {
+    setDb(real);
+  }
 };

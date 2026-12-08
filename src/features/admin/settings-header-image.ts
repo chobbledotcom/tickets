@@ -21,6 +21,32 @@ import {
 } from "#shared/storage.ts";
 import { tryDeleteFile } from "#shared/storage-cleanup.ts";
 
+/** Run a storage mutation for the header image and redirect with a flash. */
+const applyHeaderImageChange = async <T>(
+  run: () => Promise<T>,
+  opts: {
+    activity: string;
+    errorCode: (typeof ErrorCode)[keyof typeof ErrorCode];
+    failLogPrefix: string;
+    failMessage: string;
+    formId: string;
+    nextUrl: (value: T) => string;
+    okMessage: string;
+  },
+): Promise<Response> => {
+  const [result] = await Promise.allSettled([run()]);
+  if (result.status === "fulfilled") {
+    await settings.update.headerImageUrl(opts.nextUrl(result.value));
+    await logActivity(opts.activity);
+    return ok("/admin/settings", opts.okMessage, { formId: opts.formId });
+  }
+  logError({
+    code: opts.errorCode,
+    detail: `${opts.failLogPrefix}: ${String(result.reason)}`,
+  });
+  return fail("/admin/settings", opts.failMessage, { formId: opts.formId });
+};
+
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
 export const handleHeaderImagePost = (request: Request): Promise<Response> =>
   withAuth(request, OWNER_MULTIPART, async (_session, formData) => {
@@ -62,23 +88,19 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
       );
     }
 
-    const [uploadResult] = await Promise.allSettled([
-      uploadImageTargets(data, validation.detectedType, [FULL_IMAGE_TARGET]),
-    ]);
-    if (uploadResult.status === "fulfilled") {
-      await settings.update.headerImageUrl(uploadResult.value[0] as string);
-      await logActivity("Header image uploaded");
-      return ok("/admin/settings", t("success.header_image_uploaded"), {
+    return applyHeaderImageChange(
+      () =>
+        uploadImageTargets(data, validation.detectedType, [FULL_IMAGE_TARGET]),
+      {
+        activity: "Header image uploaded",
+        errorCode: ErrorCode.STORAGE_UPLOAD,
+        failLogPrefix: "Header image upload failed",
+        failMessage: t("success.header_image_upload_failed"),
         formId: "settings-header-image",
-      });
-    }
-    const uploadDetail = `Header image upload failed: ${String(
-      uploadResult.reason,
-    )}`;
-    logError({ code: ErrorCode.STORAGE_UPLOAD, detail: uploadDetail });
-    return fail("/admin/settings", t("success.header_image_upload_failed"), {
-      formId: "settings-header-image",
-    });
+        nextUrl: (urls) => urls[0] as string,
+        okMessage: t("success.header_image_uploaded"),
+      },
+    );
   });
 
 /** Handle POST /admin/settings/header-image/delete - owner only */
@@ -92,22 +114,14 @@ export const handleHeaderImageDeletePost = settingsRoute(
       );
     }
 
-    const [deleteResult] = await Promise.allSettled([
-      deleteFile(settings.headerImageUrl),
-    ]);
-    if (deleteResult.status === "fulfilled") {
-      await settings.update.headerImageUrl("");
-      await logActivity("Header image removed");
-      return ok("/admin/settings", t("success.header_image_removed"), {
-        formId: "settings-header-image-delete",
-      });
-    }
-    const deleteDetail = `Header image removal failed: ${String(
-      deleteResult.reason,
-    )}`;
-    logError({ code: ErrorCode.STORAGE_DELETE, detail: deleteDetail });
-    return fail("/admin/settings", t("success.header_image_removal_failed"), {
+    return applyHeaderImageChange(() => deleteFile(settings.headerImageUrl), {
+      activity: "Header image removed",
+      errorCode: ErrorCode.STORAGE_DELETE,
+      failLogPrefix: "Header image removal failed",
+      failMessage: t("success.header_image_removal_failed"),
       formId: "settings-header-image-delete",
+      nextUrl: () => "",
+      okMessage: t("success.header_image_removed"),
     });
   },
 );

@@ -8,5 +8,5 @@
 import { reportLines } from "./unread-fields/findings.ts";
 import { scanUnreadFields } from "./unread-fields/scan.ts";
 
-const findings = await scanUnreadFields(Deno.cwd());
+const { findings } = await scanUnreadFields(Deno.cwd());
 for (const line of reportLines(findings)) console.log(line);

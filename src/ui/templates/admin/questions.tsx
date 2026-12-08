@@ -8,10 +8,7 @@ import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import {
-  answerTextForm,
-  getQuestionTextForm,
-} from "#routes/admin/questions/forms.ts";
+import { answerTextForm } from "#routes/admin/questions/forms.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -40,9 +37,6 @@ import {
 const questionName: (question: QuestionWithAnswers) => string =
   flatField("text");
 
-/** Listings cell for a question row: a count whose title attribute spells out
- * the assigned listing names (comma + space separated), or "All" when the
- * question is assigned to every listing. */
 const questionListings = ({
   question,
   listingNames,
@@ -67,9 +61,6 @@ const questionListingsFor =
       totalListings,
     });
 
-/** List all questions in a reorderable table, mirroring the listings table:
- * reorder arrows in the first column, then the question, its answer count, and
- * the listings it applies to. */
 export const adminQuestionsPage = (
   questions: QuestionWithAnswers[],
   session: AdminSession,
@@ -78,8 +69,6 @@ export const adminQuestionsPage = (
   totalListings = 0,
 ): string =>
   reorderableListPage({
-    addFormHtml: getQuestionTextForm().render(),
-    addLabel: t("questions.add_submit"),
     columns: [
       ...parentCountColumns({
         childCount: (question) => question.answers.length,
@@ -102,7 +91,6 @@ export const adminQuestionsPage = (
     emptyText: t("questions.no_questions"),
     error,
     items: questions,
-    newFormId: "new-question",
     reorder: ORDERED_LISTS.question.column(),
     route: "questions",
     session,
@@ -110,7 +98,6 @@ export const adminQuestionsPage = (
   });
 
 const renderAnswerEditPage = childEditPage({
-  backLabel: "questions.edit_answer.back_to_question",
   context: (question: QuestionWithAnswers) =>
     t("questions.edit_answer.question_context", {
       text: questionName(question),
@@ -119,13 +106,10 @@ const renderAnswerEditPage = childEditPage({
   form: answerTextForm,
   list: ORDERED_LISTS.answer,
   prefix: "questions.edit_answer",
-  route: "questions",
+  route: "answerEdit",
 });
 
-/** Answer edit page: a back link to the question, the editable answer text, the
- * editable selection total (with drift warning + recalculate flow), the price
- * modifier this answer triggers, and the delete action. Ordering still lives on
- * the question page. */
+/** Answer edit page. Ordering still lives on the question page. */
 export const adminAnswerEditPage = (
   question: QuestionWithAnswers,
   answer: Answer,
@@ -219,6 +203,7 @@ export const ListingQuestionsPanel = (
     (questions) => (
       <CheckboxForm
         action={`/admin/listing/${listing.id}/questions`}
+        legend={t("terms.questions")}
         submitLabel={t("common.save")}
       >
         {map((q: QuestionWithAnswers) => (
