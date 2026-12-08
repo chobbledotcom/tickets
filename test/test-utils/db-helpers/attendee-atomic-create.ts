@@ -24,7 +24,10 @@ export const raceAttendeeCreates = async (
   book: (name: string) => Promise<Response>,
 ): Promise<readonly [Response, Response]> => {
   const ready = Promise.withResolvers<void>();
-  const winner = ready.promise.then(() => book("Winner"));
+  const winner = (async () => {
+    await ready.promise;
+    return book("Winner");
+  })();
   const create = attendeesApi.createAttendeeAtomic;
   using _pause = stub(attendeesApi, "createAttendeeAtomic", async (...args) => {
     if (args[0].name === "Loser") {
