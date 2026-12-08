@@ -7,17 +7,19 @@
 import { compact, sumOf, unique } from "#fp";
 import { t } from "#i18n";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import {
+  formatRecordBookingRange,
+  formatRecordDate,
+} from "#shared/date-labels.ts";
 import { CheckinTriggerButton } from "#templates/admin/attendee-detail.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 /** Format one booking line's date or range, or null when the listing has none. */
 const bookingDateLabel = (booking: AttendeeBooking): string | null =>
   booking.startAt
-    ? formatDateRangeLabel(booking.startAt, booking.endAt)
+    ? formatRecordBookingRange(booking.startAt, booking.endAt)
     : booking.date
-      ? formatDatetimeShort(booking.date)
+      ? formatRecordDate(booking.date)
       : null;
 
 /** Collect every unique date label across folded sibling lines for one listing. */

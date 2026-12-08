@@ -263,7 +263,7 @@ export const ListingOverviewPanel = (
           )}
         </>
       }
-      rail={
+      sidebar={
         <>
           {listingRailTop(listing)}
           <StatStrip

@@ -92,13 +92,13 @@ describe("dashboard layout primitives", () => {
   });
 
   describe("RecordSheet", () => {
-    it("renders the sticky rail beside the reading document with optional class", () => {
+    it("renders the sidebar beside the detail column with an optional class", () => {
       const plain = String(
-        RecordSheet({ document: <p>Doc</p>, rail: <p>Rail</p> }),
+        RecordSheet({ document: <p>Doc</p>, sidebar: <p>Side</p> }),
       );
       expectIncludesAll(plain, [
         '<div class="record-sheet">',
-        '<aside class="record-sheet-rail"><p>Rail</p></aside>',
+        '<aside class="record-sheet-sidebar"><p>Side</p></aside>',
         '<div class="record-sheet-document"><p>Doc</p></div>',
       ]);
 
@@ -106,7 +106,7 @@ describe("dashboard layout primitives", () => {
         RecordSheet({
           className: "listing-record",
           document: <p>Main</p>,
-          rail: <p>Side</p>,
+          sidebar: <p>Side</p>,
         }),
       );
       expectIncludesAll(scoped, ['<div class="record-sheet listing-record">']);

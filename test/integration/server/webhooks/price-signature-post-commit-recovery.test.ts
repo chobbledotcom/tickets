@@ -27,7 +27,7 @@ import {
 } from "#test/integration/webhook-price-signature/helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { assertJson, expectIncludesAll } from "#test-utils/assertions.ts";
-import { readRecentBookingTokens } from "#test-utils/contact-tokens.ts";
+import { readBookingTokens } from "#test-utils/contact-tokens.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -80,12 +80,12 @@ const expectContactActivity = async (
   expect(await contactCounts(email)).toEqual(expectedCounts);
   expect(await phoneContactCounts(phone)).toEqual(expectedCounts);
   const expectedTokens = [{ source: "public" as const, token: ticketToken }];
-  expect(
-    await readRecentBookingTokens(await hashEmail(email), privateKey, 10),
-  ).toEqual(expectedTokens);
-  expect(
-    await readRecentBookingTokens(await hashPhone(phone), privateKey, 10),
-  ).toEqual(expectedTokens);
+  expect(await readBookingTokens(await hashEmail(email), privateKey)).toEqual(
+    expectedTokens,
+  );
+  expect(await readBookingTokens(await hashPhone(phone), privateKey)).toEqual(
+    expectedTokens,
+  );
 };
 
 describeWithEnv("paid booking lost-result recovery", { db: true }, () => {

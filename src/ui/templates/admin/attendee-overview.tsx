@@ -1,21 +1,13 @@
-/**
- * Attendee Overview record sheet: a sticky detail rail beside one reading
- * column. The rail carries identity, direct actions, headline metrics, and
- * contact metadata. The reading column puts the current order first and the
- * activity log last.
- */
+/** The attendee overview groups the open order, customer and order history. */
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
-import type { InvoiceSummary } from "#db/invoices.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
-import { adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
-import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
 import {
@@ -24,9 +16,7 @@ import {
   AttendeeLineAnswersTable,
   AttendeeOrderHistoryTable,
   CheckinTriggerButton,
-  type OrderHistoryRow,
 } from "#templates/admin/attendee-detail.tsx";
-import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import {
   ContactHistory,
   type ContactRecordsByChannel,
@@ -39,7 +29,6 @@ import {
   refundedOr,
 } from "#templates/admin/attendees.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
-import { Badge } from "#templates/components/badge.tsx";
 import {
   KeyValueList,
   Panel,
@@ -55,13 +44,14 @@ export interface AttendeeOverviewProps {
   readonly attendee: Attendee;
   readonly bookings: AttendeeBooking[];
   readonly contactRecords: ContactRecordsByChannel;
-  readonly invoice: InvoiceSummary | null;
+  readonly customerRows: SummaryRow[];
   readonly isOwner: boolean;
   readonly lineAnswers: readonly LineAnswerRow[];
+  readonly orderRows: SummaryRow[];
+  readonly pastOrderCount: number;
+  readonly pastOrderValue: number;
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
-  readonly statusName: string | null;
-  readonly summaryRows: readonly SummaryRow[];
 }
 
 const summaryItems = (rows: readonly SummaryRow[]) =>
@@ -110,27 +100,6 @@ const checkedInStat = (
   };
 };
 
-/** The customer-level count and value: this order plus every earlier order the
- * same contact placed. The value sums each order's ticket value. */
-const checkoutStats = (
-  attendee: Attendee,
-  previousBookings: readonly PreviousBooking[],
-): StatItem[] => {
-  const totalSpend =
-    Number.parseInt(attendee.price_paid, 10) +
-    sumOf((booking: PreviousBooking) => booking.totalValue)(previousBookings);
-  return [
-    {
-      label: t("attendee_detail.checkouts"),
-      value: String(previousBookings.length + 1),
-    },
-    {
-      label: t("attendee_detail.total_spend"),
-      value: formatCurrency(totalSpend),
-    },
-  ];
-};
-
 /** Wrap a balance-due note in a Ledger link for owners only (never render a
  * forbidden link). */
 const balanceDueDetail = (
@@ -163,121 +132,94 @@ const paymentStat = (attendee: Attendee, isOwner: boolean): StatItem => {
   };
 };
 
-/** The Attendee Overview record sheet. */
+const SidebarDetails = ({
+  action,
+  rows,
+  stats,
+  title,
+}: {
+  action: Child;
+  rows: readonly SummaryRow[];
+  stats?: readonly StatItem[];
+  title: string;
+}): JSX.Element => (
+  <Panel title={title}>
+    <KeyValueList items={summaryItems(rows)} />
+    {stats && <StatStrip items={stats} />}
+    <div class="record-sheet-actions">{action}</div>
+  </Panel>
+);
+
 export const AttendeeOverviewRecordSheet = ({
   activity,
   atBooking,
   attendee,
   bookings,
   contactRecords,
-  invoice,
   isOwner,
   lineAnswers,
   paymentRefresh,
   previousBookings,
-  statusName,
-  summaryRows,
-}: AttendeeOverviewProps): JSX.Element => {
-  const detailRows = summaryRows.filter(
-    (row) => row.labelKey !== "common.name" && row.labelKey !== "common.email",
-  );
-  const currentOrder: OrderHistoryRow = {
-    checkedIn: sumOf((booking: AttendeeBooking) => booking.checkedIn)(bookings),
-    checkinsAttendeeId: attendee.id,
-    created: attendee.created,
-    invoiceHref: invoice ? adminPath("invoice", { id: invoice.id }) : null,
-    invoiceLabel: invoice
-      ? `${invoice.id} — ${t(INVOICE_STATUS_LABEL_KEYS[invoice.status])}`
-      : null,
-    items: bookings.map((booking) => ({
-      listingId: booking.listingId,
-      name: booking.listingName,
-    })),
-    orderHref: null,
-    orderValue: (
+  pastOrderCount,
+  pastOrderValue,
+  customerRows,
+  orderRows,
+}: AttendeeOverviewProps): JSX.Element => (
+  <RecordSheet
+    className="attendee-record"
+    document={
       <>
-        {`#${attendee.id} `}
-        <Badge>{t("attendee_detail.current_order_badge")}</Badge>
+        <AttendeeBookingsTable bookings={bookings} />
+        {AttendeeLineAnswersTable(lineAnswers)}
+        {AttendeeAnswersTable(atBooking)}
+        <PaymentDetails
+          attendee={attendee}
+          refresh={paymentRefresh}
+          showBalanceLink={isOwner}
+        />
+        <ContactHistory attendee={attendee} contactRecords={contactRecords} />
+        <AttendeeOrderHistoryTable
+          rows={previousBookings}
+          total={pastOrderCount}
+        />
+        <RecordActivityPanel
+          allHref={`/admin/attendees/${attendee.id}/activity`}
+          compactDates
+          entries={activity}
+          title={t("attendee_detail.recent_activity")}
+        />
       </>
-    ),
-    quantity: sumOf((booking: AttendeeBooking) => booking.quantity)(bookings),
-    statusName,
-    totalValue: Number.parseInt(attendee.price_paid, 10),
-  };
-  const previousOrders: OrderHistoryRow[] = previousBookings.map((booking) => ({
-    checkedIn: sumOf<PreviousBooking["items"][number]>(
-      (item) => item.checkedIn,
-    )(booking.items),
-    checkinsAttendeeId: null,
-    created: booking.created,
-    invoiceHref: null,
-    invoiceLabel: null,
-    items: booking.items.map((item) => ({
-      listingId: item.listingId,
-      name: item.name,
-    })),
-    orderHref: `/admin/attendees/${booking.attendeeId}`,
-    orderValue: `#${booking.attendeeId}`,
-    quantity: sumOf<PreviousBooking["items"][number]>((item) => item.quantity)(
-      booking.items,
-    ),
-    statusName: booking.statusName,
-    totalValue: booking.totalValue,
-  }));
-  const orderRows = [currentOrder, ...previousOrders].toSorted((left, right) =>
-    right.created.localeCompare(left.created),
-  );
-  return (
-    <RecordSheet
-      className="attendee-record"
-      document={
-        <>
-          <AttendeeBookingsTable bookings={bookings} />
-          {AttendeeLineAnswersTable(lineAnswers)}
-          {AttendeeAnswersTable(atBooking)}
-          <PaymentDetails
-            attendee={attendee}
-            refresh={paymentRefresh}
-            showBalanceLink={isOwner}
-          />
-          <ContactHistory attendee={attendee} contactRecords={contactRecords} />
-          <AttendeeOrderHistoryTable rows={orderRows} />
-          <RecordActivityPanel
-            allHref={`/admin/attendees/${attendee.id}/activity`}
-            entries={activity}
-            title={t("attendee_detail.recent_activity")}
-          />
-        </>
-      }
-      rail={
-        <>
-          <div class="record-sheet-identity">
-            <h2>
-              {attendee.name}
-              {pendingNotificationBadges(attendee)}
-            </h2>
-            {attendee.email && (
-              <a href={`mailto:${attendee.email}`}>{attendee.email}</a>
-            )}
-          </div>
-          <div class="record-sheet-actions">
+    }
+    sidebar={
+      <>
+        <SidebarDetails
+          action={
             <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
-            <SendEmailAction attendee={attendee} isOwner={isOwner} />
-          </div>
+          }
+          rows={orderRows}
+          stats={[
+            checkedInStat(attendee.id, bookings),
+            paymentStat(attendee, isOwner),
+          ]}
+          title={t("attendee_detail.this_order")}
+        />
+        <SidebarDetails
+          action={<SendEmailAction attendee={attendee} isOwner={isOwner} />}
+          rows={customerRows}
+          title={t("attendee_form.details_heading")}
+        />
+        <Panel title={t("attendee_detail.past_orders")}>
           <StatStrip
             items={[
-              checkedInStat(attendee.id, bookings),
-              paymentStat(attendee, isOwner),
-              ...checkoutStats(attendee, previousBookings),
+              { label: t("terms.bookings"), value: pastOrderCount },
+              {
+                label: t("attendee_detail.total_spend"),
+                value: formatCurrency(pastOrderValue),
+              },
             ]}
           />
-          {detailRows.length > 0 && (
-            <Panel title={t("attendee_form.details_heading")}>
-              <KeyValueList items={summaryItems(detailRows)} />
-            </Panel>
-          )}
-        </>
-      }
-    />
-  );
-};
+        </Panel>
+      </>
+    }
+  />
+);

@@ -60,7 +60,7 @@ describeWithEnv("the attendee page's invoices", { db: true }, () => {
     expectIncludesAll(html, [
       `<a href="/admin/invoices/${invoiceId}">`,
       "New",
-      "Wednesday 4 November 2026",
+      "4 Nov 26</a>",
     ]);
   });
 

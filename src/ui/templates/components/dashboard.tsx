@@ -125,18 +125,18 @@ export const Panel = ({
   </section>
 );
 
-/** Sticky detail rail beside one reading column. Stacks below 960px. */
+/** The sidebar sits above the detail column on narrow screens. */
 export const RecordSheet = ({
   className,
   document,
-  rail,
+  sidebar,
 }: {
   className?: string | undefined;
   document: Child;
-  rail: Child;
+  sidebar: Child;
 }): JSX.Element => (
   <div class={className ? `record-sheet ${className}` : "record-sheet"}>
-    <aside class="record-sheet-rail">{rail}</aside>
+    <aside class="record-sheet-sidebar">{sidebar}</aside>
     <div class="record-sheet-document">{document}</div>
   </div>
 );

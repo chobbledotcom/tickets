@@ -29,6 +29,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
+import { chunk } from "#fp";
 import { nowMs } from "#shared/now.ts";
 
 /** Booking origin: an online public checkout vs an admin manual add. Each is
@@ -303,19 +304,19 @@ const loadTokenLines = async (
 /** Decrypt loaded token lines into source + ticket token pairs. */
 const bookingTokensFrom = openEach(parseTokenEntry);
 
-/** Decrypt only the newest booked ticket tokens from an already-loaded blob. */
-export const decodeRecentBookingTokens = async (
+/** Open the whole contact history without queuing every decryption at once. */
+export const decodeBookingTokens = async (
   blob: string | null,
   privateKey: CryptoKey,
-  limit: number,
 ): Promise<BookingToken[]> => {
-  if (limit <= 0) return [];
-  return bookingTokensFrom(
-    tokenLinesFrom(blob)
-      .slice(-limit)
-      .map((line) => line.encrypted),
-    privateKey,
+  const batches = chunk(100)(tokenLinesFrom(blob));
+  const opened = await Array.fromAsync(batches, (batch) =>
+    bookingTokensFrom(
+      batch.map((line) => line.encrypted),
+      privateKey,
+    ),
   );
+  return opened.flat();
 };
 
 /** Read how one stored booking was made, from the contact history the booking

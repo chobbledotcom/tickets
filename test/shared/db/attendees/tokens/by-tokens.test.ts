@@ -10,7 +10,7 @@ describeWithEnv("db > attendees > getAttendeesByTokens", { db: true }, () => {
     expect(await getAttendeesByTokens([])).toEqual([]);
   });
 
-  it("returns attendees in token order", async () => {
+  it("preserves token order, missing entries and repeats", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
 
     const { createTestAttendeeDirect } = await import(
@@ -27,16 +27,24 @@ describeWithEnv("db > attendees > getAttendeesByTokens", { db: true }, () => {
       "tok2@example.com",
     );
 
-    const results = await getAttendeesByTokens([token2, token1]);
-    expect(results.length).toBe(2);
-    expect(results[0]?.id).toBe(a2.id);
-    expect(results[1]?.id).toBe(a1.id);
+    const results = await getAttendeesByTokens([
+      token2,
+      "nonexistent",
+      token1,
+      token2,
+    ]);
+    expect(results.map((row) => row?.id ?? null)).toEqual([
+      a2.id,
+      null,
+      a1.id,
+      a2.id,
+    ]);
     // The plaintext token is a placeholder here: the caller already holds the
     // input tokens (this function returns them in the same order), so it fills
     // them in. Lock the placeholder so a mutant that seeds a non-empty string
     // is caught.
     expect(results[0]?.ticket_token).toBe("");
-    expect(results[1]?.ticket_token).toBe("");
+    expect(results[2]?.ticket_token).toBe("");
   });
 
   it("returns null for missing tokens", async () => {

@@ -52,7 +52,15 @@ export const enhanceMarkdownTextarea = (
   const maxLength = textarea.maxLength;
 
   const imageItem = createImageToolbarItem();
+  const labelledBy = textarea.getAttribute("aria-labelledby");
   const view: EditorView = new EditorView(mount, {
+    attributes: labelledBy
+      ? {
+          "aria-labelledby": labelledBy,
+          "aria-multiline": "true",
+          role: "textbox",
+        }
+      : {},
     dispatchTransaction: (tr) => {
       const nextMarkdown = tr.docChanged ? serializeMarkdown(tr.doc) : null;
       // Reject edits that push stored markdown past the limit, but only when

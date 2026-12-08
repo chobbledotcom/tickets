@@ -16,28 +16,27 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import {
+  formatRecordBookingRange,
+  formatRecordDate,
+} from "#shared/date-labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";
+import type { PreviousBooking } from "#templates/admin/attendee-page.tsx";
+import { noQuantityIndicator } from "#templates/attendee-table/status.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
 import {
   currencyColumn,
-  datetimeColumn,
-  invoiceColumn,
   quantityColumn,
   statusColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 
-/**
- * "Checked in" / "Refunded" status badges for a booking, or null when neither
- * applies. Shared by the read-only bookings summary and the listing-editor rows.
- * A part booking names its count, so "2 of 3" cannot read as fully arrived.
- */
+/** The listing editor shows check-in and refund states together. */
 export const BookingStatusBadges = ({
   checkedIn,
   quantity,
@@ -87,6 +86,15 @@ type BookingTableContext = {
   nameByListingId: Map<number, string>;
 };
 
+const bookingCheckinBadge = ({ checkedIn, quantity }: AttendeeBooking) => {
+  if (quantity === 0) return noQuantityIndicator();
+  if (checkedIn === 0) return <Badge variant="danger">{t("common.no")}</Badge>;
+  if (checkedIn === quantity) {
+    return <Badge variant="ok">{t("common.yes")}</Badge>;
+  }
+  return <Badge variant="warning">{`${checkedIn}/${quantity}`}</Badge>;
+};
+
 const bookingColumns: readonly TableColumn<
   AttendeeBooking,
   BookingTableContext
@@ -101,6 +109,12 @@ const bookingColumns: readonly TableColumn<
           {booking.listingName}
         </a>
         <InactiveNote active={booking.listingActive} leadingSpace />
+        {booking.refunded && (
+          <>
+            {" "}
+            <Badge variant="danger">{t("attendee_form.refunded")}</Badge>
+          </>
+        )}
         {booking.parentListingId > 0 ? (
           <div class="muted small">
             {t("attendee_detail.addon_under", {
@@ -122,19 +136,13 @@ const bookingColumns: readonly TableColumn<
   }),
   translatedTableColumn("common.date", (booking) =>
     booking.startAt
-      ? formatDateRangeLabel(booking.startAt, booking.endAt)
+      ? formatRecordBookingRange(booking.startAt, booking.endAt)
       : "—",
   ),
   quantityColumn("common.quantity", (booking) => booking.quantity),
-  statusColumn(
-    "common.status",
-    (booking) =>
-      BookingStatusBadges({
-        checkedIn: booking.checkedIn,
-        quantity: booking.quantity,
-        refunded: booking.refunded,
-      }) ?? "—",
-  ),
+  translatedTableColumn("attendee_form.checked_in", bookingCheckinBadge, {
+    class: "checkin",
+  }),
 ];
 
 const bookingsTable = defineTable(bookingColumns);
@@ -198,79 +206,64 @@ export const CheckinTriggerButton = ({
   </button>
 );
 
-/** One row per order in the customer's order history. */
-export type OrderHistoryRow = {
-  checkedIn: number;
-  checkinsAttendeeId: number | null;
-  created: string;
-  invoiceHref: string | null;
-  invoiceLabel: string | null;
-  items: readonly { listingId: number; name: string }[];
-  orderHref: string | null;
-  orderValue: Child;
-  quantity: number;
-  statusName: string | null;
-  totalValue: number;
-};
+const totalPlaces = sumOf(
+  (item: PreviousBooking["items"][number]) => item.quantity,
+);
+const totalCheckedIn = sumOf(
+  (item: PreviousBooking["items"][number]) => item.checkedIn,
+);
 
-const orderHistoryColumns: readonly TableColumn<OrderHistoryRow>[] = [
-  translatedTableColumn("terms.ticket", (order) =>
-    order.orderHref === null ? (
-      order.orderValue
-    ) : (
-      <a href={order.orderHref}>{order.orderValue}</a>
-    ),
+const orderHistoryColumns: readonly TableColumn<PreviousBooking>[] = [
+  translatedTableColumn("terms.ticket", (order) => (
+    <a href={`/admin/attendees/${order.attendeeId}`}>#{order.attendeeId}</a>
+  )),
+  translatedTableColumn("common.registered", (order) =>
+    formatRecordDate(order.created),
   ),
-  datetimeColumn("common.registered", (order) => order.created),
   translatedTableColumn("attendee_form.col_items", (order) =>
-    order.items.length === 0
-      ? "—"
-      : order.items.map((item, index) => (
-          <span key={item.listingId}>
-            {index > 0 ? ", " : ""}
-            <a href={`/admin/listing/${item.listingId}`}>{item.name}</a>
-          </span>
-        )),
+    order.items.map((item, index) => (
+      <span key={item.listingId}>
+        {index > 0 ? ", " : ""}
+        <a href={`/admin/listing/${item.listingId}`}>{item.name}</a>
+      </span>
+    )),
   ),
-  quantityColumn("common.quantity", (order) => order.quantity),
+  quantityColumn("common.quantity", (order) => totalPlaces(order.items)),
   translatedTableColumn(
     "attendee_form.checked_in",
-    (order) =>
-      order.checkinsAttendeeId === null || order.quantity === 0 ? (
-        `${order.checkedIn}/${order.quantity}`
-      ) : (
-        <CheckinTriggerButton
-          attendeeId={order.checkinsAttendeeId}
-          className="link-button"
-        >
-          {`${order.checkedIn}/${order.quantity}`}
-        </CheckinTriggerButton>
-      ),
+    (order) => `${totalCheckedIn(order.items)}/${totalPlaces(order.items)}`,
     { class: "checkin" },
   ),
   statusColumn("common.status", (order) => order.statusName ?? "—"),
-  invoiceColumn("entity.invoice", (order) =>
-    order.invoiceHref !== null && order.invoiceLabel !== null ? (
-      <a href={order.invoiceHref}>{order.invoiceLabel}</a>
-    ) : (
-      "—"
-    ),
-  ),
   currencyColumn("attendee_form.col_value", (order) => order.totalValue),
 ];
 
 const orderHistoryTable = defineTable(orderHistoryColumns);
 
-/** The customer's orders, one row for each. */
-type OrderHistoryTableProps = { rows: OrderHistoryRow[] };
-
+/** The detail limit does not apply to the count in the footer. */
 export const AttendeeOrderHistoryTable = ({
   rows,
-}: OrderHistoryTableProps): JSX.Element => (
-  <Panel flush title={t("terms.bookings")}>
-    {renderTable(orderHistoryTable, rows)}
-  </Panel>
-);
+  total,
+}: {
+  rows: PreviousBooking[];
+  total: number;
+}): JSX.Element | null =>
+  rows.length > 0 ? (
+    <Panel
+      flush
+      footer={
+        rows.length < total
+          ? t("attendee_detail.past_orders_shown", {
+              shown: rows.length,
+              total,
+            })
+          : undefined
+      }
+      title={t("attendee_detail.past_orders")}
+    >
+      {renderTable(orderHistoryTable, rows)}
+    </Panel>
+  ) : null;
 
 /** A headed card of answers, one row for each, with its notes under it. */
 const answersBlock = (

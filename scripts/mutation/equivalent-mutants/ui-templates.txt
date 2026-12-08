@@ -42,7 +42,6 @@ src/ui/templates/admin/attendees.tsx::adminBlockedRefundAttendeePage~0077u6j  re
 
 # attendee detail — fallbacks whose left side can never be falsy-but-non-null.
 src/ui/templates/admin/attendee-detail.tsx::bookingColumns.parent~1ekfd23  ?? → || audited:12fbvx8 # nameByListingId holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the empty fallback is the only falsy string, and it cannot occur
-src/ui/templates/admin/attendee-detail.tsx::bookingColumns~1ehb1cm  ?? → || audited:1nuaq2o # BookingStatusBadges returns a div element or null, and an element object is always truthy, so ?? and || pick the same side
 
 # attendee-form listing editor — fallbacks whose left side can never be falsy-but-non-null.
 src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNameCell.quantity~0qpkr8t  0 → 1 audited:0pxn7e8 # with no booking, checkedIn is 0, and BookingStatusBadges reads quantity only when checkedIn is above 0

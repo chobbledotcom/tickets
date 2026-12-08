@@ -84,10 +84,11 @@ describeWithEnv(
         ]);
 
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
-        const html = await expectHtmlResponse(response, 200, "Orders");
-        // Assert the rendered badge markup, not just the words "Checked in",
-        // so a mutant that drops the badge styling/element is still caught.
-        assertStringIncludes(html, '<span class="badge">Checked in</span>');
+        const html = await expectHtmlResponse(response, 200, "This order");
+        assertStringIncludes(
+          html,
+          '<td class="col-checkin"><span class="badge-ok">Yes</span></td>',
+        );
       });
     });
 

@@ -262,18 +262,16 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
       attendee: entity.attendee,
       bookings,
       contactRecords: data.contactRecords,
-      invoice: entity.invoices[0] ?? null,
       isOwner: isOwnerRole(ctx.session.adminLevel),
       lineAnswers: data.lineAnswers,
+      pastOrderCount: data.pastOrderCount,
+      pastOrderValue: data.pastOrderValue,
       paymentRefresh: paymentRefreshControl(
         entity.attendee.id,
         entity.paymentReferences,
       ),
       previousBookings: data.previousBookings,
-      statusName:
-        data.statuses.find((status) => status.id === entity.attendee.status_id)
-          ?.name ?? null,
-      summaryRows: attendeeSummaryRows({
+      ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
         attendee: entity.attendee,
         hasRealLine: hasBooking(entity),
