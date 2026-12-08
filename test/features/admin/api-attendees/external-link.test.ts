@@ -1,11 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { assertJson } from "#test-utils/assertions.ts";
+import { assertJson, expectJsonResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
+  withDuplicateSaleLocked,
   withExternalLinkClaimedElsewhere,
   withExternalLinkWriteFault,
 } from "#test-utils/db-fault.ts";
+import { raceAttendeeCreates } from "#test-utils/db-helpers/attendee-atomic-create.ts";
 import {
   createBooking,
   rosterAttendeeIds,
@@ -17,12 +19,14 @@ import {
   linksPath,
   SOURCE_BODY,
 } from "#test-utils/external-sources.ts";
+import { transfersOfKind } from "#test-utils/servicing-ledger.ts";
 import { apiRequest } from "#test-utils/session.ts";
 import {
   featureSetting,
   useSetting,
   withSetting,
 } from "#test-utils/settings.ts";
+import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 /** The two ways that the link write of a create can fail. The first refuses
  * the write. The second skips it, as a racing create that stored the id first
@@ -138,6 +142,29 @@ describeWithEnv(
       expect(answers[0].attendee.id).toBe(answers[1].attendee.id);
       expect(await rosterAttendeeIds(listingId)).toHaveLength(1);
       expect(await linksFor(sourceId, "INV-3")).toHaveLength(1);
+    });
+
+    it("returns the winner even when a duplicate sale would hit a write lock", async () => {
+      const { listingId, sourceId } = await setup("Race Fair");
+      const book = (name: string) =>
+        bookLinked(listingId, sourceId, "INV-3", {
+          lines: [{ listingId, price: 500, quantity: 1 }],
+          name,
+        });
+      const [winner, loser] = await withDuplicateSaleLocked(() =>
+        withVirtualBackoff(() => raceAttendeeCreates(book)),
+      );
+      const { attendee } = await expectJsonResponse(201)(winner);
+      const replay = await expectJsonResponse(200)(loser);
+      expect(replay.attendee).toMatchObject({
+        id: attendee.id,
+        name: "Winner",
+      });
+      expect(await rosterAttendeeIds(listingId)).toEqual([attendee.id]);
+      expect(await linksFor(sourceId, "INV-3")).toMatchObject([
+        { link_id: attendee.id, link_type: "attendee" },
+      ]);
+      expect(await transfersOfKind("sale")).toMatchObject([{ amount: 500 }]);
     });
 
     it("the same external id at another source is a separate attendee", async () => {

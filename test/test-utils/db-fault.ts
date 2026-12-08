@@ -75,6 +75,15 @@ export const withExternalLinkWriteFault = refusedWriteFault(
   "external link write refused",
 );
 
+/** A duplicate booking hits a lock if it tries to record its own sale. */
+export const withDuplicateSaleLocked = refusedWriteFault(
+  "test_duplicate_sale_locked",
+  sql`UPDATE OF ledger_event_group ON listing_attendees`,
+  "database is locked",
+  sql`WHEN EXISTS (SELECT 1 FROM external_source_links AS link
+    WHERE link.link_type = 'attendee' AND link.link_id != NEW.attendee_id)`,
+);
+
 const EXTERNAL_LINK_CLAIMED = "test_external_link_claimed";
 
 /** The write that stores an external source link is skipped, as if another
