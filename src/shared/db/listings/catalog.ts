@@ -46,6 +46,7 @@ const OFFER_FLAG_COLUMNS = [
   "purchaseOnly",
 ] as const;
 
+/* jscpd:ignore-start -- static data, not code */
 const LISTING_CHOICE_COLUMNS = [
   "id",
   "name",
@@ -59,6 +60,7 @@ const LISTING_CHOICE_COLUMNS = [
   "maximumDaysAfter",
   "minimumDaysBefore",
 ] as const;
+/* jscpd:ignore-end */
 
 const ATTENDEE_LISTING_COLUMNS = [
   ...LISTING_CHOICE_COLUMNS,
