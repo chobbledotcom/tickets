@@ -20,6 +20,7 @@ import {
 import {
   revisionEditPanel,
   sectionedFields,
+  sectionOf,
 } from "#templates/admin/stock/shared.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
@@ -68,7 +69,6 @@ const boxWithChoices =
     if (idBox === undefined) return field;
     const list: ChoiceField<"select"> = {
       ...(field.hint === undefined ? {} : { hint: field.hint }),
-      ...(field.section === undefined ? {} : { section: field.section }),
       label: field.label,
       name: field.name,
       options: [
@@ -77,6 +77,7 @@ const boxWithChoices =
           .choices(choices)
           .map(([id, label]) => ({ label, value: String(id) })),
       ],
+      section: sectionOf(field),
       type: "select",
     };
     return list;

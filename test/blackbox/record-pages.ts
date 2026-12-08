@@ -16,11 +16,11 @@ export const listRows = async (app: App, path: string): Promise<string[][]> => {
   );
 };
 
-/** The error that a page shows, or null. */
-export const errorOn = ({ html }: Page): string | null => {
-  const error = html.match(/<div [^>]*class="error"[^>]*>([^<]*)<\/div>/);
-  return error === null ? null : decodeEntities(error[1]!);
-};
+/** The first error that a page shows. Undefined when it shows none. */
+export const errorOn = ({ html }: Page): string | undefined =>
+  [...html.matchAll(/<div [^>]*class="error"[^>]*>([^<]*)<\/div>/g)].map(
+    ([, text]) => decodeEntities(text!),
+  )[0];
 
 /** Each fieldset of a page: its legend, and the name of each box in it. */
 export const fieldsetsOf = ({ html }: Page): [string, string[]][] =>

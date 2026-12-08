@@ -9,17 +9,16 @@ import { REVISION_FIELD } from "#shared/stock/commands.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
 
+/** The section of a stock field. Each stock field names one. */
+export const sectionOf = (field: Field): string =>
+  requireValue(field.section, `${field.name} names no section`);
+
 /** The fields as the pages draw them: one fieldset for each section that
  *  the fields name. The section of a field is the catalog key of its legend. */
 export const sectionedFields = (
   fields: readonly Field[],
   values?: FieldValues,
-): JSX.Element =>
-  groupedRecordFields(
-    fields,
-    (field) => requireValue(field.section, `${field.name} names no section`),
-    values,
-  );
+): JSX.Element => groupedRecordFields(fields, sectionOf, values);
 
 /** The revision that the page read, as a form sends it back. */
 export const RevisionInput = ({ revision }: { revision: number }) => (
