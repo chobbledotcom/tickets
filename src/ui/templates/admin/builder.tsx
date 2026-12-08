@@ -9,9 +9,10 @@ import { getDefaultDbProvider } from "#shared/config.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { NewTabUrl } from "#templates/components/new-tab-link.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { builderForm } from "#templates/fields/builder.ts";
@@ -33,30 +34,25 @@ const builtSitesTable = defineTable<BuiltSiteDisplay>([
 
 /** Form to create a new site */
 const BuilderForm = (): JSX.Element => (
-  <ProseSection
-    footer={
-      <SaveForm
-        action="/admin/builder"
-        id="builder-form"
-        submitIcon="hammer"
-        submitLabel={t("builder.build_site_button")}
-      >
-        <Raw
-          html={builderForm.render({ dbProvider: getDefaultDbProvider() })}
-        />
-        <fieldset>
-          <label>
-            <input name="assignable" type="checkbox" value="1" />
-            {t("builder.available_for_assignment")}
-          </label>
-          <small>{t("builder.available_for_assignment_help")}</small>
-        </fieldset>
-      </SaveForm>
-    }
-    title={t("builder.create_new_site")}
+  <AdminSaveForm
+    action="/admin/builder"
+    id="builder-form"
+    layout="sections"
+    submitIcon="hammer"
+    submitLabel={t("builder.build_site_button")}
   >
-    <p>{t("builder.create_description")}</p>
-  </ProseSection>
+    <AdminFieldset legend={t("builder.create_new_site")}>
+      <p>{t("builder.create_description")}</p>
+      <Raw html={builderForm.render({ dbProvider: getDefaultDbProvider() })} />
+    </AdminFieldset>
+    <AdminFieldset legend={t("fields.built_site.assignable")}>
+      <label>
+        <input name="assignable" type="checkbox" value="1" />
+        {t("builder.available_for_assignment")}
+      </label>
+      <small>{t("builder.available_for_assignment_help")}</small>
+    </AdminFieldset>
+  </AdminSaveForm>
 );
 
 /** Table showing previously built sites */

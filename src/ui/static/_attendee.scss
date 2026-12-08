@@ -116,7 +116,8 @@ button.bulk-checkout:hover {
   border: none !important;
 }
 
-.inline button {
+:where(body:not([data-page-family="admin"])) .inline button,
+:where(body[data-page-family="admin"]) .inline button:where(.link-button) {
   background-color: transparent;
   color: var(--color-link);
   text-decoration: underline;

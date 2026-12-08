@@ -17,6 +17,9 @@ import type {
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { renderFields } from "#shared/forms/rendering.tsx";
+import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   AdminRecord,
@@ -33,7 +36,9 @@ import { catalogStemOf } from "#templates/admin/delete-page.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
+import { FormSections } from "#templates/components/aggregate-sections.tsx";
+import { HeadedContent } from "#templates/components/prose-heading.tsx";
 import {
   translatedTableColumn,
   translatedTableHeader,
@@ -67,6 +72,20 @@ export const formFields =
   (getForm: () => { render: () => string }) => (): JSX.Element => (
     <Raw html={getForm().render()} />
   );
+
+/** Group the declared fields by task without changing how each box draws its value. */
+export const groupedRecordFields = <T extends Field>(
+  fields: readonly T[],
+  sectionKey: (field: T) => string,
+  values: FieldValues = {},
+): JSX.Element => (
+  <FormSections
+    sections={Array.from(Map.groupBy(fields, sectionKey), ([key, group]) => ({
+      children: <Raw html={renderFields(group, values)} />,
+      legend: t(key),
+    }))}
+  />
+);
 
 /** A list part without its rows, its context, and its empty note, kept apart
  *  for each shape of the list. */
@@ -102,6 +121,7 @@ export type AdminResourcePagesConfig<
   /** The create page's fields. The page draws the heading and the submit
    *  button around them. */
   renderFields?: () => Child;
+  fieldLayout?: "sections";
 };
 
 /** A "Name" column whose text links to the row's edit page (shown as plain
@@ -243,14 +263,18 @@ export const defineAdminResourcePages = <
   const newPage = (session: AdminSession, error?: string): string =>
     renderAdminPageSpec({
       body: (
-        <SaveForm
-          action={config.basePath}
-          submitIcon="plus"
-          submitLabel={label("addSubmit")}
-        >
-          <h1>{label("addHeading")}</h1>
-          {(config.renderFields as () => Child)()}
-        </SaveForm>
+        <HeadedContent heading={label("addHeading")}>
+          <AdminSaveForm
+            action={config.basePath}
+            {...(config.fieldLayout === "sections"
+              ? { layout: "sections" as const }
+              : { legend: label("addHeading") })}
+            submitIcon="plus"
+            submitLabel={label("addSubmit")}
+          >
+            {(config.renderFields as () => Child)()}
+          </AdminSaveForm>
+        </HeadedContent>
       ),
       flash: { error },
       route: navEntryAtOrNull(newPath) ?? config.route,

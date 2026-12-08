@@ -5,16 +5,18 @@ import type { AttendeeFilter } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { attendeeTableOptions } from "#templates/admin/attendee-table-block.tsx";
 import { sumQuantity } from "#templates/admin/detail-rows.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
+import {
+  AdminPostForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import { quantityHeader } from "#templates/components/header-row.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
 import { TableScroll } from "#templates/components/table-scroll.tsx";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
@@ -88,14 +90,14 @@ const FailedPaymentRow = ({
       <td class={colClass("quantity")}>{attendee.quantity}</td>
       <td>{formatDatetimeShort(attendee.created)}</td>
       <td class={colClass("actions")}>
-        <CsrfForm
+        <AdminPostForm
           action={`/admin/listing/${listingId}/attendee/${attendee.id}/delete-incomplete`}
-          class="inline"
+          layout="inline"
         >
           <button class="link-button danger" type="submit">
             {t("common.delete")}
           </button>
-        </CsrfForm>
+        </AdminPostForm>
       </td>
     </tr>,
   );
@@ -221,8 +223,9 @@ export const AddAttendeeSection = ({
         }
       : {})}
   >
-    <SaveForm
+    <AdminSaveForm
       action={`/admin/listing/${listing.id}/attendee`}
+      legend={t("listings_table.add_attendee")}
       submitIcon="plus"
       submitLabel={t("listings_table.add_attendee")}
     >
@@ -237,7 +240,7 @@ export const AddAttendeeSection = ({
           ),
         )}
       />
-    </SaveForm>
+    </AdminSaveForm>
   </ProseArticle>
 );
 

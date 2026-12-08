@@ -50,7 +50,14 @@ describe("contentEntityEditPanel", () => {
         { error: "Slug is reserved", values: { name: "Submitted" } },
       ),
     );
-    expectIncludesAll(html, ["Slug is reserved", "<i>Submitted</i>"]);
-    expect(html).not.toContain("Stored");
+    expectIncludesAll(html, [
+      "Slug is reserved",
+      "<legend>Stored</legend>",
+      "<i>Submitted</i>",
+    ]);
+    expect(html.indexOf("Slug is reserved")).toBeLessThan(
+      html.indexOf("<i>Submitted</i>"),
+    );
+    expect(html).not.toContain("<i>Stored</i>");
   });
 });

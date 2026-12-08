@@ -11,6 +11,7 @@ import { SCANNER_WORDS, type ScannerWords } from "#shared/scanner-words.ts";
 import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { Layout } from "#templates/layout.tsx";
 import type { AdminSession } from "#types";
@@ -215,7 +216,7 @@ export const adminScannerPage = (
 
       <article>
         <h2>{t("admin.scanner.manual_checkin")}</h2>
-        <form id="manual-checkin">
+        <AdminGetForm id="manual-checkin" layout="inline">
           <label for="manual-checkin-input">
             {t("admin.scanner.search_label")}
           </label>
@@ -241,7 +242,7 @@ export const adminScannerPage = (
           <SubmitButton icon="search" id="manual-checkin-submit">
             {t("admin.scanner.search_button")}
           </SubmitButton>
-        </form>
+        </AdminGetForm>
       </article>
       {guideFooter(guideOf("listingScanner"), session.adminLevel)}
     </>,

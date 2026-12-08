@@ -1,6 +1,6 @@
 /** Narrow listing reads for catalogs and site-page pickers. */
 
-import { LISTING_ROW } from "#db/listings/select.ts";
+import { LISTING_ORDER_SQL, LISTING_ROW } from "#db/listings/select.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import {
   and,
@@ -12,9 +12,16 @@ import {
   or,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node, Where } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { RowsStatement } from "#db/sql.ts";
 import type { CatalogSourceListing } from "#shared/external-order.ts";
+import {
+  type ResolvableListing,
+  resolveListingDate,
+  resolveListingDefaults,
+} from "#shared/listing-defaults.ts";
 import type { Listing } from "#types";
 
 /** The narrow listing shape used by listing and attribute pickers. */
@@ -39,26 +46,75 @@ const OFFER_FLAG_COLUMNS = [
   "purchaseOnly",
 ] as const;
 
+/* jscpd:ignore-start -- static data, not code */
+const LISTING_CHOICE_COLUMNS = [
+  "id",
+  "name",
+  "active",
+  "sortOrder",
+  "listingType",
+  "date",
+  "bookableDays",
+  "customisableDays",
+  "durationDays",
+  "maximumDaysAfter",
+  "minimumDaysBefore",
+] as const;
+/* jscpd:ignore-end */
+
+const ATTENDEE_LISTING_COLUMNS = [
+  ...LISTING_CHOICE_COLUMNS,
+  "assignBuiltSite",
+  "location",
+  "purchaseOnly",
+] as const;
+
+export type AttendeeBrowserListing = Pick<
+  Listing,
+  (typeof ATTENDEE_LISTING_COLUMNS)[number]
+>;
+
+const newestListings = from(tables.listings).orderBy(() => [
+  LISTING_ORDER_SQL.created_desc,
+]);
+
+/** Both pickers sort daily listings by their effective bookable dates. */
+const effectiveListingChoices = async <Row extends ResolvableListing>(
+  statement: RowsStatement<Row>,
+): Promise<Omit<Row, "useDefaults">[]> => {
+  const rows = await readRows(statement);
+  const defaults = settingsRead.listingDefaults;
+  const logistics = settingsRead.features.logistics;
+  return rows.map((row) => {
+    const { useDefaults: _resolved, ...choice } = resolveListingDefaults(
+      resolveListingDate(row),
+      defaults,
+      logistics,
+    );
+    return choice;
+  });
+};
+
+/** The choices that match a condition, with their effective bookable dates. */
+export const getListingChoicesWhere = (where: Where<Node<"listings">>) =>
+  effectiveListingChoices(
+    newestListings.where(where).pick(...LISTING_CHOICE_COLUMNS, "useDefaults"),
+  );
+
+/** Include inactive listings: their bookings still appear in the browser. */
+export const getAttendeeBrowserListings = (): Promise<
+  AttendeeBrowserListing[]
+> =>
+  effectiveListingChoices(
+    newestListings.pick(...ATTENDEE_LISTING_COLUMNS, "useDefaults"),
+  );
+
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
 /** Read the choices and their sort fields for the admin item picker. */
 export const getAllListingLinkOptions = () =>
-  readRows(
-    listingsInIdOrder.pick(
-      "id",
-      "name",
-      "active",
-      "sortOrder",
-      "listingType",
-      "date",
-      "bookableDays",
-      "customisableDays",
-      "durationDays",
-      "maximumDaysAfter",
-      "minimumDaysBefore",
-    ),
-  );
+  readRows(listingsInIdOrder.pick(...LISTING_CHOICE_COLUMNS));
 
 /** Read the flags that decide whether one listing can be offered. */
 export const getListingOfferFlags = async (

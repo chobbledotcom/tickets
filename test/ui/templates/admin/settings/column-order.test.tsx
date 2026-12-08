@@ -25,7 +25,7 @@ describe("column order settings forms", () => {
 
     expectIncludesAll(html, [
       'action="/admin/settings/listing-column-order"',
-      "<h2>Listing table columns</h2>",
+      "<legend>Listing table columns</legend>",
       'name="columnOrder"',
       `placeholder="${definition.defaultTemplate}"`,
       `value="${definition.defaultTemplate}"`,
@@ -52,7 +52,7 @@ describe("column order settings forms", () => {
 
     expectIncludesAll(html, [
       'action="/admin/settings/attendee-column-order"',
-      "<h2>Customer table columns</h2>",
+      "<legend>Customer table columns</legend>",
       `placeholder="${definition.defaultTemplate}"`,
       `value="${saved}"`,
     ]);

@@ -1,11 +1,12 @@
 // effects: pure
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import { toMajorUnits } from "#shared/currency.ts";
+import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { ProseIntro } from "#templates/components/prose-intro.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { getGroupCreateForm, getGroupForm } from "#templates/fields/group.ts";
@@ -17,11 +18,12 @@ import {
 } from "#types";
 
 const groupToFieldValues = (
+  fields: readonly Field[],
   group?: Group,
 ): Record<string, string | number | null> =>
   entityToFieldValues(
     group,
-    getGroupForm().fields,
+    fields,
     {
       maxAttendees: (value) => value.maxAttendees || null,
     },
@@ -31,10 +33,21 @@ const groupToFieldValues = (
     group === undefined ? { showHiddenListings: "1" } : undefined,
   );
 
+const groupSections = (group?: Group): JSX.Element => {
+  const { fields } =
+    group === undefined ? getGroupCreateForm() : getGroupForm();
+  return groupedRecordFields(
+    fields,
+    (field) =>
+      field.type === "checkbox-group"
+        ? "listings_table.options_visibility"
+        : "terms.group",
+    groupToFieldValues(fields, group),
+  );
+};
+
 /** The fields of the group create page. */
-export const groupCreateFields = (): JSX.Element => (
-  <Raw html={getGroupCreateForm().render(groupToFieldValues())} />
-);
+export const groupCreateFields = (): JSX.Element => groupSections();
 
 /** A package member's saved price and quantity values, keyed by listing id. */
 export type PackageMemberValues = ReadonlyMap<
@@ -125,17 +138,17 @@ const PackageMembersTable = ({
   listings,
   members,
 }: PackageMembersProps): JSX.Element => (
-  <ProseIntro
-    class="package-prices"
-    heading={t("groups.package_prices.heading")}
-    intro={t("groups.package_prices.hint")}
+  <AdminFieldset
+    className="admin-form-section package-prices"
+    legend={t("groups.package_prices.heading")}
   >
+    <p>{t("groups.package_prices.hint")}</p>
     {listings.length === 0 ? (
       <p>{t("groups.package_prices.no_listings")}</p>
     ) : (
       renderTable(packageMembersTable, listings, { context: members })
     )}
-  </ProseIntro>
+  </AdminFieldset>
 );
 
 /** The Edit tab's group fields and per-listing package values. */
@@ -144,11 +157,12 @@ export const GroupEditPanel = ({
   listings,
   members,
 }: PackageMembersProps & { group: Group }): JSX.Element => (
-  <SaveForm
+  <AdminSaveForm
     action={`/admin/groups/${group.id}/edit`}
+    layout="sections"
     submitLabel={t("common.save_changes")}
   >
-    <Raw html={getGroupForm().render(groupToFieldValues(group))} />
+    {groupSections(group)}
     <PackageMembersTable listings={listings} members={members} />
-  </SaveForm>
+  </AdminSaveForm>
 );

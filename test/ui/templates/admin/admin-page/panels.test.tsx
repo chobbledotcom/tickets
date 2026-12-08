@@ -32,13 +32,16 @@ describe("the edit panel", () => {
 describe("a record's edit panel", () => {
   beforeAll(setupAdminPageTest);
 
-  const panel = recordEditPanel("holidayEdit", "Save the holiday");
+  const panel = recordEditPanel("holidayEdit", "Save the holiday", {
+    legend: "Holiday dates",
+  });
 
   it("posts to the route that edits the record it names", () => {
     const html = String(panel(9, undefined, FIELDS));
 
     expectIncludesAll(html, [
       'action="/admin/holidays/9/edit"',
+      "<legend>Holiday dates</legend>",
       "Save the holiday",
       '<input name="name" type="text">',
     ]);

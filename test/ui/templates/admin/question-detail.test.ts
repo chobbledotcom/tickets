@@ -97,7 +97,7 @@ describe("QuestionAnswersSection", () => {
       "Large",
       'href="/admin/questions/1/answers/10/edit"',
       'href="/admin/questions/1/answers/11/edit"',
-      '<form action="/admin/questions/1/answers" autocomplete="off" method="POST" id="add-answer">',
+      '<form action="/admin/questions/1/answers" autocomplete="off" method="POST" id="add-answer" class="inline">',
     ]);
   });
 
@@ -223,7 +223,7 @@ describe("QuestionListingsSection", () => {
     );
     expectIncludesAll(html, [
       '<form action="/admin/questions/1/listings" autocomplete="off" method="POST" id="question-listings">',
-      "<strong>Linked listings:</strong>",
+      "<legend>Linked listings:</legend>",
       'name="listingIds"',
       'value="1"',
       'value="2"',
@@ -257,7 +257,7 @@ describe("QuestionListingsSection", () => {
         question: { ...question, assignAll: true },
       }),
     );
-    assertStringIncludes(html, "<strong>Linked listings (all):</strong>");
+    assertStringIncludes(html, "<legend>Linked listings (all):</legend>");
     assert(!html.includes("Linked listings:"));
   });
 

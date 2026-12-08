@@ -92,9 +92,8 @@ describe("adminAttributesPage (writable list)", () => {
   it("renders the add-attribute form with its action and id", () => {
     assertStringIncludes(
       html(),
-      '<form action="/admin/attributes" autocomplete="off" method="POST" id="new-attribute">',
+      '<form action="/admin/attributes" autocomplete="off" method="POST" id="new-attribute" class="inline">',
     );
-    assertStringIncludes(html(), 'id="new-attribute">');
   });
 
   it("renders the reorder column and move controls when writable", () => {
@@ -129,7 +128,10 @@ describe("adminAttributePage (detail)", () => {
   });
 
   it("renders the add-option form with its id", () => {
-    assertStringIncludes(withListings([]), 'id="new-attribute-option">');
+    assertStringIncludes(
+      withListings([]),
+      'id="new-attribute-option" class="inline"',
+    );
   });
 
   it("shows the options reorder column when writable", () => {
@@ -337,7 +339,7 @@ describe("ListingAttributesPanel", () => {
       }),
     );
 
-    assertStringIncludes(html, 'class="checkboxes listing-section"');
+    assertStringIncludes(html, 'class="checkboxes admin-form-section"');
   });
 });
 

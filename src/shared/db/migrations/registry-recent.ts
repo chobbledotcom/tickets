@@ -198,5 +198,9 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-07_attribute_option_links",
     () => import("./2026-12-07_attribute_option_links.ts"),
   ),
+  entry(
+    "2026-12-08_subscribed_booking_index",
+    () => import("./2026-12-08_subscribed_booking_index.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

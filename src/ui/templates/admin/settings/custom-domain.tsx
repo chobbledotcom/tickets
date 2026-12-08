@@ -5,14 +5,16 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import {
+  AdminPostForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 
 export const CustomDomainForm = (
@@ -20,9 +22,11 @@ export const CustomDomainForm = (
 ): JSX.Element | null =>
   s.bunnyCdnEnabled ? (
     <PageBlock>
-      <CsrfForm {...settingsFormTarget("customDomain")}>
+      <AdminPostForm
+        legend={t("settings.advanced.custom_domain")}
+        {...settingsFormTarget("customDomain")}
+      >
         <div class="prose">
-          <h2>{t("settings.advanced.custom_domain")}</h2>
           <p>
             <Raw html={t("settings.advanced.custom_domain_intro")} />
             {s.bunnySubdomain &&
@@ -40,10 +44,11 @@ export const CustomDomainForm = (
           {t("settings.advanced.save_custom_domain")}
         </SubmitButton>
         <DomainPaymentWebhookWarning {...s} />
-      </CsrfForm>
+      </AdminPostForm>
 
       {s.customDomain && (
-        <SaveForm
+        <AdminSaveForm
+          layout="inline"
           {...settingsFormTarget("customDomainValidate")}
           disabled={s.paymentProviderRecoveryNeeded}
           submitIcon="check"
@@ -96,7 +101,7 @@ export const CustomDomainForm = (
               </small>
             </p>
           )}
-        </SaveForm>
+        </AdminSaveForm>
       )}
     </PageBlock>
   ) : null;

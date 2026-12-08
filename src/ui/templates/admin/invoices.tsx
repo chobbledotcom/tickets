@@ -17,9 +17,9 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import {
   dateLabelColumn,
@@ -245,21 +245,23 @@ export const adminInvoicePage = ({
             <p class="small">{t("invoices.detail.share_hint")}</p>
           </LabelledRow>
         </DetailTable>
-        <p class="actions">
+        <div class="actions">
           {invoice.status === "new" ? (
-            <SaveForm
+            <AdminSaveForm
               action={adminPath("invoiceCancel", { id: invoice.id })}
+              layout="inline"
               submitIcon="x"
               submitLabel={t("invoices.action.cancel")}
             />
           ) : null}
-          <SaveForm
+          <AdminSaveForm
             action={adminPath("invoiceDelete", { id: invoice.id })}
+            layout="inline"
             submitClass="danger"
             submitIcon="trash-2"
             submitLabel={t("invoices.action.delete")}
           />
-        </p>
+        </div>
         <h2>{t("invoices.detail.body_heading")}</h2>
         <Raw html={bodyHtml} />
       </>

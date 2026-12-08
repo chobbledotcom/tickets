@@ -53,7 +53,7 @@ describe("settings payment forms", () => {
         'action="/admin/settings/payment-provider"',
         'id="settings-payment-provider"',
         '<div class="prose">',
-        '<fieldset class="radios">',
+        "<legend>Payment Provider</legend>",
       ]);
     });
 
@@ -126,7 +126,7 @@ describe("settings payment forms", () => {
         const html = credentials(provider);
         expectIncludesAll(html, [
           '<div class="prose">',
-          `<h2>${label} settings</h2>`,
+          `<legend>${label} settings</legend>`,
           `No ${label} credentials are saved`,
           'href="/admin/guide#payment-setup"',
           "Read the payment setup guide",

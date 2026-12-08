@@ -1,6 +1,7 @@
 {
   "servicing.title": "Servicing",
   "servicing.new_title": "New service event",
+  "servicing.details_heading": "Service event details",
   "servicing.inactive": "(inactive)",
   "servicing.deleted_listing": "Deleted listing",
   "servicing.deleted_holds_warning": "{count, plural, one {1 held listing no longer exists. It will be removed from this service event when you save.} other {{count} held listings no longer exist. They will be removed from this service event when you save.}}",
