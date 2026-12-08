@@ -115,7 +115,9 @@ export type RawAttendeeRow = {
 /** A decrypted attendee row: the raw row with its PII overlaid and its
  * counts/booleans/price coerced, keeping exactly whichever optional money
  * fields the read selected. `DecryptedAttendeeRow<Attendee>` is the full
- * `Attendee`. */
+ * `Attendee`.
+ *
+ * @unread-fields schema-driven: Conditional type preserves each selected money column. */
 export type DecryptedAttendeeRow<R extends RawAttendeeRow> = Omit<
   R,
   keyof AttendeePii | "checked_in" | "split_logistics_agents"

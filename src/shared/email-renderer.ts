@@ -56,7 +56,12 @@ type TemplateEntry = {
   };
 };
 
-/** Data object passed to Liquid templates */
+/**
+ * Data object passed to Liquid templates
+ *
+ * @unread-fields dynamic-read: Liquid reads each TemplateData field and nested entry field by
+ * template name.
+ */
 export type TemplateData = {
   entries: TemplateEntry[];
   listing_names: string;

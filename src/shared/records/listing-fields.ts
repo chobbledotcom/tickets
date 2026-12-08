@@ -115,7 +115,12 @@ export const LISTING_WRITE_KEYS: readonly KeyAccess[] = [
   ...LISTING_LINK_KEYS,
 ];
 
-/** Listing input fields for create/update (camelCase). */
+/**
+ * Listing input fields for create/update (camelCase).
+ *
+ * @unread-fields schema-driven: table.insert and table.update read each LISTING_FIELDS input
+ * field by camelCase key at run time.
+ */
 export interface ListingInput
   extends CatalogInput,
     Omit<OptionalFieldsInput<typeof LISTING_FIELDS>, "name"> {

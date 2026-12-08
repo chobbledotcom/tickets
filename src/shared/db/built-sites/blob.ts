@@ -13,6 +13,7 @@ import type {
 
 const SITE_DATA_BLOB_VERSION = 2;
 
+/** @unread-fields persisted-format: SiteDataBlobSchema reads the stored versioned object. */
 export interface SiteDataBlob {
   d?: string;
   dp?: DbProvider;

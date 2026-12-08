@@ -41,6 +41,10 @@ const DueSchema = v.strictObject({
 });
 const RecordedSchema = v.strictObject({
   kind: v.literal("recorded"),
+  /**
+   * @unread-fields persisted-format: readRefundAuthorityState validates persisted
+   * payment_charges.refund_state JSON strictly through RecordedSchema.
+   */
   recordedAt: TimeSchema,
   returnedAt: TimeSchema,
 });
@@ -72,12 +76,20 @@ const SendArmedRefundStateSchema = v.strictObject({
 const ObservingRefundStateSchema = v.strictObject({
   ...activeFields,
   kind: v.literal("observing"),
+  /**
+   * @unread-fields persisted-format: readRefundAuthorityState validates persisted
+   * payment_charges.refund_state JSON strictly through ObservingRefundStateSchema.
+   */
   lastObservedAt: TimeSchema,
 });
 const completedFields = {
   completedAt: TimeSchema,
   evidenceRevision: integerAtLeast(1),
   kind: v.literal("completed"),
+  /**
+   * @unread-fields persisted-format: readRefundAuthorityState validates persisted
+   * payment_charges.refund_state JSON strictly through CompletedRefundStateSchema.
+   */
   proof: v.picklist(["owner", "provider"]),
   request: RefundRequestGenerationSchema,
 };

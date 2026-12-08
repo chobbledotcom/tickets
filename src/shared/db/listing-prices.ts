@@ -32,6 +32,7 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
+import type { PackageMemberInput } from "#shared/records/group-fields.ts";
 import { type DayPrices, parseDayPrices } from "#types";
 
 /** The `price_id` composition for one (package group, day count) override. The
@@ -41,13 +42,10 @@ const groupDayPriceId = (groupId: number, dayCount: number | string): string =>
   `${groupId}/${dayCount}`;
 
 /** One member's per-day overrides as written by the group save. */
-export type GroupDayPriceInput = {
-  listingId: number;
-  /** Day count → per-unit minor price; only counts the listing itself offers
-   * ever take effect (pricing consults the override before the listing's own
-   * day price, never inventing a new span). */
-  dayPrices?: DayPrices | undefined;
-};
+export type GroupDayPriceInput = Pick<
+  PackageMemberInput,
+  "dayPrices" | "listingId"
+>;
 
 /** One managed price row. */
 type PriceRow = NewValues<"listing_prices">;
@@ -112,10 +110,8 @@ export const groupDayPriceStatements = (
 /** One member's flat package override as applied by the group save. `price` is
  * the per-unit minor override; `null`/absent means "no override" — no row is
  * written (the member charges its own price), matching the old NULLable column. */
-export type GroupFlatPriceInput = {
-  listingId: number;
-  price?: number | null;
-};
+export type GroupFlatPriceInput = Pick<PackageMemberInput, "listingId"> &
+  Partial<Pick<PackageMemberInput, "price">>;
 
 /** The delete-then-insert statements that make a package group's flat `group`
  * rows exactly match the submitted members — a full replace per group (keyed by

@@ -207,6 +207,8 @@ export type Listing = Omit<DecodedRowOf<"listings">, "bookedQuantity"> &
 export type Image = DecodedRowOf<"images">;
 export type LogisticsAgent = DecodedRowOf<"logistics_agents">;
 export interface Attendee extends ContactInfo {
+  /** @unread-fields dynamic-read: The tickets page, token views, and merge
+   * tables read this field off the structurally identical ListingAttendeeRow. */
   attachment_downloads: number;
   /** Admitted tickets, 0..quantity. A quantity 0 ghost line stores 0. */
   checked_in: number;
@@ -403,6 +405,9 @@ export type NamedRecord = {
   id: number;
   name: string;
 };
+
+/** A linkable record with its active flag (deactivated records render muted). */
+export type LinkableItem = NamedRecord & { active: boolean };
 
 /** Attendee fields read by the shared attendee table and column registry. */
 export type DisplayAttendee = Pick<

@@ -122,16 +122,16 @@ const buildFixture = async (root: string): Promise<void> => {
  * hooks are registered where this is called, so each suite owns its own copy
  * and no hook reaches a file that did not ask for one. */
 export const scannedFixture = (): {
-  readonly all: Finding[];
+  readonly all: readonly Finding[];
   verdictOf: (owner: string, field: string) => string | undefined;
 } => {
   let root = "";
-  let findings: Finding[] = [];
+  let findings: readonly Finding[] = [];
 
   beforeAll(async () => {
     root = await Deno.makeTempDir({ prefix: "unread-fields-" });
     await buildFixture(root);
-    findings = await scanUnreadFields(root);
+    findings = (await scanUnreadFields(root)).findings;
   });
 
   afterAll(async () => {
@@ -139,7 +139,7 @@ export const scannedFixture = (): {
   });
 
   return {
-    get all(): Finding[] {
+    get all(): readonly Finding[] {
       return findings;
     },
     verdictOf: (owner, field) =>

@@ -1,24 +1,21 @@
 import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
-import type { Finding } from "#scripts/unread-fields/findings.ts";
-import type { ExemptionRule } from "#scripts/unread-fields/policy.ts";
 import {
   formatUnreadFieldProblem,
   reconcileUnreadFields,
 } from "#scripts/unread-fields/reconcile.ts";
+import type { ScanReport } from "#scripts/unread-fields/scan.ts";
 
 export interface UnreadFieldsCheckDeps {
-  rules: readonly ExemptionRule[];
-  scan: (root: string) => Promise<Finding[]>;
+  scan: (root: string) => Promise<ScanReport>;
 }
 
-/** Run the scan and compare every reportable field with its exact policy. */
+/** Run the scan and compare every reportable field with its inline policy. */
 export const runUnreadFieldsCheck = async (
   root: string,
   output: CheckOutput,
   deps: UnreadFieldsCheckDeps,
 ): Promise<number> => {
-  const findings = await deps.scan(root);
-  const found = reconcileUnreadFields(deps.rules)(findings).map(
+  const found = reconcileUnreadFields(await deps.scan(root)).map(
     formatUnreadFieldProblem,
   );
   return reportCheck({

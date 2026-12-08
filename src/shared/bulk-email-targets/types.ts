@@ -172,7 +172,11 @@ export type Parsed<T> = ParseOutcome<T> | Promise<ParseOutcome<T>>;
 /** A target's recipients, still encrypted — what `loadPiiBlobs` yields. */
 export type TargetPiiBlobs = Promise<OwnerKeyEncrypted[]>;
 
-/** Everything one target kind needs, in one place. */
+/**
+ * Everything one target kind needs, in one place.
+ *
+ * @unread-fields dynamic-read: targetFlag reads each spec flag by key.
+ */
 export type TargetSpec<T extends BulkEmailTarget> = {
   /** Parse from compose-page query params. */
   readonly fromQuery: (params: URLSearchParams) => Parsed<T>;

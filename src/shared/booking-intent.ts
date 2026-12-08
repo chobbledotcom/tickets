@@ -9,6 +9,7 @@
  */
 
 import * as v from "valibot";
+import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { LineTicket, TextAnswer } from "#db/question-types.ts";
 import { parseReservationAmount } from "#shared/reservation-amount.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
@@ -101,19 +102,18 @@ const ListingKeySchema = v.pipe(
   v.regex(/^[1-9][0-9]*$/u, "A listing key must be a listing id"),
 );
 
+const ChildAllocationSchema: v.GenericSchema<unknown, ChildAllocation> =
+  v.object({
+    childId: positiveInt,
+    parentId: positiveInt,
+    qty: positiveInt,
+  });
+
 /** Canonical booking facts persisted for a payment and sent through metadata. */
 export const BookingIntentSchema = v.pipe(
   v.strictObject({
     address: v.string(),
-    allocations: v.optional(
-      v.array(
-        v.object({
-          childId: positiveInt,
-          parentId: positiveInt,
-          qty: positiveInt,
-        }),
-      ),
-    ),
+    allocations: v.optional(v.array(ChildAllocationSchema)),
     balanceAttendeeId: v.optional(positiveInt),
     date: v.nullable(v.string()),
     dayCount: v.optional(positiveInt),
