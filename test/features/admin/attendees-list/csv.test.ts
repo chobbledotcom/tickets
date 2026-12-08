@@ -18,6 +18,7 @@ import {
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectDownloadHeaders } from "#test-utils/download.ts";
+import { postListingSale } from "#test-utils/ledger.ts";
 import { adminGet, withTestSession } from "#test-utils/session.ts";
 import {
   makeListing,
@@ -32,11 +33,25 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
   describe("GET /admin/attendees/csv", () => {
     it("exports matching attendees with their listing as CSV", async () => {
       const listing = await makeListing("Gala Night");
-      await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
+      const { attendee } = await createTestAttendeeDirect(
+        listing.id,
+        "Alice",
+        "alice@example.com",
+      );
+      await postListingSale({
+        attendeeId: attendee.id,
+        gross: 1234,
+        listingId: listing.id,
+      });
       const response = await adminGet("/admin/attendees/csv");
       expectDownloadHeaders(response, "text/csv", 'filename="attendees.csv"');
       const csv = await response.text();
-      expectIncludesAll(csv, ["Alice", "alice@example.com", "Gala Night"]);
+      expectIncludesAll(csv, [
+        "Alice",
+        "alice@example.com",
+        "Gala Night",
+        "12.34",
+      ]);
     });
 
     it("includes every attendee when no listing is chosen", async () => {

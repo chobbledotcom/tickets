@@ -6,7 +6,8 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getAttendeesPage } from "#db/attendees/queries.ts";
+import { BROWSING_FIELDS, getAttendeesPage } from "#db/attendees/queries.ts";
+import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
 import { loadNotesForAttendees } from "#db/notes/queries.ts";
@@ -137,6 +138,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
         getActiveHolidays(),
       ]);
       const { rows, hasNext } = await getAttendeesPage({
+        fields: BROWSING_FIELDS,
         listingIds,
         page: state.page,
         sort: state.sort,
@@ -185,7 +187,12 @@ const allAttendeeBookings = (
   listingIds: number[] | null,
 ): Promise<Attendee[]> =>
   readAllPages(MAX_EXPORT_PAGES, (page) =>
-    getAttendeesPage({ listingIds, page, sort: "newest" }),
+    getAttendeesPage({
+      fields: ATTENDEE_FIELDS,
+      listingIds,
+      page,
+      sort: "newest",
+    }),
   );
 
 /** Exports every booking that matches the filter, not only the visible page.
