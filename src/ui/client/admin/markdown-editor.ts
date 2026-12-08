@@ -56,8 +56,8 @@ export const enhanceMarkdownTextarea = (
     dispatchTransaction: (tr) => {
       const nextMarkdown = tr.docChanged ? serializeMarkdown(tr.doc) : null;
       // Reject edits that push stored markdown past the limit, but only when
-      // they grow the text. Deletions stay allowed so an over-long field can
-      // always be trimmed down.
+      // they grow the text. Deletions that stay over the limit remain allowed
+      // so an over-long field can always be trimmed down.
       if (
         nextMarkdown !== null &&
         maxLength > 0 &&
@@ -92,8 +92,8 @@ export const enhanceMarkdownTextarea = (
   // Auto-engage rich mode only when stored markdown survives a parse-serialize
   // round trip. In rich mode the first edit rewrites the textarea from the
   // document. That normalizes or drops unsupported syntax, for example GFM
-  // tables. Unsupported content opens raw, so switching to rich stays an
-  // explicit toggle click.
+  // tables. Content with unsupported syntax opens raw, so switching to rich
+  // stays an explicit toggle click.
   let mode: EditorMode = roundTripsCleanly(textarea.value) ? "rich" : "raw";
   const setMode = (next: EditorMode): void => {
     mode = next;

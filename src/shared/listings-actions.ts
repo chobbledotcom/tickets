@@ -113,17 +113,12 @@ type ListingUpdateCheck = (
   preloaded: ListingValidationContext | undefined,
 ) => Promise<string | null>;
 
-/** Validate each selected group exists. The listing type must be compatible
- * with that group's other members. A package member is a plain standard
- * listing with one fixed price: not daily, not customisable-days, not
- * pay-what-you-want. The package check mirrors the group-side invariant so the
- * listing form/API cannot smuggle an incompatible listing into a package. */
 /** The package-membership error for a listing joining `group`, or null when the
  * group is not a package or the listing is a valid member. A package member
  * must not be priced by the buyer or be another listing's add-on. It can gate
  * children only on a VISIBLE package. A hidden package collapses members to
- * the package name. A member's child selector leaks them. Shares the
- * rules with the group-side save via {@link packageMemberError}. (Brand-new
+ * the package name. Otherwise, a member's child selector leaks them. Shares
+ * the rules with the group-side save via {@link packageMemberError}. (Brand-new
  * child edges submitted on the same write are caught before the row commits
  * in the API's prepareChildEdges.) */
 const packageMembershipError = async (
@@ -216,7 +211,7 @@ const validateRenewalConfig = (input: ListingInput): string | null => {
   if ((input.monthsPerUnit ?? 0) > 0 && !(input.purchaseOnly && input.hidden)) {
     return t("error.months_per_unit_needs_flags");
   }
-  // A plan is never also a renewal tier — renewal completion double-grants.
+  // A plan is never also a renewal tier, or renewal completion double-grants.
   return planRuleError(input.assignBuiltSite, [
     [(input.initialSiteMonths ?? 0) <= 0, "error.initial_site_months_required"],
     [(input.monthsPerUnit ?? 0) > 0, "error.assign_built_site_not_tier"],

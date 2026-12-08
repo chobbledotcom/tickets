@@ -64,8 +64,6 @@ export const validateReservationAmount = (raw: string): string | null => {
   const parsed = parseReservationAmount(raw);
   if (parsed === null) return RESERVATION_AMOUNT_HINT;
   if (parsed.kind === "percent") return null;
-  // The numeric part is match[1]. Strip the trailing % or x suffix to count
-  // its decimal places against the currency.
   const numStr = raw.trim().replace(/[%x]$/, "");
   return decimalPlaces(numStr) > getDecimalPlaces(settingsRead.currency)
     ? RESERVATION_AMOUNT_HINT

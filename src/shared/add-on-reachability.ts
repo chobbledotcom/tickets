@@ -210,7 +210,7 @@ const firstChildUnreachableAddOnForListings = (
 };
 
 /** One listing save as both guard walks see it: the open transaction, the
- * saved listing, its pending groups, and its pending base. The base reads on
+ * saved listing, its pending groups, and its pending base. The base is read on
  * first use. */
 type ListingSave = {
   base: () => Promise<WouldBeBase>;
@@ -278,9 +278,9 @@ const isFlaggedChild = async ({
 
 /**
  * Three transitions remove a page that can rescue a child-scoped add-on. They
- * are deactivation, unsetting "can be booked by itself", and group removal. The
- * last is subtle because an edge-less page has no touching edge, so the edge
- * walk never sees the move.
+ * are deactivation, unsetting "can be booked by itself" on a child, and group
+ * removal. The last is subtle because an edge-less page has no touching edge,
+ * so the edge walk never sees the move.
  *
  * Each re-runs the guard over the save's PENDING state. The stored row still
  * reads `bookable_alone = 1` until the save commits, so a flagged child with
@@ -307,7 +307,7 @@ const lostPageOrphanedAddOn = async (save: ListingSave): GuardRefusal => {
 /**
  * The add-on reachability half of a listing update, run as the row write's
  * `checkTx` guard. Every read uses the open write transaction, so the second
- * serialized page-removing save sees the first save's rows and fails. Both
+ * serialized page-removing save sees the first save's rows and is refused. Both
  * walks share one pending base, read only when needed, so a plain edit reads no
  * listing set. Creates never run it (no edges yet, and a fresh listing rescues
  * nothing).

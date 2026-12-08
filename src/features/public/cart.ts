@@ -28,7 +28,7 @@ type CartItem =
   | { kind: "package"; group: Group; members: ListingWithCount[] };
 
 /** The complete package behind each slug that names no listing, keyed by slug.
- * Slugs are unique across listings and packages, so only leftovers name a
+ * Slugs are unique across listings and packages, so only leftovers can name a
  * package. They resolve in one batch instead of one lookup per slug. */
 const cartPackagesBySlug = async (
   slugs: string[],
@@ -85,14 +85,15 @@ const cartListings = (items: CartItem[]): ListingWithCount[] =>
   );
 
 /**
- * Handle a multi-slug booking page that includes at least one package. Return
- * null so the caller falls through to the plain multi-listing path. A child
- * reached through a package's member expansion never renders a standalone row
- * because its parent folds it. A non-standalone child slug is dropped like any
- * unbookable slug. A `bookable_alone` child added by its own slug keeps its
- * standalone row beside the parent's fold, just as on a plain multi-listing
- * page. Each package's `PagePackage` carries surviving members, so a child
- * still books through its parent's fold instead of a top-level row.
+ * Handle a multi-slug booking page that includes at least one package. Returns
+ * null when no slug is a package so the caller falls through to the plain
+ * multi-listing path. A child reached through a package's member expansion
+ * never renders a standalone row because its parent folds it. A non-standalone
+ * child slug is dropped like any unbookable slug. A `bookable_alone` child
+ * added by its own slug keeps its standalone row beside the parent's fold,
+ * just as on a plain multi-listing page. Each package's `PagePackage` carries
+ * surviving members, so a child still books through its parent's fold instead
+ * of a top-level row.
  */
 export const handleCartBySlugs: BySlugsHandler<
   Promise<Response | null>

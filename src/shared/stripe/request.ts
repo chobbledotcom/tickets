@@ -76,7 +76,8 @@ const shouldRetry = (answer: FetchResult): boolean => {
  * webhook). Stripe's SDK and docs treat these as retryable. Without a retry,
  * a refund or PaymentIntent lookup fails immediately instead of using the
  * retry budget. Plain rate-limit 429s are NOT retried here. Stripe sets
- * `stripe-should-retry` when it wants a retry. Otherwise they surface now.
+ * `stripe-should-retry` when it wants a retry. Otherwise they must surface
+ * immediately.
  *
  * https://docs.stripe.com/rate-limits#object-lock-timeouts
  */

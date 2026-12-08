@@ -176,11 +176,11 @@ const judgeOption = (
   if (bookings.some((booking) => firstShortPool(ledger, booking) === null)) {
     return { kind: "available" };
   }
-  // No alternative fits beside the cart. Pick one that fits a fresh ledger, so
-  // it is bookable today and the cart blocks it. Name the committed selection
-  // holding its exact short pool day. Only when NO alternative fits a fresh
-  // ledger does the option never fit today at all. Every judged option carries
-  // at least one alternative.
+  // No alternative fits beside the cart. Pick one that fits a fresh ledger:
+  // because it is bookable today, the cart blocks it. Name the committed
+  // selection holding its exact short pool day. Only when NO alternative fits
+  // a fresh ledger does the option never fit today at all. Every judged option
+  // carries at least one alternative.
   const fresh = openLedger(pools);
   let chosen = 0;
   while (
@@ -218,9 +218,9 @@ export const evaluateOrder = (
   const selectedSet = new Set(selections.map((option) => option.key));
 
   // Commit each selection's demand in cart order. A selection whose demand no
-  // longer fits still counts as selected because the booking page is authority.
-  // Its demand still commits, so later options are judged against the cart the
-  // visitor intends to book.
+  // longer fits still counts as selected because the booking page is the
+  // authority. Its demand still commits, so later options are judged against
+  // the cart the visitor intends to book.
   const ledger = openLedger(pools);
   const committed: OrderOption[] = [];
   for (const option of selections) {

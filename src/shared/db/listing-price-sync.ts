@@ -53,9 +53,9 @@ const guardedBaseInsert = (listingId: number) =>
        SELECT ${listingId}, ${PRICE_TYPE_BASE}, ${""}, COALESCE(unit_price, 0)
          FROM listings WHERE id = ${listingId} AND ${numericUnitPrice(sql`unit_price`)}`;
 
-/** Listings synced per batch. Each listing adds two guarded writes to one
- *  validation read. A full page is 401 statements, inside libsql batch payload
- *  limits on large sites. */
+/** Listings synced per batch. Each batch runs one validation read plus two
+ *  guarded writes per listing. A full page is 401 statements, inside libsql
+ *  batch payload limits on large sites. */
 const SYNC_PAGE = 200;
 
 /**

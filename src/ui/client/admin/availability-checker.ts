@@ -7,8 +7,8 @@
  *
  * When the operator expands the checker and clicks a calendar day or create
  * button, the checker stays open on the next page. Closing it forgets that
- * preference. The flag writes on `pagehide`, so it is short-lived. The next
- * load consumes it, so it never lingers once the checker closes.
+ * preference. The flag is written only on `pagehide`, so it is short-lived.
+ * The next load consumes it, so it never lingers once the checker closes.
  */
 
 const STORAGE_KEY = "calendar-availability-open";

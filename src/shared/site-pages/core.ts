@@ -154,12 +154,6 @@ export const eligibleChildPages = (
     )
     .sort(bySortOrderThenId);
 
-/**
- * Plan an adjacent-swap reorder: the two keys whose `sort_order` to exchange to
- * move `target` one step in `dir`, or null at a boundary or when absent. Both
- * root-page and within-page reorders flow through this function. The apply ring
- * executes the swap.
- */
 /** Slugs that shadow a core route or nav label — rejected for a page. */
 const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "admin",
@@ -181,9 +175,9 @@ export const isReservedSlug = (slug: string): boolean =>
 // ─── Nav model ──────────────────────────────────────────────────
 
 /** Find the page that anchors the contextual nav for `current`. For a page
- * target it is the page itself. For a leaf it is the containing page, broken
- * deterministically by the occurrence's edge `sort_order`, then page id (N6).
- * Null when the target is not on the tree. */
+ * target it is the page itself. For a leaf it is the containing page, with
+ * ties broken by edge `sort_order`, then page id (N6). Null when the target is
+ * not on the tree. */
 const anchorPageId = (
   forest: Forest,
   current: TargetKey | null,

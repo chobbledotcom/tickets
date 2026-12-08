@@ -29,7 +29,8 @@ import { additive, verifyRequirement } from "./verify.ts";
 /**
  * Rename the legacy "event" domain to "listing". Public entrypoint so tests
  * can drive the rename directly. In production, baseline reconcile and the
- * `2026-06-14_rename_events_to_listings` migration call it.
+ * `2026-06-14_rename_events_to_listings` migration call it as an idempotent
+ * cleanup step.
  */
 export const renameEventsToListings = async (): Promise<void> => {
   await repairLegacyRenames(EVENT_TO_LISTING_RENAME_PLAN);

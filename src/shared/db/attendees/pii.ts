@@ -294,8 +294,8 @@ export const getAttendeePiiBlobForToken = async (
 ): Promise<OwnerKeyEncrypted | null> => {
   const tokenIndex = await hmacHash(token);
   // Apply the real-line guard. A no-quantity-only attendee has no valid ticket
-  // URL, so single-attendee bulk email resolves to no recipient. One-off
-  // transactional mail uses a separate path.
+  // URL, so single-attendee bulk email resolves to no recipient. Any one-off
+  // transactional mail belongs on a separate path.
   const row = await queryOne<{ pii_blob: OwnerKeyEncrypted }>(
     sql`SELECT pii_blob FROM attendees
      WHERE ticket_token_index = ${tokenIndex}

@@ -77,7 +77,7 @@ type ParamNamesOf<Id extends AdminDestinationId> = RouteParamNames<
  * build either from the same id.
  *
  * Both directions are checked. A path with no parameter resolves to `never`,
- * which is assignable to `"id"`. Without both checks, `/admin/` passes and
+ * which is assignable to `"id"`. Without the first check, `/admin/` passes and
  * builds a record link that names no record.
  */
 export type AdminRecordDestinationId = {

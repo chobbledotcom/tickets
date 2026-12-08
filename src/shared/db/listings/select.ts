@@ -153,8 +153,8 @@ export const listingReader = {
 };
 
 /** The shape a listing read returns: decoded stored columns plus worked-out
- * values. Returned before projected values open and before inherited defaults
- * overlay. */
+ * values. Returned before projected values are opened and before inherited
+ * defaults are overlaid. */
 export type ListingRecordRow = DecodedRowOf<"listings"> &
   SealedItemImages &
   Pick<ListingWithCount, "attendeeCount"> & {

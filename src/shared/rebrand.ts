@@ -93,8 +93,6 @@ type ProseRewriter = (prose: string) => string;
 /** Rewrites one literal node's copy, tracking spans across nodes via the state. */
 type CopyRewriter = (copy: string, state: ScanState) => string;
 
-/** Copy code text verbatim up to and including `</code>`. Returns -1 when
- * there is no close here. */
 const takeCodeSpan = (copy: string, from: number): number =>
   copy.toLowerCase().indexOf(CODE_CLOSE, from);
 

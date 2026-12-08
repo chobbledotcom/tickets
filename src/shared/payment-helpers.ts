@@ -76,7 +76,6 @@ const guardedWithValue =
     }
   };
 
-/** Cache a provider API client keyed on its config. Returns null when unconfigured. */
 export const cachedClientFactory = <Config, Client>(opts: {
   provider: LogCategory;
   missingMessage: string;

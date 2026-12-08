@@ -22,9 +22,6 @@ type TableHeader = Child | (() => Child);
  *  merges both into one class string. */
 export type TableAttrs = Record<string, string | number | boolean | undefined>;
 
-/** One column in a fixed table: header, cell renderer, optional classes, and
- *  optional per-cell attributes. Also holds optional metadata for configurable
- *  layouts (`rawValue`) and the guide (`label` and `description`). */
 export type TableColumn<TRow, TContext = undefined> = {
   /** The <th> content, or a function that reads translated copy at render time. */
   readonly header: TableHeader;

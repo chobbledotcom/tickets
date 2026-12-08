@@ -98,7 +98,7 @@ export type StatusDeleteBlocker = Exclude<
   "status_in_use"
 >;
 
-/** The prerequisite a delete of this status refuses on, or null when the delete
+/** The prerequisite that blocks deleting this status, or null when the delete
  *  can proceed (freely, or through a reassign choice). The delete command
  *  refuses in exactly this order. The delete page predicts it. */
 export const statusDeleteBlocker = (

@@ -389,7 +389,6 @@ const sharedChildrenAcrossMembersLimit = (
   return Math.min(Number.POSITIVE_INFINITY, ...limits);
 };
 
-/** Whole packages the buyer can still book. */
 export const packageBundleLimit = (
   tree: BookingTree,
   ctx: PackageLimitInfo,

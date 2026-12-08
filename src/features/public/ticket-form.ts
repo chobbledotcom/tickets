@@ -95,14 +95,12 @@ export const listingAnswerMaps = (
   };
 };
 
-/** Result of resolving a page's booking date. Returns the chosen date (or null
- * when the page offers no dates), or an error when the date is not offered. */
+/** Outcome of resolving a page's booking date: chosen date, null when no dates
+ * are offered, or an error. */
 export type PageDateResolution =
   | { ok: true; date: string | null }
   | { ok: false; error: string };
 
-/** Resolve the booking date for a page. Returns null when the page offers no
- * dates, the submitted date when offered, or an error otherwise. */
 export const resolvePageDate = (
   dates: string[],
   submitted: string | null,

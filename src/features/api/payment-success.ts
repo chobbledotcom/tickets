@@ -104,10 +104,11 @@ const bookedResponse = async ({
   // A parent booking carries an explicit thank-you URL in its signed metadata.
   // Folding a child into a multi-listing order does not drop that redirect.
   // The token-derive render keys off booked listing ids, so it cannot recover
-  // that URL once more than one listing is booked. That path renders the
-  // success page directly below, where the verified intent still holds the URL.
-  // A balance checkout's single synthetic line references a listing without a
-  // path. A balance payment never shows a thank-you redirect.
+  // that URL once more than one listing is booked. Instead, a parent booking
+  // renders the success page directly below, where the verified intent still
+  // holds the URL. A balance checkout's single synthetic line references a
+  // listing without a path. A balance payment never shows a thank-you redirect,
+  // whatever its original booking's paths were.
   const isBalancePayment = intent.balanceAttendeeId !== undefined;
   const bookingGroupIds = isBalancePayment
     ? []

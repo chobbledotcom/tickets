@@ -31,8 +31,6 @@ export type TicketSharedContext = TicketDisplayFields &
     terms: string;
     questions: QuestionWithAnswers[];
     questionListingMap: QuestionListingMap;
-    /** Parent→children relationship for the page's listings (see
-     * {@link ChildrenByParentId}). Empty map when the flag is off or none apply. */
     childrenByParentId: ChildrenByParentId;
     /** The header entity whose image gallery the public page renders: the group
      * on a group page, or the sole listing on a single-listing page. Null for a
@@ -83,7 +81,6 @@ export type ListingQty = { listing: ListingWithCount; qty: number };
 export const REGISTRATION_CLOSED_SUBMIT_MESSAGE =
   "Sorry, registration closed while you were submitting.";
 
-/** Parse slugs from a slug string (can contain + separator for multiple listings) */
 export const parseSlugs: (slug: string) => string[] = splitParts("+");
 
 /** Set noindex signal header on response. Middleware converts it to X-Robots-Tag. */

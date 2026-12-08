@@ -95,8 +95,9 @@ export const verifyMigrationWithRetry = (migration: Migration): Promise<void> =>
 
 /**
  * Apply a migration: run up(), then verify() with retries. If all retries fail,
- * re-run up() once and verify again to repair a lagged schema snapshot (see
- * VERIFY_RETRY_BACKOFF_MS). Note that up() is idempotent by construction.
+ * re-run up() once and verify again. This repairs an up() that skipped a write
+ * on a lagged schema snapshot (see VERIFY_RETRY_BACKOFF_MS). Re-running is safe
+ * because up() is idempotent.
  *
  * The re-run waits until verify()'s retries finish and never fires on the first
  * miss. Some migrations recopy whole tables (for example, free-text questions),

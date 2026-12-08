@@ -97,7 +97,7 @@ export const getEffectiveBuildTimestamp = effectiveValue(
   BUILD_TIMESTAMP,
 );
 
-/** Override for BUILD_COMMIT in tests. Passing null falls back to the compile-time constant. */
+/** Override for BUILD_COMMIT in tests. A null value falls back to the compile-time constant. */
 const [getBuildCommitOverride, setBuildCommitOverride] = lazyRef<string | null>(
   () => null,
 );

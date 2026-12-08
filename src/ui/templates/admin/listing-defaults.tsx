@@ -77,7 +77,6 @@ const BookNowTextControl = ({ value }: { value: string }): JSX.Element => (
   </LabeledBox>
 );
 
-/** Number input. Blank means no default. */
 /** A single `<input>` control wrapped in a {@link LabeledInput}: the shared
  *  shape of the number and URL default fields. */
 const InputControl = ({
@@ -118,7 +117,6 @@ const NumberControl = ({
     value: value === undefined ? "" : String(value),
   });
 
-/** URL input. Blank means no default. */
 const UrlControl = ({
   field,
   value,

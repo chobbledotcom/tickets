@@ -70,12 +70,6 @@ export const getSitePageBySlugIndex = rowBySlugIndex(tables.site_pages);
 export type SitePageWriteInput = Required<SluggedContentInput> &
   Pick<SitePage, "hidden">;
 
-/** Create a page, appending it to the end of the root ordering. A new page is
- * always a root (no edges yet). The trailing `sort_order` (max + 1) reads and
- * inserts in **one write transaction**, so a mid-write failure rolls back with
- * no orphan row. Concurrent creates serialise on the write lock for distinct
- * orders. Equal orders make a reorder swap a no-op and block reordering. Slug
- * availability is part of the INSERT, so a concurrent owner returns `slugTaken`. */
 /** The page's own unclaimed condition: every listing, group, and page slug
  * namespace, with this page's own row skipped on update. */
 const unclaimedPageSlug: UnclaimedIndex = (slugIndex, id) =>
@@ -90,6 +84,12 @@ const sitePageWrites = freshSlugIndexWrites(
   (input: SitePageWriteInput) => ({ hidden: input.hidden }),
 );
 
+/** Create a page, appending it to the end of the root ordering. A new page is
+ * always a root (no edges yet). Reading `sort_order` (max + 1) and inserting
+ * the row share **one write transaction**. A mid-write failure rolls back with
+ * no orphan row. Concurrent creates serialise on the write lock for distinct
+ * orders. Equal orders make a reorder swap a no-op and block reordering. Slug
+ * availability is part of the INSERT, so a concurrent owner returns `slugTaken`. */
 export const createSitePage = (
   input: SitePageWriteInput,
   transaction?: TxScope,

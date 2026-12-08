@@ -36,9 +36,6 @@ const statusBadgeParagraph = (message: string): string =>
  * offer it. Use `"none"` for a regular listing. */
 export type ChildCardState = "none" | "addon" | "unavailable";
 
-/** Map a listing id to its {@link ChildCardState} from discovery child
- * classification. A child with a bookable parent becomes add-on. Other children
- * become unavailable. Non-children become none. */
 export const childCardState =
   (childIds: ReadonlySet<number>, addOnChildIds: ReadonlySet<number>) =>
   (id: number): ChildCardState =>
@@ -54,8 +51,6 @@ export type DailyDateFilter = {
   unavailableIds: ReadonlySet<number>;
 };
 
-/** Date-filter form for daily cards. Keeps the chosen date in the field and
- * adds a reset link back to the unfiltered page. */
 const renderDateFilter = (filter: DailyDateFilter): string => {
   const clear = filter.date
     ? ` <a href="/listings">${t("public.date_filter.show_all")}</a>`
@@ -69,10 +64,6 @@ const renderDateFilter = (filter: DailyDateFilter): string => {
   </form>`;
 };
 
-/** Booking CTA or status line for a public listing card. A child listing is
- * never standalone-bookable, so it replaces Book/Buy with the add-on note (when
- * a parent is live) or the unavailable note. Sold-out, closed, and read-only
- * checks still run first so unavailable children report those states. */
 /** A daily card's `?date=`-filtered state. Can be `"serves"` (pre-selects the
  * date in its Book CTA), `"filtered-out"` when it cannot serve the date, or
  * `"none"` when unfiltered. */
@@ -81,8 +72,6 @@ type CardDateState =
   | { kind: "serves"; date: string }
   | { kind: "filtered-out"; date: string };
 
-/** Resolve a card's {@link CardDateState} from the page's date filter. Only a
- * daily card with a chosen date is judged. Other cards are date-neutral. */
 const cardDateState = (
   info: TicketListing,
   filter: DailyDateFilter | null,
@@ -146,6 +135,10 @@ const bookingButtonText = (
   fallback: string,
 ): string => escapeHtml(listingText.trim() || siteText.trim() || fallback);
 
+/** Booking CTA or status line for a public listing card. A child listing is
+ * never standalone-bookable, so it replaces Book/Buy with the add-on note (when
+ * a parent is live) or the unavailable note. Sold-out, closed, and read-only
+ * checks still run first so unavailable children report those states. */
 const renderListingCardCta = (
   info: TicketListing,
   childState: ChildCardState,
@@ -408,7 +401,7 @@ export const homepagePage = (
   // once a date is chosen. Without a date, every card stays in one combined
   // list. The split keys off `requestedDate`, not `dateFilter`. The
   // `dateFilter` value is null when no standalone daily card needs the form,
-  // even if a package's daily members sold out.
+  // even when a package's daily members are sold out.
   const keepTogether = <T,>(items: T[]): [T[], T[]] => [items, []];
   const [availablePackages, unavailablePackages] = (
     requestedDate === null

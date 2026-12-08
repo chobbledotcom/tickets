@@ -92,10 +92,10 @@ const CheckoutTextAnswersSchema: v.GenericSchema<unknown, CheckoutTextAnswers> =
   });
 /**
  * Answers are filed under the listing they belong to, written the way a
- * listing id is written. A key in any other shape can never match a listing.
- * Its answers get dropped silently after the buyer pays. A key always names a
- * listing the order has a line for, because checkout builds these maps from
- * the order's own lines.
+ * listing id is written. Without this check, a malformed key never matches a
+ * listing and its answers are silently dropped after payment. A key always
+ * names a listing the order has a line for, because checkout builds these maps
+ * from the order's own lines.
  */
 const ListingKeySchema = v.pipe(
   v.string(),
@@ -140,15 +140,15 @@ export const BookingIntentSchema = v.pipe(
     thankYouUrl: v.optional(v.string()),
   }),
   // Paying off a balance is one made-up line holding what is still owed, and
-  // only that line is settled. A second line gets charged for and then
-  // neither booked nor given back.
+  // only that line is settled. Otherwise a second line is charged and then
+  // neither booked nor refunded.
   v.check(
     (intent) =>
       intent.balanceAttendeeId === undefined || intent.items.length === 1,
     "Paying off a balance must be for one line only",
   ),
   // Same reason for anything added on top: settling a balance clears only the
-  // line's own amount. An add-on gets charged for and then left out of the
+  // line's own amount. Otherwise an add-on is charged and then left out of the
   // money record entirely. The page that starts a balance payment adds none,
   // and this keeps it that way.
   /* jscpd:ignore-start -- independent balance-payment schema invariant */

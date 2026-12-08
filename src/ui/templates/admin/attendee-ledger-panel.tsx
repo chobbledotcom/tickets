@@ -4,9 +4,8 @@
  * outstanding). It then shows the shared double-entry account statement,
  * balance collection instructions, and a short activity history.
  *
- * The Balance tab used to hold the summary, pay link, and history. Folding it
- * in puts headline figures and the underlying ledger together, with the
- * statement as the single source of truth.
+ * Headline figures and the underlying ledger sit together so the statement
+ * stays the single source of truth.
  */
 
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";

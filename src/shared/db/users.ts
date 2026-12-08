@@ -54,7 +54,8 @@ export type UserAuthFields = Pick<User, "adminLevel" | "id">;
  * set and answers by-id / by-username reads from it. The TTL is shorter than
  * the listings/groups cache so admin changes propagate quickly across isolates.
  * Staleness is never authoritative: every write invalidates immediately, role
- * is fixed at creation, and auth gates on the session.
+ * is fixed at creation, and auth gates on the session, which deleteUser also
+ * clears.
  */
 const USERS_CACHE_TTL_MS = 15_000;
 const usersCache = createKeyedCache<User>({

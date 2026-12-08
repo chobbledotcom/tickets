@@ -48,8 +48,8 @@ const SumupWebhookBodySchema = v.object({
 
 /** Build the provider-agnostic event from the two fields SumUp posts, or
  *  nothing when the body is not one of its callbacks. A callback naming
- *  neither field still parses. Calling `resolveWebhookSession` refuses a blank
- *  id before lookup, so absence passes through instead of being guessed. */
+ *  neither field still parses. Then `resolveWebhookSession` refuses a blank id
+ *  before lookup, so absence passes through instead of being guessed. */
 const sumupWebhookEvent = (body: unknown): WebhookEvent | null => {
   // valibot reads a list as an object carrying none of the fields, and a
   // SumUp callback is never a list.
@@ -126,8 +126,8 @@ export const sumupPaymentProvider: PaymentProvider = {
     if (!sealed?.sumupId) return null;
     const read = await sumupApi.readCheckoutById(sealed.sumupId);
     // SumUp being unreachable is temporary: throwing keeps the browser's
-    // answer honest. A "not found" page for a passing outage reads as a
-    // missing payment.
+    // answer honest. Returning null turns a passing outage into a "not found"
+    // page that reads as a missing payment.
     if (read.status === "unavailable") {
       throw new Error(
         `SumUp could not answer for a staged checkout (${read.reason})`,

@@ -117,8 +117,6 @@ const withAnswers = filter(
     q.displayType === "free_text" || q.answers.length > 0,
 );
 
-/** Fetch questions with their answers. Keeps only the ones the read
- * selects. */
 const fetchQuestions = (read: QuestionRead = questionsWithAnswers()) =>
   readRows(joinedRowsOf(read));
 

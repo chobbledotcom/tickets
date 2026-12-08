@@ -4,7 +4,7 @@
  * provider fact that does NOT need the SDK lives here. Callers can inspect a
  * provider without paying to load its SDK.
  *
- * Nothing outside this file can branch on a provider name. A fact that differs
+ * Code outside this file must not branch on a provider name. A fact that differs
  * between providers is a column here, and the caller reads the column.
  */
 
@@ -76,7 +76,7 @@ const squareCheckoutOrigins = (apiDomain: string): readonly string[] => [
 ];
 
 /** Provider metadata keyed by identifier. Declaration order drives the settings
- * radio list, so keep it in the order operators see. */
+ * radio list, so keep it in the display order for operators. */
 export const PAYMENT_PROVIDERS = {
   square: {
     checkoutCompletedEventTypes: ["payment.updated"],

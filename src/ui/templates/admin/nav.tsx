@@ -124,8 +124,6 @@ const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
   support: isSupportEnabled(),
 });
 
-/** A section owns the active route when it matches the landing link or a
- * sub-nav link (for example an "Add X" or settings sub-page). */
 const ownsActive = (candidate: Section, active: string): boolean =>
   candidate.topHref === active ||
   candidate.items.some((item) => item.href === active);
@@ -158,8 +156,8 @@ const toNodes = (items: LabeledLink[], highlight: string): NavNode[] =>
  *
  * A page deep in a section (session list, settings sub-page, site editor tab)
  * passes the section's route as `active`. We cannot tell it apart from the
- * landing page by `active` alone. Highlighting the matching sub-item lights
- * the landing link on every such page. We only highlight a sub-item when
+ * landing page by `active` alone. Highlighting the matching sub-item wrongly
+ * lights the landing link on every such page. Only highlight a sub-item when
  * `active` is more specific than the section route (such as a create page).
  * The section itself is already highlighted on the top-level bar. */
 const sectionLevels = (

@@ -222,8 +222,8 @@ export const countsPerDate = (listingType: ListingType): boolean =>
 /**
  * The date a capacity check actually uses: a `perDateCap` listing keeps the
  * booking's date, and a `dateLessCap` listing drops it. Its rows carry no
- * booking range, so a date filter never matches them. Its cap is counted as a
- * running total instead.
+ * booking range, so a date filter never matches them. Its cap must be counted
+ * as a running total instead.
  */
 export const capacityDateFor = (
   listingType: ListingType,

@@ -84,9 +84,7 @@ export const heldFreeTexts = (
       answer.text,
     ]),
   ]);
-/** The loaded question and answer context that every entry's lines read. Holds
- * the questions for the order's listings, each question's listing map, chosen
- * answer ids, and plaintext free-text answers. */
+
 export interface QuestionContext {
   chosenByAttendee: ReadonlyMap<number, readonly number[]>;
   freeTexts: FreeTextAnswers;

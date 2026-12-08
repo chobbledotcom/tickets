@@ -55,7 +55,6 @@ const versionProbe = requestCache<number>(async () => [
   await getCurrentSettingsVersion(),
 ]);
 
-/** The settings version this request must validate against. */
 export const currentVersion = async (): Promise<number> =>
   (await versionProbe.getAll())[0]!;
 

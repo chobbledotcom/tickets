@@ -128,10 +128,11 @@ export const classifyForDiscovery = async (
   ]);
   const caps = childCapacityInfo(childCaps, childOwnRemaining, membership);
   // A child is an add-on only when a bookable parent can offer it under
-  // combined parent-child group demand. Checking only `parentBookable` marks a
-  // child available when the parent reads sold out below. That turns the note
-  // into a dead end, for example in a shared 1-spot capped group. Evaluations
-  // run once per parent for both gates and walk every offered pair.
+  // combined parent-child group demand. Checking only `parentBookable` can
+  // mark a child available even when the parent reads sold out below. That
+  // turns the note into a dead end, for example in a shared 1-spot capped
+  // group. Evaluations run once per parent for both gates and walk every
+  // offered pair.
   const evaluationsByParentId = new Map<number, ParentPairEvaluation[]>();
   const evaluationsFor = (parent: ListingWithCount): ParentPairEvaluation[] => {
     const known = evaluationsByParentId.get(parent.id);

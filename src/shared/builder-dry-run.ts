@@ -56,8 +56,8 @@ type CannedBody = (url: string) => string;
 
 /** Whether the active call belongs to a site build. SITE_BUILD_DRY_RUN only
  * answers a build's external calls. The same builder also runs live admin
- * actions, such as saving a support message. A canned success there reports a
- * write that Bunny never received. */
+ * actions, such as saving a support message. A canned success there falsely
+ * reports a write that Bunny never received. */
 const insideSiteBuild = createBooleanScope();
 
 /** Run `fn` as a site build so its external calls can use dry-run answers. */

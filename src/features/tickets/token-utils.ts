@@ -47,7 +47,7 @@ export type TokenEntry = {
    * under (0 for standalone bookings and parent rows themselves). This is the
    * last key of the `listing_attendees` slot alongside `attendee.id`,
    * `listing.id`, `attendee.date`, and `attendee.package_group_id`. Callers
-   * match one booking row, not just a shared (attendee, listing) pair. */
+   * can match one booking row instead of a shared (attendee, listing) pair. */
   parentListingId: number;
 };
 
@@ -286,9 +286,9 @@ export const withResolvedTokenEntries = async (
 
 /**
  * Run a token handler under rate-limit protection. Returns 429 when the IP is
- * locked out. Otherwise runs the handler, records a failure on 404, or clears
- * prior failures on 2xx. Successful lookups do not count toward the limit and
- * clear the IP's mistake history.
+ * locked out. Otherwise runs the handler, then records a failure on 404 or
+ * clears prior failures on 2xx. Successful lookups do not count toward the
+ * limit and clear the IP's mistake history.
  */
 export const withTokenRateLimit = async (
   tokens: string[],

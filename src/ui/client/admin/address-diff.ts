@@ -13,7 +13,6 @@
 /** A run of consecutive words that are all changed or all unchanged. */
 export type DiffRun = { text: string; changed: boolean };
 
-/** A word stripped down for comparison: case and punctuation do not count. */
 const comparableWord = (word: string): string =>
   word.toLowerCase().replace(/[^a-z0-9]/g, "");
 

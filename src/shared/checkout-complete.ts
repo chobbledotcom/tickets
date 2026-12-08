@@ -50,10 +50,10 @@ const BATCH_LEG_ATTENDEE_PLACEHOLDER = 1;
 
 /**
  * Build the {@link BookingBatchPlan} for single-batch checkout. Includes
- * modifier stock to consume, booking ledger legs keyed on `eventId`, and the
- * paid session/reference to finalize in the same batch. The paid path keys
- * `eventId` on its payment session id, so the legs are attendee-id-independent
- * and build before the attendee exists. */
+ * modifier stock, ledger legs keyed on `eventId`, and optional paid-session
+ * finalization for the same batch. The paid path keys `eventId` on its
+ * payment session id, so legs are attendee-id-independent and can be built
+ * before the attendee exists. */
 export const bookingBatchPlan = async (
   usages: ModifierUsage[],
   ledger: { pricedOrder: PricedOrder; occurredAt: string; eventId: string },

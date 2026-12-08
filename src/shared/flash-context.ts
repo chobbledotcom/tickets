@@ -45,7 +45,6 @@ export const setFlashFormId = (formId: string | null): void => {
   if (slot && formId) slot.formId = formId;
 };
 
-/** The form a redirect targeted, or undefined when the flash is not form-scoped. */
 export const getFlashFormId = (): string | undefined =>
   currentRequestStore()?.flash?.formId;
 

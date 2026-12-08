@@ -74,8 +74,8 @@ const canSkipToCheckout = async (
   // listing no longer sells. Never skip to a fixed-price checkout with it —
   // the booking form re-derives the valid choices and lets the buyer pick.
   if (quantityBelowMin(payload.q, listing.minQuantity)) return false;
-  // The same staleness runs the other way. An owner can lower the maximum so
-  // an older token carries a quantity the listing no longer sells.
+  // The same staleness runs the other way. If an owner lowers the maximum, an
+  // older token carries a quantity the listing no longer sells.
   if (payload.q > listing.maxQuantity) return false;
   // Customisable listings are priced by a chosen day count. The visitor must
   // use the booking form to select it instead of skipping to a fixed price.
@@ -191,7 +191,7 @@ export const handleQrBookGet = async (
   const listing = await getListingWithCountBySlug(slug);
   if (!listing?.active) return errorResponse(slug, 404);
   // A booking can never start from a non-standalone child. Without this check,
-  // a signed QR for one skips straight to checkout for it alone.
+  // a signed QR for one can skip straight to checkout for it alone.
   if (await anyNonStandaloneChild([listing.id])) {
     return noPageErrorResponse(404);
   }

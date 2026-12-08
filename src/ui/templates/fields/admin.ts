@@ -67,7 +67,6 @@ export const builtSiteBox = <Name extends string, Type extends string>(
   type,
 });
 
-/** One built-site provider choice. Each form states its own options. */
 const builtSiteChoice = <
   Name extends string,
   const Options extends readonly { label: string; value: string }[],

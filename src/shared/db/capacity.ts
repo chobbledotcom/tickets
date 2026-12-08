@@ -269,8 +269,8 @@ const listingCap = (count: CountValues, quantity: number): Expr<boolean> =>
 const dayCapacity = (count: CountValues, quantity: number): Expr<boolean> => {
   const { dayRange, excludeAttendeeId, listingId } = count;
   // The group cap passes unless SOME group the listing belongs to is capped
-  // and this booking pushes it over. An ungrouped or uncapped listing has no
-  // offending group, so NOT EXISTS passes.
+  // and this booking pushes it over. An ungrouped listing, or one whose groups
+  // are all uncapped, has no offending group, so NOT EXISTS passes.
   const overfullGroup = from(tables.group_listings, { group: {} }).where(
     (membership) => [
       equal(membership.listingId, listingId),

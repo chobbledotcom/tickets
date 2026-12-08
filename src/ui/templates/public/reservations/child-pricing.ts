@@ -1,8 +1,9 @@
 // effects: pure
 /** Pure child capacity and pricing helpers. They compute a parent's effective
- * max with its children, owed child questions, per-child prices, and parent
- * capacity reserves. Per-child prices cover fixed, inherited, and "from"
- * values under a customisable parent. Callers fetch. This module computes. */
+ * max with its children, owed child questions, per-child prices, and per-child
+ * capacity reserved for parent selectors. Per-child prices cover fixed,
+ * inherited, and "from" values under a customisable parent. Callers fetch.
+ * This module computes. */
 
 import {
   childCanBeBooked,
@@ -52,9 +53,8 @@ export const childQuestionsToRender = (
   });
 
 /** The duration a customisable child inherits at no-JS render. Returns null
- * when the parent is also customisable, because the buyer did not choose a
- * day count yet. Specialises {@link childDaysFromParent}: customisable →
- * null, standard → 1. */
+ * when the parent is also customisable, because no day count is chosen yet.
+ * Specialises {@link childDaysFromParent}: customisable → null, standard → 1. */
 const parentRenderDuration = (parent: ListingWithCount): number | null =>
   childDaysFromParent<number | null>(parent, null, 1);
 
@@ -99,10 +99,11 @@ export const childPriceMinor = (
 };
 
 /** Price label shown in a child option: `(£X)` for fixed or inherited prices,
- * or `from £X` under a customisable parent. Omitted when unpriced, or when
- * `showZero` is false and the price is £0. The block hides all prices when
- * every bookable child is free, so solo and all-free selectors drop "(£0)".
- * One paid sibling keeps all prices (including £0) for comparison. */
+ * or `from £X` for a customisable child under a customisable parent. Omitted
+ * when unpriced, or when `showZero` is false and the price is £0. The block
+ * hides all prices when every bookable child is free, so solo and all-free
+ * selectors drop "(£0)". One paid sibling keeps all prices (including £0) for
+ * comparison. */
 export const childPriceLabel = (
   child: ListingWithCount,
   parent: ListingWithCount,
@@ -111,8 +112,6 @@ export const childPriceLabel = (
   const price = childPriceMinor(child, parent);
   if (price === null) return "";
   if (price === 0 && !showZero) return "";
-  // A customisable child under a customisable parent (no single duration yet)
-  // advertises "from <min day price>". Every other case shows the fixed price.
   if (child.customisableDays && parentRenderDuration(parent) === null) {
     return t("public.ticket.child_from_price", {
       price: formatCurrency(price),

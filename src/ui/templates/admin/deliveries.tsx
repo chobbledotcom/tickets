@@ -68,7 +68,7 @@ export interface DeliveriesPageOpts {
 /**
  * Render the agent run sheet, grouped by day. Staff get the calendar date
  * picker (`dateNav`) to open any date. Agents pass `null` and stay pinned to
- * today.
+ * today and tomorrow.
  */
 export const agentDeliveriesPage = (
   days: RunSheetDay[],
@@ -80,8 +80,6 @@ export const agentDeliveriesPage = (
     body: (
       <>
         <Flash {...flashProps(opts.error, opts.success)} />
-        {/* The route supplies a picker only for staff. Agents get null and stay
-            pinned to today and tomorrow. */}
         {dateNav && <DeliveriesDatePicker nav={dateNav} />}
         {opts.editTemplateHref && (
           <p class="muted">

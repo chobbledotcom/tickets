@@ -216,8 +216,6 @@ const processContactSubmission = async (
   const message = requireMessageField(form, "/contact");
   if (message instanceof Response) return message;
 
-  // Botpoison is an optional spam-protection layer. When configured, the
-  // submission must pass verification. Otherwise it is accepted as-is.
   if (isBotpoisonEnabled()) {
     const verified = await verifyBotpoisonSolution(
       form.getString(BOTPOISON_FIELD),

@@ -5,9 +5,10 @@
  * charge is refunded. That money went out and came back, so the books must
  * show it. This module stores the same quantity-0 ghost the other
  * keep-and-refund paths use. It posts the payment and refund legs under the
- * session's own event group, so the refund authority finishes normally.
- * Without it, the authority sits parked in Refund recovery and offers a
- * "recorded in Money" answer with nothing to record against.
+ * session's own event group, so the refund authority finishes through the
+ * normal recorded flow. Without it, the authority sits parked in Refund
+ * recovery and offers a "recorded in Money" answer with nothing to record
+ * against.
  */
 
 import { requirePublicStatusId } from "#db/attendee-statuses.ts";

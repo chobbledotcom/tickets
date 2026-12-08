@@ -390,17 +390,17 @@ export const PaymentDetails = ({
   );
 };
 
-/** Render custom question fields with pre-selected answers for admin edit.
- * Shared by the unified add/edit attendee form.
- *
- * Question text can contain markdown. Simple text renders as a clickable
- * label, and complex markdown renders as a prose block above the control. */
 /** The answers to offer for a question in the admin edit form. Includes
  *  every active answer plus any inactive answer the attendee selected, so
  *  deactivated answers are never silently dropped. */
 const editableAnswers = (q: QuestionWithAnswers, selectedAnswerIds: number[]) =>
   q.answers.filter((a) => a.active || selectedAnswerIds.includes(a.id));
 
+/** Render custom question fields with pre-selected answers for admin edit.
+ * Shared by the unified add/edit attendee form.
+ *
+ * Question text can contain markdown. Simple text renders as a clickable
+ * label, and complex markdown renders as a prose block above the control. */
 export const EditQuestions = ({
   atBooking,
   questions,

@@ -112,9 +112,9 @@ export const packageMemberNodeKey = memberNodeKey("package");
  * The full ancestor path gives each provenance a distinct key: standalone
  * (`listing:5/child:9`), package (`package:3/member:5/child:9`), or group
  * (`group:3/member:5/child:9`). Phase 2 signs and revalidates by `nodeKey`, so
- * package-scaled or hidden children never share a key with standalone children.
- * Embedding the full path also separates one parent listing reached through two
- * different roots. */
+ * package-scaled or hidden children must not share a key with standalone
+ * children. Embedding the full path also separates one parent listing reached
+ * through two different roots. */
 export const childNodeKey = (parentNodeKey: string, childId: number): string =>
   `${parentNodeKey}/child:${childId}`;
 

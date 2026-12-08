@@ -333,9 +333,10 @@ export const daysAgo = (utcIso: string): number | null => {
 
 /**
  * Built on first use, not at module load. The first Intl formatter in an
- * isolate loads ~12ms of ICU data. This is the only Intl formatter at module
- * scope on the edge, and it feeds one owner-only Support page label. Deferring
- * it keeps ICU init off cold boot, so webhooks and redirects never pay it.
+ * isolate loads ~12ms of ICU data. Without `once`, this is the only Intl
+ * construction at module scope on the edge. It feeds one owner-only Support
+ * page label. Deferring it keeps ICU init off cold boot, so webhooks,
+ * redirects, and health checks never pay it.
  */
 const relativeTime = once(
   () => new Intl.RelativeTimeFormat("en", { numeric: "auto" }),

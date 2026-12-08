@@ -101,7 +101,6 @@ export const adminSiteHomePage = siteDataPage<string, string>(
 interface ContactFormState {
   /** Whether Botpoison spam protection is configured (env keys set) */
   botpoisonEnabled: boolean;
-  /** Whether the owner enabled the form */
   enabled: boolean;
   /** Whether a business email is set (required for delivery) */
   hasBusinessEmail: boolean;
@@ -125,8 +124,6 @@ const SpamProtectionNote = ({
     </p>
   );
 
-/** What sits above the public contact form switch: the delivery and spam
- * protection notes (always available, with Botpoison optional). */
 const ContactFormIntro = ({
   hasBusinessEmail,
   botpoisonEnabled,
@@ -166,14 +163,11 @@ export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
 
 /** State of the optional public order page feature */
 interface OrderPageState {
-  /** Whether the owner enabled the order page */
   enabled: boolean;
   /** Number of active, visible listings that appear on the order page */
   listingCount: number;
 }
 
-/** Note about how many listings appear on the order page, or a warning when
- * there are none because the page renders empty. */
 const OrderListingsNote = ({
   listingCount,
 }: {

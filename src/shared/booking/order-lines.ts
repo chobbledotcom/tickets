@@ -84,8 +84,8 @@ const childNodesByListingId = (tree: BookingTree): Map<number, BookingNode> => {
  *  aggregate of top-level paths plus folded children. Each child line gets the
  *  units the other lines do not cover. A child listing keeps one line for all
  *  its units, including folded units and any `bookable_alone` standalone row.
- *  The create paths split a child line by the fold allocations, so a second
- *  same-listing line looks like extra folded units. `customPrices` carries
+ *  The create paths split a child line by the fold allocations, so they treat
+ *  a second same-listing line as extra folded units. `customPrices` carries
  *  pay-more inputs and QR overrides by listing id. `purchase` decides what one
  *  booked unit buys, so the lines state the term the buyer chose. */
 export const buildOrderLines = (

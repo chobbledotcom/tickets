@@ -146,9 +146,9 @@ export const settleBalanceSession = async (
     );
   }
 
-  // Settle and finalize already committed atomically above. The redirect
-  // resolves the listing lazily for its thank-you link because it can be
-  // deleted later. Carry only its id here.
+  // Settle and finalize already committed atomically above. The listing can
+  // already be deleted, so the redirect resolves it lazily for its thank-you
+  // link. Carry only its id here.
   return sessionSuccess(listingId);
 };
 
@@ -312,7 +312,6 @@ const FAILURE_REFUND_CODES: Record<
   unexpected_error: "unexpected_error",
 };
 
-/** The placeholder refund reason for a booking we failed to honour. */
 export const specForFailure = (
   failure: Extract<HonourResult, { ok: false }>,
 ): PlaceholderRefund =>

@@ -49,12 +49,6 @@ import {
 } from "./order-catalog.ts";
 import { publicNavProps } from "./site-nav.ts";
 
-/**
- * Guard: the order page is available only when the public site is on and the
- * owner enabled it. Returns a Response to short-circuit, or null to proceed.
- * Redirects to admin login when the public site is off, and returns 404 when
- * only the order page is disabled.
- */
 const orderUnavailable = async (): Promise<Response | null> => {
   if (!settingsRead.features.site) return redirectResponse("/admin/login");
   if (!settingsRead.orderEnabled) return await notFoundResponse();
@@ -127,7 +121,6 @@ const evaluateRequest = async (
   const options = judgeOrderOptions(catalog, date, holidays);
   const pools = await loadOrderPools(catalog, options, date);
   const states = evaluateOrder(options, pools, selectedKeys, date !== null);
-  // The date prompt fires when a chosen item cannot be judged without one.
   const dateNeeded =
     date === null &&
     selectedKeys.some((key) =>

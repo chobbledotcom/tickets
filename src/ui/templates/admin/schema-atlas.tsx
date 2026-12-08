@@ -2,8 +2,8 @@
  *
  * The page is complete without JavaScript — every state and its ways forward
  * are rendered as a list. The interactive diagram is a progressive
- * enhancement. The same data, with resolved labels, embeds once as JSON so
- * `client/admin/schema-atlas.ts` turns it into an SVG map. */
+ * enhancement. The same data, with resolved labels, is embedded once as JSON,
+ * and `client/admin/schema-atlas.ts` turns it into an SVG map. */
 
 import type { SchemaAnomaly } from "#db/schema-anomaly-scan.ts";
 import type { UnansweredSumupMoney } from "#db/sumup-recovery.ts";

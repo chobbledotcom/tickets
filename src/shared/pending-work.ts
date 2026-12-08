@@ -52,7 +52,7 @@ const MAX_FLUSH_ROUNDS = 1_000;
 
 /** Await all queued work. Call before returning the response. Repeats until
  * the queue stays empty. Running work can queue more (a failed job queues its
- * activity-log write), and a single pass discards those late arrivals. */
+ * activity-log write), and a single pass leaves those late arrivals unawaited. */
 export const flushPendingWork = async (): Promise<void> => {
   const pending = currentRequestStore()?.pending;
   if (!pending) return;

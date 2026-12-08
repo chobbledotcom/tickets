@@ -20,10 +20,10 @@ export const getPrefix = (path: string): string => {
 };
 
 /**
- * Keys every request needs regardless of route. Unconditional code reads each
- * entry: domain resolution, routing gates, error `Layout`, CSP rebuild,
- * session auth, and PII decryption. Cache-layer listing-default resolution
- * also reads them on routes that load listings.
+ * Keys every request needs regardless of route. Unconditional code reads these
+ * entries: domain resolution, routing gates, error `Layout`, CSP rebuild,
+ * session auth, and PII decryption. Listing-default resolution also runs at the
+ * cache layer on any route that loads a listing.
  */
 /* jscpd:ignore-start -- declarative infra settings key list */
 const INFRA_SETTINGS: readonly string[] = [

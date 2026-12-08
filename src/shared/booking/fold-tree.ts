@@ -317,11 +317,6 @@ const resolvedNode = (
   node: BookingNode,
 ): TicketListing => requiredMapValue(resolved, node.nodeKey);
 
-/** Fold one in-cart parent node's selected children into `state`. Filter child
- * nodes to those bookable for the resolved date and duration using `resolved`.
- * Resolve the per-unit selection so children total the parent quantity
- * (auto-filled for a sole child), then fold each at its own quantity. Returns
- * null on success or a user-facing error. */
 const foldParentNode = (
   state: FoldState,
   node: BookingNode,

@@ -1,9 +1,9 @@
 // effects: pure
 /**
- * These say only what a column *is*. What a payment says, and how it behaves,
- * belongs to the record layer in TypeScript. There a broken rule names itself,
- * unit tests without a database, and changes without rebuilding a table full
- * of real money.
+ * These say only what a column *is*. What a payment can say, and how it can
+ * behave, belongs to the record layer in TypeScript. There a broken rule names
+ * itself, unit tests without a database, and changes without rebuilding a table
+ * full of real money.
  *
  * The one exception is anything holding the buyer's details. That rule checks
  * what actually landed in the column, which is the one thing TypeScript cannot
@@ -26,9 +26,9 @@ import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
  *
  * "Really text" matters as much as the shape. SQLite leaves bytes alone in a
  * TEXT column while GLOB turns them into text just long enough to inspect.
- * Bytes spelling an envelope then pass and store as bytes. GLOB's ?* also
- * swallows separators, so the second half refuses one more than the envelope
- * has.
+ * Without a type check, bytes spelling an envelope pass GLOB and are stored
+ * as bytes. GLOB's ?* also swallows separators, so the second half refuses
+ * one more than the envelope has.
  */
 const sealed = (name: string, prefix: string, parts: number): SqlStatement => {
   const column = sqlName(name);

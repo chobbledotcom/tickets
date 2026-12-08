@@ -60,12 +60,6 @@ export interface ActivityLogRefs {
   listings: Map<number, string>;
 }
 
-/**
- * Cell content linking a log entry to an attendee or listing detail page with
- * the record's name as link text. Renders an empty cell when the entry has no
- * id or the record no longer exists. A deleted attendee keeps its log rows, so
- * its id can outlive the attendee.
- */
 /** Link an id to its detail page, or render nothing when absent. A deleted
  * attendee keeps its log rows, so its id can outlive the record. */
 const idLink = (

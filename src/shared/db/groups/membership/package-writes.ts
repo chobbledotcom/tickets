@@ -207,9 +207,6 @@ export type MembershipWrite = (
 const selectedListingIds = (listingIds: number[]): number[] | null =>
   listingIds.length === 0 ? null : [...new Set(listingIds)];
 
-/** Builds one membership write. Empty selections write nothing. Selected ids
- *  are deduplicated, and the write runs inside one transaction with the
- *  guards and fresh group check. */
 const membershipWrite =
   (
     write: (
@@ -365,8 +362,9 @@ export const setGroupListings = async (
 };
 
 /** The rejection reasons for one add-listings batch. A built-site plan joins
- *  no group, and a stored plan member holds every joiner out. Every joiner
- *  must match the group's settings, and package rules hold for every joiner. */
+ *  no group (ordinary or package), and a stored plan member holds every
+ *  joiner out. Every joiner must match the group's settings, and package rules
+ *  hold for every joiner. */
 const addListingsBatchError = async (
   tx: TxScope,
   listings: readonly ListingState[],

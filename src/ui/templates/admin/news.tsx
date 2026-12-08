@@ -54,8 +54,6 @@ export const newsPages = defineRecordPages(newsRecord, {
   renderFields: formFields(() => newsPostForm),
 });
 
-/** The Edit tab's panel: pre-filled form (name, editable slug with public link,
- * SEO meta, snippet, markdown body) posting to the update route. */
 export const newsEditPanel = contentEntityEditPanel<NewsPost>(
   LIST,
   newsPostEditForm,

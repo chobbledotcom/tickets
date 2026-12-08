@@ -196,9 +196,10 @@ export const coreTables = declaredTables([
         ["invite_code_hash", textOrNull],
         ["invite_expiry", textOrNull],
         // KEK derivation scheme for wrapped_data_key. Version 1 is legacy (KEK
-        // from the stored password hash). Version 2 is password-bound (KEK from
-        // the raw password, never stored). New activated users start at 2.
-        // Legacy rows upgrade lazily on the owner's next login.
+        // from the stored password hash, so a DB dump + DB_ENCRYPTION_KEY can
+        // re-derive it). Version 2 is password-bound (KEK from the raw
+        // password, never stored). New activated users start at 2. Legacy rows
+        // upgrade lazily on the owner's next login.
         ["kek_version", wholeNumberStartingAtOne],
         // DATA_KEY wrapped under the single-use invite code for self-activation
         // at /join. Users unwrap with the code, then re-wrap under their new

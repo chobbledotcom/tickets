@@ -31,7 +31,6 @@ const dumpInserts = (
       : null;
   })(statements);
 
-/** A single double-quoted plain identifier, for example `"image_url"`. */
 const QUOTED_IDENTIFIER = /^"(\w+)"$/;
 
 /** Column names each declared table carries in the current schema. */
@@ -78,16 +77,6 @@ export type DumpMigrationState = {
   hasPending: boolean;
 };
 
-/**
- * Read the migration ids recorded in the dump's schema_migrations INSERTs and
- * relate them to this build's known ids. Ids are date-prefixed, and a new
- * migration is dated on or after the newest shipped one. A recorded id dated
- * later than every known id can only come from a newer build. An unrecognised
- * id on the newest date is ambiguous (newer same-day migration or orphaned
- * rename). It fails closed as "newer" unless the dump misses a known migration
- * and therefore predates this build. A dump with no schema_migrations
- * statements reads as fully pending.
- */
 /** The migration ids the dump's schema_migrations INSERTs record. */
 const recordedMigrationIds = (statements: string[]): Set<string> =>
   new Set(
@@ -100,6 +89,16 @@ const recordedMigrationIds = (statements: string[]): Set<string> =>
       ),
   );
 
+/**
+ * Read the migration ids recorded in the dump's schema_migrations INSERTs and
+ * relate them to this build's known ids. Ids are date-prefixed, and a new
+ * migration is dated on or after the newest shipped one. A recorded id dated
+ * later than every known id can only come from a newer build. An unrecognised
+ * id on the newest date is ambiguous (newer same-day migration or orphaned
+ * rename). It fails closed as "newer" unless the dump misses a known migration
+ * and therefore predates this build. A dump with no schema_migrations
+ * statements reads as fully pending.
+ */
 export const dumpMigrationState = (
   statements: string[],
   knownIds: readonly string[],

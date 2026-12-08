@@ -136,8 +136,6 @@ type TokenRewrites = {
  * address the author wrote. */
 type ImageDestination = (href: string) => string | undefined;
 
-/** True when `href` must be demoted to plain text. A string matcher checks a
- * prefix. A function matcher is called directly. */
 const linkMatches = (matcher: LinkMatcher, href: string): boolean =>
   typeof matcher === "string" ? href.startsWith(matcher) : matcher(href);
 

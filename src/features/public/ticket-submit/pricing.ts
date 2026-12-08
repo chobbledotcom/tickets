@@ -128,7 +128,6 @@ export const priceSubmissionBeforeContact = async (
     await resolveSubmissionModifiers(params),
   );
 
-/** Message shown when a selected answer tier is sold out. */
 const soldOutTierMessage = (tiers: string[]): string =>
   `Sorry, ${tiers.join(
     ", ",

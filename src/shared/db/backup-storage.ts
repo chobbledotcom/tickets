@@ -23,9 +23,6 @@ export const dbName = (url: string = requireEnv("DB_URL")): string => {
   const { hostname } = new URL(url);
   const first = hostname.split(".")[0]!;
 
-  // Only Bunny's lite connection addresses carry a UUID prefix to drop
-  // ({uuid}-{name}.lite.bunnydb.net). Every other remote host keeps its
-  // full first hostname segment.
   if (!hostname.endsWith(".lite.bunnydb.net")) return first;
   const dashIdx = first.indexOf("-");
   return dashIdx === -1 ? first : first.slice(dashIdx + 1);
@@ -40,15 +37,11 @@ export const dbName = (url: string = requireEnv("DB_URL")): string => {
  */
 export const backupDir = (name: string = dbName()): string => `${name}/`;
 
-/** Leaf filename for a backup taken at `timestamp`, for example
- *  "backup-2024-01-15T12-30-00-000Z.zip". Lives inside `backupDir()`. */
 /* jscpd:ignore-start -- one-line template string coincidence */
 export const backupLeaf = (timestamp: string): string =>
   `backup-${timestamp}.zip`;
 /* jscpd:ignore-end */
 
-/** Full storage key for a backup: "{name}/backup-{timestamp}.zip". Defaults to
- *  the current DB. Pass a name to target another instance. */
 export const backupKey = (timestamp: string, name: string = dbName()): string =>
   `${backupDir(name)}${backupLeaf(timestamp)}`;
 

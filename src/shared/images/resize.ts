@@ -104,7 +104,7 @@ export const resizeAreaAverage = (
 
 /**
  * Cap an image's width at `maxWidth`, preserving aspect ratio. Images already
- * within the cap return unchanged and never upscale. Wider images are
+ * within the cap are returned unchanged and never upscaled. Wider images are
  * area-averaged down, with height scaled proportionally (floored at 1px).
  */
 export const resizeToMaxWidth = (

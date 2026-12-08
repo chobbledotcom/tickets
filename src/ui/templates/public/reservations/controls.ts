@@ -73,9 +73,9 @@ export const renderDayCountSelector = (
 /** A price input for pay-more listings. `required` is the HTML constraint:
  *  page listings set it when the minimum price is above zero, but child inputs
  *  stay optional. The no-JS baseline emits one input per pay-more child, so
- *  `required` blocks submit by demanding a price for unselected children. The
- *  server validates only the chosen child's price. A renewal page prices its
- *  tiers by their months per unit. */
+ *  making them `required` blocks submit for unselected children. The server
+ *  validates only the chosen child's price. A renewal page prices its tiers by
+ *  their months per unit. */
 export const renderPayMoreInput = (
   listing: Pick<
     ListingWithCount,

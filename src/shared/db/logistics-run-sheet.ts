@@ -281,7 +281,7 @@ export const getAgentRunSheetDates = async (
  * Mark a booking leg done or undone when its logistics agent is in `agentIds`.
  * This enforces that an agent user updates only their own runs. Only the row
  * whose leg falls on `date` updates, scoping marks to the shown day. Returns
- * true when a row updated (the agent owns the leg on that date).
+ * true when a row was updated (the agent owns the leg on that date).
  */
 export const setLegDone = async (
   attendeeId: number,

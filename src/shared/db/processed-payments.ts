@@ -296,10 +296,10 @@ const canonicalStoredOutcome = async (
 /**
  * One fenced attempt to move a session's stored outcome to `to`. The write
  * lands only while the row still holds the exact `fence` bytes. When the
- * fence misses, the row either converged to `to` (a racing advance won) or
- * vanished (pruned). Anything else is a real conflict and throws. Exported
- * for that race arm: a test can hand it a stale fence deterministically,
- * where a live race cannot be scripted.
+ * fence misses, the row must hold `to` (a racing advance won) or be gone
+ * (pruned). Anything else is a real conflict and throws. Exported for that
+ * race arm: a test can hand it a stale fence deterministically, where a live
+ * race cannot be scripted.
  */
 export const advanceStoredOutcomeOnce = async (
   sessionId: string,
@@ -400,10 +400,6 @@ export const rowHolding = async ({
   return failure === null ? { kind: "none" } : { failure, kind: "handled" };
 };
 
-/**
- * Decrypt the ticket_tokens field from a processed payment record.
- * Returns the plaintext token string (for example "tok1+tok2") or empty string.
- */
 export const decryptSessionTokens = async (
   encryptedTokens: EnvKeyEncrypted | "",
 ): Promise<string> => {

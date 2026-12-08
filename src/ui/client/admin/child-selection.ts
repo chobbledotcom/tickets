@@ -132,8 +132,6 @@ export const parentUnits = (parentId: string): number => {
   return units;
 };
 
-/** True when the parent is in the cart: its own quantity control is positive,
- * or a package containing it is selected. */
 export const parentInCart = (parentId: string): boolean =>
   parentUnits(parentId) > 0;
 
@@ -174,10 +172,6 @@ export const selectedListingIds = (): Set<string> => {
   return ids;
 };
 
-/** Disable and zero a control, or re-enable it. Disabling a non-zero control
- * dispatches a `change` event because the change happens in code. Dependent
- * scripts (child-required, question-visibility, running total) then recompute.
- * Re-enabling or disabling an already-zero control does not fire the event. */
 /** Fire a bubbling `change` event so dependent enhancement scripts recompute
  * after a programmatic edit to a control's value. */
 export const fireChange = (
@@ -186,6 +180,10 @@ export const fireChange = (
   control.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
+/** Disable and zero a control, or re-enable it. Disabling a non-zero control
+ * dispatches a `change` event because the change happens in code. Dependent
+ * scripts (child-required, question-visibility, running total) then recompute.
+ * Re-enabling or disabling an already-zero control does not fire the event. */
 export const setControlDisabled = (
   control: HTMLSelectElement | HTMLInputElement,
   disabled: boolean,

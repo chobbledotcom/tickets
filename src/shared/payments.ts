@@ -58,7 +58,6 @@ export type CheckoutItem = {
   recurring?: { interval: RecurringInterval; price: number } | undefined;
 };
 
-/** Only a months unit adds a field. The plain unit is the absent default. */
 const unitFields = (unit: PurchaseUnit): Partial<CheckoutItem> =>
   unit.kind === "months" ? { purchaseUnit: unit } : {};
 

@@ -23,9 +23,10 @@ export const findAnswerById = (
 ): Answer | undefined => question.answers.find((a) => a.id === answerId);
 
 /** Read and validate one question's submitted answer from form data. Returns
- * `"missing"` when absent, `"invalid"` for an unknown or inactive option under
- * `activeOnly`, or the matched answer id. Shared by the public (required,
- * active-only) and admin (optional, keeps deactivated picks) parsers. */
+ * `"missing"` when absent, `"invalid"` for an unknown option (or an inactive
+ * one when `activeOnly` is true), or the matched answer id. Shared by the
+ * public (required, active-only) and admin (optional, keeps deactivated picks)
+ * parsers. */
 export const readQuestionAnswer = (
   form: URLSearchParams,
   question: QuestionWithAnswers,

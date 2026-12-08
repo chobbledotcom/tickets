@@ -4,7 +4,7 @@
  * index or provider tag. The refund authority therefore refuses those
  * attendees. This rebuild gives each row the same identity as a modern write.
  * The owner's key opens the reference, the stated provider tags that row, and
- * both write back.
+ * both are written back.
  *
  * A site can change provider, so one page can span several and the row never
  * says which. The owner states one per row, and an unstated row fails the run.
@@ -68,7 +68,6 @@ type LegacyPaymentReferenceRow = IndexedPaymentReferenceSource & {
   processed_at: string;
 };
 
-/** The oldest still-legacy rows — the page one run rewrites. */
 const loadLegacyPaymentReferencePage = (): Promise<
   LegacyPaymentReferenceRow[]
 > =>
@@ -180,7 +179,6 @@ const referenceWrite = (
  * A row that already names its provider needs no entry. */
 export type StatedPaymentProviders = ReadonlyMap<string, PaymentProviderType>;
 
-/** One row of the page a run rewrites. */
 export type LegacyPaymentReferencePreview = {
   /** The row's reference already names its provider, so none is needed. */
   readonly alreadyTagged: boolean;

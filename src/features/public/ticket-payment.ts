@@ -392,7 +392,6 @@ export const getTicketContext = async (
     childrenByParentId,
     holidays,
   );
-  // A group page's own terms win. A cart shows every selected package's terms.
   const terms = group
     ? group.termsAndConditions || globalTerms || ""
     : combinedPackageTerms(packages, globalTerms || "");

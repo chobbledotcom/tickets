@@ -200,7 +200,6 @@ export const t = (key: string, values?: Record<string, unknown>): string => {
         missingKeyReason(owner),
     );
   }
-  // Plain copy is already its final text. Only ICU messages need formatting.
   return typeof resolved === "string"
     ? resolved
     : String(resolved.format(values));
@@ -225,7 +224,6 @@ export const parseAcceptLanguage = (
 ): string => {
   if (!header) return "en";
 
-  // Parse comma-separated language tags with quality weights into sorted [{lang, q}]
   const entries = header
     .split(",")
     .map((part) => {
@@ -240,9 +238,7 @@ export const parseAcceptLanguage = (
     .sort((a, b) => b.q - a.q);
 
   for (const { lang } of entries) {
-    // Exact match (for example, "de")
     if (registered.includes(lang)) return lang;
-    // Base language match (for example, "en-GB" → "en")
     const base = lang.split("-")[0]!;
     if (registered.includes(base)) return base;
   }

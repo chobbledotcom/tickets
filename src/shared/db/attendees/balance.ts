@@ -95,11 +95,6 @@ export type OrderSummary = {
   depositPaid: number;
 };
 
-/**
- * Build a PII-free recap of an attendee's booked products: line names, the
- * original order price, the quantity, and the amount paid so far. Used by the
- * admin balance panel and the public balance page.
- */
 type OrderRow = {
   listing_id: number;
   package_group_id: number;
@@ -133,6 +128,11 @@ const orderLineFromRow = async (row: OrderRow): Promise<OrderLine | null> =>
         quantity: row.quantity,
       };
 
+/**
+ * Build a PII-free recap of an attendee's booked products: line names, the
+ * original order price, the quantity, and the amount paid so far. Used by the
+ * admin balance panel and the public balance page.
+ */
 export const getAttendeeOrderSummary = async (
   attendeeId: number,
 ): Promise<OrderSummary> => {
@@ -181,7 +181,7 @@ export type SettleBalanceResult =
  * The settle only clears the receivable. A booking row's amount paid projects
  * from its ledger sale leg, and the checkout posts its own payment leg.
  *
- * Every write guards on the projected balance still equalling `expectedAmount`.
+ * Every write checks that the projected balance still equals `expectedAmount`.
  * A balance the owner edited, or one a stale checkout already settled, is
  * refused instead of cleared for the wrong figure.
  *

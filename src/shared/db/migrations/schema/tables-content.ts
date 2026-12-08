@@ -153,8 +153,9 @@ export const contentTables = declaredTables([
     // occurred_at (business time). Normal checkout and refund flows post
     // immutable rows. Owner maintenance can edit or delete rows explicitly.
     // Balances are always derived. No PII or provider ids are stored in clear:
-    // `reference` is an opaque HMAC, and any PII memo is owner-key encrypted
-    // before storage. No FKs, so erasing an attendee never cascades here.
+    // `reference` is an opaque HMAC, and any memo that can carry PII is
+    // owner-key encrypted before storage. No FKs, so erasing an attendee never
+    // cascades here.
     "transfers",
     {
       columns: [

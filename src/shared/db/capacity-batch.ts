@@ -165,8 +165,6 @@ const listingCapSql = capSqlFor("listings", sql` AND active = 1`);
 
 const groupCapSql = capSqlFor("groups", sql``);
 
-/** One per-day clause builder per bucket kind. Each brings its own cap,
- * counting subquery, and cap rule, while sharing the refusal shape. */
 const perDayClauseOf =
   (
     capSql: (id: number) => SqlStatement,

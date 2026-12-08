@@ -71,8 +71,6 @@ const proseTableSection =
     </article>
   );
 
-/** Shared thead/tbody scaffolding for debug tables with column headers (limits
- *  and prune). Renders a header row of column titles above the child rows. */
 const HeadedTable = ({
   headers,
   children,
@@ -114,8 +112,6 @@ const walletConfigRows = (w: WalletDebugConfig): RowSpec[] => [
 /** A pre-set badge: the text to show and which colour it shows in. */
 type BadgeSpec = { label: string; variant: "missing" | "ok" };
 
-/** Picks a fixed badge from a lookup table by key and renders it. Debug
- *  sections pass their table of badges and get back a renderer for each key. */
 const badgeFromTable =
   <Key extends string>(table: Record<Key, BadgeSpec>) =>
   (key: Key): JSX.Element => {

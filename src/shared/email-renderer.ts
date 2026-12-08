@@ -265,8 +265,6 @@ export const buildTemplateData = async (
   const displays =
     options.packageDisplays ?? (await packageDisplaysForRows(entries));
   const entryAnswers = entryAnswerLines(options.answerLines);
-  // The buyer's confirmation (hidePackageMembers) collapses hidden packages'
-  // rows. The admin notification keeps them.
   const templateEntries: TemplateEntry[] = options.hidePackageMembers
     ? buyerEntryGroups(entries, displays).map((group) =>
         group.hiddenPackageName === undefined

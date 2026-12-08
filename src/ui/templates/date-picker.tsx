@@ -79,8 +79,6 @@ const dayClasses = (
     value === selected ? "cal-day-selected" : null,
   ]).join(" ");
 
-/** Selection context shared by the month grid and dropdown: the chosen date,
- * what counts as today, and how to link a day. */
 type DaySelection = {
   selected: string | null;
   today: string;

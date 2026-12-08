@@ -39,9 +39,9 @@ const wouldBeEmailed = (attendee: Attendee, day: string): boolean =>
   attendee.date <= day &&
   day < attendee.end_date;
 
-/** Target URL for the roster's "Email this date's attendees" action. Returns
- * `undefined` when no day is chosen, the viewer is not an owner, or the day
- * has no recipients. */
+/** Target URL for the roster's "Email this date's attendees" action, or
+ * `undefined` when the compose page cannot open. Needs a chosen day, an owner
+ * (`/admin/emails` is owner-only), and at least one recipient (empty days 404). */
 export const emailDayHrefFor = (
   listingId: number,
   dateFilter: string | null,
@@ -145,7 +145,6 @@ export const AttendeesSection = ({
 }: {
   list: RosterListView;
   allowedDomain: string;
-  /** Where "Email this date's attendees" goes. Undefined withholds the action. */
   emailDayHref: string | undefined;
   returnUrl: string;
   tableRows: AttendeeTableRow[];

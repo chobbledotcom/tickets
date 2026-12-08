@@ -63,7 +63,6 @@ export const getSuperuserUsername = (email: ValidEmail): string | null => {
   return username;
 };
 
-/** Whether the derived superuser account exists and is activated. */
 type SuperuserAccount = { userExists: boolean; activated: boolean };
 
 /**

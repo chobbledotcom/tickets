@@ -55,7 +55,6 @@ export const bookingError = {
   minimum: namedLimit("public.ticket.minimum_per_booking", "minimum"),
   /** Above one package's bundle limit for the page. */
   packageMaximum: namedLimit("public.package_maximum_per_booking", "maximum"),
-  /** The payment provider did not open a checkout session. */
   paymentSessionFailed: "Failed to create payment session",
   /** Out of capacity on a named listing. */
   withName: (name: string): string =>

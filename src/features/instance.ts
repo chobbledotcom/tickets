@@ -60,8 +60,8 @@ const handleSiteCredentials = async (request: Request): Promise<Response> => {
   }
 
   // The deploy tier being published. Absent or empty defaults to release,
-  // which reaches every site. A junk value returns 400 instead of a silent
-  // fall-through that deploys to the wrong set.
+  // which reaches every site. A junk value returns 400 instead of silently
+  // falling through to the wrong set.
   const deployTier =
     new URL(request.url).searchParams.get("tier") || DEFAULT_UPDATE_TIER;
   if (!isUpdateTier(deployTier)) {

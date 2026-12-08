@@ -142,7 +142,7 @@ export const resolveSumupCheckoutById = async (
     return unusable("checkout is not one we staged", category);
   }
   // The staged row already proved this checkout is ours, so anything but a
-  // clean read is refused retryably. Acknowledging is terminal. That leaves a
+  // clean read is refused retryably. Acknowledging is terminal and can leave a
   // paid checkout with money taken and no booking.
   const read = await sumupApi.readCheckoutById(sumupId);
   if (read.status !== "found") {

@@ -138,7 +138,6 @@ const lineEdgeDrifted = (
   );
 };
 
-/** Whether one folded allocation lost its parent line or parent-child edge. */
 const allocationEdgeDrifted = (
   allocation: ChildAllocation,
   keys: ReadonlySet<string>,

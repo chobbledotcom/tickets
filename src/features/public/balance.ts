@@ -35,11 +35,6 @@ type Outstanding = {
   summary: OrderSummary;
 };
 
-/**
- * Verify the token, load the outstanding balance, and run `fn` with it.
- * Returns the not-payable page when the token is invalid, the attendee is
- * unknown, or there is nothing left to pay.
- */
 const withOutstanding = async (
   token: string,
   fn: (out: Outstanding) => Promise<Response>,

@@ -83,10 +83,6 @@ export const BROWSING_FIELDS = ["refunded"] as const;
  * of the expensive money projections. */
 export type BrowsingAttendee = AttendeeRowFor<"refunded">;
 
-/**
- * Get attendees for an listing without decrypting PII
- * Used for tests and operations that do not need decrypted data
- */
 /** Load attendee rows carrying the standard {@link ATTENDEE_FIELDS} set (PII
  * still encrypted — decrypt before display). Callers vary only in join, order,
  * and where, so the field set is declared in exactly one place. */
@@ -245,9 +241,9 @@ const linesOf = (attendeeId: number, listings: number | number[]) =>
  * True when the attendee has a real (quantity > 0) booking on the exact listing.
  * Authorizes per-(attendee, listing) actions — for example the signed attachment
  * download — against the EXACT row, not getAttendeeRaw's arbitrary sibling row.
- * A sibling row for a mixed attendee can pass on a ghost row or wrongly reject
- * a valid real-line download. A no-quantity sentinel line is excluded, so a
- * line later marked no-quantity stops authorizing.
+ * A sibling row for a mixed attendee can pass on a ghost or other-listing row,
+ * or wrongly reject a valid download. A no-quantity sentinel line is excluded,
+ * so a line later marked no-quantity stops authorizing.
  */
 export const hasActiveBookingLine: LineTest<number> = (attendeeId, listingId) =>
   readExists(
@@ -305,16 +301,6 @@ export const hasPaidLine: LineTest<number[]> = (attendeeId, listingIds) =>
     ),
   );
 
-/**
- * The id of the attendee whose booking owns this ledger event group, or null
- * when none does. The single-batch booking write stamps each of an attendee's
- * `listing_attendees` rows with the booking's `ledger_event_group` alongside
- * the legs. A paid session's event group therefore resolves back to the
- * attendee it created. An idempotent replay can recover the booking from the
- * ledger after the prunable processed_payments row is gone. Without it, a
- * replay whose legs already exist looks like a capacity failure and refunds
- * a live ticket.
- */
 /**
  * Get an attendee by ID without decrypting PII.
  * Used for payment callbacks and webhooks where decryption is not needed.

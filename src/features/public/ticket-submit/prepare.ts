@@ -74,10 +74,6 @@ const namedLines = (
     .filter(buyerSeesLine(ctx.packages, shownIds))
     .map((line) => ({ ...line, label: lineLabel(line, names) }));
 
-/** A parsed-and-priced submission, or the message explaining why pricing
- * failed. The `prepareOrder` helper runs every step shared by the booking
- * submit and the `/calculate` quote. That includes page-state and field
- * validation, item building, and pre-contact pricing. */
 export type PrepareResult =
   | {
       ok: true;

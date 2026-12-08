@@ -27,9 +27,6 @@ export type PublicNavProps = {
   pages: NavModel;
 };
 
-/** The fixed root links, with the root page nodes spliced between Listings and
- * the Order/News/Terms/Contact group ("between listings and contact"). Each
- * page `<li>` can carry extra children. The desktop nesting supplies them. */
 /** A root nav `<li>` link, included only when `show` is true. The result is a
  *  one-element array so it splices cleanly into the root list, or nothing when
  *  the page is disabled. `label` is the link body. It is plain text, or
@@ -47,6 +44,9 @@ const optionalNavItem = (
       ]
     : [];
 
+/** The fixed root links, with the root page nodes spliced between Listings and
+ * the Order/News/Terms/Contact group ("between listings and contact"). Each
+ * page `<li>` can carry extra children. The desktop nesting supplies them. */
 const rootItems = (
   {
     hasTerms,
@@ -243,10 +243,6 @@ const seoPageHead = (
   };
 };
 
-/** Curried shell for an operator-authored SEO page (site page or news post).
- * Renders the SEO head, public nav, and (unless `showHeading` is false) the
- * page name as `<h1>`. A caller that renders its own heading inside the body
- * (such as news posts inside `.prose`) passes `showHeading: false`. */
 /** The `<Layout>` shell every public page shares: the `public-page` content
  *  class, the head extras, the page title, and a `beforeContent` slot for the
  *  nav (and any homepage heading). Both public-page helpers render through it so
@@ -273,6 +269,10 @@ const PublicLayout = ({
   </Layout>
 );
 
+/** Curried shell for an operator-authored SEO page (site page or news post).
+ * Renders the SEO head, public nav, and (unless `showHeading` is false) the
+ * page name as `<h1>`. A caller that renders its own heading inside the body
+ * (such as news posts inside `.prose`) passes `showHeading: false`. */
 export const publicSeoPage =
   (
     page: { name: string; metaTitle: string; metaDescription: string },

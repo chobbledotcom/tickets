@@ -32,7 +32,7 @@ export const ruleSummary = (m: Modifier): string => {
 
 /** Pre-fill form values from a modifier. New modifiers default to active.
  * Callers can pass built `fields` so one render does not rebuild them and
- * re-run picklist i18n twice. Defaults to a fresh build for standalone calls. */
+ * repeat picklist i18n. Defaults to a fresh build for standalone calls. */
 export const modifierToFieldValues = (
   modifier?: Modifier,
   fields: readonly Field[] = getModifierForm().fields,

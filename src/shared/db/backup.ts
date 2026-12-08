@@ -393,8 +393,8 @@ export const inspectBackupZip = (zipData: Uint8Array): BackupInspection =>
  * statements in bounded sequential transactions.
  *
  * Refuses a dump from a newer build BEFORE wiping anything. Replaying it
- * discards data from tables this build lacks. An accidental rollback then
- * looks like a successful restore.
+ * silently discards data from tables this build lacks. An accidental rollback
+ * then looks like a successful restore.
  */
 export const restoreFromSql = async (
   dump: string,

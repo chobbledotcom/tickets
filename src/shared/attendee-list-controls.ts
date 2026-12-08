@@ -131,8 +131,6 @@ type AttendeeListView = {
   readonly state: AttendeeListState;
 };
 
-/** Writer for an id choice. The param names the control and carries the chosen
- *  id, or nothing for the "everything" choice. */
 const idChoiceWriter = (
   name: "group" | "listing",
   choice: "groupId" | "listingId",

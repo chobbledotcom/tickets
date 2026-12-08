@@ -29,8 +29,6 @@ import type { AdminSession } from "#types";
 /** Deep link to the Email Notifications form on the advanced settings page. */
 const EMAIL_SETTINGS_LINK = "/admin/settings-advanced#settings-email";
 
-/** Wrap a bulk-email page body in the scaffolding shared by compose and
- *  preview pages: prose heading, body, and guide footer link. */
 const bulkEmailPage = (
   session: AdminSession,
   title: string,

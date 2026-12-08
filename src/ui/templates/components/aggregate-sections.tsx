@@ -35,8 +35,8 @@ export const SectionFieldset = ({
  * attendee form's `editFormSections`).
  *
  * A blank or absent `className` falls back to "listing-section" legend
- * styling. Pass a `className` to override it, including "listing-section"
- * plus any modifier as the listing form's daily section does.
+ * styling. Pass a `className` to override it. Include "listing-section" plus
+ * any modifier, as the listing form's daily section does.
  */
 export type FormSection = {
   legend: string;

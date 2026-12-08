@@ -136,9 +136,9 @@ export const loadExistingLines = async (
 
 /** Build the canonical line key from a stored booking row. Matches the form's
  * hidden `${listingId}|${startAt}|${parentListingId}|${packageGroupId}` field.
- * The `parent_listing_id` parts split rows when one child books under two
- * parents. The `package_group_id` parts split rows when one listing books
- * through two packages, or a package plus a standalone row. */
+ * The `parent_listing_id` part separates rows when one child is booked under
+ * two parents. The `package_group_id` part separates rows when one listing is
+ * booked through two packages, or a package plus a standalone row. */
 export const lineKeyFromBooking = (booking: ListingAttendeeRow): string =>
   `${booking.listing_id}|${
     booking.start_at ?? ""
@@ -448,8 +448,6 @@ export const applyAttendeeAtomicEdit = async (
     return { listingIds: answered, reason: "answers_held", success: false };
   }
 
-  // Preflight: reject (without writing anything) when any changed line cannot
-  // fit, before any write happens.
   const preflightFailure = await preflightCapacityFailure(
     attendeeId,
     desired,

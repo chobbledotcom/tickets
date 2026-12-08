@@ -49,7 +49,6 @@ const logRenewalCdnError = (errorContext: string, error: string): void => {
   sendNtfyError("CDN_REQUEST");
 };
 
-/** The site secrets a renewal push can carry. */
 type RenewalSecrets = { readOnlyFrom?: string; renewalUrl?: string };
 
 /** Push a subset of site secrets to the hosting provider. Pure I/O — no DB writes. */
@@ -103,9 +102,10 @@ const pushOrLogFailure = async (
 };
 
 /** Reserve a token for this site's renewals if it holds none yet. The index
- * signals presence because token and index are always written together. A row
- * without an index receives a fresh pair only while still empty, so losing
- * concurrent writes keep the winner's pair. */
+ * signals presence because token and index are written together, and only the
+ * index resolves a renewal link. A row without an index receives a fresh pair
+ * only while still empty, so a losing concurrent attempt keeps the winner's
+ * pair. */
 const reserveRenewalToken = async (site: BuiltSite): Promise<void> => {
   if (site.renewalTokenIndex) return;
   const candidate = await generateRenewalToken();
@@ -164,11 +164,11 @@ const serializeRotation = serialQueue();
  * Rotate a site's renewal token. Pushes the new RENEWAL_URL only — the
  * READ_ONLY_FROM cutoff is independent of token identity and is not
  * re-pushed here. Persists the new token on push success, and returns
- * whether the push landed. Rotations queue here so each reads, pushes, and
- * persists before the next begins. Concurrent rotations cannot finish out of
- * order and split provider and database tokens. (Cross-isolate callers keep the
- * whole-row revision fence, which retries over a concurrent write rather than
- * clobbering its blob.)
+ * whether the push landed. Rotations queue here so each generates, pushes, and
+ * persists its token before the next begins. Concurrent rotations cannot finish
+ * out of order and split provider and database tokens. (Cross-isolate callers
+ * keep the whole-row revision fence, which retries over a concurrent write
+ * rather than clobbering its blob.)
  */
 export const rotateRenewalToken = (
   site: BuiltSite,

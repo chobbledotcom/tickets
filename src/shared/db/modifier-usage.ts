@@ -46,7 +46,8 @@ export const modifierUsedQuantities = async (
  * SQL predicate that holds while a modifier has at least `usage.quantity` units
  * left (unlimited when stock is null). Both the guarded usage insert and the
  * booking insert share this check. It refuses a booking when a modifier sells
- * out mid-payment. Wrapped in parens so several AND safely. */
+ * out mid-payment. Wrapped in parens so callers can join several with AND
+ * safely. */
 const modifierStockCondition = ({
   modifierId,
   quantity,

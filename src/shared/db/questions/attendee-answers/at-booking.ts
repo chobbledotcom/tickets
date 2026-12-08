@@ -137,8 +137,8 @@ const recordAnswersStatement = (
  * the batch's ticket token. The boundary runs these after the booking rows, so
  * a failing answers write rolls the whole reservation back.
  *
- * `listingIds` are the lines the reservation books. The prepared input comes
- * from `prepareAttendeeAnswerSave`, keyed by one placeholder attendee.
+ * `listingIds` are the lines the reservation books. `prepared` comes from
+ * `prepareAttendeeAnswerSave`, keyed by one placeholder attendee.
  */
 export const bookedAnswersTail =
   (

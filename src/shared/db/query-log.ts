@@ -138,8 +138,9 @@ export const logCompletedSql = async (sql: string): Promise<void> => {
 /**
  * Surface a guard violation. Throw in dev and test so the offending request
  * fails loudly. Report via the error log in production (see
- * {@link setN1GuardNotifyOnly}) so real requests succeed. Shared by the N+1
- * read guard and the interactive-transaction round-trip guard.
+ * {@link setN1GuardNotifyOnly}) so production never aborts a real request.
+ * Shared by the N+1 read guard and the interactive-transaction round-trip
+ * guard.
  */
 const reportGuardViolation = (detail: string): void => {
   if (getN1NotifyOnly()) {

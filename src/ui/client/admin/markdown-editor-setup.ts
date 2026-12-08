@@ -52,8 +52,8 @@ export const serializeMarkdown = (doc: Node): string =>
  *
  * False for syntax outside the CommonMark schema: GFM tables collapse to a
  * paragraph. False also for spellings the serializer normalizes, for example
- * `- ` bullets become `* `. A rich-mode edit anywhere in the field silently
- * rewrites the stored text.
+ * `- ` bullets become `* `. In those cases, a rich-mode edit silently rewrites
+ * the stored text.
  */
 export const roundTripsCleanly = (text: string): boolean =>
   serializeMarkdown(parseMarkdown(text)).trim() === text.trim();

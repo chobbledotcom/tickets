@@ -12,7 +12,6 @@
 
 import type { Child } from "#jsx/jsx-runtime.ts";
 
-/** The badge styles in use. Each maps to the exact class string emitted. */
 export type BadgeVariant =
   | "default"
   | "ok"
@@ -38,8 +37,6 @@ export const Badge = ({
   children: Child;
 }): JSX.Element => <span class={BADGE_CLASS[variant]}>{children}</span>;
 
-/** Boolean pill: an "ok" badge with `onLabel` when the flag is set, a "missing"
- *  badge with `offLabel` when it is not. */
 export const statusBadge = (
   on: boolean,
   onLabel: Child,

@@ -7,7 +7,8 @@
  * no markdown field. The editor therefore ships as its own bundle instead of
  * inside `admin.js`. The loader (`admin/markdown-editor-loader.ts`) injects
  * this script only when the page contains a markdown textarea. By then the
- * DOM is ready and the preview module laid out the footer strips.
+ * DOM is ready and the preview module already laid out the footer strips for
+ * the toggle buttons.
  */
 
 import { enhanceMarkdownTextarea } from "./admin/markdown-editor.ts";

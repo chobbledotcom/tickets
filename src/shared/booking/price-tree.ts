@@ -170,11 +170,11 @@ export const selectPriceRule = (inputs: PriceRuleInputs): PriceRule => {
 
 /** Build a package member's {@link PriceRule} from its package pricing.
  * Precedence is flat override (including free `0`) > per-day overrides >
- * listing day or base price. Webhook and revalidation surfaces call this
- * entry over {@link selectPriceRule} without `payMore`. A package member is
- * never pay-what-you-want, so it only yields `OVERRIDE > DAY_PRICE > BASE`.
- * Pass `flatOverrideMinor` undefined for a non-member line to use listing
- * pricing. */
+ * listing day or base price. Webhook and revalidation surfaces use this
+ * narrower wrapper around {@link selectPriceRule}, which omits `payMore`. A
+ * package member is never pay-what-you-want, so it only yields
+ * `OVERRIDE > DAY_PRICE > BASE`. Pass `flatOverrideMinor` undefined for a
+ * non-member line to use listing pricing. */
 export const packageMemberPriceRule = (
   flatOverrideMinor: number | undefined,
   dayOverrides: ReadonlyMap<number, number> | undefined,

@@ -155,7 +155,7 @@ export type ModifierAggregateValues = AggregateValues<ModifierAggregateField>;
 export type ModifierAggregateRecalculation =
   AggregateRecalculation<ModifierAggregateField>;
 
-/** The modifier count aggregates rebuilt from usage rows.
+/** Compare stored modifier count aggregates against usage rows.
  * Takes the stored {@link ModifierRow} — totalRevenue is no longer a
  * recalculable aggregate (it projects from the ledger), so only the counts are
  * compared. */

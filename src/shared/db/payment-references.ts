@@ -78,7 +78,7 @@ export type RefundReferenceProblem = {
 }[RefundReferenceProblemKind];
 
 /** One attendee's complete refundable identities, or proof that old rows make
- * the set incomplete. No caller can receive the visible subset in the latter
+ * the set incomplete. Callers must not receive the visible subset in the latter
  * case. */
 export type RefundPaymentReferenceSet =
   | {
@@ -111,9 +111,6 @@ const attendeeIdSet = (
   rows: readonly PaymentReferenceAttendeeRow[],
 ): Set<number> => new Set(rows.map((row) => Number(row.attendee_id)));
 
-/** One reference's refund status while building from rows. Tracks its blind
- *  index, whether the provider refunded it, and the payment sessions seen so
- *  far. */
 type ReferenceProgress = {
   heldRowSessionIds: string[];
   index: string;

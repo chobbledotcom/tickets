@@ -79,9 +79,6 @@ const laterFailure =
   (row: Node<"token_attempts">): Changes<"token_attempts"> => {
     const { lockDeadline, newTokens, now, tokenLimit, windowMs } = values;
     const tumbled = lessThan(row.windowStart, now - windowMs);
-
-    /** The stored tokens that still count: the saved set while the window is
-     * live, an empty set once the window tumbles. */
     const liveTokens = when<string>([[tumbled, "[]"]], row.recentTokens);
 
     /** The live tokens and this request's tokens as one set (UNION removes

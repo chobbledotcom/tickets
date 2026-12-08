@@ -96,8 +96,8 @@ const moveSumupRecoveryRow = (
  *
  * The row keeps a next check time while its state stays on the checkable
  * list. Both the queue and the live check read that list. States off the list
- * get no next check. Nothing polls them again, and pruning deletes them once
- * they are old enough.
+ * get no next check. Nothing polls them again, and pruning can delete them
+ * once they are old enough.
  */
 export const applySumupRecoveryEvent = async (
   checkout: DueSumupCheckout,

@@ -42,7 +42,6 @@ const checkinPageHref = (
   return query ? `${href}?${query}` : href;
 };
 
-/** How many places of a multi-place booking are checked in. */
 type PartyState = "none_in" | "some_in" | "all_in";
 
 const partyState = (booking: PairBooking): PartyState => {
@@ -74,8 +73,7 @@ const CheckinControls = ({
   returnUrl,
 }: CheckinControlsProps): JSX.Element => {
   // The write spreads a count over all lines of the pair, so pick the control
-  // from the whole booking. One ticket keeps the direct toggle, and a larger
-  // booking links to the quantity page.
+  // from the whole booking.
   if (booking.quantity > 1) {
     const href = checkinPageHref(attendee, listingId, activeFilter, returnUrl);
     const { labelKey, tone } = PARTY_LINKS[partyState(booking)];

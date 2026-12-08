@@ -65,12 +65,6 @@ const addAttendeeDayCountField = (dayCounts: number[]): Field => {
   };
 };
 
-/**
- * Get admin add-attendee form fields based on listing config.
- * Includes contact fields (name plus email or phone per setting), quantity,
- * and a date field for daily listings. Customisable daily listings also add a
- * day-count selector to reserve the chosen span.
- */
 export const getAddAttendeeFields = (
   fields: ListingFields,
   isDaily: boolean,

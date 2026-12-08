@@ -263,9 +263,6 @@ type GroupActionConfirmConfig = {
   titleKey: string;
 };
 
-/** Shared ConfirmPage shell for deactivate and reactivate group pages. Counts
- *  listings matching `countPredicate` and passes that count to `children`.
- *  Renders ConfirmPage with a back-link and standard confirm-form fields. */
 // Calls ConfirmPage directly: the page is built from a group AND its listings,
 // not the single (entity, session, error?) shape entityDeletePage builds.
 const groupConfirmPage = (
@@ -291,8 +288,6 @@ const groupConfirmPage = (
   });
 };
 
-/** Data for an activate-flipping confirm page: impact message with optional
- *  lead and trail, body content, and confirm-prompt message key. */
 type ActivateConfig = Omit<
   GroupActionConfirmConfig,
   "action" | "children" | "route"
@@ -304,9 +299,6 @@ type ActivateConfig = Omit<
   confirmPromptKey: string;
 };
 
-/** Build both deactivate and reactivate group pages from one config. Holds
- *  the shared `groupConfirmPage` wrapper and impact-body-prompt layout once,
- *  so each page declares only its differing copy. */
 const activateConfirmPage =
   (
     destination: "groupDeactivate" | "groupReactivate",

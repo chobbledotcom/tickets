@@ -82,8 +82,8 @@ export const verifyPrice = async (
   signature: string,
 ): Promise<boolean> => {
   if (!signature) return false;
-  // Compare digest bytes in constant time (lengths, fixed for a digest, can
-  // leak). Reuses the crypto module's comparison rather than re-rolling one.
+  // Compare digest bytes in constant time (lengths are fixed for a digest, so
+  // checking length first is safe). Reuses the crypto module's comparison.
   const expected = new TextEncoder().encode(signPrice(metadata, total));
   const provided = new TextEncoder().encode(signature);
   return (

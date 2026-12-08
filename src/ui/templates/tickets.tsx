@@ -178,7 +178,7 @@ const renderPackageCard = (
             `<li>${escapeHtml(c.entry.listing.name)} <span class="package-member-qty">&times;${c.entry.attendee.quantity}</span>${memberAttachment(c)}</li>`,
         )
         .join("")}</ul>`;
-  // The package card replaces per-member cards, so it carries the same "ID
+  // The package card replaces per-member cards, so it must carry the same "ID
   // required" warning as renderTicketCard. Otherwise a buyer misses that a
   // member is non-transferable while the scanner enforces it. It stays
   // package-level so hidden packages stay concealed. Purchase-only members are

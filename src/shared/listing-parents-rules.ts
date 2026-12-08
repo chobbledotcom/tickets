@@ -101,9 +101,6 @@ const namedReason = (
     }),
   );
 
-/** The lengths a listing sells, for operator-facing descriptions. A
- *  customisable listing prices its priced day counts. A fixed listing sells
- *  one resolved span. */
 const offeredLengths = (listing: EdgeListing): string =>
   listing.customisableDays
     ? describedDayCounts(availableDayCounts(listing))
@@ -179,7 +176,7 @@ export const scopeReachesPage = (
  * so the edge save and the modifier save can never diverge.
  *
  * An opt-in add-on is unreachable when its scope names a suppressed child and
- * matches no loading page. A whole-order scope (`null`) is reachable
+ * matches no page that loads it. A whole-order scope (`null`) is reachable
  * everywhere.
  *
  * Callers define "reachable" from their own side, which is why the two id sets

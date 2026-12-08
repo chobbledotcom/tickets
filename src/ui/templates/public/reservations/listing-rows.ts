@@ -364,8 +364,8 @@ export const buildPageListingRows = (opts: {
   };
   // Render one child selector per parent across all package sections. The first
   // section selling a parent claims its child block, and later overlapping
-  // bundles suppress it. Duplicate same-named child fields drop the buyer's
-  // chosen mix.
+  // bundles suppress it. Duplicate same-named child fields silently drop the
+  // buyer's chosen mix.
   const claimedChildParents = new Set<number>();
   const claimChildCtx = (
     memberListingId: number,

@@ -19,8 +19,8 @@ export type Column<T> = {
 const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
 
 /** Stop a spreadsheet from running a cell as a formula. A leading tab makes
- * the text inert, and Excel keeps a data tab on reopen. It can strip a quote
- * or escape marker instead. */
+ * the text inert, and Excel keeps a data tab on reopen. Excel can strip a
+ * quote or escape marker instead. */
 const stopFormula = (value: string): string =>
   FORMULA_START.test(value) ? `\t${value}` : value;
 

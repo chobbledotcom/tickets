@@ -124,7 +124,6 @@ export const bookableChildIds = (
       .map((child) => child.listing.id),
   );
 
-/** Gets the day count a child inherits from its parent. */
 export const childDaysFromParent = <T extends number | null>(
   parent: Pick<
     ListingWithCount,

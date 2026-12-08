@@ -242,10 +242,11 @@ export const attendeeTables = declaredTables([
         ["payment_reference", textStartingBlank],
         ["provider_refunded_at", textStartingBlank],
         // Two payment-state columns used by claims. `protected_state` mirrors
-        // live work in plaintext for SQL consumers like pruning.
-        // `payment_reference_index` is a blind index so claims spot duplicate
-        // provider money. Current writes store both. Blank historical rows
-        // fail refunds closed until the bounded M11 copy runs.
+        // live work in plaintext for SQL consumers (pruning, orphan selection)
+        // without decrypting. `payment_reference_index` is a blind index so
+        // claims spot duplicate provider money. Current writes store both.
+        // Blank historical rows fail refunds closed until the bounded M11 copy
+        // runs.
         ["protected_state", textStartingBlank],
         ["payment_reference_index", textStartingBlank],
       ],

@@ -81,9 +81,6 @@ export const successPage = ({
   );
 };
 
-/** Shared action row for payment pages: an outline link with a rotate icon.
- * The cancel page labels it "Try again", and the waiting page labels it
- * "Check again". */
 const outlineActionRow = (href: string, label: string): JSX.Element => (
   <p>
     <ActionButton href={href} icon="rotate-ccw" variant="outline">

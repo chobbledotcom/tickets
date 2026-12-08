@@ -54,10 +54,7 @@ const providerSandboxSwitch: Record<
  */
 export const paymentProviderUsesSandbox = (
   provider: PaymentProviderType,
-): boolean =>
-  // No switch means the provider has one estate. It is never in a sandbox,
-  // and nothing about it is read to say so.
-  providerSandboxSwitch[provider]?.() === true;
+): boolean => providerSandboxSwitch[provider]?.() === true;
 
 const providerHasCredentials: Record<PaymentProviderType, () => boolean> = {
   square: () => settingsRead.square.hasToken,

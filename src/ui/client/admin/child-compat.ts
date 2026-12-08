@@ -20,7 +20,6 @@ import {
   soleChildId,
 } from "./child-selection.ts";
 
-/** The value of the `[name=...]` control, or "" when it is absent. */
 const controlValue = (name: string): string => {
   const control = document.querySelector<HTMLSelectElement | HTMLInputElement>(
     `[name="${name}"]`,

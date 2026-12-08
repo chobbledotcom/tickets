@@ -184,10 +184,6 @@ export const encrypt = async <Plain extends string>(
   ) as EnvKeyEncrypted<Plain>;
 };
 
-/**
- * Parse a prefixed encrypted payload into IV and ciphertext bytes.
- * Validates the prefix and separator. Throws on invalid format.
- */
 export const parseEncryptedPayload = (
   encrypted: string,
   prefix: string,
@@ -249,8 +245,8 @@ export const decrypt = async <Plain extends string = string>(
 /**
  * Binary encryption format for files (no base64 overhead).
  * Layout: ENCB (4 bytes) + version (1 byte) + IV (12 bytes) + ciphertext.
- * Avoids double-base64 inflation (a 25MB file grew to ~44MB on disk and
- * ~100MB peak in memory).
+ * Avoids double-base64 inflation (double base64 inflates a 25MB file to
+ * ~44MB on disk and ~100MB peak in memory).
  */
 const BINARY_MAGIC = new Uint8Array([0x45, 0x4e, 0x43, 0x42]); // "ENCB"
 const BINARY_VERSION = 0x01;

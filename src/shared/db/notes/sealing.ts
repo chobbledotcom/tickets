@@ -49,5 +49,4 @@ const openText = (
     ? decryptWithOwnerKey(row.note as OwnerKeyEncrypted, privateKey)
     : decrypt(row.note as EnvKeyEncrypted);
 
-/** Open a batch of note rows in their original order. */
 export const openNotes = openEach(openNote);

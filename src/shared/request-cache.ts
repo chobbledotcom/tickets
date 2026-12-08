@@ -153,7 +153,6 @@ export const requestBatchCache = <T>(
     return fresh;
   };
 
-  /** Fetch the ids not requested yet, and remember each one. */
   const rememberMissing = (
     values: Map<number, Promise<T>>,
     missing: number[],

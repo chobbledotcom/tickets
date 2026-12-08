@@ -132,7 +132,7 @@ const SINGLETON_LABEL_KEYS: Record<SingletonAccountType, string> = {
  * Singletons (`external:world`, `fee_income:booking`, `writeoff:*`) get a
  * friendly i18n name and never link. Row-backed accounts link to their entity
  * by name. When the id is absent from `names` (a deleted entity that kept its
- * ledger rows), the leg falls back to plain "<Entity> #<id>".
+ * ledger rows), the leg falls back to plain "<Entity> #<id>" with no link.
  */
 const resolveAccountLabel = (
   account: AccountRef,
@@ -206,7 +206,7 @@ export const amountColumn = <Row,>(
  * Render a scrollable table from a column spec — the one place a ledger
  * table's header row, body rows, and empty-state row are assembled. The
  * empty-state colspan derives from the spec's length, so it can never drift
- * from the column count like a hand-written `colspan="4"` does.
+ * from the column count the way a hand-written `colspan="4"` can.
  */
 export const LedgerColumnsTable = <Row,>({
   columns,

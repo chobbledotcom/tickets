@@ -60,8 +60,6 @@ export const agentNamesDisplay = (user: DisplayUser): string =>
 
 /** Status label for a user */
 export const userStatus = (user: DisplayUser): string => {
-  // An activated user joined and set a password. Otherwise the user is an
-  // outstanding invite, either still open or expired.
   if (user.activated) return t("users.status.active");
   if (user.inviteExpired) return t("users.status.expired");
   return t("users.status.invited");

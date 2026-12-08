@@ -132,7 +132,7 @@ interface ReadyRefundResult extends RefundResultFacts {
 }
 /* jscpd:ignore-end */
 
-/** The inspected authority changed before money moved. */
+/** The inspected authority changed before sending a refund. */
 interface ChangedRefundResult extends RefundResultFacts {
   readonly kind: "changed";
 }

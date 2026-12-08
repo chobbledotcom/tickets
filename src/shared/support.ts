@@ -100,7 +100,6 @@ export const supportNagFor = (
   return nowMsValue - Date.parse(last) <= windowMs ? ago : null;
 };
 
-/** Current support-form nag label, or null when there is nothing to nag about. */
 export const supportNagLabel = (): string | null =>
   supportNagFor(
     settings.supportFormLastSubmitted || null,

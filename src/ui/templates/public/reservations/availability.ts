@@ -1,7 +1,4 @@
 // effects: pure
-/** Page-level availability and tree-shaping helpers. Computes the
- * unavailability message, booking tree, standalone rows, sold-out state, and
- * lone header listing. */
 
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import type { TicketListing } from "#booking/model.ts";

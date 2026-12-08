@@ -187,9 +187,9 @@ const initializeFreshSchema = async (): Promise<void> => {
  * to decide what to create.
  *
  * Right after the drops, a replica and even a freshly-routed primary connection
- * can briefly serve the pre-wipe schema. A lagged answer routed boot into
- * schema verification against the wiped primary. It also caused the rebuild to
- * skip its CREATEs, fail at the next write, and leave the database empty.
+ * can briefly serve the pre-wipe schema. A lagged answer can route boot into
+ * verification against the wiped primary, or cause the rebuild to skip CREATEs
+ * and leave the database empty.
  *
  * So every statement here is unconditional and idempotent, and nothing is
  * consulted first.
@@ -214,14 +214,15 @@ const migrationTooLargeError = (migration: Migration): Error =>
   );
 
 type InitDbOptions = {
-  /** Only setup, restore, and bootstrap callers create a missing settings table. */
+  /** Set true only for setup, restore, and bootstrap callers that create a
+   *  missing settings table. */
   allowMissingSettings?: boolean;
 };
 
 /**
  * The client most recently confirmed ready by initDb. Because initDb runs on
- * every request, the hot path costs zero queries once confirmed. Only success
- * is cached — failures are retried on the next call.
+ * every request, the hot path must cost zero queries once confirmed. Only
+ * success is cached — failures are retried on the next call.
  */
 const [getReadyClient, setReadyClient] = lazyRef<StatementClient | null>(
   () => null,

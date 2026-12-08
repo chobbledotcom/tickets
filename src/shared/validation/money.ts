@@ -25,9 +25,9 @@ const SignedMoneySchema = moneySchema(true, siteCurrency);
 
 /**
  * Parse a strictly positive money amount into positive minor units. Returns
- * `null` if `raw` is empty, non-numeric, non-positive, non-finite, unsafe, or
- * exceeds currency decimals. Use for amounts that must be non-zero (service
- * costs, ledger entries).
+ * `null` if `raw` is empty, non-numeric, non-positive, non-finite, exceeds
+ * currency decimals, or rounds outside safe integers. Use for amounts that
+ * must be non-zero (service costs, ledger entries).
  */
 export const parsePositiveMinorUnits = parserFor(PositiveMoneySchema);
 

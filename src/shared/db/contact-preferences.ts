@@ -257,8 +257,6 @@ export const decodeContactRow = async (
   ...countFieldsFromRow(row),
 });
 
-/** Load a contact's full record (counts and decrypted note) by its one-way
- * contact hash. Uses the request's private key to open the encrypted note. */
 export const getContactRecord = async (
   hash: string,
   privateKey: CryptoKey,

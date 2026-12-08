@@ -73,7 +73,7 @@ const validateInvite = async (
   // activate keyless. Every other role self-activates by unwrapping the
   // DATA_KEY handoff under this invite code. An invite missing that handoff
   // (for example, one created before self-activation existed) cannot complete.
-  // The owner re-invites instead, and old invites expire within a week.
+  // The owner re-invites instead, and those invites expire within a week.
   const adminLevel = await decryptAdminLevel(user);
   if (adminLevel !== "editor" && !user.inviteWrappedDataKey) {
     return invalidInviteResponse();
@@ -147,8 +147,8 @@ const setPasswordRoute = (code: string, user: User) =>
         : await activateKeylessUser(user.id, values.password);
       // The accept is a guarded single-use UPDATE. If a concurrent or replayed
       // submit already consumed this invite, no row changes. Do not tell the
-      // user their password was set, because the account binds to the first
-      // submit's password.
+      // user their password was set, because the account is bound to the first
+      // submit's password, not this one.
       if (!accepted) {
         return errorRedirect(`/join/${code}`, t("error.invite_invalid"));
       }

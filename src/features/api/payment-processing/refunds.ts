@@ -63,8 +63,8 @@ export type ReturnedRejectionReceipt = {
 
 /** What became of a rejected session's charge. `settled` means nothing is left
  *  owing. `refunded` means money actually moved. Keep them apart so "nothing to
- *  refund" and "refunded" never read alike. One leaves the buyer out of pocket,
- *  and the other does not. */
+ *  refund" and "refunded" never read alike in a log or on a page. One leaves
+ *  the buyer out of pocket, and the other does not. */
 export type RejectionOutcome = {
   settled: boolean;
   refunded: boolean;
@@ -95,7 +95,7 @@ export const ownedRejection =
   };
 
 /**
- * Refund a paid charge the provider boundary did not read, when its
+ * Refund a paid charge the provider boundary failed to read, when its
  * reference is usable. A blank-reference rejection names no charge to refund.
  */
 export const refundRejectedCharge: RejectionHandler = (rejection) => {
@@ -108,7 +108,7 @@ export const refundRejectedCharge: RejectionHandler = (rejection) => {
 const refundOwnedCharge = ownedRejection(
   async (rejection: MalformedRejection) => {
     // The verified proof establishes ownership, but the refund amount comes from a
-    // fresh provider read. Malformed charges can capture a different sum.
+    // fresh provider read. Malformed charges can hold a different captured sum.
     const result = await requestProviderRefund({
       callbackSessionId: rejection.sessionId,
       evidence: { kind: "read_provider" },
@@ -308,7 +308,6 @@ const priceMismatchRefund = (
 ): Promise<PaymentResult> =>
   refundAndFail(session, PRICE_CHANGED_MESSAGE, listingId, 409, detail);
 
-/** The internal log line for a charge that did not match our signed total. */
 /* jscpd:ignore-start -- one-line log message template coincidence */
 const chargedVsSigned = (
   session: ValidatedPaymentSession,

@@ -32,7 +32,6 @@ export const setSuppressRequestLogs = (value: boolean | null): void => {
   requestLogFlag.setOverride(value);
 };
 
-/** Check whether request logs are suppressed. */
 const shouldSuppressRequestLogs = (): boolean => requestLogFlag.isSuppressed();
 
 /** The log-line prefix carrying the current request's correlation id. */
@@ -361,6 +360,11 @@ export const withDeferredErrorReports: ScopeRunner = (fn) => {
   });
 };
 
+/** Log a failed database operation under the standard DB_QUERY code. */
+export const logDbError = (detail: string, error: unknown): void => {
+  logError({ code: ErrorCode.DB_QUERY, detail, error });
+};
+
 /**
  * Run a non-critical follow-up write, logging any failure (under DB_QUERY) but
  * never throwing. Use it to isolate bookkeeping writes from a completed
@@ -368,11 +372,6 @@ export const withDeferredErrorReports: ScopeRunner = (fn) => {
  * hide that success or block the refund. The failure still reaches the error
  * log so the data can be repaired.
  */
-/** Log a failed database operation under the standard DB_QUERY code. */
-export const logDbError = (detail: string, error: unknown): void => {
-  logError({ code: ErrorCode.DB_QUERY, detail, error });
-};
-
 export const bestEffort = async (
   detail: string,
   op: () => Promise<void>,

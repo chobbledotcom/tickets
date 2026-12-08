@@ -96,7 +96,7 @@ export type PreparedAnswerSave = {
 
 /** The attendee an answer row belongs to, as the statements bind it. The
  * standalone save binds real attendee ids. The reservation boundary resolves
- * its attendee from the batch's ticket token, needing no prior attendee id. */
+ * its attendee from the batch's ticket token and needs no prior attendee id. */
 type AttendeeRef = {
   /** The attendee_id value of one row. */
   idOf: (attendeeId: number) => SqlSlot;

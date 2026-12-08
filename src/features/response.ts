@@ -180,7 +180,7 @@ type AdminRedirect = <Id extends AdminDestinationId>(
 /**
  * Field-name segments whose values must never go into the re-fill stash.
  * Users must re-enter secrets (passwords, API/secret keys, signing tokens,
- * the CSRF token) instead of keeping them in server memory.
+ * the CSRF token). The server must not keep them in memory.
  * Matched as whole words of a snake_case or camelCase name, so "monkey" and
  * "keyword" are safe. PII is deliberately not listed — restoring it is the
  * point of the feature, and it is never reflected for sensitive field *types*
@@ -196,8 +196,9 @@ const isSecretField = (key: string): boolean =>
  * On a failed PRG redirect, stash the just-submitted form values so the
  * follow-up GET can re-fill the fields. Prefers an explicitly passed form,
  * otherwise the per-request submission captured during CSRF parsing. Secret
- * fields are dropped — users must re-enter them, never persist them. Returns the
- * redemption token, or null when there is nothing (eligible) to stash.
+ * fields are dropped so users re-enter them and the server never persists
+ * them. Returns the redemption token, or null when there is nothing (eligible)
+ * to stash.
  */
 const maybeStashForm = (explicit?: URLSearchParams): string | null => {
   const source = explicit ?? getSavedFormData();

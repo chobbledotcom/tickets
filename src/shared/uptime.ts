@@ -12,5 +12,4 @@
 
 const startMs = Date.now();
 
-/** Seconds elapsed since the current runtime instance started. */
 export const getUptimeSeconds = (): number => (Date.now() - startMs) / 1000;

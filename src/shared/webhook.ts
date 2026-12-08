@@ -123,9 +123,9 @@ type PackagePricingByGroup = ReadonlyMap<number, RegistrationPackagePricing>;
  * {@link packageMemberPriceRule} and {@link effectivePrice} over the stored
  * booked span. This is NOT the collected amount: a discounted, deposit, or
  * provider-less order pays less now, so dividing paid-now under-reports it. A
- * package member uses its flat override (its base `unit_price` is 0), else
- * its per-day override, else the listing's day price. Everything else reports
- * the listing's base price. */
+ * package member uses its flat override (base `unit_price` is 0), else its
+ * per-day override. Any other customisable line uses the listing's day price
+ * for the booked span. Everything else reports the listing's base price. */
 const ticketUnitPrice = (
   entry: RegistrationEntry,
   pricingByGroup: PackagePricingByGroup,

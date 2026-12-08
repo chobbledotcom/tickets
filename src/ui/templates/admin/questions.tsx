@@ -40,8 +40,6 @@ import {
 const questionName: (question: QuestionWithAnswers) => string =
   flatField("text");
 
-/** Listings cell for a question row. Shows the count with a title attribute
- * listing assigned names (comma-separated), or "All" when assigned globally. */
 const questionListings = ({
   question,
   listingNames,
@@ -66,8 +64,6 @@ const questionListingsFor =
       totalListings,
     });
 
-/** List all questions in a reorderable table matching the listings table.
- * Shows reorder arrows, the question, its answer count, and assigned listings. */
 export const adminQuestionsPage = (
   questions: QuestionWithAnswers[],
   session: AdminSession,
