@@ -7,6 +7,7 @@ import {
 import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { logDebug } from "#shared/logger.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   backfillAnswerAggregates,
   backfillModifierAggregates,
@@ -84,15 +85,22 @@ export const snapshotLiveSchema = async (): Promise<LiveSchema> => {
   ]);
 
   const tables = new Map<string, Set<string>>();
-  for (const row of columns!.rows) {
+  for (const row of requireValue(columns, "live table columns query failed")
+    .rows) {
     const tbl = String(row.tbl);
     const cols = tables.get(tbl) ?? new Set<string>();
     cols.add(String(row.col));
     tables.set(tbl, cols);
   }
 
-  const indexes = stringColumnSet(indexRows!.rows, "name");
-  const triggers = stringColumnSet(triggerRows!.rows, "name");
+  const indexes = stringColumnSet(
+    requireValue(indexRows, "live index names query failed").rows,
+    "name",
+  );
+  const triggers = stringColumnSet(
+    requireValue(triggerRows, "live trigger names query failed").rows,
+    "name",
+  );
   return { indexes, tables, triggers };
 };
 

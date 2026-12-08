@@ -12,6 +12,7 @@ import { type Expr, equal, plus, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** One statement over a buyer's site assignments: the select list and the
  * trailing clause vary, the attendee and the listing filter do not. */
@@ -151,7 +152,8 @@ export const takePooledSiteForBuyer = async (
       const claimed = await tx.execute(
         claimedSiteIdStatement(attendeeId, onListings),
       );
-      return { kind, siteId: claimed.rows[0]!.id as number };
+      const [row] = firstOf(claimed.rows, "claimed built site row is missing");
+      return { kind, siteId: row.id as number };
     };
     const served = await tx.execute(
       assignedBuiltSiteExistsStatement(attendeeId, listingIds),

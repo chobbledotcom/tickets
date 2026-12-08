@@ -3,15 +3,16 @@ import {
   queryAllPrimary,
 } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { bareSchemaMigration } from "./define.ts";
 
 /** The unpadded-ISO repair: "2027-6-1" names June the first. */
 const padLegacyDateParts = (raw: string): string | null => {
   const parts = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw.trim());
-  return parts === null
-    ? null
-    : `${parts[1]}-${parts[2]!.padStart(2, "0")}-${parts[3]!.padStart(2, "0")}`;
+  if (parts === null) return null;
+  const [, year, month, day] = parts;
+  return `${year}-${requireValue(month, "month capture is missing").padStart(2, "0")}-${requireValue(day, "day capture is missing").padStart(2, "0")}`;
 };
 
 /** Pad the stored holiday start_date and end_date values that match the

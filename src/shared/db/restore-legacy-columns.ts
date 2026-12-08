@@ -15,6 +15,7 @@
 import { SCHEMA } from "#db/migrations/schema/index.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { mapNotNullish } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 
 /** The `INSERT INTO "table" ("col", …) VALUES` prefix exportTable emits. */
 const INSERT_COLUMNS = /^INSERT INTO "(\w+)" \(([^)]+)\) VALUES /;
@@ -27,7 +28,11 @@ const dumpInserts = (
   mapNotNullish((statement: string) => {
     const insert = statement.match(INSERT_COLUMNS);
     return insert
-      ? { columnList: insert[2]!, statement, table: insert[1]! }
+      ? {
+          columnList: requireValue(insert[2], "Insert column list missing"),
+          statement,
+          table: requireValue(insert[1], "Insert table name missing"),
+        }
       : null;
   })(statements);
 
@@ -50,7 +55,7 @@ const parseColumnList = (list: string): string[] | null => {
   for (const token of list.split(", ")) {
     const match = token.match(QUOTED_IDENTIFIER);
     if (!match) return null;
-    names.push(match[1]!);
+    names.push(requireValue(match[1], "Quoted column identifier missing"));
   }
   return names;
 };
@@ -83,8 +88,8 @@ const recordedMigrationIds = (statements: string[]): Set<string> =>
     dumpInserts(statements)
       .filter((insert) => insert.table === "schema_migrations")
       .flatMap((insert) =>
-        [...insert.statement.matchAll(MIGRATION_ID_LITERAL)].map(
-          (match) => match[1]!,
+        [...insert.statement.matchAll(MIGRATION_ID_LITERAL)].map((match) =>
+          requireValue(match[1], "Migration id capture missing"),
         ),
       ),
   );

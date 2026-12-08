@@ -42,6 +42,7 @@ import {
 } from "#db/questions/attendee-answers/save.ts";
 import { sql } from "#db/sql.ts";
 import { sumOf } from "#fp";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee } from "#types";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
@@ -120,9 +121,10 @@ const requestKey = async (): Promise<CryptoKey> => {
 };
 
 const rowsToServicingEvent = async (
-  rows: ServicingRow[],
+  rows: [ServicingRow, ...ServicingRow[]],
 ): Promise<ServicingEvent> => {
-  const attendee = await decryptAttendeeFields(rows[0]!, await requestKey());
+  const [first] = rows;
+  const attendee = await decryptAttendeeFields(first, await requestKey());
   return {
     bookings: rows
       .filter((row) => row.listing_id > 0)
@@ -143,13 +145,16 @@ const rowsToServicingEvent = async (
 export const getServicingEvent = async (
   id: number,
 ): Promise<ServicingEvent | null> => {
-  const rows = await loadAttendeeRows({
+  const [first, ...rest] = await loadAttendeeRows({
     join: "left",
     order: "start_then_listing",
     where: { attendeeIds: [id], kind: "servicing" },
   });
-  return rows.length > 0 ? rowsToServicingEvent(rows) : null;
+  return first ? rowsToServicingEvent([first, ...rest]) : null;
 };
+
+const requireServicingEvent = async (id: number): Promise<ServicingEvent> =>
+  requireValue(await getServicingEvent(id), "servicing event not found");
 
 export const createServicingEvent = async (
   input: ServicingEventInput,
@@ -161,20 +166,27 @@ export const createServicingEvent = async (
   if (!createResult.success) {
     throw await servicingRefusalError(createResult);
   }
-  const id = createResult.attendees[0]!.id;
+  const [{ id }] = firstOf(
+    createResult.attendees,
+    "Servicing create returned no attendee",
+  );
+  const [primaryBooking] = firstOf(
+    input.bookings,
+    "Service event requires at least one booking",
+  );
   // Compensate if post-create side effects fail so no partial event remains.
   try {
     await saveServicingAnswers(id, input.questionAnswers);
     await logActivity(
       `Service event '${name}' created`,
-      input.bookings[0]!.listingId,
+      primaryBooking.listingId,
       id,
     );
   } catch (error) {
     await deleteAttendee(id);
     throw error;
   }
-  return (await getServicingEvent(id))!;
+  return requireServicingEvent(id);
 };
 
 const servicingEventRowsToSummaries = async (
@@ -184,14 +196,15 @@ const servicingEventRowsToSummaries = async (
   const byAttendee = Map.groupBy(rows, (row) => row.id);
   return Promise.all(
     [...byAttendee.values()].map(async (group) => {
-      const attendee = await decryptAttendeeFields(group[0]!, privateKey);
+      const [first] = firstOf(group, "Servicing group had no rows");
+      const attendee = await decryptAttendeeFields(first, privateKey);
       const bookings: ServicingBookingSummary[] = group.map((row) => ({
         listingId: row.listing_id,
         quantity: row.quantity,
       }));
       return {
         bookings,
-        date: group[0]!.date,
+        date: first.date,
         id: attendee.id,
         name: attendee.name,
         totalQuantity: sumOf(
@@ -282,7 +295,7 @@ export const updateServicingEvent = async (
     await restoreServicingState(id, current, existingBefore, answersBefore);
     throw error;
   }
-  return (await getServicingEvent(id))!;
+  return requireServicingEvent(id);
 };
 
 export const deleteServicingEvent = async (id: number): Promise<void> => {
@@ -345,7 +358,11 @@ export const recordServiceCost = async (
   const transfer = await serviceCostTransfer(input);
   const priorId = await matchingServiceCostReplayId(input, transfer.reference);
   if (priorId !== null) return priorId;
-  return postServiceCostRecord(input, transfer, transfer.memo!);
+  return postServiceCostRecord(
+    input,
+    transfer,
+    requireValue(transfer.memo, "Service cost transfer missing encrypted memo"),
+  );
 };
 
 /** True when `costId` belongs to `servicingId` in `service_costs`. */

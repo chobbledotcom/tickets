@@ -36,6 +36,7 @@ import {
   pickContactInfo,
 } from "#shared/contact-info.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 
 /** Current PII blob schema version */
@@ -283,7 +284,11 @@ const hasEmailInAudience = (
       if (pii.email.trim() !== "") return { done: true, value: true };
     }
     if (rows.length < pageSize) return { done: true, value: false };
-    return { done: false, next: rows[rows.length - 1]!.id };
+    const last = requireValue(
+      rows.at(-1),
+      "Full audience page had no last row",
+    );
+    return { done: false, next: last.id };
   });
 
 /**

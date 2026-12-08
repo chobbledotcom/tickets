@@ -27,6 +27,7 @@ import type { NodeOf, Out } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { filter, map, reduce } from "#fp";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 
 /** Direct question-to-listing assignments, viewed from either side. */
 export const questionListings = linkTableSide(
@@ -88,7 +89,7 @@ const joinedRowsOf = (read: QuestionRead) =>
  * row with an answer id adds an answer, in row order. */
 const groupJoinedRows = (rows: JoinedRow[]): QuestionWithAnswers[] =>
   [...Map.groupBy(rows, (row) => row.q_id)].map(([id, groupRows]) => {
-    const first = groupRows[0]!;
+    const [first] = firstOf(groupRows, "Question group had no rows");
     return {
       answerLevel: first.q_answer_level,
       answers: groupRows.flatMap((row) =>
@@ -96,11 +97,17 @@ const groupJoinedRows = (rows: JoinedRow[]): QuestionWithAnswers[] =>
           ? []
           : [
               {
-                active: row.a_active!,
+                active: requireValue(row.a_active, "Answer row missing active"),
                 id: row.a_id,
-                questionId: row.a_question_id!,
-                sortOrder: row.a_sort_order!,
-                text: row.a_text!,
+                questionId: requireValue(
+                  row.a_question_id,
+                  "Answer row missing questionId",
+                ),
+                sortOrder: requireValue(
+                  row.a_sort_order,
+                  "Answer row missing sortOrder",
+                ),
+                text: requireValue(row.a_text, "Answer row missing text"),
               },
             ],
       ),

@@ -22,6 +22,7 @@ import {
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { invoiceBodyKey } from "#shared/invoices/seal.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** A stored invoice row. The body is sealed under the share token's derived
  * key, and the share token under the owner public key. */
@@ -84,7 +85,9 @@ export const nextInvoiceNumber = async (): Promise<number> => {
   const result = await execute(
     sql`SELECT COALESCE(MAX(id), 0) + 1 AS next_number FROM invoices`,
   );
-  return Number(result.rows[0]!.next_number);
+  return Number(
+    requireValue(result.rows[0], "Next invoice number row missing").next_number,
+  );
 };
 
 export type CreatedInvoice = { invoice: InvoiceRow; shareToken: string };

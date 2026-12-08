@@ -140,7 +140,8 @@ export const logActivities = async (
       resultRows<Omit<ActivityLogEntry, "message">>(result)[0],
       "Activity log row missing",
     ),
-    message: activities[index]!.message,
+    message: requireValue(activities[index], "Activity log input missing")
+      .message,
   }));
 };
 

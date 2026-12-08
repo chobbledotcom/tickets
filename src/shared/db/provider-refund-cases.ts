@@ -21,6 +21,7 @@ import {
 } from "#payment/refund-authority-state.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { writeProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { isPaymentProvider, type PaymentProviderType } from "#types";
 
@@ -209,7 +210,9 @@ export const listProviderRefundCases = async (
     cases: page,
     nextCursor:
       rows.length > PAGE_SIZE
-        ? await writeProviderRefundCursor(page[page.length - 1]!.id)
+        ? await writeProviderRefundCursor(
+            requireValue(page.at(-1), "Refund case page entry missing").id,
+          )
         : null,
   };
 };

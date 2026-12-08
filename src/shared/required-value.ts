@@ -18,3 +18,10 @@ export const firstOf = <Item>(
   const [first, ...rest] = items;
   return [requireValue(first, message), ...rest];
 };
+
+/** Return the element at `index` or fail with the domain-specific error. */
+export const itemAt = <Item>(
+  items: readonly Item[],
+  index: number,
+  message: string,
+): Item => requireValue(items[index], message);

@@ -33,7 +33,7 @@ import {
   LISTING_FIELDS,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   type DayPrices,
   DayPricesSchema,
@@ -226,7 +226,10 @@ export const getListingsWithCountsByIds = (
 export const requireListingWithCount = async (
   id: number,
 ): Promise<ListingWithCount> =>
-  (await requireListingsWithCountsByIds([id]))[0]!;
+  firstOf(
+    await requireListingsWithCountsByIds([id]),
+    `Listing not found: ${id}`,
+  )[0];
 
 /** Read one listing when absence is expected. */
 /* jscpd:ignore-start -- one-line entity cache facade */

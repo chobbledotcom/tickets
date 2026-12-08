@@ -59,6 +59,7 @@ import {
 } from "#db/sql.ts";
 import { fieldName } from "#shared/column-names.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 type NodeFn<Root, Result> = (node: Root) => Result;
 
@@ -173,13 +174,14 @@ const refuseHiddenTable = (
   aliases: readonly string[],
 ): void => {
   const seen = new Set<string>();
-  for (const [, word] of statement.sql.matchAll(TABLE_WORD)) {
-    if (seen.has(word!) && aliases.includes(word!)) {
+  for (const [, matchWord] of statement.sql.matchAll(TABLE_WORD)) {
+    const word = requireValue(matchWord, "table alias match is missing");
+    if (seen.has(word) && aliases.includes(word)) {
       throw new Error(
         `A read inside another names a table ${word}, which hides the outer ${word}. Use .as() to give one another word.`,
       );
     }
-    seen.add(word!);
+    seen.add(word);
   }
 };
 

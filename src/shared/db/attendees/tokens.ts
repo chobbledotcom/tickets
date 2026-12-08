@@ -148,14 +148,13 @@ const tokenIndexesFor = (tokens: string[]): BlindIndex[] =>
 
 const resultsInTokenOrder = <Result>(
   tokens: string[],
-  uniqueTokens: string[],
-  tokenIndexes: BlindIndex[],
+  tokenPairs: readonly [string, BlindIndex][],
   byTokenIndex: Map<string, Result>,
 ): (Result | null)[] => {
   const tokenToResult = new Map(
-    uniqueTokens.map((token, index) => [
+    tokenPairs.map(([token, tokenIndex]) => [
       token,
-      byTokenIndex.get(tokenIndexes[index]!) ?? null,
+      byTokenIndex.get(tokenIndex) ?? null,
     ]),
   );
   return tokens.map((token) => tokenToResult.get(token) ?? null);
@@ -205,14 +204,17 @@ const resolveByTokens = async <Row extends TokenResultRow, Booking, Result>(
   build: BuildTokenResult<Row, Booking, Result>,
 ): Promise<(Result | null)[]> => {
   if (tokens.length === 0) return [];
-  const uniqueTokens = unique(tokens);
-  const tokenIndexes = tokenIndexesFor(uniqueTokens);
-  const { attendeeRows, bookingsByAttendee } = await load(tokenIndexes);
+  const tokenPairs = unique(tokens).map((token): [string, BlindIndex] => [
+    token,
+    hmacHashSync(token),
+  ]);
+  const { attendeeRows, bookingsByAttendee } = await load(
+    tokenPairs.map(([, index]) => index),
+  );
   if (attendeeRows.length === 0) return tokens.map(() => null);
   return resultsInTokenOrder(
     tokens,
-    uniqueTokens,
-    tokenIndexes,
+    tokenPairs,
     tokenResultMap(attendeeRows, bookingsByAttendee, build),
   );
 };

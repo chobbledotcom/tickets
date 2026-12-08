@@ -343,7 +343,7 @@ const heldCountThrough = async (
   const rows = await readRows(
     from(tables.attendees).where({ statusId }).count(),
   );
-  return Number(rows[0]!.count);
+  return Number(requireValue(rows[0], "Attendee count row missing").count);
 };
 
 /** How many attendees sit on a status, read inside a transaction. */

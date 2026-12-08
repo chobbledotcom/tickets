@@ -17,7 +17,6 @@ import { requiredMapValue, sumByKey, unique } from "#fp";
 type CostRow = TransferEndpoints & {
   id: number;
   amount: number;
-  memo?: EnvKeyEncrypted;
 };
 
 const COST_ROW_SELECT = sql`id, source_type, source_id, dest_type, dest_id, amount`;
@@ -78,7 +77,7 @@ export const loadServiceCostLegs = async (
   // empty list. An empty `IN ()` is a bug in the caller.
   const ids = listingIds.map(String);
   const inIds = sqlList(ids);
-  const legs = await queryAll<CostRow>(
+  const legs = await queryAll<CostRow & { memo: EnvKeyEncrypted }>(
     sql`SELECT ${COST_ROW_SELECT}, memo FROM transfers
       WHERE kind = ${sqlLiteral(KIND.serviceCost)}
         AND ((source_type = 'cost' AND source_id IN (${inIds}))
@@ -87,7 +86,7 @@ export const loadServiceCostLegs = async (
   );
   return Promise.all(
     legs.map(async (leg): Promise<DecodedCostLeg> => {
-      const match = (await decrypt(leg.memo!)).match(EDIT_COST_MEMO);
+      const match = (await decrypt(leg.memo)).match(EDIT_COST_MEMO);
       return {
         adjustsOriginalId: match ? Number(match[1]) : null,
         amount: leg.amount,
@@ -98,6 +97,8 @@ export const loadServiceCostLegs = async (
   );
 };
 
+type AdjustmentCostLeg = DecodedCostLeg & { adjustsOriginalId: number };
+
 /** The net adjustment of each original cost, by its id. An increase leg
  *  adds its amount, and a reduction leg takes it away. An original cost leg
  *  adds nothing. */
@@ -105,9 +106,13 @@ export const sumAdjustmentsByOriginal = (
   legs: DecodedCostLeg[],
 ): Map<number, number> =>
   sumByKey(
-    (leg: DecodedCostLeg) => leg.adjustsOriginalId!,
+    (leg: AdjustmentCostLeg) => leg.adjustsOriginalId,
     (leg) => (leg.isIncrease ? leg.amount : -leg.amount),
-  )(legs.filter((leg) => leg.adjustsOriginalId !== null));
+  )(
+    legs.filter(
+      (leg): leg is AdjustmentCostLeg => leg.adjustsOriginalId !== null,
+    ),
+  );
 
 /**
  * The service costs of one service event. The ledger only adds rows, so the
@@ -142,7 +147,7 @@ export const getServicingCosts = async (
         date: r.occurred_at,
         id: r.transfer_id,
         listingId: r.listing_id,
-        memo: await decrypt(r.memo!),
+        memo: await decrypt(r.memo),
       }),
     ),
   );

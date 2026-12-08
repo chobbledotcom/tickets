@@ -16,6 +16,7 @@ import {
   execute,
   executeBatch,
   queryAll,
+  requireOne,
   resultRows,
   type TxScope,
   useTransaction,
@@ -35,6 +36,7 @@ import {
   unique,
 } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { clampDurationDays, type ListingType } from "#types";
 
 /**
@@ -179,9 +181,13 @@ const firstOverCapacityDay = (
   for (const day of startDays) {
     while (
       rangeIdx < sortedRanges.length &&
-      sortedRanges[rangeIdx]!.start <= day
+      itemAt(sortedRanges, rangeIdx, "Range index out of bounds").start <= day
     ) {
-      const end = sortedRanges[rangeIdx]!.end;
+      const end = itemAt(
+        sortedRanges,
+        rangeIdx,
+        "Range index out of bounds",
+      ).end;
       if (end > maxEnd) maxEnd = end;
       rangeIdx++;
     }
@@ -228,8 +234,9 @@ export const checkGroupCapAfterDurationChange = async (
   listingId: number,
   groupId: number,
 ): Promise<string | null> => {
-  const cap = await queryAll(records.groups.byId(groupId).pick("maxAttendees"));
-  const groupLimit = cap[0]!.maxAttendees;
+  const { maxAttendees: groupLimit } = await requireOne(
+    records.groups.byId(groupId).pick("maxAttendees"),
+  );
   if (groupLimit <= 0) return null;
 
   const rows = await queryAll<GroupBookingRow>(

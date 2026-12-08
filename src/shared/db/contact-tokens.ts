@@ -31,6 +31,7 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { chunk } from "#fp";
 import { nowMs } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Booking origin: an online public checkout vs an admin manual add. Each is
  * counted in its own plaintext column so the split survives without the owner
@@ -116,7 +117,11 @@ const parseTokenEntry = async (
   privateKey: CryptoKey,
 ): Promise<BookingToken> => {
   const decoded = await decryptWithOwnerKey(line, privateKey);
-  return { source: TAG_SOURCE[decoded[0]!]!, token: decoded.slice(1) };
+  const tag = decoded.slice(0, 1);
+  return {
+    source: requireValue(TAG_SOURCE[tag], `Unknown booking source tag: ${tag}`),
+    token: decoded.slice(1),
+  };
 };
 
 type TokenEntryInput = {
