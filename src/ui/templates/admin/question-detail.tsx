@@ -16,13 +16,13 @@ import {
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import {
   LinkedItemsCheckboxes,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { orderedChildSection } from "#templates/components/reorder-list.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { ListingWithCount } from "#types";
 import { errorFlash } from "./admin-page.tsx";
@@ -57,9 +57,10 @@ const QuestionListingAssignment = ({
     return <p>{listingText}</p>;
   }
   return (
-    <SaveForm
+    <AdminSaveForm
       action={`/admin/questions/${question.id}/listings`}
       id="question-listings"
+      legend={t("terms.listings")}
       submitLabel={t("questions.save_listings")}
     >
       <LinkedItemsCheckboxes
@@ -83,7 +84,7 @@ const QuestionListingAssignment = ({
         }
         name="listingIds"
       />
-    </SaveForm>
+    </AdminSaveForm>
   );
 };
 
@@ -100,8 +101,9 @@ export const QuestionEditPanel = ({
   <>
     {errorFlash(error)}
     <WritableOnly>
-      <SaveForm
+      <AdminSaveForm
         action={`/admin/questions/${question.id}/edit`}
+        legend={t("terms.question")}
         submitLabel={t("questions.edit.update")}
       >
         <Raw
@@ -128,7 +130,7 @@ export const QuestionEditPanel = ({
             />
           </label>
         )}
-      </SaveForm>
+      </AdminSaveForm>
     </WritableOnly>
     {question.displayType === "free_text" && (
       <div class="prose">

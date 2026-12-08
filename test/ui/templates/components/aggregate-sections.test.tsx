@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import {
   CheckboxForm,
   CheckboxLabel,
@@ -8,7 +9,6 @@ import {
   IdCheckboxLabel,
   ItemCheckboxList,
   RunningTotalsFieldset,
-  SectionFieldset,
   StackDetails,
 } from "#templates/components/aggregate-sections.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -46,17 +46,19 @@ describe("IdCheckboxLabel", () => {
   });
 });
 
-describe("SectionFieldset", () => {
+describe("AdminFieldset", () => {
   it("puts its children directly in a legend fieldset", () => {
     const html = String(
-      SectionFieldset({ children: "inner", legend: "Legend here" }),
+      AdminFieldset({ children: "inner", legend: "Legend here" }),
     );
-    expect(html).toBe("<fieldset><legend>Legend here</legend>inner</fieldset>");
+    expect(html).toBe(
+      '<fieldset class="admin-form-section"><legend>Legend here</legend>inner</fieldset>',
+    );
   });
 });
 
 describe("FormSections", () => {
-  it("renders each section as a listing-section legend fieldset", () => {
+  it("names each group with its own legend", () => {
     const html = String(
       FormSections({
         sections: [
@@ -66,8 +68,8 @@ describe("FormSections", () => {
       }),
     );
     expect(html).toBe(
-      '<fieldset class="listing-section"><legend>First</legend>one</fieldset>' +
-        '<fieldset class="listing-section"><legend>Second</legend>two</fieldset>',
+      '<fieldset class="admin-form-section"><legend>First</legend>one</fieldset>' +
+        '<fieldset class="admin-form-section"><legend>Second</legend>two</fieldset>',
     );
   });
 
@@ -75,23 +77,23 @@ describe("FormSections", () => {
     const html = String(
       FormSections({
         sections: [
-          { children: "x", className: "listing-section extra", legend: "L" },
+          { children: "x", className: "admin-form-section extra", legend: "L" },
         ],
       }),
     );
     expect(html).toBe(
-      '<fieldset class="listing-section extra"><legend>L</legend>x</fieldset>',
+      '<fieldset class="admin-form-section extra"><legend>L</legend>x</fieldset>',
     );
   });
 
-  it("falls back to listing-section for a blank className", () => {
+  it("uses the standard section style for a blank className", () => {
     const html = String(
       FormSections({
         sections: [{ children: "x", className: "", legend: "L" }],
       }),
     );
     expect(html).toBe(
-      '<fieldset class="listing-section"><legend>L</legend>x</fieldset>',
+      '<fieldset class="admin-form-section"><legend>L</legend>x</fieldset>',
     );
   });
 });
@@ -112,10 +114,15 @@ describe("CheckboxForm", () => {
 
   it("wraps its children in a checkboxes fieldset with a save submit", () => {
     const html = String(
-      CheckboxForm({ action: "/x", children: "kids", submitLabel: "Save it" }),
+      CheckboxForm({
+        action: "/x",
+        children: "kids",
+        legend: "Choices",
+        submitLabel: "Save it",
+      }),
     );
     expectIncludesAll(html, [
-      '<fieldset class="checkboxes">kids</fieldset>',
+      '<legend>Choices</legend><div class="checkboxes">kids</div>',
       "/icons.svg#save",
       "<span>Save it</span>",
     ]);

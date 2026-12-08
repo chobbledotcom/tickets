@@ -72,7 +72,7 @@ describe("admin group form templates", () => {
     ]);
     const html = String(GroupEditPanel({ group, listings, members }));
 
-    assertStringIncludes(html, '<div class="package-prices">');
+    assertStringIncludes(html, "<legend>Package prices</legend>");
     expect(html).toMatch(
       /<input(?=[^>]*name="packagePrice8")(?=[^>]*placeholder="12.50")(?=[^>]*value="0.00")[^>]*>/,
     );

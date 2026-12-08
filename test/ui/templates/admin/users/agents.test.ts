@@ -35,8 +35,7 @@ describe("adminUserNewPage agent selector", () => {
   it("renders the agent checkboxes when agents exist", () => {
     const html = adminUserNewPage(OWNER_SESSION, AGENTS);
     expectIncludesAll(html, [
-      "Assigned logistics agents",
-      '<fieldset class="checkboxes">',
+      "<legend>Assigned logistics agents</legend>",
       'name="agentIds"',
       "Van 1",
       'value="2"',

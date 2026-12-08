@@ -34,6 +34,7 @@ import {
 import { sortByName } from "#shared/name-order.ts";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
+import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import {
   SelectField,
   type SelectOption,
@@ -167,14 +168,18 @@ const ChoiceForm = (
 ): JSX.Element => {
   const { clear, labelKey, name, options, value } = CHOICE_FIELDS[kind](view);
   return (
-    <form action={view.setup.basePath} class="filter-row" method="get">
+    <AdminGetForm
+      action={view.setup.basePath}
+      class="filter-row"
+      layout="inline"
+    >
       {hiddenInputs(hiddenChoices(view, clear))}
       <label>
         {t(labelKey)}
         <SelectField name={name} options={options} value={value} />
       </label>
       <button type="submit">{t("attendees_list.apply")}</button>
-    </form>
+    </AdminGetForm>
   );
 };
 

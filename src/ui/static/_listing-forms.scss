@@ -117,17 +117,6 @@ select[data-package-members] {
   @include stack;
 }
 
-.linked-items-type {
-  @include stack-tight;
-  gap: 0;
-}
-
-.linked-items-type > legend {
-  font-weight: bold;
-  margin-bottom: var(--space-s);
-  padding: 0;
-}
-
 .checkboxes.linked-items-options {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -196,18 +185,14 @@ label.terms-agree {
   min-width: 0;
 }
 
-/* Listing form sections: grouped <fieldset>s with a heading legend, and a
-   collapsible <details> for the technical/advanced fields. Each fieldset is a
-   flex column, so it spaces its own fields; the form's gap spaces the sections
-   themselves. */
-.listing-section {
+.admin-form-section {
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
 
-.listing-section > legend {
+.admin-form-section > legend {
   display: block;
   width: auto;
   margin: 0;

@@ -13,7 +13,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { ConfirmForm } from "#templates/components/save-form.tsx";
+import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
 import type { AdminSession } from "#types";
 
 /** A translate-key + the args to pass to t(). */
@@ -105,6 +105,7 @@ export const ConfirmPage = ({
       <>
         {prefix}
         <Flash error={error} />
+        {!disabled && heading !== undefined && <h1>{heading}</h1>}
         {disabled ? (
           children
         ) : (
@@ -115,11 +116,11 @@ export const ConfirmPage = ({
             {...(confirmName !== undefined ? { confirmName } : {})}
             {...(hiddenFields === undefined ? {} : { hiddenFields })}
             label={label}
+            legend={heading ?? title}
             name={name}
             returnUrl={returnUrl}
           >
             {warning}
-            {heading !== undefined && <h1>{heading}</h1>}
             {confirm && (
               <p>
                 <Raw html={t(confirm.key, confirm.args)} />

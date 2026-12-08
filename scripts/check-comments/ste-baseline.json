@@ -1624,9 +1624,8 @@
     "semicolon": 1
   },
   "src/ui/templates/components/aggregate-sections.tsx": {
-    "long-sentence": 3,
-    "contraction": 2,
-    "semicolon": 1
+    "long-sentence": 1,
+    "contraction": 1
   },
   "src/ui/templates/components/badge.tsx": {
     "long-sentence": 2,
@@ -1669,13 +1668,10 @@
     "long-sentence": 3
   },
   "src/ui/templates/components/save-form.tsx": {
-    "long-sentence": 3,
-    "semicolon": 2,
+    "semicolon": 1,
     "wordy": 2
   },
   "src/ui/templates/components/settings-section.tsx": {
-    "long-sentence": 1,
-    "contraction": 1,
     "wordy": 1
   },
   "src/ui/templates/components/table.tsx": {

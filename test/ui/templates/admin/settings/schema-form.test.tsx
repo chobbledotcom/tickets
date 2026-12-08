@@ -356,7 +356,7 @@ describe("settingsForm schema options", () => {
     );
 
     const description = t("settings.advanced.public_api_hint");
-    assertStringIncludes(html, `</h2>${description}</div>`);
+    assertStringIncludes(html, `<div class="prose">${description}</div>`);
     assert(!html.includes(`<p>${description}</p>`));
   });
 

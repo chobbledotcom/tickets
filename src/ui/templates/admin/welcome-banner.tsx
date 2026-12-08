@@ -6,7 +6,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ItemList } from "#templates/components/item-list.tsx";
 
 /** One first step: the line's copy key and the page it opens. A step with
@@ -48,20 +48,18 @@ const WelcomeStepLine = ({
     <a href={href}>{t(labelKey)}</a>
   );
 
-/** The welcome message: the heading, the steps, and the "Got it" dismiss
- *  button, all inside one form. The page gates the banner on the owner role,
- *  so a viewer never sees a control its target refuses. */
+/** The page shows the welcome steps and dismiss button only to the owner. */
 export const WelcomeBanner = (): JSX.Element => (
   <section class="welcome-banner">
-    <CsrfForm action="/admin/welcome/dismiss">
-      <div class="prose">
-        <h2>{t("admin.dashboard.welcome.heading")}</h2>
-        <p>{t("admin.dashboard.welcome.intro")}</p>
-        <ItemList items={WELCOME_STEPS} render={WelcomeStepLine} />
-      </div>
+    <div class="prose">
+      <h2>{t("admin.dashboard.welcome.heading")}</h2>
+      <p>{t("admin.dashboard.welcome.intro")}</p>
+      <ItemList items={WELCOME_STEPS} render={WelcomeStepLine} />
+    </div>
+    <AdminPostForm action="/admin/welcome/dismiss" layout="inline">
       <button class="btn" type="submit">
         {t("admin.dashboard.welcome.dismiss")}
       </button>
-    </CsrfForm>
+    </AdminPostForm>
   </section>
 );

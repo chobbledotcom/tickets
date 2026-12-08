@@ -1,12 +1,11 @@
 // effects: pure
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 
 export const MoneyAdjustSection = ({
   action,
-  className,
   currentLabel,
   currentValue,
   inputId,
@@ -19,7 +18,6 @@ export const MoneyAdjustSection = ({
   warning,
 }: {
   action: string;
-  className?: string;
   currentLabel: string;
   currentValue: number;
   inputId: string;
@@ -31,8 +29,7 @@ export const MoneyAdjustSection = ({
   title: string;
   warning: string;
 }): JSX.Element => (
-  <SaveForm action={action} class={className} submitLabel={submitLabel}>
-    <h2>{title}</h2>
+  <AdminSaveForm action={action} legend={title} submitLabel={submitLabel}>
     <ErrorNote>{warning}</ErrorNote>
     <label>
       {currentLabel}
@@ -54,5 +51,5 @@ export const MoneyAdjustSection = ({
         </small>
       </p>
     )}
-  </SaveForm>
+  </AdminSaveForm>
 );

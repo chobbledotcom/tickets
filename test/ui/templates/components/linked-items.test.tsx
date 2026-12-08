@@ -127,7 +127,7 @@ describe("LinkedItemsCheckboxes", () => {
 
     assertStringIncludes(
       html,
-      '<fieldset class="checkboxes"><strong>Linked listings:</strong>',
+      '<fieldset class="checkboxes"><legend>Linked listings:</legend>',
     );
     assert(!html.includes("<ul"));
     assert(!html.includes("Linked items"));
@@ -234,7 +234,7 @@ describe("LinkedItemsCheckboxes", () => {
       },
     ]);
 
-    assertStringIncludes(html, "<strong>Linked listings:</strong>");
+    assertStringIncludes(html, "<legend>Linked listings:</legend>");
   });
 
   it("applies a custom heading and renders the leading control first", () => {
@@ -252,7 +252,7 @@ describe("LinkedItemsCheckboxes", () => {
       }),
     );
 
-    assertStringIncludes(html, "<strong>Add listings:</strong>");
+    assertStringIncludes(html, "<legend>Add listings:</legend>");
     assert(!html.includes("Linked"));
     const leading = html.indexOf('name="all"');
     const firstOption = html.indexOf('name="linked"');
