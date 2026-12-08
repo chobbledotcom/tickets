@@ -10,23 +10,22 @@ import { lineColumnAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
 
+/** Property name of a non-computed member expression (`obj.prop`), or null. */
+export const memberPropertyName = (node: ProgramNode): string | null => {
+  if (node.type !== "MemberExpression" || node.computed === true) return null;
+  const prop = node.property as ProgramNode;
+  return prop.type === "Identifier" ? (prop.name as string) : null;
+};
+
 /** Whether `node` is a static member call like `Map.groupBy(...)` or `JSON.parse(...)`. */
 export const isStaticMemberCall =
   (objectName: string, methodName: string) =>
   (node: ProgramNode): boolean => {
     if (node.type !== "CallExpression") return false;
     const callee = node.callee as ProgramNode;
-    if (callee.type !== "MemberExpression" || callee.computed === true) {
-      return false;
-    }
+    if (memberPropertyName(callee) !== methodName) return false;
     const object = callee.object as ProgramNode;
-    const property = callee.property as ProgramNode;
-    return (
-      object.type === "Identifier" &&
-      object.name === objectName &&
-      property.type === "Identifier" &&
-      property.name === methodName
-    );
+    return object.type === "Identifier" && object.name === objectName;
   };
 
 /** Node types that introduce a nested function scope. */

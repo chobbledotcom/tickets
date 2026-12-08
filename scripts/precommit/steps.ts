@@ -116,6 +116,12 @@ const STEPS = [
     cmd: ["task", "check:raw-json-parse"],
     name: "check:raw-json-parse",
   },
+  // Fail hidden O(n^2) collection copies inside reduce callbacks and lazyRef
+  // setters (see "Avoid quadratic collection copies" in AGENTS.md).
+  {
+    cmd: ["task", "check:quadratic-accumulation"],
+    name: "check:quadratic-accumulation",
+  },
   // The coverage exclusion list only shrinks: fail on an entry the branch
   // adds against the merge base on origin/main (see "Never add a coverage
   // exclusion" in AGENTS.md).

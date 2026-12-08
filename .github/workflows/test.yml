@@ -140,6 +140,9 @@ jobs:
       - name: Check for raw try/catch JSON.parse
         run: deno task check:raw-json-parse
 
+      - name: Check for quadratic collection accumulation
+        run: deno task check:quadratic-accumulation
+
       - name: Check the coverage exclusion list only shrinks
         run: deno task check:coverage-exclusions
 

@@ -14,19 +14,11 @@ const splitPricePaid = (
   bookingQty: number,
 ): (number | undefined)[] => {
   if (total === undefined) return quantities.map(() => undefined);
-  return quantities.reduce<{
-    assigned: number;
-    prices: (number | undefined)[];
-  }>(
-    ({ assigned, prices }, qty, i) => {
-      const share =
-        i === quantities.length - 1
-          ? total - assigned
-          : Math.round((total * qty) / bookingQty);
-      return { assigned: assigned + share, prices: [...prices, share] };
-    },
-    { assigned: 0, prices: [] },
-  ).prices;
+  const leading = quantities
+    .slice(0, -1)
+    .map((qty) => Math.round((total * qty) / bookingQty));
+  const assigned = leading.reduce((sum, share) => sum + share, 0);
+  return [...leading, total - assigned];
 };
 
 /** Expand one booking into one row per `(child, parent)` allocation plus a
