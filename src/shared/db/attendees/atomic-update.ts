@@ -181,8 +181,9 @@ const preflightCapacityFailure = async (
 
 /** True when a desired line preserves an existing booking unchanged (same slot,
  *  date range, and quantity). Unchanged lines add no capacity, so `active = 1`
- *  guards must not strand them on deactivated listings. A line that keeps the
- *  same key but moves its date or changes quantity IS changed and checked. */
+ *  guards must not strand them on deactivated listings. A line with the same
+ *  key that moves its date or changes quantity IS changed and must be
+ *  capacity-checked. */
 export const isUnchangedLine = (
   line: DesiredListingLine,
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
@@ -416,9 +417,9 @@ export const applyAttendeeAtomicEdit = async (
     return { listingIds: [], reason: "no_lines", success: false };
   }
 
-  // Reject duplicate (listingId, date, parentListingId) pairs up front. Two
-  // desired lines on the same slot collide on the unique index. Not a capacity
-  // shortfall, so no specific listing is named.
+  // Reject duplicate booking slots up front. Two desired lines on the same
+  // slot will collide on the unique index. Not a capacity shortfall, so no
+  // specific listing is named.
   if (hasDuplicateBookingSlot(desired)) {
     return { listingIds: [], reason: "capacity_exceeded", success: false };
   }

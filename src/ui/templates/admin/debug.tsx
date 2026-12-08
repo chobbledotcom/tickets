@@ -55,8 +55,7 @@ const sentryStatus = (configured: boolean): JSX.Element => (
 
 /** A debug section that opens with a prose intro (h2 + paragraph) before the
  *  table-scroll/table. Curried: specialise the prose side, then pass the table
- *  content (thead/tbody) at the call site. Used by the limits and prune
- *  sections, which share the opener boilerplate via this factory. */
+ *  content (thead/tbody) at the call site. */
 const proseTableSection =
   (title: string, intro: Child): ((children: Child) => JSX.Element) =>
   (children) => (
@@ -150,8 +149,8 @@ type DebugSectionSpec = {
 
 /** Every plain label/value debug section, in the order the page shows them.
  *  One loop in {@link adminDebugPage} renders them all through
- *  {@link ProseArticle}. Only the limits and prune tables (which need their
- *  own column headers) live outside this list. */
+ *  {@link ProseArticle}. Only the limits table (which needs its own column
+ *  headers) lives outside this list. */
 /* jscpd:ignore-start -- declarative debug page section table, not code */
 const DEBUG_SECTIONS: readonly DebugSectionSpec[] = [
   {

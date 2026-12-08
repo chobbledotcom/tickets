@@ -189,9 +189,9 @@ const foldGroupDayRows = (
 };
 
 /** One package group's per-day member overrides, or empty when none exist. The
- * membership JOIN hides leftover rows from removed members. Listing edits
- * delete only `group_listings`, so re-adding starts with no overrides until
- * the next package save clears old rows. */
+ * membership JOIN hides leftover rows from removed members until the next
+ * package save clears them. Listing edits delete only `group_listings`, so
+ * re-adding a removed member must start with no overrides. */
 export const getGroupDayPrices = async (
   groupId: number,
 ): Promise<Map<number, Map<number, number>>> =>

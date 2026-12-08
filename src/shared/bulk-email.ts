@@ -344,10 +344,10 @@ export const summarizeProviderResponse = (
  * Build a `mailto:` link with the subject and body prefilled.
  *
  * A lone recipient goes directly in `To:`, because there is nobody to hide
- * them from. Multiple recipients go in BCC so they cannot see each other. The
- * draft uses the owner's `businessEmail` when set, so `To:` is not empty. This
- * serves as a fallback without a bulk email provider, and also appears
- * alongside provider sending.
+ * them from. Multiple recipients go in BCC so they cannot see each other. In
+ * that case, the draft addresses the owner's `businessEmail` when set, so `To:`
+ * is not empty. This serves as a fallback without a bulk email provider, and
+ * also appears alongside provider sending.
  */
 export const buildMailtoLink = (
   emails: string[],

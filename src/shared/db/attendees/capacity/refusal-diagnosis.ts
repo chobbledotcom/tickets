@@ -137,12 +137,12 @@ const readFacts = (
   return { facts, vanished };
 };
 
-/** Whether the facts used to build a probe batch's demands still hold at its
- * own snapshot. Every order listing's type and sorted group ids must match,
- * member by member. The two models come from different snapshots, which can
- * return memberships in different row orders. Each listing's group ids sort
- * before comparison. Listing ids stay in bind order, so cross-listing order
- * never affects the compare. */
+/** Whether the facts used to build a probe batch's demands changed at its own
+ * snapshot. Returns false only when every order listing's type and sorted
+ * group ids match, member by member. The two models come from different
+ * snapshots, which can return memberships in different row orders. Each
+ * listing's group ids sort before comparison. Listing ids stay in bind order,
+ * so cross-listing order never affects the compare. */
 const listingFactsChanged = (
   listingIds: readonly number[],
   withDemand: Map<number, LineListingFacts>,

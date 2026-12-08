@@ -164,6 +164,8 @@ export const takePooledSiteForBuyer = async (
     return heldSite("won", [listingIdToRecord]);
   });
   if (claim === null) return { kind: "empty" };
+  // Read the claimed row back from primary. A concurrent whole-row write can
+  // land between the pool load and the claim, so the pool snapshot can be stale.
   const site = await requireBuiltSiteByIdPrimary(claim.siteId);
   if (claim.kind === "served") return { kind: "served", site };
   builtSites.invalidate();
@@ -171,7 +173,5 @@ export const takePooledSiteForBuyer = async (
     available.findIndex((site) => site.id === claim.siteId),
     1,
   );
-  // Read the claimed row back: a concurrent whole-row write can land between
-  // the pool load and the claim, so the pool snapshot is stale.
   return { kind: "claimed", site };
 };

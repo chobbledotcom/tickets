@@ -94,8 +94,8 @@ export const lookupSingleTokenPassData = async (
   const entries = await resolveEntries(result.attendees);
   const entry = entries[0];
   if (!entry) return { ok: false, response: await notFoundResponse() };
-  // A wallet pass uses one member listing, so a package booking misrepresents
-  // the bundle. For a HIDDEN package, it also leaks a member name and location
+  // A wallet pass uses one member listing, so it misrepresents a package
+  // bundle. For a HIDDEN package, it also leaks a member name and location
   // to anyone with the token. The ticket page omits wallet links for package
   // cards, and the direct pass endpoints return 404 to match. Check EVERY
   // booking under the token, not only the first. A merge can leave standalone
