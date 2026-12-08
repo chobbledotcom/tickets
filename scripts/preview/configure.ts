@@ -8,7 +8,7 @@
  */
 
 import type { Fields, Page, SiteClient } from "#scripts/preview/site-client.ts";
-import { eachInOrder } from "#scripts/preview/steps.ts";
+import { eachInOrder, type Pace } from "#scripts/preview/steps.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
@@ -19,13 +19,6 @@ export type Owner = { password: string; username: string };
 export type ProviderPlan = { fields: Fields; id: string };
 
 export type SitePlan = { owner: Owner; providers: readonly ProviderPlan[] };
-
-/** How long to wait for a new site to answer. */
-export type Pace = {
-  attempts: number;
-  delayMs: number;
-  sleep: (ms: number) => Promise<void>;
-};
 
 const SETUP_PATH = "/setup/";
 const SETTINGS_PATH = "/admin/settings";
@@ -115,6 +108,16 @@ const logIn = async (
   return accepted
     ? okResult(null)
     : errorResult(refusal("The owner login was refused.", sent, null));
+};
+
+/** Wait for the site to answer, then sign in as its owner. */
+export const loginWhenReady = async (
+  client: SiteClient,
+  owner: Owner,
+  pace: Pace,
+): Promise<Result<null>> => {
+  const ready = await waitForSite(client, pace);
+  return ready.ok ? logIn(client, owner) : ready;
 };
 
 /** A provider shows its test button once its key is saved. */

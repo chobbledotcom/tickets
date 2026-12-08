@@ -1,0 +1,213 @@
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import type { Owner } from "#scripts/preview/configure.ts";
+import {
+  PREVIEW_GROUP,
+  PREVIEW_LISTING,
+  PREVIEW_REVIEW,
+} from "#scripts/preview/fixtures.ts";
+import { seedSite } from "#scripts/preview/seed.ts";
+import { createSiteClient } from "#scripts/preview/site-client.ts";
+import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
+
+const OWNER: Owner = { password: "pw", username: "owner" };
+const PACE = {
+  attempts: 1,
+  delayMs: 0,
+  sleep: () => Promise.resolve(),
+};
+
+const run = async (options: FakeSeedOptions = {}) => {
+  const site = fakeSeedSite(options);
+  const result = await seedSite(
+    createSiteClient("https://site.example", site.send),
+    OWNER,
+    PACE,
+  );
+  return { result, site };
+};
+
+/** Check that a wait for the update lock ends, then the seed creates every
+ * record. */
+const expectWaitsThenSeeds = async (options: FakeSeedOptions) => {
+  const site = fakeSeedSite(options);
+  const waits: number[] = [];
+  const pace = {
+    attempts: 2,
+    delayMs: 7,
+    sleep: (ms: number) => {
+      // single-assignment-ignore: test log collects waits
+      waits.push(ms);
+      return Promise.resolve();
+    },
+  };
+
+  expect(
+    await seedSite(
+      createSiteClient("https://site.example", site.send),
+      OWNER,
+      pace,
+    ),
+  ).toEqual({
+    ok: true,
+    value: [
+      `Enabled all ${ADMIN_FEATURES.length} features.`,
+      "Group created.",
+      "Listing created in the group.",
+      "Review created with both links.",
+    ],
+  });
+  expect(waits).toEqual([7]);
+};
+
+describe("seedSite", () => {
+  it("turns on every feature and creates one linked group, listing, and review", async () => {
+    const { result, site } = await run();
+
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        `Enabled all ${ADMIN_FEATURES.length} features.`,
+        "Group created.",
+        "Listing created in the group.",
+        "Review created with both links.",
+      ],
+    });
+    expect(site.features.size).toBe(ADMIN_FEATURES.length);
+    const group = site.groups[0];
+    const listing = site.listings[0];
+    const review = site.reviews[0];
+    expect(group?.name).toBe(PREVIEW_GROUP.name);
+    expect(listing?.name).toBe(PREVIEW_LISTING.name);
+    expect(listing?.group_ids).toEqual([group?.id]);
+    expect(review?.name).toBe(PREVIEW_REVIEW.name);
+    expect(review?.items).toEqual([
+      { item_id: listing?.id, item_type: "listing" },
+      { item_id: group?.id, item_type: "group" },
+    ]);
+  });
+
+  it("keeps the records when a later run finds them", async () => {
+    const site = fakeSeedSite();
+    const client = createSiteClient("https://site.example", site.send);
+
+    expect(await seedSite(client, OWNER, PACE)).toEqual({
+      ok: true,
+      value: [
+        `Enabled all ${ADMIN_FEATURES.length} features.`,
+        "Group created.",
+        "Listing created in the group.",
+        "Review created with both links.",
+      ],
+    });
+    expect(await seedSite(client, OWNER, PACE)).toEqual({
+      ok: true,
+      value: [
+        `Enabled all ${ADMIN_FEATURES.length} features.`,
+        "Group kept.",
+        "Listing kept.",
+        "Review kept.",
+      ],
+    });
+    expect(site.groups).toHaveLength(1);
+    expect(site.listings).toHaveLength(1);
+    expect(site.reviews).toHaveLength(1);
+  });
+
+  it("stops when the site is not ready", async () => {
+    const { result, site } = await run({ setupAnswers: [503] });
+
+    expect(result).toEqual({
+      error: "The site gave no answer after 1 tries (status 503).",
+      ok: false,
+    });
+    expect(site.features.size).toBe(0);
+    expect(site.groups).toEqual([]);
+  });
+
+  it("waits while the site is updating, then seeds", () =>
+    expectWaitsThenSeeds({ updateModeFirst: 1 }));
+
+  it("stops when the update lock stays up", async () => {
+    const { result, site } = await run({ updateModeFirst: 1 });
+
+    expect(result).toEqual({
+      error: "Enabling the site feature was refused. The site answered 503.",
+      ok: false,
+    });
+    expect(site.features.size).toBe(0);
+  });
+
+  it("waits while the update page shows, then seeds", () =>
+    expectWaitsThenSeeds({ updateTextFirst: 1 }));
+
+  it("stops when the update page stays", async () => {
+    const { result, site } = await run({ updateTextFirst: 1 });
+
+    expect(result).toEqual({
+      error:
+        "Enabling the site feature was refused. The site is being updated.",
+      ok: false,
+    });
+    expect(site.features.size).toBe(0);
+  });
+
+  it("stops when the owner login is refused", async () => {
+    const { result, site } = await run({ loginRefused: true });
+
+    expect(result).toEqual({
+      error:
+        "The owner login was refused. The site answered 302 to /admin/login?flash=x.",
+      ok: false,
+    });
+    expect(site.features.size).toBe(0);
+  });
+
+  it("keeps a feature that a saved record already carries on", async () => {
+    const { result, site } = await run({ inUseFeature: "attributes" });
+
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        `Enabled all ${ADMIN_FEATURES.length} features.`,
+        "Group created.",
+        "Listing created in the group.",
+        "Review created with both links.",
+      ],
+    });
+    expect(site.features.has("attributes")).toBe(false);
+    expect(site.groups).toHaveLength(1);
+  });
+
+  it("stops at the first feature that the site refuses", async () => {
+    const { result, site } = await run({ refuseFeature: "questions" });
+
+    expect(result).toEqual({
+      error:
+        "Enabling the questions feature was refused. The site answered 400.",
+      ok: false,
+    });
+    expect(site.features.has("site")).toBe(true);
+    expect(site.features.has("questions")).toBe(false);
+    expect(site.groups).toEqual([]);
+  });
+
+  it("reports a refused record create", async () => {
+    const { result } = await run({ refuseCreate: "listing" });
+
+    expect(result).toEqual({
+      error: `${PREVIEW_LISTING.name}: listing refused (status 500)`,
+      ok: false,
+    });
+  });
+
+  it("reports a review answer that lost a link", async () => {
+    const { result } = await run({ dropReviewGroupLink: true });
+
+    expect(result).toEqual({
+      error: `${PREVIEW_REVIEW.name}: The review answer did not keep both links.`,
+      ok: false,
+    });
+  });
+});

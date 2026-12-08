@@ -17,8 +17,21 @@ export type Page = { html: string; location: string | null; status: number };
  * leaves the field out, as a browser does for a box that is not ticked. */
 export type Fields = Record<string, string | null>;
 
+/** What one JSON request gave back. The body is parsed JSON, or null when the
+ * site answered with no body. */
+export type JsonAnswer = { body: unknown; status: number };
+
 export interface SiteClient {
+  /** Read the CSRF token from a form on the page at `path`. */
+  csrfToken(path: string): Promise<string>;
   get(path: string): Promise<Page>;
+  /** Send a JSON request with the cookies this visitor holds. */
+  json(
+    method: "DELETE" | "GET" | "POST" | "PUT",
+    path: string,
+    body?: unknown,
+    csrfToken?: string,
+  ): Promise<JsonAnswer>;
   /** Open `path`, find the form with this `action` on it, and send it. The
    * action defaults to `path`. */
   submit(path: string, fields: Fields, action?: string): Promise<Page>;
@@ -100,7 +113,10 @@ const rememberCookies = (
 export const createSiteClient = (origin: string, send: Send): SiteClient => {
   const jar = new Map<string, string>();
 
-  const request = async (path: string, init: RequestInit): Promise<Page> => {
+  const perform = async (
+    path: string,
+    init: RequestInit,
+  ): Promise<Response> => {
     const headers = new Headers(init.headers);
     if (jar.size > 0) {
       headers.set(
@@ -112,6 +128,11 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
       new Request(`${origin}${path}`, { ...init, headers }),
     );
     rememberCookies(jar, response);
+    return response;
+  };
+
+  const request = async (path: string, init: RequestInit): Promise<Page> => {
+    const response = await perform(path, init);
     return {
       html: await response.text(),
       location: response.headers.get("location"),
@@ -120,7 +141,37 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
   };
 
   return {
+    csrfToken: async (path) => {
+      const { html } = await request(path, {});
+      const tag = (html.match(INPUT_PATTERN) ?? []).find(
+        (input) => attributeOf(input, "name") === "csrfToken",
+      );
+      const value = tag === undefined ? undefined : attributeOf(tag, "value");
+      if (value === undefined) {
+        throw new Error(`The page ${path} offers no CSRF token.`);
+      }
+      return decodeHtmlEntities(value);
+    },
     get: (path) => request(path, {}),
+    json: async (method, path, body, csrfToken) => {
+      const tokenHeader =
+        csrfToken === undefined ? {} : { "x-csrf-token": csrfToken };
+      const response = await perform(
+        path,
+        body === undefined
+          ? { headers: tokenHeader, method }
+          : {
+              body: JSON.stringify(body),
+              headers: { ...tokenHeader, "content-type": "application/json" },
+              method,
+            },
+      );
+      const text = await response.text();
+      return {
+        body: text === "" ? null : JSON.parse(text),
+        status: response.status,
+      };
+    },
     submit: async (path, fields, action = path) => {
       const form = formWithAction((await request(path, {})).html, action);
       if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {

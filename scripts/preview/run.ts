@@ -15,22 +15,35 @@
 import { withAccessKey, withParsedArgs } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
 import { type PreviewApi, previewApi } from "#scripts/preview/bunny-api.ts";
-import { configureSite } from "#scripts/preview/configure.ts";
+import {
+  configureSite,
+  type Owner,
+  type SitePlan,
+} from "#scripts/preview/configure.ts";
 import { readCopiedSecrets } from "#scripts/preview/copied-secrets.ts";
 import { ensurePreview } from "#scripts/preview/ensure.ts";
 import { type PreviewNames, previewNames } from "#scripts/preview/names.ts";
 import { removePreview } from "#scripts/preview/remove.ts";
-import { createSiteClient, type Send } from "#scripts/preview/site-client.ts";
-import { readSitePlan, readStripeKey } from "#scripts/preview/site-plan.ts";
+import {
+  createSiteClient,
+  type Send,
+  type SiteClient,
+} from "#scripts/preview/site-client.ts";
+import {
+  readOwner,
+  readSitePlan,
+  readStripeKey,
+} from "#scripts/preview/site-plan.ts";
 import { mapped } from "#scripts/preview/steps.ts";
 import { removeWebhooks } from "#scripts/preview/stripe-webhooks.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
-import type { Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
 
 export const PREVIEW_USAGE =
   "Usage: deno run scripts/preview.ts ensure <branch> <bundle-file>\n" +
   "       deno run scripts/preview.ts configure <site-url>\n" +
+  "       deno run scripts/preview.ts seed <site-url>\n" +
   "       deno run scripts/preview.ts remove <branch>";
 
 /** A new site can take a few minutes to start and to resolve. */
@@ -50,8 +63,9 @@ export interface PreviewIo extends ScriptIo {
 type EnsureCommand = { branch: string; file: string; kind: "ensure" };
 type RemoveCommand = { branch: string; kind: "remove" };
 type ConfigureCommand = { kind: "configure"; siteUrl: string };
+type SeedCommand = { kind: "seed"; siteUrl: string };
 
-type Command = EnsureCommand | RemoveCommand | ConfigureCommand;
+type Command = EnsureCommand | RemoveCommand | ConfigureCommand | SeedCommand;
 
 /** What a finished command says: one line for the log, and the output lines
  * for the workflow. */
@@ -69,7 +83,7 @@ const parseCommand = (
   if (kind === "remove" && second === undefined) {
     return { branch: first, kind, ok: true };
   }
-  if (kind === "configure" && second === undefined) {
+  if ((kind === "configure" || kind === "seed") && second === undefined) {
     return { kind, ok: true, siteUrl: first };
   }
   if (kind === "ensure" && second !== undefined && second !== "") {
@@ -138,19 +152,58 @@ const removeReport = ({ api, io, names }: Target): Promise<Result<Report>> =>
     ),
   );
 
-const configureReport = (
+const sitePace = (io: PreviewIo) => ({
+  attempts: WAIT_ATTEMPTS,
+  delayMs: WAIT_DELAY_MS,
+  sleep: io.sleep,
+});
+
+type SiteSetup =
+  | { kind: "configure"; plan: SitePlan }
+  | { kind: "seed"; owner: Owner };
+
+const readSiteSetup = (
+  getEnv: PreviewIo["getEnv"],
+  command: ConfigureCommand | SeedCommand,
+): Result<SiteSetup> => {
+  if (command.kind === "configure") {
+    const plan = readSitePlan(getEnv);
+    return plan.ok ? okResult({ kind: "configure", plan: plan.value }) : plan;
+  }
+  const owner = readOwner(getEnv);
+  return owner.ok ? okResult({ kind: "seed", owner: owner.value }) : owner;
+};
+
+const runSite = async (
+  client: SiteClient,
+  setup: SiteSetup,
   io: PreviewIo,
-  command: ConfigureCommand,
+): Promise<Result<string[]>> => {
+  if (setup.kind === "configure") {
+    return configureSite(client, setup.plan, sitePace(io));
+  }
+  // The seed module reads the app environment at load. Import it only for the
+  // seed command, so setup and cleanup do not need the app environment.
+  const { seedSite } = await import("#scripts/preview/seed.ts");
+  return seedSite(client, setup.owner, sitePace(io));
+};
+
+const siteReport = (
+  io: PreviewIo,
+  command: ConfigureCommand | SeedCommand,
 ): Promise<Result<Report>> =>
-  withEnv(io, readSitePlan, async (plan) =>
-    mapped(
-      await configureSite(
-        createSiteClient(siteBaseUrl(command.siteUrl), io.send),
-        plan,
-        { attempts: WAIT_ATTEMPTS, delayMs: WAIT_DELAY_MS, sleep: io.sleep },
+  withEnv(
+    io,
+    (getEnv) => readSiteSetup(getEnv, command),
+    async (setup) =>
+      mapped(
+        await runSite(
+          createSiteClient(siteBaseUrl(command.siteUrl), io.send),
+          setup,
+          io,
+        ),
+        (lines) => ({ message: lines.join("\n"), outputs: [] }),
       ),
-      (lines) => ({ message: lines.join("\n"), outputs: [] }),
-    ),
   );
 
 /** Print what a command reports, and give its exit code. */
@@ -186,10 +239,11 @@ const onBranch = async (
 };
 
 export const runPreview = (io: PreviewIo): Promise<number> =>
-  withParsedArgs<Command>(io, parseCommand(io.args), (command) =>
-    command.kind === "configure"
-      ? finish(io, configureReport(io, command))
-      : withAccessKey(io, (accessKey) =>
-          finish(io, onBranch(io, accessKey, command)),
-        ),
-  );
+  withParsedArgs<Command>(io, parseCommand(io.args), (command) => {
+    if (command.kind === "configure" || command.kind === "seed") {
+      return finish(io, siteReport(io, command));
+    }
+    return withAccessKey(io, (accessKey) =>
+      finish(io, onBranch(io, accessKey, command)),
+    );
+  });

@@ -3,7 +3,7 @@
  * sandbox keys of each payment provider, read from the build environment. */
 
 import { requiredMapValue } from "#fp";
-import type { SitePlan } from "#scripts/preview/configure.ts";
+import type { Owner, SitePlan } from "#scripts/preview/configure.ts";
 import { readEnvValues } from "#scripts/preview/env-values.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
@@ -39,6 +39,24 @@ export const readStripeKey = (
   return values.ok ? stripeTestKey(values.value) : values;
 };
 
+const OWNER_VARIABLES = [
+  "PREVIEW_OWNER_PASSWORD",
+  "PREVIEW_OWNER_USERNAME",
+] as const;
+
+const ownerFrom = (values: Map<string, string>): Owner => ({
+  password: requiredMapValue(values, "PREVIEW_OWNER_PASSWORD"),
+  username: requiredMapValue(values, "PREVIEW_OWNER_USERNAME"),
+});
+
+/** The owner login that the seed command uses. */
+export const readOwner = (
+  getEnv: (key: string) => string | undefined,
+): Result<Owner> => {
+  const values = readEnvValues(getEnv, OWNER_VARIABLES);
+  return values.ok ? okResult(ownerFrom(values.value)) : values;
+};
+
 /** The owner login and the providers, in the order that the setup saves them.
  * The last provider stays the active one. */
 export const readSitePlan = (
@@ -50,10 +68,7 @@ export const readSitePlan = (
   if (!stripe.ok) return stripe;
   const value = (name: string): string => requiredMapValue(values.value, name);
   return okResult({
-    owner: {
-      password: value("PREVIEW_OWNER_PASSWORD"),
-      username: value("PREVIEW_OWNER_USERNAME"),
-    },
+    owner: ownerFrom(values.value),
     providers: [
       {
         fields: {

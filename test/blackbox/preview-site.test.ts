@@ -1,11 +1,10 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
-import {
-  configureSite,
-  type Pace,
-  type SitePlan,
-} from "#scripts/preview/configure.ts";
+import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
+import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import type { Pace } from "#scripts/preview/steps.ts";
+import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 
@@ -60,6 +59,22 @@ describeWithEnv(
       await owner.logIn(PLAN.owner.username, PLAN.owner.password);
       const settings = (await owner.get("/admin/settings")).html;
       expect(settings).toContain('id="square-test-btn"');
+    });
+
+    it("adds the example records to a set-up site", async () => {
+      await configure();
+
+      expect(
+        await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
+      ).toEqual({
+        ok: true,
+        value: [
+          `Enabled all ${ADMIN_FEATURES.length} features.`,
+          "Group created.",
+          "Listing created in the group.",
+          "Review created with both links.",
+        ],
+      });
     });
 
     it("leaves a site that a person already set up as it is", async () => {

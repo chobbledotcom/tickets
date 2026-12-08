@@ -3,6 +3,11 @@
  * pages are.
  */
 
+import {
+  PREVIEW_GROUP,
+  PREVIEW_LISTING,
+  PREVIEW_REVIEW,
+} from "#scripts/preview/fixtures.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import type { Pages, Shop } from "#test/blackbox/record-labels-faces.ts";
 import {
@@ -101,7 +106,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     };
   },
   group: async ({ api }) =>
-    under("/admin/groups", await addGroup(api, "Summer Club")),
+    under("/admin/groups", await addGroup(api, PREVIEW_GROUP.name)),
   holiday: apiRecord("/admin/holidays", "/api/admin/holidays", "holiday", {
     end_date: "2030-12-26",
     name: "Winter Break",
@@ -120,8 +125,8 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
   },
   listing: async ({ api }) => {
     const listing = await addListing(api, {
-      max_attendees: 5,
-      name: "Big Show",
+      max_attendees: PREVIEW_LISTING.max_attendees,
+      name: PREVIEW_LISTING.name,
     });
     return {
       delete: `/admin/listing/${listing.id}/delete`,
@@ -148,11 +153,11 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     };
   },
   review: formRecord("/admin/site/reviews", {
-    date: "2026-11-24",
-    name: "Pat Reader",
-    rating: "5",
-    text: "A fine day.",
-    url: "https://reviews.example/pat",
+    date: PREVIEW_REVIEW.date,
+    name: PREVIEW_REVIEW.name,
+    rating: String(PREVIEW_REVIEW.rating),
+    text: PREVIEW_REVIEW.text,
+    url: PREVIEW_REVIEW.url,
   }),
   sitePage: apiRecord("/admin/site/pages", "/api/admin/site-pages", "page", {
     name: "About Us",

@@ -62,6 +62,17 @@ account. The cleanup deletes that webhook when the pull request closes. A
 preview only accepts a Stripe test key. A key that does not start with
 `sk_test_` stops the run.
 
+## Example records
+
+After setup, the deploy runs `scripts/preview.ts seed` with the owner login.
+The command enables every admin feature. It then creates one group, one
+listing in that group, and one review linked to both. It runs on every deploy
+and keeps a record that already has the same name. A later deploy therefore
+does not add a second copy.
+
+The seed code lives in `scripts/preview/`. No seed page or seed code lives in
+`src/`.
+
 ## Names
 
 One branch has one preview. The script name is

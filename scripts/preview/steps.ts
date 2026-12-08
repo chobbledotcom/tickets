@@ -3,6 +3,13 @@
 
 import { okResult, type Result } from "#shared/result.ts";
 
+/** How long to wait for a site step to answer. */
+export type Pace = {
+  attempts: number;
+  delayMs: number;
+  sleep: (ms: number) => Promise<void>;
+};
+
 /** Turn the value of a result. An error passes on as it is. */
 export const mapped = <Answer, Value>(
   result: Result<Answer>,
@@ -19,7 +26,21 @@ export const andThen = async <From, To>(
   return done.ok ? next(done.value) : done;
 };
 
-/** Run one step for each item, in order, and stop at the first failure. The
+/** Read a value until `done` accepts it, or the attempts run out. The answer
+ * is the last value read, whether or not `done` accepted it. */
+export const poll = async <Value>(
+  pace: Pace,
+  read: () => Promise<Value>,
+  done: (value: Value) => boolean,
+  attempt = 1,
+): Promise<Value> => {
+  const value = await read();
+  if (done(value) || attempt >= pace.attempts) return value;
+  await pace.sleep(pace.delayMs);
+  return poll(pace, read, done, attempt + 1);
+};
+
+/** Run a step for each item, in order, and stop at the first failure. The
  * answer holds what each step reported. */
 export const eachInOrder = async <Item, Report>(
   items: readonly Item[],
