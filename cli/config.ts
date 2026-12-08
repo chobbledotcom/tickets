@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { mapNotNullish } from "#fp";
 import { CliError } from "./errors.ts";
 
 export type CliConfig = Readonly<{ apiHostname: string; apiKey: string }>;
@@ -7,19 +8,18 @@ const ENV_HOST = "API_HOSTNAME";
 const ENV_KEY = "API_KEY";
 const ENV_BASE_URL = "BASE_URL";
 
-const parseDotEnv = (text: string): Record<string, string> => {
-  const values: Record<string, string> = {};
-  for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const match = trimmed.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
-    if (!match) continue;
-    const key = match[1] as string;
-    const rawValue = match[2] as string;
-    values[key] = rawValue.trim().replace(/^(['"])(.*)\1$/, "$2");
-  }
-  return values;
+const parseDotEnvLine = (line: string): readonly [string, string] | null => {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith("#")) return null;
+  const match = trimmed.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+  if (!match) return null;
+  const key = match[1] as string;
+  const rawValue = match[2] as string;
+  return [key, rawValue.trim().replace(/^(['"])(.*)\1$/, "$2")];
 };
+
+const parseDotEnv = (text: string): Record<string, string> =>
+  Object.fromEntries(mapNotNullish(parseDotEnvLine)(text.split(/\r?\n/)));
 
 const readDotEnv = async (envDir: string): Promise<Record<string, string>> => {
   try {

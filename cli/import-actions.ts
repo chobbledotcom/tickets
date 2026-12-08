@@ -1,3 +1,4 @@
+import { sumOf } from "#fp";
 import {
   type AdminApiTransport,
   adminApiWrite,
@@ -26,6 +27,37 @@ export type ImportReport = {
   updated: number;
 };
 
+export const EMPTY_REPORT: ImportReport = {
+  conflicts: 0,
+  created: { attributes: 0, groups: 0, listings: 0, options: 0 },
+  filesUpdated: 0,
+  lines: [],
+  skipped: 0,
+  updated: 0,
+};
+
+/** One progress line on a fresh report, or an empty report for null. The report
+ *  is the run's whole stdout, so no line reaches the stream before the run ends. */
+export const reportWithLine = (text: string | null): ImportReport =>
+  text === null ? EMPTY_REPORT : { ...EMPTY_REPORT, lines: [text.trim()] };
+
+/** Combine reports in order, summing every counter and keeping progress lines. */
+export const mergeReports = (
+  reports: readonly ImportReport[],
+): ImportReport => ({
+  conflicts: sumOf((item: ImportReport) => item.conflicts)(reports),
+  created: {
+    attributes: sumOf((item: ImportReport) => item.created.attributes)(reports),
+    groups: sumOf((item: ImportReport) => item.created.groups)(reports),
+    listings: sumOf((item: ImportReport) => item.created.listings)(reports),
+    options: sumOf((item: ImportReport) => item.created.options)(reports),
+  },
+  filesUpdated: sumOf((item: ImportReport) => item.filesUpdated)(reports),
+  lines: reports.flatMap((item) => item.lines),
+  skipped: sumOf((item: ImportReport) => item.skipped)(reports),
+  updated: sumOf((item: ImportReport) => item.updated)(reports),
+});
+
 /** The listing a real run saved. */
 type SavedListing = { listing: { id: number; slug: string } };
 
@@ -33,7 +65,7 @@ type SavedListing = { listing: { id: number; slug: string } };
 type ImportActionRow<A extends ImportAction> = {
   /** Moves the count of the action once it takes effect: a skip at once, a
    *  write only when a real run saves the listing. */
-  count: (report: ImportReport) => void;
+  count: (report: ImportReport) => ImportReport;
   /** The line said before any write, or null to say nothing. */
   line: (
     mode: ImportMode,
@@ -67,7 +99,7 @@ const SKIP_VERB: Readonly<Record<ImportMode, string>> = {
  *  created their options yet. */
 const writeRow = <A extends ImportAction>(
   verb: Readonly<Record<ImportMode, string>>,
-  count: (report: ImportReport) => void,
+  count: (report: ImportReport) => ImportReport,
   write: NonNullable<ImportActionRow<A>["save"]>["write"],
 ): ImportActionRow<A> => ({
   count,
@@ -83,9 +115,10 @@ const writeRow = <A extends ImportAction>(
   },
 });
 
-const countConflict = (report: ImportReport): void => {
-  report.conflicts += 1;
-};
+const countConflict = (report: ImportReport): ImportReport => ({
+  ...report,
+  conflicts: report.conflicts + 1,
+});
 
 /** Each plan action, for plan mode and for real runs alike. */
 export const IMPORT_ACTIONS: {
@@ -93,9 +126,10 @@ export const IMPORT_ACTIONS: {
 } = {
   create: writeRow(
     CREATE_VERB,
-    (report) => {
-      report.created.listings += 1;
-    },
+    (report) => ({
+      ...report,
+      created: { ...report.created, listings: report.created.listings + 1 },
+    }),
     (transport, _plan, body) =>
       adminApiWrite(
         transport,
@@ -119,18 +153,14 @@ export const IMPORT_ACTIONS: {
     save: null,
   },
   "skip-imported": {
-    count: (report) => {
-      report.skipped += 1;
-    },
+    count: (report) => ({ ...report, skipped: report.skipped + 1 }),
     line: (mode, _plan, product) =>
       ({ plan: `already imported: ${product.title}`, run: null })[mode],
     save: null,
   },
   update: writeRow(
     { plan: "would update", run: "updated" },
-    (report) => {
-      report.updated += 1;
-    },
+    (report) => ({ ...report, updated: report.updated + 1 }),
     (transport, plan, body) =>
       adminApiWrite(
         transport,

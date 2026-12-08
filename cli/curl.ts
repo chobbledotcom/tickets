@@ -12,32 +12,29 @@ const buildUrl = (host: string, path: string): string =>
 export const buildCurlArgs = (
   config: CliConfig,
   { body, method, path }: AdminApiRequest,
-): string[] => {
-  const args = [
-    "--silent",
-    "--show-error",
-    "--request",
-    method,
-    "--header",
-    `Authorization: Bearer ${config.apiKey}`,
-    "--header",
-    "Accept: application/json",
-    // The status rides after the body, so the transport can answer with it
-    // and the client can refuse a non-2xx status by name.
-    "--write-out",
-    "\n%{http_code}",
-  ];
-  if (body !== undefined) {
-    args.push(
-      "--header",
-      "Content-Type: application/json",
-      "--data",
-      JSON.stringify(body),
-    );
-  }
-  args.push(buildUrl(config.apiHostname, path));
-  return args;
-};
+): string[] => [
+  "--silent",
+  "--show-error",
+  "--request",
+  method,
+  "--header",
+  `Authorization: Bearer ${config.apiKey}`,
+  "--header",
+  "Accept: application/json",
+  // The status rides after the body, so the transport can answer with it
+  // and the client can refuse a non-2xx status by name.
+  "--write-out",
+  "\n%{http_code}",
+  ...(body === undefined
+    ? []
+    : [
+        "--header",
+        "Content-Type: application/json",
+        "--data",
+        JSON.stringify(body),
+      ]),
+  buildUrl(config.apiHostname, path),
+];
 
 export const curlFailureMessage = (stderr: string, stdout: string): string => {
   const stderrText = stderr.trim();

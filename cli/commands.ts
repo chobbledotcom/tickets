@@ -1,4 +1,5 @@
 import type * as v from "valibot";
+import { partition } from "#fp";
 import {
   type AdminApiChild,
   type AdminApiCustomRoute,
@@ -303,24 +304,23 @@ const parseWrite = (
 const splitQuery = (
   rest: readonly string[],
 ): { positional: string[]; query: Record<string, string> } => {
-  const positional: string[] = [];
-  const query: Record<string, string> = {};
-  for (const arg of rest) {
+  const [positional, queryArgs] = partition(
+    (arg: string) => arg.indexOf("=") < 1,
+  )([...rest]);
+  const entries = queryArgs.map((arg): readonly [string, string] => {
     const split = arg.indexOf("=");
-    if (split < 1) {
-      positional.push(arg);
-      continue;
-    }
-    const key = arg.slice(0, split);
-    if (Object.hasOwn(query, key)) {
-      throw new CliError(
-        "usage",
-        `The query parameter '${key}' appears twice. Give each one once.`,
-      );
-    }
-    query[key] = arg.slice(split + 1);
+    return [arg.slice(0, split), arg.slice(split + 1)];
+  });
+  const duplicate = entries.find(([key], index) =>
+    entries.slice(0, index).some(([seen]) => seen === key),
+  );
+  if (duplicate !== undefined) {
+    throw new CliError(
+      "usage",
+      `The query parameter '${duplicate[0]}' appears twice. Give each one once.`,
+    );
   }
-  return { positional, query };
+  return { positional, query: Object.fromEntries(entries) };
 };
 
 /** The id a custom route takes. A route with the id param in its subpath needs

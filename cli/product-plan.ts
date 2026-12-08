@@ -40,24 +40,23 @@ export const ensureNamespaceFree = (
 ): void => {
   const byFoldedName = (
     rows: readonly ApiNamedLike[],
-  ): Map<string, ApiNamedLike> => {
-    const index = new Map<string, ApiNamedLike>();
-    for (const row of rows) index.set(matchKey(row.name), row);
-    return index;
-  };
+  ): Map<string, ApiNamedLike> =>
+    new Map(rows.map((row) => [matchKey(row.name), row]));
   const groupsByName = byFoldedName(groups);
   const listingsByName = byFoldedName(listings);
-  const categoryByName = new Map<string, CategoryEntry>();
-  for (const entry of categoryEntries) {
-    const key = matchKey(entry.name);
-    const seen = categoryByName.get(key);
-    if (seen !== undefined) {
+  for (const group of Map.groupBy(categoryEntries, (entry) =>
+    matchKey(entry.name),
+  ).values()) {
+    const [seen, duplicate] = group;
+    if (duplicate !== undefined) {
       throw new Error(
-        `the categories '${seen.slug}' and '${entry.slug}' are both named '${entry.name}'; rename one and rerun`,
+        `the categories '${seen!.slug}' and '${duplicate.slug}' are both named '${duplicate.name}'; rename one and rerun`,
       );
     }
-    categoryByName.set(key, entry);
   }
+  const categoryByName = new Map(
+    categoryEntries.map((entry) => [matchKey(entry.name), entry]),
+  );
   for (const product of products) {
     const group = groupsByName.get(matchKey(product.title));
     if (group !== undefined) {
@@ -89,56 +88,61 @@ export type ImportFlags = {
   update: boolean;
 };
 
+const stepImportFlags = (
+  args: readonly string[],
+  index: number,
+  flags: ImportFlags,
+): ImportFlags => {
+  if (index >= args.length) return flags;
+  const arg = args[index];
+  if (arg === "--plan") {
+    return stepImportFlags(args, index + 1, { ...flags, plan: true });
+  }
+  if (arg === "--update") {
+    return stepImportFlags(args, index + 1, { ...flags, update: true });
+  }
+  if (arg === "--dir") {
+    const value = args[index + 1];
+    if (value === undefined || value.startsWith("-")) {
+      throw new CliError("usage", "--dir requires a directory");
+    }
+    return stepImportFlags(args, index + 2, { ...flags, dir: value });
+  }
+  throw new CliError("usage", `unknown argument: ${arg}`);
+};
+
 /** Read the importer's flags. `--dir` needs its own operand: a missing one or
  *  one that reads as another flag is an error, not a silent default. Any
  *  other argument is an error too, so a mistyped flag cannot silently change
  *  nothing. */
-export const parseImportFlags = (args: readonly string[]): ImportFlags => {
-  const flags: ImportFlags = { dir: undefined, plan: false, update: false };
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    if (arg === "--plan") flags.plan = true;
-    else if (arg === "--update") flags.update = true;
-    else if (arg === "--dir") {
-      const value = args[index + 1];
-      if (value === undefined || value.startsWith("-")) {
-        throw new CliError("usage", "--dir requires a directory");
-      }
-      flags.dir = value;
-      index += 1;
-    } else {
-      throw new CliError("usage", `unknown argument: ${arg}`);
-    }
-  }
-  return flags;
-};
+export const parseImportFlags = (args: readonly string[]): ImportFlags =>
+  stepImportFlags(args, 0, { dir: undefined, plan: false, update: false });
 
 /** Minor-unit price for a whole-pound hire price. */
 export const minorUnits = (pounds: number): number => Math.round(pounds * 100);
 
 /** The booking-page description: the site's own subtitle, spec list, and
  * what-is-included list, in that order. */
-export const composeDescription = (product: CatalogProduct): string => {
-  const parts: string[] = [];
-  if (product.subtitle !== "") parts.push(product.subtitle);
-  if (product.specs.length > 0) {
-    parts.push(
-      [
-        "### Specifications",
-        ...product.specs.map((spec) => `- ${spec.name}: ${spec.value}`),
-      ].join("\n"),
-    );
-  }
-  if (product.features.length > 0) {
-    parts.push(
-      [
-        "### What's included",
-        ...product.features.map((feature) => `- ${feature}`),
-      ].join("\n"),
-    );
-  }
-  return parts.join("\n\n");
-};
+export const composeDescription = (product: CatalogProduct): string =>
+  [
+    ...(product.subtitle !== "" ? [product.subtitle] : []),
+    ...(product.specs.length > 0
+      ? [
+          [
+            "### Specifications",
+            ...product.specs.map((spec) => `- ${spec.name}: ${spec.value}`),
+          ].join("\n"),
+        ]
+      : []),
+    ...(product.features.length > 0
+      ? [
+          [
+            "### What's included",
+            ...product.features.map((feature) => `- ${feature}`),
+          ].join("\n"),
+        ]
+      : []),
+  ].join("\n\n");
 
 /** The catalog transfer data for one product. Prices are minor units; the
  *  day-count prices carry the rental period options. The listing's own cap is

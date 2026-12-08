@@ -154,11 +154,9 @@ export const refuseRefundTransfers = async (
     END
   `);
   log(`  installed the refund-transfer refusal fault on ${server.dbUrl}`);
-  let removed = false;
   return {
     remove: async (): Promise<void> => {
-      if (removed) return;
-      removed = true;
+      if (client.closed) return;
       try {
         await client.execute(
           `DROP TRIGGER IF EXISTS ${REFUSE_REFUND_TRANSFERS_TRIGGER}`,

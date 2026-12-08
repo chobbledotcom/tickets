@@ -71,7 +71,7 @@ export const payStripeWithHeldReturn = async (
 ): Promise<void> => {
   const held = holdFirstAppReturn(world.resources.visitor);
   await payHosted(world);
-  world.heldReturnUrl = await held.capturedUrl();
+  world.record({ heldReturnUrl: await held.capturedUrl() });
 };
 
 /** The return-confirmed providers share one step body: submit the booking,
@@ -382,9 +382,9 @@ When(
 When(
   "forged, oversized, empty and missing callback ids are delivered",
   async function (this: LiveWorld): Promise<void> {
-    this.refusalProbeReport = await deliverRefusalProbes(
-      callbackTargetOf(this),
-    );
+    this.record({
+      refusalProbeReport: await deliverRefusalProbes(callbackTargetOf(this)),
+    });
   },
 );
 

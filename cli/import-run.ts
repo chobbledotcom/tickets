@@ -16,9 +16,12 @@ import { matchKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   CREATE_VERB,
+  EMPTY_REPORT,
   IMPORT_ACTIONS,
   type ImportMode,
   type ImportReport,
+  mergeReports,
+  reportWithLine,
 } from "./import-actions.ts";
 import { writeOut } from "./io.ts";
 import type { CatalogProduct } from "./product-catalog/parse.ts";
@@ -49,11 +52,17 @@ import {
   withTicketsMeta,
 } from "./product-plan.ts";
 
-/** Record one progress line on the report, or nothing for null. The report is
- *  the run's whole stdout, so no line reaches the stream before the run ends. */
-const line = (report: ImportReport, text: string | null): void => {
-  if (text !== null) report.lines.push(text.trim());
-};
+async function* runSequential<T, U>(
+  items: readonly T[],
+  fn: (item: T) => Promise<U>,
+): AsyncGenerator<U> {
+  for (const item of items) yield await fn(item);
+}
+
+const mapSequential = <T, U>(
+  items: readonly T[],
+  fn: (item: T) => Promise<U>,
+): Promise<U[]> => Array.fromAsync(runSequential(items, fn));
 
 /** The one existing entity whose folded name matches `wanted`, or undefined
  *  when none does. Two or more matches are the operator's to separate: the
@@ -92,24 +101,30 @@ type NamedStep<T> = {
  *  case and trims names, so a record under another spelling is the same
  *  record, and a rerun never duplicates it. */
 const ensureNamedOrNull = async <T>(
-  report: ImportReport,
   step: NamedStep<T>,
-): Promise<T | null> => {
+): Promise<{ item: T | null; report: ImportReport }> => {
   const found = uniqueByName(
     step.existing,
     step.nameOf,
     step.name,
     step.ambiguity,
   );
-  if (found !== undefined) return found;
+  if (found !== undefined) return { item: found, report: EMPTY_REPORT };
   if (step.create === null) {
-    line(report, subjectLine("plan", step.subject.plan));
-    return null;
+    return {
+      item: null,
+      report: reportWithLine(subjectLine("plan", step.subject.plan)),
+    };
   }
   const created = await step.create();
-  report.created[step.counter] += 1;
-  line(report, subjectLine("run", step.subject.run));
-  return created;
+  const createdReport = reportWithLine(subjectLine("run", step.subject.run));
+  return {
+    item: created,
+    report: {
+      ...createdReport,
+      created: { ...createdReport.created, [step.counter]: 1 },
+    },
+  };
 };
 
 const subjectLine = (
@@ -145,12 +160,13 @@ const syncAttributeOptions = async (
   values: readonly string[],
   attribute: AdminApiAttribute | null,
   mode: ImportMode,
-  report: ImportReport,
-  optionIds: Map<string, number>,
-): Promise<void> => {
-  for (const value of values) {
+): Promise<{
+  entries: (readonly [string, number])[];
+  report: ImportReport;
+}> => {
+  const results = await mapSequential(values, async (value) => {
     // Two options with one text inside one attribute are indistinguishable.
-    const option = await ensureNamedOrNull(report, {
+    const { item, report } = await ensureNamedOrNull({
       ambiguity: (count) =>
         `attribute '${name}' has ${count} options named '${value}'; delete all but one on the site and rerun`,
       counter: "options",
@@ -160,14 +176,20 @@ const syncAttributeOptions = async (
           : () => createOption(transport, attribute, value),
       existing: attribute === null ? [] : attribute.options,
       name: value,
-      nameOf: (item) => item.text,
+      nameOf: (entry) => entry.text,
       subject: {
         plan: `attribute ${name}: ${value}`,
         run: `option ${name}: ${value}`,
       },
     });
-    if (option !== null) optionIds.set(optionKey(name, value), option.id);
-  }
+    return { item, report, value };
+  });
+  return {
+    entries: results.flatMap(({ item, value }) =>
+      item === null ? [] : ([[optionKey(name, value), item.id]] as const),
+    ),
+    report: mergeReports(results.map(({ report }) => report)),
+  };
 };
 
 /** The part of the listing list answer that names the site features. */
@@ -179,16 +201,15 @@ const SiteFeaturesSchema = v.object({
  *  read or written. Null tells each listing body to leave the selection out. */
 const skipAttributes = (
   planned: readonly PlannedAttribute[],
-  report: ImportReport,
-): null => {
-  if (planned.length > 0) {
-    line(
-      report,
-      `skipped ${planned.length} attributes: the attributes feature is off on the site`,
-    );
-  }
-  return null;
-};
+): { optionIds: null; report: ImportReport } => ({
+  optionIds: null,
+  report:
+    planned.length > 0
+      ? reportWithLine(
+          `skipped ${planned.length} attributes: the attributes feature is off on the site`,
+        )
+      : EMPTY_REPORT,
+});
 
 /** Create the site's attributes and options; returns option id by attribute
  * value. */
@@ -196,14 +217,12 @@ const syncAttributes = async (
   transport: AdminApiTransport,
   planned: readonly PlannedAttribute[],
   mode: ImportMode,
-  report: ImportReport,
-): Promise<Map<string, number>> => {
+): Promise<{ optionIds: Map<string, number>; report: ImportReport }> => {
   const existing = (
     await adminApiList(transport, ADMIN_API_RESOURCES.attributes)
   ).attributes;
-  const optionIds = new Map<string, number>();
-  for (const { name, values } of planned) {
-    const attribute = await ensureNamedOrNull(report, {
+  const results = await mapSequential(planned, async ({ name, values }) => {
+    const attrResult = await ensureNamedOrNull({
       ambiguity: (count) =>
         `attribute '${name}' matches ${count} existing attributes; rename all but one on the site and rerun`,
       counter: "attributes",
@@ -226,17 +245,22 @@ const syncAttributes = async (
       // The options say what plan mode would create.
       subject: { plan: null, run: `attribute ${name}` },
     });
-    await syncAttributeOptions(
+    const optionsResult = await syncAttributeOptions(
       transport,
       name,
       values,
-      attribute,
+      attrResult.item,
       mode,
-      report,
-      optionIds,
     );
-  }
-  return optionIds;
+    return {
+      entries: optionsResult.entries,
+      report: mergeReports([attrResult.report, optionsResult.report]),
+    };
+  });
+  return {
+    optionIds: new Map(results.flatMap(({ entries }) => entries)),
+    report: mergeReports(results.map(({ report }) => report)),
+  };
 };
 
 /** Create the groups the categories need; returns group id by slug. The
@@ -247,11 +271,9 @@ const syncGroups = async (
   existing: readonly AdminApiGroup[],
   entries: readonly CategoryEntry[],
   mode: ImportMode,
-  report: ImportReport,
-): Promise<Map<string, number>> => {
-  const idsBySlug = new Map<string, number>();
-  for (const { name, slug } of entries) {
-    const group = await ensureNamedOrNull(report, {
+): Promise<{ groupIdsBySlug: Map<string, number>; report: ImportReport }> => {
+  const results = await mapSequential(entries, async ({ name, slug }) => {
+    const { item: group, report } = await ensureNamedOrNull({
       ambiguity: (count) =>
         `group '${name}' matches ${count} existing groups; rename all but one on the site and rerun`,
       counter: "groups",
@@ -273,7 +295,7 @@ const syncGroups = async (
       nameOf: (item) => item.name,
       subject: { plan: `group ${name}`, run: `group ${name}` },
     });
-    if (group === null) continue;
+    if (group === null) return { entry: null, report };
     // A package is a bookable bundle, not a category: attaching imported
     // products to it by name would change the package's contents.
     if (group.is_package) {
@@ -281,9 +303,14 @@ const syncGroups = async (
         `group '${name}' is a package; the catalog needs a separate category group; rename one and rerun`,
       );
     }
-    idsBySlug.set(slug, group.id);
-  }
-  return idsBySlug;
+    return { entry: [slug, group.id] as const, report };
+  });
+  return {
+    groupIdsBySlug: new Map(
+      results.flatMap(({ entry }) => (entry === null ? [] : [entry])),
+    ),
+    report: mergeReports(results.map(({ report }) => report)),
+  };
 };
 
 /** Import one product from its decided plan, then write the tickets ids into
@@ -300,17 +327,13 @@ const importProduct = async <A extends ImportAction>(
   optionIds: ReadonlyMap<string, number> | null,
   groupIdsBySlug: ReadonlyMap<string, number>,
   mode: ImportMode,
-  report: ImportReport,
-): Promise<void> => {
+): Promise<ImportReport> => {
   const relative = `src/products/${product.filename}.md`;
   const file = await files.verify(`${files.root}/${relative}`);
   const row = IMPORT_ACTIONS[plan.action];
-  line(report, row.line(mode, plan, product));
-  if (row.save === null) {
-    row.count(report);
-    return;
-  }
-  if (mode === "plan") return;
+  const before = reportWithLine(row.line(mode, plan, product));
+  if (row.save === null) return row.count(before);
+  if (mode === "plan") return before;
   const body = listingApiBody(
     requireValue(listing, `no listing data for ${product.filename}`),
     {
@@ -324,8 +347,10 @@ const importProduct = async <A extends ImportAction>(
     },
   );
   const saved = await row.save.write(transport, plan, body);
-  row.count(report);
-  line(report, row.save.done(product, saved));
+  const afterWrite = mergeReports([
+    row.count(before),
+    reportWithLine(row.save.done(product, saved)),
+  ]);
   refuseChangedFile(
     file,
     text,
@@ -339,7 +364,7 @@ const importProduct = async <A extends ImportAction>(
       slug: saved.listing.slug,
     }),
   );
-  report.filesUpdated += 1;
+  return { ...afterWrite, filesUpdated: afterWrite.filesUpdated + 1 };
 };
 
 /** One import run against one API client: read the catalog, plan, sync, and
@@ -403,15 +428,6 @@ export const runImport = async (
       checkedListingData(product.filename, listingData(product)),
     ]),
   );
-  const report: ImportReport = {
-    conflicts: 0,
-    created: { attributes: 0, groups: 0, listings: 0, options: 0 },
-    filesUpdated: 0,
-    lines: [],
-    skipped: 0,
-    updated: 0,
-  };
-
   // Preflighted before syncAttributes: the names must exist before the
   // import changes anything on the site.
   const categoryEntries = await readCategoryEntries(
@@ -429,30 +445,33 @@ export const runImport = async (
   );
   ensureConsistentAttributeSpellings(active.map(({ product }) => product));
   const vocabulary = attributeVocabulary(active.map(({ product }) => product));
-  const optionIds = features.attributes
-    ? await syncAttributes(transport, vocabulary, mode, report)
-    : skipAttributes(vocabulary, report);
-  const groupIdsBySlug = await syncGroups(
+  const attributesResult = features.attributes
+    ? await syncAttributes(transport, vocabulary, mode)
+    : skipAttributes(vocabulary);
+  const groupsResult = await syncGroups(
     transport,
     existingGroups,
     categoryEntries,
     mode,
-    report,
   );
-  for (const { product, text } of catalog) {
-    await importProduct(
+  const productReports = await mapSequential(catalog, ({ product, text }) =>
+    importProduct(
       transport,
       product,
       text,
       plans.get(product.filename)!,
       files,
       listingByFilename.get(product.filename) ?? null,
-      optionIds,
-      groupIdsBySlug,
+      attributesResult.optionIds,
+      groupsResult.groupIdsBySlug,
       mode,
-      report,
-    );
-  }
+    ),
+  );
+  const report = mergeReports([
+    attributesResult.report,
+    groupsResult.report,
+    ...productReports,
+  ]);
 
   await writeOut(
     `${JSON.stringify({
