@@ -29,20 +29,13 @@ export type FieldProblem = { field: string; message: string };
  *  fix; `status` carries the HTTP status when the server answered, and
  *  `fields` names per-field problems when the body failed a check. */
 export class CliError extends Error {
-  readonly fields: FieldProblem[] | null;
-  readonly kind: CliErrorKind;
-  readonly status: number | undefined;
-
   constructor(
-    kind: CliErrorKind,
+    readonly kind: CliErrorKind,
     message: string,
-    fields: FieldProblem[] | null = null,
-    status?: number,
+    readonly fields: FieldProblem[] | null = null,
+    readonly status?: number,
   ) {
     super(message);
-    this.fields = fields;
-    this.kind = kind;
-    this.status = status;
   }
 }
 

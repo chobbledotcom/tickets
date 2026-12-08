@@ -17,6 +17,19 @@ export interface CleanupOutcome {
   errors: Error[];
 }
 
+const runCleanupStep = async (step: NamedCleanup): Promise<Error | null> => {
+  try {
+    await step.run();
+    return null;
+  } catch (error) {
+    return error instanceof Error
+      ? new Error(`cleanup of ${step.name} failed: ${error.message}`, {
+          cause: error,
+        })
+      : new Error(`cleanup of ${step.name} failed: ${String(error)}`);
+  }
+};
+
 /**
  * Attempt every cleanup in order, collecting failures instead of stopping at
  * the first. Each failure is wrapped with its step name so the report says
@@ -25,20 +38,14 @@ export interface CleanupOutcome {
 export const attemptEveryCleanup = async (
   steps: readonly NamedCleanup[],
 ): Promise<CleanupOutcome> => {
-  const errors: Error[] = [];
-  for (const step of steps) {
-    try {
-      await step.run();
-    } catch (error) {
-      errors.push(
-        error instanceof Error
-          ? new Error(`cleanup of ${step.name} failed: ${error.message}`, {
-              cause: error,
-            })
-          : new Error(`cleanup of ${step.name} failed: ${String(error)}`),
-      );
-    }
-  }
+  const errors = await steps.reduce<Promise<Error[]>>(
+    async (accPromise, step) => {
+      const acc = await accPromise;
+      const failure = await runCleanupStep(step);
+      return failure === null ? acc : [...acc, failure];
+    },
+    Promise.resolve([]),
+  );
   return { errors };
 };
 

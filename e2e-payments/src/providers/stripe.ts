@@ -230,6 +230,53 @@ type StripeRefund = {
   status?: string;
 };
 
+type StripeWebhookEndpointPage = {
+  data?: { id: string; url?: string }[];
+  has_more?: boolean;
+};
+
+/** Delete matching Stripe webhook endpoints across all pages, returning how
+ * many were removed. */
+const deleteMatchingWebhookEndpoints = async (
+  secretKey: string,
+  exactUrl: string,
+  startingAfter?: string,
+): Promise<number> => {
+  const cursor = startingAfter
+    ? `&starting_after=${encodeURIComponent(startingAfter)}`
+    : "";
+  const page = await stripeApi<StripeWebhookEndpointPage>(
+    secretKey,
+    `/v1/webhook_endpoints?limit=100${cursor}`,
+  );
+  // A 2xx list answer without its documented `data` array is a malformed
+  // boundary, not an empty account — it must not pass as "nothing there".
+  const endpoints = requiredField(
+    page.data,
+    "stripe",
+    "data on the webhook endpoint list",
+  );
+  const matching = endpoints.filter((endpoint) => endpoint.url === exactUrl);
+  for (const endpoint of matching) {
+    await stripeApi(
+      secretKey,
+      `/v1/webhook_endpoints/${endpoint.id}`,
+      "DELETE",
+    );
+    log(`  deleted this scenario's Stripe webhook endpoint ${endpoint.id}`);
+  }
+  const lastEndpoint = endpoints.at(-1);
+  const rest =
+    page.has_more && lastEndpoint !== undefined
+      ? await deleteMatchingWebhookEndpoints(
+          secretKey,
+          exactUrl,
+          lastEndpoint.id,
+        )
+      : 0;
+  return matching.length + rest;
+};
+
 export const stripe: PaymentProvider = {
   /**
    * Delete all and only the webhook endpoints pointing at THIS scenario's
@@ -242,40 +289,7 @@ export const stripe: PaymentProvider = {
   cleanup: async (owned, secrets): Promise<void> => {
     const secretKey = secrets.secretKey;
     const exactUrl = `${owned.publicBaseUrl}/payment/webhook`;
-    let startingAfter: string | undefined;
-    let deleted = 0;
-    for (;;) {
-      const page = await stripeApi<{
-        data?: { id: string; url?: string }[];
-        has_more?: boolean;
-      }>(
-        secretKey,
-        `/v1/webhook_endpoints?limit=100${
-          startingAfter
-            ? `&starting_after=${encodeURIComponent(startingAfter)}`
-            : ""
-        }`,
-      );
-      // A 2xx list answer without its documented `data` array is a malformed
-      // boundary, not an empty account — it must not pass as "nothing there".
-      const endpoints = requiredField(
-        page.data,
-        "stripe",
-        "data on the webhook endpoint list",
-      );
-      for (const endpoint of endpoints) {
-        if (endpoint.url !== exactUrl) continue;
-        await stripeApi(
-          secretKey,
-          `/v1/webhook_endpoints/${endpoint.id}`,
-          "DELETE",
-        );
-        deleted++;
-        log(`  deleted this scenario's Stripe webhook endpoint ${endpoint.id}`);
-      }
-      if (!page.has_more || endpoints.length === 0) break;
-      startingAfter = endpoints[endpoints.length - 1]?.id;
-    }
+    const deleted = await deleteMatchingWebhookEndpoints(secretKey, exactUrl);
     if (deleted === 0) {
       log("  no Stripe webhook endpoints to clean for this URL");
     }

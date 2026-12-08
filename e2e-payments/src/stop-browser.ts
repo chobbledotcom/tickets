@@ -9,17 +9,15 @@ const bounded = async <T>(
   wait: Promise<T>,
   ms: number,
 ): Promise<Outcome<T>> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<Outcome<T>>((resolve) => {
-    timer = setTimeout(() => resolve({ kind: "timed-out" }), ms);
-  });
+  const timeout = Promise.withResolvers<Outcome<T>>();
+  const timer = setTimeout(() => timeout.resolve({ kind: "timed-out" }), ms);
   try {
     // Keep the rejection handler attached even after the deadline wins.
     const operation = wait.then(
       (value): Outcome<T> => ({ kind: "completed", value }),
       (reason): Outcome<T> => ({ kind: "failed", reason }),
     );
-    return await Promise.race([operation, timeout]);
+    return await Promise.race([operation, timeout.promise]);
   } finally {
     clearTimeout(timer);
   }
