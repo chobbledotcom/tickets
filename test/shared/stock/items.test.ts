@@ -72,8 +72,10 @@ const STATUSES = {
   listing_missing: 400,
   location_closed: 409,
   location_missing: 400,
+  not_retired: 409,
   notFound: 404,
   quantity_unit: 400,
+  refused: 409,
   sku_taken: 400,
   stale: 409,
 };

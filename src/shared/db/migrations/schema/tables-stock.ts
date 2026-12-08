@@ -2,21 +2,29 @@
 /** Warehouse tables: the places that hold stock, and the stock. */
 
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
-import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
+  StockItemStatusSchema,
+  StockLocationStatusSchema,
+} from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_DEFAULTS,
   STOCK_LOCATION_KINDS,
   StockItemKindSchema,
+  StockMovementKindSchema,
   TrackingModeSchema,
   UNIT_QUANTITY,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
+import { datedRowColumns } from "./columns.ts";
 import {
   checked,
   defaulted,
   oneOf,
   rowId,
   text,
+  textStartingAtNull,
   textStartingBlank,
   wholeNumber,
   wholeNumberStartingAtNull,
@@ -64,7 +72,7 @@ export const stockTables = declaredTables([
           oneOf(
             "status",
             StockLocationStatusSchema.options,
-          )(defaulted(text, "active")),
+          )(defaulted(text, STOCK_LOCATION_MACHINE.start)),
         ],
         optionalLimit("max_weight_g"),
         optionalLimit("inner_length_mm"),
@@ -83,8 +91,9 @@ export const stockTables = declaredTables([
     // One row of stock: one physical unit, or a batch of the same thing.
     // The listing link is optional, so stock can stay apart from listings.
     // `sku` is sealed text, and `sku_index` is its blind index, so no two
-    // items share a SKU. A unit has a quantity of 1. `revision` grows with
-    // each write, so a write from a stale page is refused.
+    // items share a SKU. A unit has a quantity of 1. `status` says where the
+    // item is in its life. `revision` grows with each write, so a write from
+    // a stale page is refused.
     "stock_items",
     {
       columns: [
@@ -119,6 +128,13 @@ export const stockTables = declaredTables([
         optionalLimit("length_mm"),
         optionalLimit("width_mm"),
         optionalLimit("height_mm"),
+        [
+          "status",
+          oneOf(
+            "status",
+            StockItemStatusSchema.options,
+          )(defaulted(text, STOCK_ITEM_MACHINE.start)),
+        ],
         ["revision", wholeNumberStartingAtOne],
       ],
       indexes: [
@@ -126,6 +142,28 @@ export const stockTables = declaredTables([
         plainIndex("idx_stock_items_location", "location_id"),
         uniqueIndex("idx_stock_items_sku", "sku_index"),
       ],
+    },
+  ],
+  [
+    // The history of one stock item. A row records the arrival of the item,
+    // or one change of its status. No write changes a row. The rows of an
+    // item leave with the item.
+    "stock_movements",
+    {
+      columns: [
+        ...datedRowColumns,
+        ["stock_item_id", wholeNumber],
+        ["kind", oneOf("kind", StockMovementKindSchema.options)(text)],
+        [
+          "from_status",
+          oneOf(
+            "from_status",
+            StockItemStatusSchema.options,
+          )(textStartingAtNull),
+        ],
+        ["to_status", oneOf("to_status", StockItemStatusSchema.options)(text)],
+      ],
+      indexes: [plainIndex("idx_stock_movements_item", "stock_item_id")],
     },
   ],
 ]);

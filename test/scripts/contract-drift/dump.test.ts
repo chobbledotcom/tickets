@@ -9,6 +9,7 @@ import {
   type DumpedMoveCell,
   declaredTableOrNone,
   dumpMachine,
+  machinePairFrom,
 } from "#scripts/contract-drift/dump.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -77,6 +78,7 @@ describe("contract dump", () => {
       "review",
       "row",
       "square_link_ends",
+      "stock_items",
       "stock_locations",
       "sumup_recovery",
       "vat",
@@ -177,6 +179,10 @@ describe("contract dump", () => {
     expect(declared("square_link_ends")?.pending).toEqual({
       claim_due: "ending",
       payment_completed: "gone",
+    });
+    expect(declared("stock_items")?.missing).toEqual({
+      check_in: "available",
+      retire: "retired",
     });
     expect(declared("stock_locations")?.full).toEqual({
       quarantine: "quarantine",
@@ -373,5 +379,22 @@ describe("declaredTableOrNone", () => {
     await expect(
       declaredTableOrNone("m", load({ a: { e: 42 } })),
     ).rejects.toThrow("Machine m's declared table is not the dumped shape");
+  });
+});
+
+describe("machinePairFrom", () => {
+  it("reads events and moves from a machine object or from legacy exports, and refuses a module with neither", () => {
+    const pair = { events: [oneEvent], moves: { a: { e: "a" } } };
+    expect(machinePairFrom({ MACHINE: pair }, "MACHINE")).toEqual(pair);
+    expect(
+      machinePairFrom(
+        { LEGACY_EVENTS: pair.events, LEGACY_MOVES: pair.moves },
+        "MACHINE",
+        ["LEGACY_EVENTS", "LEGACY_MOVES"],
+      ),
+    ).toEqual(pair);
+    expect(() => machinePairFrom({}, "MACHINE")).toThrow(
+      "The machine module exports no MACHINE",
+    );
   });
 });

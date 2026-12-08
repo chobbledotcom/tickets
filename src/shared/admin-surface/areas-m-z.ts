@@ -24,6 +24,31 @@ import {
   STAFF_ADMIN_LEVELS,
 } from "#types";
 
+/** The area of one stock record. Staff manage the record and change its
+ *  status. Only an owner deletes it. `segment` is the last part of the
+ *  path of its list. */
+const stockArea = <
+  const Name extends string,
+  const Singular extends string,
+  const Segment extends string,
+>(
+  name: Name,
+  singular: Singular,
+  segment: Segment,
+) =>
+  recordArea({
+    audience: STAFF_ADMIN_LEVELS,
+    basePath: `/admin/stock/${segment}`,
+    deleteAudience: OWNER_AUDIENCE,
+    // The computed key holds the literal name that the cast states.
+    extraWrites: {
+      [`${singular}Status`]: `/admin/stock/${segment}/:id/status`,
+    } as Record<`${Singular}Status`, `/admin/stock/${Segment}/:id/status`>,
+    name,
+    saveToRecord: true,
+    singular,
+  });
+
 /** The admin areas from `markdownPreview` through `users`. */
 export const AREAS_M_Z = {
   markdownPreview: {
@@ -192,24 +217,9 @@ export const AREAS_M_Z = {
   }),
   // Staff manage the stock that the warehouse holds. Only an owner deletes
   // an item.
-  stockItems: recordArea({
-    audience: STAFF_ADMIN_LEVELS,
-    basePath: "/admin/stock/items",
-    deleteAudience: OWNER_AUDIENCE,
-    name: "stockItems",
-    saveToRecord: true,
-    singular: "stockItem",
-  }),
+  stockItems: stockArea("stockItems", "stockItem", "items"),
   // Staff manage the places that hold stock. Only an owner deletes one.
-  stockLocations: recordArea({
-    audience: STAFF_ADMIN_LEVELS,
-    basePath: "/admin/stock/locations",
-    deleteAudience: OWNER_AUDIENCE,
-    extraWrites: { stockLocationStatus: "/admin/stock/locations/:id/status" },
-    name: "stockLocations",
-    saveToRecord: true,
-    singular: "stockLocation",
-  }),
+  stockLocations: stockArea("stockLocations", "stockLocation", "locations"),
   support: {
     audience: OWNER_AUDIENCE,
     view: {

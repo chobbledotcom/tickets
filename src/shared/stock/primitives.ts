@@ -55,6 +55,11 @@ export type TrackingMode = v.InferOutput<typeof TrackingModeSchema>;
 
 /* jscpd:ignore-end */
 
+/** What one row of the history of a stock item records: the arrival of the
+ *  item, or one change of its status. */
+export const StockMovementKindSchema = v.picklist(["receive", "status_change"]);
+export type StockMovementKind = v.InferOutput<typeof StockMovementKindSchema>;
+
 /** The words the activity log uses for a stock item. */
 export const STOCK_ITEM_ACTIVITY_NAME = "Stock item";
 

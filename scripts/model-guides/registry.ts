@@ -24,6 +24,10 @@ import {
 } from "#scripts/model-guides/guides/records.ts";
 import { modelRules } from "#scripts/model-guides/guides/rules.ts";
 import { sealedOrder } from "#scripts/model-guides/guides/sealed-order.ts";
+import {
+  stockCommandRules,
+  stockItemCommands,
+} from "#scripts/model-guides/guides/stock-items.ts";
 import { stockLocationCommands } from "#scripts/model-guides/guides/stock-locations.ts";
 import { subscriptionCancellation } from "#scripts/model-guides/guides/subscriptions-cancellation.ts";
 import {
@@ -57,6 +61,8 @@ const GUIDE_BY_MODULE = {
   SealedOrder: sealedOrder,
   SharedGroupCapacity: sharedGroupCapacity,
   SquareLinkEnd: squareLinkEnd,
+  StockCommandRules: stockCommandRules,
+  StockItemCommands: stockItemCommands,
   StockLocationCommands: stockLocationCommands,
   SubscriptionCancellation: subscriptionCancellation,
   SubscriptionCheckout: subscriptionCheckout,

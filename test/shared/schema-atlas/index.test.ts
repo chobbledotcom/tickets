@@ -9,6 +9,7 @@ describe("SCHEMA_ATLAS_MACHINES", () => {
       "review",
       "row",
       "square_link_ends",
+      "stock_items",
       "stock_locations",
       "sumup_recovery",
       "vat",

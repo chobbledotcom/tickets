@@ -10,6 +10,7 @@
 import type { TxScope } from "#db/client.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
+import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
@@ -20,18 +21,31 @@ import {
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
+  statusCommand,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
+import { deleteFrom, insertInto } from "#db/write.ts";
+import { nowIso } from "#shared/now.ts";
 import { errorResult, type Result } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
   type StockItemFacts,
-  type StockItemFailure,
+  type StockItemSaveFailure,
+  type StockItemTransition,
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
-import { stockKeyText } from "#shared/stock/primitives.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  type StockItemStatus,
+} from "#shared/stock/machines.ts";
+import {
+  STOCK_ITEM_ACTIVITY_NAME,
+  type StockMovementKind,
+  stockKeyText,
+} from "#shared/stock/primitives.ts";
+import type { StatusTransitionFailure } from "#shared/stock/status-machine.ts";
 
 const table = tables.stock_items;
 
@@ -48,7 +62,7 @@ export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
 
 export type StockItemListRow = Pick<
   StockItem,
-  "id" | "itemKind" | "name" | "quantity" | "sku"
+  "id" | "itemKind" | "name" | "quantity" | "sku" | "status"
 > & {
   readonly listingName: string | null;
   readonly locationPath: string;
@@ -67,16 +81,28 @@ export const getStockItemList = (): Promise<StockItemListRow[]> =>
         name: item.name,
         quantity: item.quantity,
         sku: item.sku,
+        status: item.status,
       })),
   );
+
+const listingChoicesQuery = () =>
+  from(tables.listings).sortedBy("id").pick("id", "name");
+
+const locationChoicesQuery = () =>
+  from(tables.stock_locations).pick("id", "path");
+
+const orderChoices = <Listing, Location extends { readonly path: string }>(
+  listings: readonly Listing[],
+  locations: readonly Location[],
+) => ({ listings: listings.toReversed(), locations: inTreeOrder(locations) });
 
 /** Read just the labels on the primary, not a cache of the catalogue. */
 export const stockItemChoices = async () => {
   const [listings, locations] = await readBatchPrimary([
-    from(tables.listings).sortedBy("id").pick("id", "name"),
-    from(tables.stock_locations).pick("id", "path"),
+    listingChoicesQuery(),
+    locationChoicesQuery(),
   ]);
-  return { listings: listings.toReversed(), locations: inTreeOrder(locations) };
+  return orderChoices(listings, locations);
 };
 
 /** One item by id, or null when it is gone. */
@@ -152,8 +178,48 @@ const skuWrite = (
   };
 };
 
+/** One row of the history of an item, as the page of the item shows it. */
+export type StockMovement = Pick<
+  DecodedRowOf<"stock_movements">,
+  "created" | "fromStatus" | "id" | "kind" | "toStatus"
+>;
+
+const itemMovementsQuery = (id: number) =>
+  from(tables.stock_movements)
+    .where({ stockItemId: id })
+    .orderBy((movement) => [desc(movement.id)])
+    .pick("created", "fromStatus", "id", "kind", "toStatus");
+
+/** Read the choices and the history of one item in a single primary batch. */
+export const stockItemEditData = async (id: number) => {
+  const [listings, locations, movements] = await readBatchPrimary([
+    listingChoicesQuery(),
+    locationChoicesQuery(),
+    itemMovementsQuery(id),
+  ]);
+  return { choices: orderChoices(listings, locations), movements };
+};
+
+/** Add one row to the history of an item, on the transaction of its write.
+ *  `from` is the status before the write, or null for a new item. */
+const recordMovement = (
+  tx: TxScope,
+  kind: StockMovementKind,
+  from: StockItemStatus | null,
+  item: Pick<StockItem, "id" | "status">,
+): Promise<unknown> =>
+  tx.execute(
+    insertInto(tables.stock_movements, {
+      created: nowIso(),
+      fromStatus: from,
+      kind,
+      stockItemId: item.id,
+      toStatus: item.status,
+    }),
+  );
+
 /** The create and the update of an item. Each one checks the rules and then
- *  writes. */
+ *  writes. A create also starts the history of the item. */
 export const stockItemWrites = revisionWrites({
   read: async (tx, id) => {
     const stored: StoredItem | undefined =
@@ -171,19 +237,39 @@ export const stockItemWrites = revisionWrites({
     input: StockItemInput,
     { stored },
     revision,
-  ): Promise<Result<StockItem, StockItemFailure>> => {
+  ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
     const refusal = stockItemRefusalOrNull(
       await savedFacts(tx, input.locationId, values, stored),
     );
     if (refusal !== null) return errorResult(refusal);
-    return saveBySku(id, skuWrite(input, values, revision), tx);
+    const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
+    if (saved.ok && id === null) {
+      await recordMovement(tx, "receive", null, saved.value);
+    }
+    return saved;
   },
 });
 
-/** Delete one item. */
-export const deleteStockItem = deleteStoredRow(
-  table,
-  (id) => from(table).where({ id }).pick("id"),
-  (): "notFound" | null => null,
-);
+/** Move one item to another status. The change and its row of history
+ *  commit together. */
+export const transitionStockItem: (
+  id: number,
+  command: StockItemTransition,
+) => Promise<Result<StockItem, StatusTransitionFailure>> = statusCommand({
+  activityName: STOCK_ITEM_ACTIVITY_NAME,
+  machine: STOCK_ITEM_MACHINE,
+  rows: recordsOf(table),
+  written: (tx, item, stored) =>
+    recordMovement(tx, "status_change", stored.status, item),
+});
+
+/** Delete one item and its history. */
+export const deleteStockItem = deleteStoredRow({
+  before: (id) => [
+    deleteFrom(tables.stock_movements).where({ stockItemId: id }),
+  ],
+  machine: STOCK_ITEM_MACHINE,
+  remove: deleteFrom(table),
+  rows: recordsOf(table),
+});
