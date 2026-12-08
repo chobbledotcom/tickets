@@ -185,7 +185,6 @@ export const adminAttributePage = (
 
 /* jscpd:ignore-start -- declarative shared-factory specs matching questions.tsx */
 const renderOptionEditPage = childEditPage({
-  backLabel: "attributes.edit_option.back_to_attribute",
   context: (attribute: AttributeWithOptions) =>
     t("attributes.edit_option.attribute_context", {
       name: attributeName(attribute),
@@ -198,9 +197,9 @@ const renderOptionEditPage = childEditPage({
 });
 /* jscpd:ignore-end */
 
-/** Option edit page: a back link to the attribute, the editable option text,
- * the listings that have this option set, and the delete action. Ordering
- * still lives on the attribute page. */
+/** Option edit page: the editable option text, the listings that have this
+ * option set, and the delete action. Ordering still lives on the attribute
+ * page. */
 export const adminAttributeOptionEditPage = (
   attribute: AttributeWithOptions,
   option: AttributeOption,

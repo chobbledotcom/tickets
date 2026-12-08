@@ -63,11 +63,6 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
         'autocomplete="off"',
       );
     });
-
-    it("contains back to login link", async () => {
-      setDemoModeForTest(true);
-      await assertPublicHtml("/demo/reset", 'href="/admin"');
-    });
   });
 
   /** Get CSRF token from demo reset page and post form with given fields */

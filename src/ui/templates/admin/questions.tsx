@@ -98,7 +98,6 @@ export const adminQuestionsPage = (
   });
 
 const renderAnswerEditPage = childEditPage({
-  backLabel: "questions.edit_answer.back_to_question",
   context: (question: QuestionWithAnswers) =>
     t("questions.edit_answer.question_context", {
       text: questionName(question),

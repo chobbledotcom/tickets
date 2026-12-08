@@ -11,7 +11,6 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
-import { BackButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -75,11 +74,6 @@ export const adminFeaturePage = ({
 }): string =>
   settingsPage(t(feature.labelKey), "settings")(session, theme)(
     <>
-      <p>
-        <BackButton href="/admin/settings">
-          {t("features.back_to_settings")}
-        </BackButton>
-      </p>
       <div class="prose">
         <h1>{t(feature.labelKey)}</h1>
         <p>{t(feature.descriptionKey)}</p>

@@ -202,13 +202,6 @@ describe("adminAttributeOptionEditPage", () => {
     assertStringIncludes(html(), 'class="active" href="/admin/settings"');
   });
 
-  it("links back to the parent attribute", () => {
-    assertStringIncludes(
-      html(),
-      '<a class="btn small" href="/admin/attributes/1">',
-    );
-  });
-
   it("frames the listings count in the prose block", () => {
     assertStringIncludes(html(), '<div class="prose"><h2>');
   });

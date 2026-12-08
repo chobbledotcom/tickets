@@ -209,7 +209,6 @@
   "settings.advanced.database_reset.confirm_intro": "To reset the database, type the following phrase into the box below:",
   "settings.advanced.database_reset.confirm_label": "Confirmation phrase",
   "settings.advanced.database_reset.submit": "Reset Database",
-  "settings.advanced.database_reset.back_to_login": "Back to login",
   "settings.column_order.label": "Column order",
   "settings.column_order.available": "Available tags:",
   "settings.column_order.listing_title": "Listing table columns",

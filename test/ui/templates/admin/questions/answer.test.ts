@@ -64,10 +64,6 @@ describe("adminAnswerEditPage", () => {
     expectIncludesAll(html, ['name="timesSelected"', 'value="7"']);
   });
 
-  it("links back to the question", () => {
-    expectIncludesAll(html, ['href="/admin/questions/1"', "Back to question"]);
-  });
-
   it("links to the recalculate flow", () => {
     assertStringIncludes(
       html,
