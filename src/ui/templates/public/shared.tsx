@@ -6,7 +6,6 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
-import type { NavItem } from "#shared/nav-item.ts";
 import type { NavModel, NavNode } from "#shared/site-pages/types.ts";
 import {
   LabelledAmount,
@@ -14,13 +13,13 @@ import {
 } from "#templates/components/labelled-amount.tsx";
 import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { Group, Image, ItemImageColumns } from "#types";
+import type { Group, Image, ItemImageColumns, LabeledLink } from "#types";
 
 /** Everything {@link PublicNav} renders: the settings-driven page flags, the
  *  news and reviews flags, the category links, and the site-pages tree (built
  *  per request by `publicNavProps`, site-nav.ts). */
 export type PublicNavProps = {
-  categoryLinks: readonly NavItem[];
+  categoryLinks: readonly LabeledLink[];
   hasTerms: boolean;
   hasContact: boolean;
   hasNews: boolean;
