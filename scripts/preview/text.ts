@@ -10,8 +10,10 @@ import {
   PREVIEW_LISTING,
   PREVIEW_PAGE,
 } from "#scripts/preview/fixtures.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
-import { adminApiWrite } from "#shared/admin-api-client.ts";
+import {
+  type AdminApiTransport,
+  adminApiWrite,
+} from "#shared/admin-api-client.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
