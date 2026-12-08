@@ -11,6 +11,7 @@ import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { ListingAttributesPanel } from "#templates/admin/attributes.tsx";
 import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
@@ -38,9 +39,11 @@ export const loadListingEditPanel = async (
   assignUndatedDay?: AssignPageContext,
 ): Promise<JSX.Element> => {
   // The framework resolved (and 404'd) the listing before this tab loads, so
-  // the stored re-fetch the edit form needs always finds the row. Assert it
-  // rather than carry a null branch this tab can never reach.
-  const ctxData = (await getListingAndGroups(listing.id))!;
+  // the stored re-fetch the edit form needs always finds the row.
+  const ctxData = requireValue(
+    await getListingAndGroups(listing.id),
+    `Missing listing ${listing.id}`,
+  );
   const parents = await loadListingParentsSection(ctxData.listing);
   return ListingEditPanel({
     aggregateRecalculation: ctxData.aggregateRecalculation,

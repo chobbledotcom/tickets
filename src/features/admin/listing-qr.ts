@@ -36,6 +36,7 @@ import { FormParams } from "#shared/form-data.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { generateQrSvg, listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   parseOptionalMinorUnits,
   validatePrice,
@@ -235,7 +236,10 @@ type ParsedValues = {
 const parsedFromValues = (values: AdminListingQrValues): ParsedValues => ({
   date: values.date || undefined,
   name: values.customerName || undefined,
-  quantity: parsePositiveInt(values.quantity)!,
+  quantity: requireValue(
+    parsePositiveInt(values.quantity),
+    "Validated QR quantity missing",
+  ),
   value: parseOptionalMinorUnits(values.value) ?? undefined,
 });
 

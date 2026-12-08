@@ -4,6 +4,7 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatCountdown } from "#routes/format.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   CopyableInputRow,
   type CopyableInputRowSpec,
@@ -58,7 +59,12 @@ const customisableDaysValue = (listing: ListingWithCount): JSX.Element => {
                   `listings_table.day_count_unit_${
                     count === 1 ? "singular" : "plural"
                   }`,
-                )}: ${formatCurrency(dayPriceFor(listing, count)!)}`,
+                )}: ${formatCurrency(
+                  requireValue(
+                    dayPriceFor(listing, count),
+                    `Missing day price for ${count} days`,
+                  ),
+                )}`,
             )
             .join(", ")}
         </span>

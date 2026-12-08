@@ -68,11 +68,14 @@ const placeholderOption = (panel: HTMLElement): HTMLOptionElement => {
 
 /** Render a completed search: options into the select, or a "none found"
  *  status when the provider had no addresses for the search. */
-const showResults = (parts: PanelParts, data: LookupResponse): void => {
+const showResults = (
+  parts: PanelParts,
+  addresses: string[],
+  matches: AddressMatch[] | undefined,
+): void => {
   const { panel, resultsLabel, select, status } = parts;
-  const addresses = data.addresses!;
   parts.coordsByLine.clear();
-  for (const match of data.matches ?? []) {
+  for (const match of matches ?? []) {
     parts.coordsByLine.set(match.line, match);
   }
   if (addresses.length === 0) {
@@ -105,7 +108,7 @@ const search = async (parts: PanelParts): Promise<void> => {
       setStatus(status, data.error || panelText(panel, "error"));
       return;
     }
-    showResults(parts, data);
+    showResults(parts, data.addresses, data.matches);
   } catch {
     setStatus(status, panelText(panel, "error"));
   } finally {
@@ -126,9 +129,10 @@ const fillInput = (input: HTMLInputElement, value: string): void => {
 const fillCoordinates = (match: AddressMatch | undefined): void => {
   const inputs = findPinInputs();
   if (!inputs) return;
-  const located = Boolean(match?.lat && match?.lng);
-  fillInput(inputs.latInput, located ? match!.lat : "");
-  fillInput(inputs.lngInput, located ? match!.lng : "");
+  const [lat, lng] =
+    match?.lat && match.lng ? [match.lat, match.lng] : ["", ""];
+  fillInput(inputs.latInput, lat);
+  fillInput(inputs.lngInput, lng);
 };
 
 const chooseAddress = (parts: PanelParts): void => {

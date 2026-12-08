@@ -23,6 +23,7 @@ import {
   checkoutItem,
   type ModifierSpec,
 } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import type { ListingWithCount } from "#types";
 
@@ -127,9 +128,13 @@ export const paidPricingRefund = (
   // A genuinely free line (signed 0, still 0) costs nothing here: it never
   // mismatches. expectedPrice is non-null by the fail-closed loop above.
   for (const { item, listing, expectedPrice } of validatedItems) {
-    if (hasPriceMismatch(item.p, expectedPrice!, listing, 0, item.q)) {
+    const expected = requireValue(
+      expectedPrice,
+      `Missing expected price for listing ${listing.id}`,
+    );
+    if (hasPriceMismatch(item.p, expected, listing, 0, item.q)) {
       return placeholderRefund("price_changed")(
-        `Per-item price mismatch for listing ${listing.id}: metadata p=${item.p} but expected ${expectedPrice} (can_pay_more=${listing.canPayMore})`,
+        `Per-item price mismatch for listing ${listing.id}: metadata p=${item.p} but expected ${expected} (can_pay_more=${listing.canPayMore})`,
       );
     }
   }

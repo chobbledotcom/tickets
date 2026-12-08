@@ -8,9 +8,10 @@
  * income, the figure the card shows as its price.
  */
 
-import { sum } from "#fp";
+import { requiredMapValue, sum } from "#fp";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** One modifier's name and its signed change to a price. */
 export type ModifierLine = { amount: number; name: string };
@@ -30,7 +31,15 @@ const weightsFor = (entries: readonly TokenEntry[]): number[] => {
 const allocateAcrossOrder = (
   entries: readonly TokenEntry[],
   amount: number,
-): number[] => largestRemainderAllocation(weightsFor(entries), amount);
+): Map<TokenEntry, number> => {
+  const parts = largestRemainderAllocation(weightsFor(entries), amount);
+  return new Map(
+    entries.map((entry, index) => [
+      entry,
+      requireValue(parts[index], "Missing allocated order share"),
+    ]),
+  );
+};
 
 /** Split one order's modifiers across its cards. A share of zero changes no
  *  price, so the card omits it. */
@@ -44,10 +53,10 @@ const splitOrder = (
     sign: Math.sign(modifier.amount),
   }));
   return new Map(
-    entries.map((entry, index) => [
+    entries.map((entry) => [
       entry,
       allocated.flatMap(({ name, parts, sign }) => {
-        const amount = sign * parts[index]!;
+        const amount = sign * requiredMapValue(parts, entry);
         return amount !== 0 ? [{ amount, name }] : [];
       }),
     ]),
@@ -84,9 +93,7 @@ const splitOrderTax = (
   tax: number,
 ): Map<TokenEntry, number> =>
   new Map(
-    allocateAcrossOrder(entries, tax).flatMap((part, index) =>
-      part > 0 ? [[entries[index]!, part] as const] : [],
-    ),
+    [...allocateAcrossOrder(entries, tax)].filter(([, part]) => part > 0),
   );
 
 /** The tax each booking card shows: its share of the tax that its order adds

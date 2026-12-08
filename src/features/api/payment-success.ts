@@ -43,6 +43,7 @@ import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
   paymentWaitingPage,
@@ -330,10 +331,13 @@ const renderSuccessFromTokens = async (
   const ticketUrl = `/t/${verifiedTokens.join("+")}`;
 
   // Only use thank_you_url for one listing on paths that show listing names.
-  const uniqueListingIds = unique(listingIds);
+  const [firstListingId, ...otherListingIds] = firstOf(
+    unique(listingIds),
+    "Verified tokens have no listings",
+  );
   const thankYouUrl =
-    uniqueListingIds.length === 1
-      ? await singleListingThankYou(uniqueListingIds[0]!, bookingGroupIds)
+    otherListingIds.length === 0
+      ? await singleListingThankYou(firstListingId, bookingGroupIds)
       : "";
 
   return renderPaidSuccessPage(thankYouUrl, ticketUrl);

@@ -15,6 +15,7 @@ import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { bookedRangeLabel } from "#shared/date-labels.ts";
 import { formatDatetimeLabel, widestDatedEntry } from "#shared/dates.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { headingLayoutPage } from "#templates/components/heading-layout.tsx";
 import { renderListingImage } from "#templates/public/shared.tsx";
 import { clampDurationDays } from "#types";
@@ -150,7 +151,7 @@ const renderPackageCard = (
   cards: TicketCard[],
   packageInfo: PackageDisplay,
 ): string => {
-  const { token } = cards[0]!;
+  const [{ token }] = firstOf(cards, "Package card has no ticket cards");
   const purchaseOnly = allCardsPurchaseOnly(cards);
   // Each member's signed attachment link rides along on its row so a bundle
   // buyer can still download per-listing files as on a standalone card. A
@@ -340,7 +341,7 @@ const cardUnits = (
       ];
     }
     const bucket = requiredMapValue(packageBuckets, packageCardKey(card));
-    return bucket[0]!.index === index
+    return firstOf(bucket, "Package bucket is empty")[0].index === index
       ? [
           {
             bucket: bucket.map((entry) => entry.card),

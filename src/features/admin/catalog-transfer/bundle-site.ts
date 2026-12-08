@@ -238,14 +238,14 @@ export const siteListingOf = (
 export const bundleGroupOf = (
   ref: BundleRef & { bundleKey: string },
   context: ValidationContext,
-): GroupBody =>
-  context.bundle.groups[
-    requiredMapValueWithMessage(
-      context.groupIndexByName,
-      ref.bundleKey,
-      "Bundle group missing",
-    )
-  ]!;
+): GroupBody => {
+  const index = requiredMapValueWithMessage(
+    context.groupIndexByName,
+    ref.bundleKey,
+    "Bundle group missing",
+  );
+  return requireValue(context.bundle.groups[index], "Bundle group missing");
+};
 
 /** The package view of the group a reference resolved to: the stored row's
  * columns or the planned body's fields, projected onto one shape. */

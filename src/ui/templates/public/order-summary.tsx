@@ -8,15 +8,17 @@ import {
 } from "#shared/checkout-pricing.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { monthsPerUnitOf } from "#shared/purchase-unit.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** Prefix a line label with its quantity when more than one was taken. */
 export const quantityLabel = (quantity: number, name: string): string =>
   quantity > 1 ? `${quantity}× ${name}` : name;
 
 const summaryRowLabel = (lines: PricedLine[]): string => {
+  const [first] = firstOf(lines, "Summary row has no priced lines");
   const count = sumOf((line: PricedLine) => line.quantity)(lines);
-  const name = lines[0]!.item.name;
-  const monthsEach = monthsPerUnitOf(lines[0]!.item.purchaseUnit);
+  const { name, purchaseUnit } = first.item;
+  const monthsEach = monthsPerUnitOf(purchaseUnit);
   return monthsEach === undefined
     ? quantityLabel(count, name)
     : `${name} (${t("public.ticket.month_option", {

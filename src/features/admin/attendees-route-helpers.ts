@@ -122,11 +122,13 @@ export const loadAttendeeForListing: ListingAttendeeLoader = async (
   attendeeId,
 ) => {
   const result = await getListingWithAttendeeRaw(listingId, attendeeId);
-  if (result === null || result.attendeeRows.length === 0) return null;
+  if (result === null) return null;
+  const [firstRow] = result.attendeeRows;
+  if (firstRow === undefined) return null;
   // The row exists, so its decrypt always answers — the null-tolerant helper
   // is for the batch reads that can hold no row.
   const attendee = await decryptAttendeeFields(
-    result.attendeeRows[0]!,
+    firstRow,
     await requireRequestPrivateKey(),
   );
   return { attendee, listing: result.listing };

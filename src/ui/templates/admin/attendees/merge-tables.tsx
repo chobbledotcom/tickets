@@ -16,6 +16,7 @@ import {
   itemBookingKey,
   nonConflictAnswerLabel,
 } from "#shared/merge/diff-rules.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import {
   defineTable,
@@ -151,7 +152,10 @@ const conflictAnswerColumns = (
           name={`answer${item.questionId}`}
           value="target"
         >
-          {item.targetAnswerText!}
+          {requireValue(
+            item.targetAnswerText,
+            "Conflict answer missing target text",
+          )}
         </MergeRadioOption>
       ),
       header: t("admin.attendees.merge_keep_answer", { name: targetName }),
@@ -159,7 +163,11 @@ const conflictAnswerColumns = (
     choiceColumn(
       "source",
       t("admin.attendees.merge_use_answer", { name: sourceName }),
-      (item) => item.sourceAnswerText!,
+      (item) =>
+        requireValue(
+          item.sourceAnswerText,
+          "Conflict answer missing source text",
+        ),
     ),
     choiceColumn("clear", t("admin.attendees.th_clear"), () =>
       t("admin.attendees.merge_no_answer"),

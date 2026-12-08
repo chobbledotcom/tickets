@@ -3,10 +3,11 @@
 /// <reference lib="dom.iterable" />
 /** Embed loader: creates an iframe and wires iframe-resizer. */
 
+import { requiredAttribute } from "#src/ui/client/dom.ts";
 import "#src/ui/client/window-globals.ts";
 
 export const initEmbed = (script: HTMLScriptElement): void => {
-  const listings = script.dataset.listings!.split(/[+,]/);
+  const listings = requiredAttribute(script, "data-listings").split(/[+,]/);
   const origin = new URL(script.src).origin;
   const iframeSrc = `${origin}/ticket/${listings.join("+")}?iframe=true`;
   const title = script.dataset.title ?? "Listings";

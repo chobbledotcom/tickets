@@ -20,6 +20,7 @@ import {
   adminRecordPath,
 } from "#shared/admin-surface.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { RosterOption } from "#shared/roster-option.ts";
 import type { DoorPaths } from "#templates/admin/scanner.tsx";
 import { hasTicketQuantity } from "#types";
@@ -208,7 +209,7 @@ export const personFacts = (
   const admitted = scanAdmits(false, checkInEveryListing, owed);
   return {
     details: optionDetails(lines.filter(lineOwes), listingNames),
-    name: lines[0]!.name,
+    name: requireValue(lines[0], "Roster lines are non-empty").name,
     quantity: sumOf(sumOf(remainingTickets))(admitted),
   };
 };
@@ -226,8 +227,8 @@ export const doorRoster = (
     ...groupToMap(
       (line: RosterLine) => line.id,
       (line: RosterLine) => line,
-    )([...attendees]).values(),
-  ].flatMap((rows: RosterLine[]) => {
+    )([...attendees]),
+  ].flatMap(([attendeeId, rows]) => {
     const facts = personFacts(rows, checkInEveryListing, listingNames);
-    return facts === null ? [] : [{ attendeeId: rows[0]!.id, ...facts }];
+    return facts === null ? [] : [{ attendeeId, ...facts }];
   });

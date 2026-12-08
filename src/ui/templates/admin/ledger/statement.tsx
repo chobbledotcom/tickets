@@ -90,7 +90,7 @@ const AccountStatementHeading = ({
 }: {
   ledger: AccountLedgerData;
 }): JSX.Element => {
-  const balance = lines.length > 0 ? lines[lines.length - 1]!.running : 0;
+  const balance = lines.at(-1)?.running ?? 0;
   return (
     <p class="ledger-balance">
       <strong>{accountLabelText(account, names)}</strong>{" "}

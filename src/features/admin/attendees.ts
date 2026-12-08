@@ -203,7 +203,10 @@ const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/atten
       await logActivity(
         `Customer '${values.name}' added manually`,
         params.listingId,
-        createResult.attendees[0]!.id,
+        requireValue(
+          createResult.attendees[0],
+          "Attendee create returned no rows",
+        ).id,
       );
       // Same behavior as the admin form's manual add: the new booking tells
       // the listing's webhooks. The buyer email waits for the "Re-send

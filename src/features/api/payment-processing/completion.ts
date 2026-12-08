@@ -6,6 +6,7 @@ import type { PaymentResult } from "#routes/api/webhook-types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 
 /**
@@ -26,7 +27,10 @@ export const completePaidBooking = async (
   notificationPackages: RegistrationPackageFacts,
   freeTexts: FreeTextAnswers | undefined,
 ): Promise<PaymentResult> => {
-  const firstEntry = createdEntries[0]!;
+  const [firstEntry] = firstOf(
+    createdEntries,
+    "Paid booking created no entries",
+  );
   await queueRegistrationSends(createdEntries, {
     clearPendingFlagsFor: [firstEntry.attendee.id],
     freeTexts,

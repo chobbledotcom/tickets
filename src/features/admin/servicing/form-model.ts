@@ -16,6 +16,7 @@ import {
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { START_DATE_BOX } from "#shared/order-select.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
 import type { ListingWithCount } from "#types";
@@ -87,7 +88,9 @@ export const normalizeServicingForSave = (
     throw new Error(t("servicing.error.daily_start_date"));
   }
   return {
-    bookings: toCreateInput(parsed).bookings.filter((b) => b.quantity! > 0),
+    bookings: toCreateInput(parsed).bookings.filter(
+      (b) => requireValue(b.quantity, "Servicing booking has a quantity") > 0,
+    ),
     name: parsed.name.trim(),
   };
 };
