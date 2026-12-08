@@ -1,54 +1,18 @@
 import { requiredMapValue } from "#fp";
-import {
-  PREVIEW_ATTENDEES,
-  PREVIEW_IMAGES,
-  PREVIEW_REVIEWS,
-} from "#scripts/preview/fixtures.ts";
 import type { Send } from "#scripts/preview/site-client.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
+} from "#shared/stock/machines.ts";
 import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
-
-/** Build the expected seed report lines for a fresh or repeat run. */
-export const seedLines = (
-  mode: "created" | "kept",
-  overrides: Partial<{
-    images: readonly string[];
-    listingText: string;
-    pageText: string;
-  }> = {},
-): string[] => {
-  const created = mode === "created";
-  return [
-    `Enabled all ${ADMIN_FEATURES.length} features.`,
-    created ? "Group created." : "Group kept.",
-    created ? "Listing created in the group." : "Listing kept.",
-    overrides.listingText ??
-      (created ? "Listing text set." : "Listing text kept."),
-    created ? "About page created." : "About page kept.",
-    overrides.pageText ??
-      (created ? "About page text set." : "About page text kept."),
-    created ? "Home page text set." : "Home page text kept.",
-    created
-      ? "Listing linked to the about page."
-      : "Listing already linked to the about page.",
-    ...(overrides.images ??
-      PREVIEW_IMAGES.map(({ body }) =>
-        created ? `Image ${body.name} linked.` : `Image ${body.name} kept.`,
-      )),
-    ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} ${mode}.`),
-    ...PREVIEW_REVIEWS.map((review) =>
-      created
-        ? `Review ${review.name} created with both links.`
-        : `Review ${review.name} kept.`,
-    ),
-  ];
-};
 
 export type ResourceKind =
   | "attendee"
   | "group"
   | "image"
+  | "item"
   | "listing"
+  | "location"
   | "page"
   | "review";
 
@@ -66,6 +30,8 @@ export type FakeSeedOptions = {
   inUseFeature?: string;
   /** Refuse the create call for this resource. */
   refuseCreate?: ResourceKind;
+  /** Refuse the transition call for this stock resource. */
+  refuseTransition?: "item" | "location";
   /** Refuse the update call for this resource. */
   refuseUpdate?: "image" | "listing" | "page";
   /** Answer a review create without the group link. */
@@ -96,10 +62,17 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     attendee: [],
     group: [],
     image: [],
+    item: [],
     listing: [],
+    location: [],
     page: [],
     review: [],
   };
+  const transitions: {
+    event: string;
+    id: number;
+    kind: "item" | "location";
+  }[] = [];
   const pageItems: { listingId: number; pageId: number }[] = [];
   const state = {
     homeContent: "",
@@ -141,6 +114,23 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         thumb_url: "https://images.example/thumb.png",
         url: "https://images.example/image.png",
       }),
+      item: (id, body) => ({
+        description: (body.description as string | undefined) ?? "",
+        height_mm: (body.height_mm as number | null | undefined) ?? null,
+        id,
+        item_kind: (body.item_kind as string | undefined) ?? "primary",
+        length_mm: (body.length_mm as number | null | undefined) ?? null,
+        listing_id: (body.listing_id as number | null | undefined) ?? null,
+        location_id: body.location_id as number,
+        name: body.name as string,
+        quantity: (body.quantity as number | undefined) ?? 1,
+        revision: 1,
+        sku: body.sku as string,
+        status: STOCK_ITEM_MACHINE.start,
+        tracking_mode: (body.tracking_mode as string | undefined) ?? "unit",
+        weight_g: (body.weight_g as number | null | undefined) ?? null,
+        width_mm: (body.width_mm as number | null | undefined) ?? null,
+      }),
       listing: (id, body) => ({
         description: body.description as string,
         group_ids: body.group_ids as number[],
@@ -149,6 +139,31 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         name: body.name as string,
         slug: `preview-${id}`,
       }),
+      location: (id, body) => {
+        const parent = (body.parent_path as string | undefined) ?? "";
+        const code = body.code as string;
+        return {
+          code,
+          id,
+          inner_height_mm:
+            (body.inner_height_mm as number | null | undefined) ?? null,
+          inner_length_mm:
+            (body.inner_length_mm as number | null | undefined) ?? null,
+          inner_width_mm:
+            (body.inner_width_mm as number | null | undefined) ?? null,
+          kind: body.kind as string,
+          max_volume_cm3:
+            (body.max_volume_cm3 as number | null | undefined) ?? null,
+          max_weight_g:
+            (body.max_weight_g as number | null | undefined) ?? null,
+          name: body.name as string,
+          notes: (body.notes as string | undefined) ?? "",
+          parent_path: parent,
+          path: parent === "" ? code : `${parent}/${code}`,
+          revision: 1,
+          status: STOCK_LOCATION_MACHINE.start,
+        };
+      },
       page: (id, body) => ({
         content: body.content as string,
         id,
@@ -194,6 +209,14 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     "/api/admin/site-pages": {
       kind: "page",
       list: () => ({ "site-pages": rows.page }),
+    },
+    "/api/admin/stock-items": {
+      kind: "item",
+      list: () => ({ "stock-items": rows.item }),
+    },
+    "/api/admin/stock-locations": {
+      kind: "location",
+      list: () => ({ "stock-locations": rows.location }),
     },
   };
 
@@ -295,6 +318,37 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return json({ [kind]: row });
   };
 
+  const transitionRoute = async (
+    request: Request,
+    pathname: string,
+  ): Promise<Response | null> => {
+    const match = pathname.match(
+      /^\/api\/admin\/stock-(items|locations)\/(\d+)\/transition$/,
+    );
+    if (request.method !== "POST" || match === null) return null;
+    const kind = match[1] === "items" ? "item" : "location";
+    if (options.refuseTransition === kind) {
+      return json({ error: `${kind} transition refused` }, 409);
+    }
+    const id = Number(match[2]);
+    const row = requiredMapValue(
+      new Map(rows[kind].map((entry) => [entry.id, entry])),
+      id,
+    );
+    const body = (await request.json()) as { event: string; revision: number };
+    const machine =
+      kind === "item" ? STOCK_ITEM_MACHINE : STOCK_LOCATION_MACHINE;
+    const planned = machine.plan(
+      { revision: row.revision as number, status: row.status as never },
+      body as never,
+    );
+    if (!planned.ok) return json({ error: planned.error }, 409);
+    Object.assign(row, planned.value);
+    // single-assignment-ignore: test fake logs applied stock transitions
+    transitions.push({ event: body.event, id, kind });
+    return json({ [kind]: row });
+  };
+
   const apiRoute = async (
     request: Request,
     pathname: string,
@@ -304,6 +358,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     }
     const updated = await updateRowRoute(request, pathname);
     if (updated !== null) return updated;
+    const transitioned = await transitionRoute(request, pathname);
+    if (transitioned !== null) return transitioned;
     const roster = pathname.match(/^\/api\/admin\/listings\/(\d+)\/attendees$/);
     if (roster !== null) {
       return json({
@@ -372,10 +428,13 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       return state.homeContent;
     },
     images: rows.image,
+    items: rows.item,
     listings: rows.listing,
+    locations: rows.location,
     pageItems,
     pages: rows.page,
     reviews: rows.review,
     send,
+    transitions,
   };
 };

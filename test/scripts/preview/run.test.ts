@@ -321,6 +321,10 @@ describe("runPreview", () => {
       expect(err[0]).toContain(
         `Review ${PREVIEW_REVIEW.name} created with both links.`,
       );
+      expect(err[0]).toContain("Location WH1 created.");
+      expect(err[0]).toContain(
+        "Stock item PA-01 created and set to checked_out.",
+      );
     });
   });
 

@@ -75,6 +75,29 @@ export const mapInOrder = async <Item, Value>(
   return [value, ...(await mapInOrder(items, step, index + 1))];
 };
 
+/** Run `step` and prefix any thrown error with `name`. */
+export const namedStep = async <Value>(
+  name: string,
+  step: () => Promise<Value>,
+): Promise<Value> => {
+  try {
+    return await step();
+  } catch (error) {
+    throw new Error(`${name}: ${errorMessage(error)}`);
+  }
+};
+
+/** Fold an async step over `items` in order, starting from `initial`. */
+export const foldInOrder = <Item, State>(
+  items: readonly Item[],
+  initial: State,
+  step: (state: State, item: Item) => Promise<State>,
+): Promise<State> =>
+  items.reduce<Promise<State>>(
+    async (pending, item) => step(await pending, item),
+    Promise.resolve(initial),
+  );
+
 /** Run each step in order, and stop at the first failure. The answer joins
  * the lines that the steps reported. */
 export const inSequence = async (

@@ -7,8 +7,16 @@ import type * as v from "valibot";
 import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { CreateReviewBody } from "#shared/admin-api-reviews.ts";
 import type { CreateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
+import type {
+  stockItemApi,
+  stockLocationApi,
+} from "#shared/admin-api-stock.ts";
 import type { CreateGroupBody } from "#shared/records/group-body.ts";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
+import type {
+  StockItemEvent,
+  StockLocationEvent,
+} from "#shared/stock/machines.ts";
 
 export const PREVIEW_GROUP = {
   max_attendees: 10,
@@ -99,3 +107,164 @@ export const PREVIEW_IMAGES = [
     itemTypes: ["listing", "page"],
   },
 ] as const satisfies readonly PreviewImage[];
+
+export type PreviewStockLocation = {
+  readonly body: v.InferOutput<typeof stockLocationApi.createBodySchema>;
+  readonly events: readonly StockLocationEvent[];
+  readonly path: string;
+};
+
+/* jscpd:ignore-start -- static data, not code */
+/** The warehouse locations that the preview creates, parent before child.
+ *  Locations that move out of In use transition after items are placed. */
+export const PREVIEW_STOCK_LOCATIONS = [
+  {
+    body: {
+      code: "WH1",
+      kind: "site",
+      name: "Main Warehouse",
+      notes: "Lantern Hall storage unit.",
+    },
+    events: [],
+    path: "WH1",
+  },
+  {
+    body: {
+      code: "A",
+      kind: "zone",
+      name: "Stage Gear",
+      parent_path: "WH1",
+    },
+    events: [],
+    path: "WH1/A",
+  },
+  {
+    body: {
+      code: "S01",
+      kind: "shelf",
+      max_weight_g: 100_000,
+      name: "Audio Shelf",
+      parent_path: "WH1/A",
+    },
+    events: [],
+    path: "WH1/A/S01",
+  },
+  {
+    body: {
+      code: "B01",
+      kind: "bin",
+      max_weight_g: 25_000,
+      name: "Cables Bin",
+      parent_path: "WH1/A",
+    },
+    events: ["mark_full"],
+    path: "WH1/A/B01",
+  },
+  {
+    body: {
+      code: "Q01",
+      kind: "bin",
+      name: "Repair Bench",
+      notes: "Hold broken kit until repaired.",
+      parent_path: "WH1",
+    },
+    events: ["quarantine"],
+    path: "WH1/Q01",
+  },
+  {
+    body: {
+      code: "VAN1",
+      kind: "vehicle",
+      name: "Tour Van",
+      notes: "Transit van for shows.",
+    },
+    events: [],
+    path: "VAN1",
+  },
+] as const satisfies readonly PreviewStockLocation[];
+
+export type PreviewStockItem = {
+  readonly body: Omit<
+    v.InferOutput<typeof stockItemApi.createBodySchema>,
+    "listing_id" | "location_id"
+  >;
+  readonly events: readonly StockItemEvent[];
+  readonly linkListing: boolean;
+  readonly locationPath: string;
+};
+
+/** The stock items that the preview creates, with status moves that build
+ *  each item's history. */
+export const PREVIEW_STOCK_ITEMS = [
+  {
+    body: {
+      description: "Powered 12-inch speaker for the main stage.",
+      item_kind: "primary",
+      name: "PA Speaker",
+      quantity: 1,
+      sku: "PA-01",
+      tracking_mode: "unit",
+      weight_g: 18_500,
+    },
+    events: ["reserve", "check_out"],
+    linkListing: true,
+    locationPath: "WH1/A/S01",
+  },
+  {
+    body: {
+      description: "Dynamic vocal microphone with clip.",
+      item_kind: "primary",
+      name: "Stage Microphone",
+      quantity: 1,
+      sku: "MIC-01",
+      tracking_mode: "unit",
+      weight_g: 320,
+    },
+    events: ["reserve"],
+    linkListing: true,
+    locationPath: "WH1/A/S01",
+  },
+  {
+    body: {
+      description: "Spare power amplifier awaiting repair.",
+      item_kind: "primary",
+      name: "Backup Amplifier",
+      quantity: 1,
+      sku: "AMP-01",
+      tracking_mode: "unit",
+      weight_g: 9_200,
+    },
+    events: ["report_damaged", "start_maintenance"],
+    linkListing: false,
+    locationPath: "WH1/A/S01",
+  },
+  {
+    body: {
+      description: "10-metre balanced stage cables.",
+      item_kind: "accessory",
+      name: "XLR Cable Pack",
+      quantity: 12,
+      sku: "CBL-XLR",
+      tracking_mode: "bulk",
+      weight_g: 4_800,
+    },
+    events: [],
+    linkListing: true,
+    locationPath: "WH1/A/B01",
+  },
+  {
+    body: {
+      description: "Tripod stand packed for the next venue.",
+      item_kind: "accessory",
+      name: "Light Stand",
+      quantity: 1,
+      sku: "STND-01",
+      tracking_mode: "unit",
+      weight_g: 4_100,
+    },
+    events: ["dispatch_transfer"],
+    linkListing: false,
+    locationPath: "VAN1",
+  },
+] as const satisfies readonly PreviewStockItem[];
+/* jscpd:ignore-end */

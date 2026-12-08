@@ -30,6 +30,7 @@ import {
   catchResult,
   eachInOrder,
   mapInOrder,
+  namedStep,
   type Pace,
   poll,
 } from "#scripts/preview/steps.ts";
@@ -38,6 +39,7 @@ import {
   ensurePageText,
   setHomePage,
 } from "#scripts/preview/text.ts";
+import { ensureWarehouse } from "#scripts/preview/warehouse.ts";
 import {
   type AdminApiRequest,
   type AdminApiTransport,
@@ -52,7 +54,6 @@ import {
   AttendeeRowSchema,
 } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
-import { errorMessage } from "#shared/error-message.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
@@ -171,18 +172,6 @@ const enableFeatures = (
       ? okResult(token)
       : errorResult(updateRefusal(feature.slug, sent));
   });
-
-/** Run `step` and prefix any thrown error with the record's `name`. */
-const namedStep = async <Value>(
-  name: string,
-  step: () => Promise<Value>,
-): Promise<Value> => {
-  try {
-    return await step();
-  } catch (error) {
-    throw new Error(`${name}: ${errorMessage(error)}`);
-  }
-};
 
 /** Ensure every named record in one collection: list once, keep each row that
  * already exists by name, and create the rest in order. */
@@ -447,6 +436,7 @@ const seedSignedIn = async (
   });
   const customers = await ensureAttendees(transport, listing.id);
   const reviews = await ensureReviews(seed, listing.id, group.id);
+  const warehouse = await ensureWarehouse({ listingId: listing.id, transport });
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,
@@ -459,6 +449,7 @@ const seedSignedIn = async (
     ...images,
     ...customers,
     ...reviews,
+    ...warehouse,
   ]);
 };
 
