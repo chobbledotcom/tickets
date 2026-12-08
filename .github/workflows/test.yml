@@ -134,6 +134,9 @@ jobs:
       - name: Check for NUL-delimited composite keys
         run: deno task check:nul-composite-keys
 
+      - name: Check for bare Map.groupBy callbacks
+        run: deno task check:groupby-callback
+
       - name: Check the coverage exclusion list only shrinks
         run: deno task check:coverage-exclusions
 

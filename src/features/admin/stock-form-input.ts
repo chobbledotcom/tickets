@@ -7,7 +7,7 @@ import { formRevisionOrNull } from "#shared/stock/revision.ts";
 
 /** The input of one save: the fields that the form shows, and the revision
  *  that the edit page read. A create sends no revision. */
-export const revisionFormInput =
+const revisionFormInput =
   <const Fields extends FieldSpecs>(
     fields: Fields,
     getForm: () => { readonly fields: readonly { readonly name: string }[] },
@@ -23,3 +23,13 @@ export const revisionFormInput =
     ),
     expectedRevision: formRevisionOrNull(form),
   });
+
+/** The form of a stock record page with the read of its input. The read
+ *  keeps only the fields that the form shows. */
+export const revisionForm = <
+  const Fields extends FieldSpecs,
+  Form extends { readonly fields: readonly { readonly name: string }[] },
+>(
+  fields: Fields,
+  getForm: () => Form,
+) => ({ form: getForm(), toInput: revisionFormInput(fields, getForm) });

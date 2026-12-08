@@ -13,7 +13,7 @@ import {
   type StockLocationTransition,
 } from "#shared/stock/commands.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
-import type { App } from "#test/blackbox/driver.ts";
+import type { App, Fields } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 
@@ -183,3 +183,54 @@ export const moveLocation = (
   event: StockLocationTransition["event"],
   revision: StockLocationTransition["revision"],
 ): Promise<Answer> => api.post(`${PATH}/${id}/transition`, { event, revision });
+
+/** The status that the page of one stock record shows, and its buttons.
+ *  `list` is the path of the list of the record. */
+export const statusShown = async (
+  app: App,
+  list: string,
+  id: number,
+): Promise<[string, string[]]> => {
+  const { html } = await app.get(`${list}/${id}`);
+  const status = /<h2>Status<\/h2><p>([^<]*)<\/p>/.exec(html)![1]!;
+  const [, form = ""] = html.split(`action="${list}/${id}/status"`);
+  const buttons = form
+    .split("</form>")[0]!
+    .matchAll(/<button[^>]*name="event"[^>]*>(?:<[^>]*>)*\s*([^<]+)/g);
+  return [status, [...buttons].map(([, label]) => label!.trim())];
+};
+
+/** The operator presses the button of one event on the page of a stock
+ *  record. */
+export const press = (
+  app: App,
+  list: string,
+  id: number,
+  event: string,
+  fields?: Fields,
+) => {
+  const path = `${list}/${id}`;
+  return app.submit(path, { event, ...fields }, `${path}/status`);
+};
+
+/** Fire the event of each row of `buttons` in turn, and read the status and
+ *  the buttons that the page shows after each one. A row with no event reads
+ *  the page as it is. Each answer ends with the HTTP status of the event. */
+export const shownAfterEach = <Event extends string>(
+  app: App,
+  list: string,
+  id: number,
+  buttons: readonly (readonly [Event | "", ...unknown[]])[],
+  move: (event: Event, revision: number) => Promise<{ status: number }>,
+) =>
+  inTurn(
+    buttons.map(([event], revision) => [event, revision] as const),
+    async ([event, revision]) => {
+      const moved = event === "" ? null : await move(event, revision);
+      return [
+        event,
+        ...(await statusShown(app, list, id)),
+        moved?.status ?? 200,
+      ];
+    },
+  );

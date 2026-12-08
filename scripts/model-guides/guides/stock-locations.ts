@@ -44,7 +44,7 @@ export const stockLocationCommands: ModelGuide = {
   steps: [
     {
       code: [{ path: locations, symbol: "stockLocationWrites" }],
-      rules: ["Init", "TypeOK", "Statuses", "Events", "RevisionActions"],
+      rules: ["Init", "TypeOK", "Statuses", "Events"],
       title: "Start at a new location",
       values: [
         { name: "status", value: "active" },
@@ -68,7 +68,7 @@ export const stockLocationCommands: ModelGuide = {
     },
     {
       code: [{ path: locations, symbol: "transitionStockLocation" }],
-      rules: ["ExpectedOutcome", "Moves", "Permitted"],
+      rules: ["ExpectedOutcome", "OwnVerdict", "Moves"],
       title: "Give each command its verdict",
       values: [
         { name: "fact.requestRevision", value: "2" },
@@ -79,7 +79,7 @@ export const stockLocationCommands: ModelGuide = {
     },
     {
       code: [{ path: locations, symbol: "deleteStockLocation" }],
-      rules: ["SafeCommand", "WrittenEffect"],
+      rules: ["SafeCommand", "WrittenContents", "KeptContents"],
       title: "Change only what the command names",
       values: [
         { name: "fact.afterStatus", value: "absent" },
