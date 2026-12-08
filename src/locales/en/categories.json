@@ -17,7 +17,6 @@
   "categories.listings.heading": "Linked listings",
   "categories.listings.save_note": "Unchecked listings leave this category. The listings and their tickets stay.",
   "categories.listings_bad_choice": "A chosen listing is not available. Please try again.",
-  "categories.listings_updated": "Listings updated",
   "categories.name_label": "Category name",
   "categories.no_categories": "No categories configured.",
   "error.category_has_children": "Move or delete the child categories first.",

@@ -10,6 +10,7 @@ import {
   deleteCategory,
   getCategoryById,
   isCategorySlugTaken,
+  setCategoryListingsTx,
   wouldCycle,
 } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
@@ -95,6 +96,9 @@ export const categoryRecord = defineNamedRowRecord<
   // the same transaction. A deleted parent or a cycle rolls the row back.
   afterWrite: async (tx, id, input) => {
     refuseTheWriteOn(await checkCategoryParentTx(tx, id, input));
+    if (input.listingIds !== undefined) {
+      await setCategoryListingsTx(tx, id, input.listingIds);
+    }
   },
   deleteRefusal: async (id) =>
     (await categoryHasChildren(id)) ? t("error.category_has_children") : null,

@@ -16,7 +16,6 @@ import {
   deleteLinkColumn,
   editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
 import {
   ListingCheckboxes,
@@ -132,23 +131,20 @@ export const CategoryEditPanel = ({
         selectedParentId={category.parentCategoryId}
         sortOrder={category.sortOrder}
       />
+      <CategoryListingsFields
+        listings={listings}
+        selectedListingIds={selectedListingIds}
+      />
     </SaveForm>
-    <CategoryListingsSection
-      categoryId={category.id}
-      listings={listings}
-      selectedListingIds={selectedListingIds}
-    />
   </>
 );
 
-/** The listing links the category edit page sets. A save replaces the whole
+/** The listing links the category edit form sets. A save replaces the whole
  *  set: unchecked listings leave the category and their rows stay. */
-export const CategoryListingsSection = ({
-  categoryId,
+export const CategoryListingsFields = ({
   listings,
   selectedListingIds,
 }: {
-  categoryId: number;
   listings: readonly ListingWithCount[];
   selectedListingIds: ReadonlySet<number>;
 }): JSX.Element =>
@@ -160,21 +156,16 @@ export const CategoryListingsSection = ({
       </p>
     </>
   ) : (
-    <WritableOnly>
-      <SaveForm
-        action={adminPath("categorySetListings", { id: categoryId })}
-        submitLabel={t("common.save")}
-      >
-        <ListingCheckboxes
-          labels={itemLinkGridLabels(
-            "categories.listings.heading",
-            "categories.listings.count",
-          )}
-          options={toLinkedItemOptions(listings, selectedListingIds)}
-        />
-        <p class="muted">{t("categories.listings.save_note")}</p>
-      </SaveForm>
-    </WritableOnly>
+    <>
+      <ListingCheckboxes
+        labels={itemLinkGridLabels(
+          "categories.listings.heading",
+          "categories.listings.count",
+        )}
+        options={toLinkedItemOptions(listings, selectedListingIds)}
+      />
+      <p class="muted">{t("categories.listings.save_note")}</p>
+    </>
   );
 
 /** The list columns. */

@@ -29,6 +29,8 @@ export const CATEGORY_FIELDS = [
 /** Category create/update input (camelCase). */
 export interface CategoryInput {
   description: string;
+  /** The listing links an edit submits. An absent set leaves the links alone. */
+  listingIds?: readonly number[] | undefined;
   name: string;
   /** `null` places the category at the top level. */
   parentCategoryId: number | null;

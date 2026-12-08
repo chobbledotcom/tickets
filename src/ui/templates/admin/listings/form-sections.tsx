@@ -5,6 +5,8 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
@@ -130,6 +132,7 @@ export const DurationWarning = ({
 export const ListingFormSections = ({
   renderSection,
   values,
+  basicsFields,
   groups,
   categories,
   selectedCategoryAssignments,
@@ -147,6 +150,7 @@ export const ListingFormSections = ({
 }: {
   renderSection: ListingSectionRenderer;
   values: FieldValues;
+  basicsFields: readonly Field[];
   groups: Group[];
   categories: readonly Category[];
   selectedCategoryAssignments: readonly ListingCategoryAssignment[];
@@ -166,6 +170,15 @@ export const ListingFormSections = ({
 }): JSX.Element => {
   const sectionFields = (id: ListingSectionId): string =>
     renderSection(id, values);
+  const descriptionAt = basicsFields.findIndex(
+    (field) => field.name === "description",
+  );
+  const beforeDescription = basicsFields.filter(
+    (_field, index) => index < descriptionAt,
+  );
+  const afterDescription = basicsFields.filter(
+    (_field, index) => index >= descriptionAt,
+  );
   // A section body that opens with the child note, then the given fields, then
   // any extra content after them.
   const childNoteFields = (
@@ -182,17 +195,18 @@ export const ListingFormSections = ({
     {
       children: (
         <>
-          <Raw html={sectionFields("basics")} />
-          <ListingGroupSelect
-            groups={groups}
-            selectedGroupIds={selectedGroupIds}
-          />
+          <Raw html={renderFields(beforeDescription, values)} />
           {settingsRead.features.categories && (
             <ListingCategorySelect
               categories={categories}
               selected={selectedCategoryAssignments}
             />
           )}
+          <Raw html={renderFields(afterDescription, values)} />
+          <ListingGroupSelect
+            groups={groups}
+            selectedGroupIds={selectedGroupIds}
+          />
         </>
       ),
       legend: t("listings_table.basics"),
@@ -277,6 +291,7 @@ export const ListingFormSections = ({
 
 type ListingFormPageProps = Omit<
   Parameters<typeof ListingFormSections>[0],
+  | "basicsFields"
   | "categories"
   | "groups"
   | "isTemplated"
@@ -317,6 +332,15 @@ export const listingFormState = (
     formSections: (props) => (
       <ListingFormSections
         {...props}
+        basicsFields={
+          fields.includeSlug
+            ? getListingEditForm(view).fields.filter(
+                (field) => field.section === "basics",
+              )
+            : getListingForm(view).fields.filter(
+                (field) => field.section === "basics",
+              )
+        }
         categories={categories}
         groups={groups}
         isTemplated={isTemplated}

@@ -15,8 +15,10 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlName, sqlRows } from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
+import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
 import { mapById } from "#fp";
+import { t } from "#i18n";
 import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import type { Category } from "#types";
 
@@ -125,13 +127,26 @@ const categoryListingInsert = (
     rows.map((row) => [row.categoryId, row.listingId, row.sortOrder]),
   )}`;
 
-/** Replace one category's listing links with this set. A link that stays keeps
- *  its order. A new link joins after the current links, in submitted order. */
-export const setCategoryListings = async (
+/** Replace one category's listing links in this transaction. A link that
+ *  stays keeps its order. A new link joins after the current links, in
+ *  submitted order. */
+export const setCategoryListingsTx = async (
+  tx: TxScope,
   categoryId: number,
   listingIds: readonly number[],
 ): Promise<void> => {
-  const current = await getCategoryListingRows(categoryId);
+  const missing = await missingIdsInTableTx(tx, "listings", listingIds);
+  refuseTheWriteOn(
+    missing.length === 0 ? null : t("categories.listings_bad_choice"),
+  );
+  const result = await tx.execute(
+    sql`SELECT ${sqlName("category_id")} AS category_id, ${sqlName("listing_id")} AS listing_id, ${sqlName("sort_order")} AS sort_order FROM ${sqlName("category_listings")} WHERE ${sqlName("category_id")} = ${categoryId} ORDER BY ${sqlName("sort_order")}, ${sqlName("listing_id")}`,
+  );
+  const current: CategoryListingLink[] = result.rows.map((row) => ({
+    categoryId: Number(row.category_id),
+    listingId: Number(row.listing_id),
+    sortOrder: Number(row.sort_order),
+  }));
   const currentIds = new Set(current.map((link) => link.listingId));
   const selected = new Set(listingIds);
   const nextOrder =
@@ -147,7 +162,7 @@ export const setCategoryListings = async (
         sortOrder: nextOrder + index,
       })),
   ];
-  await executeBatch([
+  await tx.batch([
     deleteFrom(tables.category_listings).where({ categoryId }),
     ...(links.length === 0 ? [] : [categoryListingInsert(links)]),
   ]);

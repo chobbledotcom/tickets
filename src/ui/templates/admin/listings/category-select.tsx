@@ -1,6 +1,5 @@
 // effects: pure
-/** The category checkboxes on the listing form, each with its order in that
- *  category. */
+/** The category checkboxes on the listing form. */
 
 import { t } from "#i18n";
 import { categoryIndent, categoryTree } from "#shared/category-tree.ts";
@@ -16,9 +15,6 @@ export const ListingCategorySelect = ({
   selected: readonly ListingCategoryAssignment[];
 }): JSX.Element => {
   const tree = categoryTree(categories);
-  const orders = new Map(
-    selected.map((assignment) => [assignment.categoryId, assignment.sortOrder]),
-  );
   if (tree.length === 0) {
     return (
       <CheckboxFieldset
@@ -30,6 +26,9 @@ export const ListingCategorySelect = ({
       </CheckboxFieldset>
     );
   }
+  const selectedIds = new Set(
+    selected.map((assignment) => assignment.categoryId),
+  );
   return (
     <CheckboxFieldset
       className="checkboxes"
@@ -37,27 +36,16 @@ export const ListingCategorySelect = ({
       legend={t("terms.categories")}
     >
       {tree.map(({ category, depth }) => (
-        <div>
-          <label>
-            <input
-              checked={orders.has(category.id)}
-              name="categoryIds"
-              type="checkbox"
-              value={String(category.id)}
-            />
-            {categoryIndent(depth)}
-            {category.name}
-          </label>{" "}
-          <label>
-            {t("listings_table.category_order")}{" "}
-            <input
-              min="0"
-              name={`categoryOrder${category.id}`}
-              type="number"
-              value={String(orders.get(category.id) ?? 0)}
-            />
-          </label>
-        </div>
+        <label>
+          <input
+            checked={selectedIds.has(category.id)}
+            name="categoryIds"
+            type="checkbox"
+            value={String(category.id)}
+          />
+          {categoryIndent(depth)}
+          {category.name}
+        </label>
       ))}
     </CheckboxFieldset>
   );

@@ -50,14 +50,17 @@ const makeCategory = async (
   return { id, page, slug: slugOf(page.html) };
 };
 
-/** The listing link form on one category edit page. */
-const listingLinkForm = async (
+/** The category edit form on one category page. */
+const categoryEditForm = async (
   app: App,
   categoryId: number,
 ): Promise<{ action: string; page: Page; pagePath: string }> => {
   const pagePath = `${CATEGORIES}/${categoryId}`;
-  const action = `${pagePath}/set-listings`;
-  return { action, page: await app.get(pagePath), pagePath };
+  return {
+    action: `${pagePath}/edit`,
+    page: await app.get(pagePath),
+    pagePath,
+  };
 };
 
 const topLevel = (app: App, name: string, sortOrder: number) =>
@@ -78,10 +81,8 @@ const assignListing = (
   app: App,
   listingId: number,
   categoryId: number,
-  sortOrder: number,
 ): Promise<Page> =>
   app.submit(`/admin/listing/${listingId}/edit`, {
-    [`categoryOrder${categoryId}`]: String(sortOrder),
     categoryIds: String(categoryId),
   });
 
@@ -196,6 +197,10 @@ describeWithEnv("categories", { db: true }, () => {
     const create = await app.get("/admin/listing/new?template=custom");
     expect(create.html).toContain('name="categoryIds"');
     expect(create.html).toContain("Shows");
+    expect(create.html.indexOf('name="categoryIds"')).toBeLessThan(
+      create.html.indexOf('name="description"'),
+    );
+    expect(create.html).not.toContain("categoryOrder");
 
     const made = await app.submit(
       "/admin/listing/new?template=custom",
@@ -222,14 +227,18 @@ describeWithEnv("categories", { db: true }, () => {
       name: "Hidden Ticket",
     });
 
-    const saved = await assignListing(app, listing.id, category.id, 3);
+    const saved = await assignListing(app, listing.id, category.id);
     expect(saved.status).toBe(302);
-    await assignListing(app, hidden.id, category.id, 4);
+    await assignListing(app, hidden.id, category.id);
 
     const editPage = await app.get(`/admin/listing/${listing.id}/edit`);
     expect(editPage.html).toMatch(
       new RegExp(`name="categoryIds"[^>]*value="${category.id}"`),
     );
+    expect(editPage.html.indexOf('name="categoryIds"')).toBeLessThan(
+      editPage.html.indexOf('name="description"'),
+    );
+    expect(editPage.html).not.toContain("categoryOrder");
 
     const publicPage = await app.get(`/category/${category.slug}`);
     expect(publicPage.status).toBe(200);
@@ -247,9 +256,13 @@ describeWithEnv("categories", { db: true }, () => {
       "Blue Ticket",
       "Red Ticket",
     );
-    const { action, page, pagePath } = await listingLinkForm(app, category.id);
+    const { action, page, pagePath } = await categoryEditForm(app, category.id);
 
     expect(page.html).toContain(`action="${action}"`);
+    expect(page.html).not.toContain(
+      `/admin/categories/${category.id}/set-listings`,
+    );
+    expect(page.html.match(/type="submit"/g) ?? []).toHaveLength(1);
     expect(page.html).toContain("Blue Ticket");
     expect(page.html).toContain("Red Ticket");
 
@@ -290,7 +303,7 @@ describeWithEnv("categories", { db: true }, () => {
       "Blue Ticket",
       "Red Ticket",
     );
-    const { action, pagePath } = await listingLinkForm(app, category.id);
+    const { action, pagePath } = await categoryEditForm(app, category.id);
 
     /* jscpd:ignore-start -- static data, not code */
     const refused: readonly string[] = ["oops", "999999"];
@@ -298,10 +311,8 @@ describeWithEnv("categories", { db: true }, () => {
     expect(refused).toHaveLength(2);
     for (const listingIds of refused) {
       const refusedSave = await app.submit(pagePath, { listingIds }, action);
-      expect(refusedSave.status).toBe(302);
-      expect((await app.get(refusedSave.location ?? pagePath)).html).toContain(
-        "A chosen listing is not available.",
-      );
+      expect(refusedSave.status).toBe(400);
+      expect(refusedSave.html).toContain("A chosen listing is not available.");
     }
   });
 
@@ -329,7 +340,7 @@ describeWithEnv("categories", { db: true }, () => {
 
   it("deletes a category, keeps its listing, and removes the link", async () => {
     const { app, category, listing } = await shopWithListing("Blue Ticket");
-    await assignListing(app, listing.id, category.id, 0);
+    await assignListing(app, listing.id, category.id);
 
     const deleted = await deleteCategory(app, category.id, "Shows");
     expect(deleted.status).toBe(302);
@@ -439,26 +450,13 @@ describeWithEnv("categories", { db: true }, () => {
   });
 
   it("refuses category values the listing form cannot accept", async () => {
-    const { app, category, listing } = await shopWithListing("Blue Ticket");
+    const { app, listing } = await shopWithListing("Blue Ticket");
     const edit = `/admin/listing/${listing.id}/edit`;
 
     expect((await app.submit(edit, { categoryIds: "abc" })).status).toBe(400);
-    expect(
-      (
-        await app.submit(edit, {
-          [`categoryOrder${category.id}`]: "-1",
-          categoryIds: String(category.id),
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await app.submit(edit, {
-          categoryIds: "999999",
-          categoryOrder999999: "0",
-        })
-      ).status,
-    ).toBe(400);
+    expect((await app.submit(edit, { categoryIds: "999999" })).status).toBe(
+      400,
+    );
   });
 
   it("refuses a category the listing form did not show while the feature is off", async () => {

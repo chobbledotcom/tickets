@@ -7,10 +7,8 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   getAllCategories,
-  getCategoryById,
   getCategoryListingRows,
   isCategorySlugTaken,
-  setCategoryListings,
 } from "#db/categories.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
@@ -20,8 +18,6 @@ import {
   type RejectedEdit,
 } from "#routes/admin/entity-write-tab.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { entityFormById } from "#routes/entity.ts";
-import { adminRedirect, notFoundResponse } from "#routes/response.ts";
 import { categoryDescendantIds, categoryTree } from "#shared/category-tree.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
@@ -90,7 +86,12 @@ const validateExtraFields = (form: FormParams): string | null => {
     return t("error.category_parent_missing");
   }
   const order = parseSignedInt(form.getString("sortOrder"));
-  return order === null || order < 0 ? t("error.category_order_invalid") : null;
+  if (order === null || order < 0) {
+    return t("error.category_order_invalid");
+  }
+  return form.getPositiveIdArray("listingIds").ok
+    ? null
+    : t("categories.listings_bad_choice");
 };
 
 /** One category write input from a form and its generated or submitted slug. */
@@ -99,8 +100,10 @@ const categoryInput = (
   form: FormParams,
   slug: string,
   slugIndex: CategoryInput["slugIndex"],
+  listingIds?: readonly number[],
 ): CategoryInput => ({
   description: values.description,
+  ...(listingIds === undefined ? {} : { listingIds }),
   name: values.name,
   parentCategoryId: parentIdOf(form),
   slug,
@@ -122,7 +125,13 @@ const toEditInput = async (
   form: FormParams,
 ): Promise<CategoryInput> => {
   const slug = normalizeSlug(values.slug);
-  return categoryInput(values, form, slug, await hmacHash(slug));
+  return categoryInput(
+    values,
+    form,
+    slug,
+    await hmacHash(slug),
+    form.getNumberArray("listingIds"),
+  );
 };
 
 /** The Edit tab's panel, with the parents the loaded categories allow and the
@@ -141,41 +150,15 @@ const loadEditPanel = async (
     ...(rejected === undefined ? {} : { error: rejected.error }),
     listings: allListings,
     parentOptions: parentOptionsFor(all, category.id),
-    selectedListingIds: new Set(listingLinks.map((link) => link.listingId)),
+    selectedListingIds:
+      rejected === undefined
+        ? new Set(listingLinks.map((link) => link.listingId))
+        : new Set(rejected.form.getNumberArray("listingIds")),
     ...(rejected === undefined
       ? {}
       : { values: rejected.form.toRenderValues() }),
   });
 };
-
-/** The listing links save: replace the category's whole linked set. */
-const handleCategoryListings = entityFormById(
-  "/admin/categories/:id/set-listings",
-  async (id, _session, form) => {
-    if ((await getCategoryById(id)) === null) return notFoundResponse();
-    const listingIds = form.getPositiveIdArray("listingIds");
-    const allListings = await getAllListings();
-    const known = new Set(allListings.map((listing) => listing.id));
-    if (
-      !listingIds.ok ||
-      listingIds.value.some((listingId) => !known.has(listingId))
-    ) {
-      return adminRedirect(
-        "category",
-        { id },
-        t("categories.listings_bad_choice"),
-        false,
-      );
-    }
-    await setCategoryListings(id, listingIds.value);
-    return adminRedirect(
-      "category",
-      { id },
-      t("categories.listings_updated"),
-      true,
-    );
-  },
-);
 
 export const categoryPage = recordEditPage(categoryRecord, {
   edit: (category, _ctx, rejected) => loadEditPanel(category, rejected),
@@ -207,5 +190,4 @@ const pages = recordPages(categoryRecord, {
 
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(categoryRecord, pages, categoryPage),
-  "POST /admin/categories/:id/set-listings": handleCategoryListings,
 });
