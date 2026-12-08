@@ -15,7 +15,7 @@ import { loginWhenReady, type Owner } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
-  PREVIEW_HOME,
+  PREVIEW_IMAGES,
   PREVIEW_LISTING,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
@@ -27,6 +27,7 @@ import {
   type Pace,
   poll,
 } from "#scripts/preview/steps.ts";
+import { previewText } from "#scripts/preview/text.ts";
 import {
   type AdminApiRequest,
   type AdminApiTransport,
@@ -218,72 +219,45 @@ const ensurePage = (transport: AdminApiTransport): Promise<Found> =>
     { created: "About page created.", kept: "About page kept." },
   );
 
-/** Update one record's text, then name its output line. */
-const setRecordText = async (
+/** Keep the image with this name, or create it, then show it on the record. */
+const ensureImage = async (
   transport: AdminApiTransport,
-  entry: AdminApiResource,
-  id: number,
-  body: unknown,
-  line: string,
+  image: (typeof PREVIEW_IMAGES)[number],
+  itemId: number,
 ): Promise<{ line: string }> => {
-  await adminApiWrite(transport, entry, "update", id, body);
-  return { line };
-};
-
-/** Set the listing's public text, which a later run keeps current. */
-const setListingText = (
-  transport: AdminApiTransport,
-  listingId: number,
-): Promise<{ line: string }> =>
-  setRecordText(
-    transport,
-    ADMIN_API_RESOURCES.listings,
-    listingId,
+  const found = await keepOrCreate(
+    () => adminApiList(transport, ADMIN_API_RESOURCES.images),
+    () =>
+      adminApiWrite(
+        transport,
+        ADMIN_API_RESOURCES.images,
+        "create",
+        undefined,
+        {
+          alt_text: image.altText,
+          content_type: image.contentType,
+          file: image.file,
+          name: image.name,
+        },
+      ),
+    "images",
+    "image",
+    image.name,
     {
-      description: PREVIEW_LISTING.description,
-      location: PREVIEW_LISTING.location,
+      created: `Image ${image.name} created.`,
+      kept: `Image ${image.name} kept.`,
     },
-    "Listing text set.",
   );
-
-/** Set the about page's text, which a later run keeps current. */
-const setPageText = (
-  transport: AdminApiTransport,
-  pageId: number,
-): Promise<{ line: string }> =>
-  setRecordText(
+  await adminApiWrite(
     transport,
-    ADMIN_API_RESOURCES["site-pages"],
-    pageId,
-    { content: PREVIEW_PAGE.content },
-    "About page text set.",
+    ADMIN_API_RESOURCES.images,
+    "update",
+    found.id,
+    {
+      items: [{ item_id: itemId, item_type: image.itemType }],
+    },
   );
-
-/** Set the fixed home page's text, or keep the same text. */
-const setHomePage = async (
-  transport: AdminApiTransport,
-): Promise<{ line: string }> => {
-  const path = "/api/admin/site-pages/home";
-  const current = await transport({ method: "GET", path });
-  if (current.status !== 200) {
-    throw new Error(`Reading the home page answered ${current.status}.`);
-  }
-  const content = v.parse(
-    v.object({ page: v.object({ content: v.string() }) }),
-    current.data,
-  ).page.content;
-  if (content === PREVIEW_HOME.content) {
-    return { line: "Home page text kept." };
-  }
-  const sent = await transport({
-    body: { content: PREVIEW_HOME.content },
-    method: "PUT",
-    path,
-  });
-  if (sent.status !== 200) {
-    throw new Error(`Setting the home page text answered ${sent.status}.`);
-  }
-  return { line: "Home page text set." };
+  return { line: `Image ${image.name} linked.` };
 };
 
 /** Whether the page's item panel already lists the listing. */
@@ -449,11 +423,19 @@ export const seedSite = (
       const transport = transportFor(client, csrfToken);
       const group = await ensureGroup(transport);
       const listing = await ensureListing(transport, group.id);
-      const listingText = await setListingText(transport, listing.id);
       const page = await ensurePage(transport);
-      const pageText = await setPageText(transport, page.id);
-      const home = await setHomePage(transport);
+      const text = await previewText(transport, listing.id, page.id);
       const linked = await linkListingToPage(client, page.id, listing.id);
+      const showImage = await ensureImage(
+        transport,
+        PREVIEW_IMAGES[0],
+        listing.id,
+      );
+      const aboutImage = await ensureImage(
+        transport,
+        PREVIEW_IMAGES[1],
+        page.id,
+      );
       const customers = await allInOrder(PREVIEW_ATTENDEES, (person) =>
         ensureAttendee(transport, listing.id, person),
       );
@@ -464,11 +446,13 @@ export const seedSite = (
         `Enabled all ${ADMIN_FEATURES.length} features.`,
         group.line,
         listing.line,
-        listingText.line,
+        text.listing,
         page.line,
-        pageText.line,
-        home.line,
+        text.page,
+        text.home,
         linked.line,
+        showImage.line,
+        aboutImage.line,
         ...customers.map((found) => found.line),
         ...reviews.map((found) => found.line),
       ]);

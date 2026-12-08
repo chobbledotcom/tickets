@@ -51,7 +51,7 @@ const configure = () =>
 
 describeWithEnv(
   "preview setup against the app",
-  { encryptionKey: true },
+  { encryptionKey: true, storage: "local" },
   () => {
     beforeEach(createTestDb);
     afterEach(resetDb);
@@ -84,6 +84,8 @@ describeWithEnv(
           "About page text set.",
           "Home page text set.",
           "Listing linked to the about page.",
+          "Image Big Show poster linked.",
+          "Image About Us photo linked.",
           ...PREVIEW_ATTENDEES.map(
             (person) => `Customer ${person.name} created.`,
           ),

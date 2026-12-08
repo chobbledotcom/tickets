@@ -14,7 +14,7 @@ export type FakeSeedOptions = {
   /** Show this feature as in use, so its page offers no switch. */
   inUseFeature?: string;
   /** Refuse the create call for this resource. */
-  refuseCreate?: "attendee" | "group" | "listing" | "page" | "review";
+  refuseCreate?: "attendee" | "group" | "image" | "listing" | "page" | "review";
   /** Answer a review create without the group link. */
   dropReviewGroupLink?: boolean;
   /** Refuse the page item form. */
@@ -48,6 +48,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const calls: string[] = [];
   const features = new Set<string>();
   const groups: AnyRow[] = [];
+  const images: AnyRow[] = [];
   const listings: AnyRow[] = [];
   const pages: AnyRow[] = [];
   const attendees: AnyRow[] = [];
@@ -101,13 +102,27 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
 
   const create = async (
-    kind: "attendee" | "group" | "listing" | "page" | "review",
+    kind: "attendee" | "group" | "image" | "listing" | "page" | "review",
     request: Request,
   ): Promise<Response> => {
     if (options.refuseCreate === kind) {
       return json({ error: `${kind} refused` }, 500);
     }
     const body = (await request.json()) as Record<string, unknown>;
+    if (kind === "image") {
+      const image = {
+        alt_text: body.alt_text as string,
+        // single-assignment-ignore: test fake assigns the next id
+        id: nextId++,
+        items: [],
+        name: body.name as string,
+        thumb_url: "https://images.example/thumb.png",
+        url: "https://images.example/image.png",
+      };
+      // single-assignment-ignore: test fake records the new image
+      images.push(image);
+      return json({ image }, 201);
+    }
     if (kind === "page") {
       const sitePage = {
         content: body.content as string,
@@ -202,12 +217,13 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const API_ROUTES: Record<
     string,
     readonly [
-      "attendee" | "group" | "listing" | "page" | "review",
+      "attendee" | "group" | "image" | "listing" | "page" | "review",
       () => unknown,
     ]
   > = {
     "/api/admin/attendees": ["attendee", () => ({ attendees })],
     "/api/admin/groups": ["group", () => ({ groups })],
+    "/api/admin/images": ["image", () => ({ images })],
     "/api/admin/listings": ["listing", () => ({ currency: "GBP", listings })],
     "/api/admin/reviews": ["review", () => ({ reviews })],
     "/api/admin/site-pages": ["page", () => ({ "site-pages": pages })],
@@ -242,17 +258,28 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     pathname: string,
   ): Promise<Response | null> => {
     const update = pathname.match(
-      /^\/api\/admin\/(listings|site-pages)\/(\d+)$/,
+      /^\/api\/admin\/(images|listings|site-pages)\/(\d+)$/,
     );
     if (request.method !== "PUT" || update === null) return null;
     const body = (await request.json()) as Record<string, unknown>;
-    const rows = update[1] === "listings" ? listings : pages;
+    const rows =
+      update[1] === "images"
+        ? images
+        : update[1] === "listings"
+          ? listings
+          : pages;
     const row = requiredMapValue(
       new Map(rows.map((entry) => [entry.id, entry])),
       Number(update[2]),
     );
     Object.assign(row, body);
-    return json({ [update[1] === "listings" ? "listing" : "page"]: row });
+    const rowKey =
+      update[1] === "images"
+        ? "image"
+        : update[1] === "listings"
+          ? "listing"
+          : "page";
+    return json({ [rowKey]: row });
   };
 
   const apiRoute = async (
@@ -323,6 +350,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     get homeContent(): string {
       return homeContent;
     },
+    images,
     listings,
     pageItems,
     pages,

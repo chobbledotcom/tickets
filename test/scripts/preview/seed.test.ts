@@ -5,6 +5,7 @@ import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_HOME,
+  PREVIEW_IMAGES,
   PREVIEW_LISTING,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
@@ -30,6 +31,8 @@ const CREATED_LINES = [
   "About page text set.",
   "Home page text set.",
   "Listing linked to the about page.",
+  "Image Big Show poster linked.",
+  "Image About Us photo linked.",
   ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} created.`),
   ...PREVIEW_REVIEWS.map(
     (review) => `Review ${review.name} created with both links.`,
@@ -45,6 +48,8 @@ const KEPT_LINES = [
   "About page text set.",
   "Home page text kept.",
   "Listing already linked to the about page.",
+  "Image Big Show poster linked.",
+  "Image About Us photo linked.",
   ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} kept.`),
   ...PREVIEW_REVIEWS.map((review) => `Review ${review.name} kept.`),
 ];
@@ -102,6 +107,15 @@ describe("seedSite", () => {
     expect(site.homeContent).toBe(PREVIEW_HOME.content);
     expect(site.pageItems).toEqual([
       { listingId: listing?.id, pageId: site.pages[0]?.id },
+    ]);
+    expect(site.images.map((image) => image.name)).toEqual(
+      PREVIEW_IMAGES.map((image) => image.name),
+    );
+    expect(site.images[0]?.items).toEqual([
+      { item_id: listing?.id, item_type: "listing" },
+    ]);
+    expect(site.images[1]?.items).toEqual([
+      { item_id: site.pages[0]?.id, item_type: "page" },
     ]);
     expect(site.attendees.map((attendee) => attendee.name)).toEqual(
       PREVIEW_ATTENDEES.map((person) => person.name),
