@@ -18,7 +18,7 @@
 \*
 \* == defines a named rule, not an assignment. A prime names the value after a
 \* step. The checker explores every permitted order of steps, not one workflow.
-EXTENDS Apalache, Integers, StockLocationCommandsData
+EXTENDS Apalache, Integers, StockCommandRules, StockLocationCommandsData
 
 \* scripts/verify-models/stock-location-commands.ts supplies CommandFacts. It
 \* runs the production commands on the production schema:
@@ -52,10 +52,10 @@ VARIABLES
   \* @type: Bool;
   safeSoFar
 
+\* @type: Set(Str);
 Statuses == {"active", "full", "quarantine", "maintenance", "retired"}
+\* @type: Set(Str);
 Events == {"mark_full", "reopen", "quarantine", "start_maintenance", "retire"}
-\* The commands that carry the revision of the page.
-RevisionActions == Events \union {"save"}
 
 \* \in checks membership. /\ connects conditions that must all hold.
 TypeOK ==
@@ -84,80 +84,67 @@ Moves == {
   <<"maintenance", "retire", "retired">>
 }
 
-\* \E means that one value or more satisfies the condition.
-\* @type: (Str, Str) => Bool;
-Permitted(from, event) == \E to \in Statuses: <<from, event, to>> \in Moves
+\* The verdict of the rules of a location, for a command that the shared
+\* refusals pass.
+\* @type: ($commandFactsFact) => Str;
+OwnVerdict(fact) ==
+  IF fact.action = "retire" /\ (fact.beforeChild \/ fact.beforeStock > 0)
+  THEN "not_empty"
+  ELSE IF fact.action \in {"add_child", "move_in"} /\
+          fact.beforeStatus = "retired"
+  THEN "parent_closed"
+  ELSE "written"
 
-\* The verdict that each command must get. The order is the order of the
-\* refusals: a missing row first, then an old revision, then the rule of the
-\* command.
+\* The verdict that each command must get. Stock that arrives reads only the
+\* status of the location. Each other command meets the shared refusals
+\* first, and then the rules of a location: contents block retirement, and a
+\* retired location takes no child.
 \* @type: ($commandFactsFact) => Str;
 ExpectedOutcome(fact) ==
   IF fact.action = "putaway"
   THEN CASE fact.beforeStatus = "active" -> "written"
          [] fact.beforeStatus = "absent" -> "location_missing"
          [] OTHER -> "location_closed"
-  ELSE
-  IF fact.beforeStatus = "absent"
-  THEN "notFound"
-  ELSE IF fact.action \in RevisionActions /\
-          fact.requestRevision /= fact.beforeRevision
-  THEN "stale"
-  ELSE IF fact.action \in Events /\ ~Permitted(fact.beforeStatus, fact.action)
-  THEN "refused"
-  ELSE IF fact.action = "retire" /\ (fact.beforeChild \/ fact.beforeStock > 0)
-  THEN "not_empty"
-  ELSE IF fact.action = "delete" /\ fact.beforeStatus /= "retired"
-  THEN "not_retired"
-  ELSE IF fact.action \in {"add_child", "move_in"} /\
-          fact.beforeStatus = "retired"
-  THEN "parent_closed"
-  ELSE "written"
+  ELSE VerdictOf(Moves, Events, fact, OwnVerdict(fact))
 
-\* What a written command must leave in the database.
-\* => means that the left condition requires the right condition.
+\* What a written command must leave in the contents of the location. Only
+\* a command for a child changes the child state, and only a command for
+\* stock changes the count of stock. A command for the contents keeps the
+\* revision of the location.
 \* @type: ($commandFactsFact) => Bool;
-WrittenEffect(fact) ==
-  /\ (fact.action \in RevisionActions =>
-      /\ fact.afterRevision = fact.beforeRevision + 1
-      /\ fact.afterChild = fact.beforeChild)
-  /\ (fact.action \in Events =>
-      <<fact.beforeStatus, fact.action, fact.afterStatus>> \in Moves)
-  /\ (fact.action = "delete" =>
-      /\ fact.afterStatus = "absent"
-      /\ fact.afterRevision = 0
-      /\ ~fact.afterChild)
+WrittenContents(fact) ==
+  /\ fact.afterChild =
+       CASE fact.action \in {"add_child", "move_in"} -> TRUE
+         [] fact.action \in {"remove_child", "delete"} -> FALSE
+         [] OTHER -> fact.beforeChild
   /\ fact.afterStock =
        CASE fact.action = "putaway" -> fact.beforeStock + 1
          [] fact.action = "remove_item" -> fact.beforeStock - 1
          [] OTHER -> fact.beforeStock
-  /\ (fact.action \in {"putaway", "remove_item"} =>
-      /\ fact.afterChild = fact.beforeChild
-      /\ fact.afterRevision = fact.beforeRevision)
-  /\ (fact.action \notin Events \union {"delete"} =>
-      fact.afterStatus = fact.beforeStatus)
-  /\ (fact.action \in {"add_child", "move_in", "remove_child"} =>
-      /\ fact.afterRevision = fact.beforeRevision
-      /\ fact.afterChild = (fact.action /= "remove_child"))
+  /\ (fact.action \notin RevisionCommands(Events) \union {"delete"} =>
+      fact.afterRevision = fact.beforeRevision)
 
-\* A fact is safe when its verdict is the expected one, and a refused command
-\* leaves the three stored values as they were.
+\* A command that wrote nothing leaves the contents as they were.
+\* @type: ($commandFactsFact) => Bool;
+KeptContents(fact) ==
+  /\ fact.afterStock = fact.beforeStock
+  /\ fact.afterChild = fact.beforeChild
+
+\* One fact is safe when the location got the expected verdict, and the row
+\* and the contents hold what that verdict requires.
 \* @type: ($commandFactsFact) => Bool;
 SafeCommand(fact) ==
-  /\ fact.outcome = ExpectedOutcome(fact)
-  /\ (fact.outcome = "written" => WrittenEffect(fact))
-  /\ (fact.outcome /= "written" =>
-      /\ fact.afterStatus = fact.beforeStatus
-      /\ fact.afterRevision = fact.beforeRevision
-      /\ fact.afterStock = fact.beforeStock
-      /\ fact.afterChild = fact.beforeChild)
+  SafeRowCommand(
+    Moves, Events, fact,
+    ExpectedOutcome(fact),
+    WrittenContents(fact),
+    KeptContents(fact))
 
 \* Start at a new location: In use, with no child.
 Init ==
-  /\ status := "active"
   /\ hasChild := FALSE
   /\ stock := 0
-  /\ safeSoFar := TRUE
+  /\ StartRow(status, safeSoFar, "active")
 
 \* Any operator sends any command. The step selects one observed fact for the
 \* current status and child state, not only the first. It selects the fact
@@ -168,13 +155,11 @@ Init ==
 ApplyCommand ==
   \E index \in CommandFactsIndices:
     LET fact == CommandFactsAt(index) IN
-    /\ fact.beforeStatus = status
     /\ fact.beforeChild = hasChild
     /\ fact.beforeStock = stock
-    /\ status' := fact.afterStatus
     /\ hasChild' := fact.afterChild
     /\ stock' := fact.afterStock
-    /\ safeSoFar' := (safeSoFar /\ SafeCommand(fact))
+    /\ ApplyRow(status, safeSoFar, fact, SafeCommand(fact))
 
 \* A retired or deleted location holds neither a child nor stock.
 NoContentsWhenClosed ==

@@ -1,11 +1,12 @@
 /**
- * Admin stock item page templates: the list, the create page, the Edit tab,
- * and the delete page.
+ * Admin stock item page templates: the list, the create page, the Edit tab
+ * with its status buttons and history, and the delete page.
  */
 
 import type {
   StockItem,
   StockItemListRow,
+  StockMovement,
   stockItemChoices,
 } from "#db/stock/items.ts";
 import { t } from "#i18n";
@@ -13,8 +14,10 @@ import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
+import { defineTable } from "#shared/tables/definition.ts";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   type AdminListPage,
@@ -24,11 +27,17 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import {
   revisionEditPanel,
+  StatusPanel,
   sectionedFields,
   sectionOf,
+  wordColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { idOptions } from "#templates/components/select-field.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { renderTable } from "#templates/components/table.tsx";
+import {
+  datetimeColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
@@ -107,10 +116,9 @@ export const stockItemDeletePage = recordDeletePage<StockItem>(
 const itemColumns: TableColumn<StockItemListRow>[] = [
   translatedTableColumn("stock.item.sku", (item) => item.sku),
   editNameColumn("stockItem"),
-  translatedTableColumn("stock.item.kind", (item) =>
-    t(`stock.item_kind.${item.itemKind}`),
-  ),
+  wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
   translatedTableColumn("stock.item.quantity", (item) => item.quantity),
+  wordColumn("stock.item.status", "stock.item_status", "status"),
   translatedTableColumn("stock.item.location", (item) => item.locationPath),
   translatedTableColumn(
     "stock.item.listing",
@@ -118,25 +126,47 @@ const itemColumns: TableColumn<StockItemListRow>[] = [
   ),
 ];
 
-/** The Edit tab of the page of an item. */
+/** The history of an item: when each row arrived, and what it records. */
+const movementTable = defineTable<StockMovement>([
+  datetimeColumn("stock.movement.when", (movement) => movement.created),
+  wordColumn("stock.movement.what", "stock.movement.kind", "kind"),
+  wordColumn("stock.movement.from", "stock.item_status", "fromStatus"),
+  wordColumn("stock.movement.to", "stock.item_status", "toStatus"),
+]);
+
+/** The Edit tab of the page of an item, with the status, its buttons, and
+ *  the history below the form. */
 export const StockItemEditPanel = ({
   choices,
   item,
+  movements,
   error,
   values,
 }: {
   choices: StockItemChoices;
   item: StockItem;
-} & SubmittedValueProps): JSX.Element =>
-  revisionEditPanel("stockItemEdit")(
-    item,
-    error,
-    values,
-    itemSections(
-      choices,
-      values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
-    ),
-  );
+  movements: readonly StockMovement[];
+} & SubmittedValueProps): JSX.Element => (
+  <>
+    {revisionEditPanel("stockItemEdit")(
+      item,
+      error,
+      values,
+      itemSections(
+        choices,
+        values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
+      ),
+    )}
+    <StatusPanel
+      events={STOCK_ITEM_MACHINE.eventsFrom(item.status)}
+      kind="item"
+      route="stockItemStatus"
+      row={item}
+    />
+    <h2>{t("stock.movement.heading")}</h2>
+    {renderTable(movementTable, movements)}
+  </>
+);
 
 export const stockItemListPage: AdminListPage<StockItemListRow> = (...args) =>
   defineRecordPages(stockItemRecord, {

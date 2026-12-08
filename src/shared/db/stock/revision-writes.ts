@@ -15,10 +15,10 @@ import {
 } from "#db/client.ts";
 import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import type { RowsStatement } from "#db/sql.ts";
-import { deleteFrom } from "#db/write.ts";
+import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import { columnName } from "#shared/column-names.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
+import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 
@@ -143,6 +143,17 @@ export const readCheckedRowOn =
       `Row ${id} from ${table.name} left its transaction`,
     );
 
+/** The read of the live revision and status of one stock row. A status
+ *  command and a delete read them before they write. */
+export const storedStatusOn =
+  <Stored>(
+    byId: (id: number) => {
+      pick: (revision: "revision", status: "status") => RowsStatement<Stored>;
+    },
+  ) =>
+  (id: number): RowsStatement<Stored> =>
+    byId(id).pick("revision", "status");
+
 /** Run `work` on the live row of a read, in a write transaction. A parallel
  *  delete can remove the row after the route loads it. */
 export const onStoredRow = <Stored, Value, Failure extends string>(
@@ -154,18 +165,58 @@ export const onStoredRow = <Stored, Value, Failure extends string>(
     return stored === undefined ? errorResult("notFound") : work(tx, stored);
   });
 
-/** The delete of one stock row. `stored` reads what `refusal` needs, and
- *  `refusal` gives the reason to keep the row, or null. */
+/** The delete of one stock row. `stored` reads what `deletable` needs.
+ *  Only a row in a status that its machine marks as deletable goes.
+ *  `deletes` names the row and each row that leaves with it. */
 export const deleteStoredRow =
-  <Stored, Failure extends string>(
-    table: TableHandle<"stock_items"> | TableHandle<"stock_locations">,
+  <Stored>(
     stored: (id: number) => RowsStatement<Stored>,
-    refusal: (stored: Stored) => Failure | null,
+    deletable: (stored: Stored) => boolean,
+    deletes: (id: number) => SqlStatement[],
   ) =>
-  (id: number): Promise<Result<null, Failure | "notFound">> =>
+  (id: number): Promise<Result<null, "notFound" | "not_retired">> =>
     onStoredRow(stored(id), async (tx, row) => {
-      const reason = refusal(row);
-      if (reason !== null) return errorResult(reason);
-      await tx.execute(deleteFrom(table).where({ id }));
+      if (!deletable(row)) return errorResult("not_retired");
+      await tx.batch(deletes(id));
       return okResult(null);
+    });
+
+/** The status command of one stock record. `plan` reads the live row and
+ *  gives the columns to write, or the reason to write nothing. `written`
+ *  runs after the write, on the same transaction. The write and its
+ *  activity line commit together. */
+export const statusCommand =
+  <
+    Stored,
+    Command,
+    Changes extends { readonly status: string },
+    Row extends { readonly name: string },
+    Failure extends string,
+  >(spec: {
+    activityName: string;
+    plan: (
+      tx: TxScope,
+      id: number,
+      stored: Stored,
+      command: Command,
+    ) => Promise<Result<Changes, Failure>>;
+    stored: (id: number) => RowsStatement<Stored>;
+    update: (id: number, changes: Changes) => Promise<RowsStatement<Row>>;
+    written: (tx: TxScope, row: Row, stored: Stored) => Promise<unknown>;
+  }) =>
+  (id: number, command: Command): Promise<Result<Row, Failure | "notFound">> =>
+    onStoredRow(spec.stored(id), async (tx, stored) => {
+      const planned = await spec.plan(tx, id, stored, command);
+      if (!planned.ok) return planned;
+      const [row] = firstOf(
+        resultRows(await tx.execute(await spec.update(id, planned.value))),
+        `Stock row ${id} left its transaction`,
+      );
+      await spec.written(tx, row, stored);
+      await logNameActivity(spec.activityName)(
+        row.name,
+        `moved to ${planned.value.status}`,
+        tx,
+      );
+      return okResult(row);
     });

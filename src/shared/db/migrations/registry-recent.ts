@@ -213,5 +213,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-10_optional_stock_listing",
     () => import("./2026-12-10_optional_stock_listing.ts"),
   ),
+  // The status of a stock item, and the history of its changes.
+  entry(
+    "2026-12-11_stock_item_status",
+    () => import("./2026-12-11_stock_item_status.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

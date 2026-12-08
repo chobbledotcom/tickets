@@ -16,18 +16,17 @@ import {
   deleteStoredRow,
   type KeyedWrite,
   keyedSave,
-  onStoredRow,
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
+  statusCommand,
+  storedStatusOn,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
-import { firstOf } from "#shared/required-value.ts";
-import { logNameActivity } from "#shared/rest/record.ts";
+import { deleteFrom } from "#db/write.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   planStockLocationTransition,
-  type StockLocationDeleteFailure,
   type StockLocationSaveFailure,
   type StockLocationTransition,
   type StockLocationTransitionFailure,
@@ -40,7 +39,7 @@ import {
   parentPathOf,
   placeLocation,
 } from "#shared/stock/hierarchy.ts";
-import { stockLocationDeletable } from "#shared/stock/machines.ts";
+import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
 import {
   STOCK_LOCATION_ACTIVITY_NAME,
   type StockLocationKind,
@@ -178,9 +177,7 @@ export const stockLocationWrites = revisionWrites({
 /** The revision and the status that a write reads before it changes a row. */
 type StoredState = Pick<DecodedRowOf<"stock_locations">, "revision" | "status">;
 
-/** The read of the live revision and status of one location. */
-const storedState = (id: number) =>
-  from(table).where({ id }).pick("revision", "status");
+const storedState = storedStatusOn<StoredState>(recordsOf(table).byId);
 
 /** Whether a location holds another location or a stock item. */
 const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
@@ -188,38 +185,41 @@ const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
   existsOn(tx, from(tables.stock_items).where({ locationId: id }));
 
 /** Apply one status command against the row inside the write transaction. */
-export const transitionStockLocation = (
+const moveStockLocation = statusCommand({
+  activityName: STOCK_LOCATION_ACTIVITY_NAME,
+  plan: async (
+    tx: TxScope,
+    id: number,
+    stored: StoredState,
+    command: StockLocationTransition,
+  ): Promise<
+    Result<StoredState, Exclude<StockLocationTransitionFailure, "notFound">>
+  > => {
+    const planned = planStockLocationTransition(stored, command);
+    if (!planned.ok) return planned;
+    const { blockedByContents, changes } = planned.value;
+    return blockedByContents !== null && (await holdsAnything(tx, id))
+      ? errorResult(blockedByContents)
+      : okResult(changes);
+  },
+  stored: storedState,
+  update: recordsOf(table).updateStatement,
+  written: () => Promise.resolve(),
+});
+
+/** Move one location to another status. The answer holds the two parts of
+ *  its path that the form shows. */
+export const transitionStockLocation = async (
   id: number,
   command: StockLocationTransition,
-): Promise<Result<StockLocation, StockLocationTransitionFailure>> =>
-  onStoredRow<StoredState, StockLocation, StockLocationTransitionFailure>(
-    storedState(id),
-    async (tx, stored) => {
-      const planned = planStockLocationTransition(stored, command);
-      if (!planned.ok) return planned;
-      const { blockedByContents, changes } = planned.value;
-      if (blockedByContents !== null && (await holdsAnything(tx, id))) {
-        return errorResult(blockedByContents);
-      }
-      const update = await recordsOf(table).updateStatement(id, changes);
-      const [row] = firstOf(
-        resultRows(await tx.execute(update)),
-        `Stock location ${id} left its transaction`,
-      );
-      await logNameActivity(STOCK_LOCATION_ACTIVITY_NAME)(
-        row.name,
-        `moved to ${changes.status}`,
-        tx,
-      );
-      return okResult(withPathParts(row));
-    },
-  );
+): Promise<Result<StockLocation, StockLocationTransitionFailure>> => {
+  const moved = await moveStockLocation(id, command);
+  return moved.ok ? okResult(withPathParts(moved.value)) : moved;
+};
 
-/** Delete one location. Only a status that the machine marks as deletable
- *  lets its location go. Such a location holds no other location. */
+/** Delete one location. A location that can go holds no other location. */
 export const deleteStockLocation = deleteStoredRow(
-  table,
   storedState,
-  (stored): StockLocationDeleteFailure | null =>
-    stockLocationDeletable(stored) ? null : "not_retired",
+  STOCK_LOCATION_MACHINE.deletable,
+  (id) => [deleteFrom(table).where({ id })],
 );

@@ -1,12 +1,10 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it } from "@std/testing/bdd";
-import { records } from "#test-utils/tla-data.ts";
-import { cleanFacts, registeredModel } from "./registered-model.ts";
-
-const { data, controls } = registeredModel("StockLocationCommands");
-const commands = (module: string) => records(module, "CommandFacts");
-type DecodedRecord = ReturnType<typeof commands>[number];
-const [clean, setClean] = cleanFacts<DecodedRecord[]>("stock location");
+import { it } from "@std/testing/bdd";
+import {
+  type CommandFact,
+  describeCommandEvidence,
+  holds,
+} from "./stock-command-evidence.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const EVENTS = [
@@ -76,7 +74,7 @@ const CONTROLS = [
 /* jscpd:ignore-end */
 
 /** The command of one fact and the location that it met. */
-const caseOf = (fact: DecodedRecord): string =>
+const caseOf = (fact: CommandFact): string =>
   [
     fact.beforeStatus,
     fact.beforeChild ? "child" : `stock-${fact.beforeStock}`,
@@ -118,78 +116,43 @@ const WANTED = [
   "absent stock-0 putaway current",
 ];
 
-const holds = (
-  fact: DecodedRecord,
-  values: Readonly<Record<string, unknown>>,
-) => Object.entries(values).every(([key, value]) => fact[key] === value);
+describeCommandEvidence(
+  "stock location",
+  "StockLocationCommands",
+  { caseOf, controls: CONTROLS, outcomes: OUTCOMES, wanted: WANTED },
+  (clean) => {
+    it("keeps a quarantine when an old page sends Open again", () => {
+      expect(clean().filter((fact) => holds(fact, CONTROLS[0][0]))).toEqual([
+        {
+          action: "reopen",
+          afterChild: false,
+          afterRevision: 3,
+          afterStatus: "quarantine",
+          afterStock: 0,
+          beforeChild: false,
+          beforeRevision: 3,
+          beforeStatus: "quarantine",
+          beforeStock: 0,
+          outcome: "stale",
+          requestRevision: 2,
+        },
+      ]);
+    });
 
-describe("stock location command evidence", () => {
-  beforeAll(async () => {
-    setClean(commands(await data()));
-  });
-
-  it("observes each command once against each status, child state, and revision age", () => {
-    expect(clean().map(caseOf).toSorted()).toEqual(WANTED.toSorted());
-  });
-
-  it("observes each verdict that the model rules name", () => {
-    expect(
-      Object.fromEntries(
-        Object.keys(OUTCOMES).map((outcome) => [
-          outcome,
-          clean().filter((fact) => fact.outcome === outcome).length,
-        ]),
-      ),
-    ).toEqual(OUTCOMES);
-    expect(clean()).toHaveLength(WANTED.length);
-  });
-
-  it("keeps a quarantine when an old page sends Open again", () => {
-    expect(clean().filter((fact) => holds(fact, CONTROLS[0][0]))).toEqual([
-      {
-        action: "reopen",
-        afterChild: false,
-        afterRevision: 3,
-        afterStatus: "quarantine",
-        afterStock: 0,
-        beforeChild: false,
-        beforeRevision: 3,
-        beforeStatus: "quarantine",
-        beforeStock: 0,
-        outcome: "stale",
-        requestRevision: 2,
-      },
-    ]);
-  });
-
-  it("keeps the second stock item after the first leaves", () => {
-    const afterRemove = clean().find(
-      (fact) => fact.action === "remove_item" && fact.beforeStock === 2,
-    );
-    const retire = clean().find(
-      (fact) =>
-        fact.action === "retire" &&
-        fact.beforeStock === afterRemove?.afterStock,
-    );
-    expect([
-      afterRemove?.afterStock,
-      retire?.outcome,
-      retire?.afterStatus,
-    ]).toEqual([1, "not_empty", "active"]);
-  });
-
-  it("changes exactly one fact in each negative control", async () => {
-    const changed = await Promise.all(
-      controls.map(async (control) =>
-        commands(await control.data()).filter(
-          (fact) => !clean().some((kept) => holds(kept, fact)),
-        ),
-      ),
-    );
-    expect(changed).toEqual(
-      CONTROLS.map(([victim, change]) => [
-        { ...clean().find((fact) => holds(fact, victim)), ...change },
-      ]),
-    );
-  });
-});
+    it("keeps the second stock item after the first leaves", () => {
+      const afterRemove = clean().find(
+        (fact) => fact.action === "remove_item" && fact.beforeStock === 2,
+      );
+      const retire = clean().find(
+        (fact) =>
+          fact.action === "retire" &&
+          fact.beforeStock === afterRemove?.afterStock,
+      );
+      expect([
+        afterRemove?.afterStock,
+        retire?.outcome,
+        retire?.afterStatus,
+      ]).toEqual([1, "not_empty", "active"]);
+    });
+  },
+);

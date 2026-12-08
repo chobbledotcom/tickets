@@ -188,3 +188,12 @@ export const orphanAttendeeBooking = async (token: string): Promise<void> => {
     await db.execute(sql`PRAGMA foreign_keys = ON`);
   }
 };
+
+/** The write that adds a status change to the history of a stock item
+ * refuses, so the status change that rides its transaction never lands. */
+export const withStockMovementFault = refusedWriteFault(
+  "test_stock_movement_fault",
+  sql`INSERT ON stock_movements`,
+  "stock movement write refused",
+  sql`WHEN NEW.kind = 'status_change'`,
+);

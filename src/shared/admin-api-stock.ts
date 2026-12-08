@@ -1,7 +1,7 @@
 // effects: pure
 /** The stock wire shapes: one location row and one item row, and the two
- *  write bodies of each. The module also holds the body that moves a
- *  location to another status. The resource table and the stock routes read
+ *  write bodies of each. Each resource also has a route that moves
+ *  a row to another status. The resource table and the stock routes read
  *  them from here. */
 
 import * as v from "valibot";
@@ -11,7 +11,10 @@ import {
   idRow,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
-import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
+import {
+  StockItemStatusSchema,
+  StockLocationStatusSchema,
+} from "#shared/stock/machines.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
@@ -32,17 +35,30 @@ const UPDATE_READS_REVISION = {
   updateOnly: { [REVISION_FIELD]: RevisionSchema },
 };
 
-const bodies = apiBodyPair(views, UPDATE_READS_REVISION);
+/** The write bodies, the feature, and the status route of one stock
+ *  resource. `param` names the id of the row in the status route. */
+const stockApi = <
+  Views extends Parameters<typeof apiBodyPair>[0],
+  const Param extends string,
+>(
+  fieldsOf: Views,
+  param: Param,
+) => {
+  const bodies = apiBodyPair(fieldsOf, UPDATE_READS_REVISION);
+  return {
+    createBodySchema: bodies.create,
+    custom: {
+      transition: {
+        method: "POST",
+        subpath: `:${param}/transition`,
+      },
+    },
+    feature: STOCK_SYSTEM.feature,
+    updateBodySchema: bodies.update,
+  } as const;
+};
 
-/** The write bodies, the feature, and the status route of the resource. */
-export const stockLocationApi = {
-  createBodySchema: bodies.create,
-  custom: {
-    transition: { method: "POST", subpath: ":locationId/transition" },
-  },
-  feature: STOCK_SYSTEM.feature,
-  updateBodySchema: bodies.update,
-} as const;
+export const stockLocationApi = stockApi(views, "locationId");
 
 const itemViews = apiFieldsOf(STOCK_SYSTEM.fields.item);
 
@@ -51,13 +67,7 @@ const itemViews = apiFieldsOf(STOCK_SYSTEM.fields.item);
 export const StockItemRowSchema = idRow({
   ...fieldViews(itemViews, "create"),
   revision: v.number(),
+  status: StockItemStatusSchema,
 });
 
-const itemBodies = apiBodyPair(itemViews, UPDATE_READS_REVISION);
-
-/** The write bodies and the feature of the stock items resource. */
-export const stockItemApi = {
-  createBodySchema: itemBodies.create,
-  feature: STOCK_SYSTEM.feature,
-  updateBodySchema: itemBodies.update,
-} as const;
+export const stockItemApi = stockApi(itemViews, "itemId");

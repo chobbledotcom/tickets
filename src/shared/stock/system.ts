@@ -8,9 +8,13 @@ import {
   STOCK_LOCATION_FIELDS,
 } from "#shared/stock/fields.ts";
 import {
+  STOCK_ITEM_EVENTS,
+  STOCK_ITEM_MACHINE,
+  STOCK_ITEM_MOVES,
   STOCK_LOCATION_EVENTS,
+  STOCK_LOCATION_MACHINE,
   STOCK_LOCATION_MOVES,
-  STOCK_LOCATION_NODES,
+  StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
@@ -25,10 +29,16 @@ export const STOCK_SYSTEM = {
   locationKinds: STOCK_LOCATION_KINDS,
   locationRank: STOCK_LOCATION_RANK,
   machines: {
+    item: {
+      events: STOCK_ITEM_EVENTS,
+      moves: STOCK_ITEM_MOVES,
+      nodes: STOCK_ITEM_MACHINE.nodes,
+      statuses: StockItemStatusSchema.options,
+    },
     location: {
       events: STOCK_LOCATION_EVENTS,
       moves: STOCK_LOCATION_MOVES,
-      nodes: STOCK_LOCATION_NODES,
+      nodes: STOCK_LOCATION_MACHINE.nodes,
       statuses: StockLocationStatusSchema.options,
     },
   },

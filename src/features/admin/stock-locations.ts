@@ -7,23 +7,14 @@ import {
   type StockLocation,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
-import { t } from "#i18n";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
-import { adminRedirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   stockLocationRecord,
   stockLocationRefusals,
 } from "#shared/records/stock-locations.ts";
-import { refusalVerdict } from "#shared/rest/record-command.ts";
-import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { errorResult } from "#shared/result.ts";
-import { readStockLocationTransitionForm } from "#shared/stock/commands.ts";
+import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import {
@@ -34,6 +25,7 @@ import {
 } from "#templates/admin/stock/locations.tsx";
 import { recordPanelPage } from "./record-edit-page.ts";
 import { revisionFormInput } from "./stock-form-input.ts";
+import { stockRecordRoutes } from "./stock-status.ts";
 
 const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
   stockLocationRecord,
@@ -51,30 +43,13 @@ const pages = recordPages(stockLocationRecord, {
   ),
 });
 
-/** Move one location to the status that the pressed button names. */
-const handleStatusPost: TypedRouteHandler<"POST /admin/stock/locations/:id/status"> =
-  createIdEntityHandler(stockLocationRecord.load)(
-    formGuardAt("stockLocationStatus"),
-  )(async (location, _session, form) => {
-    const command = readStockLocationTransitionForm(form);
-    const moved = command.success
-      ? await transitionStockLocation(location.id, command.output)
-      : errorResult("refused" as const);
-    if (moved.ok) {
-      return adminRedirect(
-        "stockLocation",
-        { id: location.id },
-        t("stock.location.success.moved"),
-        true,
-      );
-    }
-    return pageFailureResponse(
-      refusalVerdict(stockLocationRefusals, moved.error),
-      adminPath("stockLocation", { id: location.id }),
-    );
-  });
-
-export const adminHandlers = defineAdminRoutes({
-  ...recordRoutes(stockLocationRecord, pages, stockLocationPage),
-  "POST /admin/stock/locations/:id/status": handleStatusPost,
-});
+export const adminHandlers = defineAdminRoutes(
+  stockRecordRoutes(
+    stockLocationRecord,
+    pages,
+    stockLocationPage,
+    transitionStockLocation,
+    STOCK_LOCATION_MACHINE.readForm,
+    stockLocationRefusals,
+  ),
+);

@@ -3,10 +3,14 @@
  * paths and the body fields come from the resource table.
  */
 
+import type * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
-import { StockLocationTransitionSchema } from "#shared/stock/commands.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
+} from "#shared/stock/machines.ts";
 import {
   type DocsView,
   type EndpointDoc,
@@ -16,26 +20,48 @@ import {
 } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
 
-/** The record routes of one stock resource. The delete names the example
- *  row, and the update sends the revision that the caller read. */
-const stockRecordDocs = (
-  view: DocsView,
-  path: "stock-items" | "stock-locations",
-  one: string,
-  createBody: { readonly name: string },
-  example: object,
-  newName: string,
-): EndpointDoc[] =>
-  recordDocsFor(view.access)(path, one, {
-    createBody,
-    deleteBody: { confirm_identifier: createBody.name } satisfies DeleteBody,
-    example,
-    updateBody: { name: newName, revision: 1 } satisfies ApiBody<
-      Entry["updateBodySchema"]
-    > &
-      ApiBody<ItemEntry["updateBodySchema"]>,
-    updatedRecord: { revision: 2 },
-  });
+/** The documented routes of one stock resource, while the warehouse feature
+ *  is on. The delete names the example row, and the update sends the
+ *  revision that the caller read. The status example fires `event` on the
+ *  example row at revision 1, and the row answers at `status`. */
+const stockDocs =
+  <Event extends string>(
+    path: "stock-items" | "stock-locations",
+    one: string,
+    createBody: { readonly name: string },
+    example: object,
+    newName: string,
+    schema: v.GenericSchema<unknown, { event: Event; revision: number }>,
+    event: Event,
+    status: string,
+  ) =>
+  (view: DocsView): EndpointDoc[] => {
+    const resource = ADMIN_API_RESOURCES[path];
+    return shownFor(view)(resource, [
+      ...recordDocsFor(view.access)(path, one, {
+        createBody,
+        deleteBody: {
+          confirm_identifier: createBody.name,
+        } satisfies DeleteBody,
+        example,
+        updateBody: { name: newName, revision: 1 } satisfies ApiBody<
+          Entry["updateBodySchema"]
+        > &
+          ApiBody<ItemEntry["updateBodySchema"]>,
+        updatedRecord: { revision: 2 },
+      }),
+      {
+        description: `Move ${one} to another status`,
+        fields: schemaRows(schema),
+        method: "POST",
+        path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
+        request: json({ event, revision: 1 }),
+        response: json({
+          [resource.label.toLowerCase()]: { ...example, revision: 2, status },
+        }),
+      },
+    ]);
+  };
 
 type Entry = (typeof ADMIN_API_RESOURCES)["stock-locations"];
 
@@ -62,32 +88,16 @@ const EXAMPLE = {
   status: "active",
 };
 
-/** The documented stock location routes, while the warehouse feature is
- *  on. An update sends the revision that the caller read. */
-export const stockLocationDocs = (view: DocsView): EndpointDoc[] =>
-  shownFor(view)(ADMIN_API_RESOURCES["stock-locations"], [
-    ...stockRecordDocs(
-      view,
-      "stock-locations",
-      "a location",
-      CREATE_BODY,
-      EXAMPLE,
-      "Rack 3 (north)",
-    ),
-    {
-      description: "Move a location to another status",
-      fields: schemaRows(StockLocationTransitionSchema),
-      method: "POST",
-      path: `/api/admin/stock-locations/${ADMIN_API_RESOURCES["stock-locations"].custom.transition.subpath}`,
-      request: json({
-        event: "mark_full",
-        revision: 1,
-      } satisfies ApiBody<typeof StockLocationTransitionSchema>),
-      response: json({
-        location: { ...EXAMPLE, revision: 2, status: "full" },
-      }),
-    },
-  ]);
+export const stockLocationDocs = stockDocs(
+  "stock-locations",
+  "a location",
+  CREATE_BODY,
+  EXAMPLE,
+  "Rack 3 (north)",
+  STOCK_LOCATION_MACHINE.TransitionSchema,
+  "mark_full",
+  "full",
+);
 
 type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
 
@@ -109,21 +119,18 @@ const ITEM_EXAMPLE = {
   length_mm: null,
   quantity: 1,
   revision: 1,
+  status: "available",
   tracking_mode: "unit",
   width_mm: null,
 };
 
-/** The documented stock item routes, while the warehouse feature is on. An
- *  update sends the revision that the caller read. */
-export const stockItemDocs = (view: DocsView): EndpointDoc[] =>
-  shownFor(view)(
-    ADMIN_API_RESOURCES["stock-items"],
-    stockRecordDocs(
-      view,
-      "stock-items",
-      "a stock item",
-      ITEM_CREATE_BODY,
-      ITEM_EXAMPLE,
-      "Tent one (repaired)",
-    ),
-  );
+export const stockItemDocs = stockDocs(
+  "stock-items",
+  "a stock item",
+  ITEM_CREATE_BODY,
+  ITEM_EXAMPLE,
+  "Tent one (repaired)",
+  STOCK_ITEM_MACHINE.TransitionSchema,
+  "check_out",
+  "checked_out",
+);

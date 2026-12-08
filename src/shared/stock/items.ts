@@ -1,10 +1,11 @@
 // effects: pure
 /** The rules of a stock item. A save must satisfy them before it writes.
- *  The module also holds the one table of the reasons that a save writes
+ *  The module also holds the one table of the reasons that a command writes
  *  nothing. */
 
 import * as v from "valibot";
 import {
+  type STOCK_ITEM_MACHINE,
   type StockLocationState,
   stockLocationAcceptsPutaway,
 } from "#shared/stock/machines.ts";
@@ -25,22 +26,40 @@ export type StockItemRuleFailure =
   | "quantity_unit";
 
 /** Why a save writes nothing. */
-export type StockItemFailure =
+export type StockItemSaveFailure =
   | StockItemRuleFailure
   | "notFound"
   | "sku_taken"
   | "stale";
 
+/** The body of a status command of an item. */
+export type StockItemTransition = v.InferOutput<
+  typeof STOCK_ITEM_MACHINE.TransitionSchema
+>;
+
+/** Why a status command writes nothing. */
+export type StockItemTransitionFailure = "notFound" | "refused" | "stale";
+
+/** Why a delete writes nothing. */
+export type StockItemDeleteFailure = "notFound" | "not_retired";
+
+export type StockItemFailure =
+  | StockItemSaveFailure
+  | StockItemTransitionFailure
+  | StockItemDeleteFailure;
+
 /* jscpd:ignore-start -- static data, not code */
-/** The HTTP status of each reason that a save writes nothing. A wrong input
- *  is 400. A row or a location in a state that refuses the save is 409. A
- *  new reason is a type error until it has a status here. */
+/** The HTTP status of each reason that a command writes nothing. A wrong
+ *  input is 400. A row or a location in a state that refuses the command is
+ *  409. A new reason is a type error until it has a status here. */
 export const STOCK_ITEM_FAILURE_STATUS = {
   listing_missing: 400,
   location_closed: 409,
   location_missing: 400,
+  not_retired: 409,
   notFound: 404,
   quantity_unit: 400,
+  refused: 409,
   sku_taken: 400,
   stale: 409,
 } as const satisfies Record<StockItemFailure, number>;

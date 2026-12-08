@@ -4,9 +4,9 @@ import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
 import {
   planStockLocationTransition,
-  readStockLocationTransitionForm,
   STOCK_LOCATION_FAILURE_STATUS,
 } from "#shared/stock/commands.ts";
+import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
 import { formRevisionOrNull, RevisionSchema } from "#shared/stock/revision.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -96,7 +96,7 @@ describe("stock location commands", () => {
 
   it("reads a status form, and refuses one with no event or an old shape", () => {
     const read = (fields: Record<string, string>) => {
-      const parsed = readStockLocationTransitionForm(formOf(fields));
+      const parsed = STOCK_LOCATION_MACHINE.readForm(formOf(fields));
       return parsed.success ? parsed.output : null;
     };
     expect([

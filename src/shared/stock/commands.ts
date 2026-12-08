@@ -3,37 +3,19 @@
  *  each command carries and the status command. It also holds the one table
  *  of the reasons that a command writes nothing. */
 
-import * as v from "valibot";
-import type { FormParams } from "#shared/form-data.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type * as v from "valibot";
+import { okResult, type Result } from "#shared/result.ts";
 import type { PlacementError } from "#shared/stock/hierarchy.ts";
 import {
   STOCK_LOCATION_EMPTY_STATUSES,
-  StockLocationEventSchema,
-  type StockLocationState,
-  stockLocationMoveOrRefusal,
+  STOCK_LOCATION_MACHINE,
+  type StockLocationStatus,
 } from "#shared/stock/machines.ts";
-import {
-  formRevisionOrNull,
-  REVISION_FIELD,
-  RevisionSchema,
-  revisionIsStale,
-} from "#shared/stock/revision.ts";
+import type { StoredStatus } from "#shared/stock/status-machine.ts";
 
-export const StockLocationTransitionSchema = v.object({
-  event: StockLocationEventSchema,
-  [REVISION_FIELD]: RevisionSchema,
-});
 export type StockLocationTransition = v.InferOutput<
-  typeof StockLocationTransitionSchema
+  typeof STOCK_LOCATION_MACHINE.TransitionSchema
 >;
-
-/** The form sends text. The schema of the body checks the read values. */
-export const readStockLocationTransitionForm = (form: FormParams) =>
-  v.safeParse(StockLocationTransitionSchema, {
-    event: form.getString("event"),
-    [REVISION_FIELD]: formRevisionOrNull(form),
-  });
 
 /** Why a save writes nothing. */
 export type StockLocationSaveFailure =
@@ -77,7 +59,7 @@ export const STOCK_LOCATION_FAILURE_STATUS = {
 } as const satisfies Record<StockLocationFailure, number>;
 /* jscpd:ignore-end */
 
-type StoredState = StockLocationState & { readonly revision: number };
+type StoredState = StoredStatus<StockLocationStatus>;
 type TransitionPlan = {
   readonly blockedByContents: "not_empty" | null;
   readonly changes: StoredState;
@@ -88,13 +70,14 @@ export const planStockLocationTransition = (
   stored: StoredState,
   command: StockLocationTransition,
 ): Result<TransitionPlan, "refused" | "stale"> => {
-  if (revisionIsStale(stored, command.revision)) return errorResult("stale");
-  const status = stockLocationMoveOrRefusal(stored.status, command.event);
-  if (status === "refused") return errorResult(status);
+  const planned = STOCK_LOCATION_MACHINE.plan(stored, command);
+  if (!planned.ok) return planned;
   return okResult({
-    blockedByContents: STOCK_LOCATION_EMPTY_STATUSES.includes(status)
+    blockedByContents: STOCK_LOCATION_EMPTY_STATUSES.includes(
+      planned.value.status,
+    )
       ? "not_empty"
       : null,
-    changes: { revision: stored.revision + 1, status },
+    changes: planned.value,
   });
 };
