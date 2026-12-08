@@ -20,15 +20,21 @@ import {
 } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
 
-const siteDataPage = <A, B>(
+export const siteDataPage = <A, B>(
   titleKey: string,
   route: AdminDestinationId,
   renderBody: (a: A, b: B) => Child,
+  headingKey?: string,
 ) => {
   const page = dataPageRenderer(
     route,
     titleKey,
-    ([a, b]: readonly [A, B]) => renderBody(a, b),
+    ([a, b]: readonly [A, B]) => (
+      <>
+        {headingKey !== undefined && <h2>{t(headingKey)}</h2>}
+        {renderBody(a, b)}
+      </>
+    ),
     true,
   );
   return (
@@ -39,23 +45,6 @@ const siteDataPage = <A, B>(
     success?: string,
   ): string => page(session, [a, b], error, success);
 };
-
-/** A Site editor page whose top section is a heading and its Markdown text
- *  form, followed by extra sections for that page. */
-export const siteTextDataPage = <S,>(
-  name: SitePageName,
-  titleKey: string,
-  headingKey: string,
-  route: AdminDestinationId,
-  renderExtra: (state: S) => Child,
-) =>
-  siteDataPage<string, S>(titleKey, route, (text, state) => (
-    <>
-      <h2>{t(headingKey)}</h2>
-      {sitePageTextForm(name, text)}
-      {renderExtra(state)}
-    </>
-  ));
 
 const siteTextForm = (legend: string) =>
   renderedFieldsSaveForm(t("common.save"), legend);
@@ -155,17 +144,21 @@ const ContactFormIntro = ({
 /**
  * Contact page editor
  */
-export const adminSiteContactPage = siteTextDataPage<ContactFormState>(
-  "contact",
+export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
   "site.contact_title",
-  "site.contact.heading",
   "siteContact",
-  (contactForm) =>
-    sitePageToggle(
-      "contact",
-      contactForm.enabled,
-      <ContactFormIntro {...contactForm} />,
-    ),
+  (contactPageText, contactForm) => (
+    <>
+      {sitePageTextForm("contact", contactPageText)}
+
+      {sitePageToggle(
+        "contact",
+        contactForm.enabled,
+        <ContactFormIntro {...contactForm} />,
+      )}
+    </>
+  ),
+  "site.contact.heading",
 );
 
 /** State of the optional public order page feature */

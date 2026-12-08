@@ -100,11 +100,7 @@ export const deleteCategory = (
 
 /** Save the public Listings link choice. */
 export const setListingsMode = (app: App, mode: string): Promise<Page> =>
-  app.submit(
-    "/admin/site/listings",
-    { publicListingsMode: mode },
-    "/admin/site/listings/category-menu",
-  );
+  app.submit("/admin/site/listings", { publicListingsMode: mode });
 
 export const openShop = async () => {
   const app = await loggedInWithFeatures();

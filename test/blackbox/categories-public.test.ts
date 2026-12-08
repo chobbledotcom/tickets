@@ -65,11 +65,7 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     const sameA = await childOf(app, parent.id, "Afternoon", 1);
     const sameADup = await childOf(app, parent.id, "Afternoon", 1);
 
-    await app.submit(
-      "/admin/site/listings",
-      { listingMode: "image" },
-      "/admin/site/listings/listing-mode",
-    );
+    await app.submit("/admin/site/listings", { listingMode: "image" });
 
     const page = await app.get(`/category/${parent.slug}`);
     expect(page.status).toBe(200);
@@ -209,28 +205,25 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect((await offApp.get("/sitemap.xml")).html).toContain("/listings");
     const offSiteListings = await offApp.get("/admin/site/listings");
     expect(offSiteListings.status).toBe(200);
-    expect(offSiteListings.html).not.toContain(
-      'action="/admin/site/listings/category-menu"',
-    );
+    expect(offSiteListings.html).not.toContain('name="publicListingsMode"');
   });
 
-  it("shows all three illustrated category menu choices on Site > Listings when Categories is on", async () => {
+  it("shows all four illustrated category menu choices on Site > Listings when Categories is on", async () => {
     const onApp = await loggedInWithFeatures();
     const onSiteListings = await onApp.get("/admin/site/listings");
     expect(onSiteListings.status).toBe(200);
     expect(onSiteListings.html).toContain("Category menu links");
-    expect(onSiteListings.html).toContain(
-      'action="/admin/site/listings/category-menu"',
-    );
+    expect(onSiteListings.html).toContain('name="publicListingsMode"');
     expect(onSiteListings.html).toContain(
       'class="radios category-menu-options"',
     );
     expect(onSiteListings.html).toContain("Listings link only");
     expect(onSiteListings.html).toContain("Listings link with sub-menu");
     expect(onSiteListings.html).toContain("Top level categories");
+    expect(onSiteListings.html).toContain("Hidden");
     expect(
       (onSiteListings.html.match(/class="menu-preview"/g) ?? []).length,
-    ).toBe(3);
+    ).toBe(4);
 
     const api = await openApi(onApp);
     expect(

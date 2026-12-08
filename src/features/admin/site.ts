@@ -32,7 +32,12 @@ import {
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { maxTextareaValidator } from "#shared/forms/textarea-limit.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import type { ListingMode } from "#shared/listing-mode.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
+import {
+  type PublicListingsMode,
+  publicListingsPageServes,
+} from "#shared/public-listings-mode.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   adminSiteContactPage,
@@ -43,8 +48,6 @@ import { adminSiteListingsPage } from "#templates/admin/site-listings.tsx";
 import {
   SITE_LISTINGS_CHOICES,
   SITE_PAGE_FORMS,
-  type SiteListingsChoiceName,
-  type SitePageName,
   type SiteTogglePageName,
   siteHomeForm,
 } from "#templates/fields/site.ts";
@@ -98,6 +101,12 @@ const renderListingsPage: PageRenderer = (session, error, success) =>
       categoriesEnabled: settings.features.categories,
       listingMode: settings.listingMode,
       publicListingsMode: settings.publicListingsMode,
+      publicUrlEnabled:
+        settings.features.site &&
+        publicListingsPageServes(
+          settings.features.categories,
+          settings.publicListingsMode,
+        ),
     },
     error,
     success,
@@ -126,42 +135,30 @@ const handleSiteHomePost = createAuthedFormRoute({
  *  contact text also masks the saved text with demo samples. */
 /* jscpd:ignore-start -- static data, not code */
 const SITE_PAGE_WORDS: Record<
-  SitePageName,
-  { demo?: DemoFieldMap; log: string; text: string }
+  SiteTogglePageName,
+  { demo?: DemoFieldMap; log: string; text: string; toggle: string }
 > = {
   contact: {
     demo: SITE_CONTACT_DEMO_FIELDS,
     log: "Contact page updated",
     text: "Contact page text",
-  },
-  listings: {
-    log: "Listings page updated",
-    text: "Listings intro",
+    toggle: "Contact form",
   },
   order: {
     log: "Order page updated",
     text: "Order intro",
+    toggle: "Order page",
   },
   reviews: {
     log: "Reviews page updated",
     text: "Reviews intro",
+    toggle: "Reviews page",
   },
 };
 /* jscpd:ignore-end */
 
-const SITE_TOGGLE_LABELS: Record<SiteTogglePageName, string> = {
-  contact: "Contact form",
-  order: "Order page",
-  reviews: "Reviews page",
-};
-
-const SITE_CHOICE_LABELS: Record<SiteListingsChoiceName, string> = {
-  listingMode: "Listing mode",
-  publicListingsMode: "Category menu links",
-};
-
 /** One Site editor page's Markdown text write. It returns to the editor. */
-const siteTextHandler = (name: SitePageName): RequestRoute => {
+const siteTextHandler = (name: SiteTogglePageName): RequestRoute => {
   const { page, text } = SITE_PAGE_FORMS[name];
   const words = SITE_PAGE_WORDS[name];
   return settingsHandler({
@@ -183,52 +180,82 @@ const siteToggleHandler = (name: SiteTogglePageName): RequestRoute => {
   return settingsToggle({
     auth: SITE_FORM,
     field: toggle.field,
-    label: SITE_TOGGLE_LABELS[name],
+    label: SITE_PAGE_WORDS[name].toggle,
     redirectTo: page,
     save: settings.update[toggle.field],
   });
 };
 
-/** One Site > Listings choice write. Refuses any value outside the declared
- *  options and returns to Site > Listings. */
-const siteChoiceHandler = <Name extends SiteListingsChoiceName>(
-  name: Name,
-  save: (
-    value: (typeof SITE_LISTINGS_CHOICES)[Name]["options"][number]["value"],
-  ) => Promise<void>,
-): RequestRoute => {
-  const choice = SITE_LISTINGS_CHOICES[name];
-  type ChoiceValue = (typeof choice.options)[number]["value"];
-  const offered: readonly string[] = choice.options.map(({ value }) => value);
-  return settingsHandler<string>({
-    auth: SITE_FORM,
-    extract: (form) => form.getString(choice.field),
-    log: (value) => `${SITE_CHOICE_LABELS[name]} set to ${value}`,
-    redirectTo: SITE_PAGE_FORMS.listings.page,
-    save: (value) => save(value as ChoiceValue),
-    validate: (value) =>
-      offered.includes(value) ? null : t(choice.invalidKey),
-  });
-};
+const offeredValues = (
+  options: readonly { readonly value: string }[],
+): readonly string[] => options.map(({ value }) => value);
 
-type SiteTextRoute =
-  `POST ${(typeof SITE_PAGE_FORMS)[SitePageName]["text"]["action"]}`;
-type SiteToggleRoute =
-  `POST ${(typeof SITE_PAGE_FORMS)[SiteTogglePageName]["toggle"]["action"]}`;
+const LISTING_MODE_OFFERED = offeredValues(
+  SITE_LISTINGS_CHOICES.listingMode.options,
+);
+const PUBLIC_LISTINGS_MODE_OFFERED = offeredValues(
+  SITE_LISTINGS_CHOICES.publicListingsMode.options,
+);
+const validateListingsIntro = maxTextareaValidator(
+  MAX_TEXTAREA_LENGTH,
+  "Listings intro",
+);
+
+/** Handle POST /admin/site/listings — save Listings intro, Listing mode, and
+ *  Category menu links (when Categories is on) in one submission. */
+const handleSiteListingsPost = settingsHandler<{
+  listingMode: string;
+  listingsIntroText: string;
+  publicListingsMode: string | null;
+}>({
+  auth: SITE_FORM,
+  extract: (form) => ({
+    listingMode: form.getString(SITE_LISTINGS_CHOICES.listingMode.field),
+    listingsIntroText: readSubmittedMarkdown(
+      form,
+      SITE_PAGE_FORMS.listings.text.field,
+    ),
+    publicListingsMode: settings.features.categories
+      ? form.getString(SITE_LISTINGS_CHOICES.publicListingsMode.field)
+      : null,
+  }),
+  log: () => "Listings page updated",
+  redirectTo: SITE_PAGE_FORMS.listings.page,
+  save: async ({ listingMode, listingsIntroText, publicListingsMode }) => {
+    await settings.update.listingsIntroText(listingsIntroText);
+    await settings.update.listingMode(listingMode as ListingMode);
+    if (publicListingsMode !== null) {
+      await settings.update.publicListingsMode(
+        publicListingsMode as PublicListingsMode,
+      );
+    }
+  },
+  validate: ({ listingMode, listingsIntroText, publicListingsMode }) => {
+    const introError = validateListingsIntro(listingsIntroText);
+    if (introError !== null) return introError;
+    if (!LISTING_MODE_OFFERED.includes(listingMode)) {
+      return t(SITE_LISTINGS_CHOICES.listingMode.invalidKey);
+    }
+    if (
+      publicListingsMode !== null &&
+      !PUBLIC_LISTINGS_MODE_OFFERED.includes(publicListingsMode)
+    ) {
+      return t(SITE_LISTINGS_CHOICES.publicListingsMode.invalidKey);
+    }
+    return null;
+  },
+});
+
+type SiteToggleForm = (typeof SITE_PAGE_FORMS)[SiteTogglePageName];
+type SitePageRoute = `POST ${SiteToggleForm["text" | "toggle"]["action"]}`;
 
 /** The text and switch POST routes, generated from the Site page table. */
-const sitePageRoutes = Object.fromEntries([
-  ...(Object.keys(SITE_PAGE_FORMS) as SitePageName[]).map((name) => [
-    `POST ${SITE_PAGE_FORMS[name].text.action}`,
-    siteTextHandler(name),
+const sitePageRoutes = Object.fromEntries(
+  (Object.keys(SITE_PAGE_WORDS) as SiteTogglePageName[]).flatMap((name) => [
+    [`POST ${SITE_PAGE_FORMS[name].text.action}`, siteTextHandler(name)],
+    [`POST ${SITE_PAGE_FORMS[name].toggle.action}`, siteToggleHandler(name)],
   ]),
-  ...(Object.keys(SITE_TOGGLE_LABELS) as SiteTogglePageName[]).map((name) => [
-    `POST ${SITE_PAGE_FORMS[name].toggle.action}`,
-    siteToggleHandler(name),
-  ]),
-]) as {
-  [Route in SiteTextRoute | SiteToggleRoute]: RequestRoute;
-};
+) as { [Route in SitePageRoute]: RequestRoute };
 
 /** Handle GET /admin/site/order - order page editor.
  * Loads the live listing count so the editor can warn when there is nothing to
@@ -252,12 +279,5 @@ export const adminHandlers = defineAdminRoutes({
   "GET /admin/site/listings": siteGetRoute(renderListingsPage),
   "GET /admin/site/order": handleSiteOrderGet,
   "POST /admin/site": handleSiteHomePost,
-  "POST /admin/site/listings/category-menu": siteChoiceHandler(
-    "publicListingsMode",
-    settings.update.publicListingsMode,
-  ),
-  "POST /admin/site/listings/listing-mode": siteChoiceHandler(
-    "listingMode",
-    settings.update.listingMode,
-  ),
+  "POST /admin/site/listings": handleSiteListingsPost,
 });

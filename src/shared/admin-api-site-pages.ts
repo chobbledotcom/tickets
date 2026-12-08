@@ -13,13 +13,16 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
+import { choiceValues } from "#shared/settings/values.ts";
 
-/** The fixed pages: not site_pages rows, but the public pages whose text a
- *  setting holds. A client reads and updates each one by its name. The docs
- *  list them in this order. */
+/** The fixed pages: not site_pages rows, but the public pages whose settings
+ *  hold their content (and, for listings, its display modes). A client reads
+ *  and updates each one by its name. The docs list them in this order. */
 export const FIXED_PAGES = [
   { name: "home", setting: "homepageText" },
+  { name: "listings", setting: "listingsIntroText" },
   { name: "contact", setting: "contactPageText" },
   { name: "terms", setting: "terms" },
 ] as const satisfies readonly {
@@ -103,6 +106,30 @@ export const UpdateSitePageBodySchema = sitePageBodies.update;
 export const FixedPageBodySchema = apiBodyPair({
   content: sitePageFields.content,
 }).update;
+
+/** The body `PUT /api/admin/site-pages/listings` accepts: intro content,
+ *  listing card mode, and (when Categories is on) category menu links. */
+export const ListingsPageBodySchema = v.object({
+  content: FixedPageBodySchema.entries.content,
+  listing_mode: v.optional(
+    v.picklist(
+      choiceValues(CONFIG_KEYS.LISTING_MODE),
+      "listing_mode must be text or image",
+    ),
+  ),
+  public_listings_mode: v.optional(
+    v.picklist(
+      choiceValues(CONFIG_KEYS.PUBLIC_LISTINGS_MODE),
+      "public_listings_mode must be default, submenu, categories, or hidden",
+    ),
+  ),
+});
+
+/** The listings fixed-page update body when Categories is off. */
+export const ListingsPageWithoutCategoriesBodySchema = v.omit(
+  ListingsPageBodySchema,
+  ["public_listings_mode"],
+);
 
 /** The body a site-page create accepts. A new page is always a root page, so
  *  the create body carries no parent. The server stores the form's defaults

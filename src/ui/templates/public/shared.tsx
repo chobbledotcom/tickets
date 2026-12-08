@@ -15,10 +15,11 @@ import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
 import type { Group, Image, ItemImageColumns, LabeledLink } from "#types";
 
-/** How the public navigation shows Listings and category links. The three
+/** How the public navigation shows Listings and category links. The four
  *  modes are mutually exclusive, so impossible combinations cannot compile. */
 export type PublicListingsNav =
   | { readonly kind: "default" }
+  | { readonly kind: "hidden" }
   | { readonly kind: "submenu"; readonly links: readonly LabeledLink[] }
   | { readonly kind: "categories"; readonly links: readonly LabeledLink[] };
 
@@ -63,6 +64,7 @@ const listingsRootItems = (
   listingsNav: PublicListingsNav,
   desktop: boolean,
 ): JSX.Element[] => {
+  if (listingsNav.kind === "hidden") return [];
   if (listingsNav.kind === "categories") {
     return labeledLinkLis(listingsNav.links);
   }

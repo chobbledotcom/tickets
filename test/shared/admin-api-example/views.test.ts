@@ -147,6 +147,7 @@ describe("the docs one viewer sees", () => {
         routesUnder(ADMIN_API_ENDPOINTS, "/api/admin/listings"),
       );
       if (feature === "categories") {
+        expect(shownAnywhere(admin, ["public_listings_mode"])).toEqual([]);
         expect(routesUnder(publicDocs, "/api/categories")).toEqual([]);
       }
     }

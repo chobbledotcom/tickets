@@ -183,7 +183,7 @@ export const bookingNavKey = (
 const loadPublicListingsNav = async (
   mode: PublicListingsMode,
 ): Promise<PublicListingsNav> => {
-  if (mode === "default") return { kind: "default" };
+  if (mode === "default" || mode === "hidden") return { kind: mode };
   const all = await getAllCategories();
   if (mode === "categories") {
     return {

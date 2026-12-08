@@ -137,8 +137,6 @@ const PATHS = {
   siteContact: "/admin/site/contact",
   siteContactFormToggle: "/admin/site/contact/form",
   siteListings: "/admin/site/listings",
-  siteListingsCategoryMenu: "/admin/site/listings/category-menu",
-  siteListingsMode: "/admin/site/listings/listing-mode",
   siteOrder: "/admin/site/order",
   siteOrderToggle: "/admin/site/order/toggle",
   sitePage: "/admin/site/pages/:id",

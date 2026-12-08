@@ -90,12 +90,6 @@ const SETTINGS_TEXTS = [
     "contactPageText",
     "contactPageText",
   ],
-  [
-    "listings intro",
-    "/admin/site/listings",
-    "listingsIntroText",
-    "listingsIntroText",
-  ],
   ["order intro", "/admin/site/order", "orderIntroText", "orderIntroText"],
   ["terms", "/admin/settings/terms", "termsAndConditions", "terms"],
   ["site footer", "/admin/settings/site-footer", "siteFooter", "siteFooter"],
@@ -116,6 +110,18 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
       "/admin/site",
       { homepageText: MARKDOWN_BOX, websiteTitle: "My Site" },
       () => settings.homepageText,
+    );
+  });
+
+  it("the listings intro setting keeps the indentation of a code block", async () => {
+    await expectFormStoresMarkdown(
+      "/admin/site/listings",
+      {
+        listingMode: "text",
+        listingsIntroText: MARKDOWN_BOX,
+        publicListingsMode: "default",
+      },
+      () => settings.listingsIntroText,
     );
   });
 

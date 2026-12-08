@@ -105,11 +105,10 @@ export const SITE_PAGE_FORMS = {
 } as const;
 
 /** The choice settings on Site > Listings. Both the template and the save
- *  routes read this one table, so options, field names, and error messages stay
- *  aligned. */
+ *  handler read this one table, so options, field names, and error messages
+ *  stay aligned. */
 export const SITE_LISTINGS_CHOICES = {
   listingMode: {
-    action: adminPattern("siteListingsMode"),
     field: "listingMode",
     hintKey: "site.listings.mode_hint",
     invalidKey: "site.listings.invalid_mode",
@@ -117,20 +116,18 @@ export const SITE_LISTINGS_CHOICES = {
       image: "site.listings.mode_image",
       text: "site.listings.mode_text",
     }),
-    submitLabelKey: "site.listings.save_mode",
     titleKey: "site.listings.mode",
   },
   publicListingsMode: {
-    action: adminPattern("siteListingsCategoryMenu"),
     field: "publicListingsMode",
     hintKey: "site.listings.category_menu_hint",
     invalidKey: "site.listings.invalid_category_menu",
     options: choiceSettingOptions(CONFIG_KEYS.PUBLIC_LISTINGS_MODE, {
       categories: "site.listings.category_menu_categories",
       default: "site.listings.category_menu_default",
+      hidden: "site.listings.category_menu_hidden",
       submenu: "site.listings.category_menu_submenu",
     }),
-    submitLabelKey: "site.listings.save_category_menu",
     titleKey: "site.listings.category_menu",
   },
 } as const;
@@ -142,4 +139,3 @@ export type SiteTogglePageName = {
     ? K
     : never;
 }[SitePageName];
-export type SiteListingsChoiceName = keyof typeof SITE_LISTINGS_CHOICES;
