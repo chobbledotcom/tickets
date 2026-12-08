@@ -1,5 +1,7 @@
 import { dirname, fromFileUrl, join, resolve } from "@std/path";
 import { chromium, type Page } from "playwright";
+import * as v from "valibot";
+import { reduce } from "#fp";
 import { defineScreenshotBrowserLauncher } from "./browser-options.ts";
 import {
   type ScreenshotAppServer,
@@ -58,6 +60,42 @@ const at =
   () =>
     path;
 
+const SCREENSHOT_LISTING_PATH = "/admin/listing/new?template=custom";
+const SCREENSHOT_DESCRIPTION =
+  "A full evening of live music, local food and independent artists.";
+
+/** Fill one named field. The force skips the page's overlay checks. */
+const fillField = async (
+  page: Page,
+  name: string,
+  value: string,
+): Promise<void> => {
+  await page.locator(`[name="${name}"]`).fill(value, { force: true });
+};
+
+const SCREENSHOT_LISTING_FIELDS = {
+  dateDate: "2030-06-14",
+  dateTime: "18:30",
+  location: "The Lantern Hall, Bristol",
+  maxAttendees: "240",
+  maxQuantity: "8",
+  name: "Summer Sessions 2026",
+  unitPrice: "18.50",
+} as const;
+
+/** Fill the example listing form. The guide and the screenshot setup use the
+ * same values, so a recorded guide and its stills show one listing. */
+const fillListingForm = async (page: Page): Promise<void> => {
+  await reduce(
+    async (previous: Promise<void>, [name, value]: [string, string]) => {
+      await previous;
+      await fillField(page, name, value);
+    },
+    Promise.resolve(),
+  )(Object.entries(SCREENSHOT_LISTING_FIELDS));
+  await page.locator(".md-editor .ProseMirror").fill(SCREENSHOT_DESCRIPTION);
+};
+
 const SCENES: Record<ScreenshotName, Scene> = {
   "activity-log": { path: at("/admin/log") },
   "add-attendee-form": {
@@ -80,32 +118,58 @@ const SCENES: Record<ScreenshotName, Scene> = {
   },
   "listing-form": {
     element: at('form[action="/admin/listing"]'),
-    path: at("/admin/listing/new?template=custom"),
-    prepare: async (page) => {
-      const values: Record<string, string> = {
-        location: "The Lantern Hall, Bristol",
-        maxAttendees: "240",
-        maxQuantity: "8",
-        name: "Summer Sessions 2026",
-        unitPrice: "18.50",
-      };
-      for (const [name, value] of Object.entries(values)) {
-        await page
-          .locator(`[name="${name}"]`)
-          .first()
-          .fill(value, { force: true });
-      }
-      await page
-        .locator(".md-editor .ProseMirror")
-        .fill(
-          "A full evening of live music, local food and independent artists.",
-        );
-    },
+    path: at(SCREENSHOT_LISTING_PATH),
+    prepare: fillListingForm,
   },
   "public-listing": { path: ({ publicPath }) => publicPath },
   sessions: { path: at("/admin/sessions") },
   settings: { path: at("/admin/settings") },
   users: { path: at("/admin/users") },
+};
+
+/** Send one admin API write from the signed-in page. */
+const apiWrite = async (
+  page: Page,
+  path: string,
+  body: unknown,
+): Promise<unknown> => {
+  const csrfToken = await page
+    .locator('input[name="csrfToken"]')
+    .first()
+    .inputValue();
+  const response = await page.request.post(path, {
+    data: body,
+    headers: { "x-csrf-token": csrfToken },
+  });
+  const answer: unknown = await response.json();
+  if (!response.ok()) {
+    throw new Error(
+      `${path} answered ${response.status()}: ${JSON.stringify(answer)}`,
+    );
+  }
+  return answer;
+};
+
+/** Create the example listing and its attendee through the admin API. */
+const createScreenshotRecords = async (page: Page): Promise<string> => {
+  const answer = await apiWrite(page, "/api/admin/listings", {
+    date: "2030-06-14T18:30:00.000Z",
+    listing_type: "standard",
+    max_attendees: 240,
+    max_quantity: 8,
+    name: "Summer Sessions 2026",
+    unit_price: 1850,
+  });
+  const listingId = v.parse(
+    v.object({ listing: v.object({ id: v.number() }) }),
+    answer,
+  ).listing.id;
+  await apiWrite(page, "/api/admin/attendees", {
+    email: "ann@example.com",
+    lines: [{ listingId, quantity: 1 }],
+    name: "Ann Lee",
+  });
+  return String(listingId);
 };
 
 const setupApp = async (
@@ -115,18 +179,7 @@ const setupApp = async (
   const { baseUrl } = server;
   await setUpScreenshotAdmin(page, baseUrl);
   await server.enableStripe();
-  await page.goto(`${baseUrl}/admin/seeds`);
-  await page.locator('[name="listingCount"]').fill("5");
-  await page.locator('[name="attendeesPerListing"]').fill("8");
-  await submitServedForm(page, 'form[action="/admin/seeds"]');
-
-  await page.goto(`${baseUrl}/admin/`);
-  const listingHref = await page
-    .locator('a[href^="/admin/listing/"]:not([href*="/new"])')
-    .first()
-    .getAttribute("href");
-  const listingId = listingHref?.match(/^\/admin\/listing\/(\d+)/)?.[1];
-  if (!listingId) throw new Error("Could not find a seeded listing.");
+  const listingId = await createScreenshotRecords(page);
 
   await page.goto(`${baseUrl}/admin/listing/${listingId}`);
   const publicHref = await page

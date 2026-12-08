@@ -82,7 +82,6 @@ const PATHS = {
   reviewEdit: "/admin/site/reviews/:id/edit",
   reviewNew: "/admin/site/reviews/new",
   schemaAtlas: "/admin/schema",
-  seeds: "/admin/seeds",
   servicing: "/admin/servicing",
   servicingCost: "/admin/servicing/:id/cost/:costId",
   servicingDelete: "/admin/servicing/:id/delete",
@@ -205,7 +204,6 @@ describe("the M-Z admin areas", () => {
       redirects: ["redirects"],
       scanner: ["scanner", "groups", "listing"],
       schemaAtlas: ["schema"],
-      seeds: ["seeds"],
       servicing: ["servicing"],
       sessions: ["sessions"],
       settings: [

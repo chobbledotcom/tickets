@@ -108,7 +108,6 @@ const EVERY_STORY_ID = [
   "payments.waiting-for-a-refund",
   "payments.what-a-paid-booking-earned",
   "records.backup-and-restore",
-  "records.filling-the-site-with-example-data",
   "records.keeping-only-what-is-needed",
   "records.where-a-record-appears-elsewhere",
   "servicing.hold-and-cost",

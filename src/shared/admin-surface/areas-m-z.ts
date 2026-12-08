@@ -224,7 +224,6 @@ export const AREAS_M_Z = {
   }),
   ...onePageAreas(OWNER_AUDIENCE, {
     schemaAtlas: "/admin/schema",
-    seeds: "/admin/seeds",
     sessions: "/admin/sessions",
   }),
   ...onePageAreas(STAFF_ADMIN_LEVELS, { sms: "/admin/sms" }),

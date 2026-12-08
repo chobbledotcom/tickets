@@ -299,10 +299,6 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#routes/admin/schema-atlas.ts"),
     ["schema-atlas", "settings"],
   ),
-  seeds: area(
-    () => import("#routes/admin/seeds.ts"),
-    ["seed-data", "validation"],
-  ),
   servicing: area(
     () => import("#routes/admin/servicing.tsx"),
     ["listings-table", "logistics", "servicing", "validation"],
