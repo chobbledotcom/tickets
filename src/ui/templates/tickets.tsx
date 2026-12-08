@@ -297,7 +297,7 @@ const renderTicketCard = (
  * attendees who share a package (`/t/a+b`) on separate cards, each with its
  * own check-in QR. */
 const packageCardKey = (card: TicketCard): string =>
-  `${card.token} ${card.entry.attendee.package_group_id}`;
+  JSON.stringify([card.token, card.entry.attendee.package_group_id]);
 
 /** One thing the card list renders: a package's whole bucket, in the slot of
  *  its first card, or one normal card. */
