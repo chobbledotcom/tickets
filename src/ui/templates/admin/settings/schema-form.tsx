@@ -220,7 +220,11 @@ const radiosField = (spec: RadiosFieldSpec, state: object): JSX.Element => (
           name={spec.fieldName}
           value={option.value}
         >
-          {t(option.labelKey)}
+          {illustration === undefined ? (
+            t(option.labelKey)
+          ) : (
+            <span class="category-menu-option-label">{t(option.labelKey)}</span>
+          )}
           {illustration !== undefined && (
             <CategoryMenuIllustration kind={illustration} />
           )}
