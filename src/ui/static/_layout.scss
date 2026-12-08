@@ -141,7 +141,6 @@ hr {
 section {
   display: flex;
   flex-direction: column;
-  flex-wrap: wrap;
   justify-content: var(--justify-important);
   gap: var(--space-m);
 }
