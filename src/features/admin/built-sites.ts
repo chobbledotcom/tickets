@@ -114,6 +114,7 @@ const handleProvisionSiteScheduler = builtSiteFormPost(
 
 const handleAddUptimeMonitor = builtSiteFormPost(
   async (site, _session, _form, _request) => {
+    // single-assignment-ignore: service call, not set mutation
     const result = await uptimeKumaMonitorService.add(site);
     if (result.ok && result.value.created) {
       await logActivity(`Added Uptime Kuma monitor for '${site.name}'`);

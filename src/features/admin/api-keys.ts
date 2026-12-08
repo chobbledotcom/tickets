@@ -11,7 +11,7 @@ import {
   defineAdminRoutes,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
-import { pageGuardFor } from "#routes/auth.ts";
+import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
@@ -32,7 +32,7 @@ import {
  * Handle POST /admin/api-keys (create new API key)
  */
 const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
-  createActionHandler({
+  createActionHandler<AuthSession, string>({
     execute: async (session, form) => {
       const verdict = await apiKeyRecord.create(
         { name: form.getString("name") },
@@ -40,16 +40,11 @@ const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
         { session },
       );
       if (verdict.kind === "refused") throw new Error(verdict.message);
-      (session as Record<string, unknown>).createdApiKey = verdict.row.secret;
+      return verdict.row.secret;
     },
-    message: (session) => {
-      const apiKey = (session as Record<string, unknown>)
-        .createdApiKey as string;
-      return `API key created\n${apiKey}`;
-    },
+    message: (_session, _form, apiKey) => `API key created\n${apiKey}`,
     pattern: "/admin/api-keys",
-    redactedSecret: (session) =>
-      (session as Record<string, unknown>).createdApiKey as string | undefined,
+    redactedSecret: (_session, _form, apiKey) => apiKey,
     successRedirect: "/admin/api-keys",
   });
 

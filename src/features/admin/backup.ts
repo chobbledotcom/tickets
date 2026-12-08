@@ -50,7 +50,7 @@ const parseBackupEntry = (file: StorageFileMeta): BackupEntry => {
 const toBackupEntries = (files: StorageFileMeta[]): BackupEntry[] =>
   files
     .filter((file) => isBackupPath(file.name))
-    .reverse()
+    .toReversed()
     .map(parseBackupEntry);
 
 const getBackupPageState = async (): Promise<BackupPageState> => {

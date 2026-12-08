@@ -1,4 +1,5 @@
 // effects: pure
+import { mapNotNullish, uniqueBy } from "#fp";
 import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
@@ -53,19 +54,22 @@ const resolveNewLinePackage = (
 /** Find valid line indexes and listing ids in document order. The first field
  * for an index owns it, even when that field carries an invalid listing id. */
 const submittedLines = (form: FormParams): SubmittedLine[] => {
-  const lines: SubmittedLine[] = [];
-  const seen = new Set<number>();
-  for (const [field, raw] of form.entries()) {
-    if (!field.startsWith(LINE_LISTING_PREFIX)) continue;
-    // Line indexes start at 0, so this must accept zero (unlike listing ids).
-    const index = parseNonNegativeInt(field.slice(LINE_LISTING_PREFIX.length));
-    if (index === null || seen.has(index)) continue;
-    seen.add(index);
-    const listingId = parsePositiveInt(raw);
-    if (listingId === null) continue;
-    lines.push({ index, listingId });
-  }
-  return lines;
+  const indexed = mapNotNullish(
+    ([field, raw]: [string, string]): { index: number; raw: string } | null => {
+      if (!field.startsWith(LINE_LISTING_PREFIX)) return null;
+      // Line indexes start at 0, so this must accept zero (unlike listing ids).
+      const index = parseNonNegativeInt(
+        field.slice(LINE_LISTING_PREFIX.length),
+      );
+      return index === null ? null : { index, raw };
+    },
+  )(form.entries());
+  return mapNotNullish(
+    ({ index, raw }: { index: number; raw: string }): SubmittedLine | null => {
+      const listingId = parsePositiveInt(raw);
+      return listingId === null ? null : { index, listingId };
+    },
+  )(uniqueBy((entry: { index: number; raw: string }) => entry.index)(indexed));
 };
 
 /** Resolve one submitted line and read the rest of its indexed fields. */

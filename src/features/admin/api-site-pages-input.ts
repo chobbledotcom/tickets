@@ -133,7 +133,7 @@ export const toPageWrite = (
  *  one gets the field-named refusal. */
 const FIXED_PAGE_BARRED_FIELDS = Object.keys(UpdateSitePageBodySchema.entries)
   .filter((key) => !(key in FixedPageBodySchema.entries))
-  .sort();
+  .toSorted();
 
 /** The fixed page's content: the one writable field of a home, contact or
  *  terms page. A body naming any content-page field a fixed page does not

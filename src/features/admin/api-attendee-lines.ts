@@ -10,16 +10,18 @@
 import type { DesiredListingLine } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
+import { mapNotNullish } from "#fp";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { ApiLine } from "./api-attendees-parse.ts";
 
-/** True when the stored row books the line's listing on the line's day. */
-const sameSlot = (line: ApiLine, row: ExistingLine): boolean => {
+/** Key matching a line and stored row on the same listing and day. */
+const lineSlotKey = (line: ApiLine): string => {
   const { startAt } = dateToStartEnd(line.date, line.durationDays);
-  return (
-    row.booking.listing_id === line.listing.id &&
-    row.booking.start_at === startAt
-  );
+  return `${line.listing.id}:${startAt}`;
 };
+
+const existingSlotKey = (row: ExistingLine): string =>
+  `${row.booking.listing_id}:${row.booking.start_at}`;
 
 /** One desired line: the matched row's identity, or a new row. */
 const desiredLine = (
@@ -36,6 +38,16 @@ const desiredLine = (
   quantity: line.quantity,
 });
 
+const unmatchedByListing = <T>(
+  items: readonly T[],
+  matched: { has: (item: T) => boolean },
+  listingIdOf: (item: T) => number,
+): Map<number, T[]> =>
+  Map.groupBy(
+    items.filter((item) => !matched.has(item)),
+    (item) => listingIdOf(item),
+  );
+
 /** Pairs each line with the stored row it changes. A line first claims the
  *  row on its own listing and day. A line that moved day claims a row of the
  *  same listing when it is the only line and the only free row for it. */
@@ -43,28 +55,43 @@ const pairLines = (
   lines: ApiLine[],
   existing: ExistingLine[],
 ): Map<ApiLine, ExistingLine> => {
-  const paired = new Map<ApiLine, ExistingLine>();
-  const free = (listingId: number): ExistingLine[] =>
-    existing.filter(
-      (row) =>
-        row.booking.listing_id === listingId &&
-        ![...paired.values()].includes(row),
-    );
-  for (const line of lines) {
-    const row = free(line.listing.id).find((candidate) =>
-      sameSlot(line, candidate),
-    );
-    if (row !== undefined) paired.set(line, row);
-  }
-  for (const line of lines) {
-    if (paired.has(line)) continue;
-    const moved = lines.filter(
-      (other) => !paired.has(other) && other.listing.id === line.listing.id,
-    );
-    const rows = free(line.listing.id);
-    if (moved.length === 1 && rows.length === 1) paired.set(line, rows[0]!);
-  }
-  return paired;
+  const existingBySlot = Map.groupBy(existing, existingSlotKey);
+  const exactPairs: [ApiLine, ExistingLine][] = [
+    ...Map.groupBy(lines, lineSlotKey),
+  ].flatMap(([key, slotLines]) => {
+    const slotRows = existingBySlot.get(key) ?? [];
+    return slotLines
+      .slice(0, slotRows.length)
+      .map((line, index): [ApiLine, ExistingLine] => [
+        line,
+        requireValue(slotRows[index], "Expected paired row in slot bucket"),
+      ]);
+  });
+  const exactMap = new Map(exactPairs);
+  const exactClaimed = new Set(exactMap.values());
+  const movedByListing = unmatchedByListing(
+    lines,
+    exactMap,
+    (line) => line.listing.id,
+  );
+  const freeByListing = unmatchedByListing(
+    existing,
+    exactClaimed,
+    (row) => row.booking.listing_id,
+  );
+  const movedPairs = mapNotNullish(
+    ([listingId, moved]: [number, ApiLine[]]):
+      | [ApiLine, ExistingLine]
+      | null => {
+      const rows = freeByListing.get(listingId);
+      if (moved.length !== 1 || rows?.length !== 1) return null;
+      return [
+        firstOf(moved, "Expected moved line")[0],
+        firstOf(rows, "Expected free row")[0],
+      ];
+    },
+  )(movedByListing);
+  return new Map([...exactPairs, ...movedPairs]);
 };
 
 /** The lines of an update that names `lines`, in the order it names them. */
