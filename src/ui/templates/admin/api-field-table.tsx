@@ -19,6 +19,7 @@ const valueText = (value: ValueForm): string =>
   t(`api_keys.fields.value.${value.form}`, {
     ...("min" in value ? { min: value.min } : {}),
     ...("max" in value ? { max: value.max } : {}),
+    // recursion-ignore: bounded by static schema form depth
     ...("of" in value ? { of: valueText(value.of) } : {}),
     ...("names" in value ? { names: value.names.join(", ") } : {}),
   });

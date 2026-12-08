@@ -158,6 +158,7 @@ const joinAlong = (
       : sql`${column(word, "id")} = ${column(alias, reference.column)}`;
     plan.parts.push(sql`${joinWord(left)} ${tableAs(target, word)} ON ${on}`);
     attach(node, key, child);
+    // recursion-ignore: bounded by static join spec depth
     joinAlong(target, word, child, isVia ? below.spec : below, left, plan);
   }
 };
@@ -220,8 +221,10 @@ const query = <Root, First>(
   listing: Listing<Root>,
 ): Query<Root, First> => {
   const next = (change: Partial<Listing<Root>>): Query<Root, First> =>
+    // recursion-ignore: fluent builder returns new query on chain
     query(table, spec, { ...listing, ...change });
   const joined = <Wider>(join: ConditionJoin): Query<Wider, First> =>
+    // recursion-ignore: fluent builder returns new query on chain
     query<Wider, First>(table, spec, {
       ...(listing as Listing<unknown>),
       joins: [...listing.joins, join],

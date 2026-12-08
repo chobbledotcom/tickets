@@ -220,6 +220,7 @@ const placeFrom = (
   let fits = false;
   for (let units = room; units >= floor && !fits; units--) {
     spendAcrossPools(remaining, child.pools, -units);
+    // recursion-ignore: memoized backtracking bounded by capped children
     fits = placeFrom(order, suffix, index + 1, left - units, remaining, memo);
     spendAcrossPools(remaining, child.pools, units);
   }

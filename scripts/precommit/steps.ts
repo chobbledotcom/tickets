@@ -122,6 +122,12 @@ const STEPS = [
     cmd: ["task", "check:quadratic-accumulation"],
     name: "check:quadratic-accumulation",
   },
+  // Fail unmarked self-recursive calls in src/ (see "No unmarked
+  // self-recursion" in AGENTS.md).
+  {
+    cmd: ["task", "check:unbounded-recursion"],
+    name: "check:unbounded-recursion",
+  },
   // The coverage exclusion list only shrinks: fail on an entry the branch
   // adds against the merge base on origin/main (see "Never add a coverage
   // exclusion" in AGENTS.md).

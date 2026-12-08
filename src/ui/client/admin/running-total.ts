@@ -55,20 +55,21 @@ export const initRunningTotal = (): void => {
     }
     inFlight = true;
     try {
-      const response = await fetch(action, {
-        body: pricingBody(form),
-        method: "POST",
-      });
-      output.innerHTML = await response.text();
-    } catch {
-      // A network hiccup leaves the previous total in place rather than
-      // flashing an error mid-typing.
+      do {
+        queued = false;
+        try {
+          const response = await fetch(action, {
+            body: pricingBody(form),
+            method: "POST",
+          });
+          output.innerHTML = await response.text();
+        } catch {
+          // A network hiccup leaves the previous total in place rather than
+          // flashing an error mid-typing.
+        }
+      } while (queued);
     } finally {
       inFlight = false;
-      if (queued) {
-        queued = false;
-        void render();
-      }
     }
   };
 

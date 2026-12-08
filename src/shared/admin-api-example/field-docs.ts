@@ -139,16 +139,19 @@ export const specFieldDocs = (
 const formOf = (shape: SchemaShape): ValueForm => {
   switch (shape.kind) {
     case "array":
+      // recursion-ignore: bounded by static schema nesting depth
       return { form: "list_of", of: formOf(shape.item) };
     case "boolean":
       return { form: "switch" };
     case "nullable":
+      // recursion-ignore: bounded by static schema nesting depth
       return { form: "or_null", of: formOf(shape.of) };
     case "number":
       return { form: "number" };
     case "object":
       return { form: "object", names: Object.keys(shape.entries) };
     case "optional":
+      // recursion-ignore: bounded by static schema nesting depth
       return formOf(shape.of);
     case "picklist":
       return { form: "one_of", names: shape.options };

@@ -196,6 +196,7 @@ export const navPathOrNull = (
   for (const entry of entries) {
     if (entry.id === id) return [entry];
     if (entry.children.length === 0) continue;
+    // recursion-ignore: bounded by fixed admin navigation depth
     const path = navPathOrNull(id, entry.children);
     if (path !== null) return [entry, ...path];
   }

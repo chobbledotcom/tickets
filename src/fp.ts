@@ -392,6 +392,58 @@ export const mapSequential =
     return results;
   };
 
+/** Step result for `iterateUntil` and `iterateUntilAsync`. */
+export type IterateStep<State, Value> =
+  | { done: true; value: Value }
+  | { done: false; next: State };
+
+/** Advance `state` with `step` until it returns `{ done: true, value }`. */
+export const iterateUntil = <State, Value>(
+  initial: State,
+  step: (state: State) => IterateStep<State, Value>,
+): Value => {
+  // single-assignment-ignore: loop state avoids recursive stack growth
+  let state = initial;
+  for (;;) {
+    const result = step(state);
+    if (result.done) return result.value;
+    state = result.next;
+  }
+};
+
+/** Async `iterateUntil`: advance `state` until `{ done: true, value }`. */
+export const iterateUntilAsync = async <State, Value>(
+  initial: State,
+  step: (state: State) => Promise<IterateStep<State, Value>>,
+): Promise<Value> => {
+  // single-assignment-ignore: loop state avoids async recursion stack growth
+  let state = initial;
+  for (;;) {
+    const result = await step(state);
+    if (result.done) return result.value;
+    state = result.next;
+  }
+};
+
+/** Collect paginated items in O(n) while `fetchPage` returns a next cursor. */
+export const collectPages = async <Cursor, Item>(
+  initial: Cursor,
+  fetchPage: (
+    cursor: Cursor,
+  ) => Promise<{ items: readonly Item[]; next: Cursor | null }>,
+): Promise<Item[]> => {
+  const results: Item[] = [];
+  // single-assignment-ignore: pagination cursor advances across pages
+  let cursor: Cursor | null = initial;
+  while (cursor !== null) {
+    const page = await fetchPage(cursor);
+    // single-assignment-ignore: appends page items in O(n)
+    results.push(...page.items);
+    cursor = page.next;
+  }
+  return results;
+};
+
 /** A cache of one whole collection: read it all, drop it, count it. */
 export type CollectionCache<T> = {
   getAll: () => Promise<T[]>;

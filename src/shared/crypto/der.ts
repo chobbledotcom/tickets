@@ -12,6 +12,7 @@ export interface DerValue {
 /** Big-endian bytes of a non-negative whole number. Zero is no bytes. Each
  * step shrinks the value 256-fold, so the recursion always bottoms out. */
 const unsignedBytes = (value: number): number[] =>
+  // recursion-ignore: base-256 reduction bounded by safe integer
   value <= 0 ? [] : [...unsignedBytes(Math.floor(value / 256)), value & 0xff];
 
 const encodeLength = (length: number): Uint8Array => {
@@ -79,6 +80,7 @@ const encodeBase128 = (value: bigint): number[] => {
   const last = Number(value & 0x7fn);
   const rest = value >> 7n;
   if (rest === 0n) return [last];
+  // recursion-ignore: base-128 reduction bounded by OID arc
   return [...encodeBase128(rest).map((byte) => byte | 0x80), last];
 };
 

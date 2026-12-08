@@ -11,32 +11,11 @@
 import {
   isNestedFunction,
   memberPropertyName,
+  patternNames,
   positionsRule,
 } from "#scripts/node-rule.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
 import { nodesOf, type ProgramNode } from "#scripts/walk-nodes.ts";
-
-const PATTERN_READERS: Record<string, (node: ProgramNode) => string[]> = {
-  ArrayPattern: (node) =>
-    (node.elements as (ProgramNode | null)[]).flatMap(patternNames),
-  AssignmentPattern: (node) => patternNames(node.left as ProgramNode),
-  Identifier: (node) => [node.name as string],
-  ObjectPattern: (node) =>
-    (node.properties as ProgramNode[]).flatMap((prop) =>
-      patternNames(
-        (prop.type === "RestElement"
-          ? prop.argument
-          : prop.value) as ProgramNode,
-      ),
-    ),
-  RestElement: (node) => patternNames(node.argument as ProgramNode),
-};
-
-/** Extract all bound identifier names from a parameter or destructuring pattern. */
-const patternNames = (pattern: ProgramNode | null | undefined): string[] => {
-  const reader = pattern ? PATTERN_READERS[pattern.type as string] : undefined;
-  return reader && pattern ? reader(pattern) : [];
-};
 
 /* jscpd:ignore-start -- static data, not code */
 const UNWRAP_FIELD: Record<string, string> = {

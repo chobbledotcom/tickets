@@ -13,6 +13,7 @@ import * as nulCompositeKeys from "#scripts/check-nul-composite-keys/rules.ts";
 import * as quadraticAccumulation from "#scripts/check-quadratic-accumulation/rules.ts";
 import * as rawJsonParse from "#scripts/check-raw-json-parse/rules.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
+import * as unboundedRecursion from "#scripts/check-unbounded-recursion/rules.ts";
 
 /** One declarative AST check specification. */
 export interface AstRuleSpec {
@@ -48,6 +49,12 @@ export const AST_RULES = {
     guide: '"One shared JSON boundary" in AGENTS.md',
     noun: "raw JSON.parse try/catch",
     success: "Every boundary JSON parse uses #shared/read-json.ts.",
+  },
+  "unbounded-recursion": {
+    findIssues: unboundedRecursion.findIssues,
+    guide: '"No unbounded recursion" in AGENTS.md',
+    noun: "unbounded recursion finding",
+    success: "No unmarked self-recursive calls remain in src/.",
   },
 } as const satisfies Record<string, AstRuleSpec>;
 /* jscpd:ignore-end */
