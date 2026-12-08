@@ -217,6 +217,39 @@ const ensurePage = (transport: AdminApiTransport): Promise<Found> =>
     { created: "About page created.", kept: "About page kept." },
   );
 
+/** Whether the page's item panel already lists the listing. */
+const pageListsListing = (
+  html: string,
+  pageId: number,
+  listingId: number,
+): boolean =>
+  html.includes(
+    `/admin/site/pages/${pageId}/items/listing/${listingId}/remove`,
+  );
+
+/** Put the listing on the about page, or keep the existing link. */
+const linkListingToPage = async (
+  client: SiteClient,
+  pageId: number,
+  listingId: number,
+): Promise<{ line: string }> => {
+  const path = `/admin/site/pages/${pageId}/items`;
+  const page = await client.get(path);
+  if (pageListsListing(page.html, pageId, listingId)) {
+    return { line: "Listing already linked to the about page." };
+  }
+  const sent = await client.submit(path, {
+    itemId: String(listingId),
+    itemType: "listing",
+  });
+  if (sent.status !== FORM_ACCEPTED) {
+    throw new Error(
+      `Linking the listing to the about page answered ${sent.status}.`,
+    );
+  }
+  return { line: "Listing linked to the about page." };
+};
+
 /** The listing's customers as the admin API answers with them. */
 const listingAttendees = (
   transport: AdminApiTransport,
@@ -348,6 +381,7 @@ export const seedSite = (
       const group = await ensureGroup(transport);
       const listing = await ensureListing(transport, group.id);
       const page = await ensurePage(transport);
+      const linked = await linkListingToPage(client, page.id, listing.id);
       const customers = await allInOrder(PREVIEW_ATTENDEES, (person) =>
         ensureAttendee(transport, listing.id, person),
       );
@@ -359,6 +393,7 @@ export const seedSite = (
         group.line,
         listing.line,
         page.line,
+        linked.line,
         ...customers.map((found) => found.line),
         ...reviews.map((found) => found.line),
       ]);

@@ -25,6 +25,7 @@ const CREATED_LINES = [
   "Group created.",
   "Listing created in the group.",
   "About page created.",
+  "Listing linked to the about page.",
   ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} created.`),
   ...PREVIEW_REVIEWS.map(
     (review) => `Review ${review.name} created with both links.`,
@@ -36,6 +37,7 @@ const KEPT_LINES = [
   "Group kept.",
   "Listing kept.",
   "About page kept.",
+  "Listing already linked to the about page.",
   ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} kept.`),
   ...PREVIEW_REVIEWS.map((review) => `Review ${review.name} kept.`),
 ];
@@ -87,6 +89,9 @@ describe("seedSite", () => {
     expect(listing?.name).toBe(PREVIEW_LISTING.name);
     expect(listing?.group_ids).toEqual([group?.id]);
     expect(site.pages.map((page) => page.name)).toEqual([PREVIEW_PAGE.name]);
+    expect(site.pageItems).toEqual([
+      { listingId: listing?.id, pageId: site.pages[0]?.id },
+    ]);
     expect(site.attendees.map((attendee) => attendee.name)).toEqual(
       PREVIEW_ATTENDEES.map((person) => person.name),
     );
@@ -116,6 +121,7 @@ describe("seedSite", () => {
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(1);
     expect(site.pages).toHaveLength(1);
+    expect(site.pageItems).toHaveLength(1);
     expect(site.attendees).toHaveLength(PREVIEW_ATTENDEES.length);
     expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
   });
@@ -195,6 +201,15 @@ describe("seedSite", () => {
 
     expect(result).toEqual({
       error: `${PREVIEW_LISTING.name}: listing refused (status 500)`,
+      ok: false,
+    });
+  });
+
+  it("reports a refused page item link", async () => {
+    const { result } = await run({ refusePageItem: true });
+
+    expect(result).toEqual({
+      error: "Linking the listing to the about page answered 400.",
       ok: false,
     });
   });

@@ -77,6 +77,7 @@ describeWithEnv(
           "Group created.",
           "Listing created in the group.",
           "About page created.",
+          "Listing linked to the about page.",
           ...PREVIEW_ATTENDEES.map(
             (person) => `Customer ${person.name} created.`,
           ),

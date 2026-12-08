@@ -17,6 +17,8 @@ export type FakeSeedOptions = {
   refuseCreate?: "attendee" | "group" | "listing" | "page" | "review";
   /** Answer a review create without the group link. */
   dropReviewGroupLink?: boolean;
+  /** Refuse the page item form. */
+  refusePageItem?: boolean;
 };
 
 type AnyRow = Record<string, unknown> & { id: number; name: string };
@@ -46,6 +48,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const pages: AnyRow[] = [];
   const attendees: AnyRow[] = [];
   const reviews: AnyRow[] = [];
+  const pageItems: { listingId: number; pageId: number }[] = [];
   // single-assignment-ignore: test fake assigns ids
   let nextId = 1;
   // single-assignment-ignore: test fake counts setup answers
@@ -226,6 +229,39 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       : await create(kind, request);
   };
 
+  const pageItemRoute = async (
+    request: Request,
+    pathname: string,
+  ): Promise<Response> => {
+    const found = pathname.match(/^\/admin\/site\/pages\/(\d+)\/items$/);
+    if (found === null) return page("not found", 404);
+    const pageId = Number(found[1]);
+    if (request.method === "GET") {
+      const itemForms = pageItems
+        .filter((item) => item.pageId === pageId)
+        .map(
+          (item) =>
+            `<form method="post" action="/admin/site/pages/${pageId}/items/listing/${item.listingId}/remove">${FORM_TOKEN}</form>`,
+        )
+        .join("");
+      const addForm = `<form method="post" action="/admin/site/pages/${pageId}/items">${FORM_TOKEN}<input type="hidden" name="itemType" value="listing"><input type="hidden" name="itemId" value="${listings[0]?.id ?? 0}"></form>`;
+      return page(itemForms + addForm);
+    }
+    if (options.refusePageItem === true) return page("refused", 400);
+    const body = new URLSearchParams(await request.text());
+    const listingId = Number(body.get("itemId"));
+    if (
+      body.get("itemType") === "listing" &&
+      !pageItems.some(
+        (item) => item.pageId === pageId && item.listingId === listingId,
+      )
+    ) {
+      // single-assignment-ignore: test fake records the new page item
+      pageItems.push({ listingId, pageId });
+    }
+    return redirect(`/admin/site/pages/${pageId}/items`);
+  };
+
   const send: Send = async (request) => {
     const { pathname } = new URL(request.url);
     // single-assignment-ignore: test fake keeps its request log
@@ -233,10 +269,23 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     if (pathname === "/setup/") return setup();
     if (pathname === "/admin/") return loginPage();
     if (pathname === "/admin/login") return loginAnswer();
+    if (pathname.startsWith("/admin/site/pages/")) {
+      return await pageItemRoute(request, pathname);
+    }
     return pathname.startsWith("/admin/features/")
       ? await featureRoute(request, pathname)
       : await apiRoute(request, pathname);
   };
 
-  return { attendees, calls, features, groups, listings, pages, reviews, send };
+  return {
+    attendees,
+    calls,
+    features,
+    groups,
+    listings,
+    pageItems,
+    pages,
+    reviews,
+    send,
+  };
 };
