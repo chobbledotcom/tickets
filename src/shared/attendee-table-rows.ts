@@ -11,6 +11,7 @@ import type { PairBooking, PairBookings } from "#booking/ticket-moves.ts";
 import type { BookingLine } from "#db/attendee-types.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { pairKey } from "#shared/keys.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { DisplayAttendee, NamedRecord } from "#types";
 
 /** A single row in the attendee table: an attendee plus the listings the row
@@ -44,7 +45,11 @@ export const withPairBookings =
   (bookings: PairBookings) =>
   (rows: readonly AttendeeTableRow[]): AttendeeTableRow[] =>
     rows.map((row) => {
-      const key = pairKey(row.attendee.id, row.listings[0]!.id);
+      const listing = requireValue(
+        row.listings[0],
+        "Attendee row has no listing",
+      );
+      const key = pairKey(row.attendee.id, listing.id);
       return {
         ...row,
         booking: requiredMapValue(bookings, key),
@@ -71,7 +76,8 @@ export const groupAttendeeRows = (
       .map((listing) => ({ id: listing.id, name: listing.name }));
     if (listings.length === 0) continue;
     const quantity = sumOf((line: DisplayAttendee) => line.quantity)(lines);
-    rows.push({ attendee: { ...lines[0]!, quantity }, listings });
+    const firstLine = requireValue(lines[0], "Grouped attendee has no lines");
+    rows.push({ attendee: { ...firstLine, quantity }, listings });
   }
   return rows;
 };

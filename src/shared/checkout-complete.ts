@@ -37,6 +37,7 @@ import {
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { taxedChargeReferenceParts } from "#shared/tax/charges.ts";
 import { postInitialTaxAssessmentTx } from "#shared/tax/store.ts";
 
@@ -88,13 +89,14 @@ export const postBookingLegsTx = async (
   legs: Awaited<ReturnType<typeof mapBooking>>,
 ): Promise<void> => {
   await ledgerTx.post(tx, legs);
-  if (legs.length > 0) {
+  const [firstLeg] = legs;
+  if (firstLeg !== undefined) {
     // Fill only rows still missing their order's link, so the stamp stays per
     // ORDER. Rows this order did not create (earlier orders or merge-moved
     // rows) keep their existing group.
     await tx.execute(
       update(tables.listing_attendees, {
-        ledgerEventGroup: legs[0]!.eventGroup,
+        ledgerEventGroup: firstLeg.eventGroup,
       }).where({ attendeeId: attendeeId, ledgerEventGroup: "" }),
     );
   }
@@ -142,7 +144,13 @@ const adjustmentsAfterTax = (
   let next = 0;
   return adjustments.map((adjustment) =>
     adjustment.taxable === true
-      ? { ...adjustment, amount: charges[next++]!.gross }
+      ? {
+          ...adjustment,
+          amount: requireValue(
+            charges[next++],
+            "Missing tax assessment for taxable charge",
+          ).gross,
+        }
       : adjustment,
   );
 };
@@ -208,11 +216,12 @@ const adjustmentLeg = async (
  * the stored tax. Any other adjustment names its index in the list. */
 const adjustmentRefParts = (
   adjustments: readonly CreateAdjustment[],
+  adjustment: CreateAdjustment,
   index: number,
   ctx: BookingLedgerContext,
   group: string,
 ): RefPart[] =>
-  adjustments[index]!.taxable === true
+  adjustment.taxable === true
     ? taxedChargeReferenceParts(
         group,
         taxableChargeAmounts(adjustments.slice(0, index)).length,
@@ -262,7 +271,13 @@ export const receiptLegs = async (
         return adjustmentLeg(
           attendee,
           adjustment,
-          adjustmentRefParts(receipts.adjustments, index, ctx, group),
+          adjustmentRefParts(
+            receipts.adjustments,
+            adjustment,
+            index,
+            ctx,
+            group,
+          ),
           ctx,
           group,
         );

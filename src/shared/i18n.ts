@@ -18,6 +18,7 @@ import { getEnv } from "#shared/env.ts";
 import { buildReplacer, needsIcu, type Replacer } from "#shared/rebrand.ts";
 import { getLocale } from "#shared/request-context.ts";
 import { createScopedValue } from "#shared/request-scoped.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 const LOCALE_LOADERS = { en: ENGLISH_MESSAGE_LOADERS };
 
@@ -244,7 +245,7 @@ export const parseAcceptLanguage = (
 
   for (const { lang } of entries) {
     if (registered.includes(lang)) return lang;
-    const base = lang.split("-")[0]!;
+    const base = requireValue(lang.split("-")[0], "Language tag has no base");
     if (registered.includes(base)) return base;
   }
 

@@ -353,8 +353,9 @@ export const mapRefund = async (
   facts: RefundFacts,
 ): Promise<TransferInput[]> => {
   const legs = facts.orderLegs;
-  if (legs.length === 0) throw new Error("mapRefund: no order legs to refund");
-  const bookingGroup = legs[0]!.eventGroup;
+  const [firstLeg] = legs;
+  if (!firstLeg) throw new Error("mapRefund: no order legs to refund");
+  const bookingGroup = firstLeg.eventGroup;
   if (legs.some((leg) => leg.eventGroup !== bookingGroup)) {
     throw new Error("mapRefund: order legs span more than one event group");
   }

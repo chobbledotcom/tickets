@@ -1,5 +1,6 @@
 // effects: pure
 import { requiredMapValue } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 /** The exact combined capacity of one parent's required children.
  *
  *  Every parent ticket takes one place in each capped group the parent
@@ -80,6 +81,28 @@ const residualByPool = (
   return residual;
 };
 
+/** Read an in-bounds entry from a flow or search array. */
+const valueAt = <T>(items: readonly T[], index: number): T =>
+  requireValue(items[index], `Missing capacity-fit entry at ${index}`);
+
+/** Read one directed edge capacity in the residual graph. */
+const edgeCapacity = (
+  capacity: readonly (readonly number[])[],
+  from: number,
+  to: number,
+): number => valueAt(valueAt(capacity, from), to);
+
+/** Update one directed edge capacity in place by `delta`. */
+const adjustEdge = (
+  capacity: number[][],
+  from: number,
+  to: number,
+  delta: number,
+): void => {
+  const row = valueAt(capacity, from);
+  row[to] = valueAt(row, to) + delta;
+};
+
 /** The largest flow from the children to the pools. Each child sends at
  *  most its own ceiling, and each pool receives at most its residual.
  *
@@ -103,17 +126,17 @@ const childFlowBound = (
   const capacity: number[][] = Array.from({ length: sink + 1 }, () =>
     Array.from({ length: sink + 1 }, () => 0),
   );
+  const sourceRow = valueAt(capacity, 0);
   for (const [index, child] of children.entries()) {
-    capacity[0]![index + 1] = child.ownMax;
+    sourceRow[index + 1] = child.ownMax;
+    const childRow = valueAt(capacity, index + 1);
     for (const groupId of child.pools) {
-      capacity[index + 1]![requiredMapValue(poolNode, groupId)] = need;
+      childRow[requiredMapValue(poolNode, groupId)] = need;
     }
   }
   for (const groupId of poolIds) {
-    capacity[requiredMapValue(poolNode, groupId)]![sink] = requiredMapValue(
-      residual,
-      groupId,
-    );
+    valueAt(capacity, requiredMapValue(poolNode, groupId))[sink] =
+      requiredMapValue(residual, groupId);
   }
   let flow = 0;
   // Edmonds-Karp: augment along breadth-first paths until the sink is cut
@@ -136,9 +159,9 @@ const breadthFirstPath = (
   where[0] = 0;
   const queue: number[] = [0];
   for (let head = 0; head < queue.length && where[sink] === -1; head++) {
-    const from = queue[head]!;
+    const from = valueAt(queue, head);
     for (let to = 1; to <= sink; to++) {
-      if (where[to] !== -1 || capacity[from]![to]! <= 0) continue;
+      if (where[to] !== -1 || edgeCapacity(capacity, from, to) <= 0) continue;
       where[to] = from;
       queue.push(to);
     }
@@ -157,16 +180,16 @@ const augmentAlongPath = (
   // Walk the path once, collecting its edges, then carry the bottleneck
   // across each of them.
   const edges: [number, number][] = [];
-  for (let node = sink; node !== 0; node = where[node]!) {
-    edges.push([where[node]!, node]);
+  for (let node = sink; node !== 0; node = valueAt(where, node)) {
+    edges.push([valueAt(where, node), node]);
   }
   let bottleneck = Number.POSITIVE_INFINITY;
   for (const [from, node] of edges) {
-    bottleneck = Math.min(bottleneck, capacity[from]![node]!);
+    bottleneck = Math.min(bottleneck, edgeCapacity(capacity, from, node));
   }
   for (const [from, node] of edges) {
-    capacity[from]![node]! -= bottleneck;
-    capacity[node]![from]! += bottleneck;
+    adjustEdge(capacity, from, node, -bottleneck);
+    adjustEdge(capacity, node, from, bottleneck);
   }
   return bottleneck;
 };
@@ -208,11 +231,11 @@ const placeFrom = (
   // The walk therefore lands on an exact zero and never runs past the last
   // child with lines still owed.
   if (left <= 0) return true;
-  const child = order[index]!;
+  const child = valueAt(order, index);
   const room = roomForChild(child, left, remaining);
   // The children after this one can carry at most suffix[index + 1] lines,
   // so this child never sits out more than that.
-  const floor = Math.max(0, left - suffix[index + 1]!);
+  const floor = Math.max(0, left - valueAt(suffix, index + 1));
   // Map keys keep their insertion order, so the joined levels name the state.
   const key = `${index}:${left}:${[...remaining.values()].join(",")}`;
   const seen = memo.get(key);
@@ -272,7 +295,7 @@ const childLinesFit = (
   const order = [...children].sort((a, b) => b.ownMax - a.ownMax);
   const suffix = new Array<number>(order.length + 1).fill(0);
   for (let index = order.length - 1; index >= 0; index--) {
-    suffix[index] = suffix[index + 1]! + order[index]!.ownMax;
+    suffix[index] = valueAt(suffix, index + 1) + valueAt(order, index).ownMax;
   }
   // One memo per check: the residual is this check's alone.
   return placeFrom(order, suffix, 0, need, new Map(residual), new Map());

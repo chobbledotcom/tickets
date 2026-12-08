@@ -252,7 +252,7 @@ src/shared/payment/resource-id.ts::ResourceIdSchema~1pmki6u  Resource id must be
 # discard valibot issue text on purpose (a stored value could carry private
 # data), so no caller, page, or log can ever see this string — no input
 # distinguishes it from "".
-src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~1d17kt9  Refund claim attendee ids must be sorted and unique → "" audited:1nuct90 # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
+src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~17dw9jt  Refund claim attendee ids must be sorted and unique → "" audited:1cb18pf # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
 
 # types.ts: every write path validates day-count keys as whole numbers of
 # 1 or more before they are stored (the DayPriceKeySchema regex [1-9]\d*,

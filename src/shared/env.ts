@@ -9,6 +9,8 @@
  * store, so the test overlay (`withEnv`) updates both.
  */
 
+import { requireValue } from "#shared/required-value.ts";
+
 declare const Deno:
   | { env: { get(key: string): string | undefined } }
   | undefined;
@@ -24,7 +26,7 @@ export function getEnv(key: string): string | undefined {
   if (process?.env && key in process.env) {
     return process.env[key];
   }
-  return Deno!.env.get(key);
+  return requireValue(Deno, "Deno runtime is unavailable").env.get(key);
 }
 
 /**

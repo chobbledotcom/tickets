@@ -18,6 +18,7 @@ import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { createFreeReservation } from "#shared/free-reservation.ts";
 import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import type { WebhookAttendee } from "#shared/webhook.ts";
 import type { ContactInfo, ListingWithCount } from "#types";
@@ -74,7 +75,13 @@ export const reserveApiOrder = async (
   if (!reservation.success) return { kind: "sold_out" };
   // Registration activity lines rode the atomic batch, so queue sends only.
   await queueRegistrationSends(reservation.entries, { source: "public" });
-  return { attendee: reservation.entries[0]!.attendee, kind: "reserved" };
+  return {
+    attendee: requireValue(
+      reservation.entries[0],
+      "Reservation created no booking entry",
+    ).attendee,
+    kind: "reserved",
+  };
 };
 
 /**

@@ -239,6 +239,10 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   or schema depth, put `// recursion-ignore: <reason of three words or more>` on
   the call line or the line above. `deno task check:unbounded-recursion`
   enforces this across `src/`.
+- **No non-null assertions**: Never use the TypeScript postfix `!` operator in
+  `src/`. Narrow the value, destructure, or call `requireValue`, `firstOf`, or
+  `requiredMapValue` instead. `deno task check:non-null-assertions` enforces
+  this across `src/` with no exceptions.
 - **Re-anchor moved equivalent mutants**: When a refactor moves an expression
   that `scripts/mutation/equivalent-mutants/*.txt` lists, update its anchor and
   stamp instead of deleting the entry while the mutant still exists.

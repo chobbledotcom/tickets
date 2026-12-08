@@ -9,5 +9,5 @@
 export const frontmatterBlock = (text: string): string | null => {
   const normalized = text.replaceAll("\r\n", "\n");
   const match = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(normalized);
-  return match === null ? null : match[1]!;
+  return match?.[1] ?? null;
 };

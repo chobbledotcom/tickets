@@ -14,7 +14,7 @@ import {
   type MessageFormatElement,
   parse,
 } from "@formatjs/icu-messageformat-parser";
-import { range } from "#fp";
+import { range, requiredMapValue } from "#fp";
 import { includesAny } from "#fp-strings";
 import { escapeRegExp } from "#shared/regexp.ts";
 
@@ -39,7 +39,7 @@ export type Replacer = (template: string) => string | MessageFormatElement[];
 const identity: Replacer = (template) => template;
 
 /** Capitalise the first character. The caller guarantees `s` is non-empty. */
-const titleCase = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
+const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * Where the scan through a message's copy currently is. It threads across
@@ -73,7 +73,7 @@ const freshScan = (): ScanState => ({
  */
 const scanTagEnd = (copy: string, from: number, state: ScanState): number => {
   for (const i of range(from, copy.length)) {
-    const char = copy[i]!;
+    const char = copy.charAt(i);
     if (state.quote) {
       if (char === state.quote) state.quote = null;
     } else if (char === '"' || char === "'") state.quote = char;
@@ -252,8 +252,8 @@ export const buildReplacer = (raw: string | undefined): Replacer => {
 
   const rebrandProse: ProseRewriter = (prose) =>
     prose.replace(regex, (match) => {
-      const entry = map.get(match.toLowerCase())!;
-      const first = match[0]!;
+      const entry = requiredMapValue(map, match.toLowerCase());
+      const first = match.charAt(0);
       return first === first.toLowerCase() ? entry.lower : entry.title;
     });
 

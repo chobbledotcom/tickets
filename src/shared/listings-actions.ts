@@ -50,6 +50,7 @@ import {
   LISTING_FIELDS,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseUpdateSlug } from "#shared/rest/crud-parsers.ts";
 import { optionalFieldsSchema } from "#shared/rest/field-kinds.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
@@ -454,7 +455,12 @@ export const toggleListingActive = async (
     },
   );
   if (outcome !== null) return outcome;
-  return { updated: (await getListingWithCount(listingId))! };
+  return {
+    updated: requireValue(
+      await getListingWithCount(listingId),
+      `Updated listing ${listingId} not found`,
+    ),
+  };
 };
 
 /** The listing save's in-transaction guard. It runs the add-on reachability

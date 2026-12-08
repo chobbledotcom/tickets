@@ -9,6 +9,7 @@
  */
 
 import { fromBase64, getRandomBytes, toBase64 } from "#crypto/utils.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Fixed prefix of the encoded ciphertext, up to and including `i=`. */
 const ALGO_PREFIX = "$aes-256-cbc/pbkdf2-sha1$i=";
@@ -96,12 +97,16 @@ export const decryptField = async (
   if (!Number.isInteger(iterations) || iterations <= 0) {
     throw new Error("Invalid SMS E2E ciphertext: bad iteration count");
   }
-  const salt = fromBase64(saltB64!);
+  const salt = fromBase64(
+    requireValue(saltB64, "Invalid SMS E2E ciphertext: missing salt"),
+  );
   const key = await deriveKey(passphrase, salt, iterations);
   const plaintext = await crypto.subtle.decrypt(
     { iv: salt as BufferSource, name: "AES-CBC" },
     key,
-    fromBase64(ciphertextB64!) as BufferSource,
+    fromBase64(
+      requireValue(ciphertextB64, "Invalid SMS E2E ciphertext: missing body"),
+    ) as BufferSource,
   );
   return new TextDecoder("utf-8", { fatal: true }).decode(plaintext);
 };

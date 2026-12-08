@@ -128,6 +128,12 @@ const STEPS = [
     cmd: ["task", "check:unbounded-recursion"],
     name: "check:unbounded-recursion",
   },
+  // Fail every TypeScript non-null assertion (!) in src/ (see "No non-null
+  // assertions" in AGENTS.md).
+  {
+    cmd: ["task", "check:non-null-assertions"],
+    name: "check:non-null-assertions",
+  },
   // The coverage exclusion list only shrinks: fail on an entry the branch
   // adds against the merge base on origin/main (see "Never add a coverage
   // exclusion" in AGENTS.md).

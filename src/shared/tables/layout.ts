@@ -11,6 +11,7 @@
  *  Pure: no table metadata — callers pass the valid keys in. */
 
 import { reduce } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 import type { Result } from "#shared/result.ts";
 
 /** A configurable column layout: the keys to render (in order) and the
@@ -66,7 +67,9 @@ const collectColumnTag =
     match: RegExpMatchArray,
   ): CollectedLayout<TKey> => {
     if (!result.ok) return result;
-    const { key, filter } = parseTagBody(match[1]!);
+    const { key, filter } = parseTagBody(
+      requireValue(match[1], "Liquid tag match missing body"),
+    );
     const validKey = validKeys.find((candidate) => candidate === key);
     if (validKey === undefined) {
       return {

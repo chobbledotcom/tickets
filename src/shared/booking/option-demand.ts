@@ -36,6 +36,7 @@ import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** The units one booking takes per listing, as the schema sees it. */
 const UnitsMapSchema = v.map(v.number(), v.number());
@@ -371,11 +372,12 @@ const alternativeOf = (
 export const widestAlternative = (
   alternatives: readonly Alternative[],
 ): Alternative => {
-  let widest = alternatives[0]!;
-  for (const alternative of alternatives) {
-    if (alternative.dayCount > widest.dayCount) widest = alternative;
-  }
-  return widest;
+  const [first] = firstOf(alternatives, "widestAlternative: no alternatives");
+  return alternatives.reduce(
+    (widest, alternative) =>
+      alternative.dayCount > widest.dayCount ? alternative : widest,
+    first,
+  );
 };
 
 /** Judge one option the way the booking form books it. It judges every span
