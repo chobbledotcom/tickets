@@ -2,6 +2,7 @@
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -35,9 +36,12 @@ const checkinPageHref = (
   returnUrl: string | undefined,
 ): string => {
   const href = `/admin/listing/${listingId}/attendee/${attendee.id}/checkin`;
-  const params = new URLSearchParams();
-  if (returnUrl) params.set("return_url", returnUrl);
-  if (activeFilter !== "all") params.set("return_filter", activeFilter);
+  const params = new URLSearchParams(
+    compact<[string, string]>([
+      returnUrl ? ["return_url", returnUrl] : null,
+      activeFilter !== "all" ? ["return_filter", activeFilter] : null,
+    ]),
+  );
   const query = params.toString();
   return query ? `${href}?${query}` : href;
 };

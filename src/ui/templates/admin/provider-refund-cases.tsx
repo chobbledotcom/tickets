@@ -61,27 +61,35 @@ const formattedMoney = ({
 }: ProviderRefundCase["captured"]): string =>
   `${formatCurrency(amount, currency)} ${currency}`;
 
+type MoneyRow = readonly [string, ProviderRefundCase["captured"]];
+
+const refundedMoneyRows = (
+  refundCase: ProviderRefundCase,
+): readonly MoneyRow[] => {
+  if (refundCase.refunded.amount <= 0) return [];
+  const notReturned = refundCase.captured.amount - refundCase.refunded.amount;
+  return [
+    ["privacy.refunds.returned_amount", refundCase.refunded],
+    ...(notReturned > 0
+      ? [
+          [
+            "privacy.refunds.not_returned_amount",
+            {
+              amount: notReturned,
+              currency: refundCase.captured.currency,
+            },
+          ] as const,
+        ]
+      : []),
+  ];
+};
+
 const detailMoneyRows = (
   refundCase: ProviderRefundCase,
-): readonly (readonly [string, ProviderRefundCase["captured"]])[] => {
-  const rows: (readonly [string, ProviderRefundCase["captured"]])[] = [
-    ["privacy.refunds.amount", refundCase.captured],
-  ];
-  if (refundCase.refunded.amount > 0) {
-    rows.push(["privacy.refunds.returned_amount", refundCase.refunded]);
-    const notReturned = refundCase.captured.amount - refundCase.refunded.amount;
-    if (notReturned > 0) {
-      rows.push([
-        "privacy.refunds.not_returned_amount",
-        {
-          amount: notReturned,
-          currency: refundCase.captured.currency,
-        },
-      ]);
-    }
-  }
-  return rows;
-};
+): readonly MoneyRow[] => [
+  ["privacy.refunds.amount", refundCase.captured],
+  ...refundedMoneyRows(refundCase),
+];
 
 /** The bounded refund-recovery queue. Its rows contain no reversible payment
  * reference, so rendering this list never needs the owner's private key. */

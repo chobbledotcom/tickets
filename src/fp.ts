@@ -136,7 +136,7 @@ export const sortStrings = (array: string[]): string[] =>
 
 /** The numbers, each once, smallest first. */
 export const sortedNumbers = (array: readonly number[]): number[] =>
-  unique([...array]).sort((a: number, b: number) => a - b);
+  unique([...array]).toSorted((a: number, b: number) => a - b);
 
 /** Remove duplicates. Keeps first occurrences in order. */
 export const unique = <T>(array: T[]): T[] => collections.distinct(array);
@@ -191,13 +191,9 @@ export const emptyListsFor = <Key, Value>(
 export const sameOrder = <T>(
   left: ArrayLike<T>,
   right: ArrayLike<T>,
-): boolean => {
-  if (left.length !== right.length) return false;
-  for (let index = 0; index < left.length; index++) {
-    if (left[index] !== right[index]) return false;
-  }
-  return true;
-};
+): boolean =>
+  left.length === right.length &&
+  range(0, left.length).every((index) => left[index] === right[index]);
 
 /** Read a map entry that the code has already proved is there. A missing key
  * is a bug. For data that can arrive broken, use `requiredMapValueWithMessage`
@@ -252,7 +248,9 @@ export const firstMatch = async <T>(
 
 /** Compute once on first call and cache forever. */
 export const once = <T>(fn: () => T): (() => T) => {
+  // single-assignment-ignore: flag tracks first call
   let computed = false;
+  // single-assignment-ignore: holds cached value across calls
   let value: T;
   return (): T => {
     if (!computed) {
@@ -267,7 +265,9 @@ export const once = <T>(fn: () => T): (() => T) => {
 export const lazyRef = <T>(
   fn: () => T,
 ): [get: () => T, set: (value: T | null) => void] => {
+  // single-assignment-ignore: flag tracks cached state
   let computed = false;
+  // single-assignment-ignore: holds cached value across calls
   let value: T;
   const get = (): T => {
     if (!computed) {
@@ -318,14 +318,13 @@ export const sum = sumOf((n: number) => n);
 /** Curried group-and-sum into a Map keyed by `keyOf(item)`. */
 export const sumByKey =
   <T, K>(keyOf: (item: T) => K, amountOf: (item: T) => number) =>
-  (items: Iterable<T>): Map<K, number> => {
-    const totals = new Map<K, number>();
-    for (const item of items) {
-      const key = keyOf(item);
-      totals.set(key, (totals.get(key) ?? 0) + amountOf(item));
-    }
-    return totals;
-  };
+  (items: Iterable<T>): Map<K, number> =>
+    new Map(
+      [...Map.groupBy(items, (item) => keyOf(item))].map(([key, group]) => [
+        key,
+        sumOf(amountOf)(group),
+      ]),
+    );
 
 /** Build an object from chosen fields of a source under new keys. Each value
  * keeps the source field's type. */
@@ -344,11 +343,8 @@ export const identity = <T>(value: T): T => value;
  * while later matching items replace the stored value. */
 export const mapBy =
   <T, Key extends keyof T, V>(key: Key, valueFrom: (item: T) => V) =>
-  (items: Iterable<T>): Map<T[Key], V> => {
-    const result = new Map<T[Key], V>();
-    for (const item of items) result.set(item[key], valueFrom(item));
-    return result;
-  };
+  (items: Iterable<T>): Map<T[Key], V> =>
+    new Map(Array.from(items, (item) => [item[key], valueFrom(item)]));
 
 /** Index items by `id` and a chosen value. */
 export const mapById = <T extends { id: unknown }, V>(
@@ -408,12 +404,14 @@ export const ttlCache = <K, V>(
   const cache = new Map<K, { value: V; cachedAt: number }>();
   return {
     clear: (): void => {
+      // single-assignment-ignore: clears all entries from cache
       cache.clear();
     },
     get: (key: K): V | undefined => {
       const entry = cache.get(key);
       if (!entry) return;
       if (now() - entry.cachedAt > ttlMs) {
+        // single-assignment-ignore: removes expired entry from cache
         cache.delete(key);
         return;
       }
@@ -422,11 +420,13 @@ export const ttlCache = <K, V>(
     set: (key: K, value: V): void => {
       // Deleting first re-inserts a refreshed key at the newest position, so
       // the Map's first key is always the oldest-stored entry.
-      cache.delete(key);
+      cache.delete(key); // single-assignment-ignore: moves refreshed key to newest position
       if (maxEntries !== undefined && cache.size >= maxEntries) {
         const oldest = cache.keys().next();
+        // single-assignment-ignore: removes oldest entry at cap
         if (!oldest.done) cache.delete(oldest.value);
       }
+      // single-assignment-ignore: stores cached value with timestamp
       cache.set(key, { cachedAt: now(), value });
     },
     size: (): number => cache.size,

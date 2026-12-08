@@ -47,4 +47,4 @@ export const occurrencesIn =
     items
       .map((item) => ({ at: text.indexOf(markOf(item), from), item }))
       .filter(({ at }) => at >= 0)
-      .sort((left, right) => left.at - right.at);
+      .toSorted((left, right) => left.at - right.at);

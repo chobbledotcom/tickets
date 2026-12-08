@@ -29,10 +29,10 @@ export const reviewerInitials = (name: string): string => {
 
 /** One of the six avatar colours, chosen from the name so it never changes. */
 export const reviewerTone = (name: string): number => {
-  let hash = 0;
-  for (const character of name) {
-    hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  }
+  const hash = [...name].reduce(
+    (acc, character) => (acc * 31 + character.charCodeAt(0)) >>> 0,
+    0,
+  );
   return (hash % 6) + 1;
 };
 

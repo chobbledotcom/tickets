@@ -3,7 +3,7 @@
  * Shared detail table rows for admin pages (listing, group, calendar)
  */
 
-import { map, reduce, sumOf } from "#fp";
+import { map, sumByKey, sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -127,10 +127,10 @@ const answerCount = (counts: Map<number, number>, id: number): number => {
 
 /** Count how many times each answer was selected across all attendees */
 const countAnswers = (answerMap: Map<number, number[]>): Map<number, number> =>
-  reduce((counts: Map<number, number>, ids: number[]) => {
-    for (const id of ids) counts.set(id, answerCount(counts, id) + 1);
-    return counts;
-  }, new Map())([...answerMap.values()]);
+  sumByKey(
+    (id: number) => id,
+    () => 1,
+  )([...answerMap.values()].flat());
 
 /** Format answers as "text (count), text (count), ..." */
 const formatAnswerSummary = (
