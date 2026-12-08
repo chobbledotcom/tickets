@@ -1,8 +1,7 @@
 // effects: pure
 /**
- * The pipeline only ever shrinks, so the right filter is an *area average*
- * rather than a bilinear sample, which would drop detail and shimmer on a large
- * reduction.
+ * The pipeline only ever shrinks, so it uses an *area average* filter. A
+ * bilinear sample drops detail and shimmers on a large reduction.
  *
  * Colours are averaged premultiplied by alpha, then un-premultiplied, so a
  * transparent pixel's arbitrary colour never bleeds into its neighbours. A
@@ -81,10 +80,9 @@ const areaAveragePixel = (
 /**
  * Downscale `src` to exactly `dstW`×`dstH` using an area-average filter.
  * Requires a reduction (`dstW <= src.width`, `dstH <= src.height`) — the only
- * mode the pipeline uses. Under that contract every source pixel in the scanned
- * `[ix0,ix1)`×`[iy0,iy1)` footprint genuinely overlaps the destination cell, so
- * the per-pixel weight is always positive and the accumulated weight non-zero;
- * no zero-overlap guard is needed.
+ * mode the pipeline uses. Every source pixel in the scanned
+ * `[ix0,ix1)`×`[iy0,iy1)` footprint overlaps the destination cell. Each weight
+ * is positive and total weight is non-zero, so no zero-overlap guard is needed.
  */
 export const resizeAreaAverage = (
   src: RawImage,
@@ -106,8 +104,8 @@ export const resizeAreaAverage = (
 
 /**
  * Cap an image's width at `maxWidth`, preserving aspect ratio. Images already
- * within the cap are returned unchanged (never upscaled); wider images are
- * area-averaged down, with the height scaled proportionally (floored at 1px).
+ * within the cap are returned unchanged and never upscaled. Wider images are
+ * area-averaged down, with height scaled proportionally (floored at 1px).
  */
 export const resizeToMaxWidth = (
   image: RawImage,

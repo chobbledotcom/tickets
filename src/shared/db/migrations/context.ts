@@ -28,9 +28,9 @@ import { additive, verifyRequirement } from "./verify.ts";
 
 /**
  * Rename the legacy "event" domain to "listing". Public entrypoint so tests
- * can drive the rename directly; in production it is called by the baseline
- * reconcile and by the `2026-06-14_rename_events_to_listings` migration (as an
- * idempotent verification/cleanup step).
+ * can drive the rename directly. In production, baseline reconcile and the
+ * `2026-06-14_rename_events_to_listings` migration call it as an idempotent
+ * cleanup step.
  */
 export const renameEventsToListings = async (): Promise<void> => {
   await repairLegacyRenames(EVENT_TO_LISTING_RENAME_PLAN);
@@ -44,9 +44,9 @@ const syncCurrentSchemaForMigration = async (): Promise<void> => {
   );
 };
 
-/** Seed the default attendee status. Loaded on demand: only migration,
- *  fresh-install, and restore paths need it, and a static import would put the
- *  attendee-statuses module into every cold start's eager graph. */
+/** Seed the default attendee status. Loaded on demand for migration,
+ *  fresh-install, and restore paths. A static import pulls attendee-statuses
+ *  into every cold start. */
 export const ensureDefaultAttendeeStatus = async (): Promise<void> => {
   const { ensureDefaultAttendeeStatus: seedDefaultStatus } = await import(
     "#db/attendee-statuses.ts"
@@ -73,11 +73,10 @@ const migrationContext: MigrationContext = {
 };
 
 /**
- * Load and build every migration, in run order. Deliberately lazy (and cached
- * after the first call): a steady-state boot only ever needs the migration
- * *ids* for its probe, so the ~70 dated migration modules — and the domain
- * modules they import — stay out of the cold-start graph and load only on the
- * rare request that has real migration work (or a fresh install) to do.
+ * Load and build every migration in run order. Loaded lazily and cached after
+ * the first call. Steady-state boots only check migration ids. Keeping the ~70
+ * dated migrations lazy keeps them and their imports out of cold starts. They
+ * load only during migrations or fresh installs.
  */
 export const loadMigrations = once(async (): Promise<Migration[]> => {
   const modules = await Promise.all(

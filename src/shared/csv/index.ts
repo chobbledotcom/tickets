@@ -1,10 +1,9 @@
 // effects: pure
 /**
- * A pure CSV system. It knows nothing about attendees, listings, or the wider
- * application — only how to turn a list of items plus an ordered set of columns
- * into RFC 4180 CSV text whose cells cannot run as spreadsheet formulas.
- * Callers describe each column with a header and a function that reads its
- * cell from an item, then call {@link CSV.generate}.
+ * A pure CSV system with no knowledge of attendees, listings, or the wider
+ * application. It turns items and an ordered set of columns into RFC 4180 CSV
+ * text whose cells cannot run as spreadsheet formulas. Callers describe each
+ * column with a header and a value reader, then call {@link CSV.generate}.
  */
 
 /** A CSV column: its header and how to read a cell from a source item. */
@@ -19,9 +18,9 @@ export type Column<T> = {
  * page's neutralizer — see {@link stopFormula} and {@link escapeValue}. */
 const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
 
-/** Stop a spreadsheet from running a cell as a formula: a tab in front makes
- * the text inert, and Excel keeps a data tab when a saved file is opened
- * again — it can strip a quote or escape marker instead. */
+/** Stop a spreadsheet from running a cell as a formula. A leading tab makes
+ * the text inert, and Excel keeps a data tab on reopen. Excel can strip a
+ * quote or escape marker instead. */
 const stopFormula = (value: string): string =>
   FORMULA_START.test(value) ? `\t${value}` : value;
 
@@ -38,13 +37,6 @@ const escapeValue = (value: string): string =>
 const joinRows = (header: string, rows: readonly string[]): string =>
   rows.length === 0 ? header : `${header}\n${rows.join("\n")}`;
 
-/**
- * Build CSV text from items and the columns that describe them. The headers
- * and every cell are escaped, and a value that starts like a spreadsheet
- * formula gets a quoted tab in front so no app runs it. Throws only when no
- * columns are given — duplicate headers are allowed (e.g. two custom
- * questions sharing a name), matching what spreadsheets accept.
- */
 /** One line of CSV cells for the columns, each cell read through `read` and
  * made inert before it is escaped. */
 const cellLine = <T>(
@@ -53,6 +45,13 @@ const cellLine = <T>(
 ): string =>
   columns.map((column) => escapeValue(stopFormula(read(column)))).join(",");
 
+/**
+ * Build CSV text from items and the columns that describe them. Headers and
+ * cells are escaped. A value starting like a spreadsheet formula gets a quoted
+ * tab in front so no app runs it. Throws only when no columns are given.
+ * Duplicate headers are allowed, for example two custom questions with the
+ * same name. Spreadsheets accept them too.
+ */
 const generate = <T>(
   items: readonly T[],
   columns: readonly Column<T>[],

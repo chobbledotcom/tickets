@@ -1,8 +1,8 @@
 // effects: pure
 /**
- * A money-amount `<input>` whose `step` comes from the site currency, not from
- * a hard-coded two decimals: `1` for JPY, so cents are never offered, and
- * `0.001` for KWD, so a valid `1.005` can be typed.
+ * A money-amount `<input>` whose `step` comes from the site currency instead
+ * of two hard-coded decimals. It uses `1` for JPY so cents are never offered,
+ * and `0.001` for KWD so a valid `1.005` can be typed.
  *
  * This is the browser-side twin of `validation/money.ts`. Both read the decimal
  * places from `settingsRead.currency`, so both accept the same amounts. Use this
@@ -42,10 +42,9 @@ export const moneyPattern = byCurrencyPlaces(
 );
 
 /**
- * A price/amount input in MAJOR units (e.g. `10.50`). `step` is always derived
- * from the currency; pass `min` for a lower bound (`"0"` for a non-negative
- * field, omit for a signed one), `required` to make it mandatory, and `id` to
- * pair it with a `<label for>`. A box with no `<label>` passes `ariaLabel`.
+ * A price/amount input in major units (for example `10.50`). `step` always
+ * comes from the currency. Pass `min="0"` for non-negative fields, or omit
+ * `min` for signed ones.
  */
 export const PriceInput = ({
   ariaLabel,

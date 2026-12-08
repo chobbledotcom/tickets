@@ -2,11 +2,11 @@
  * IP attempt rate limiting (shared `login_attempts` table).
  *
  * A per-IP attempt counter with optional lockout, used for login and other
- * abuse-prone entry points (e.g. public booking). Each call site namespaces its
- * counters with a `prefix` so they never collide — a booking flood can't lock
- * anyone out of logging in, and vice versa. Rows whose lockout has expired are
- * removed on the next check and by database pruning; counter-only rows carry a
- * `last_attempt` stamp so pruning can remove the stale ones.
+ * abuse-prone entry points (for example, public booking). Each call site
+ * namespaces its counters with a `prefix` so they never collide. A booking
+ * flood cannot lock anyone out of logging in, and vice versa. Expired lockouts
+ * are removed on the next check and by database pruning. Counter-only rows
+ * carry a `last_attempt` stamp so pruning can remove stale ones.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -37,9 +37,9 @@ const lockAt = (
     sql`CASE WHEN ${atLeast(attempts, values.maxAttempts)} THEN ${values.lockDeadline} ELSE NULL END`,
   );
 
-/** One statement counts the attempt and applies the lockout: the VALUES arm
- * covers an IP's first attempt, the conflict arm every later one, and both
- * decide the lockout inside the database — concurrent attempts each land as
+/** One statement counts the attempt and applies the lockout. The VALUES arm
+ * covers an IP's first attempt, and the conflict arm covers later ones. Both
+ * decide the lockout inside the database, so concurrent attempts each land as
  * their own increment instead of overwriting a shared read. */
 const recordAttemptStatement = (values: LoginAttemptValues): SqlStatement =>
   insertInto(

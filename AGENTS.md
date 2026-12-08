@@ -770,9 +770,7 @@ automatic.
   merge base on `origin/main`. Pass `--update` after a fall. The update refuses
   a rise
 - `deno task check:comment-ste` — the mechanical comment-language rules over
-  `src/` comments, against per-file counts that only fall, and hold the
-  baseline to the merge base on `origin/main`. Pass `--update` after a fix.
-  The update refuses a rise
+  `src/` comments. Nothing is accepted
 - `deno task check:ste` — mechanical STE rules over every Markdown document
   outside `scripts/check-ste/records.json`. Nothing is accepted
 - `deno task check:merged-tree <pr-number | branch> [base]` — trial-merge the

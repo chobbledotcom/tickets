@@ -1,8 +1,7 @@
 /**
  * The shared transaction-local guard behind both parent/child edge writers.
- * They differ only in which side is the single fixed listing and which the
- * submitted set, so the caller states which ids fill the PARENT role and which
- * the CHILD role.
+ * They differ only in which side is fixed and which is the submitted set. The
+ * caller states which ids fill the PARENT role and which fill the CHILD role.
  *
  * One declared check list, rather than a per-writer SELECT, is what keeps the
  * two writers in step.
@@ -133,10 +132,9 @@ export const guardEdgeWriteTx = async (
     ),
   );
 
-  // Existence: the parent side must still exist (the parent itself on the
-  // children path, the submitted parents on the parents path), and the child
-  // side must still exist (the parents path never reaches here because its
-  // child id is a just-created listing).
+  // Existence: both the parent side and the child side must still exist. On
+  // the children path the parent is fixed, while on the parents path it is the
+  // submitted set. The parents path's child is always a just-created listing.
   requireExists(
     state!.parent_count,
     parentSet.size,
@@ -148,9 +146,9 @@ export const guardEdgeWriteTx = async (
     t("error.child_listing_deleted"),
   );
 
-  // Single-level nesting: the parent side can't already be a child, the child
-  // side can't already be a parent. Precedence follows each writer's own order,
-  // and a "clear the edges" save skips the parent-nesting block so a stuck
+  // Single-level nesting: the parent side cannot already be a child, and the
+  // child side cannot already be a parent. Precedence follows each writer's
+  // order. A "clear the edges" save skips the parent-nesting block so a stuck
   // nested state can always be cleared.
   const nesting = nestingError(
     contract,

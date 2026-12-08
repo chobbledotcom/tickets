@@ -57,7 +57,7 @@ export type ConfirmPageProps = {
   confirm?: TCall;
   /** A plain-text note between the confirmation and prompt. */
   note?: TCall;
-  /** A plain-text confirm prompt paragraph (e.g. "Type the name to confirm"). */
+  /** A plain-text confirm prompt paragraph (for example, "Type the name to confirm"). */
   prompt?: TCall;
   /** Page-specific body inside the ConfirmForm, rendered after the
    *  heading/confirm/prompt block. */
@@ -73,11 +73,6 @@ export type EntityDeletePage<Entity> = (
   blocked?: boolean,
 ) => string;
 
-/** Curried builder for the many admin "delete this X" confirmation pages that
- *  all share the `(entity, session, error?) => ConfirmPage({...})` shape. Pass a
- *  function that turns the entity into the page-specific ConfirmPage props (its
- *  action URL, labels, confirm copy); the returned function binds the viewer's
- *  session and error notice. Keeps the one shared wrapper in one place. */
 export const entityDeletePage =
   <Entity,>(
     build: (entity: Entity) => Omit<ConfirmPageProps, "session" | "error">,

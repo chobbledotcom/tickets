@@ -69,11 +69,11 @@ const validateInvite = async (
     );
   }
 
-  // Editors hold no DATA_KEY, so their invite deliberately carries no handoff —
-  // they activate keyless. Every other role self-activates by unwrapping the
-  // DATA_KEY handoff wrapped under this invite code; an invite missing that
-  // handoff (e.g. created before self-activation existed) can't be completed and
-  // the owner re-invites (such invites expire within a week anyway).
+  // Editors hold no DATA_KEY, so their invite carries no handoff and they
+  // activate keyless. Every other role self-activates by unwrapping the
+  // DATA_KEY handoff under this invite code. An invite missing that handoff
+  // (for example, one created before self-activation existed) cannot complete.
+  // The owner re-invites instead, and those invites expire within a week.
   const adminLevel = await decryptAdminLevel(user);
   if (adminLevel !== "editor" && !user.inviteWrappedDataKey) {
     return invalidInviteResponse();
@@ -82,14 +82,10 @@ const validateInvite = async (
   return { user, username: await decryptUsername(user) };
 };
 
-// Runs once an invite code has been checked, with the code, the invited user,
-// and their decrypted username.
 type InviteHandler = ResponseHandler<
   [code: string, user: User, username: string]
 >;
 
-// The same, for a route: the incoming request comes first, then the checked
-// invite details.
 type RequestInviteHandler = ResponseHandler<
   [request: Request, ...invite: Parameters<InviteHandler>]
 >;
@@ -133,9 +129,10 @@ const setPasswordRoute = (code: string, user: User) =>
       if (values.password !== values.passwordConfirm) {
         return errorRedirect(`/join/${code}`, t("error.passwords_mismatch"));
       }
-      // Editors activate keyless (no DATA_KEY to unwrap); every other role
+      // Editors activate keyless with no DATA_KEY to unwrap. Every other role
       // unwraps the handoff with this invite code and re-wraps it under the new
-      // password's KEK. validateInvite guaranteed a handoff for non-editors.
+      // password's KEK. validateInvite already guarantees a handoff for
+      // non-editors.
       const accepted = user.inviteWrappedDataKey
         ? await acceptInvite(
             user.id,
@@ -145,7 +142,7 @@ const setPasswordRoute = (code: string, user: User) =>
           )
         : await activateKeylessUser(user.id, values.password);
       // The accept is a guarded single-use UPDATE. If a concurrent or replayed
-      // submit already consumed this invite, no row changed — don't tell the
+      // submit already consumed this invite, no row changes. Do not tell the
       // user their password was set, because the account is bound to the first
       // submit's password, not this one.
       if (!accepted) {

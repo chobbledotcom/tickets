@@ -379,9 +379,8 @@ export const listFilesWithMeta = async (
   );
   return sortByName(
     items
-      // Bunny lists directories alongside files; keep only files so per-site
-      // backup folders don't surface as entries (the local backend filters to
-      // isFile for the same reason).
+      // Bunny lists directories alongside files. Keep only files so per-site
+      // backup folders do not appear as entries (local storage filters isFile).
       .filter((item) => !item.IsDirectory)
       .map((item) => ({
         name: String(item.ObjectName || ""),

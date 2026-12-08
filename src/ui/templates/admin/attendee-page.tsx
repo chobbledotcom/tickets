@@ -2,7 +2,7 @@
  * Attendee entity page content: the Overview summary rows,
  * the contact-history panel, the merge form, and the always-visible banner
  * (status heading + notes). The page shape itself — tabs, strip, sections —
- * is the shared entity-pages renderer; this file only supplies the
+ * is the shared entity-pages renderer. This file only supplies the
  * attendee-specific content it composes.
  */
 
@@ -87,10 +87,10 @@ const invoiceSummaryRow = (
 
 /**
  * The Overview summary rows — the single-attendee key/value table. Optional
- * contact fields are omitted when blank so the table only spells out what's
- * on file, and the ticket row links only when the ticket page is live
- * (a no-quantity-only attendee's /t page 404s, so it gets an indicator, not
- * a dead link).
+ * contact fields are omitted when blank so the table shows only what is on
+ * file. The ticket row links only when the ticket page is live. A
+ * no-quantity-only attendee's /t page 404s, so it gets an indicator instead of
+ * a dead link.
  */
 export const attendeeSummaryRows = ({
   attendee,
@@ -324,9 +324,8 @@ export const ContactHistory = ({
 
 /**
  * The always-visible banner above the tab strip: the attendee's status (only
- * when more than one status exists), the warnings, and the notes block —
- * alerts must not hide behind a tab, and the add/delete note links work from
- * any tab.
+ * when more than one status exists), warnings, and notes. Alerts must not hide
+ * behind a tab, and add/delete note links work from any tab.
  */
 export const attendeeBanner = ({
   attendee,

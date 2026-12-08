@@ -4,8 +4,9 @@
  * remove unused SDK exports, and a deployment without `SENTRY_URL` skips the
  * retained code entirely.
  *
- * Every report names the site, the route, and the request id the console lines
- * carry, so one endpoint serves many sites and still leads back to a request.
+ * Every report includes the site, route, and the same request id that console
+ * logs carry. One endpoint serves many sites and still links back to each
+ * request.
  */
 
 import { lazyRef } from "#fp";
@@ -32,8 +33,8 @@ const FLUSH_TIMEOUT_MS = 2000;
 
 /**
  * Build the release identifier Sentry groups events (and source maps) by.
- * Uses the CI commit SHA baked into the build; undefined in dev (empty commit),
- * which Sentry treats as "no release".
+ * Uses the CI commit SHA baked into the build. Returns undefined in dev (empty
+ * commit), which Sentry treats as "no release".
  */
 export const releaseFromCommit = (commit: string): string | undefined =>
   commit ? `chobble-tickets@${commit}` : undefined;
@@ -125,8 +126,8 @@ const eventTags = (context: ErrorContext): Record<string, string> => {
  * How to group a report.
  *
  * A report whose caller picked a fingerprint groups by it. A message report
- * has no stack, so Sentry groups it by the message text — and our text ends
- * with a detail that names the image, the session, or the amount. That made
+ * has no stack, so Sentry groups it by message text. Our text ends with
+ * per-event details like the image, session, or amount. That made
  * one issue per detail: forty separate "Broken image" issues, none of them a
  * place to look. Grouping by the error code and the route puts every one of
  * them in a single issue with forty events.
@@ -143,8 +144,8 @@ const messageFingerprint = (context: ErrorContext): string[] => {
 /**
  * Forward a classified server error to Sentry, if initialized. Captures the
  * original exception (preserving its stack trace) when one is attached to the
- * context, otherwise sends the formatted message. Resolves once queued events
- * have flushed so callers can await delivery as request-scoped pending work.
+ * context, otherwise sends the formatted message. Resolves after queued events
+ * flush so callers can await delivery as request-scoped pending work.
  */
 export const captureServerError = async (
   context: ErrorContext,

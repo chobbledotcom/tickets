@@ -38,9 +38,6 @@ export type TableLayoutDefinition<TKey extends string> = {
 
 const LIQUID_TAG_RE = /\{\{\s*([^}]+?)\s*\}\}/g;
 
-/** Split `{{body}}` into the column key and any filter expression.
- *  `created` → `{ key: "created", filter: undefined }`;
- *  `created | date: "%B"` → `{ key: "created", filter: "created | date: \"%B\"" }`. */
 const parseTagBody = (
   body: string,
 ): { key: string; filter: string | undefined } => {
@@ -115,9 +112,8 @@ const buildDefaultTemplate = (keys: readonly string[]): string =>
   keys.map((key) => `{{${key}}}`).join(", ");
 
 /** Parse a Liquid column template into a {@link TableLayout}. Falls back to
- *  `defaultLayout` when the template is empty; throws on an invalid
- *  template so a saved bad layout surfaces loudly rather than silently
- *  rendering a default. */
+ *  `defaultLayout` when the template is empty. Throws on an invalid template
+ *  so a saved bad layout surfaces loudly instead of falling back silently. */
 const parseLayout = <TKey extends string>(
   template: string,
   validKeys: readonly TKey[],

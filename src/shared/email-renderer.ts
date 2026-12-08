@@ -69,12 +69,13 @@ export type TemplateData = {
   ticket_url: string;
   currency: string;
   /** Order-level outstanding balance in minor units (as a string, for the
-   * `currency` filter); "0" when nothing is owed. Positive when a booking was
-   * taken without collecting payment (e.g. no payment provider configured). */
+   * `currency` filter). "0" when nothing is owed. Positive when a booking was
+   * taken without collecting payment (for example no payment provider
+   * configured). */
   amount_owed: string;
 };
 
-/** Whether an entry's price cell should render. A package override can charge a
+/** Whether an entry's price cell renders. A package override can charge a
  * member whose base listing is free, so the booking's actual `price_paid` makes
  * the row paid even when `isPaidListing(listing)` is false. */
 const entryIsPaid = ({ listing, attendee }: EmailEntry): boolean =>
@@ -85,9 +86,9 @@ const toTemplateEntry = (
   answers: AnswerLine[],
 ): TemplateEntry => {
   const { listing, attendee } = entry;
-  // Render the booking's actual span from its stored range, so customisable-days
-  // bookings show the chosen length rather than the listing's maximum duration
-  // (legacy rows without a stored end fall back to the listing's fixed span).
+  // Render the booking's actual span from its stored range so customisable-days
+  // bookings show the chosen length instead of the listing's maximum duration.
+  // Legacy rows without a stored end fall back to the listing's fixed span.
   const dateRangeLabel = bookedRangeLabel(
     attendee.date,
     attendee.end_date,
@@ -124,10 +125,10 @@ export const sumEntryQuantities = sumOf(
   (entry: EmailEntry) => entry.attendee.quantity,
 );
 
-/** The single-row summary a hidden package collapses to for buyers: the
- * bundle's summed price and quantity plus the widest member's dated stay
- * (hiding members must not lose the date the buyer booked). Shared by the
- * email body row and the SVG ticket, so the two can never disagree. */
+/** Single-row summary for a hidden package shown to buyers: summed price,
+ * summed quantity, and the widest dated member stay. Hiding members must not
+ * lose the booked date. Shared by the email body row and the SVG ticket so the
+ * two never disagree. */
 export const collapsedPackageSummary = (
   entries: EmailEntry[],
 ): {
@@ -140,15 +141,13 @@ export const collapsedPackageSummary = (
   widestDated: widestDatedEntry(entries),
 });
 
-/** One buyer-facing row group: a HIDDEN package's rows gather behind its name;
- * every other row stands alone. */
+/** One buyer-facing row group. A hidden package's rows gather behind its name.
+ * Every other row stands alone. */
 export type BuyerEntryGroup = {
   entries: EmailEntry[];
   hiddenPackageName?: string;
 };
 
-/** One walked group: a collapsed package's rows carry its display; a row that
- * stands alone carries none. */
 type EntryGroup = { entries: EmailEntry[]; display?: PackageDisplay };
 
 /** A projection over an order's entries and their package displays — the shared
@@ -158,11 +157,10 @@ type FromOrderEntries<T> = (
   displays: ReadonlyMap<number, PackageDisplay>,
 ) => T;
 
-/** Walk an order's entries once, gathering every package that `collapses` into
- * one group sitting where its first row was; every other row stands alone. The
- * grouping itself lives in {@link groupPackageRows}; this adds each collapsed
- * group's display. The buyer grouping and the heading names below are both
- * maps over it. */
+/** Walk an order's entries once and gather every collapsing package into one
+ * group where its first row was. Every other row stands alone.
+ * {@link groupPackageRows} does the grouping, and this adds each collapsed
+ * group's display. Both buyer grouping and heading names map over it. */
 const entryGroupsBy = (
   entries: EmailEntry[],
   displays: ReadonlyMap<number, PackageDisplay>,
@@ -187,10 +185,10 @@ const entryGroupsBy = (
     ),
   );
 
-/** Group an order's entries for buyer-facing rendering (the confirmation body
- * and its SVG tickets): each hidden package's rows collapse into one group
- * sitting where its first row was, so a mixed order conceals every hidden
- * bundle while its other rows render normally. */
+/** Group an order's entries for buyer-facing rendering (confirmation body and
+ * SVG tickets). Each hidden package's rows collapse into one group where its
+ * first row was. A mixed order conceals hidden bundles while other rows render
+ * normally. */
 export const buyerEntryGroups: FromOrderEntries<BuyerEntryGroup[]> = (
   entries,
   displays,
@@ -213,10 +211,10 @@ const orderDisplayNames: FromOrderEntries<string> = (entries, displays) =>
     )(entryGroupsBy(entries, displays, () => true)),
   );
 
-/** A single row standing in for a hidden package's members: the package name,
- * the buyer's contact, and the bundle's summed quantity/price — so the buyer's
- * confirmation never reveals the member listings (the admin email keeps them).
- * The row lists every member's answers, each once, with no member's name. */
+/** Single row standing in for a hidden package's members: package name, buyer
+ * contact, and summed quantity and price. Buyer confirmations never reveal
+ * member listings, while admin emails keep them. The row lists every member's
+ * answers once, with no member names. */
 const collapsedPackageEntry = (
   entries: EmailEntry[],
   packageName: string,
@@ -246,11 +244,11 @@ const collapsedPackageEntry = (
 
 /**
  * Build the data object exposed to Liquid templates. Rows booked through a
- * package head the email by the package's name (`listing_names`); an order may
- * carry several bundles beside plain rows. `hidePackageMembers` (set for the
- * buyer's confirmation, not the admin notification) collapses each HIDDEN
- * package's member rows into one package row so members aren't revealed —
- * whatever else the order carries beside them.
+ * package head the email by the package's name (`listing_names`). An order can
+ * carry several bundles beside plain rows. `hidePackageMembers` (used for buyer
+ * confirmations, not admin notifications) collapses each hidden package's
+ * member rows into one package row. Members are not revealed regardless of
+ * other rows in the order.
  */
 export const buildTemplateData = async (
   entries: EmailEntry[],
@@ -265,8 +263,6 @@ export const buildTemplateData = async (
   const displays =
     options.packageDisplays ?? (await packageDisplaysForRows(entries));
   const entryAnswers = entryAnswerLines(options.answerLines);
-  // The buyer's confirmation (hidePackageMembers) collapses hidden packages'
-  // rows; the admin notification keeps them.
   const templateEntries: TemplateEntry[] = options.hidePackageMembers
     ? buyerEntryGroups(entries, displays).map((group) =>
         group.hiddenPackageName === undefined

@@ -114,7 +114,7 @@ export type Answer = Pick<
 >;
 
 /** Question with its answer options (decrypted). Every read carries
- *  `assignAll`; a hand-built row says which switch state it stands for. */
+ *  `assignAll`. A hand-built row says which switch state it stands for. */
 export type QuestionWithAnswers = Question & {
   answers: Answer[];
 };
@@ -132,7 +132,7 @@ export type BookedAnswer = {
   changesPrice: boolean;
 };
 
-/** A set of custom questions plus which answers the attendee has picked: the
+/** A set of custom questions plus the answers the attendee picked: the
  *  chosen option ids, and any free-text answers keyed by question id. Produced
  *  by the attendee page loader and consumed by the admin edit form.
  *  `atBooking` is empty for an attendee with no record of its booking. */

@@ -41,8 +41,8 @@ export const toCanonicalIso = (
   return ms === null ? undefined : new Date(ms).toISOString();
 };
 
-/** Error subclass for user-facing payment validation errors (e.g. invalid phone number).
- * These propagate to the user through the guarded runners. */
+/** Error subclass for user-facing payment validation errors (for example an
+ * invalid phone number). These propagate to the user through guarded runners. */
 export class PaymentUserError extends namedError("PaymentUserError") {}
 
 interface AsyncErrorHandling {
@@ -76,7 +76,6 @@ const guardedWithValue =
     }
   };
 
-/** Cache a provider API client keyed on its config; returns null when unconfigured. */
 export const cachedClientFactory = <Config, Client>(opts: {
   provider: LogCategory;
   missingMessage: string;
@@ -216,11 +215,10 @@ const sealedOrderMetadata = async (
 });
 
 /**
- * Build a checkout's signed metadata for the given provider. A provider that
- * keeps no order of its own gets the whole order sealed in our database, and
- * its metadata holds only the token, so no cap on metadata can refuse an
- * order. A provider whose checkout is staged locally already holds the order
- * (SumUp), so the record goes there whole.
+ * Build a checkout's signed metadata for the given provider. When a provider
+ * keeps no order of its own, seal the order in our database. Its metadata
+ * holds only the token, so metadata caps never block an order. A provider
+ * whose checkout is staged locally (such as SumUp) stores the record whole.
  */
 export const assembleCheckoutMetadata = async (
   providerType: PaymentProviderType,

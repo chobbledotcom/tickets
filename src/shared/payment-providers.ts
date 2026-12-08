@@ -1,10 +1,10 @@
 // effects: pure
 /**
  * Provider *behaviour* is loaded on demand, because it carries the SDK. Every
- * provider fact that does NOT need that SDK lives here, so a caller can ask
- * what a provider is like without paying to load it.
+ * provider fact that does NOT need the SDK lives here. Callers can inspect a
+ * provider without paying to load its SDK.
  *
- * Nothing outside this file may branch on a provider name. A fact that differs
+ * Code outside this file must not branch on a provider name. A fact that differs
  * between providers is a column here, and the caller reads the column.
  */
 
@@ -14,8 +14,8 @@ import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { STRIPE_CHECKOUT_EVENTS } from "#shared/stripe/webhook-events.ts";
 import type { PaymentProviderType } from "#types";
 
-/** Whether one exact refund request may safely be repeated. A keyed provider
- * takes an idempotency key and lands a repeat on the original refund; a
+/** Whether one exact refund request can safely be repeated. A keyed provider
+ * takes an idempotency key and lands a repeat on the original refund. A
  * keyless one has no such key, so asking twice pays twice. */
 export type RefundProviderCapability = "keyed" | "keyless";
 
@@ -24,7 +24,7 @@ type PaymentProviderMeta = {
   readonly checkoutCompletedEventTypes: readonly string[];
   /** Origins the provider's hosted checkout posts to, so the page's
    * `form-action` policy lets the buyer leave for it. `sandbox` is named only
-   * where the provider hosts its test checkout somewhere else; without it the
+   * where the provider hosts its test checkout somewhere else. Without it, the
    * live origins serve both. */
   readonly checkoutFormOrigins: {
     readonly live: readonly string[];
@@ -34,22 +34,17 @@ type PaymentProviderMeta = {
   readonly credentialKey: string;
   /** Human-readable display name — radio label and prose. */
   readonly label: string;
-  /** Whether one exact refund request may safely be repeated. A keyed
-   * provider lands a repeat on the original refund; a keyless one pays
-   * twice. */
   readonly refundCapability: RefundProviderCapability;
   /** The settings-form field carrying this provider's secret credential. The
-   * field is rendered under this name, the form masks a stored value by it,
-   * and the save route reads the mask back out of it, so a change here moves
-   * all three together. */
+   * form renders this name, masks stored values by it, and reads the mask back
+   * on save. Changing it moves all three together. */
   readonly secretField: string;
   /** How this provider's webhook is wired, or null when it sends none.
    *
-   * One nullable column, because the three facts that hang off it must never
-   * disagree: the header a signature arrives in, whether the endpoint refuses
-   * an unsigned request, and whether an operator has a webhook to repoint
-   * after the site's domain changes. A provider whose webhooks are unsigned
-   * re-establishes authenticity by reading its own API back instead. */
+   * One nullable column keeps three related facts aligned: the signature header,
+   * whether the endpoint refuses unsigned requests, and whether domain changes
+   * need webhook updates. A provider whose webhooks are unsigned re-establishes
+   * authenticity by reading its own API back instead. */
   readonly webhook: {
     /** Request header carrying the signature. */
     readonly signatureHeader: string;
@@ -78,7 +73,7 @@ const squareCheckoutOrigins = (apiDomain: string): readonly string[] => [
 ];
 
 /** Provider metadata keyed by identifier. Declaration order drives the settings
- * radio list, so keep it in the order operators should see. */
+ * radio list, so keep it in the display order for operators. */
 export const PAYMENT_PROVIDERS = {
   square: {
     checkoutCompletedEventTypes: ["payment.updated"],
@@ -115,7 +110,7 @@ export const PAYMENT_PROVIDERS = {
   },
   sumup: {
     checkoutCompletedEventTypes: ["CHECKOUT_STATUS_CHANGED"],
-    // The docs return checkout.sumup.com; pay.sumup.com is also used, so the
+    // The docs list checkout.sumup.com, and pay.sumup.com is also used, so the
     // policy allows both.
     checkoutFormOrigins: {
       live: ["https://checkout.sumup.com", "https://pay.sumup.com"],

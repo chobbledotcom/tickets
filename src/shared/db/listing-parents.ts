@@ -5,10 +5,6 @@
  * `parent_listing_id`. Reads return the **relationship only** — never an
  * availability-filtered set: bookability is date/duration-specific, so callers
  * evaluate it at render/submit against the submitted date.
- *
- * Only accessors with a production consumer live here; the booking-page batch
- * loader and edit-on-child writer are added alongside the gate/booking work that
- * uses them, to keep the module free of unused exports.
  */
 
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
@@ -39,18 +35,18 @@ import {
 import type { ListingWithCount } from "#types";
 
 /** Both directions of the edge table. Parents and children are both listings,
- * so one read answers "who are my children" and "whose child am I" together —
- * the discovery, feed, and listing-save paths ask for both. */
+ * so one read answers "who are my children" and "whose child am I". The
+ * discovery, feed, and listing-save paths ask for both. */
 const listingEdges = selfLinkTableSides(
   tables.listing_parents,
   "parentListingId",
   "childListingId",
 );
 
-/** A parent's chooseable children, keyed by parent id (relationship only):
- * `getIds` reads them ascending; `setIds`/`setIdsTx` replace the set (the
- * admin edit-on-parent save — the Tx form runs on the caller's transaction so
- * the edges commit atomically with the listing row write). */
+/** A parent's chooseable children, keyed by parent id (relationship only).
+ * `getIds` reads them ascending, and `setIds`/`setIdsTx` replace the set. The
+ * Tx form runs on the caller's transaction so admin edit-on-parent saves commit
+ * edges atomically with the listing row. */
 export const listingChildren = listingEdges.pointsAt;
 
 /** The parents a child is offered under, keyed by child id — the reverse
@@ -62,8 +58,8 @@ export const listingParents = listingEdges.pointedAtBy;
 
 /** Replaces child edges only when the transaction's package memberships allow
  *  them and every endpoint still exists. `listing_parents` has no foreign key,
- *  so a deleted parent or child would leave an orphan edge that later
- *  relationship hydration can't resolve. */
+ *  so a deleted parent or child leaves an orphan edge that later relationship
+ *  hydration cannot resolve. */
 export const setListingChildrenWithPackageCheckTx = async (
   tx: TxScope,
   parentId: number,
@@ -95,8 +91,8 @@ export const requireListingChildrenPackageCheck = (
 };
 
 /** The requested listing ids that have at least one link on a relationship
- * side. The side's batched map includes empty keys; structural child checks need
- * only the keys whose parent-id list is non-empty. */
+ * side. The side's batched map includes empty keys. Structural child checks
+ * need only keys whose parent-id list is non-empty. */
 export const listingIdsWithLinks = (
   links: ReadonlyMap<number, readonly number[]>,
 ): Set<number> =>
@@ -104,16 +100,15 @@ export const listingIdsWithLinks = (
     [...links].flatMap(([id, linkedIds]) => (linkedIds.length > 0 ? [id] : [])),
   );
 
-/** Of the given listing ids, the set that are a child AND are NOT sold on their
- * own (`listings.bookable_alone = 0`). This is the narrowed gate predicate: a
- * child flagged `bookable_alone` keeps its standalone booking page / catalog
- * entry / API eligibility, so it is excluded here even though it still has
- * parent edges. `listingParents` (the unfiltered side) stays the STRUCTURAL
- * predicate — "renders under a parent, folds, carries allocations" — while this
- * one answers the GATE question "has no standalone existence". Returns an empty
- * set for empty input (no query). An optional transaction reads the same rows
- * through it, so a would-be reachability guard inside a write transaction sees
- * that transaction's own earlier writes. */
+/** Of the given listing ids, the set that are children not sold on their own
+ * (`listings.bookable_alone = 0`). A child flagged `bookable_alone` keeps its
+ * standalone booking page, catalog entry, and API eligibility. It is excluded
+ * here even though it still has parent edges. `listingParents` stays the
+ * structural predicate (renders under a parent, folds, carries allocations).
+ * This helper answers the gate question: has no standalone existence. Returns
+ * an empty set for empty input without a query. An optional transaction reads
+ * through `tx` so a reachability guard inside a write transaction sees that
+ * transaction's own earlier writes. */
 export const getNonStandaloneChildIds = async (
   ids: readonly number[],
   tx?: TxScope,
@@ -134,11 +129,11 @@ export const getNonStandaloneChildIds = async (
 };
 
 /** Whether any of `ids` is a child with no standalone existence (see
- * {@link getNonStandaloneChildIds}). The gate the explicit-slug entry points
- * (multi-slug `/ticket/<slugs>`, the signed QR, the JSON API book) use to reject
- * a child handed directly: a `bookable_alone` child is NOT counted, so its own
- * booking page / API lookup is allowed through. Empty input short-circuits to
- * false (no query). */
+ * {@link getNonStandaloneChildIds}). Explicit-slug entry points (multi-slug
+ * `/ticket/<slugs>`, signed QR, and JSON API book) use this gate to reject a
+ * direct child. A `bookable_alone` child is not counted, so its own booking
+ * page and API lookup pass through. Empty input short-circuits to false with
+ * no query. */
 export const anyNonStandaloneChild = async (
   ids: readonly number[],
 ): Promise<boolean> => (await getNonStandaloneChildIds(ids)).size > 0;
@@ -179,7 +174,7 @@ const listingsByIdFor = async (
 
 /** Batch and hydrate one listing relationship side. Only linked listings are
  * loaded, and hydrated values preserve ascending relationship order. Empty keys
- * are omitted from `listingsByKey`; a link to a missing listing fails loudly. */
+ * are omitted from `listingsByKey`. A link to a missing listing fails loudly. */
 export const hydrateListingLinks = async (
   side: LinkTableSide,
   keyIds: readonly number[],
@@ -218,10 +213,9 @@ export const loadParentAndChildLinks = async (
   };
 };
 
-/** One directed edge touching the saved listing, with the saved listing's own id
- * fixed on one side (the caller closes over it): `self: "parent"` means it is the
- * parent of `otherId` (one of its children); `self: "child"` means it is the
- * child under `otherId` (one of its parents). */
+/** One directed edge touching the saved listing, with its id fixed on one
+ * side by the caller. `self: "parent"` means it is the parent of child
+ * `otherId`. `self: "child"` means it is a child under parent `otherId`. */
 export type TouchingEdge = {
   self: "parent" | "child";
   otherId: number;
@@ -244,15 +238,13 @@ const checkTouchingEdges = async (
 };
 
 /**
- * Re-validate every parent/child edge touching a listing on save, returning the
- * first edge's user-facing error (or null when every edge holds, including when
- * the listing has none). The shared traversal for both save-time re-checks
- * (field compatibility and add-on reachability): it runs `check` over the
- * listing as **parent** of each of its children and as **child** under each of
- * its parents, stopping at the first error. `check` receives each {@link
- * TouchingEdge} (self on the fixed side, opposite endpoint as `otherId`) and
- * resolves whatever rows/scopes it needs itself, so the two callers can't drift
- * on which edges they walk or in what order.
+ * Re-validate every parent/child edge touching a listing on save. Returns the
+ * first edge's user-facing error, or null when every edge holds (including
+ * no edges). This is the shared traversal for save-time field compatibility
+ * and add-on reachability re-checks. It runs `check` with the listing as
+ * parent of each child and child under each parent, and stops at the first
+ * error. `check` receives each {@link TouchingEdge} and resolves its own rows
+ * or scopes. Callers cannot drift on edge selection or walk order.
  */
 export const firstTouchingEdgeError = async (
   listingId: number,
@@ -267,12 +259,12 @@ export const firstTouchingEdgeError = async (
 };
 
 /**
- * Re-validate every edge touching a listing against its *would-be* field values,
- * for a listing save (a type / duration / day-price / renewal-tier edit can
- * break an existing edge the booking gate then can't date or price). `updated`
- * carries the post-save fields with the listing's own id; opposite endpoints are
- * loaded by their linked ids. Returns the first incompatibility's
- * user-facing error, or null when every edge still holds (including no edges).
+ * Re-validate every edge touching a listing against its proposed post-save
+ * field values. A type, duration, day-price, or renewal-tier edit can break an
+ * existing edge that the booking gate cannot date or price. `updated` carries
+ * the post-save fields with the listing's own id. Opposite endpoints are
+ * loaded by their linked ids. Returns the first incompatibility's user-facing
+ * error, or null when every edge still holds (including no edges).
  */
 export const edgeIncompatibilityAfterChange = async (
   updated: EdgeListing,

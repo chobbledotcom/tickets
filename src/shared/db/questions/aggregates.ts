@@ -47,9 +47,9 @@ export const {
   fieldById("timesSelected"),
 );
 
-/** The answer's stored times_selected together with the value it would hold if
- * rebuilt from attendee_answers, so the edit page can flag (and the recalculate
- * flow can repair) a drifted aggregate. */
+/** Return the stored `times_selected` alongside the value rebuilt from
+ * `attendee_answers`. The edit page flags any drift, and the recalculate flow
+ * repairs it. */
 export const getAnswerAggregateRecalculation = async (
   answerId: number,
 ): Promise<AnswerAggregateRecalculation> => {
@@ -71,8 +71,8 @@ export const answerAggregates = aggregateRepairs(tables.answers, {
 });
 
 /** Get the price-modifier id a single answer triggers, or null when it has
- * none. The modifier_id column isn't part of the decrypted Answer shape, so the
- * answer edit page reads it directly to pre-select the modifier dropdown. */
+ * none. The modifier_id column is not part of the decrypted Answer shape, so
+ * the answer edit page reads it directly to pre-select the modifier dropdown. */
 export const getAnswerModifierId = async (
   answerId: number,
 ): Promise<number | null> => {

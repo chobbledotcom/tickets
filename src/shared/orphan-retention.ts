@@ -1,12 +1,11 @@
 // effects: pure
 /**
  * Retention options for purging "orphaned" attendees — attendee records left
- * with no listing bookings (e.g. the only listing they were on was deleted).
+ * with no listing bookings (for example the only listing they were on was deleted).
  *
- * Pure constants + helpers with no database or settings dependency, so the
- * settings layer, the Privacy page template, the form handler, and the prune
- * scheduler can all share one source of truth for the allowed ages, their
- * labels, and how an age maps to a cut-off timestamp.
+ * Pure constants and helpers with no database or settings dependency. The
+ * settings layer, Privacy page template, form handler, and prune scheduler
+ * share one source of truth for allowed ages, labels, and cut-off timestamps.
  */
 
 import type { ChoiceOption } from "#shared/choice.ts";
@@ -15,8 +14,8 @@ import { DAY_MS } from "#shared/time-constants.ts";
 /**
  * The ages offered in the "purge orphaned attendees older than…" dropdown,
  * in display order. Each value is the age in whole days, as a string, so the
- * cut-off is plain subtraction; "0" means "any age" (delete every orphan
- * immediately).
+ * cut-off is plain subtraction. A value of "0" means "any age" (delete every
+ * orphan immediately).
  */
 /* jscpd:ignore-start -- a list of strings, not code */
 export const ORPHAN_RETENTION_OPTIONS: readonly ChoiceOption[] = [

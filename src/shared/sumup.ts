@@ -62,14 +62,12 @@ export type SumupConnectionTestResult = {
   currency: { code: string; supported: boolean };
 };
 
-/** The SumUp checkout description, built from the intent's own items: ×N
- *  beside a site plan or renewal tier buys N terms of one site, so such a
- *  line names the listing and states the months its units buy; plain ticket
- *  lines keep the listing's name with its count, and a mixed order joins the
- *  two so every unit keeps its own meaning. Describing the intent items —
- *  not the charged lines — keeps each item's term stated exactly once: a
- *  discount or deposit split breaks one item into several priced lines that
- *  each repeat the item's whole quantity. */
+/** Build the SumUp checkout description from the intent's items. For a site
+ *  plan or renewal tier, ×N buys N terms, so that line names the listing and
+ *  months. Plain tickets keep the listing name and count, and mixed orders
+ *  join both. Describing intent items instead of charged lines states each
+ *  term once. A discount or deposit split breaks one item into priced lines
+ *  that repeat the item's whole quantity. */
 const sumupDescription = (intent: CheckoutIntent): string => {
   const plans = intent.items.flatMap((item): string[] => {
     const monthsEach = monthsPerUnitOf(item.purchaseUnit);
@@ -113,7 +111,7 @@ const getClientImpl = (): SumupTransport | null => {
 };
 
 /** Run checkout with the configured client. Missing configuration is a normal
- * absence; a failed provider call is an unexpected booking failure. */
+ * absence. A failed provider call is an unexpected booking failure. */
 const withCheckoutClient = createWithClient(() => sumupApi.getSumupClient(), {
   replaceError: closedCheckoutErrorFor("sumup"),
 });
@@ -147,21 +145,11 @@ const readSumupResource = (
     sumupReadFailure(resourceName, err),
   );
 
-/**
- * Turn a failed merchant lookup into an actionable connection-test message.
- *
- * SumUp answers the merchant lookup with a 401 whenever it rejects the API key.
- * The most common cause is pasting the wrong key: the dashboard prominently
- * shows a "Public API key", but checkouts need a *secret* API key created under
- * For Developers → API Keys (shown only once). Less commonly the key was
- * truncated on paste, or the key and merchant code belong to different accounts
- * (e.g. a sandbox key with a live merchant code). The raw SumUp body is just an
- * opaque trace id, so for a 401 we replace it with guidance and pass other
- * errors (network failures, 5xx, etc.) through unchanged.
- */
 const SUMUP_KEY_REJECTED =
   '401 Unauthorized — SumUp rejected this API key. The most common cause is using the wrong key: the "Public API key" shown on the SumUp dashboard will not work here. You need a secret API key — create one under For Developers → API Keys (https://me.sumup.com/en-gb/settings/api-keys), then copy the key it shows you, which is only displayed once. If you are already using a secret key, check it was copied in full and that the API key and Merchant Code belong to the same SumUp account (a sandbox key will not work with a live merchant code, or vice-versa).';
 
+/** SumUp's raw 401 body is an opaque trace id, so replace 401 with actionable
+ * guidance and pass other errors (network failures, 5xx) through unchanged. */
 const sumupKeyError = (err: unknown): string =>
   transportFactsOf(err)?.statusCode === 401
     ? SUMUP_KEY_REJECTED
@@ -204,9 +192,9 @@ export const sumupApi: {
     const merchantCode = getMerchantCode();
     if (!merchantCode) return null;
 
-    // Price the order once and reuse that total for both the signed proof
-    // (stored in metadata) and the amount charged below, so the two can never
-    // disagree even if pricing settings change mid-checkout (see #1300).
+    // Price the order once and reuse that total for both the signed metadata
+    // proof and the charged amount. The two then never disagree even if
+    // pricing settings change mid-checkout (see #1300).
     const order = priceCheckout(intent);
     const totalMinor = order.total;
 
@@ -266,10 +254,10 @@ export const sumupApi: {
     ),
 
   /**
-   * Read what a transaction says about its money: the total it took, and every
-   * refund SumUp has recorded against it. SumUp keeps no refund records of its
-   * own — a refund is an event on the transaction that took the money — so the
-   * events are the only account of what has gone back.
+   * Read what a transaction says about its money: the total it took and every
+   * refund SumUp recorded against it. SumUp keeps no separate refund records.
+   * Each refund is an event on the transaction, so those events are the only
+   * account of what went back.
    */
   readTransactionMoney: (
     transactionId: string,
@@ -325,7 +313,7 @@ export const sumupApi: {
     try {
       await client.readMerchant(merchantCode);
       // A SumUp key does not name its mode, so the key check reports validity
-      // alone; no mode line follows it.
+      // alone. No mode line follows it.
       return {
         apiKey: { valid: true },
         currency,

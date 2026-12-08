@@ -3,22 +3,22 @@ import { Temporal } from "temporal-polyfill";
 
 /**
  * Instant validation, and the ISO-string to epoch-millis conversions the ledger
- * persists by. `Temporal.Instant.from` is the single source of truth for "is
- * this a real instant": it REJECTS Feb 30, month 13, and hour 24, where
- * `Date.parse` silently normalises them (`2026-02-30` becomes Mar 2) and
- * valibot's `isoTimestamp` checks only the format. Temporal comes from
- * `temporal-polyfill` because the edge runtime exposes no stable global.
+ * persists by. `Temporal.Instant.from` is the single source of truth for real
+ * instants. It REJECTS Feb 30, month 13, and hour 24, whereas `Date.parse`
+ * normalises them and valibot's `isoTimestamp` checks only format. Temporal
+ * comes from `temporal-polyfill` because the edge runtime exposes no stable
+ * global.
  *
  * Transfers store integer epoch-millis, so the indexed `occurred_at` column
  * sorts and ranges by integer comparison, not by fixed-width string.
  */
 
 /**
- * Whether a string is a real ISO-8601 instant Temporal can parse *and* one we can
- * store losslessly. The ledger persists millisecond resolution (epoch-millis), so
- * an instant carrying finer precision is rejected rather than silently truncated —
- * otherwise two sub-millisecond-distinct moments would collapse to one stored ms
- * and read back equal.
+ * Whether a string is a real ISO-8601 instant Temporal can parse *and* one we
+ * can store losslessly. The ledger persists millisecond resolution, so finer
+ * precision is rejected instead of truncated. Otherwise two distinct
+ * sub-millisecond moments collapse to one stored millisecond and read back
+ * equal.
  */
 export const isInstant = (value: string): boolean => {
   try {

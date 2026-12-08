@@ -65,7 +65,7 @@ const filesSince = async (
 export const singleAssignmentRatchet = (
   roots: readonly string[],
   run: RunCommand,
-): Ratchet<"flat"> => ({
+): Ratchet => ({
   fresh: async () => treeCounts(await scanTrees(roots)),
   name: NAME,
   run: async (accepted, output) => {
@@ -80,5 +80,4 @@ export const singleAssignmentRatchet = (
       REGISTRIES[NAME],
     );
   },
-  shape: "flat",
 });

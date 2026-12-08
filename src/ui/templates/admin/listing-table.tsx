@@ -46,9 +46,9 @@ const listingColumnText = tableColumnText("listings_table.column");
 // Column definitions
 // ---------------------------------------------------------------------------
 
-/** Name cell: thumbnail + a link to the given listing page. The link target
- * varies by role — staff get the attendee detail page, editors (who can't
- * open it) get the edit form — so the path is a parameter. */
+/** Name cell: thumbnail and link to the given listing page. Staff open the
+ * attendee detail page, while editors cannot open it and get the edit form.
+ * The path is a parameter. */
 const nameCell = (e: ListingWithCount, href: string): JSX.Element => (
   <>
     <Raw html={renderListingImage(e, "listing-thumbnail", { thumb: true })} />
@@ -144,7 +144,7 @@ const renewal: ListingRenderer = {
 // ---------------------------------------------------------------------------
 
 /** The staff listing table — 9 default columns plus 4 extras the operator
- *  may add via a saved column template. */
+ *  can add via a saved column template. */
 export const listingTable = attachTableRenderers(
   configurableTableLayouts.listing,
   {

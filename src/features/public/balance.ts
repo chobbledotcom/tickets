@@ -1,8 +1,8 @@
 /**
  * Public balance-payment routes: GET /pay/:token shows a PII-free recap and a
- * pay button; POST /pay/:token starts a checkout for the outstanding balance.
+ * pay button. POST /pay/:token starts a checkout for the outstanding balance.
  *
- * The token only carries the attendee id (HMAC-signed); the amount due is read
+ * The token only carries the attendee id (HMAC-signed). The amount due is read
  * live from plaintext columns, so no private key is needed here.
  */
 
@@ -35,11 +35,6 @@ type Outstanding = {
   summary: OrderSummary;
 };
 
-/**
- * Verify the token, load the outstanding balance, and run `fn` with it.
- * Returns the not-payable page when the token is invalid, the attendee is
- * unknown, or there's nothing left to pay.
- */
 const withOutstanding = async (
   token: string,
   fn: (out: Outstanding) => Promise<Response>,
@@ -50,15 +45,15 @@ const withOutstanding = async (
     return publicPageResponse(balanceInvalidPage);
   }
   // Any attendee who still owes money can pay it online — the balance to
-  // collect is what's outstanding, whatever status the booking sits in.
+  // collect is what is outstanding, whatever status the booking sits in.
   if (state.remainingBalance <= 0) {
     return publicPageResponse(balanceSettledPage);
   }
   const summary = await getAttendeeOrderSummary(payload.a);
   // Publicly payable only when the attendee has ≥1 real (quantity > 0) line to
-  // pay into — a no-quantity-only attendee can't be paid into a ghost. (The
-  // checkbox save / merge writer already clear such a balance; this guards stale
-  // links and is why the order summary excludes quantity-0 lines.) Say so
+  // pay into — a no-quantity-only attendee cannot be paid into a ghost. The
+  // checkbox save and merge writers already clear such a balance. This guards
+  // stale links and is why the order summary excludes quantity-0 lines. Say so
   // honestly rather than claiming the link is invalid.
   if (summary.lines.length === 0) {
     return publicPageResponse(balanceNoItemsPage);
@@ -106,7 +101,7 @@ const handleBalancePost = (
               // order summary always has at least one (real) line here.
               listingId: summary.lines[0]!.listingId,
               name: "Remaining balance",
-              // A balance payment settles money already owed; it buys no plan
+              // A balance payment settles money already owed. It buys no plan
               // months, whatever the referenced listing sells.
               purchaseUnit: { kind: "tickets" },
               quantity: 1,
@@ -125,8 +120,8 @@ const handleBalancePost = (
       }),
   );
 
-/** Dispatch /pay/:token (GET recap, POST checkout). An empty/invalid token
- * simply renders the not-valid page from the handlers. */
+/** Dispatch /pay/:token (GET recap, POST checkout). An empty or invalid token
+ * renders the not-valid page from the handlers. */
 export const routeBalance: PathMethodRoute = (request, path, method) => {
   if (!path.startsWith("/pay/")) return Promise.resolve(null);
   const token = path.slice("/pay/".length);

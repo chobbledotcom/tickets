@@ -1,9 +1,4 @@
 // effects: pure
-/**
- * Generic reorderable-list UI primitives shared by the admin collection pages
- * (questions, attributes): an empty-or-table helper, a reorderable detail-page
- * count table, and a full reorderable collection page shell.
- */
 
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
@@ -98,9 +93,6 @@ export const parentCountColumns = <T extends { id: number }>(opts: {
   },
 ];
 
-/** A detail-page section for ordered text children: a heading, an owner-only
- *  add form, and a reorderable count table whose rows link to each child's
- *  edit page. Shared by attribute options and question answers. */
 export const orderedChildSection = <T extends { id: number; text: string }>(
   opts: ReorderRows<T> & {
     addAction: string;
@@ -141,11 +133,6 @@ export const orderedChildSection = <T extends { id: number; text: string }>(
   </>
 );
 
-/** A reorderable admin collection page: the "add new item" form (owner-only),
- *  then either an empty note or the reorderable table of items, then the guide
- *  footer — all inside the standard error-flash admin shell. Shared by the
- *  questions and attributes list pages, which differ only in their labels,
- *  columns, and per-row cells. */
 export const reorderableListPage = <T,>(
   opts: ReorderRows<T> & {
     title: string;

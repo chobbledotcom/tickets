@@ -25,9 +25,6 @@ export type FormSection = {
   children: Child;
 };
 
-/** Build a "render the whole list" function from a "render one section"
- *  function: each section is rendered in order and the results are joined
- *  into one fragment. Shared by the form-section and guide-section folds. */
 export const sectionsRenderer =
   <Section,>(
     renderSection: (section: Section) => JSX.Element,
@@ -196,7 +193,7 @@ export const RunningTotalsFieldset = ({
     <Raw html={renderFields(config.fields, config.values)} />
     <p>
       {/* The recalculate route is a write, blocked in read-only mode, so show
-          its label as plain text there rather than a link that can't work. */}
+          its label as plain text there rather than a link that cannot work. */}
       {isReadOnly() ? (
         config.recalculateLabel
       ) : (

@@ -6,9 +6,9 @@
 
 import { t } from "#i18n";
 
-/** How full a count is against its cap: seats left, whether the count is
- * close to the cap (90% or more), and whether it has reached the cap. A cap
- * of zero means "no cap", so nothing is ever near or over it. */
+/** How full a count is against its cap: seats left, near-limit (90% or
+ * more), and over-limit (at or above cap). A cap of zero means "no cap", so
+ * nothing is ever near or over it. */
 export const capacityLevel = (
   count: number,
   max: number,
@@ -51,7 +51,7 @@ export const CapacityMeter = ({
 
 /** The group-attendees meter: warns from 90% full, and never shows fewer
  * than zero seats left. Shared by the group page and the listing page's
- * group row so the two can't drift. */
+ * group row so the two cannot drift. */
 export const GroupCapacityMeter = ({
   count,
   max,

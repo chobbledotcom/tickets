@@ -3,12 +3,11 @@
  * Pure compatibility rules for a single parent→child listing edge, shared by the
  * admin edge editor and the listing-save re-validation.
  *
- * A child has no date/duration controls of its own — it inherits the parent's —
- * so an edge is only honourable when neither side is a renewal tier or a
- * built-site plan (both are sold alone), a daily child sits under a daily
- * parent, and the child's booking span can match the duration it inherits from
- * the parent. (Structural nesting checks — a child that is also a parent —
- * live with the editor, since a field edit can't create them.)
+ * A child inherits its parent's date and duration controls. An edge is valid
+ * only when neither side is a renewal tier or a built-site plan (both sell
+ * alone). A daily child must sit under a daily parent, and the child's span
+ * must match the inherited duration. Structural nesting checks (a child that is
+ * also a parent) live with the editor, since a field edit cannot create them.
  */
 
 import { t } from "#i18n";
@@ -37,7 +36,7 @@ export type EdgeListing = DayPricedListing & {
 /** One directed parent-to-child listing relationship. */
 export type ParentChildEdge = { childId: number; parentId: number };
 
-/** Explain that a child would hide an opt-in add-on reachable only through it. */
+/** Error message when a child hides an opt-in add-on reachable only through it. */
 export const childAddOnError = (addOn: string, name: string): string =>
   t("listings_table.children_err_child_addon", { addon: addOn, name });
 
@@ -50,15 +49,14 @@ const parentFixedDuration = (parent: EdgeListing): number =>
 
 /**
  * Whether `child`'s booking span can match the duration it inherits from
- * `parent`. Only children that actually inherit a span need to agree with it:
+ * `parent`. Only children that inherit a span need to agree:
  *
- * - a **plain standard** child (non-daily, non-customisable) folds as a
- *   `date: null`, one-day cumulative line and inherits **nothing** — so it fits
- *   under *any* parent (a one-off fee or merch add-on under a multi-day base);
- * - a **customisable** child must price the inherited span (overlapping a
- *   customisable parent's selectable range, or pricing a fixed parent's span);
- * - a **daily** child takes the parent's date+span, so its fixed `duration_days`
- *   must match the parent's fixed span or fall in a customisable parent's range.
+ * - Plain standard child: folds as `date: null`, inherits nothing, fits any
+ *   parent.
+ * - Customisable child: must price the inherited span (overlap a customisable
+ *   parent's range, or price a fixed parent's span).
+ * - Daily child: takes the parent's date and span. Its `duration_days` must
+ *   match a fixed parent's span or fall in a customisable parent's range.
  */
 export const durationsCompatible = (
   parent: EdgeListing,
@@ -103,22 +101,18 @@ const namedReason = (
     }),
   );
 
-/** The lengths a listing sells, for the operator-facing descriptions: a
- *  customisable listing prices its priced day counts; a fixed listing sells
- *  one resolved span. */
 const offeredLengths = (listing: EdgeListing): string =>
   listing.customisableDays
     ? describedDayCounts(availableDayCounts(listing))
     : describedDayCounts([parentFixedDuration(listing)]);
 
-/** Every parent→child field rule as data, most fundamental first — the order IS
- *  the precedence: the first rule a pairing breaks decides the error, so a
- *  pairing that breaks several reports the deepest one. A renewal tier can't be
- *  a parent, then can't be a child; a built-site plan can't be a parent, then
- *  can't be a child; a daily child then needs a daily parent, and last the
- *  child's span must match the one it inherits. Adding a rule is one
- *  new entry in its precedence slot, never another `if` arm. The duration rule
- *  builds its message inline so it can name the exact clash it found. */
+/** Every parent→child field rule as data, most fundamental first. The order is
+ *  the precedence: the first broken rule decides the error, so a pairing that
+ *  breaks several reports the deepest one. A renewal tier cannot be a parent or
+ *  a child. A built-site plan cannot be a parent or a child. A daily child
+ *  needs a daily parent, and the child's span must match the inherited one.
+ *  Adding a rule takes one entry in its slot, never another `if` arm. The
+ *  duration rule builds its message inline to name the exact clash. */
 const EDGE_ERROR_RULES: readonly EdgeReason[] = [
   namedReason(
     "parent",
@@ -163,16 +157,15 @@ const EDGE_ERROR_RULES: readonly EdgeReason[] = [
 ];
 
 /**
- * The user-facing error for a single parent→child edge whose listing *fields*
- * are incompatible — the first {@link EDGE_ERROR_RULES} entry the pairing
- * breaks — or null when the edge is allowed. Field-only: structural nesting is
- * checked separately by the editor.
+ * The user-facing error for a parent→child edge with incompatible fields, or
+ * null when allowed. Returns the first broken {@link EDGE_ERROR_RULES} entry.
+ * Field-only: structural nesting is checked separately by the editor.
  */
 export const edgeFieldError: EdgeReason = firstReason(EDGE_ERROR_RULES);
 
-/** Whether a resolved listing scope is reachable from a page's listing ids:
- * a whole-order scope (null) always is; a listing set must share an id. Shared
- * by the add-on listing and the child-reachability hard block. */
+/** Whether a resolved listing scope is reachable from a page's listing ids.
+ * A whole-order scope (null) is always reachable. A listing set must share an
+ * id. Shared by the add-on listing and the child-reachability hard block. */
 export const scopeReachesPage = (
   scope: number[] | null,
   pageIds: Set<number>,
@@ -182,9 +175,9 @@ export const scopeReachesPage = (
  * The single reachability test shared by both child-scoped-add-on hard blocks,
  * so the edge save and the modifier save can never diverge.
  *
- * An opt-in add-on is a dead end exactly when its resolved scope is a listing
- * set that names a suppressed child yet reaches none of the pages that would
- * load it. A whole-order scope (`null`) is reachable everywhere.
+ * An opt-in add-on is unreachable when its scope names a suppressed child and
+ * matches no page that loads it. A whole-order scope (`null`) is reachable
+ * everywhere.
  *
  * Callers define "reachable" from their own side, which is why the two id sets
  * are parameters rather than derived here.

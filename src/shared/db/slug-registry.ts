@@ -109,11 +109,10 @@ export const isSlugTakenAnywhere = async (
   return !(await rowExists(sql`SELECT 1 WHERE ${available}`));
 };
 
-/** Which of these blind indexes does any slug-owning table already hold? One
- * read per table in one batch — the batched form of
- * {@link isSlugTakenAnywhere} for a caller that creates many slugged rows at
- * once (the catalog bundle import), where one check per row would trip the
- * N+1 read guard. */
+/** Which of these blind indexes does any slug-owning table already hold? Runs
+ * one read per table in one batch. This batched form of
+ * {@link isSlugTakenAnywhere} serves bulk imports like catalog bundles.
+ * Checking row by row trips the N+1 read guard. */
 export const takenSlugIndexes = async (
   slugIndexes: readonly string[],
 ): Promise<Set<string>> => {

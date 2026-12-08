@@ -13,7 +13,7 @@ to come down. See [Where we are](#where-we-are) for the remaining steps.
 Simplified Technical English rules: contractions, banned modals,
 present-perfect forms, semicolons, participles after a comma, the wordy
 list, and sentences past 25 words. `deno task check:comment-ste` enforces
-these in `precommit` against per-file counts that only fall. Quoted code
+these in `precommit` with nothing accepted. Quoted code
 and quoted error messages keep their own spelling. A bullet's marker is
 not a word, and the sentence after it holds to the limit. A table in a
 comment follows the Markdown rules, so the checker does not read a real

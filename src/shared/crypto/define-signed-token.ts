@@ -1,11 +1,10 @@
 /**
  * Factory for the app's signed-token schemes. A scheme is `{ sign, verify }`
  * over the primitives in `signed-token.ts`: the QR booking links and the
- * balance-payment links are both instances of it. The factory owns the shared
- * skeleton — encode → HMAC → prefix on the way out, and prefix → HMAC →
- * decode → structural-check → expiry on the way back — so a scheme only
- * declares what actually differs: its prefix, lifetime, HMAC message, and the
- * structural guard for its payload.
+ * balance-payment links are both instances of it. Outbound tokens encode,
+ * sign, and add a prefix. Inbound tokens check the prefix, HMAC, shape, and
+ * expiry. Each scheme declares only its prefix, lifetime, HMAC message, and
+ * payload guard.
  */
 
 import * as v from "valibot";
@@ -53,10 +52,10 @@ export const parseIdPayload: (
  * itself — a listing slug for QR tokens, nothing (`void`) for balance tokens.
  */
 export type SignedTokenScheme<Payload extends ExpiringPayload, Context> = {
-  /** Token prefix, e.g. `"qr1."`. Namespaces one scheme's signatures from the
+  /** Token prefix, for example `"qr1."`. Namespaces one scheme's signatures from the
    * next so a token from one type can never verify as another. */
   prefix: string;
-  /** Maximum token lifetime in seconds; bounds the accepted expiry on verify. */
+  /** Maximum token lifetime in seconds. Bounds the accepted expiry on verify. */
   maxAgeS: number;
   /** Domain-separated HMAC input derived from the caller's context and the
    * base64url-encoded payload. */
@@ -72,14 +71,6 @@ export type SignedToken<Payload extends ExpiringPayload, Context> = {
   verify: (context: Context, token: string) => Promise<Payload | null>;
 };
 
-/**
- * Build the `{ sign, verify }` pair for one signed-token scheme.
- *
- * `sign` encodes the payload and appends an HMAC over the scheme's message.
- * `verify` checks the prefix and HMAC, decodes the payload, runs the scheme's
- * structural guard, and enforces the expiry/clock-skew bounds — returning the
- * typed payload on success or `null` on any failure.
- */
 export const defineSignedToken = <Payload extends ExpiringPayload, Context>(
   scheme: SignedTokenScheme<Payload, Context>,
 ): SignedToken<Payload, Context> => {

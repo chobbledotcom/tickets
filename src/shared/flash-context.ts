@@ -19,7 +19,7 @@ export type Flash = {
   result?: string | undefined;
   /**
    * Redemption token for the in-memory form re-fill stash. Carried in the
-   * flash cookie and consumed at the read seam; never stored in the flash
+   * flash cookie and consumed at the read seam. Never stored in the flash
    * context itself.
    */
   formToken?: string;
@@ -27,9 +27,9 @@ export type Flash = {
 
 /**
  * Internal store shape: the flash message plus two render-coordination fields.
- * `formId` is the form a redirect targeted (`?form=`), so a matching CsrfForm
- * renders the flash inline; `consumed` is set once any component has rendered
- * it, so the Layout backstop doesn't render it a second time.
+ * The `formId` field names the form a redirect targeted (`?form=`), so a
+ * matching CsrfForm renders the flash inline. The `consumed` flag is set once
+ * any component renders it, so the Layout backstop does not render it twice.
  */
 export type FlashStore = Flash & { formId?: string; consumed?: boolean };
 
@@ -37,18 +37,18 @@ const FLASH_SLOT = storeSlot("flash", () => ({}));
 
 const flashStore = (): FlashStore | undefined => requestSlot(FLASH_SLOT);
 
-/** Record which form a redirect targeted, so the matching CsrfForm renders the
- *  flash inline rather than the Layout rendering it at the top of the page. */
+/** Record which form a redirect targeted. The matching CsrfForm then renders
+ *  the flash inline instead of the Layout rendering it at the top of the
+ *  page. */
 export const setFlashFormId = (formId: string | null): void => {
   const slot = flashStore();
   if (slot && formId) slot.formId = formId;
 };
 
-/** The form a redirect targeted, or undefined when the flash isn't form-scoped. */
 export const getFlashFormId = (): string | undefined =>
   currentRequestStore()?.flash?.formId;
 
-/** Mark the flash as rendered, so the Layout backstop won't render it again. */
+/** Mark the flash as rendered, so the Layout backstop will not render it again. */
 export const consumeFlash = (): void => {
   const slot = flashStore();
   if (slot) slot.consumed = true;

@@ -33,9 +33,9 @@ export type Scope<S extends object> = {
    * finishes (for an async `fn`, when its promise settles). It must be a
    * fresh object per call. Reusing one throws. */
   run: <T>(store: S, fn: () => T) => T;
-  /** The current scope's store while it is still running: `undefined` outside
-   * any scope, and `undefined` when the inherited scope already ended (the
-   * runtime context leak described in the module doc). */
+  /** The current scope's store while still running. Returns `undefined`
+   * outside a scope or when an inherited scope already ended (the leaked
+   * context described in the module doc). */
   current: () => S | undefined;
 };
 

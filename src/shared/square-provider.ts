@@ -39,10 +39,10 @@ import type {
   SquarePayment,
 } from "#shared/square/wire.ts";
 
-/** How much of a Square payment has gone back. Money nothing has come back on
+/** How much of a Square payment went back. A payment with nothing returned
  *  carries no refunded total, and that absence is a stated zero. Money back
- *  against a charge Square states no amount for cannot be accounted for, and
- *  reading it as zero would tell the guard the buyer is still owed it. */
+ *  against a charge with no stated amount cannot be accounted for. Reading it
+ *  as zero tells the guard the buyer is still owed it. */
 const squareMoneyReturned = (
   refunded: SquareMoney | undefined,
   captured: SquareMoney | undefined,
@@ -121,11 +121,11 @@ const readSessionOrder = async (
 ): Promise<SquareOrder | null> => {
   const read = await squareApi.readOrder(sessionId);
   if (read.status === "missing") {
-    // A webhook naming a completed payment proves the order exists, so a
-    // missing read is Square lagging, not a stranger's order — the same
-    // window readOrderPayment refuses below. Acknowledging would end the
-    // redelivery and leave the buyer charged with no booking. Without a
-    // completed payment, missing really is "not one of ours".
+    // A webhook naming a completed payment proves the order exists. A missing
+    // read is Square lagging, not a stranger's order — the same window
+    // readOrderPayment refuses below. Acknowledging ends redelivery and leaves
+    // the buyer charged with no booking. Without a completed payment, missing
+    // really is "not one of ours".
     if (paidPaymentId) {
       throw new Error(
         "Square order is not readable yet for a completed payment",
@@ -148,8 +148,8 @@ type SquareOrderMetadata =
   | { kind: "malformed" };
 
 /** Distinguish ordinary Square orders from damaged app checkouts. Contact
- * field names are common to unrelated orders; `_origin` is the app marker and
- * stays recognisable when the site's domain changes. */
+ * field names are common to unrelated orders. The `_origin` field is the app
+ * marker and stays recognisable when the site's domain changes. */
 const classifyOrderMetadata = (
   metadata: SquareOrder["metadata"],
   requirePriceProof: boolean,
@@ -299,28 +299,29 @@ export const squarePaymentProvider: PaymentProvider = {
     const metadata = sessionMetadata(order, paidPaymentId);
     if (!metadata) return null;
 
-    // A webhook names the payment Square just reported COMPLETED, so it wins:
-    // the order's tenders can lag behind it entirely, or still lead with an
-    // earlier payment, and either would call this captured charge unpaid.
+    // A webhook names the payment Square just reported COMPLETED, so it wins.
+    // The order's tenders can lag behind it or still lead with an earlier
+    // payment. Using the order's tenders instead can report this captured
+    // charge as unpaid.
     const { payment, paymentReference } = await readOrderPayment(
       order,
       paidPaymentId,
     );
 
-    // Money we can see was taken. A completed payment names its own amount, and
-    // standing the order total in for it would let a short or unreadable charge
-    // match the signed price and book as paid in full. Until then the order
-    // total is all there is, and nothing has been captured against it.
+    // Money we can see was taken. A completed payment names its own amount.
+    // Substituting the order total lets a short or unreadable charge match the
+    // signed price and book as paid in full. Until then only the order total
+    // exists, and nothing was captured against it.
     const paid = payment?.status === "COMPLETED";
     const charged = paid ? payment.amountMoney : order.totalMoney;
     const amountTotal = charged?.amount;
-    // An order Square canceled is a checkout nobody can pay again — the link
-    // expiry task ends links this way, and the buyer returning to one gets
-    // the cancel page with its try-again link, not the waiting page.
+    // An order Square canceled is a checkout nobody can pay again. The link
+    // expiry task ends links this way. A buyer returning to one gets the cancel
+    // page with its try-again link, not the waiting page.
     const canceled = order.state === "CANCELED";
     return validatedPaymentSession({
       // A missing amount stays missing: Number(null) is 0, which the
-      // boundary would accept as a real free order.
+      // boundary accepts as a real free order.
       amountTotal: minorUnitNumber(amountTotal),
       createdAt: toCanonicalIso(order.createdAt),
       currency: charged?.currency,

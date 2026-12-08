@@ -34,8 +34,8 @@ export type DebugFooterData = {
 };
 
 /** Set while an admin page renders so its footer is emitted by the Layout. Holds
- * the viewer's role so the footer's utility links can be gated (e.g. the
- * activity log is staff-only; the guide is hidden from delivery agents). */
+ * the viewer's role to gate utility links (for example, the activity log is
+ * staff-only, and the footer hides the guide from delivery agents). */
 export type AdminFooterState = { adminLevel: AdminLevel | null };
 
 /** Flag the current render as an admin page so its footer (with logout) shows,
@@ -115,9 +115,9 @@ export const debugDetailsHtml = (data: DebugFooterData): string => {
   );
 };
 
-/** The footer's right-hand utility links, gated by role so none is a dead link:
- * the activity log and the guide are staff-only (the guide body links to many
- * owner/staff pages), and logout is for everyone. */
+/** The footer's right-hand utility links, gated by role so none is a dead link.
+ * The activity log and guide are staff-only (the guide links to owner and staff
+ * pages). Logout is for everyone. */
 const footerLinks = (adminLevel: AdminLevel): string =>
   compact([
     isStaffRole(adminLevel) ? `<a href="/admin/log">${t("nav.log")}</a>` : null,
@@ -147,9 +147,9 @@ export const adminFooterHtml = (
 
 /**
  * Return the admin footer HTML when the current render is an admin page,
- * otherwise "". Called once from the Layout so the footer is part of the HTML
- * string before it is wrapped in a Response (avoiding response.text() on Bunny
- * Edge). Consumes and resets the admin-page flag.
+ * otherwise "". Called once from Layout so the footer joins the HTML string
+ * before Response wrapping (avoiding response.text() on Bunny Edge). Consumes
+ * and resets the admin-page flag.
  */
 export const renderAdminFooter = (): string => {
   const slot = currentRequestStore()?.adminFooter;

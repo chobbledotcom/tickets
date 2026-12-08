@@ -1,7 +1,4 @@
 // effects: pure
-/** JSX components for the ticket page: the header block (gallery, name,
- * description, date/location, attributes), the opt-in add-on selectors, the
- * promo-code field, and the full booking form body. */
 
 import type { AttributeWithOptions } from "#db/attributes.ts";
 import type { AddOnOption } from "#db/modifier-resolve.ts";
@@ -54,9 +51,9 @@ export const TicketPageHeader = ({
   pastDays: number | null;
 }): JSX.Element => (
   <>
-    {/* The full CSS gallery when the header entity has images; otherwise the
-        single header-image projection (a listing whose only picture is its
-        stored `image_url` with no image_uses rows). */}
+    {/* Renders the full CSS gallery when the header entity has images.
+        Otherwise falls back to the single header-image projection (a listing
+        with only `image_url` and no `image_uses` rows). */}
     {galleryImages.length > 0 ? (
       <PublicImageGallery images={galleryImages} />
     ) : (
@@ -120,9 +117,9 @@ const AddOnsFieldset = ({ addOns }: { addOns: AddOnOption[] }): JSX.Element => (
 );
 
 /** Promo-code text input, shown when any active modifier is unlocked by a code.
- * A submitted value wins — even an empty one, so a buyer who cleared the box
- * does not get the URL code back on a validation re-render; a `?promo=` link
- * value fills the box only when nothing was submitted. */
+ * A submitted value wins, even when empty, so a buyer who cleared the box does
+ * not get the URL code back on re-render. A `?promo=` link fills the box only
+ * when nothing was submitted. */
 const PromoCodeField = ({
   prefilled,
 }: {
@@ -193,8 +190,8 @@ export const TicketPageForm = ({
   /* jscpd:ignore-end */
   slugs: string[];
   actionUrl?: string | undefined;
-  /** Why these items can't be booked together (empty when they can) — shown
-   * above the form fields so the buyer isn't left guessing at empty
+  /** Why these items cannot be booked together (empty when they can). Shown
+   * above the form fields so the buyer is not left guessing at empty
    * selectors. See `#shared/booking/cart-conflicts.ts`. */
   cartConflicts?: string[] | undefined;
   fields: Field[];
@@ -254,9 +251,9 @@ export const TicketPageForm = ({
       {addOns && addOns.length > 0 && <AddOnsFieldset addOns={addOns} />}
       {promoCodesEnabled && <PromoCodeField prefilled={prefill?.promo} />}
       {terms && <Raw html={renderTermsAndCheckbox(terms)} />}
-      {/* Continue is rendered first so it stays the form's default submit: an
-          implicit submit (Enter in a text field) completes the booking, not the
-          running total's /calculate action. */}
+      {/* Continue renders first so it stays the form's default submit. Pressing
+          Enter in a text field completes the booking instead of triggering the
+          running total's `/calculate` action. */}
       <button type="submit">{t("common.continue")}</button>
       {!actionUrl && (
         <div class="running-total">

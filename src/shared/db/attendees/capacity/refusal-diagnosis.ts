@@ -1,10 +1,10 @@
 /**
  * The refusal diagnosis: which line of a refused order first tipped it over
- * capacity. The guarded write cannot say which statement it aborted on, so
- * the order is asked again as prefix searches on the primary — pure probe
- * plans in this module's helpers, the one batch ask going through
- * `queryBatchPrimary`. (src/shared/db/attendees/capacity/checks.ts keeps the
- * write-time capacity predicates and the shared demand buckets.)
+ * capacity. The guarded write cannot say which statement it aborted on. The
+ * order is asked again as prefix searches on the primary: pure probe plans in
+ * this module's helpers, with one batch ask via `queryBatchPrimary`.
+ * (src/shared/db/attendees/capacity/checks.ts keeps the write-time capacity
+ * predicates and the shared demand buckets.)
  */
 
 import type { ResultSet } from "@libsql/client";
@@ -64,19 +64,18 @@ const linesDemand = (
 };
 
 /** Prefixes one probe batch samples. Eight keeps a whole typical order's
- * diagnosis inside ONE snapshot batch; a longer order narrows its bracket by
- * this factor per batch, so the statements per request stay bounded however
- * many lines the order has — one statement per prefix would grow the request
- * with the square of the length. The whole-order probe rides every batch, so
- * a room freed between batches still names no listing. */
+ * diagnosis inside one snapshot batch. A longer order narrows its bracket by
+ * this factor per batch so statements per request stay bounded. One statement
+ * per prefix grows the request with the square of order length. The
+ * whole-order probe rides every batch, so a room freed between batches still
+ * names no listing. */
 const PROBE_STRIDE = 8;
 
-/** Probing batches one diagnosis may spend: enough for the longest order
- * the form cap allows to narrow its bracket to the tipping line, with
- * headroom for a mid-search booking to reset the search a few times. Past
- * the bound a room that moved under every batch names nothing instead of
- * paying for more probes, and the answer stays inside one request's
- * database-call budget however long the order is. */
+/** Probing batches one diagnosis can spend. This gives the longest allowed
+ * order enough batches to narrow its bracket to the tipping line, with
+ * headroom for mid-search bookings to reset the search. Past this bound, a
+ * room that moves under every batch names nothing instead of spending more
+ * probes. This keeps one request's database calls bounded for any order size. */
 const MAX_PROBE_BATCHES =
   Math.ceil(Math.log(MAX_FORM_LINES) / Math.log(PROBE_STRIDE)) + 4;
 
@@ -114,9 +113,9 @@ const buildFactsStatements = (
     .pick("listingId", "groupId"),
 ];
 
-/** Fold two facts result sets into the model the probes build their demands
- * from, and report an order listing the snapshot no longer knows — either a
- * listing row is gone, or a membership row outlives its listing. */
+/** Fold two facts result sets into the model that probes build demands from.
+ * Reports an order listing missing from the snapshot, whether its row is gone
+ * or a membership row outlives it. */
 const readFacts = (
   listingIds: readonly number[],
   listingResult: ResultSet,
@@ -138,13 +137,12 @@ const readFacts = (
   return { facts, vanished };
 };
 
-/** Whether the facts a probe batch's demands were built from still hold at
- * the batch's own snapshot: every order listing's type and sorted group ids
- * match, member by member. The two models come from two reads at different
- * snapshots, and either read can return a membership in a different row
- * order, so each listing's group ids sort before the compare. The listing
- * ids are the order the reads were bound with, so no cross-listing order
- * ever enters the compare. */
+/** Whether the facts used to build a probe batch's demands still hold at its
+ * own snapshot. Every order listing's type and sorted group ids must match,
+ * member by member. The two models come from different snapshots, which can
+ * return memberships in different row orders. Each listing's group ids sort
+ * before comparison. Listing ids stay in bind order, so cross-listing order
+ * never affects the compare. */
 const listingFactsChanged = (
   listingIds: readonly number[],
   withDemand: Map<number, LineListingFacts>,
@@ -160,9 +158,8 @@ const listingFactsChanged = (
     );
   });
 
-/** One batch's verdict: the fits, the facts to build the next batch from, and
- * whether the facts moved under this batch (or a listing vanished), which
- * voids the fits. */
+/** One batch's verdict: the fits, the facts for the next batch, and whether
+ * facts moved or a listing vanished. Any change voids the fits. */
 type ProbeBatch = {
   factsById: Map<number, LineListingFacts>;
   fits: Map<number, boolean> | null;
@@ -170,10 +167,9 @@ type ProbeBatch = {
 };
 
 /** Ask one batch of prefixes through one primary snapshot. The batch also
- * re-reads the order's listing facts beside its probes, so a batch's fits
- * count only when the facts its demands were built from still held at the
- * batch's own snapshot: a membership or type change can only void the batch,
- * never steer its answer. */
+ * re-reads the order's listing facts beside its probes. Fits count only when
+ * the facts behind the demands still hold at the batch's snapshot. A
+ * membership or type change only voids the batch and never steers its answer. */
 const askWhetherPrefixesFit = async (
   lines: LineBooking[],
   factsById: Map<number, LineListingFacts>,
@@ -208,14 +204,13 @@ const askWhetherPrefixesFit = async (
 };
 
 /** The index of the first line that does not fit, found by stride batches
- * over the order's prefixes: a typical order's whole search is one snapshot
- * batch, a longer one narrows a bracket by the stride factor per batch.
- * Every batch probes the bracket ends it carries: a room freed between
- * batches makes the whole order fit again and names nothing, and a room
- * consumed outruns the fitting bound, whose failure sends the bracket back
- * to the start. A line is named only when one batch proves an adjacent
- * prefix pair — fitting below, unfit above. Null means nothing is proven
- * at a snapshot, and no line is named. */
+ * over order prefixes. A typical order finishes in one snapshot batch, while
+ * a longer one narrows its bracket by the stride factor per batch. Every batch
+ * probes its carried bracket ends. If freed room makes the whole order fit
+ * again, it names nothing. If consumed room outruns the fitting bound, that
+ * bound fails and resets the bracket to the start. A line is named only when
+ * one batch proves an adjacent prefix pair — fitting below, unfit above. Null
+ * means nothing is proven at a snapshot, and no line is named. */
 const firstUnfitLineIndex = async (
   lines: LineBooking[],
   initialFacts: Map<number, LineListingFacts>,
@@ -238,7 +233,7 @@ const firstUnfitLineIndex = async (
     if (asked.vanished) return null;
     if (asked.fits === null) {
       // The facts moved under this batch — a membership or type change.
-      // The batch proves nothing; the next one re-metres on the fresh facts.
+      // The batch proves nothing. The next one re-metres on the fresh facts.
       factsById = asked.factsById;
       continue;
     }
@@ -246,19 +241,18 @@ const firstUnfitLineIndex = async (
     // The whole order fitting again at this snapshot means the room was
     // freed again and no line is named.
     if (fits.get(lines.length)) return null;
-    // The smallest probe IS the carried fitting bound when it is above
-    // zero, so a booking that outran it makes it the first unfit prefix and
-    // the bracket falls back to (0, bound] on its own — the next batch
-    // re-metres from the start.
+    // When above zero, the smallest probe is the carried fitting bound. A
+    // booking that outran it makes it the first unfit prefix. The bracket then
+    // falls back to (0, bound] so the next batch re-metres from the start.
     const firstUnfit = probes.find((prefix) => !fits.get(prefix))!;
     const fittingBefore = probes[probes.indexOf(firstUnfit) - 1] ?? 0;
     if (firstUnfit - fittingBefore <= 1) return firstUnfit - 1;
     longestFit = fittingBefore;
     shortestUnfit = firstUnfit;
   }
-  // The budget ran out with no adjacent probed pair, so the room kept
-  // changing between snapshots and no line is proven the culprit: an
-  // unproven guess would name a line that may fit right now.
+  // The budget ran out with no adjacent probed pair. The room kept changing
+  // between snapshots, so no line is proven the culprit. An unproven guess can
+  // name a line that fits right now.
   return null;
 };
 
@@ -283,7 +277,7 @@ export const refusedOrderUnfitListingIds = async (
     memberResult!,
   );
   // A vanished listing cannot carry the refusal cause, and a request that
-  // names a listing without facts would guess at its demand.
+  // names a listing without facts must not guess at its demand.
   if (vanished) return [];
 
   const firstUnfit = await firstUnfitLineIndex(lines, factsById, listingIds);

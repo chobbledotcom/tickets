@@ -1,12 +1,12 @@
 // effects: pure
 /**
- * One walk that collapses buyer-facing rows behind their package: rows booked
- * through a package that `collapses` gather into one group sitting where the
- * first of them was; every other row stands alone. Display labels stay with
- * the caller — only the grouping is shared.
+ * One walk that collapses buyer-facing rows behind their package. Rows booked
+ * through a collapsing package gather into one group at the first row's spot.
+ * Every other row stands alone. Display labels stay with the caller — only
+ * the grouping is shared.
  */
 
-/** One row group: a collapsed package's rows carry its group id; a row that
+/** One row group: a collapsed package's rows carry its group id. A row that
  * stands alone carries none. */
 export type PackageRowGroup<Row> = {
   groupId?: number | undefined;

@@ -1,9 +1,4 @@
 // effects: pure
-/** Contact-field building and paid-status checks for the booking form. The
- * contact fields rendered are the page listings' fields (required) plus any
- * extra a possible child requires (rendered non-required). Paid-status helpers
- * decide whether the provider-imposed email field renders required, present, or
- * not at all — each listing is paid through ANY path this page sells it. */
 
 import type { TicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
@@ -25,12 +20,12 @@ const childrenOf = (
 
 /**
  * The contact fields rendered on the booking form: every page listing's fields
- * (required) PLUS any extra field a possible child requires. A child with stricter
- * `fields` than its parent (e.g. parent collects email, child also wants
- * phone/address) is validated server-side for the *selected* child, but the buyer
- * must SEE that field to fill it — so it is rendered here NON-required (mirroring
- * the provider-email/`anyPaid` handling), since an unselected child or a
- * zero-quantity parent must not block submission. The page fields keep `required`.
+ * (required) PLUS any extra field a possible child requires. A child can need
+ * stricter `fields` than its parent (for example phone or address besides
+ * email). Server validation checks the selected child, so the buyer must see
+ * that field. It renders NON-required (like provider email) so an unselected
+ * child or zero-quantity parent never blocks submission. Page fields stay
+ * `required`.
  */
 export const buildContactFields = (
   listings: TicketListing[],
@@ -41,10 +36,10 @@ export const buildContactFields = (
   const pageSetting = getTicketFieldsSetting(listings);
   const childSetting = getTicketFieldsSetting(childrenOf(childrenByParentId));
   const mergedSetting = mergeListingFields([pageSetting, childSetting]);
-  // The provider-imposed paid email is a required page field only when the PAGE
-  // itself is paid; a free page with a paid child renders it non-required (enforced
-  // server-side once the folded order is actually paid). So `pageNames` uses
-  // `pagePaid` while the rendered set uses `anyPaid` (so the email is present at all).
+  // The provider-imposed paid email is required only when the PAGE itself is
+  // paid. A free page with a paid child renders it non-required, and the
+  // server enforces it once the folded order is paid. So `pageNames` uses
+  // `pagePaid` while the rendered set uses `anyPaid` so email appears.
   const pageNames = new Set<string>(
     getTicketFields(pageSetting, pagePaid).map((f) => f.name),
   );
@@ -54,14 +49,12 @@ export const buildContactFields = (
 };
 
 /** Whether a listing is paid through ANY path this page sells it. Each package
- * that bundles it prices it by that package's own rule: a flat override
- * REPLACES the base price for that path (an explicit free 0 makes the path
- * free), a positive per-day override makes a customisable member paid, and
- * without either the listing's own pricing decides. A listing nobody bundles —
- * or one ALSO sold on its own row beside its bundles — charges its own price
- * on the standalone path, whatever any bundle says. One cheap path never hides
- * a charging one: the buyer can always choose the paid path, so the provider
- * fields must render. */
+ * prices its member by its own rule: a flat override replaces the base price
+ * (0 makes it free). A positive per-day override makes a customisable member
+ * paid, and otherwise the listing's own pricing decides. Unbundled listings —
+ * or ones also sold standalone — charge their own price on the standalone
+ * path. One cheap path never hides a charging one: the buyer can choose the
+ * paid path, so provider fields must render. */
 const paidInContext = (
   info: TicketListing,
   packages: readonly PagePackage[],

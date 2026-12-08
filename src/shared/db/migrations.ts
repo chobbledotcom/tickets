@@ -128,8 +128,8 @@ const runProbeQuery = async (
   }
 };
 
-/** Probe fallback when schema_migrations doesn't exist (settings may be
- *  missing too — SQLite reports one missing table at a time). */
+/** Probe fallback when schema_migrations does not exist. The settings table
+ *  can be missing too because SQLite reports one missing table at a time. */
 const probeWithoutHistory = (): Promise<DbProbe> =>
   runProbeQuery(SCHEMA_MARKERS_SQL, (values) => ({
     appliedMigrations: null,
@@ -150,10 +150,10 @@ const probeDbState = (): Promise<DbProbe> =>
 
 // ─── Creating a schema from scratch ─────────────────────────────
 
-/** Seed and stamp a freshly created schema: the default attendee status, the
- *  schema markers, and every migration recorded as applied — so the next boot
- *  treats the database as fully migrated. Shared by the fresh-install path and
- *  the restore rebuild. */
+/** Seed and stamp a freshly created schema with the default attendee status,
+ *  schema markers, and every migration marked applied. The next boot then
+ *  treats the database as fully migrated. Shared by the fresh-install path
+ *  and the restore rebuild. */
 const sealFreshSchema = async (): Promise<void> => {
   await ensureDefaultAttendeeStatus();
   const migrations = await loadMigrations();
@@ -187,9 +187,9 @@ const initializeFreshSchema = async (): Promise<void> => {
  * to decide what to create.
  *
  * Right after the drops, a replica and even a freshly-routed primary connection
- * can briefly serve the pre-wipe schema. A lagged answer used to either route
- * boot into schema verification against the wiped primary, or make the rebuild
- * skip its CREATEs and die at the next write, which left the database empty.
+ * can briefly serve the pre-wipe schema. A lagged answer can route boot into
+ * verification against the wiped primary, or cause the rebuild to skip CREATEs
+ * and leave the database empty.
  *
  * So every statement here is unconditional and idempotent, and nothing is
  * consulted first.
@@ -204,7 +204,7 @@ export const rebuildWipedSchema = async (): Promise<void> => {
 // ─── Main migration ─────────────────────────────────────────────
 
 /** A single migration that cannot finish within one request's subrequest
- *  budget would stall forever — every reload re-runs it and hits the same wall.
+ *  budget stalls forever — every reload re-runs it and hits the same wall.
  *  Fail loudly instead, naming the migration to split. */
 const migrationTooLargeError = (migration: Migration): Error =>
   new Error(
@@ -214,14 +214,15 @@ const migrationTooLargeError = (migration: Migration): Error =>
   );
 
 type InitDbOptions = {
-  /** Only setup/restore/bootstrap callers should create a missing settings table. */
+  /** Set true only for setup, restore, and bootstrap callers that create a
+   *  missing settings table. */
   allowMissingSettings?: boolean;
 };
 
 /**
- * The client most recently confirmed ready by initDb. initDb runs on every
- * request, so once a client is confirmed the hot path must cost zero
- * queries. Only success is cached — failures are retried on the next call.
+ * The client most recently confirmed ready by initDb. Because initDb runs on
+ * every request, the hot path must cost zero queries once confirmed. Only
+ * success is cached — failures are retried on the next call.
  */
 const [getReadyClient, setReadyClient] = lazyRef<StatementClient | null>(
   () => null,
@@ -243,8 +244,9 @@ export const initDb = async (opts: InitDbOptions = {}): Promise<void> => {
   await initDbUncached(opts.allowMissingSettings ?? false);
   // Self-record the running build's version so a parent host can read it back.
   // Best-effort and once per isolate (initDb caches the ready client below).
-  // Pending work inside a request (overlaps instead of gating the first
-  // response); callers outside a request scope still wait for it.
+  // Inside a request, attach it as pending work so it overlaps instead of
+  // gating the first response. Callers outside a request scope still wait for
+  // it.
   const recorded = recordScriptVersion();
   if (hasPendingWorkScope()) {
     addPendingWork(recorded);
@@ -267,9 +269,9 @@ const requireAllowedInitialDbState = (
   }
 };
 
-/** Finish the boot path when the markers match this build; the baseline
- *  reconcile runs only when the probe found the history incomplete (a
- *  restored database), so a steady-state boot pays no extra round trips. */
+/** Finish the boot path when the markers match this build. The baseline
+ *  reconcile runs only when the probe found incomplete history (a restored
+ *  database), so a steady-state boot pays no extra round trips. */
 const finishIfUpToDate = async (probe: DbProbe): Promise<boolean> => {
   if (probe.state !== "up_to_date") return false;
   if (probe.appliedMigrations !== MIGRATION_IDS.length) {
@@ -300,11 +302,11 @@ const runAcquiredMigrations = async (
     return "release";
   }
 
-  // How many migrations run this request is set by the subrequest budget, not a
-  // fixed count: runPendingMigrations applies as many as fit and holds back the
-  // headroom that recording progress and releasing the lock need, so a stale
-  // database advances on every reload instead of stalling on a full batch.
-  // (Back-ups run out-of-band because the edge budget cannot fit a full dump.)
+  // The subrequest budget sets how many migrations run in one request.
+  // runPendingMigrations applies what fits and saves headroom to record
+  // progress and release the lock. A stale database then advances on every
+  // reload instead of stalling on a full batch. Back-ups run out-of-band
+  // because the edge budget cannot fit a full dump.
   const completed = await runPendingMigrations(pending, lockToken);
   if (completed.length === 0) throw migrationTooLargeError(pending[0]!);
 
@@ -327,14 +329,15 @@ const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
   const lease = await acquireMigrationLock(allowMissingSettings);
   if (lease === null) throw migrationLockHeldError();
 
-  // Only a stored lease is ever given back: a database with no settings table
-  // has no row to delete, and trying would swap this request's retry message
-  // for whatever the pointless write failed with.
+  // Only a stored lease is ever given back. A database with no settings table
+  // has no row to delete. Trying to delete it swaps this request's retry
+  // message for the pointless write's failure.
   let held = lease;
   let result: LockedMigrationResult;
   try {
-    // Re-check after acquiring the lock because another process may have
-    // finished, which is also what decides whether the lease is real yet.
+    // Re-check after acquiring the lock because another process can finish
+    // before we take the lock. That check also decides whether the lease is
+    // real yet.
     const recheck = await probeDbState();
     held = await storedLease(lease, recheck.state === "missing_settings");
     result = await runAcquiredMigrations(recheck, held.token);
@@ -358,14 +361,13 @@ const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
  *
  *  Call after any operation that bypasses the normal write path (full reset,
  *  restore from backup) so stale reads cannot outlive the current isolate
- *  lifecycle. Both resetDatabase (in its finally block, so even a partial-drop
- *  failure invalidates caches) and restoreFromSql (after executeBatch completes)
- *  use this to guarantee a consistent post-operation view.
+ *  lifecycle. Both resetDatabase (in its finally block) and restoreFromSql
+ *  (after executeBatch) use this for a consistent post-operation view.
  *
- *  The caches themselves register with the cache registry when their modules
- *  load (a lazily-loaded module that never ran has no cache to clear), so this
- *  needs no static import of any cache module — only the per-isolate initDb
- *  ready-client cache lives here. */
+ *  Caches register with the cache registry when their modules load, so a
+ *  lazily-loaded module that never ran has nothing to clear. This needs no
+ *  static import of any cache module — only the initDb ready-client cache
+ *  lives here. */
 export const clearAllCaches = (): void => {
   invalidateInitDbCache();
   resetAllCaches();

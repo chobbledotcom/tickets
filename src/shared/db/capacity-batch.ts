@@ -42,9 +42,8 @@ import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
  * only the undated clause counts them. `runningTotal` holds every line's
  * quantity once, in write order — what the aggregate trigger adds to
  * `booked_quantity` per inserted line. `throughLastUndated` snapshots that
- * total at the bucket's last date-less line: the state the write's last
- * undated statement reads, because a dated line booked after it raises the
- * running total but no undated statement runs after that. */
+ * total at the bucket's last date-less line. Later dated lines raise the
+ * running total, but no undated statement runs after that point. */
 export type CapacityBucket = {
   everyDay: number;
   perDay: Map<string, number>;
@@ -80,12 +79,11 @@ export const getOrCreateBucket = <K>(
 
 /** Add one cart line's demand to its listing's or group's bucket. A
  * zero-quantity line demands nothing and adds nothing. Dated lines on
- * per-date counting listings occupy their days; every other line only
- * bumps the running total the write's statements count — a date-less line
- * on a per-date listing is visible to that total alone. A date-less line
- * also pins the running total its write statement reads: no undated
- * statement of the write runs after it, so a dated line booked later never
- * raises that state. */
+ * per-date counting listings occupy their days. Every other line only bumps
+ * the running total that the write's statements count. A date-less line on a
+ * per-date listing is visible to that total alone. It also pins the running
+ * total its write statement reads. No undated statement runs after it, so
+ * later dated lines never raise that state. */
 export const addDemandToBucket = (
   bucket: CapacityBucket,
   listing: Pick<ListingCapacityRow, "listingType">,
@@ -136,9 +134,8 @@ type Violation = (overflow: SqlStatement, cap: SqlStatement) => SqlStatement;
 
 /** Refuse when any single day's occupancy plus that day's cart demand, on
  * top of the demand every date carries, breaks the cap. `violation` is the
- * per-kind cap rule: a listing refuses on a NULL cap (the write's inactive
- * listing refusal), a group passes an uncapped cap of 0 (the write's
- * `max_attendees > 0` gate). */
+ * per-kind cap rule. A listing refuses on a NULL cap (inactive listing), and
+ * a group passes an uncapped cap of 0 (`max_attendees > 0`). */
 const perDayClause = (
   capSql: SqlStatement,
   countSql: SqlStatement,
@@ -168,8 +165,6 @@ const listingCapSql = capSqlFor("listings", sql` AND active = 1`);
 
 const groupCapSql = capSqlFor("groups", sql``);
 
-/** One per-day clause builder per bucket kind: each brings its own cap, its
- * own counting subquery, and its own cap rule; the refusal shape is shared. */
 const perDayClauseOf =
   (
     capSql: (id: number) => SqlStatement,
@@ -249,7 +244,7 @@ const fitExpression = (demand: CartDemand): SqlStatement => {
 };
 
 /** One SELECT returning `fits` (1/0): does this cart demand fit right now?
- * The checkout preflight asks once for the whole cart; a refusal diagnosis
+ * The checkout preflight asks once for the whole cart. A refusal diagnosis
  * asks write-order prefixes this way, one statement per sampled prefix in
  * one snapshot batch. Equal values share one slot, so listings booking the
  * same dates bind each day range once and the statement stays under SQLite's

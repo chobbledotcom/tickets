@@ -21,11 +21,10 @@ export type TicketPrefill = {
 };
 
 /**
- * Per-parent child rendering inputs threaded down to the listing rows: the page's
- * children grouped by parent, the page questions and their listing map (to render
- * each child's questions), and a shared `rendered` set so a question shared by
- * sibling children (or by the parent) renders exactly once. Empty
- * `children` means the page has no parents and nothing extra renders.
+ * Per-parent child rendering inputs threaded down to listing rows. Carries the
+ * page's children grouped by parent, the page questions with their listing map,
+ * and a shared `rendered` set so shared questions render once. Empty `children`
+ * means the page has no parents and nothing extra renders.
  */
 export type ChildRenderCtx = {
   children: Map<number, TicketListing[]>;
@@ -45,12 +44,11 @@ export type ChildRenderCtx = {
 };
 
 /**
- * Pre-fill for the booking page: per-listing quantities (and optional price), an
- * optional pre-filled name/date, and — only for signed QR links — a token
- * re-submitted as a hidden field to authorise a price override. Any scenario that
- * lands a visitor on a booking form with listings pre-selected builds one: the QR
- * flow sets a single listing plus a `token`; the order cart sets many listings
- * (quantity 1 each) and no token.
+ * Pre-fill for the booking page: per-listing quantities (and optional price),
+ * optional name and date, and a hidden token for signed QR price overrides.
+ * Any scenario landing a visitor on a booking form with pre-selected listings
+ * builds one. The QR flow sets one listing plus a `token`. The order cart sets
+ * many listings (quantity 1 each) with no token.
  */
 export type BookingPrefill = {
   /** Per-listing pre-fill — keyed by listing id */
@@ -66,11 +64,11 @@ export type BookingPrefill = {
   token?: string;
 };
 
-/** The render-path group-availability inputs shared by the ticket page options
- * and the render context: each capped group's remaining spots, and the group
- * ids each listing belongs to. Both are set only on the render path (so a parent
- * sharing a capped group with its child can clamp by the combined demand against
- * the specific shared group) and omitted on submit/quote. */
+/** Render-path group-availability inputs shared by ticket page options and
+ * render context: remaining spots per capped group and group ids per listing.
+ * Both are set only on the render path and omitted on submit or quote. A
+ * parent sharing a capped group with its child clamps combined demand against
+ * that shared group. */
 export type GroupAvailability = {
   groupRemainingByGroupId?: ReadonlyMap<number, number>;
   groupIdsByListingId?: GroupIdsByListingId;
@@ -83,7 +81,7 @@ export type TicketRenderExtras = {
   baseUrl?: string;
   prefill?: BookingPrefill | undefined;
   /** The public site menu, shown above the form on a normal page and dropped
-   * in iframe mode. Set only on the render path; absent ⇒ no menu. */
+   * in iframe mode. Set only on the render path. Absent means no menu. */
   nav?: PublicNavProps;
 };
 
@@ -136,7 +134,7 @@ export type TicketPageOptions = GroupAvailability &
     childrenByParentId?: Map<number, TicketListing[]>;
     /** The package bundles sold on this page, in page order. Each package's
      * members render under its own count selector instead of per-member
-     * quantities; listings outside every package keep their own controls. */
+     * quantities. Listings outside every package keep their own controls. */
     packages?: PagePackage[];
     /** Remaining spots for package member groups. */
     packageGroupRemainingByGroupId?: ReadonlyMap<number, number>;

@@ -1,12 +1,11 @@
 /**
  * Built-site update support: read a site's recorded version through its
- * read-only database keys, decide whether it is behind the latest release,
- * and run a release deploy as the current "update" task.
+ * read-only database keys. Decides whether it is behind the latest release
+ * and runs a release deploy as the current "update" task.
  *
- * The deploy itself reuses the exact self-update path against the site's own
- * hosting script/app; `deployAndReport` wraps that shared tail (task lock,
- * activity log, flash message) for both the self-update page and the
- * built-site Update button.
+ * The deploy reuses the self-update path against the site's hosting script or
+ * app. `deployAndReport` wraps the shared tail (task lock, activity log,
+ * flash message) for both self-update and the built-site Update button.
  */
 
 import { logActivity } from "#db/activity-log.ts";
@@ -169,10 +168,6 @@ export const readSiteScriptVersion = (
 ): Promise<Result<string | null>> =>
   readSiteSetting(site, CURRENT_SCRIPT_VERSION_KEY);
 
-/**
- * Gather the update panel state for a site: its recorded version (when we hold
- * its database keys) compared against the latest release the host knows about.
- */
 export const loadBuiltSiteUpdateState = async (
   site: BuiltSite,
 ): Promise<BuiltSiteUpdateState> => {

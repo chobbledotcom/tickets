@@ -24,11 +24,10 @@ import { storedListingFields } from "#shared/listing-fields.ts";
  * of a package group. The membership carries per-member price and quantity
  * overrides.
  *
- * `parents` is empty here on purpose: this listing is a member of the "Weekend
- * Pass" package, and the importer forbids a package member from also being an
- * add-on child of another listing — so a member with parents is a shape the
- * importer would reject. The `parents` array is where a non-package listing
- * would name the listings it is offered under.
+ * `parents` is empty here on purpose. This listing belongs to the "Weekend
+ * Pass" package, and package members cannot be add-on children. The importer
+ * rejects a package member with parents. A non-package listing uses `parents`
+ * to name the listings it is offered under.
  */
 export const CATALOG_LISTING_EXAMPLE: ListingTransfer = {
   groups: [{ group: "Weekend Pass", packagePrice: 1000, quantity: 2 }],
@@ -48,12 +47,6 @@ export const CATALOG_LISTING_EXAMPLE: ListingTransfer = {
   version: CATALOG_TRANSFER_VERSION,
 };
 
-/**
- * A group export/import blob. Shows a bookable package (`isPackage`) that hides
- * its member listings from the public list, its own capacity, and its member
- * listings referenced by name — each carrying its package-price, quantity, and
- * per-day-count price overrides.
- */
 export const CATALOG_GROUP_EXAMPLE: GroupTransfer = {
   group: {
     description: "Both days of the festival at one price.",
@@ -81,10 +74,9 @@ const transferBodyOf = <T extends { kind: string; version: number }>(
 /**
  * A bundle blob: many listings and groups in one document. It carries the two
  * single-file examples as items, with the envelope fields (kind, version)
- * held once at the top. The listing references the bundle's own group by
- * name, and the group lists the bundle's own listings as members — the
- * relationships resolve inside the document, so the import creates the whole
- * subtree even when the target site holds none of it yet.
+ * held once at the top. The listing names the bundle's group, and the group
+ * lists the bundle's listings as members. Relationships resolve inside the
+ * document, so import creates the whole subtree on an empty site.
  */
 export const CATALOG_BUNDLE_EXAMPLE: CatalogBundle = {
   groups: [transferBodyOf(CATALOG_GROUP_EXAMPLE)],

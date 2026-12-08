@@ -79,8 +79,7 @@ export const pageBundleLimits = <P extends TreePackage>(
   }));
 
 /** A child without the `dateLessCap` rule has no date-less stock ceiling of
- * its own, so only the parent's limit clamps the pair before a date is
- * known. */
+ * its own. Only the parent's limit clamps the pair before a date is known. */
 const childOwnTicketLimit = (
   parent: TicketListing,
   child: TicketListing,
@@ -344,9 +343,6 @@ const groupNeedsFor =
       ticketsNeeded: packageQty,
     }));
 
-/** How many whole packages fit each pooled need: sums the tickets needed per
- * key (a child id or a group id), then divides that key's pool of spots by its
- * summed need. */
 const limitsFromPooledNeeds =
   <Need extends { ticketsNeeded: number }>(
     keyOf: (need: Need) => number,
@@ -391,7 +387,6 @@ const sharedChildrenAcrossMembersLimit = (
   return Math.min(Number.POSITIVE_INFINITY, ...limits);
 };
 
-/** Whole packages the buyer may still book. */
 export const packageBundleLimit = (
   tree: BookingTree,
   ctx: PackageLimitInfo,
@@ -438,13 +433,12 @@ export const treePackageBundleMinimum = (
     new Map(members.map(({ listing }) => [listing.id, listing.minQuantity])),
   );
 
-/** Whole bundles of ONE page package the buyer may still book, on a page that
- * can sell several bundles alongside other listings: {@link packageBundleLimit}
- * over just that package's member nodes and member listings (`page` carries the
- * whole page's limit info; the member listings are narrowed here). The one
- * ceiling the page render, the submit clamp, and the API all share. A package
- * with no member node on this page (every member dropped, e.g. as another
- * listing's child) sells nothing, so its limit is 0 — never `Math.min()`'s
+/** Whole bundles of ONE page package the buyer can still book on a multi-item
+ * page. Calls {@link packageBundleLimit} over that package's member nodes and
+ * listings (`page` holds the whole page's limit info, narrowed here). The page
+ * render, submit clamp, and API all share this ceiling. A package with no
+ * member node on this page (for example, when every member is dropped as
+ * another listing's child) sells nothing. Its limit is 0, never `Math.min()`'s
  * Infinity. */
 export const pagePackageBundleLimit = (
   tree: BookingTree,

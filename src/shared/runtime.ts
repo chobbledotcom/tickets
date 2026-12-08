@@ -29,11 +29,11 @@ export type RuntimeGlobals = {
 export type RuntimeInfo = {
   /** Detected host runtime. */
   runtime: "bunny" | "deno" | "node" | "unknown";
-  /** Operating system (e.g. "linux", "darwin"), or "" if unknown. */
+  /** Operating system (for example, "linux", "darwin"), or "" if unknown. */
   os: string;
-  /** CPU architecture (e.g. "x86_64", "aarch64"), or "" if unknown. */
+  /** CPU architecture (for example, "x86_64", "aarch64"), or "" if unknown. */
   arch: string;
-  /** Deno version (e.g. "2.8.3"), or "" on non-Deno runtimes. */
+  /** Deno version (for example, "2.8.3"), or "" on non-Deno runtimes. */
   denoVersion: string;
   /** V8 engine version, or "" if unknown. */
   v8Version: string;

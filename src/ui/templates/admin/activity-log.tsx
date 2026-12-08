@@ -37,9 +37,9 @@ const activityLogPage =
 const SQUARE_SIGNATURE_LABEL = errorCodeLabel[ErrorCode.SQUARE_SIGNATURE];
 
 /**
- * Hint prepended to Square webhook signature failures: these almost always
+ * Hint prepended to Square webhook signature failures. These almost always
  * mean a mis-pasted Square credential that the owner needs to re-enter, so we
- * link straight to the relevant settings.
+ * link straight to settings.
  */
 const SquareSignatureHint = (): SafeHtml => (
   <>
@@ -60,14 +60,8 @@ export interface ActivityLogRefs {
   listings: Map<number, string>;
 }
 
-/**
- * Cell content linking a log entry to an attendee/listing detail page, with the
- * record's name as the link text. Renders nothing (an empty cell) when the entry
- * has no such id, or when the id points at a record that no longer exists — a
- * deleted attendee keeps its log rows, so its id can outlive the attendee.
- */
-/** Link an id to its detail page, or render nothing when the id is absent —
- * a deleted attendee keeps its log rows, so its id can outlive the record. */
+/** Link an id to its detail page, or render nothing when absent. A deleted
+ * attendee keeps its log rows, so its id can outlive the record. */
 const idLink = (
   id: number | null,
   buildLink: (id: number) => JSX.Element | null,
@@ -104,7 +98,7 @@ const attendeeRefLink = (
 ): JSX.Element | null =>
   namedRefLink(
     id,
-    // A deleted attendee can be missing its name or its kind; skip the link
+    // A deleted attendee can be missing its name or its kind. Skip the link
     // unless both are present.
     (id) => {
       const name = refs.names.get(id);
@@ -161,9 +155,9 @@ const activityLogRowsTable = defineTable<ActivityLogEntry>(rowOnlyColumns());
 /**
  * The Time/Activity log table, scrollable on narrow screens. Shared by the
  * listing and global log pages and the per-attendee log section. Passing `refs`
- * (only the global log does) appends Attendee and Listing columns that link
- * each entry to its records; the listing and attendee views omit them, since
- * there every row already shares the same listing or attendee.
+ * (only the global log does) appends linked Attendee and Listing columns. The
+ * listing and attendee views omit them because every row already shares one
+ * listing or attendee.
  */
 export const ActivityLogTable = ({
   entries,

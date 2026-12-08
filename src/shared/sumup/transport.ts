@@ -81,8 +81,8 @@ export const createSumupTransport = (apiKey: string): SumupTransport => {
         sumupInit(apiKey, "POST"),
       );
       // The documented answer is empty. If SumUp adds a JSON envelope, it still
-      // proves the request was accepted; an unreadable envelope proves only that
-      // the POST may have landed.
+      // proves the request was accepted. An unreadable envelope leaves the
+      // POST outcome unknown.
       if (body !== "") readProviderJson(providerDetail.sumup(), body);
     },
   };

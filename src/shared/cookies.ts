@@ -37,10 +37,10 @@ const FLASH_TYPE_CHAR: Record<FlashLevel, string> = {
 };
 
 /** Build a flash cookie containing a success, error, or info message, keyed by
- * ID. `level` defaults to success/error from `succeeded`; pass it to override.
- * `formToken` redeems the in-memory form re-fill stash on the follow-up GET; it
- * rides in this HttpOnly, SameSite=Strict cookie rather than the URL so it
- * can't be guessed or leaked via history/referrer. */
+ * ID. `level` defaults to success/error from `succeeded`. Pass it to override.
+ * `formToken` redeems the in-memory form re-fill stash on the follow-up GET.
+ * It rides in this HttpOnly, SameSite=Strict cookie instead of the URL so
+ * nobody can guess it or leak it via history or referrer. */
 export const buildFlashCookie = (
   id: string,
   message: string,
@@ -51,7 +51,7 @@ export const buildFlashCookie = (
 ): string => {
   const type = FLASH_TYPE_CHAR[level];
   // Keys are assigned in alphabetical order so the serialized JSON matches the
-  // sorted object literals the tests build; parsing is order-independent.
+  // sorted object literals the tests build. Parsing is order-independent.
   const obj: Record<string, string> = {};
   if (formToken) obj.f = formToken;
   obj.m = message;

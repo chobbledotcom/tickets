@@ -16,12 +16,12 @@ import type { EnvKeyEncrypted, KeyEncrypted } from "./sealed.ts";
 import { fromBase64, toBase64 } from "./utils.ts";
 
 /**
- * Encryption format version prefix
+ * Encryption format version prefix.
  * Format: enc:1:$base64iv:$base64ciphertext
  *
- * Tags symmetric DB_ENCRYPTION_KEY ciphertext, distinguishing it from hybrid
- * owner-key values (see HYBRID_PREFIX in keys.ts) — the activity-log backfill
- * keys off this prefix to find legacy rows still to re-encrypt.
+ * Tags symmetric DB_ENCRYPTION_KEY ciphertext to distinguish it from hybrid
+ * owner-key values (see HYBRID_PREFIX in keys.ts). The activity-log backfill
+ * keys off this prefix to find legacy rows to re-encrypt.
  */
 export const ENCRYPTION_PREFIX = "enc:1:";
 
@@ -49,7 +49,7 @@ const [getEncryptionKeyOverride, setEncryptionKeyOverride] = lazyRef<
 
 /**
  * Callbacks invoked when the encryption key changes (test key override or rotation).
- * Used by sibling modules (e.g. keys.ts) to invalidate derived caches.
+ * Used by sibling modules (for example, keys.ts) to invalidate derived caches.
  */
 const keyChangeCallbacks: (() => void)[] = [];
 export function onEncryptionKeyChange(cb: () => void): void {
@@ -90,8 +90,8 @@ export const getEncryptionKeyString = (): string => {
 
 /**
  * Cached raw encryption-key bytes for the node:crypto fast paths.
- * node:crypto needs the raw 32-byte key (not a CryptoKey), so the decoded bytes
- * are cached separately from the Web Crypto CryptoKey used for large blobs.
+ * The node:crypto API needs the raw 32-byte key, not a CryptoKey. Decoded
+ * bytes are cached separately from the Web Crypto key used for large blobs.
  */
 const [getEncKeyBytesResolved, setEncKeyBytesResolved] = lazyRef<
   Uint8Array | undefined
@@ -164,8 +164,8 @@ export const symmetricEncrypt = async (
 };
 
 /**
- * Encrypt a string value using AES-256-GCM via node:crypto (faster than Web
- * Crypto for the small payloads this handles; output stays interoperable).
+ * Encrypt a string value using AES-256-GCM via node:crypto. This is faster than
+ * Web Crypto for small payloads, and the output stays interoperable.
  * Returns format: enc:1:$base64iv:$base64ciphertext
  * Note: ciphertext includes the GCM auth tag appended.
  */
@@ -184,10 +184,6 @@ export const encrypt = async <Plain extends string>(
   ) as EnvKeyEncrypted<Plain>;
 };
 
-/**
- * Parse a prefixed encrypted payload into IV and ciphertext bytes.
- * Validates the prefix and separator; throws on invalid format.
- */
 export const parseEncryptedPayload = (
   encrypted: string,
   prefix: string,
@@ -248,9 +244,9 @@ export const decrypt = async <Plain extends string = string>(
 
 /**
  * Binary encryption format for files (no base64 overhead).
- * Layout: ENCB (4 bytes) + version (1 byte) + IV (12 bytes) + ciphertext
- * This replaces the legacy text-based format which double-base64-encoded
- * data, inflating a 25MB file to ~44MB on disk and ~100MB peak in memory.
+ * Layout: ENCB (4 bytes) + version (1 byte) + IV (12 bytes) + ciphertext.
+ * Avoids double-base64 inflation (double base64 inflates a 25MB file to
+ * ~44MB on disk and ~100MB peak in memory).
  */
 const BINARY_MAGIC = new Uint8Array([0x45, 0x4e, 0x43, 0x42]); // "ENCB"
 const BINARY_VERSION = 0x01;

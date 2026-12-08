@@ -32,7 +32,7 @@ export type PublicListing = CoreListingFields & {
   purchaseOnly: boolean;
   fields: string;
   listingType: string;
-  /** True when visitors choose how many days to book; price comes from
+  /** True when visitors choose how many days to book. Price comes from
    * `dayPrices` rather than `unitPrice`. */
   customisableDays: boolean;
   /** Offered day counts mapped to their price (minor units). Present only for
@@ -43,17 +43,16 @@ export type PublicListing = CoreListingFields & {
   maxPurchasable: number;
   availableDates?: string[];
   /** The required children a buyer must choose from when booking this listing as
-   * a parent (per-unit; the chosen quantities total the parent quantity). Present
-   * only on the detail endpoint for a parent listing, so a client knows which
-   * child slugs, prices, and inputs are valid before calling the booking POST. */
+   * a parent. Chosen quantities total the parent quantity. Present only on a
+   * parent detail endpoint so clients know valid child slugs, prices, and
+   * inputs before posting a booking. */
   children?: PublicListing[];
 };
 
 /** `groupRemaining`, when defined, clamps the displayed sold-out state to
- * the group's combined cap. The sold-out/max-purchasable core is the shared
- * {@link buildTicketListing} (the same availability projection the web cards and
- * the parent-sold-out discovery path use), so the API and the web never compute
- * "is this listing bookable, and how many?" differently. */
+ * the group's combined cap. The sold-out and max-purchasable core is the
+ * shared {@link buildTicketListing}, which web cards and parent-sold-out
+ * discovery also use. Both the API and web compute bookability the same way. */
 export const toPublicListing = (
   listing: ListingWithCount,
   closed: boolean,
@@ -107,12 +106,11 @@ export const resolvedToPublicListing = (
   return result;
 };
 
-/** Resolve a listing row to its public shape, filling in the closed flag and the
- * group-remaining clamp from the listing itself (the caller supplies only the
- * availableDates, which differ per surface). The single place the API turns a row
- * into a {@link PublicListing} with its live availability — resolved through the
- * same {@link buildTicketListingsWithGroupCapacity} pipeline the web pages use,
- * as a batch of one. */
+/** Resolve a listing row to its public shape with its closed flag and
+ * group-remaining clamp. The caller supplies only `availableDates`, which
+ * differ per surface. This is the single place the API builds a
+ * {@link PublicListing} with live availability. It uses the shared
+ * {@link buildTicketListingsWithGroupCapacity} web pipeline as a batch of one. */
 export const toResolvedPublicListing = async (
   listing: ListingWithCount,
   availableDates: string[] | undefined,
@@ -121,10 +119,10 @@ export const toResolvedPublicListing = async (
   return resolvedToPublicListing(resolved!, availableDates);
 };
 
-/** Map a parent's required children to a per-child result, or null when the
- * listing is not a parent (no child edges) so the caller can omit the field. The
- * one place the API loads a parent's children for a response, so the detail and
- * availability surfaces never drift on which children they report. */
+/** Map a parent's required children to a per-child result. Returns null when
+ * the listing has no child edges so the caller can omit the field. This is
+ * the one place the API loads children, so detail and availability surfaces
+ * never drift on which children they report. */
 export const mapParentChildren = async <T>(
   parent: ListingWithCount,
   map: (child: ListingWithCount) => T | Promise<T>,
@@ -137,16 +135,16 @@ export const mapParentChildren = async <T>(
 };
 
 /** The public shape of each required child of a parent, for the detail endpoint.
- * Children carry their own price/inputs/availability so a client can pick a valid
- * one (and pay the right amount) before booking; a daily child reports its own
- * bookable start dates. Empty array for a non-parent listing.
+ * Children carry their own price, inputs, and availability so a client can pick
+ * a valid one before booking. A daily child reports its own bookable start
+ * dates. Returns an empty array for a non-parent listing.
  *
- * An inactive (`active=0`) child is omitted: `toPublicListing` doesn't
- * expose `active`, so an inactive child with spare capacity would otherwise read
- * `isClosed:false` with a positive `maxPurchasable` while the booking fold
- * rejects it (`childActive` in shared.tsx) — so the detail endpoint must not
- * advertise a child the booking POST refuses, the same `active` predicate the
- * availability endpoint (`buildChildAvailability`) already applies. */
+ * Inactive (`active=0`) children are omitted because `toPublicListing` does not
+ * expose `active`. Otherwise an inactive child with spare capacity reads
+ * `isClosed:false` and positive `maxPurchasable` while booking rejects it
+ * (`childActive` in model.ts). The detail endpoint must not advertise children
+ * that booking rejects. It applies the same `active` predicate as
+ * `buildChildAvailability`. */
 export const buildChildPublicListings = async (
   parent: ListingWithCount,
 ): Promise<PublicListing[]> =>

@@ -25,9 +25,9 @@ import type { PasswordHash, WrappedKey } from "./sealed.ts";
  */
 
 /**
- * Shared PBKDF2 → AES-GCM KEK derivation. `secret` is the wrap secret (a stored
- * password hash for v1, the raw password for v2); `saltPrefix` domain-separates
- * the two schemes so they can never yield the same KEK from one DB key.
+ * Shared PBKDF2 → AES-GCM KEK derivation. `secret` is a stored password hash
+ * for v1 or the raw password for v2. `saltPrefix` separates the two schemes
+ * so they never yield the same KEK from one DB key.
  */
 const deriveKek = async (
   secret: string,
@@ -70,15 +70,13 @@ export const deriveKEK = (passwordHash: PasswordHash): Promise<CryptoKey> =>
 
 /**
  * Password-bound (v2) KEK derived from the raw password. Because the password is
- * never stored, a database dump plus DB_ENCRYPTION_KEY cannot unwrap the
- * DATA_KEY — this is what binds attendee PII at rest to the account password.
+ * never stored, a database dump plus DB_ENCRYPTION_KEY cannot unwrap DATA_KEY.
+ * This binds attendee PII at rest to the account password.
  *
- * Salted *per user* with the account's stored password hash (which embeds a
- * random per-user salt) in addition to DB_ENCRYPTION_KEY, so an offline guess
- * must run PBKDF2 once per account rather than once for everyone — one weak
- * password can't be used to unwrap every user's DATA_KEY from a dump. The hash
- * is rewritten together with wrapped_data_key on every password change, so the
- * two never drift.
+ * Each user's salt adds their stored password hash (with its own random salt)
+ * to DB_ENCRYPTION_KEY. Offline guesses must run PBKDF2 once per account, so
+ * one weak password cannot unwrap other users' keys. Every password change
+ * rewrites the hash and wrapped_data_key together so they never drift.
  */
 export const deriveKEKFromPassword = (
   password: string,
@@ -140,10 +138,10 @@ export const unwrapKey = async (
 };
 
 /**
- * Wrap a DATA_KEY under the password-bound (v2) KEK in one step. The single
- * place new wrapped_data_keys are produced — setup, login migration, invite
- * acceptance, password change, and superuser creation all go through here, so
- * the derive-then-wrap pair lives in exactly one spot.
+ * Wrap a DATA_KEY under the password-bound (v2) KEK in one step. Every new
+ * wrapped_data_key comes from here (setup, login migration, invite acceptance,
+ * password change, superuser creation). The derive-then-wrap pair stays in
+ * one place.
  */
 export const wrapDataKeyForPassword = async (
   dataKey: CryptoKey,
@@ -213,9 +211,9 @@ export const unwrapKeyWithToken = withTokenKey<WrappedKey, CryptoKey>(
 );
 
 /**
- * Unwrap a session's DATA_KEY from its token. An authenticated session that
- * reaches a data-key operation always carries a wrapped data key, so a missing
- * one is a broken invariant — throw rather than invent a key.
+ * Unwrap a session's DATA_KEY from its token. Every authenticated session
+ * reaching a data-key operation carries a wrapped data key. A missing key is
+ * a broken invariant, so throw instead of inventing one.
  */
 export const unwrapSessionDataKey = (session: {
   token: string;

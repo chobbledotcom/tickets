@@ -5,17 +5,17 @@
  * Progressive enhancement for the attendee form's shared date controls.
  *
  * The form works without JavaScript — the start date and day-count select are
- * plain fields. This script makes the date-first flow nicer:
- *   - the day-count (end date) select is hidden until a start date is chosen;
- *   - its option labels show the resulting end date, recomputed as the start
- *     date changes (matching the server's `formatDateLabel`);
- *   - the "availability is inaccurate until dates have been saved" notice is
- *     re-shown whenever the start date or length is changed, prompting a re-save.
+ * plain fields. This script improves the date-first flow:
+ *   - Hides the day-count select until a start date is chosen.
+ *   - Updates option labels with the end date as start date changes, matching
+ *     the server's `formatDateLabel`.
+ *   - Shows the "save dates for accurate availability" notice again whenever
+ *     the start date or length changes.
  */
 
 // Mirrors the server's `formatDateLabel` ("Sunday 15 March 2026") without
-// duplicating its month/day name tables — the English parts come from Intl and
-// are reassembled in the same order.
+// duplicating name tables. English parts come from Intl and reassemble in
+// the same order.
 const PARTS_FORMAT = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
