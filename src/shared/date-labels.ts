@@ -2,6 +2,7 @@
 /** The display half of the date helpers: the human-readable labels for days,
  *  months, and ranges, plus the calendar grid and month picker lists. */
 
+import { settingsRead } from "#db/settings/read.ts";
 import {
   addDays,
   dateRange,
@@ -10,6 +11,7 @@ import {
 } from "#shared/dates.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   type DateString,
   parseDateStringOrThrow,
@@ -110,6 +112,30 @@ const MONTH_NAMES = [
   "November",
   "December",
 ] as const;
+
+/** Calendar days keep their date. Instants use the site's local day and time. */
+export const formatRecordDate = (value: string, dayOnly = false): string => {
+  const local =
+    value.length === 10 ? value : utcToLocalInput(value, settingsRead.timezone);
+  const month = MONTH_NAMES[Number(local.slice(5, 7)) - 1]!;
+  const day = `${Number(local.slice(8, 10))} ${month.slice(0, 3)} ${local.slice(2, 4)}`;
+  return dayOnly || local.length === 10 ? day : `${day}, ${local.slice(11)}`;
+};
+
+/** Daily order lines store calendar days with an exclusive end. */
+export const formatRecordBookingRange = (
+  startAt: string,
+  endAt: string | null,
+): string => {
+  const { start, lastDay } = storedBookingSpan(
+    startAt.slice(0, 10),
+    endAt?.slice(0, 10) ?? null,
+  );
+  const first = formatRecordDate(start);
+  return lastDay && lastDay > start
+    ? `${first} – ${formatRecordDate(lastDay)}`
+    : first;
+};
 
 /**
  * Compact English date-range formatter. Uses an en dash (`–`) for ranges.

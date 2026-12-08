@@ -16,6 +16,7 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
@@ -115,10 +116,12 @@ const NoteActions = ({
  * delete confirmation, returning to the record page.
  */
 const NoteBox = ({
+  createdLabel,
   deleteHref,
   isOwner,
   note,
 }: NoteViewProps & {
+  createdLabel: string;
   deleteHref: (note: SystemNote) => string;
 }): JSX.Element => {
   const isSystem = note.type === "system";
@@ -141,7 +144,7 @@ const NoteBox = ({
         <span class="system-note-tag">{t("notes.system_label")}</span>
       )}
       <NoteBody isOwner={isOwner} note={note} />
-      <p class="muted small">{formatDatetimeShort(note.created)}</p>
+      <p class="muted small">{createdLabel}</p>
     </div>
   );
 };
@@ -154,16 +157,23 @@ const NoteBox = ({
  */
 export const NotesSection = ({
   deleteHref,
+  formatDate = formatDatetimeShort,
   notes,
   isOwner,
 }: NotesViewProps & {
   /** Mint one note's are-you-sure delete URL, returning to the record page. */
   deleteHref: (note: SystemNote) => string;
+  formatDate?: (value: string) => string;
 }): JSX.Element | null =>
   notes.length === 0 ? null : (
     <section class="attendee-notes">
       {notes.map((note) => (
-        <NoteBox deleteHref={deleteHref} isOwner={isOwner} note={note} />
+        <NoteBox
+          createdLabel={formatDate(note.created)}
+          deleteHref={deleteHref}
+          isOwner={isOwner}
+          note={note}
+        />
       ))}
     </section>
   );
@@ -176,6 +186,7 @@ export const AttendeeNotesSection = ({
 }: NotesViewProps): JSX.Element | null =>
   NotesSection({
     deleteHref: (note) => deleteNoteUrl(note, attendeeUrl(note.entityId)),
+    formatDate: formatRecordDate,
     isOwner,
     notes,
   });

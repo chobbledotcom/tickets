@@ -9,6 +9,7 @@ import {
   type AttendeeLinkRefs,
   attendeeAdminPath,
 } from "#shared/attendee-links.ts";
+import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -120,13 +121,12 @@ const attendeeRefLink = (
 
 /** The columns every activity table carries. Each reads only its row, so a
  *  table with no references shows them too. */
-const rowOnlyColumns = <TContext,>(): readonly TableColumn<
-  ActivityLogEntry,
-  TContext
->[] => [
+const rowOnlyColumns = <TContext,>(
+  formatTime = formatDatetimeShort,
+): readonly TableColumn<ActivityLogEntry, TContext>[] => [
   translatedTableColumn<ActivityLogEntry, TContext>(
     "admin.log.col.time",
-    (entry) => formatDatetimeShort(entry.created),
+    (entry) => formatTime(entry.created),
   ),
   translatedTableColumn<ActivityLogEntry, TContext>(
     "admin.log.col.activity",
@@ -157,6 +157,17 @@ const activityLogTable = defineTable<ActivityLogEntry, ActivityLogRefs>([
 /** The table for one listing or one attendee: no reference columns, because
  *  every row already shares that record. */
 const activityLogRowsTable = defineTable<ActivityLogEntry>(rowOnlyColumns());
+const compactRowsTable = defineTable<ActivityLogEntry>(
+  rowOnlyColumns(formatRecordDate),
+);
+
+const recordActivityRows = (
+  entries: ActivityLogEntry[],
+  compactDates = false,
+) =>
+  renderTable(compactDates ? compactRowsTable : activityLogRowsTable, entries, {
+    empty: t("admin.log.no_activity"),
+  });
 
 /**
  * The Time/Activity log table, scrollable on narrow screens. Shared by the
@@ -173,9 +184,7 @@ export const ActivityLogTable = ({
   refs?: ActivityLogRefs;
 }): JSX.Element =>
   refs === undefined
-    ? renderTable(activityLogRowsTable, entries, {
-        empty: t("admin.log.no_activity"),
-      })
+    ? recordActivityRows(entries)
     : renderTable(activityLogTable, entries, {
         context: refs,
         empty: t("admin.log.no_activity"),
@@ -185,10 +194,12 @@ export const ActivityLogTable = ({
  * in the panel header so flush table bodies stay aligned. */
 export const RecordActivityPanel = ({
   allHref,
+  compactDates,
   entries,
   title,
 }: {
   allHref: string;
+  compactDates?: boolean;
   entries: ActivityLogEntry[];
   title: string;
 }): JSX.Element => (
@@ -201,7 +212,7 @@ export const RecordActivityPanel = ({
     flush={entries.length > 0}
     title={title}
   >
-    <ActivityLogTable entries={entries} />
+    {recordActivityRows(entries, compactDates)}
   </Panel>
 );
 

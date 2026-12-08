@@ -7,11 +7,13 @@ import {
   type ActivityLogRefs,
   ActivityLogTable,
   adminGlobalActivityLogPage,
+  RecordActivityPanel,
 } from "#templates/admin/activity-log.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withCsrfRequest } from "#test-utils/csrf-request.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
+import { testWithSetting } from "#test-utils/settings.ts";
 
 /** Empty reference lookups — the global log always takes refs, even when no
  * entry links to an attendee or listing. */
@@ -38,6 +40,23 @@ const renderGlobalLog = (
   adminGlobalActivityLogPage(entries, truncated, OWNER_SESSION, refs);
 
 describe("activity log templates", () => {
+  testWithSetting(
+    "uses compact dates on the attendee overview without changing the log",
+    { timezone: "America/New_York" },
+    () => {
+      const entries = [logEntry({})];
+      const panel = RecordActivityPanel({
+        allHref: "/admin/attendees/7/activity",
+        compactDates: true,
+        entries,
+        title: "Recent activity",
+      });
+      assertStringIncludes(String(panel), "<td>15 Jan 24, 05:30</td>");
+      const log = ActivityLogTable({ entries });
+      assertStringIncludes(String(log), "<td>2024-01-15 05:30</td>");
+    },
+  );
+
   describe("adminGlobalActivityLogPage", () => {
     it("renders global activity log with entries", () =>
       withCsrfRequest(() => {

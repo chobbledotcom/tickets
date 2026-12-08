@@ -65,18 +65,24 @@ describeWithEnv(
       expectIncludesAll(html, [
         "<h1>Alex Current</h1>",
         'class="record-sheet attendee-record"',
-        'class="record-sheet-rail"',
+        'class="record-sheet-sidebar"',
         'class="record-sheet-document"',
         "This order",
         "Autumn Retreat",
         "Total value",
-        `#${current.id} `,
-        "Current",
+        "<h3>Past Orders</h3>",
+        "<h3>Customer Details</h3>",
         `/admin/attendees/${previous.id}`,
         "Recent activity",
         "Contact history",
       ]);
       expect(html.indexOf("<h3>This order</h3>")).toBeLessThan(
+        html.indexOf("<h3>Customer Details</h3>"),
+      );
+      expect(html.indexOf("<h3>Customer Details</h3>")).toBeLessThan(
+        html.indexOf("<h3>Past Orders</h3>"),
+      );
+      expect(html.lastIndexOf("<h3>Past Orders</h3>")).toBeLessThan(
         html.indexOf("<h3>Recent activity</h3>"),
       );
       assert(!html.includes("Attendee: Alex Current"));

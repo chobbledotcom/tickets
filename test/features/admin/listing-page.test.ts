@@ -40,7 +40,7 @@ describeWithEnv("the listing page", { db: true }, () => {
     expectIncludesAll(html, [
       "<h1>Castle Hire</h1>",
       'class="record-sheet listing-record"',
-      'class="record-sheet-rail"',
+      'class="record-sheet-sidebar"',
       'class="record-sheet-document"',
       "Open scanner",
       "Listing details",

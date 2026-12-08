@@ -13,7 +13,7 @@ describe("PhoneLinks", () => {
       "07700 900000",
       'href="tel:+447700900000"',
       'href="https://wa.me/447700900000"',
-      "whatsapp",
+      'title="Contact on Whatsapp">wa</a>',
     ]);
   });
 

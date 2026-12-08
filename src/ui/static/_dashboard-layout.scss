@@ -208,13 +208,13 @@
     grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
   }
 
-  .record-sheet-rail {
+  .record-sheet-sidebar {
     position: sticky;
     top: 1rem;
   }
 }
 
-.record-sheet-rail,
+.record-sheet-sidebar,
 .record-sheet-document {
   display: flex;
   flex-direction: column;
@@ -222,8 +222,7 @@
   min-width: 0;
 }
 
-.record-sheet-rail {
-  background: var(--color-bg);
+.record-sheet-sidebar {
   border: 1px solid var(--color-text-secondary);
   border-radius: 8px;
   padding: 1rem;
@@ -253,11 +252,11 @@
   width: 100%;
 }
 
-.record-sheet-rail .stat-strip {
+.record-sheet-sidebar .stat-strip {
   gap: 0;
 }
 
-.record-sheet-rail .stat-item {
+.record-sheet-sidebar .stat-item {
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--color-bg-secondary);
@@ -265,40 +264,40 @@
   padding: 0.5rem 0;
 }
 
-.record-sheet-rail .stat-item:last-child {
+.record-sheet-sidebar .stat-item:last-child {
   border-bottom: 0;
 }
 
-.record-sheet-rail .stat-value .link-button {
+.record-sheet-sidebar .stat-value .link-button {
   color: var(--color-link);
   font-size: inherit;
   font-weight: inherit;
 }
 
-.record-sheet-rail .panel,
+.record-sheet-sidebar .panel,
 .record-sheet-document .panel {
   background: transparent;
   border-color: var(--color-text-secondary);
   border-radius: 8px;
 }
 
-.record-sheet-rail .panel {
+.record-sheet-sidebar .panel {
   border: 0;
   border-radius: 0;
   overflow: visible;
 }
 
-.record-sheet-rail .panel-header {
+.record-sheet-sidebar .panel-header {
   background: transparent;
   border-bottom: 1px solid var(--color-text-secondary);
   padding: 0 0 0.5rem;
 }
 
-.record-sheet-rail .panel-body {
+.record-sheet-sidebar .panel-body {
   padding: 0.5rem 0 0;
 }
 
-.record-sheet-rail .kv-row {
+.record-sheet-sidebar .kv-row {
   display: block;
   padding: 0.4rem 0;
 
@@ -361,7 +360,7 @@
 }
 
 .record-sheet-document .panel-header h3,
-.record-sheet-rail .panel-header h3 {
+.record-sheet-sidebar .panel-header h3 {
   color: var(--color-text);
   font-size: 0.72rem;
   font-weight: 700;
@@ -454,8 +453,8 @@
     background: rgba(33, 34, 44, 0.6);
   }
 
-  .record-sheet-rail .panel,
-  .record-sheet-rail .stat-item {
+  .record-sheet-sidebar .panel,
+  .record-sheet-sidebar .stat-item {
     background: transparent;
   }
 
@@ -463,7 +462,7 @@
     background: rgba(255, 255, 255, 0.04);
   }
 
-  .record-sheet-rail .panel-header,
+  .record-sheet-sidebar .panel-header,
   .record-sheet-document .panel-header {
     background: transparent;
   }
@@ -478,7 +477,7 @@
     color: #a6b0cf;
   }
 
-  .record-sheet-rail .kv-row dt {
+  .record-sheet-sidebar .kv-row dt {
     color: var(--color-text);
   }
 }

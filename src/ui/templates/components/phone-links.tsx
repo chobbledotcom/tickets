@@ -30,7 +30,10 @@ export const PhoneLinks = ({
             {"("}
             <a href={links.tel}>{t("attendee_detail.tel")}</a>
             {" / "}
-            <NewTabLink href={links.whatsapp}>
+            <NewTabLink
+              href={links.whatsapp}
+              title={t("attendee_detail.whatsapp_title")}
+            >
               {t("attendee_detail.whatsapp")}
             </NewTabLink>
             {")"}

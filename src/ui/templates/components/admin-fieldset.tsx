@@ -6,13 +6,15 @@ export const AdminFieldset = ({
   children,
   className = "admin-form-section",
   legend,
+  legendId,
 }: {
   children: Child;
   className?: string | undefined;
   legend: string;
+  legendId?: string;
 }): JSX.Element => (
   <fieldset class={className}>
-    <legend>{legend}</legend>
+    <legend id={legendId}>{legend}</legend>
     {children}
   </fieldset>
 );
