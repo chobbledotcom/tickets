@@ -55,9 +55,9 @@ const pairLines = (
   lines: ApiLine[],
   existing: ExistingLine[],
 ): Map<ApiLine, ExistingLine> => {
-  const existingBySlot = Map.groupBy(existing, existingSlotKey);
+  const existingBySlot = Map.groupBy(existing, (row) => existingSlotKey(row));
   const exactPairs: [ApiLine, ExistingLine][] = [
-    ...Map.groupBy(lines, lineSlotKey),
+    ...Map.groupBy(lines, (line) => lineSlotKey(line)),
   ].flatMap(([key, slotLines]) => {
     const slotRows = existingBySlot.get(key) ?? [];
     return slotLines

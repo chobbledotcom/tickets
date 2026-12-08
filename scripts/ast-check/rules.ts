@@ -8,6 +8,7 @@
  */
 
 import * as v from "valibot";
+import * as groupByCallback from "#scripts/check-groupby-callback/rules.ts";
 import * as nulCompositeKeys from "#scripts/check-nul-composite-keys/rules.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 
@@ -21,6 +22,12 @@ export interface AstRuleSpec {
 
 /** Every registered per-file AST check over `src/`. */
 export const AST_RULES = {
+  "groupby-callback": {
+    findIssues: groupByCallback.findIssues,
+    guide: '"Wrap Map.groupBy callbacks" in AGENTS.md',
+    noun: "bare Map.groupBy callback",
+    success: "Every Map.groupBy call uses an explicit callback.",
+  },
   "nul-composite-keys": {
     findIssues: nulCompositeKeys.findIssues,
     guide: '"No NUL-delimited composite keys" in AGENTS.md',
