@@ -37,9 +37,8 @@ const memberFactsOf = (
   body: GroupBody,
   context: ValidationContext,
   listingPlans: readonly ListingPlan[],
-): MemberFact[] => {
-  const facts: MemberFact[] = [];
-  for (const member of body.members) {
+): MemberFact[] =>
+  body.members.map((member): MemberFact => {
     // An unresolved member already failed the group item, so the checks never
     // reach this loop for it.
     const found = requireValue(
@@ -49,22 +48,18 @@ const memberFactsOf = (
       ),
       "Referenced member missing",
     );
-    if ("siteId" in found) {
-      facts.push({
-        name: member.listing,
-        row: siteListingOf(found, context),
-        site: true,
-      });
-    } else {
-      facts.push({
-        name: member.listing,
-        plan: bundleListingOf(found, context, listingPlans),
-        site: false,
-      });
-    }
-  }
-  return facts;
-};
+    return "siteId" in found
+      ? {
+          name: member.listing,
+          row: siteListingOf(found, context),
+          site: true,
+        }
+      : {
+          name: member.listing,
+          plan: bundleListingOf(found, context, listingPlans),
+          site: false,
+        };
+  });
 
 /** The group-homogeneity check over mixed members: stored rows and planned
  * listings carry the same two facts the rule reads. */
@@ -144,10 +139,8 @@ export const validateGroups = async (
   listingPlans: readonly ListingPlan[],
   fail: FailureCollector,
 ): Promise<{ body: GroupBody }[]> => {
-  const plans: { body: GroupBody }[] = [];
   for (const body of context.bundle.groups) {
     const item = body.group.name;
-    plans.push({ body });
     if (fail.hasFailed(item)) continue;
     const memberFacts = memberFactsOf(body, context, listingPlans);
     // A stored built-site plan books its own site and joins no group — the
@@ -164,5 +157,5 @@ export const validateGroups = async (
       await checkPackageMembers(body, memberFacts, pairs, item, fail);
     }
   }
-  return plans;
+  return context.bundle.groups.map((body) => ({ body }));
 };
