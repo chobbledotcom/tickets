@@ -39,7 +39,7 @@ import type { Attendee } from "#types";
  * channel. */
 export type ContactChannelData = { hashParam: string; record: ContactRecord };
 
-/** Per-channel contact records shown in the read-only history panel. */
+/** @unread-fields dynamic-read: ContactHistory reads each record by its channel key. */
 export type ContactRecordsByChannel = {
   email: ContactChannelData | null;
   phone: ContactChannelData | null;

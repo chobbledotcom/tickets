@@ -13,8 +13,8 @@ import {
 } from "#test/specs/support/browser.ts";
 import {
   cancelInvoice,
-  detailsOnPage,
   invoiceCopy,
+  invoiceDetails,
   invoiceEmail,
   invoiceLinkFromEmail,
   invoiceNumber,
@@ -33,6 +33,7 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
 
 /** One action, told as the state before a scenario and as the act within it. */
 const sendTheInvoice = function (this: TicketsWorld): Promise<void> {
@@ -107,7 +108,7 @@ Then(
   "the site takes the second invoice as a new one",
   async function (this: TicketsWorld): Promise<void> {
     assertStringIncludes(
-      detailsOnPage(await invoiceSays(this), "The invoice page"),
+      await invoiceDetails(this),
       await invoiceCopy("invoices.status.new"),
     );
   },
@@ -116,7 +117,7 @@ Then(
 Then(
   "the invoice says it is paid",
   async function (this: TicketsWorld): Promise<void> {
-    const details = detailsOnPage(await invoiceSays(this), "The invoice page");
+    const details = await invoiceDetails(this);
     expectIncludesAll(details, [
       await invoiceCopy("invoices.column.status"),
       await invoiceCopy("invoices.status.paid"),
@@ -228,9 +229,11 @@ When(
 Then(
   "the booking's details name the invoice and its status",
   async function (this: TicketsWorld): Promise<void> {
-    const details = detailsOnPage(
+    const details = regionOutOf(
       await adminPageHtmlAt(this, `/admin/attendees/${theBooking(this)}`),
-      "The booking's page",
+      "<h3>This order</h3>",
+      "</section>",
+      "the current order summary",
     );
     expectIncludesAll(details, [
       `href="/admin/invoices/${invoiceNumber(this)}"`,
