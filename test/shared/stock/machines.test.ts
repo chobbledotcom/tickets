@@ -3,15 +3,18 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import * as v from "valibot";
 import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import { planStockLocationTransition } from "#shared/stock/commands.ts";
 import {
+  STOCK_LOCATION_EMPTY_STATUSES,
   STOCK_LOCATION_EVENTS,
   STOCK_LOCATION_MOVES,
   STOCK_LOCATION_NODES,
+  StockLocationEventSchema,
   type StockLocationState,
+  stockLocationDeletable,
   stockLocationEventsFrom,
-  stockLocationNode,
 } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
@@ -134,24 +137,36 @@ describe("stock location machine", () => {
     ]);
   });
 
-  it("gives each status its facts, and names a status that it does not know", () => {
-    const facts = statuses.map((status) => {
-      const node = stockLocationNode(status);
-      return [
-        status,
-        [node.acceptsPutaway, node.requiresEmpty, node.deletable],
-      ];
-    });
+  it("gives each status its facts", () => {
+    const facts = STOCK_LOCATION_NODES.map((node) => [
+      node.id,
+      [
+        node.acceptsPutaway,
+        STOCK_LOCATION_EMPTY_STATUSES.includes(node.id),
+        stockLocationDeletable({ status: node.id }),
+      ],
+    ]);
     expect(Object.fromEntries(facts)).toEqual(FACTS);
-    expect(() => stockLocationNode("lost" as "active")).toThrow(
-      "No stock location node lost",
-    );
   });
 
   it("each status stands for one stored row shape", () => {
     expect(
       STOCK_LOCATION_NODES.map((node) => node.reps.map((rep) => rep.tag)),
     ).toEqual(statuses.map(() => ["stored"]));
+  });
+
+  it("names each event in the refusal of a body, and the status in the refusal of a run", () => {
+    expect(
+      v.safeParse(StockLocationEventSchema, "close").issues?.[0].message,
+    ).toBe(
+      "event must be one of: mark_full, reopen, quarantine, start_maintenance, retire",
+    );
+    const reopen = STOCK_LOCATION_EVENTS.find(
+      (event) => event.id === "reopen",
+    )!;
+    expect(() => reopen.run({ status: "retired" })).toThrow(
+      "A retired stock location refuses reopen",
+    );
   });
 
   it("an owner fires each event, and no event moves money", () => {

@@ -113,6 +113,9 @@ export type FieldSpec = {
    *  optional count, the largest number that the field accepts. */
   readonly max?: number;
   readonly min?: 0 | 1;
+  /** The catalog key of the legend of the fieldset that holds the box. A
+   *  form whose fields name sections draws one fieldset for each. */
+  readonly section?: string;
   /** The catalog key of the option a switch's box offers. */
   readonly optionLabel?: string;
   /** The parse of the form box, for a value that is not the kind's own. */

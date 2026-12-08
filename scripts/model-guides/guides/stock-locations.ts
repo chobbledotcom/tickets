@@ -77,7 +77,7 @@ export const stockLocationCommands: ModelGuide = {
       title: "Change only what the command names",
       values: [
         { name: "fact.afterStatus", value: "absent" },
-        { name: "fact.outcome", value: "not-found" },
+        { name: "fact.outcome", value: "notFound" },
       ],
       what: "A written command adds one to the revision or deletes the row. A refused command changes nothing. The second of two deletes finds no row and answers not found.",
     },

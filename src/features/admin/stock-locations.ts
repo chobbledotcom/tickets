@@ -11,25 +11,24 @@ import { t } from "#i18n";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
-import {
-  adminRedirect,
-  errorRedirect,
-  notFoundResponse,
-} from "#routes/response.ts";
+import { adminRedirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { stockLocationRecord } from "#shared/records/stock-locations.ts";
+import {
+  stockLocationRecord,
+  stockLocationRefusals,
+} from "#shared/records/stock-locations.ts";
 import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
+import { refusalVerdict } from "#shared/rest/record-command.ts";
+import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult } from "#shared/result.ts";
 import {
+  formRevisionOrNull,
   readStockLocationTransitionForm,
-  stockLocationTransitionRefusal,
 } from "#shared/stock/commands.ts";
-import { stockLocationDeletable } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { parseSignedInt } from "#shared/validation/number.ts";
 import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import {
   getStockLocationForm,
@@ -42,7 +41,6 @@ import { recordPanelPage } from "./record-edit-page.ts";
 const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
   stockLocationRecord,
   (location, submitted) => StockLocationEditPanel({ location, ...submitted }),
-  { deleteVisible: stockLocationDeletable },
 );
 
 const FIELDS = STOCK_SYSTEM.fields.location;
@@ -52,12 +50,6 @@ const shownFields = (): ReadonlySet<string> =>
   shownFieldKeys(FIELDS, getStockLocationForm().fields, []);
 
 const pages = recordPages(stockLocationRecord, {
-  deleteGuard: (location) =>
-    Promise.resolve(
-      stockLocationDeletable(location)
-        ? null
-        : t("stock.location.error.not_retired"),
-    ),
   form: getStockLocationForm(),
   renderDelete: stockLocationDeletePage,
   renderEditError: stockLocationPage.renderEditError,
@@ -65,7 +57,7 @@ const pages = recordPages(stockLocationRecord, {
   // The edit page sends the revision that it read. A create sends none.
   toInput: (values, form) => ({
     ...formFieldsInput(FIELDS, values, shownFields()),
-    expectedRevision: parseSignedInt(form.getString("revision")),
+    expectedRevision: formRevisionOrNull(form),
   }),
 });
 
@@ -86,10 +78,9 @@ const handleStatusPost: TypedRouteHandler<"POST /admin/stock/locations/:id/statu
         true,
       );
     }
-    if (moved.error === "not-found") return notFoundResponse();
-    return errorRedirect(
+    return pageFailureResponse(
+      refusalVerdict(stockLocationRefusals, moved.error),
       adminPath("stockLocation", { id: location.id }),
-      t(stockLocationTransitionRefusal(moved.error).key),
     );
   });
 

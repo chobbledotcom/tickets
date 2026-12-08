@@ -94,19 +94,27 @@ export const SubmitButton = ({
   class: className,
   disabled,
   id,
+  name,
+  value,
   children,
 }: {
   icon: IconName;
   class?: string;
   disabled?: boolean;
   id?: string;
+  /** The form field that the button sends when it submits the form. A form
+   *  with one button for each choice names them all the same. */
+  name?: string;
+  value?: string;
   children?: Child;
 }): SafeHtml => (
   <button
     class={className}
     disabled={disabled || undefined}
     id={id}
+    name={name}
     type="submit"
+    value={value}
   >
     <Icon name={icon} />
     <span>{children}</span>

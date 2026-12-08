@@ -19,6 +19,7 @@ import {
   LIST,
   listed,
   moveLocation,
+  NO_REVISION,
   PATH,
   refusal,
   refusalOf,
@@ -55,21 +56,20 @@ const WALK: readonly (readonly [
 const NO_EVENT =
   "event must be one of: mark_full, reopen, quarantine, start_maintenance, retire";
 
-const NO_REVISION = "revision must be a positive whole number";
-
-/** Each invalid command body and the expected error. */
-const REFUSED_COMMANDS: readonly (readonly [object, string])[] = [
+/** Each command body that is refused: the body, the status, and the error. */
+const REFUSED_COMMANDS: readonly (readonly [object, number, string])[] = [
   [
     { event: "reopen", revision: 1 },
+    409,
     "This location cannot change to that status now.",
   ],
-  [{ event: "close", revision: 1 }, NO_EVENT],
-  [{ revision: 1 }, NO_EVENT],
-  [{ event: "mark_full" }, NO_REVISION],
-  [{ event: "mark_full", revision: 1.5 }, NO_REVISION],
-  [{ event: "mark_full", revision: 0 }, NO_REVISION],
-  [{ event: "mark_full", revision: "1" }, NO_REVISION],
-  [{ event: "mark_full", revision: 9_007_199_254_740_992 }, NO_REVISION],
+  [{ event: "close", revision: 1 }, 400, NO_EVENT],
+  [{ revision: 1 }, 400, NO_EVENT],
+  [{ event: "mark_full" }, 400, NO_REVISION],
+  [{ event: "mark_full", revision: 1.5 }, 400, NO_REVISION],
+  [{ event: "mark_full", revision: 0 }, 400, NO_REVISION],
+  [{ event: "mark_full", revision: "1" }, 400, NO_REVISION],
+  [{ event: "mark_full", revision: 9_007_199_254_740_992 }, 400, NO_REVISION],
 ];
 
 /** Each status with the buttons that its page shows. */
@@ -104,14 +104,11 @@ const statusShown = async (
 ): Promise<[string, string[]]> => {
   const { html } = await app.get(`${LIST}/${id}`);
   const [, status = ""] = html.match(/<h2>Status<\/h2><p>([^<]*)<\/p>/) ?? [];
-  const forms = html.split(`action="${LIST}/${id}/status"`).slice(1);
-  return [
-    status,
-    forms.map(
-      (form) =>
-        form.match(/<button[^>]*>(?:<[^>]*>)*\s*([^<]+)/)?.[1]?.trim() ?? "",
-    ),
-  ];
+  const [, form = ""] = html.split(`action="${LIST}/${id}/status"`);
+  const buttons = form
+    .split("</form>")[0]!
+    .matchAll(/<button[^>]*name="event"[^>]*>(?:<[^>]*>)*\s*([^<]+)/g);
+  return [status, [...buttons].map(([, label]) => label!.trim())];
 };
 
 /** The operator presses the button of one event on the page of a location. */
@@ -165,7 +162,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
         api.post(`${PATH}/${rows[0]!.id}/transition`, body),
       );
       expect(answers).toEqual(
-        REFUSED_COMMANDS.map(([, message]) => [400, message]),
+        REFUSED_COMMANDS.map(([, status, message]) => [status, message]),
       );
       expect((await moveLocation(api, 9, "retire", 1)).status).toBe(404);
       expect(await listed(api)).toEqual(rows);
@@ -229,7 +226,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       expect(await activityMessages()).toEqual(before);
     });
 
-    for (const command of ["delete", "transition"] as const) {
+    for (const command of ["delete", "transition", "change"] as const) {
       it(`answers not found when a parallel delete wins before ${command}`, async () => {
         const { api, rows } = await warehouseWith(BIN);
         const bin = rows[0]!;
@@ -238,10 +235,16 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
         );
         const before = await activityMessages();
         using _removed = removeBeforeWrite(retired.id);
-        const answer =
-          command === "delete"
-            ? await removeLocation(api, retired.id, retired.name)
-            : await moveLocation(api, retired.id, "reopen", retired.revision);
+        const answer = await {
+          change: () =>
+            changeLocation(api, retired.id, {
+              name: "Late",
+              revision: retired.revision,
+            }),
+          delete: () => removeLocation(api, retired.id, retired.name),
+          transition: () =>
+            moveLocation(api, retired.id, "reopen", retired.revision),
+        }[command]();
         expect(refusalOf(answer)).toEqual([404, "Location not found"]);
         expect(await listed(api)).toEqual([]);
         expect(await activityMessages()).toEqual(before);

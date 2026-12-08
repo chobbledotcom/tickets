@@ -23,9 +23,9 @@ import {
 } from "#shared/rest/record-contract.ts";
 import {
   type ConfirmPageProps,
+  type EntityDeletePage,
   entityDeletePage,
 } from "#templates/admin/confirm-page.tsx";
-import type { AdminSession } from "#types";
 
 /** The paragraphs a delete page can show, in page order: the warning above
  *  the heading, then the confirm, the note, and the prompt. Each one reads
@@ -189,8 +189,6 @@ export type DeleteEntitySpec<Entity, Id extends DeleteRoute> = {
   args?: (entity: Entity) => MessageArgs;
   /** Fields or notes below the paragraphs. */
   children?: (entity: Entity) => Child;
-  /** Show the reason for refusal without a confirmation form. */
-  disabled?: (entity: Entity) => boolean;
   /** The paragraphs of this page, in place of the table's. */
   paragraphs?: readonly DeleteParagraph[];
 };
@@ -224,18 +222,11 @@ const paragraphSlot = (
   PARAGRAPH_SLOTS[paragraph](`${page.resource}.delete.${paragraph}`, page.args),
 ];
 
-/** A rendered delete page, as the routes call it. */
-type DeletePage<Entity> = (
-  entity: Entity,
-  session: AdminSession,
-  error?: string,
-) => string;
-
 /** Build the delete page of one route from its table entry. */
 export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
   route: Id,
   spec: DeleteEntitySpec<Entity, Id>,
-): DeletePage<Entity> => {
+): EntityDeletePage<Entity> => {
   const page: DeletePageData = DELETE_PAGES[route];
   const label = (part: string): string => `${page.resource}.delete.${part}`;
   return entityDeletePage((entity: Entity) => {
@@ -254,7 +245,6 @@ export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
       action: adminPath(route, spec.params(entity)),
       buttonText: t(label("submit")),
       danger: page.danger ?? true,
-      disabled: spec.disabled?.(entity),
       label: t(label("confirm_label")),
       name,
       route: page.list,
@@ -276,7 +266,7 @@ export type RecordDeleteSpec<Entity> = Omit<
 export const recordDeletePage = <Entity extends { id: number }>(
   route: RecordDeleteRoute,
   spec: RecordDeleteSpec<Entity>,
-): DeletePage<Entity> =>
+): EntityDeletePage<Entity> =>
   resourceDeletePage(route, {
     ...spec,
     params: (entity: Entity) => ({ id: entity.id }),
@@ -310,7 +300,7 @@ export const rowDeletePage = <
 >(
   route: Id,
   parentName: (parent: Parent) => string,
-): DeletePage<ParentRow<Parent>> =>
+): EntityDeletePage<ParentRow<Parent>> =>
   resourceDeletePage(route, {
     args: ({ parent }: ParentRow<Parent>) => ({ parent: parentName(parent) }),
     name: ({ row }) => row.text,

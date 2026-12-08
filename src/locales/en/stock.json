@@ -26,6 +26,8 @@
   "stock.location.inner_height_mm": "Inside height (mm)",
   "stock.location.max_volume_cm3": "Volume limit (cubic centimetres)",
   "stock.location.max_volume_hint": "Leave this blank to use the inside length, width, and height.",
+  "stock.location.section.details": "Details",
+  "stock.location.section.limits": "Limits",
   "stock.location_kind.site": "Site",
   "stock.location_kind.zone": "Zone",
   "stock.location_kind.vehicle": "Vehicle",

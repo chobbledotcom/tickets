@@ -64,6 +64,15 @@ export type ConfirmPageProps = {
   children?: Child;
 };
 
+/** A rendered delete page, as the routes call it. `blocked` is true when
+ *  the record refuses the delete, so the page shows no form. */
+export type EntityDeletePage<Entity> = (
+  entity: Entity,
+  session: AdminSession,
+  error?: string,
+  blocked?: boolean,
+) => string;
+
 /** Curried builder for the many admin "delete this X" confirmation pages that
  *  all share the `(entity, session, error?) => ConfirmPage({...})` shape. Pass a
  *  function that turns the entity into the page-specific ConfirmPage props (its
@@ -72,9 +81,9 @@ export type ConfirmPageProps = {
 export const entityDeletePage =
   <Entity,>(
     build: (entity: Entity) => Omit<ConfirmPageProps, "session" | "error">,
-  ): ((entity: Entity, session: AdminSession, error?: string) => string) =>
-  (entity, session, error) =>
-    ConfirmPage({ ...build(entity), error, session });
+  ): EntityDeletePage<Entity> =>
+  (entity, session, error, blocked) =>
+    ConfirmPage({ ...build(entity), disabled: blocked, error, session });
 
 /* jscpd:ignore-start -- prop-list destructuring coincidence */
 export const ConfirmPage = ({

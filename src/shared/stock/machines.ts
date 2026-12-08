@@ -10,6 +10,7 @@ import {
   type MachineNode,
   machineRep,
   movesIn,
+  nodeIdsWhere,
   refusingMove,
 } from "#shared/schema-atlas/machine-spec.ts";
 
@@ -128,19 +129,22 @@ export const stockLocationEventsFrom = (
     (event) => stockLocationMoveOrRefusal(from, event) !== "refused",
   );
 
-/** The facts of one status. */
-export const stockLocationNode = (
-  status: StockLocationStatus,
-): StockLocationNode => {
-  const found = STOCK_LOCATION_NODES.find(({ id }) => id === status);
-  if (found === undefined) throw new Error(`No stock location node ${status}`);
-  return found;
-};
+const DELETABLE_STATUSES = nodeIdsWhere(
+  STOCK_LOCATION_NODES,
+  (node) => node.deletable,
+);
 
 /** Whether an operator can delete the location in this state. */
 export const stockLocationDeletable = ({
   status,
-}: StockLocationState): boolean => stockLocationNode(status).deletable;
+}: StockLocationState): boolean => DELETABLE_STATUSES.includes(status);
+
+/** The statuses that a location enters only while it holds no location. A
+ *  location in such a status also takes no new location. */
+export const STOCK_LOCATION_EMPTY_STATUSES = nodeIdsWhere(
+  STOCK_LOCATION_NODES,
+  (node) => node.requiresEmpty,
+);
 
 export const STOCK_LOCATION_EVENTS: readonly MachineEvent<
   StockLocationState,

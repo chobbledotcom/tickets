@@ -10,6 +10,7 @@ import {
   idRow,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
+import { RevisionSchema } from "#shared/stock/commands.ts";
 import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
@@ -26,7 +27,7 @@ export const StockLocationRowSchema = idRow({
 });
 
 const bodies = apiBodyPair(views, {
-  updateOnly: { revision: v.number("revision must be a number") },
+  updateOnly: { revision: RevisionSchema },
 });
 
 /** The write bodies, the feature, and the status route of the resource. */

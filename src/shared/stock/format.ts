@@ -2,6 +2,8 @@
 /** The limits of a stock location, and how a page shows a weight and a
  *  volume. */
 
+import { laddered } from "#shared/format-units.ts";
+
 /** The lengths and the volume limit that a location stores. */
 export type LocationSpace = {
   readonly innerHeightMm: number | null;
@@ -24,16 +26,19 @@ export const volumeLimitCm3OrNull = (space: LocationSpace): number | null => {
 
 const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 
-/** One amount in a unit that holds `size` of the stored unit. */
-const amountIn = (amount: number, size: number, name: string): string =>
-  `${number.format(amount / size)} ${name}`;
+/** An amount with at most two decimals, a space, and its unit. */
+const spaced = (amount: number, unit: string): string =>
+  `${number.format(amount)} ${unit}`;
 
 /** A weight in grams, shown in grams or kilograms. */
-export const formatWeightG = (grams: number): string =>
-  grams >= 1000 ? amountIn(grams, 1000, "kg") : amountIn(grams, 1, "g");
+export const formatWeightG = laddered([[1000, "kg"]], "g", spaced);
 
 /** A volume in cubic centimetres, shown in cm³, litres, or m³. */
-export const formatVolumeCm3 = (cm3: number): string => {
-  if (cm3 >= 1_000_000) return amountIn(cm3, 1_000_000, "m³");
-  return cm3 >= 1000 ? amountIn(cm3, 1000, "L") : amountIn(cm3, 1, "cm³");
-};
+export const formatVolumeCm3 = laddered(
+  [
+    [1_000_000, "m³"],
+    [1000, "L"],
+  ],
+  "cm³",
+  spaced,
+);

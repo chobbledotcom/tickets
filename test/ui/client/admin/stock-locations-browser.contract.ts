@@ -13,7 +13,9 @@ describeWithBrowser("the add location form", { db: true }, (contract) => {
       await page.goto(`${LIST}/new`);
       const code = page.getByLabel("Code");
       expect(await code.isVisible()).toBe(true);
+      // single-assignment-ignore: types in a page box
       await code.fill("wh1");
+      // single-assignment-ignore: types in a page box
       await page.getByLabel("Name").fill("Main warehouse");
       await page
         .getByRole("button", { exact: true, name: "Create location" })

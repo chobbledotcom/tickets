@@ -6,8 +6,8 @@
 import { requiredMapValue } from "#fp";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
+  STOCK_LOCATION_EMPTY_STATUSES,
   type StockLocationStatus,
-  stockLocationNode,
 } from "#shared/stock/machines.ts";
 import {
   STOCK_LOCATION_RANK,
@@ -114,7 +114,8 @@ const parentRefusalOrNull = (
   ) {
     return "parent_inside";
   }
-  if (stockLocationNode(parent.status).requiresEmpty) return "parent_closed";
+  if (STOCK_LOCATION_EMPTY_STATUSES.includes(parent.status))
+    return "parent_closed";
   return STOCK_LOCATION_RANK[parent.kind] < STOCK_LOCATION_RANK[kind]
     ? null
     : "parent_rank";

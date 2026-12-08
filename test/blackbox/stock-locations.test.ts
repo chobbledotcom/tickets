@@ -199,6 +199,42 @@ describeWithEnv("stock locations", { db: true }, () => {
       );
     });
 
+    it("the add form and the edit form hold their boxes in two fieldsets", async () => {
+      const { app, rows } = await typedTree();
+      const pages = await inTurn(
+        [`${LIST}/new`, `${LIST}/${rows[0]!.id}`],
+        (page) => app.get(page),
+      );
+      const fieldsets = pages.map(({ html }) =>
+        [
+          ...html.matchAll(
+            /<fieldset[^>]*><legend>([^<]+)<\/legend>(.*?)<\/fieldset>/gs,
+          ),
+        ].map(([, legend, body]) => [
+          legend,
+          [
+            ...body!.matchAll(
+              /<(?:input|select|textarea)[^>]* name="([^"]+)"/g,
+            ),
+          ].map(([, name]) => name),
+        ]),
+      );
+      const expected = [
+        ["Details", ["code", "name", "kind", "parentPath", "notes"]],
+        [
+          "Limits",
+          [
+            "maxWeightG",
+            "innerLengthMm",
+            "innerWidthMm",
+            "innerHeightMm",
+            "maxVolumeCm3",
+          ],
+        ],
+      ];
+      expect(fieldsets).toEqual([expected, expected]);
+    });
+
     it("each refusal says why, and adds nothing", async () => {
       const { api, app } = await warehouseWith([["site", "WH1"]]);
       const said = await inTurn(REFUSED_ADDS, async ([fields]) =>

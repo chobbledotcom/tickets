@@ -37,3 +37,6 @@ export const STOCK_LOCATION_RANK: Readonly<Record<StockLocationKind, number>> =
     vehicle: 1,
     zone: 1,
   };
+
+/** The words the activity log uses for a location. */
+export const STOCK_LOCATION_ACTIVITY_NAME = "Stock location";

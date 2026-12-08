@@ -1,8 +1,12 @@
 // effects: pure
+
+import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
+import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { IconName } from "#templates/components/actions.tsx";
 import { mappedItems } from "#templates/components/item-list.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
@@ -224,3 +228,28 @@ export const RunningTotalsFieldset = ({
     </p>
   </SectionFieldset>
 );
+
+/** The fieldset of one section of a record form. The section of a field is
+ *  the catalog key of the legend. */
+const fieldSection =
+  (values: FieldValues) =>
+  ([legend, fields]: [string | undefined, Field[]]): FormSection => ({
+    children: <Raw html={renderFields(fields, values)} />,
+    legend: t(requireValue(legend, `${fields[0]?.name} names no section`)),
+  });
+
+/** The fields of each section, in the order of the fields. */
+const bySection = (fields: readonly Field[]) => [
+  ...Map.groupBy(fields, (field) => field.section),
+];
+
+/** A form that draws its fields as one fieldset for each section that the
+ *  fields name. */
+export const sectionedForm =
+  (getForm: () => { fields: readonly Field[] }) =>
+  (): { render: (values?: FieldValues) => string } => ({
+    render: (values = {}) => {
+      const sections = bySection(getForm().fields).map(fieldSection(values));
+      return String(<FormSections sections={sections} />);
+    },
+  });

@@ -83,11 +83,11 @@ Permitted(from, event) == \E to \in Statuses: <<from, event, to>> \in Moves
 
 \* The verdict that each command must get. The order is the order of the
 \* refusals: a missing row first, then an old revision, then the rule of the
-\* command. A save of a missing row is stale, because its page is old.
+\* command.
 \* @type: ($commandFactsFact) => Str;
 ExpectedOutcome(fact) ==
   IF fact.beforeStatus = "absent"
-  THEN (IF fact.action = "save" THEN "stale" ELSE "not-found")
+  THEN "notFound"
   ELSE IF fact.action \in RevisionActions /\
           fact.requestRevision /= fact.beforeRevision
   THEN "stale"

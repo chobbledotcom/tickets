@@ -9,12 +9,14 @@ import {
   type StockLocationInput,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
-import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockLocationRecord } from "#shared/records/stock-locations.ts";
+import {
+  stockLocationRecord,
+  stockLocationRefusals,
+} from "#shared/records/stock-locations.ts";
 import { parseApiBody, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { readOpenBody } from "#shared/rest/field-reads.ts";
 import {
@@ -22,11 +24,10 @@ import {
   recordJsonPolicy,
   recordWireRow,
 } from "#shared/rest/record-api.ts";
+import { refusalVerdict } from "#shared/rest/record-command.ts";
+import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import {
-  StockLocationTransitionSchema,
-  stockLocationTransitionRefusal,
-} from "#shared/stock/commands.ts";
+import { StockLocationTransitionSchema } from "#shared/stock/commands.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const FIELDS = STOCK_SYSTEM.fields.location;
@@ -55,16 +56,14 @@ const handleTransition: RouteHandlerFn = (request, { locationId }) =>
       const parsed = parseApiBody(StockLocationTransitionSchema, body);
       if (!parsed.ok) return apiErrorResponse(parsed.error);
       const moved = await transitionStockLocation(location.id, parsed.value);
-      if (moved.ok) {
-        return jsonResponse({
-          location: recordWireRow(moved.value, PRIVATE_FIELDS),
-        });
-      }
-      if (moved.error === "not-found") {
-        return apiErrorResponse(`${LOCATION_LABEL} not found`, 404);
-      }
-      const refusal = stockLocationTransitionRefusal(moved.error);
-      return apiErrorResponse(t(refusal.key), refusal.status);
+      return moved.ok
+        ? jsonResponse({
+            location: recordWireRow(moved.value, PRIVATE_FIELDS),
+          })
+        : apiFailureResponse(
+            LOCATION_LABEL,
+            refusalVerdict(stockLocationRefusals, moved.error),
+          );
     },
     recordJsonPolicy(stockLocationRecord),
   );

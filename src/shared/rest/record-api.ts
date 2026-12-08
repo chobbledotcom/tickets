@@ -43,16 +43,15 @@ import {
   type GetAllCommand,
   type InputOf,
   jsonAudienceFor,
-  type Missing,
   type RecordAnswers,
   type RecordShape,
   type RecordShapeSource,
   type RecordSurface,
-  type Refused,
   type StateOf,
   type WritePlan,
   type WriteVerdict,
 } from "#shared/rest/record.ts";
+import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
 import type { AdminLevel, AdminSession } from "#types";
@@ -286,12 +285,6 @@ export const recordApi = <
       : input;
   };
 
-  /** The answer a refused or vanished write gives. */
-  const failureResponse = (verdict: Refused | Missing): Response =>
-    verdict.kind === "refused"
-      ? apiErrorResponse(verdict.message, verdict.status)
-      : apiErrorResponse(`${singular} not found`, 404);
-
   /** Validate one write input, run the write, and answer its verdict. */
   const runValidatedWrite = <Body>(
     raw: AsyncResult<{ body: Body; input: InputOf<Shape> }>,
@@ -306,7 +299,7 @@ export const recordApi = <
       const verdict = await write(input, body);
       return verdict.kind === "written"
         ? respondWithRow(verdict.row, status, session)
-        : failureResponse(verdict);
+        : apiFailureResponse(singular, verdict);
     });
 
   const handleCreate: RouteHandlerFn = (request) =>
@@ -383,7 +376,8 @@ export const recordApi = <
     );
     if (error) return apiErrorResponse(error);
     const verdict = await record.remove(id, undefined, { session });
-    if (verdict.kind !== "deleted") return failureResponse(verdict);
+    if (verdict.kind !== "deleted")
+      return apiFailureResponse(singular, verdict);
     return jsonResponse({ status: "ok" });
   }, deletePolicy);
 

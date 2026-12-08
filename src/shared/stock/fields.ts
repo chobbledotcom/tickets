@@ -15,6 +15,11 @@ import {
   picklistOptions,
 } from "#templates/fields/picklist-options.ts";
 
+/** The fieldset of the boxes that say what the location is and where. */
+const DETAILS = "stock.location.section.details";
+/** The fieldset of the boxes that say how much the location holds. */
+const LIMITS = "stock.location.section.limits";
+
 /** One optional length of the space inside a location. */
 const innerLength = <Key extends string>(key: Key, label: string) =>
   ({
@@ -22,6 +27,7 @@ const innerLength = <Key extends string>(key: Key, label: string) =>
     kind: "optionalCount",
     label,
     max: MAX_DIMENSION_MM,
+    section: LIMITS,
   }) as const;
 
 export const STOCK_LOCATION_FIELDS = [
@@ -32,8 +38,9 @@ export const STOCK_LOCATION_FIELDS = [
     label: "stock.location.code",
     max: 32,
     placeholder: "stock.location.code_placeholder",
+    section: DETAILS,
   },
-  { key: "name", kind: "name", label: "common.name" },
+  { key: "name", kind: "name", label: "common.name", section: DETAILS },
   {
     choices: picklistOptions(
       StockLocationKindSchema,
@@ -44,6 +51,7 @@ export const STOCK_LOCATION_FIELDS = [
     key: "kind",
     kind: "select",
     label: "stock.location.kind",
+    section: DETAILS,
   },
   {
     hint: "stock.location.parent_hint",
@@ -51,18 +59,21 @@ export const STOCK_LOCATION_FIELDS = [
     kind: "text",
     label: "stock.location.parent",
     required: false,
+    section: DETAILS,
   },
   {
     key: "notes",
     kind: "privateText",
     label: "stock.location.notes",
     required: false,
+    section: DETAILS,
   },
   {
     key: "maxWeightG",
     kind: "optionalCount",
     label: "stock.location.max_weight_g",
     max: MAX_WEIGHT_G,
+    section: LIMITS,
   },
   innerLength("innerLengthMm", "stock.location.inner_length_mm"),
   innerLength("innerWidthMm", "stock.location.inner_width_mm"),
@@ -72,6 +83,7 @@ export const STOCK_LOCATION_FIELDS = [
     key: "maxVolumeCm3",
     kind: "optionalCount",
     label: "stock.location.max_volume_cm3",
+    section: LIMITS,
   },
 ] as const satisfies readonly FormField[];
 

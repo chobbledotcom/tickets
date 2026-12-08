@@ -240,9 +240,13 @@ const OTHER_BOXES: Partial<
   switch: switchBox,
 };
 
-/** The box of one field. */
-const fieldBox = (field: FormField): FieldBox<string> =>
-  (OTHER_BOXES[field.kind] ?? textBox)(field as FormField & { kind: TextKind });
+/** The box of one field, in the section that the field names. */
+const fieldBox = (field: FormField): FieldBox<string> => ({
+  ...(OTHER_BOXES[field.kind] ?? textBox)(
+    field as FormField & { kind: TextKind },
+  ),
+  ...whenDefined("section", field.section),
+});
 
 /** The boxes of every field, in declaration order. */
 export const fieldsToBoxes = <const Fields extends readonly FormField[]>(

@@ -14,8 +14,10 @@ import {
   listed,
   listedPaths,
   moveLocation,
+  NO_REVISION,
   openWarehouse,
   PATH,
+  type RefusalKey,
   raced,
   refusal,
   refusalOf,
@@ -41,7 +43,7 @@ const TREE: readonly Wanted[] = [
 const TREE_PATHS = ["WH1", "WH1/A", "WH1/A/R1", "WH2", "WH2/A"];
 
 /** An add that a tree rule refuses: the body, and the rule. */
-const REFUSED_ADDS: readonly (readonly [Wanted, string])[] = [
+const REFUSED_ADDS: readonly (readonly [Wanted, RefusalKey])[] = [
   [["zone", "a", "WH1"], "path_taken"],
   [["site", "WH2"], "path_taken"],
   [["site", "S", "WH1"], "parent_rank"],
@@ -98,7 +100,7 @@ const ZONE_MOVES: readonly (readonly [
 const REFUSED_MOVES: readonly (readonly [
   number,
   Record<string, unknown>,
-  string,
+  RefusalKey,
 ])[] = [
   [1, { parent_path: "WH1/A" }, "parent_inside"],
   [1, { parent_path: "WH1/A/R1" }, "parent_inside"],
@@ -113,12 +115,17 @@ const STALE =
   "This location changed after you opened it. Open it again, then make your changes.";
 
 /** A change that the API refuses whatever the tree holds. */
-const BAD_CHANGES: readonly (readonly [Record<string, unknown>, string])[] = [
-  [{ code: "  ", revision: 1 }, "code cannot be empty"],
-  [{ name: "", revision: 1 }, "name cannot be empty"],
-  [{ name: "Three" }, STALE],
-  [{ name: "Three", revision: 0 }, STALE],
-  [{ name: "Three", revision: 2 }, STALE],
+const BAD_CHANGES: readonly (readonly [
+  Record<string, unknown>,
+  number,
+  string,
+])[] = [
+  [{ code: "  ", revision: 1 }, 400, "code cannot be empty"],
+  [{ name: "", revision: 1 }, 400, "name cannot be empty"],
+  [{ name: "Three", revision: 0 }, 400, NO_REVISION],
+  [{ name: "Three", revision: 1.5 }, 400, NO_REVISION],
+  [{ name: "Three" }, 409, STALE],
+  [{ name: "Three", revision: 2 }, 409, STALE],
 ];
 
 /** Locations in the order of their adds, and the order that the list gives. */
@@ -180,7 +187,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       expect(savedRow(await api.get(`${PATH}/${bin.id}`))).toEqual(bin);
     });
 
-    it("answers 400 with the message of each tree rule, and adds nothing", async () => {
+    it("answers the status and the message of each tree rule, and adds nothing", async () => {
       const { api } = await warehouseWith(TREE);
       const answers = await answersOf(
         REFUSED_ADDS,
@@ -251,7 +258,9 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       const answers = await answersOf(BAD_CHANGES, ([body]) =>
         changeLocation(api, rows[0]!.id, body),
       );
-      expect(answers).toEqual(BAD_CHANGES.map(([, message]) => [400, message]));
+      expect(answers).toEqual(
+        BAD_CHANGES.map(([, status, message]) => [status, message]),
+      );
       expect(await listedPaths(api)).toEqual([["B1", 1]]);
     });
 

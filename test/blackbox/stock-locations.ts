@@ -7,7 +7,11 @@
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
-import type { StockLocationTransition } from "#shared/stock/commands.ts";
+import {
+  STOCK_LOCATION_FAILURE_STATUS,
+  type StockLocationFailure,
+  type StockLocationTransition,
+} from "#shared/stock/commands.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
@@ -117,8 +121,14 @@ export const refusalOf = ({
 ];
 
 /** The answer of a write that a tree rule refuses. */
-export const refusal = (key: string): [number, string] => [
-  400,
+/** A reason that the API answers with a message of the catalog. */
+export type RefusalKey = Exclude<StockLocationFailure, "notFound">;
+
+/** The error of a body whose revision is no whole number of 1 or more. */
+export const NO_REVISION = "revision must be a positive whole number";
+
+export const refusal = (key: RefusalKey): [number, string] => [
+  STOCK_LOCATION_FAILURE_STATUS[key],
   t(`stock.location.error.${key}`),
 ];
 

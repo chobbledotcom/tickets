@@ -22,10 +22,10 @@ const STATUSES = ["active", "full", "quarantine", "maintenance", "retired"];
 const OUTCOMES = {
   not_empty: 3,
   not_retired: 8,
-  "not-found": 6,
+  notFound: 7,
   parent_closed: 2,
   refused: 19,
-  stale: 55,
+  stale: 54,
   written: 53,
 };
 

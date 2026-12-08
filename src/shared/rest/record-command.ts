@@ -129,6 +129,32 @@ export const removeRow =
       log: (row) => record.log(row, "deleted"),
     });
 
+/** The words of the codes that the domain writes of one record answer. Each
+ *  write of the record reads the same words, so one code has one answer at
+ *  each door. */
+export type RefusalWords<Error extends string> = {
+  /** The operator-facing message for one code. */
+  readonly message: (error: Error) => string;
+  /** The one code that means the row is not there. */
+  readonly notFound?: Error;
+  /** The HTTP status of one code at the JSON API, in place of 400. */
+  readonly status?: (error: Error) => number | undefined;
+};
+
+/** The verdict of one code: not-found, or the refusal with its message and
+ *  its status. */
+export const refusalVerdict = <Error extends string>(
+  words: RefusalWords<Error>,
+  error: Error,
+): Refused | Missing => {
+  if (words.notFound === error) return { kind: "not-found" };
+  const message = words.message(error);
+  const status = words.status?.(error);
+  return status === undefined
+    ? { kind: "refused", message }
+    : { kind: "refused", message, status };
+};
+
 /** A delete that can refuse: it reads the input and actor the door sent, and
  *  answers a code for each refusal. */
 type RefusableDelete<Row, RemoveError extends string> = {
@@ -137,16 +163,7 @@ type RefusableDelete<Row, RemoveError extends string> = {
     input: unknown,
     actor?: RecordActor,
   ) => Promise<Result<unknown, RemoveError>>;
-  message: (error: RemoveError) => string;
-  notFound?: RemoveError;
-  status?: (error: RemoveError) => number | undefined;
-};
-
-/** Build a refusal verdict, attaching an HTTP status only when one is set. */
-const refusedVerdict = (message: string, status?: number): Refused =>
-  status === undefined
-    ? { kind: "refused", message }
-    : { kind: "refused", message, status };
+} & RefusalWords<RemoveError>;
 
 /** The door's arguments to one command on a stored row. */
 type RowCall<Input> = {
@@ -164,13 +181,7 @@ const removeOrRefuse = async <Row, RemoveError extends string>(
   const row = await record.load(call.id, call.actor);
   if (row === null) return { kind: "not-found" };
   const removed = await step.destroy(row, call.input, call.actor);
-  if (!removed.ok) {
-    if (removed.error === step.notFound) return { kind: "not-found" };
-    return refusedVerdict(
-      step.message(removed.error),
-      step.status?.(removed.error),
-    );
-  }
+  if (!removed.ok) return refusalVerdict(step, removed.error);
   await record.log(row, "deleted");
   return { kind: "deleted" };
 };
@@ -191,12 +202,8 @@ type ResultWrite<Row, Args extends unknown[], Error extends string> = (
 ) => Promise<Result<Row, Error>>;
 
 /** How one save runs and the words its refusal uses. */
-type SaveWords<Error extends string> = {
+type SaveWords<Error extends string> = RefusalWords<Error> & {
   readonly transaction: WriteTransaction;
-  /** The operator-facing message for one domain error. */
-  readonly message: (error: Error) => string;
-  /** One error that means the row is not there, rather than a refusal. */
-  readonly notFound?: Error;
 };
 
 /** An optional per-actor guard checked before an update writes. */
@@ -254,11 +261,7 @@ const commitWrite = async <Row, Error extends string>(
   afterWrite?: (row: Row) => Promise<void>,
 ): Promise<WriteVerdict<Row>> => {
   const saved = await op.write(tx);
-  if (!saved.ok) {
-    return op.words.notFound === saved.error
-      ? { kind: "not-found" }
-      : { kind: "refused", message: op.words.message(saved.error) };
-  }
+  if (!saved.ok) return refusalVerdict(op.words, saved.error);
   if (afterWrite) await afterWrite(saved.value);
   await op.log(saved.value, tx);
   return { kind: "written", row: saved.value };

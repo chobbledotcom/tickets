@@ -45,6 +45,7 @@ import {
   type WritePlan,
   type WriteVerdict,
 } from "#shared/rest/record.ts";
+import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 
@@ -77,6 +78,8 @@ type RenderDelete<Shape extends RecordShape> = (
   row: FullRowOf<Shape>,
   session: AdminSession,
   error?: string,
+  /** True when the record blocks the delete of this row. */
+  blocked?: boolean,
 ) => string | Promise<string>;
 
 /** One record's list-page render. */
@@ -219,11 +222,9 @@ const deleteFailure = async (
   verdict: DeleteVerdict,
   deletePath: string,
 ): Promise<Response | null> =>
-  verdict.kind === "refused"
-    ? errorRedirect(deletePath, verdict.message)
-    : verdict.kind === "not-found"
-      ? await notFoundResponse()
-      : null;
+  verdict.kind === "deleted"
+    ? null
+    : await pageFailureResponse(verdict, deletePath);
 
 /** The page paths a config can set. */
 type PagePathConfig = {
@@ -319,12 +320,10 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
 ) =>
   createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
     auth: { requireSession: auth.delete, withForm: auth.deleteForm },
-    ...(config.deleteGuard
-      ? {
-          guardError: (row: FullRowOf<Shape>, id: number) =>
-            config.deleteGuard!(row, id),
-        }
-      : {}),
+    guardError: async (row: FullRowOf<Shape>, id: number) =>
+      record.deleteBlock?.(row) ??
+      (await config.deleteGuard?.(row, id)) ??
+      null,
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
@@ -346,7 +345,13 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
     ...(config.deletePreValidate
       ? { preValidate: config.deletePreValidate }
       : {}),
-    render: config.renderDelete ?? (() => ""),
+    render: (row, session, error) =>
+      config.renderDelete?.(
+        row,
+        session,
+        error,
+        record.deleteBlock !== undefined && record.deleteBlock(row) !== null,
+      ) ?? "",
     successMessage: config.deleteSuccessMessage ?? `${singular} deleted`,
     successRedirect: config.deleteSuccessPath ?? paths.listPath,
   });
