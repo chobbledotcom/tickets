@@ -148,7 +148,7 @@ export const SETTING_DEFINITIONS = [
   choiceSetting(CONFIG_KEYS.LISTING_MODE, ["text", "image"], "text"),
   choiceSetting(
     CONFIG_KEYS.PUBLIC_LISTINGS_MODE,
-    ["default", "hidden", "categories"],
+    ["default", "submenu", "categories"],
     "default",
   ),
   choiceSetting(CONFIG_KEYS.THEME, ["light", "dark"], "light"),

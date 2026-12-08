@@ -45,7 +45,7 @@ const EXPECTED_VALUE_ROWS = [
     "public_listings_mode",
     "choice",
     "default",
-    ["default", "hidden", "categories"],
+    ["default", "submenu", "categories"],
     null,
   ],
   ["theme", "choice", "light", ["light", "dark"], null],

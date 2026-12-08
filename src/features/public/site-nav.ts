@@ -200,7 +200,7 @@ export const publicNavProps = async (
   const categoriesEnabled = settingsRead.features.categories;
   const mode = categoriesEnabled ? settingsRead.publicListingsMode : "default";
   const categories = await categoryNavLinks(
-    categoriesEnabled && mode !== "hidden",
+    categoriesEnabled && mode !== "default",
   );
   return {
     ...navFlags(),
@@ -208,8 +208,8 @@ export const publicNavProps = async (
     hasNews: await hasNewsPosts(),
     hasReviews:
       settingsRead.reviewsEnabled && !getIframeMode() && (await hasReviews()),
-    listingCategoryLinks: mode === "default" ? categories.all : [],
+    listingCategoryLinks: mode === "submenu" ? categories.all : [],
     pages: await publicNavModel(current),
-    showListings: mode === "default",
+    showListings: mode === "default" || mode === "submenu",
   };
 };

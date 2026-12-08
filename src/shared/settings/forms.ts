@@ -159,7 +159,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
         options: choiceSettingOptions(CONFIG_KEYS.PUBLIC_LISTINGS_MODE, {
           categories: "settings.public_listings_mode_categories",
           default: "settings.public_listings_mode_default",
-          hidden: "settings.public_listings_mode_hidden",
+          submenu: "settings.public_listings_mode_submenu",
         }),
         stateField: "publicListingsMode",
       },

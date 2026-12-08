@@ -70,7 +70,7 @@ const PUBLIC_LISTINGS_MODE: Choice = {
   control: "radios",
   field: "publicListingsMode",
   formId: "settings-public-listings-mode",
-  other: "categories",
+  other: "submenu",
   page: "/admin/settings",
   questionKey: "settings.public_listings_mode",
   savedName: "Listings link",

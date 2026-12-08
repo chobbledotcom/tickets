@@ -246,6 +246,7 @@ describeWithEnv("categories", { db: true }, () => {
     expect(publicPage.html).not.toContain("Hidden Ticket");
     expect(publicPage.html).toContain("Shows");
 
+    await setListingsMode(app, "submenu");
     const listingsPage = await app.get("/listings");
     expect(listingsPage.html).toContain(
       'class="admin-subnav listing-category-subnav"',
@@ -361,14 +362,16 @@ describeWithEnv("categories", { db: true }, () => {
     expect(edit.html).not.toContain('name="categoryIds"');
   });
 
-  it("hides the Listings link while the page still serves", async () => {
-    const app = await shopInMode("hidden");
+  it("shows only the Listings link in the default mode", async () => {
+    const app = await shopInMode("default");
+    const category = await topLevel(app, "Shows", 1);
 
     const [home, listings] = await Promise.all([
       app.get("/"),
       app.get("/listings"),
     ]);
-    expect(home.html).not.toContain(listingsLink);
+    expect(home.html).toContain(listingsLink);
+    expect(home.html).not.toContain(`/category/${category.slug}`);
     expect(listings.status).toBe(200);
   });
 
