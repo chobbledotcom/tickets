@@ -128,6 +128,20 @@ type RefreshPersistence = Required<
   Pick<RefreshPaymentDependencies, "record" | "recordAuthorities">
 >;
 
+const recordAttendeeOrRememberFailure = async (
+  record: RefreshPersistence["record"],
+  attendeeId: number,
+  references: readonly TaggedRefundReference[],
+  findings: RunFindings,
+): Promise<RefundLedgerResult> => {
+  try {
+    return await record(attendeeId, references);
+  } catch (error) {
+    rememberFailedRefundLedger(findings, attendeeId, references);
+    throw error;
+  }
+};
+
 /** Post returned money, then retire only matching durable authorities. */
 const persistReturnedReferences = async (
   attendeeId: number,
@@ -138,13 +152,12 @@ const persistReturnedReferences = async (
   if (returned.length === 0) return;
   const references = returned.map(({ reference }) => reference);
 
-  let result: RefundLedgerResult;
-  try {
-    result = await dependencies.record(attendeeId, references);
-  } catch (error) {
-    rememberFailedRefundLedger(findings, attendeeId, references);
-    throw error;
-  }
+  const result = await recordAttendeeOrRememberFailure(
+    dependencies.record,
+    attendeeId,
+    references,
+    findings,
+  );
   const ledger = applyRefundLedgerFindings(
     findings,
     attendeeId,

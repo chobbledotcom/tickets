@@ -55,10 +55,6 @@ src/shared/db/contact-tokens.ts::syncChannelToken~1dp5quy  ?? → || audited:1oy
 # Admin segment dispatch (admin/index.ts) — one provably-equivalent survivor
 # from the routeAdmin run over the manifest + footer suites.
 
-# Admin refund waves (refunds/waves.ts) — one provably-equivalent survivor from
-# the packByReferenceCount run.
-src/features/admin/refunds/waves.ts::packByReferenceCount.currentCount~0bth322  0 → 1 audited:0ulkvvz # packByReferenceCount's `currentCount` init: the first iteration always hits `!wave` (waves is empty, so waves[-1] is undefined), which short-circuits the `|| currentCount + refs > budget` before currentCount is read; every later iteration reassigns it first, so the initial value is never observed
-
 # listing edit panel (features/admin/listing-page-management-panels.ts) — group-id fallback.
 src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selectedGroupIds~0pbud0y  ?? → || audited:199mx7j # `selectedGroupIds ?? ctxData.selectedGroupIds`: selectedGroupIds is number[]|undefined — a submitted array (even []) is always truthy, so both operators return it unchanged, and undefined maps to the stored ids under both. No input distinguishes them (same class as attributes.tsx:173:61)
 
@@ -115,7 +111,7 @@ src/features/public/order.ts::bookingUrlFor.chosen.kind~17n3p4g   → "mutated" 
 src/features/public/order.ts::bookingUrlFor.chosen.rawId~1xqr8m1   → "mutated" audited:1jdhljg # the same key always carries its id, so the id half is never missing
 
 # Listing form (listings-form.ts) — a redundant day-price row the parser drops.
-src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:0dn9b7z # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
+src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:1682dy3 # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
 src/features/admin/listings-edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:0eba4ku # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
 src/features/admin/listings-edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:0eba4ku # Array.find returns a template object or undefined, and objects are always truthy
 src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:0eba4ku # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string

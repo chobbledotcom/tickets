@@ -24,7 +24,14 @@ import {
   type ListingGroupMembership,
   toListingGroupMembership,
 } from "#db/modifier-resolve.ts";
-import { groupToMap, mapNotNullish, requiredMapValue, unique } from "#fp";
+import {
+  compact,
+  groupToMap,
+  mapNotNullish,
+  mapSequential,
+  requiredMapValue,
+  unique,
+} from "#fp";
 import { t } from "#i18n";
 import { CONTENT_FORM, formGuard } from "#routes/auth.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
@@ -318,32 +325,45 @@ interface GroupEdgePlan {
   toEdge: (cloneId: number, relatedId: number) => ParentChildEdge | null;
 }
 
+const applyGroupEdgeStep = async (
+  existingMode: GroupEdgePlan["existingMode"],
+  parentId: number,
+  childIds: readonly number[],
+): Promise<string | null> => {
+  const parent = await requireListingWithCount(parentId);
+  const existing =
+    existingMode === "keep" ? await listingChildren.getIds(parentId) : [];
+  return copyDuplicatedChildEdges(parent, [...existing, ...childIds]);
+};
+
 /** Existing children are kept when an outside parent gains cloned children.
  * Replacing them clobbers the gate it already had. */
 const copyGroupEdgePlans = async (
   idMap: ReadonlyMap<number, number>,
   plans: GroupEdgePlan[],
 ): Promise<string[]> => {
-  const errors: string[] = [];
-  for (const plan of plans) {
-    const childrenByParent = groupRemappedEdges(
-      idMap,
-      plan.relatedIdsBySource,
-      plan.toEdge,
-    );
-    for (const [parentId, childIds] of childrenByParent) {
-      const parent = await requireListingWithCount(parentId);
-      const existing =
-        plan.existingMode === "keep"
-          ? await listingChildren.getIds(parentId)
-          : [];
-      const error = await copyDuplicatedChildEdges(parent, [
-        ...existing,
-        ...childIds,
-      ]);
-      if (error) errors.push(error);
-    }
-  }
+  const steps = plans.flatMap((plan) =>
+    [...groupRemappedEdges(idMap, plan.relatedIdsBySource, plan.toEdge)].map(
+      ([parentId, childIds]) => ({
+        childIds,
+        existingMode: plan.existingMode,
+        parentId,
+      }),
+    ),
+  );
+  const errors = compact(
+    await mapSequential(
+      ({
+        childIds,
+        existingMode,
+        parentId,
+      }: {
+        childIds: number[];
+        existingMode: GroupEdgePlan["existingMode"];
+        parentId: number;
+      }) => applyGroupEdgeStep(existingMode, parentId, childIds),
+    )(steps),
+  );
   return unique(errors);
 };
 
@@ -389,6 +409,26 @@ const listingChildrenHandler = createIdEntityHandler<ListingWithCount>(
   getListingWithCount,
 )(formGuard(CONTENT_FORM));
 
+const commitListingChildren = async (
+  id: number,
+  childIds: number[],
+): Promise<
+  | { conflict: PackageChildEdgeBlock | null; ok: true }
+  | { message: string; ok: false }
+> => {
+  try {
+    const conflict = await withTransaction((tx: TxScope) =>
+      setListingChildrenWithPackageCheckTx(tx, id, childIds),
+    );
+    return { conflict, ok: true };
+  } catch (error) {
+    return {
+      message: transactionValidationMessageOrRethrow(error),
+      ok: false,
+    };
+  }
+};
+
 export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/:id/children"> =
   listingChildrenHandler(async (listing, _session, form, _request, { id }) => {
     const submitted = form.getPositiveIdArray("childListingIds");
@@ -406,22 +446,14 @@ export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/
       return redirect(`/admin/listing/${id}/edit`, result.error, false);
     }
     const { childIds } = result;
-    let packageConflict: PackageChildEdgeBlock | null;
-    try {
-      packageConflict = await withTransaction((tx: TxScope) =>
-        setListingChildrenWithPackageCheckTx(tx, id, childIds),
-      );
-    } catch (error) {
-      return redirect(
-        "/admin/listings",
-        transactionValidationMessageOrRethrow(error),
-        false,
-      );
+    const saved = await commitListingChildren(id, childIds);
+    if (!saved.ok) {
+      return redirect("/admin/listings", saved.message, false);
     }
-    if (packageConflict) {
+    if (saved.conflict) {
       return redirect(
         `/admin/listing/${id}/edit`,
-        packageChildEdgeError(packageConflict),
+        packageChildEdgeError(saved.conflict),
         false,
       );
     }

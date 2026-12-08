@@ -165,6 +165,20 @@ const BLOCK_FOR_CLAIM = {
   RefundRunBlock["kind"]
 >;
 
+type WorkOutcome<TResult> =
+  | { readonly ok: true; readonly value: TResult }
+  | { readonly error: unknown; readonly ok: false };
+
+const captureWorkOutcome = async <TResult>(
+  work: () => Promise<TResult>,
+): Promise<WorkOutcome<TResult>> => {
+  try {
+    return { ok: true, value: await work() };
+  } catch (error) {
+    return { error, ok: false };
+  }
+};
+
 /** Hold every attendee this run will touch, do the work, then let go. */
 export const underAttendeeClaim = async <TResult>(
   rowClaim: RowClaim,
@@ -212,30 +226,28 @@ export const underAttendeeClaim = async <TResult>(
       },
       listingId,
     );
-  let result: TResult;
-  try {
-    result = await withSubrequestReserve(
-      REFUND_SETTLEMENT_SUBREQUEST_RESERVE,
-      () =>
-        run.work({
-          alreadyReturned: claim.returned,
-          claim: {
-            commandId: claim.commandId,
-            held: claim.held,
-            heldSince: claim.heldSince,
-            phases: claim.phases,
-          },
-          findings,
-          reviews: claim.reviews,
-          shared: claim.shared,
-          unrecorded: claim.unrecorded,
-        }),
-    );
-  } catch (error) {
+  const outcome = await captureWorkOutcome(() =>
+    withSubrequestReserve(REFUND_SETTLEMENT_SUBREQUEST_RESERVE, () =>
+      run.work({
+        alreadyReturned: claim.returned,
+        claim: {
+          commandId: claim.commandId,
+          held: claim.held,
+          heldSince: claim.heldSince,
+          phases: claim.phases,
+        },
+        findings,
+        reviews: claim.reviews,
+        shared: claim.shared,
+        unrecorded: claim.unrecorded,
+      }),
+    ),
+  );
+  if (!outcome.ok) {
     await settle();
-    throw error;
+    throw outcome.error;
   }
   const settlement = await settle();
   if (settlement.kind === "failed") throw settlement.error;
-  return result;
+  return outcome.value;
 };

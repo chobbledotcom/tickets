@@ -5,6 +5,7 @@ import {
   refundLedgerResult,
 } from "#shared/refund-ledger/result.ts";
 import type { RunFindings } from "./claim.ts";
+import { recordReviewChange } from "./row-reviews.ts";
 
 export type AppliedRefundLedgerFindings = {
   readonly allRecorded: boolean;
@@ -28,8 +29,10 @@ const updateUnrecordedRows = (
 ): void => {
   const updated = update(findings.unrecorded.get(attendeeId) ?? []);
   if (updated.length === 0) {
+    // single-assignment-ignore: settlement reads this map after a failure
     findings.unrecorded.delete(attendeeId);
   } else {
+    // single-assignment-ignore: settlement reads this map after a failure
     findings.unrecorded.set(attendeeId, updated);
   }
 };
@@ -51,6 +54,7 @@ export const applyRefundLedgerFindings = (
     current.filter((sessionId) => !clearing.has(sessionId)),
   );
   for (const sessionId of recordedRows) {
+    // single-assignment-ignore: settlement reads this set after a failure
     findings.recorded.add(sessionId);
   }
   const missedRows = referenceRows(unrecorded);
@@ -58,7 +62,7 @@ export const applyRefundLedgerFindings = (
     ...new Set([...current, ...missedRows]),
   ]);
   for (const sessionId of reviewRows) {
-    findings.reviews.set(sessionId, {
+    recordReviewChange(findings, sessionId, {
       kind: "review",
       reason: { kind: "partially_returned_obligation" },
     });

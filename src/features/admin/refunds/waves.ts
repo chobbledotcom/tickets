@@ -17,20 +17,21 @@ export const packByReferenceCount =
   <TCandidate extends CandidateWithReferences>(
     candidates: readonly TCandidate[],
   ): TCandidate[][] => {
-    const waves: TCandidate[][] = [];
-    let currentCount = 0;
+    const waves: { count: number; items: TCandidate[] }[] = [];
     for (const candidate of candidates) {
       const refs = candidate.references.length;
-      const wave = waves[waves.length - 1];
-      if (!wave || currentCount + refs > budget) {
-        waves.push([candidate]);
-        currentCount = refs;
+      const last = waves[waves.length - 1];
+      if (!last || last.count + refs > budget) {
+        // single-assignment-ignore: packs candidates into waves linearly in one pass
+        waves.push({ count: refs, items: [candidate] });
       } else {
-        wave.push(candidate);
-        currentCount += refs;
+        // single-assignment-ignore: appends candidate to current wave without quadratic copies
+        last.items.push(candidate);
+        // single-assignment-ignore: updates current wave reference count in place
+        last.count += refs;
       }
     }
-    return waves;
+    return waves.map((wave) => wave.items);
   };
 
 /** Worst wins, so one bad reference is never hidden by a good one beside it. */
