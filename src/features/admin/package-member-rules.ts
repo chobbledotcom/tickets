@@ -46,18 +46,21 @@ const parseMemberDayPrices = (
   keys: ReadonlySet<string>,
   form: FormParams,
 ): Map<number, DayPrices> => {
-  const byListing = new Map<number, DayPrices>();
-  for (const key of keys) {
+  const entries = [...keys].flatMap((key) => {
     const match = PACKAGE_DAY_PRICE_KEY.exec(key);
-    if (!match) continue;
+    if (!match) return [];
     const price = parsePackagePrice(form.getString(key));
-    if (price === null) continue;
-    const listingId = Number(match[1]);
-    const dayPrices = byListing.get(listingId) ?? {};
-    dayPrices[Number(match[2])] = price;
-    byListing.set(listingId, dayPrices);
-  }
-  return byListing;
+    return price === null
+      ? []
+      : [{ day: Number(match[2]), listingId: Number(match[1]), price }];
+  });
+  const grouped = Map.groupBy(entries, ({ listingId }) => listingId);
+  return new Map(
+    [...grouped.entries()].map(([listingId, dayEntries]) => [
+      listingId,
+      Object.fromEntries(dayEntries.map(({ day, price }) => [day, price])),
+    ]),
+  );
 };
 
 // The package-member form fields are dynamic: one price and quantity pair
@@ -130,20 +133,22 @@ export const validatePackageMemberForm = (form: FormParams): string | null => {
  *  listing with a price key but no day-price keys keeps `{}` — the listing's
  *  own prices, overridable later per day. */
 export const parsePackageMembers = (form: FormParams): PackageMemberInput[] => {
-  const members: PackageMemberInput[] = [];
   const keys = new Set(form.keys());
   const dayPricesByListing = parseMemberDayPrices(keys, form);
-  for (const key of keys) {
+  return [...keys].flatMap((key) => {
     const match = PACKAGE_PRICE_KEY.exec(key);
-    if (!match) continue;
+    if (!match) return [];
     const listingId = Number(match[1]);
     const savedDayPrices = dayPricesByListing.get(listingId);
-    members.push({
-      dayPrices: savedDayPrices === undefined ? {} : savedDayPrices,
-      listingId,
-      price: parsePackagePrice(form.getString(key)),
-      quantity: parsePackageQuantity(form.getString(`packageQty${listingId}`)),
-    });
-  }
-  return members;
+    return [
+      {
+        dayPrices: savedDayPrices === undefined ? {} : savedDayPrices,
+        listingId,
+        price: parsePackagePrice(form.getString(key)),
+        quantity: parsePackageQuantity(
+          form.getString(`packageQty${listingId}`),
+        ),
+      },
+    ];
+  });
 };

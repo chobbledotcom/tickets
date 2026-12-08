@@ -24,7 +24,7 @@ import {
 } from "#db/logistics-run-sheet.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { fieldById, requiredMapValue, unique } from "#fp";
+import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
 import {
@@ -68,6 +68,37 @@ type LegLookups = {
 const legOrder = (kind: AgentRunLeg["kind"]): number =>
   kind === "start" ? 0 : 1;
 
+const toDeliveryLegView = (
+  leg: AgentRunLeg,
+  lookups: LegLookups,
+): DeliveryBookingView["legs"][number] => ({
+  agentName: requiredMapValue(lookups.agentNameById, leg.agentId),
+  date: leg.date,
+  done: leg.done,
+  kind: leg.kind,
+  time: leg.time,
+});
+
+const toBookingView = (
+  bookingLegs: readonly AgentRunLeg[],
+  lookups: LegLookups,
+): DeliveryBookingView => {
+  const first = bookingLegs[0]!;
+  const attendee = requiredMapValue(lookups.attendeeById, first.attendeeId);
+  return {
+    address: attendee.address,
+    attendeeId: first.attendeeId,
+    attendeeName: attendee.name,
+    legs: bookingLegs
+      .map((leg) => toDeliveryLegView(leg, lookups))
+      .toSorted((a, b) => legOrder(a.kind) - legOrder(b.kind)),
+    listingId: first.listingId,
+    listingName: requiredMapValue(lookups.listingNameById, first.listingId),
+    phone: attendee.phone,
+    ticketToken: attendee.ticket_token,
+  };
+};
+
 /** Group one date's legs into bookings, so a listing's drop-off and collection
  * for the day appear together under a single entry. Bookings are ordered by
  * their earliest leg time then listing name. Within a booking the drop-off
@@ -78,40 +109,17 @@ const bookingsForDate = (
   date: string,
   lookups: LegLookups,
 ): DeliveryBookingView[] => {
-  const byBooking = new Map<string, DeliveryBookingView>();
-  for (const leg of legs.filter((l) => l.date === date)) {
-    const key = `${leg.attendeeId}|${leg.listingId}`;
-    let booking = byBooking.get(key);
-    if (!booking) {
-      const attendee = requiredMapValue(lookups.attendeeById, leg.attendeeId);
-      booking = {
-        address: attendee.address,
-        attendeeId: leg.attendeeId,
-        attendeeName: attendee.name,
-        legs: [],
-        listingId: leg.listingId,
-        listingName: requiredMapValue(lookups.listingNameById, leg.listingId),
-        phone: attendee.phone,
-        ticketToken: attendee.ticket_token,
-      };
-      byBooking.set(key, booking);
-    }
-    booking.legs.push({
-      agentName: requiredMapValue(lookups.agentNameById, leg.agentId),
-      date: leg.date,
-      done: leg.done,
-      kind: leg.kind,
-      time: leg.time,
-    });
-  }
-  for (const booking of byBooking.values()) {
-    booking.legs.sort((a, b) => legOrder(a.kind) - legOrder(b.kind));
-  }
-  return Array.from(byBooking.values()).sort(
-    (a, b) =>
-      a.legs[0]!.time.localeCompare(b.legs[0]!.time) ||
-      a.listingName.localeCompare(b.listingName),
+  const grouped = Map.groupBy(
+    legs.filter((l) => l.date === date),
+    (leg) => `${leg.attendeeId}|${leg.listingId}`,
   );
+  return [...grouped.values()]
+    .map((bookingLegs) => toBookingView(bookingLegs, lookups))
+    .toSorted(
+      (a, b) =>
+        a.legs[0]!.time.localeCompare(b.legs[0]!.time) ||
+        a.listingName.localeCompare(b.listingName),
+    );
 };
 
 const buildGroups = (
@@ -142,10 +150,9 @@ const loadLegLookups = async (
     logisticsAgents.getAll(),
   ]);
   const decrypted = await decryptAttendees(rawAttendees, privateKey);
-  const attendeeById = new Map<number, Attendee>();
-  for (const attendee of decrypted) {
-    if (!attendeeById.has(attendee.id)) attendeeById.set(attendee.id, attendee);
-  }
+  const attendeeById = byId(
+    uniqueBy((attendee: Attendee) => attendee.id)(decrypted),
+  );
   return {
     agentNameById: fieldById("name")(agents),
     attendeeById,

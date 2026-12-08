@@ -209,6 +209,21 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   If a site must stay, put
   `// single-assignment-ignore: <reason of three words or more>` on its line or
   on the line above.
+- **No NUL-delimited composite keys**: Never join interpolated values with a NUL
+  byte (`\0`, `\x00`, `\u0000`) to build a map or cache key. Use a nested map
+  (`groupToNestedMap`) or `JSON.stringify([a, b])` instead.
+  `deno task check:nul-composite-keys` fails every such template literal in
+  `src/`.
+- **Keep `try/catch` narrow**: Wrap only the throwing boundary call (such as
+  `decodeURIComponent` or `JSON.parse`), never the downstream validation logic.
+- **Re-anchor moved equivalent mutants**: When a refactor moves an expression
+  that `scripts/mutation/equivalent-mutants/*.txt` lists, update its anchor and
+  stamp instead of deleting the entry while the mutant still exists.
+- **Do not use `Promise.withResolvers` + `Promise.race` as a mutable cell**:
+  Return the value directly, or use `lazyRef` from `#fp` when a callback must
+  record a value.
+- **Keep expensive solver work lazy**: Do not replace lazy memoization with
+  eager evaluation over unbookable or unused items.
 - **Name a thing the way the site names it**: A story, test, or comment calls a
   thing what its label, message, or column heading calls it. Copy the word a
   person reads in `src/locales/en/*.json`, never the identifier beside it in
@@ -753,6 +768,10 @@ automatic.
 - `deno task check:call-chains` — fail every chain of three or more methods
   that repeats at two or more sites in `src/`. A finding asks for one helper in
   place of the chain. Nothing is accepted
+- `deno task check:nul-composite-keys` — fail every interpolated template
+  literal in `src/` that joins values with a NUL byte (`\0`, `\x00`, `\u0000`).
+  Use nested maps (`groupToNestedMap`) or `JSON.stringify([a, b])` instead.
+  Nothing is accepted
 - `deno task check:single-assignment` — hold the unmarked mutation sites of
   every source tree to the count that
   `scripts/check-single-assignment/counts.json` records for it, and hold the

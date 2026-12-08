@@ -1,0 +1,46 @@
+// effects: pure
+/**
+ * Declarative registry of per-file AST checks over `src/`.
+ *
+ * Adding a new AST gate means adding one rule module and one entry here, then
+ * invoking `scripts/ast-check.ts <name>` from `deno.json`. The valid rule
+ * names and CLI validation derive from `AST_RULES` automatically.
+ */
+
+import * as v from "valibot";
+import * as nulCompositeKeys from "#scripts/check-nul-composite-keys/rules.ts";
+import type { PerFileFinding } from "#scripts/check-runner.ts";
+
+/** One declarative AST check specification. */
+export interface AstRuleSpec {
+  readonly findIssues: (file: string, content: string) => PerFileFinding[];
+  readonly guide: string;
+  readonly noun: string;
+  readonly success: string;
+}
+
+/** Every registered per-file AST check over `src/`. */
+export const AST_RULES = {
+  "nul-composite-keys": {
+    findIssues: nulCompositeKeys.findIssues,
+    guide: '"No NUL-delimited composite keys" in AGENTS.md',
+    noun: "NUL-delimited composite key",
+    success: "No template literal joins values with a NUL delimiter.",
+  },
+} as const satisfies Record<string, AstRuleSpec>;
+
+/** Valid AST check names, derived from `AST_RULES`. */
+export type AstRuleName = keyof typeof AST_RULES;
+
+/** Valibot schema validating a CLI rule name against `AST_RULES`. */
+export const AstRuleNameSchema = v.picklist(
+  Object.keys(AST_RULES) as [AstRuleName, ...AstRuleName[]],
+);
+
+/** Parse a CLI argument into a registered AST rule name, or null. */
+export const parseAstRuleName = (
+  candidate: string | undefined,
+): AstRuleName | null => {
+  const result = v.safeParse(AstRuleNameSchema, candidate);
+  return result.success ? result.output : null;
+};

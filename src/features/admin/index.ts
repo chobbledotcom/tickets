@@ -28,35 +28,40 @@ type AdminSegment = {
   messageGroups: readonly MessageGroup[];
 };
 
+const buildSegment = (
+  segment: string,
+  areas: readonly AdminAreaLoader[],
+): AdminSegment => ({
+  load: once(async () => {
+    const maps = await Promise.all(areas.map((loader) => loader.load()));
+    return createRouter(Object.assign({}, ...maps));
+  }),
+  messageGroups: [
+    ...new Set([
+      ...ADMIN_SHELL_MESSAGE_GROUPS,
+      ...areas.flatMap((loader) => loader.messageGroupsFor(segment)),
+    ]),
+  ],
+});
+
 /** Build one lazy router per segment without importing any area handlers. */
 const buildSegmentRouters = (): Record<string, AdminSegment> => {
-  const areasBySegment: Record<string, AdminAreaLoader[]> = {};
-  for (const [id, segments] of Object.entries(ADMIN_SURFACE.areas)) {
-    const areaId = id as AdminAreaId;
-    const loader = ADMIN_AREA_LOADERS[areaId];
-    for (const segment of segments) {
-      const areas = areasBySegment[segment] ?? [];
-      areas.push(loader);
-      areasBySegment[segment] = areas;
-    }
-  }
-
-  const routers: Record<string, AdminSegment> = {};
-  for (const [segment, areas] of Object.entries(areasBySegment)) {
-    routers[segment] = {
-      load: once(async () => {
-        const maps = await Promise.all(areas.map((loader) => loader.load()));
-        return createRouter(Object.assign({}, ...maps));
-      }),
-      messageGroups: [
-        ...new Set([
-          ...ADMIN_SHELL_MESSAGE_GROUPS,
-          ...areas.flatMap((loader) => loader.messageGroupsFor(segment)),
-        ]),
-      ],
-    };
-  }
-  return routers;
+  const pairs = Object.entries(ADMIN_SURFACE.areas).flatMap(
+    ([id, segments]) => {
+      const loader = ADMIN_AREA_LOADERS[id as AdminAreaId];
+      return segments.map((segment) => ({ loader, segment }));
+    },
+  );
+  const areasBySegment = Map.groupBy(pairs, ({ segment }) => segment);
+  return Object.fromEntries(
+    [...areasBySegment.entries()].map(([segment, entries]) => [
+      segment,
+      buildSegment(
+        segment,
+        entries.map(({ loader }) => loader),
+      ),
+    ]),
+  );
 };
 
 const segmentRouters = buildSegmentRouters();

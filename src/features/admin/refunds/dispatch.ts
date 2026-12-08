@@ -1,4 +1,4 @@
-import { uniqueBy } from "#fp";
+import { mapSequential, uniqueBy } from "#fp";
 import { requestProviderRefund } from "#shared/provider-refunds.ts";
 import {
   getSubrequestRemaining,
@@ -103,26 +103,26 @@ const sendPreparedWaves = async (
   waves: readonly (readonly PreparedCandidateRefund[])[],
   listingId: number,
 ): Promise<CandidateRefund[][]> => {
-  const sent: CandidateRefund[][] = [];
-  const failures: PromiseRejectedResult[] = [];
-  for (const wave of waves) {
-    const settled = await Promise.allSettled(
-      wave.map((prepared) => finishPreparedCandidate(prepared, listingId)),
-    );
-    failures.push(
-      ...settled.filter(
-        (result): result is PromiseRejectedResult =>
-          result.status === "rejected",
+  const settledWaves = await mapSequential(
+    (wave: readonly PreparedCandidateRefund[]) =>
+      Promise.allSettled(
+        wave.map((prepared) => finishPreparedCandidate(prepared, listingId)),
       ),
+  )(waves);
+  const firstFailure = settledWaves
+    .flat()
+    .find(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
     );
-    sent.push(
-      settled.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value] : [],
-      ),
-    );
-  }
-  if (failures.length > 0) throw failures[0]!.reason;
-  return sent;
+  if (firstFailure) throw firstFailure.reason;
+  return settledWaves.map((settled) =>
+    settled
+      .filter(
+        (result): result is PromiseFulfilledResult<CandidateRefund> =>
+          result.status === "fulfilled",
+      )
+      .map((result) => result.value),
+  );
 };
 
 /** Prepare the whole batch, protect its allowance, then use the authority. */

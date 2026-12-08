@@ -68,6 +68,7 @@ const answeredOnce = <TAnswer>(
   const started = asked.get(index);
   if (started !== undefined) return started;
   const running = ask();
+  // single-assignment-ignore: shared map caches one request per reference
   asked.set(index, running);
   return running;
 };

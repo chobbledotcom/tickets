@@ -151,14 +151,26 @@ export const parseListingDefaultsForm = (
   hasLogistics: boolean,
 ): ParseResult => {
   const bookNowText = parseBookNowText(form);
-  const value: Record<string, unknown> = {};
-  for (const field of LISTING_DEFAULT_FIELDS) {
-    if (field.field === "usesLogistics" && !hasLogistics) continue;
-    const { value: parsed, error } = parseField(field, form);
-    if (error) return { error, value: value as ListingDefaults };
-    if (parsed !== undefined) value[field.key] = parsed;
-  }
-  const defaults = value as ListingDefaults;
+  const parsedFields = LISTING_DEFAULT_FIELDS.filter(
+    (field) => field.field !== "usesLogistics" || hasLogistics,
+  ).map((field) => ({
+    key: field.key,
+    ...parseField(field, form),
+  }));
+  const firstErrorIndex = parsedFields.findIndex(
+    (entry) => entry.error !== undefined,
+  );
+  const kept =
+    firstErrorIndex === -1
+      ? parsedFields
+      : parsedFields.slice(0, firstErrorIndex);
+  const defaults = Object.fromEntries(
+    kept.flatMap((entry) =>
+      entry.value === undefined ? [] : [[entry.key, entry.value]],
+    ),
+  ) as ListingDefaults;
+  const firstError = parsedFields[firstErrorIndex]?.error;
+  if (firstError !== undefined) return { error: firstError, value: defaults };
   return {
     error: bookNowText.error,
     value:
