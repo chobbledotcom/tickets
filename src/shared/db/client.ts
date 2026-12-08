@@ -148,13 +148,18 @@ export const queryIdColumn = async (
   return rows.map((r) => r.id);
 };
 
-/** Count all rows in a table. */
-export const countRows = async (table: string): Promise<number> => {
+/** Count rows in a table, optionally filtered by a WHERE predicate. */
+export const countRows = async (
+  table: string,
+  where?: SqlStatement,
+): Promise<number> => {
   // COUNT(*) always returns one row.
   const row = await requireOne<{ n: number }>(
-    sql`SELECT COUNT(*) AS n FROM ${sqlName(table)}`,
+    where === undefined
+      ? sql`SELECT COUNT(*) AS n FROM ${sqlName(table)}`
+      : sql`SELECT COUNT(*) AS n FROM ${sqlName(table)} WHERE ${where}`,
   );
-  return row.n;
+  return Number(row.n);
 };
 
 /** Execute a batch with query logging, then invalidate mutated table caches. */

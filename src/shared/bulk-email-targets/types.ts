@@ -171,11 +171,21 @@ export type Parsed<T> = ParseOutcome<T> | Promise<ParseOutcome<T>>;
 /** A target's recipients, still encrypted — what `loadPiiBlobs` yields. */
 export type TargetPiiBlobs = Promise<OwnerKeyEncrypted[]>;
 
-/**
- * Everything one target kind needs, in one place.
- *
- * @unread-fields dynamic-read: targetFlag reads each spec flag by key.
- */
+/** Fast summary for the compose page, or null when a non-empty target has
+ * nobody with an email address. */
+export type ComposeSummary = {
+  readonly attendeeCount: number;
+  readonly targetLabel: string;
+};
+
+/** Async reader that resolves a bulk-email target with the owner private key. */
+export type TargetReader<Result> = (
+  target: BulkEmailTarget,
+  privateKey: CryptoKey,
+  now?: number,
+) => Promise<Result>;
+
+/** Everything one target kind needs, in one place. */
 export type TargetSpec<T extends BulkEmailTarget> = {
   /** Parse from compose-page query params. */
   readonly fromQuery: (params: URLSearchParams) => Parsed<T>;
@@ -189,13 +199,17 @@ export type TargetSpec<T extends BulkEmailTarget> = {
   readonly composeCopy: ComposeCopy;
   /** Encrypted PII blobs for this target's recipients. */
   readonly loadPiiBlobs: (target: T, now: number) => TargetPiiBlobs;
+  /** Fast count and label for the compose page without full PII decryption. */
+  readonly loadComposeSummary: (
+    target: T,
+    privateKey: CryptoKey,
+    now: number,
+  ) => Promise<ComposeSummary | null>;
   /** Human label (+ optional description) for the compose/preview pages. */
   readonly describe: (
     target: T,
     recipients: readonly string[],
   ) => TargetDescription | Promise<TargetDescription>;
-  /** Whether an empty recipient set is acceptable (true) or a 404 (false). */
-  readonly allowEmpty: boolean;
   /** Whether this target always resolves to a single person (tunes wording). */
   readonly singleRecipient: boolean;
   /** Listing id to attribute a send to in the activity log, or null. */

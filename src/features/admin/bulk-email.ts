@@ -51,7 +51,7 @@ import {
 } from "#shared/bulk-email.ts";
 import {
   describeTarget,
-  targetAllowsEmpty,
+  loadComposeSummary,
   targetComposeControl,
   targetComposeCopy,
   targetFromQuery,
@@ -60,6 +60,7 @@ import {
   targetQuery,
 } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { sendBulkEmails } from "#shared/email/bulk.ts";
 import {
   EMAIL_PROVIDER_LABELS,
@@ -146,9 +147,8 @@ const loadSendContext = async (
   };
 };
 
-/** Hash a list of recipient emails (parallel). */
-const hashAll = (emails: string[]): Promise<string[]> =>
-  Promise.all(emails.map((e) => hashEmail(e)));
+/** Hash a list of recipient emails with bounded concurrency. */
+const hashAll = mapConcurrent(CRYPTO_CONCURRENCY, hashEmail);
 
 /** Decrypt and parse the saved draft using the owner's private key. */
 const parseSavedDraft = async (
@@ -191,36 +191,29 @@ const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
     const params = new URL(request.url).searchParams;
     const target = await targetFromQuery(params);
     if (!target) return notFoundResponse();
-    const { recipients, privateKey, canBulkSend, disabledReason } =
-      await loadSendContext(target);
-    // A listing or attendee target with no emailable recipient has nothing to
-    // send to. An unknown attendee token, or nobody with an email on file, is
-    // the usual cause. Treat it as not found rather than rendering an empty
-    // compose page. Named audiences are allowed to be empty, because they can
-    // fill up later.
-    if (!targetAllowsEmpty(target) && recipients.length === 0) {
-      return notFoundResponse();
-    }
-    const { targetLabel } = await describeTarget(target, recipients);
+    const privateKey = await requireRequestPrivateKey();
+    const summary = await loadComposeSummary(target, privateKey);
+    if (!summary) return notFoundResponse();
+    const { canBulkSend, disabledReason } = getBulkAvailability();
     const templates = await getTemplateSubjects();
 
     const templateParam = params.get("template");
     const selectedTemplateId = templateParam
       ? parsePositiveInt(templateParam)
       : null;
-    let draft = await parseSavedDraft(privateKey);
-
-    if (selectedTemplateId !== null) {
-      const template = await records.email_templates.find(selectedTemplateId);
-      if (template) {
-        draft = {
-          body: template.body,
-          marketing: draft?.marketing ?? false,
-          subject: template.subject,
+    const savedDraft = await parseSavedDraft(privateKey);
+    const selectedTemplate =
+      selectedTemplateId !== null
+        ? await records.email_templates.find(selectedTemplateId)
+        : null;
+    const draft = selectedTemplate
+      ? {
+          body: selectedTemplate.body,
+          marketing: savedDraft?.marketing ?? false,
+          subject: selectedTemplate.subject,
           target,
-        };
-      }
-    }
+        }
+      : savedDraft;
 
     return htmlResponse(
       bulkEmailComposePage(session, {
@@ -229,10 +222,10 @@ const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
         copy: targetComposeCopy(target),
         disabledReason,
         draft,
-        recipientCount: recipients.length,
+        recipientCount: summary.attendeeCount,
         selectedTemplateId,
         single: targetIsSingleRecipient(target),
-        targetLabel,
+        targetLabel: summary.targetLabel,
         templateLinkBase: `${COMPOSE_PATH}${targetQuery(target)}`,
         templates,
       }),

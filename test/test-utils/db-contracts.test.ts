@@ -342,14 +342,13 @@ describe("test-utils — db-backed & settings contracts", () => {
   });
 
   describe("e2e helper contracts", () => {
-    it("setupAndLogin follows the migration-complete interstitial", async () => {
+    it("setupAndLogin runs setup and logs in", async () => {
       const actions: string[] = [];
       const browser = partialFake<TestBrowser>({
         clickLink: (text: string) => {
           actions.push(`click:${text}`);
           return Promise.resolve();
         },
-        containsText: (text: string) => text === "Migration complete",
         submitForm: (_data: Record<string, string>, buttonText: string) => {
           actions.push(`submit:${buttonText}`);
           return Promise.resolve();
@@ -367,7 +366,6 @@ describe("test-utils — db-backed & settings contracts", () => {
         "submit:Complete setup",
         "click:Log in",
         "submit:Login",
-        "click:Back to dashboard",
       ]);
     });
 

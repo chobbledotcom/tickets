@@ -106,6 +106,9 @@ export const importPrivateKey = importRsaKeyFor("decrypt");
  * ENCRYPTION_PREFIX} values so a decrypt path can route by format. */
 export const HYBRID_PREFIX = "hyb:1:";
 
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
 /**
  * Encrypt data using hybrid encryption (RSA + AES)
  * - Generate random AES key
@@ -123,7 +126,7 @@ export const hybridEncrypt = async (
   // object.
   const aesKeyBytes = getRandomBytes(AES_KEY_BYTES);
   const { iv, ciphertext } = await aesGcmEncryptBytes(
-    new TextEncoder().encode(plaintext),
+    textEncoder.encode(plaintext),
     aesKeyBytes,
   );
 
@@ -147,27 +150,41 @@ export const hybridEncrypt = async (
  * TTL cache for hybrid decrypt results (60-second expiry).
  * Ciphertext is unique per encryption (random AES key + IV), so it is a safe
  * cache key. The TTL keeps decrypted PII out of memory after a short
- * request window.
+ * request window, and the entry cap stops bulk reads from exhausting isolate
+ * RAM.
  */
 const HYBRID_DECRYPT_TTL_MS = 60_000;
+/** Maximum entries kept in the short-lived hybrid decrypt cache. */
+const HYBRID_DECRYPT_MAX_ENTRIES = 500;
 const hybridDecryptCache = ttlCache<string, string>(
   HYBRID_DECRYPT_TTL_MS,
   nowMs,
+  HYBRID_DECRYPT_MAX_ENTRIES,
 );
 
 registerCache(() => ({
+  capacity: HYBRID_DECRYPT_MAX_ENTRIES,
   entries: hybridDecryptCache.size(),
   name: "decrypt",
 }));
 
+/** Options for hybrid decryption. */
+export type HybridDecryptOptions = {
+  /** Store the plaintext in the short-lived decrypt cache. Bulk scans pass
+   * `false` so one-off reads do not churn hot entries or pin isolate RAM. */
+  readonly cache?: boolean;
+};
+
 /**
- * Decrypt data using hybrid encryption
- * Expects format: hyb:1:$base64WrappedKey:$base64iv:$base64ciphertext
- * Results are cached in a bounded LRU (ciphertext -> plaintext)
+ * Decrypt data using hybrid encryption.
+ * Expects format: hyb:1:$base64WrappedKey:$base64iv:$base64ciphertext.
+ * Results are cached in a bounded LRU (ciphertext -> plaintext) unless the
+ * caller opts out via `options.cache`.
  */
 export const hybridDecrypt = async (
   encrypted: OwnerKeyEncrypted,
   privateKey: CryptoKey,
+  { cache = true }: HybridDecryptOptions = {},
 ): Promise<string> => {
   const cached = hybridDecryptCache.get(encrypted);
   if (cached !== undefined) return cached;
@@ -201,8 +218,8 @@ export const hybridDecrypt = async (
     rawAesKey,
   );
 
-  const result = new TextDecoder().decode(plaintext);
-  hybridDecryptCache.set(encrypted, result);
+  const result = textDecoder.decode(plaintext);
+  if (cache) hybridDecryptCache.set(encrypted, result);
   return result;
 };
 
@@ -261,7 +278,8 @@ export const getPrivateKeyFromSession = async (
 export const decryptWithOwnerKey = (
   encrypted: OwnerKeyEncrypted,
   privateKey: CryptoKey,
-): Promise<string> => hybridDecrypt(encrypted, privateKey);
+  options?: HybridDecryptOptions,
+): Promise<string> => hybridDecrypt(encrypted, privateKey, options);
 
 /**
  * Invalidate keys caches when the encryption key changes.

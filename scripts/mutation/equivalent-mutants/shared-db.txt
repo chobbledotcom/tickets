@@ -177,7 +177,6 @@ src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || 
 src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:143g2p7 # read.one answers the row object or null, and every row object is truthy
 
 src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:01qrelt # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
-src/shared/db/attendees/queries.ts::getAttendeeNamesByIds~0es0bjy false→true  audited:01qrelt   # the paid flag gates payment_id inside decryptPiiBlob, and this reader returns only the name field
 
 # A booking event posts its legs once, together: the store rejects adding a
 # leg to an already-posted group (replay conflict), and mapBooking always

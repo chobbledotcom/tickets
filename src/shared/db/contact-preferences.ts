@@ -9,16 +9,24 @@
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
+import {
+  decryptWithOwnerKey,
+  encryptWithOwnerKey,
+  type HybridDecryptOptions,
+  hybridEncrypt,
+  importPublicKey,
+} from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { execute, executeBatch, queryAll, queryOne } from "#db/client.ts";
+import { execute, executeBatch, queryOne } from "#db/client.ts";
 import { queryColumnSet } from "#db/query.ts";
+import { readBatch } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
-import { mapFields } from "#fp";
+import { chunk, mapFields } from "#fp";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { guardFor } from "#shared/validation/guard.ts";
@@ -173,10 +181,11 @@ const EMPTY_STATS: ContactStats = {
 const parseStats = async (
   blob: OwnerKeyEncrypted | "",
   privateKey: CryptoKey,
+  options?: HybridDecryptOptions,
 ): Promise<ContactStats> => {
   if (!blob) return EMPTY_STATS;
   const { c, n, s, sc, t } = statsJson.read(
-    await decryptWithOwnerKey(blob, privateKey),
+    await decryptWithOwnerKey(blob, privateKey, options),
     "contact_preferences.stats_blob",
   );
   return {
@@ -188,14 +197,17 @@ const parseStats = async (
   };
 };
 
+const HASH_QUERY_CHUNK_SIZE = 500;
+
 const loadStatsBlobs = async (
   hashes: string[],
 ): Promise<Map<string, OwnerKeyEncrypted | "">> => {
-  const rows = await queryAll(
+  const reads = chunk(HASH_QUERY_CHUNK_SIZE)(hashes).map((batch) =>
     from(tables.contact_preferences)
-      .where({ contactHash: hashes })
+      .where({ contactHash: batch })
       .pick("contactHash", "statsBlob"),
   );
+  const rows = (await readBatch(reads)).flat();
   return new Map(rows.map((r) => [r.contactHash, r.statsBlob]));
 };
 
@@ -277,12 +289,12 @@ export const getContactCounts = async (
 ): Promise<number[]> => {
   if (hashes.length === 0) return [];
   const byHash = await loadStatsBlobs(hashes);
-  return Promise.all(
-    hashes.map(
-      async (h) =>
-        (await parseStats(byHash.get(h) ?? "", privateKey)).contactCount,
-    ),
-  );
+  return mapConcurrent(
+    CRYPTO_CONCURRENCY,
+    async (h: string) =>
+      (await parseStats(byHash.get(h) ?? "", privateKey, { cache: false }))
+        .contactCount,
+  )(hashes);
 };
 
 const statsToBlob = (stats: ContactStats): StatsBlob =>
@@ -297,6 +309,7 @@ const statsToBlob = (stats: ContactStats): StatsBlob =>
 const saveStats = async (
   hash: string,
   stats: ContactStats,
+  publicKey: CryptoKey,
   lastActivity = nowMs(),
 ): Promise<SqlStatement> =>
   insertInto(
@@ -304,9 +317,9 @@ const saveStats = async (
     {
       contactHash: hash,
       lastActivity,
-      statsBlob: await encryptWithOwnerKey(
+      statsBlob: await hybridEncrypt(
         statsJson.write(statsToBlob(stats), "contact_preferences.stats_blob"),
-        settingsRead.publicKey,
+        publicKey,
       ),
     },
     {
@@ -324,16 +337,24 @@ const updateStatsForHashes = async (
 ): Promise<void> => {
   if (hashes.length === 0) return;
   const lastActivity = nowMs();
-  const byHash = await loadStatsBlobs(hashes);
-  const statements = await Promise.all(
-    hashes.map(async (hash) =>
+  const [byHash, publicKey] = await Promise.all([
+    loadStatsBlobs(hashes),
+    importPublicKey(settingsRead.publicKey),
+  ]);
+  const statements = await mapConcurrent(
+    CRYPTO_CONCURRENCY,
+    async (hash: string) =>
       saveStats(
         hash,
-        change(await parseStats(byHash.get(hash) ?? "", privateKey)),
+        change(
+          await parseStats(byHash.get(hash) ?? "", privateKey, {
+            cache: false,
+          }),
+        ),
+        publicKey,
         lastActivity,
       ),
-    ),
-  );
+  )(hashes);
   await executeBatch(statements);
 };
 
