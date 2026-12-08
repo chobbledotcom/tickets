@@ -102,7 +102,7 @@ select[data-package-members] {
   display: grid;
   gap: var(--space-m);
   grid-auto-rows: 1fr;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 }
 
 .radios.category-menu-options label {
