@@ -24,7 +24,10 @@ import { columnOrThrow } from "#shared/tables/definition.ts";
 import { listingTable } from "#templates/admin/listing-table.tsx";
 import { listingToFieldValues } from "#templates/admin/listings/form-values.tsx";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createMultiBookingAttendee,
+  createTestAttendeeDirect,
+} from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
   createTestListing,
@@ -174,6 +177,31 @@ describeWithEnv(
       const { listings } = await loadSortedListings();
       const sorted = listings.find((entry) => entry.id === listing.id)!;
       expect(sorted.date).toBe("");
+    });
+
+    it("orders daily listings on the attendees page by their effective booking window", async () => {
+      await settings.update.listingDefaults({ minimumDaysBefore: 14 });
+      const late = await createTestListing({
+        listingType: "daily",
+        maximumDaysAfter: 30,
+        minimumDaysBefore: 0,
+        name: "Alpha Late",
+        useDefaults: true,
+      });
+      const early = await createTestListing({
+        listingType: "daily",
+        maximumDaysAfter: 30,
+        minimumDaysBefore: 7,
+        name: "Zulu Early",
+        useDefaults: false,
+      });
+      await createMultiBookingAttendee("Jo", "jo@example.com", [
+        { listingId: late.id },
+        { listingId: early.id },
+      ]);
+
+      const html = await (await adminGet("/admin/attendees")).text();
+      expect(html).toContain('title="Zulu Early, Alpha Late"');
     });
 
     it("the upcoming bulk-email audience still covers a daily listing whose stored date has passed", async () => {

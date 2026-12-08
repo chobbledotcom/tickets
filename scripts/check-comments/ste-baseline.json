@@ -453,10 +453,10 @@
     "participle": 1
   },
   "src/shared/db/attendees/queries.ts": {
-    "long-sentence": 11,
-    "contraction": 2,
-    "semicolon": 6,
-    "wordy": 4,
+    "long-sentence": 10,
+    "contraction": 1,
+    "semicolon": 5,
+    "wordy": 3,
     "banned-modal": 2,
     "present-perfect": 1
   },
@@ -524,10 +524,8 @@
     "semicolon": 1
   },
   "src/shared/db/groups/candidates.ts": {
-    "long-sentence": 2,
-    "semicolon": 2,
-    "present-perfect": 1,
-    "banned-modal": 1
+    "long-sentence": 1,
+    "semicolon": 1
   },
   "src/shared/db/groups/membership.ts": {
     "long-sentence": 5,

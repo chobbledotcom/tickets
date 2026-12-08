@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
   ATTENDEES_PAGE_SIZE,
-  type AttendeesPage,
+  BROWSING_FIELDS,
   getAttendeesPage,
 } from "#db/attendees/queries.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -32,8 +32,13 @@ const attendeeWithSeveralLines = async (
 
 /** The page everyone queries by default: the unfiltered attendee browser,
  *  newest first. */
-const newestPage = (page = 0): Promise<AttendeesPage> =>
-  getAttendeesPage({ listingIds: null, page, sort: "newest" });
+const newestPage = (page = 0) =>
+  getAttendeesPage({
+    fields: BROWSING_FIELDS,
+    listingIds: null,
+    page,
+    sort: "newest",
+  });
 
 describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
   it("returns a short page whole, with no next page", async () => {
@@ -92,11 +97,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     // with room left; the first listing is already full.
     const multiLineId = await attendeeWithSeveralLines([other.id, third.id]);
 
-    const page = await getAttendeesPage({
-      listingIds: null,
-      page: 0,
-      sort: "newest",
-    });
+    const page = await newestPage();
     const lines = page.rows.filter((row) => row.id === multiLineId);
 
     expect(lines.length).toBe(2);
@@ -116,11 +117,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     await seedFillerAttendees(listing.id, ATTENDEES_PAGE_SIZE - 1);
     const multiLineId = await attendeeWithSeveralLines([listing.id, other.id]);
 
-    const page = await getAttendeesPage({
-      listingIds: null,
-      page: 0,
-      sort: "newest",
-    });
+    const page = await newestPage();
 
     expect(page.hasNext).toBe(false);
     expect(distinctIds(page.rows)).toHaveLength(ATTENDEES_PAGE_SIZE);
@@ -140,11 +137,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
       (await createTestListing()).id,
     ]);
 
-    const page = await getAttendeesPage({
-      listingIds: null,
-      page: 0,
-      sort: "newest",
-    });
+    const page = await newestPage();
     const ids = distinctIds(page.rows).sort((a, b) => b - a);
 
     expect(ids[0]).toBe(newest);
@@ -157,16 +150,13 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     const listing = await createTestListing();
     await seedFillerAttendees(listing.id, 3);
 
-    const newest = await getAttendeesPage({
-      listingIds: null,
-      page: 0,
-      sort: "newest",
-    });
+    const newest = await newestPage();
     expect(distinctIds(newest.rows)).toEqual(
       [...distinctIds(newest.rows)].sort((a, b) => b - a),
     );
 
     const oldest = await getAttendeesPage({
+      fields: BROWSING_FIELDS,
       listingIds: null,
       page: 0,
       sort: "oldest",
@@ -183,6 +173,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     await seedFillerAttendees(other.id, 1);
 
     const page = await getAttendeesPage({
+      fields: BROWSING_FIELDS,
       listingIds: [listing.id],
       page: 0,
       sort: "newest",
@@ -197,6 +188,7 @@ describeWithEnv("db > attendees > getAttendeesPage", { db: true }, () => {
     await seedFillerAttendees(listing.id, 2);
 
     const page = await getAttendeesPage({
+      fields: BROWSING_FIELDS,
       listingIds: [],
       page: 0,
       sort: "newest",

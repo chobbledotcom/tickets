@@ -6,14 +6,20 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getAttendeesPage } from "#db/attendees/queries.ts";
+import { BROWSING_FIELDS, getAttendeesPage } from "#db/attendees/queries.ts";
+import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
+import { getAllGroupNames } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
+import {
+  type AttendeeBrowserListing,
+  getAttendeeBrowserListings,
+} from "#db/listings/catalog.ts";
 import { loadNotesForAttendees } from "#db/notes/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { fieldById, filter, unique } from "#fp";
 import { csvResponse } from "#routes/admin/actions.ts";
-import { loadAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";
+import { loadBrowserAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
@@ -39,20 +45,16 @@ import {
 } from "#shared/listing-filter.ts";
 import { readAllPages } from "#shared/paged-read.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  groupMemberIds,
-  loadListingsAndGroupNames,
-  sortListings,
-} from "#shared/sort-listings.ts";
+import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { adminAttendeesListPage } from "#templates/admin/attendees-list.tsx";
-import type { Attendee, ListingWithCount, NamedRecord } from "#types";
+import type { Attendee, NamedRecord } from "#types";
 
 /** The browser's controls: every listing, every group, the type filter, sort
  *  (newest first unless the address says otherwise), and paging. */
 const browserListSetup = (
-  listings: ListingWithCount[],
+  listings: AttendeeBrowserListing[],
   groups: NamedRecord[],
-): AttendeeListSetup<AttendeeSort> => ({
+): BrowserList["setup"] => ({
   basePath: adminPattern("attendees"),
   csvPath: "/admin/attendees/csv",
   dates: [],
@@ -72,7 +74,7 @@ const browserListSetup = (
 const resolveListingIds = (
   listingId: number | null,
   type: ListingFilter,
-  listings: ListingWithCount[],
+  listings: AttendeeBrowserListing[],
   memberIds: ReadonlySet<number> | null,
 ): number[] | null =>
   intersectListingIds(
@@ -83,7 +85,7 @@ const resolveListingIds = (
 const resolveListingOrTypeIds = (
   listingId: number | null,
   type: ListingFilter,
-  listings: ListingWithCount[],
+  listings: AttendeeBrowserListing[],
 ): number[] | null => {
   if (listingId !== null) return [listingId];
   if (type === "all") return null;
@@ -91,7 +93,7 @@ const resolveListingOrTypeIds = (
 };
 
 type BrowserList = {
-  setup: AttendeeListSetup<AttendeeSort>;
+  setup: AttendeeListSetup<AttendeeSort, AttendeeBrowserListing>;
   state: AttendeeListState<AttendeeSort>;
   listingIds: number[] | null;
 };
@@ -104,7 +106,10 @@ const withBrowserList = (
   handler: (session: AuthSession, list: BrowserList) => Promise<Response>,
 ): Promise<Response> =>
   withPageData(pattern, async (_session, request) => {
-    const [listings, groups] = await loadListingsAndGroupNames();
+    const [listings, groups] = await Promise.all([
+      getAttendeeBrowserListings(),
+      getAllGroupNames(),
+    ]);
     const setup = browserListSetup(listings, groupScopeOptions(groups));
     const state = readAttendeeListState(
       setup,
@@ -137,6 +142,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
         getActiveHolidays(),
       ]);
       const { rows, hasNext } = await getAttendeesPage({
+        fields: BROWSING_FIELDS,
         listingIds,
         page: state.page,
         sort: state.sort,
@@ -151,7 +157,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
       const attendeeIds = unique(decrypted.map((a) => a.id));
       const [systemNotes, warnings] = await Promise.all([
         loadNotesForAttendees(attendeeIds, () => Promise.resolve(privateKey)),
-        loadAttendeeWarnings(decrypted),
+        loadBrowserAttendeeWarnings(decrypted, setup.listings),
       ]);
 
       await addNoteImageUrls(systemNotes);
@@ -185,7 +191,12 @@ const allAttendeeBookings = (
   listingIds: number[] | null,
 ): Promise<Attendee[]> =>
   readAllPages(MAX_EXPORT_PAGES, (page) =>
-    getAttendeesPage({ listingIds, page, sort: "newest" }),
+    getAttendeesPage({
+      fields: ATTENDEE_FIELDS,
+      listingIds,
+      page,
+      sort: "newest",
+    }),
   );
 
 /** Exports every booking that matches the filter, not only the visible page.
