@@ -360,7 +360,7 @@ export const runCompactDenoTest = async (
     const announcedSuites =
       announcePath === undefined
         ? 0
-        : ((await nullIfNotFound(Deno.readTextFile(announcePath))) ?? "")
+        : (await Deno.readTextFile(announcePath))
             .split("\n")
             .filter((line) => line.startsWith("kept-suite ")).length;
     if (

@@ -46,13 +46,7 @@ scripts/cleanup.ts::throwCollectedErrors~0ppty15  1 → 0 audited:0dgok8m # the 
 
 # Compact test reporter: fallbacks for values the regexes always provide, and
 # comparisons an earlier line has already ruled out.
-scripts/tap-diagnostics.ts::leadingWhitespaceLength~16fiu5f  0 → 1 audited:1kpi8zu # same line: the fallback is unreachable because /^\s*/ always matches
 scripts/tap-diagnostics.ts::stripCommonIndent.indent~0fo5ov5  0 → 1 audited:1kpi8zu # this arm runs only when every line is blank, and slicing 0 or 1 characters off blank lines leaves the same text once the join is trimmed
-scripts/tap-diagnostics.ts::parseYamlMessage.value~0ey8tn6   → "mutated" audited:1kpi8zu # unreachable fallback: match[2] is always present on a matched line
-scripts/tap-diagnostics.ts::parseYamlMessage.baseIndent~1qh3i1b   → "mutated" audited:1kpi8zu # unreachable fallback for the same reason
-scripts/tap-diagnostics.ts::parseYamlAt.atIndent~0prxq5p   → "mutated" audited:1kpi8zu # unreachable fallback for the same reason
-scripts/tap-diagnostics.ts::parseYamlAt~1qh3i1b   → "mutated" audited:1kpi8zu # unreachable fallback; an unknown key is ignored by assignAtField either way
-scripts/tap-diagnostics.ts::parseYamlAt~0k4hces   → "mutated" audited:1kpi8zu # unreachable fallback for the same reason
 scripts/tap-diagnostics.ts::isStepFailureDiagnostic~11y2w9l   → "mutated" audited:1kpi8zu # neither the empty string nor "mutated" matches the step-failure pattern, so the outcome is the same
 scripts/tap-estimate.ts::estimateTapEventCount.text~00yrpxr   → "mutated" audited:0ij1wjj # the fallback text for an unreadable file is only counted for test declarations, and neither the empty string nor "mutated" holds one
 scripts/compact-test-reporter.ts::CompactTapReporter.constructor.this%2e%23estimatedTotal~1n8f285  0 → 1 audited:19qdpws # the total is immediately grown to the number of finished tests, which is 1 or more whenever it is read
