@@ -12,8 +12,13 @@ import type { TxScope } from "#db/client.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import { withBookingLineWriteFault } from "#test-utils/db-fault.ts";
+import {
+  expectNoAttendeesForListings,
+  getAttendeesRaw,
+} from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { attendeeCount } from "#test-utils/reservation/helpers.ts";
 
 const saleAndPayment = (
   listingId: number,
@@ -43,6 +48,7 @@ describeWithEnv(
   () => {
     it("posts the ledger legs atomically with the booking", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
+      const extra = await createTestListing({ maxAttendees: 5 });
       const postLedger = async (
         tx: TxScope,
         attendeeId: number,
@@ -52,7 +58,10 @@ describeWithEnv(
 
       const result = await attendeesApi.createAttendeeAtomic(
         {
-          bookings: [{ listingId: listing.id, quantity: 1 }],
+          bookings: [
+            { listingId: listing.id, quantity: 1 },
+            { listingId: extra.id, quantity: 2 },
+          ],
           email: "a@b.c",
           name: "A",
         },
@@ -62,6 +71,13 @@ describeWithEnv(
       expect(result.success).toBe(true);
       if (!result.success) return;
       const attendeeId = result.attendees[0]!.id;
+      expect(result.attendees.map((row) => [row.id, row.listing_id])).toEqual([
+        [attendeeId, listing.id],
+        [attendeeId, extra.id],
+      ]);
+      expect(await getAttendeesRaw(extra.id)).toMatchObject([
+        { id: attendeeId, quantity: 2 },
+      ]);
       expect(await accountBalance(revenueAccount(listing.id))).toBe(5000);
       // Sale (-5000) plus payment (+5000) nets to nothing owed.
       expect(await accountBalance(attendeeAccount(attendeeId))).toBe(0);
@@ -91,51 +107,41 @@ describeWithEnv(
       expect((await allTransfers()).length).toBe(0);
     });
 
-    const makeTrackingPostLedger = (
-      listingId: number,
-    ): {
-      posted: { value: boolean };
-      postLedger: (tx: TxScope, attendeeId: number) => Promise<void>;
-    } => {
-      const posted = { value: false };
-      const postLedger = async (
-        tx: TxScope,
-        attendeeId: number,
-      ): Promise<void> => {
-        posted.value = true;
-        await postTransfersTx(tx, saleAndPayment(listingId, attendeeId));
-      };
-      return { posted, postLedger };
+    const unexpectedPost = (): Promise<never> => {
+      throw new Error("Ledger work ran after a capacity refusal");
     };
 
-    it("rolls back the whole order (and posts nothing) on a partial create", async () => {
-      // Two listings, one already full: the paid path is all-or-nothing, so the
-      // create must roll back rather than post legs for the line that did book.
+    it("rolls back at the first full line before a later SQL constraint", async () => {
       const open = await createTestListing({ maxAttendees: 5 });
       const full = await createTestListing({ maxAttendees: 1 });
-      const { posted, postLedger } = makeTrackingPostLedger(open.id);
+      const later = await createTestListing({ maxAttendees: 5 });
+      const before = await attendeeCount();
+      const create = () =>
+        attendeesApi.createAttendeeAtomic(
+          {
+            bookings: [
+              { listingId: open.id, quantity: 1 },
+              { listingId: full.id, quantity: 2 },
+              { listingId: later.id, quantity: 1 },
+            ],
+            email: "a@b.c",
+            name: "A",
+          },
+          unexpectedPost,
+        );
 
-      const result = await attendeesApi.createAttendeeAtomic(
-        {
-          bookings: [
-            { listingId: open.id, quantity: 1 },
-            { listingId: full.id, quantity: 2 },
-          ],
-          email: "a@b.c",
-          name: "A",
-        },
-        postLedger,
-      );
-
-      expect(result.success).toBe(false);
-      expect(posted.value).toBe(false);
-      expect((await getAttendeesRaw(open.id)).length).toBe(0);
-      expect((await allTransfers()).length).toBe(0);
+      expect(await withBookingLineWriteFault(later.id)(create)).toEqual({
+        listingIds: [full.id],
+        reason: "capacity_exceeded",
+        success: false,
+      });
+      await expectNoAttendeesForListings([open.id, full.id, later.id]);
+      expect(await attendeeCount()).toBe(before);
+      expect(await allTransfers()).toEqual([]);
     });
 
     it("returns capacity_exceeded without posting when no booking fits", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
-      const { posted, postLedger } = makeTrackingPostLedger(listing.id);
 
       const result = await attendeesApi.createAttendeeAtomic(
         {
@@ -143,15 +149,16 @@ describeWithEnv(
           email: "a@b.c",
           name: "A",
         },
-        postLedger,
+        unexpectedPost,
       );
 
-      expect(result.success).toBe(false);
-      if (result.success) return;
-      expect(result.reason).toBe("capacity_exceeded");
-      expect(posted.value).toBe(false);
-      expect((await getAttendeesRaw(listing.id)).length).toBe(0);
-      expect((await allTransfers()).length).toBe(0);
+      expect(result).toEqual({
+        listingIds: [listing.id],
+        reason: "capacity_exceeded",
+        success: false,
+      });
+      await expectNoAttendeesForListings([listing.id]);
+      expect(await allTransfers()).toEqual([]);
     });
   },
 );
