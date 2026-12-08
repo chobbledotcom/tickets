@@ -9,7 +9,7 @@ import {
 } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import { readRows } from "#db/read.ts";
-import { desc, greaterThan, notEqual } from "#db/select/expression.ts";
+import { desc, greaterThan, literal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type RowOf, tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -92,7 +92,7 @@ const bookings = () => from(tables.listing_attendees);
 
 /** The booking rows that started a subscription. */
 const subscribedBookings = () =>
-  bookings().where((booking) => notEqual(booking.subscriptionId, ""));
+  bookings().where((booking) => notEqual(booking.subscriptionId, literal("")));
 
 /** Every subscribed booking row, newest first. */
 export const getSubscribedRows = async (): Promise<SubscribedRow[]> =>

@@ -11,6 +11,7 @@ import {
   bookingIdOf,
   bookOwnListing,
   MONTHLY,
+  queryPlanOfSent,
   subscribe,
 } from "#test-utils/db-helpers/subscriptions.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
@@ -76,6 +77,15 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
       "<title>Subscriptions",
       "Nobody has bought a subscription yet.",
     ]);
+  });
+
+  it("reads subscriptions in order without scanning ordinary bookings", async () => {
+    const plan = await queryPlanOfSent(
+      "WHERE listingAttendee.subscription_id",
+      () => pageHtml("/admin/subscriptions"),
+    );
+    expect(plan).toContain("USING INDEX idx_listing_attendees_subscribed_id");
+    expect(plan).not.toContain("TEMP B-TREE");
   });
 
   it("lists each subscriber with the plan and status Stripe reported, newest first", async () => {
