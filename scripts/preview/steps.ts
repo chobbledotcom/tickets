@@ -40,11 +40,12 @@ export const poll = async <Value>(
   read: () => Promise<Value>,
   done: (value: Value) => boolean,
   attempt = 1,
+  delayFor: (delayMs: number, attempt: number) => number = (delayMs) => delayMs,
 ): Promise<Value> => {
   const value = await read();
   if (done(value) || attempt >= pace.attempts) return value;
-  await pace.sleep(pace.delayMs);
-  return poll(pace, read, done, attempt + 1);
+  await pace.sleep(delayFor(pace.delayMs, attempt));
+  return poll(pace, read, done, attempt + 1, delayFor);
 };
 
 /** Run a step for each item, in order, and stop at the first failure. The

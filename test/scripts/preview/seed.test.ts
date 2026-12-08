@@ -39,13 +39,16 @@ const run = async (options: FakeSeedOptions = {}) => {
   return { result, site };
 };
 
-/** Check that a wait for the update lock ends, then the seed creates every
- * record. */
-const expectWaitsThenSeeds = async (options: FakeSeedOptions) => {
+/** Check that a wait for the update lock ends with growing quiet gaps, then
+ * the seed creates every record. */
+const expectWaitsThenSeeds = async (
+  options: FakeSeedOptions,
+  expectedWaits: number[] = [7],
+) => {
   const site = fakeSeedSite(options);
   const waits: number[] = [];
   const pace = {
-    attempts: 2,
+    attempts: expectedWaits.length + 1,
     delayMs: 7,
     sleep: (ms: number) => {
       // single-assignment-ignore: test log collects waits
@@ -61,7 +64,7 @@ const expectWaitsThenSeeds = async (options: FakeSeedOptions) => {
       pace,
     ),
   ).toEqual({ ok: true, value: CREATED_LINES });
-  expect(waits).toEqual([7]);
+  expect(waits).toEqual(expectedWaits);
 };
 
 describe("seedSite", () => {
@@ -204,7 +207,7 @@ describe("seedSite", () => {
   });
 
   it("waits while the update page shows, then seeds", () =>
-    expectWaitsThenSeeds({ updateTextFirst: 1 }));
+    expectWaitsThenSeeds({ updateTextFirst: 3 }, [7, 14, 21]));
 
   it("stops when the update page stays", async () => {
     const { result, site } = await run({ updateTextFirst: 1 });

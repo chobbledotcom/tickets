@@ -87,6 +87,10 @@ type RootItem<Entry extends AdminApiResource> = {
 const FORM_ACCEPTED = 302;
 const UPDATE_STATUS = 503;
 const UPDATE_TEXT = "The site is being updated.";
+/** Seven checks give six growing quiet gaps (10s through 60s = 210s) so a warm
+ * edge isolate can go idle and drop `UPDATE_IN_PROGRESS` instead of being kept
+ * awake by rapid polling. */
+const MAX_UPDATE_ATTEMPTS = 7;
 
 const ListingAttendeesSchema = v.object({
   attendees: v.array(AttendeeRowSchema),
@@ -130,6 +134,20 @@ const transportFor =
 const isAlreadyEnabled = (entries: readonly [string, string][]): boolean =>
   entries.some(([name, value]) => name === "enabled" && value === "true");
 
+/** Poll an admin page until the update lock clears, leaving growing quiet gaps
+ * so a warm edge isolate can recycle after `UPDATE_IN_PROGRESS` drops. */
+const pollUntilWritable = <Answer extends { status: number; html: string }>(
+  pace: Pace,
+  read: () => Promise<Answer>,
+): Promise<Answer> =>
+  poll(
+    { ...pace, attempts: Math.min(pace.attempts, MAX_UPDATE_ATTEMPTS) },
+    read,
+    (answer) => !updatingPage(answer),
+    1,
+    (delayMs, attempt) => delayMs * attempt,
+  );
+
 /** Turn on every admin feature, skipping any that are already on or in use.
  * Collects CSRF tokens seen on the feature forms so later API writes need no
  * extra page fetch. */
@@ -139,21 +157,15 @@ const enableFeatures = (
 ): Promise<Result<(string | null)[]>> =>
   eachInOrder(ADMIN_FEATURES, async (feature) => {
     const path = `/admin/features/${feature.slug}`;
-    const page = await poll(
-      pace,
-      () => client.get(path),
-      (answer) => !updatingPage(answer),
-    );
+    const page = await pollUntilWritable(pace, () => client.get(path));
     if (updatingPage(page)) {
       return errorResult(updateRefusal(feature.slug, page));
     }
     const token = csrfTokenOrNull(page.html);
     const entries = formEntriesOrNull(page.html, path);
     if (entries === null || isAlreadyEnabled(entries)) return okResult(token);
-    const sent = await poll(
-      pace,
-      () => client.submitHtml(page.html, { enabled: "true" }, path),
-      (answer) => !updatingPage(answer),
+    const sent = await pollUntilWritable(pace, () =>
+      client.submitHtml(page.html, { enabled: "true" }, path),
     );
     return sent.status === FORM_ACCEPTED
       ? okResult(token)
