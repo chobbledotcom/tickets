@@ -8,19 +8,36 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
+  queryOnePrimary,
   resultRows,
   type TxScope,
   useTransaction,
   withTransaction,
 } from "#db/client.ts";
 import { type RecordChanges, recordsOf } from "#db/record-table.ts";
+import {
+  among,
+  and,
+  type Condition,
+  type Expr,
+  equal,
+} from "#db/select/expression.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import type { RowsStatement } from "#db/sql.ts";
-import { deleteFrom } from "#db/write.ts";
+import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import { columnName } from "#shared/column-names.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
+import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
+import type {
+  StatusDeleteFailure,
+  StatusState,
+  StatusTransitionFailure,
+  StoredStatus,
+} from "#shared/stock/status-machine.ts";
+
+/** The stock tables that carry a revision and a status machine. */
+type StockTableName = "stock_items" | "stock_locations";
 
 /** The columns one save writes, and the text that its blind index covers. */
 export type KeyedWrite<Name extends TableWithId, Field extends string> = {
@@ -133,36 +150,181 @@ export const firstRowOn = async <Row>(
 
 /** Read a stock row after the open transaction checks its revision. */
 export const readCheckedRowOn =
-  <Name extends "stock_items" | "stock_locations">(table: TableHandle<Name>) =>
+  <Name extends StockTableName>(table: TableHandle<Name>) =>
   async (tx: TxScope, id: number) =>
     requireValue(
       await firstRowOn(tx, recordsOf(table).byId(id).everyColumn()),
       `Row ${id} from ${table.name} left its transaction`,
     );
 
-/** Run `work` on the live row of a read, in a write transaction. A parallel
- *  delete can remove the row after the route loads it. */
-export const onStoredRow = <Stored, Value, Failure extends string>(
-  query: RowsStatement<Stored>,
-  work: (tx: TxScope, stored: Stored) => Promise<Result<Value, Failure>>,
+/** Whether a stock row exists on the primary, without decrypting any column. */
+export const stockRowExistsPrimary =
+  (table: TableHandle<StockTableName>) =>
+  async (id: number): Promise<boolean> =>
+    (await queryOnePrimary(recordsOf(table).byId(id).probe())) !== null;
+
+/** The columns that the guard of a status write reads. */
+type StatusColumns = {
+  readonly id: Expr<number>;
+  readonly revision: Expr<number>;
+  readonly status: Expr<string>;
+};
+
+/** The read of the live revision and status of one row. */
+type StoredStatusRead<Status extends string> = {
+  readonly byId: (id: number) => {
+    readonly pick: (
+      revision: "revision",
+      status: "status",
+    ) => RowsStatement<StoredStatus<Status>>;
+  };
+};
+
+/** What a status command needs of its table. The one-row reads and writes
+ *  of a stock table hold this shape, so a caller gives `recordsOf(table)`.
+ *  The compiler then checks the columns at the call, where it knows the
+ *  table. */
+type StatusRecords<Status extends string, Row> = StoredStatusRead<Status> & {
+  readonly updateStatement: (
+    id: number,
+    changes: StoredStatus<Status>,
+    guard: (row: StatusColumns) => Condition,
+  ) => Promise<RowsStatement<Row>>;
+};
+
+/** The delete of the rows of one table that a guard keeps. `deleteFrom` of
+ *  a stock table holds this shape. */
+type StatusDelete = {
+  readonly where: (where: (row: StatusColumns) => Condition) => {
+    readonly returning: (id: "id") => RowsStatement<{ id: number }>;
+  };
+};
+
+/** Run `work` on the live revision and status of one row, in a write
+ *  transaction. A parallel delete can remove the row after the route loads
+ *  it. */
+const onStoredStatus = <Status extends string, Value, Failure extends string>(
+  rows: StoredStatusRead<Status>,
+  id: number,
+  work: (
+    tx: TxScope,
+    stored: StoredStatus<Status>,
+  ) => Promise<Result<Value, Failure>>,
 ): Promise<Result<Value, Failure | "notFound">> =>
   withTransaction(async (tx) => {
-    const stored = await firstRowOn(tx, query);
+    const stored = await firstRowOn(
+      tx,
+      rows.byId(id).pick("revision", "status"),
+    );
     return stored === undefined ? errorResult("notFound") : work(tx, stored);
   });
 
-/** The delete of one stock row. `stored` reads what `refusal` needs, and
- *  `refusal` gives the reason to keep the row, or null. */
+/** The one row that a guarded write gives back. The write runs in the
+ *  transaction that read the row, so a write that gives no row is a fault. */
+const writtenRowOn = async <Row>(
+  tx: TxScope,
+  write: RowsStatement<Row>,
+  id: number,
+): Promise<Row> => {
+  const [row] = firstOf(
+    resultRows(await tx.execute(write)),
+    `Stock row ${id} left its transaction`,
+  );
+  return row;
+};
+
+/** The delete of one stock row. Only a row in a status that its machine
+ *  marks as deletable goes. The SQL delete checks the status again, and a
+ *  delete that removes no row throws. `rows` is `recordsOf` of the table and
+ *  `remove` is its `deleteFrom`. `before` names the rows that leave first. */
 export const deleteStoredRow =
-  <Stored, Failure extends string>(
-    table: TableHandle<"stock_items"> | TableHandle<"stock_locations">,
-    stored: (id: number) => RowsStatement<Stored>,
-    refusal: (stored: Stored) => Failure | null,
-  ) =>
-  (id: number): Promise<Result<null, Failure | "notFound">> =>
-    onStoredRow(stored(id), async (tx, row) => {
-      const reason = refusal(row);
-      if (reason !== null) return errorResult(reason);
-      await tx.execute(deleteFrom(table).where({ id }));
+  <Status extends string>(spec: {
+    before?: (id: number) => readonly SqlStatement[];
+    machine: {
+      readonly deletable: (stored: StatusState<Status>) => boolean;
+      readonly deletableStatuses: readonly Status[];
+    };
+    remove: StatusDelete;
+    rows: StoredStatusRead<Status>;
+  }) =>
+  (id: number): Promise<Result<null, StatusDeleteFailure>> =>
+    onStoredStatus(spec.rows, id, async (tx, row) => {
+      if (!spec.machine.deletable(row)) return errorResult("not_retired");
+      await tx.batch(spec.before?.(id) ?? []);
+      await writtenRowOn(
+        tx,
+        spec.remove
+          .where((stored) =>
+            and(
+              equal(stored.id, id),
+              among(stored.status, spec.machine.deletableStatuses),
+            ),
+          )
+          .returning("id"),
+        id,
+      );
       return okResult(null);
     });
+
+/** The status command of one stock record. `machine.plan` checks the live
+ *  revision and the table of moves. `check` runs an optional rule before the
+ *  write. The SQL update checks the live revision and status again. `written`
+ *  runs after the write, on the same transaction, and the activity line
+ *  commits with it. `rows` is `recordsOf` of the table. */
+export const statusCommand =
+  <
+    Status extends string,
+    Row extends { readonly name: string },
+    Command,
+    ExtraFailure extends string = never,
+  >(spec: {
+    activityName: string;
+    check?: (
+      tx: TxScope,
+      id: number,
+      next: StoredStatus<Status>,
+    ) => Promise<ExtraFailure | null>;
+    machine: {
+      readonly plan: (
+        stored: StoredStatus<Status>,
+        command: Command,
+      ) => Result<StoredStatus<Status>, "refused" | "stale">;
+    };
+    rows: StatusRecords<Status, Row>;
+    written?: (
+      tx: TxScope,
+      row: Row,
+      stored: StoredStatus<Status>,
+    ) => Promise<unknown>;
+  }) =>
+  (
+    id: number,
+    command: Command,
+  ): Promise<Result<Row, ExtraFailure | StatusTransitionFailure>> =>
+    onStoredStatus<Status, Row, ExtraFailure | "refused" | "stale">(
+      spec.rows,
+      id,
+      async (tx, stored) => {
+        const planned = spec.machine.plan(stored, command);
+        if (!planned.ok) return planned;
+        const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
+        if (refused !== null) return errorResult(refused);
+        const row = await writtenRowOn(
+          tx,
+          await spec.rows.updateStatement(id, planned.value, (live) =>
+            and(
+              equal(live.revision, stored.revision),
+              equal(live.status, stored.status),
+            ),
+          ),
+          id,
+        );
+        await spec.written?.(tx, row, stored);
+        await logNameActivity(spec.activityName)(
+          row.name,
+          `moved to ${planned.value.status}`,
+          tx,
+        );
+        return okResult(row);
+      },
+    );

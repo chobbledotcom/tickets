@@ -22,6 +22,7 @@ import {
 } from "#test/blackbox/settings.ts";
 import {
   addItem,
+  addRetiredItem,
   changeItem,
   itemBody,
   LIST,
@@ -149,8 +150,8 @@ describeWithEnv("stock items", { db: true }, () => {
         new RegExp(`^${LIST}/${tent!.id}\\?flash=`),
       );
       expect(await listRows(room.app, LIST)).toEqual([
-        ["TENT-01", "Tent one", "Main item", "1", "B1", "Tent"],
-        ["PEG", "Pegs", "Main item", "40", "B1", "—"],
+        ["TENT-01", "Tent one", "Main item", "1", "Available", "B1", "Tent"],
+        ["PEG", "Pegs", "Main item", "40", "Available", "B1", "—"],
       ]);
       const { html } = await room.app.get(`${LIST}/${tent!.id}`);
       expect(
@@ -286,7 +287,7 @@ describeWithEnv("stock items", { db: true }, () => {
   describe("the owner deletes stock", () => {
     it("a wrong name deletes nothing, and the right name deletes the item", async () => {
       const room = await stockRoom();
-      const tent = await addItem(room.api, itemBody(room));
+      const tent = await addRetiredItem(room.api, itemBody(room));
       const wrong = await followed(
         room.app,
         await remove(room.app, tent.id, "Tent two"),
@@ -314,7 +315,7 @@ describeWithEnv("stock items", { db: true }, () => {
   describe("a manager", () => {
     it("adds and changes stock, but cannot delete it", async () => {
       const room = await stockRoom();
-      const tent = await addItem(room.api, itemBody(room));
+      const tent = await addRetiredItem(room.api, itemBody(room));
       const manager = createApp(inProcess, await createTestManagerSession());
       const page = `${LIST}/${tent.id}`;
       await save(manager, tent.id, { name: "Renamed" });

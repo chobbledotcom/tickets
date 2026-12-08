@@ -152,9 +152,9 @@ export const groupToMap =
   <T, K, V>(keyOf: (row: T) => K, valueFrom: (row: T) => V) =>
   (rows: readonly T[]): Map<K, V[]> =>
     new Map(
-      [...Map.groupBy(rows, keyOf)].map(([key, group]) => [
+      [...Map.groupBy(rows, (row) => keyOf(row))].map(([key, group]) => [
         key,
-        group.map(valueFrom),
+        group.map((row) => valueFrom(row)),
       ]),
     );
 

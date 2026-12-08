@@ -175,6 +175,42 @@ const expectedMovesLoader =
       movesModule,
     );
 
+/** Read events and moves from a machine module: either from the named
+ *  machine object, or from the older top-level pair in a base worktree. */
+export const machinePairFrom = (
+  module: Record<string, unknown>,
+  machineKey: string,
+  legacy?: readonly [eventsKey: string, movesKey: string],
+): { events: MachineEvents; moves: unknown } => {
+  const machine = module[machineKey] as
+    | { events: MachineEvents; moves: unknown }
+    | undefined;
+  if (machine !== undefined) return machine;
+  if (legacy === undefined) {
+    throw new Error(`The machine module exports no ${machineKey}`);
+  }
+  const [eventsKey, movesKey] = legacy;
+  return {
+    events: module[eventsKey] as MachineEvents,
+    moves: module[movesKey],
+  };
+};
+
+/** Loads a status machine whose events and moves live on one exported
+ *  machine object, with an optional legacy pair for base worktrees. */
+const statusMachineLoader =
+  (
+    machineId: string,
+    machineKey: string,
+    specifier: string,
+    legacy?: readonly [eventsKey: string, movesKey: string],
+  ): MachineLoader =>
+  async () => {
+    const module = (await import(specifier)) as Record<string, unknown>;
+    const { events, moves } = machinePairFrom(module, machineKey, legacy);
+    return machineContract(machineId, events, () => moves);
+  };
+
 /* jscpd:ignore-start -- static machine-loader registry, not code */
 const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
   refund: ownMachineLoader(
@@ -201,11 +237,16 @@ const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
     "LINK_END_MOVES",
     "#payment/square-link-end-machine-spec.ts",
   ),
-  stock_locations: ownMachineLoader(
-    "stock_locations",
-    "STOCK_LOCATION_EVENTS",
-    "STOCK_LOCATION_MOVES",
+  stock_items: statusMachineLoader(
+    "stock_items",
+    "STOCK_ITEM_MACHINE",
     "#shared/stock/machines.ts",
+  ),
+  stock_locations: statusMachineLoader(
+    "stock_locations",
+    "STOCK_LOCATION_MACHINE",
+    "#shared/stock/machines.ts",
+    ["STOCK_LOCATION_EVENTS", "STOCK_LOCATION_MOVES"],
   ),
   sumup_recovery: ownMachineLoader(
     "sumup_recovery",

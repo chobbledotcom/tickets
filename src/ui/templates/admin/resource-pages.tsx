@@ -80,10 +80,13 @@ export const groupedRecordFields = <T extends Field>(
   values: FieldValues = {},
 ): JSX.Element => (
   <FormSections
-    sections={Array.from(Map.groupBy(fields, sectionKey), ([key, group]) => ({
-      children: <Raw html={renderFields(group, values)} />,
-      legend: t(key),
-    }))}
+    sections={Array.from(
+      Map.groupBy(fields, (field) => sectionKey(field)),
+      ([key, group]) => ({
+        children: <Raw html={renderFields(group, values)} />,
+        legend: t(key),
+      }),
+    )}
   />
 );
 

@@ -98,6 +98,18 @@ const STEPS = [
     cmd: ["task", "check:call-chains"],
     name: "check:call-chains",
   },
+  // Fail every interpolated template literal that joins values with a NUL
+  // delimiter (see "No NUL-delimited composite keys" in AGENTS.md).
+  {
+    cmd: ["task", "check:nul-composite-keys"],
+    name: "check:nul-composite-keys",
+  },
+  // Fail every bare function reference passed directly to Map.groupBy
+  // (see "Wrap Map.groupBy callbacks" in AGENTS.md).
+  {
+    cmd: ["task", "check:groupby-callback"],
+    name: "check:groupby-callback",
+  },
   // The coverage exclusion list only shrinks: fail on an entry the branch
   // adds against the merge base on origin/main (see "Never add a coverage
   // exclusion" in AGENTS.md).

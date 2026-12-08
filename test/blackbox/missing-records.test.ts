@@ -96,7 +96,7 @@ const sendForm = async (
 
 describeWithEnv("a record that does not exist", { db: true }, () => {
   it("covers every record route that the surface declares", () => {
-    expect(recordRoutes).toHaveLength(178);
+    expect(recordRoutes).toHaveLength(179);
   });
 
   it("every record page answers 404", async () => {

@@ -8,6 +8,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   addItem,
+  addRetiredItem,
   changeItem,
   type ItemRefusalKey,
   itemBody,
@@ -122,6 +123,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
           quantity: 1,
           revision: 1,
           sku: "TENT-01",
+          status: "available",
           tracking_mode: "unit",
           weight_g: null,
           width_mm: null,
@@ -137,6 +139,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
           quantity: 40,
           revision: 1,
           sku: "PEG",
+          status: "available",
           tracking_mode: "bulk",
         },
       ]);
@@ -394,7 +397,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
   describe("delete", () => {
     it("deletes an item only when the confirmation names it, and frees its SKU", async () => {
       const room = await stockRoom();
-      const tent = await addItem(room.api, itemBody(room));
+      const tent = await addRetiredItem(room.api, itemBody(room));
       const path = `${PATH}/${tent.id}`;
       const wrong = await room.api.statusOf("DELETE", path, {
         confirm_identifier: "Tent two",
@@ -409,7 +412,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
 
     it("records one deletion when two owners confirm the same item", async () => {
       const room = await stockRoom();
-      const tent = await addItem(room.api, itemBody(room));
+      const tent = await addRetiredItem(room.api, itemBody(room));
       const results = await Promise.all(
         [tent.name, tent.name].map((confirm_identifier) =>
           room.api.statusOf("DELETE", `${PATH}/${tent.id}`, {
@@ -428,7 +431,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
 
     it("a listing cannot be deleted while a stock item belongs to it", async () => {
       const room = await stockRoom();
-      const tent = await addItem(room.api, itemBody(room));
+      const tent = await addRetiredItem(room.api, itemBody(room));
       const listing = `/api/admin/listings/${room.listing.id}`;
       const body = { confirm_identifier: "Tent" };
       // single-assignment-ignore: an API DELETE request, not a Map

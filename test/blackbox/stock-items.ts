@@ -10,6 +10,7 @@ import { t } from "#i18n";
 import {
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFailure,
+  type StockItemTransition,
 } from "#shared/stock/items.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import { addListing } from "#test/blackbox/seed.ts";
@@ -36,6 +37,7 @@ export const Row = v.strictObject({
   quantity: v.number(),
   revision: v.number(),
   sku: v.string(),
+  status: v.string(),
   tracking_mode: v.string(),
   weight_g: Measure,
   width_mm: Measure,
@@ -101,3 +103,20 @@ export const changeItem = (
   id: number,
   body: Record<string, unknown>,
 ): Promise<Answer> => api.put(`${PATH}/${id}`, body);
+
+/** Fire one event of the status machine on one item. */
+export const moveItem = (
+  api: Api,
+  id: number,
+  event: StockItemTransition["event"],
+  revision: StockItemTransition["revision"],
+): Promise<Answer> => api.post(`${PATH}/${id}/transition`, { event, revision });
+
+/** Add one item and retire it, so that the owner can delete it. */
+export const addRetiredItem = async (
+  api: Api,
+  body: Record<string, unknown>,
+): Promise<Row> => {
+  const item = await addItem(api, body);
+  return savedItem(await moveItem(api, item.id, "retire", item.revision));
+};

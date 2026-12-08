@@ -10,29 +10,43 @@ import {
   type StockItemInput,
   type StockItemListRow,
   stockItemWrites,
+  transitionStockItem,
 } from "#db/stock/items.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockRefusals } from "#shared/records/stock-refusals.ts";
+import {
+  stockRecordSpec,
+  stockRefusals,
+  stockStatus,
+} from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
-import { STOCK_ITEM_FAILURE_STATUS } from "#shared/stock/items.ts";
-import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import {
+  STOCK_ITEM_FAILURE_STATUS,
+  type StockItemFailure,
+} from "#shared/stock/items.ts";
 
-export const stockItemRefusals = stockRefusals(
+/** The answers of an item command that writes nothing. The save, the status
+ *  command, and the delete all read them. */
+const stockItemRefusals = stockRefusals<StockItemFailure>(
   "stock.item.error",
   STOCK_ITEM_FAILURE_STATUS,
 );
 
 export const stockItemRecord = defineNamedRowRecord<
   RecordShapeOf<StockItem, StockItemInput, StockItem, never, StockItemListRow>
->()({
-  activityName: STOCK_ITEM_ACTIVITY_NAME,
-  api: ADMIN_API_RESOURCES["stock-items"],
-  fields: STOCK_SYSTEM.fields.item,
-  getAll: getStockItemList,
-  load: getStockItem,
-  nameLabel: "stock.item.delete.confirm_label",
-  surface: "stockItems",
-  write: stockItemRefusals.writes(stockItemWrites, deleteStockItem),
-});
+>()(
+  stockRecordSpec(
+    "item",
+    getStockItemList,
+    getStockItem,
+    stockItemRefusals,
+    stockItemWrites,
+    deleteStockItem,
+  ),
+);
+
+/** The status command of a stock item. */
+export const stockItemStatus = stockStatus(
+  "item",
+  transitionStockItem,
+  stockItemRefusals,
+);
