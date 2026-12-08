@@ -36,7 +36,7 @@ export const PREFIXES_M_Z = {
   listings: {
     ...publicPageRoute("listings", (pages) => pages.handlePublicListings),
     messageGroups: PUBLIC_LISTINGS_MESSAGE_GROUPS,
-    settings: PUBLIC_LISTINGS_SETTINGS,
+    settings: [...PUBLIC_LISTINGS_SETTINGS, CONFIG_KEYS.LISTINGS_INTRO_TEXT],
   },
   // Public news list + post pages. The full public nav renders, and the
   // published-date display reads the country for its timezone.

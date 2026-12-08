@@ -15,6 +15,7 @@ import { ErrorNote } from "#templates/components/error.tsx";
 import {
   SITE_PAGE_FORMS,
   type SitePageName,
+  type SiteTogglePageName,
   siteHomeForm,
 } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
@@ -39,6 +40,23 @@ const siteDataPage = <A, B>(
   ): string => page(session, [a, b], error, success);
 };
 
+/** A Site editor page whose top section is a heading and its Markdown text
+ *  form, followed by extra sections for that page. */
+export const siteTextDataPage = <S,>(
+  name: SitePageName,
+  titleKey: string,
+  headingKey: string,
+  route: AdminDestinationId,
+  renderExtra: (state: S) => Child,
+) =>
+  siteDataPage<string, S>(titleKey, route, (text, state) => (
+    <>
+      <h2>{t(headingKey)}</h2>
+      {sitePageTextForm(name, text)}
+      {renderExtra(state)}
+    </>
+  ));
+
 const siteTextForm = (legend: string) =>
   renderedFieldsSaveForm(t("common.save"), legend);
 
@@ -58,7 +76,7 @@ export const sitePageTextForm = (
 
 /** One Site editor page's public-page switch. `intro` sits above the box. */
 export const sitePageToggle = (
-  name: SitePageName,
+  name: SiteTogglePageName,
   enabled: boolean,
   intro?: Child,
 ): JSX.Element => {
@@ -137,22 +155,17 @@ const ContactFormIntro = ({
 /**
  * Contact page editor
  */
-export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
+export const adminSiteContactPage = siteTextDataPage<ContactFormState>(
+  "contact",
   "site.contact_title",
+  "site.contact.heading",
   "siteContact",
-  (contactPageText, contactForm) => (
-    <>
-      <h2>{t("site.contact.heading")}</h2>
-
-      {sitePageTextForm("contact", contactPageText)}
-
-      {sitePageToggle(
-        "contact",
-        contactForm.enabled,
-        <ContactFormIntro {...contactForm} />,
-      )}
-    </>
-  ),
+  (contactForm) =>
+    sitePageToggle(
+      "contact",
+      contactForm.enabled,
+      <ContactFormIntro {...contactForm} />,
+    ),
 );
 
 /** State of the optional public order page feature */

@@ -91,7 +91,6 @@ const getSettingsPageState = async () => {
     headerImageUrl: settingsRead.headerImageUrl,
     paymentProvider: settingsRead.paymentProvider,
     paymentProviderRecoveryChoices: existingPaymentProvider.recoveryChoices,
-    publicListingsMode: settingsRead.publicListingsMode,
     shownPaymentProvider: shownPaymentProvider(
       existingPaymentProvider.provider,
     ),
@@ -165,7 +164,6 @@ const getAdvancedSettingsPageState = async (
       settingsRead.googleWallet.hostConfig?.issuerId,
     ),
     listingColumnOrder: settingsRead.listingColumnOrder,
-    listingMode: settingsRead.listingMode,
     logisticsEnabled: settingsRead.features.logistics,
     logisticsRunSheetBody: settingsRead.logisticsRunSheetBody,
     logisticsRunSheetHeading: settingsRead.logisticsRunSheetHeading,

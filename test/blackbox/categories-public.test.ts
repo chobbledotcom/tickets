@@ -66,9 +66,9 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     const sameADup = await childOf(app, parent.id, "Afternoon", 1);
 
     await app.submit(
-      "/admin/settings-advanced",
+      "/admin/site/listings",
       { listingMode: "image" },
-      "/admin/settings/listing-mode",
+      "/admin/site/listings/listing-mode",
     );
 
     const page = await app.get(`/category/${parent.slug}`);
@@ -207,28 +207,30 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect((await offApp.get("/category/not-there")).status).toBe(404);
     expect((await offApp.get("/")).html).toContain(LISTINGS_LINK);
     expect((await offApp.get("/sitemap.xml")).html).toContain("/listings");
-    const offSettings = await offApp.get("/admin/settings");
-    expect(offSettings.status).toBe(200);
-    expect(offSettings.html).not.toContain(
-      'action="/admin/settings/public-listings-mode"',
+    const offSiteListings = await offApp.get("/admin/site/listings");
+    expect(offSiteListings.status).toBe(200);
+    expect(offSiteListings.html).not.toContain(
+      'action="/admin/site/listings/category-menu"',
     );
   });
 
-  it("shows all three illustrated category menu choices on settings when Categories is on", async () => {
+  it("shows all three illustrated category menu choices on Site > Listings when Categories is on", async () => {
     const onApp = await loggedInWithFeatures();
-    const onSettings = await onApp.get("/admin/settings");
-    expect(onSettings.status).toBe(200);
-    expect(onSettings.html).toContain("Category menu links");
-    expect(onSettings.html).toContain(
-      'action="/admin/settings/public-listings-mode"',
+    const onSiteListings = await onApp.get("/admin/site/listings");
+    expect(onSiteListings.status).toBe(200);
+    expect(onSiteListings.html).toContain("Category menu links");
+    expect(onSiteListings.html).toContain(
+      'action="/admin/site/listings/category-menu"',
     );
-    expect(onSettings.html).toContain('class="radios category-menu-options"');
-    expect(onSettings.html).toContain("Listings link only");
-    expect(onSettings.html).toContain("Listings link with sub-menu");
-    expect(onSettings.html).toContain("Top level categories");
-    expect((onSettings.html.match(/class="menu-preview"/g) ?? []).length).toBe(
-      3,
+    expect(onSiteListings.html).toContain(
+      'class="radios category-menu-options"',
     );
+    expect(onSiteListings.html).toContain("Listings link only");
+    expect(onSiteListings.html).toContain("Listings link with sub-menu");
+    expect(onSiteListings.html).toContain("Top level categories");
+    expect(
+      (onSiteListings.html.match(/class="menu-preview"/g) ?? []).length,
+    ).toBe(3);
 
     const api = await openApi(onApp);
     expect(

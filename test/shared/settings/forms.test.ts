@@ -103,14 +103,6 @@ const EXPECTED_FORM_ROWS: readonly (
     "Dashboard type",
   ],
   [
-    "publicListingsMode",
-    "main",
-    "/admin/settings/public-listings-mode",
-    "settings-public-listings-mode",
-    ["publicListingsMode"],
-    "Category menu links",
-  ],
-  [
     "calendarFeeds",
     "main",
     "/admin/settings/calendar-feeds",
@@ -213,14 +205,6 @@ const EXPECTED_FORM_ROWS: readonly (
     "settings-address-lookup",
     ["addressLookupProvider", "addressLookupApiKey"],
     "Address lookup settings",
-  ],
-  [
-    "listingMode",
-    "advanced",
-    "/admin/settings/listing-mode",
-    "settings-listing-mode",
-    ["listingMode"],
-    "Listing mode",
   ],
   [
     "externalOrder",

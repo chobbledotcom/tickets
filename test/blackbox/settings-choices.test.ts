@@ -29,18 +29,6 @@ interface Choice extends SettingsForm {
 }
 
 /* jscpd:ignore-start -- static data, not code */
-const LISTING_MODE: Choice = {
-  action: "/admin/settings/listing-mode",
-  control: "radios",
-  field: "listingMode",
-  formId: "settings-listing-mode",
-  other: "image",
-  page: "/admin/settings-advanced",
-  questionKey: "settings.advanced.listing_mode",
-  savedName: "Listing mode",
-  start: "text",
-};
-
 const THEME: Choice = {
   action: "/admin/settings/theme",
   control: "radios",
@@ -63,18 +51,6 @@ const DASHBOARD_TYPE: Choice = {
   questionKey: "settings.dashboard_type",
   savedName: "Dashboard type",
   start: "listings",
-};
-
-const PUBLIC_LISTINGS_MODE: Choice = {
-  action: "/admin/settings/public-listings-mode",
-  control: "radios",
-  field: "publicListingsMode",
-  formId: "settings-public-listings-mode",
-  other: "submenu",
-  page: "/admin/settings",
-  questionKey: "settings.public_listings_mode",
-  savedName: "Category menu links",
-  start: "default",
 };
 
 const CHOICES: Choice[] = [
@@ -101,8 +77,6 @@ const CHOICES: Choice[] = [
     start: "false",
   },
   DASHBOARD_TYPE,
-  LISTING_MODE,
-  PUBLIC_LISTINGS_MODE,
   THEME,
 ];
 /* jscpd:ignore-end */
@@ -134,22 +108,10 @@ const pick = (app: App, choice: Choice, value: string): Promise<Page> =>
 const chosenNow = async (app: App, choice: Choice): Promise<string> =>
   chosenValue((await app.get(choice.page)).html, choice);
 
-/** The owner, with Categories on when the choice's form needs it. */
-const loggedInFor = async (choice: Choice): Promise<App> => {
-  const app = await loggedIn();
-  if (choice.action === PUBLIC_LISTINGS_MODE.action) {
-    const enabled = await app.submit("/admin/features/categories", {
-      enabled: "true",
-    });
-    expect(enabled.status).toBe(302);
-  }
-  return app;
-};
-
 for (const choice of CHOICES) {
   describeWithEnv(`the setting ${choice.action}`, { db: true }, () => {
     it("the page asks the question, with the starting choice chosen", async () => {
-      const app = await loggedInFor(choice);
+      const app = await loggedIn();
       const page = await app.get(choice.page);
       expect(page.status).toBe(200);
       expect(page.html).toContain(t(choice.questionKey));
@@ -157,7 +119,7 @@ for (const choice of CHOICES) {
     });
 
     it("a new choice saves, says so beside its form, and stays chosen", async () => {
-      const app = await loggedInFor(choice);
+      const app = await loggedIn();
       const sent = await pick(app, choice, choice.other);
       const to = new URL(redirectOf(sent), "http://localhost");
       expect(to.pathname).toBe(choice.page);
@@ -169,7 +131,7 @@ for (const choice of CHOICES) {
     });
 
     it("the starting choice saves again after a change", async () => {
-      const app = await loggedInFor(choice);
+      const app = await loggedIn();
       await pick(app, choice, choice.other);
       const back = await followed(app, await pick(app, choice, choice.start));
       expect(back.html).toContain(savedMessage(choice, choice.start));
@@ -181,15 +143,12 @@ for (const choice of CHOICES) {
       choice.other,
       (app) => chosenNow(app, choice),
       choice.start,
-      () => loggedInFor(choice),
     );
   });
 }
 
 const REFUSALS: [choice: Choice, messageKey: string][] = [
   [DASHBOARD_TYPE, "error.invalid_dashboard_type"],
-  [LISTING_MODE, "error.invalid_listing_mode"],
-  [PUBLIC_LISTINGS_MODE, "error.invalid_public_listings_mode"],
   [THEME, "error.invalid_theme"],
 ];
 
@@ -198,7 +157,7 @@ for (const [choice, messageKey] of REFUSALS) {
     describe("refuses a value it does not offer", () => {
       for (const value of ["nonsense", null]) {
         it(`refuses ${value ?? "no value"} and keeps the saved choice`, async () => {
-          const app = await loggedInFor(choice);
+          const app = await loggedIn();
           const sent = await send(app, choice, { [choice.field]: value });
           expect((await followed(app, sent)).html).toContain(t(messageKey));
           expect(await chosenNow(app, choice)).toBe(choice.start);

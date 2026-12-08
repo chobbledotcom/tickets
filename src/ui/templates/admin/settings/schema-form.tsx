@@ -2,7 +2,6 @@
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { ChoiceOption } from "#shared/choice.ts";
 import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import { settingsFieldAttributes } from "#shared/settings/fields.ts";
 import type {
@@ -22,7 +21,6 @@ import type {
   TextareaSettingsFormConfig,
   TextSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
-import { CategoryMenuIllustration } from "#templates/admin/settings/category-menu-illustration.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
@@ -205,41 +203,19 @@ const booleanForm = (
     />,
   );
 
-const radiosGroup = <Option extends ChoiceOption>(
-  spec: RadiosFieldSpec,
-  state: object,
-  className: string,
-  options: readonly Option[],
-  renderBody: (option: Option) => Child,
-): JSX.Element => (
-  <fieldset class={className}>
-    {options.map((option) => (
+const radiosField = (spec: RadiosFieldSpec, state: object): JSX.Element => (
+  <fieldset class="radios">
+    {spec.options.map((option) => (
       <RadioOption
         checked={stringState(state, spec.stateField) === option.value}
         name={spec.fieldName}
         value={option.value}
       >
-        {renderBody(option)}
+        {t(option.labelKey)}
       </RadioOption>
     ))}
   </fieldset>
 );
-
-const radiosField = (spec: RadiosFieldSpec, state: object): JSX.Element =>
-  spec.preview === "categoryMenu"
-    ? radiosGroup(
-        spec,
-        state,
-        "radios category-menu-options",
-        spec.options,
-        (option) => [
-          <span class="category-menu-option-label">{t(option.labelKey)}</span>,
-          <CategoryMenuIllustration mode={option.value} />,
-        ],
-      )
-    : radiosGroup(spec, state, "radios", spec.options, (option) =>
-        t(option.labelKey),
-      );
 
 const checkboxField = (spec: CheckboxFieldSpec, state: object): Child => [
   <SettingsCheckbox

@@ -157,10 +157,13 @@ export const AREAS_M_Z = {
     view: {
       site: "/admin/site",
       siteContact: "/admin/site/contact",
+      siteListings: "/admin/site/listings",
       siteOrder: "/admin/site/order",
     },
     write: {
       siteContactFormToggle: "/admin/site/contact/form",
+      siteListingsCategoryMenu: "/admin/site/listings/category-menu",
+      siteListingsMode: "/admin/site/listings/listing-mode",
       siteOrderToggle: "/admin/site/order/toggle",
       siteReviewsIntro: "/admin/site/reviews/intro",
       siteReviewsToggle: "/admin/site/reviews/toggle",

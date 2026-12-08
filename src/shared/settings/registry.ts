@@ -242,6 +242,11 @@ export const SETTING_DEFINITIONS = [
     "contactPageText",
     CONFIG_KEYS.CONTACT_PAGE_TEXT,
   ),
+  accessorSetting(
+    "encrypted",
+    "listingsIntroText",
+    CONFIG_KEYS.LISTINGS_INTRO_TEXT,
+  ),
   accessorSetting("encrypted", "orderIntroText", CONFIG_KEYS.ORDER_INTRO_TEXT),
   accessorSetting(
     "encrypted",

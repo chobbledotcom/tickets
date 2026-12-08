@@ -8,7 +8,6 @@
 import type { ChoiceOption } from "#shared/choice.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
-import type { SettingChoice } from "#shared/settings/values.ts";
 
 export type FormCopyBase = {
   titleKey: string;
@@ -80,21 +79,12 @@ type FieldSpecBase = {
 };
 
 /** A radio group: one option per choice, no heading of its own. The save
- *  refuses any other posted value with the `invalidKey` message. A preview
- *  ties the option values to the setting's choice union at compile time. */
+ *  refuses any other posted value with the `invalidKey` message. */
 export type RadiosFieldSpec = FieldSpecBase & {
   kind: "radios";
   invalidKey: string;
-} & (
-    | {
-        options: readonly ChoiceOption[];
-        preview?: undefined;
-      }
-    | {
-        options: readonly ChoiceOption<SettingChoice<"public_listings_mode">>[];
-        preview: "categoryMenu";
-      }
-  );
+  options: readonly ChoiceOption[];
+};
 
 /** A checkbox that posts `true` when ticked. */
 export type CheckboxFieldSpec = FieldSpecBase & {

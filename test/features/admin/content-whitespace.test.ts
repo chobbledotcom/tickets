@@ -90,6 +90,12 @@ const SETTINGS_TEXTS = [
     "contactPageText",
     "contactPageText",
   ],
+  [
+    "listings intro",
+    "/admin/site/listings",
+    "listingsIntroText",
+    "listingsIntroText",
+  ],
   ["order intro", "/admin/site/order", "orderIntroText", "orderIntroText"],
   ["terms", "/admin/settings/terms", "termsAndConditions", "terms"],
   ["site footer", "/admin/settings/site-footer", "siteFooter", "siteFooter"],

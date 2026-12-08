@@ -39,9 +39,13 @@ import {
   adminSiteHomePage,
   adminSiteOrderPage,
 } from "#templates/admin/site.tsx";
+import { adminSiteListingsPage } from "#templates/admin/site-listings.tsx";
 import {
+  SITE_LISTINGS_CHOICES,
   SITE_PAGE_FORMS,
+  type SiteListingsChoiceName,
   type SitePageName,
+  type SiteTogglePageName,
   siteHomeForm,
 } from "#templates/fields/site.ts";
 
@@ -85,6 +89,20 @@ const renderContactPage: PageRenderer = (session, error, success) =>
     success,
   );
 
+/** Render listings page editor with current state */
+const renderListingsPage: PageRenderer = (session, error, success) =>
+  adminSiteListingsPage(
+    session,
+    settings.listingsIntroText,
+    {
+      categoriesEnabled: settings.features.categories,
+      listingMode: settings.listingMode,
+      publicListingsMode: settings.publicListingsMode,
+    },
+    error,
+    success,
+  );
+
 /** Handle POST /admin/site - save homepage */
 const handleSiteHomePost = createAuthedFormRoute({
   auth: SITE_FORM,
@@ -106,26 +124,40 @@ const handleSiteHomePost = createAuthedFormRoute({
 /** The words of each Site editor page's writes. `text` names the text box in
  *  its length error, and `toggle` names the switch in the activity log. The
  *  contact text also masks the saved text with demo samples. */
+/* jscpd:ignore-start -- static data, not code */
 const SITE_PAGE_WORDS: Record<
   SitePageName,
-  { demo?: DemoFieldMap; log: string; text: string; toggle: string }
+  { demo?: DemoFieldMap; log: string; text: string }
 > = {
   contact: {
     demo: SITE_CONTACT_DEMO_FIELDS,
     log: "Contact page updated",
     text: "Contact page text",
-    toggle: "Contact form",
+  },
+  listings: {
+    log: "Listings page updated",
+    text: "Listings intro",
   },
   order: {
     log: "Order page updated",
     text: "Order intro",
-    toggle: "Order page",
   },
   reviews: {
     log: "Reviews page updated",
     text: "Reviews intro",
-    toggle: "Reviews page",
   },
+};
+/* jscpd:ignore-end */
+
+const SITE_TOGGLE_LABELS: Record<SiteTogglePageName, string> = {
+  contact: "Contact form",
+  order: "Order page",
+  reviews: "Reviews page",
+};
+
+const SITE_CHOICE_LABELS: Record<SiteListingsChoiceName, string> = {
+  listingMode: "Listing mode",
+  publicListingsMode: "Category menu links",
 };
 
 /** One Site editor page's Markdown text write. It returns to the editor. */
@@ -146,29 +178,59 @@ const siteTextHandler = (name: SitePageName): RequestRoute => {
 };
 
 /** One Site editor page's public-page switch write. It returns to the editor. */
-const siteToggleHandler = (name: SitePageName): RequestRoute => {
+const siteToggleHandler = (name: SiteTogglePageName): RequestRoute => {
   const { page, toggle } = SITE_PAGE_FORMS[name];
   return settingsToggle({
     auth: SITE_FORM,
     field: toggle.field,
-    label: SITE_PAGE_WORDS[name].toggle,
+    label: SITE_TOGGLE_LABELS[name],
     redirectTo: page,
     save: settings.update[toggle.field],
   });
 };
 
-type SitePageForm = (typeof SITE_PAGE_FORMS)[SitePageName];
-type SitePageRoute = `POST ${SitePageForm["text" | "toggle"]["action"]}`;
+/** One Site > Listings choice write. Refuses any value outside the declared
+ *  options and returns to Site > Listings. */
+const siteChoiceHandler = <Name extends SiteListingsChoiceName>(
+  name: Name,
+  save: (
+    value: (typeof SITE_LISTINGS_CHOICES)[Name]["options"][number]["value"],
+  ) => Promise<void>,
+): RequestRoute => {
+  const choice = SITE_LISTINGS_CHOICES[name];
+  type ChoiceValue = (typeof choice.options)[number]["value"];
+  const offered: readonly string[] = choice.options.map(({ value }) => value);
+  return settingsHandler<string>({
+    auth: SITE_FORM,
+    extract: (form) => form.getString(choice.field),
+    log: (value) => `${SITE_CHOICE_LABELS[name]} set to ${value}`,
+    redirectTo: SITE_PAGE_FORMS.listings.page,
+    save: (value) => save(value as ChoiceValue),
+    validate: (value) =>
+      offered.includes(value) ? null : t(choice.invalidKey),
+  });
+};
+
+type SiteTextRoute =
+  `POST ${(typeof SITE_PAGE_FORMS)[SitePageName]["text"]["action"]}`;
+type SiteToggleRoute =
+  `POST ${(typeof SITE_PAGE_FORMS)[SiteTogglePageName]["toggle"]["action"]}`;
 
 /** The text and switch POST routes, generated from the Site page table. */
-const sitePageRoutes = Object.fromEntries(
-  (Object.keys(SITE_PAGE_FORMS) as SitePageName[]).flatMap((name) => [
-    [`POST ${SITE_PAGE_FORMS[name].text.action}`, siteTextHandler(name)],
-    [`POST ${SITE_PAGE_FORMS[name].toggle.action}`, siteToggleHandler(name)],
+const sitePageRoutes = Object.fromEntries([
+  ...(Object.keys(SITE_PAGE_FORMS) as SitePageName[]).map((name) => [
+    `POST ${SITE_PAGE_FORMS[name].text.action}`,
+    siteTextHandler(name),
   ]),
-) as { [Route in SitePageRoute]: RequestRoute };
+  ...(Object.keys(SITE_TOGGLE_LABELS) as SiteTogglePageName[]).map((name) => [
+    `POST ${SITE_PAGE_FORMS[name].toggle.action}`,
+    siteToggleHandler(name),
+  ]),
+]) as {
+  [Route in SiteTextRoute | SiteToggleRoute]: RequestRoute;
+};
 
-/** Handle GET /admin/site/order - order page editor (owner only).
+/** Handle GET /admin/site/order - order page editor.
  * Loads the live listing count so the editor can warn when there is nothing to
  * show, then renders the toggle + intro-text forms. */
 const handleSiteOrderGet = sitePage(async (session, _request, flash) => {
@@ -187,6 +249,15 @@ export const adminHandlers = defineAdminRoutes({
   ...sitePageRoutes,
   "GET /admin/site": siteGetRoute(renderHomePage),
   "GET /admin/site/contact": siteGetRoute(renderContactPage),
+  "GET /admin/site/listings": siteGetRoute(renderListingsPage),
   "GET /admin/site/order": handleSiteOrderGet,
   "POST /admin/site": handleSiteHomePost,
+  "POST /admin/site/listings/category-menu": siteChoiceHandler(
+    "publicListingsMode",
+    settings.update.publicListingsMode,
+  ),
+  "POST /admin/site/listings/listing-mode": siteChoiceHandler(
+    "listingMode",
+    settings.update.listingMode,
+  ),
 });

@@ -147,30 +147,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
   }),
   definition({
     copy: {
-      descriptionKey: "settings.public_listings_mode_hint",
-      submitLabelKey: "settings.save_public_listings_mode",
-      titleKey: "settings.public_listings_mode",
-    },
-    fields: [
-      {
-        fieldName: "publicListingsMode",
-        invalidKey: "error.invalid_public_listings_mode",
-        kind: "radios",
-        options: choiceSettingOptions(CONFIG_KEYS.PUBLIC_LISTINGS_MODE, {
-          categories: "settings.public_listings_mode_categories",
-          default: "settings.public_listings_mode_default",
-          submenu: "settings.public_listings_mode_submenu",
-        }),
-        preview: "categoryMenu",
-        stateField: "publicListingsMode",
-      },
-    ],
-    kind: "fields",
-    name: "publicListingsMode",
-    routeLabel: "Category menu links",
-  }),
-  definition({
-    copy: {
       descriptionHtml: true,
       descriptionKey: "settings.calendar_feeds_hint",
       submitLabelKey: "settings.save_calendar_feeds",
@@ -372,28 +348,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
     kind: "fields",
     name: "addressLookup",
     routeLabel: "Address lookup settings",
-  }),
-  definition({
-    copy: {
-      descriptionKey: "settings.advanced.listing_mode_hint",
-      submitLabelKey: "settings.advanced.save_listing_mode",
-      titleKey: "settings.advanced.listing_mode",
-    },
-    fields: [
-      {
-        fieldName: "listingMode",
-        invalidKey: "error.invalid_listing_mode",
-        kind: "radios",
-        options: choiceSettingOptions(CONFIG_KEYS.LISTING_MODE, {
-          image: "settings.advanced.listing_mode_image",
-          text: "settings.advanced.listing_mode_text",
-        }),
-        stateField: "listingMode",
-      },
-    ],
-    kind: "fields",
-    name: "listingMode",
-    routeLabel: "Listing mode",
   }),
   definition({
     copy: {

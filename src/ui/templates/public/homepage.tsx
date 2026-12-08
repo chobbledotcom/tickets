@@ -17,6 +17,7 @@ import { listingAttributesHtml } from "./listing-attributes.ts";
 import { listingPriceHtml } from "./listing-price.ts";
 import {
   compareGroupsByName,
+  MarkdownProse,
   PackagesSection,
   type PublicNavProps,
   publicPage,
@@ -355,20 +356,25 @@ const renderGroupCard = (
   )}</h2>${descriptionHtml}</div>${linkHtml}`;
 };
 
-/**
- * Homepage with listings - lists all active upcoming listings with booking links.
- * With `galleryView` on (image listing mode), the cards render as a
- * product-card gallery instead of the classic text cards.
- */
-/** What a caller adds to the listings page. The category page passes its own
- *  title, hides the generic heading, sets the date filter action, and puts its
- *  intro above the cards. */
+/** What a caller adds to the listings page (title, intro, heading override,
+ *  and date-filter action). */
 export type HomepageView = {
   beforeListings?: Child;
   dateFilterPath?: string;
   hideListingsHeading?: boolean;
+  introText?: string;
   title?: string;
 };
+
+const introOf = (view: HomepageView): Child =>
+  view.introText ? (
+    <MarkdownProse markdown={view.introText} />
+  ) : (
+    view.beforeListings
+  );
+
+const showListingsHeading = (view: HomepageView): boolean =>
+  !view.hideListingsHeading && !view.introText;
 
 const cardList = (cardsHtml: string, galleryView: boolean): JSX.Element =>
   galleryView ? (
@@ -379,6 +385,7 @@ const cardList = (cardsHtml: string, galleryView: boolean): JSX.Element =>
     <Raw html={cardsHtml} />
   );
 
+/** Public listings page (text list or gallery cards when `galleryView` is on). */
 export const homepagePage = (
   listings: TicketListing[],
   websiteTitle: string,
@@ -396,7 +403,7 @@ export const homepagePage = (
     view.title ?? t("terms.listings"),
     websiteTitle,
   );
-  const listingsHeading = t("public.all_bookable_listings");
+  const intro = introOf(view);
 
   if (listings.length === 0 && groups.length === 0) {
     return publicPage(
@@ -405,7 +412,7 @@ export const homepagePage = (
       nav,
     )(
       <>
-        {view.beforeListings}
+        {intro}
         <p>
           <em>{t("public.no_listings_listed")}</em>
         </p>
@@ -464,7 +471,7 @@ export const homepagePage = (
     nav,
   )(
     <>
-      {view.beforeListings}
+      {intro}
       {dateFilter !== null && (
         <Raw
           html={renderDateFilter(
@@ -476,7 +483,9 @@ export const homepagePage = (
       <PackagesSection groups={availablePackages}>
         <Raw html={renderGroupCards(availablePackages)} />
       </PackagesSection>
-      {!view.hideListingsHeading && <h2>{listingsHeading}</h2>}
+      {showListingsHeading(view) && (
+        <h2>{t("public.all_bookable_listings")}</h2>
+      )}
       <Raw html={renderGroupCards(regularGroups)} />
       {cardList(cardsHtml(availableCards), galleryView)}
       {hasUnavailableSection && (

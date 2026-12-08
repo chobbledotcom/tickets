@@ -6,7 +6,6 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import type { ListingMode } from "#shared/listing-mode.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { ResetDatabaseForm } from "#templates/admin/database-reset.tsx";
@@ -54,7 +53,6 @@ export type AdvancedSettingsPageState = {
   googleWalletServiceAccountEmail: string;
   hostGoogleWalletLabel: string;
   theme: Theme;
-  listingMode: ListingMode;
   listingColumnOrder: string;
   attendeeColumnOrder: string;
   /** The logistics feature decides whether the run-sheet template boxes show,
@@ -120,7 +118,6 @@ export const adminAdvancedSettingsPage = (
       {[
         SETTINGS_FORMS.customCss,
         SETTINGS_FORMS.showPublicApi,
-        SETTINGS_FORMS.listingMode,
         SETTINGS_FORMS.externalOrder,
         SETTINGS_FORMS.googleWallet,
         SETTINGS_FORMS.appleWallet,

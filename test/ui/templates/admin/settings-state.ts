@@ -18,7 +18,6 @@ export const defaultSettingsState = (): SettingsPageState => ({
   headerImageUrl: "",
   paymentProvider: null,
   paymentProviderRecoveryChoices: [],
-  publicListingsMode: "default",
   shownPaymentProvider: null,
   siteFooter: "",
   squareWebhookConfigured: false,

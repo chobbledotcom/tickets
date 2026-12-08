@@ -136,19 +136,9 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     settings.update.listingColumnOrder,
     "settings.column_order.listing_updated",
   ),
-  listingMode: {
-    log: ({ listingMode }) => `Listing mode set to ${listingMode}`,
-    save: ({ listingMode }) => settings.update.listingMode(listingMode),
-  },
   promoteChobbleTickets: {
     save: settings.update.promoteChobbleTickets,
     taskName: "promote-chobble-tickets",
-  },
-  publicListingsMode: {
-    log: ({ publicListingsMode }) =>
-      `Category menu links set to ${publicListingsMode}`,
-    save: ({ publicListingsMode }) =>
-      settings.update.publicListingsMode(publicListingsMode),
   },
   showPublicApi: { save: settings.update.showPublicApi },
   siteFooter: {

@@ -123,6 +123,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     await addPageImageUrls([
       ...homeListings.map((entry) => entry.listing.description),
       ...groups.map((group) => group.description),
+      settingsRead.listingsIntroText,
       settingsRead.siteFooter,
     ]);
     const galleryView = settingsRead.listingMode === "image";
@@ -141,6 +142,9 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         requestedDate,
         attributesByListing,
         galleryView,
+        settingsRead.listingsIntroText
+          ? { introText: settingsRead.listingsIntroText }
+          : undefined,
       ),
     );
   });

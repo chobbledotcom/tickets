@@ -75,6 +75,7 @@ const EXPECTED_CONFIG_KEY_NAMES = lines(`
   LISTING_COLUMN_ORDER
   LISTING_DEFAULTS
   LISTING_MODE
+  LISTINGS_INTRO_TEXT
   LOGISTICS_RUN_SHEET_BODY
   LOGISTICS_RUN_SHEET_HEADING
   ORDER_ENABLED
@@ -160,6 +161,7 @@ const EXPECTED_SETTING_ROWS = [
   ["WEBSITE_TITLE", "encrypted", "websiteTitle"],
   ["HOMEPAGE_TEXT", "encrypted", "homepageText"],
   ["CONTACT_PAGE_TEXT", "encrypted", "contactPageText"],
+  ["LISTINGS_INTRO_TEXT", "encrypted", "listingsIntroText"],
   ["ORDER_INTRO_TEXT", "encrypted", "orderIntroText"],
   ["REVIEWS_INTRO_TEXT", "encrypted", "reviewsIntroText"],
   ["SITE_FOOTER", "encrypted", "siteFooter"],

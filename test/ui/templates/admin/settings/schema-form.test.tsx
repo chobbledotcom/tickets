@@ -23,8 +23,6 @@ const state = {
   expectedTax: '{"mode":"none"}',
   externalOrderEnabled: true,
   listingColumnOrder: "",
-  listingMode: "image",
-  publicListingsMode: "default",
   showPublicApi: true,
   siteFooter: "",
   taxMode: "none",
