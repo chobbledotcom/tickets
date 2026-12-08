@@ -3,7 +3,11 @@
  * and the delete page.
  */
 
-import type { StockItem, StockItemListRow } from "#db/stock/items.ts";
+import type {
+  StockItem,
+  StockItemListRow,
+  stockItemChoices,
+} from "#db/stock/items.ts";
 import { t } from "#i18n";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
@@ -31,10 +35,7 @@ export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
 
 /** The records that an item names by id: each listing by its name, and each
  *  location by its path. */
-export type StockItemChoices = {
-  readonly listings: readonly { id: number; name: string }[];
-  readonly locations: readonly { id: number; path: string }[];
-};
+export type StockItemChoices = Awaited<ReturnType<typeof stockItemChoices>>;
 
 type ReferenceField = Extract<
   (typeof STOCK_SYSTEM.fields.item)[number]["key"],

@@ -110,6 +110,7 @@ const EVERY_STORY_ID = [
   "records.backup-and-restore",
   "records.filling-the-site-with-example-data",
   "records.keeping-only-what-is-needed",
+  "records.warehouse-stock",
   "records.where-a-record-appears-elsewhere",
   "servicing.hold-and-cost",
   "servicing.the-work-coming-up",

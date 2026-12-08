@@ -92,8 +92,9 @@ describeWithEnv(
       // links migration recreates external_source_links to widen its kind
       // check, and it has its own migration test. The attribute option links
       // migration removes listing_attribute_options, and it has its own
-      // migration test.
-      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 31);
+      // migration test. The optional stock listing migration recreates
+      // stock_items without its listing CHECK, and it has its own upgrade test.
+      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 32);
     });
 
     it("restores triggers attached to a dropped table", async () => {
