@@ -76,7 +76,10 @@ describeWithEnv(
           `Enabled all ${ADMIN_FEATURES.length} features.`,
           "Group created.",
           "Listing created in the group.",
+          "Listing text set.",
           "About page created.",
+          "About page text set.",
+          "Home page text set.",
           "Listing linked to the about page.",
           ...PREVIEW_ATTENDEES.map(
             (person) => `Customer ${person.name} created.`,

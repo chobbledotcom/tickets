@@ -4,6 +4,7 @@ import type { Owner } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
+  PREVIEW_HOME,
   PREVIEW_LISTING,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
@@ -24,7 +25,10 @@ const CREATED_LINES = [
   `Enabled all ${ADMIN_FEATURES.length} features.`,
   "Group created.",
   "Listing created in the group.",
+  "Listing text set.",
   "About page created.",
+  "About page text set.",
+  "Home page text set.",
   "Listing linked to the about page.",
   ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} created.`),
   ...PREVIEW_REVIEWS.map(
@@ -36,7 +40,10 @@ const KEPT_LINES = [
   `Enabled all ${ADMIN_FEATURES.length} features.`,
   "Group kept.",
   "Listing kept.",
+  "Listing text set.",
   "About page kept.",
+  "About page text set.",
+  "Home page text kept.",
   "Listing already linked to the about page.",
   ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} kept.`),
   ...PREVIEW_REVIEWS.map((review) => `Review ${review.name} kept.`),
@@ -89,6 +96,10 @@ describe("seedSite", () => {
     expect(listing?.name).toBe(PREVIEW_LISTING.name);
     expect(listing?.group_ids).toEqual([group?.id]);
     expect(site.pages.map((page) => page.name)).toEqual([PREVIEW_PAGE.name]);
+    expect(site.pages[0]?.content).toBe(PREVIEW_PAGE.content);
+    expect(site.listings[0]?.description).toBe(PREVIEW_LISTING.description);
+    expect(site.listings[0]?.location).toBe(PREVIEW_LISTING.location);
+    expect(site.homeContent).toBe(PREVIEW_HOME.content);
     expect(site.pageItems).toEqual([
       { listingId: listing?.id, pageId: site.pages[0]?.id },
     ]);
@@ -201,6 +212,24 @@ describe("seedSite", () => {
 
     expect(result).toEqual({
       error: `${PREVIEW_LISTING.name}: listing refused (status 500)`,
+      ok: false,
+    });
+  });
+
+  it("reports a refused home page read", async () => {
+    const { result } = await run({ refuseHomeRead: true });
+
+    expect(result).toEqual({
+      error: "Reading the home page answered 500.",
+      ok: false,
+    });
+  });
+
+  it("reports a refused home page write", async () => {
+    const { result } = await run({ refuseHomeWrite: true });
+
+    expect(result).toEqual({
+      error: "Setting the home page text answered 500.",
       ok: false,
     });
   });

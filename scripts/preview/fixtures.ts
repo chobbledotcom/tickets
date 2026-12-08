@@ -13,15 +13,26 @@ export const PREVIEW_GROUP = {
 } satisfies CreateGroupBody;
 
 export const PREVIEW_LISTING = {
+  description:
+    "Live music, local food, and independent stalls in the Lantern Hall.",
   listing_type: "standard",
+  location: "The Lantern Hall, Bristol",
   max_attendees: 5,
   name: "Big Show",
 } satisfies CreateListingBody;
 
 /** The about page that the preview puts in the public site. */
 export const PREVIEW_PAGE = {
+  content:
+    "We run friendly shows and club nights in Bristol. Come early, stay late.",
   name: "About Us",
   slug: "about-us",
+} as const;
+
+/** The text that the preview puts on the home page. */
+export const PREVIEW_HOME = {
+  content:
+    "Tickets for live music, comedy, and club nights in Bristol. Choose a show and book your place.",
 } as const;
 
 /** The customers that the preview books on the example listing. */

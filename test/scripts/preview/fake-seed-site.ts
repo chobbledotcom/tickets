@@ -19,6 +19,10 @@ export type FakeSeedOptions = {
   dropReviewGroupLink?: boolean;
   /** Refuse the page item form. */
   refusePageItem?: boolean;
+  /** Refuse the home page read. */
+  refuseHomeRead?: boolean;
+  /** Refuse the home page write. */
+  refuseHomeWrite?: boolean;
 };
 
 type AnyRow = Record<string, unknown> & { id: number; name: string };
@@ -57,6 +61,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   let updateMode = options.updateModeFirst ?? 0;
   // single-assignment-ignore: test fake counts update page reads
   let updateText = options.updateTextFirst ?? 0;
+  // single-assignment-ignore: test fake stores the home page text
+  let homeContent = "";
 
   const featurePage = (slug: string): Response =>
     page(
@@ -104,6 +110,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     const body = (await request.json()) as Record<string, unknown>;
     if (kind === "page") {
       const sitePage = {
+        content: body.content as string,
         // single-assignment-ignore: test fake assigns the next id
         id: nextId++,
         name: body.name as string,
@@ -141,9 +148,11 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     }
     if (kind === "listing") {
       const listing = {
+        description: body.description as string,
         group_ids: body.group_ids as number[],
         // single-assignment-ignore: test fake assigns the next id
         id: nextId++,
+        location: body.location as string,
         name: body.name as string,
         slug: `preview-${nextId}`,
       };
@@ -214,10 +223,46 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     });
   };
 
+  const homeRoute = async (request: Request): Promise<Response> => {
+    if (options.refuseHomeRead === true) {
+      return json({ error: "home refused" }, 500);
+    }
+    if (request.method === "PUT") {
+      if (options.refuseHomeWrite === true) {
+        return json({ error: "home refused" }, 500);
+      }
+      const body = (await request.json()) as { content: string };
+      homeContent = body.content;
+    }
+    return json({ page: { content: homeContent, name: "home" } });
+  };
+
+  const updateRowRoute = async (
+    request: Request,
+    pathname: string,
+  ): Promise<Response | null> => {
+    const update = pathname.match(
+      /^\/api\/admin\/(listings|site-pages)\/(\d+)$/,
+    );
+    if (request.method !== "PUT" || update === null) return null;
+    const body = (await request.json()) as Record<string, unknown>;
+    const rows = update[1] === "listings" ? listings : pages;
+    const row = requiredMapValue(
+      new Map(rows.map((entry) => [entry.id, entry])),
+      Number(update[2]),
+    );
+    Object.assign(row, body);
+    return json({ [update[1] === "listings" ? "listing" : "page"]: row });
+  };
+
   const apiRoute = async (
     request: Request,
     pathname: string,
   ): Promise<Response> => {
+    if (pathname === "/api/admin/site-pages/home")
+      return await homeRoute(request);
+    const updated = await updateRowRoute(request, pathname);
+    if (updated !== null) return updated;
     const roster = listingRoster(pathname);
     if (roster !== null) return roster;
     const [kind, list] = requiredMapValue(
@@ -233,9 +278,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     request: Request,
     pathname: string,
   ): Promise<Response> => {
-    const found = pathname.match(/^\/admin\/site\/pages\/(\d+)\/items$/);
-    if (found === null) return page("not found", 404);
-    const pageId = Number(found[1]);
+    const pageId = Number(pathname.split("/")[4]);
     if (request.method === "GET") {
       const itemForms = pageItems
         .filter((item) => item.pageId === pageId)
@@ -244,21 +287,16 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
             `<form method="post" action="/admin/site/pages/${pageId}/items/listing/${item.listingId}/remove">${FORM_TOKEN}</form>`,
         )
         .join("");
-      const addForm = `<form method="post" action="/admin/site/pages/${pageId}/items">${FORM_TOKEN}<input type="hidden" name="itemType" value="listing"><input type="hidden" name="itemId" value="${listings[0]?.id ?? 0}"></form>`;
+      const addForm = `<form method="post" action="/admin/site/pages/${pageId}/items">${FORM_TOKEN}<input type="hidden" name="itemType" value="listing"></form>`;
       return page(itemForms + addForm);
     }
     if (options.refusePageItem === true) return page("refused", 400);
     const body = new URLSearchParams(await request.text());
-    const listingId = Number(body.get("itemId"));
-    if (
-      body.get("itemType") === "listing" &&
-      !pageItems.some(
-        (item) => item.pageId === pageId && item.listingId === listingId,
-      )
-    ) {
-      // single-assignment-ignore: test fake records the new page item
-      pageItems.push({ listingId, pageId });
-    }
+    // single-assignment-ignore: test fake records the new page item
+    pageItems.push({
+      listingId: Number(body.get("itemId")),
+      pageId,
+    });
     return redirect(`/admin/site/pages/${pageId}/items`);
   };
 
@@ -269,7 +307,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     if (pathname === "/setup/") return setup();
     if (pathname === "/admin/") return loginPage();
     if (pathname === "/admin/login") return loginAnswer();
-    if (pathname.startsWith("/admin/site/pages/")) {
+    if (pathname.endsWith("/items")) {
       return await pageItemRoute(request, pathname);
     }
     return pathname.startsWith("/admin/features/")
@@ -282,6 +320,9 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     calls,
     features,
     groups,
+    get homeContent(): string {
+      return homeContent;
+    },
     listings,
     pageItems,
     pages,

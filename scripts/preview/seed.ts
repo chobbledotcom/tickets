@@ -15,6 +15,7 @@ import { loginWhenReady, type Owner } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
+  PREVIEW_HOME,
   PREVIEW_LISTING,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
@@ -217,6 +218,74 @@ const ensurePage = (transport: AdminApiTransport): Promise<Found> =>
     { created: "About page created.", kept: "About page kept." },
   );
 
+/** Update one record's text, then name its output line. */
+const setRecordText = async (
+  transport: AdminApiTransport,
+  entry: AdminApiResource,
+  id: number,
+  body: unknown,
+  line: string,
+): Promise<{ line: string }> => {
+  await adminApiWrite(transport, entry, "update", id, body);
+  return { line };
+};
+
+/** Set the listing's public text, which a later run keeps current. */
+const setListingText = (
+  transport: AdminApiTransport,
+  listingId: number,
+): Promise<{ line: string }> =>
+  setRecordText(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    listingId,
+    {
+      description: PREVIEW_LISTING.description,
+      location: PREVIEW_LISTING.location,
+    },
+    "Listing text set.",
+  );
+
+/** Set the about page's text, which a later run keeps current. */
+const setPageText = (
+  transport: AdminApiTransport,
+  pageId: number,
+): Promise<{ line: string }> =>
+  setRecordText(
+    transport,
+    ADMIN_API_RESOURCES["site-pages"],
+    pageId,
+    { content: PREVIEW_PAGE.content },
+    "About page text set.",
+  );
+
+/** Set the fixed home page's text, or keep the same text. */
+const setHomePage = async (
+  transport: AdminApiTransport,
+): Promise<{ line: string }> => {
+  const path = "/api/admin/site-pages/home";
+  const current = await transport({ method: "GET", path });
+  if (current.status !== 200) {
+    throw new Error(`Reading the home page answered ${current.status}.`);
+  }
+  const content = v.parse(
+    v.object({ page: v.object({ content: v.string() }) }),
+    current.data,
+  ).page.content;
+  if (content === PREVIEW_HOME.content) {
+    return { line: "Home page text kept." };
+  }
+  const sent = await transport({
+    body: { content: PREVIEW_HOME.content },
+    method: "PUT",
+    path,
+  });
+  if (sent.status !== 200) {
+    throw new Error(`Setting the home page text answered ${sent.status}.`);
+  }
+  return { line: "Home page text set." };
+};
+
 /** Whether the page's item panel already lists the listing. */
 const pageListsListing = (
   html: string,
@@ -380,7 +449,10 @@ export const seedSite = (
       const transport = transportFor(client, csrfToken);
       const group = await ensureGroup(transport);
       const listing = await ensureListing(transport, group.id);
+      const listingText = await setListingText(transport, listing.id);
       const page = await ensurePage(transport);
+      const pageText = await setPageText(transport, page.id);
+      const home = await setHomePage(transport);
       const linked = await linkListingToPage(client, page.id, listing.id);
       const customers = await allInOrder(PREVIEW_ATTENDEES, (person) =>
         ensureAttendee(transport, listing.id, person),
@@ -392,7 +464,10 @@ export const seedSite = (
         `Enabled all ${ADMIN_FEATURES.length} features.`,
         group.line,
         listing.line,
+        listingText.line,
         page.line,
+        pageText.line,
+        home.line,
         linked.line,
         ...customers.map((found) => found.line),
         ...reviews.map((found) => found.line),
