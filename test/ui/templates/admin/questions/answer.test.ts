@@ -39,7 +39,7 @@ describe("adminAnswerEditPage", () => {
     expectIncludesAll(html, [
       'action="/admin/questions/1/answers/11/edit"',
       'value="Large"',
-      'class="active" href="/admin/questions"',
+      'class="active" href="/admin/settings"',
       // An active answer renders the box checked, as a checkbox valued "on", with
       // one space between the input and its "Active" label.
       '<input checked name="active" type="checkbox" value="on"> Active',
@@ -62,10 +62,6 @@ describe("adminAnswerEditPage", () => {
 
   it("renders the editable selection total field with the stored value", () => {
     expectIncludesAll(html, ['name="timesSelected"', 'value="7"']);
-  });
-
-  it("links back to the question", () => {
-    expectIncludesAll(html, ['href="/admin/questions/1"', "Back to question"]);
   });
 
   it("links to the recalculate flow", () => {

@@ -16,4 +16,5 @@ export const attendeeStatusPage: EditEntityPage<AttendeeStatus> =
           ...(rejected ? { error: rejected.error, values: rejected.form } : {}),
         }),
       ),
+    navRoute: "status",
   });

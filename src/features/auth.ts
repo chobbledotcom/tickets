@@ -45,7 +45,7 @@ export type AuthSession = AdminSession & {
 };
 
 /** How the request was authenticated. */
-type AuthKind = "cookie" | "apiKey";
+export type AuthKind = "cookie" | "apiKey";
 
 /** Policy controlling authentication, CSRF, role, and body parsing. */
 export type AuthPolicy<T extends BodyMode = BodyMode> = {

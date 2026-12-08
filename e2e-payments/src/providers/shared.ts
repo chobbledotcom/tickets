@@ -21,17 +21,21 @@ import type { ConfigureProvider, PayHostedCheckout } from "./types.ts";
  * "nothing logged so far"; any other read failure is a real fault and is
  * raised rather than polled past.
  */
+const readLogIfPresent = (logPath: string): string => {
+  try {
+    return readFileSync(logPath, "utf8");
+  } catch (err) {
+    if ((err as { code?: string }).code === "ENOENT") return "";
+    throw err;
+  }
+};
+
 export const lastLoggedMatch = (
   logPath: string,
   pattern: string,
   group = 1,
 ): string | null => {
-  let text = "";
-  try {
-    text = readFileSync(logPath, "utf8");
-  } catch (err) {
-    if ((err as { code?: string }).code !== "ENOENT") throw err;
-  }
+  const text = readLogIfPresent(logPath);
   const values = mapNotNullish((match: RegExpMatchArray) => match[group])([
     ...text.matchAll(new RegExp(pattern, "g")),
   ]);

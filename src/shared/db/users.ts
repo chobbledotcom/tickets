@@ -12,7 +12,6 @@ import type {
 import { inOneBatch, removalWithChildren } from "#db/child-rows.ts";
 import { execute, insertedRowId, queryAll } from "#db/client.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
-import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
@@ -248,14 +247,6 @@ export const getUserByUsername = async (
  */
 export const getUserById = (id: number): Promise<User | null> =>
   usersCache.getById(id);
-
-/** Get the minimal encrypted user fields needed to authenticate a session. */
-export const getUserAuthFieldsById = async (
-  id: number,
-): Promise<UserAuthFields | null> =>
-  (
-    await queryAll(records.users.byId(id).limit(1).pick("id", "adminLevel"))
-  )[0] ?? null;
 
 /**
  * Check if a username is already taken

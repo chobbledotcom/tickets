@@ -26,6 +26,7 @@ import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { DeactivationEffects } from "#templates/components/deactivation-effects.tsx";
 import { JsonScript } from "#templates/components/json-script.tsx";
 import { MessageParagraph } from "#templates/components/message-para.tsx";
+import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 import { TextFields } from "#templates/components/text-fields.tsx";
@@ -40,14 +41,6 @@ type GroupActionPage = (
   session: AdminSession,
   error?: string,
 ) => string;
-
-/** The "← <group>" back-link to the group page, which is where the Actions
- *  tab links these pages from. */
-const BackToGroupLink = ({ group }: { group: Group }): JSX.Element => (
-  <p>
-    <a href={adminPath("group", { id: group.id })}>&larr; {group.name}</a>
-  </p>
-);
 
 /** An i18n line that states a count then ends with the group's name in bold,
  *  like "This affects 12 listings in <b>Summer Camp</b>." */
@@ -156,15 +149,13 @@ export const adminDuplicateGroupPage: GroupActionPage = (
   return renderAdminPageSpec({
     body: (
       <>
-        <BackToGroupLink group={group} />
-        <div class="prose">
-          <h1>{t("group_actions.duplicate_form_title")}</h1>
-          <p>
-            {t("group_actions.duplicate_form_description", {
-              groupName: group.name,
-            })}
-          </p>
-        </div>
+        <ProseIntro
+          heading={t("group_actions.duplicate_form_title")}
+          headingTag="h1"
+          intro={t("group_actions.duplicate_form_description", {
+            groupName: group.name,
+          })}
+        />
 
         <AdminSaveForm
           action={adminPath("groupDuplicate", { id: group.id })}
@@ -284,7 +275,6 @@ const groupConfirmPage = (
     error,
     label: t("group_actions.confirm_form_label"),
     name: group.name,
-    prefix: <BackToGroupLink group={group} />,
     route: config.route,
     session,
     title: t(config.titleKey, { name: group.name }),

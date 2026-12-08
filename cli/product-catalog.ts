@@ -20,26 +20,30 @@ import {
  * from what it stamps. */
 export type CatalogFile = { product: CatalogProduct; text: string };
 
+async function* readProductFiles(
+  files: CatalogFiles,
+  dir: string,
+): AsyncGenerator<CatalogFile> {
+  for (const entry of Deno.readDirSync(dir)) {
+    if (entry.isDirectory) continue;
+    const text = await files.read(`${dir}/${entry.name}`);
+    const product = parseProductFile(entry.name, text);
+    if (product) yield { product, text };
+  }
+}
+
 /** Read every product file of the directory, in the order the site shows
  * them. A linked entry refuses instead of being skipped, so a file the
  * operator believes went up never quietly stays home. */
 export const readProducts = async (
   files: CatalogFiles,
   dir: string,
-): Promise<CatalogFile[]> => {
-  const products: CatalogFile[] = [];
-  for (const entry of Deno.readDirSync(dir)) {
-    if (entry.isDirectory) continue;
-    const text = await files.read(`${dir}/${entry.name}`);
-    const product = parseProductFile(entry.name, text);
-    if (product) products.push({ product, text });
-  }
-  return products.sort(
+): Promise<CatalogFile[]> =>
+  (await Array.fromAsync(readProductFiles(files, dir))).toSorted(
     (a, b) =>
       a.product.order - b.product.order ||
       a.product.filename.localeCompare(b.product.filename),
   );
-};
 
 /** One attribute and the distinct option texts its products carry, in
  * first-seen order. */
@@ -53,20 +57,16 @@ export type PlannedAttribute = {
  * them. */
 export const attributeVocabulary = (
   products: readonly CatalogProduct[],
-): PlannedAttribute[] => {
-  const valuesByName = new Map<string, Set<string>>();
-  for (const product of products) {
-    for (const attribute of product.filterAttributes) {
-      const values = valuesByName.get(attribute.name) ?? new Set<string>();
-      values.add(attribute.value);
-      valuesByName.set(attribute.name, values);
-    }
-  }
-  return [...valuesByName].map(([name, values]) => ({
+): PlannedAttribute[] =>
+  [
+    ...Map.groupBy(
+      products.flatMap((product) => product.filterAttributes),
+      (attribute) => attribute.name,
+    ),
+  ].map(([name, attributes]) => ({
     name,
-    values: [...values],
+    values: [...new Set(attributes.map((attribute) => attribute.value))],
   }));
-};
 
 /** One catalog's verified file access. The catalog root's real path is taken
  *  once; every path the import reads must be a plain file whose real path
@@ -125,70 +125,25 @@ export const categoryTitle = async (
 /** One catalog category: its path slug and the site name its file carries. */
 export type CategoryEntry = { name: string; slug: string };
 
-/** The distinct category slugs of the catalog with their site names, resolved
- * before the first API call: a missing or unparseable category file stops the
- * import before it changes the site. */
-export const readCategoryEntries = async (
+async function* categoryEntriesOf(
   files: CatalogFiles,
   categoriesDir: string,
   slugs: readonly string[],
-): Promise<CategoryEntry[]> => {
-  const entries: CategoryEntry[] = [];
+): AsyncGenerator<CategoryEntry> {
   for (const slug of slugs) {
-    entries.push({
-      name: await categoryTitle(files, categoriesDir, slug),
-      slug,
-    });
+    yield { name: await categoryTitle(files, categoriesDir, slug), slug };
   }
-  return entries;
-};
+}
 
-/** The first spelling of a folded attribute name or option text, and the
- *  file that carried it. */
-type FirstSpelling = { file: string; spelling: string };
-
-/** The spellings already seen for one folded attribute name. */
-type SeenAttribute = {
-  first: FirstSpelling;
-  values: Map<string, FirstSpelling>;
-};
-
-/** Record one product's attribute selection against the spellings already
- *  seen, and refuse a second spelling of one folded attribute name or option
- *  text: the site folds case and trims names, so both spellings are one
- *  record to it, the second spelling would create a duplicate, and the next
- *  import would fail the ambiguous-attribute check. */
-const recordAttributeSpelling = (
-  seen: Map<string, SeenAttribute>,
-  product: CatalogProduct,
-  name: string,
-  value: string,
-): void => {
-  const nameKey = matchKey(name);
-  let seenAttribute = seen.get(nameKey);
-  if (seenAttribute === undefined) {
-    seenAttribute = {
-      first: { file: product.filename, spelling: name },
-      values: new Map(),
-    };
-    seen.set(nameKey, seenAttribute);
-  } else if (seenAttribute.first.spelling !== name) {
-    throw new Error(
-      `attribute '${seenAttribute.first.spelling}' and '${name}' are one attribute to the site (${seenAttribute.first.file} and ${product.filename}); use one spelling and rerun`,
-    );
-  }
-  const valueKey = matchKey(value);
-  const firstValue = seenAttribute.values.get(valueKey);
-  if (firstValue !== undefined && firstValue.spelling !== value) {
-    throw new Error(
-      `attribute '${seenAttribute.first.spelling}' holds options '${firstValue.spelling}' and '${value}' (${firstValue.file} and ${product.filename}); they are one option to the site; use one spelling and rerun`,
-    );
-  }
-  seenAttribute.values.set(valueKey, {
-    file: product.filename,
-    spelling: value,
-  });
-};
+/** The distinct category slugs of the catalog with their site names, resolved
+ * before the first API call: a missing or unparseable category file stops the
+ * import before it changes the site. */
+export const readCategoryEntries = (
+  files: CatalogFiles,
+  categoriesDir: string,
+  slugs: readonly string[],
+): Promise<CategoryEntry[]> =>
+  Array.fromAsync(categoryEntriesOf(files, categoriesDir, slugs));
 
 /** Refuse a catalog that spells one attribute name or option text two ways:
  * the site folds case and trims names, so two spellings are one attribute or
@@ -198,10 +153,35 @@ const recordAttributeSpelling = (
 export const ensureConsistentAttributeSpellings = (
   products: readonly CatalogProduct[],
 ): void => {
-  const seen = new Map<string, SeenAttribute>();
-  for (const product of products) {
-    for (const { name, value } of product.filterAttributes) {
-      recordAttributeSpelling(seen, product, name, value);
+  const occurrences = products.flatMap((product) =>
+    product.filterAttributes.map(({ name, value }) => ({
+      file: product.filename,
+      name,
+      value,
+    })),
+  );
+  for (const group of Map.groupBy(occurrences, ({ name }) =>
+    matchKey(name),
+  ).values()) {
+    const first = group[0]!;
+    const nameClash = group.find((item) => item.name !== first.name);
+    if (nameClash !== undefined) {
+      throw new Error(
+        `attribute '${first.name}' and '${nameClash.name}' are one attribute to the site (${first.file} and ${nameClash.file}); use one spelling and rerun`,
+      );
+    }
+    for (const valueGroup of Map.groupBy(group, ({ value }) =>
+      matchKey(value),
+    ).values()) {
+      const firstValue = valueGroup[0]!;
+      const valueClash = valueGroup.find(
+        (item) => item.value !== firstValue.value,
+      );
+      if (valueClash !== undefined) {
+        throw new Error(
+          `attribute '${first.name}' holds options '${firstValue.value}' and '${valueClash.value}' (${firstValue.file} and ${valueClash.file}); they are one option to the site; use one spelling and rerun`,
+        );
+      }
     }
   }
 };
@@ -214,15 +194,14 @@ export const ensureUniqueTitles = (
   // Keyed the way the server's name registry folds names: two titles that
   // differ only by case or surrounding whitespace are one listing to the
   // API, so both files would fight over the same create.
-  const filesByTitle = new Map<string, string>();
-  for (const product of products) {
-    const key = matchKey(product.title);
-    const seen = filesByTitle.get(key);
-    if (seen !== undefined) {
+  for (const group of Map.groupBy(products, (product) =>
+    matchKey(product.title),
+  ).values()) {
+    const [first, duplicate] = group;
+    if (duplicate !== undefined) {
       throw new Error(
-        `duplicate product title '${product.title}' in ${seen} and ${product.filename}`,
+        `duplicate product title '${duplicate.title}' in ${first!.filename} and ${duplicate.filename}`,
       );
     }
-    filesByTitle.set(key, product.filename);
   }
 };

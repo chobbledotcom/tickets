@@ -30,7 +30,7 @@ describeWithEnv(
   "what a record page calls its record",
   { db: true, storage: "local" },
   () => {
-    it("each record page uses the words that it used before", async () => {
+    it("each record page uses the labels for its record", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const app = await loggedInWithFeatures();
       expect(await allLabels({ api: await openApi(app), app })).toEqual(

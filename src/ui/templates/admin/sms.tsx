@@ -58,10 +58,6 @@ const ComposeForm = ({
 }): string =>
   String(
     <>
-      <p>
-        <a href={`/admin/attendees/${attendee.id}`}>{t("sms.contact.back")}</a>
-      </p>
-
       <div class="prose">
         <h2>{t("sms.contact.heading", { name: attendee.name })}</h2>
         <p>

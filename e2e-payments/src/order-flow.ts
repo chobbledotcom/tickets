@@ -80,7 +80,7 @@ const createPackage = async (
 ): Promise<number> => {
   step(`Creating package "${catalog.kit}"`);
   await session.goto("/admin/groups/new");
-  await session.fill("name", catalog.kit);
+  await session.fillField("name", catalog.kit);
   await session.check("isPackage");
   await session.clickButton(await catalogWords("groups", "groups.add.submit"));
   await session.goto("/admin/groups");
@@ -100,7 +100,7 @@ const createPackage = async (
   step("Setting the package's member prices");
   await session.goto(`/admin/groups/${groupId}/edit`);
   for (const member of members) {
-    await session.fill(
+    await session.fillField(
       `packagePrice${member.id}`,
       (member.priceMinor / 100).toFixed(2),
     );
@@ -170,8 +170,8 @@ const fillBookingPage = async (
     );
   await setRowQty(identity.catalog.memberA, "1");
   await setRowQty(identity.catalog.plain, "2");
-  await session.fill("name", identity.booker.name);
-  await session.fill("email", identity.booker.email);
+  await session.fillField("name", identity.booker.name);
+  await session.fillField("email", identity.booker.email);
   // This form is the reservations form (reached at /ticket/), whose own
   // submit renders common.continue — not the gallery's order key.
   await session.clickButton(await catalogWords("common", "common.continue"));

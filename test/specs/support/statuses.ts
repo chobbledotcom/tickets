@@ -24,10 +24,11 @@ import {
 } from "#test/specs/support/form-controls/reading.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { upArrowOn } from "#test/specs/support/reordering.ts";
-import type {
-  ActOnOneThing,
-  ReadAboutOneThing,
-  TicketsWorld,
+import {
+  type ActOnOneThing,
+  type ReadAboutOneThing,
+  requiredWorldValue,
+  type TicketsWorld,
 } from "#test/specs/support/world.ts";
 
 /** Where the organiser's own list of states lives. */
@@ -103,7 +104,11 @@ export const organiserAddsState = async (
   state: NewState,
 ): Promise<void> => {
   const browser = await openList(world);
-  await browser.clickLink(t("statuses.add_status_button"));
+  const add = browser.links.find(
+    ({ href, text }) => href === `${THE_LIST}/new` && text === t("nav.sub.add"),
+  );
+  const href = requiredWorldValue(add?.href, "the Add link for statuses");
+  await browser.visit(href);
   const html = browser.currentHtml;
   const ticked = Object.fromEntries(
     boxesToTick(state).map((box) => [box, [checkboxValueOffered(html, box)]]),

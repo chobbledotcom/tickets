@@ -73,6 +73,7 @@ const PATHS = {
   questionListings: "/admin/questions/:id/listings",
   questionMoveAfter: "/admin/questions/:id/move-after",
   questionMoveBefore: "/admin/questions/:id/move-before",
+  questionNew: "/admin/questions/new",
   questions: "/admin/questions",
   redirectDelete: "/admin/redirects/:id/delete",
   redirectNew: "/admin/redirects/new",

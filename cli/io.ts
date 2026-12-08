@@ -17,6 +17,15 @@ export type StdinLike = {
   read: (buffer: Uint8Array) => Promise<number | null>;
 };
 
+async function* readChunks(input: StdinLike): AsyncGenerator<Uint8Array> {
+  const buffer = new Uint8Array(16 * 1024);
+  for (;;) {
+    const read = await input.read(buffer);
+    if (read === null) return;
+    yield buffer.slice(0, read);
+  }
+}
+
 /** Read all of stdin as text, for a "-" body argument. */
 export const readStdin = async (
   input: StdinLike = Deno.stdin,
@@ -27,12 +36,6 @@ export const readStdin = async (
       "The body argument '-' reads stdin, but stdin is a terminal. Pipe the JSON body instead.",
     );
   }
-  const chunks: Uint8Array[] = [];
-  const buffer = new Uint8Array(16 * 1024);
-  for (;;) {
-    const read = await input.read(buffer);
-    if (read === null) break;
-    chunks.push(buffer.slice(0, read));
-  }
+  const chunks = await Array.fromAsync(readChunks(input));
   return new TextDecoder().decode(concatBytes(chunks));
 };

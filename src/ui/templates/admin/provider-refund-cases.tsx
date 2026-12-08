@@ -279,9 +279,6 @@ export const adminProviderRefundCasePage = (
       <>
         <Flash error={flash.error} info={flash.info} success={flash.success} />
         <div class="prose">
-          <p>
-            <a href="/admin/privacy">← {t("common.back")}</a>
-          </p>
           <dl>
             <dt>{t("privacy.refunds.provider")}</dt>
             <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>

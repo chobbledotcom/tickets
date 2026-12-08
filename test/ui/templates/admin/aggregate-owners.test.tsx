@@ -122,7 +122,7 @@ describe("aggregateRecalculatePage", () => {
       expectIncludesAll(html, [
         "Recalculate: Large",
         'action="/admin/questions/1/answers/11/recalculate"',
-        'class="active" href="/admin/questions"',
+        'class="active" href="/admin/settings"',
         "Compare the stored selection total",
         '<div class="table-scroll">',
         // Current (stored) and recalculated (from customer answers) columns.

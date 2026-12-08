@@ -23,24 +23,24 @@ const addThroughForm = (
 ): Promise<number> =>
   addedThrough(app, list, () => app.submit(`${list}/new`, fields, list));
 
-/** A record that the shop adds through the form at its list page. */
+/** A record that the shop adds through its create page. */
 const formRecord =
   (base: string, fields: Record<string, string>) =>
   async (shop: Shop): Promise<Pages> =>
-    under(base, await addThroughForm(shop, base, fields), `${base}/new`);
+    under(base, await addThroughForm(shop, base, fields));
 
 /** A record that the shop adds through the API, with a create page. */
 const apiRecord =
   (base: string, api: string, key: string, body: unknown) =>
   async (shop: Shop): Promise<Pages> =>
-    under(base, await createdId(shop.api, api, key, body), `${base}/new`);
+    under(base, await createdId(shop.api, api, key, body));
 
 /** The pages of a record with a create page and an Actions tab. */
-const under = (base: string, id: number, newPage?: string): Pages => ({
+const under = (base: string, id: number): Pages => ({
   actions: `${base}/${id}/actions`,
   delete: `${base}/${id}/delete`,
   list: base,
-  ...(newPage === undefined ? {} : { new: newPage }),
+  new: `${base}/new`,
 });
 
 const makeAttribute = (api: Api): Promise<number> =>
@@ -101,11 +101,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     };
   },
   group: async ({ api }) =>
-    under(
-      "/admin/groups",
-      await addGroup(api, "Summer Club"),
-      "/admin/groups/new",
-    ),
+    under("/admin/groups", await addGroup(api, "Summer Club")),
   holiday: apiRecord("/admin/holidays", "/api/admin/holidays", "holiday", {
     end_date: "2030-12-26",
     name: "Winter Break",

@@ -35,8 +35,8 @@ export const ownerKeepsDetail = (
   name: string,
   wordings: string[],
 ): Promise<void> =>
-  withAdminPage(world, "/admin/attributes", async (browser) => {
-    await fillInAndSend(browser, { name }, "Add attribute");
+  withAdminPage(world, "/admin/attributes/new", async (browser) => {
+    await fillInAndSend(browser, { name }, "Create attribute");
     const sentTo = requiredWorldValue(
       browser.currentUrl.match(/\/admin\/attributes\/(\d+)/),
       `the page for the detail ${name}`,

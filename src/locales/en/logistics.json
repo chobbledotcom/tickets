@@ -2,7 +2,6 @@
   "logistics.agents_heading": "Logistics agents",
   "logistics.agents_hint": "Agents (e.g. vans, drivers, or crew) you can assign as the start and end agent on a logistics listing's customers.",
   "logistics.no_agents_yet": "No logistics agents yet.",
-  "logistics.add_agent": "Add agent",
   "logistics.add.submit": "Create agent",
   "logistics.add.heading": "Add logistics agent",
   "logistics.add.title": "Add logistics agent",

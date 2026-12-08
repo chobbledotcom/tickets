@@ -222,10 +222,10 @@ const iconLink =
   );
 
 /**
- * A compact, button-styled "Back to …" navigation link. Renders a leading
- * arrow-left icon followed by the label (for example "Back to attendee"). Pair
- * the `href` with the destination and pass the label as children — omit the
- * arrow glyph, the icon supplies it.
+ * A compact, button-styled link with a leading arrow-left icon, such as the
+ * listing panel's link to the attributes manager. Pair the `href` with the
+ * destination and pass the label as children — omit the arrow glyph, the icon
+ * supplies it.
  */
 export const BackButton = iconLink("btn small", "arrow-left");
 

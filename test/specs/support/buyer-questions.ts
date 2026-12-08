@@ -58,11 +58,11 @@ const ownerWritesQuestion = (
   displayType: "radio" | "free_text",
   answerLevel: "booking" | "listing" | "quantity" = "booking",
 ): Promise<TestBrowser> =>
-  withAdminPage(world, "/admin/questions", async (browser) => {
+  withAdminPage(world, "/admin/questions/new", async (browser) => {
     await fillInAndSend(
       browser,
       { answerLevel, displayType: displayType, text },
-      "Add question",
+      "Create question",
     );
     const id = browser.currentUrl.match(/\/admin\/questions\/(\d+)/)?.[1];
     world.buyerQuestion = {

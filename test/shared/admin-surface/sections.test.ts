@@ -6,16 +6,22 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ADMIN_SECTIONS } from "#shared/admin-surface/sections.ts";
+import {
+  ADMIN_SECTIONS,
+  type AdminNavEntry,
+} from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
   adminDestination,
   adminPattern,
 } from "#shared/admin-surface.ts";
 
-const navEntries = ADMIN_SECTIONS.flatMap((section) =>
-  section.nav.map((entry) => ({ entry, section })),
-);
+const entriesOf = (entry: AdminNavEntry): AdminNavEntry[] => [
+  entry,
+  ...entry.children.flatMap(entriesOf),
+];
+
+const navEntries = ADMIN_SECTIONS.flatMap(entriesOf);
 
 /* jscpd:ignore-start -- a list of strings, not code */
 const SECTION_ORDER = [
@@ -42,17 +48,12 @@ const SECTION_ORDER = [
 
 describe("the admin sections table", () => {
   it("keeps the complete top-level section order", () => {
-    expect(ADMIN_SECTIONS.map((section) => section.landing)).toEqual(
-      SECTION_ORDER,
-    );
+    expect(ADMIN_SECTIONS.map((section) => section.id)).toEqual(SECTION_ORDER);
   });
 
   it("keeps each section's sub-navigation in its declared order", () => {
-    const users = ADMIN_SECTIONS.find(
-      (section) => section.landing === "users",
-    )!;
-    expect(users.nav.map((entry) => entry.id)).toEqual([
-      "users",
+    const users = ADMIN_SECTIONS.find((section) => section.id === "users")!;
+    expect(users.children.map((entry) => entry.id)).toEqual([
       "userNew",
       "sessions",
       "apiKeys",
@@ -61,23 +62,9 @@ describe("the admin sections table", () => {
 
   it("names a real route in every link", () => {
     const missing = navEntries
-      .filter(({ entry }) => ADMIN_SURFACE.destinations[entry.id] === undefined)
-      .map(({ entry, section }) => `${section.landing}: ${entry.id}`);
+      .filter((entry) => ADMIN_SURFACE.destinations[entry.id] === undefined)
+      .map((entry) => entry.id);
     expect(missing).toEqual([]);
-  });
-
-  it("gives every section a landing route it can link to", () => {
-    const missing = ADMIN_SECTIONS.filter(
-      (section) => ADMIN_SURFACE.destinations[section.landing] === undefined,
-    ).map((section) => section.landing);
-    expect(missing).toEqual([]);
-  });
-
-  it("opens every section with its own landing link", () => {
-    const wrong = ADMIN_SECTIONS.filter(
-      (section) => section.nav[0]?.id !== section.landing,
-    ).map((section) => section.landing);
-    expect(wrong).toEqual([]);
   });
 
   it("points every add, invite, and import link at a write form", () => {
@@ -89,18 +76,28 @@ describe("the admin sections table", () => {
       "nav.sub.import",
     ]);
     const readable = navEntries
-      .filter(({ entry }) => createLabels.has(entry.labelKey))
-      .filter(({ entry }) => adminDestination(entry.id).intent !== "write-form")
-      .map(({ entry }) => entry.id);
+      .filter((entry) => createLabels.has(entry.labelKey))
+      .filter((entry) => adminDestination(entry.id).intent !== "write-form")
+      .map((entry) => entry.id);
     expect(readable).toEqual([]);
   });
 
   it("links to each route from one section only", () => {
     const seen = new Set<string>();
     const twice: string[] = [];
-    for (const { entry } of navEntries) {
-      if (seen.has(entry.id)) twice.push(entry.id);
-      seen.add(entry.id);
+    for (const section of ADMIN_SECTIONS) {
+      const [landing, ...children] = section.children;
+      const entries = [
+        section,
+        ...(landing === undefined || landing.id === section.id
+          ? []
+          : entriesOf(landing)),
+        ...children.flatMap(entriesOf),
+      ];
+      for (const { id } of entries) {
+        if (seen.has(id)) twice.push(id);
+        seen.add(id);
+      }
     }
     expect(twice).toEqual([]);
   });
@@ -118,17 +115,10 @@ const catalogKeys = new Set(
 );
 
 describe("the words the navigation shows", () => {
-  it("names a real message for every section", () => {
-    const missing = ADMIN_SECTIONS.filter(
-      (section) => !catalogKeys.has(section.labelKey),
-    ).map((section) => `${section.landing}: ${section.labelKey}`);
-    expect(missing).toEqual([]);
-  });
-
   it("names a real message for every link", () => {
     const missing = navEntries
-      .filter(({ entry }) => !catalogKeys.has(entry.labelKey))
-      .map(({ entry }) => `${entry.id}: ${entry.labelKey}`);
+      .filter((entry) => !catalogKeys.has(entry.labelKey))
+      .map((entry) => `${entry.id}: ${entry.labelKey}`);
     expect(missing).toEqual([]);
   });
 });
@@ -139,7 +129,7 @@ describe("the sections that own a record page", () => {
   );
 
   it("cover listings and groups", () => {
-    expect(withDetail.map((section) => section.landing)).toEqual([
+    expect(withDetail.map((section) => section.id)).toEqual([
       "listings",
       "groups",
       "builtSites",
@@ -157,7 +147,7 @@ describe("the sections that own a record page", () => {
   it("point that route at one record", () => {
     const wrong = withDetail
       .filter(({ detail }) => !adminPattern(detail!).includes(":id"))
-      .map((section) => section.landing);
+      .map((section) => section.id);
     expect(wrong).toEqual([]);
   });
 
@@ -165,11 +155,11 @@ describe("the sections that own a record page", () => {
     // A list that links to a record page must not link its readers somewhere
     // they are refused, and a record page opens on the first tab its viewer
     // can see, so the two audiences match.
-    const narrower = withDetail.filter(({ detail, landing }) =>
-      adminDestination(landing).audience.some(
+    const narrower = withDetail.filter(({ detail, id }) =>
+      adminDestination(id).audience.some(
         (level) => !adminDestination(detail!).audience.includes(level),
       ),
     );
-    expect(narrower.map((section) => section.landing)).toEqual([]);
+    expect(narrower.map((section) => section.id)).toEqual([]);
   });
 });

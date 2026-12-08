@@ -6,14 +6,13 @@
  * start and end agent selectors on their attendees.
  *
  * The list and create pages go through {@link defineRecordPages}, and the
- * delete page through {@link recordDeletePage}. The agents article on the list
- * page frames the table and the inline add form. The edit form is a panel in
- * the logistics-agent entity page.
+ * delete page through {@link recordDeletePage}. The agents article frames
+ * the table. The edit form is a panel in the logistics-agent entity page.
  */
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
@@ -26,9 +25,7 @@ import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
@@ -37,23 +34,13 @@ import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, LogisticsAgent } from "#types";
 
-/** The agents article around the list, with the inline add form under it. */
+/** The agents article around the list. */
 const agentsArticle = (section: Child): JSX.Element => (
   <ProseArticle
     heading={<h2>{t("logistics.agents_heading")}</h2>}
     prose={<p>{t("logistics.agents_hint")}</p>}
   >
     {section}
-    <WritableOnly>
-      <AdminSaveForm
-        action={adminPattern("logistics")}
-        legend={t("logistics.add_agent")}
-        submitIcon="plus"
-        submitLabel={t("logistics.add_agent")}
-      >
-        <Raw html={getLogisticsAgentForm().render()} />
-      </AdminSaveForm>
-    </WritableOnly>
   </ProseArticle>
 );
 

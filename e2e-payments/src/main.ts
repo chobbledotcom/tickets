@@ -57,7 +57,7 @@ const writeStepSummary = (target: LiveTarget): void => {
   if (!process.env.GITHUB_STEP_SUMMARY) return;
   const journals = readdirSync(artifactsRoot)
     .filter((name) => name.endsWith("-journal.json"))
-    .sort();
+    .toSorted();
   const rows = journals.map((name) => {
     try {
       const journal = JSON.parse(

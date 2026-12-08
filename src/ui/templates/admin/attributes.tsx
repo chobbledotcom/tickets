@@ -73,9 +73,6 @@ export const adminAttributesPage = (
 ): string =>
   /* jscpd:ignore-start -- declarative shared-factory page specs matching questions.tsx */
   reorderableListPage({
-    addFormHtml: getAttributeForm().render(),
-    addLabel: t("attributes.add_submit"),
-    addLayout: { layout: "inline" },
     columns: parentCountColumns({
       childCount: (attribute) => attribute.options.length,
       childHeader: t("attributes.options_column"),
@@ -86,7 +83,6 @@ export const adminAttributesPage = (
     emptyText: t("attributes.none"),
     error,
     items: attributes,
-    newFormId: "new-attribute",
     reorder: ORDERED_LISTS.attribute.column(),
     route: "attributes",
     session,
@@ -180,7 +176,7 @@ export const adminAttributePage = (
       </>
     ),
     flash: { error },
-    route: "attributes",
+    route: "attribute",
     session,
     title: t("attributes.detail_title", {
       name: flatText(attribute.name),
@@ -189,7 +185,6 @@ export const adminAttributePage = (
 
 /* jscpd:ignore-start -- declarative shared-factory specs matching questions.tsx */
 const renderOptionEditPage = childEditPage({
-  backLabel: "attributes.edit_option.back_to_attribute",
   context: (attribute: AttributeWithOptions) =>
     t("attributes.edit_option.attribute_context", {
       name: attributeName(attribute),
@@ -198,13 +193,13 @@ const renderOptionEditPage = childEditPage({
   form: attributeOptionForm,
   list: ORDERED_LISTS.attributeOption,
   prefix: "attributes.edit_option",
-  route: "attributes",
+  route: "attributeOptionEdit",
 });
 /* jscpd:ignore-end */
 
-/** Option edit page: a back link to the attribute, the editable option text,
- * the listings that have this option set, and the delete action. Ordering
- * still lives on the attribute page. */
+/** Option edit page: the editable option text, the listings that have this
+ * option set, and the delete action. Ordering still lives on the attribute
+ * page. */
 export const adminAttributeOptionEditPage = (
   attribute: AttributeWithOptions,
   option: AttributeOption,

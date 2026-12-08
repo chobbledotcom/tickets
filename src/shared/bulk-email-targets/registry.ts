@@ -12,6 +12,7 @@
 
 import { firstMatch } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
+import { nowMs } from "#shared/now.ts";
 import { attendeeSpec } from "./attendee.ts";
 import { audienceSpec } from "./audience.ts";
 import { listingDaySpec, listingSpec } from "./listings.ts";
@@ -19,9 +20,11 @@ import type {
   BulkEmailTarget,
   ComposeControl,
   ComposeCopy,
+  ComposeSummary,
   Parsed,
   TargetDescription,
   TargetPiiBlobs,
+  TargetReader,
   TargetSpec,
 } from "./types.ts";
 
@@ -63,6 +66,13 @@ export const loadTargetPiiBlobs = (
   now: number,
 ): TargetPiiBlobs => specOf(target).loadPiiBlobs(target, now);
 
+/** Fast count and label for the compose page, or null when empty is refused. */
+export const loadComposeSummary: TargetReader<ComposeSummary | null> = (
+  target,
+  privateKey,
+  now = nowMs(),
+) => specOf(target).loadComposeSummary(target, privateKey, now);
+
 /** Human label (+ optional description) for a target, given its recipients. */
 export const describeTarget = (
   target: BulkEmailTarget,
@@ -70,17 +80,9 @@ export const describeTarget = (
 ): TargetDescription | Promise<TargetDescription> =>
   specOf(target).describe(target, recipients);
 
-/** One boolean spec flag on a target, read for page wording and checks. */
-const targetFlag =
-  (flag: "allowEmpty" | "singleRecipient") =>
-  (target: BulkEmailTarget): boolean =>
-    specOf(target)[flag];
-
-/** Whether an empty recipient set is acceptable for a target (vs. a 404). */
-export const targetAllowsEmpty = targetFlag("allowEmpty");
-
 /** Whether a target always resolves to a single person (tunes page wording). */
-export const targetIsSingleRecipient = targetFlag("singleRecipient");
+export const targetIsSingleRecipient = (target: BulkEmailTarget): boolean =>
+  specOf(target).singleRecipient;
 
 /** Listing id to attribute a send to in the activity log, or null. */
 export const targetLogListingId = (target: BulkEmailTarget): number | null =>

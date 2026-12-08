@@ -11,8 +11,12 @@ import type {
   AdminDestinationId,
 } from "#shared/admin-surface/ids.ts";
 import {
-  ADMIN_SURFACE,
+  type AdminNavEntry,
+  navPathOrNull,
+} from "#shared/admin-surface/sections.ts";
+import {
   adminDestination,
+  adminDestinationAtOrNull,
   adminPattern,
 } from "#shared/admin-surface.ts";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
@@ -96,19 +100,19 @@ export const AREA_FACE = {
 const faceOf = (id: AdminDestinationId): AreaFace =>
   AREA_FACE[adminDestination(id).area as AdminAreaId];
 
-/** Whether the nav links this route, as a section's landing or sub-page. */
-const isNavEntry = (id: AdminDestinationId): boolean =>
-  ADMIN_SURFACE.sections.some((section) =>
-    section.nav.some((entry) => entry.id === id),
-  );
+/** The nav path for an exact route pattern, or null for an unlinked route. */
+export const navPathAtOrNull = (
+  path: string,
+): readonly AdminNavEntry[] | null => {
+  const destination = adminDestinationAtOrNull(path);
+  return destination?.pattern === path ? navPathOrNull(destination.id) : null;
+};
 
 /** The route that the nav links at this path, or null when it links none. A
  * create page asks this: it marks itself when the nav links it, and marks the
  * list of its record when it does not. */
 export const navEntryAtOrNull = (path: string): AdminDestinationId | null =>
-  ADMIN_SURFACE.sections
-    .flatMap((section) => section.nav)
-    .find((entry) => adminPattern(entry.id) === path)?.id ?? null;
+  navPathAtOrNull(path)?.at(-1)?.id ?? null;
 
 /**
  * What the nav marks for a page on this route. A route that the nav links
@@ -117,7 +121,7 @@ export const navEntryAtOrNull = (path: string): AdminDestinationId | null =>
  */
 export const navActiveOf = (id: AdminDestinationId): NavActive => {
   const { section } = faceOf(id);
-  return isNavEntry(id) || section === null
+  return navPathOrNull(id) !== null || section === null
     ? adminPattern(id)
     : { section: adminPattern(section) };
 };

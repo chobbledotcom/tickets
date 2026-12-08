@@ -55,14 +55,10 @@ const childSection = (items: Item[]): string =>
 
 const listPage = (items: Item[], error?: string): string =>
   reorderableListPage({
-    addFormHtml: '<label>Name<input name="name"></label>',
-    addLabel: "Add thing",
-    addLayout: { layout: "inline" },
     columns: COLUMNS,
     emptyText: "Nothing here",
     error,
     items,
-    newFormId: "new-thing",
     reorder: REORDER,
     route: "questions",
     session: OWNER_SESSION,
@@ -135,15 +131,12 @@ describe("reorder list components", () => {
     assert(!html.includes("data-sortable"));
   });
 
-  it("renders the writable list page form, empty note, error, and guide", () => {
+  it("renders the list page empty note, error, and guide", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = listPage([], "Name is required");
 
     expectIncludesAll(html, [
       "Name is required",
-      '<form action="/admin/questions" autocomplete="off" method="POST" id="new-thing" class="inline">',
-      '<label>Name<input name="name"></label>',
-      "Add thing",
       "<p><em>Nothing here</em></p>",
       'href="/admin/guide#questions"',
       "<span>Checkout questions guide</span>",
@@ -165,7 +158,7 @@ describe("reorder list components", () => {
     assert(!html.includes("Nothing here"));
   });
 
-  it("hides list-page create and reorder forms when read-only", () => {
+  it("hides list-page reorder forms when read-only", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = listPage([ITEMS[0]!]);
 
@@ -173,8 +166,6 @@ describe("reorder list components", () => {
       '<a href="/things/1">First</a>',
       "Checkout questions guide",
     ]);
-    assert(!html.includes('id="new-thing"'));
-    assert(!html.includes("Add thing"));
     assert(!html.includes('class="col-reorder"'));
     assert(!html.includes("/move-"));
   });

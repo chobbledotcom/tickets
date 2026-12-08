@@ -305,11 +305,11 @@ describeWithEnv(
     it("a choice question that asks once for the booking keeps that level", async () => {
       const { api, owner } = await openDiscos();
 
-      const added = await owner.submit("/admin/questions", {
-        answerLevel: "booking",
-        displayType: "radio",
-        text: "Size",
-      });
+      const added = await owner.submit(
+        "/admin/questions/new",
+        { answerLevel: "booking", displayType: "radio", text: "Size" },
+        "/admin/questions",
+      );
       const id = added.location?.match(/\/admin\/questions\/(\d+)/)?.[1];
       const row = await api.get(`/api/admin/questions/${id}`);
 

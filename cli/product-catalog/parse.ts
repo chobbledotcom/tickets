@@ -141,16 +141,15 @@ const parseFrontmatter = (
   filename: string,
   block: string,
 ): Record<string, unknown> => {
-  let parsed: unknown;
   try {
-    parsed = parse(block);
+    const parsed: unknown = parse(block);
+    if (parsed === null || typeof parsed !== "object") return {};
+    return parsed as Record<string, unknown>;
   } catch (error) {
     throw new Error(
       `${filename}: unparseable frontmatter: ${errorMessage(error)}`,
     );
   }
-  if (parsed === null || typeof parsed !== "object") return {};
-  return parsed as Record<string, unknown>;
 };
 
 /** The entries of one frontmatter list. A supplied container that is no list,
@@ -215,12 +214,10 @@ const parseOptions = (
       undefined,
     ),
   }));
-  const seenDays = new Set<number>();
-  for (const option of options) {
-    if (seenDays.has(option.days)) {
-      throw new Error(`${filename}: two options book ${option.days} day(s)`);
+  for (const [days, group] of Map.groupBy(options, (option) => option.days)) {
+    if (group.length > 1) {
+      throw new Error(`${filename}: two options book ${days} day(s)`);
     }
-    seenDays.add(option.days);
   }
   return options;
 };
@@ -300,14 +297,7 @@ export const parseProductFile = (
 export const parseCategoryTitle = (file: string, text: string): string => {
   const slug = file.replace(/\.md$/, "").replace(/.*\//, "");
   const front = frontmatterBlock(text);
-  let parsed: unknown;
-  try {
-    parsed = front === null ? {} : parse(front);
-  } catch (error) {
-    throw new Error(`${file}: unparseable frontmatter: ${errorMessage(error)}`);
-  }
-  if (parsed === null || typeof parsed !== "object") return slug;
-  const record = parsed as Record<string, unknown>;
+  const record = front === null ? {} : parseFrontmatter(file, front);
   const title = typeof record.title === "string" ? record.title.trim() : "";
   return title === "" ? slug : title;
 };

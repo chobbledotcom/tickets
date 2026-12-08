@@ -1,4 +1,4 @@
-/** What each record page said before the catalog names moved. */
+/** The labels on each record page. */
 
 /* jscpd:ignore-start -- static data, not code */
 export const EXPECTED: Record<string, string[]> = {
@@ -18,7 +18,7 @@ export const EXPECTED: Record<string, string[]> = {
   ],
   attribute: [
     "list: Listing Attributes |  | ",
-    "new: no page",
+    "new: Add attribute | Add attribute | Create attribute",
     "actions: status 404",
     "delete: Delete attribute | Delete attribute | Attribute name | Delete attribute",
     "refusal: Attribute name does not match. Please type the exact attribute name to confirm deletion.",
@@ -52,7 +52,7 @@ export const EXPECTED: Record<string, string[]> = {
     "refusal: Group name does not match. Please type the exact group name to confirm deletion.",
   ],
   holiday: [
-    "list: Holidays |  | Add holiday",
+    "list: Holidays |  | ",
     "new: Add holiday | Add holiday | Create holiday",
     "actions: Delete holiday",
     "delete: Delete holiday | Delete holiday | Holiday name | Delete holiday",
@@ -95,7 +95,7 @@ export const EXPECTED: Record<string, string[]> = {
   ],
   question: [
     "list: Custom questions |  | ",
-    "new: no page",
+    "new: Add question | Add question | Create question",
     "actions: Delete question",
     "delete: Delete question | Delete question | Question text | Delete question",
     "refusal: Question text does not match. Please type the exact question text to confirm deletion.",
@@ -122,7 +122,7 @@ export const EXPECTED: Record<string, string[]> = {
     "refusal: Page name does not match. Please type the exact page name to confirm deletion.",
   ],
   status: [
-    "list: Customer statuses |  | Add status",
+    "list: Customer statuses |  | ",
     "new: Add customer status | Add customer status | Create status",
     "actions: Delete status",
     "delete: Delete customer status | Delete customer status | Name | Delete status",

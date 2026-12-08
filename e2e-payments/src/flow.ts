@@ -9,7 +9,12 @@
  */
 
 import type { Locator } from "playwright";
-import { type BrowserSession, hrefOf, requirePageText } from "./browser.ts";
+import {
+  type BrowserSession,
+  fillLocator,
+  hrefOf,
+  requirePageText,
+} from "./browser.ts";
 import { catalogWords } from "./catalog-words.ts";
 import {
   type BookerIdentity,
@@ -37,9 +42,9 @@ export const runSetup = async (
 ): Promise<void> => {
   step("Running first-run setup");
   await session.goto("/setup/");
-  await session.fill("adminUsername", owner.username);
-  await session.fill("adminPassword", owner.password);
-  await session.fill("adminPasswordConfirm", owner.password);
+  await session.fillField("adminUsername", owner.username);
+  await session.fillField("adminPassword", owner.password);
+  await session.fillField("adminPasswordConfirm", owner.password);
   await session.select("country", country);
   await session.check("acceptAgreement");
   await session.clickButton(await catalogWords("setup", "setup.submit"));
@@ -57,15 +62,9 @@ export const login = async (
   // The login page's own heading names it, so a copy rename travels with
   // the spec instead of stranding the driver off a stale regex.
   if (body.includes(await catalogWords("login", "login.title"))) {
-    await session.fill("username", owner.username);
-    await session.fill("password", owner.password);
+    await session.fillField("username", owner.username);
+    await session.fillField("password", owner.password);
     await session.clickButton(await catalogWords("login", "login.submit"));
-  }
-  // A just-migrated install may show an interstitial.
-  if ((await session.bodyText()).includes("Migration complete")) {
-    await session.clickLink(
-      await catalogWords("seed-data", "admin.seeds.back"),
-    );
   }
   try {
     await session.page.waitForFunction(
@@ -132,8 +131,7 @@ export const submitBooking = async (
 
   if (answers !== undefined) {
     for (const [name, value] of Object.entries(answers)) {
-      // single-assignment-ignore: Playwright form fill is not array mutation
-      await session.fill(name, value);
+      await session.fillField(name, value);
     }
   }
 
@@ -154,7 +152,7 @@ const fillIfPresent = async (
   value: string,
 ): Promise<void> => {
   const loc = session.page.locator(`[name="${name}"]`).first();
-  if (await loc.count()) await loc.fill(value);
+  if (await loc.count()) await fillLocator(loc, value);
 };
 
 /**
@@ -168,7 +166,7 @@ export const setSelectOrInput = async (
 ): Promise<void> => {
   const tag = await control.evaluate((el) => el.tagName.toLowerCase());
   if (tag === "select") await control.selectOption(value);
-  else await control.fill(value);
+  else await fillLocator(control, value);
 };
 
 /**

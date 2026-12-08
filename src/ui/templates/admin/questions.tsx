@@ -8,10 +8,7 @@ import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import {
-  answerTextForm,
-  getQuestionTextForm,
-} from "#routes/admin/questions/forms.ts";
+import { answerTextForm } from "#routes/admin/questions/forms.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -72,9 +69,6 @@ export const adminQuestionsPage = (
   totalListings = 0,
 ): string =>
   reorderableListPage({
-    addFormHtml: getQuestionTextForm().render(),
-    addLabel: t("questions.add_submit"),
-    addLayout: { legend: t("questions.add_submit") },
     columns: [
       ...parentCountColumns({
         childCount: (question) => question.answers.length,
@@ -97,7 +91,6 @@ export const adminQuestionsPage = (
     emptyText: t("questions.no_questions"),
     error,
     items: questions,
-    newFormId: "new-question",
     reorder: ORDERED_LISTS.question.column(),
     route: "questions",
     session,
@@ -105,7 +98,6 @@ export const adminQuestionsPage = (
   });
 
 const renderAnswerEditPage = childEditPage({
-  backLabel: "questions.edit_answer.back_to_question",
   context: (question: QuestionWithAnswers) =>
     t("questions.edit_answer.question_context", {
       text: questionName(question),
@@ -114,7 +106,7 @@ const renderAnswerEditPage = childEditPage({
   form: answerTextForm,
   list: ORDERED_LISTS.answer,
   prefix: "questions.edit_answer",
-  route: "questions",
+  route: "answerEdit",
 });
 
 /** Answer edit page. Ordering still lives on the question page. */
