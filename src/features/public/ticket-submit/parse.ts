@@ -184,30 +184,57 @@ const listingsByPayMore = (
     .filter(({ listing }) => listing.canPayMore === canPayMore)
     .map(({ listing }) => listing);
 
+/** Parse custom prices for selected pay-more listings, returning the first
+ * validation error or the price map. */
+const collectCustomPrices = (
+  form: FormParams,
+  listings: readonly ListingWithCount[],
+): string | Map<number, number> => {
+  const parsed = listings.map((listing) => ({
+    listing,
+    result: parseCustomPrice(
+      form,
+      customPriceFieldName(listing.id),
+      listing.unitPrice,
+      listing.maxPrice,
+    ),
+  }));
+  const failed = parsed.find(
+    (
+      entry,
+    ): entry is {
+      listing: ListingWithCount;
+      result: { error: string; ok: false };
+    } => !entry.result.ok,
+  );
+  if (failed) return `${failed.listing.name}: ${failed.result.error}`;
+  return new Map(
+    parsed
+      .filter(
+        (
+          entry,
+        ): entry is {
+          listing: ListingWithCount;
+          result: { ok: true; price: number };
+        } => entry.result.ok,
+      )
+      .map(({ listing, result }) => [listing.id, result.price]),
+  );
+};
+
 /** Parse custom prices for pay-more listings. Returns an error message string
  * on validation failure, or the custom-price map otherwise. */
 export const parseCustomPrices = (
   form: FormParams,
   ctx: TicketCtx,
   quantities: Map<number, number>,
-): string | Map<number, number> => {
-  const customPrices = new Map<number, number>();
-  for (const listing of listingsByPayMore(ctx, true)) {
-    const qty = quantities.get(listing.id) ?? 0;
-    if (qty <= 0) continue;
-    const priceResult = parseCustomPrice(
-      form,
-      customPriceFieldName(listing.id),
-      listing.unitPrice,
-      listing.maxPrice,
-    );
-    if (!priceResult.ok) {
-      return `${listing.name}: ${priceResult.error}`;
-    }
-    customPrices.set(listing.id, priceResult.price);
-  }
-  return customPrices;
-};
+): string | Map<number, number> =>
+  collectCustomPrices(
+    form,
+    listingsByPayMore(ctx, true).filter(
+      (listing) => (quantities.get(listing.id) ?? 0) > 0,
+    ),
+  );
 
 /**
  * Apply signed QR-token price overrides to the custom prices map.
@@ -228,6 +255,7 @@ export const applyQrTokenOverride = async (
   const payload = await verifyQrBookToken(ctx.slugs[0]!, token);
   if (!payload || payload.v < 0) return;
   for (const listing of listingsByPayMore(ctx, false)) {
+    // single-assignment-ignore: callers pass the map to update in place
     customPrices.set(listing.id, payload.v);
   }
 };

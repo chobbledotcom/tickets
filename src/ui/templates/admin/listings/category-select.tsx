@@ -3,7 +3,10 @@
 
 import { t } from "#i18n";
 import { categoryLabel, categoryTree } from "#shared/category-tree.ts";
-import { IdCheckboxLabel } from "#templates/components/aggregate-sections.tsx";
+import {
+  CheckboxFieldset,
+  IdCheckboxLabel,
+} from "#templates/components/aggregate-sections.tsx";
 import type { Category } from "#types";
 
 export const ListingCategorySelect = ({
@@ -23,9 +26,11 @@ export const ListingCategorySelect = ({
   }
   const checkedIds = new Set(selectedIds);
   return (
-    <fieldset class="listing-category-fieldset">
-      <legend>{t("terms.categories")}</legend>
-      <p>{t("listings_table.category_hint")}</p>
+    <CheckboxFieldset
+      className="listing-category-fieldset"
+      hint={t("listings_table.category_hint")}
+      legend={t("terms.categories")}
+    >
       <div class="checkboxes">
         {tree.map(({ category, depth }) => (
           <IdCheckboxLabel
@@ -36,6 +41,6 @@ export const ListingCategorySelect = ({
           />
         ))}
       </div>
-    </fieldset>
+    </CheckboxFieldset>
   );
 };

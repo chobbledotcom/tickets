@@ -42,6 +42,7 @@ export interface App {
   /** Open `path`, fill the form that the page offers, and send it. `form`
    * names the form by its action, and defaults to `path`. */
   submit(path: string, fields?: Fields, form?: string): Promise<Page>;
+  submitPage(page: Page, action: string, fields?: Fields): Promise<Page>;
   /** The target that this visitor sends to. */
   readonly target: Target;
 }
@@ -203,12 +204,12 @@ export const createApp = (target: Target, cookie = ""): App => {
 
   const get = (path: string): Promise<Page> => send(path);
 
-  const submit = async (
-    path: string,
+  const submitPage = async (
+    page: Page,
+    action: string,
     fields: Fields = {},
-    action: string = path,
   ): Promise<Page> => {
-    const { form, pressed } = formWithAction((await get(path)).html, action);
+    const { form, pressed } = formWithAction(page.html, action);
     const { body, headers } = bodyFor(
       form,
       withFields([...extractFormEntries(form), ...pressed], fields),
@@ -216,12 +217,16 @@ export const createApp = (target: Target, cookie = ""): App => {
     return await send(action, { body, headers, method: "POST" });
   };
 
+  const submit = async (path: string, fields?: Fields, action = path) =>
+    submitPage(await get(path), action, fields);
+
   return {
     cookieHeader,
     get,
     logIn: (username = TEST_ADMIN_USERNAME, password = TEST_ADMIN_PASSWORD) =>
       submit("/admin/", { password, username }, "/admin/login"),
     submit,
+    submitPage,
     target,
   };
 };

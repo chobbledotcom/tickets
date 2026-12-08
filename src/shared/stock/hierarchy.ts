@@ -12,6 +12,7 @@ import {
 import {
   STOCK_LOCATION_RANK,
   type StockLocationKind,
+  stockKeyText,
 } from "#shared/stock/primitives.ts";
 
 /** The facts of one stored location that the tree rules read. */
@@ -50,12 +51,9 @@ export type Placement = {
 
 const SEPARATOR = "/";
 
-/** One part of a path as the tree keeps it: trimmed and in capitals. */
-const pathPart = (text: string): string => text.trim().toUpperCase();
-
 /** A typed path as the tree keeps it. */
 export const locationPathKey = (text: string): string =>
-  text.split(SEPARATOR).map(pathPart).join(SEPARATOR);
+  text.split(SEPARATOR).map(stockKeyText).join(SEPARATOR);
 
 /** The path of the location that this path sits inside. Blank at the top. */
 export const parentPathOf = (path: string): string =>
@@ -160,7 +158,7 @@ export const placeLocation = (
   id: number | null,
   wanted: WantedPlace,
 ): Result<Placement, PlacementError> => {
-  const code = pathPart(wanted.code);
+  const code = stockKeyText(wanted.code);
   if (code === "" || code.includes(SEPARATOR)) {
     return errorResult("code_invalid");
   }

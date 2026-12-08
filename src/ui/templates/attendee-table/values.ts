@@ -1,7 +1,7 @@
 // effects: pure
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { answersOnLine } from "#db/questions/line-answers.ts";
-import { sort } from "#fp";
+import { compact, sort } from "#fp";
 import { t } from "#i18n";
 import { compareOptionalDates } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
@@ -32,6 +32,20 @@ export const formatInstructionsInline = (instructions: string): string => {
 type AnswerParts = { texts: string[]; tooltips: string[] };
 type AnswerDisplay = { short: string; tooltip: string };
 
+const freeTextEntriesForQuestion = (
+  question: QuestionWithAnswers,
+  textByQuestion: ReadonlyMap<number, string> | undefined,
+  lineAnswers: readonly { questionId: number; text: string }[],
+): { text: string; tooltip: string }[] =>
+  [
+    textByQuestion?.get(question.id),
+    ...lineAnswers
+      .filter(({ questionId }) => questionId === question.id)
+      .map(({ text }) => text),
+  ]
+    .filter((text): text is string => Boolean(text))
+    .map((text) => ({ text, tooltip: `${question.text}: ${text}` }));
+
 const freeTextAnswerParts = (
   row: AttendeeTableRow,
   questionData: AttendeeQuestionData,
@@ -42,23 +56,15 @@ const freeTextAnswerParts = (
     row.attendee.id,
     requireValue(row.line, "A row with answers must show one booking line"),
   );
-  const texts: string[] = [];
-  const tooltips: string[] = [];
-  for (const question of questionData.questions) {
-    if (question.displayType !== "free_text") continue;
-    const answered = [
-      textByQuestion?.get(question.id),
-      ...lineAnswers
-        .filter(({ questionId }) => questionId === question.id)
-        .map(({ text }) => text),
-    ];
-    for (const text of answered) {
-      if (!text) continue;
-      texts.push(text);
-      tooltips.push(`${question.text}: ${text}`);
-    }
-  }
-  return { texts, tooltips };
+  const entries = questionData.questions
+    .filter((question) => question.displayType === "free_text")
+    .flatMap((question) =>
+      freeTextEntriesForQuestion(question, textByQuestion, lineAnswers),
+    );
+  return {
+    texts: entries.map(({ text }) => text),
+    tooltips: entries.map(({ tooltip }) => tooltip),
+  };
 };
 
 /** Build the answer text and tooltip shown on one row. */
@@ -70,14 +76,16 @@ export const getAnswerDisplay = (
 ): AnswerDisplay => {
   const attendeeId = row.attendee.id;
   const answerIds = questionData.attendeeAnswerMap.get(attendeeId) ?? [];
-  const answerTexts: string[] = [];
-  const tooltipParts: string[] = [];
-  for (const answerId of answerIds) {
-    const text = answerTextMap.get(answerId);
-    const questionText = answerQuestionMap.get(answerId);
-    if (text) answerTexts.push(text);
-    if (text && questionText) tooltipParts.push(`${questionText}: ${text}`);
-  }
+  const answerTexts = answerIds
+    .map((answerId) => answerTextMap.get(answerId))
+    .filter((text): text is string => Boolean(text));
+  const tooltipParts = compact(
+    answerIds.map((answerId) => {
+      const text = answerTextMap.get(answerId);
+      const questionText = answerQuestionMap.get(answerId);
+      return text && questionText ? `${questionText}: ${text}` : null;
+    }),
+  );
   const freeText = freeTextAnswerParts(row, questionData);
   const short = [...answerTexts, ...freeText.texts].join(", ");
   return {
@@ -89,19 +97,19 @@ export const getAnswerDisplay = (
   };
 };
 
-/** Build answer-id lookups in one pass over the questions. */
+/** Build answer-id lookups from the questions. */
 export const buildAnswerMaps = (
   questions: QuestionWithAnswers[],
 ): Pick<AttendeeColumnOpts, "answerTextMap" | "answerQuestionMap"> => {
-  const answerTextMap = new Map<number, string>();
-  const answerQuestionMap = new Map<number, string>();
-  for (const question of questions) {
-    for (const answer of question.answers) {
-      answerTextMap.set(answer.id, answer.text);
-      answerQuestionMap.set(answer.id, question.text);
-    }
-  }
-  return { answerQuestionMap, answerTextMap };
+  const pairs = questions.flatMap((question) =>
+    question.answers.map((answer) => ({ answer, question })),
+  );
+  return {
+    answerQuestionMap: new Map(
+      pairs.map(({ answer, question }) => [answer.id, question.text]),
+    ),
+    answerTextMap: new Map(pairs.map(({ answer }) => [answer.id, answer.text])),
+  };
 };
 
 type AttendeeRowComparator = (
@@ -137,27 +145,30 @@ export const sortAttendeeRows: (
   rows: AttendeeTableRow[],
 ) => AttendeeTableRow[] = sort(compareAttendeeRows);
 
+const OPTIONAL_ATTENDEE_COLUMNS = [
+  "address",
+  "email",
+  "phone",
+  "special_instructions",
+] as const;
+
 /** Find columns that do not apply to the current rows and options. */
 export const hiddenAttendeeColumnKeys = (
   rows: readonly AttendeeTableRow[],
   options: AttendeeTableOptions,
-): Set<AttendeeColumnKey> => {
-  const hidden = new Set<AttendeeColumnKey>();
-  if (options.showCheckin === false && !options.showCheckinState) {
-    hidden.add("status");
-  }
-  if (!options.showListing) hidden.add("listings");
-  if (!options.showDate) hidden.add("date");
-  for (const columnKey of [
-    "address",
-    "email",
-    "phone",
-    "special_instructions",
-  ] as const) {
-    if (!rows.some((row) => !!row.attendee[columnKey])) hidden.add(columnKey);
-  }
-  if (!options.questionData || options.questionData.questions.length === 0) {
-    hidden.add("answers");
-  }
-  return hidden;
-};
+): Set<AttendeeColumnKey> =>
+  new Set(
+    compact<AttendeeColumnKey>([
+      options.showCheckin === false && !options.showCheckinState
+        ? "status"
+        : null,
+      !options.showListing ? "listings" : null,
+      !options.showDate ? "date" : null,
+      ...OPTIONAL_ATTENDEE_COLUMNS.filter(
+        (columnKey) => !rows.some((row) => !!row.attendee[columnKey]),
+      ),
+      !options.questionData || options.questionData.questions.length === 0
+        ? "answers"
+        : null,
+    ]),
+  );

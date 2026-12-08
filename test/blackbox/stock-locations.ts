@@ -43,7 +43,24 @@ export type Row = v.InferOutput<typeof Row>;
 
 const LocationAnswer = v.object({ location: Row });
 const ErrorAnswer = v.object({ error: v.string() });
-const ListAnswer = v.object({ "stock-locations": v.array(Row) });
+
+/** The read of every row that the list route of one stock resource answers,
+ *  in its order. `key` names the rows in the answer. */
+export const listedRows =
+  <Key extends string, Item>(
+    path: string,
+    key: Key,
+    row: v.GenericSchema<unknown, Item>,
+  ) =>
+  async (api: Api): Promise<Item[]> => {
+    const answer = await api.get(path);
+    expect(answer.status).toBe(200);
+    const rows = v.parse(v.record(v.literal(key), v.array(row)), answer.body);
+    return rows[key];
+  };
+
+/** Every location that the list route answers, in its order. */
+export const listed = listedRows(PATH, "stock-locations", Row);
 
 /** The owner, logged in, with the warehouse feature on. */
 export const warehouseOwner = async (): Promise<App> => {
@@ -98,13 +115,6 @@ export const addLocations = (
 export const warehouseWith = async (wanted: readonly Wanted[]) => {
   const shop = await openWarehouse();
   return { ...shop, rows: await addLocations(shop.api, wanted) };
-};
-
-/** Every location that the list route answers, in its order. */
-export const listed = async (api: Api): Promise<Row[]> => {
-  const answer = await api.get(PATH);
-  expect(answer.status).toBe(200);
-  return v.parse(ListAnswer, answer.body)["stock-locations"];
 };
 
 /** The path and the revision of each listed location. */

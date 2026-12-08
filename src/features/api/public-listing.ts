@@ -71,7 +71,7 @@ export const resolvedToPublicListing = (
   availableDates: string[] | undefined,
 ): PublicListing => {
   const { isClosed: closed, isSoldOut, listing, maxPurchasable } = resolved;
-  const result: PublicListing = {
+  return {
     canPayMore: listing.canPayMore,
     customisableDays: listing.customisableDays,
     date: listing.date || null,
@@ -90,20 +90,19 @@ export const resolvedToPublicListing = (
     purchaseOnly: listing.purchaseOnly,
     slug: listing.slug,
     unitPrice: listing.unitPrice,
-  };
-
-  if (availableDates) {
-    result.availableDates = availableDates;
-  }
-
-  if (listing.customisableDays) {
+    ...(availableDates ? { availableDates } : {}),
     // availableDayCounts only yields priced counts, so dayPriceFor is non-null.
-    result.dayPrices = Object.fromEntries(
-      availableDayCounts(listing).map((n) => [n, dayPriceFor(listing, n)!]),
-    );
-  }
-
-  return result;
+    ...(listing.customisableDays
+      ? {
+          dayPrices: Object.fromEntries(
+            availableDayCounts(listing).map((n) => [
+              n,
+              dayPriceFor(listing, n)!,
+            ]),
+          ),
+        }
+      : {}),
+  };
 };
 
 /** Resolve a listing row to its public shape with its closed flag and

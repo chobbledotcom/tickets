@@ -1,0 +1,451 @@
+/**
+ * Stock items over the admin JSON API: add, list, read, change, and delete,
+ * with the rules of the listing, the location, and the quantity.
+ */
+
+import type { ResultSet } from "@libsql/client";
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import {
+  addItem,
+  changeItem,
+  type ItemRefusalKey,
+  itemBody,
+  itemRefusal,
+  listedItems,
+  PATH,
+  savedItem,
+  stockRoom,
+} from "#test/blackbox/stock-items.ts";
+import {
+  addLocation,
+  answersOf,
+  listed,
+  moveLocation,
+  NO_REVISION,
+  raced,
+  refusal,
+  refusalOf,
+} from "#test/blackbox/stock-locations.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+
+const readsItem = (statement: string): boolean =>
+  statement.startsWith("SELECT") &&
+  statement.includes("stock_items") &&
+  statement.includes("sku_index");
+
+/* jscpd:ignore-start -- static data, not code */
+/** An add that a rule refuses: what the body changes, and the rule. The
+ *  room already holds the item TENT-01. */
+const REFUSED_ADDS: readonly (readonly [
+  Record<string, unknown>,
+  ItemRefusalKey,
+])[] = [
+  [{ sku: " tent-01 " }, "sku_taken"],
+  [{ listing_id: 999 }, "listing_missing"],
+  [{ item_kind: "accessory", listing_id: 999 }, "listing_missing"],
+  [{ location_id: 999 }, "location_missing"],
+  [{ quantity: 2 }, "quantity_unit"],
+  [{ quantity: 0 }, "quantity_unit"],
+];
+
+/** A body that the API refuses before the rules read it. */
+const BAD_ADDS: readonly (readonly [Record<string, unknown>, string])[] = [
+  [{ sku: undefined }, "sku is required"],
+  [{ name: undefined }, "name is required"],
+  [{ location_id: undefined }, "location_id is required"],
+  [{ sku: "  " }, "sku is required"],
+  [{ item_kind: "spare" }, "item_kind has an invalid value"],
+  [{ tracking_mode: "pallet" }, "tracking_mode has an invalid value"],
+  [{ quantity: -1 }, "quantity has an invalid value"],
+  [{ quantity: 1.5 }, "quantity has an invalid value"],
+  [{ location_id: 0 }, "location_id has an invalid value"],
+  [{ weight_g: 1_000_000_001 }, "weight_g has an invalid value"],
+  [{ length_mm: 100_001 }, "length_mm has an invalid value"],
+  [{ sku: "A".repeat(65) }, "SKU must be 64 characters or fewer"],
+];
+
+const STALE =
+  "This stock item changed after you opened it. Open it again, then make your changes.";
+
+/** A change that the API refuses whatever the item holds. */
+const BAD_CHANGES: readonly (readonly [
+  Record<string, unknown>,
+  number,
+  string,
+])[] = [
+  [{ revision: 1, sku: "  " }, 400, "sku cannot be empty"],
+  [{ name: "Late", revision: 0 }, 400, NO_REVISION],
+  [{ name: "Late", revision: 1.5 }, 400, NO_REVISION],
+  [{ name: "Late" }, 409, STALE],
+  [{ name: "Late", revision: 2 }, 409, STALE],
+];
+/* jscpd:ignore-end */
+
+describeWithEnv("stock items over the admin API", { db: true }, () => {
+  describe("add", () => {
+    it("answers 201 with the item as saved, its SKU in capitals", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(
+        room.api,
+        itemBody(room, { sku: " tent-01 " }),
+      );
+      const measures = {
+        height_mm: 300,
+        length_mm: 100,
+        weight_g: 250,
+        width_mm: 200,
+      };
+      const pegs = await addItem(room.api, {
+        ...measures,
+        description: "Steel pegs",
+        item_kind: "accessory",
+        location_id: room.bin.id,
+        name: "Pegs",
+        quantity: 40,
+        sku: "PEG",
+        tracking_mode: "bulk",
+      });
+      expect([tent, pegs]).toEqual([
+        {
+          description: "",
+          height_mm: null,
+          id: tent.id,
+          item_kind: "primary",
+          length_mm: null,
+          listing_id: room.listing.id,
+          location_id: room.bin.id,
+          name: "Tent one",
+          quantity: 1,
+          revision: 1,
+          sku: "TENT-01",
+          tracking_mode: "unit",
+          weight_g: null,
+          width_mm: null,
+        },
+        {
+          ...measures,
+          description: "Steel pegs",
+          id: pegs.id,
+          item_kind: "accessory",
+          listing_id: null,
+          location_id: room.bin.id,
+          name: "Pegs",
+          quantity: 40,
+          revision: 1,
+          sku: "PEG",
+          tracking_mode: "bulk",
+        },
+      ]);
+      expect(savedItem(await room.api.get(`${PATH}/${pegs.id}`))).toEqual(pegs);
+      expect(await listedItems(room.api)).toEqual([tent, pegs]);
+    });
+
+    it("answers the status and the message of each rule, and adds nothing", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const answers = await answersOf(REFUSED_ADDS, ([body]) =>
+        room.api.post(PATH, itemBody(room, { sku: "TENT-02", ...body })),
+      );
+      expect(answers).toEqual(REFUSED_ADDS.map(([, key]) => itemRefusal(key)));
+      expect(await listedItems(room.api)).toEqual([tent]);
+    });
+
+    it("answers 400 for a field that is missing or out of range", async () => {
+      const room = await stockRoom();
+      const answers = await answersOf(BAD_ADDS, ([body]) =>
+        room.api.post(PATH, itemBody(room, body)),
+      );
+      expect(answers).toEqual(BAD_ADDS.map(([, message]) => [400, message]));
+      expect(await listedItems(room.api)).toEqual([]);
+    });
+
+    it("of two adds of one SKU sent together, exactly one is saved", async () => {
+      const room = await stockRoom();
+      const answers = await raced(
+        ["TENT-01", "tent-01"].map((sku) =>
+          room.api.post(PATH, itemBody(room, { sku })),
+        ),
+      );
+      expect(answers).toEqual([[201, null], itemRefusal("sku_taken")]);
+      expect((await listedItems(room.api)).map((row) => row.sku)).toEqual([
+        "TENT-01",
+      ]);
+    });
+  });
+
+  describe("change", () => {
+    it("writes the fields that the body names, and adds one to the revision", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const changes = { name: "Tent A", sku: "tent-a", weight_g: 9000 };
+      const saved = savedItem(
+        await changeItem(room.api, tent.id, { ...changes, revision: 1 }),
+      );
+      expect(saved).toEqual({
+        ...tent,
+        ...changes,
+        revision: 2,
+        sku: "TENT-A",
+      });
+      const cleared = await changeItem(room.api, tent.id, {
+        revision: 2,
+        weight_g: null,
+      });
+      expect(cleared.status).toBe(200);
+      expect(await listedItems(room.api)).toEqual([
+        { ...saved, revision: 3, weight_g: null },
+      ]);
+    });
+
+    it("updates the new item from its primary revision when the replica cannot see it", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
+      using _replica = aroundDbRead(readsItem, () =>
+        Promise.resolve(emptyResultSet()),
+      );
+      expect(await room.api.statusOf("GET", `${PATH}/${tent.id}`)).toBe(404);
+      const saved = savedItem(
+        await changeItem(room.api, tent.id, {
+          name: "New tent name",
+          revision: tent.revision,
+        }),
+      );
+      expect(saved).toEqual({ ...tent, name: "New tent name", revision: 2 });
+    });
+
+    it("does not restore an omitted field from an older replica revision", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
+      const path = `${PATH}/${tent.id}`;
+      const snapshot = Promise.withResolvers<ResultSet>();
+      {
+        using _capture = aroundDbRead(readsItem, async (read) => {
+          const rows = await read();
+          snapshot.resolve(rows);
+          return rows;
+        });
+        expect(await room.api.statusOf("GET", path)).toBe(200);
+      }
+      const current = savedItem(
+        await changeItem(room.api, tent.id, {
+          revision: tent.revision,
+          weight_g: 900,
+        }),
+      );
+      using _replica = aroundDbRead(readsItem, () => snapshot.promise);
+      expect(savedItem(await room.api.get(path))).toEqual(tent);
+      const changed = savedItem(
+        await changeItem(room.api, tent.id, {
+          name: "Tent A",
+          revision: current.revision,
+        }),
+      );
+      expect(changed).toEqual({ ...current, name: "Tent A", revision: 3 });
+    });
+
+    it("refuses a blank field, a body with no revision, and an old or a later revision", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const answers = await answersOf(BAD_CHANGES, ([body]) =>
+        changeItem(room.api, tent.id, body),
+      );
+      expect(answers).toEqual(
+        BAD_CHANGES.map(([, status, message]) => [status, message]),
+      );
+      expect(await listedItems(room.api)).toEqual([tent]);
+    });
+
+    it("of two changes that read one revision and are sent together, exactly one is saved", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const answers = await raced(
+        ["One", "Two"].map((name) =>
+          changeItem(room.api, tent.id, { name, revision: 1 }),
+        ),
+      );
+      expect(answers).toEqual([[200, null], itemRefusal("stale")]);
+      expect((await listedItems(room.api)).map((row) => row.revision)).toEqual([
+        2,
+      ]);
+    });
+
+    it("a main item can lose its listing, and a new one needs none", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      await changeItem(room.api, tent.id, { listing_id: null, revision: 1 });
+      const spare = await addItem(room.api, {
+        location_id: room.bin.id,
+        name: "Spare tent",
+        sku: "TENT-02",
+      });
+      expect(
+        (await listedItems(room.api)).map((row) => [
+          row.sku,
+          row.item_kind,
+          row.listing_id,
+        ]),
+      ).toEqual([
+        ["TENT-01", "primary", null],
+        ["TENT-02", "primary", null],
+      ]);
+      expect(spare.revision).toBe(1);
+    });
+
+    it("refuses the SKU of another item, and keeps its own", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const other = await addItem(room.api, itemBody(room, { sku: "TENT-02" }));
+      const taken = await changeItem(room.api, other.id, {
+        revision: 1,
+        sku: "tent-01",
+      });
+      const own = await changeItem(room.api, tent.id, {
+        name: "Renamed",
+        revision: 1,
+        sku: "tent-01",
+      });
+      expect([refusalOf(taken), own.status]).toEqual([
+        itemRefusal("sku_taken"),
+        200,
+      ]);
+    });
+
+    it("answers 404 for an item that does not exist", async () => {
+      const room = await stockRoom();
+      const answers = await Promise.all([
+        room.api.statusOf("GET", `${PATH}/9`),
+        room.api.statusOf("PUT", `${PATH}/9`, { name: "X", revision: 1 }),
+        room.api.statusOf("DELETE", `${PATH}/9`, { confirm_identifier: "X" }),
+      ]);
+      expect(answers).toEqual([404, 404, 404]);
+    });
+  });
+
+  describe("the location of an item", () => {
+    it("a location that is full takes no item, but keeps the items that it holds", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const shelf = await addLocation(room.api, ["shelf", "S1"]);
+      await moveLocation(room.api, room.bin.id, "mark_full", 1);
+      await moveLocation(room.api, shelf.id, "mark_full", 1);
+      const answers = await answersOf(
+        [
+          () => room.api.post(PATH, itemBody(room, { sku: "TENT-02" })),
+          () => changeItem(room.api, tent.id, { name: "Stays", revision: 1 }),
+          () =>
+            changeItem(room.api, tent.id, {
+              location_id: shelf.id,
+              revision: 2,
+            }),
+        ],
+        (send) => send(),
+      );
+      expect(answers).toEqual([
+        itemRefusal("location_closed"),
+        [200, null],
+        itemRefusal("location_closed"),
+      ]);
+    });
+
+    it("a location that holds an item cannot retire until the item leaves", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const shelf = await addLocation(room.api, ["shelf", "S1"]);
+      const held = await moveLocation(room.api, room.bin.id, "retire", 1);
+      await changeItem(room.api, tent.id, {
+        location_id: shelf.id,
+        revision: 1,
+      });
+      const empty = await moveLocation(room.api, room.bin.id, "retire", 1);
+      expect([refusalOf(held), empty.status]).toEqual([
+        refusal("not_empty"),
+        200,
+      ]);
+      const late = await room.api.post(
+        PATH,
+        itemBody(room, { sku: "TENT-02" }),
+      );
+      expect(refusalOf(late)).toEqual(itemRefusal("location_closed"));
+    });
+
+    it("commits either putaway or retirement when both target the same bin", async () => {
+      const room = await stockRoom();
+      const answers = await raced([
+        room.api.post(PATH, itemBody(room)),
+        moveLocation(room.api, room.bin.id, "retire", room.bin.revision),
+      ]);
+      const items = await listedItems(room.api);
+      const locations = await listed(room.api);
+      expect(answers).toEqual(
+        items.length === 0
+          ? [[200, null], itemRefusal("location_closed")]
+          : [[201, null], refusal("not_empty")],
+      );
+      expect(locations.map(({ status }) => status)).toEqual([
+        items.length === 0 ? "retired" : "active",
+      ]);
+    });
+  });
+
+  describe("delete", () => {
+    it("deletes an item only when the confirmation names it, and frees its SKU", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const path = `${PATH}/${tent.id}`;
+      const wrong = await room.api.statusOf("DELETE", path, {
+        confirm_identifier: "Tent two",
+      });
+      const kept = (await listedItems(room.api)).length;
+      const right = await room.api.statusOf("DELETE", path, {
+        confirm_identifier: "Tent one",
+      });
+      expect([wrong, kept, right]).toEqual([400, 1, 200]);
+      expect((await addItem(room.api, itemBody(room))).sku).toBe("TENT-01");
+    });
+
+    it("records one deletion when two owners confirm the same item", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const results = await Promise.all(
+        [tent.name, tent.name].map((confirm_identifier) =>
+          room.api.statusOf("DELETE", `${PATH}/${tent.id}`, {
+            confirm_identifier,
+          }),
+        ),
+      );
+      expect(results.toSorted()).toEqual([200, 404]);
+      expect(await listedItems(room.api)).toEqual([]);
+      expect(
+        (await activityMessages()).filter(
+          (line) => line === "Stock item 'Tent one' deleted",
+        ),
+      ).toEqual(["Stock item 'Tent one' deleted"]);
+    });
+
+    it("a listing cannot be deleted while a stock item belongs to it", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const listing = `/api/admin/listings/${room.listing.id}`;
+      const body = { confirm_identifier: "Tent" };
+      // single-assignment-ignore: an API DELETE request, not a Map
+      const held = await room.api.delete(listing, body);
+      // single-assignment-ignore: an API DELETE request, not a Map
+      await room.api.delete(`${PATH}/${tent.id}`, {
+        confirm_identifier: "Tent one",
+      });
+      // single-assignment-ignore: an API DELETE request, not a Map
+      const free = await room.api.delete(listing, body);
+      expect([refusalOf(held), free.status]).toEqual([
+        [
+          400,
+          "Stock items still belong to this listing. Choose No listing or another listing for each item. You can also delete the items.",
+        ],
+        200,
+      ]);
+    });
+  });
+});

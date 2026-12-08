@@ -5,7 +5,7 @@
 
 /* jscpd:ignore-start -- imports */
 import type { PackageDisplay } from "#db/groups/package-display.ts";
-import { sumOf } from "#fp";
+import { requiredMapValue, sumOf } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -314,35 +314,42 @@ const cardUnits = (
   cards: TicketCard[],
   displayFor: (card: TicketCard) => PackageDisplay | undefined,
 ): CardUnit[] => {
-  const packageTokens = new Set(
-    cards.filter((card) => displayFor(card)).map((card) => card.token),
+  const tagged = cards.map((card, index) => ({
+    card,
+    display: displayFor(card),
+    index,
+  }));
+  const packageCards = tagged.filter(
+    (
+      entry,
+    ): entry is { card: TicketCard; display: PackageDisplay; index: number } =>
+      entry.display !== undefined,
   );
-  const units: CardUnit[] = [];
-  const openBuckets = new Map<
-    string,
-    { bucket: TicketCard[]; display: PackageDisplay; kind: "package" }
-  >();
-  for (const card of cards) {
-    const display = displayFor(card);
+  const packageTokens = new Set(packageCards.map(({ card }) => card.token));
+  const packageBuckets = Map.groupBy(packageCards, ({ card }) =>
+    packageCardKey(card),
+  );
+  return tagged.flatMap(({ card, display, index }): CardUnit[] => {
     if (!display) {
-      units.push({
-        card,
-        kind: "card",
-        tokenHasPackage: packageTokens.has(card.token),
-      });
-      continue;
+      return [
+        {
+          card,
+          kind: "card",
+          tokenHasPackage: packageTokens.has(card.token),
+        },
+      ];
     }
-    const key = packageCardKey(card);
-    const open = openBuckets.get(key);
-    if (open) {
-      open.bucket.push(card);
-      continue;
-    }
-    const unit = { bucket: [card], display, kind: "package" as const };
-    openBuckets.set(key, unit);
-    units.push(unit);
-  }
-  return units;
+    const bucket = requiredMapValue(packageBuckets, packageCardKey(card));
+    return bucket[0]!.index === index
+      ? [
+          {
+            bucket: bucket.map((entry) => entry.card),
+            display,
+            kind: "package",
+          },
+        ]
+      : [];
+  });
 };
 
 const renderCardsHtml = (

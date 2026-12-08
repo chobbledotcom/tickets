@@ -13,22 +13,12 @@ import {
   type StockLocationState,
   stockLocationMoveOrRefusal,
 } from "#shared/stock/machines.ts";
-import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
-
-/** The name of the form box and of the body key that hold the revision. */
-export const REVISION_FIELD = "revision";
-
-/** The revision that a command read. Each write of a location adds one, so
- *  a command with an old revision is stale. Each body reads this schema. */
-export const RevisionSchema = integerAtLeast(
-  1,
-  "revision must be a positive whole number",
-);
-
-/** The revision that a form sends. Null is a text that is no whole number.
- *  No stored revision is null, so such a form is stale. */
-export const formRevisionOrNull = (form: FormParams): number | null =>
-  parseSignedInt(form.getString(REVISION_FIELD));
+import {
+  formRevisionOrNull,
+  REVISION_FIELD,
+  RevisionSchema,
+  revisionIsStale,
+} from "#shared/stock/revision.ts";
 
 export const StockLocationTransitionSchema = v.object({
   event: StockLocationEventSchema,
@@ -89,20 +79,20 @@ export const STOCK_LOCATION_FAILURE_STATUS = {
 
 type StoredState = StockLocationState & { readonly revision: number };
 type TransitionPlan = {
-  readonly blockedByChildren: "not_empty" | null;
+  readonly blockedByContents: "not_empty" | null;
   readonly changes: StoredState;
 };
 
-/** Plan the write against the live revision. Only some moves need a child read. */
+/** Plan the write against the live revision. Only some moves need a contents read. */
 export const planStockLocationTransition = (
   stored: StoredState,
   command: StockLocationTransition,
 ): Result<TransitionPlan, "refused" | "stale"> => {
-  if (stored.revision !== command.revision) return errorResult("stale");
+  if (revisionIsStale(stored, command.revision)) return errorResult("stale");
   const status = stockLocationMoveOrRefusal(stored.status, command.event);
   if (status === "refused") return errorResult(status);
   return okResult({
-    blockedByChildren: STOCK_LOCATION_EMPTY_STATUSES.includes(status)
+    blockedByContents: STOCK_LOCATION_EMPTY_STATUSES.includes(status)
       ? "not_empty"
       : null,
     changes: { revision: stored.revision + 1, status },

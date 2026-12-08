@@ -1,5 +1,5 @@
 import { packageMemberMaps } from "#db/groups/statements.ts";
-import { byId } from "#fp";
+import { byId, groupToMap } from "#fp";
 import type {
   PaidOrderSnapshot,
   SnapshotDayPriceRow,
@@ -13,27 +13,18 @@ import type { RegistrationPackagePricing } from "#shared/registration-package-fa
 import { classifyBookingLedger } from "#shared/session-ledger.ts";
 import type { GroupListing } from "#types";
 
-const appendToMap = (
-  map: Map<number, number[]>,
-  key: number,
-  value: number,
-): void => {
-  const values = map.get(key);
-  if (values) values.push(value);
-  else map.set(key, [value]);
-};
-
 const relationshipMaps = (
   edges: SnapshotRows["childEdges"],
-): Pick<PaidOrderSnapshot, "childrenByParentId" | "parentsByChildId"> => {
-  const childrenByParentId = new Map<number, number[]>();
-  const parentsByChildId = new Map<number, number[]>();
-  for (const edge of edges) {
-    appendToMap(childrenByParentId, edge.parentId, edge.childId);
-    appendToMap(parentsByChildId, edge.childId, edge.parentId);
-  }
-  return { childrenByParentId, parentsByChildId };
-};
+): Pick<PaidOrderSnapshot, "childrenByParentId" | "parentsByChildId"> => ({
+  childrenByParentId: groupToMap(
+    (edge: SnapshotRows["childEdges"][number]) => edge.parentId,
+    (edge) => edge.childId,
+  )(edges),
+  parentsByChildId: groupToMap(
+    (edge: SnapshotRows["childEdges"][number]) => edge.childId,
+    (edge) => edge.parentId,
+  )(edges),
+});
 
 const packagePricing = (
   groups: SnapshotRows["groups"],

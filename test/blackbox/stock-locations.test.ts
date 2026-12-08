@@ -6,13 +6,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { createApp, type Fields, inProcess } from "#test/blackbox/driver.ts";
 import {
-  type App,
-  createApp,
-  type Fields,
-  inProcess,
-  type Page,
-} from "#test/blackbox/driver.ts";
+  errorOn,
+  fieldsetsOf,
+  listRows,
+  recordForms,
+} from "#test/blackbox/record-pages.ts";
 import {
   activityLog,
   boxText,
@@ -34,7 +34,6 @@ import {
 } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
-import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
 
 const ADD = { action: LIST, field: "code", page: `${LIST}/new` };
 
@@ -108,33 +107,8 @@ const REFUSED_SAVES: readonly (readonly [Fields, string])[] = [
 ];
 /* jscpd:ignore-end */
 
-/** The text of each cell of the list, row by row. */
-const listRows = async (app: App): Promise<string[][]> => {
-  const { html } = await app.get(LIST);
-  return [...html.matchAll(/<tr>(<td>.*?)<\/tr>/g)].map(([, row]) =>
-    [...row!.matchAll(/<td>(.*?)<\/td>/g)].map(([, cell]) =>
-      decodeEntities(cell!.replace(/<[^>]+>/g, "")),
-    ),
-  );
-};
-
-/** The error that a page shows, or null. */
-const errorOn = ({ html }: Page): string | null => {
-  const error = html.match(/<div [^>]*class="error"[^>]*>([^<]*)<\/div>/);
-  return error === null ? null : decodeEntities(error[1]!);
-};
-
-/** The owner sends the add form with these fields. */
-const add = (app: App, fields: Fields): Promise<Page> =>
-  app.submit(ADD.page, fields, LIST);
-
-/** The owner sends the Edit tab of one location with these fields. */
-const save = (app: App, id: number, fields: Fields): Promise<Page> =>
-  app.submit(`${LIST}/${id}`, fields, `${LIST}/${id}/edit`);
-
-/** The owner sends the delete form of one location with this name. */
-const remove = (app: App, id: number, confirmIdentifier: string) =>
-  app.submit(`${LIST}/${id}/delete`, { confirmIdentifier });
+/** The owner sends the add form, the Edit tab, or the delete form. */
+const { add, remove, save } = recordForms(LIST);
 
 /** The owner adds TREE through the add form, with the limits of the bin and
  *  of the vehicle. */
@@ -158,7 +132,7 @@ describeWithEnv("stock locations", { db: true }, () => {
     it("shows the Warehouse link only while the feature is on", async () => {
       const app = await loggedIn();
       const linked = async () =>
-        (await app.get("/admin")).html.includes(`<a href="${LIST}"`);
+        (await app.get("/admin")).html.includes(`<a href="/admin/stock/items"`);
       const before = await linked();
       await app.submit("/admin/features/warehouse", { enabled: "true" });
       expect([before, await linked()]).toEqual([false, true]);
@@ -180,7 +154,7 @@ describeWithEnv("stock locations", { db: true }, () => {
   describe("the owner adds locations", () => {
     it("the list shows each location below the one it sits inside, with its limits", async () => {
       const { app } = await typedTree();
-      expect(await listRows(app)).toEqual(LIST_ROWS);
+      expect(await listRows(app, LIST)).toEqual(LIST_ROWS);
       expect(await activityLog(app)).toContain(
         "Stock location 'Small parts' created",
       );
@@ -205,20 +179,7 @@ describeWithEnv("stock locations", { db: true }, () => {
         [`${LIST}/new`, `${LIST}/${rows[0]!.id}`],
         (page) => app.get(page),
       );
-      const fieldsets = pages.map(({ html }) =>
-        [
-          ...html.matchAll(
-            /<fieldset[^>]*><legend>([^<]+)<\/legend>(.*?)<\/fieldset>/gs,
-          ),
-        ].map(([, legend, body]) => [
-          legend,
-          [
-            ...body!.matchAll(
-              /<(?:input|select|textarea)[^>]* name="([^"]+)"/g,
-            ),
-          ].map(([, name]) => name),
-        ]),
-      );
+      const fieldsets = pages.map(fieldsetsOf);
       const expected = [
         ["Details", ["code", "name", "kind", "parentPath", "notes"]],
         [

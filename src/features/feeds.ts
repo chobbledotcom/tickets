@@ -7,13 +7,13 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
-  bookingAssignmentKey,
+  filterByMatchingAssignments,
   getLogisticsAssignmentsForAttendees,
 } from "#db/logistics.ts";
 import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { identity, map, mapById, pipe } from "#fp";
+import { compact, identity, map, mapById, pipe } from "#fp";
 import type { CoreListingFields } from "#routes/api/public-listing.ts";
 import { withAuth } from "#routes/auth.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
@@ -120,35 +120,32 @@ const loadFeedData = async (): Promise<FeedData> => {
   };
 };
 
-/** Append the shared DTSTART/LOCATION lines for anything carrying a date and
+/** Return the shared DTSTART/LOCATION lines for anything carrying a date and
  * location — feed items and (via the admin calendar's VEVENTs) listings. */
-const appendItemSchedule = (
-  lines: string[],
-  item: { date: string | null; location: string },
-): void => {
-  if (item.date) lines.push(`DTSTART:${formatIcsDate(item.date)}`);
-  if (item.location) lines.push(`LOCATION:${escapeIcs(item.location)}`);
-};
+const itemScheduleLines = (item: {
+  date: string | null;
+  location: string;
+}): string[] =>
+  compact([
+    item.date ? `DTSTART:${formatIcsDate(item.date)}` : null,
+    item.location ? `LOCATION:${escapeIcs(item.location)}` : null,
+  ]);
 
 const buildVListing = (
   item: FeedItem,
   domain: string,
   dtstamp: string,
-): string => {
-  const lines = [
+): string =>
+  [
     "BEGIN:VLISTING",
     `UID:${item.uid}@${domain}`,
     `DTSTAMP:${dtstamp}`,
     `SUMMARY:${escapeIcs(item.name)}`,
     `URL:https://${domain}/ticket/${item.slug}`,
-  ];
-  if (item.description) {
-    lines.push(`DESCRIPTION:${escapeIcs(item.description)}`);
-  }
-  appendItemSchedule(lines, item);
-  lines.push("END:VLISTING");
-  return lines.join("\r\n");
-};
+    ...(item.description ? [`DESCRIPTION:${escapeIcs(item.description)}`] : []),
+    ...itemScheduleLines(item),
+    "END:VLISTING",
+  ].join("\r\n");
 
 /** Build the full ICS calendar document */
 const buildIcs = ({ items, domain, title }: FeedData): string => {
@@ -168,13 +165,12 @@ const buildIcs = ({ items, domain, title }: FeedData): string => {
 };
 
 /** Build a rich description for RSS items, including date and location */
-const buildRssDescription = (item: FeedItem): string => {
-  const parts: string[] = [];
-  if (item.description) parts.push(item.description);
-  if (item.date) parts.push(`Date: ${formatRfc822(item.date)}`);
-  if (item.location) parts.push(`Location: ${item.location}`);
-  return parts.join("\n");
-};
+const buildRssDescription = (item: FeedItem): string =>
+  compact([
+    item.description || null,
+    item.date ? `Date: ${formatRfc822(item.date)}` : null,
+    item.location ? `Location: ${item.location}` : null,
+  ]).join("\n");
 
 /** One `<item>` of any RSS channel — listings and news share this shape. */
 type RssItem = {
@@ -271,17 +267,16 @@ const buildVEvent = (opts: {
     settingsRead.calendarFeedsGroupBy === "listings"
       ? attendeeName(attendee)
       : listing.name;
-  const lines = [
+  return [
     "BEGIN:VEVENT",
     `UID:attendee-${attendee.id}-listing-${listing.id}@${domain}`,
     `DTSTAMP:${dtstamp}`,
     `SUMMARY:${escapeIcs(summary)}`,
     `DESCRIPTION:${escapeIcs(`${description} — open the site for details`)}`,
     `URL:${eventUrl(domain, attendee)}`,
-  ];
-  appendItemSchedule(lines, listing);
-  lines.push("END:VEVENT");
-  return lines.join("\r\n");
+    ...itemScheduleLines(listing),
+    "END:VEVENT",
+  ].join("\r\n");
 };
 
 const assignmentIncludesUser = (
@@ -298,18 +293,12 @@ const filterCalendarFeedAttendees = async (
     getLogisticsAssignmentsForAttendees(attendees.map((a) => a.id)),
     userAgents.getIds(session.userId),
   ]);
-  const visible = new Set<string>();
-  for (const assignment of assignments) {
-    if (
-      agentIds.some((agentId) => assignmentIncludesUser(assignment, agentId))
-    ) {
-      visible.add(
-        bookingAssignmentKey(assignment.attendeeId, assignment.listingId),
-      );
-    }
-  }
-  return attendees.filter((a) =>
-    visible.has(bookingAssignmentKey(a.id, a.listing_id)),
+  return filterByMatchingAssignments(
+    attendees,
+    (a) => a.listing_id,
+    assignments,
+    (assignment) =>
+      agentIds.some((agentId) => assignmentIncludesUser(assignment, agentId)),
   );
 };
 

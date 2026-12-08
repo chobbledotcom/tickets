@@ -81,8 +81,8 @@ const loadOtherAttendees = async (
 ): Promise<AttendeeLogisticsTabData["others"]> => {
   const intervals = bookedIntervals(entity);
   if (intervals.length === 0) return [];
-  const starts = intervals.map((interval) => interval.startAt).sort();
-  const ends = intervals.map((interval) => interval.endAt).sort();
+  const starts = intervals.map((interval) => interval.startAt).toSorted();
+  const ends = intervals.map((interval) => interval.endAt).toSorted();
   const rows = (
     await getOverlappingBookings(
       entity.attendee.id,

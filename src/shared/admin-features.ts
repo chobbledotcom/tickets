@@ -97,7 +97,7 @@ export const ADMIN_FEATURES = [
   },
   {
     descriptionKey: "features.warehouse.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM stock_locations AS stockLocation)`,
+    inUseSql: sql`EXISTS (SELECT 1 FROM stock_locations AS stockLocation) OR EXISTS (SELECT 1 FROM stock_items AS stockItem)`,
     key: "warehouse",
     labelKey: "features.warehouse.name",
     slug: "warehouse",

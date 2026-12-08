@@ -1,6 +1,7 @@
 /** Shared black-box helpers for the category test suites. */
 
 import { expect } from "@std/expect";
+import { requireValue } from "#shared/required-value.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
 import {
   addListing,
@@ -14,14 +15,17 @@ export const LISTINGS_LINK = '<a href="/listings">Listings</a>';
 
 /** The slug a category edit page shows. */
 const slugOf = (html: string): string => {
-  const input = (html.match(/<input\b[^>]*>/gi) ?? []).find((tag) =>
-    tag.includes('name="slug"'),
+  const input = requireValue(
+    [...html.matchAll(/<input\b[^>]*>/gi)]
+      .map(([tag]) => tag)
+      .find((tag) => tag.includes('name="slug"')),
+    "The category edit page shows no slug box.",
   );
-  const slug = input?.match(/\svalue="([^"]*)"/)?.[1];
-  if (slug === undefined) {
-    throw new Error("The category edit page shows no slug box.");
-  }
-  return slug;
+  const match = requireValue(
+    /\svalue="([^"]*)"/.exec(input),
+    "The category slug box shows no value.",
+  );
+  return requireValue(match[1], "The category slug box shows no value.");
 };
 
 /** Create one category through its form. */
@@ -30,12 +34,16 @@ export const makeCategory = async (
   fields: Fields,
 ): Promise<{ id: number; page: Page; slug: string }> => {
   const made = await app.submit(NEW_CATEGORY, fields, CATEGORIES);
-  if (made.status !== 302 || made.location === null) {
-    throw new Error(`Creating the category answered ${made.status}.`);
-  }
-  const id = Number(
-    made.location.match(/\/admin\/categories\/(\d+)/)?.[1] ?? Number.NaN,
+  expect(made.status).toBe(302);
+  const location = requireValue(
+    made.location,
+    "Creating the category sent no redirect location.",
   );
+  const match = requireValue(
+    /\/admin\/categories\/(\d+)/.exec(location),
+    `Unexpected category redirect: ${location}`,
+  );
+  const id = Number(match[1]);
   const page = await app.get(`${CATEGORIES}/${id}`);
   return { id, page, slug: slugOf(page.html) };
 };

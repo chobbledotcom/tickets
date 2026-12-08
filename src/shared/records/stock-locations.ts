@@ -10,14 +10,10 @@ import {
   type StockLocationInput,
   stockLocationWrites,
 } from "#db/stock/locations.ts";
-import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
-import {
-  type RefusalWords,
-  sharedResultWrites,
-} from "#shared/rest/record-command.ts";
 import {
   STOCK_LOCATION_FAILURE_STATUS,
   type StockLocationFailure,
@@ -26,14 +22,12 @@ import { stockLocationDeletable } from "#shared/stock/machines.ts";
 import { STOCK_LOCATION_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
-/** The answer of each reason that a location command writes nothing. The
- *  save, the status command, and the delete all read these words, at the
- *  pages and at the JSON API. */
-export const stockLocationRefusals = {
-  message: (error: StockLocationFailure) => t(`stock.location.error.${error}`),
-  notFound: "notFound",
-  status: (error: StockLocationFailure) => STOCK_LOCATION_FAILURE_STATUS[error],
-} as const satisfies RefusalWords<StockLocationFailure>;
+/** The answers of a location command that writes nothing. The save, the
+ *  status command, and the delete all read them. */
+export const stockLocationRefusals = stockRefusals<StockLocationFailure>(
+  "stock.location.error",
+  STOCK_LOCATION_FAILURE_STATUS,
+);
 
 export const stockLocationRecord = defineNamedRowRecord<
   RecordShapeOf<StockLocation, StockLocationInput>
@@ -49,9 +43,5 @@ export const stockLocationRecord = defineNamedRowRecord<
   load: getStockLocation,
   nameLabel: "common.name",
   surface: "stockLocations",
-  write: sharedResultWrites(
-    stockLocationWrites,
-    deleteStockLocation,
-    stockLocationRefusals,
-  ),
+  write: stockLocationRefusals.writes(stockLocationWrites, deleteStockLocation),
 });

@@ -63,6 +63,20 @@ const leafIds = (
     unique,
   )([...items]);
 
+/** One leaf target entry for the nav target map. */
+const leafTargetEntry = (
+  type: SitePageItemType,
+  row: { id: number; name: string; slug: string },
+  live: boolean,
+): [TargetKey, ResolvedTarget] => [
+  sitePageItemTargets.key(sitePageItemTargets.of(type)(row.id)),
+  {
+    href: `/ticket/${row.slug}`,
+    label: row.name,
+    live,
+  },
+];
+
 /** Resolve every referenced listing/group to its presentation + liveness. */
 const resolveTargets = async (
   items: readonly SitePageItem[],
@@ -79,18 +93,6 @@ const resolveTargets = async (
   const referencedGroups = allGroups.filter((group) =>
     groupIds.includes(group.id),
   );
-  const targets = new Map<TargetKey, ResolvedTarget>();
-  const setLeaf = (
-    type: SitePageItemType,
-    row: { id: number; name: string; slug: string },
-    live: boolean,
-  ): void => {
-    targets.set(sitePageItemTargets.key(sitePageItemTargets.of(type)(row.id)), {
-      href: `/ticket/${row.slug}`,
-      label: row.name,
-      live,
-    });
-  };
   // A referenced listing is live iff its own booking page serves. It must be
   // active, not a renewal tier, have a standalone public page, and not be a
   // parent projected sold out. One classification over the referenced listings
@@ -105,15 +107,6 @@ const resolveTargets = async (
         };
   const bookableLeaf = (listing: { id: number }): boolean =>
     !nonStandaloneChildIds.has(listing.id) && !soldOutParentIds.has(listing.id);
-  for (const listing of referenced) {
-    setLeaf(
-      "listing",
-      listing,
-      listing.active &&
-        !isQualifyingTierListing(listing) &&
-        bookableLeaf(listing),
-    );
-  }
   // A group is live iff its /ticket/<group> page serves via the shared
   // groupBookable gate. A regular group needs one standalone-bookable visible
   // member, and a package needs the whole bundle to fit. This matches what the
@@ -121,10 +114,20 @@ const resolveTargets = async (
   // dead page. Members and package booking facts are loaded in batches, so a
   // page with many group leaves does not add one query per group.
   const bookableGroupIds = await loadBookableGroupIds(referencedGroups);
-  for (const group of referencedGroups) {
-    setLeaf("group", group, bookableGroupIds.has(group.id));
-  }
-  return targets;
+  return new Map([
+    ...referenced.map((listing) =>
+      leafTargetEntry(
+        "listing",
+        listing,
+        listing.active &&
+          !isQualifyingTierListing(listing) &&
+          bookableLeaf(listing),
+      ),
+    ),
+    ...referencedGroups.map((group) =>
+      leafTargetEntry("group", group, bookableGroupIds.has(group.id)),
+    ),
+  ]);
 };
 
 /** Build the public nav view model for the current target (`null` on fixed

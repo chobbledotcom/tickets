@@ -49,21 +49,22 @@ export const resolveReferences = (
   siteIndex: NameIndex,
   noun: string,
 ): ReadonlyMap<string, Resolved> => {
-  const resolved = new Map<string, Resolved>();
   const isRepeat = seenBefore();
-  for (const name of names) {
-    const key = matchKey(name);
-    if (isRepeat(key)) {
-      resolved.set(name, {
-        error: `The ${noun} "${name}" is referenced more than once — remove the duplicate.`,
-      });
-    } else if (bundleByName.has(key)) {
-      resolved.set(name, { bundleKey: key });
-    } else {
-      resolved.set(name, unresolved(siteIndex, name, noun));
-    }
-  }
-  return resolved;
+  return new Map(
+    names.map((name): [string, Resolved] => {
+      const key = matchKey(name);
+      if (isRepeat(key)) {
+        return [
+          name,
+          {
+            error: `The ${noun} "${name}" is referenced more than once — remove the duplicate.`,
+          },
+        ];
+      }
+      if (bundleByName.has(key)) return [name, { bundleKey: key }];
+      return [name, unresolved(siteIndex, name, noun)];
+    }),
+  );
 };
 
 /** The reference a name resolved to, when it resolved at all. */

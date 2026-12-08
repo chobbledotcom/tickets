@@ -1,6 +1,6 @@
 // effects: pure
 import * as v from "valibot";
-import { map } from "#fp";
+import { compact, map } from "#fp";
 import { t } from "#i18n";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 import {
@@ -45,13 +45,18 @@ const ledgerHref = (
   fragment = "",
 ): string => {
   const merged = { ...filters, ...overrides };
-  const params = new URLSearchParams();
-  if (merged.from) params.set("from", merged.from);
-  if (merged.to) params.set("to", merged.to);
-  setLedgerScopeParam(params, merged.scope);
-  if (merged.view === "dual") params.set("view", "dual");
-  if (merged.fromMonth) params.set("fromCal", merged.fromMonth);
-  if (merged.toMonth) params.set("toCal", merged.toMonth);
+  const scopeParams = new URLSearchParams();
+  setLedgerScopeParam(scopeParams, merged.scope);
+  const params = new URLSearchParams(
+    compact<[string, string]>([
+      merged.from ? ["from", merged.from] : null,
+      merged.to ? ["to", merged.to] : null,
+      ...scopeParams.entries(),
+      merged.view === "dual" ? ["view", "dual"] : null,
+      merged.fromMonth ? ["fromCal", merged.fromMonth] : null,
+      merged.toMonth ? ["toCal", merged.toMonth] : null,
+    ]),
+  );
   const query = params.toString();
   return `/admin/ledger${query ? `?${query}` : ""}${fragment}`;
 };

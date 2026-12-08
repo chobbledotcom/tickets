@@ -1,6 +1,7 @@
 // effects: pure
 /** OpenGraph head tags for a public listing page. */
 
+import { compact } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemImageColumns } from "#types";
@@ -15,37 +16,29 @@ export const buildOgTags = (
     image_url: string;
   },
   baseUrl: string,
-): string => {
-  const tags = [
+): string =>
+  compact([
     `<meta property="og:title" content="${escapeHtml(listing.name)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:url" content="${escapeHtml(baseUrl)}/ticket/${escapeHtml(
       listing.slug,
     )}">`,
-  ];
-  if (listing.description) {
-    tags.push(
-      `<meta property="og:description" content="${escapeHtml(
-        listing.description,
-      )}">`,
-    );
-  }
-  if (listing.image_url) {
-    tags.push(
-      `<meta property="og:image" content="${escapeHtml(baseUrl)}${escapeHtml(
-        getImageProxyUrl(listing.image_url),
-      )}">`,
-    );
-    if (listing.image_alt_text) {
-      tags.push(
-        `<meta property="og:image:alt" content="${escapeHtml(
+    listing.description
+      ? `<meta property="og:description" content="${escapeHtml(
+          listing.description,
+        )}">`
+      : null,
+    listing.image_url
+      ? `<meta property="og:image" content="${escapeHtml(baseUrl)}${escapeHtml(
+          getImageProxyUrl(listing.image_url),
+        )}">`
+      : null,
+    listing.image_url && listing.image_alt_text
+      ? `<meta property="og:image:alt" content="${escapeHtml(
           listing.image_alt_text,
-        )}">`,
-      );
-    }
-  }
-  return tags.join("\n");
-};
+        )}">`
+      : null,
+  ]).join("\n");
 
 /** Build the OG head extra for the ticket page from its header bits.
  * Returns `undefined` when there is no header image, name, or base url to tag

@@ -50,5 +50,5 @@ export const categoryRecord = defineNamedRowRecord<
   nameLabel: "categories.name_label",
   saveLanding: "category",
   surface: "categories",
-  write: sharedResultWrites(categoryWrites, deleteCategory, categoryRefusals),
+  write: sharedResultWrites(categoryRefusals)(categoryWrites, deleteCategory),
 });

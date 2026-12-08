@@ -47,6 +47,10 @@ import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
+import {
+  STOCK_ITEM_FIELDS,
+  STOCK_LOCATION_FIELDS,
+} from "#shared/stock/fields.ts";
 import type {
   RecurringIntervalChoice,
   SubscriptionStatus,
@@ -190,9 +194,25 @@ export const CODECS = {
   },
   site_page_items: { item_type: typed<SitePageItemType>() },
   site_pages: { ...SEALED_PAGE_TEXT, hidden: yesNo },
+  stock_items: {
+    ...fieldCodecs(
+      "stock_items",
+      STOCK_ITEM_FIELDS.filter(
+        (field) =>
+          field.kind === "name" ||
+          field.kind === "sealedText" ||
+          field.kind === "privateText",
+      ),
+    ),
+    sku_index: typed<BlindIndex>(),
+  },
   stock_locations: {
-    name: sealed,
-    notes: blankAsItself(sealed),
+    ...fieldCodecs(
+      "stock_locations",
+      STOCK_LOCATION_FIELDS.filter(
+        (field) => field.kind === "name" || field.kind === "privateText",
+      ),
+    ),
     path: sealed,
     path_index: typed<BlindIndex>(),
   },
