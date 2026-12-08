@@ -173,8 +173,13 @@ export const CategoryListingsFields = ({
   );
 
 /** The list columns. */
-const categoryColumns = (): TableColumn<Category>[] => [
+const categoryColumns = (
+  listingCounts: ReadonlyMap<number, number>,
+): TableColumn<Category>[] => [
   editNameColumn<"category", Category>("category"),
+  translatedTableColumn<Category>("categories.list.listings", (category) =>
+    String(listingCounts.get(category.id) ?? 0),
+  ),
   translatedTableColumn<Category>("categories.form.order", (category) =>
     String(category.sortOrder),
   ),
@@ -183,12 +188,11 @@ const categoryColumns = (): TableColumn<Category>[] => [
   ),
 ];
 
-/** The list page. */
-export const categoryListPage = () =>
+/** The list page, with the listing count each category holds. */
+export const categoryListPage = (listingCounts: ReadonlyMap<number, number>) =>
   defineRecordPages(categoryRecord, {
     list: {
-      add: "categories.add.heading",
-      columns: categoryColumns(),
+      columns: categoryColumns(listingCounts),
       empty: catalogParagraph("categories.no_categories"),
     },
   }).listPage;

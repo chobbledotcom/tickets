@@ -7,7 +7,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { executeBatch, type TxScope } from "#db/client.ts";
+import { executeBatch, queryAll, type TxScope } from "#db/client.ts";
 import { readExists, readRows } from "#db/read.ts";
 import { allRowsById } from "#db/record-table.ts";
 import { equal, notEqual } from "#db/select/expression.ts";
@@ -114,6 +114,19 @@ export const getCategoryAssignmentsForListing = async (
 export const getCategoryListingRows = (
   categoryId: number,
 ): Promise<CategoryListingLink[]> => categoryListingRows({ categoryId });
+
+/** How many listings each category holds. A category with no links is absent
+ *  from the map. */
+export const getCategoryListingCounts = async (): Promise<
+  Map<number, number>
+> =>
+  new Map(
+    (
+      await queryAll<{ category_id: number; listing_count: number }>(
+        sql`SELECT ${sqlName("category_id")} AS category_id, COUNT(*) AS listing_count FROM ${sqlName("category_listings")} GROUP BY ${sqlName("category_id")}`,
+      )
+    ).map((row) => [Number(row.category_id), Number(row.listing_count)]),
+  );
 
 /** The INSERT that stores one batch of category listing links. */
 const categoryListingInsert = (

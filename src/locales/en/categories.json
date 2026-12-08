@@ -13,6 +13,7 @@
   "categories.form.order_hint": "Lower numbers show first.",
   "categories.form.parent": "Parent category",
   "categories.form.parent_none": "No parent (top level)",
+  "categories.list.listings": "Listings",
   "categories.listings.count": "This category is linked to {count, plural, one {1 listing} other {{count} listings}}.",
   "categories.listings.empty": "No listings yet.",
   "categories.listings.heading": "Linked listings",

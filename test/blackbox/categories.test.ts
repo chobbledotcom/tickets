@@ -246,6 +246,9 @@ describeWithEnv("categories", { db: true }, () => {
     expect(publicPage.html).not.toContain("Hidden Ticket");
     expect(publicPage.html).toContain("Shows");
 
+    const adminList = await app.get(CATEGORIES);
+    expect(adminList.html).toMatch(/Shows<\/a><\/td><td>2<\/td>/);
+
     await setListingsMode(app, "submenu");
     const listingsPage = await app.get("/listings");
     expect(listingsPage.html).toContain(

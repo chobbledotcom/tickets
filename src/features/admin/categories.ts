@@ -7,6 +7,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   getAllCategories,
+  getCategoryListingCounts,
   getCategoryListingRows,
   isCategorySlugTaken,
 } from "#db/categories.ts";
@@ -174,7 +175,12 @@ const pages = recordPages(categoryRecord, {
     (category, _ctx, rejected) => loadEditPanel(category, rejected),
   ),
   renderList: async (rows, session, success) =>
-    categoryListPage()(rows, session, success, undefined),
+    categoryListPage(await getCategoryListingCounts())(
+      rows,
+      session,
+      success,
+      undefined,
+    ),
   renderNew: async (session, error) => {
     const all = await getAllCategories();
     return categoryNewPage({
