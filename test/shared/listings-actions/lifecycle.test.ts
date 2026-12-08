@@ -4,6 +4,7 @@ import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import {
   buildDuplicateListingInput,
+  generateUniqueListingSlug,
   performListingDelete,
   toggleListingActive,
 } from "#shared/listings-actions.ts";
@@ -23,7 +24,8 @@ describeWithEnv("listing action lifecycle", { db: true }, () => {
       name: "Original Listing",
     });
 
-    const duplicate = await buildDuplicateListingInput(source, {
+    const duplicate = buildDuplicateListingInput(source, {
+      ...(await generateUniqueListingSlug()),
       name: "Copied Listing",
     });
 

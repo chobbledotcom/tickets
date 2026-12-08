@@ -13,12 +13,15 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 
 import { logActivity } from "#db/activity-log.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
-import { executeBatch, withTransaction } from "#db/client.ts";
+import {
+  executeBatch,
+  executeBatchWithResults,
+  insertedRowId,
+  withTransaction,
+} from "#db/client.ts";
 import { cloneGroupMembershipStatement } from "#db/groups/statements.ts";
 import { groupListings } from "#db/groups/table.ts";
 import {
-  generateUniqueGroupSlug,
-  getGroupBySlugIndex,
   getGroupPackagePrices,
   getListingsByGroupId,
   setGroupListingsActive,
@@ -36,6 +39,7 @@ import {
 } from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
+import { freshSlugs } from "#db/slug-registry.ts";
 import { t } from "#i18n";
 import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
 import { groupFormPost } from "#routes/admin/group-form-post.ts";
@@ -56,7 +60,6 @@ import { matchKey } from "#shared/keys.ts";
 import { buildDuplicateListingInput } from "#shared/listings-actions.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { requireValue } from "#shared/required-value.ts";
 import {
   fieldsTooLongErrorOrNull,
   NAME_FIELD,
@@ -230,25 +233,21 @@ const handleDuplicateGroupPost = groupFormPost(
         listings.map((listing) => listing.id),
       ),
     );
-    const { slug, slugIndex } = await generateUniqueGroupSlug();
-    // Build every clone's input up front. The reads (stored re-read + a fresh
-    // random slug) do not belong inside the write transaction. The clone is
-    // taken from each listing's *stored* values, not the resolved view. A
-    // duplicate made while a default is set therefore does not bake that
-    // default into the new row (matching the single-listing edit/duplicate path).
-    const cloneInputs = await Promise.all(
-      listings.map(async (listing) => {
-        const stored = requiredMapValue(storedById, listing.id);
-        return {
-          input: await buildDuplicateListingInput(stored, {
-            closesAt: shiftUtcIsoByDays(stored.closesAt ?? "", dayOffset),
-            date: shiftUtcIsoByDays(stored.date, dayOffset),
-            name: applyNameReplacement(stored.name, nameFind, nameReplace),
-          }),
-          sourceId: listing.id,
-        };
-      }),
-    );
+    const slugs = await freshSlugs(listings.length + 1);
+    const { slug, slugIndex } = slugs[0]!;
+    // A copy inherits stored fields, not the defaults in the displayed row.
+    const cloneInputs = listings.map((listing, index) => {
+      const stored = requiredMapValue(storedById, listing.id);
+      return {
+        input: buildDuplicateListingInput(stored, {
+          ...slugs[index + 1]!,
+          closesAt: shiftUtcIsoByDays(stored.closesAt ?? "", dayOffset),
+          date: shiftUtcIsoByDays(stored.date, dayOffset),
+          name: applyNameReplacement(stored.name, nameFind, nameReplace),
+        }),
+        sourceId: listing.id,
+      };
+    });
     // Reject before any write if the new group name or a clone name collides
     // (with an existing entity or another clone) — upholding the name invariant.
     const nameError = await firstDuplicateNameError(newName, cloneInputs);
@@ -273,14 +272,8 @@ const handleDuplicateGroupPost = groupFormPost(
       ]),
     );
 
-    // The group row, its cloned listings, and their membership rows all land in
-    // ONE batch: atomic, a single round-trip. Each membership row carries the
-    // source's package price/quantity so a package duplicates identically. The
-    // batch clears the interactive-transaction round-trip guard regardless of
-    // how many listings the group has. Memberships resolve the new group and
-    // clone by the slug_index each was just inserted with, so no per-row id
-    // read is needed. Parent/child edges are remapped after the batch commits,
-    // since they read the new clone rows.
+    // Memberships use the new slugs because their statement runs before the
+    // batch returns the ids of the group and its copies.
     const groupInsert = await records.groups.insertStatement({
       description: group.description,
       hidden: group.hidden,
@@ -309,27 +302,20 @@ const handleDuplicateGroupPost = groupFormPost(
         quantity: source.quantity,
       });
     });
-    await executeBatch([groupInsert, ...cloneInserts, ...membershipInserts]);
-
-    // Resolve the freshly-inserted ids by their (unique) slug_index for the redirect
-    // and the edge remap — two reads, not one per clone.
-    const duplicated = requireValue(
-      await getGroupBySlugIndex(slugIndex),
-      `Group with slug index ${slugIndex} does not exist`,
-    );
-    const newGroupId = duplicated.id;
-    const idBySlugIndex = new Map(
-      (await getListingsByGroupId(newGroupId)).map((l) => [l.slugIndex, l.id]),
-    );
-    // The batch wrote the clones, not createListing. Sync their `base` price
-    // rows here, or a priced clone has no base row until an edit.
-    await syncListingPricesForIds([...idBySlugIndex.values()]);
+    const results = await executeBatchWithResults([
+      groupInsert,
+      ...cloneInserts,
+      ...membershipInserts,
+    ]);
+    const newGroupId = insertedRowId(results[0]);
     const idMap = new Map(
-      cloneInputs.map(({ sourceId, input }) => [
+      cloneInputs.map(({ sourceId }, index) => [
         sourceId,
-        requiredMapValue(idBySlugIndex, input.slugIndex),
+        insertedRowId(results[index + 1]!),
       ]),
     );
+    // The batch bypasses createListing, so write the base prices here.
+    await syncListingPricesForIds([...idMap.values()]);
     // The clones' own per-day-count prices are no longer a column, so the raw
     // insert did not carry them. Write each clone's day_count rows from the day
     // prices its duplicate input carried over from the source.
