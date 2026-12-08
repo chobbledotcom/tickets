@@ -43,7 +43,8 @@ const ORDER_HISTORY_HTML = [
   "#42",
   "Camp",
   'href="/admin/listing/7"',
-  "1/2",
+  ', <a href="/admin/listing/9">Tent</a>',
+  "1/3",
   "0/5",
   '<td class="col-status">Confirmed</td>',
   '<td class="col-amount">£15</td>',
@@ -90,7 +91,10 @@ describe("AttendeeBookingsTable", () => {
           {
             attendeeId: 42,
             created: "2026-07-01T10:00:00Z",
-            items: [{ checkedIn: 1, listingId: 7, name: "Camp", quantity: 2 }],
+            items: [
+              { checkedIn: 1, listingId: 7, name: "Camp", quantity: 2 },
+              { checkedIn: 0, listingId: 9, name: "Tent", quantity: 1 },
+            ],
             statusName: "Confirmed",
             totalValue: 1500,
           },
