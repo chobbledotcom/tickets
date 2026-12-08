@@ -17,6 +17,7 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { chunk } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 
 const ListingPriceSourceRowSchema = v.object({
   id: v.number(),
@@ -76,7 +77,12 @@ export const syncListingPricesForIds = async (
       ...page.flatMap((id) => [guardedBaseDelete(id), guardedBaseInsert(id)]),
     ];
     const results = await batchOnScope(statements, transaction);
-    v.parse(v.array(ListingPriceSourceRowSchema), resultRows(results[0]!));
+    v.parse(
+      v.array(ListingPriceSourceRowSchema),
+      resultRows(
+        requireValue(results[0], "Listing price source result missing"),
+      ),
+    );
   }
 };
 

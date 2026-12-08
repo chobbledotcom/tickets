@@ -183,18 +183,16 @@ export const lineOfFieldOrNull = (
 ): { questionId: number; line: LineTicket & AnswerRowDate } | null => {
   const match = LINE_FIELD.exec(name);
   if (match === null) return null;
-  const [, questionId, listingId, parentListingId, packageGroupId, unit] =
-    match.map(Number);
   const line = {
-    listingId: listingId!,
-    packageGroupId: packageGroupId!,
-    parentListingId: parentListingId!,
-    unit: unit!,
+    listingId: Number(match[2]),
+    packageGroupId: Number(match[4]),
+    parentListingId: Number(match[3]),
+    unit: Number(match[5]),
   };
   return {
     line:
       match[6] === undefined ? line : { ...line, startAt: match[6] || null },
-    questionId: questionId!,
+    questionId: Number(match[1]),
   };
 };
 

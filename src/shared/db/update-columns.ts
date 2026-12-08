@@ -3,16 +3,16 @@
  * Extract assigned column names from an UPDATE statement's SET clause.
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import { topLevelCommas } from "#shared/top-level-commas.ts";
 
 const columnOfAssignment = (fragment: string): string | null => {
   const eqIdx = fragment.indexOf("=");
   if (eqIdx < 0) return null;
-  const col = fragment
-    .slice(0, eqIdx)
-    .trim()
-    .split(".")
-    .at(-1)!
+  const col = requireValue(
+    fragment.slice(0, eqIdx).trim().split(".").at(-1),
+    "Assignment column name missing",
+  )
     .replace(/["`[\]]/g, "")
     .toLowerCase();
   return col || null;
@@ -27,7 +27,10 @@ export const extractUpdateColumns = (
 ): ReadonlySet<string> | null => {
   const setMatch = /\bSET\s+([\s\S]*?)(?:\s+WHERE\b|$)/i.exec(statement);
   if (!setMatch) return null;
-  const setClause = setMatch[1]!.trim();
+  const setClause = requireValue(
+    setMatch[1],
+    "UPDATE SET clause capture missing",
+  ).trim();
   const { commas } = topLevelCommas(setClause, {
     closers: ")",
     openers: "(",
@@ -41,7 +44,14 @@ export const extractUpdateColumns = (
   const columns = new Set(
     starts
       .map((start, index) =>
-        columnOfAssignment(setClause.slice(start, ends[index]!).trim()),
+        columnOfAssignment(
+          setClause
+            .slice(
+              start,
+              requireValue(ends[index], "SET clause slice end missing"),
+            )
+            .trim(),
+        ),
       )
       .filter((col): col is string => col !== null),
   );

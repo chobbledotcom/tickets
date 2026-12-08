@@ -297,7 +297,8 @@ const runAcquiredMigrations = async (
   }
 
   const pending = await missingMigrations();
-  if (pending.length === 0) {
+  const [firstPending] = pending;
+  if (firstPending === undefined) {
     await restoreStaleSchemaMarkers();
     return "release";
   }
@@ -308,7 +309,7 @@ const runAcquiredMigrations = async (
   // reload instead of stalling on a full batch. Back-ups run out-of-band
   // because the edge budget cannot fit a full dump.
   const completed = await runPendingMigrations(pending, lockToken);
-  if (completed.length === 0) throw migrationTooLargeError(pending[0]!);
+  if (completed.length === 0) throw migrationTooLargeError(firstPending);
 
   const finished = completed.length === pending.length;
   logDebug(

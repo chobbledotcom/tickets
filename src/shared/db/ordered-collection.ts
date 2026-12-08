@@ -15,6 +15,7 @@ import {
   sqlLiteral,
   sqlName,
 } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 type Columns = string | readonly [string, ...string[]];
 type ColumnValues<Names extends Columns> = Names extends string
@@ -135,17 +136,25 @@ export const defineOrderedCollection = <
         ),
       );
       return results.map((result) =>
-        Number(resultRows<{ next_order: number }>(result)[0]!.next_order),
+        Number(
+          requireValue(
+            resultRows<{ next_order: number }>(result)[0],
+            "Ordered collection next order row missing",
+          ).next_order,
+        ),
       );
     });
 
   const next: OrderedCollection<Key, Scope>["next"] = async (operation) =>
-    (
-      await nextMany({
-        items: [operation],
-        transaction: operation.transaction,
-      })
-    )[0]!;
+    requireValue(
+      (
+        await nextMany({
+          items: [operation],
+          transaction: operation.transaction,
+        })
+      )[0],
+      "Ordered collection next order missing",
+    );
 
   const append: OrderedCollection<Key, Scope>["append"] = async (operation) => {
     const scoped = inScope(operation);

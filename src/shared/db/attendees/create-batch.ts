@@ -138,9 +138,10 @@ export const writeAsBatch = (
   ]);
 
 const noExistingLedgerCondition = (legs: TransferInput[]): SqlStatement => {
-  if (legs.length === 0) return sql`1 = 1`;
+  const [first] = legs;
+  if (first === undefined) return sql`1 = 1`;
   const references = legs.map((leg) => leg.reference);
-  return sql`NOT EXISTS (SELECT 1 FROM transfers WHERE event_group = ${legs[0]!.eventGroup})
+  return sql`NOT EXISTS (SELECT 1 FROM transfers WHERE event_group = ${first.eventGroup})
           AND NOT EXISTS (SELECT 1 FROM transfers WHERE reference IN (${sqlList(references)}))`;
 };
 

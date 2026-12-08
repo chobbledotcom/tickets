@@ -125,7 +125,7 @@ export const takenSlugIndexes = async (
   );
   return new Set(
     results.flatMap((result) =>
-      resultRows<{ slug_index: string }>(result!).map((row) => row.slug_index),
+      resultRows<{ slug_index: string }>(result).map((row) => row.slug_index),
     ),
   );
 };

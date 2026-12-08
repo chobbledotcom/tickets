@@ -70,10 +70,10 @@ export type NameMatch =
 
 /** Resolve one name to its unique owning id within a single entity kind. */
 export const matchName = (index: NameIndex, name: string): NameMatch => {
-  const ids = index.get(matchKey(name)) ?? [];
-  if (ids.length === 0) return { ok: false, reason: "missing" };
-  if (ids.length > 1) return { ok: false, reason: "ambiguous" };
-  return { id: ids[0]!, ok: true };
+  const [first, second] = index.get(matchKey(name)) ?? [];
+  if (first === undefined) return { ok: false, reason: "missing" };
+  if (second !== undefined) return { ok: false, reason: "ambiguous" };
+  return { id: first, ok: true };
 };
 
 /**
