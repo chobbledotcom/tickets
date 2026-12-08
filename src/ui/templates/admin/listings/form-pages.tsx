@@ -329,8 +329,7 @@ export const adminDuplicateListingPage = (
   session: AdminSession,
   selectedGroupIds: number[] = [],
 ): string => {
-  const values = listingToFieldValues(listing);
-  values.name = "";
+  const values = { ...listingToFieldValues(listing), name: "" };
   const builderEnabled = isBuilderEnabled();
   const template = inferTemplate(listing);
   const form = listingFormState(session, groups, selectedGroupIds, template, {

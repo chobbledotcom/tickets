@@ -10,7 +10,7 @@ import {
   rowTicketLimit,
 } from "#booking/package-cap.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { filter, flatMap, mapNotNullish, pipe, reduce } from "#fp";
+import { filter, flatMap, mapNotNullish, pipe, sumByKey, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
@@ -35,7 +35,7 @@ export const childLimitedMax = (
 
 /** The questions assigned to a child listing, in page order, that have not yet
  * been rendered on the page (deduped across siblings/parent via `rendered`). */
-export const childQuestionsToRender = (
+const childQuestionsToRender = (
   childId: number,
   ctx: ChildRenderCtx,
 ): QuestionWithAnswers[] =>
@@ -46,6 +46,23 @@ export const childQuestionsToRender = (
     // Otherwise apply only when this child is among its listings.
     return !ids || ids.includes(childId);
   });
+
+/** Deduplicated child questions for one parent, with the updated rendered set. */
+export const childBlockQuestions = (
+  children: readonly TicketListing[],
+  ctx: ChildRenderCtx,
+): { questions: QuestionWithAnswers[]; rendered: Set<number> } => {
+  const questions = uniqueBy((q: QuestionWithAnswers) => q.id)(
+    children.flatMap((child) => childQuestionsToRender(child.listing.id, ctx)),
+  );
+  return {
+    questions,
+    rendered:
+      questions.length === 0
+        ? ctx.rendered
+        : new Set([...ctx.rendered, ...questions.map((q) => q.id)]),
+  };
+};
 
 /** The duration a customisable child inherits at no-JS render. Returns null
  * when the parent is also customisable, because no day count is chosen yet.
@@ -136,9 +153,8 @@ export const foldReserveByChildId = (
       combined >= parent.listing.minQuantity ? parent.maxPurchasable : 0;
     return children.map((child) => [child.listing.id, foldable] as const);
   })(listings);
-  return reduce(
-    (acc, [childId, reserve]: readonly [number, number]) =>
-      acc.set(childId, (acc.get(childId) ?? 0) + reserve),
-    new Map<number, number>(),
+  return sumByKey(
+    ([childId]: readonly [number, number]) => childId,
+    ([, reserve]: readonly [number, number]) => reserve,
   )(reserves);
 };
