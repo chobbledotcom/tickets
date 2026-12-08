@@ -8,7 +8,11 @@
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
+import {
+  decryptWithOwnerKey,
+  encryptWithOwnerKey,
+  type HybridDecryptOptions,
+} from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { generateTicketToken } from "#crypto/utils.ts";
 import type {
@@ -18,11 +22,11 @@ import type {
 } from "#db/attendee-types.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { DayRange } from "#db/capacity.ts";
-import { queryAll, queryOne } from "#db/client.ts";
+import { countRows, queryAll, queryOne } from "#db/client.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
-import { map } from "#fp";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import {
   CONTACT_INFO_FIELDS,
   CONTACT_INFO_KEYS,
@@ -88,8 +92,9 @@ export const decryptPiiBlob = async (
   encrypted: OwnerKeyEncrypted,
   privateKey: CryptoKey,
   paidListing: boolean,
+  options?: HybridDecryptOptions,
 ): Promise<AttendeePii> => {
-  const json = await decryptWithOwnerKey(encrypted, privateKey);
+  const json = await decryptWithOwnerKey(encrypted, privateKey, options);
   const blob = parsePiiBlob(json);
   return {
     ...contactInfoFrom((key) => blob[CONTACT_INFO_FIELDS[key].blob]),
@@ -200,9 +205,9 @@ export const decryptAttendees = <R extends RawAttendeeRow>(
   privateKey: CryptoKey,
   paidListing = true,
 ): Promise<DecryptedAttendeeRow<R>[]> =>
-  Promise.all(
-    map((row: R) => decryptAttendeeFields(row, privateKey, paidListing))(rows),
-  );
+  mapConcurrent(CRYPTO_CONCURRENCY, (row: R) =>
+    decryptAttendeeFields(row, privateKey, paidListing),
+  )(rows);
 
 /**
  * Decrypt a single raw attendee, handling null input.
@@ -232,6 +237,56 @@ const selectAudiencePiiBlobs = async (
   return rows.map((r) => r.pii_blob);
 };
 
+const countAudienceAttendees = (extraWhere: SqlStatement): Promise<number> =>
+  countRows(
+    "attendees",
+    sql`kind = ${sqlLiteral(ATTENDEE_KIND)} AND ${extraWhere}`,
+  );
+
+const hasRealLineOnListings = (listingIds: number[]): SqlStatement =>
+  sql`id IN (
+       SELECT DISTINCT attendee_id FROM listing_attendees
+       WHERE listing_id IN (${sqlList(listingIds)}) AND quantity > 0
+     )`;
+
+const hasRealLineOnListingDay = (
+  listingId: number,
+  day: DayRange,
+): SqlStatement =>
+  sql`id IN (
+       SELECT DISTINCT listingAttendee.attendee_id
+       FROM listing_attendees AS listingAttendee
+       WHERE listingAttendee.listing_id = ${listingId} AND listingAttendee.quantity > 0
+         AND listingAttendee.start_at < ${day.endAt} AND listingAttendee.end_at > ${day.startAt}
+     )`;
+
+const EMAIL_CHECK_PAGE_SIZE = 100;
+
+/** Scan keyset-paged blobs and stop at the first non-blank email address. */
+const hasEmailInAudience = async (
+  extraWhere: SqlStatement,
+  privateKey: CryptoKey,
+  pageSize: number = EMAIL_CHECK_PAGE_SIZE,
+): Promise<boolean> => {
+  const scan = async (afterId: number): Promise<boolean> => {
+    const rows = await queryAll<{ id: number; pii_blob: OwnerKeyEncrypted }>(
+      sql`SELECT id, pii_blob FROM attendees
+       WHERE kind = ${sqlLiteral(ATTENDEE_KIND)} AND id > ${afterId} AND ${extraWhere}
+       ORDER BY id ASC
+       LIMIT ${pageSize}`,
+    );
+    for (const row of rows) {
+      const pii = await decryptPiiBlob(row.pii_blob, privateKey, false, {
+        cache: false,
+      });
+      if (pii.email.trim() !== "") return true;
+    }
+    if (rows.length < pageSize) return false;
+    return scan(rows[rows.length - 1]!.id);
+  };
+  return scan(0);
+};
+
 /**
  * Get every attendee's encrypted PII blob (one row per attendee).
  * Used to resolve bulk-email recipient lists, where only the email inside each
@@ -239,6 +294,10 @@ const selectAudiencePiiBlobs = async (
  */
 export const getAllAttendeePiiBlobs = (): Promise<OwnerKeyEncrypted[]> =>
   selectAudiencePiiBlobs(HAS_REAL_LINE);
+
+/** Count every attendee with at least one real booking line. */
+export const countAllAttendees = (): Promise<number> =>
+  countAudienceAttendees(HAS_REAL_LINE);
 
 /**
  * Get the encrypted PII blobs for attendees booked onto any of the given
@@ -251,13 +310,30 @@ export const getAttendeePiiBlobsForListings = (
   // quantity > 0: only attendees with a real line on these listings. A
   // no-quantity sentinel line does not make someone an attendee of the listing.
   readForIds(listingIds, () =>
-    selectAudiencePiiBlobs(
-      sql`id IN (
-       SELECT DISTINCT attendee_id FROM listing_attendees
-       WHERE listing_id IN (${sqlList(listingIds)}) AND quantity > 0
-     )`,
-    ),
+    selectAudiencePiiBlobs(hasRealLineOnListings(listingIds)),
   );
+
+/** Count distinct attendees with a real booking line on any of the given listings. */
+export const countAttendeesForListings = (
+  listingIds: number[],
+): Promise<number> =>
+  listingIds.length === 0
+    ? Promise.resolve(0)
+    : countAudienceAttendees(hasRealLineOnListings(listingIds));
+
+const emailCheckFor =
+  <Scope>(whereOf: (scope: Scope) => SqlStatement) =>
+  (
+    scope: Scope,
+    privateKey: CryptoKey,
+    pageSize: number = EMAIL_CHECK_PAGE_SIZE,
+  ): Promise<boolean> =>
+    hasEmailInAudience(whereOf(scope), privateKey, pageSize);
+
+/** True when at least one attendee on the listing has an email address. */
+export const hasListingRecipientEmail = emailCheckFor((listingId: number) =>
+  hasRealLineOnListings([listingId]),
+);
 
 /**
  * Get the encrypted PII blobs for attendees whose booking on one listing covers
@@ -270,14 +346,20 @@ export const getAttendeePiiBlobsForListingDay = (
   listingId: number,
   day: DayRange,
 ): Promise<OwnerKeyEncrypted[]> =>
-  selectAudiencePiiBlobs(
-    sql`id IN (
-       SELECT DISTINCT listingAttendee.attendee_id
-       FROM listing_attendees AS listingAttendee
-       WHERE listingAttendee.listing_id = ${listingId} AND listingAttendee.quantity > 0
-         AND listingAttendee.start_at < ${day.endAt} AND listingAttendee.end_at > ${day.startAt}
-     )`,
-  );
+  selectAudiencePiiBlobs(hasRealLineOnListingDay(listingId, day));
+
+/** Count attendees whose booking on one listing covers a given day. */
+export const countAttendeesForListingDay = (
+  listingId: number,
+  day: DayRange,
+): Promise<number> =>
+  countAudienceAttendees(hasRealLineOnListingDay(listingId, day));
+
+/** True when at least one attendee booked for the day has an email address. */
+export const hasListingDayRecipientEmail = emailCheckFor(
+  ({ day, listingId }: { day: DayRange; listingId: number }) =>
+    hasRealLineOnListingDay(listingId, day),
+);
 
 /**
  * Get the encrypted PII blob for the attendee identified by a plaintext ticket

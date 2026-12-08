@@ -38,6 +38,7 @@ import {
 } from "#db/sql.ts";
 import { fieldById } from "#fp";
 import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
+import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";
 
@@ -364,22 +365,21 @@ export const getAttendeeNamesByIds = async (
   privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
   new Map(
-    await Promise.all(
-      (await readRows(sealedContactsOf(ids))).map(
-        async ({ id, piiBlob }) =>
-          [
-            id,
-            // A stored attendee always holds owner-key ciphertext.
-            (
-              await decryptPiiBlob(
-                piiBlob as OwnerKeyEncrypted,
-                privateKey,
-                false,
-              )
-            ).name,
-          ] as const,
-      ),
-    ),
+    await mapConcurrent(
+      CRYPTO_CONCURRENCY,
+      async ({ id, piiBlob }: { id: number; piiBlob: string }) =>
+        [
+          id,
+          // A stored attendee always holds owner-key ciphertext.
+          (
+            await decryptPiiBlob(
+              piiBlob as OwnerKeyEncrypted,
+              privateKey,
+              false,
+            )
+          ).name,
+        ] as const,
+    )(await readRows(sealedContactsOf(ids))),
   );
 
 /** Bounded id → kind lookup for attendee-linked admin surfaces. Empty ids ⇒
