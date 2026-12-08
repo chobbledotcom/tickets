@@ -2,10 +2,8 @@
 /** Warehouse tables: the places that hold stock. */
 
 import { sql, sqlName } from "#db/sql.ts";
-import {
-  STOCK_LOCATION_KINDS,
-  StockLocationStatusSchema,
-} from "#shared/stock/primitives.ts";
+import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
+import { STOCK_LOCATION_KINDS } from "#shared/stock/primitives.ts";
 import {
   checked,
   defaulted,

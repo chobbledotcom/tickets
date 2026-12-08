@@ -8,6 +8,7 @@ import {
   parentPathOf,
   placeLocation,
 } from "#shared/stock/hierarchy.ts";
+import type { StockLocationStatus } from "#shared/stock/machines.ts";
 import type { StockLocationKind } from "#shared/stock/primitives.ts";
 
 /** What a write gets: the refusal, or the parent, the path, and the new path
@@ -24,15 +25,17 @@ const TREE: readonly (readonly [
   StockLocationKind,
   number | null,
   string,
+  StockLocationStatus?,
 ])[] = [
   [1, "site", null, "WH1"],
   [2, "zone", 1, "WH1/A"],
   [3, "rack", 2, "WH1/A/R1"],
   [4, "bin", 3, "WH1/A/R1/B1"],
   [5, "site", null, "WH2"],
-  [6, "zone", 1, "WH1/AB"],
+  [6, "zone", 1, "WH1/AB", "full"],
   [7, "zone", 5, "WH2/Z"],
   [8, "bin", 7, "WH2/Z/B"],
+  [9, "site", null, "OLD", "retired"],
 ];
 
 /** Each write: what it shows, the stored id or null, the code, the kind, the
@@ -102,6 +105,23 @@ const WRITES: readonly (readonly [
     "site",
     "WH1/A/R1",
     "parent_rank",
+  ],
+  ["a retired parent is refused", null, "Z", "zone", "OLD", "parent_closed"],
+  [
+    "a retired parent is refused before its rank",
+    null,
+    "S",
+    "site",
+    "OLD",
+    "parent_closed",
+  ],
+  [
+    "a full parent still takes a location",
+    null,
+    "R",
+    "rack",
+    "WH1/AB",
+    [6, "WH1/AB/R"],
   ],
   [
     "a stored location that changes nothing moves nothing",
@@ -196,11 +216,12 @@ const UNORDERED = ["WH1-B", "WH1/A/R1", "WH2", "WH1", "WH1/A", "WH1 X"];
 const ORDERED = ["WH1", "WH1/A", "WH1/A/R1", "WH1 X", "WH1-B", "WH2"];
 /* jscpd:ignore-end */
 
-const rows = TREE.map(([id, kind, parentId, path]) => ({
+const rows = TREE.map(([id, kind, parentId, path, status = "active"]) => ({
   id,
   kind,
   parentId,
   path,
+  status,
 }));
 
 const outcomeOf = (

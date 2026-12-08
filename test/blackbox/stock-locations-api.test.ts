@@ -5,6 +5,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import {
   addLocation,
   answersOf,
@@ -12,16 +13,20 @@ import {
   inTurn,
   listed,
   listedPaths,
+  moveLocation,
   openWarehouse,
   PATH,
   raced,
   refusal,
+  refusalOf,
   removeLocation,
   savedRow,
   type Wanted,
   warehouseWith,
 } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
+import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** A site, a zone in it, a rack in the zone, and a second site with a zone
@@ -261,6 +266,25 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       expect(await listedPaths(api)).toEqual([["B1", 2]]);
     });
 
+    it("does not save the change if its activity write stays busy", async () => {
+      const { api, rows } = await warehouseWith([["bin", "B1"]]);
+      const bin = rows[0]!;
+      const body = { name: "Loose parts", revision: bin.revision };
+      const status = await withDbFault(
+        sql`CREATE TRIGGER fail_stock_activity BEFORE INSERT ON activity_log
+            BEGIN SELECT RAISE(ABORT, 'SQLITE_BUSY on stock activity'); END`,
+        "fail_stock_activity",
+        () =>
+          withVirtualBackoff(() =>
+            api.statusOf("PUT", `${PATH}/${bin.id}`, body),
+          ),
+      );
+      expect(status).toBe(503);
+      expect(await listed(api)).toEqual([bin]);
+      const saved = savedRow(await changeLocation(api, bin.id, body));
+      expect(saved).toEqual({ ...bin, name: body.name, revision: 2 });
+    });
+
     for (const [what, body, paths] of ZONE_MOVES) {
       it(what, async () => {
         const { api, rows } = await warehouseWith(TREE);
@@ -333,6 +357,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
     it("deletes a location only when the confirmation names it, and frees its code", async () => {
       const { api } = await openWarehouse();
       const bin = await addLocation(api, ["bin", "B1"], { name: "Loose" });
+      await moveLocation(api, bin.id, "retire", bin.revision);
       const statuses = await inTurn(["B1", "Loose", "Loose"], async (name) => [
         (await removeLocation(api, bin.id, name)).status,
         (await listed(api)).length,
@@ -345,13 +370,11 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       expect((await addLocation(api, ["bin", "b1"])).path).toBe("B1");
     });
 
-    it("keeps a location that still holds another location", async () => {
-      const { api, rows } = await warehouseWith(TREE.slice(0, 2));
-      const answers = await answersOf([0, 1, 0], (at) =>
-        removeLocation(api, rows[at]!.id, rows[at]!.name),
-      );
-      expect(answers).toEqual([refusal("not_empty"), [200, null], [200, null]]);
-      expect(await listed(api)).toEqual([]);
+    it("keeps a location that is not retired", async () => {
+      const { api, rows } = await warehouseWith([["bin", "B1"]]);
+      const answer = await removeLocation(api, rows[0]!.id, "B1");
+      expect(refusalOf(answer)).toEqual(refusal("not_retired"));
+      expect(await listedPaths(api)).toEqual([["B1", 1]]);
     });
   });
 });

@@ -11,14 +11,26 @@
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
+import { logActivity } from "#db/activity-log.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import {
+  resultRows,
+  type TxScope,
+  useTransaction,
+  withTransaction,
+} from "#db/client.ts";
 import { existsOn, type RecordChanges, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  planStockLocationTransition,
+  type StockLocationTransition,
+  type StockLocationTransitionFailure,
+} from "#shared/stock/commands.ts";
 import type { StockLocationFieldsInput } from "#shared/stock/fields.ts";
 import {
   codeOf,
@@ -28,6 +40,7 @@ import {
   parentPathOf,
   placeLocation,
 } from "#shared/stock/hierarchy.ts";
+import { stockLocationDeletable } from "#shared/stock/machines.ts";
 import {
   type StockLocationKind,
   StockLocationKindSchema,
@@ -79,7 +92,7 @@ export const getStockLocation = async (
 const treeRows = async (tx: TxScope) =>
   resultRows(
     await tx.execute(
-      from(table).pick("id", "kind", "parentId", "path", "revision"),
+      from(table).pick("id", "kind", "parentId", "path", "revision", "status"),
     ),
   );
 
@@ -145,8 +158,9 @@ const placedWrite = (
 const saveStockLocation = (
   id: number | null,
   input: StockLocationInput,
+  transaction?: TxScope,
 ): Promise<Result<StockLocation, StockLocationSaveError | "notFound">> =>
-  withTransaction(async (tx) => {
+  useTransaction(transaction, async (tx) => {
     const rows = await treeRows(tx);
     const storedRevision = rows.find((row) => row.id === id)?.revision;
     // A row that a parallel delete removed holds no revision, so it is stale.
@@ -177,17 +191,67 @@ const saveStockLocation = (
   });
 
 export const stockLocationWrites = {
-  create: (input: StockLocationInput) => saveStockLocation(null, input),
+  create: (input: StockLocationInput, transaction?: TxScope) =>
+    saveStockLocation(null, input, transaction),
   update: saveStockLocation,
 };
 
-/** Delete one location. A location that holds another location stays. */
+/** The revision and the status that a write reads before it changes a row. */
+type StoredState = Pick<DecodedRowOf<"stock_locations">, "revision" | "status">;
+
+/** Read the live row in the write transaction. A parallel delete can remove
+ *  it after the route loads it. */
+const onStoredLocation = <Value, Failure extends string>(
+  id: number,
+  work: (tx: TxScope, stored: StoredState) => Promise<Result<Value, Failure>>,
+): Promise<Result<Value, Failure | "not-found">> =>
+  withTransaction(async (tx) => {
+    const [stored] = resultRows(
+      await tx.execute(from(table).where({ id }).pick("revision", "status")),
+    );
+    return stored === undefined ? errorResult("not-found") : work(tx, stored);
+  });
+
+/** Apply one status command against the row inside the write transaction. */
+export const transitionStockLocation = (
+  id: number,
+  command: StockLocationTransition,
+): Promise<Result<StockLocation, StockLocationTransitionFailure>> =>
+  onStoredLocation<StockLocation, StockLocationTransitionFailure>(
+    id,
+    async (tx, stored) => {
+      const planned = planStockLocationTransition(stored, command);
+      if (!planned.ok) return planned;
+      const { blockedByChildren, changes } = planned.value;
+      if (
+        blockedByChildren !== null &&
+        (await existsOn(tx, from(table).where({ parentId: id })))
+      ) {
+        return errorResult(blockedByChildren);
+      }
+      const update = await recordsOf(table).updateStatement(id, changes);
+      const [row] = firstOf(
+        resultRows(await tx.execute(update)),
+        `Stock location ${id} left its transaction`,
+      );
+      await logActivity(
+        `Stock location '${row.name}' moved to ${changes.status}`,
+        null,
+        null,
+        tx,
+      );
+      return okResult(withPathParts(row));
+    },
+  );
+
+/** Delete one location. Only a status that the machine marks as deletable
+ *  lets its location go. Such a location holds no other location. */
 export const deleteStockLocation = (
   id: number,
-): Promise<Result<null, "not_empty">> =>
-  withTransaction(async (tx) => {
-    if (await existsOn(tx, from(table).where({ parentId: id }))) {
-      return errorResult("not_empty");
+): Promise<Result<null, "not-found" | "not_retired">> =>
+  onStoredLocation(id, async (tx, stored) => {
+    if (!stockLocationDeletable(stored)) {
+      return errorResult("not_retired");
     }
     await tx.execute(deleteFrom(table).where({ id }));
     return okResult(null);

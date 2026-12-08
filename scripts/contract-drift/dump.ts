@@ -198,6 +198,12 @@ const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
     "LINK_END_MOVES",
     "#payment/square-link-end-machine-spec.ts",
   ),
+  stock_locations: ownMachineLoader(
+    "stock_locations",
+    "STOCK_LOCATION_EVENTS",
+    "STOCK_LOCATION_MOVES",
+    "#shared/stock/machines.ts",
+  ),
   sumup_recovery: ownMachineLoader(
     "sumup_recovery",
     "RECOVERY_EVENTS",

@@ -189,6 +189,8 @@ export type DeleteEntitySpec<Entity, Id extends DeleteRoute> = {
   args?: (entity: Entity) => MessageArgs;
   /** Fields or notes below the paragraphs. */
   children?: (entity: Entity) => Child;
+  /** Show the reason for refusal without a confirmation form. */
+  disabled?: (entity: Entity) => boolean;
   /** The paragraphs of this page, in place of the table's. */
   paragraphs?: readonly DeleteParagraph[];
 };
@@ -252,6 +254,7 @@ export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
       action: adminPath(route, spec.params(entity)),
       buttonText: t(label("submit")),
       danger: page.danger ?? true,
+      disabled: spec.disabled?.(entity),
       label: t(label("confirm_label")),
       name,
       route: page.list,
