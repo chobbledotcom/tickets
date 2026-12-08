@@ -1,6 +1,7 @@
 /**
- * Run-sheet access: which booking legs an agent owns on a given day, and the
- * row-identity filter the agent check-in uses to keep only those rows in view.
+ * Run-sheet access: which booking legs an agent owns on a given day. Also
+ * holds the row-identity filter that agent check-in uses to show only those
+ * rows.
  *
  * Kept apart from `logistics.ts`, which reads and writes assignments — see
  * "Modularised" in docs/designing-systems.md.
@@ -165,11 +166,10 @@ const bookingRefKey = (booking: TicketPair): string =>
 /** A booking row matched on an agent's run sheet, with its full slot identity
  * (attendee + listing + date + parent + package) populated from the database
  * row. Two `listing_attendees` rows can share `(attendee_id, listing_id)` when
- * one attendee books the same listing twice — on different dates or through
- * different package paths — so a matched-row reply carries the slot dimensions
- * the caller needs to tell those rows apart, never just the attendee/listing
- * pair. Callers test an entry's row identity against this with
- * {@link runSheetBookingKey}. */
+ * one attendee books the same listing on different dates or package paths. A
+ * matched-row reply therefore carries all slot dimensions instead of just the
+ * attendee/listing pair. Callers test an entry's row identity against this
+ * with {@link runSheetBookingKey}. */
 export type RunSheetBooking = {
   attendeeId: number;
   listingId: number;
@@ -183,12 +183,10 @@ export type RunSheetBooking = {
 };
 
 /** Stable row-identity key for one booking row: `attendeeId` plus the booking
- * slot key. Two `listing_attendees` rows cannot share this key, because the
- * (listing_id, attendee_id, start_at, parent_listing_id, package_group_id)
- * unique index uniquely identifies a row — and that is exactly what this joins.
- * Used on both sides of the agent-check-in filter so an attendee's matched row
- * never blesses a different row that happens to share the (attendee, listing)
- * pair. */
+ * slot key. The unique index on (listing_id, attendee_id, start_at,
+ * parent_listing_id, package_group_id) guarantees uniqueness across rows. Both
+ * sides of the agent-check-in filter use it so a matched row never blesses
+ * another row with the same (attendee, listing) pair. */
 export const runSheetBookingKey = (
   booking: Readonly<
     Pick<
@@ -204,12 +202,11 @@ export const runSheetBookingKey = (
     booking.packageGroupId,
   )}`;
 
-/** The matched booking rows the agent may view: each row's full slot identity,
- * drawn from `listing_attendees` rows that have a drop-off or collection leg
- * owned by one of `agentIds` on one of `dates`. Callers filter their richer
- * rows (e.g. token entries) by testing each row's {@link runSheetBookingKey}
- * against the set built from these, so a multi-row attendee exposes only the
- * row whose leg the agent actually owns. */
+/** The matched booking rows the agent can view. Each row's full slot identity
+ * comes from `listing_attendees` rows with a leg owned by one of `agentIds` on
+ * one of `dates`. Callers filter richer rows (for example token entries) by
+ * testing each row's {@link runSheetBookingKey} against this set. A multi-row
+ * attendee then exposes only rows whose legs the agent owns. */
 export const getAgentRunSheetBookings = async (
   agentIds: number[],
   dates: string[],
@@ -255,9 +252,9 @@ export const getAgentRunSheetBookings = async (
 };
 
 /**
- * The distinct calendar dates on which the given logistics agents have any
- * run-sheet leg: every drop-off date (`start_at`) and every collection date
- * (`end_at - 1 day`, the last booked day — see {@link getAgentRunSheet}). These
+ * The distinct calendar dates on which the given logistics agents have a
+ * run-sheet leg: drop-off dates (`start_at`) and collection dates
+ * (`end_at - 1 day`, see {@link getAgentRunSheet}). These
  * are the days a staff member can open on the run sheet's date picker. Empty
  * input yields no query.
  */
@@ -281,11 +278,11 @@ export const getAgentRunSheetDates = async (
 };
 
 /**
- * Mark a booking leg done/undone, but only when the leg's logistics agent is
- * one of `agentIds` — this enforces that an agent user can only update their
- * own runs — and only the row whose leg falls on `date`, so a mark is scoped to
- * the run-sheet day it was shown on. Returns true when a row was updated (i.e.
- * the agent owns the leg on that date).
+ * Mark a booking leg done or undone only when its logistics agent is in
+ * `agentIds`. This enforces that an agent user updates only their own runs.
+ * Only the row whose leg falls on `date` updates, scoping marks to the shown
+ * day. Returns true when a row was updated (the agent owns the leg on that
+ * date).
  */
 export const setLegDone = async (
   attendeeId: number,
@@ -300,10 +297,9 @@ export const setLegDone = async (
   const mark = done ? 1 : 0;
   return executeChangedRow(
     // The date predicate scopes the update to the leg on the claimed run-sheet
-    // day: a listing+attendee can have several rows across dates, so without it
-    // a mark would flip legs on days the user isn't viewing.
-    // quantity > 0: refuse to complete a leg on a no-quantity line, so a stale or
-    // crafted delivery form can't mark a hidden ghost's drop-off/collection done.
+    // day. A listing+attendee can span dates, so without it a mark flips legs
+    // on other days. Requiring quantity > 0 refuses no-quantity lines, so a
+    // stale or crafted form cannot mark a hidden ghost's delivery done.
     update(
       tables.listing_attendees,
       isStart ? { startDone: mark } : { endDone: mark },

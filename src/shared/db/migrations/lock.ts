@@ -1,7 +1,6 @@
 /**
  * The advisory lock that stops two isolates migrating the same database at
- * once, and the statement wrappers that keep every write conditional on still
- * holding it.
+ * once. Statement wrappers keep every write conditional on holding it.
  */
 
 import { executeBatchWithResults, getDb } from "#db/client.ts";
@@ -18,27 +17,26 @@ import { MIGRATION_LOCK_KEY } from "./schema/version.ts";
 
 /**
  * A migration lock older than this is treated as abandoned and stolen.
- * Migrations run inline on edge isolates that can be evicted mid-run,
- * orphaning the lock; the TTL lets the next boot self-heal instead of
- * requiring a manual DELETE FROM settings.
+ * Edge isolates can be evicted mid-run and orphan the lock. The TTL lets the
+ * next boot self-heal instead of requiring a manual DELETE FROM settings.
  */
 const MIGRATION_LOCK_TTL_MS = 2 * 60 * 1000;
 
 /**
- * A migration lock this request holds. `stored` is false only for the tolerated
- * acquisition against a database with no `settings` table: there was no row to
- * write, so nothing backs the token until that table exists.
+ * A migration lock this request holds. `stored` is false only when acquired
+ * against a database without a `settings` table. No row backs the token until
+ * that table exists.
  */
 export type MigrationLease = { stored: boolean; token: string };
 
 /**
- * Acquire an advisory migration lock via the settings table.
- * Returns this request's timestamp-prefixed lease when acquired, or null
- * when another process holds a fresh lock. The ISO-8601 prefix sorts
- * lexicographically, so one atomic UPSERT both takes a free lock and steals an
- * expired one: DO UPDATE only fires when the held lock predates the cutoff, and
- * a fresh lock leaves rowsAffected at 0. The random suffix lets completion and
- * cleanup prove they still own this exact lease.
+ * Acquire an advisory migration lock via the settings table. Returns this
+ * request's timestamp-prefixed lease when acquired, or null when another
+ * process holds a fresh lock. The ISO-8601 prefix sorts lexicographically, so
+ * one atomic UPSERT takes a free lock or steals an expired one. DO UPDATE
+ * fires only when the held lock predates the cutoff. A fresh lock keeps
+ * rowsAffected at 0. The random suffix lets completion and cleanup prove
+ * ownership.
  */
 export const acquireMigrationLock = async (
   allowMissingSettings: boolean,
@@ -74,12 +72,11 @@ export const migrationLockHeldError = (): MigrationInProgressError => {
 };
 
 /**
- * The lease this request may actually write with.
+ * The lease this request can write with.
  *
- * A lease taken while the `settings` table was missing has no row behind it. If
- * another request created that table in the meantime, the token owns nothing, so
- * take a real lease before any lock-gated write — and step aside if that other
- * request is still holding one.
+ * A lease taken while the `settings` table was missing has no backing row. If
+ * another request created that table, take a real lease before any gated
+ * write. Step aside if that request still holds one.
  */
 export const storedLease = async (
   lease: MigrationLease,
@@ -108,7 +105,6 @@ export const whileMigrationLockOwned = (
 ): SqlStatement =>
   sql`${write} WHERE EXISTS (SELECT 1 FROM settings WHERE key = ${MIGRATION_LOCK_KEY} AND value = ${lockToken})`;
 
-/** Run statements in one batch that fails when the lease has been lost. */
 export const executeWhileMigrationLockOwned = async (
   statements: SqlStatement[],
   lockToken: string,

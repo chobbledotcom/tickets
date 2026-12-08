@@ -1,9 +1,4 @@
 // effects: pure
-/** Per-parent child selector rendering: each bookable child as a per-unit quantity
- * row (or, when there is a sole bookable child, an informational auto-select
- * marker), the "choose N in total" guidance, the children's pay-more price
- * inputs, and their deduped non-required questions. Requiredness/totals are
- * enforced server-side. */
 
 import {
   type ChildDatesByDayCount,
@@ -66,9 +61,6 @@ const childPriceInput = (
       )
     : "";
 
-/** The `name (price)` label a visible child shows: the escaped listing name
- * followed by its {@link childPriceLabel}, trimmed. Shared by the selectable
- * option and the sole auto-select marker so the two can't drift. */
 const namedChildPriceLabel = (
   child: TicketListing,
   parent: ListingWithCount,
@@ -80,11 +72,6 @@ const namedChildPriceLabel = (
     showZero,
   )}`.trim();
 
-/** The shared inputs to a child-option render: the parent the child folds
- * under, the child itself, the daily-child date map, whether a £0 price is
- * shown, and the child's pre-rendered attribute HTML. Bundling these once
- * keeps the selectable and sole-auto-select option renderers from re-declaring
- * the same five parameters (and so drifting one from the other). */
 type ChildOptionInput = {
   parent: ListingWithCount;
   child: TicketListing;
@@ -93,11 +80,6 @@ type ChildOptionInput = {
   attributesHtml: string;
 };
 
-/** The pieces both child renderers derive from one {@link ChildOptionInput}:
- * whether the child can still be booked, the parent's id, the child's listing,
- * its date/span attributes, its `name (price)` label, and its pay-more price
- * input ("" for a child that can't be booked). Deriving them once keeps the
- * selectable and sole-auto-select renderers from drifting. */
 const childOptionParts = ({
   child,
   childDatesById,
@@ -122,13 +104,10 @@ const childOptionParts = ({
   };
 };
 
-/** Render one child as a per-unit quantity row: a `childQty<parentId>_<childId>`
- *  select over `0..childLimit`, plus — for a bookable pay-more child — its
- *  non-required price input. A sold-out/closed/inactive child renders a disabled
- *  select fixed at 0, never selectable. The select is non-required in
- *  markup; the server fold validates the per-parent total. A bookable
- *  child also carries its date/span compatibility attributes ({@link
- *  childDateAttrs}) for the client compatibility script. */
+/** Render a selectable child row, or a disabled zero select when unbookable.
+ *  The select stays non-required because the server fold validates the
+ *  per-parent total. Bookable rows carry {@link childDateAttrs} for the
+ *  compatibility script. */
 const renderChildOption = (
   input: ChildOptionInput,
   childLimit: number,
@@ -148,16 +127,14 @@ const renderChildOption = (
   return `<label class="child-option">${select} ${label}</label>${priceHtml}${input.attributesHtml}`;
 };
 
-/** Render a sole bookable child as informational, and keep the auto-select. It
- *  submits no `childQty<parentId>_<childId>` field at all: the server fold
- *  auto-fills a sole child to the parent's quantity, so a fixed quantity
- *  over-submits and is rejected as "too many". Nothing posts a quantity, so it
- *  is safe without JS.
+/** Render a sole bookable child as informational and keep auto-select. It
+ *  submits no `childQty<parentId>_<childId>` field because the server fold
+ *  auto-fills a sole child to the parent quantity. A fixed field over-submits
+ *  and fails as "too many". Submitting no quantity keeps it safe without JS.
  *
- * The informational marker still carries the date and span attributes a
- * selectable child option does ({@link childDateAttrs}). A group page's client
- * script can then see that the sole child does not serve the chosen date, and
- * flag the parent instead of a submit-time rejection. */
+ * The informational marker still carries the date and span attributes
+ * ({@link childDateAttrs}). A group page's client script can then flag a
+ * parent whose sole child does not serve the chosen date before submit. */
 const renderSoleChildOption = (input: ChildOptionInput): string => {
   const { dateAttrs, listing, namedLabel, parentId, priceHtml } =
     childOptionParts(input);
@@ -166,12 +143,12 @@ const renderSoleChildOption = (input: ChildOptionInput): string => {
 };
 
 /**
- * Render the per-parent child block: a `childQty<parentId>_<childId>` select per
- * child, guidance to match the parent quantity plus a live "X of Q chosen" hint,
- * each bookable pay-more child's price input, and the children's questions (deduped,
- * non-required). A SOLE bookable child renders as informational (auto-select
- * preserved, see {@link renderSoleChildOption}). Empty string when the parent has
- * no children. Requiredness/totals are enforced server-side.
+ * Render the per-parent child block with a `childQty<parentId>_<childId>`
+ * select per child and quantity guidance with a live "X of Q chosen" hint.
+ * Also renders pay-more price inputs and deduped non-required questions. A
+ * sole bookable child renders as informational (see
+ * {@link renderSoleChildOption}). Returns empty string when there are no
+ * children. Requiredness and totals are enforced server-side.
  */
 export const renderChildBlock = (
   parentInfo: TicketListing,
@@ -182,17 +159,16 @@ export const renderChildBlock = (
   const children = ctx.children.get(parentId);
   if (!children || children.length === 0) return "";
   const bookable = children.filter(childCanBeBooked);
-  // The parent's effective max is the per-parent total ceiling; each child select is
-  // additionally capped by its own parent+child order capacity (below).
+  // The parent's effective max is the per-parent total ceiling. Each child
+  // select is also capped by its own parent+child order capacity below.
   const total = childLimitedMax(parentInfo, ctx);
-  // A SOLE bookable child is auto-selected by the fold (informational), so the buyer
-  // makes no choice: suppress the "choose an option" legend and the "choose N in
-  // total" guidance and let the child option show its name directly.
+  // A sole bookable child is auto-selected by the fold, so the buyer makes no
+  // choice. Suppress the legend and total guidance so the child shows its name
+  // directly.
   const sole = bookable.length === 1;
-  // Hide prices across the WHOLE block when every bookable child is free (£0): a
-  // solo free child shows no "(£0)", and an all-free multi-child selector drops every
-  // price; one paid sibling among free children keeps all prices (including the £0
-  // ones) so the buyer can still compare.
+  // Hide prices across the block when every bookable child is free (£0). A
+  // solo free child drops "(£0)", and an all-free selector drops all prices.
+  // One paid sibling keeps all prices (including £0) so the buyer can compare.
   const showZero = !bookable.every(
     (child) => childPriceMinor(child.listing, parent) === 0,
   );
@@ -244,8 +220,8 @@ export const renderChildBlock = (
         .join("");
     })
     .join("");
-  // The guidance stays true before the buyer chooses a parent quantity; the live
-  // hint supplies the exact target. A sole child needs no choice or guidance.
+  // The guidance stays true before the buyer chooses a parent quantity. The
+  // live hint supplies the exact target. A sole child needs no choice or guidance.
   const note = sole
     ? ""
     : `<p class="child-total-note" data-child-total="${parentId}">` +

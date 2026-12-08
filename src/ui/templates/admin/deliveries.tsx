@@ -2,14 +2,12 @@
 /**
  * Delivery agent run sheet.
  *
- * A delivery-agent user only ever sees today and tomorrow — the two days a
- * driver works from. Staff (owner/manager) get the same run sheet plus the
- * shared calendar date picker, so they can open any date (and its following
- * day) rather than being pinned to today. It lists the drop-offs and
- * collections assigned to the logistics agents that user drives, with
- * addresses (and map links), phone numbers and the logistics time. Each leg
- * can be toggled done. The heading and body come from the owner's Liquid
- * templates in `deliveries/run-sheet.tsx`.
+ * A delivery-agent user only sees today and tomorrow. Staff (owner or manager)
+ * also get the shared calendar date picker to open any date and its next day.
+ * It lists drop-offs and collections for the user's assigned logistics agents,
+ * with addresses, map links, phone numbers, and logistics times. Each leg can
+ * be toggled done. Heading and body come from the owner's Liquid templates in
+ * `deliveries/run-sheet.tsx`.
  */
 
 import { t } from "#i18n";
@@ -68,9 +66,9 @@ export interface DeliveriesPageOpts {
 }
 
 /**
- * Render the agent run sheet, grouped by day. Staff are given the calendar
- * date picker (`dateNav`) so they can open any date; agents pass `null` and
- * stay pinned to today.
+ * Render the agent run sheet, grouped by day. Staff get the calendar date
+ * picker (`dateNav`) to open any date. Agents pass `null` and stay pinned to
+ * today and tomorrow.
  */
 export const agentDeliveriesPage = (
   days: RunSheetDay[],
@@ -82,8 +80,6 @@ export const agentDeliveriesPage = (
     body: (
       <>
         <Flash {...flashProps(opts.error, opts.success)} />
-        {/* The route supplies a picker only for staff; agents get null and so
-            stay pinned to today and tomorrow. */}
         {dateNav && <DeliveriesDatePicker nav={dateNav} />}
         {opts.editTemplateHref && (
           <p class="muted">

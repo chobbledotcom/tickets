@@ -1,11 +1,11 @@
 /**
  * Setup-complete permanent cache + the initial site-setup ceremony.
  *
- * `isSetupComplete` is queried on every request that hits a route, so it has a
- * permanent in-memory short-circuit (set once setup flipped to true) on top of
- * the on-demand loader. `completeSetup` is the one-time write that lands the
- * owner account, its wrapped DATA_KEY and keypair, and the `setup_complete`
- * flag in one guarded transaction — no half-initialised site can result.
+ * `isSetupComplete` runs on every routed request. It adds a permanent
+ * in-memory short-circuit once setup flips to true, over the on-demand
+ * loader. `completeSetup` writes the owner account, wrapped DATA_KEY,
+ * keypair, and `setup_complete` flag in one guarded transaction. No
+ * half-initialised site can result.
  */
 
 import { encryptWithKey } from "#crypto/encryption.ts";
@@ -45,7 +45,7 @@ export const isSetupComplete = async (): Promise<boolean> => {
   const confirmed = getSetupConfirmed();
   const cached = getSetupCompleteCache();
   if (confirmed && cached) return true;
-  // Fetch only the one key we read; loadKeys serves it from the cache when the
+  // Fetch only the one key we read. `loadKeys` serves it from cache when the
   // version is unchanged, so this is near-free on a warm isolate.
   await loadKeys([CONFIG_KEYS.SETUP_COMPLETE]);
   const isComplete = getRawCached(CONFIG_KEYS.SETUP_COMPLETE) === "true";
@@ -81,9 +81,9 @@ const claimSetupSlot = (): SqlStatement =>
 /**
  * The initial site-setup ceremony — creates the owner account, generates and
  * stores the DATA_KEY and keypair, sets the country, and flips
- * `setup_complete` on in one transaction. The settings primary key is the
- * cross-isolate setup slot: once any request claims and commits it as done,
- * every later request fails before it can create another owner or keypair.
+ * `setup_complete` on in one transaction. The settings primary key acts as the
+ * cross-isolate setup slot. Once one request claims and commits it as done,
+ * later requests fail before creating another owner or keypair.
  */
 export const completeSetup = async (
   username: string,
@@ -93,8 +93,8 @@ export const completeSetup = async (
   const hashedPassword = await hashPassword(adminPassword);
   const dataKey = await generateDataKey();
   const { publicKey, privateKey } = await generateKeyPair();
-  // Bind the owner's wrapped DATA_KEY to the raw password (v2), so the DATA_KEY
-  // — and therefore all attendee PII — can't be unwrapped from a DB dump alone.
+  // Bind the owner's wrapped DATA_KEY to the raw password (v2). A DB dump alone
+  // cannot unwrap DATA_KEY or any attendee PII.
   const wrappedDataKey = await wrapDataKeyForPassword(
     dataKey,
     adminPassword,

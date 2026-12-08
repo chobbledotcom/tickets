@@ -2,9 +2,9 @@
  * Modifiers table operations.
  *
  * Modifiers are owner-defined price rules (surcharges, discounts, add-ons).
- * There are typically only a handful, they are read on admin pages, and
- * (for now) nothing reads them on the hot public path, so this layer talks to
- * the table directly without a cache.
+ * There are typically only a handful, and they are read on admin pages.
+ * Nothing reads them on the hot public path, so this layer queries the table
+ * directly without a cache.
  */
 
 import { inOwnTx, ledgerTx } from "#accounting/ledger-tx.ts";
@@ -136,9 +136,8 @@ export const getActiveModifiers = async (tx?: TxScope): Promise<Modifier[]> => {
 };
 
 /** Get a single modifier by id, decrypted, with its ledger-projected
- * totalRevenue — the single-row read the admin edit/recalculate pages use, so
- * they see the projected figure rather than the dropped column (the bare
- * a plain read of the table returns only the stored {@link ModifierRow}). */
+ * totalRevenue. Admin edit and recalculate pages use this single-row read
+ * because a plain table read returns only the stored {@link ModifierRow}. */
 export const getModifier = async (id: number): Promise<Modifier | null> => {
   const row = await queryOne<StoredModifier>(
     modifierSelect([equal(MODIFIER_ROW.id, id)]),
@@ -155,10 +154,9 @@ export type ModifierAggregateValues = AggregateValues<ModifierAggregateField>;
 export type ModifierAggregateRecalculation =
   AggregateRecalculation<ModifierAggregateField>;
 
-/** The modifier count aggregates as they would be if rebuilt from usage rows.
- * Takes the stored {@link ModifierRow} — totalRevenue is no longer a
- * recalculable aggregate (it projects from the ledger), so only the counts are
- * compared. */
+/** Compare stored modifier count aggregates against usage rows. Takes the
+ * stored {@link ModifierRow} because totalRevenue projects from the ledger
+ * instead of a stored aggregate. */
 export const getModifierAggregateRecalculation = async (
   modifier: ModifierRow,
 ): Promise<ModifierAggregateRecalculation> => {
@@ -183,7 +181,7 @@ export const getModifierAggregateRecalculation = async (
  * transaction — the standalone form of `ledgerTx.correct.modifierRevenue` (see
  * {@link ledgerTx}). Revenue is `balanceOf(modifier:M)`, so raising it credits the
  * modifier account (`writeoff → modifier`) and lowering it debits it
- * (`modifier → writeoff`); the signed balance moves by the delta either way. The
+ * (`modifier → writeoff`). The signed balance moves by the delta either way. The
  * delta is recomputed from the current projection read inside the transaction, so
  * re-submitting the same target is idempotent and a no-op when already met.
  */
@@ -261,11 +259,11 @@ export const getModifierGroupListingIdsByModifierId =
 export const getModifierAnswerIds = (modifierId: number): Promise<number[]> =>
   queryIdColumn(from(tables.answers).where({ modifierId }).pick("id"));
 
-/** Point the given answers at an "answer"-triggered modifier (and clear any
- * answers previously pointing at it), so saving the editor is idempotent and
- * an answer carries at most one modifier. The links live on the answers rows
- * themselves (a `modifier_id` column), so this is a clear-then-point batch
- * rather than a link-table replace. */
+/** Point the given answers at an "answer"-triggered modifier and clear any
+ * answers previously pointing at it. Saving the editor is then idempotent,
+ * and an answer carries at most one modifier. The links live on the answers
+ * rows themselves (a `modifier_id` column), so this is a clear-then-point
+ * batch rather than a link-table replace. */
 export const setModifierAnswers = (
   modifierId: number,
   answerIds: number[],
@@ -279,10 +277,10 @@ export const setModifierAnswers = (
     ),
   ]);
 
-/** Selected answer id → the "answer"-trigger modifier it activates (as a
- * single-element list, absent when the answer has no modifier), keyed for
- * resolve so a modifier's quantity totals across every chosen answer that
- * points at it. */
+/** Selected answer id → the "answer"-trigger modifier it activates as a
+ * single-element list (absent when the answer has no modifier). Keyed for
+ * resolve so a modifier's quantity totals across every chosen answer pointing
+ * at it. */
 export const modifierIdsByAnswerId: ListsByIds = async (answerIds) =>
   new Map(
     (

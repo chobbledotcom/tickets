@@ -16,9 +16,9 @@ export type Reason<Args extends readonly unknown[]> = (
   ...args: Args
 ) => string | null;
 
-/** Build a reason from a check plus the message for when it blocks. For rules
- * where the two read best apart; a reason whose message needs the evidence the
- * check found (WHICH sibling clashes) builds the message inline instead. */
+/** Build a reason from a check plus the message for when it blocks. Use this
+ * when the two read best apart. A reason whose message needs the evidence the
+ * check found (which sibling clashes) builds the message inline instead. */
 export const reason =
   <Args extends readonly unknown[]>(
     blocks: (...args: Args) => boolean,
@@ -36,7 +36,7 @@ type ReasonRunner<Out> = <Args extends readonly unknown[]>(
 /** The first reason that blocks the case, or null when none does — itself a
  * {@link Reason}, so rule lists compose. List order IS precedence: a case that
  * breaks several rules reports the one declared first, so the most fundamental
- * rule goes first. Later reasons are not evaluated after a hit, so they may
+ * rule goes first. Later reasons are not evaluated after a hit, so they can
  * assume the earlier rules passed. */
 export const firstReason: ReasonRunner<string | null> =
   (reasons) =>

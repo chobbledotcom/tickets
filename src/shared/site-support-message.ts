@@ -1,10 +1,9 @@
 /**
- * A built site's support message, stored so the host can read the current
- * text back and edit it per site: a Bunny environment variable, or a plain
- * (non-secret) env var on Deno Deploy. A secret can never be read back, and
- * Deno masks secret values, so the message is not a secret on either host.
- * Deno replaces an entry with the same key on save, so a pre-variable secret
- * copy there disappears at the first save too.
+ * A built site's support message, stored so the host can read and edit it per
+ * site. Stored as a Bunny environment variable or a plain env var on Deno
+ * Deploy. A secret can never be read back, and Deno masks secret values, so
+ * the message is not a secret on either host. Deno replaces an entry with the
+ * same key on save, so a pre-variable secret copy disappears at the first save.
  */
 
 import * as v from "valibot";
@@ -16,11 +15,10 @@ import { okResult, type Result } from "#shared/result.ts";
 import { siteHostingAccess } from "#shared/site-hosting.ts";
 import { tryStep } from "#shared/try-step.ts";
 
-/** The env name a site's own support message lives under. Every writer of
- * this key goes through a provider API (the Support-message tab, a fresh
- * build's seed), so the value holds real line breaks and no read ever
- * unescapes it — the hand-set SUPPORT_PAGE_TEXT convention is a different
- * channel, read by #shared/support.ts with its legacy unescaping. */
+/** The env name a site's own support message lives under. Every writer uses a
+ * provider API (Support-message tab or fresh build seed), so values keep real
+ * line breaks and reads never unescape them. Hand-set SUPPORT_PAGE_TEXT is a
+ * separate channel read by #shared/support.ts with legacy unescaping. */
 export const SUPPORT_MESSAGE_KEY = "SUPPORT_PAGE_MARKDOWN";
 
 /** Bunny caps an environment variable's value at 2 KB, and Deno Deploy allows
@@ -35,10 +33,10 @@ export type SupportMessageResult = Result<string | null>;
 
 /** The parts of Bunny's script response this module reads: the script's
  * variable list, each entry carrying its own readable value. The key must be
- * present — only Bunny's documented explicit null counts as "no variables",
- * and a response without the key is a contract failure, not an empty list.
- * Bunny's model marks every entry property optional, so an entry may carry no
- * DefaultValue: absence reads as no value, not as a malformed response. */
+ * present. Only Bunny's documented explicit null counts as "no variables", and
+ * a missing key is a contract failure, not an empty list. Bunny's model marks
+ * every entry property optional, so an entry can omit DefaultValue: absence
+ * reads as no value, not a malformed response. */
 const ScriptVariablesResponseSchema = v.object({
   EdgeScriptVariables: v.union([
     v.array(
@@ -70,8 +68,8 @@ const readBunnySupportMessage = async (
 };
 
 /** Set a script's support-message variable, creating it when absent. Bunny
- * requires a name to belong to either a variable or a secret, never both,
- * so a secret set by hand under the same name makes this call fail. */
+ * requires a name to belong to either a variable or a secret, never both. A
+ * secret set by hand under the same name makes this call fail. */
 const writeBunnySupportMessage = async (
   hostingId: string,
   value: string,
@@ -87,9 +85,9 @@ const writeBunnySupportMessage = async (
 
 /** Run `act` with the app's entry for the Support tab's key that the
  * production isolate serves. A production-specific record outranks the
- * all-context fallback (the operator set it to override that fallback); a
- * record scoped only to other contexts is not the serving copy at all. A
- * failed read stops here, so neither reader nor writer repeats the guard. */
+ * all-context fallback (the operator set it to override that fallback). A
+ * record scoped only to other contexts is not the serving copy. A failed read
+ * stops here, so neither reader nor writer repeats the guard. */
 const withDenoSupportEntry = async (
   appId: string,
   act: (entry: DenoEnvVar | null) => Promise<SupportMessageResult>,
@@ -118,10 +116,10 @@ const supportValue = (entry: DenoEnvVar | null): string | null =>
 const readDenoSupportMessage = (appId: string): Promise<SupportMessageResult> =>
   withDenoSupportEntry(appId, async (entry) => okResult(supportValue(entry)));
 
-/** Set a Deno app's support message as a plain env var. An existing record
- * is updated through its id with its own contexts, so a dashboard-created
- * all-contexts record is edited in place instead of shadowed by a second
- * production entry the tab would never read again. */
+/** Set a Deno app's support message as a plain env var. Updates an existing
+ * record through its id with its own contexts. This edits a dashboard-created
+ * all-contexts record in place instead of shadowing it with a second
+ * production entry. */
 const writeDenoSupportMessage = (
   appId: string,
   value: string,

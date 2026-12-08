@@ -1,11 +1,10 @@
 // effects: pure
 /**
- * One description of an attendee list's filters and sort. A page says which
- * controls it offers (`AttendeeListSetup`); the visitor's choices are read
- * from the address bar (`readAttendeeListState`) and written back into every
- * link (`attendeeListHref`) by the same table of query parameters, so each
- * list reads its address and builds its links the same way — only the base
- * path differs. This module is pure; the rendering lives in
+ * One description of an attendee list's filters and sort. A page declares its
+ * controls (`AttendeeListSetup`). Choices are read from the address bar
+ * (`readAttendeeListState`) and written into links (`attendeeListHref`) via one
+ * query-parameter table. Each list reads and links the same way, and only the
+ * base path differs. This module is pure. Rendering lives in
  * `src/ui/templates/attendee-table/controls.tsx`.
  */
 
@@ -51,11 +50,10 @@ type FilterListing = Pick<
 >;
 
 /**
- * How one attendee list is set up: where it lives and which controls it
- * offers. `Sort` narrows what "no ?sort= in the address" means for this list —
- * an {@link AttendeeSort} for a list whose own order is one of them (the
- * attendees browser starts at newest first), or null for a list whose own
- * order is something else (a listing's roster orders by date and name).
+ * How one attendee list is set up: its path and controls. `Sort` defines what
+ * an absent `?sort=` parameter means. Use {@link AttendeeSort} when the list
+ * defaults to newest or oldest first. Use null when the list uses another
+ * order, such as date and name on a listing roster.
  */
 export type AttendeeListSetup<
   Sort extends AttendeeSort | null = AttendeeSort | null,
@@ -65,7 +63,7 @@ export type AttendeeListSetup<
   basePath: string;
   /** The list's CSV download, or null when it has none. */
   csvPath: string | null;
-  /** Listings offered by the listing dropdown; fewer than two hides it. */
+  /** Listings offered by the listing dropdown. Fewer than two hides it. */
   listings: L[];
   /** Groups offered by the group dropdown. An empty list hides it. */
   groups: NamedRecord[];
@@ -73,7 +71,7 @@ export type AttendeeListSetup<
   withTypes: boolean;
   /** Whether the list understands the ?date= day filter. */
   withDates: boolean;
-  /** Days offered by the date dropdown; empty hides it. */
+  /** Days offered by the date dropdown. An empty list hides it. */
   dates: DateOption[];
   /** Whether the list offers the checked-in / checked-out filter. */
   withCheckin: boolean;
@@ -83,7 +81,7 @@ export type AttendeeListSetup<
   defaultSort: Sort;
 };
 
-/** The choices a visitor has made on one attendee list, read from the
+/** The choices a visitor made on one attendee list, read from the
  *  address bar. `sort` is null when the list's own default order applies. */
 export type AttendeeListState<
   Sort extends AttendeeSort | null = AttendeeSort | null,
@@ -101,14 +99,12 @@ const readCheckin = (raw: string | null): AttendeeFilter =>
   raw === "in" || raw === "out" ? raw : "all";
 
 /**
- * Read the visitor's choices from a request's query string. Each control is
- * read only when the setup offers it, so a pasted address cannot claim a
- * filter the page has no control for; an unrecognised listing, type, sort, or
- * check-in value falls back to that control's "everything" choice. The day is
- * different: any well-formed day is honoured, even one the dropdown does not
- * offer — an empty list is the honest answer for a day nobody booked, and the
- * CSV export reads days with no dropdown at all. Only a malformed day is
- * ignored.
+ * Read the visitor's choices from a request query string. Each control is read
+ * only when the setup offers it, so a pasted URL cannot enable a hidden filter.
+ * Unrecognised listing, type, sort, or check-in values fall back to "everything".
+ * Any well-formed day is honoured, even when absent from the dropdown. An empty
+ * list answers a day nobody booked, and CSV export has no dropdown. Malformed
+ * days are ignored.
  */
 export const readAttendeeListState = <Sort extends AttendeeSort | null>(
   setup: AttendeeListSetup<Sort>,
@@ -141,8 +137,6 @@ type AttendeeListView = {
   readonly state: AttendeeListState;
 };
 
-/** One writer for an id choice: the param names the control and carries the
- *  chosen id, or nothing when the control is at its "everything" choice. */
 const idChoiceWriter = (
   name: "group" | "listing",
   choice: "groupId" | "listingId",
@@ -274,8 +268,8 @@ export const inRegistrationOrder =
       order === "newest" ? second.id - first.id : first.id - second.id,
     )(rows);
 
-/** Compare two optional YYYY-MM-DD dates ascending; a missing date sorts after
- *  the dated ones. One rule for every row order that sorts by such a date. */
+/** Compare two optional YYYY-MM-DD dates ascending. Missing dates sort after
+ *  dated ones. One rule for every row order that sorts by date. */
 export const compareOptionalDates = (
   first: string | null | undefined,
   second: string | null | undefined,
@@ -302,9 +296,8 @@ export const inDateAndNameOrder = <
     return first.name.localeCompare(second.name) || first.id - second.id;
   })(rows);
 
-/** A roster's row order, one helper for every surface that shows it — the page
- *  and the CSV export: the chosen registration order, or the table's own
- *  date-and-name order when the address named none. */
+/** Shared roster row order for both the page and CSV export. Uses the chosen
+ *  registration order, or date-and-name order when the address names none. */
 export const attendeeListOrder =
   (order: AttendeeSort | null) =>
   <Row extends { date: string | null; id: number; name: string }>(

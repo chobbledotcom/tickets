@@ -64,10 +64,8 @@ export const wholeNumberCheck =
 export const validateWholeNumber = (label: string): ValueCheck =>
   wholeNumberCheck(() => t("fields.validation.whole_number", { label }));
 
-/** The one way to declare a whole-number form field: the parser that refuses
- *  a malformed value, the check that names the field, and the number input.
- *  The field declares its own label, bounds, and whether it is required, and
- *  its bounds refuse the range and speak for it. */
+/** Shared shape for a whole-number field. Callers add `label`, `required`, and
+ *  `min`/`max` bounds (which enforce and report the range). */
 export const wholeNumberFieldShape = (label: string) =>
   ({
     parse: parseSignedInt,
@@ -98,9 +96,9 @@ const atMostLong = (max: number, messageKey: string): ValueCheck =>
 
 /**
  * Max length for a buyer's phone number. Square packs the phone into one
- * 255-character metadata entry TOGETHER with the other small fields (see
- * PACKED_KEYS), so the number must stay short enough that the mounted JSON
- * fits — well under the 250 the top-level contact entries allow.
+ * 255-character metadata entry with other small fields (see PACKED_KEYS). The
+ * number must stay short enough for the mounted JSON to fit, well under the
+ * 250-character top-level limit.
  */
 export const PHONE_FIELD_LENGTH = 32;
 
@@ -108,9 +106,9 @@ export const PHONE_FIELD_LENGTH = 32;
  *  parentheses, at least six characters in total. */
 const PhoneSchema = v.pipe(v.string(), v.regex(/^[+\d][\d\s\-()]{5,}$/));
 
-/** A contact-field validator: refuse a value past its length limit with the
- *  message that names the limit, then check the value's format — a too-long
- *  value answered by the format message would misname its own problem. */
+/** Contact-field validator: refuse values past the length limit with the length
+ *  message, then check format. Answering a too-long value with the format
+ *  message misnames the problem. */
 const lengthThenFormat =
   (
     maxLength: number,
@@ -249,10 +247,8 @@ export const buildHiddenField = (
 /** Validate date format (YYYY-MM-DD) */
 export const validateDate = matchedBy(isIsoDate, "fields.validation.date");
 
-/** Shared slug field skeleton: name, pattern, validation, label, title.
- * Callers spread this and add their own `hint` (or `publicLinkPath`) on top —
- * the listing/group edit page uses one hint, the SEO content editor another,
- * so each keeps its own copy of just the thing that differs. */
+/** Shared slug field base. Omits `hint` and `publicLinkPath` because
+ * listing/group edit pages and the SEO content editor each supply their own. */
 export const slugFieldBase = () =>
   ({
     label: t("common.slug"),
@@ -270,13 +266,11 @@ export const getSlugField = (): InputField<"slug"> => ({
   hint: t("fields.listing.slug_hint_field"),
 });
 
-/** The limit the two contact textareas (address and special instructions)
- *  answer to. They declare the 250-character contact budget, but like every
- *  textarea their limit is bounded by the configured textarea ceiling — a
- *  smaller ceiling must tighten the public form and the admin attendee
- *  editor the same amount, or the two paths for the same stored value would
- *  accept different lengths. Both renderers and both validators read this
- *  one constant. */
+/** The limit for the address and special instructions textareas. They use the
+ *  250-character contact budget, bounded by the configured textarea ceiling. A
+ *  smaller ceiling must tighten the public form and admin attendee editor
+ *  equally so both accept the same length. Both renderers and both validators
+ *  read this constant. */
 export const CONTACT_TEXTAREA_LIMIT = Math.min(
   MAX_INPUT_LENGTH,
   MAX_TEXTAREA_LENGTH,

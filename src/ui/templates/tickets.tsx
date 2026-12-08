@@ -131,7 +131,7 @@ const renderWalletSection = (
     : "";
 };
 
-/** The shared QR + token block (empty for purchase-only listings, which aren't
+/** The shared QR + token block (empty for purchase-only listings, which are not
  * checked in). One attendee's lines all share its token, so a package renders it
  * once on the package card. */
 const renderQrBlock = (token: string, purchaseOnly: boolean): string => {
@@ -153,9 +153,9 @@ const renderPackageCard = (
   const { token } = cards[0]!;
   const purchaseOnly = allCardsPurchaseOnly(cards);
   // Each member's signed attachment link rides along on its row so a bundle
-  // buyer can still download per-listing files (a standalone card would show
-  // them). A hidden package shows no members, so its attachments stay concealed
-  // too — its whole premise is that buyers never see the member listings.
+  // buyer can still download per-listing files as on a standalone card. A
+  // hidden package shows no members, so its attachments stay concealed too —
+  // its whole premise is that buyers never see the member listings.
   const memberAttachment = (c: TicketCard): string =>
     optionalHtml(
       c.attachmentUrl,
@@ -164,10 +164,9 @@ const renderPackageCard = (
           c.entry.listing.attachmentName,
         )}</a>`,
     );
-  // A hidden package shows no member rows, but must still tell the buyer how many
-  // they bought — otherwise a multi-quantity purchase renders only the package
-  // name + QR. Show the package's total booked quantity (summed across members,
-  // matching the collapsed email row) without naming any member.
+  // A hidden package hides member rows, yet must tell the buyer how many they
+  // bought. Otherwise a multi-quantity purchase renders only the package name
+  // and QR. Show the package's total booked quantity without naming any member.
   const membersHtml = packageInfo.hideListings
     ? `<div class="ticket-card-package-qty"><span class="package-member-qty">&times;${cards.reduce(
         (total, c) => total + c.entry.attendee.quantity,
@@ -179,18 +178,18 @@ const renderPackageCard = (
             `<li>${escapeHtml(c.entry.listing.name)} <span class="package-member-qty">&times;${c.entry.attendee.quantity}</span>${memberAttachment(c)}</li>`,
         )
         .join("")}</ul>`;
-  // The package card replaces the per-member cards, so it must carry the same
-  // "ID required" warning renderTicketCard shows — otherwise a package buyer is
-  // never told a member is non-transferable, yet the scanner still enforces it.
-  // Kept package-level (it never names a member) so a hidden package stays
-  // concealed; purchase-only members aren't checked in, so they don't trigger it.
+  // The package card replaces per-member cards, so it must carry the same "ID
+  // required" warning as renderTicketCard. Otherwise a buyer misses that a
+  // member is non-transferable while the scanner enforces it. It stays
+  // package-level so hidden packages stay concealed. Purchase-only members are
+  // not checked in, so they do not trigger it.
   const nonTransferableHtml = cards.some(
     (c) => c.entry.listing.nonTransferable && !c.entry.listing.purchaseOnly,
   )
     ? `<div class="ticket-card-notice">${t("tickets.non_transferable")}</div>`
     : "";
   // A dated package (daily/customisable members share one start date) shows the
-  // booked date like a standalone card would. The bundle's members can carry
+  // booked date like a standalone card. The bundle's members can carry
   // different fixed durations, so the widest member's range covers the whole
   // stay. Package-level (no member named), so a hidden package stays concealed.
   const widestDated = widestDatedEntry(cards.map((c) => c.entry));
@@ -293,14 +292,10 @@ const renderTicketCard = (
   `;
 };
 
-/**
- * Ticket view page - shows individual cards for each ticket with its own QR code
- * The QR code encodes the /checkin/:token URL for admin scanning
- */
 /** Group key for collapsing a package booking into one card: rows sharing a
- * token AND a (real) package id are one card. Keying on the token too keeps two
- * attendees who share a package (`/t/a+b`) as separate cards — each with its own
- * check-in QR — rather than merging them and dropping a token. */
+ * token AND a (real) package id are one card. Keying on the token keeps two
+ * attendees who share a package (`/t/a+b`) on separate cards, each with its
+ * own check-in QR. */
 const packageCardKey = (card: TicketCard): string =>
   `${card.token} ${card.entry.attendee.package_group_id}`;
 
@@ -310,11 +305,11 @@ type CardUnit =
   | { bucket: TicketCard[]; display: PackageDisplay; kind: "package" }
   | { card: TicketCard; kind: "card"; tokenHasPackage: boolean };
 
-/** Group the cards into the units the page renders: package rows collapse into
- *  one bucket per (token, package), and every other row stays its own card.
- *  The direct wallet endpoints 404 any token whose entries include a package
- *  row (lookupSingleTokenPassData), so a standalone card under such a token
- *  carries `tokenHasPackage`, and it advertises no wallet links. */
+/** Group cards into render units: package rows collapse into one bucket per
+ *  (token, package), and other rows stay standalone cards. Direct wallet
+ *  endpoints 404 any token containing a package row (see
+ *  `lookupSingleTokenPassData`). A standalone card under such a token sets
+ *  `tokenHasPackage` and omits wallet links. */
 const cardUnits = (
   cards: TicketCard[],
   displayFor: (card: TicketCard) => PackageDisplay | undefined,
@@ -350,9 +345,6 @@ const cardUnits = (
   return units;
 };
 
-/** Render each card to HTML: a package row collapses into one package card per
- * bucket (rendered once); any other row is a normal card — with wallet links
- * suppressed when its token also carries a package (the pass would 404). */
 const renderCardsHtml = (
   cards: TicketCard[],
   packageDisplays: ReadonlyMap<number, PackageDisplay>,
@@ -360,9 +352,9 @@ const renderCardsHtml = (
   googleWalletEnabled: boolean,
 ): string[] => {
   // Resolve each card's package display (only for a real, non-zero package id).
-  // A row with no display renders as its own normal card — so a token mixing a
-  // hidden package with a standalone booking collapses the package (hiding its
-  // members) while still showing the standalone ticket.
+  // Rows without a display render as normal cards. A token mixing a hidden
+  // package with a standalone booking hides package members while showing the
+  // standalone ticket.
   const displayFor = (card: TicketCard): PackageDisplay | undefined =>
     packageDisplays.get(card.entry.attendee.package_group_id);
   return cardUnits(cards, displayFor).map((unit) =>
@@ -376,6 +368,10 @@ const renderCardsHtml = (
   );
 };
 
+/**
+ * Ticket view page - shows individual cards for each ticket with its own QR code
+ * The QR code encodes the /checkin/:token URL for admin scanning
+ */
 export const ticketViewPage = (
   cards: TicketCard[],
   appleWalletEnabled = false,

@@ -7,17 +7,17 @@ import { tables } from "#db/select/tables.ts";
 import type { OrderedListing } from "#shared/sort-listings.ts";
 import type { LinkableItem } from "#types";
 
-/** A candidate listing for the form: enough to sort it, name it, show
- *  whether it is active. The form shows nothing else, so this read skips the
- *  whole listing record — no money, day-price or image subqueries, and no
- *  encrypted columns beyond the name. Its availability values are the
- *  effective ones, so it sorts the same way a full listing record does. */
+/** A candidate listing for the form: enough to sort it, name it, and show
+ *  whether it is active. The form needs nothing else, so this read skips
+ *  money, day-price, and image subqueries, plus encrypted columns beyond the
+ *  name. Its availability fields hold the resolved values, so it sorts like a
+ *  full listing record. */
 export type GroupListingCandidate = OrderedListing &
   Pick<LinkableItem, "active">;
 
 /**
  * Listings that are NOT already in the given group. Membership is many-to-many,
- * so a listing already in another group is still a valid candidate here; only
+ * so a listing already in another group is still a valid candidate here. Only
  * this group's current members are excluded.
  */
 export const getListingsNotInGroup = (

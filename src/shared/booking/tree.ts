@@ -7,23 +7,20 @@ import type { ListingWithCount } from "#types";
  * a regular group, a package, and parent/child folding as configurations of the
  * *same* structure.
  *
- * The single source of truth for two things every booking surface must agree
- * on: the `nodeKey` scheme a node is addressed by, and the exact `name="…"` its
- * control emits. Render and submit import the *same* helpers, which is what
- * makes "behaviour identical" mechanically true instead of a promise.
+ * The single source of truth for two booking invariants: the `nodeKey` scheme
+ * and the exact `name="…"` each control emits. Render and submit import the
+ * *same* helpers, which makes "behaviour identical" mechanically true instead
+ * of a promise.
  */
 
-/** How a node hangs off its parent/root. `none` is a top-level standalone node;
- * the others record the edge (and its owning group/parent) a member/child came
- * through, so a listing reachable by more than one path stays distinguishable. */
+/** How a node hangs off its parent or root. `none` is a top-level standalone
+ * node. The others record the edge and owning group or parent, so a listing
+ * reachable by more than one path stays distinguishable. */
 export type EdgeRef =
   | { readonly kind: "none" }
   | { readonly kind: "group_member"; readonly groupId: number }
   | { readonly kind: "parent_child"; readonly parentId: number };
 
-/** How many of a node an order takes. `REQUIRED`/`FIXED` are known before render
- * (a package member's `fixed × packageQty`); `OPTIONAL`/`BUYER_CHOICE` are chosen
- * by the buyer. */
 export type QuantityRule =
   | { readonly kind: "FIXED"; readonly qty: number }
   | { readonly kind: "BUYER_CHOICE" };
@@ -48,7 +45,7 @@ export type PriceRule =
 export type Visibility = "SHOWN" | "HIDDEN";
 
 /** One listing plus the facets every booking model already needs. `children` is
- * empty for a leaf; a package member that is a parent is simply a node one level
+ * empty for a leaf. A package member that is a parent is a node one level
  * deeper — no special case. */
 export type BookingNode = {
   readonly nodeKey: string;
@@ -75,10 +72,9 @@ export const shownListingIds = (nodes: readonly BookingNode[]): Set<number> =>
       .map((node) => node.listingId),
   );
 
-/** The listing ids that keep their own buyer-chosen `quantity<id>` control:
- * every node whose quantity is the buyer's choice (a standalone listing, plus a
- * member the cart also added by its own slug). Both the render side (which rows
- * get a quantity selector) and the submit parser read this from one place. */
+/** The listing ids that keep their own buyer-chosen `quantity<id>` control.
+ * Includes every `BUYER_CHOICE` node: standalone listings and members the cart
+ * also added by slug. Both render and submit read this from one place. */
 export const standaloneListingIds = (tree: BookingTree): Set<number> =>
   new Set(
     tree.nodes
@@ -109,15 +105,13 @@ export const groupMemberNodeKey = memberNodeKey("group");
  * a standalone price on the same listing never collapse. */
 export const packageMemberNodeKey = memberNodeKey("package");
 
-/** A required child under a parent, addressed by its parent's *full* nodeKey
- * (the ancestor path) so the same child is a distinct canonical identity under
- * each provenance: a standalone parent (`listing:5/child:9`), a package-member
- * parent (`package:3/member:5/child:9`), and a regular-group-member parent
- * (`group:3/member:5/child:9`) never collapse. Phase 2 signs and revalidates by
- * `nodeKey`, so a package-scaled / hidden-package child must not share a key with
- * the standalone parent's child (the same child under two *different* parents was
- * already distinct via the parent id; embedding the whole path also separates the
- * same parent listing reached by two different roots). */
+/** A required child under a parent, addressed by its parent's *full* nodeKey.
+ * The full ancestor path gives each provenance a distinct key: standalone
+ * (`listing:5/child:9`), package (`package:3/member:5/child:9`), or group
+ * (`group:3/member:5/child:9`). Phase 2 signs and revalidates by `nodeKey`, so
+ * package-scaled or hidden children must not share a key with standalone
+ * children. Embedding the full path also separates one parent listing reached
+ * through two different roots. */
 export const childNodeKey = (parentNodeKey: string, childId: number): string =>
   `${parentNodeKey}/child:${childId}`;
 
@@ -146,8 +140,6 @@ export const childPriceFieldName = boxNameOfKind("childPrice");
 export const packageQuantityFieldName = boxNameOfKind("packageQuantity");
 /* jscpd:ignore-end */
 
-/** A node's per-package fixed quantity: a `FIXED` (package member) node carries
- * it; any other rule contributes 1 (a buyer-chosen node counts once per unit). */
 export const nodeFixedQuantity = (node: BookingNode): number =>
   node.quantityRule.kind === "FIXED" ? node.quantityRule.qty : 1;
 
@@ -160,8 +152,8 @@ export const isMemberNodeOf =
     node.edgeRef.groupId === groupId &&
     node.quantityRule.kind === "FIXED";
 
-/** One package's member nodes as their own tree, so per-package walks (the
- * bundle capacity limit, the bundle price total) see just that bundle on a page
+/** One package's member nodes as their own tree. Per-package walks (bundle
+ * capacity limit and bundle price total) then see only that bundle on pages
  * selling several alongside other listings. */
 export const packageSubTree = (
   tree: BookingTree,
@@ -170,25 +162,25 @@ export const packageSubTree = (
   nodes: tree.nodes.filter(isMemberNodeOf(groupId)),
 });
 
-/** Each top-level node's fixed per-package quantity keyed by listing id — the
- * tree-derived member quantity map, so consumers holding a tree never re-read
- * (and non-null-assert) the ctx's parallel packageQuantities. */
+/** Each top-level node's fixed per-package quantity keyed by listing id.
+ * Consumers holding a tree read this map instead of re-reading and asserting
+ * `packageQuantities` from the ctx. */
 export const fixedQuantitiesByListingId = (
   tree: BookingTree,
 ): Map<number, number> =>
   new Map(tree.nodes.map((node) => [node.listingId, nodeFixedQuantity(node)]));
 
-/** The quantity form field a node's control posts, or `null` when the node has
- * no buyer-chosen quantity of its own (a package member — its quantity is its
- * package's count × its fixed per-package quantity, submitted via
- * {@link packageQuantityFieldName}). This is the "stable nodeKey → field name"
- * projection: render emits it and submit parses it, from one place. */
+/** The quantity form field a node's control posts, or `null` when it has no
+ * buyer-chosen quantity. A package member's quantity is its package count ×
+ * fixed quantity, submitted via {@link packageQuantityFieldName}. This is the
+ * "stable nodeKey → field name" projection: render emits it and submit parses
+ * it, from one place. */
 export const nodeQuantityFieldName = (node: BookingNode): string | null => {
   switch (node.edgeRef.kind) {
     case "parent_child":
       return childQuantityFieldName(node.edgeRef.parentId, node.listingId);
     case "group_member":
-      // A package member has no per-member quantity control; a regular group
+      // A package member has no per-member quantity control. A regular group
       // member uses the ordinary per-listing quantity field.
       return node.quantityRule.kind === "FIXED"
         ? null

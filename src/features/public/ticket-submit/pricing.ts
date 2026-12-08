@@ -1,9 +1,9 @@
 /**
  * Pricing a submitted order: build the checkout intent, resolve every modifier
- * (automatic, code, add-on, answer) in one pass, and price it — before contact
- * details (for quotes) or with the buyer's real visit count (for the submit).
- * The sold-out answer-tier check shares the same eligibility options so both
- * passes judge modifiers identically.
+ * (automatic, code, add-on, answer) in one pass, and price it. Quotes run
+ * before contact details, and submits use the buyer's real visit count. The
+ * sold-out answer-tier check shares the same eligibility options so both passes
+ * judge modifiers identically.
  */
 
 import {
@@ -58,9 +58,8 @@ export const checkoutIntentForSubmission = (
     date,
     items,
     listingAnswerIds,
-    // Carry the chosen span only when a customisable listing is involved, so
-    // the webhook re-prices and dates the booking by day count, not the
-    // listing's fixed duration.
+    // Carry the chosen span only for customisable listings. The webhook then
+    // re-prices and dates the booking by day count instead of fixed duration.
     ...(hasCustomisable ? { dayCount } : {}),
     ...(ctx.siteToken ? { siteToken: ctx.siteToken } : {}),
     ...(reservationAmount ? { reservationAmount } : {}),
@@ -99,9 +98,9 @@ export const priceSubmission = (
   return { intent, pricedOrder: priceCheckout(intent) };
 };
 
-/** The resolve options for this submission at a given visit count, shared by
- * the pricing resolve and the sold-out check so both judge modifier eligibility
- * (scope, minimum subtotal, visit gate) identically. */
+/** Resolve options for this submission at a given visit count. Both pricing
+ * resolve and the sold-out check share these options so both judge modifier
+ * eligibility (scope, minimum subtotal, visit gate) identically. */
 const submissionModifierOpts = (
   params: SubmissionPricingParams,
   visits: number,
@@ -129,19 +128,17 @@ export const priceSubmissionBeforeContact = async (
     await resolveSubmissionModifiers(params),
   );
 
-/** Message shown when a selected answer tier has sold out. */
 const soldOutTierMessage = (tiers: string[]): string =>
   `Sorry, ${tiers.join(
     ", ",
   )} is no longer available. Please choose a different option.`;
 
 /**
- * An answer is recorded on every ticket that picked it, so a stock-limited
- * answer tier the buyer over-subscribed can't be partially fulfilled. Returns
- * the user-facing rejection message, or null when nothing is sold out. Shared
- * by the submit path (run at the buyer's real visit count) and the quote (run
- * at zero visits, since a quote strips the PII needed to look the count up), so
- * both reject the same selection identically.
+ * An answer is recorded on every ticket that picked it, so an oversubscribed
+ * stock-limited answer tier cannot be partially fulfilled. Returns the
+ * user-facing rejection message, or null when nothing is sold out. Submit runs
+ * at the buyer's real visit count, and quote runs at zero visits because it
+ * strips PII. Both share this check to reject the same selection identically.
  */
 export const checkSoldOutTiers = async (
   pricingParams: SubmissionPricingParams,

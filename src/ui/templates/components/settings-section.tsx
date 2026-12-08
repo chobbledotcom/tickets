@@ -26,7 +26,6 @@ export const SettingsSection = ({
 }: SectionTarget & {
   /** Intro paragraph(s) shown under the heading, inside the `.prose` block. */
   description?: Child;
-  /** Set for forms that upload files (e.g. `multipart/form-data`). */
   enctype?: string;
   submitLabel: string;
 } & TitledBlock): JSX.Element => (

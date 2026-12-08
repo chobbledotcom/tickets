@@ -120,8 +120,8 @@ const handlePaymentCancel = withSessionId(async (sessionId) => {
  */
 
 /** JSON response acknowledging a webhook listing.
- * Always returns 200 so payment providers don't retry — we've already
- * handled the outcome (logged, refunded, etc.). Error details are in the body. */
+ * Always returns 200 so payment providers do not retry. We already
+ * handled the outcome (logged, refunded, and so on). Error details are in the body. */
 const webhookAckResponse = (extra?: Record<string, unknown>): Response =>
   jsonResponse({ received: true, ...extra });
 
@@ -347,9 +347,9 @@ const authenticateWebhook = async (
  */
 const handlePaymentWebhook = async (request: Request): Promise<Response> => {
   // Read raw body bytes FIRST, before any async work. The Bunny Edge runtime
-  // can garbage-collect the underlying request body resource during awaits
-  // (e.g. dynamic imports in getPaymentProviderForExistingPayments), causing "BadResource:
-  // Cannot read body as underlying resource unavailable" errors.
+  // can garbage-collect the request body during awaits (for example, dynamic
+  // imports in getPaymentProviderForExistingPayments). That triggers a
+  // "BadResource: Cannot read body as underlying resource unavailable" error.
   const payloadBytes = new Uint8Array(await request.arrayBuffer());
   const payload = new TextDecoder().decode(payloadBytes);
 
@@ -372,9 +372,6 @@ const handlePaymentWebhook = async (request: Request): Promise<Response> => {
     return webhookAckResponse();
   }
 
-  // Delegate session extraction to the provider — each provider knows how to
-  // resolve a session from its own webhook listing structure — then settle it
-  // through the engine the SumUp recovery task also runs.
   return answerCallback(
     await settlePaymentCallback(await provider.resolveWebhookSession(listing)),
   );

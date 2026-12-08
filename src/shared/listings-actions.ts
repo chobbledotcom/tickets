@@ -113,17 +113,12 @@ type ListingUpdateCheck = (
   preloaded: ListingValidationContext | undefined,
 ) => Promise<string | null>;
 
-/** Validate each selected group exists. The listing type must be compatible
- * with that group's other members. A package member is a plain standard
- * listing with one fixed price: not daily, not customisable-days, not
- * pay-what-you-want. The package check mirrors the group-side invariant so the
- * listing form/API can't smuggle an incompatible listing into a package. */
 /** The package-membership error for a listing joining `group`, or null when the
- * group isn't a package or the listing is a valid member. A package member
+ * group is not a package or the listing is a valid member. A package member
  * must not be priced by the buyer or be another listing's add-on. It can gate
  * children only on a VISIBLE package. A hidden package collapses members to
- * the package name. A member's child selector would leak them. Shares the
- * rules with the group-side save via {@link packageMemberError}. (Brand-new
+ * the package name. Allowing a member's child selector exposes them. Shares
+ * the rules with the group-side save via {@link packageMemberError}. (Brand-new
  * child edges submitted on the same write are caught before the row commits
  * in the API's prepareChildEdges.) */
 const packageMembershipError = async (
@@ -162,10 +157,9 @@ const validateListingGroup: ListingUpdateCheck = async (
   // operator-set price per member. Daily/customisable members are packageable
   // (the group keeps members homogeneous, sharing one date/day-count selector).
   const incompatibleByType = input.canPayMore ?? false;
-  // Batch the per-group reads so a listing that joins many groups (e.g. a
-  // catalog import of a listing exported from a group-heavy site) stays under
-  // the N+1 read guard: one cached groups load plus one sibling query for all
-  // referenced groups, then the compatibility check runs in memory per group.
+  // Batch per-group reads so joining many groups (for example, on catalog
+  // import) stays under the N+1 read guard. Load cached groups once and query
+  // siblings for all referenced groups once, then check compatibility in memory.
   const groupsById = await getGroupsById();
   const siblingsByGroup =
     preloaded?.siblingsByGroup ?? (await getListingsByGroupIds(groupIds));
@@ -173,10 +167,9 @@ const validateListingGroup: ListingUpdateCheck = async (
     const checked = checkGroupListingSettings(
       groupsById.get(groupId),
       () => requiredMapValue(siblingsByGroup, groupId),
-      // The DB column defaults to "standard" when omitted (e.g. a JSON API
-      // create that sends group_ids but no listing_type), so validate against
-      // that default rather than passing undefined and reading every standard
-      // group as a type mismatch.
+      // The DB column defaults to "standard" when omitted (for example, a JSON
+      // API create sending group_ids without listing_type). Validate against
+      // that default so standard groups do not look like type mismatches.
       {
         customisableDays: input.customisableDays ?? false,
         id: existingId ?? 0,
@@ -195,11 +188,6 @@ const validateListingGroup: ListingUpdateCheck = async (
   })(groupIds);
 };
 
-/**
- * Validate the customisable-days configuration: when enabled, a listing must
- * offer at least one priced day count within [1, duration_days] and cannot also
- * allow pay-what-you-want (the two pricing models are mutually exclusive).
- */
 const validateCustomisableDays = (input: ListingInput): string | null => {
   if (!input.customisableDays) return null;
   if (input.canPayMore) {
@@ -218,7 +206,7 @@ const validateRenewalConfig = (input: ListingInput): string | null => {
   if ((input.monthsPerUnit ?? 0) > 0 && !(input.purchaseOnly && input.hidden)) {
     return t("error.months_per_unit_needs_flags");
   }
-  // A plan is never also a renewal tier — renewal completion would double-grant.
+  // A plan is never also a renewal tier, or renewal completion double-grants.
   return planRuleError(input.assignBuiltSite, [
     [(input.initialSiteMonths ?? 0) <= 0, "error.initial_site_months_required"],
     [(input.monthsPerUnit ?? 0) > 0, "error.assign_built_site_not_tier"],
@@ -226,11 +214,11 @@ const validateRenewalConfig = (input: ListingInput): string | null => {
 };
 
 /**
- * Re-validate every parent/child edge touching this listing against its would-be
- * field values, so a type/duration/renewal change can't leave a persisted edge
- * the booking gate can't honour. No-op for creates (no edges yet). The add-on
- * reachability half of the save runs later, inside the row write's transaction
- * (see {@link listingSaveOrphanedAddOnTx}).
+ * Re-validate every parent/child edge touching this listing against its
+ * pending field values. A type, duration, or renewal change cannot leave an
+ * edge the booking gate cannot honour. No-op for creates (no edges yet). The
+ * add-on reachability half of the save runs later, inside the row write's
+ * transaction (see {@link listingSaveOrphanedAddOnTx}).
  */
 const validateListingEdges: ListingUpdateCheck = async (input, existingId) => {
   if (existingId === undefined) return null;
@@ -295,9 +283,6 @@ export const validateListingInput = async (
   if (customisableError) return customisableError;
   const groupError = await validateListingGroup(input, existingId, preloaded);
   if (groupError) return groupError;
-  // A type/duration/renewal edit can break an existing parent/child edge the
-  // booking gate then can't date or price — re-check every touching edge against
-  // the would-be fields and block the save (web form and admin JSON API alike).
   const edgeError = await validateListingEdges(input, existingId, undefined);
   if (edgeError) return edgeError;
 
@@ -323,10 +308,9 @@ export const listingDeleteError: ListingCheck = async (listingId, tx) =>
   deactivationOrphanedAddOnError(new Set([listingId]), tx);
 
 /**
- * Run one guarded lifecycle write: the orphaned-add-on guard and the write
- * share one write transaction, so no concurrent write can land between the
- * check and the write. Returns the guard's refusal, or null when the write
- * committed.
+ * Run one guarded lifecycle write. The orphaned-add-on guard and write share
+ * one transaction, so no concurrent write can land between them. Returns the
+ * guard's refusal, or null when the write committed.
  */
 export const guardedListingWrite = async (
   guard: (tx: TxScope) => Promise<string | null>,
@@ -340,10 +324,10 @@ export const guardedListingWrite = async (
   });
 
 /**
- * Delete a listing under the orphaned-add-on guard: the guard and the DB
- * deletes share one write transaction, then the attachment file goes and the
- * deletion is logged. The file follows the commit, so a failed database delete
- * cannot leave a live listing pointing at an already-removed file. Returns the
+ * Delete a listing under the orphaned-add-on guard. The guard and DB deletes
+ * share one write transaction, then the attachment file goes and deletion is
+ * logged. The file follows the commit, so a failed database delete cannot
+ * leave a live listing pointing at an already-removed file. Returns the
  * guard's refusal, or null when the delete committed.
  */
 export const performListingDelete = async (
@@ -367,7 +351,7 @@ export const performListingDelete = async (
  * Carries every declared field across under its input name. A fresh unique slug is generated so
  * the returned input is safe to insert. Attachment URLs are cleared because
  * they reference files owned by the source listing.
- * Callers can override any field (e.g. `name`, `date`, `groupId`) via
+ * Callers can override any field (for example, `name`, `date`, `groupId`) via
  * `overrides`.
  */
 export const buildDuplicateListingInput = async (
@@ -377,7 +361,7 @@ export const buildDuplicateListingInput = async (
   // The declared fields of a stored listing are the fields of its input.
   ...(transferValues(LISTING_FIELDS, source) as Partial<ListingInput>),
   // An empty day-price map is left out of the transfer values, so the source's
-  // day prices pass through here. An override may still replace them.
+  // day prices pass through here. An override can still replace them.
   dayPrices: source.dayPrices,
   maxAttendees: source.maxAttendees,
   maxPrice: source.maxPrice,
@@ -388,11 +372,6 @@ export const buildDuplicateListingInput = async (
   ...overrides,
 });
 
-/**
- * The outcome of {@link toggleListingActive}: the updated listing, an
- * already-in-state no-op, or a guard error (a deactivation that would orphan a
- * child-scoped add-on). Callers map each case to their own response shape.
- */
 export type ToggleActiveResult =
   | { updated: ListingWithCount }
   | { noChange: true }
@@ -409,9 +388,9 @@ export const listingAlreadyInState = (
 /**
  * Toggle listing active state, log activity, and return the updated listing.
  *
- * A DEACTIVATION runs the same orphaned-add-on guard the HTML deactivate route
- * uses ({@link deactivationOrphanedAddOnError}), so the JSON API toggle can't
- * orphan a child-scoped add-on the HTML route would block. The guard and the
+ * A DEACTIVATION runs the same orphaned-add-on guard as the HTML deactivate
+ * route ({@link deactivationOrphanedAddOnError}). The JSON API toggle cannot
+ * orphan a child-scoped add-on that the HTML route blocks. The guard and the
  * write share one transaction, so a concurrent write cannot land between them.
  * Reactivation is unguarded (it only ADDS a reachable page). Returns
  * `{ noChange }` when the listing is already in the target state.
@@ -423,9 +402,8 @@ export const toggleListingActive = async (
 ): Promise<ToggleActiveResult> => {
   const outcome = await withTransaction(
     async (tx): Promise<ToggleActiveResult | null> => {
-      // The stored state decides, not the loaded row: a replica lag can leave
-      // the row stale, and deciding noChange from it would skip the very
-      // write the operator asked for.
+      // The stored state decides, not the loaded row. Replica lag can leave
+      // the row stale, so deciding noChange from it skips the operator's write.
       const [row] = resultRows(
         await tx.execute(records.listings.byId(listingId).pick("active")),
       );

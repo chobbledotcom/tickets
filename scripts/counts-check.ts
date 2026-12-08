@@ -17,14 +17,12 @@ import {
   REGISTRIES,
   type RegistryName,
 } from "./registry-ratchet/registries.ts";
-import { type AnyRatchet, ratchetExit } from "./registry-ratchet/run.ts";
+import { type Ratchet, ratchetExit } from "./registry-ratchet/run.ts";
 import { SOURCE_DIRS } from "./source-dirs.ts";
 
 /** One loader per check. Each loads its own modules, so a task needs only
  * the permissions of the check it names. */
-const RATCHETS: Record<RegistryName, () => Promise<AnyRatchet>> = {
-  "comment-ste": async () =>
-    (await import("./check-comments/ste-run.ts")).commentSteRatchet(),
+const RATCHETS: Record<RegistryName, () => Promise<Ratchet>> = {
   "single-assignment": async () => {
     const { singleAssignmentRatchet } = await import(
       "./check-single-assignment/run.ts"

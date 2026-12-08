@@ -23,17 +23,17 @@ const StripePaymentStatusSchema = v.picklist(StripePaymentStatuses);
 export type StripeCheckoutSession = {
   amount_total: number | null;
   created: number;
-  /** Stripe always sends a currency on a real session; the schema leaves it
-   *  optional so a test payload (or a future session shape) without one still
-   *  parses here — `validatedPaymentSession` then refuses the session, because
-   *  a missing currency is never defaulted to the site's. */
+  /** Stripe always sends a currency on a real session. The schema leaves it
+   *  optional so test payloads or future shapes without one still parse here.
+   *  `validatedPaymentSession` then refuses the session because a missing
+   *  currency never defaults to the site's. */
   currency?: string | null;
   id: string;
   metadata: Stripe.Checkout.Session["metadata"];
   mode: (typeof StripeSessionModes)[number];
   payment_intent: string | null;
   payment_status: (typeof StripePaymentStatuses)[number];
-  /** `expired` names a session whose payment window closed; Stripe refuses
+  /** `expired` names a session whose payment window closed. Stripe refuses
    *  payment on it, so it is a terminal non-payment. */
   status: (typeof StripeSessionStatuses)[number];
   /** The first invoice of a subscription-mode session. A later invoice of
@@ -159,7 +159,7 @@ const StripeChargeStatusSchema = v.picklist([
 ] as const satisfies readonly Stripe.Charge.Status[]);
 
 /** The latest charge is expanded with its captured money and settled state.
- * The intended amount may exceed a partial capture, so it is not evidence of
+ * The intended amount can exceed a partial capture, so it is not evidence of
  * how much can safely go back. */
 export const StripeExpandedPaymentIntentSchema: v.GenericSchema<
   unknown,

@@ -55,8 +55,8 @@ import { uploadRaw } from "#shared/storage.ts";
 import { getSubrequestRemaining } from "#shared/subrequest-budget.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 
-/** Thrown by restoreFromSql after resetDatabase() runs but a later step fails,
- *  so callers can distinguish a post-reset failure (DB wiped) from a pre-reset
+/** Thrown by restoreFromSql when a step fails after resetDatabase() runs.
+ *  Callers distinguish this post-reset failure (DB wiped) from a pre-reset
  *  validation error (DB intact). */
 export class PostResetError extends namedError("PostResetError") {}
 
@@ -242,15 +242,13 @@ export type BackupBudget = {
 };
 
 /**
- * Whether a full backup fits in the current request's remaining subrequest
- * allowance. Counting the rows costs one database call; `available` is what is
- * left after it. Only meaningful inside a request — the out-of-band
- * `deno task backup` runs with no allowance to fit in.
+ * Whether a full backup fits in the request's remaining subrequest allowance.
+ * Row counting costs one database call. `available` is what remains after it.
+ * Only meaningful inside a request, as `deno task backup` has no limit.
  *
- * The count is one snapshot attempt. A mid-dump transient blip replays the
- * whole attempt (`withReadSnapshot`), so a dump near the allowance can spend
- * the rest on the replay and fail the request; the admin retries, which starts
- * a fresh allowance.
+ * The count covers one snapshot attempt. A mid-dump transient error replays
+ * `withReadSnapshot`, which can exceed the allowance and fail the request.
+ * Retrying starts a fresh allowance.
  */
 export const backupBudget = async (): Promise<BackupBudget> => {
   const needed =
@@ -394,9 +392,9 @@ export const inspectBackupZip = (zipData: Uint8Array): BackupInspection =>
  * Drops all tables, reinitializes the schema, then executes all SQL
  * statements in bounded sequential transactions.
  *
- * Refuses a dump from a newer build BEFORE wiping anything: replaying it here
- * would silently discard newer-schema data (tables this build's schema lacks
- * are skipped), making an accidental rollback look like a successful restore.
+ * Refuses a dump from a newer build BEFORE wiping anything. Replaying it
+ * silently discards data from tables this build lacks. An accidental rollback
+ * then looks like a successful restore.
  */
 export const restoreFromSql = async (
   dump: string,
@@ -417,21 +415,17 @@ export const restoreFromSql = async (
   const replay = statements.map(restoreStatement);
 
   // Capture any failure and re-throw as PostResetError outside the catch to
-  // avoid V8 coverage gaps on `throw` inside catch blocks for async functions.
-  // resetDatabase() is inside the try so that partial-drop failures (e.g. the
-  // sessions table already removed) are also routed as post-reset errors.
+  // avoid V8 coverage gaps on `throw` in async catch blocks. Including
+  // resetDatabase() in the try routes partial-drop errors (for example,
+  // sessions already removed) as post-reset errors.
   let postResetErr: string | undefined;
   try {
     report("resetting");
     await resetDatabase();
-    // The database was just wiped, so rebuild the schema with unconditional
-    // IF NOT EXISTS creates. Never consult the database here — neither
-    // initDb's state check nor a live-schema snapshot: right after the drops,
-    // a replica and even the primary can briefly serve the pre-wipe schema
-    // (read-your-writes lag), and a stale answer either routed boot into
-    // schema verification against the wiped primary ("missing table
-    // settings") or skipped the CREATEs and died at the import ("no such
-    // table: settings").
+    // The database was just wiped, so rebuild with unconditional IF NOT EXISTS
+    // creates. Never read schema state from the database here. Right after
+    // drops, replicas or the primary can briefly serve the pre-wipe schema.
+    // Stale schema reads fail verification or skip CREATEs before import.
     report("rebuilding");
     await rebuildWipedSchema();
     await removeDeferredSchemaWork();

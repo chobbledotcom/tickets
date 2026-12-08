@@ -1,13 +1,11 @@
 /**
- * The queue of unpaid Square checkouts whose payment link must end, and the
- * one row per checkout that carries the sealed link id the task needs to end
- * it.
+ * Queue of unpaid Square checkouts whose payment link must end. Each checkout
+ * has one row carrying the sealed link id needed to end it.
  *
- * Every write is conditional on the state and the attempt time the row was
- * read with, so two runners that looked at one row cannot both believe they
- * wrote it — the loser finds no row. The state words and the moves between
- * them are declared in `shared/payment/square-link-end-machine-spec.ts`; this
- * module holds only the SQL that carries them out.
+ * Every write checks the state and attempt time the row was read with. Two
+ * runners reading one row cannot both succeed — the loser finds no row. State
+ * words and moves live in `shared/payment/square-link-end-machine-spec.ts`.
+ * This module holds only the SQL that carries them out.
  */
 
 import { encrypt } from "#crypto/encryption.ts";
@@ -48,9 +46,9 @@ export type DueSquareLinkEnd = {
 };
 
 /**
- * The oldest link ends whose attempt time has come, newest-last so a row that
+ * The oldest link ends whose attempt time arrived, newest-last so a row that
  * keeps failing cannot hold the front of the queue. A `pending` row is due
- * when its window closed; an `ending` row is due when its lease expired.
+ * when its window closed. An `ending` row is due when its lease expired.
  */
 /* jscpd:ignore-start -- table-specific due-queue SQL read */
 export const getDueSquareLinkEnds = async (): Promise<DueSquareLinkEnd[]> => {
@@ -129,7 +127,7 @@ const moveRowAsRead = async (
   );
 
 /**
- * Claim one row for this worker, giving it a lease to answer inside. Returns
+ * Claim one row for this worker and grant it a lease to answer inside. Returns
  * the lease's attempt time — the value the following write must match — or
  * null when another worker or the completion got there first.
  */
@@ -149,7 +147,7 @@ export const claimSquareLinkEnd = async (
  * an attempt time exactly while its state is one the queue still asks
  * about. */
 const nextAttemptFor = (event: SquareLinkEndEventId): string =>
-  // A lease that expired returns the row to the front of the queue; an
+  // A lease that expired returns the row to the front of the queue. An
   // answer that proved nothing waits out the failure retry.
   event === "lease_expired" ? nowIso() : isoAfter(SQUARE_LINK_RETRY_MS);
 

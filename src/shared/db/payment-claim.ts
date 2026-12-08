@@ -106,10 +106,10 @@ const asPaymentRowRecords = (
   rows: readonly StoredPaymentClaimRow[],
 ): Promise<PaymentRowRecord[]> => Promise.all(rows.map(asPaymentRowRecord));
 
-/** Every payment row these attendees own, with its record. Unlike the claim's
- *  read this does not filter by reference: a row that no longer names a charge
- *  can still carry work someone has to finish. Takes the caller's own write
- *  transaction, so it sees what that caller is about to change. */
+/** Every payment row these attendees own, with its record. Unlike the claim
+ *  read, this does not filter by reference. A row without a charge can still
+ *  carry unfinished work. Takes the caller's write transaction to see pending
+ *  changes. */
 export const readAttendeeRowStates = async (
   tx: TxScope,
   attendeeIds: readonly number[],
@@ -201,26 +201,16 @@ export type RowSettlement = {
   readonly rows: ReadonlyMap<string, PaymentRowSettlement>;
 };
 
-/**
- * Let go of the rows a run claimed, leaving whatever else they carry alone.
- *
- * Only the exact `heldSince` claim is released: a run that stalled past the
- * staleness cutoff must not strip the live claim off work another run has
- * since resumed.
- *
- * Every settlement releases the short-lived fence. Provider uncertainty is
- * durable provider-refund work, not a reason to retain an attendee-row claim.
- * Every other field is preserved unless its change is named explicitly.
- */
 const rewriteRows = async (
   sessionIds: readonly string[],
   next: (row: PaymentRowRecord) => PaymentRowState | null,
 ): Promise<void> => {
   if (sessionIds.length === 0) return;
-  // Two batches rather than a transaction: nothing between the read and the
-  // write depends on it, and each write is conditioned on the exact record it
-  // read. Pinned to the primary because a caller may be reading its own claim
-  // — a lagging replica would match no write and leave the claim standing.
+  // Uses two batches rather than a transaction. Nothing between the read and
+  // write needs one, and each write requires the exact record it read. Pinned
+  // to the primary because a caller can read a claim it just wrote. Reading a
+  // lagging replica makes the conditional write match nothing and leave the
+  // claim standing.
   const stored = await queryAllPrimary<StoredPaymentClaimRow>(
     paymentClaimRowsSql(sql`payment_session_id IN (${sqlList(sessionIds)})`),
   );
@@ -234,6 +224,17 @@ const rewriteRows = async (
   if (writes.length > 0) await executeBatch(writes);
 };
 
+/**
+ * Release the rows a run claimed. Any other fields on those rows stay intact.
+ *
+ * Only the exact `heldSince` claim is released. A stalled run past the
+ * staleness cutoff must not strip the live claim off work another run
+ * resumed.
+ *
+ * Every settlement releases the short-lived fence. Provider uncertainty is
+ * durable provider-refund work, not a reason to retain an attendee-row claim.
+ * Every other field is preserved unless its change is named explicitly.
+ */
 export const settleAttendeeRows = ({
   commandId,
   heldSince,

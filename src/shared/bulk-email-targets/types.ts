@@ -106,7 +106,7 @@ export type BulkEmailTarget =
 
 /** Runtime schema for a target — a variant over the per-kind schemas above.
  * Drives {@link isBulkEmailTarget} and is exported so later validation tiers
- * can compose it (e.g. into a draft schema). */
+ * can compose it (for example, into a draft schema). */
 export const BulkEmailTargetSchema = v.variant("kind", [
   audienceTargetSchema,
   listingTargetSchema,
@@ -119,18 +119,17 @@ export const isBulkEmailTarget = guardFor(BulkEmailTargetSchema);
 
 /** Human label (+ optional description) for the compose/preview pages. */
 export type TargetDescription = {
-  /** e.g. "Active listing attendees", "Attendees of Gig", "alice@example.com". */
+  /** For example, "Active listing attendees", "Attendees of Gig", "alice@example.com". */
   readonly targetLabel: string;
   /** Extra one-line explanation (audiences only). */
   readonly audienceDescription?: string;
 };
 
 /**
- * How the compose form lets the owner see/adjust a target. The view renders
- * this generically — a `select` chooser (you can change the value) or a `fixed`
- * target (hidden inputs that round-trip a pre-chosen value, shown as a label).
- * A new target kind just declares one of these; the template never branches on
- * the kind.
+ * How the compose form lets the owner see or adjust a target. The view renders
+ * either a `select` chooser or a `fixed` target. A `fixed` target uses hidden
+ * inputs to round-trip a pre-chosen value shown as a label. A new target kind
+ * declares one of these. The template never branches on the kind.
  */
 export type ComposeControl =
   | {
@@ -162,7 +161,7 @@ export const BULK_COMPOSE_COPY: ComposeCopy = {
 
 /**
  * The outcome of parsing one target's params from a request:
- *   - `undefined` — not this target's params; try the next spec
+ *   - `undefined` — not this target's params. Try the next spec
  *   - `null` — this target's params, but invalid/gone (the caller 404s)
  *   - a target — parsed and (where cheap) validated
  */

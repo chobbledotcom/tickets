@@ -2,11 +2,10 @@
 /**
  * Timezone conversion utilities built on the Temporal API.
  *
- * Temporal is imported from `temporal-polyfill` rather than used as a runtime
- * global: the deployed Bunny Edge bundle must run on whichever Deno the edge
- * happens to use, and Deno only exposes `Temporal` as a stable global from
- * 2.7+. Bundling the polyfill keeps behaviour identical across runtimes (and
- * in tests) instead of depending on an API the baseline runtime lacks.
+ * Temporal is imported from `temporal-polyfill` instead of a runtime global.
+ * Bunny Edge can run on older Deno versions, and Deno only exposes `Temporal`
+ * as a stable global from 2.7+. Bundling the polyfill keeps behaviour
+ * identical across runtimes and tests instead of depending on a missing API.
  *
  * Provides simple string-in/string-out functions for the rest of the
  * codebase, with correct DST handling and explicit disambiguation.
@@ -62,10 +61,10 @@ export const todayInTz = (tz: string): string =>
   msToZoned(Date.now(), tz).toPlainDate().toString();
 
 /**
- * The epoch-ms instant of the START of a calendar day (00:00 local time) in the
- * given timezone. Used to turn a `YYYY-MM-DD` filter bound into the integer
- * `occurred_at` bound the ledger queries compare against, so a day range is
- * interpreted in the operator's own timezone rather than UTC.
+ * The epoch-ms instant of the START of a calendar day (00:00 local time) in
+ * the given timezone. Turns a `YYYY-MM-DD` filter bound into an integer
+ * `occurred_at` bound for ledger queries. Ranges follow the operator's
+ * timezone rather than UTC.
  */
 export const dayStartEpochMs = (date: string, tz: string): number =>
   new Date(localToUtc(`${date}T00:00:00`, tz)).getTime();
@@ -78,10 +77,10 @@ export const epochMsToTzDate = (ms: number, tz: string): string =>
 
 /**
  * Strict datetime-local shape: a calendar date, optionally with a wall-clock
- * time. The rest of the app reads these values in the configured timezone, so a
- * UTC `Z`, a numeric offset, and a bracketed IANA zone must all be rejected
- * here. `Temporal.PlainDateTime.from` rejects a `Z` but silently DISCARDS the
- * other two, and stores a different instant than the one written.
+ * time. The app reads these values in the configured timezone. Reject UTC
+ * `Z`, numeric offsets, and bracketed IANA zones here.
+ * `Temporal.PlainDateTime.from` rejects `Z` but silently DISCARDS offsets
+ * and zones, storing the wrong instant.
  *
  * The time fields carry ranges for the same reason: Temporal CLAMPS a `:60`
  * leap second to `:59` even under `overflow: "reject"`. Calendar validity stays
@@ -91,10 +90,10 @@ const NAIVE_DATETIME =
   /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?)?$/;
 
 /**
- * Parse a naive datetime-local value into a PlainDateTime, rejecting
- * offset/zone-bearing input up front, then delegating real calendar-validity
- * checks to Temporal (`overflow: "reject"` catches impossible dates like
- * 2026-02-30 rather than silently clamping them).
+ * Parse a naive datetime-local value into a PlainDateTime. Rejects inputs
+ * with an offset or zone up front, then delegates calendar checks to
+ * Temporal. `overflow: "reject"` catches impossible dates like 2026-02-30
+ * instead of clamping them.
  */
 const parseNaiveDateTime = (value: string): Temporal.PlainDateTime => {
   if (!NAIVE_DATETIME.test(value)) {
@@ -108,7 +107,7 @@ const parseNaiveDateTime = (value: string): Temporal.PlainDateTime => {
  * interpreting the value as local time in the given timezone.
  *
  * Uses 'compatible' disambiguation: spring-forward gaps resolve to the later
- * (post-transition) time; fall-back overlaps resolve to the earlier occurrence.
+ * (post-transition) time. Fall-back overlaps resolve to the earlier time.
  */
 export const localToUtc = (naive: string, tz: string): string => {
   try {
@@ -123,7 +122,7 @@ export const localToUtc = (naive: string, tz: string): string => {
 
 /**
  * Format a UTC ISO datetime string for display in the given timezone.
- * Returns e.g. "Monday 15 June 2026 at 14:00 BST"
+ * Returns a string such as "Monday 15 June 2026 at 14:00 BST".
  */
 export const formatDatetimeInTz = (utcIso: string, tz: string): string => {
   const { year, day, hour, minute } = utcToZoned(utcIso, tz);

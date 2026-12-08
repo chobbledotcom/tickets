@@ -82,9 +82,9 @@ export const bareSchemaMigration = (
  * column-free) SCHEMA. A bare column drop owns no additive object, so it carries
  * `{}` requires and the schema-hash guard covers the change. `recreateTable`
  * preserves every surviving column and rebuilds the table's indexes and triggers.
- * Use this for any "the column is gone from SCHEMA, drop it from the live table"
- * migration; reach for {@link schemaMigration} directly only when the drop also
- * has to rewrite trigger bodies or run extra work around the rebuild.
+ * Use this when the column is gone from SCHEMA and must drop from the live
+ * table. Call {@link schemaMigration} directly only when the drop also
+ * rewrites trigger bodies or runs extra work around the rebuild.
  */
 export const columnDropMigration = (
   id: string,
@@ -96,13 +96,13 @@ export const columnDropMigration = (
   });
 
 /**
- * A migration that backfills data out of a column into another table and then
- * drops the column, gated on the column still being present so a re-run (after a
- * verify retry, a crash before the marker, or a fresh DB whose SCHEMA never had
- * the column) is a cheap no-op. `backfill` runs only when the column exists,
- * before the {@link recreateTable} rebuild that drops it. Owns no additive object
- * (`{}` requires); the schema-hash guard covers the drop. Shared by the pricing
- * migrations that move a legacy column into `listing_prices` then drop it.
+ * Backfill data out of a column into another table and then drop the column.
+ * The migration skips work when the column is absent, so retries, crashes
+ * before the marker, or fresh databases are cheap no-ops. `backfill` runs
+ * only while the column exists, before {@link recreateTable} drops it. It
+ * owns no additive object (`{}` requires), and the schema-hash guard covers
+ * the drop. Shared by pricing migrations moving legacy columns into
+ * `listing_prices`.
  */
 export const backfillDropColumnMigration = (
   id: string,
@@ -121,13 +121,13 @@ export const backfillDropColumnMigration = (
   });
 
 /**
- * A column drop whose maintaining triggers still reference the dropped column, so
- * the bare {@link columnDropMigration} isn't enough: `CREATE TRIGGER IF NOT
- * EXISTS` won't replace the stale triggers, so they must be dropped before the
- * rebuild and let `syncTriggers` re-create the (now column-free) versions from
- * SCHEMA. Owns no additive object (`{}` requires); the schema-hash guard covers
- * the trigger-body change. Shared by the aggregate-column drops (listings.income,
- * modifiers.total_revenue) whose `up()` is otherwise identical.
+ * A column drop whose maintaining triggers still reference the dropped column.
+ * Bare {@link columnDropMigration} is not enough because `CREATE TRIGGER IF
+ * NOT EXISTS` does not replace stale triggers. Drop them before the rebuild
+ * so `syncTriggers` recreates column-free versions from SCHEMA. Owns no
+ * additive object (`{}` requires), and the schema-hash guard covers the
+ * trigger-body change. Shared by aggregate-column drops (listings.income,
+ * modifiers.total_revenue).
  */
 export const triggerRewriteDropMigration = (
   id: string,

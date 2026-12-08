@@ -54,9 +54,6 @@ import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
 /** Keeps only the listings that are still active. */
 const activeOnly = filter((e: ListingWithCount) => e.active);
 
-/** The dashboard's quick-create actions — shortcuts to add a listing or an
- *  attendee straight from the home page (each section's own sub-nav reaches the
- *  same create flows once you're inside it). */
 export const DashboardQuickActions = (): JSX.Element => (
   <p class="actions">
     <ActionButton href="/admin/listing/new" icon="plus">
@@ -85,7 +82,7 @@ const MultiBookingCheckbox = ({ e }: { e: ListingWithCount }): string =>
 
 /** One read-only, click-to-select field in the multi-booking box: its label,
  * then an input the client script fills in. `marker` is the data attribute the
- * script finds the input by; only the URL field also carries the site domain. */
+ * script queries. Only the URL field carries the site domain. */
 const MultiBookingField = ({
   id,
   label,
@@ -282,8 +279,8 @@ export const adminDashboardPage = (
   const { columnKeys, filters } =
     listingColumnLayout ?? listingTable.layout.defaultLayout;
 
-  // Type filter narrows the listing table only; the stats and
-  // newest-attendee sections below stay based on the full set. Offer the bar
+  // Type filter narrows the listing table only. The stats and newest-attendee
+  // sections below stay based on the full set. Offer the bar
   // (same control as the public/attendee filters) only when more than one
   // listing type is present.
   const activeListings = activeOnly(listings);
@@ -363,9 +360,9 @@ export const adminListingsPage = (
   unbookableIds: ReadonlySet<number> = new Set(),
   groupFilter: ListingGroupFilterView = emptyGroupFilterView(),
 ): string => {
-  // Editors see a money-free, edit-linked table on a fixed order (their saved
-  // column template is irrelevant and never references the omitted columns), and
-  // no CSV export (that route stays staff-only and exports ledger revenue).
+  // Editors see a money-free, edit-linked table in fixed order, ignoring any
+  // saved column template. Editors get no CSV export because that route is
+  // staff-only and exports ledger revenue.
   const isEditor = session.adminLevel === "editor";
   const layout = listingColumnLayout ?? listingTable.layout.defaultLayout;
   const tableOptions = isEditor

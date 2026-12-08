@@ -1,13 +1,11 @@
 /**
- * The Logistics tab panel: the address form with postcode search, the
- * latitude/longitude pin inputs with the map underneath, the shared
- * start/end selectors, and the "Other Attendees" list of bookings on the
- * same dates (hidden when there are none).
+ * The Logistics tab panel: address form with postcode search, coordinate pin
+ * inputs, map, and shared start/end selectors. Also shows the "Other
+ * Attendees" list for overlapping bookings, hidden when empty.
  *
- * The map and the "chosen address differs from what's typed" notice are
- * progressive enhancements (client/logistics-map.ts and
- * client/admin/address-lookup.ts); without JavaScript the form still edits
- * and saves everything.
+ * The map and address-diff notice are progressive enhancements in
+ * `client/logistics-map.ts` and `client/admin/address-lookup.ts`. Without
+ * JavaScript the form still edits and saves everything.
  */
 
 import { t } from "#i18n";

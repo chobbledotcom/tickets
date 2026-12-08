@@ -148,10 +148,5 @@ scripts/verify-models/door-scan.ts::admitFacts.force~1kw3cci  true → false aud
 # or undefined, so `x ?? 0` and `x || 0` differ only for a count of 0, which
 # both turn into 0.
 
-# The keyed registry check (scripts/registry-ratchet/keyed.ts). Every count is
-# a number or undefined, so `x ?? 0` and `x || 0` differ only for a count of 0,
-# which both turn into 0. The one object fallback is a Counts record, which is
-# never falsy.
-
 # The registry merge-base guard. now[key] is a number or undefined, and a
 # count of 0 falls back to 0 either way.

@@ -95,7 +95,7 @@ export const flatMap =
   (array: T[]): U[] =>
     array.flatMap(fn);
 
-/** Split an array into [matching, rest] by a predicate, keeping order. */
+/** Split an array into [matching, rest] by a predicate. Preserves input order. */
 export const partition =
   <T>(predicate: (item: T) => boolean) =>
   (array: T[]): [T[], T[]] =>
@@ -138,16 +138,16 @@ export const sortStrings = (array: string[]): string[] =>
 export const sortedNumbers = (array: readonly number[]): number[] =>
   unique([...array]).sort((a: number, b: number) => a - b);
 
-/** Remove duplicates, keeping first occurrences in order. */
+/** Remove duplicates. Keeps first occurrences in order. */
 export const unique = <T>(array: T[]): T[] => collections.distinct(array);
 
-/** Remove duplicates by key function, keeping first occurrences in order. */
+/** Remove duplicates by key function. Keeps first occurrences in order. */
 export const uniqueBy =
   <T>(fn: (item: T) => unknown) =>
   (array: T[]): T[] =>
     collections.distinctBy(array, fn);
 
-/** Group rows by key into a Map, keeping first-occurrence and input order. */
+/** Group rows by key into a Map. Keeps first-occurrence and input order. */
 export const groupToMap =
   <T, K, V>(keyOf: (row: T) => K, valueFrom: (row: T) => V) =>
   (rows: readonly T[]): Map<K, V[]> =>
@@ -327,8 +327,8 @@ export const sumByKey =
     return totals;
   };
 
-/** Build an object from chosen fields of a source, giving each field a new
- *  key. The value keeps the source field's type. */
+/** Build an object from chosen fields of a source under new keys. Each value
+ * keeps the source field's type. */
 export const mapFields = <Source, Fields extends Record<string, keyof Source>>(
   source: Source,
   fields: Fields,

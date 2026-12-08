@@ -40,9 +40,6 @@ import {
 const questionName: (question: QuestionWithAnswers) => string =
   flatField("text");
 
-/** Listings cell for a question row: a count whose title attribute spells out
- * the assigned listing names (comma + space separated), or "All" when the
- * question is assigned to every listing. */
 const questionListings = ({
   question,
   listingNames,
@@ -67,9 +64,6 @@ const questionListingsFor =
       totalListings,
     });
 
-/** List all questions in a reorderable table, mirroring the listings table:
- * reorder arrows in the first column, then the question, its answer count, and
- * the listings it applies to. */
 export const adminQuestionsPage = (
   questions: QuestionWithAnswers[],
   session: AdminSession,
@@ -123,10 +117,7 @@ const renderAnswerEditPage = childEditPage({
   route: "questions",
 });
 
-/** Answer edit page: a back link to the question, the editable answer text, the
- * editable selection total (with drift warning + recalculate flow), the price
- * modifier this answer triggers, and the delete action. Ordering still lives on
- * the question page. */
+/** Answer edit page. Ordering still lives on the question page. */
 export const adminAnswerEditPage = (
   question: QuestionWithAnswers,
   answer: Answer,

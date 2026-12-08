@@ -63,7 +63,6 @@ export const getSuperuserUsername = (email: ValidEmail): string | null => {
   return username;
 };
 
-/** Whether the derived superuser account exists and has been activated. */
 type SuperuserAccount = { userExists: boolean; activated: boolean };
 
 /**
@@ -80,8 +79,8 @@ const superuserAccountCache = ttlCache<string, SuperuserAccount>(
   nowMs,
 );
 // Bumped on every users-cache invalidation. A lookup that began before an
-// invalidation captured the pre-write generation, so it must not write that
-// now-stale result back — mirroring the keyed cache's own generation guard.
+// invalidation captured the old generation, so it never writes stale data
+// back. This mirrors the keyed cache's own generation guard.
 const [getCacheGeneration, setCacheGeneration] = lazyRef<number>(() => 0);
 onUsersInvalidated(() => {
   superuserAccountCache.clear();
@@ -94,9 +93,9 @@ const getSuperuserAccount = async (
 ): Promise<SuperuserAccount> => {
   const cached = superuserAccountCache.get(username);
   if (cached) return cached;
-  // Snapshot the generation before the await; if a user write invalidates the
-  // cache while getUserByUsername is in flight, this result predates the write,
-  // so it is handed back to this caller but never cached.
+  // Snapshot the generation before the await. If a user write invalidates the
+  // cache while getUserByUsername runs, this result predates the write. Return
+  // it to this caller without caching it.
   const generation = getCacheGeneration();
   const user = await getUserByUsername(username);
   const account: SuperuserAccount = {
@@ -166,8 +165,9 @@ export const createActivatedSuperuser = async (opts: {
   dataKey: CryptoKey;
 }): Promise<ReturnType<typeof createUser>> => {
   const passwordHash = await hashPassword(opts.password);
-  // v2: bind the superuser's wrapped DATA_KEY to its generated password (emailed
-  // out-of-band, never stored), making this the sanctioned recovery account.
+  // v2: bind the superuser's wrapped DATA_KEY to its generated password
+  // (emailed out-of-band, never stored). This creates the sanctioned recovery
+  // account.
   const wrappedDataKey = await wrapDataKeyForPassword(
     opts.dataKey,
     opts.password,

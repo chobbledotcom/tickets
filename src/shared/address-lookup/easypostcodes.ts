@@ -2,9 +2,9 @@
  * EasyPostcodes — UK postcode address lookup.
  *
  * https://easypostcodes.com/documentation — `GET /addresses/{postcode}` with
- * the API key in a `Key` header returns a JSON array of addresses; we keep
- * each one's ready-made `envelopeAddress.summaryLine` and its
- * `latitude`/`longitude` (used by the admin Logistics tab to pin a map).
+ * the API key in a `Key` header returns a JSON array of addresses. We keep
+ * each ready-made `envelopeAddress.summaryLine` and its `latitude`/`longitude`
+ * (used by the admin Logistics tab to pin a map).
  */
 
 import * as v from "valibot";
@@ -21,7 +21,7 @@ const API_BASE = "https://api.easypostcodes.com/addresses/";
 const GEO_QUERY = "?includeGeo=true";
 
 /** The slice of each returned address we keep: the ready-made summary line
- * plus the coordinates (absent for ~0.03% of postcodes, e.g. brand-new ones). */
+ * plus the coordinates (absent for ~0.03% of postcodes, for example brand-new ones). */
 const EasypostcodesResponseSchema = v.array(
   v.object({
     envelopeAddress: v.optional(v.object({ summaryLine: v.string() })),

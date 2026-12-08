@@ -1,16 +1,16 @@
 // effects: pure
 /// <reference lib="dom" />
 /**
- * Toolbar for the rich markdown editor — a row of formatting buttons (bold,
- * italic, link, heading, bulleted/numbered list, quote) above the editing
- * surface, so the available formatting is discoverable without knowing the
- * keyboard shortcuts or markdown syntax.
+ * Toolbar for the rich markdown editor. Shows a row of formatting buttons
+ * (bold, italic, link, heading, bulleted/numbered list, quote) above the
+ * editing surface. Formatting stays discoverable without knowing keyboard
+ * shortcuts or markdown syntax.
  *
- * Modeled as a typed `TOOLBAR_ITEMS` list folded into buttons: each item
- * carries the ProseMirror command it runs and an `isActive` predicate that
- * decides whether its button is highlighted at the current cursor. Adding a
- * control is a data edit, not new wiring. The active state is refreshed on
- * every transaction by the editor's dispatch handler.
+ * Modeled as a typed `TOOLBAR_ITEMS` list folded into buttons. Each item
+ * carries its ProseMirror command and an `isActive` predicate for button
+ * highlighting at the cursor. Adding a control is a data edit, not new
+ * wiring. The active state refreshes on every transaction via the editor's
+ * dispatch handler.
  */
 
 import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
@@ -28,7 +28,7 @@ const { marks, nodes } = schema;
 export const markActive = (state: EditorState, type: MarkType): boolean => {
   const { empty, $from, from, to } = state.selection;
   // isInSet returns the Mark or undefined, so coerce — not `!== null`, which
-  // undefined would always satisfy.
+  // undefined always satisfies.
   return empty
     ? Boolean(type.isInSet(state.storedMarks || $from.marks()))
     : state.doc.rangeHasMark(from, to, type);
@@ -161,9 +161,8 @@ export interface Toolbar {
   update: (state: EditorState) => void;
 }
 
-/** A toolbar button carrying its visible text and accessible name. It
- * preserves the editor selection: a mousedown that shifts focus to the button
- * would collapse it before the command runs. */
+/** Prevents default on mousedown so clicking the button keeps focus and
+ * selection in the editor until the command runs. */
 export const createToolbarButton = (
   className: string,
   text: string,

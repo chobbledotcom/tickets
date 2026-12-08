@@ -68,7 +68,7 @@ export type Dimensions = {
   subscribed: boolean;
 };
 
-/** Undefined means "don't care". */
+/** Undefined means "do not care". */
 export type TemplateSignature = {
   daily?: boolean;
   /** Only checked when daily is pinned false. */
@@ -159,7 +159,7 @@ export const LISTING_TEMPLATES: readonly ListingTemplate[] = [
   listingTemplate(
     "hireable-item",
     { requires: "logistics" },
-    // daily and dated are both omitted: a hireable item may be daily or
+    // daily and dated are both omitted: a hireable item can be daily or
     // standard and any dated state, so listing_type stays visible on the
     // form.
     { logistics: true, purchaseable: true, subscribed: false },
@@ -239,9 +239,9 @@ export const newListingCollectsImages = (
   IMAGE_TEMPLATES[templateId];
 
 /**
- * Both halves of the condition are needed. The template choice alone would
- * reject the Custom card's legitimate unnamed shape. The submitted dimensions
- * alone would be vacuous, because a blank date never infers one-off.
+ * Both halves of the condition are needed. The template choice alone rejects
+ * the Custom card's legitimate unnamed shape. The submitted dimensions alone
+ * are vacuous, because a blank date never infers one-off.
  *
  * Together they distinguish "forgot the date" from "different type".
  */

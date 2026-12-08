@@ -64,7 +64,7 @@ export const loadContext = async ({
 export const testInternalsRatchet = async (
   roots: readonly string[],
   source: ContextSource,
-): Promise<Ratchet<"flat">> => {
+): Promise<Ratchet> => {
   const context = await loadContext(source);
   return fileCountRatchet({
     collect: collectTestFiles(context),

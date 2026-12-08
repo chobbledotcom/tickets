@@ -1,8 +1,8 @@
 // effects: pure
 /**
- * One home for the payment webhook URL: the route Stripe/Square/SumUp deliver
- * signed payment callbacks to, and the page a customer's browser lands on
- * after a hosted checkout. Replacing a provider's endpoint (or building the URL
+ * One home for the payment webhook URL. Stripe, Square, and SumUp deliver
+ * signed payment callbacks here, and a customer's browser lands here after
+ * hosted checkout. Replacing a provider's endpoint (or building the URL
  * a webhook signature is verified against) goes through here so every caller
  * reads the same host.
  *

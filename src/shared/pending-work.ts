@@ -8,7 +8,7 @@
  * "api limit reached: fetch". The pipeline therefore flushes all pending
  * work in handleRequest's finally block. The queue is a slot on the one
  * request store (#2280). Its lifetime is the request's: the entry composes
- * the exit drain, and the store dies only after that drain has run.
+ * the exit drain, and the store dies only after that drain finishes.
  */
 
 import { range } from "#fp";
@@ -22,12 +22,13 @@ import type { ScopeRunner } from "#shared/request-scoped.ts";
 const PENDING_SLOT = storeSlot("pending", () => []);
 
 /**
- * Run `fn`, then drain the queue once more on the way out: an error logged
- * *after* the request's own flush (e.g. while the response is finalised) still
- * queues work, and work that outlived its request would complete during
- * whatever runs next — on Bunny that's a killed fetch, in tests a sanitizer
- * failure in an unrelated test. The request entry composes this runner around
- * the handler, so the drain runs inside the live request context.
+ * Run `fn`, then drain the queue once more on the way out. An error logged
+ * *after* the request's own flush (for example while finalising the response)
+ * still queues work. Without this drain, work that outlives its request
+ * completes during whatever runs next. On Bunny that is a killed fetch, and in
+ * tests it causes a sanitizer failure in an unrelated test. The request entry
+ * composes this runner around the handler, so the drain runs inside the live
+ * request context.
  */
 export const runWithPendingWork: ScopeRunner = async (fn) => {
   try {
@@ -51,9 +52,8 @@ export const addPendingWork = (p: PromiseLike<unknown>): void => {
 const MAX_FLUSH_ROUNDS = 1_000;
 
 /** Await all queued work. Call before returning the response. Repeats until
- * the queue stays empty: work already running can queue more (a background job
- * that fails queues its error's activity-log write), and a single pass would
- * discard those late arrivals unawaited. */
+ * the queue stays empty. Running work can queue more (a failed job queues its
+ * activity-log write), and a single pass leaves those late arrivals unawaited. */
 export const flushPendingWork = async (): Promise<void> => {
   const pending = currentRequestStore()?.pending;
   if (!pending) return;

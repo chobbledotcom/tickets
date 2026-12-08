@@ -55,9 +55,9 @@ export type WebhookPayload = ContactInfo & {
    * hand. "unknown" means no stored contact history holds the answer. */
   source: WebhookBookingSource;
   price_paid: number | null;
-  /** Outstanding order balance still owed, in minor units. 0 when fully paid;
-   * positive when a booking was taken without collecting payment (e.g. no
-   * payment provider is configured), so integrations see the amount to collect. */
+  /** Outstanding order balance still owed, in minor units. Zero when fully
+   * paid. Positive when booked without collecting payment (for example, with
+   * no payment provider), so integrations see the amount to collect. */
   amount_owed: number;
   currency: string;
   payment_id: string | null;
@@ -90,8 +90,8 @@ export type WebhookAttendee = ContactInfo & {
   quantity: number;
   payment_id: string;
   price_paid: string;
-  /** Order-level outstanding balance in minor units; 0 when fully paid. Shared
-   * across every booking on the order (it is an attendee-level figure). */
+  /** Order-level outstanding balance in minor units, or 0 when fully paid.
+   * Shared across every booking on the order (it is an attendee-level figure). */
   remaining_balance: number;
   ticket_token: string;
   date: string | null;
@@ -102,7 +102,7 @@ export type WebhookAttendee = ContactInfo & {
    * confirmation email group the order's lines under the package by this
    * persisted id rather than membership equality. */
   package_group_id: number;
-  /** Whether this booking row's payment was refunded; a refunded plan row
+  /** Whether this booking row's payment was refunded. A refunded plan row
    * buys no site and no months. */
   refunded: boolean;
 };
@@ -113,21 +113,15 @@ export type RegistrationEntry = {
   attendee: WebhookAttendee;
 };
 
-/** One package group's pricing for the payload: each member's flat override (a
- * positive amount or an explicit free `0`; members with no override are absent)
- * and each customisable member's per-day overrides (day count → minor units) —
- * the loader's shape, minus the fields the payload never reads. */
 type PackagePricingByGroup = ReadonlyMap<number, RegistrationPackagePricing>;
 
-/** The full per-unit price for a booking line: the shared checkout evaluation
- * ({@link packageMemberPriceRule} + {@link effectivePrice}) over the span
- * actually booked (derived from the stored range) — NOT the amount collected: a
- * discounted/deposit/free-provider order pays less now than the ticket is
- * worth, and dividing the paid-now amount would under-report it. A package
- * member reports its flat override (its base `unit_price` is 0 — the charge
- * lives in the override), else its per-day override, else — like any
- * customisable line, package or standalone — the listing's own entered day
- * price for the booked span; everything else reports the listing's base. */
+/** The full per-unit price for a booking line, computed via
+ * {@link packageMemberPriceRule} and {@link effectivePrice} over the stored
+ * booked span. This is NOT the collected amount: a discounted, deposit, or
+ * provider-less order pays less now, so dividing paid-now under-reports it. A
+ * package member uses its flat override (base `unit_price` is 0), else its
+ * per-day override. Any other customisable line uses the listing's day price
+ * for the booked span. Everything else reports the listing's base price. */
 const ticketUnitPrice = (
   entry: RegistrationEntry,
   pricingByGroup: PackagePricingByGroup,
@@ -167,15 +161,15 @@ export const buildWebhookPayload = (
   )(entries);
 
   // A package member's base listing is free (the charge is the package
-  // override), so `isPaidListing` alone would report `price_paid: null` for an
+  // override), so `isPaidListing` alone reports `price_paid: null` for an
   // order that charged the buyer. Treat any positive amount actually paid as
-  // paid so integrations don't under-count package revenue.
+  // paid so integrations do not under-count package revenue.
   const isPaidOrder =
     entries.some(({ listing }) => isPaidListing(listing)) || totalPricePaid > 0;
   return {
     address: first.attendee.address,
     // Order-level balance — the same on every entry, so read it from the first
-    // rather than summing (summing would multiply it per booking line).
+    // rather than summing (summing multiplies it per booking line).
     amount_owed: first.attendee.remaining_balance,
     business_email: settingsRead.businessEmail,
     currency,
@@ -205,7 +199,7 @@ export const buildWebhookPayload = (
  * If siteTokenIndex is present, look up the built site and bump its READ_ONLY_FROM.
  *
  * The index is the HMAC of the plain renewal token. Free reservations compute
- * it from `ctx.siteToken`; paid checkouts read it back from session metadata
+ * it from `ctx.siteToken`. Paid checkouts read it back from session metadata
  * (where the provider only ever sees the hashed form).
  */
 export const applyRenewalsForEntries = async (

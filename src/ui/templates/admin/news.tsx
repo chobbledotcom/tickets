@@ -1,9 +1,8 @@
 /**
- * Admin templates for Site → News: the newest-first list, the create form, the
- * Edit-tab panel (the pre-filled fields form, posting to the update route), and
- * the delete confirmation. The edit page itself is the shared tabbed entity page
- * (Edit / Images / Actions) built in `#routes/admin/news-page.ts`; this file
- * only supplies the Edit tab's form.
+ * Admin templates for Site → News: newest-first list, create form, Edit-tab
+ * panel, and delete confirmation. The edit page is the shared tabbed entity
+ * page (Edit / Images / Actions) built in `#routes/admin/news-page.ts`. This
+ * file only supplies the Edit tab's form.
  */
 
 import { t } from "#i18n";
@@ -55,9 +54,6 @@ export const newsPages = defineRecordPages(newsRecord, {
   renderFields: formFields(() => newsPostForm),
 });
 
-/** The Edit tab's panel: the pre-filled fields form (name, the editable slug
- * with its public link, SEO meta, snippet, markdown body) posting to the update
- * route. */
 export const newsEditPanel = contentEntityEditPanel<NewsPost>(
   LIST,
   newsPostEditForm,

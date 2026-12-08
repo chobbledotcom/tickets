@@ -127,7 +127,7 @@ const storeBuiltSiteChanges = async (
   return row ?? null;
 };
 
-/** Apply `changes` only while the row still sits at `expectedRevision`; a
+/** Apply `changes` only while the row still sits at `expectedRevision`. A
  * concurrent write that moved it returns false, with no retry. */
 export const updateBuiltSiteIfUnchanged = async (
   id: number,
@@ -151,7 +151,7 @@ export const updateBuiltSite = (
     if (!changes) return { value: existing };
     const stored = await storeBuiltSiteChanges(id, existing, changes);
     // A null row means the revision moved: signal retryWrite, not "stored
-    // nothing", or a losing edit would drop silently.
+    // nothing", or a losing edit drops silently.
     if (!stored) return null;
     return { value: rowToBuiltSite(stored) };
   });

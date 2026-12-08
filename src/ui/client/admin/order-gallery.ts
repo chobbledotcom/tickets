@@ -6,14 +6,13 @@ import { stringEntries } from "#shared/string-entries.ts";
 /** Live availability for the public order gallery.
  *
  * Without JS the gallery is a plain GET form (CSS-only cart) and availability
- * is settled on the booking page. This enhancement keeps the cards honest as
- * the visitor builds their order: on every change it asks
- * `GET /order/availability` (the same wire format the cart form submits) how
- * each card now stands, then greys out what no longer fits — showing "Remove
- * <name> to add" when the visitor's own earlier choice holds the contested
- * capacity — and nudges for a date when a chosen item needs one. It also
- * records the order things were added in (the hidden `order` field) so those
- * messages can honour the earliest choice.
+ * is settled on the booking page. This enhancement keeps cards honest as the
+ * visitor builds their order. On every change it queries
+ * `GET /order/availability` with the cart form's wire format. It greys out
+ * items that no longer fit and shows "Remove <name> to add" when an earlier
+ * choice holds capacity. It nudges for a date when a chosen item needs one.
+ * The hidden `order` field tracks add order so messages honour the earliest
+ * choice.
  */
 
 const REFRESH_DELAY_MS = 200;
@@ -42,8 +41,6 @@ const fetchStates = async (
   return response.ok ? ((await response.json()) as AvailabilityBody) : null;
 };
 
-/** Record a card's (un)ticking in the added-order list and return the new
- * hidden-field value, or null when the change wasn't a card checkbox. */
 const trackAddedOrder = (
   added: string[],
   target: EventTarget | null,
@@ -83,7 +80,7 @@ export const initOrderGallery = (): void => {
       const label = card.querySelector<HTMLElement>("[data-order-state-label]");
       if (label) label.textContent = info.label;
       card.dataset.orderState = info.state;
-      // A card that no longer fits can't be ticked — but a ticked card is
+      // A card that no longer fits cannot be ticked — but a ticked card is
       // never locked, so the visitor can always change their mind.
       box.disabled =
         !box.checked &&

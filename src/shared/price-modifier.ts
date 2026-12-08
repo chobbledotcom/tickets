@@ -23,9 +23,9 @@ export type CalcKind = v.InferOutput<typeof CalcKindSchema>;
 export const ModifierDirectionSchema = v.picklist(["charge", "discount"]);
 export type ModifierDirection = v.InferOutput<typeof ModifierDirectionSchema>;
 
-/** How a modifier becomes part of a checkout: applied automatically, unlocked
- * by a promo code, an opt-in add-on the buyer chooses, or attached to the
- * answer(s) of a custom question, applying when the buyer selects one. */
+/** How a modifier becomes part of a checkout: automatic, unlocked by a promo
+ * code, or chosen as an opt-in add-on. It can also attach to custom question
+ * answers and apply when selected. */
 export const ModifierTriggerSchema = v.picklist([
   "automatic",
   "code",
@@ -53,7 +53,7 @@ export type CalcValueError =
   | "modifiers.error.percent_positive"
   | "modifiers.error.percent_range";
 
-/** Largest percentage charge an operator may save. This keeps later price
+/** Largest percentage charge an operator can save. This keeps later price
  * arithmetic bounded while allowing surcharges far above 100%. */
 export const MAX_PERCENT_CHARGE = 10_000;
 
@@ -126,9 +126,9 @@ export const modifierDelta = (
 
 /**
  * Validate the magnitude an owner entered for a modifier, given its kind.
- * The value is a positive magnitude (the charge/discount direction is a
- * separate field): a percentage above 0 (capped at 100 for discounts), a
- * multiplier above 0, or a fixed amount above 0. A zero value is a no-op
+ * The value is a positive magnitude, while charge or discount direction is a
+ * separate field. Percentages must be above 0 (capped at 100 for discounts),
+ * and multipliers or fixed amounts must be above 0. A zero value is a no-op
  * modifier, so it is rejected for every kind. Returns an error message, or null
  * when valid.
  */

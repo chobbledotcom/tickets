@@ -2,9 +2,9 @@
  * Request-scoped SQL logging for the admin debug footer, plus an N+1 read
  * guard.
  *
- * The guard counts reads by their SQL text. Because queries are parameterized,
- * a per-row lookup loop runs the *same* string N times, which is the N+1
- * signature, whether the loop is sequential or fanned out with Promise.all.
+ * The guard counts reads by their SQL text. Parameterized queries make a
+ * per-row lookup loop run the *same* string N times. That is the N+1
+ * signature for both sequential loops and Promise.all fan-outs.
  *
  * Crossing the threshold throws in dev and test, and reports via the error log
  * in production. A batched read is one round-trip and never reaches the guard.
@@ -40,9 +40,9 @@ export const enableFooterDebug = (): void =>
   });
 
 /**
- * Max times one parameterized read may run as a separate round-trip within a
+ * Max times one parameterized read can run as a separate round-trip within a
  * single request before the N+1 guard fires. Set above the worst legitimate
- * repeat in the suite; lower it to catch smaller N+1s.
+ * repeat in the suite. Lower it to catch smaller N+1s.
  */
 export const N_PLUS_ONE_THRESHOLD = 25;
 
@@ -60,16 +60,17 @@ export const N_PLUS_ONE_THRESHOLD = 25;
  */
 export const TRANSACTION_ROUNDTRIP_THRESHOLD = 30;
 
-/** Count one actual libsql client call and stop before call 51 reaches the
- * network. Unlike advisory N+1 reporting, this stays hard in production because
- * Bunny would reject the same request immediately afterwards anyway. */
 /**
+ * Count one actual libsql client call and stop before call 51 reaches the
+ * network. Unlike advisory N+1 reporting, this stays hard in production because
+ * Bunny rejects the same request immediately afterwards anyway.
+ *
  * `enforceBudget: false` exempts the call from the *budget* allowance only — the
  * reserve/allowance cap the migration runner sets below the real limit. The hard
  * round-trip limit below always applies: it mirrors Bunny's platform cap, which
- * no call, cleanup included, can exceed. So a rollback is let past our own
- * stricter reserve to run, but is still blocked if it would be a genuine
- * over-the-platform-limit subrequest — exactly as Bunny would reject it.
+ * no call, cleanup included, can exceed. A rollback bypasses our stricter
+ * reserve, but is still blocked if it exceeds the platform limit (just as Bunny
+ * rejects it).
  */
 export const countDatabaseRoundTrip = (
   operation: string,
@@ -89,7 +90,7 @@ export const countDatabaseRoundTrip = (
 
 /**
  * When true, an N+1 violation is reported via the error log instead of thrown.
- * Production (`src/edge.ts`) opts in so a real request is never killed; dev and
+ * Production (`src/edge.ts`) opts in so a real request is never killed. Dev and
  * tests stay in throw mode so the offending request fails loudly. Pass `null`
  * to reset to the default (throw).
  */
@@ -105,9 +106,9 @@ export const setN1GuardNotifyOnly = (value: boolean | null): void =>
 const isReadSql = (sql: string): boolean => /^\s*(?:with|select)\b/i.test(sql);
 
 /**
- * Report a violation without a static `logger` import — query-log is imported by
- * the db client, which the logger transitively depends on, so a static import
- * would form a cycle. The dynamic import mirrors `env.ts`'s `isReadOnly`.
+ * Report a violation without a static `logger` import. The db client imports
+ * query-log, and logger depends on the db client, so a static import creates a
+ * cycle. The dynamic import mirrors `env.ts`'s `isReadOnly`.
  */
 const notifyN1Violation = (detail: string): Promise<void> =>
   withLazyLogger(({ ErrorCode, logError }) =>
@@ -120,9 +121,8 @@ const notifyN1Violation = (detail: string): Promise<void> =>
  * the string carries only `?` placeholders — never PII or secrets — exactly the
  * value-free view the admin footer renders. Whitespace is collapsed so a
  * multi-line statement logs on one line. Routed through `logDebug` (category
- * "SQL") so it honours the same debug-log suppression as other debug output;
- * the dynamic import avoids the static cycle (query-log is imported by the db
- * client, which the logger transitively depends on), mirroring
+ * "SQL") so it honours standard debug-log suppression. The dynamic import
+ * avoids the static cycle through the db client, mirroring
  * {@link notifyN1Violation}.
  */
 export const logCompletedSql = async (sql: string): Promise<void> => {
@@ -132,15 +132,11 @@ export const logCompletedSql = async (sql: string): Promise<void> => {
 };
 
 /**
- * Count a read round-trip within a request and fire once, exactly when the
- * count crosses the threshold. Writes and queries outside a request scope (the
- * fallback state, e.g. startup migrations) are never counted.
- */
-/**
- * Surface a guard violation: throw in dev/test (the offending request fails
- * loudly) or report via the error log in production (see
- * {@link setN1GuardNotifyOnly}, so production never kills a real request).
- * Shared by the N+1 read guard and the interactive-transaction round-trip guard.
+ * Surface a guard violation. Throw in dev and test so the offending request
+ * fails loudly. Report via the error log in production (see
+ * {@link setN1GuardNotifyOnly}) so production never aborts a real request.
+ * Shared by the N+1 read guard and the interactive-transaction round-trip
+ * guard.
  */
 const reportGuardViolation = (detail: string): void => {
   if (getN1NotifyOnly()) {
@@ -150,6 +146,11 @@ const reportGuardViolation = (detail: string): void => {
   }
 };
 
+/**
+ * Count a read round-trip within a request and fire once, exactly when the
+ * count crosses the threshold. Writes and queries outside a request scope (the
+ * fallback state, for example startup migrations) are never counted.
+ */
 const enforceN1Guard = (state: QueryLogState, sql: string): void => {
   if (!isReadSql(sql)) return;
   const count = (state.readCounts.get(sql) ?? 0) + 1;

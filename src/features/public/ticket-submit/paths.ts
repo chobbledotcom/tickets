@@ -79,9 +79,9 @@ export const startTicketCheckout = async (
 
 /**
  * The reservation-amount the public-default status charges as a deposit, or
- * undefined when public bookings are paid in full. Drives the deposit pricing
- * on the paid path: items keep their full prices (so the booking fee stays on
- * the full order) and each line is charged only this fraction up front.
+ * undefined when public bookings are paid in full. This drives deposit pricing
+ * on the paid path. Items keep their full prices so the booking fee stays on
+ * the full order. Each line charges only this fraction up front.
  */
 export const publicReservationAmount = async (): Promise<
   string | undefined
@@ -138,9 +138,9 @@ export const reserveTicketOrder = async (
     contact,
     date,
     dayCount,
-    // One booking row per checkout line — a listing booked through two paths
+    // One booking row per checkout line. A listing booked through two paths
     // (overlapping packages, or a package plus standalone) keeps one row per
-    // path, each carrying its own package id and charged amount.
+    // path. Each row carries its own package id and charged amount.
     items,
     // Always dual-write the ledger. The outstanding balance is projected from
     // it, so an owed booking must record its legs at creation. A paid or
@@ -154,9 +154,9 @@ export const reserveTicketOrder = async (
     ledgerOrder: paymentsEnabled
       ? pricedOrder
       : owedOrderForLedger(priceCheckout(breakdownIntent)),
-    // The answers commit in the same atomic boundary as the booking, so a
-    // failing answers write rolls the reservation back instead of leaving a
-    // booked order with no answers.
+    // Answers commit in the same atomic boundary as the booking. A failing
+    // answers write rolls the reservation back instead of leaving a booked
+    // order with no answers.
     listingAnswers: listingAnswerMaps(info, ctx.questionListingMap),
     listings: ctx.listings,
     // Record modifier usage (and consume stock) on every completion. This
@@ -172,11 +172,11 @@ export const reserveTicketOrder = async (
   });
   if (!result.success) return { error: result.error, kind: "not_reserved" };
 
-  // Notify only after stock is committed; a rolled-back order should not
+  // Notify only after stock is committed. A rolled-back order must not
   // trigger a registration notification. The registration activity lines
   // rode the batch itself, so this is a send-only queue: no second
-  // registration log write happens here. The hash before passing on so the
-  // renewal lookup uses the same blind index the paid path would carry
+  // registration log write happens here. Hash `siteToken` before passing it
+  // on so the renewal lookup uses the same blind index the paid path carries
   // through Stripe session metadata.
   const siteTokenIndex = ctx.siteToken
     ? await hmacHash(ctx.siteToken)

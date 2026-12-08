@@ -2,9 +2,9 @@
  * Telling somebody when a refund was withheld.
  *
  * Most withheld refunds are ordinary — the money is already back, a refund is
- * on its way, the provider could not be reached — so they stay at debug level.
- * A refusal means the provider's records and our booking disagree, which no
- * retry can settle, so it goes through the classified error fan-out to reach a
+ * in flight, or the provider is unreachable. They stay at debug level. A
+ * refusal means the provider's records and our booking disagree, which no
+ * retry can settle. It goes through the classified error fan-out to reach a
  * person. A debug line reaches nobody.
  */
 

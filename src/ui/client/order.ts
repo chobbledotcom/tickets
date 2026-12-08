@@ -6,9 +6,9 @@
  * `const CATALOG = {…};` statement to this module body (see
  * `src/features/public/order-js.ts`).
  *
- * The trailing `export {}` keeps this a true ES module: a disallowed site that
- * loads `/order.js` as a classic `<script>`, past the CORS gate, hits
- * module-only syntax and the browser refuses to run it.
+ * The trailing named export keeps this a true ES module. A disallowed site
+ * loading `/order.js` as a classic `<script>` past CORS hits module-only
+ * syntax and fails to run.
  *
  * Catalog text is rendered with `textContent` and DOM nodes, never `innerHTML`,
  * so an owner's listing name cannot inject markup on a host page.
@@ -35,10 +35,9 @@ import { forEachMatch } from "./dom.ts";
 // Injected by the server immediately above this module body.
 declare const CATALOG: Catalog;
 
-/** Verbose console logging, gated on the `?debug=true` flag the server bakes
- * into the catalog. Off by default so a production embed stays silent; on, it
- * traces enhancement, cart mutations, and navigation to help an integrator see
- * why their `data-add-listing` links aren't behaving. */
+/** Verbose console logging, gated on the `?debug=true` catalog flag. Off by
+ * default so production embeds stay silent. When on, it traces enhancement,
+ * cart changes, and navigation to explain why `data-add-listing` links fail. */
 const debugLog = (...args: unknown[]): void => {
   if (CATALOG.debug) console.debug("[chobble-order]", ...args);
 };
@@ -54,10 +53,9 @@ type ResolvedLine =
   | { entry: CatalogListing; kind: "listing"; quantity: number }
   | { entry: CatalogPackage; kind: "package"; quantity: number };
 
-/** Type guard for a stored cart line — used to reject corrupt/foreign values
- * from the host page's sessionStorage. Hand-rolled rather than valibot: this
- * widget ships to external sites, and pulling valibot into the bundle for two
- * tiny checks measured at +1.3 KB gzipped (a ~50% increase). */
+/** Type guard for a stored cart line, rejecting corrupt host sessionStorage
+ * values. Hand-rolled instead of valibot: this widget ships to external
+ * sites, and valibot adds +1.3 KB gzipped (~50% more) for two tiny checks. */
 const isCartLine = (value: unknown): value is CartLine => {
   const line = value as Partial<CartLine> | null;
   return (
@@ -70,8 +68,6 @@ const isCartLine = (value: unknown): value is CartLine => {
   );
 };
 
-/** Parse a `data-add-quantity` attribute. Defaults to 1; invalid, zero,
- * negative, or fractional values are treated as 1 (per the spec). */
 const parseAddQuantity = (raw: string | undefined): number => {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : 1;
@@ -133,7 +129,7 @@ const isPackageEntry = (
   entry: CatalogListing | CatalogPackage,
 ): entry is CatalogPackage => !("id" in entry);
 
-/** Explain why a `data-add-listing` value can't be enhanced, so the skip log
+/** Explain why a `data-add-listing` value cannot be enhanced, so the skip log
  * says WHY rather than just naming the link. Mirrors the checks in
  * `ticketSlug` and `resolveEntry`. */
 const skipReason = (raw: string): string => {
@@ -214,11 +210,10 @@ class CartController {
     }
   }
 
-  /** Drop stored slugs no longer present in the catalog (owner hid, removed, or
-   * deactivated the listing since the cart was saved) and merge any duplicate
-   * lines for the same slug — corrupt/foreign storage could hold both, and a
-   * duplicate would otherwise emit `q_<id>` twice in the Continue URL (the
-   * ticket page reads only the first). Record a notice when items are dropped. */
+  /** Drop stored slugs missing from the catalog (hidden, removed, or inactive)
+   * and merge duplicate lines for one slug. Corrupt storage can hold both.
+   * Unmerged duplicates emit `q_<id>` twice in the Continue URL, where only
+   * the first counts. Records a notice when items are dropped. */
   private reconcile(lines: CartLine[]): CartLine[] {
     const merged = new Map<string, number>();
     let dropped = false;
@@ -423,10 +418,9 @@ class CartController {
 }
 
 const init = (): void => {
-  // The registry is keyed by tickets origin: duplicate tags for the SAME origin
-  // reuse one controller, but two different ticket sites on one page each get
-  // their own cart (the contract is one cart per tickets origin). The key is a
-  // const, so the slot is read and written dynamically.
+  // The registry is keyed by tickets origin. Duplicate tags for one origin
+  // reuse one controller, while two ticket sites on one page get separate
+  // carts. The key is a const, so the slot is read and written dynamically.
   const registry: Record<string, unknown> =
     Reflect.get(globalThis, REGISTRY_KEY) ?? {};
   Reflect.set(globalThis, REGISTRY_KEY, registry);
@@ -459,9 +453,9 @@ const init = (): void => {
     link.dataset.chobbleEnhanced = "1";
     debugLog("enhanced", link.dataset.addListing);
     link.addEventListener("click", (event) => {
-      // Re-resolve at click time: an SPA may have repointed `data-add-listing`
-      // since enhancement (re-scans skip already-enhanced links). If it now
-      // points outside the catalog, fall through to normal navigation.
+      // Re-resolve at click time: an SPA can repoint `data-add-listing` after
+      // enhancement because re-scans skip enhanced links. If it now points
+      // outside the catalog, fall through to normal navigation.
       const current = link.dataset.addListing ?? "";
       const entry =
         resolveEntry(CATALOG.listings, current) ??
@@ -489,10 +483,9 @@ if (document.readyState === "loading") {
   init();
 }
 
-// A named export (not a bare `export {}`, which the minifier drops) so the
-// served bundle keeps module-only syntax: a disallowed site that loads
-// `/order.js` as a classic `<script>` to bypass the CORS gate then hits ESM
-// syntax and the browser refuses to run it.
+// Keep a named export instead of `export {}` (which the minifier drops) so
+// the bundle keeps module-only syntax. A disallowed site loading `/order.js`
+// as a classic `<script>` hits ESM syntax and the browser refuses to run it.
 export function isExternalOrderModule(): boolean {
   return true;
 }

@@ -39,13 +39,11 @@ export const catalogTables = declaredTables([
   [
     // Many-to-many membership between groups and listings: one row means
     // listing_id belongs to group_id. Replaces the old single listings.group_id
-    // FK so a listing can sit in several groups at once. No FKs (house style);
-    // the app keeps it consistent and the group/listing delete paths prune both
-    // sides. `quantity` is how many of this listing one unit of the package
-    // includes (≥1; default 1). The per-listing flat price override lives in
-    // `listing_prices` ("group" dimension), not here (the old `package_price`
-    // column was migrated in and dropped). The PK covers group→listings lookups;
-    // the extra index serves listing→groups.
+    // FK so a listing can sit in several groups at once. No FKs (house style).
+    // The app keeps it consistent and delete paths prune both sides. `quantity`
+    // is units per package (at least 1, default 1). Flat price overrides live
+    // in `listing_prices` ("group" dimension). The PK covers group→listings
+    // lookups. The extra index serves listing→groups.
     "group_listings",
     {
       columns: [
@@ -78,13 +76,11 @@ export const catalogTables = declaredTables([
         ["max_per_order", wholeNumberOrNull],
         ["min_subtotal", wholeNumberStartingAtZero],
         ["min_visits", wholeNumberStartingAtZero],
-        // Precomputed count aggregates over modifier_usages, maintained by the
-        // MODIFIER_AGGREGATE_TRIGGERS so admin reads never SUM/COUNT the
-        // modifier_usages table. total_uses is SUM(quantity) and usage_count is
-        // COUNT(*), both scoped to this modifier. Answer-triggered modifiers
-        // record usages here too, so an answer "pricing tier" reports
-        // cumulative totals like any modifier. The money figure (total_revenue)
-        // is not a column: it is projected from the transfers ledger as
+        // Precomputed count aggregates over modifier_usages, maintained by
+        // MODIFIER_AGGREGATE_TRIGGERS so admin reads skip SUM/COUNT queries.
+        // Column total_uses is SUM(quantity) and usage_count is COUNT(*).
+        // Answer-triggered modifiers record usages here too for cumulative
+        // totals. Money (total_revenue) is projected from transfers as
         // balanceOf(modifier:M) at read time (see modifierRevenueSubquery).
         ["total_uses", wholeNumberStartingAtZero],
         ["usage_count", wholeNumberStartingAtZero],
@@ -109,10 +105,9 @@ export const catalogTables = declaredTables([
 
   [
     // Child→parent edges between listings: a row means child_listing_id is a
-    // chooseable child of parent_listing_id. No FKs (house style); the app keeps
+    // chooseable child of parent_listing_id. No FKs (house style). The app keeps
     // it consistent and deleteListing prunes both sides. The unique pair index
-    // also serves the hot parent→children lookup (parent prefix); the extra
-    // single index serves the child→parents lookup.
+    // serves parent→children lookups. The extra index serves child→parents.
     "listing_parents",
     {
       columns: [

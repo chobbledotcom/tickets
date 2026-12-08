@@ -4,7 +4,7 @@
  * One row represents one contact identity, keyed by an irreversible HMAC blind
  * index rather than the email address or phone number itself. Email hashes keep
  * the legacy email_preferences input shape so existing opt-out hashes still
- * match after migration; SMS hashes are channel-namespaced before hashing.
+ * match after migration. SMS hashes are channel-namespaced before hashing.
  */
 
 import * as v from "valibot";
@@ -56,10 +56,10 @@ export const hashEmail = contactHashFor("email");
 export const hashPhone = contactHashFor("sms");
 
 /**
- * The contact hash is standard base64, so it can contain `+`, `/` and `=` —
- * characters that break a URL path segment (a `/` splits the path, and CDNs/
- * proxies routinely mangle `%2F`). `base64ToBase64Url` writes the safe form a
- * `/admin/history/:hmac` path carries; this reads it back.
+ * The contact hash is standard base64, so it can contain `+`, `/` and `=`.
+ * Those characters break URL path segments (`/` splits paths and proxies
+ * mangle `%2F`). `base64ToBase64Url` writes the safe form for
+ * `/admin/history/:hmac` paths. This function reads it back.
  */
 export const fromContactHashParam = (param: string): string => {
   const base64 = param.replaceAll("-", "+").replaceAll("_", "/");
@@ -119,9 +119,9 @@ export const getVisits = async (hash: string): Promise<number> => {
   return row?.visits ?? 0;
 };
 
-/** Delete a contact's record (GDPR erasure). Returns how many rows were
- * removed: 1 when a record existed for the hash, 0 when none did — letting
- * callers report "erased" versus "nothing on file" without a prior lookup. */
+/** Delete a contact's record (GDPR erasure). Returns 1 when a record existed
+ * for the hash, or 0 when none did. Callers can report "erased" versus
+ * "nothing on file" without a prior lookup. */
 export const forgetContact = async (hash: string): Promise<number> => {
   const result = await execute(
     deleteFrom(tables.contact_preferences).where({ contactHash: hash }),
@@ -257,8 +257,6 @@ export const decodeContactRow = async (
   ...countFieldsFromRow(row),
 });
 
-/** Load a contact's full record (counts and decrypted note) by its one-way
- * contact hash, using the request's private key to open the encrypted note. */
 export const getContactRecord = async (
   hash: string,
   privateKey: CryptoKey,

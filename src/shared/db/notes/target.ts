@@ -2,10 +2,10 @@
 /**
  * What a note is about.
  *
- * A note names the kind of record it is about and which one of that kind, so
- * any record the operator can open can carry notes. The naming and the SQL
- * come from the shared record-target vocabulary; this module only says which
- * kinds a note may be about and which columns hold them.
+ * A note names the record kind and record id, so any record the operator can
+ * open can carry notes. Naming and SQL come from the shared record-target
+ * vocabulary. This module only states which kinds a note can target and which
+ * columns hold them.
  */
 
 import * as v from "valibot";
@@ -15,8 +15,8 @@ import {
   type RecordTargets,
 } from "#db/record-target.ts";
 
-/** The kinds of record a note can be about. Adding one here is what lets a
- *  page carry notes; the stored values are checked against this list. */
+/** The kinds of record a note can be about. Adding one here lets a page
+ *  carry notes. Stored values are checked against this list. */
 export const NoteEntitySchema = v.picklist(["attendee", "group", "listing"]);
 
 export type NoteEntity = v.InferOutput<typeof NoteEntitySchema>;
