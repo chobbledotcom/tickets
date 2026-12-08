@@ -16,12 +16,12 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   DEFAULT_RUN_SHEET_BODY,
   DEFAULT_RUN_SHEET_HEADING,
 } from "#templates/admin/deliveries/run-sheet-defaults.ts";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
 
@@ -123,7 +123,11 @@ const legMarkForm = (
   leg: DeliveryLegView,
 ): string =>
   String(
-    <CsrfForm action="/admin/deliveries/mark" class="delivery-mark inline">
+    <AdminPostForm
+      action="/admin/deliveries/mark"
+      class="delivery-mark"
+      layout="inline"
+    >
       <input
         name="attendeeId"
         type="hidden"
@@ -136,7 +140,7 @@ const legMarkForm = (
       <button type="submit">
         {leg.done ? t("deliveries.mark_not_done") : t("deliveries.mark_done")}
       </button>
-    </CsrfForm>,
+    </AdminPostForm>,
   );
 
 const legData = (

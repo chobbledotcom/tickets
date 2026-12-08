@@ -5,7 +5,7 @@
 
 import { t } from "#i18n";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import type { AdminSession } from "#types";
 
 export const adminLogoutPage = (session: AdminSession): string =>
@@ -16,9 +16,10 @@ export const adminLogoutPage = (session: AdminSession): string =>
           <h2 id="logout-confirm-heading">{t("logout.confirm_heading")}</h2>
           <p>{t("logout.confirm_body")}</p>
         </div>
-        <SaveForm
+        <AdminSaveForm
           action="/admin/logout"
           class="one-button"
+          layout="inline"
           submitClass="secondary"
           submitIcon="log-out"
           submitLabel={t("nav.logout")}

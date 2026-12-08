@@ -21,7 +21,7 @@ import {
   defineTable,
   type TableDefinition,
 } from "#shared/tables/definition.ts";
-import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import {
   RadioOption,
   type RadioOptionProps,
@@ -41,19 +41,12 @@ const DecisionTable = <TRow,>({
   rows,
   table,
 }: {
-  heading?: string;
+  heading: string;
   rows: readonly TRow[];
   table: TableDefinition<TRow>;
-}): JSX.Element => {
-  const content = renderTable(table, rows);
-  return heading ? (
-    <SectionFieldset className="listing-section" legend={heading}>
-      {content}
-    </SectionFieldset>
-  ) : (
-    <div>{content}</div>
-  );
-};
+}): JSX.Element => (
+  <AdminFieldset legend={heading}>{renderTable(table, rows)}</AdminFieldset>
+);
 
 const renderFieldValue = (value: string, multiline: boolean): Child =>
   multiline ? (
@@ -72,6 +65,7 @@ const MergePiiDecisionTable = ({
   targetName: string;
 }): JSX.Element => (
   <DecisionTable
+    heading={t("attendee_form.details_heading")}
     rows={fields}
     table={defineTable<AttendeeMergeDiffPiiField>([
       {
@@ -190,10 +184,7 @@ const MergeAnswersDecisionTable = ({
     (item: AttendeeMergeDiffAnswerItem) => item.conflict,
   )(diff.answerItems);
   return (
-    <SectionFieldset
-      className="listing-section"
-      legend={t("admin.attendees.custom_question_answers")}
-    >
+    <AdminFieldset legend={t("admin.attendees.custom_question_answers")}>
       {automaticAnswers.length > 0 &&
         renderTable(automaticAnswerTable, automaticAnswers)}
       {conflicts.length > 0 &&
@@ -201,7 +192,7 @@ const MergeAnswersDecisionTable = ({
           defineTable(conflictAnswerColumns(targetName, sourceName)),
           conflicts,
         )}
-    </SectionFieldset>
+    </AdminFieldset>
   );
 };
 

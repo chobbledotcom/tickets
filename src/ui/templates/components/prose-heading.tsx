@@ -21,18 +21,25 @@ export const PageHeading = ({ heading }: { heading: Child }): JSX.Element => (
   <h1>{heading}</h1>
 );
 
-export const ProseHeading = ({
-  heading,
-  children,
-}: {
+type HeadedContentProps = {
   heading: Child;
   children?: Child;
-}): JSX.Element => (
-  <Prose>
-    <PageHeading heading={heading} />
-    {children}
-  </Prose>
-);
+};
+
+const headedBlock =
+  (prose: boolean) =>
+  ({ heading, children }: HeadedContentProps): JSX.Element => {
+    const body = (
+      <>
+        <PageHeading heading={heading} />
+        {children}
+      </>
+    );
+    return prose ? <Prose>{body}</Prose> : body;
+  };
+
+export const HeadedContent = headedBlock(false);
+export const ProseHeading = headedBlock(true);
 
 /** Props carrying a single trusted HTML string. */
 type HtmlProps = { html: string };

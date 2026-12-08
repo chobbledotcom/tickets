@@ -114,7 +114,7 @@ export const LogisticsSection = ({
 }): JSX.Element | null => {
   if (!logistics) return null;
   return (
-    <fieldset class="logistics-agents listing-section">
+    <fieldset class="logistics-agents admin-form-section">
       <legend>{t("attendee_form.logistics_heading")}</legend>
       <label class="split-agents">
         <input

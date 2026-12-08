@@ -6,8 +6,8 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { GITHUB_RELEASES_URL } from "#shared/update.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 
 export type UpdatePageState = {
   buildDate: string;
@@ -34,9 +34,10 @@ const CurrentVersion = ({ state }: { state: UpdatePageState }): JSX.Element => (
 
 /** Check for updates form */
 const CheckForUpdates = (): JSX.Element => (
-  <SaveForm
+  <AdminSaveForm
     action="/admin/update/check"
     id="update-check"
+    layout="inline"
     submitIcon="rotate-ccw"
     submitLabel={t("update.check_for_updates")}
   />
@@ -51,10 +52,11 @@ const UpdateAvailable = ({
   <ProseSection
     footer={
       state.providerConfigured ? (
-        <SaveForm
+        <AdminSaveForm
           action="/admin/update"
           class="no-bg"
           id="update-deploy"
+          layout="inline"
           submitIcon="rotate-ccw"
           submitLabel={t("update.update_now")}
         />

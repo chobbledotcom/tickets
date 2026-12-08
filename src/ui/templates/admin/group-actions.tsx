@@ -22,10 +22,11 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { DeactivationEffects } from "#templates/components/deactivation-effects.tsx";
 import { JsonScript } from "#templates/components/json-script.tsx";
 import { MessageParagraph } from "#templates/components/message-para.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 import { TextFields } from "#templates/components/text-fields.tsx";
@@ -169,63 +170,68 @@ export const adminDuplicateGroupPage: GroupActionPage = (
           </p>
         </div>
 
-        <SaveForm
+        <AdminSaveForm
           action={adminPath("groupDuplicate", { id: group.id })}
           data-duplicate-preview
           data-timezone={tz}
           id="duplicate-group-form"
+          layout="sections"
           submitIcon="plus"
           submitLabel={t("group_actions.submit_duplicate")}
         >
-          <TextField
-            autofocus
-            duplicate
-            label={t("group_actions.form_new_group_name")}
-            name="newName"
-            required
-            type="text"
-            value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
-          />
-          <TextFields
-            duplicate
-            fields={[
-              {
-                label: t("group_actions.form_find_in_names"),
-                name: "nameFind",
-                placeholder: t("group_actions.form_find_placeholder"),
-                type: "text",
-                value: restored.nameFind,
-              },
-              {
-                label: t("group_actions.form_replace_with"),
-                name: "nameReplace",
-                type: "text",
-                value: restored.nameReplace,
-              },
-            ]}
-          />
-          <p>
-            <small>{t("group_actions.form_date_shift_help")}</small>
-          </p>
-          {/* jscpd:ignore-start -- distinct TextFields date-shift field list */}
-          <TextFields
-            duplicate
-            fields={[
-              {
-                label: t("group_actions.form_reference_date"),
-                name: "dateFind",
-                type: "date",
-                value: restored.dateFind,
-              },
-              {
-                label: t("group_actions.form_target_date"),
-                name: "dateReplace",
-                type: "date",
-                value: restored.dateReplace,
-              },
-            ]}
-          />
-          {/* jscpd:ignore-end */}
+          <AdminFieldset legend={t("common.name")}>
+            <TextField
+              autofocus
+              duplicate
+              label={t("group_actions.form_new_group_name")}
+              name="newName"
+              required
+              type="text"
+              value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
+            />
+            <TextFields
+              duplicate
+              fields={[
+                {
+                  label: t("group_actions.form_find_in_names"),
+                  name: "nameFind",
+                  placeholder: t("group_actions.form_find_placeholder"),
+                  type: "text",
+                  value: restored.nameFind,
+                },
+                {
+                  label: t("group_actions.form_replace_with"),
+                  name: "nameReplace",
+                  type: "text",
+                  value: restored.nameReplace,
+                },
+              ]}
+            />
+          </AdminFieldset>
+          <AdminFieldset legend={t("common.date")}>
+            <p>
+              <small>{t("group_actions.form_date_shift_help")}</small>
+            </p>
+            {/* jscpd:ignore-start -- distinct TextFields date-shift field list */}
+            <TextFields
+              duplicate
+              fields={[
+                {
+                  label: t("group_actions.form_reference_date"),
+                  name: "dateFind",
+                  type: "date",
+                  value: restored.dateFind,
+                },
+                {
+                  label: t("group_actions.form_target_date"),
+                  name: "dateReplace",
+                  type: "date",
+                  value: restored.dateReplace,
+                },
+              ]}
+            />
+            {/* jscpd:ignore-end */}
+          </AdminFieldset>
 
           <h2>{t("group_actions.preview_heading")}</h2>
           {listings.length === 0 ? (
@@ -241,7 +247,7 @@ export const adminDuplicateGroupPage: GroupActionPage = (
           )}
 
           <JsonScript id="duplicate-preview-listings" value={listingsData} />
-        </SaveForm>
+        </AdminSaveForm>
       </>
     ),
     flash: { error },

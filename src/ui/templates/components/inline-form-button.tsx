@@ -5,7 +5,7 @@
  * keeps every state-changing action a CSRF-checked POST, never a bare link.
  */
 
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 export const InlineFormButton = ({
   action,
@@ -16,9 +16,9 @@ export const InlineFormButton = ({
   title?: string | undefined;
   children: JSX.Element | string;
 }): JSX.Element => (
-  <CsrfForm action={action} class="inline">
+  <AdminPostForm action={action} layout="inline">
     <button class="link-button small" title={title} type="submit">
       {children}
     </button>
-  </CsrfForm>
+  </AdminPostForm>
 );

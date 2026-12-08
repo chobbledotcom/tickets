@@ -12,8 +12,8 @@ import { IMAGE_UPLOAD_ACCEPT } from "#shared/images/formats.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 
 export const HeaderImageForm = (s: SettingsPageState): JSX.Element | null =>
@@ -26,7 +26,8 @@ export const HeaderImageForm = (s: SettingsPageState): JSX.Element | null =>
             class="listing-image-preview"
             src={getImageProxyUrl(s.headerImageUrl)}
           />
-          <SaveForm
+          <AdminSaveForm
+            layout="inline"
             {...settingsFormTarget("headerImageDelete")}
             submitIcon="trash-2"
             submitLabel={t("admin.listings.remove_image")}

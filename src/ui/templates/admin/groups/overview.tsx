@@ -22,6 +22,7 @@ import {
   type PublicUrlRowsProps,
 } from "#templates/admin/public-url-rows.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { GroupCapacityMeter } from "#templates/components/capacity.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
@@ -32,7 +33,6 @@ import {
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import {
   type Attendee,
   type Group,
@@ -219,15 +219,16 @@ export const GroupOverviewPanel = ({
       )}
 
       {!isReadOnly() && allListings.length > 0 && (
-        <SaveForm
+        <AdminSaveForm
           action={`/admin/groups/${group.id}/set-listings`}
+          layout="sections"
           submitLabel={t("common.save")}
         >
           <ListingPickCheckboxes
             options={toLinkedItemOptions(allListings, memberIds)}
           />
           <p class="muted">{t("groups.detail.listings_save_note")}</p>
-        </SaveForm>
+        </AdminSaveForm>
       )}
     </PageRegions>
   );

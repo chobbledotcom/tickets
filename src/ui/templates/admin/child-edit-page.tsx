@@ -14,7 +14,7 @@ import type { IdRow } from "#shared/ordered-list.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import type { AdminSession } from "#types";
 
 /** Build the edit-page renderer for one ordered text child type. Derives the
@@ -58,13 +58,14 @@ export const childEditPage =
             </p>
           </div>
 
-          <SaveForm
+          <AdminSaveForm
             action={`${base}/edit`}
+            legend={t(`${spec.prefix}.heading`)}
             submitLabel={t(`${spec.prefix}.save`)}
           >
             <Raw html={spec.form.render({ text: row.text })} />
             {slots.extraFields}
-          </SaveForm>
+          </AdminSaveForm>
 
           {slots.after}
 

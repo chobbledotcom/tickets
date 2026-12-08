@@ -16,8 +16,8 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { QR_TOKEN_MAX_AGE_S } from "#shared/qr-token.ts";
 import { adminListingLink } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { moneyPattern } from "#templates/components/price-input.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
 
@@ -186,8 +186,9 @@ export const ListingQrPanel = ({
         </p>
       </div>
       <Flash {...(error !== undefined ? { error } : {})} />
-      <SaveForm
+      <AdminSaveForm
         action={formAction}
+        legend={t("listing_qr.qr_code")}
         submitIcon="plus"
         submitLabel={t("listing_qr.generate_button")}
       >
@@ -214,7 +215,7 @@ export const ListingQrPanel = ({
           />
         </label>
         {isDaily && <DateSelect dates={bookableDates} value={values.date} />}
-      </SaveForm>
+      </AdminSaveForm>
       {result && (
         <QrResultPanel
           formAction={formAction}

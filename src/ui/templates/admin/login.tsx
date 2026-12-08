@@ -9,7 +9,7 @@ import { isDemoMode } from "#shared/demo/mode.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import { flashProps } from "#templates/admin/admin-page-spec.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
 import { layoutPage } from "#templates/layout-page.tsx";
 
@@ -27,14 +27,15 @@ export const adminLoginPage = (
     // loads: signing out must not leave a door's names on a shared device.
     <div data-clears-scanner-storage>
       <Flash {...flashProps(error)} />
-      <SaveForm
+      <AdminSaveForm
         action="/admin/login"
+        legend={t("login.title")}
         submitIcon="log-in"
         submitLabel={t("login.submit")}
       >
         <Raw html={getLoginForm().render()} />
         <ReturnUrlField returnUrl={returnPath ?? undefined} />
-      </SaveForm>
+      </AdminSaveForm>
       {isDemoMode() && (
         <p>
           <a href="/demo/reset">{t("login.reset_database")}</a>

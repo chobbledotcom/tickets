@@ -148,6 +148,8 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       "<h1>New service event</h1>",
       'action="/admin/servicing/new"',
       'id="servicing-form"',
+      "<legend>Service event details</legend>",
+      "<legend>Listings</legend>",
       "Create service event",
       '<input autocomplete="off" maxlength="250" name="name" required type="text">',
       '<input name="startDate" type="date">',
@@ -259,7 +261,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       `<td class="col-amount">${formatCurrency(9000)}</td>`,
       `<td class="col-amount">${formatCurrency(250)}</td>`,
       'id="servicing-costs"',
-      'class="listing-section"',
+      "<legend>Money out</legend>",
       'class="danger"',
     ]);
     // One amount input in the record-cost form, one in each cost row editor.

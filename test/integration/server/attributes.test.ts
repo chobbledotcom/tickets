@@ -133,7 +133,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
           attribute.options[1]!.id
         }"`,
         // Each attribute's options render as a row-based checkbox fieldset.
-        '<fieldset class="checkboxes listing-section">',
+        '<fieldset class="checkboxes admin-form-section">',
       ]);
     });
 

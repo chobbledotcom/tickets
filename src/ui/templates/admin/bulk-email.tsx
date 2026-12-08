@@ -10,7 +10,6 @@ import type {
   ComposeControl,
   ComposeCopy,
 } from "#shared/bulk-email-targets/types.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
@@ -18,6 +17,8 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
@@ -124,15 +125,7 @@ const TargetField = ({
   return (
     <>
       {hiddenInputs(control.fields)}
-      <p>
-        <strong>
-          {state.single
-            ? t("bulk_email.recipient_label")
-            : t("bulk_email.recipients_label")}
-          :
-        </strong>{" "}
-        {state.targetLabel}
-      </p>
+      <p>{state.targetLabel}</p>
     </>
   );
 };
@@ -191,95 +184,100 @@ export const bulkEmailComposePage = (
         </details>
       )}
 
-      <CsrfForm action="/admin/emails/preview" id="bulk-email">
-        <TargetField state={state} />
-
-        <label>
-          {t("bulk_email.subject_label")}
-          <input
-            autocomplete="off"
-            maxlength={MAX_INPUT_LENGTH}
-            name="subject"
-            required
-            type="text"
-            value={draft?.subject || undefined}
-          />
-        </label>
-
-        <label>
-          {t("bulk_email.message_label")}
-          <textarea
-            data-markdown-preview
-            maxlength={MAX_TEXTAREA_LENGTH}
-            name="body"
-            required
-          >
-            {textareaBody(draft?.body ?? "")}
-          </textarea>
-        </label>
-
-        <fieldset class="checkboxes">
-          <label>
-            <input
-              checked={draft?.marketing ?? false}
-              name="marketing"
-              type="checkbox"
-              value="1"
-            />{" "}
-            {t("bulk_email.marketing_checkbox")}
-          </label>
-        </fieldset>
-
-        <div class="prose">
-          {single ? (
-            <p>{t("bulk_email.preview_single_guidance")}</p>
-          ) : (
-            <p>
-              {t("bulk_email.recipient_reach_intro")}{" "}
-              <strong>{state.recipientCount}</strong>{" "}
-              {t("bulk_email.recipient_word", {
-                count: state.recipientCount,
-              })}
-              {t("bulk_email.recipient_reach_outro")}
-            </p>
+      <AdminPostForm
+        action="/admin/emails/preview"
+        id="bulk-email"
+        layout="sections"
+      >
+        <AdminFieldset
+          legend={t(
+            single
+              ? "bulk_email.recipient_label"
+              : "bulk_email.recipients_label",
           )}
-        </div>
-
-        <button type="submit">{t("bulk_email.preview_button")}</button>
-
-        {state.templates.length > 0 && (
-          <fieldset class="checkboxes">
+        >
+          <TargetField state={state} />
+          <div class="checkboxes">
             <CheckboxLabel
-              checked={false}
-              label={` ${t("bulk_email.update_existing_checkbox")}`}
-              name="updateExisting"
+              checked={draft?.marketing ?? false}
+              label={` ${t("bulk_email.marketing_checkbox")}`}
+              name="marketing"
               value="1"
             />
-          </fieldset>
-        )}
-
-        {state.templates.length > 0 && (
-          <div class="template-update-fields">
-            <label>
-              {t("bulk_email.template_to_update_label")}
-              <SelectField
-                name="templateId"
-                options={idOptions(state.templates, (tpl) => tpl.subject)}
-                value={String(state.selectedTemplateId)}
-              />
-            </label>
           </div>
-        )}
-
-        <button formaction="/admin/emails/templates" type="submit">
-          <span class="save-as-new">
-            {t("bulk_email.save_as_new_template")}
-          </span>
-          <span class="save-update">
-            {t("bulk_email.update_template_button")}
-          </span>
-        </button>
-      </CsrfForm>
+          <div class="prose">
+            {single ? (
+              <p>{t("bulk_email.preview_single_guidance")}</p>
+            ) : (
+              <p>
+                {t("bulk_email.recipient_reach_intro")}{" "}
+                <strong>{state.recipientCount}</strong>{" "}
+                {t("bulk_email.recipient_word", {
+                  count: state.recipientCount,
+                })}
+                {t("bulk_email.recipient_reach_outro")}
+              </p>
+            )}
+          </div>
+        </AdminFieldset>
+        <AdminFieldset legend={t("common.message")}>
+          <label>
+            {t("bulk_email.subject_label")}
+            <input
+              autocomplete="off"
+              maxlength={MAX_INPUT_LENGTH}
+              name="subject"
+              required
+              type="text"
+              value={draft?.subject || undefined}
+            />
+          </label>
+          <label>
+            {t("bulk_email.message_label")}
+            <textarea
+              data-markdown-preview
+              maxlength={MAX_TEXTAREA_LENGTH}
+              name="body"
+              required
+            >
+              {textareaBody(draft?.body ?? "")}
+            </textarea>
+          </label>
+          <button type="submit">{t("bulk_email.preview_button")}</button>
+        </AdminFieldset>
+        <AdminFieldset legend={t("bulk_email.save_template_heading")}>
+          {state.templates.length > 0 && (
+            <>
+              <div class="checkboxes">
+                <CheckboxLabel
+                  checked={false}
+                  label={` ${t("bulk_email.update_existing_checkbox")}`}
+                  name="updateExisting"
+                  value="1"
+                />
+              </div>
+              <div class="template-update-fields">
+                <label>
+                  {t("bulk_email.template_to_update_label")}
+                  <SelectField
+                    name="templateId"
+                    options={idOptions(state.templates, (tpl) => tpl.subject)}
+                    value={String(state.selectedTemplateId)}
+                  />
+                </label>
+              </div>
+            </>
+          )}
+          <button formaction="/admin/emails/templates" type="submit">
+            <span class="save-as-new">
+              {t("bulk_email.save_as_new_template")}
+            </span>
+            <span class="save-update">
+              {t("bulk_email.update_template_button")}
+            </span>
+          </button>
+        </AdminFieldset>
+      </AdminPostForm>
     </>,
   );
 };
@@ -383,10 +381,10 @@ export const bulkEmailPreviewPage = (
         <h2>{t("bulk_email.send_provider_heading")}</h2>
       </div>
       {state.canBulkSend ? (
-        <CsrfForm
+        <AdminPostForm
           action="/admin/emails/send"
-          class="inline"
           id="bulk-email-send"
+          layout="inline"
         >
           <button type="submit">
             {t("bulk_email.send_button", {
@@ -394,7 +392,7 @@ export const bulkEmailPreviewPage = (
               recipients,
             })}
           </button>
-        </CsrfForm>
+        </AdminPostForm>
       ) : (
         <>
           <ProviderUnavailableNotice reason={state.disabledReason} />
