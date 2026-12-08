@@ -57,11 +57,9 @@ export const loadDailyDateAvailability = async (
   // The snapshot's own membership: the same read the figures were built
   // from, so the allocation ledger and the capacity figures cannot disagree.
   const memberships = snapshot.membership;
-  const soldOut = new Set<number>();
-  for (const listing of rows) {
+  const isSoldOut = (listing: ListingWithCount): boolean => {
     if (!getBookableStartDates(listing, [...holidays]).includes(date)) {
-      soldOut.add(listing.id);
-      continue;
+      return true;
     }
     // The fold consumes each child over the span the buyer's day count
     // books, and a child only rides a count it supports. Each offered count
@@ -79,7 +77,7 @@ export const loadDailyDateAvailability = async (
       snapshot,
       cardSpanDays(listing),
     );
-    const unservable =
+    return (
       compatibleCounts.length === 0 ||
       compatibleCounts.every((count) =>
         minimumUnservable(
@@ -94,10 +92,8 @@ export const loadDailyDateAvailability = async (
           }),
           spanRemaining,
         ),
-      );
-    if (unservable) {
-      soldOut.add(listing.id);
-    }
-  }
-  return soldOut;
+      )
+    );
+  };
+  return new Set(rows.filter(isSoldOut).map((listing) => listing.id));
 };

@@ -40,10 +40,7 @@ src/features/public/ticket-form.ts::ticketFormErrorResponse.url~0i79mbu  ?? → 
 # UTC round-trip.
 src/shared/catalog-transfer/schema.ts::ListingDataSchema~0mwju9v  ?? → || audited:084b5xi # durationDays is validated to be at least 1, so `?? 1` and `|| 1` pick the same value
 
-# middleware.ts's Content-Type fallback already equals the only falsy string.
-# Once a tracking key is found, continuing instead of breaking can only
-# rediscover more tracking keys without changing the final boolean.
-src/features/middleware.ts::getCleanUrl~0l5b2wp  break; → (removed) audited:00jsdaf # later keys cannot reverse hasTracking
+# middleware.ts: buildCspHeader provider fallback.
 src/features/middleware.ts::buildCspHeader.provider~130hma6 ??→|| audited:00jsdaf # payment.provider is PaymentProviderType|null; every non-null member is a non-empty provider word, so ?? and || agree
 
 # group-page-data fallbacks have operands whose only falsy non-null value
@@ -92,12 +89,8 @@ src/features/admin/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask 
 # guaranteed present, and a nullable-object fallback.
 src/features/public/groups.ts::loadCartPackagesBySlugs~1y9lq6a  ?? → || audited:00jz5rn # completeById holds GroupWithListings objects or null, so a present value is always truthy and ?? null and || null agree for object, null and undefined alike
 
-# Cart slug resolution (features/public/cart.ts): nullable-object fallbacks and
-# a repeat guard whose effect a downstream dedupe already guarantees.
+# Cart slug resolution (features/public/cart.ts): nullable-object fallback.
 src/features/public/cart.ts::cartPackagesBySlug.packageSlugs~10kkd9l  ?? → || audited:0khqos2 # getListingsBySlugs yields a ListingWithCount object or null per slug, so a present value is always truthy and both operators give the same null
-src/features/public/cart.ts::resolveCartSlugs.listing~10kkd9l  ?? → || audited:0khqos2 # same per-slug listing lookup, same object-or-null values
-src/features/public/cart.ts::resolveCartSlugs~053nnt8  standaloneIds.add(listing.id); → (removed) audited:0khqos2 # the set only skips an exact repeat of one listing slug, and cartListings runs uniqueBy on listing id afterward; the other readers of items are a Set of solo child ids and the package-only loop, so a repeated standalone item cannot change any output
-src/features/public/cart.ts::resolveCartSlugs~1nfyz8t@2  continue; → (removed) audited:0khqos2 # without it a slug that already resolved to a listing falls into the package lookup, but only slugs with NO listing are put in packagesBySlug, so the lookup always misses and the loop continues anyway
 
 # Listing detail group context (features/admin/listings-view.ts).
 
@@ -150,7 +143,6 @@ src/features/admin/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "
 src/features/public/ticket-form.ts::positiveQuantities.quantity~0hh8mew  0 → "" audited:1cgbyrq # "" parses to null and the minimum supplies 0, so a blank ticket quantity and a blank add-on both read as zero
 src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  ?? → || audited:0b6yobx # form.get answers a string or absent; "" parses to null and falls to the same 0 the "0" literal parses to
 src/features/public/ticket-submit/parse.ts::quantityRefusal.selectedQty~1bh9sz0  0 → "" audited:0b6yobx # "" parses to null then the outer fallback supplies 0; the literal "0" parses to 0 directly
-src/features/public/ticket-submit.ts::parseQuantityPrefill.qty~15gaxm3   → "mutated" audited:1ntpyzf # an absent quantity uses the fallback, and both fallback strings fail the positive-integer parser
 src/features/public/ticket-submit.ts::renderTicketFlow.prefill~160lbzo  ?? → || audited:1ntpyzf # a supplied prefill is an object, so every present value is truthy
 src/features/admin/api-external-sources.ts::linkConfirmText~0fh86v2 ??→||  audited:0y04i0d   # externalId is null or non-empty: parseLinkWrite reads a supplied id through requireTextField, which refuses a blank one, so "" never reaches a stored link
 src/features/admin/api-site-pages-input.ts::toPageWrite.named~0n7sg45  ?? → || audited:11gr6jg # the two differ only on a stored empty name, and there writeEntityName trims both "" and null to "" and refuses the same way
