@@ -72,7 +72,7 @@ describeWithEnv(
           const encrypted = await encryptBytes(data);
           installUrlHandler(originalFetch, (url) => {
             if (url.includes("storage.bunnycdn.com")) {
-              return Promise.resolve(new Response(encrypted as any));
+              return Promise.resolve(new Response(new Uint8Array(encrypted)));
             }
             return null;
           });

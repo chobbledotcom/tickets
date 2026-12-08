@@ -59,7 +59,7 @@ const versionProbe = requestCache<number>(async () => [
 export const currentVersion = async (): Promise<number> =>
   firstOf(await versionProbe.getAll(), "settings version probe is empty")[0];
 
-/** Clear the request memo so a settings write reloads its version and values from primary. */
+/** Clear the request memo so a settings write reloads version and values from primary. */
 export const invalidateVersionProbe = (
   cause: CacheInvalidation = "manual",
 ): void => {

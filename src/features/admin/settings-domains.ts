@@ -170,7 +170,7 @@ export const handleCustomDomainValidatePost = advancedSettingsRoute(
   },
 );
 
-/** Valid subdomain pattern: lowercase alphanumeric + hyphens, no leading/trailing hyphen */
+/** Valid subdomain: lowercase letters, digits, hyphens, no edge hyphen. */
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 const FORM_ID_HOST_SUBDOMAIN = "settings-host-subdomain";

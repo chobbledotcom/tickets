@@ -217,7 +217,7 @@ export type ErrorContext = {
   attendeeId?: number | undefined;
   /** Optional context that is safe for every error sink. */
   detail?: string | undefined;
-  /** Activity-log context. It can contain personal data and must not reach other sinks. */
+  /** Activity-log context. Can hold personal data, never sent elsewhere. */
   operatorDetail?: string | undefined;
   /**
    * Optional original thrown error. Forwarded to Sentry (never to the console

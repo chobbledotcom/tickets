@@ -71,7 +71,7 @@ const packageGroupMembersErrorTx = async (
   );
 };
 
-/** Stops the containing write when its changed group no longer has valid package members. */
+/** Stops the write when its changed group lacks valid package members. */
 const requirePackageGroupMembersTx = refusingTheWriteOn(
   packageGroupMembersErrorTx,
 );

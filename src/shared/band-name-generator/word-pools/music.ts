@@ -159,7 +159,7 @@ export const FESTIVAL_TYPES = [
 /* jscpd:ignore-end */
 
 /* jscpd:ignore-start -- a list of strings, not code */
-/** What the listing itself is — sits where words like "show" / "matinee" used to be hard-coded */
+/** What the listing itself is (replaces hard-coded words like "show" / "matinee"). */
 export const LISTING_TYPES = [
   "night",
   "matinee",

@@ -323,8 +323,8 @@ export const formatDatetimeShort = (iso: string): string =>
   formatDatetimeShortInTz(iso, settingsRead.timezone);
 
 /**
- * Compute how many days ago an listing started, relative to today in the configured timezone.
- * Returns null if the listing date is today or in the future, or if the date is empty/invalid.
+ * Days since a listing started, relative to today in the configured timezone.
+ * Returns null when the listing date is today, future, empty, or invalid.
  * For past listings, returns a positive integer (1 = yesterday).
  */
 export const daysAgo = (utcIso: string): number | null => {

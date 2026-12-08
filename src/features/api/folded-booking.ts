@@ -110,7 +110,7 @@ export const applyChildSelectionsToForm = (
     childFormEntries(parentId, childId, first.customPrice, group),
   );
   for (const [key, value] of entries) {
-    // single-assignment-ignore: FormParams extends URLSearchParams and sets fields in place
+    // single-assignment-ignore: FormParams sets URLSearchParams fields in place
     form.set(key, value);
   }
   return null;

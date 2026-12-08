@@ -104,7 +104,7 @@ const withValidInvite = async (
 /** Route params for invite code routes */
 type InviteCodeParams = { code: string };
 
-/** Create a join route handler that validates the invite code before running the callback */
+/** Build a join handler that checks the invite code before its callback. */
 const joinRoute =
   (handler: RequestInviteHandler) =>
   (request: Request, { code }: InviteCodeParams): Promise<Response> =>

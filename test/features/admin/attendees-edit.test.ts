@@ -116,7 +116,7 @@ const setupTaggedRefresh = async (
 const submitRefreshPayment = async (
   attendee: Attendee,
   refundedPredicate: (reference: string) => Promise<boolean>,
-  expectedFlash: string | any = expect.stringContaining("refunded"),
+  expectedFlash: unknown = expect.stringContaining("refunded"),
   succeeded = true,
 ): Promise<string[]> => {
   const providerQueries: string[] = [];

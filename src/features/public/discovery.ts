@@ -100,9 +100,8 @@ export const classifyForDiscovery = async (
   const childIds = listingIdsWithLinks(parentIdsByChild);
   const listingById = mapById(identity<ListingWithCount>)(listings);
   const everyChild = [...childrenByParent.values()].flat();
-  // Displayed children whose add-on label we are deciding (keys of parentsByChild
-  // are among the displayed `ids`, so they are in `listingById`). Their own group-remaining
-  // is fetched for the combined-demand check below and unioned into the child map.
+  // Displayed children whose add-on label we decide (`parentsByChild` keys are
+  // in `listingById`). Fetch their own group-remaining for the combined check.
   const displayedChildren = mapNotNullish((id: number) => listingById.get(id))([
     ...parentsByChild.keys(),
   ]);
