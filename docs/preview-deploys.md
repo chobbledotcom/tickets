@@ -27,13 +27,13 @@ environment. The job summary shows the same address. The address ends in
 
 ## Guide videos
 
-The preview deploy job publishes the branch guide videos before the build. The
-job has the preview environment, so it reads the staging CDN secrets directly.
-The preview build bakes the returned map into the page.
+The preview deploy job builds the branch guide videos into the page. The build
+action reads the current pointer of each guide from the staging CDN. The job has
+the preview environment, so its build reads the staging CDN secrets.
 
-The job checks each guide on its own. A guide whose anchors still match reuses
-its CDN object. A guide whose anchors changed is recorded, rendered, and
-uploaded again. A failed publish stops the preview deploy.
+A guide whose storyboard hash and pipeline version still match shows its current
+video. A guide whose storyboard changed shows no video until a publish run
+writes a new pointer. The publishers run after each merge to main.
 
 The uploaded videos stay on the staging CDN after the preview closes. Their
 names come from the video bytes, so a later preview can reuse them.
