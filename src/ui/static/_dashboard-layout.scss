@@ -212,6 +212,15 @@
     position: sticky;
     top: 1rem;
   }
+
+  .attendee-record > .record-sheet-document {
+    align-self: stretch;
+  }
+
+  .attendee-record .record-sheet-activity {
+    flex-grow: 1;
+    justify-content: flex-start;
+  }
 }
 
 .record-sheet-sidebar,
