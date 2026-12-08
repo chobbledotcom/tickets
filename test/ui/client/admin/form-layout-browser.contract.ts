@@ -37,6 +37,7 @@ describeWithBrowser("admin form layouts", { db: true }, (contract) => {
           }),
         ).toEqual(["0px", "0px", "row", true]);
         const name = `Layout ${width}`;
+        // single-assignment-ignore: Playwright fills a text box, not an array.
         await add.getByRole("textbox").fill(name);
         await add.getByRole("button", { name: "Add attribute" }).click();
         await page.goto("/admin/attributes");
