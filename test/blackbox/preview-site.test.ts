@@ -3,6 +3,8 @@ import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_ATTENDEES,
+  PREVIEW_HOME,
+  PREVIEW_PAGE,
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
@@ -10,6 +12,7 @@ import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 
 const ORIGIN = "http://localhost";
@@ -89,6 +92,11 @@ describeWithEnv(
           ),
         ],
       });
+
+      const visitor = createApp(inProcess);
+      const about = (await visitor.get("/page/about-us")).html;
+      expectIncludesAll(about, [PREVIEW_PAGE.content, 'href="/ticket/']);
+      expect((await visitor.get("/")).html).toContain(PREVIEW_HOME.content);
     });
 
     it("leaves a site that a person already set up as it is", async () => {
