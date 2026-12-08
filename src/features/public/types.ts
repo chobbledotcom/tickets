@@ -46,12 +46,12 @@ export type TicketSharedContext = TicketDisplayFields &
      * single-package page is an array of one. A plain listing page is empty. */
     packages: PagePackage[];
     /** Maps each capped group used by package members or their required
-     * children to its remaining spots, and each listing to its group ids. One
-     * package consumes its members' fixed quantities plus one child unit per
-     * booked parent unit from each group. A package's count is bounded by
-     * `floor(remaining / demand)` across its own group and any shared capped
-     * pool. Empty when no packages or caps apply. Carried on the shared context
-     * so page render, submit clamp, and API share one ceiling
+     * children to its remaining spots, and each of those listings to its group
+     * ids. One package consumes its members' fixed quantities plus one child
+     * unit per booked parent unit from each group. A package's count is
+     * bounded by `floor(remaining / demand)` across its own group and any
+     * shared capped pool. Empty when no packages or caps apply. Carried on the
+     * shared context so page render, submit clamp, and API share one ceiling
      * ({@link packageBundleLimit}). Always set by {@link getTicketContext}
      * (empty Maps for package-less pages) so callers need no fallback. */
     packageGroupRemainingByGroupId: ReadonlyMap<number, number>;

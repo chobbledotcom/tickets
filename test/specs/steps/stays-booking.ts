@@ -2,7 +2,7 @@ import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatRecordDate } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import {
   adminBrowser,
@@ -245,9 +245,7 @@ Then(
   },
 );
 
-/** How long the stay runs, checked against the story's own days as well as the
- * page. The label alone would not do: it is built by the same helper the page
- * renders with, so a miscalculated range would match itself. */
+/** Check both the inclusive dates on the page and the exclusive end in storage. */
 export const expectStayRunsFor = async (
   world: TicketsWorld,
   days: number,
@@ -262,9 +260,11 @@ export const expectStayRunsFor = async (
   expect(stored.date).toBe(first);
   // The site stores the day after the last day held.
   expect(stored.end_date).toBe(dayAfterTheLast);
+  const startLabel = formatRecordDate(first);
+  const endLabel = formatRecordDate(addDays(testDate(first), days - 1));
   assertStringIncludes(
     browser.pageText,
-    formatDateRangeLabel(`${first}T00:00:00Z`, `${dayAfterTheLast}T00:00:00Z`),
+    days === 1 ? startLabel : `${startLabel} – ${endLabel}`,
   );
 };
 

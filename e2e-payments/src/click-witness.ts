@@ -32,14 +32,15 @@ const armClickWitness = async (
   const armed = await control
     .evaluate((element) => {
       const witnessed = element as WitnessedElement;
-      witnessed.__e2eClickSeen = false;
-      witnessed.addEventListener(
-        "click",
-        () => {
-          witnessed.__e2eClickSeen = true;
-        },
-        { capture: true, once: true },
-      );
+      const mark = (seen: boolean): void => {
+        // single-assignment-ignore: stamps click-witness flag onto browser DOM element
+        witnessed.__e2eClickSeen = seen;
+      };
+      mark(false);
+      witnessed.addEventListener("click", () => mark(true), {
+        capture: true,
+        once: true,
+      });
     })
     .then(() => true)
     .catch(() => false);

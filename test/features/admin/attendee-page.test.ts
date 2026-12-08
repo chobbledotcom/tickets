@@ -11,7 +11,6 @@ import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
 import { paymentRecoveryAction } from "#routes/admin/attendees-route-helpers.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
 import { setBookingLineQuantity } from "#test/features/admin/refunds-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -213,10 +212,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
         "daily@example.com",
         "2026-12-20",
       );
-      assertStringIncludes(
-        await tabHtml(daily.attendee.id, ""),
-        "20 December 2026",
-      );
+      assertStringIncludes(await tabHtml(daily.attendee.id, ""), "20 Dec 26");
 
       const datedListing = await createTestListing({
         date: "2027-02-14T18:00",
@@ -228,10 +224,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
         "Dated Person",
         "dated@example.com",
       );
-      assertStringIncludes(
-        await tabHtml(dated.id, ""),
-        `(${formatDatetimeShort("2027-02-14T18:00:00.000Z")})`,
-      );
+      assertStringIncludes(await tabHtml(dated.id, ""), "(14 Feb 27, 18:00)");
 
       const plainListing = await createTestListing({ name: "Plain Event" });
       const plain = await createTestAttendee(

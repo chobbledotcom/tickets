@@ -59,7 +59,6 @@ export const aggregateNodeQuantities = (
       listingId: node.listingId,
       quantity: nodeQuantities.get(node.nodeKey) ?? 0,
     }))
-    // Zero-total listings are omitted, matching the parsed-quantities convention.
     .filter((line) => line.quantity > 0);
   return sumByKey<{ listingId: number; quantity: number }, number>(
     (line) => line.listingId,

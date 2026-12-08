@@ -320,6 +320,11 @@ export interface RecordSpec<
   readonly api?: Entry;
   /** A guard inside the row write's transaction, before the row statement. */
   readonly checkTx?: CheckTxHook<InputOf<Shape>>;
+  /** Why the stored row cannot be deleted now, or null when it can. The
+   * pages read it. The delete action shows only for a row that it lets go.
+   * The delete page shows the reason in place of its form. The delete
+   * command of the record still refuses inside its own write. */
+  readonly deleteBlock?: (row: FullRowOf<Shape>) => string | null;
   /** A refusal the JSON delete answers beyond the confirmation check. The
    * page can declare its own pre-render guard. */
   readonly deleteRefusal?: DeleteRefusal;

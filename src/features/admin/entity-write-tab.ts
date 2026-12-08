@@ -106,6 +106,7 @@ export interface EditEntityPageDef<Entity extends { id: number; name: string }>
   /** The write route the delete action leads to. */
   deleteDestination: AdminDestinationId;
   deleteLabelKey: string;
+  deleteVisible?: (row: Entity, session: AuthSession) => boolean;
   edit: EditPanelLoader<Entity>;
   editSlug?: string;
   extraTabs?: readonly TabDef<Entity>[];
@@ -119,6 +120,7 @@ export const defineEditEntityPage = <
   const {
     deleteDestination,
     deleteLabelKey,
+    deleteVisible,
     edit,
     editSlug = "edit",
     extraTabs: configuredExtraTabs,
@@ -130,7 +132,10 @@ export const defineEditEntityPage = <
     tabs: [
       writeFormTab(editSlug, "entity.tab.edit", edit),
       ...extraTabs,
-      deleteActionTab<Entity>(deleteLabelKey, deleteDestination),
+      {
+        ...deleteActionTab<Entity>(deleteLabelKey, deleteDestination),
+        ...(deleteVisible === undefined ? {} : { visible: deleteVisible }),
+      },
     ],
     titleOf: (entity) => entity.name,
   });

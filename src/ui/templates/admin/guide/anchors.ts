@@ -53,6 +53,7 @@ const GUIDE_SECTION_TITLES = {
   "text-formatting": "text_formatting",
   "time-slots": "time_slots",
   "user-classes": "users_and_permissions",
+  warehouse: "warehouse",
   webhooks: "webhooks",
 } as const;
 /* jscpd:ignore-end */

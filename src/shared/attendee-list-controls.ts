@@ -102,9 +102,9 @@ const readCheckin = (raw: string | null): AttendeeFilter =>
  * Read the visitor's choices from a request query string. Each control is read
  * only when the setup offers it, so a pasted URL cannot enable a hidden filter.
  * Unrecognised listing, type, sort, or check-in values fall back to "everything".
- * Any well-formed day is honoured, even when absent from the dropdown. An empty
- * list answers a day nobody booked, and CSV export has no dropdown. Malformed
- * days are ignored.
+ * Any well-formed day is honoured, even when absent from the dropdown. A day
+ * nobody booked returns an empty list, and CSV export has no dropdown.
+ * Malformed days are ignored.
  */
 export const readAttendeeListState = <Sort extends AttendeeSort | null>(
   setup: AttendeeListSetup<Sort>,

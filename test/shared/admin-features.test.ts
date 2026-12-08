@@ -67,6 +67,12 @@ const EXPECTED_FEATURES = [
     "subscriptions",
     "EXISTS (SELECT 1 FROM listings AS listing WHERE listing.recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees AS listingAttendee WHERE listingAttendee.subscription_status IN (?1, ?2, ?3, ?4, ?5, ?6))",
   ],
+  [
+    "warehouse",
+    "warehouse",
+    "warehouse",
+    "EXISTS (SELECT 1 FROM stock_locations AS stockLocation)",
+  ],
 ] as const;
 /* jscpd:ignore-end */
 

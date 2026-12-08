@@ -25,6 +25,7 @@ export type FieldKind =
   | "durationDays"
   | "listingType"
   | "name"
+  | "optionalCount"
   | "optionalDatetime"
   | "optionalUrl"
   | "price"
@@ -108,9 +109,13 @@ export type FieldSpec = {
    *  indentation of the text, because four spaces start a code block. Its
    *  form box is a text area. */
   readonly markdown?: true;
-  /** The length cap of a text field, in place of the cap of its kind. */
+  /** The length cap of a text field, in place of the cap of its kind. For an
+   *  optional count, the largest number that the field accepts. */
   readonly max?: number;
   readonly min?: 0 | 1;
+  /** The catalog key of the legend of the fieldset that holds the box. A
+   *  form whose fields name sections draws one fieldset for each. */
+  readonly section?: string;
   /** The catalog key of the option a switch's box offers. */
   readonly optionLabel?: string;
   /** The parse of the form box, for a value that is not the kind's own. */
@@ -137,6 +142,7 @@ export type FormFieldKind =
   | "count"
   | "date"
   | "name"
+  | "optionalCount"
   | "optionalUrl"
   | "price"
   | "privateText"

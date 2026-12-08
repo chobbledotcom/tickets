@@ -12,6 +12,7 @@ import { renderSection } from "#templates/admin/entity-pages.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testAttendee } from "#test-utils/factories.ts";
+import { testWithSetting } from "#test-utils/settings.ts";
 
 const ALLOWED_DOMAIN = "tickets.example.com";
 
@@ -27,19 +28,21 @@ const renderDetail = (
   phonePrefix = "44",
   hasRealLine = true,
   invoices: readonly InvoiceSummary[] = [],
-): string =>
-  String(
+): string => {
+  const { customerRows, orderRows } = attendeeSummaryRows({
+    allowedDomain: ALLOWED_DOMAIN,
+    attendee,
+    hasRealLine,
+    invoices,
+    phonePrefix,
+  });
+  return String(
     renderSection({
       kind: "summary",
-      rows: attendeeSummaryRows({
-        allowedDomain: ALLOWED_DOMAIN,
-        attendee,
-        hasRealLine,
-        invoices,
-        phonePrefix,
-      }),
+      rows: [...customerRows, ...orderRows],
     }),
   );
+};
 
 beforeAll(() => {
   setupTestEncryptionKey();
@@ -57,6 +60,17 @@ describe("attendee summary section", () => {
       "Ordered",
     ]);
   });
+
+  testWithSetting(
+    "shows the order time on the local calendar day",
+    { timezone: "Pacific/Honolulu" },
+    () => {
+      const html = renderDetail(
+        testAttendee({ created: "2026-01-02T01:56:00Z" }),
+      );
+      assertStringIncludes(html, ">1 Jan 26, 15:56</td>");
+    },
+  );
 
   it("shows the no-quantity indicator instead of a dead ticket link for a ghost-only attendee", () => {
     // A no-quantity-only attendee's /t page 404s, so we must not render a link
@@ -123,7 +137,7 @@ describe("attendee summary section", () => {
     expectIncludesAll(html, [
       '<th scope="row">Invoice</th>',
       'href="/admin/invoices/12"',
-      "12 — New — Wednesday 4 November 2026",
+      "12 — New — 4 Nov 26</a>",
     ]);
   });
 
@@ -135,7 +149,6 @@ describe("attendee summary section", () => {
 
 describe("BookingStatusBadges", () => {
   it("returns null when the booking is neither checked in nor refunded", () => {
-    // Null lets the table swap in an em dash for the status cell.
     expect(
       BookingStatusBadges({ checkedIn: 0, quantity: 1, refunded: false }),
     ).toBeNull();

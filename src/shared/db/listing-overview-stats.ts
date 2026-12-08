@@ -45,10 +45,10 @@ import { sql, sqlLiteral } from "#db/sql.ts";
 import { isPaidListing, type Listing } from "#types";
 
 /**
- * The collated attendee numbers the Overview tab renders. All figures cover
- * real (`kind = 'attendee'`) bookings and exclude unpaid recognised sales,
- * matching the roster's in-memory derivation. The `incompleteQuantity` field
- * holds that excluded quantity.
+ * The collated attendee numbers the Overview tab renders. Confirmed figures
+ * cover real (`kind = 'attendee'`) bookings and exclude unpaid recognised
+ * sales, matching the roster's in-memory derivation. `incompleteQuantity` and
+ * `incompleteSales` hold those excluded totals.
  */
 export type ListingOverviewStats = {
   /** Σ quantity of incomplete (recognised sale, no payment) bookings. Zero for a

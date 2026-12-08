@@ -107,22 +107,24 @@ export type ResourceDoc = {
 
 export type DescribeDoc = { resources: Record<string, ResourceDoc> };
 
+const describeVerbs = (entry: AdminApiResource): ResourceDoc["verbs"] => ({
+  ...(adminApiServes(entry, "create")
+    ? { create: { body: bodyDoc(entry.createBodySchema) } }
+    : {}),
+  ...(adminApiServes(entry, "delete")
+    ? { delete: { body: bodyDoc(DeleteBodySchema) } }
+    : {}),
+  ...(adminApiServes(entry, "get") ? { get: {} } : {}),
+  ...(adminApiServes(entry, "list") ? { list: {} } : {}),
+  ...(adminApiServes(entry, "update")
+    ? { update: { body: bodyDoc(entry.updateBodySchema) } }
+    : {}),
+});
+
 /** One resource's describe document, read off the table. */
 export const describeResource = (entry: AdminApiResource): ResourceDoc => {
   const children: Record<string, AdminApiChild> = entry.children ?? {};
   const custom: Record<string, AdminApiCustomRoute> = entry.custom ?? {};
-  const verbs: ResourceDoc["verbs"] = {};
-  if (adminApiServes(entry, "create")) {
-    verbs.create = { body: bodyDoc(entry.createBodySchema) };
-  }
-  if (adminApiServes(entry, "delete")) {
-    verbs.delete = { body: bodyDoc(DeleteBodySchema) };
-  }
-  if (adminApiServes(entry, "get")) verbs.get = {};
-  if (adminApiServes(entry, "list")) verbs.list = {};
-  if (adminApiServes(entry, "update")) {
-    verbs.update = { body: bodyDoc(entry.updateBodySchema) };
-  }
   return {
     children: Object.fromEntries(
       Object.entries(children).map(([key, child]) => [
@@ -147,7 +149,7 @@ export const describeResource = (entry: AdminApiResource): ResourceDoc => {
     idParam: adminApiIdParam(entry.label),
     label: entry.label,
     path: entry.path,
-    verbs,
+    verbs: describeVerbs(entry),
   };
 };
 

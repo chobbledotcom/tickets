@@ -74,6 +74,7 @@ export const MESSAGE_GROUPS = [
   "site-pages",
   "sms",
   "statuses",
+  "stock",
   "subscriptions",
   "support",
   "system",

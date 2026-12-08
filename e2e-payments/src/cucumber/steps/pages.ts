@@ -468,7 +468,7 @@ Then(
 const changeListingPrice = async (world: LiveWorld): Promise<void> => {
   await openScenarioListing(world, "overview");
   await clickOwnerCatalogLink(world, "entity-pages", "entity.tab.edit");
-  await ownerOf(world).fill(
+  await ownerOf(world).fillField(
     "unitPrice",
     ((config.unitPrice + 100) / 100).toFixed(2),
   );

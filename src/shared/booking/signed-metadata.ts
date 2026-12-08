@@ -149,7 +149,7 @@ const allocationEdgeDrifted = (
  * Whether any signed line's edge no longer resolves against the current tree.
  *
  * A line whose current node carries required-child edges must have SOME of
- * those children in the order. Otherwise an edge ADDED mid-checkout books
+ * those children in the order. Otherwise an edge ADDED mid-checkout will book
  * the parent without the add-on the current page requires.
  *
  * The caller fails such an order closed, so it takes the `price_changed` refund

@@ -10,6 +10,7 @@ import { coreTables } from "./tables-core.ts";
 import { externalSourceTables } from "./tables-external-sources.ts";
 import { invoiceTables } from "./tables-invoices.ts";
 import { questionTables } from "./tables-questions.ts";
+import { stockTables } from "./tables-stock.ts";
 import { taxTables } from "./tables-tax.ts";
 import { TRIGGERS } from "./triggers.ts";
 import { declaredTables, type Schema } from "./types.ts";
@@ -28,6 +29,7 @@ export const TYPED_SCHEMA = declaredTables([
   ...invoiceTables,
   ...taxTables,
   ...externalSourceTables,
+  ...stockTables,
 ]);
 
 /** Every declared table, as the migrations read it. */

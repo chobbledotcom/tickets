@@ -58,8 +58,8 @@ export const listingParents = listingEdges.pointedAtBy;
 
 /** Replaces child edges only when the transaction's package memberships allow
  *  them and every endpoint still exists. `listing_parents` has no foreign key,
- *  so a deleted parent or child leaves an orphan edge that later relationship
- *  hydration cannot resolve. */
+ *  so without this check a deleted parent or child leaves an orphan edge that
+ *  later relationship hydration cannot resolve. */
 export const setListingChildrenWithPackageCheckTx = async (
   tx: TxScope,
   parentId: number,

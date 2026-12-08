@@ -1,0 +1,175 @@
+/**
+ * The steps that every stock location test shares: the owner turns the
+ * warehouse on, and another system adds, changes, and lists locations over
+ * the admin JSON API.
+ */
+
+import { expect } from "@std/expect";
+import * as v from "valibot";
+import { t } from "#i18n";
+import {
+  STOCK_LOCATION_FAILURE_STATUS,
+  type StockLocationFailure,
+  type StockLocationTransition,
+} from "#shared/stock/commands.ts";
+import type { Answer, Api } from "#test/blackbox/api.ts";
+import type { App } from "#test/blackbox/driver.ts";
+import { openApi } from "#test/blackbox/seed.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
+
+export const PATH = "/api/admin/stock-locations";
+export const LIST = "/admin/stock/locations";
+
+const Limit = v.nullable(v.number());
+
+export const Row = v.strictObject({
+  code: v.string(),
+  id: v.number(),
+  inner_height_mm: Limit,
+  inner_length_mm: Limit,
+  inner_width_mm: Limit,
+  kind: v.string(),
+  max_volume_cm3: Limit,
+  max_weight_g: Limit,
+  name: v.string(),
+  notes: v.string(),
+  parent_id: v.nullable(v.number()),
+  parent_path: v.string(),
+  path: v.string(),
+  revision: v.number(),
+  status: v.string(),
+});
+export type Row = v.InferOutput<typeof Row>;
+
+const LocationAnswer = v.object({ location: Row });
+const ErrorAnswer = v.object({ error: v.string() });
+const ListAnswer = v.object({ "stock-locations": v.array(Row) });
+
+/** The owner, logged in, with the warehouse feature on. */
+export const warehouseOwner = async (): Promise<App> => {
+  const app = await loggedIn();
+  await app.submit("/admin/features/warehouse", { enabled: "true" });
+  return app;
+};
+
+/** The owner with the warehouse on, and a key for the API. */
+export const openWarehouse = async (): Promise<{ api: Api; app: App }> => {
+  const app = await warehouseOwner();
+  return { api: await openApi(app), app };
+};
+
+/** One location to add: its kind, its code, and the path it sits inside. */
+export type Wanted = readonly [kind: string, code: string, parentPath?: string];
+
+/** Add one location. Its name is its code. */
+export const addLocation = async (
+  api: Api,
+  [kind, code, parent_path = ""]: Wanted,
+  more: Record<string, unknown> = {},
+): Promise<Row> => {
+  const answer = await api.post(PATH, {
+    code,
+    kind,
+    name: code,
+    parent_path,
+    ...more,
+  });
+  expect([answer.status, answer.body]).toEqual([201, answer.body]);
+  return v.parse(LocationAnswer, answer.body).location;
+};
+
+/** Run `work` on each item in turn, and give back each answer in order. */
+export const inTurn = async <Item extends NonNullable<unknown>, Out>(
+  items: readonly Item[],
+  work: (item: Item) => Promise<Out>,
+): Promise<Out[]> => {
+  const [first, ...rest] = items;
+  if (first === undefined) return [];
+  return [await work(first), ...(await inTurn(rest, work))];
+};
+
+/** Add each location in turn, so a parent exists before its children. */
+export const addLocations = (
+  api: Api,
+  wanted: readonly Wanted[],
+): Promise<Row[]> => inTurn(wanted, (one) => addLocation(api, one));
+
+/** The owner with the warehouse on, a key, and these locations. */
+export const warehouseWith = async (wanted: readonly Wanted[]) => {
+  const shop = await openWarehouse();
+  return { ...shop, rows: await addLocations(shop.api, wanted) };
+};
+
+/** Every location that the list route answers, in its order. */
+export const listed = async (api: Api): Promise<Row[]> => {
+  const answer = await api.get(PATH);
+  expect(answer.status).toBe(200);
+  return v.parse(ListAnswer, answer.body)["stock-locations"];
+};
+
+/** The path and the revision of each listed location. */
+export const listedPaths = async (api: Api): Promise<[string, number][]> =>
+  (await listed(api)).map((row) => [row.path, row.revision]);
+
+/** The status of one write, and its error message or null. */
+export const refusalOf = ({
+  body,
+  status,
+}: Answer): [number, string | null] => [
+  status,
+  v.is(ErrorAnswer, body) ? body.error : null,
+];
+
+/** The answer of a write that a tree rule refuses. */
+/** A reason that the API answers with a message of the catalog. */
+export type RefusalKey = Exclude<StockLocationFailure, "notFound">;
+
+/** The error of a body whose revision is no whole number of 1 or more. */
+export const NO_REVISION = "revision must be a positive whole number";
+
+export const refusal = (key: RefusalKey): [number, string] => [
+  STOCK_LOCATION_FAILURE_STATUS[key],
+  t(`stock.location.error.${key}`),
+];
+
+/** The location that a write answered with. */
+export const savedRow = ({ body }: Answer): Row =>
+  v.parse(LocationAnswer, body).location;
+
+/** Change one location. The body names the revision that the caller read. */
+export const changeLocation = (
+  api: Api,
+  id: number,
+  body: Record<string, unknown>,
+): Promise<Answer> => api.put(`${PATH}/${id}`, body);
+
+/** Delete one location with the name that confirms it. */
+export const removeLocation = (
+  api: Api,
+  id: number,
+  confirm_identifier: string,
+): Promise<Answer> =>
+  // single-assignment-ignore: the API client sends a DELETE request
+  api.delete(`${PATH}/${id}`, { confirm_identifier });
+
+/** What each of several writes answered when they ran together, in a fixed
+ *  order. */
+export const raced = async (
+  writes: readonly Promise<Answer>[],
+): Promise<[number, string | null][]> =>
+  (await Promise.all(writes)).map(refusalOf).toSorted();
+
+/** The status and the error message of each write of a table, sent in turn. */
+export const answersOf = <Case extends NonNullable<unknown>>(
+  cases: readonly Case[],
+  send: (one: Case) => Promise<Answer>,
+): Promise<[number, string | null][]> =>
+  inTurn(cases, async (one) => refusalOf(await send(one)));
+
+/** Fire one event of the status machine on one location. */
+export const moveLocation = (
+  api: Api,
+  id: number,
+  event: StockLocationTransition["event"],
+  revision: StockLocationTransition["revision"],
+): Promise<Answer> => api.post(`${PATH}/${id}/transition`, { event, revision });

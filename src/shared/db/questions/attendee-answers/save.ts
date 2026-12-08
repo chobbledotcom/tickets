@@ -339,8 +339,8 @@ const answerSaveStatements = (
 };
 
 /**
- * Repeated answers to a question collapse to the last. `alongside` runs after
- * the answers in the same write, even when there are no answers to save.
+ * Prepare normalized answer sets and encrypted text rows for saving. Repeated
+ * answers to a question collapse to the last.
  *
  * The string rows are encrypted and indexed BEFORE the transaction opens. Doing
  * that CPU-bound work inside the transaction holds the SQLite writer open for
@@ -403,7 +403,8 @@ export const attendeeAnswerSaveStatements = (
 ): SqlStatement[] => answerSaveStatements(prepared, idsRef);
 
 /** Save answers in one atomic batch. Prepared text resolves to string ids
- * in the same batch that interns it. */
+ * in the same batch that interns it. `alongside` runs after the answers in the
+ * same write, even when there are no answers to save. */
 export const saveAttendeeAnswers = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
   alongside: readonly SqlStatement[] = [],

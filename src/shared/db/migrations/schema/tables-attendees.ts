@@ -245,8 +245,8 @@ export const attendeeTables = declaredTables([
         // live work in plaintext for SQL consumers (pruning, orphan selection)
         // without decrypting. `payment_reference_index` is a blind index so
         // claims spot duplicate provider money. Current writes store both.
-        // Blank historical rows fail refunds closed until the bounded M11 copy
-        // runs.
+        // Blank historical rows make refunds fail closed until the bounded
+        // owner-authenticated M11 copy runs.
         ["protected_state", textStartingBlank],
         ["payment_reference_index", textStartingBlank],
       ],

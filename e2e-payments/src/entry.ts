@@ -51,6 +51,7 @@ export const failRun = async (
       // The run already failed; a failed alert must not mask it.
     });
   }
+  // single-assignment-ignore: sets Node process exit code for failed run
   process.exitCode = 1;
 };
 

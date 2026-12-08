@@ -353,6 +353,10 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#routes/admin/sms.ts"),
     ["attendees", "sms", "validation"],
   ),
+  stockLocations: area(
+    () => import("#routes/admin/stock-locations.ts"),
+    ["entity-pages", "stock", "validation"],
+  ),
   subscriptions: area(
     () => import("#routes/admin/subscriptions.ts"),
     ["subscriptions"],

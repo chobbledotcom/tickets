@@ -206,6 +206,11 @@ const choiceValues = (field: FieldSpec): [string, ...string[]] =>
     `The select field ${field.key} declares no choices`,
   );
 
+/** The largest number an optional count accepts: its declared `max`, or the
+ *  largest whole number that JavaScript holds exactly. */
+export const largestCount = (field: FieldSpec): number =>
+  field.max ?? Number.MAX_SAFE_INTEGER;
+
 /** The refusal of a time that is not a UTC instant of a real day. */
 const utcInstantRefusal = (key: string) => `${key} ${UTC_INSTANT_MESSAGE}`;
 
@@ -246,6 +251,21 @@ const ABSENT_OR_VALUE = {
   newRow: constant(null),
   nullValue: constant(null),
 } as const;
+
+/** A whole number that a field can leave out. `range` gives the smallest
+ *  and the largest number that the docs name. */
+const optionalWholeNumber = (
+  range: (field: FieldSpec) => { max: number; min: number },
+) =>
+  ({
+    ...ABSENT_OR_VALUE,
+    docs: (field: FieldSpec): ValueForm => ({
+      form: "or_null",
+      of: { form: "whole_number_range", ...range(field) },
+    }),
+    formRead: "asSent",
+    stored: stores<number | null>(),
+  }) as const;
 
 /** A text with no rule of its own, shown as text on the docs page. */
 const ANY_TEXT = {
@@ -351,6 +371,16 @@ export const FIELD_KINDS = {
     value: (message) => v.picklist(ListingTypeSchema.options, message),
   },
   name: REQUIRED_TEXT,
+  optionalCount: {
+    ...optionalWholeNumber((field) => ({ max: largestCount(field), min: 0 })),
+    value: (message, field) =>
+      v.nullable(
+        v.pipe(
+          integerAtLeast(0, message),
+          v.maxValue(largestCount(field), message),
+        ),
+      ),
+  },
   optionalDatetime: {
     ...EMPTIED_BY_NULL,
     ...TEXT_OR_NONE,
@@ -392,13 +422,7 @@ export const FIELD_KINDS = {
     view: atApiKey(questionDisplayTypeViews),
   },
   rating: {
-    ...ABSENT_OR_VALUE,
-    docs: () => ({
-      form: "or_null",
-      of: { form: "whole_number_range", max: MAX_RATING, min: 1 },
-    }),
-    formRead: "asSent",
-    stored: stores<number | null>(),
+    ...optionalWholeNumber(() => ({ max: MAX_RATING, min: 1 })),
     value: (message) => noneOr(v.number(message), isRating, message),
   },
   recurringInterval: {

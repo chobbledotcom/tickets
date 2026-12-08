@@ -119,7 +119,7 @@ const handlePaymentCancel = withSessionId(async (sessionId) => {
  * Handles listings directly from payment providers with signature verification.
  */
 
-/** JSON response acknowledging a webhook listing.
+/** JSON response acknowledging a webhook.
  * Always returns 200 so payment providers do not retry. We already
  * handled the outcome (logged, refunded, and so on). Error details are in the body. */
 const webhookAckResponse = (extra?: Record<string, unknown>): Response =>

@@ -80,9 +80,10 @@ const areaAveragePixel = (
 /**
  * Downscale `src` to exactly `dstW`×`dstH` using an area-average filter.
  * Requires a reduction (`dstW <= src.width`, `dstH <= src.height`) — the only
- * mode the pipeline uses. Every source pixel in the scanned
- * `[ix0,ix1)`×`[iy0,iy1)` footprint overlaps the destination cell. Each weight
- * is positive and total weight is non-zero, so no zero-overlap guard is needed.
+ * mode the pipeline uses. Under that contract, every source pixel in the
+ * scanned `[ix0,ix1)`×`[iy0,iy1)` footprint overlaps the destination cell.
+ * Each weight is positive and total weight is non-zero, so no zero-overlap
+ * guard is needed.
  */
 export const resizeAreaAverage = (
   src: RawImage,

@@ -114,8 +114,8 @@ const setsIntersect = (
  * Register `invalidate` to run whenever any of `tables` is written.
  *
  * Pass `opts.whenColumns` to gate a dependency on specific UPDATE columns. The
- * invalidator skips UPDATEs that do not assign any listed column. INSERT,
- * DELETE, and REPLACE still always fire.
+ * registry skips `invalidate` for UPDATEs that do not assign any listed
+ * column. INSERT, DELETE, and REPLACE still always fire.
  */
 export const registerTableInvalidation = (
   tables: readonly string[],

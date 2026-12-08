@@ -15,7 +15,8 @@ afterEach(cleanup);
 describe("markdown editor bundle bootstrap", () => {
   it("mounts the rich editor on the marked textarea alone", async () => {
     const window = installDom(
-      "<textarea data-markdown-preview># Title</textarea>" +
+      '<span id="title-label">Title</span>' +
+        '<textarea aria-labelledby="title-label" data-markdown-preview># Title</textarea>' +
         "<textarea># Plain</textarea>",
     );
     const [marked, plain] = window.document.querySelectorAll("textarea");
@@ -25,7 +26,9 @@ describe("markdown editor bundle bootstrap", () => {
     await import("#src/ui/client/markdown-editor.ts");
 
     const mount = requireElement<HTMLElement>(window.document, ".md-editor");
-    expect(requireElement(mount, ".ProseMirror").textContent).toBe("Title");
+    const editor = requireElement(mount, '[role="textbox"]');
+    expect(editor.getAttribute("aria-labelledby")).toBe("title-label");
+    expect(editor.textContent).toBe("Title");
     expect(marked!.classList.contains("md-editor-hidden")).toBe(true);
     expect(marked!.value).toBe("# Title");
     expect(plain!.classList.contains("md-editor-hidden")).toBe(false);

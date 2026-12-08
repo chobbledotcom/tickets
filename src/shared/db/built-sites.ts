@@ -151,7 +151,7 @@ export const updateBuiltSite = (
     if (!changes) return { value: existing };
     const stored = await storeBuiltSiteChanges(id, existing, changes);
     // A null row means the revision moved: signal retryWrite, not "stored
-    // nothing", or a losing edit drops silently.
+    // nothing", or a losing edit will drop silently.
     if (!stored) return null;
     return { value: rowToBuiltSite(stored) };
   });
