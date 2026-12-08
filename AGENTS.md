@@ -214,6 +214,12 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   (`groupToNestedMap`) or `JSON.stringify([a, b])` instead.
   `deno task check:nul-composite-keys` fails every such template literal in
   `src/`.
+- **Wrap `Map.groupBy` callbacks**: Never pass a bare function reference as the
+  second argument to `Map.groupBy(items, fn)`. `Map.groupBy` passes
+  `(item, index)`, which leaks the index into a callback with an optional second
+  parameter. Always write `(item) => fn(item)`.
+  `deno task check:groupby-callback` fails every bare callback reference in
+  `src/`.
 - **Keep `try/catch` narrow**: Wrap only the throwing boundary call (such as
   `decodeURIComponent` or `JSON.parse`), never the downstream validation logic.
 - **Re-anchor moved equivalent mutants**: When a refactor moves an expression
@@ -771,6 +777,9 @@ automatic.
 - `deno task check:nul-composite-keys` — fail every interpolated template
   literal in `src/` that joins values with a NUL byte (`\0`, `\x00`, `\u0000`).
   Use nested maps (`groupToNestedMap`) or `JSON.stringify([a, b])` instead.
+  Nothing is accepted
+- `deno task check:groupby-callback` — fail every bare function reference passed
+  directly to `Map.groupBy` in `src/`. Wrap the callback as `(item) => fn(item)`.
   Nothing is accepted
 - `deno task check:single-assignment` — hold the unmarked mutation sites of
   every source tree to the count that
