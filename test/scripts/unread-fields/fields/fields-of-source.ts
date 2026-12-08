@@ -14,52 +14,39 @@ const OPTIONS: ts.CompilerOptions = {
 };
 
 const versions = new Map<string, number>();
-const [getRootNames, setRootNames] = lazyRef<string[]>(() => []);
 const [getService, setService] = lazyRef<
-  { dir: string; languageService: ts.LanguageService } | undefined
+  { dir: string; registry: ts.DocumentRegistry } | undefined
 >(() => undefined);
 
 /** The compiler's view of one small repository on disk. A source can import a
  * file nobody wrote. The miss is the point: the walk then sees no shape
  * behind the name. */
-const fieldsHost = (dir: string): ts.LanguageServiceHost => {
-  const read = (file: string): string | undefined => {
-    try {
-      return Deno.readTextFileSync(file);
-    } catch {
-      // A file nobody wrote reads as absent, never as an error.
-      return;
-    }
-  };
-  return {
-    directoryExists: ts.sys.directoryExists,
-    fileExists: ts.sys.fileExists,
-    getCompilationSettings: () => OPTIONS,
-    getCurrentDirectory: () => dir,
-    getDefaultLibFileName: (options: ts.CompilerOptions) =>
-      ts.getDefaultLibFilePath(options),
-    getDirectories: ts.sys.getDirectories,
-    getScriptFileNames: () => getRootNames(),
-    getScriptSnapshot: (file: string) => {
-      const text = read(file);
-      return text === undefined
-        ? undefined
-        : ts.ScriptSnapshot.fromString(text);
-    },
-    getScriptVersion: (file: string) => String(versions.get(file) ?? 0),
-    readDirectory: ts.sys.readDirectory,
-    readFile: read,
-  };
-};
+const fieldsHost = (
+  dir: string,
+  rootNames: string[],
+): ts.LanguageServiceHost => ({
+  directoryExists: ts.sys.directoryExists,
+  fileExists: ts.sys.fileExists,
+  getCompilationSettings: () => OPTIONS,
+  getCurrentDirectory: () => dir,
+  getDefaultLibFileName: (options: ts.CompilerOptions) =>
+    ts.getDefaultLibFilePath(options),
+  getDirectories: ts.sys.getDirectories,
+  getScriptFileNames: () => rootNames,
+  getScriptSnapshot: (file: string) =>
+    ts.ScriptSnapshot.fromString(Deno.readTextFileSync(file)),
+  getScriptVersion: (file: string) => String(versions.get(file) ?? 0),
+  readDirectory: ts.sys.readDirectory,
+  readFile: ts.sys.readFile,
+});
 
-/** One language service for every fieldsOf call in this isolate. The parse
- * of the standard library is the costly part of a call. The document
- * registry keeps that parse, so a call after the first compiles only its own
- * small sources. The tests call fieldsOf one after another, so the shared
- * host always reads the one call that runs. */
+/** One document registry and temp tree for every fieldsOf call in this
+ * isolate. The parse of the standard library is the costly part of a call. The
+ * document registry keeps that parse, so a call after the first compiles only
+ * its own small sources. */
 const fieldsService = (): {
   dir: string;
-  languageService: ts.LanguageService;
+  registry: ts.DocumentRegistry;
 } => {
   const existing = getService();
   if (existing !== undefined) return existing;
@@ -69,13 +56,7 @@ const fieldsService = (): {
   globalThis.addEventListener("unload", () =>
     Deno.removeSync(dir, { recursive: true }),
   );
-  const created = {
-    dir,
-    languageService: ts.createLanguageService(
-      fieldsHost(dir),
-      ts.createDocumentRegistry(),
-    ),
-  };
+  const created = { dir, registry: ts.createDocumentRegistry() };
   setService(created);
   return created;
 };
@@ -90,14 +71,18 @@ export const fieldsOf = async (
   source: string,
   more: Record<string, string> = {},
 ): Promise<OwnedField[]> => {
-  const { dir, languageService: compiler } = fieldsService();
+  const { dir, registry } = fieldsService();
   const files = { ...more, "shapes.ts": source };
-  setRootNames(Object.keys(files).map((file) => `${dir}/${file}`));
+  const rootNames = Object.keys(files).map((file) => `${dir}/${file}`);
   for (const [file, text] of Object.entries(files)) {
     const path = `${dir}/${file}`;
     await Deno.writeTextFile(path, text);
     versions.set(path, (versions.get(path) ?? 0) + 1);
   }
+  const compiler = ts.createLanguageService(
+    fieldsHost(dir, rootNames),
+    registry,
+  );
   const program = answered(
     compiler.getProgram(),
     "program for the fields walk",

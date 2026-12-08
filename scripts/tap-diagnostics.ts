@@ -1,6 +1,7 @@
 /** The TAP diagnostic block one failing test emits: pretty JSON or YAML,
  *  parsed into the message and location the compact summary shows. */
 import { identity } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 import { NO_TAP_DIAGNOSTIC } from "./tap-summary.ts";
 
 export type TapDiagnostic = {
@@ -16,7 +17,7 @@ export type TapDiagnostic = {
 const STEP_FAILURE_RE = /^\d+\s+test\s+steps?\s+failed\.$/;
 
 const leadingWhitespaceLength = (line: string): number =>
-  line.match(/^\s*/)?.[0].length ?? 0;
+  line.length - line.trimStart().length;
 
 const stripCommonIndent = (lines: string[]): string => {
   const indents = lines
@@ -59,11 +60,11 @@ const readYamlBlockScalar = (
 };
 
 const parseYamlMessage = (lines: string[]): string | undefined => {
-  for (let index = 0; index < lines.length; index++) {
-    const match = lines[index]?.match(/^(\s*)message:\s*(.*)$/);
+  for (const [index, line] of lines.entries()) {
+    const match = line.match(/^(\s*)message:\s*(.*)$/);
     if (!match) continue;
-    const value = match[2]?.trim() ?? "";
-    const baseIndent = (match[1] ?? "").length;
+    const value = requireValue(match[2], "YAML message value").trim();
+    const baseIndent = requireValue(match[1], "YAML message indent").length;
     return value.startsWith("|") || value.startsWith(">")
       ? readYamlBlockScalar(lines, index, baseIndent)
       : parseYamlScalar(value);
@@ -104,13 +105,19 @@ const parseYamlAt = (lines: string[]): TapDiagnostic["at"] | undefined => {
   const atIndex = lines.findIndex((line) => /^(\s*)at:\s*$/.test(line));
   if (atIndex === -1) return;
 
-  const atIndent = leadingWhitespaceLength(lines[atIndex] ?? "");
+  const atIndent = leadingWhitespaceLength(
+    requireValue(lines[atIndex], "YAML at header"),
+  );
   const at: NonNullable<TapDiagnostic["at"]> = {};
   for (const line of lines.slice(atIndex + 1)) {
     if (line.trim() && leadingWhitespaceLength(line) <= atIndent) break;
     const match = line.match(/^\s*(file|line|column):\s*(.*)$/);
     if (!match) continue;
-    assignAtField(at, match[1] ?? "", parseYamlScalar(match[2] ?? ""));
+    assignAtField(
+      at,
+      requireValue(match[1], "YAML at key"),
+      parseYamlScalar(requireValue(match[2], "YAML at value")),
+    );
   }
   return at;
 };
