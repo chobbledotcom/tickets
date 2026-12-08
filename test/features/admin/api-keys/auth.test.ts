@@ -15,6 +15,7 @@ import { assertJson, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
+import { createKeyedRoleSession } from "#test-utils/role-sessions.ts";
 import {
   createTestApiKeyFull,
   requestAsApiKey,
@@ -40,6 +41,53 @@ describeWithEnv("API key authentication", { db: true }, () => {
         200,
         expectListingsArray,
       );
+    });
+
+    test("concurrent keys retain their own access after a role downgrade", async () => {
+      const listing = await createTestListing();
+      const path = `/api/admin/listings/${listing.id}/attendees`;
+      const { userId } = await createKeyedRoleSession("manager", {
+        csrfToken: "staff-csrf",
+        token: "staff-session",
+        username: "staff",
+      });
+      const owner = await createTestApiKeyFull("Owner");
+      const staff = await createTestApiKeyFull("Staff", userId);
+      const roster = (key: string) => handleRequest(requestAsApiKey(path, key));
+      expectStatus(200)(await roster(staff.apiKey));
+      await getDb().execute(
+        sql`UPDATE users SET admin_level = ${await encrypt("agent")} WHERE id = ${userId}`,
+      );
+
+      const [allowed, forbidden] = await Promise.all([
+        roster(owner.apiKey),
+        roster(staff.apiKey),
+      ]);
+      expect(allowed.status).toBe(200);
+      expect(forbidden.status).toBe(403);
+    });
+
+    test("an invalid bearer is refused even with a valid cookie", async () => {
+      const request = requestAsApiKey("/api/admin/listings", "bad-key", {
+        headers: { cookie: await testCookie() },
+      });
+      await assertJson(handleRequest(request), 401, (body) => {
+        expect(body).toEqual({ error: "Invalid API key" });
+      });
+    });
+
+    test("a cookie cannot write through the mount without CSRF", async () => {
+      const request = mockRequest("/api/admin/listings", {
+        body: JSON.stringify({ max_attendees: 10, name: "Not created" }),
+        headers: {
+          "content-type": "application/json",
+          cookie: await testCookie(),
+        },
+        method: "POST",
+      });
+      await assertJson(handleRequest(request), 403, (body) => {
+        expect(body).toEqual({ error: "Forbidden" });
+      });
     });
 
     for (const [name, request, status] of [

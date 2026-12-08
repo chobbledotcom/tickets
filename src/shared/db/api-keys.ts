@@ -11,17 +11,18 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { wrapKeyWithToken } from "#crypto/keys.ts";
-import { execute } from "#db/client.ts";
+import { execute, queryOnePrimary } from "#db/client.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
+import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { getTouchOverride } from "#shared/test-overrides.ts";
-import type { ApiKey, NamedRecord } from "#types";
+import type { NamedRecord } from "#types";
 
 /** The keys that `where` keeps. */
 const apiKeys = (where: Matching<Node<"api_keys">>) =>
@@ -51,26 +52,18 @@ export const createApiKey = async (
   return { apiKey, id: row.id };
 };
 
-/**
- * Look up an API key by its plaintext token.
- * Returns the row (name still sealed — the auth path never reads it) if found,
- * null otherwise.
- */
-export const getApiKeyByToken = async (
-  token: string,
-): Promise<Omit<ApiKey, "name"> | null> =>
-  readOneRow(
-    // The auth path never shows the name, so it is neither read nor decrypted.
+/** Read the current grant from the primary. An orphan key has no role. */
+export const findApiKeyAuthOrNull = async (token: string) =>
+  queryOnePrimary(
     apiKeys({ keyIndex: await hmacHash(token) })
+      .leftJoin("user", tables.users, (key) => equal(key.user.id, key.userId))
       .limit(1)
-      .pick(
-        "id",
-        "userId",
-        "keyIndex",
-        "wrappedDataKey",
-        "created",
-        "lastUsed",
-      ),
+      .select((key) => ({
+        adminLevel: key.user.adminLevel,
+        id: key.id,
+        userId: key.userId,
+        wrappedDataKey: key.wrappedDataKey,
+      })),
   );
 
 /**

@@ -23,6 +23,7 @@ import { mockRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   createTestApiKeyFull,
+  requestAsApiKey,
   testCookie,
 } from "#test-utils/session.ts";
 import {
@@ -176,8 +177,10 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       // so: a corrupted token like "undefined" + the real key is still all
       // word characters, and only the lookup tells the two apart.
       const shownKey = parseFlashCookie(response).success!.split("\n")[1]!;
-      const { getApiKeyByToken } = await import("#shared/db/api-keys.ts");
-      expect(await getApiKeyByToken(shownKey)).not.toBe(null);
+      const api = await handleRequest(
+        requestAsApiKey("/api/admin/listings", shownKey),
+      );
+      expect(api.status).toBe(200);
 
       // Follow the redirect and verify the key is shown
       const flashCookie = response.headers

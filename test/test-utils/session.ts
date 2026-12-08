@@ -262,10 +262,11 @@ export const createTestApiKeyToken = async (): Promise<string> => {
 
 export const createTestApiKeyFull = async (
   name = "Test Key",
+  userId = 1,
 ): Promise<{ apiKey: string; id: number; dataKey: CryptoKey }> => {
   const dataKey = await getTestDataKeyForApiKey();
   const { apiKey, id } = await createApiKey(
-    1,
+    userId,
     name,
     dataKey,
     generateSecureToken,

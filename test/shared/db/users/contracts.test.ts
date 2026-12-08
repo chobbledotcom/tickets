@@ -17,7 +17,6 @@ import {
   decryptUsername,
   deleteUser,
   getAllUsers,
-  getUserAuthFieldsById,
   getUserById,
   getUserByUsername,
   getUserDisplayFields,
@@ -57,20 +56,6 @@ describeWithEnv("db > users contracts", { db: true }, () => {
       "owner",
       "editor",
     ]);
-  });
-
-  it("returns the exact authentication row for one user", async () => {
-    const invited = await createInvitedUser(
-      "auth-fields-user",
-      "manager",
-      "auth-fields-invite",
-      "2099-01-01T00:00:00.000Z",
-    );
-
-    expect(await getUserAuthFieldsById(invited.id)).toEqual({
-      adminLevel: invited.adminLevel,
-      id: invited.id,
-    });
   });
 
   it("keeps the full user list cached within its lifetime", async () => {

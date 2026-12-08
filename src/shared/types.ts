@@ -318,10 +318,6 @@ export type User = Omit<
   wrappedDataKey: WrappedKey | null; // wrapped with user's KEK
 };
 
-/** A stored API key. `lastUsed` is ISO 8601 or an empty string, and
- * `wrappedDataKey` holds DATA_KEY wrapped with the API key token. */
-export type ApiKey = DecodedRowOf<"api_keys">;
-
 /** A stored group. */
 export type Group = DecodedRowOf<"groups">;
 

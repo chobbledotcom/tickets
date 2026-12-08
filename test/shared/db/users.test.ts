@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { hashPassword, hmacHash } from "#crypto/hashing.ts";
-import { execute, getDb } from "#db/client.ts";
+import { getDb } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -10,7 +10,6 @@ import {
   decryptAdminLevel,
   decryptUsername,
   getAllUsers,
-  getUserAuthFieldsById,
   getUserByUsername,
   invalidateUsersCache,
   isInviteExpired,
@@ -24,34 +23,9 @@ import {
   assertAdminPasswordVerifies,
 } from "#test-utils/db-helpers/misc.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("users CRUD", () => {
-    it("reads authentication fields fresh for every authorization", async () => {
-      const queries: string[] = [];
-      const restore = recordQueries(queries);
-      try {
-        const before = await getUserAuthFieldsById(1);
-        expect(await decryptAdminLevel(before!)).toBe("owner");
-        await execute(
-          sql`UPDATE users SET admin_level = ${await encrypt("manager")} WHERE id = ${1}`,
-        );
-        const after = await getUserAuthFieldsById(1);
-        expect(await decryptAdminLevel(after!)).toBe("manager");
-      } finally {
-        restore();
-      }
-      expect(
-        queries.filter((sql) =>
-          sql.includes("FROM users AS user WHERE user.id = "),
-        ),
-      ).toEqual([
-        "SELECT user.id AS id, user.admin_level AS adminLevel FROM users AS user WHERE user.id = ?1 LIMIT ?1",
-        "SELECT user.id AS id, user.admin_level AS adminLevel FROM users AS user WHERE user.id = ?1 LIMIT ?1",
-      ]);
-    });
-
     it("createTestDbWithSetup creates the owner user", async () => {
       const user = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(user).not.toBeNull();

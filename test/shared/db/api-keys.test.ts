@@ -1,13 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { hmacHash } from "#crypto/hashing.ts";
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import {
   createApiKey,
   deleteApiKey,
+  findApiKeyAuthOrNull,
   findApiKeyForUser,
-  getApiKeyByToken,
   getApiKeysForUser,
   touchApiKeyLastUsed,
 } from "#db/api-keys.ts";
@@ -49,21 +48,18 @@ describeWithEnv("db > api keys", { db: true }, () => {
       );
 
       expect(second).toEqual({ apiKey: "fixed-token", id: id + 1 });
-      const found = await getApiKeyByToken("fixed-token");
+      const found = await findApiKeyAuthOrNull("fixed-token");
       expect(found).toEqual({
-        created: found?.created,
+        adminLevel: expect.any(String),
         id: id + 1,
-        keyIndex: await hmacHash("fixed-token"),
-        lastUsed: "",
         userId: 1,
-        wrappedDataKey: found?.wrappedDataKey,
+        wrappedDataKey: expect.any(String),
       });
-      expect(Number.isNaN(Date.parse(found?.created ?? ""))).toBe(false);
     });
 
     it("wraps the data key under the token, and only that token", async () => {
       const { apiKey } = await createTestApiKeyFull();
-      const found = await getApiKeyByToken(apiKey);
+      const found = await findApiKeyAuthOrNull(apiKey);
       if (found === null) throw new Error("the key was not stored");
 
       const unwrapped = await unwrapKeyWithToken(found.wrappedDataKey, apiKey);
@@ -74,7 +70,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
     });
 
     it("answers null for a token no key carries", async () => {
-      expect(await getApiKeyByToken("nonexistent-token")).toBeNull();
+      expect(await findApiKeyAuthOrNull("nonexistent-token")).toBeNull();
     });
   });
 

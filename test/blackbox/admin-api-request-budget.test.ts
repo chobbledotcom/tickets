@@ -1,0 +1,71 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { createApi } from "#test/blackbox/api.ts";
+import { inProcess } from "#test/blackbox/driver.ts";
+import { addListing, createdId } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { SOURCE_BODY, sourcePath } from "#test-utils/external-sources.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import { createTestApiKeyToken } from "#test-utils/session.ts";
+import { featureSetting, useSetting } from "#test-utils/settings.ts";
+
+const budgetApi = async () => {
+  const api = createApi(inProcess, await createTestApiKeyToken());
+  const sourceId = await createdId(
+    api,
+    "/api/admin/external-sources",
+    "source",
+    SOURCE_BODY,
+  );
+  return { api, sourceId };
+};
+
+describeWithEnv("admin API database budget", { db: true }, () => {
+  useSetting(featureSetting("externalSources"));
+
+  it("reads the requested source in at most five database calls", async () => {
+    const { api, sourceId } = await budgetApi();
+    const read = () => api.get(sourcePath(sourceId));
+    const { calls, result } = await measureWarmRequest(read, read);
+    expect(result).toMatchObject({
+      body: { source: { id: sourceId, name: SOURCE_BODY.name } },
+      status: 200,
+    });
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(5);
+  });
+
+  for (const [lineCount, payments, limit] of [
+    [1, [], 22],
+    [2, [{ amount: 200 }, { amount: 100 }], 26],
+  ] as const) {
+    it(`books ${lineCount} lines and ${payments.length} payments within ${limit} database calls`, async () => {
+      const { api, sourceId } = await budgetApi();
+      const listing = (name: string) =>
+        addListing(api, { max_attendees: 10, name, unit_price: 500 });
+      const listings = [await listing("Hall"), await listing("Fair")];
+      const lines = listings.slice(0, lineCount).map(({ id }) => ({
+        listingId: id,
+        quantity: 1,
+      }));
+      const { calls, result } = await measureWarmRequest(
+        () => api.get("/api/admin/listings"),
+        () =>
+          api.post("/api/admin/attendees", {
+            email: "buyer@example.com",
+            external_id: "ONE",
+            external_source_id: sourceId,
+            lines,
+            name: "Buyer",
+            payments,
+          }),
+      );
+      expect(result).toMatchObject({
+        body: { attendee: { name: "Buyer" } },
+        status: 201,
+      });
+      expect(calls).toBeGreaterThan(0);
+      expect(calls).toBeLessThanOrEqual(limit);
+    });
+  }
+});
