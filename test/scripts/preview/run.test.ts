@@ -310,8 +310,9 @@ describe("runPreview", () => {
 
       expect(await runPreview(io)).toBe(0);
       expect(err).toHaveLength(1);
-      expect(err[0]).toContain("Group created.");
-      expect(err[0]).toContain("Review created with both links.");
+      expect(err[0]).toContain("About page created.");
+      expect(err[0]).toContain("Customer Ann Lee created.");
+      expect(err[0]).toContain("Review Pat Reader created with both links.");
     });
   });
 
