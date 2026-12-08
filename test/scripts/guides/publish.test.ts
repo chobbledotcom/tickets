@@ -12,9 +12,13 @@ import {
   guideStoryboard,
 } from "#scripts/guides/storyboards/index.ts";
 import {
+  type GuideCurrentPointer,
+  guideCurrentPointerPath,
+  guideStoryboardHash,
   guideVideoInputsHash,
   guideVideoObjectPath,
   guideVideoPointerPath,
+  parseGuideCurrentPointer,
   parseGuideVideoPointer,
 } from "#scripts/guides/video.ts";
 import { publicUrlFor } from "#scripts/static-cdn.ts";
@@ -37,8 +41,9 @@ interface Stored {
 
 /** A fake Bunny zone: PUTs land in the map, the pull zone serves them back,
  * and the purge endpoint always succeeds. */
-const fakeCdn = () => {
-  const objects = new Map<string, Stored>();
+const fakeCdn = (initial?: ReadonlyMap<string, Stored>) => {
+  const objects =
+    initial === undefined ? new Map<string, Stored>() : new Map(initial);
   const fetcher: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
@@ -74,6 +79,12 @@ const inputsHashFor = async (
 ): Promise<string> =>
   guideVideoInputsHash({
     anchors: anchors[SLUG]!,
+    slug: SLUG,
+    storyboard: JSON.stringify(parseGuideStoryboard(guideStoryboard(SLUG))),
+  });
+
+const storyboardHashFor = async (): Promise<string> =>
+  guideStoryboardHash({
     slug: SLUG,
     storyboard: JSON.stringify(parseGuideStoryboard(guideStoryboard(SLUG))),
   });
@@ -154,6 +165,24 @@ const expectRenderAfterPointer = async (
   await expectRendered(await publishWith(fetcher));
 };
 
+/** Publish through the fake CDN and fail if the guide is rendered. */
+const publishReusing = (fetcher: typeof fetch) =>
+  publishWith(fetcher, {
+    render: () => Promise.reject(new Error("must not render")),
+  });
+
+/** The current pointer the fake CDN holds for the fixture guide. */
+const storedCurrentPointer = async (
+  objects: Map<string, Stored>,
+): Promise<GuideCurrentPointer> =>
+  parseGuideCurrentPointer(
+    JSON.parse(
+      new TextDecoder().decode(
+        objects.get(guideCurrentPointerPath(SLUG))?.bytes,
+      ),
+    ),
+  );
+
 describe("publishVideos", () => {
   it("uploads the MP4 under its content hash beside an inputs pointer", async () => {
     const { fetcher, objects } = fakeCdn();
@@ -175,8 +204,14 @@ describe("publishVideos", () => {
     expect(published.videos).toEqual({
       [SLUG]: { video: `${CONFIG.cdnUrl}/${videoPath}` },
     });
-    expect([...objects.keys()].sort()).toEqual([pointerPath, videoPath].sort());
+    const currentPath = guideCurrentPointerPath(SLUG);
+    expect([...objects.keys()].sort()).toEqual(
+      [currentPath, pointerPath, videoPath].sort(),
+    );
     expect(objects.get(videoPath)?.contentType).toBe("video/mp4");
+    expect(objects.get(currentPath)?.contentType).toBe(
+      "application/json; charset=utf-8",
+    );
 
     const pointer = parseGuideVideoPointer(
       JSON.parse(new TextDecoder().decode(objects.get(pointerPath)?.bytes)),
@@ -184,6 +219,14 @@ describe("publishVideos", () => {
     expect(pointer).toEqual({
       inputs: await inputsHashFor(ANCHORS),
       schemaVersion: 1,
+      video: videoPath,
+    });
+    const current = parseGuideCurrentPointer(
+      JSON.parse(new TextDecoder().decode(objects.get(currentPath)?.bytes)),
+    );
+    expect(current).toEqual({
+      schemaVersion: 1,
+      storyboard: await storyboardHashFor(),
       video: videoPath,
     });
   });
@@ -247,6 +290,55 @@ describe("publishVideos", () => {
     await expect(publishWith(fetcher, { anchors: {} })).rejects.toThrow(
       "specs:evidence",
     );
+  });
+
+  it("writes the current pointer when the guide has none for this storyboard", async () => {
+    const first = fakeCdn();
+    await publishWith(first.fetcher);
+    const videoPath = guideVideoObjectPath(SLUG, await sha256Hex(MP4));
+    const withoutCurrent = new Map(
+      [...first.objects].filter(
+        ([path]) => path !== guideCurrentPointerPath(SLUG),
+      ),
+    );
+
+    const { fetcher, objects } = fakeCdn(withoutCurrent);
+    await publishReusing(fetcher);
+
+    expect(await storedCurrentPointer(objects)).toEqual({
+      schemaVersion: 1,
+      storyboard: await storyboardHashFor(),
+      video: videoPath,
+    });
+  });
+
+  it("keeps the current pointer that names footage a later run published", async () => {
+    const first = fakeCdn();
+    await publishWith(first.fetcher);
+    const otherVideo = "guides/other-0123456789abcdef.mp4";
+    const currentPath = guideCurrentPointerPath(SLUG);
+    const later = new Map<string, Stored>([
+      ...first.objects,
+      [otherVideo, { bytes: MP4, contentType: "video/mp4" }],
+      [
+        currentPath,
+        {
+          bytes: new TextEncoder().encode(
+            JSON.stringify({
+              schemaVersion: 1,
+              storyboard: await storyboardHashFor(),
+              video: otherVideo,
+            }),
+          ),
+          contentType: "application/json; charset=utf-8",
+        },
+      ],
+    ]);
+
+    const { fetcher, objects } = fakeCdn(later);
+    await publishReusing(fetcher);
+
+    expect((await storedCurrentPointer(objects)).video).toBe(otherVideo);
   });
 });
 

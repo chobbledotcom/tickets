@@ -180,25 +180,14 @@ describe("preview workflow", () => {
     ]);
   });
 
-  it("publishes the guide videos before the build", async () => {
+  it("builds the current guide videos without publishing them", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
-    const guides = stepText(deploy, "Publish guide videos");
 
-    expectIncludesAll(guides, [
-      "id: guides",
-      "uses: $/.github/actions/publish-guide-videos",
-      "secrets.BUNNY_STAGING_ACCOUNT_KEY",
-      "secrets.CDN_STAGING_URL",
-      "secrets.CDN_BUNNY_STAGING_STORAGE_ZONE_NAME",
-      "secrets.CDN_BUNNY_STAGING_STORAGE_ZONE_KEY",
-      "secrets.CDN_BUNNY_STAGING_STORAGE_HOST",
-      "secrets.CDN_BUNNY_STAGING_PULL_ZONE_ID",
-    ]);
+    expect(deploy).not.toContain("publish-guide-videos");
+    expect(deploy).not.toContain("guide_videos:");
+    expect(deploy).toContain("uses: $/.github/actions/build-bunny-script");
     expect(deploy).toContain(
-      `guide_videos: ${githubValue("steps.guides.outputs.guide_videos")}`,
-    );
-    expect(deploy.indexOf("name: Publish guide videos")).toBeLessThan(
-      deploy.indexOf("uses: $/.github/actions/build-bunny-script"),
+      `cdn_url: ${githubValue("secrets.CDN_STAGING_URL")}`,
     );
   });
 

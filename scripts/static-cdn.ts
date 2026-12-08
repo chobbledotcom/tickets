@@ -60,6 +60,20 @@ export const cleanCdnUrl = (raw: string): string => {
   return url.toString().replace(/\/+$/, "");
 };
 
+/** The part of a CDN config that names a public object. A reader that must not
+ * hold the storage keys needs only this. */
+export interface CdnPublicLocation {
+  cdnUrl: string;
+}
+
+/** The public base URL, when the environment names one. */
+export const loadCdnUrl = (
+  env: Record<string, string | undefined>,
+): string | null => {
+  const raw = env.CDN_URL?.trim() ?? "";
+  return raw === "" ? null : cleanCdnUrl(raw);
+};
+
 export const loadStaticCdnConfig = (
   env: Record<string, string | undefined>,
 ): StaticCdnConfig | null => {
@@ -244,9 +258,9 @@ const storagePathFor = (
 };
 
 export const publicUrlFor = (
-  config: StaticCdnConfig,
+  location: CdnPublicLocation,
   objectPath: string,
-): string => `${config.cdnUrl}/${objectPath}`;
+): string => `${location.cdnUrl}/${objectPath}`;
 
 /** The number of upload or verify requests one publish run keeps in flight. */
 const CDN_CONCURRENCY = 8;
