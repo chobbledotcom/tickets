@@ -359,8 +359,8 @@ export const buildPageListingRows = (opts: {
   };
   // Render one child selector per parent across all package sections. The first
   // section selling a parent claims its child block, and later overlapping
-  // bundles suppress it. Duplicate same-named child fields silently drop the
-  // buyer's chosen mix.
+  // bundles suppress it. Otherwise, duplicate same-named child fields silently
+  // drop the buyer's chosen mix.
   const claimedChildParents = new Set<number>();
   const claimChildCtx = (
     memberListingId: number,
@@ -388,7 +388,7 @@ export const buildPageListingRows = (opts: {
   };
   // Suppress the child block only on rows whose child selector a package
   // section claimed. A sold-out or hidden package never calls claimChildCtx, so
-  // a standalone parent that is also its member keeps its child selector.
+  // a standalone parent that is also its member must keep its child selector.
   // Otherwise the buyer sees no child choice for a bookable standalone path.
   const standaloneChildCtx = (
     info: TicketListing,

@@ -154,8 +154,8 @@ export type AttendeeAnswersBatch = {
 };
 
 /** Whether {@link getAttendeeAnswersBatch} also fetches and decrypts free-text
- * answer strings. Pass `{ texts: false }` for choice-only contexts, where the
- * edit form loads text itself and the count summary cannot show free text. Pass
+ * answer strings. Pass `{ texts: false }` for choice-only contexts (the edit
+ * form loads text itself, and the count summary cannot show free text). Pass
  * `{ texts: true, privateKey }` for tables and CSVs that show attendee text. */
 export type BatchTextOption =
   | { texts: false }

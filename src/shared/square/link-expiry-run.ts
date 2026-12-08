@@ -62,8 +62,8 @@ const endOne = async (row: DueSquareLinkEnd): Promise<void> => {
   }
   const wrote = await applySquareLinkEndEvent(claimed, event);
   // Losing the write means another runner answered this row first, with the
-  // same evidence. Its answer stands, and retrying overwrites the attempt
-  // time it just set.
+  // same evidence. Its answer stands, so do not retry: another write only
+  // overwrites the attempt time it just set.
   logDebug("Square", `Link end answered ${event}: ${wrote}`);
 };
 

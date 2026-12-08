@@ -221,10 +221,10 @@ const countUnqualifiedAttendees = async (
 };
 
 /** Rebuild one bounded page of legacy payment rows, oldest first. Returns the
- * rebuilt count, how many rows still wait, and how many attendees remain
- * unqualified. An empty page reports all three as zero. The page commits as
- * one batch. A row that fails decryption or lacks a stated provider fails the
- * run loudly and leaves every row unchanged. */
+ * rebuilt count, how many rows still wait, and how many of the page's
+ * attendees remain unqualified. An empty page reports all three as zero. The
+ * page commits as one batch. A row that fails decryption or lacks a stated
+ * provider fails the run loudly and leaves every row unchanged. */
 export const rebuildLegacyPaymentReferences = async (
   providers: StatedPaymentProviders,
   privateKey: CryptoKey,

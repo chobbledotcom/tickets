@@ -369,8 +369,8 @@ const renderCardsHtml = (
 };
 
 /**
- * Ticket view page - shows individual cards for each ticket with its own QR code
- * The QR code encodes the /checkin/:token URL for admin scanning
+ * Ticket view page showing standalone and collapsed package cards.
+ * Each check-in QR code encodes the `/checkin/:token` URL for admin scanning.
  */
 export const ticketViewPage = (
   cards: TicketCard[],

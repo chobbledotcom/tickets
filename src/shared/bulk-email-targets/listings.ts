@@ -77,10 +77,10 @@ export const listingSpec: TargetSpec<ListingTarget> = {
  *
  * Naming a `day` field claims the request for this target. A request that
  * carries `day` without a valid day target is refused instead of handed on.
- * If handed on, a blank day falls through to the whole listing, and a day
- * without a listing reaches the default audience. Both reach far more people
- * than asked. The whole-listing form omits `day` entirely, so it still falls
- * through to its own target.
+ * If handed on, a blank day will fall through to the whole listing, and a day
+ * without a listing will reach the default audience. Both will reach far more
+ * people than asked. The whole-listing form omits `day` entirely, so it still
+ * falls through to its own target.
  */
 const listingDayTargetFrom = async (
   params: URLSearchParams,

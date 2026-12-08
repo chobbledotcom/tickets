@@ -454,7 +454,7 @@ const init = (): void => {
     debugLog("enhanced", link.dataset.addListing);
     link.addEventListener("click", (event) => {
       // Re-resolve at click time: an SPA can repoint `data-add-listing` after
-      // enhancement because re-scans skip enhanced links. If it now points
+      // enhancement, and re-scans skip already-enhanced links. If it now points
       // outside the catalog, fall through to normal navigation.
       const current = link.dataset.addListing ?? "";
       const entry =

@@ -266,8 +266,8 @@ export const sendBulkEmails = async (
       ? spec.readAcceptedReply(text, batch.length)
       : wholeBatchRefused(batch.length);
     // Only a message the reply confirmed counts as taken. An unaccounted
-    // message is not claimed as sent. That claim creates a delivery record and
-    // operator message we cannot stand behind.
+    // message is not claimed as sent. Claiming it as sent creates a delivery
+    // record and operator message we cannot stand behind.
     for (const place of accepted.confirmed) {
       const recipient = batch[place];
       if (recipient) taken.push(recipient.to);

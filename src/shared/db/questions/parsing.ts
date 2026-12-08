@@ -37,10 +37,10 @@ export const readQuestionAnswer = (
   | { status: "ok"; answerId: number } => {
   const raw = form.get(`question${question.id}`);
   if (!raw) return { status: "missing" };
-  // Parse a strict positive-integer id. `Number.parseInt("12xyz", 10)`
-  // returns `12` and silently matches answer id 12, so a malformed submission
-  // can select a real answer by accident. `parsePositiveInt` rejects any
-  // non-digit input (the repo's shared Valibot helper) before coercing.
+  // Parse a strict positive-integer id. Using `Number.parseInt("12xyz", 10)`
+  // returns `12` and lets a malformed submission match answer id 12 by
+  // accident. `parsePositiveInt` rejects any non-digit input (the repo's
+  // shared Valibot helper) before coercing.
   const answerId = parsePositiveInt(raw);
   if (answerId === null) return { status: "invalid" };
   const answer = findAnswerById(question, answerId);

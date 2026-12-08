@@ -308,10 +308,10 @@ const writeConsoleError = (
 export const logErrorLocal = (context: ErrorContext): void =>
   writeConsoleError(context, false);
 
-/** Deliver a reporter's copy of an error. Reporter modules import on first
- * error rather than at module load. Each reporter logs delivery failures
- * through `logErrorLocal`, so a static import creates a cycle. Activity-log
- * persistence above defers its import for the same reason. */
+/** Deliver each reporter's copy of an error. Each helper loads its reporter
+ * module on first error rather than at module load. Each reporter logs
+ * delivery failures through `logErrorLocal`, so a static import creates a
+ * cycle. Activity-log persistence above defers its import for the same reason. */
 const fanOutError = (context: ErrorContext): void => {
   if (!hasPendingWorkScope()) return;
   addPendingWork(sendNtfyCopy(context));
@@ -367,10 +367,10 @@ export const logDbError = (detail: string, error: unknown): void => {
 
 /**
  * Run a non-critical follow-up write, logging any failure (under DB_QUERY) but
- * never throwing. Use it to isolate bookkeeping writes from a completed
- * critical operation, such as a sent text or a refund. A stats failure cannot
- * hide that success or block the refund. The failure still reaches the error
- * log so the data can be repaired.
+ * never throwing. Use it to isolate bookkeeping writes from a critical
+ * operation, such as a sent text or a charged order being refunded. A stats
+ * failure cannot report that success as a failure or block the refund. The
+ * failure still reaches the error log so the data can be repaired.
  */
 export const bestEffort = async (
   detail: string,

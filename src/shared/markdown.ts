@@ -21,8 +21,8 @@ const SAFE_URL_SCHEMES = ["http:", "https:", "mailto:", "tel:"] as const;
 /**
  * True when a link/image URL is safe to render. Relative URLs (no scheme) are
  * allowed. Absolute URLs must use a scheme from {@link SAFE_URL_SCHEMES}.
- * Leading ASCII control characters and spaces are stripped first so
- * `java\tscript:` cannot bypass the scheme check.
+ * ASCII control characters and spaces are stripped first so `java\tscript:`
+ * cannot bypass the scheme check.
  */
 export const isSafeUrl = (url: string): boolean => {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: strip C0 controls browsers ignore

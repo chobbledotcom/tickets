@@ -34,8 +34,8 @@ import {
 import type { AdminSession } from "#types";
 
 /** One row of a read-only summary table. `href` renders the value as a link
- * (`external` adds target=_blank). Without it, plain content renders. Omit a
- * row entirely instead of rendering a dead link. */
+ * (`external` adds target=_blank). Without `href`, plain content renders.
+ * Omit a row entirely instead of rendering a dead link. */
 export interface SummaryRow {
   external?: boolean;
   href?: string;

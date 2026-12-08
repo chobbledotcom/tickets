@@ -5,9 +5,10 @@
  *
  * A child inherits its parent's date and duration controls. An edge is valid
  * only when neither side is a renewal tier or a built-site plan (both sell
- * alone). A daily child must sit under a daily parent, and the child's span
- * must match the inherited duration. Structural nesting checks (a child that is
- * also a parent) live with the editor, since a field edit cannot create them.
+ * alone). A daily child must sit under a daily parent. Any child that inherits
+ * a span must price or match that duration. Structural nesting checks (a child
+ * that is also a parent) live with the editor, since a field edit cannot create
+ * them.
  */
 
 import { t } from "#i18n";
@@ -108,11 +109,11 @@ const offeredLengths = (listing: EdgeListing): string =>
 
 /** Every parent→child field rule as data, most fundamental first. The order is
  *  the precedence: the first broken rule decides the error, so a pairing that
- *  breaks several reports the deepest one. A renewal tier cannot be a parent or
- *  a child. A built-site plan cannot be a parent or a child. A daily child
- *  needs a daily parent, and the child's span must match the inherited one.
- *  Adding a rule takes one entry in its slot, never another `if` arm. The
- *  duration rule builds its message inline to name the exact clash. */
+ *  breaks several reports the deepest one. Rules check renewal tier (parent,
+ *  then child), built-site plan (parent, then child), daily child under daily
+ *  parent, compatible duration, and child min quantity. Adding a rule takes one
+ *  entry in its slot, never another `if` arm. The duration rule builds its
+ *  message inline to name the exact clash. */
 const EDGE_ERROR_RULES: readonly EdgeReason[] = [
   namedReason(
     "parent",

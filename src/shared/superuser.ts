@@ -79,7 +79,7 @@ const superuserAccountCache = ttlCache<string, SuperuserAccount>(
   nowMs,
 );
 // Bumped on every users-cache invalidation. A lookup that began before an
-// invalidation captured the old generation, so it never writes stale data
+// invalidation captured the old generation, so it must not write stale data
 // back. This mirrors the keyed cache's own generation guard.
 const [getCacheGeneration, setCacheGeneration] = lazyRef<number>(() => 0);
 onUsersInvalidated(() => {

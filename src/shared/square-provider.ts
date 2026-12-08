@@ -41,8 +41,8 @@ import type {
 
 /** How much of a Square payment went back. A payment with nothing returned
  *  carries no refunded total, and that absence is a stated zero. Money back
- *  against a charge with no stated amount cannot be accounted for. Reading it
- *  as zero tells the guard the buyer is still owed it. */
+ *  against a charge with no stated amount cannot be accounted for, so return
+ *  null. Treating it as zero tells the guard the buyer is still owed it. */
 const squareMoneyReturned = (
   refunded: SquareMoney | undefined,
   captured: SquareMoney | undefined,
@@ -123,9 +123,9 @@ const readSessionOrder = async (
   if (read.status === "missing") {
     // A webhook naming a completed payment proves the order exists. A missing
     // read is Square lagging, not a stranger's order — the same window
-    // readOrderPayment refuses below. Acknowledging ends redelivery and leaves
-    // the buyer charged with no booking. Without a completed payment, missing
-    // really is "not one of ours".
+    // readOrderPayment refuses below. Throw so the webhook retries: returning
+    // null ends redelivery and leaves the buyer charged with no booking.
+    // Without a completed payment, missing really is "not one of ours".
     if (paidPaymentId) {
       throw new Error(
         "Square order is not readable yet for a completed payment",
@@ -308,10 +308,11 @@ export const squarePaymentProvider: PaymentProvider = {
       paidPaymentId,
     );
 
-    // Money we can see was taken. A completed payment names its own amount.
-    // Substituting the order total lets a short or unreadable charge match the
-    // signed price and book as paid in full. Until then only the order total
-    // exists, and nothing was captured against it.
+    // Money we can see was taken. A completed payment names its own amount, so
+    // do not fall back to the order total once paid. Substituting the order
+    // total lets a short or unreadable charge match the signed price and book
+    // as paid in full. Until then only the order total exists, and nothing was
+    // captured against it.
     const paid = payment?.status === "COMPLETED";
     const charged = paid ? payment.amountMoney : order.totalMoney;
     const amountTotal = charged?.amount;
