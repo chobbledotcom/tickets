@@ -247,14 +247,15 @@ describeWithEnv("categories", { db: true }, () => {
     expect(publicPage.html).toContain("Shows");
 
     const listingsPage = await app.get("/listings");
+    expect(listingsPage.html).toContain(
+      'class="admin-subnav listing-category-subnav"',
+    );
     expect(listingsPage.html).toContain(`href="/category/${category.slug}"`);
     expect(listingsPage.html).toContain("Shows");
-    expect(listingsPage.html).toContain(
-      `<a class="btn outline" href="/category/${category.slug}">`,
-    );
     expect(
       listingsPage.html.indexOf(`href="/category/${category.slug}"`),
-    ).toBeGreaterThan(listingsPage.html.indexOf("All listings"));
+    ).toBeGreaterThan(listingsPage.html.indexOf('href="/listings"'));
+    expect(listingsPage.html).not.toContain("category-index");
   });
 
   it("links listings from the category edit page", async () => {

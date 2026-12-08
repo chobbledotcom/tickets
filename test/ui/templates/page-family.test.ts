@@ -94,6 +94,7 @@ const publicDocument = () => {
     hasOrder: false,
     hasReviews: false,
     hasTerms: true,
+    listingCategoryLinks: [],
     pages: buildNavModel(forest, new Map() as TargetMap, navKey("page", 1)),
     showListings: true,
   };

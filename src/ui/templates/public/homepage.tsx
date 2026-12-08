@@ -359,7 +359,6 @@ const renderGroupCard = (
 /** What a caller adds to the listings page. The category page passes its own
  *  title, hides the generic heading, and puts its intro above the cards. */
 export type HomepageView = {
-  afterListingsHeading?: Child;
   beforeListings?: Child;
   title?: string;
 };
@@ -394,7 +393,6 @@ export const homepagePage = (
         <p>
           <em>{t("public.no_listings_listed")}</em>
         </p>
-        {view.afterListingsHeading}
       </>,
     );
   }
@@ -456,7 +454,6 @@ export const homepagePage = (
         <Raw html={renderGroupCards(availablePackages)} />
       </PackagesSection>
       <h2>{listingsHeading}</h2>
-      {view.afterListingsHeading}
       <Raw html={renderGroupCards(regularGroups)} />
       {galleryView ? (
         <div class={CARD_GRID_CLASS}>

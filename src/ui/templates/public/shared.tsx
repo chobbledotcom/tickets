@@ -6,7 +6,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
-import type { NavModel, NavNode } from "#shared/site-pages/types.ts";
+import type { NavLevel, NavModel, NavNode } from "#shared/site-pages/types.ts";
 import {
   LabelledAmount,
   type LabelledAmountProps,
@@ -20,6 +20,7 @@ import type { Group, Image, ItemImageColumns, LabeledLink } from "#types";
  *  per request by `publicNavProps`, site-nav.ts). */
 export type PublicNavProps = {
   categoryLinks: readonly LabeledLink[];
+  listingCategoryLinks: readonly LabeledLink[];
   hasTerms: boolean;
   hasContact: boolean;
   hasNews: boolean;
@@ -52,6 +53,7 @@ const optionalNavItem = (
 const rootItems = (
   {
     categoryLinks,
+    listingCategoryLinks,
     hasTerms,
     hasContact,
     hasNews,
@@ -61,11 +63,27 @@ const rootItems = (
     showListings,
   }: PublicNavProps,
   nested: (node: NavNode) => JSX.Element | null,
+  desktop: boolean,
 ): JSX.Element[] => [
   <li>
     <a href="/">{t("nav.public.home")}</a>
   </li>,
-  ...optionalNavItem(showListings, "/listings", t("terms.listings")),
+  ...(showListings
+    ? [
+        <li>
+          <a href="/listings">{t("terms.listings")}</a>
+          {desktop && listingCategoryLinks.length > 0 && (
+            <ul class="admin-subnav listing-category-subnav">
+              {listingCategoryLinks.map((link) => (
+                <li>
+                  <a href={link.href}>{link.label}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>,
+      ]
+    : []),
   ...categoryLinks.map((link) => (
     <li>
       <a href={link.href}>{link.label}</a>
@@ -79,6 +97,24 @@ const rootItems = (
   ...optionalNavItem(hasContact, "/contact", t("nav.public.contact")),
 ];
 
+/** The mobile bar for the categories under the Listings link. */
+const categoryMobileLevels = (
+  links: readonly LabeledLink[],
+): readonly NavLevel[] =>
+  links.length === 0
+    ? []
+    : [
+        {
+          label: t("public.categories"),
+          nodes: links.map((link) => ({
+            active: false,
+            href: link.href,
+            label: link.label,
+            live: true,
+          })),
+        },
+      ];
+
 /**
  * Public site navigation: fixed links (Home, Listings, Order/Terms/Contact
  * when enabled) with root pages spliced in between. Renders recursive
@@ -91,7 +127,8 @@ export const PublicNav = (props: PublicNavProps): JSX.Element =>
   leveledNav({
     label: t("nav.public.main"),
     levels: props.pages.submenuLevels,
-    rootLis: (nested) => rootItems(props, nested),
+    mobileLevels: categoryMobileLevels(props.listingCategoryLinks),
+    rootLis: (nested, desktop) => rootItems(props, nested, desktop),
   });
 
 export const navFlags = () => ({

@@ -268,21 +268,6 @@ button.secondary:hover,
   font-size: small;
 }
 
-/* Public listings index: category buttons below the listings heading. The
-   buttons take their colours from the shared .btn theme variables. */
-.category-index {
-  margin-block: 0 var(--space-m);
-}
-
-.category-index > ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-s);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 /* Homepage footer (Login link) */
 .homepage-footer {
   margin-top: auto;

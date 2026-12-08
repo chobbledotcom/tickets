@@ -19,7 +19,11 @@ import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
 import { compact, filter, map, pipe, unique } from "#fp";
-import { categoryChildren } from "#shared/category-tree.ts";
+import {
+  categoryChildren,
+  categoryIndent,
+  categoryTree,
+} from "#shared/category-tree.ts";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import {
@@ -163,18 +167,28 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
-/** The nav links for the top level categories, in their order. Only the
- *  Categories mode shows them. The default and hidden modes keep or drop the
- *  listings link. */
+/** The nav links for the categories. The submenu under Listings shows every
+ *  category in tree order. The categories mode shows only the top level at the
+ *  root. The hidden mode shows neither. */
 const categoryNavLinks = async (
-  mode: "categories" | "default" | "hidden",
-): Promise<{ href: string; label: string }[]> =>
-  mode === "categories"
-    ? categoryChildren(await getAllCategories(), null).map((category) => ({
-        href: `/category/${category.slug}`,
-        label: category.name,
-      }))
-    : [];
+  enabled: boolean,
+): Promise<{
+  all: { href: string; label: string }[];
+  topLevel: { href: string; label: string }[];
+}> => {
+  if (!enabled) return { all: [], topLevel: [] };
+  const all = await getAllCategories();
+  return {
+    all: categoryTree(all).map(({ category, depth }) => ({
+      href: `/category/${category.slug}`,
+      label: `${categoryIndent(depth)}${category.name}`,
+    })),
+    topLevel: categoryChildren(all, null).map((category) => ({
+      href: `/category/${category.slug}`,
+      label: category.name,
+    })),
+  };
+};
 
 /** The full prop set {@link PublicNav} renders: the settings-driven page
  * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
@@ -183,15 +197,18 @@ export const publicNavProps = async (
   current: TargetKey | null,
 ): Promise<PublicNavProps> => {
   await fillNavReads();
-  const mode = settingsRead.features.categories
-    ? settingsRead.publicListingsMode
-    : "default";
+  const categoriesEnabled = settingsRead.features.categories;
+  const mode = categoriesEnabled ? settingsRead.publicListingsMode : "default";
+  const categories = await categoryNavLinks(
+    categoriesEnabled && mode !== "hidden",
+  );
   return {
     ...navFlags(),
-    categoryLinks: await categoryNavLinks(mode),
+    categoryLinks: mode === "categories" ? categories.topLevel : [],
     hasNews: await hasNewsPosts(),
     hasReviews:
       settingsRead.reviewsEnabled && !getIframeMode() && (await hasReviews()),
+    listingCategoryLinks: mode === "default" ? categories.all : [],
     pages: await publicNavModel(current),
     showListings: mode === "default",
   };

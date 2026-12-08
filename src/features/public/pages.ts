@@ -2,7 +2,6 @@
  * Public pages - home, listings, terms, contact
  */
 
-import { getEnabledCategories } from "#db/categories.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
@@ -31,7 +30,6 @@ import {
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
-import { CategoryIndex } from "#templates/public/category-index.tsx";
 import {
   childCardState,
   type DailyDateFilter,
@@ -114,13 +112,11 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     ) {
       return notFoundResponse();
     }
-    const [publicGroups, { listings, holidays }, nav, categories] =
-      await Promise.all([
-        loadDecidedGroups("bookable"),
-        loadSortedListings(isPublicListing),
-        publicNavProps(null),
-        getEnabledCategories(settingsRead.features.categories),
-      ]);
+    const [publicGroups, { listings, holidays }, nav] = await Promise.all([
+      loadDecidedGroups("bookable"),
+      loadSortedListings(isPublicListing),
+      publicNavProps(null),
+    ]);
     // Parents with no bookable child read as sold out. A visible child keeps
     // its card but loses its standalone Book CTA (invariants I3/I6).
     const classification = await classifyForDiscovery(listings);
@@ -165,7 +161,6 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         requestedDate,
         attributesByListing,
         galleryView,
-        { afterListingsHeading: CategoryIndex({ categories }) },
       ),
     );
   });

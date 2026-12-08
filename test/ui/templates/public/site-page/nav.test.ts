@@ -38,6 +38,7 @@ describe("sitePagePage (nav-model race)", () => {
         hasOrder: false,
         hasReviews: false,
         hasTerms: false,
+        listingCategoryLinks: [],
         pages: model,
         showListings: true,
       },

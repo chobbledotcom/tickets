@@ -19,6 +19,7 @@ const navProps = (): PublicNavProps => ({
   hasOrder: false,
   hasReviews: false,
   hasTerms: false,
+  listingCategoryLinks: [],
   pages: {
     currentChildren: [],
     rootPageNodes: [],

@@ -43,6 +43,7 @@ const props = (live: boolean): PublicNavProps => {
     hasOrder: false,
     hasReviews: false,
     hasTerms: true,
+    listingCategoryLinks: [],
     pages: buildNavModel(forest, targets, navKey("listing", 7)),
     showListings: true,
   };
@@ -73,6 +74,22 @@ describe("PublicNav (leaf-current render)", () => {
     // The root row renders twice: once for desktop and once for mobile.
     expect((shown.match(/href="\/reviews"/g) ?? []).length).toBe(2);
     assert(!String(PublicNav(props(true))).includes('href="/reviews"'));
+  });
+
+  it("puts category links under Listings and in a mobile bar", () => {
+    const html = String(
+      PublicNav({
+        ...props(true),
+        listingCategoryLinks: [{ href: "/category/shows", label: "Shows" }],
+      }),
+    );
+
+    expectIncludesAll(html, [
+      '<a href="/listings">Listings</a><ul class="admin-subnav listing-category-subnav">',
+      '<a href="/category/shows">Shows</a>',
+      'aria-label="Categories"',
+    ]);
+    expect((html.match(/href="\/category\/shows"/g) ?? []).length).toBe(2);
   });
 
   it("stays a direct main child beside the public page layout", () => {

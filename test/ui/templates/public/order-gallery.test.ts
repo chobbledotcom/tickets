@@ -18,6 +18,7 @@ const emptyNav: PublicNavProps = {
   hasOrder: true,
   hasReviews: false,
   hasTerms: false,
+  listingCategoryLinks: [],
   pages: {
     currentChildren: [],
     rootPageNodes: [],
