@@ -11,7 +11,7 @@ import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
  *  it is away sit in the second column, and the states in which it cannot
  *  be used sit in the third. */
 export const stockItemAtlas: AtlasMachine = STOCK_ITEM_MACHINE.atlas({
-  facts: ["deletable"],
+  facts: ["movable", "outOfUse", "deletable"],
   layouts: {
     available: { x: 140, y: 280 },
     checked_out: { x: 420, y: 220 },

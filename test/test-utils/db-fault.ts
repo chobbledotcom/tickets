@@ -189,14 +189,15 @@ export const orphanAttendeeBooking = async (token: string): Promise<void> => {
   }
 };
 
-/** The write that adds a status change to the history of a stock item
- * refuses, so the status change that rides its transaction never lands. */
-export const withStockMovementFault = refusedWriteFault(
-  "test_stock_movement_fault",
-  sql`INSERT ON stock_movements`,
-  "stock movement write refused",
-  sql`WHEN NEW.kind = 'status_change'`,
-);
+/** The write that adds one kind of row to the history of a stock item
+ * refuses, so the change that rides its transaction never lands. */
+export const withStockMovementFault = (kind: "move" | "status_change") =>
+  refusedWriteFault(
+    "test_stock_movement_fault",
+    sql`INSERT ON stock_movements`,
+    "stock movement write refused",
+    sql`WHEN NEW.kind = ${sqlLiteral(kind)}`,
+  );
 
 /** A retired stock item returns to use while its delete runs: the removal of
  * a row of its history makes the item Available again. The delete of the

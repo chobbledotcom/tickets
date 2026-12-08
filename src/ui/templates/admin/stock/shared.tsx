@@ -109,14 +109,16 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
   );
 };
 
-/** A column that shows the word in one field of a row. `stem` is the
- *  catalog key before the word. A row with no word there shows a dash. */
+/** The word of the catalog for one stored value. `stem` is the catalog key
+ *  before the word. No value shows a dash. */
+export const wordOrDash = (stem: string, word: string | null): string =>
+  word === null ? "—" : t(`${stem}.${word}`);
+
+/** A column that shows the word in one field of a row. A row with no word
+ *  there shows a dash. */
 export const wordColumn = <Key extends string>(
   label: string,
   stem: string,
   key: Key,
 ): TableColumn<Readonly<Record<Key, string | null>>> =>
-  translatedTableColumn(label, (row) => {
-    const word = row[key];
-    return word === null ? "—" : t(`${stem}.${word}`);
-  });
+  translatedTableColumn(label, (row) => wordOrDash(stem, row[key]));

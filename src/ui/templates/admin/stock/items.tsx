@@ -14,6 +14,8 @@ import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
+import type { MovementPlace } from "#shared/stock/items.ts";
+import type { StockMovementKind } from "#shared/stock/primitives.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -30,6 +32,7 @@ import {
   sectionedFields,
   sectionOf,
   wordColumn,
+  wordOrDash,
 } from "#templates/admin/stock/shared.tsx";
 import { idOptions } from "#templates/components/select-field.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -125,12 +128,47 @@ const itemColumns: TableColumn<StockItemListRow>[] = [
   ),
 ];
 
+/** A location as a row of history shows it. A row that holds no location
+ *  shows a dash. */
+const placeText = (place: MovementPlace): string => {
+  if (place === "none") return "—";
+  return place === "deleted"
+    ? t("stock.movement.deleted_location")
+    : place.path;
+};
+
+/** What the From and To cells of each kind of row show. A change of status
+ *  shows the two statuses. A move shows the two locations. A new item shows
+ *  the location that it arrived at. */
+const MOVEMENT_ENDS: Readonly<
+  Record<
+    StockMovementKind,
+    (movement: StockMovement) => readonly [from: string, to: string]
+  >
+> = {
+  move: ({ fromPlace, toPlace }) => [placeText(fromPlace), placeText(toPlace)],
+  receive: ({ fromStatus, toPlace }) => [
+    wordOrDash("stock.item_status", fromStatus),
+    placeText(toPlace),
+  ],
+  status_change: ({ fromStatus, toStatus }) => [
+    wordOrDash("stock.item_status", fromStatus),
+    wordOrDash("stock.item_status", toStatus),
+  ],
+};
+
+/** One end of a row of history: 0 is From, and 1 is To. */
+const movementEnd =
+  (end: 0 | 1) =>
+  (movement: StockMovement): string =>
+    MOVEMENT_ENDS[movement.kind](movement)[end];
+
 /** The history of an item: when each row arrived, and what it records. */
 const movementTable = defineTable<StockMovement>([
   datetimeColumn("stock.movement.when", (movement) => movement.created),
   wordColumn("stock.movement.what", "stock.movement.kind", "kind"),
-  wordColumn("stock.movement.from", "stock.item_status", "fromStatus"),
-  wordColumn("stock.movement.to", "stock.item_status", "toStatus"),
+  translatedTableColumn("stock.movement.from", movementEnd(0)),
+  translatedTableColumn("stock.movement.to", movementEnd(1)),
 ]);
 
 /** The Edit tab of the page of an item, with the status, its buttons, and
