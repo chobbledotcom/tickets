@@ -8,11 +8,13 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import { resultRows, type TxScope, useTransaction } from "#db/client.ts";
-import type { RecordChanges } from "#db/record-table.ts";
+import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { RowsStatement } from "#db/sql.ts";
+import { columnName } from "#shared/column-names.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { errorResult, type Result } from "#shared/result.ts";
-import { unreadRowOrNull } from "#shared/stock/commands.ts";
+import { revisionIsStale } from "#shared/stock/revision.ts";
 
 /** The columns one save writes, and the text that its blind index covers. */
 export type KeyedWrite<Name extends TableWithId, Field extends string> = {
@@ -21,8 +23,8 @@ export type KeyedWrite<Name extends TableWithId, Field extends string> = {
 };
 
 /** The save of a table that keeps one text unique. `field` holds the blind
- *  index, `column` is its column, and `taken` is the error of a text that
- *  another row holds. `id` is null for a new row. */
+ *  index, and `taken` is the error of a text that another row holds.
+ *  `id` is null for a new row. */
 export const keyedSave = <
   Name extends TableWithId,
   Field extends string,
@@ -30,7 +32,6 @@ export const keyedSave = <
 >(
   table: TableHandle<Name>,
   field: Field,
-  column: string,
   taken: Taken,
 ) => {
   const indexed = indexedWrites({
@@ -39,7 +40,7 @@ export const keyedSave = <
       field,
       of: (write: KeyedWrite<Name, Field>) => hmacHash(write.key),
       taken,
-      unclaimed: unclaimedInTable(column, table.name),
+      unclaimed: unclaimedInTable(columnName(field), table.name),
     },
     table,
   });
@@ -58,6 +59,15 @@ export type RevisionChecked = {
  *  the row is new or gone. */
 type ReadForSave = {
   readonly stored: { readonly revision: number } | undefined;
+};
+
+/** Refuse an update when its row left or its revision changed. */
+const updateRefusal = (
+  stored: ReadForSave["stored"],
+  expectedRevision: number | null,
+): "notFound" | "stale" | null => {
+  if (stored === undefined) return "notFound";
+  return revisionIsStale(stored, expectedRevision) ? "stale" : null;
 };
 
 /** The create and the update of one stock record. `read` reads what the
@@ -81,23 +91,30 @@ export const revisionWrites = <
 }) => {
   const save = (
     id: number | null,
-    input: Input,
+    expectedRevision: number | null,
+    input: Input | ((tx: TxScope) => Promise<Input>),
     transaction?: TxScope,
   ): Promise<Result<Row, Failure | "notFound" | "stale">> =>
     useTransaction(transaction, async (tx) => {
       const read = await spec.read(tx, id);
-      const unreadable =
-        id === null
-          ? null
-          : unreadRowOrNull(read.stored, input.expectedRevision);
-      if (unreadable !== null) return errorResult(unreadable);
+      const refusal =
+        id === null ? null : updateRefusal(read.stored, expectedRevision);
+      if (refusal !== null) return errorResult(refusal);
       // A new row starts at revision 1.
-      return spec.save(tx, id, input, read, (read.stored?.revision ?? 0) + 1);
+      const values = typeof input === "function" ? await input(tx) : input;
+      return spec.save(tx, id, values, read, (read.stored?.revision ?? 0) + 1);
     });
   return {
     create: (input: Input, transaction?: TxScope) =>
-      save(null, input, transaction),
-    update: save,
+      save(null, null, input, transaction),
+    update: (id: number, input: Input, transaction?: TxScope) =>
+      save(id, input.expectedRevision, input, transaction),
+    updateFrom: (
+      id: number,
+      expectedRevision: number | null,
+      input: (tx: TxScope) => Promise<Input>,
+      transaction?: TxScope,
+    ) => save(id, expectedRevision, input, transaction),
   };
 };
 
@@ -110,3 +127,12 @@ export const firstRowOn = async <Row>(
   const [row] = resultRows(await tx.execute(query));
   return row;
 };
+
+/** Read a stock row whose revision the open transaction has checked. */
+export const readCheckedRowOn =
+  <Name extends "stock_items" | "stock_locations">(table: TableHandle<Name>) =>
+  async (tx: TxScope, id: number) =>
+    requireValue(
+      await firstRowOn(tx, recordsOf(table).byId(id).everyColumn()),
+      `Row ${id} from ${table.name} left its transaction`,
+    );

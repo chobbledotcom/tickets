@@ -13,6 +13,8 @@ import {
   StockItemKindSchema,
   type TrackingMode,
   TrackingModeSchema,
+  UNIT_QUANTITY,
+  UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 
 /** Why the rules refuse a save. */
@@ -70,22 +72,19 @@ const locationRefusalOrNull = ({
     : "location_closed";
 };
 
-/** Why the listing link is wrong, or null. The link is optional: an item
- *  with no listing passes. */
-const listingRefusalOrNull = ({
-  listing,
-}: StockItemFacts): StockItemRuleFailure | null =>
-  listing === "missing" ? "listing_missing" : null;
-
 /** Why the rules refuse a save, or null when the save can write. A row that
  *  is one unit has a quantity of 1. */
 export const stockItemRefusalOrNull = (
   facts: StockItemFacts,
 ): StockItemRuleFailure | null => {
-  if (facts.trackingMode === "unit" && facts.quantity !== 1) {
+  if (
+    facts.trackingMode === UNIT_TRACKING_MODE &&
+    facts.quantity !== UNIT_QUANTITY
+  ) {
     return "quantity_unit";
   }
-  return listingRefusalOrNull(facts) ?? locationRefusalOrNull(facts);
+  if (facts.listing === "missing") return "listing_missing";
+  return locationRefusalOrNull(facts);
 };
 
 /** The values of a save that have a default. A JSON create can leave each

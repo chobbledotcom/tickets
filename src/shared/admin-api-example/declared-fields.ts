@@ -20,6 +20,8 @@ import {
 } from "#shared/records/listing-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { ExtraField, ExtraFieldMap, ValueForm } from "./field-docs.ts";
 import { listOfObjects } from "./value-forms.ts";
 
@@ -81,6 +83,18 @@ const listOnly = (fields: FieldSpecs): DeclaredFields => ({
   fields,
 });
 
+const revisionFields = (fields: FieldSpecs): DeclaredFields => ({
+  access: fields,
+  extras: {
+    [REVISION_FIELD]: {
+      only: "update",
+      required: true,
+      value: { form: "whole_number", min: 1 },
+    },
+  },
+  fields,
+});
+
 /** The declared write fields of each resource that keeps them here, by
  *  resource path. A resource that is absent here carries its field list on its
  *  resource table entry. Otherwise it declares its fields in the body schemas
@@ -97,4 +111,6 @@ export const DECLARED_FIELDS: Readonly<Record<string, DeclaredFields>> = {
     extras: LISTING_EXTRA_FIELDS,
     fields: LISTING_FIELDS,
   },
+  "stock-items": revisionFields(STOCK_SYSTEM.fields.item),
+  "stock-locations": revisionFields(STOCK_SYSTEM.fields.location),
 };

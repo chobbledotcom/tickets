@@ -4,6 +4,10 @@ import { DECLARED_FIELDS } from "#shared/admin-api-example/declared-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
+import {
+  STOCK_ITEM_FIELDS,
+  STOCK_LOCATION_FIELDS,
+} from "#shared/stock/fields.ts";
 
 const ID_LIST = { form: "list_of", of: { form: "whole_number", min: 1 } };
 const UPDATE_SLUG = { only: "update", value: { form: "text" } };
@@ -19,6 +23,8 @@ describe("declared write fields", () => {
       ["attendee-statuses", STATUS_FIELDS],
       ["groups", GROUP_FIELDS],
       ["listings", LISTING_FIELDS],
+      ["stock-items", STOCK_ITEM_FIELDS],
+      ["stock-locations", STOCK_LOCATION_FIELDS],
     ]);
   });
 

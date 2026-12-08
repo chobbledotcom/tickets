@@ -5,7 +5,7 @@ import type { AdminRecordDestinationId } from "#shared/admin-surface/ids.ts";
 import type { Field } from "#shared/forms/field.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { REVISION_FIELD } from "#shared/stock/commands.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
 
@@ -21,7 +21,7 @@ export const sectionedFields = (
 ): JSX.Element => groupedRecordFields(fields, sectionOf, values);
 
 /** The revision that the page read, as a form sends it back. */
-export const RevisionInput = ({ revision }: { revision: number }) => (
+export const RevisionInput = ({ revision }: { revision: number | string }) => (
   <input name={REVISION_FIELD} type="hidden" value={revision} />
 );
 
@@ -32,13 +32,20 @@ export const revisionEditPanel =
   (
     row: { readonly id: number; readonly revision: number },
     error: string | undefined,
+    submitted: FieldValues | undefined,
     fields: JSX.Element,
   ): JSX.Element =>
     recordEditPanel(route, t("common.save_changes"), { layout: "sections" })(
       row.id,
       error,
       <>
-        <RevisionInput revision={row.revision} />
+        <RevisionInput
+          revision={
+            submitted === undefined
+              ? row.revision
+              : (submitted[REVISION_FIELD] ?? "")
+          }
+        />
         {fields}
       </>,
     );

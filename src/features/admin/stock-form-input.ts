@@ -3,7 +3,7 @@
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs, FieldsInput } from "#shared/rest/field-specs.ts";
-import { formRevisionOrNull } from "#shared/stock/commands.ts";
+import { formRevisionOrNull } from "#shared/stock/revision.ts";
 
 /** The input of one save: the fields that the form shows, and the revision
  *  that the edit page read. A create sends no revision. */

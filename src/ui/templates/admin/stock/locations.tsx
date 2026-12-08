@@ -116,6 +116,7 @@ export const StockLocationEditPanel = ({
     {revisionEditPanel("stockLocationEdit")(
       location,
       error,
+      values,
       locationSections(values ?? locationFieldValues(location)),
     )}
     <h2>{t("stock.location.status")}</h2>

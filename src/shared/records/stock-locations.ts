@@ -11,17 +11,15 @@ import {
   stockLocationWrites,
 } from "#db/stock/locations.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockRefusals } from "#shared/records/stock-refusals.ts";
-import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import {
-  removeRowOrRefuse,
-  resultWrites,
-} from "#shared/rest/record-command.ts";
+  stockRefusals,
+  stockResultWrites,
+} from "#shared/records/stock-refusals.ts";
+import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   STOCK_LOCATION_FAILURE_STATUS,
   type StockLocationFailure,
-  type StockLocationSaveFailure,
 } from "#shared/stock/commands.ts";
 import { stockLocationDeletable } from "#shared/stock/machines.ts";
 import { STOCK_LOCATION_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
@@ -48,19 +46,9 @@ export const stockLocationRecord = defineNamedRowRecord<
   load: getStockLocation,
   nameLabel: "common.name",
   surface: "stockLocations",
-  write: resultWrites<
-    StockLocation,
-    StockLocationInput,
-    StockLocationSaveFailure,
-    DeleteVerdict
-  >({
-    ...stockLocationRefusals,
-    create: stockLocationWrites.create,
-    remove: removeRowOrRefuse({
-      ...stockLocationRefusals,
-      destroy: (location: StockLocation) => deleteStockLocation(location.id),
-    }),
-    transaction: "shared",
-    update: stockLocationWrites.update,
-  }),
+  write: stockResultWrites(
+    stockLocationRefusals,
+    stockLocationWrites,
+    deleteStockLocation,
+  ),
 });

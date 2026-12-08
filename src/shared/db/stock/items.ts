@@ -7,7 +7,9 @@
  * check and the write.
  */
 
-import { execute, resultRows, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
+import { executeChangedRow } from "#db/guarded-writes.ts";
+import { readBatchPrimary, readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -16,14 +18,14 @@ import {
   type KeyedWrite,
   keyedSave,
   type RevisionChecked,
+  readCheckedRowOn,
   revisionWrites,
 } from "#db/stock/revision-writes.ts";
-import { type ListingCheck, refusalWhileRows } from "#db/subscriptions.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
-import { t } from "#i18n";
-import { errorResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
+import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
   type StockItemFacts,
   type StockItemFailure,
@@ -42,24 +44,51 @@ export type StockItemInput = StockItemFieldsInput & RevisionChecked;
 
 const allRows = requestCachedTable(table, "id");
 
-/** Every item, for the list page and the JSON list. */
+/** Every item, for the JSON list. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
+
+export type StockItemListRow = Pick<
+  StockItem,
+  "id" | "itemKind" | "name" | "quantity" | "sku"
+> & {
+  readonly listingName: string | null;
+  readonly locationPath: string;
+};
+
+/** The stock list reads each item and its labels in the same statement. */
+export const getStockItemList = (): Promise<StockItemListRow[]> =>
+  readRows(
+    from(table, { listing: {}, location: {} })
+      .sortedBy("id")
+      .select((item) => ({
+        id: item.id,
+        itemKind: item.itemKind,
+        listingName: item.listing.name,
+        locationPath: item.location.path,
+        name: item.name,
+        quantity: item.quantity,
+        sku: item.sku,
+      })),
+  );
+
+/** Read just the labels on the primary, not a cache of the catalogue. */
+export const stockItemChoices = async () => {
+  const [listings, locations] = await readBatchPrimary([
+    from(tables.listings).sortedBy("id").pick("id", "name"),
+    from(tables.stock_locations).pick("id", "path"),
+  ]);
+  return { listings: listings.toReversed(), locations: inTreeOrder(locations) };
+};
 
 /** One item by id, or null when it is gone. */
 export const getStockItem = (id: number): Promise<StockItem | null> =>
   recordsOf(table).find(id);
 
-/** The refusal of a listing delete while a stock item names the listing.
- *  The item keeps its link, so the operator gives it another listing or
- *  deletes it first. */
-export const stockListingRefusal: ListingCheck = refusalWhileRows(
-  (listingId) => from(table).where({ listingId }).probe(),
-  () => t("error.listing_has_stock"),
-);
+export const readStockItemOn = readCheckedRowOn(table);
 
 type SkuWrite = KeyedWrite<"stock_items", "skuIndex">;
 
-const saveBySku = keyedSave(table, "skuIndex", "sku_index", "sku_taken");
+const saveBySku = keyedSave(table, "skuIndex", "sku_taken");
 
 /** The location and the revision of an item before its save. */
 type StoredItem = Pick<StockItem, "locationId" | "revision">;
@@ -87,12 +116,9 @@ const savedFacts = async (
   values: SavedValues,
   stored: StoredItem | undefined,
 ): Promise<StockItemFacts> => {
-  const [location] = resultRows(
-    await tx.execute(
-      from(tables.stock_locations)
-        .where({ id: locationId })
-        .pick("id", "status"),
-    ),
+  const location = await firstRowOn(
+    tx,
+    from(tables.stock_locations).where({ id: locationId }).pick("id", "status"),
   );
   return {
     listing: await listingFact(tx, values.listingId),
@@ -157,5 +183,9 @@ export const stockItemWrites = revisionWrites({
 });
 
 /** Delete one item. */
-export const deleteStockItem = (id: number): Promise<unknown> =>
-  execute(deleteFrom(table).where({ id }));
+export const deleteStockItem = async (
+  id: number,
+): Promise<Result<null, "notFound">> =>
+  (await executeChangedRow(deleteFrom(table).where({ id })))
+    ? okResult(null)
+    : errorResult("notFound");

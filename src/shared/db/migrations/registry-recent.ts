@@ -209,5 +209,9 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   ),
   // The things that the warehouse holds.
   entry("2026-12-09_stock_items", () => import("./2026-12-09_stock_items.ts")),
+  entry(
+    "2026-12-10_optional_stock_listing",
+    () => import("./2026-12-10_optional_stock_listing.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

@@ -3,12 +3,11 @@ import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
 import {
-  formRevisionOrNull,
   planStockLocationTransition,
-  RevisionSchema,
   readStockLocationTransitionForm,
   STOCK_LOCATION_FAILURE_STATUS,
 } from "#shared/stock/commands.ts";
+import { formRevisionOrNull, RevisionSchema } from "#shared/stock/revision.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason. This table is independent of the

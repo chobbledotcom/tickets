@@ -11,8 +11,8 @@ import {
   idRow,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
-import { RevisionSchema } from "#shared/stock/commands.ts";
 import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
+import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const views = apiFieldsOf(STOCK_SYSTEM.fields.location);
@@ -28,7 +28,9 @@ export const StockLocationRowSchema = idRow({
 });
 
 /** An update names the revision that its caller read. */
-const UPDATE_READS_REVISION = { updateOnly: { revision: RevisionSchema } };
+const UPDATE_READS_REVISION = {
+  updateOnly: { [REVISION_FIELD]: RevisionSchema },
+};
 
 const bodies = apiBodyPair(views, UPDATE_READS_REVISION);
 

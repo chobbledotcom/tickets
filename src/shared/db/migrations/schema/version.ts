@@ -1,7 +1,7 @@
 // effects: pure
 /** Schema version label and the migrations bookkeeping table name. */
 
-export const LATEST_UPDATE = "Add the stock that the warehouse holds.";
+export const LATEST_UPDATE = "Allow stock items without a listing.";
 
 export const SCHEMA_MIGRATIONS_TABLE = "schema_migrations";
 export const LATEST_DB_UPDATE_KEY = "latest_db_update";

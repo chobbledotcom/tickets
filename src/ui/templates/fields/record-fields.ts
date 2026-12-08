@@ -199,6 +199,7 @@ const wholeNumberFacts = (
 const countBox = (field: FormField & { kind: "count" }): TextBox<string> => ({
   ...wholeNumberFacts(field),
   min: field.min ?? 0,
+  required: field.required ?? true,
   ...whenDefined("parse", field.parse),
   ...whenDefined("validate", field.validate),
 });

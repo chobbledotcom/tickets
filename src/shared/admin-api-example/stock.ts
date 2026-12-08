@@ -30,7 +30,11 @@ const stockRecordDocs = (
     createBody,
     deleteBody: { confirm_identifier: createBody.name } satisfies DeleteBody,
     example,
-    updateBody: { name: newName, revision: 1 },
+    updateBody: { name: newName, revision: 1 } satisfies ApiBody<
+      Entry["updateBodySchema"]
+    > &
+      ApiBody<ItemEntry["updateBodySchema"]>,
+    updatedRecord: { revision: 2 },
   });
 
 type Entry = (typeof ADMIN_API_RESOURCES)["stock-locations"];

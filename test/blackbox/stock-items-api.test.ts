@@ -3,6 +3,7 @@
  * with the rules of the listing, the location, and the quantity.
  */
 
+import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
@@ -19,13 +20,22 @@ import {
 import {
   addLocation,
   answersOf,
+  listed,
   moveLocation,
   NO_REVISION,
   raced,
   refusal,
   refusalOf,
 } from "#test/blackbox/stock-locations.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+
+const readsItem = (statement: string): boolean =>
+  statement.startsWith("SELECT") &&
+  statement.includes("stock_items") &&
+  statement.includes("sku_index");
 
 /* jscpd:ignore-start -- static data, not code */
 /** An add that a rule refuses: what the body changes, and the rule. The
@@ -191,6 +201,52 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       ]);
     });
 
+    it("updates the new item from its primary revision when the replica cannot see it", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
+      using _replica = aroundDbRead(readsItem, () =>
+        Promise.resolve(emptyResultSet()),
+      );
+      expect(await room.api.statusOf("GET", `${PATH}/${tent.id}`)).toBe(404);
+      const saved = savedItem(
+        await changeItem(room.api, tent.id, {
+          name: "New tent name",
+          revision: tent.revision,
+        }),
+      );
+      expect(saved).toEqual({ ...tent, name: "New tent name", revision: 2 });
+    });
+
+    it("does not restore an omitted field from an older replica revision", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
+      const path = `${PATH}/${tent.id}`;
+      const snapshot = Promise.withResolvers<ResultSet>();
+      {
+        using _capture = aroundDbRead(readsItem, async (read) => {
+          const rows = await read();
+          snapshot.resolve(rows);
+          return rows;
+        });
+        expect(await room.api.statusOf("GET", path)).toBe(200);
+      }
+      const current = savedItem(
+        await changeItem(room.api, tent.id, {
+          revision: tent.revision,
+          weight_g: 900,
+        }),
+      );
+      using _replica = aroundDbRead(readsItem, () => snapshot.promise);
+      expect(savedItem(await room.api.get(path))).toEqual(tent);
+      const changed = savedItem(
+        await changeItem(room.api, tent.id, {
+          name: "Tent A",
+          revision: current.revision,
+        }),
+      );
+      expect(changed).toEqual({ ...current, name: "Tent A", revision: 3 });
+    });
+
     it("refuses a blank field, a body with no revision, and an old or a later revision", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
@@ -309,10 +365,29 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
         refusal("not_empty"),
         200,
       ]);
+      const late = await room.api.post(
+        PATH,
+        itemBody(room, { sku: "TENT-02" }),
+      );
+      expect(refusalOf(late)).toEqual(itemRefusal("location_closed"));
+    });
+
+    it("commits either putaway or retirement when both target the same bin", async () => {
+      const room = await stockRoom();
       const answers = await raced([
-        room.api.post(PATH, itemBody(room, { sku: "TENT-02" })),
+        room.api.post(PATH, itemBody(room)),
+        moveLocation(room.api, room.bin.id, "retire", room.bin.revision),
       ]);
-      expect(answers).toEqual([itemRefusal("location_closed")]);
+      const items = await listedItems(room.api);
+      const locations = await listed(room.api);
+      expect(answers).toEqual(
+        items.length === 0
+          ? [[200, null], itemRefusal("location_closed")]
+          : [[201, null], refusal("not_empty")],
+      );
+      expect(locations.map(({ status }) => status)).toEqual([
+        items.length === 0 ? "retired" : "active",
+      ]);
     });
   });
 
@@ -332,6 +407,25 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       expect((await addItem(room.api, itemBody(room))).sku).toBe("TENT-01");
     });
 
+    it("records one deletion when two owners confirm the same item", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const results = await Promise.all(
+        [tent.name, tent.name].map((confirm_identifier) =>
+          room.api.statusOf("DELETE", `${PATH}/${tent.id}`, {
+            confirm_identifier,
+          }),
+        ),
+      );
+      expect(results.toSorted()).toEqual([200, 404]);
+      expect(await listedItems(room.api)).toEqual([]);
+      expect(
+        (await activityMessages()).filter(
+          (line) => line === "Stock item 'Tent one' deleted",
+        ),
+      ).toEqual(["Stock item 'Tent one' deleted"]);
+    });
+
     it("a listing cannot be deleted while a stock item belongs to it", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
@@ -348,7 +442,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       expect([refusalOf(held), free.status]).toEqual([
         [
           400,
-          "Stock items still belong to this listing. Give them another listing or delete them first.",
+          "Stock items still belong to this listing. Choose No listing or another listing for each item. You can also delete the items.",
         ],
         200,
       ]);

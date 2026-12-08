@@ -1,13 +1,15 @@
 // effects: pure
 /** Warehouse tables: the places that hold stock, and the stock. */
 
-import { sql, sqlName } from "#db/sql.ts";
+import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_DEFAULTS,
   STOCK_LOCATION_KINDS,
   StockItemKindSchema,
   TrackingModeSchema,
+  UNIT_QUANTITY,
+  UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 import {
   checked,
@@ -110,8 +112,8 @@ export const stockTables = declaredTables([
         [
           "quantity",
           checked(
-            sql`quantity >= 0 AND (tracking_mode <> 'unit' OR quantity = 1)`,
-          )(wholeNumberStartingAtOne),
+            sql`quantity >= 0 AND (tracking_mode <> ${sqlLiteral(UNIT_TRACKING_MODE)} OR quantity = ${sqlLiteral(UNIT_QUANTITY)})`,
+          )(defaulted(wholeNumber, STOCK_ITEM_DEFAULTS.quantity)),
         ],
         optionalLimit("weight_g"),
         optionalLimit("length_mm"),

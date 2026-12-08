@@ -20,11 +20,16 @@ import {
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import { refuseUndatedSwitchTx } from "#db/listings/daily-switch.ts";
 import { deleteListing } from "#db/listings/delete.ts";
+import {
+  type ListingCheck,
+  refusalWhileRows,
+} from "#db/listings/delete-check.ts";
 import { getListingWithCount, isSlugTaken } from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
-import { stockListingRefusal } from "#db/stock/items.ts";
-import { type ListingCheck, liveListingRefusal } from "#db/subscriptions.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import { liveListingRefusal } from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
@@ -307,7 +312,10 @@ export const validateListingInput = async (
  * serves no page, so the deactivation add-on rule applies too. */
 const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
   liveListingRefusal,
-  stockListingRefusal,
+  refusalWhileRows(
+    (listingId) => from(tables.stock_items).where({ listingId }).probe(),
+    () => t("error.listing_has_stock"),
+  ),
   (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
 ];
 

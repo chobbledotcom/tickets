@@ -74,6 +74,7 @@ const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
     "That location does not exist. Choose a location from the list.",
   ],
   [{ locationId: "" }, "Location is required"],
+  [{ quantity: "" }, "Quantity is required"],
   [{ sku: "" }, "SKU is required"],
   [{ weightG: "-1" }, "Weight (grams) must be 0 or greater"],
   [{ lengthMm: "1.5" }, "Length (mm) must be a whole number"],
@@ -218,9 +219,53 @@ describeWithEnv("stock items", { db: true }, () => {
         "This stock item changed after you opened it. Open it again, then make your changes.",
         "Late",
       ]);
+      const retried = await room.app.submitPage(
+        page,
+        `${LIST}/${tent.id}/edit`,
+      );
+      expect([retried.status, errorOn(retried)]).toEqual([
+        400,
+        "This stock item changed after you opened it. Open it again, then make your changes.",
+      ]);
       expect((await listedItems(room.api)).map((row) => row.name)).toEqual([
         "First",
       ]);
+    });
+
+    it("keeps the old revision when an old edit first fails field validation", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const path = `${LIST}/${tent.id}`;
+      const page = await room.app.get(path);
+      await changeItem(room.api, tent.id, { revision: 1, weight_g: 500 });
+      const error = await room.app.submitPage(page, `${path}/edit`, {
+        lengthMm: "1.5",
+      });
+      expect(errorOn(error)).toBe("Length (mm) must be a whole number");
+      const corrected = await room.app.submitPage(error, `${path}/edit`, {
+        lengthMm: "500",
+      });
+      expect(corrected.status).toBe(400);
+      expect(await listedItems(room.api)).toEqual([
+        { ...tent, revision: 2, weight_g: 500 },
+      ]);
+    });
+
+    it("refuses a blank Quantity without changing a batch", async () => {
+      const room = await stockRoom();
+      const batch = await addItem(
+        room.api,
+        itemBody(room, {
+          quantity: 40,
+          tracking_mode: "bulk",
+        }),
+      );
+      const rejected = await save(room.app, batch.id, { quantity: "" });
+      expect([rejected.status, errorOn(rejected)]).toEqual([
+        400,
+        "Quantity is required",
+      ]);
+      expect(await listedItems(room.api)).toEqual([batch]);
     });
 
     it("an item cannot move to a location that takes no new stock", async () => {
@@ -249,7 +294,7 @@ describeWithEnv("stock items", { db: true }, () => {
       const kept = (await listedItems(room.api)).length;
       const sent = await remove(room.app, tent.id, "Tent one");
       expect([errorOn(wrong), kept, await listedItems(room.api)]).toEqual([
-        "Name does not match. Please type the exact name to confirm deletion.",
+        "Stock item name does not match. Please type the exact stock item name to confirm deletion.",
         1,
         [],
       ]);
@@ -280,9 +325,14 @@ describeWithEnv("stock items", { db: true }, () => {
         ["Renamed", "Tent two"],
         403,
       ]);
-      expect((await manager.get(`${page}/actions`)).html).not.toContain(
-        `href="${page}/delete"`,
-      );
+      const actions = `${page}/actions`;
+      const [ownerView, managerView] = await Promise.all([
+        room.app.get(actions),
+        manager.get(actions),
+      ]);
+      expect([ownerView.status, managerView.status]).toEqual([200, 200]);
+      expect(ownerView.html).toContain(`href="${page}/delete"`);
+      expect(managerView.html).not.toContain(`href="${page}/delete"`);
     });
   });
 });

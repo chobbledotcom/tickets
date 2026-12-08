@@ -23,10 +23,10 @@ export const choiceOptions = (
 
 /** Turn records that carry a numeric id into options, with the label each
  * caller names. The id becomes the string value the select compares. */
-export const idOptions = <T extends { id: number }>(
+export const idOptions = <T extends { id: number }, Label extends Child>(
   records: readonly T[],
-  labelOf: (record: T) => Child,
-): SelectOption[] =>
+  labelOf: (record: T) => Label,
+): { value: string; label: Label }[] =>
   records.map((record) => ({
     label: labelOf(record),
     value: String(record.id),

@@ -42,14 +42,15 @@ export const STOCK_LOCATION_RANK: Readonly<Record<StockLocationKind, number>> =
 export const STOCK_LOCATION_ACTIVITY_NAME = "Stock location";
 
 /* jscpd:ignore-start -- static data, not code */
-/** What a stock item is: a main item that a listing hires out, or an
- *  accessory that goes with one. */
+/** Whether the record names a main item or an accessory. */
 export const StockItemKindSchema = v.picklist(["primary", "accessory"]);
 export type StockItemKind = v.InferOutput<typeof StockItemKindSchema>;
 
 /** How a row counts its stock: one physical unit, or a batch of the same
  *  thing with a quantity. */
-export const TrackingModeSchema = v.picklist(["unit", "bulk"]);
+export const UNIT_TRACKING_MODE = "unit";
+export const UNIT_QUANTITY = 1;
+export const TrackingModeSchema = v.picklist([UNIT_TRACKING_MODE, "bulk"]);
 export type TrackingMode = v.InferOutput<typeof TrackingModeSchema>;
 
 /* jscpd:ignore-end */
@@ -61,8 +62,8 @@ export const STOCK_ITEM_ACTIVITY_NAME = "Stock item";
  *  main item. The column defaults, the form, and the write all read these. */
 export const STOCK_ITEM_DEFAULTS = {
   itemKind: "primary",
-  quantity: 1,
-  trackingMode: "unit",
+  quantity: UNIT_QUANTITY,
+  trackingMode: UNIT_TRACKING_MODE,
 } as const satisfies {
   itemKind: StockItemKind;
   quantity: number;

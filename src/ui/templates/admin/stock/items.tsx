@@ -3,8 +3,7 @@
  * and the delete page.
  */
 
-import type { StockItem } from "#db/stock/items.ts";
-import { requiredMapValue } from "#fp";
+import type { StockItem, StockItemListRow } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
@@ -14,14 +13,17 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
+  type AdminListPage,
+  catalogParagraph,
+  defineRecordPages,
   editNameColumn,
-  guidedFormPages,
 } from "#templates/admin/resource-pages.tsx";
 import {
   revisionEditPanel,
   sectionedFields,
   sectionOf,
 } from "#templates/admin/stock/shared.tsx";
+import { idOptions } from "#templates/components/select-field.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
@@ -34,30 +36,32 @@ export type StockItemChoices = {
   readonly locations: readonly { id: number; path: string }[];
 };
 
-/** One record that a list offers: its id and the words that name it. */
-type Choice = readonly [id: number, words: string];
+type ReferenceField = Extract<
+  (typeof STOCK_SYSTEM.fields.item)[number]["key"],
+  `${string}Id`
+>;
 
+type ReferenceBox = {
+  readonly blank: string;
+  readonly choices: (choices: StockItemChoices) => readonly {
+    label: string;
+    value: string;
+  }[];
+};
 /* jscpd:ignore-start -- static data, not code */
 /** The boxes that hold the id of another record. Each one draws a list of
  *  names. `blank` is the catalog key of the choice that names no record. */
-const ID_BOXES: Readonly<
-  Record<
-    string,
-    {
-      readonly blank: string;
-      readonly choices: (choices: StockItemChoices) => readonly Choice[];
-    }
-  >
-> = {
+const ID_BOXES: Readonly<Partial<Record<string, ReferenceBox>>> = {
   listingId: {
     blank: "stock.item.no_listing",
-    choices: ({ listings }) => listings.map(({ id, name }) => [id, name]),
+    choices: ({ listings }) => idOptions(listings, (listing) => listing.name),
   },
   locationId: {
     blank: "stock.item.choose_location",
-    choices: ({ locations }) => locations.map(({ id, path }) => [id, path]),
+    choices: ({ locations }) =>
+      idOptions(locations, (location) => location.path),
   },
-};
+} satisfies Record<ReferenceField, ReferenceBox>;
 /* jscpd:ignore-end */
 
 /** The box of one field. A box that holds the id of another record becomes
@@ -71,11 +75,10 @@ const boxWithChoices =
       ...(field.hint === undefined ? {} : { hint: field.hint }),
       label: field.label,
       name: field.name,
+      ...(field.required === undefined ? {} : { required: field.required }),
       options: [
         { label: t(idBox.blank), value: "" },
-        ...idBox
-          .choices(choices)
-          .map(([id, label]) => ({ label, value: String(id) })),
+        ...idBox.choices(choices),
       ],
       section: sectionOf(field),
       type: "select",
@@ -100,27 +103,19 @@ export const stockItemDeletePage = recordDeletePage<StockItem>(
 
 /** The columns of the list. A row names its location by the path, and its
  *  listing by the name. */
-const itemColumns = ({
-  listings,
-  locations,
-}: StockItemChoices): TableColumn<StockItem>[] => {
-  const paths = new Map(locations.map(({ id, path }) => [id, path]));
-  const names = new Map(listings.map(({ id, name }) => [id, name]));
-  return [
-    translatedTableColumn("stock.item.sku", (item) => item.sku),
-    editNameColumn("stockItem"),
-    translatedTableColumn("stock.item.kind", (item) =>
-      t(`stock.item_kind.${item.itemKind}`),
-    ),
-    translatedTableColumn("stock.item.quantity", (item) => item.quantity),
-    translatedTableColumn("stock.item.location", (item) =>
-      requiredMapValue(paths, item.locationId),
-    ),
-    translatedTableColumn("stock.item.listing", (item) =>
-      item.listingId === null ? "—" : requiredMapValue(names, item.listingId),
-    ),
-  ];
-};
+const itemColumns: TableColumn<StockItemListRow>[] = [
+  translatedTableColumn("stock.item.sku", (item) => item.sku),
+  editNameColumn("stockItem"),
+  translatedTableColumn("stock.item.kind", (item) =>
+    t(`stock.item_kind.${item.itemKind}`),
+  ),
+  translatedTableColumn("stock.item.quantity", (item) => item.quantity),
+  translatedTableColumn("stock.item.location", (item) => item.locationPath),
+  translatedTableColumn(
+    "stock.item.listing",
+    (item) => item.listingName ?? "—",
+  ),
+];
 
 /** The Edit tab of the page of an item. */
 export const StockItemEditPanel = ({
@@ -135,23 +130,26 @@ export const StockItemEditPanel = ({
   revisionEditPanel("stockItemEdit")(
     item,
     error,
+    values,
     itemSections(
       choices,
       values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
     ),
   );
 
-/** The list and create pages, with the listings and the locations that the
- *  request read. */
-export const stockItemPages = (choices: StockItemChoices) =>
-  guidedFormPages(
-    stockItemRecord,
-    () => ({ render: () => String(itemSections(choices)) }),
-    () => itemColumns(choices),
-    {
+export const stockItemListPage: AdminListPage<StockItemListRow> = (...args) =>
+  defineRecordPages(stockItemRecord, {
+    list: {
       add: "stock.item.add.heading",
-      intro: "stock.item.intro",
-      none: "stock.item.none",
+      columns: itemColumns,
+      empty: catalogParagraph("stock.item.none"),
+      guide: true,
+      intro: catalogParagraph("stock.item.intro"),
     },
-    "sections",
-  )();
+  }).listPage(...args);
+
+export const stockItemNewPage = (choices: StockItemChoices) =>
+  defineRecordPages(stockItemRecord, {
+    fieldLayout: "sections",
+    renderFields: () => itemSections(choices),
+  }).newPage;

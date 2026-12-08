@@ -17,6 +17,7 @@ import {
   type KeyedWrite,
   keyedSave,
   type RevisionChecked,
+  readCheckedRowOn,
   revisionWrites,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
@@ -81,6 +82,12 @@ export const getStockLocation = async (
   return row === null ? null : withPathParts(row);
 };
 
+const readLocationRowOn = readCheckedRowOn(table);
+
+/** Read the location of a checked revision on the open write transaction. */
+export const readStockLocationOn = async (tx: TxScope, id: number) =>
+  withPathParts(await readLocationRowOn(tx, id));
+
 /** The facts of every location that the tree rules read, on the open
  *  transaction of a save. A save is a rare owner action, and it must see the
  *  whole tree to place one location and to move the locations below it. */
@@ -93,7 +100,7 @@ const treeRows = async (tx: TxScope) =>
 
 type PlacedWrite = KeyedWrite<"stock_locations", "pathIndex">;
 
-const saveByPath = keyedSave(table, "pathIndex", "path_index", "path_taken");
+const saveByPath = keyedSave(table, "pathIndex", "path_taken");
 
 /** Write the new path of each location below one that moved. */
 const writeMovedPaths = async (

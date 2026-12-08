@@ -35,6 +35,27 @@ const TZ_SUFFIX = /(?:Z|[+-]\d{2}:\d{2})$/i;
 const asStored = (date: string): string => new Date(date).toISOString();
 
 describe("documented admin CRUD endpoints", () => {
+  it("documents a required location on create and a new revision after a stock edit", () => {
+    const added = documented(
+      ADMIN_API_ENDPOINTS,
+      "POST",
+      "/api/admin/stock-items",
+    );
+    expect(
+      added.fields?.find(({ key }) => key === "location_id")?.required,
+    ).toBe(true);
+    const changed = documented(
+      ADMIN_API_ENDPOINTS,
+      "PUT",
+      "/api/admin/stock-items/:itemId",
+    );
+    expect(
+      changed.fields?.find(({ key }) => key === "revision")?.required,
+    ).toBe(true);
+    expect(JSON.parse(changed.request!).revision).toBe(1);
+    expect(JSON.parse(changed.response).item.revision).toBe(2);
+  });
+
   it("a created listing is answered with in full, and nothing more", () => {
     // The strict shape refuses a key the record does not have, so a total that
     // is removed or renamed cannot linger in the documented answer.
