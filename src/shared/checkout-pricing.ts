@@ -49,7 +49,7 @@ export type PricedLine = {
   quantity: number;
 };
 
-/** A non-ticket charge line (e.g. the booking fee). Amount is always >= 0. */
+/** A non-ticket charge line (for example, the booking fee). Amount is always >= 0. */
 export type ExtraLine = {
   /** Stable identifier for the line ("fee", and "mod:<id>"). */
   key: string;
@@ -59,8 +59,8 @@ export type ExtraLine = {
 };
 
 /** One modifier's exact contribution to a priced checkout. `amountApplied` is
- * the positive absolute impact for reporting/ledger compatibility; `delta` is
- * the signed net checkout change. */
+ * the positive absolute impact for reporting and the ledger. `delta` is the
+ * signed net checkout change. */
 export type ModifierApplication = ModifierUsage & {
   name: string;
   delta: number;
@@ -181,11 +181,10 @@ const allocateByLargestRemainder = (
 ): number[] => largestRemainderAllocation(weights, amount);
 
 /**
- * Spread a discount across per-unit prices by largest remainder: each unit
- * loses its proportional share, and the leftover minor units (from rounding
- * down) go to the largest fractional remainders. Exactly min(amount, total)
- * minor units are removed — nothing is lost to rounding — and no unit drops
- * below zero.
+ * Spread a discount across per-unit prices by largest remainder. Each unit
+ * loses its proportional share, and leftover minor units go to the largest
+ * remainders. Exactly min(amount, total) minor units are removed with no
+ * rounding loss, and no unit drops below zero.
  */
 export const allocateDiscount = (units: number[], amount: number): number[] => {
   const total = sum(units);
@@ -197,16 +196,13 @@ export const allocateDiscount = (units: number[], amount: number): number[] => {
 
 /** Allocate an amount across positive-weight units by largest remainder.
  * Unlike allocateDiscount, this can allocate more than the original unit
- * weights because reservation deposits may include separate add-on charges. */
+ * weights because reservation deposits can include separate add-on charges. */
 const allocateAmount = (weights: number[], amount: number): number[] => {
   const positiveTotal = sum(weights);
   const effectiveWeights = positiveTotal > 0 ? weights : weights.map(() => 1);
   return allocateByLargestRemainder(effectiveWeights, amount);
 };
 
-/** The result of applying modifiers: the (possibly split/discounted) ticket
- * lines, the extra charge lines added, and the net total those modifiers
- * contribute (so the booking fee can be charged on the adjusted subtotal). */
 type ModifierResult = {
   lines: PricedLine[];
   extras: ExtraLine[];
@@ -214,9 +210,9 @@ type ModifierResult = {
   modifierTotal: number;
 };
 
-/** One charged ticket unit while modifiers are being applied. `orig` is the
- * pre-modifier price (so every modifier reads the original subtotal); `price`
- * is the running charged amount after discounts. */
+/** One charged ticket unit while modifiers apply. `orig` is the pre-modifier
+ * price so every modifier reads the original subtotal. `price` is the running
+ * charged amount after discounts. */
 type WorkUnit = {
   item: CheckoutItem;
   lineIdx: number;
@@ -235,9 +231,9 @@ const toUnits = (lines: PricedLine[]): WorkUnit[] =>
     })),
   );
 
-/** Regroup work units back into priced lines: one line per (item, price), in
- * cart order with the highest price first, so a discounted item splits into a
- * full-price line and a discounted line. */
+/** Regroup work units into priced lines, one per (item, price) in cart order
+ * with highest price first. Discounted items split into full-price and
+ * discounted lines. */
 const toLines = (units: WorkUnit[]): PricedLine[] => {
   const lineIdxs = [...new Set(units.map((u) => u.lineIdx))].sort(
     (a, b) => a - b,
@@ -255,10 +251,9 @@ const toLines = (units: WorkUnit[]): PricedLine[] => {
   });
 };
 
-/** Convert a modified full-price order into the ticket lines charged up front
- * for a reservation. The configured deposit is calculated once from the final
- * modified subtotal, then allocated back over the booked listing rows so
- * listing_attendees.price_paid can reconcile to the actual upfront deposit. */
+/** Convert a modified full-price order into upfront reservation ticket lines.
+ * Calculate the configured deposit once from the modified subtotal. Then
+ * allocate it over booked rows so listing_attendees.price_paid matches it. */
 const reservationLines = (
   lines: PricedLine[],
   reservationAmount: string,
@@ -301,10 +296,9 @@ type ModifierPass = {
   discountTotal: number;
 };
 
-/** Apply one modifier: an additive delta becomes an extra line; a negative
- * delta is allocated across the in-scope units as a discount (clamped to what
- * those units can absorb). A zero delta still records an application so the
- * ledger and stock consumption stay aligned with the chosen quantity. */
+/** Apply one modifier. An additive delta becomes an extra line. A negative
+ * delta discounts in-scope units, clamped to what they can absorb. A zero
+ * delta still records an application for ledger and stock tracking. */
 const applyOne = (pass: ModifierPass, spec: ModifierSpec): ModifierPass => {
   const scoped = pass.units.filter((u) =>
     modifierCoversListing(spec.listingIds, u.item.listingId),
@@ -372,8 +366,8 @@ const applyOne = (pass: ModifierPass, spec: ModifierSpec): ModifierPass => {
  * Apply resolved modifiers to a checkout's priced lines. Each modifier reads
  * the original (pre-modifier) in-scope subtotal, so modifiers never compound on
  * one another. Additive modifiers (surcharges, add-ons) become positive extra
- * lines; discounts reduce the charged ticket lines via exact per-unit
- * allocation, splitting a line when its units end up at different prices.
+ * lines. Discounts reduce ticket lines by per-unit allocation. A line splits
+ * when its units end up at different prices.
  */
 export const applyModifiers = (
   lines: PricedLine[],
@@ -426,7 +420,7 @@ export const priceCheckout = (intent: CheckoutIntent): PricedOrder => {
           modifiers.lines,
           intent.reservationAmount,
           // A percentage deposit follows the configured full-order subtotal
-          // when the caller overrides it; otherwise it follows the charged,
+          // when the caller overrides it. Otherwise it follows the charged,
           // tax-inclusive total.
           intent.feeSubtotal === undefined ? tax.total : fullSubtotal,
         )
@@ -450,9 +444,9 @@ export const priceCheckout = (intent: CheckoutIntent): PricedOrder => {
 };
 
 export type TicketPaymentBreakdown = {
-  /** Each intent item's charged total, keyed by the item OBJECT — a listing
-   * booked through two paths is two items, each with its own amount, so each
-   * path's booking row records what its own line was charged. */
+  /** Each intent item's charged total, keyed by the item OBJECT. A listing booked
+   * through two paths creates two items, so each booking row records its own
+   * charged amount. */
   paidByItem: Map<CheckoutItem, number>;
   remainingBalance: number;
 };

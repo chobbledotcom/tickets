@@ -1,11 +1,4 @@
 // effects: pure
-/**
- * Inline `tel:` and WhatsApp links for a phone number (e.g. an attendee's).
- * The number is normalised (e.g. `07700 900000` → `+447700900000`) for the
- * link hrefs while the display keeps whatever was entered. Renders nothing
- * when the phone is blank; the links are dropped when the number has no
- * callable digits. Generic — usable anywhere a phone number is shown.
- */
 
 import { t } from "#i18n";
 import { phoneLinks } from "#shared/phone.ts";

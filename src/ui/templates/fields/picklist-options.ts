@@ -1,10 +1,10 @@
 // effects: pure
 /**
- * Build a form field's `options` list from a valibot picklist schema, so the
- * choices a select/checkbox offers ARE the schema's `.options` — the same
- * source of truth that drives the value type and its runtime guard. There is no
- * hand-maintained parallel list to drift out of sync: adding a member to the
- * schema surfaces it in the form the moment its translation exists.
+ * Build a form field's `options` list from a valibot picklist schema. Select
+ * and checkbox choices come directly from the schema's `.options`, the same
+ * source of truth as the type and runtime guard. No parallel list can drift
+ * out of sync. Adding a schema member surfaces it in the form once its
+ * translation exists.
  *
  * The caller gives the label of each value. A form reads the catalog label.
  * A field declaration keeps the catalog key. `CONTACT_FIELDS` in

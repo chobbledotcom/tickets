@@ -70,12 +70,12 @@ export const renderDayCountSelector = (
        </select>`;
 };
 
-/** A price input for pay-more listings. `required` is the HTML constraint: page
- *  listings emit a required input when the minimum price is above zero, but a
- *  child's pay-more input renders non-required — the no-JS baseline emits one for
- *  every pay-more child of a parent, so a `required` input would block submit
- *  demanding a price for an UNSELECTED child; the server validates only the chosen
- *  child's price. A renewal page prices its tiers by their months per unit. */
+/** A price input for pay-more listings. `required` is the HTML constraint:
+ *  page listings set it when the minimum price is above zero, but child inputs
+ *  stay optional. The no-JS baseline emits one input per pay-more child, so
+ *  making them `required` blocks submit for unselected children. The server
+ *  validates only the chosen child's price. A renewal page prices its tiers by
+ *  their months per unit. */
 export const renderPayMoreInput = (
   listing: Pick<
     ListingWithCount,
@@ -88,8 +88,8 @@ export const renderPayMoreInput = (
 ): string => {
   const minPrice = listing.unitPrice;
   const maxPrice = listing.maxPrice;
-  // One priced unit of a site plan is its whole initial term, not one month;
-  // a renewal tier prices its count by months per unit.
+  // One priced unit of a site plan is its whole initial term, not one month.
+  // A renewal tier prices its count by months per unit.
   const pricedMonths = pricedMonthsForListing(
     { ...listing, monthsPerUnit: listing.monthsPerUnit ?? 0 },
     renewal,
@@ -130,8 +130,6 @@ export const renderPayMoreInput = (
   );
 };
 
-/** Render terms and conditions block with agreement checkbox. The checkbox stays
- * ticked when a validation error re-renders so agreement isn't lost. */
 export const renderTermsAndCheckbox = (terms: string): string => {
   const checked = savedFormValue("agreeTerms") === "1" ? " checked" : "";
   return (

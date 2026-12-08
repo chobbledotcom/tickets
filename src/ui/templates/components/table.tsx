@@ -39,11 +39,9 @@ type TableRenderShell<TRow, TContext> = {
   /** Empty-state body rendered in a single `<td colspan>` when rows is
    *  empty. When omitted, an empty rows array renders no body at all. */
   readonly empty?: Child | undefined;
-  /** Optional `<tfoot>` content (e.g. a totals row). */
   readonly foot?: Child | undefined;
   /** Extra class on the table-scroll wrapper. */
   readonly scrollClass?: string | undefined;
-  /** Extra class on the <table> element (e.g. "availability-table"). */
   readonly tableClass?: string | undefined;
   /** Attributes on the <tbody> element. */
   readonly bodyAttrs?: Record<string, string> | undefined;
@@ -76,9 +74,9 @@ type KeyedTableRenderOptions<
   TKey extends string,
 > = TableRenderOptions<TRow, TContext> &
   TableLayoutSelection<TKey> & {
-    /** Column keys that should NOT render even when listed in `columnKeys`.
+    /** Column keys that must NOT render even when listed in `columnKeys`.
      *  The attendee table uses this to hide columns whose data is entirely
-     *  absent in the visible rows (e.g. email when no attendee has one). */
+     *  absent in the visible rows (for example email when no attendee has one). */
     readonly hiddenKeys?: ReadonlySet<TKey> | undefined;
   };
 
@@ -90,11 +88,6 @@ type RenderOptionArgs<TContext, TOptions> = [TContext] extends [undefined]
   ? [options?: TOptions]
   : [options: TOptions];
 
-/** Combine a column's class kind (e.g. "amount"), a column's free-form
- *  className (e.g. "actions-col"), and a cell's own class attribute (from
- *  `cellAttrs`) into one class string for the <td> or <th>. Returns the
- *  empty string for an all-empty input so the renderer can emit no class
- *  attribute at all. */
 const combineClasses = (
   kind: ColumnKind | undefined,
   ...names: readonly (string | number | boolean | undefined)[]
@@ -353,7 +346,7 @@ export const renderListPartTable = <TItem, TContext = undefined>(
 
 /** The standard reorder column: the drag handle and the arrows, prepended to
  *  a table's columns when the operator can re-order rows. Hidden entirely in
- *  read-only mode, because the moves would post to a route that refuses. */
+ *  read-only mode, because the target route refuses reorder posts. */
 const reorderColumn = <TRow, TContext = undefined>(
   options: ReorderColumnOptions<TRow>,
 ): TableColumn<TRow, TContext> => ({

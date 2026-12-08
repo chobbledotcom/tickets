@@ -12,7 +12,6 @@
  */
 import { t } from "#i18n";
 
-/** The listing fields the member rules read; the name is for the message. */
 type MemberListing = { name: string; canPayMore: boolean };
 type MemberRuleListing = Pick<MemberListing, "canPayMore">;
 
@@ -75,9 +74,9 @@ export const packageMemberMessage = (
 export const sitePlanMemberError = (name: string): string =>
   t("error.group_member_site_plan", { name });
 
-/** A built-site plan is booked on its own, so no final group set may keep it —
- *  an empty set stays valid so removal is always possible. Pure: the caller
- *  supplies the would-be plan flag and the listing's name. */
+/** A built-site plan is booked on its own, so no final group set can keep it.
+ *  An empty set stays valid so removal is always possible. Pure: the caller
+ *  supplies the proposed plan flag and the listing's name. */
 export const planInGroupError = (
   isPlan: boolean | undefined,
   name: string,
@@ -94,12 +93,6 @@ export const planRuleError = (
   return key === undefined ? null : t(key);
 };
 
-/**
- * The user-facing error naming the listing and the specific reason it can't be
- * a package member, or null when it can. Pure: the caller supplies the
- * listing's name and pay-more flag, its touching edges, and whether the
- * package hides its listings.
- */
 export const packageMemberError = (
   listing: MemberListing,
   edges: MemberEdges,
@@ -119,12 +112,11 @@ export type PackageMemberQuantity = {
   quantity?: number | undefined;
 };
 
-/** Which bound a member's pick count breaks, cap checked first: the package
- * must never grant more units of the member than the listing sells in one
- * order, nor fewer than the listing sells at least per purchase. An omitted
- * pick count grants one unit — the resolved count travels with the verdict,
- * so every message names the units the package actually grants. The one home
- * of that comparison. */
+/** Which bound a member's pick count breaks, cap checked first. A package must
+ * never grant more units than the listing sells in one order, or fewer than
+ * its purchase minimum. An omitted pick count grants one unit, and the
+ * resolved count travels with the verdict so every message names granted
+ * units. The one home of that comparison. */
 export const packageMemberQuantityBroken = (
   member: PackageMemberQuantity,
 ): { quantity: number; reason: "cap" | "min" } | null => {
@@ -161,11 +153,11 @@ export const packageMemberQuantityError = (
 };
 
 /**
- * Why a would-be parent/child edge conflicts with package membership — distinct
+ * Why a proposed parent/child edge conflicts with package membership — distinct
  * from {@link packageMemberError} (which is about a listing JOINING a package):
  *  - `gate_in_hidden`: the listing gaining children is in a HIDDEN package, so
- *    its add-on selector would name the listings the package conceals;
- *  - `child_is_member`: a chosen child belongs to a package, so it can't also
+ *    its add-on selector names the listings the package conceals.
+ *  - `child_is_member`: a chosen child belongs to a package, so it cannot also
  *    be sold as another listing's add-on.
  */
 export type PackageChildEdgeBlock = "gate_in_hidden" | "child_is_member";

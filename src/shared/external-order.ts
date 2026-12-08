@@ -2,10 +2,10 @@
 /**
  * External order library — shared pure logic.
  *
- * Powers the `/order.js` module: deciding which external origins may load it
+ * Powers the `/order.js` module: deciding which external origins can load it
  * (CORS), and building the public listing catalog that is embedded in the
  * served module. Kept free of DB and settings access so it is trivially
- * testable; the handler in `src/features/public/order-js.ts` supplies the live
+ * testable. The handler in `src/features/public/order-js.ts` supplies the live
  * listings, currency, and request origin.
  */
 
@@ -15,9 +15,9 @@ import {
 } from "#shared/listing-visibility.ts";
 import type { ListingType } from "#types";
 
-/** The minimal listing shape the catalog is built from — only the columns the
- * widget serializes, so the public `/order.js` route can load it with a narrow
- * query instead of decrypting every field of every listing. */
+/** The minimal listing shape the catalog is built from. Contains only the
+ * columns the widget serializes, so `/order.js` loads it with a narrow query
+ * instead of decrypting every field of every listing. */
 export interface CatalogSourceListing extends ListingVisibility {
   canPayMore: boolean;
   customisableDays: boolean;
@@ -65,8 +65,8 @@ const isHostnameAllowed = (origin: string | null, hosts: string[]): boolean => {
 
 /** The `Access-Control-Allow-Origin` value to send, or null to omit the header
  * (which makes the browser refuse to evaluate the cross-origin module):
- * - empty allow-list → `*` (any site, the existing embed semantics);
- * - allowed origin → the echoed origin;
+ * - empty allow-list → `*` (any site, the existing embed semantics)
+ * - allowed origin → the echoed origin
  * - disallowed or missing origin → null. */
 export const resolveAllowOrigin = (
   origin: string | null,
@@ -120,12 +120,12 @@ type VariablePriceFields = Pick<
   "listingType" | "customisableDays" | "canPayMore"
 >;
 
-/** A listing's price can't be shown without a checkout-only input when it is a
- * daily (date-required) listing, has customisable day counts, or is
- * pay-what-you-want. Answer-priced questions are intentionally not treated as
- * variable here: the widget total is explicitly indicative (a lower bound), and
- * loading every listing's question/modifier graph on each public module fetch
- * is not worth it — the checkout caveat covers the difference. */
+/** A listing's price cannot be shown without a checkout-only input when it is
+ * a daily (date-required) listing, has customisable day counts, or is
+ * pay-what-you-want. Answer-priced questions are not treated as variable here
+ * by design. The widget total is an indicative lower bound, and loading every
+ * question and modifier graph per public fetch is not worth it. The checkout
+ * caveat covers the difference. */
 const isVariablePrice = (listing: VariablePriceFields): boolean =>
   listing.listingType === "daily" ||
   listing.customisableDays ||
@@ -169,9 +169,9 @@ export const buildCatalog = (params: {
   ),
 });
 
-/** Characters that are safe in JSON but unsafe verbatim in served JS: `<`
- * (could form `</script>` if inlined) and the U+2028/U+2029 line separators
- * (legal in JSON, historically illegal in JS string literals). */
+/** Characters safe in JSON but unsafe verbatim in served JS: `<` (can form
+ * `</script>` if inlined) and U+2028/U+2029 line separators (historically
+ * illegal in JS string literals). */
 const JS_UNSAFE_IN_JSON = /[<\u2028\u2029]/g;
 
 /** Serialize the catalog as a `const CATALOG = {…};` statement safe to prepend

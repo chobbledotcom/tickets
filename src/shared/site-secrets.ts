@@ -1,14 +1,14 @@
 /**
  * Host secrets accumulate over time, so a site built before a given key was
- * configured is missing it. This diffs a site's live secrets against the set we
- * would copy today, and backfills what is missing.
+ * configured is missing it. This diffs a site's live secrets against the set
+ * copied to a fresh site today, and backfills what is missing.
  *
  * It NEVER overwrites a secret already on the site, because someone can change
  * a value deliberately.
  *
  * DB_ENCRYPTION_KEY is excluded from the expected set entirely. It is generated
  * per-site and never stored, so it cannot be reproduced. Re-setting it with a
- * fresh key would orphan the site's existing encrypted data.
+ * fresh key orphans the site's existing encrypted data.
  */
 
 import type { BuiltSite } from "#db/built-sites/types.ts";
@@ -26,8 +26,8 @@ import {
 import { tryStep } from "#shared/try-step.ts";
 
 /**
- * The secrets we would copy to a freshly built site, recomputed for an existing
- * site from its stored record plus the current host environment. Excludes
+ * The secrets copied to a freshly built site, recomputed for an existing site
+ * from its stored record plus the current host environment. Excludes
  * DB_ENCRYPTION_KEY (see module docs) and the renewal secrets
  * (READ_ONLY_FROM / RENEWAL_URL), which the renewal panel manages separately.
  */
@@ -47,9 +47,9 @@ export const expectedSiteSecrets = (site: BuiltSite): [string, string][] => {
 export const hostInfraSecretNames = (names: string[]): string[] =>
   names.filter((name) => HOST_INFRA_SECRET_KEYS.includes(name));
 
-/** The copy names whose pair the site already holds: completing them works
- * only when the held half matches the host's, which the hosting API cannot
- * check because it never returns values. */
+/** The copy names whose pair the site already holds. Completing them works
+ * only when the held half matches the host's. The hosting API cannot check
+ * that because it never returns values. */
 export const pairConflictsFor = (
   expected: string[],
   present: Set<string>,
@@ -69,7 +69,7 @@ export type SiteSecretsView =
       missing: string[];
       /** Missing names whose pair the site already holds. */
       pairConflicts: string[];
-      /** All names we would copy to a fresh build of this site. */
+      /** All names copied to a fresh build of this site. */
       expected: string[];
     }
   | { ok: false; error: string };

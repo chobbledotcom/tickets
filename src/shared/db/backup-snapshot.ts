@@ -49,21 +49,21 @@ const escapeSql = (value: unknown): string => {
   return `'${String(value).replace(/'/g, "''")}'`;
 };
 
-/** Max rows per multi-row INSERT. Batching writes the column list and statement
- *  prefix once per group instead of once per row, shrinking the dump and
- *  cutting the number of statements replayed on restore. */
+/** Max rows per multi-row INSERT. Batching writes the column list and
+ *  statement prefix once per group instead of per row. This shrinks the dump
+ *  and cuts the statements replayed on restore. */
 const ROWS_PER_INSERT = 100;
 
 /**
  * Rows fetched per keyset page when exporting a table. A whole-table
- * `SELECT *` makes libsqld (the server behind Bunny's databases) serialize the
- * entire result into one response, which trips its "Response is too large"
- * payload cap on big tables. Paging by rowid keeps each read's response
- * bounded. Overridable per call (tests) and via the `BACKUP_PAGE_SIZE` env var.
+ * `SELECT *` makes libsqld serialize the whole result into one response. On
+ * big tables that trips its "Response is too large" payload cap. Paging by
+ * rowid keeps each read's response bounded. Overridable per call (tests) and
+ * via the `BACKUP_PAGE_SIZE` env var.
  */
 const DEFAULT_BACKUP_PAGE_SIZE = 500;
 
-/** Result-set key carrying the keyset cursor (rowid); stripped from the dump. */
+/** Result-set key carrying the keyset cursor (rowid). Stripped from the dump. */
 const ROWID_ALIAS = "__backup_rowid__";
 
 type BackupRow = Record<string, unknown>;
@@ -143,20 +143,20 @@ export const countSchemaTableRows = async (): Promise<number[]> => {
   );
 };
 
-/** Database round trips a full dump makes for these row counts: the snapshot's
- *  begin, one batched table-list read, one batched first page for every table,
- *  then one extra read per additional page of a table that spills past its
- *  first. Closing the snapshot costs no round trip. */
+/** Database round trips a full dump makes for these row counts. Counts the
+ *  snapshot begin, one batched table-list read, and one batched first page for
+ *  every table. Tables spilling past one page add one extra read per extra
+ *  page. Closing the snapshot costs no round trip. */
 export const backupDumpDatabaseCalls = (
   rowCounts: number[],
   pageSize: number = readLimit("BACKUP_PAGE_SIZE", DEFAULT_BACKUP_PAGE_SIZE),
 ): number =>
   3 + sumOf((rows: number) => Math.floor(rows / pageSize))(rowCounts);
 
-/** Create a full backup — one TableBackup per table in SCHEMA order, all read
- *  from one database snapshot, so a write mid-dump cannot mix states into the
- *  dump. Skips tables that don't exist yet (e.g. new tables about to be
- *  created by a migration). */
+/** Create a full backup — one TableBackup per table in SCHEMA order. Every
+ *  table is read from one database snapshot, so a write mid-dump cannot mix
+ *  states. Skips tables that do not exist yet (for example, new tables about
+ *  to be created by a migration). */
 export const createBackup = async (): Promise<TableBackup[]> =>
   withReadSnapshot(async (snapshot) => {
     const tables = await existingSchemaTables(snapshot);

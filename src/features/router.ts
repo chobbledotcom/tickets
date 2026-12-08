@@ -73,14 +73,6 @@ const parseRoutePattern = (
   };
 };
 
-/**
- * Compile all routes for efficient matching.
- *
- * Routes are sorted so more-specific patterns (fewer params, longer literals)
- * are tried first. This means literal routes like "/join/complete" beat
- * "/join/:code" regardless of insertion order, so route definition objects
- * can be sorted alphabetically by tooling without changing match behaviour.
- */
 const routeSpecificity = (path: string): [number, number] => {
   const paramCount = (path.match(/:\w+/g) ?? []).length;
   const literalLength = path.replace(/:\w+/g, "").length;
@@ -93,6 +85,14 @@ const compareSpecificity = (a: string, b: string): number => {
   return aParams - bParams || aLit - bLit;
 };
 
+/**
+ * Compile all routes for efficient matching.
+ *
+ * Routes are sorted so more-specific patterns (fewer params, longer literals)
+ * are tried first. Literal routes like "/join/complete" beat "/join/:code"
+ * regardless of order. Tooling can sort route tables alphabetically without
+ * changing match behaviour.
+ */
 const compileRoutes = (
   routes: Record<string, RouteHandlerFn>,
 ): Map<string, CompiledRoute[]> => {
@@ -191,9 +191,9 @@ export type RouteTableFactory = <T extends string>(
 
 /**
  * Define routes with typed params inferred from route pattern strings.
- * Params ending in "Id" or named "id" are typed as number; all others as string.
+ * Params ending in "Id" or named "id" are typed as number. All others are string.
  *
- * The call signature enforces per-route param types at the call site; the
+ * The call signature enforces per-route param types at the call site. The
  * implementation accepts the general RouteHandlerFn map that createRouter
  * expects. The implementation's parameter is wider than the call signature's,
  * which is why the cast stays out of sight behind the named type.

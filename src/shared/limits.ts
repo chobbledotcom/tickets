@@ -300,7 +300,7 @@ export const assertCheckoutWindowSafe = (minutes: number): number => {
   return minutes;
 };
 
-/** Unpaid checkout window in minutes (default: 60; bounded to 30..1440 for Stripe). */
+/** Unpaid checkout window in minutes (default: 60, bounded to 30..1440 for Stripe). */
 export const CHECKOUT_WINDOW_MINUTES = computedLimit(
   assertCheckoutWindowSafe(readLimit("CHECKOUT_WINDOW_MINUTES", 60)),
   60,

@@ -1,10 +1,4 @@
 // effects: pure
-/**
- * Admin "add attendee" form. Builds on the public ticket fields (a manually
- * added booking is still a booking) but disables native autofill — the operator
- * is entering a customer's details, not their own — and appends quantity,
- * date, and (for customisable daily listings) a day-count selector.
- */
 
 import { compact } from "#fp";
 import { t } from "#i18n";
@@ -65,21 +59,15 @@ const addAttendeeDayCountField = (dayCounts: number[]): Field => {
   };
 };
 
-/**
- * Get admin add-attendee form fields based on listing config.
- * Includes contact fields (name + email/phone per setting), quantity, a date
- * field for daily listings, and — for customisable daily listings — a day-count
- * selector so the manually-added booking reserves the chosen span.
- */
 export const getAddAttendeeFields = (
   fields: ListingFields,
   isDaily: boolean,
   dayCounts?: number[],
 ): Field[] => {
-  // Admin enters a customer's details here, so disable native autofill: we don't
-  // want the operator's browser to store or suggest other customers' PII. The
-  // shared ticket fields keep their semantic autocomplete for the public form,
-  // so override on copies rather than mutating the originals.
+  // Admin enters a customer's details here, so disable native autofill: we do
+  // not want the operator's browser to store or suggest other customers' PII.
+  // The shared ticket fields keep their semantic autocomplete for the public
+  // form, so override on copies rather than mutating the originals.
   const contactFields = getTicketFields(fields, false).map(
     (f): Field => ({ ...f, autocomplete: "off" }),
   );

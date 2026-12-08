@@ -2,8 +2,8 @@
  * Not a static asset route, because the response depends on mutable settings
  * and the request `Origin`.
  *
- * With the feature off it returns a console-notice stub that holds no listing
- * data, so an owner who left the tag in place learns why, and no slug leaks.
+ * With the feature off, it returns a console-notice stub with no listing data.
+ * Owners who left the tag in place learn why, and no slug leaks.
  */
 
 import { getCatalogListings } from "#db/listings/catalog.ts";
@@ -32,11 +32,10 @@ const DISABLED_STUB =
 const DISALLOWED_STUB =
   'console.warn("Chobble Tickets: this site is not allowed to load the order library.");\nexport {};\n';
 
-// Pre-encode the constant stub bodies once. `/order.js` is fetched on every
-// page that embeds the tag, and the no-catalog stubs (feature disabled, or a
-// denied origin) are the common case for a site that hasn't finished setup, so
-// the bytes are encoded at module load instead of on every request. The
-// encoded buffers are never mutated, so reusing them across responses is safe.
+// Pre-encode the constant stub bodies once. Every embedded page fetches
+// `/order.js`, and sites that did not finish setup often hit the disabled or
+// denied stub. Encoding at module load avoids per-request work. The buffers
+// are never mutated, so reusing them across responses is safe.
 const DISABLED_STUB_BODY = encodeBody(DISABLED_STUB);
 const DISALLOWED_STUB_BODY = encodeBody(DISALLOWED_STUB);
 
@@ -63,11 +62,10 @@ export const handleOrderJs = async (request: Request): Promise<Response> => {
     request.headers.get("origin"),
     parseEmbedHosts(settingsRead.embedHosts),
   );
-  // Disallowed (or missing) origin against a non-empty allow-list: don't build
-  // or expose the catalog at all. Returning before the query both keeps the
-  // listing data off non-browser/denied reads (CORS only stops module
-  // evaluation, not the response body) and avoids the DB/decryption cost on
-  // requests that could never use it.
+  // Disallowed (or missing) origin against a non-empty allow-list: do not build
+  // or expose the catalog at all. Returning before the query keeps listing data
+  // off denied or non-browser reads, because CORS only stops module evaluation.
+  // It also avoids DB and decryption work for requests that can never use it.
   if (allowOrigin === null) {
     return jsResponse(DISALLOWED_STUB_BODY, { "cache-control": "no-store" });
   }

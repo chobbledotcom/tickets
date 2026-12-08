@@ -1,8 +1,8 @@
 // effects: pure
 /**
  * Global cache stats registry.
- * Cache modules register stat providers at load time;
- * the debug footer reads them at render time.
+ * Cache modules register stat providers at load time.
+ * The debug footer reads them at render time.
  */
 
 import { unique } from "#fp";
@@ -18,9 +18,9 @@ type CacheStatProvider = () => CacheStat;
 
 const providers = new Set<CacheStatProvider>();
 
-/** Remove one registration from the registry (handed back by the register
- * functions; production callers register for the process's lifetime and drop
- * it, tests must call it so their entries never outlive the test). */
+/** Remove one registration from the registry. Production callers register for
+ * the process lifetime and drop this handle. Tests must call it so entries
+ * never outlive the test. */
 export type Unregister = () => void;
 
 /** Build the "join this set, and here is how to leave it" register function a
@@ -57,8 +57,8 @@ export const getAllCacheStats = (): CacheStat[] =>
 /** What a write narrows to, for column-gated invalidation. */
 export type WriteInfo = {
   /** Lower-cased columns an UPDATE assigns, or null when the write narrows
-   * nothing: an INSERT, DELETE or REPLACE, or an UPDATE whose SET clause the
-   * parser cannot read. */
+   * nothing. Null covers INSERT, DELETE, REPLACE, or an UPDATE whose SET
+   * clause the parser cannot read. */
   updatedColumns: ReadonlySet<string> | null;
 };
 
@@ -75,13 +75,13 @@ type Registration = {
 
 const invalidatorsByTable = new Map<string, Set<Registration>>();
 
-/** Full-clear hooks for caches that no table registration covers (e.g. the
- * permanent setup-complete shortcut). */
+/** Full-clear hooks for caches that no table registration covers (for example,
+ * the permanent setup-complete shortcut). */
 const resetHooks = new Set<Invalidator>();
 
 /** Register an extra full-clear to run with a write cause when every cache is
- * reset. Only needed by caches without a table registration;
- * `resetAllCaches` already fires every table-registered invalidator. */
+ * reset. Only needed by caches without a table registration. `resetAllCaches`
+ * already fires every table-registered invalidator. */
 export const registerCacheReset = registrar(resetHooks);
 
 /**
@@ -113,9 +113,9 @@ const setsIntersect = (
 /**
  * Register `invalidate` to run whenever any of `tables` is written.
  *
- * Pass `opts.whenColumns` to gate a dependency on specific UPDATE columns:
- * the invalidator is skipped for UPDATEs that don't assign any listed column
- * (INSERT / DELETE / REPLACE still always fire).
+ * Pass `opts.whenColumns` to gate a dependency on specific UPDATE columns. The
+ * invalidator skips UPDATEs that do not assign any listed column. INSERT,
+ * DELETE, and REPLACE still always fire.
  */
 export const registerTableInvalidation = (
   tables: readonly string[],
@@ -162,7 +162,7 @@ export type DependsOnEntry =
 
 /**
  * Register `invalidate` to fire whenever `ownTable` or any `deps` entry is
- * written. Plain string entries are unconditional; object entries may carry
+ * written. Plain string entries are unconditional. Object entries can carry
  * `whenColumns` to gate on specific UPDATE columns (INSERT/DELETE always fire).
  * `tableCache` registers each table cache through this.
  */

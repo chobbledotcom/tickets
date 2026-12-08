@@ -12,11 +12,8 @@ export const SaveForm = ({
   ...rest
 }: Parameters<typeof CsrfForm>[0] & {
   submitLabel: Child;
-  /** Submit-button icon; defaults to the save icon. */
   submitIcon?: IconName;
-  /** Class for the submit button, e.g. "danger" for a destructive action. */
   submitClass?: string;
-  /** Disables the submit button, e.g. while a required choice is pending. */
   disabled?: boolean;
 }): JSX.Element => (
   <CsrfForm {...rest}>

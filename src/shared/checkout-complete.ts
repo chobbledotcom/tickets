@@ -1,13 +1,12 @@
 /**
  * Booking-ledger helpers shared by the paid and free checkout paths.
  *
- * The live paid (provider-webhook) and free (zero-total) flows both commit a
- * booking, its consumed modifier stock, and its sale/payment legs as ONE libsql
- * batch via {@link bookingBatchPlan} + `createBookingAtomic`, so a
- * fully-discounted or zero-deposit free booking records exactly the same ledger
- * facts a paid one does — the two paths differ only in where the currency,
- * business time, and event id come from. The admin manual-add (form and JSON
- * API) posts inside its create transaction via {@link apiCreateLedgerPoster}.
+ * Paid and free flows both commit a booking, modifier stock, and sale/payment
+ * legs in ONE libsql batch via {@link bookingBatchPlan} and
+ * `createBookingAtomic`. A fully-discounted or zero-deposit booking records
+ * the same ledger facts as a paid one. The two paths differ only in where the
+ * currency, business time, and event id come from. Admin manual-add posts
+ * inside its create transaction via {@link apiCreateLedgerPoster}.
  */
 
 import { attendeeAccount, WORLD, WRITEOFF } from "#accounting/accounts.ts";
@@ -42,19 +41,19 @@ import { taxedChargeReferenceParts } from "#shared/tax/charges.ts";
 import { postInitialTaxAssessmentTx } from "#shared/tax/store.ts";
 
 /**
- * The attendee id stitched into the booking facts when building legs for the
- * single-batch path. The legs' references and event group are derived from the
- * payment session id (see mapBooking), never the attendee id, so any valid
- * placeholder yields the correct keys; the real id is spliced into each leg's
- * account by an in-batch subquery at write time. */
+ * The attendee id stitched into booking facts when building legs for the
+ * single-batch path. References and event group derive from the payment
+ * session id (see mapBooking), never the attendee id. Any valid placeholder
+ * yields the right keys. An in-batch subquery splices the real id into each
+ * leg's account at write time. */
 const BATCH_LEG_ATTENDEE_PLACEHOLDER = 1;
 
 /**
- * Build the {@link BookingBatchPlan} for the single-batch checkout: the modifier
- * stock to consume, the booking's ledger legs (sale/modifier/fee/payment, keyed
- * on `eventId`), and — for a paid session — the session/reference to finalize in
- * the same batch. The paid path keys `eventId` on its payment session id, so the
- * legs are attendee-id-independent and can be built before the attendee exists. */
+ * Build the {@link BookingBatchPlan} for single-batch checkout. Includes
+ * modifier stock, ledger legs keyed on `eventId`, and optional paid-session
+ * finalization for the same batch. The paid path keys `eventId` on its
+ * payment session id, so legs are attendee-id-independent and can be built
+ * before the attendee exists. */
 export const bookingBatchPlan = async (
   usages: ModifierUsage[],
   ledger: { pricedOrder: PricedOrder; occurredAt: string; eventId: string },
@@ -78,11 +77,10 @@ export const bookingBatchPlan = async (
 
 /**
  * Post a booking's ledger legs inside the create transaction and stamp the
- * order's `listing_attendees` rows with its event group, so the per-row
- * amount-paid (and the attendee's outstanding-balance) projection resolves
- * exactly this booking's legs. A fully-free order posts no legs and leaves
- * `ledger_event_group` '' (its money projects to 0). Shared by every booking
- * poster — the paid/free checkout and the provider-less owed booking.
+ * order's `listing_attendees` rows with its event group. That lets per-row
+ * amount-paid and outstanding-balance projections resolve these exact legs. A
+ * fully-free order posts no legs and leaves `ledger_event_group` '' (its money
+ * projects to 0). Shared by paid, free, and provider-less owed booking posters.
  */
 export const postBookingLegsTx = async (
   tx: TxScope,
@@ -91,9 +89,9 @@ export const postBookingLegsTx = async (
 ): Promise<void> => {
   await ledgerTx.post(tx, legs);
   if (legs.length > 0) {
-    // Fill only rows still missing their order's link, so the stamp stays
-    // per ORDER: a row this order never created (an earlier order's line, a
-    // merge-moved row) keeps the group it was stamped with.
+    // Fill only rows still missing their order's link, so the stamp stays per
+    // ORDER. Rows this order did not create (earlier orders or merge-moved
+    // rows) keep their existing group.
     await tx.execute(
       update(tables.listing_attendees, {
         ledgerEventGroup: legs[0]!.eventGroup,

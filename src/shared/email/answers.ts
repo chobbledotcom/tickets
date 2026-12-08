@@ -84,10 +84,7 @@ export const heldFreeTexts = (
       answer.text,
     ]),
   ]);
-/** The loaded question and answer context every entry's lines read: the
- * questions the order's listings ask, which listings each one belongs to,
- * each attendee's chosen answer ids, and any free-text answers the sender
- * holds in plaintext. */
+
 export interface QuestionContext {
   chosenByAttendee: ReadonlyMap<number, readonly number[]>;
   freeTexts: FreeTextAnswers;
@@ -106,11 +103,10 @@ const asksOn = (
   question.assignAll === true ||
   requiredMapValue(questionListingMap, question.id).includes(listingId);
 
-/** The answer text this attendee gave for one question, or null when they
- * left it unanswered: a free-text question reads the held plaintext, a choice
- * question reads the option they picked. A chosen option that was later
- * deactivated still shows, the way the admin edit form keeps a picked-away
- * option. */
+/** The answer text this attendee gave for one question, or null when left
+ * unanswered. A free-text question reads the held plaintext, and a choice
+ * question reads the picked option. A chosen option that was later deactivated
+ * still shows, just like the admin edit form. */
 const answerTextFor = (
   question: QuestionWithAnswers,
   chosenAnswerIds: readonly number[],
@@ -224,10 +220,10 @@ export const eachAnswerOnce: (lines: AnswerLine[]) => AnswerLine[] = uniqueBy(
   (line: AnswerLine) => `${line.question}\n${line.text}`,
 );
 
-/** Load the answer lines for an order's entries in fixed database reads: one
- * for the questions of the booked listings, one for every attendee's chosen
- * answer ids. The choice read is pinned to the primary, because the emails go
- * out in the same request that saved the answers. The cost stays fixed
+/** Load the answer lines for an order's entries in fixed database reads. One
+ * read loads the booked listings' questions, and one loads every attendee's
+ * chosen answer ids. The choice read is pinned to the primary, because emails
+ * go out in the same request that saved the answers. The cost stays fixed
  * however many lines the order holds. */
 export const loadOrderAnswerLines = async (
   entries: readonly EmailEntry[],

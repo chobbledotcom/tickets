@@ -47,8 +47,8 @@ const statusBadges = (s: AttendeeStatus): JSX.Element => (
   </>
 );
 
-/** The attendee-status data columns; ordering controls are added by the shared
- * table renderer. */
+/** The attendee-status data columns. Ordering controls are added by the
+ * shared table renderer. */
 const statusColumns: TableColumn<AttendeeStatus>[] = [
   writableNameColumn(
     (s) => adminPath("status", { id: s.id }),
@@ -82,12 +82,11 @@ const statusFields = (
  *  and the retire page both start from it. */
 const STATUS_DELETE: RecordDeleteSpec<AttendeeStatus> = { name: recordName };
 
-/** What the delete page offers beneath the heading: the reassign choice for a
- *  status attendees hold (the count and the statuses they can move to), the
- *  prerequisite the save will refuse on for a default or last status — said
- *  above a confirmation the save will still refuse if submitted — and null
- *  for a delete that proceeds as it stands. The route decides through the
- *  same predicate the delete command refuses by. */
+/** Extra content below the delete heading. For a status with attendees, holds
+ *  their count and the target statuses. For a default or last status, holds
+ *  the blocking prerequisite shown above the confirmation. Null means delete
+ *  proceeds directly. The route decides with the same predicate as the delete
+ *  command. */
 export type StatusRetire =
   | { blocked: string }
   | { count: number; others: readonly AttendeeStatus[] };
@@ -118,12 +117,11 @@ const retireParts = (
   };
 };
 
-/** The status delete page: the usual type-the-name confirmation, plus — when
- *  attendees hold this status — the count, a warning, and a required picker
- *  of the statuses they can move to, or the prerequisite the save would
- *  refuse on, above a confirmation the save still refuses if submitted. The
- *  picker posts `reassignStatusId`, which the delete command reads inside
- *  its transaction. */
+/** The status delete page with type-the-name confirmation. When attendees hold
+ *  the status, shows the count, a warning, and a required reassignment picker.
+ *  When blocked, shows the blocking prerequisite above a confirmation that the
+ *  save still refuses on submit. The picker posts `reassignStatusId` for the
+ *  delete transaction. */
 export const retireStatusDeletePage = (
   status: AttendeeStatus,
   retire: StatusRetire | null,

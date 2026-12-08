@@ -101,15 +101,13 @@ const bookedResponse = async ({
   result,
   session,
 }: Extract<RedirectOutcome, { kind: "booked" }>): Promise<Response> => {
-  // A parent booking carries an explicit thank-you URL through its signed
-  // metadata so folding a child (which makes the order multi-listing) doesn't
-  // drop the parent's configured redirect. The token-derive render keys off the
-  // booked listing ids, so it can't recover that URL once >1 listing is booked
-  // — that path renders the success page directly here (below), where the
-  // verified intent still holds it, rather than redirecting to the token path.
-  // A balance checkout's single synthetic line references a listing but
-  // selects no path, so a balance payment never shows a thank-you redirect —
-  // whatever its original booking's paths were.
+  // A parent booking carries an explicit thank-you URL in its signed metadata
+  // so folding a child into a multi-listing order does not drop it. The
+  // token-derive render keys off booked listing ids, so it cannot recover that
+  // URL once more than one listing is booked. Instead, a parent booking renders
+  // the success page directly below, where the verified intent still holds the
+  // URL. A balance checkout's synthetic line selects no path, so a balance
+  // payment never shows a thank-you redirect, whatever its original paths were.
   const isBalancePayment = intent.balanceAttendeeId !== undefined;
   const bookingGroupIds = isBalancePayment
     ? []
@@ -121,9 +119,9 @@ const bookedResponse = async ({
       ? intent.thankYouUrl
       : "";
 
-  // Direct-render path: render the success page here (with the ticket URL drawn
-  // from the persisted/just-created tokens) so the parent's thank-you URL is
-  // honoured and a reload still finds the token in the DB.
+  // Direct-render path: render the success page here with the ticket URL from
+  // the saved tokens. This keeps the parent's thank-you URL, and a reload still
+  // finds the token in the DB.
   if (explicitThankYou && result.ticketTokens.length > 0) {
     return renderPaidSuccessPage(
       explicitThankYou,
@@ -131,9 +129,9 @@ const bookedResponse = async ({
     );
   }
 
-  // Redirect path: the tokens go in the URL, so clear any a racing webhook stored
-  // (consumed now via the redirect URL), then redirect.
-  // encodeURIComponent preserves + as %2B so URLSearchParams.get() decodes it back correctly
+  // Redirect path: tokens go in the URL, so clear any token a racing webhook
+  // stored, then redirect. Using encodeURIComponent keeps + as %2B so
+  // URLSearchParams.get() decodes it back.
   if (result.ticketTokens.length > 0) {
     await clearSessionTokens(session.id);
     return redirectResponse(
@@ -143,10 +141,9 @@ const bookedResponse = async ({
     );
   }
 
-  // Already-processed session (no tokens available) - render directly. An
-  // explicit (parent) thank-you URL from the intent wins; otherwise resolve the
-  // listing lazily (the only place a thank-you URL is needed) so the webhook
-  // path never loads it; a since-deleted listing simply yields no URL.
+  // Already-processed session with no tokens: render directly. An explicit
+  // parent thank-you URL from the intent wins. Otherwise resolve the listing
+  // lazily so the webhook path never loads it. A deleted listing yields no URL.
   const thankYouUrl =
     explicitThankYou ||
     (!isBalancePayment &&
@@ -320,8 +317,8 @@ const renderSuccessFromTokens = async (
   tokensParam: string,
 ): Promise<Response> => {
   const tokens = parseTokens(tokensParam);
-  // Only tokens with a real (quantity > 0) line are valid: an all-ghost token's
-  // /t link would 404, and a ghost line must not inflate the single-listing
+  // Only tokens with a real (quantity > 0) line are valid. An all-ghost token's
+  // /t link returns 404, and a ghost line must not inflate the single-listing
   // thank-you check.
   const { verifiedTokens, listingIds, bookingGroupIds } =
     await verifyTokensWithRealLine(tokens);
@@ -346,8 +343,6 @@ const renderSuccessFromTokens = async (
 export const handlePaymentSuccess = async (
   request: Request,
 ): Promise<Response> => {
-  // Stripe uses session_id via {CHECKOUT_SESSION_ID} template variable;
-  // Square appends orderId as a query parameter to the redirect URL.
   const sessionId = redirectSessionId(request);
   if (sessionId) return processSessionAndRedirect(sessionId, request);
 

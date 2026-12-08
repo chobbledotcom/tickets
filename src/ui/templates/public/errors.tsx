@@ -16,12 +16,6 @@ import {
 import { Layout } from "#templates/layout.tsx";
 import { messagePublicPage, simplePublicPage } from "./prose-page.tsx";
 
-/**
- * Curried error-page factory. The temporary/database-busy/migration/
- * not-activated pages share the one prose-heading shape; this captures it so
- * the four pages only declare their differences (head style, title/heading
- * keys, body).
- */
 const errorPage =
   (titleKey: string, headingKey: string, headExtra: string) =>
   (body: Child): string =>
@@ -51,11 +45,6 @@ const qrBookBookingLink = (slug: string | null): JSX.Element | false =>
     </p>
   );
 
-/** Shared renderer for a QR-book error page: a titled/headed simple page whose
- *  body is one `<p>` (the explanation) followed by the fallback booking link
- *  when the listing has a standalone page. Both the token-error and the
- *  checkout-error pages render through this, so their body markup exists once.
- *  A null slug means the listing has no standalone page. */
 const qrBookPage = (
   titleKey: string,
   headingKey: string,
@@ -85,13 +74,12 @@ export const qrBookErrorPage = (slug: string | null): string =>
   );
 
 /**
- * Error page shown when a QR direct-to-checkout booking could not start its
- * payment session: the provider refused the booking (HTTP 400, with the
- * provider's own message) or the session could not be created (HTTP 500, with
- * a generic "try again" message). The payment flow supplies the message and
- * status; the page offers the same fallback booking link as the token-error
- * page, since a listing that can skip straight to checkout always has a
- * standalone /ticket/<slug> page to fall back to.
+ * Error page shown when a QR direct-to-checkout booking fails to start its
+ * payment session. Either the provider refused the booking (HTTP 400, with
+ * the provider's message) or session creation failed (HTTP 500, generic "try
+ * again"). The payment flow supplies the message and status. The page offers
+ * the same fallback booking link as the token-error page, because
+ * skip-to-checkout listings always have a standalone /ticket/<slug> page.
  */
 export const qrBookCheckoutErrorPage = (
   slug: string,
@@ -155,13 +143,13 @@ export const temporaryErrorPage = (autoRefresh: boolean): string =>
   );
 
 /**
- * Shown when a write could not acquire a database lock after retrying — the
+ * Shown when a write fails to acquire a database lock after retrying — the
  * database is momentarily too busy.
  *
- * `autoRefresh` is only safe for idempotent requests (GET/HEAD): the meta
- * refresh reloads the URL as a GET, which for a POST would drop the submitted
- * form body without replaying the write. So for non-idempotent methods we skip
- * the refresh and ask the user to go back and resubmit instead.
+ * `autoRefresh` is only safe for idempotent requests (GET/HEAD). A meta
+ * refresh reloads the URL as GET, which drops a POST form body without
+ * replaying the write. For non-idempotent methods we skip the refresh and
+ * ask the user to go back and resubmit.
  */
 export const databaseBusyPage = (autoRefresh: boolean): string =>
   errorPage(
@@ -199,7 +187,7 @@ export const migrationInProgressPage = (): string =>
 /**
  * Shown on non-setup routes when the site's database has not been set up
  * yet. No auto-refresh: retrying cannot succeed until someone completes
- * /setup, so an endlessly reloading error page would just be confusing.
+ * /setup, so an endlessly reloading error page is just confusing.
  */
 export const siteNotActivatedPage = (): string =>
   errorPage(

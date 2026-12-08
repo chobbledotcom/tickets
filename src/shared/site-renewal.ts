@@ -49,7 +49,6 @@ const logRenewalCdnError = (errorContext: string, error: string): void => {
   sendNtfyError("CDN_REQUEST");
 };
 
-/** The site secrets a renewal push may carry. */
 type RenewalSecrets = { readOnlyFrom?: string; renewalUrl?: string };
 
 /** Push a subset of site secrets to the hosting provider. Pure I/O — no DB writes. */
@@ -103,10 +102,10 @@ const pushOrLogFailure = async (
 };
 
 /** Reserve a token for this site's renewals if it holds none yet. The index
- * is the pair's presence signal — token and index are always written
- * together, and only the index can resolve a renewal link. A row without
- * one gets a fresh pair written only while it still has none, so a
- * concurrent attempt that loses the write keeps the winner's pair. */
+ * signals presence because token and index are written together, and only the
+ * index resolves a renewal link. A row without an index receives a fresh pair
+ * only while still empty, so a losing concurrent attempt keeps the winner's
+ * pair. */
 const reserveRenewalToken = async (site: BuiltSite): Promise<void> => {
   if (site.renewalTokenIndex) return;
   const candidate = await generateRenewalToken();
@@ -152,9 +151,9 @@ export const provisionSiteRenewal = async (
       { readOnlyFrom: cutoff },
     );
     if (confirmed) return true;
-    // A rotation won the row mid-provision; loop again and push its token.
+    // A rotation won the row mid-provision. Loop again and push its token.
   }
-  // Rotations kept landing; the cutoff stays unset and a retry resumes.
+  // Rotations kept landing. The cutoff stays unset and a retry resumes.
   logRenewalCdnError(errorContext, "the token kept rotating during provision");
   return false;
 };
@@ -165,12 +164,11 @@ const serializeRotation = serialQueue();
  * Rotate a site's renewal token. Pushes the new RENEWAL_URL only — the
  * READ_ONLY_FROM cutoff is independent of token identity and is not
  * re-pushed here. Persists the new token on push success, and returns
- * whether the push landed. Rotations queue here, so each reads the freshest
- * token, pushes it, and persists before the next begins: two concurrent
- * rotations cannot land out-of-order responses that leave the hosting provider
- * and the database holding different tokens. (Cross-isolate callers keep the
- * whole-row revision fence, which retries over a concurrent write rather than
- * clobbering its blob.)
+ * whether the push landed. Rotations queue here so each generates, pushes, and
+ * persists its token before the next begins. Concurrent rotations cannot finish
+ * out of order and split provider and database tokens. (Cross-isolate callers
+ * keep the whole-row revision fence, which retries over a concurrent write
+ * rather than clobbering its blob.)
  */
 export const rotateRenewalToken = (
   site: BuiltSite,
@@ -195,9 +193,8 @@ export const completeUnfinishedRenewal = async (
   site: BuiltSite,
   months: number,
 ): Promise<void> => {
-  // An empty read-only cutoff marks a provisioning whose push never
-  // confirmed, so the recovery re-pushes the reserved token with the term
-  // the buyer's plan states today.
+  // An empty read-only cutoff marks an unconfirmed push. Recovery re-pushes
+  // the reserved token using the buyer's current plan term.
   if (!site.readOnlyFrom) {
     await provisionSiteRenewal(
       site,

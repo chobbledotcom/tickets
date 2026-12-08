@@ -44,11 +44,10 @@ export type TokenEntry = {
   ledgerEventGroup: string;
   listing: ListingWithCount;
   /** The booking row's `parent_listing_id` — the parent this row was folded
-   * under (0 for standalone bookings and parent rows themselves). Carries the
-   * last dimension of the `listing_attendees` unique slot identity alongside
-   * `attendee.id`, `listing.id`, `attendee.date`, and `attendee.package_group_id`,
-   * so callers can match a specific booking row, not just the (attendee,
-   * listing) pair that several rows can share. */
+   * under (0 for standalone bookings and parent rows themselves). This is the
+   * last key of the `listing_attendees` slot alongside `attendee.id`,
+   * `listing.id`, `attendee.date`, and `attendee.package_group_id`. Callers
+   * can match one booking row instead of a shared (attendee, listing) pair. */
   parentListingId: number;
 };
 
@@ -95,14 +94,14 @@ export const lookupSingleTokenPassData = async (
   const entries = await resolveEntries(result.attendees);
   const entry = entries[0];
   if (!entry) return { ok: false, response: await notFoundResponse() };
-  // A wallet pass is built from a single member listing, so for a package
-  // booking it misrepresents the bundle as one member — and for a HIDDEN
-  // package it leaks that member's name/location to anyone with the token.
-  // The ticket page already omits wallet links for package cards; 404 the direct
-  // pass endpoints to match. Check EVERY booking under the token, not just the
-  // first: a merge can leave one token with both a standalone and a package row,
-  // and the pass QR's /checkin covers them all — so a single-listing pass is
-  // wrong whenever ANY row is a package member, even when it doesn't sort first.
+  // A wallet pass uses one member listing, so a package booking misrepresents
+  // the bundle. For a HIDDEN package, it also leaks a member name and location
+  // to anyone with the token. The ticket page omits wallet links for package
+  // cards, and the direct pass endpoints return 404 to match. Check EVERY
+  // booking under the token, not only the first. A merge can leave standalone
+  // and package rows on one token, and the pass QR checks them all in. A
+  // single-listing pass is wrong whenever ANY row is a package member, even
+  // when it does not sort first.
   const packageDisplays = await packageDisplaysForRows(entries);
   if (packageDisplays.size > 0) {
     return { ok: false, response: await notFoundResponse() };
@@ -235,7 +234,7 @@ export type TokenLookupResult =
  * Keep only the tokens whose attendee has at least one real (quantity > 0) line,
  * plus those lines' listing and package IDs. A token resolving solely to
  * no-quantity sentinel lines is dropped, so the success pages never build a
- * `/t` CTA that would 404.
+ * `/t` CTA that returns 404.
  */
 export const verifyTokensWithRealLine = async (
   tokens: string[],
@@ -286,18 +285,18 @@ export const withResolvedTokenEntries = async (
 };
 
 /**
- * Run a token handler under rate-limit protection: returns 429 if the IP is
- * currently locked out, otherwise runs the handler, recording a failure on
- * 404 or clearing prior failure state on 2xx (successful token lookups don't
- * contribute to the limit and also wipe the IP's fat-finger history).
+ * Run a token handler under rate-limit protection. Returns 429 when the IP is
+ * locked out. Otherwise runs the handler, then records a failure on 404 or
+ * clears prior failures on 2xx. Successful lookups do not count toward the
+ * limit and clear the IP's mistake history.
  */
 export const withTokenRateLimit = async (
   tokens: string[],
   run: ResponseHandler,
 ): Promise<Response> => {
   const ip = getRequestClientIp();
-  // No Retry-After: exposing the lockout duration would give brute-force
-  // clients a ready-made backoff schedule.
+  // No Retry-After: exposing the lockout duration gives brute-force clients a
+  // ready-made backoff schedule.
   if (await isTokenRateLimited(ip)) {
     return publicPageResponse(rateLimitedPage, 429);
   }

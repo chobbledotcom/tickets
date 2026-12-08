@@ -68,12 +68,6 @@ export const BookingStatusBadges = ({
   ) : null;
 };
 
-/**
- * The muted "(inactive)" marker shown after an inactive listing's name, or
- * nothing when the listing is active. Shared by the read-only bookings summary
- * and the listing-editor rows; `leadingSpace` adds a space before the marker
- * for callers that render it inline right after the name.
- */
 export const InactiveNote = ({
   active,
   leadingSpace,
@@ -153,12 +147,6 @@ const bookingColumns: readonly TableColumn<
 
 const bookingsTable = defineTable(bookingColumns);
 
-/**
- * Read-only summary of the listings an attendee currently books, shown as a
- * table near the top of the edit page: one row per booking with its quantity,
- * dates (for daily listings), and check-in / refund status, plus a total ticket
- * count. Returns null when nothing is booked so the caller can drop the section.
- */
 export const AttendeeBookingsTable = ({
   bookings,
 }: {
@@ -166,8 +154,8 @@ export const AttendeeBookingsTable = ({
 }): JSX.Element | null => {
   if (bookings.length === 0) return null;
   const totalQuantity = sumOf((b: AttendeeBooking) => b.quantity)(bookings);
-  // A folded child row carries the parent listing it was chosen under; the
-  // parent is booked in this same order, so resolve its name from the row set.
+  // A folded child row carries the parent listing it was chosen under. The
+  // parent is in this same order, so resolve its name from the row set.
   const nameByListingId = new Map(
     bookings.map((b) => [b.listingId, b.listingName]),
   );

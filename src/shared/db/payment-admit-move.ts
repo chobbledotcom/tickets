@@ -1,9 +1,9 @@
 /**
  * The check every writer runs before it moves or removes an attendee's payment
- * rows. The read happens on the caller's OWN write transaction, so a refund
- * run's claim either lands before it and stops the writer, or waits for the
- * commit and sees the moved world. Checking any earlier leaves a gap where a
- * claim arrives between the check and the write.
+ * rows. The read runs on the caller's OWN write transaction. A refund claim
+ * either lands first and stops the writer, or waits for the commit and sees
+ * the moved world. Checking any earlier leaves a gap where a claim arrives
+ * between the check and the write.
  */
 
 import {
@@ -133,9 +133,9 @@ export const assertRowsFreeToMove = async (
   }
 };
 
-/** Run work that may be refused, handing the refusal's words to `refused`
+/** Run work that can be refused, handing the refusal's words to `refused`
  *  rather than letting them escape. Being turned away is an ordinary answer
- *  for an operator; anything else thrown is a real fault and is left alone. */
+ *  for an operator. Anything else thrown is a real fault and is left alone. */
 export const orRefusal = async <T>(
   work: () => Promise<T>,
   refused: (message: string) => T,

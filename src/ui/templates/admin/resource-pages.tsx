@@ -112,7 +112,7 @@ export type AdminResourcePagesConfig<
 > = {
   /** The list route that the nav marks for the pages. */
   route: AdminDestinationId;
-  /** Base collection path (e.g. "/admin/holidays"). */
+  /** Base collection path (for example "/admin/holidays"). */
   basePath: string;
   /** The catalog key that names every page label (see `LABEL_KEYS`). */
   resource: string;

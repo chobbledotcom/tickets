@@ -1,7 +1,7 @@
 // effects: pure
 /**
  * The shapes a settings form definition can take. The registry in
- * `forms.ts` declares the forms; the renderer in
+ * `forms.ts` declares the forms. The renderer in
  * `src/ui/templates/admin/settings/schema-form.tsx` turns them into markup.
  */
 
@@ -13,7 +13,7 @@ export type FormCopyBase = {
   titleKey: string;
   descriptionKey: string;
   params?: Record<string, unknown>;
-  /** `true` renders the trusted-HTML description inside the usual paragraph;
+  /** `true` renders the trusted-HTML description inside the usual paragraph.
    * `"block"` renders it bare, for catalog values carrying their own block
    * markup (their own `<p>` tags). */
   descriptionHtml?: true | "block";
@@ -23,7 +23,7 @@ export type FieldFormCopy = FormCopyBase & {
   labelKey: string;
   labelHint?: "formatting";
   /** Placeholder: a catalog key, or text built at render time (for example a
-   * default template). Set at most one; omit both for no placeholder. */
+   * default template). Set at most one. Omit both for no placeholder. */
   placeholderKey?: string;
   placeholderText?: () => string;
   submitLabelKey: string;
@@ -97,7 +97,7 @@ export type CheckboxFieldSpec = FieldSpecBase & {
 };
 
 /** A dropdown. With `labelFor`, the label sits before the select and points
- *  at it by id; without, the label wraps the select. */
+ *  at it by id. Without it, the label wraps the select. */
 export type SelectFieldSpec = FieldSpecBase & {
   kind: "select";
   labelKey: string;
@@ -107,7 +107,7 @@ export type SelectFieldSpec = FieldSpecBase & {
    *  value means. */
   invalidKey?: string;
   /** Fixed choices, or a build function for labels only known at render
-   *  time (e.g. provider brand names). */
+   *  time (for example provider brand names). */
   options: readonly ChoiceOption[] | (() => readonly SelectOption[]);
 };
 

@@ -34,14 +34,14 @@ export type KeyedCacheConfig<T> = {
   fetchAll: () => Promise<T[]>;
   /**
    * Load rows by id. Provide it for large tables so id reads fetch and decrypt
-   * only those rows; omit it for small tables, where `getByIds`
-   * instead scans the whole-set load — fewer queries, no extra single-row SQL.
+   * only those rows. Omit it for small tables, where `getByIds` scans the
+   * whole-set load with fewer queries and no extra single-row SQL.
    */
   fetchByIds?: (ids: number[]) => Promise<T[]>;
   /**
    * Load rows by secondary key in one query (only those that exist). Provide it
-   * for large tables; omit it for small tables, where `getByKeys`
-   * scan the whole-set load instead.
+   * for large tables. Omit it for small tables, where `getByKeys` scans the
+   * whole-set load instead.
    */
   fetchByKeys?: (keys: string[]) => Promise<T[]>;
   /** Entry lifetime in milliseconds. */
@@ -57,7 +57,7 @@ export const createKeyedCache = <T>(
   const now = config.now ?? nowMs;
   const byId = ttlCache<number, T>(ttlMs, now);
   const byKey = ttlCache<string, T>(ttlMs, now);
-  // The ordered whole-list snapshot and when it was loaded; null until a getAll
+  // The ordered whole-list snapshot and when it was loaded. Null until a getAll
   // triggers a full load. Tracked apart from the dictionaries because
   // single-record loads must NOT mark the set complete.
   const [getFull, setFull] = lazyRef<{
@@ -67,9 +67,9 @@ export const createKeyedCache = <T>(
   const generation = makeCounter();
   const primaryRefill = createPrimaryCacheRefill(now);
 
-  // Index a freshly-loaded row into both dictionaries — unless an invalidation
-  // raced the fetch (generation moved), in which case the row may predate a
-  // write, so it is handed back to this caller but not cached.
+  // Index a freshly-loaded row into both dictionaries unless an invalidation
+  // raced the fetch (generation moved). A stale row can predate a write, so
+  // this returns the row to the caller without caching it.
   const remember = (gen: number, row: T): T => {
     if (gen === generation.current()) {
       byId.set(idOf(row), row);

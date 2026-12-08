@@ -6,7 +6,7 @@
  * payment, no processed reference, nothing still owed, and not refunded. The
  * last two clauses keep settled and refunded bookings out. A refunded
  * balance-paid booking can lose its processed reference once a `refund_cash`
- * leg exists, and would otherwise read as a bare sale.
+ * leg exists. Without those clauses, it reads as a bare sale.
  */
 
 import { REVENUE } from "#accounting/accounts.ts";
@@ -45,10 +45,10 @@ import { sql, sqlLiteral } from "#db/sql.ts";
 import { isPaidListing, type Listing } from "#types";
 
 /**
- * The collated attendee numbers the Overview tab renders. All figures cover the
- * listing's real (`kind = 'attendee'`) bookings and exclude the incomplete
- * (unpaid-recognised-sale) rows, exactly as the roster's in-memory derivation
- * does — except `incompleteQuantity`, which is that excluded quantity.
+ * The collated attendee numbers the Overview tab renders. All figures cover
+ * real (`kind = 'attendee'`) bookings and exclude unpaid recognised sales,
+ * matching the roster's in-memory derivation. The `incompleteQuantity` field
+ * holds that excluded quantity.
  */
 export type ListingOverviewStats = {
   /** Σ quantity of incomplete (recognised sale, no payment) bookings. Zero for a

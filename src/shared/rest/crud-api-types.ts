@@ -44,8 +44,8 @@ export type PersistStep<Prepared, State> = (
 ) => Promise<void>;
 
 /** An atomic body-only side effect (for example relationship edges) for a
- *  create or update: `validate` runs before the write and either rejects or
- *  yields a prepared value, and `persist` runs in the row's transaction. */
+ *  create or update. `validate` runs before the write to reject or return a
+ *  prepared value, and `persist` runs inside the row's transaction. */
 export interface CrudSideEffect<
   Prepared,
   State = never,
@@ -56,7 +56,7 @@ export interface CrudSideEffect<
 }
 
 /** A post-commit hook keyed on the written row's id, for reconciling a derived
- *  table the transactional statement path would otherwise bypass. */
+ *  table that the transactional statement path otherwise bypasses. */
 export interface AfterCommitConfig {
   afterCommit?: (id: number) => Promise<void>;
 }

@@ -61,8 +61,6 @@ const formattedMoney = ({
 }: ProviderRefundCase["captured"]): string =>
   `${formatCurrency(amount, currency)} ${currency}`;
 
-/** The money an owner needs in view before acting: the capture, what the
- * provider returned, and — when only part came back — the part that did not. */
 const detailMoneyRows = (
   refundCase: ProviderRefundCase,
 ): readonly (readonly [string, ProviderRefundCase["captured"]])[] => {
@@ -170,8 +168,8 @@ const ownerChoiceForm = (
   choices: readonly RefundOwnerChoiceName[],
 ): RefundCaseFormSchema => ({
   choices: choices.map((choice) => OWNER_CHOICE_OPTIONS[choice]),
-  // An answer is a money action when it puts the record back on a node the
-  // machine may send from — "not sent" re-queues the refund for sending.
+  // An answer is a money action when it moves the record to a sending node.
+  // "Not sent" re-queues the refund for sending.
   danger: choices.some((choice) =>
     refundNodeSendsMoney(refundChoiceTarget(choice)),
   ),
@@ -206,7 +204,7 @@ const AUTOMATIC_CASE_FORMS = {
     false,
   ),
   // The ready button runs the engine in "send" mode, so its danger is the
-  // machine's own answer; every other check reads evidence only.
+  // machine's own answer. Every other check reads evidence only.
   ready: checkForm(
     "refund-send-ready",
     "privacy.refunds.send_ready",
@@ -270,7 +268,7 @@ const RefundCaseForm = ({
 };
 
 /** One refund decision. Loading this page opens exactly its one owner-sealed
- * provider reference; the queue above stays blind. */
+ * provider reference. The queue above stays blind. */
 export const adminProviderRefundCasePage = (
   session: AdminSession,
   refundCase: ProviderRefundCase,

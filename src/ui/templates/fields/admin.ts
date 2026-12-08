@@ -67,7 +67,6 @@ export const builtSiteBox = <Name extends string, Type extends string>(
   type,
 });
 
-/** One built-site provider choice; each form states its own options. */
 const builtSiteChoice = <
   Name extends string,
   const Options extends readonly { label: string; value: string }[],
@@ -159,10 +158,10 @@ const getBuiltSiteFields = (visitUrl?: string) =>
       label: t("fields.built_site.updates"),
       name: "updates",
       // Ordered safest-first so release heads the dropdown (the create form
-      // pre-selects it and the table layer defaults to it). No `defaultValue`: it
-      // would make validation fill an OMITTED field with the default, which on an
-      // edit silently overwrites an existing channel — the route only carries a
-      // recognised value so an absent field preserves the stored channel instead.
+      // pre-selects it and the table layer defaults to it). Omit `defaultValue`:
+      // with it, validation fills an omitted field with the default and silently
+      // overwrites an existing channel on edit. The route carries only a
+      // recognised value so an absent field preserves the stored channel.
       options: [
         { label: t("fields.built_site.updates_release"), value: "release" },
         { label: t("fields.built_site.updates_beta"), value: "beta" },
@@ -176,9 +175,8 @@ const getBuiltSiteFields = (visitUrl?: string) =>
 export const getBuiltSiteForm = defineFieldsForm(getBuiltSiteFields);
 
 /** Password field telling the browser to offer a new password, not a saved one.
- *  The length cap applies to the credential being CHOSEN here, never to a
- *  login/current-password field, which must accept an existing credential of
- *  any length an older site allowed. */
+ *  The length cap applies only to a new credential chosen here. Login and
+ *  current-password fields must accept any length an older site allowed. */
 const newPasswordField = <TName extends string>(
   name: TName,
   label: string,
@@ -378,10 +376,10 @@ const getInviteUserFields = () =>
       validate: validateUsername,
     },
     {
-      // A blank option leads so nothing is pre-selected: the role is required, so
-      // an unchanged form is rejected ("Role is required") rather than silently
-      // granting whatever option happens to sit first (AdminLevelSchema lists
-      // owner first). The operator must pick a role deliberately.
+      // A blank option leads so nothing is pre-selected. The role is required, so
+      // an unchanged form is rejected ("Role is required") instead of silently
+      // granting the first option (AdminLevelSchema lists owner first). The
+      // operator must pick a role deliberately.
       invalidMessage: t("error.invalid_role"),
       label: t("fields.user.role"),
       name: "adminLevel",

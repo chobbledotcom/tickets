@@ -1,7 +1,7 @@
 /**
- * The shared write step behind the admin record's write path: write one row
- * and its join writes in one transaction, read the committed row back on the
- * primary, then run the post-commit hook.
+ * Shared write step for admin records. Writes one row and its join writes in
+ * one transaction, reads the committed row back on the primary, then runs the
+ * post-commit hook.
  */
 
 import type { TransactionStateReader, TxScope } from "#db/client.ts";
@@ -33,9 +33,9 @@ export const refusingCheckTx = <Input>(
 /** How to write one row and read it back. `existingId` is null on create (the id
  *  comes from the INSERT) and the row id on update. */
 export interface EntityWrite<Row extends { id: number }, State = never> {
-  /** Post-commit hook keyed on the written row's id — for reconciling a derived
-   *  table the transactional statement path would otherwise bypass. Runs after
-   *  the read-back. */
+  /** Post-commit hook keyed on the written row's id to reconcile a derived
+   *  table that the transactional statement path bypasses. Runs after
+   *  read-back. */
   afterCommit?: ((id: number) => Promise<void>) | undefined;
   /** Build the INSERT/UPDATE statement. */
   buildStatement: () => Promise<SqlStatement>;
@@ -55,16 +55,15 @@ export interface EntityWrite<Row extends { id: number }, State = never> {
   /** Read narrow pre-update state through the open transaction. Creates and
    *  writes without a reader skip this read and pass null to every join write. */
   readState?: TransactionStateReader<State> | undefined;
-  /** The table being written, for the error raised when a create's own row can't
-   *  be read back. */
+  /** Table name used in the error when a newly created row cannot be read
+   *  back. */
   tableName: string;
 }
 
 /**
- * Read the just-committed row back. Null only for an update, whose row can be
- * deleted between the caller's lookup and the commit; a create's row is one it
- * just inserted, so not finding it is a broken database rather than an outcome
- * to hand back.
+ * Read the just-committed row back. Returns null only for an update whose row
+ * was deleted before commit. A create just inserted its row, so missing it
+ * throws instead of returning null.
  */
 const readBackWrittenOrNull = async <Row extends { id: number }, State>(
   { existingId, readBack, tableName }: EntityWrite<Row, State>,
@@ -103,10 +102,9 @@ const writeJoinedOrNull = async <Row extends { id: number }, State>(
 
 /**
  * Write the row with its join writes in one transaction, read it back on the
- * primary, then run `afterCommit`. Returns the committed row, or null when the read-back finds
- * nothing — which only an update can legitimately do (its row was deleted before
- * the commit); a create that can't read its own row back throws
- * ({@link readBackWrittenOrNull}).
+ * primary, then run `afterCommit`. Returns the committed row, or null when an
+ * update's row was deleted before commit. A create that cannot read its row
+ * back throws ({@link readBackWrittenOrNull}).
  */
 export const writeEntity = async <Row extends { id: number }, State = never>(
   write: EntityWrite<Row, State>,

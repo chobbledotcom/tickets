@@ -1,14 +1,13 @@
 import { expect } from "@std/expect";
 import { dirname, join } from "@std/path";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
-import { commentSteRatchet } from "#scripts/check-comments/ste-run.ts";
 import { singleAssignmentRatchet } from "#scripts/check-single-assignment/run.ts";
 import { testInternalsRatchet } from "#scripts/check-test-internals/run.ts";
 import {
   REGISTRIES,
   type RegistryName,
 } from "#scripts/registry-ratchet/registries.ts";
-import { type AnyRatchet, ratchetExit } from "#scripts/registry-ratchet/run.ts";
+import { type Ratchet, ratchetExit } from "#scripts/registry-ratchet/run.ts";
 import { capturedCheckOutput } from "#test-utils/check-script.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 import { mergeBaseHolding, stubRun } from "#test-utils/git-stub.ts";
@@ -35,25 +34,14 @@ const internals = (skipped: string) =>
 /** One registry check: the tree it passes, the tree it fails, and the rule
  * its failure names. Each builder writes its files below `root` first. */
 interface CheckCase {
-  clean: (root: string, write: Writer) => Promise<AnyRatchet>;
-  dirty: (root: string, write: Writer) => Promise<AnyRatchet>;
+  clean: (root: string, write: Writer) => Promise<Ratchet>;
+  dirty: (root: string, write: Writer) => Promise<Ratchet>;
   rule: string;
 }
 
 type Writer = (relative: string, body: string) => void;
 
 const CASES: Record<RegistryName, CheckCase> = {
-  "comment-ste": {
-    clean: (root, write) => {
-      write("src/a.ts", "// Ship this.\n");
-      return commentSteRatchet(join(root, "src"));
-    },
-    dirty: (root, write) => {
-      write("src/a.ts", "// don't ship this.\n");
-      return commentSteRatchet(join(root, "src"));
-    },
-    rule: "[contraction]",
-  },
   "single-assignment": {
     clean: (root, write) => {
       write("src/a.ts", "export const x = 1;\n");
@@ -102,7 +90,7 @@ for (const [name, check] of Object.entries(CASES) as [
     /** Run the check with `args`, against a merge base that holds
      * `baseText` as the registry, or no registry. */
     const exit = (
-      ratchet: AnyRatchet,
+      ratchet: Ratchet,
       args: readonly string[],
       baseText?: string,
     ): Promise<number> =>

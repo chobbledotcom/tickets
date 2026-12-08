@@ -70,15 +70,14 @@ export interface AgentUserOption {
   username: string;
 }
 
-/** Checkbox list for picking which users drive this logistics agent. Any user
- * class can be assigned; the chosen ids submit under the repeated `user_ids`
- * field. */
 /* jscpd:ignore-start -- CheckboxFieldset wrapper matching AgentSelector in users.tsx */
 type AgentUsersSelectorProps = {
   users: AgentUserOption[];
   selected: ReadonlySet<number>;
 };
 
+/** Checkbox list for picking which users drive this logistics agent. Any user
+ * class can be assigned. */
 const AgentUsersSelector = ({
   users,
   selected,

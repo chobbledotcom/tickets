@@ -4,7 +4,7 @@
  * existing HttpOnly, SameSite=Strict flash cookie.
  *
  * A warm-isolate optimisation with a graceful cold fallback. A cold or
- * different isolate simply misses, and the flash cookie still carries the
+ * different isolate misses, and the flash cookie still carries the
  * message, so the stash is NEVER a correctness dependency.
  *
  * Entries are one-shot, expire in seconds, and are capped in per-entry size and
@@ -23,8 +23,8 @@ import { nowMs } from "#shared/now.ts";
 type StashEntry = { data: string; expires: number };
 
 /** Token → serialized form body. Module-global so it survives across requests
- * on a warm isolate (the whole point); it's discarded when the isolate
- * recycles, which the cookie-flash fallback covers. */
+ * on a warm isolate. It is discarded when the isolate recycles, which the
+ * cookie-flash fallback covers. */
 const store = new Map<string, StashEntry>();
 
 registerCache(() => ({
@@ -54,10 +54,10 @@ const evict = (): void => {
 };
 
 /**
- * Stash a serialized form body and return its redemption token, or null when
- * the body is empty or larger than FORM_STASH_MAX_BYTES — in which case the
- * caller falls back to the cookie-only flash. The serialized body is
- * percent-encoded ASCII, so its character length equals its byte length.
+ * Stash a serialized form body and return its redemption token. Returns null
+ * when the body is empty or larger than FORM_STASH_MAX_BYTES, so the caller
+ * falls back to the cookie flash. The serialized body is percent-encoded
+ * ASCII, so character length equals byte length.
  */
 export const stashForm = (data: string): string | null => {
   if (!data || data.length > FORM_STASH_MAX_BYTES) return null;
@@ -67,10 +67,6 @@ export const stashForm = (data: string): string | null => {
   return token;
 };
 
-/**
- * Redeem a token: return its stashed body exactly once, then delete it.
- * Returns null when the token is unknown or has expired.
- */
 export const takeForm = (token: string): string | null => {
   const entry = store.get(token);
   if (!entry) return null;

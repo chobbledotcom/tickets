@@ -11,7 +11,7 @@ import { entityToFieldValues } from "#shared/forms/values.ts";
 import { getModifierForm } from "#templates/fields/modifier.ts";
 import type { Modifier } from "#types";
 
-/** Human-readable summary of a modifier's rule, e.g. "Discount · 10%". */
+/** Human-readable summary of a modifier's rule, for example "Discount · 10%". */
 export const ruleSummary = (m: Modifier): string => {
   const value = String(m.calcValue);
   if (m.calcKind === "multiply") {
@@ -30,10 +30,9 @@ export const ruleSummary = (m: Modifier): string => {
   );
 };
 
-/** Pre-fill form values from a modifier; new modifiers default to active. The
- * caller can pass the already-built `fields` so a single render doesn't
- * reconstruct them (and re-run the picklist i18n) once here and once for
- * `renderFields`; it defaults to a fresh build for standalone callers. */
+/** Pre-fill form values from a modifier. New modifiers default to active.
+ * Callers can pass built `fields` so one render does not rebuild them and
+ * repeat picklist i18n. Defaults to a fresh build for standalone calls. */
 export const modifierToFieldValues = (
   modifier?: Modifier,
   fields: readonly Field[] = getModifierForm().fields,

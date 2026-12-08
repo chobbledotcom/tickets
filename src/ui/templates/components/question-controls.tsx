@@ -2,10 +2,9 @@
 /**
  * Shared question controls: the input, dropdown, or radio markup for one
  * custom question. The public booking form and the admin attendee edit form
- * render the same three control shapes. They differ only in what they already
- * know — which answers to offer, which one is chosen, whether the browser
- * should demand an answer — so those differences arrive as data and the
- * markup lives here once.
+ * render the same three control shapes. They differ only in offered answers,
+ * chosen answer, and whether the browser requires an answer. Those differences
+ * arrive as data, and the markup lives here once.
  */
 
 import type {
@@ -35,8 +34,6 @@ export type QuestionControlView = {
   listingIds?: string | undefined;
 };
 
-/** The control each single-control question type renders inside its label
- * wrapper; radio questions render their controls in a fieldset instead. */
 const singleControls: Record<
   Exclude<QuestionDisplayType, "radio">,
   (

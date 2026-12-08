@@ -43,8 +43,8 @@ export interface BatchMessageOutcome {
   /** How many of the batch's messages the provider refused outright. */
   refused: number;
   /** How many messages the reply did not account for. The provider took the
-   * batch, so these may or may not have been sent. They are neither sent nor
-   * refused, and either claim would be one we cannot stand behind. */
+   * batch, so delivery status is unknown. They are neither sent nor refused,
+   * and either claim is one we cannot stand behind. */
   unconfirmed: number;
 }
 
@@ -94,9 +94,9 @@ const PostmarkResultsSchema = v.array(
 
 /** Postmark can answer 200 and still refuse a message inside the batch, for
  * example a suppressed recipient, so read every result. Postmark took the
- * batch, so a reply we cannot read leaves those messages unconfirmed: they
- * are neither claimed as sent nor called refused, because either claim is
- * one we cannot make. */
+ * batch, so an unreadable reply leaves those messages unconfirmed. They are
+ * neither claimed as sent nor called refused, because we cannot stand behind
+ * either claim. */
 const readPostmarkReply: AcceptedReplyReader = (body, batchSize) => {
   const results = v.safeParse(PostmarkResultsSchema, parseJsonOrNull(body));
   if (!results.success || results.output.length !== batchSize) {
@@ -265,9 +265,9 @@ export const sendBulkEmails = async (
     const accepted = ok
       ? spec.readAcceptedReply(text, batch.length)
       : wholeBatchRefused(batch.length);
-    // Only a message the reply confirmed counts as taken. One it did not
-    // account for is not claimed as sent, because that claim is a delivery
-    // record and an operator message we cannot stand behind.
+    // Only a message the reply confirmed counts as taken. An unaccounted
+    // message is not claimed as sent. That claim creates a delivery record and
+    // operator message we cannot stand behind.
     for (const place of accepted.confirmed) {
       const recipient = batch[place];
       if (recipient) taken.push(recipient.to);

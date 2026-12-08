@@ -1,9 +1,8 @@
 // effects: pure
 /**
  * Naming the payment rows that stand in for a charge rather than record a
- * checkout. Pure, and deliberately depends on nothing: both the code that
- * mints anchors and the code that reads references must recognise one, and
- * neither should have to import the other to do it.
+ * checkout. Pure and dependency-free: both anchor minting and reference reading
+ * must recognise an anchor. Neither needs to import the other.
  */
 
 import { type SqlStatement, sql, sqlJoin, sqlLiteral } from "#db/sql.ts";
@@ -20,9 +19,9 @@ const ANCHOR_SESSION_PREFIXES = [
 ] as const;
 
 /** The session id of one attendee's anchor for one charge. Both parts are
- *  needed: the attendee alone would clash if their legacy charge were
- *  replaced, and the charge alone would make two people who share it fight
- *  over one row, when each is claimed separately. */
+ *  needed. The attendee alone clashes if their legacy charge is replaced. The
+ *  charge alone makes two people who share it fight over one row when claimed
+ *  separately. */
 export const anchorSessionId = (attendeeId: number, index: string): string =>
   `${ANCHOR_SESSION_PREFIX}${attendeeId}:${index}`;
 

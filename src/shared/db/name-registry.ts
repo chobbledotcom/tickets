@@ -1,5 +1,5 @@
 /**
- * A name must be unique across **both** tables. A listing may not share one
+ * A name must be unique across **both** tables. A listing cannot share one
  * with another listing *or* with a group. That is what lets catalog transfer
  * reference either by name alone. Names are stable across installs, ids are not.
  *
@@ -14,9 +14,9 @@ import { matchKey } from "#shared/keys.ts";
 import type { Group, ListingWithCount, SitePageItemType } from "#types";
 
 /** The two entity kinds that share the catalog name namespace. Derived from
- *  {@link SitePageItemType} (the slug-owning union) by excluding `"page"` —
- *  pages never participate in name uniqueness — so adding a new slug-owning
- *  entity here is a compile error against the canonical type. */
+ *  {@link SitePageItemType} by excluding `"page"`, which never joins name
+ *  uniqueness. Adding a new slug-owning entity causes a compile error against
+ *  the canonical type. */
 export type NamedEntityKind = Exclude<SitePageItemType, "page">;
 
 /** One entity that owns a name — used to exclude the row being edited from its
@@ -24,7 +24,7 @@ export type NamedEntityKind = Exclude<SitePageItemType, "page">;
 export type NameOwner = { kind: NamedEntityKind; id: number };
 
 /** Normalised-name → ids for one entity kind. A name maps to several ids only on
- * legacy data that predates the uniqueness rule (new writes can't create one). */
+ * legacy data that predates the uniqueness rule (new writes cannot create one). */
 export type NameIndex = Map<string, number[]>;
 
 /** Build a {@link NameIndex} from decrypted `{id, name}` rows, dropping empty
@@ -62,8 +62,8 @@ export const loadCatalogNameIndex = async (): Promise<CatalogNameIndex> => {
 };
 
 /** The result of resolving a single name against a {@link NameIndex}: the unique
- * id, or the reason it could not be resolved. `ambiguous` only occurs on legacy
- * duplicate-named data; both reasons yield an intelligible import error. */
+ * id, or the reason resolution failed. `ambiguous` only occurs on legacy
+ * duplicate-named data. Both reasons yield an intelligible import error. */
 export type NameMatch =
   | { ok: true; id: number }
   | { ok: false; reason: "missing" | "ambiguous" };

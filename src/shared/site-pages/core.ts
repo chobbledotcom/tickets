@@ -4,9 +4,9 @@
  * here is deterministic and side-effect
  * free: plain data in → plain data out. No DB, no crypto, no JSX, no `Request`.
  *
- * The acquire ring loads rows + resolves leaf targets; this core turns them
- * into the forest, the nav view model, reorder plans, and the cycle/eligibility
- * decisions; the apply ring writes or renders. All the logic worth testing
+ * The acquire ring loads rows and resolves leaf targets. This core turns them
+ * into the forest, nav view model, reorder plans, and cycle or eligibility
+ * decisions. The apply ring writes or renders. All the logic worth testing
  * lives here and is exercised by plain-object unit tests.
  */
 
@@ -46,10 +46,9 @@ const itemOrder = bySortThen<SitePageItem>(
 );
 
 /** The child → parent map over raw `page`-type edges (first edge wins — the
- * app guarantees at most one parent). The in-transaction cycle guard's
- * projection: inside the write transaction the edge set is the app-enforced
- * single-parent tree with no dangling parents (deletes cascade atomically),
- * so no page-row filtering or edge ordering is needed. */
+ * app guarantees at most one parent). Used by the in-transaction cycle guard.
+ * Inside the write transaction, the edges form a single-parent tree with no
+ * dangling parents (deletes cascade), so no filtering or ordering is needed. */
 export const pageParentMapFromEdges = (
   edges: readonly SitePageItem[],
 ): ReadonlyMap<number, number> => {
@@ -81,10 +80,10 @@ export const buildForest = (
   }
   for (const list of itemsByPage.values()) list.sort(itemOrder);
 
-  // First page-parent wins (the app guarantees at most one). An edge
-  // whose parent page is not in `byId` is ignored — the child stays a root —
-  // so a dangling edge (reads straddling a delete, or a stale add) degrades
-  // gracefully instead of breaking every consumer that dereferences a parent.
+  // First page-parent wins (the app guarantees at most one). An edge whose
+  // parent page is not in `byId` is ignored, so the child stays a root.
+  // Dangling edges from concurrent deletes or stale adds degrade safely
+  // instead of breaking consumers that dereference a parent.
   const parentByChild = pageParentMapFromEdges(
     [...itemsByPage]
       .filter(([pageId]) => byId.has(pageId))
@@ -105,10 +104,9 @@ export type ParentLinks = Pick<Forest, "parentByChild">;
 
 /**
  * The ancestor page ids of `pageId`, root-first, excluding the node itself.
- * A chain can use each stored parent link at most once, so a walk still going
- * after that many steps proves a corrupt cyclic edge set: it throws loudly —
- * the app guarantees an acyclic tree, so a cycle here is an impossible state
- * to surface, not to absorb.
+ * A chain can use each stored parent link at most once. A walk still running
+ * after that many steps proves a corrupt cyclic edge set and throws loudly.
+ * The app guarantees an acyclic tree, so a cycle is surfaced, not absorbed.
  */
 export const ancestorsOf = (forest: ParentLinks, pageId: number): number[] => {
   const chain: number[] = [];
@@ -125,10 +123,10 @@ export const ancestorsOf = (forest: ParentLinks, pageId: number): number[] => {
 };
 
 /**
- * Would placing `candidatePageId` under `parentPageId` create a cycle? It does
- * iff the candidate is the parent itself or an ancestor of the parent (adding
- * the edge would close a loop back to the candidate). A descendant is *not*
- * a cycle risk here; it's blocked by the single-parent rule instead.
+ * Check whether placing `candidatePageId` under `parentPageId` creates a cycle.
+ * It does iff the candidate is the parent or an ancestor of the parent. Adding
+ * that edge closes a loop. A descendant is *not* a cycle risk here. It is
+ * blocked by the single-parent rule instead.
  */
 export const wouldCreateCycle = (
   forest: ParentLinks,
@@ -139,9 +137,9 @@ export const wouldCreateCycle = (
   ancestorsOf(forest, parentPageId).includes(candidatePageId);
 
 /**
- * The pages that may be added as a child of `currentPageId`: unparented pages
- * (single-parent rule) that aren't the page itself and wouldn't form a cycle.
- * Ordered by `(sort_order, id)` for a stable picker.
+ * Pages that can become a child of `currentPageId`. Must be unparented
+ * (single-parent rule), not the page itself, and cycle-free. Ordered by
+ * `(sort_order, id)` for a stable picker.
  */
 export const eligibleChildPages = (
   forest: Forest,
@@ -156,13 +154,7 @@ export const eligibleChildPages = (
     )
     .sort(bySortOrderThenId);
 
-/**
- * Plan an adjacent-swap reorder: the two keys whose `sort_order` to exchange to
- * move `target` one step in `dir`, or null at a boundary / when absent. One
- * function both root-page and within-page reorder flow through; the apply ring
- * executes the swap.
- */
-/** Slugs that would shadow a core route or nav label — rejected for a page. */
+/** Slugs that shadow a core route or nav label — rejected for a page. */
 const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "admin",
   "api",
@@ -183,9 +175,9 @@ export const isReservedSlug = (slug: string): boolean =>
 // ─── Nav model ──────────────────────────────────────────────────
 
 /** Find the page that anchors the contextual nav for `current`. For a page
- * target it's the page itself; for a leaf it's the containing page, tie-broken
- * deterministically by the occurrence's edge `sort_order`, then page id (N6).
- * Null when the target isn't on the tree. */
+ * target it is the page itself. For a leaf it is the containing page, with
+ * ties broken by edge `sort_order`, then page id (N6). Null when the target is
+ * not on the tree. */
 const anchorPageId = (
   forest: Forest,
   current: TargetKey | null,
@@ -193,9 +185,9 @@ const anchorPageId = (
   if (current === null) return null;
   const { kind, id } = sitePageItemTargets.fromKey(current);
   if (kind === "page") return forest.byId.has(id) ? id : null;
-  // A leaf may sit under several pages. Pick by the occurrence's own edge
-  // `sort_order` (its meaningful position — not the parent page's root order,
-  // which is unused while the page is nested), then page id.
+  // A leaf can sit under several pages. Pick by the occurrence's own edge
+  // `sort_order`, then page id. The parent page's root order is unused while
+  // the page is nested.
   const candidates: { edgeOrder: number; pageId: number }[] = [];
   for (const [pid, list] of forest.itemsByPage) {
     const match = list.find((i) => i.itemType === kind && i.itemId === id);
@@ -220,13 +212,13 @@ export const navChainPageIds = (
 };
 
 /**
- * Build the public nav view model: root page nodes (shallow — the top row), the
- * stacked submenu levels for the active chain (root-first), and which root to
- * highlight. Pure: forest + resolved leaves + "where am I" → the whole model.
+ * Build the public nav view model: shallow root page nodes, stacked submenu
+ * levels for the active chain (root-first), and which root to highlight. Pure:
+ * forest + resolved leaves + "where am I" → the whole model.
  *
- * Active is marked **per level**, not by a global key: at most one node per
- * level is active (the next chain page, or — in the deepest level — the current
- * leaf). A leaf attached to several pages therefore highlights only the
+ * Active is marked **per level**, not by a global key. At most one node per
+ * level is active: the next chain page, or in the deepest level, the current
+ * leaf. A leaf attached to several pages therefore highlights only the
  * occurrence on the chosen N6 path, never every occurrence of its `listing:id`.
  */
 export const buildNavModel = (
@@ -240,8 +232,6 @@ export const buildNavModel = (
   const currentIsLeaf =
     current !== null && sitePageItemTargets.fromKey(current).kind !== "page";
 
-  // The single node key to highlight in level `i`: the next chain page for the
-  // levels above the deepest, and the current leaf in the deepest level itself.
   const activeKeyAt = (i: number): TargetKey | null =>
     i < deepest
       ? pageKey(chain[i + 1] as number)
@@ -263,8 +253,8 @@ export const buildNavModel = (
   };
 
   // Exhaustive per-type dispatch (schema spine): leaves resolve from the
-  // TargetMap; a page resolves from the forest. Every node is shallow — the
-  // levels carry the depth, not nested children.
+  // TargetMap, and a page resolves from the forest. Every node is shallow —
+  // the levels carry the depth, not nested children.
   const NODE_BUILDERS: Record<
     SitePageItemType,
     (item: SitePageItem, active: boolean) => NavNode | null
@@ -284,16 +274,16 @@ export const buildNavModel = (
       .filter((n): n is NavNode => n !== null);
   };
 
-  // Each chain page yields one labelled level; an item-less level (only ever
-  // the deepest — every level above holds the next chain page) is dropped:
-  // there is nothing to render, and an empty <ul>/nav bar is invalid markup.
+  // Each chain page yields one labelled level. An item-less level (only ever
+  // the deepest, since levels above hold the next chain page) is dropped.
+  // There is nothing to render, and an empty <ul>/nav bar is invalid markup.
   const rawLevels = chain.map((pageId, i) => ({
     label: requiredMapValue(forest.byId, pageId).name,
     nodes: levelOf(pageId, i),
   }));
 
   return {
-    // A page current's own items are the deepest level's nodes (N7); a leaf
+    // A page current's own items are the deepest level's nodes (N7). A leaf
     // current's deepest level lists its siblings, which are not children.
     currentChildren:
       currentIsLeaf || rawLevels.length === 0

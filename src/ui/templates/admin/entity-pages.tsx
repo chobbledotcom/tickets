@@ -1,14 +1,13 @@
 /**
  * Entity pages — the shared renderer for the tabbed admin "edit X" framework.
- * One page shell (title → banner → tab strip → sections)
- * plus an exhaustive per-kind section renderer. Tabs are plain links to real
- * URLs (full page loads), so the strip uses link semantics with
- * `aria-current="page"` — never ARIA tablist, which would misdescribe
- * navigation as same-page panel switching.
+ * One page shell (title → banner → tab strip → sections) plus an exhaustive
+ * per-kind section renderer. Tabs are plain links to real URLs, so the strip
+ * uses link semantics with `aria-current="page"`. Never use ARIA tablist,
+ * which misdescribes navigation as same-page panel switching.
  *
- * The flash message needs no plumbing here: a redirect targeted at a form
- * renders inside that form's CsrfForm, and anything else is rendered by the
- * Layout backstop above the page content.
+ * The flash message needs no plumbing here. A redirect targeted at a form
+ * renders inside that form's CsrfForm. Anything else renders via the Layout
+ * backstop above the page content.
  */
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
@@ -35,8 +34,8 @@ import {
 import type { AdminSession } from "#types";
 
 /** One row of a read-only summary table. `href` renders the value as a link
- * (`external` adds target=_blank); neither ⇒ plain content. Omit a row
- * entirely rather than rendering a dead link. */
+ * (`external` adds target=_blank). Without it, plain content renders. Omit a
+ * row entirely instead of rendering a dead link. */
 export interface SummaryRow {
   external?: boolean;
   href?: string;
@@ -130,9 +129,6 @@ const ActionRows = ({
   </>
 );
 
-/** An `<article>` led by a translated `<h3>` heading, then its content. The
- * actions section here and the logistics "other attendees" list share this
- * shell (it disappears via its caller's own guard when there's nothing to show). */
 export const TitledSection = ({
   titleKey,
   children,
@@ -203,7 +199,7 @@ export interface EntityPageView {
   /** The guide link under the body. */
   guide?: AdminPageSpec["guide"];
   /** Optional extra content rendered inside the prose block, right after the
-   *  `<h1>` (e.g. the attendee page's "Add a note" link). */
+   *  `<h1>` (for example the attendee page's "Add a note" link). */
   proseExtra?: JSX.Element | null;
   /** The route that the nav marks for the page. */
   route: AdminDestinationId;
@@ -218,7 +214,7 @@ export interface EntityPageView {
 }
 
 /** The whole entity page: title → banner → tab strip → active tab's sections,
- * in order. Peer regions use page spacing; each section keeps its related
+ * in order. Peer regions use page spacing. Each section keeps its related
  * heading, table, and actions together as one block. Empty sections disappear. */
 export const entityPageView = (view: EntityPageView): string =>
   renderAdminPageSpec({

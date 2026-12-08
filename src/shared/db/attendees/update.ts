@@ -165,9 +165,9 @@ const firstOverCapacityDay = (
   groupLimit: number,
 ): string | null => {
   const loads = loadsAtBoundaries(intervals);
-  // The comparator is a single-line, branchless `localeCompare` on purpose:
-  // a multi-line arrow body or a `? :` here is mis-attributed by deno's
-  // coverage when the function is exercised across `--parallel` workers.
+  // The comparator is a single-line, branchless `localeCompare` on purpose.
+  // Deno coverage mis-attributes a multi-line arrow or `? :` here across
+  // `--parallel` workers.
   const sortedRanges = [...listingRanges].sort((a, b) =>
     a.start.localeCompare(b.start),
   );
@@ -200,7 +200,7 @@ const groupCapOverflowDay = (
   groupLimit: number,
 ): string | null => {
   // Non-daily rows count on every day. Daily rows count only over their stored
-  // [start, end) range; legacy daily rows without a full range never count.
+  // [start, end) range. Legacy daily rows without a full range never count.
   const base = pipe(
     filter((row: GroupBookingRow) => !countsPerDate(row.listing_type)),
     sumOf((row) => row.quantity),
@@ -219,11 +219,10 @@ const groupCapOverflowDay = (
  * earliest over-capacity day, or null if everything fits.
  * Call AFTER recomputeListingBookingRanges so end_at is already updated.
  *
- * One query fetches every booking row in the group; per-day occupancy is
- * computed in JS with a boundary sweep. Occupancy only changes on days
- * where some booking starts, so checking interval start days that fall
- * inside this listing's booked ranges finds the earliest overflow without
- * walking (and querying) every day of every range.
+ * One query fetches every booking row in the group. Per-day occupancy is
+ * computed in JS with a boundary sweep. Occupancy changes only on days where a
+ * booking starts. Checking start days inside this listing's booked ranges
+ * finds the earliest overflow without walking every day.
  */
 export const checkGroupCapAfterDurationChange = async (
   listingId: number,
