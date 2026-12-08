@@ -15,11 +15,11 @@ import {
   attendeeLineRow,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Layout } from "#templates/layout.tsx";
 import { messagePublicPage } from "./public/prose-page.tsx";
 import { SubmitWithHidden } from "./public/unsubscribe.tsx";
@@ -48,14 +48,14 @@ const bulkForm = (
   buttonClass: string,
   nextValue: string,
 ): JSX.Element => (
-  <CsrfForm action={checkinPath}>
+  <AdminPostForm action={checkinPath} layout="inline">
     <SubmitWithHidden
       buttonClass={buttonClass}
       label={label}
       name="checkIn"
       value={nextValue}
     />
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 /** The door-only bulk forms have no per-row controls, so both actions stay
@@ -84,28 +84,6 @@ const doorBulkForms = (
         "false",
       )}
   </>
-);
-
-/** The staff bulk form: one flipping button beside their per-row controls,
- * offering checkout only once every eligible row is in. */
-const staffBulkForm = (
-  checkinPath: string,
-  heading: JSX.Element,
-  offerCheckout: boolean,
-): JSX.Element => (
-  <CsrfForm action={checkinPath}>
-    {heading}
-    <SubmitWithHidden
-      buttonClass={offerCheckout ? "bulk-checkout" : "bulk-checkin"}
-      label={
-        offerCheckout
-          ? t("admin.checkin.check_out_all")
-          : t("admin.checkin.check_in_all")
-      }
-      name="checkIn"
-      value={offerCheckout ? "false" : "true"}
-    />
-  </CsrfForm>
 );
 
 export const checkinAdminPage = (
@@ -148,20 +126,35 @@ export const checkinAdminPage = (
       <Flash success={message} />
     </>
   );
-  const bulkForms = canCheckIn
-    ? options.doorOnly
-      ? doorBulkForms(
-          checkinPath,
-          heading,
-          anyEligibleCheckedIn,
-          allEligibleCheckedIn,
-        )
-      : staffBulkForm(
-          checkinPath,
-          heading,
-          options.linkAdminPages && allEligibleCheckedIn,
-        )
-    : heading;
+  const bulkForms = canCheckIn ? (
+    options.doorOnly ? (
+      doorBulkForms(
+        checkinPath,
+        heading,
+        anyEligibleCheckedIn,
+        allEligibleCheckedIn,
+      )
+    ) : (
+      <>
+        {heading}
+        {options.linkAdminPages && allEligibleCheckedIn
+          ? bulkForm(
+              checkinPath,
+              t("admin.checkin.check_out_all"),
+              "bulk-checkout",
+              "false",
+            )
+          : bulkForm(
+              checkinPath,
+              t("admin.checkin.check_in_all"),
+              "bulk-checkin",
+              "true",
+            )}
+      </>
+    )
+  ) : (
+    heading
+  );
 
   return String(
     <Layout family="admin" title={t("admin.checkin.title")}>

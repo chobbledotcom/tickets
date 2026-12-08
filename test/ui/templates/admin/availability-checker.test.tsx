@@ -52,7 +52,7 @@ describe("AvailabilityChecker", () => {
     );
 
     expectIncludesAll(html, [
-      '<form action="/admin/attendees/new" class="selectable-form" method="get">',
+      '<form action="/admin/attendees/new" class="selectable-form inline" method="get">',
       '<input name="start_date" type="hidden" value="2027-03-14">',
       '<table class="availability-table">',
     ]);

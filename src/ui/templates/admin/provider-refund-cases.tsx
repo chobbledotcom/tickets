@@ -12,11 +12,12 @@ import {
 } from "#payment/refund-machine-spec.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 import type { AdminSession } from "#types";
@@ -231,13 +232,19 @@ const RefundCaseForm = ({
   const form = formFor(refundCase);
   return (
     <WritableOnly>
-      <CsrfForm action={`${CASE_PATH}/${refundCase.id}`} id={form.id}>
+      <AdminPostForm
+        action={`${CASE_PATH}/${refundCase.id}`}
+        id={form.id}
+        layout={form.kind === "check" ? "inline" : "sections"}
+      >
         <input name="revision" type="hidden" value={refundCase.revision} />
         {form.kind === "check" ? (
           <input name="choice" type="hidden" value={form.choice} />
         ) : (
-          <fieldset class="radios">
-            <legend>{t(form.legend)}</legend>
+          <AdminFieldset
+            className="radios admin-form-section"
+            legend={t(form.legend)}
+          >
             {form.choices.map((choice) => (
               <RadioOption
                 checked={false}
@@ -248,14 +255,14 @@ const RefundCaseForm = ({
                 {t(choice.label)}
               </RadioOption>
             ))}
-          </fieldset>
+          </AdminFieldset>
         )}
         <p class="actions">
           <button class={form.danger ? "danger" : undefined} type="submit">
             {t(form.submit)}
           </button>
         </p>
-      </CsrfForm>
+      </AdminPostForm>
     </WritableOnly>
   );
 };

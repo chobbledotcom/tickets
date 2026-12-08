@@ -8,8 +8,8 @@ import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
@@ -59,7 +59,8 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
       />
     </SettingsSection>
     {s.emailProvider && (
-      <SaveForm
+      <AdminSaveForm
+        layout="inline"
         {...settingsFormTarget("emailTest")}
         submitClass="secondary"
         submitIcon="arrow-right"

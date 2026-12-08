@@ -7,7 +7,8 @@
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
-import { saveFormComponent } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
+import { SaveForm } from "#templates/components/save-form.tsx";
 import { layoutPage } from "#templates/layout-page.tsx";
 
 /** Confirmation phrase that must be typed to reset the database */
@@ -18,39 +19,48 @@ export const RESET_DATABASE_PHRASE =
 export const RESET_PHRASE_MISMATCH_ERROR =
   "Confirmation phrase does not match. Please type the exact phrase to confirm reset.";
 
-/** Shared reset database form - used on both admin settings and demo reset pages */
-export const ResetDatabaseForm = saveFormComponent<{
+const ResetFields = (): JSX.Element => (
+  <>
+    <article>
+      <aside>
+        <p>{t("settings.advanced.database_reset.warning")}</p>
+      </aside>
+    </article>
+    <p>{t("settings.advanced.database_reset.confirm_intro")}</p>
+    <p>
+      <strong>"{RESET_DATABASE_PHRASE}"</strong>
+    </p>
+    <label for="confirm_phrase">
+      {t("settings.advanced.database_reset.confirm_label")}
+    </label>
+    <input
+      autocomplete="off"
+      id="confirm_phrase"
+      name="confirmPhrase"
+      required
+      type="text"
+    />
+  </>
+);
+
+const resetButton = () => ({
+  submitClass: "danger",
+  submitIcon: "trash-2" as const,
+  submitLabel: t("settings.advanced.database_reset.submit"),
+});
+
+export const ResetDatabaseForm = (target: {
   action: string;
   id?: string;
-}>(() => ({
-  children: (
-    <>
-      <h2>{t("settings.advanced.database_reset.heading")}</h2>
-      <article>
-        <aside>
-          <p>{t("settings.advanced.database_reset.warning")}</p>
-        </aside>
-      </article>
-      <p>{t("settings.advanced.database_reset.confirm_intro")}</p>
-      <p>
-        <strong>"{RESET_DATABASE_PHRASE}"</strong>
-      </p>
-      <label for="confirm_phrase">
-        {t("settings.advanced.database_reset.confirm_label")}
-      </label>
-      <input
-        autocomplete="off"
-        id="confirm_phrase"
-        name="confirmPhrase"
-        required
-        type="text"
-      />
-    </>
-  ),
-  submitClass: "danger",
-  submitIcon: "trash-2",
-  submitLabel: t("settings.advanced.database_reset.submit"),
-}));
+}): JSX.Element => (
+  <AdminSaveForm
+    {...target}
+    {...resetButton()}
+    legend={t("settings.advanced.database_reset.heading")}
+  >
+    <ResetFields />
+  </AdminSaveForm>
+);
 
 /**
  * Demo reset standalone page - accessible without login when DEMO_MODE is enabled
@@ -60,7 +70,10 @@ export const demoResetPage = (error?: string): string =>
     t("settings.advanced.database_reset.heading"),
     <>
       <Flash error={error} />
-      <ResetDatabaseForm action="/demo/reset" />
+      <SaveForm action="/demo/reset" {...resetButton()}>
+        <h2>{t("settings.advanced.database_reset.heading")}</h2>
+        <ResetFields />
+      </SaveForm>
       <p>
         <BackButton href="/admin">
           {t("settings.advanced.database_reset.back_to_login")}

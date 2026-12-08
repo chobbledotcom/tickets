@@ -17,6 +17,7 @@ import {
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { sitePageTextForm, sitePageToggle } from "#templates/admin/site.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import {
   ItemLinkCheckboxes,
@@ -24,7 +25,6 @@ import {
   itemLinkGridLabels,
 } from "#templates/components/item-link-checkboxes.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { getReviewForm } from "#templates/fields/reviews.ts";
 import type { AdminSession } from "#types";
@@ -147,8 +147,9 @@ const reviewFormPage = (
   reviewPage(
     session,
     config.title,
-    <SaveForm
+    <AdminSaveForm
       action={config.action}
+      layout="sections"
       submitLabel={config.submitLabel}
       {...(config.submitIcon === undefined
         ? {}
@@ -156,7 +157,7 @@ const reviewFormPage = (
     >
       <h1>{config.heading}</h1>
       {renderFields(links, config.review)}
-    </SaveForm>,
+    </AdminSaveForm>,
     error,
   );
 

@@ -22,11 +22,11 @@ import {
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { ExampleCode } from "#templates/admin/guide/components.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
   dateLabelColumn,
@@ -105,14 +105,14 @@ export const adminApiKeysPage = (
         <br />
 
         <WritableOnly>
-          <SaveForm
+          <AdminSaveForm
             action="/admin/api-keys"
+            legend={t("api_keys.create_legend")}
             submitIcon="plus"
             submitLabel={t("api_keys.create_submit")}
           >
-            <h2>{t("api_keys.create_legend")}</h2>
             <Raw html={apiKeyForm.render()} />
-          </SaveForm>
+          </AdminSaveForm>
         </WritableOnly>
       </>
     ),

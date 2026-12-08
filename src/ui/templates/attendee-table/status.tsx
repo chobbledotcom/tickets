@@ -4,10 +4,10 @@ import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { type DisplayAttendee, hasTicketQuantity } from "#types";
 
@@ -84,9 +84,9 @@ const CheckinControls = ({
   }
   const out = booking.checked_in > 0;
   return (
-    <CsrfForm
+    <AdminPostForm
       action={`/admin/listing/${listingId}/attendee/${attendee.id}/checkin`}
-      class="inline"
+      layout="inline"
     >
       <input name="checkIn" type="hidden" value={out ? "false" : "true"} />
       <input name="quantity" type="hidden" value="1" />
@@ -100,7 +100,7 @@ const CheckinControls = ({
           ? t("admin.attendee_table.check_out")
           : t("admin.attendee_table.check_in")}
       </button>
-    </CsrfForm>
+    </AdminPostForm>
   );
 };
 

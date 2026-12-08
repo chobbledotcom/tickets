@@ -40,8 +40,8 @@ describe("LogisticsAgentEditPanel", () => {
       "Van 1",
       // The agent-details fieldset and the assigned-users fieldset carry their
       // exact classes.
-      '<fieldset class="listing-section">',
-      'class="checkboxes listing-section"',
+      '<fieldset class="admin-form-section">',
+      'class="checkboxes admin-form-section"',
     ]);
   });
 
@@ -160,7 +160,7 @@ describeWithEnv(
         "Van 1",
         // The inline add form, its section fieldset and the add (plus) button.
         'action="/admin/logistics"',
-        'class="listing-section"',
+        'class="admin-form-section"',
         'href="/icons.svg#plus"',
         "Add agent",
         // The page marks the logistics nav entry active.

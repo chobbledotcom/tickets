@@ -2,10 +2,10 @@
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import type { SuperuserState } from "#shared/superuser.ts";
 import { SaveButton } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import type { SuperuserChoice } from "#types";
 
 /** A radio-label option for the superuser choice. `checkedValue` is the
@@ -41,9 +41,10 @@ export const SuperuserForm = (s: {
   const disabled = superuser.activated;
 
   return (
-    <CsrfForm {...settingsFormTarget("superuser")}>
-      <h2>{t("settings.superuser.heading")}</h2>
-
+    <AdminPostForm
+      legend={t("settings.superuser.heading")}
+      {...settingsFormTarget("superuser")}
+    >
       {disabled ? (
         <p>
           <Raw
@@ -70,6 +71,6 @@ export const SuperuserForm = (s: {
           {SaveButton()}
         </>
       )}
-    </CsrfForm>
+    </AdminPostForm>
   );
 };

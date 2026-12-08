@@ -27,7 +27,7 @@ import {
 } from "#shared/validation/date-string.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import type { ListingWithCount, NamedRecord } from "#types";
+import type { Listing, NamedRecord } from "#types";
 
 /* jscpd:ignore-start -- standard valibot picklist and type guard */
 export const AttendeeSortSchema = v.picklist(["newest", "oldest"]);
@@ -44,6 +44,11 @@ export type AttendeeFilter = "all" | "in" | "out";
  *  state reads back. */
 export type DateOption = { value: DateString; label: string };
 
+type FilterListing = Pick<
+  Listing,
+  "active" | "id" | "listingType" | "name" | "purchaseOnly"
+>;
+
 /**
  * How one attendee list is set up: its path and controls. `Sort` defines what
  * an absent `?sort=` parameter means. Use {@link AttendeeSort} when the list
@@ -52,13 +57,14 @@ export type DateOption = { value: DateString; label: string };
  */
 export type AttendeeListSetup<
   Sort extends AttendeeSort | null = AttendeeSort | null,
+  L extends FilterListing = FilterListing,
 > = {
   /** The page the filter links land on. */
   basePath: string;
   /** The list's CSV download, or null when it has none. */
   csvPath: string | null;
   /** Listings offered by the listing dropdown. Fewer than two hides it. */
-  listings: ListingWithCount[];
+  listings: L[];
   /** Groups offered by the group dropdown. An empty list hides it. */
   groups: NamedRecord[];
   /** Whether the list understands the ?type= listing-kind filter. */

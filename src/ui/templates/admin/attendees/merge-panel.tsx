@@ -5,7 +5,10 @@ import type { AttendeeMergeDiff } from "#shared/merge/attendee-merge-types.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { MergeDecisionTables } from "#templates/admin/attendees/merge-tables.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import {
+  AdminGetForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import type { Attendee } from "#types";
 
 type MergeSourceInfo = {
@@ -40,10 +43,10 @@ export const AttendeeMergePanel = (
       {pendingNotificationBadges(target)}
     </h3>
     <h4>{t("admin.attendees.search_by_token")}</h4>
-    <form
+    <AdminGetForm
       action={`/admin/attendees/${target.id}/actions`}
       class="inline-row"
-      method="get"
+      layout="inline"
     >
       <label for="token">
         {t("admin.attendees.merge_token_label")}
@@ -60,7 +63,7 @@ export const AttendeeMergePanel = (
       <SubmitButton icon="search">
         {t("attendee_form.search_button")}
       </SubmitButton>
-    </form>
+    </AdminGetForm>
 
     {source && mergeDiff && (
       <div>
@@ -74,8 +77,9 @@ export const AttendeeMergePanel = (
           <p>{t("admin.attendees.merge_intro")}</p>
         </div>
 
-        <SaveForm
+        <AdminSaveForm
           action={`/admin/attendees/${target.id}/merge`}
+          layout="sections"
           submitClass="danger"
           submitIcon="trash-2"
           submitLabel={t("admin.attendees.merge_submit")}
@@ -93,7 +97,7 @@ export const AttendeeMergePanel = (
             <strong>{t("admin.attendees.merge_warning_label")}:</strong>{" "}
             {t("admin.attendees.merge_warning_text")}
           </p>
-        </SaveForm>
+        </AdminSaveForm>
       </div>
     )}
   </article>

@@ -74,6 +74,7 @@ export const adminQuestionsPage = (
   reorderableListPage({
     addFormHtml: getQuestionTextForm().render(),
     addLabel: t("questions.add_submit"),
+    addLayout: { legend: t("questions.add_submit") },
     columns: [
       ...parentCountColumns({
         childCount: (question) => question.answers.length,
@@ -210,6 +211,7 @@ export const ListingQuestionsPanel = (
     (questions) => (
       <CheckboxForm
         action={`/admin/listing/${listing.id}/questions`}
+        legend={t("terms.questions")}
         submitLabel={t("common.save")}
       >
         {map((q: QuestionWithAnswers) => (

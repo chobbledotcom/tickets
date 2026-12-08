@@ -9,11 +9,9 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
+import { renderedFieldsSaveForm } from "#templates/components/admin-save-forms.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
-import {
-  renderedFieldsSaveForm,
-  SaveForm,
-} from "#templates/components/save-form.tsx";
 import {
   SITE_PAGE_FORMS,
   type SitePageName,
@@ -41,7 +39,8 @@ const siteDataPage = <A, B>(
   ): string => page(session, [a, b], error, success);
 };
 
-const siteTextForm = renderedFieldsSaveForm(t("common.save"));
+const siteTextForm = (legend: string) =>
+  renderedFieldsSaveForm(t("common.save"), legend);
 
 /** One Site editor page's Markdown text box form, filled with the saved text.
  *  A page whose feature is off draws the box disabled, with no save button. */
@@ -54,7 +53,7 @@ export const sitePageTextForm = (
   if (disabled) {
     return <Raw html={renderField({ ...box, disabled: true }, value)} />;
   }
-  return siteTextForm(action, form.render({ [field]: value }));
+  return siteTextForm(box.label)(action, form.render({ [field]: value }));
 };
 
 /** One Site editor page's public-page switch. `intro` sits above the box. */
@@ -65,10 +64,14 @@ export const sitePageToggle = (
 ): JSX.Element => {
   const { action, field, labelKey } = SITE_PAGE_FORMS[name].toggle;
   return (
-    <SaveForm action={action} submitLabel={t("common.save")}>
+    <AdminSaveForm
+      action={action}
+      legend={t(labelKey)}
+      submitLabel={t("common.save")}
+    >
       {intro}
       <SettingsCheckbox checked={enabled} label={t(labelKey)} name={field} />
-    </SaveForm>
+    </AdminSaveForm>
   );
 };
 
@@ -78,19 +81,14 @@ export const sitePageToggle = (
 export const adminSiteHomePage = siteDataPage<string, string>(
   "site.home_title",
   "site",
-  (websiteTitle, homepageText) => (
-    <>
-      <h2>{t("site.home.heading")}</h2>
-
-      {siteTextForm(
-        "/admin/site",
-        siteHomeForm.render({
-          homepageText,
-          websiteTitle,
-        }),
-      )}
-    </>
-  ),
+  (websiteTitle, homepageText) =>
+    siteTextForm(t("site.home.heading"))(
+      "/admin/site",
+      siteHomeForm.render({
+        homepageText,
+        websiteTitle,
+      }),
+    ),
 );
 
 /** State of the optional public contact form feature */

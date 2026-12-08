@@ -9,8 +9,8 @@ import { t } from "#i18n";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { CheckinTriggerButton } from "#templates/admin/attendee-detail.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 /** Format one booking line's date or range, or null when the listing has none. */
 const bookingDateLabel = (booking: AttendeeBooking): string | null =>
@@ -66,11 +66,12 @@ export const AttendeeCheckins = ({
         <div class="attendee-checkins">
           <p class="muted">{t("attendee_checkins.intro")}</p>
           {lines.map((line) => (
-            <CsrfForm
+            <AdminPostForm
               action={`/admin/listing/${line.listingId}/attendee/${attendeeId}/checkin`}
               class="attendee-checkin-form"
               data-checked-in={String(line.checkedIn)}
               data-checkin-form
+              layout="inline"
             >
               <input
                 name="returnUrl"
@@ -98,7 +99,7 @@ export const AttendeeCheckins = ({
                   {t("common.save")}
                 </button>
               </div>
-            </CsrfForm>
+            </AdminPostForm>
           ))}
         </div>
       </template>

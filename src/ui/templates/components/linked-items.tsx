@@ -4,10 +4,8 @@
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import {
-  CheckboxLabel,
-  SectionFieldset,
-} from "#templates/components/aggregate-sections.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import type { LinkableItem } from "#types";
 
 export type LinkedItemOption = {
@@ -135,7 +133,7 @@ const GridGroup = ({
   const fill = firstCount - checked.length;
   const remaining = unchecked.slice(fill);
   return (
-    <SectionFieldset className="linked-items-type" legend={group.label}>
+    <AdminFieldset legend={group.label}>
       <GridOptions
         name={name}
         options={[...checked, ...unchecked.slice(0, fill)]}
@@ -146,7 +144,7 @@ const GridGroup = ({
           <GridOptions name={name} options={remaining} />
         </details>
       )}
-    </SectionFieldset>
+    </AdminFieldset>
   );
 };
 
@@ -197,7 +195,7 @@ export const LinkedItemsCheckboxes = ({
   if (only) {
     return (
       <fieldset class="checkboxes">
-        <strong>{heading({ count, type: only.label.toLowerCase() })}</strong>
+        <legend>{heading({ count, type: only.label.toLowerCase() })}</legend>
         {leading}
         {checkboxes(only.options)}
       </fieldset>

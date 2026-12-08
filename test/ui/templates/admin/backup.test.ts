@@ -69,7 +69,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     expectIncludesAll(html, [
       "Create backup now",
       "/admin/backup/create",
-      'class="no-bg"',
+      'class="no-bg inline"',
       'id="backup-create"',
       '<section><div class="prose"><h2>Create backup',
     ]);

@@ -34,7 +34,7 @@ describe("AttendeeMergePanel", () => {
     const html = String(AttendeeMergePanel(target, null, null));
 
     expectIncludesAll(html, [
-      '<form action="/admin/attendees/42/actions" class="inline-row" method="get">',
+      '<form action="/admin/attendees/42/actions" class="inline-row inline" method="get">',
       '<input autofocus id="token" name="token" placeholder="Enter order token…" required type="text" value="">',
       "<span>Search</span>",
     ]);
@@ -74,6 +74,7 @@ describe("AttendeeMergePanel", () => {
       '<form action="/admin/attendees/42/merge" autocomplete="off" method="POST">',
       '<input name="sourceToken" type="hidden" value="source&amp;token">',
       '<input name="mergeVersion" type="hidden" value="merge-version-9">',
+      "<legend>Customer Details</legend>",
       "Keep current: Target &lt;Person&gt;",
       "Use source: Source &amp; Person",
       "<strong>Warning:</strong> This will permanently delete the source customer. This cannot be undone.",

@@ -27,13 +27,13 @@ import {
   formFields,
 } from "#templates/admin/resource-pages.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
-  SectionFieldset,
 } from "#templates/components/aggregate-sections.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, LogisticsAgent } from "#types";
 
@@ -45,18 +45,14 @@ const agentsArticle = (section: Child): JSX.Element => (
   >
     {section}
     <WritableOnly>
-      <SaveForm
+      <AdminSaveForm
         action={adminPattern("logistics")}
+        legend={t("logistics.add_agent")}
         submitIcon="plus"
         submitLabel={t("logistics.add_agent")}
       >
-        <SectionFieldset
-          className="listing-section"
-          legend={t("logistics.add_agent")}
-        >
-          <Raw html={getLogisticsAgentForm().render()} />
-        </SectionFieldset>
-      </SaveForm>
+        <Raw html={getLogisticsAgentForm().render()} />
+      </AdminSaveForm>
     </WritableOnly>
   </ProseArticle>
 );
@@ -87,7 +83,7 @@ const AgentUsersSelector = ({
   selected,
 }: AgentUsersSelectorProps): JSX.Element => (
   <CheckboxFieldset
-    className="checkboxes listing-section"
+    className="checkboxes admin-form-section"
     hint={t("logistics.assigned_users_hint")}
     legend={t("logistics.assigned_users")}
   >
@@ -144,18 +140,19 @@ export const LogisticsAgentEditPanel = ({
   users: AgentUserOption[];
   values?: LogisticsAgentRenderValues;
 }): JSX.Element =>
-  recordEditPanel("logisticsEdit", t("common.save_changes"))(
+  recordEditPanel("logisticsEdit", t("common.save_changes"), {
+    layout: "sections",
+  })(
     agent.id,
     error,
     <>
-      <fieldset class="listing-section">
-        <legend>{t("logistics.agent_details")}</legend>
+      <AdminFieldset legend={t("logistics.agent_details")}>
         <Raw
           html={getLogisticsAgentForm().render(
             values ?? logisticsAgentToFieldValues(agent),
           )}
         />
-      </fieldset>
+      </AdminFieldset>
       <AgentUsersSelector selected={selectedUserIds} users={users} />
     </>,
   );

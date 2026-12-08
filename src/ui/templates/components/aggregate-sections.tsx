@@ -4,39 +4,20 @@ import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { IconName } from "#templates/components/actions.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { mappedItems } from "#templates/components/item-list.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { saveFormComponent } from "#templates/components/save-form.tsx";
 
 type StackBaseProps = {
   children: Child;
   className?: string | undefined;
 };
 
-/** A form section: a bordered-off group of fields led by a <legend>. The
- * fieldset is already a flex column with the standard gap, so its children
- * stack on their own — no wrapper needed. */
-export const SectionFieldset = ({
-  children,
-  className,
-  legend,
-}: StackBaseProps & { legend: string }): JSX.Element => (
-  <fieldset class={className}>
-    <legend>{legend}</legend>
-    {children}
-  </fieldset>
-);
-
 /**
  * One section of a form: a heading (rendered as the fieldset's <legend>) and
- * the fields under it. Model every form as `FormSection[]` and render it
- * with {@link FormSections}, so section headers never drift into hand-rolled
- * <h3> tags. Build the list with `compact` to drop unused sections (see the
- * attendee form's `editFormSections`).
- *
- * A blank or absent `className` falls back to "listing-section" legend
- * styling. Pass a `className` to override it. Include "listing-section" plus
- * any modifier, as the listing form's daily section does.
+ * the fields that belong under it. This is the ONLY shape a form section takes
+ * — model a form as a `FormSection[]` and render it with {@link FormSections}.
  */
 export type FormSection = {
   legend: string;
@@ -52,19 +33,19 @@ export const sectionsRenderer =
     <>{sections.map(renderSection)}</>
   );
 
-/** Render a form's `FormSection[]` as a run of {@link SectionFieldset}s. */
+/** Render the visible sections in order. */
 export const FormSections = ({
   sections,
 }: {
   sections: readonly FormSection[];
 }): JSX.Element =>
   sectionsRenderer((section: FormSection) => (
-    <SectionFieldset
-      className={section.className || "listing-section"}
+    <AdminFieldset
+      className={section.className || undefined}
       legend={section.legend}
     >
       {section.children}
-    </SectionFieldset>
+    </AdminFieldset>
   ))(sections);
 
 export const StackDetails = ({
@@ -93,12 +74,12 @@ export const CheckboxFieldset = ({
   hint: string;
   legend: string;
 }): JSX.Element => (
-  <SectionFieldset className={className} legend={legend}>
+  <AdminFieldset className={className} legend={legend}>
     <p>
       <small>{hint}</small>
     </p>
     {children}
-  </SectionFieldset>
+  </AdminFieldset>
 );
 
 export const CheckboxLabel = ({
@@ -174,20 +155,21 @@ export const ItemCheckboxList = <T extends { id: number; name: string }>({
     />
   ));
 
-export const CheckboxForm = saveFormComponent<{
+export const CheckboxForm = adminSaveFormComponent<{
   action: string;
   children: Child;
   id?: string;
+  legend: string;
   submitIcon?: IconName;
   submitLabel: string;
-}>(({ children, submitIcon = "save", submitLabel }) => ({
-  children: <fieldset class="checkboxes">{children}</fieldset>,
+}>(({ children, legend, submitIcon = "save", submitLabel }) => ({
+  children: <div class="checkboxes">{children}</div>,
+  legend,
   submitIcon,
   submitLabel,
 }));
 
 export type RunningTotalsConfig = {
-  className?: string | undefined;
   fields: Field[];
   legend: string;
   note: string;
@@ -203,7 +185,7 @@ export const RunningTotalsFieldset = ({
   children?: Child;
   config: RunningTotalsConfig;
 }): JSX.Element => (
-  <SectionFieldset className={config.className} legend={config.legend}>
+  <AdminFieldset legend={config.legend}>
     {children}
     <p>
       <small>{config.note}</small>
@@ -218,5 +200,5 @@ export const RunningTotalsFieldset = ({
         <a href={config.recalculateHref}>{config.recalculateLabel}</a>
       )}
     </p>
-  </SectionFieldset>
+  </AdminFieldset>
 );

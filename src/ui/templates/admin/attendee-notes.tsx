@@ -17,7 +17,6 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -28,6 +27,7 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { PageHeading, Prose } from "#templates/components/prose-heading.tsx";
 import { type AdminSession, isOwnerRole } from "#types";
@@ -267,7 +267,7 @@ export const adminNoteNewPage = ({
         <Prose>
           <PageHeading heading={t("notes.add_heading", { name: recordName })} />
         </Prose>
-        <CsrfForm action={noteAction}>
+        <AdminPostForm action={noteAction} legend={t("notes.add_title")}>
           {hiddenInputs([["returnUrl", returnUrl]])}
           <Raw
             html={renderField({
@@ -285,7 +285,7 @@ export const adminNoteNewPage = ({
             returnUrl={returnUrl}
             submit={<SubmitButton icon="save">{t("notes.save")}</SubmitButton>}
           />
-        </CsrfForm>
+        </AdminPostForm>
       </>
     ),
     flash: { error },

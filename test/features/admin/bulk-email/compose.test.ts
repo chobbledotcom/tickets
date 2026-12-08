@@ -46,7 +46,10 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       const html = await (
         await adminGet(`/admin/emails?listing=${listing.id}`)
       ).text();
-      assertStringIncludes(html, "Recipients:</strong> Customers of Gig");
+      expectIncludesAll(html, [
+        `<input name="listingId" type="hidden" value="${listing.id}">`,
+        "<p>Customers of Gig</p>",
+      ]);
     });
 
     testStatus(404, {
@@ -95,10 +98,11 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       const html = await (
         await adminGet(`/admin/emails?listing=${listing.id}&day=2026-03-02`)
       ).text();
-      assertStringIncludes(
-        html,
-        "Recipients:</strong> Customers of Term on Monday 2 March 2026",
-      );
+      expectIncludesAll(html, [
+        `<input name="listingId" type="hidden" value="${listing.id}">`,
+        '<input name="day" type="hidden" value="2026-03-02">',
+        "<p>Customers of Term on Monday 2 March 2026</p>",
+      ]);
     });
 
     it("404s for a day it cannot honour", async () => {

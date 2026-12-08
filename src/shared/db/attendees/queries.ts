@@ -11,6 +11,7 @@ import { decryptAttendeeFields, decryptPiiBlob } from "#db/attendees/pii.ts";
 import { attendeeIdOfToken, sealedContactsOf } from "#db/attendees/reads.ts";
 import {
   ATTENDEE_FIELDS,
+  type AttendeeField,
   type AttendeeKindFilter,
   type AttendeeRowFor,
   bookingRow,
@@ -37,6 +38,7 @@ import {
 } from "#db/sql.ts";
 import { fieldById } from "#fp";
 import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
+import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";
 
 /**
@@ -140,21 +142,14 @@ export const getNewestAttendeesRaw = (
  */
 export const ATTENDEES_PAGE_SIZE = 100;
 
-/** One page of attendee booking rows, plus whether a further page exists.
- * Carries the full field set because one query feeds both the browsing table
- * (no money) and the CSV export (sums `price_paid`). The table ignores the
- * columns it does not render. */
-export type AttendeesPage = {
-  rows: Attendee[];
-  hasNext: boolean;
-};
-
 /**
  * Collapse the one-extra-attendee overread into `hasNext`, dropping the extra
  * attendee's lines. Rows arrive grouped by attendee id (the outer ORDER BY),
  * so the extra attendee is exactly the last distinct id.
  */
-const trimAttendeePage = (rows: Attendee[]): AttendeesPage => {
+const trimAttendeePage = <Row extends { id: number }>(
+  rows: Row[],
+): PagedRows<Row> => {
   const ids: number[] = [];
   for (const row of rows) {
     if (ids[ids.length - 1] !== row.id) ids.push(row.id);
@@ -192,23 +187,26 @@ export const peopleWithLinesOn = (
  * without a second count query. PII stays encrypted, so decrypt with
  * decryptAttendees first.
  */
-export const getAttendeesPage = async ({
+export const getAttendeesPage = async <F extends AttendeeField>({
+  fields,
   listingIds,
   sort,
   page,
 }: {
+  fields: readonly F[];
   /** Restrict to these listings (a single selected listing, or every listing of
    * a chosen type). Null is the unfiltered "all listings" view. */
   listingIds: number[] | null;
   sort: AttendeeSort;
   page: number;
-}): Promise<AttendeesPage> => {
+}): Promise<PagedRows<AttendeeRowFor<F>>> => {
   // An empty filter set matches nothing — for example a type with no listings yet.
   if (listingIds?.length === 0) return { hasNext: false, rows: [] };
   const oldestFirst = sort === "oldest";
   const limit = ATTENDEES_PAGE_SIZE + 1;
   const offset = page * ATTENDEES_PAGE_SIZE;
-  const rows = await loadAttendeeRows({
+  const rows = await getAttendees({
+    fields,
     order: oldestFirst ? "id_asc" : "id_desc",
     where: {
       attendeeIdsSubquery: sql`SELECT pageAttendee.id

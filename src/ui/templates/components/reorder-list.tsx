@@ -11,8 +11,11 @@ import type {
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import {
+  type AdminFormLayout,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
 
@@ -41,16 +44,24 @@ const AddItemForm = ({
   formHtml,
   id,
   label,
+  presentation,
 }: {
   action: string;
   formHtml: string;
   id: string;
   label: string;
+  presentation: AdminFormLayout;
 }): JSX.Element => (
   <WritableOnly>
-    <SaveForm action={action} id={id} submitIcon="plus" submitLabel={label}>
+    <AdminSaveForm
+      action={action}
+      id={id}
+      {...presentation}
+      submitIcon="plus"
+      submitLabel={label}
+    >
       <Raw html={formHtml} />
-    </SaveForm>
+    </AdminSaveForm>
   </WritableOnly>
 );
 
@@ -101,6 +112,7 @@ export const orderedChildSection = <T extends { id: number; text: string }>(
       formHtml={opts.addFormHtml}
       id={opts.addFormId}
       label={opts.addLabel}
+      presentation={{ layout: "inline" }}
     />
     {itemsOrEmptyReorderTable(opts.items, opts.emptyText, opts.reorder, [
       {
@@ -130,6 +142,7 @@ export const reorderableListPage = <T,>(
     newFormId: string;
     addFormHtml: string;
     addLabel: string;
+    addLayout: AdminFormLayout;
     columns: readonly TableColumn<T>[];
   },
 ): string =>
@@ -141,6 +154,7 @@ export const reorderableListPage = <T,>(
           formHtml={opts.addFormHtml}
           id={opts.newFormId}
           label={opts.addLabel}
+          presentation={opts.addLayout}
         />
 
         {itemsOrEmptyReorderTable(

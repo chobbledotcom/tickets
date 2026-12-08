@@ -1,23 +1,7 @@
 // effects: pure
-import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatSignedCurrency } from "#shared/currency.ts";
-import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
-
-/** A form section styled for the listing admin pages: a `SectionFieldset` with
- *  the shared `listing-section` class already applied. */
-export const ListingSectionFieldset = ({
-  children,
-  legend,
-}: {
-  children: Child;
-  legend: string;
-}): JSX.Element => (
-  <SectionFieldset className="listing-section" legend={legend}>
-    {children}
-  </SectionFieldset>
-);
 
 export type MoneySummaryRow = {
   amount: number;

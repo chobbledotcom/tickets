@@ -20,9 +20,9 @@ import {
   listingDefaultLabelKey,
 } from "#shared/listing-defaults.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { ListingSectionFieldset } from "#templates/admin/money-summary.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession } from "#types";
 
@@ -139,7 +139,7 @@ const DaysControl = ({
   field: ListingDefaultField;
   value: string[] | undefined;
 }): JSX.Element => (
-  <ListingSectionFieldset legend={labelFor(field)}>
+  <AdminFieldset legend={labelFor(field)}>
     <label>
       <input
         checked={value !== undefined}
@@ -158,7 +158,7 @@ const DaysControl = ({
       />
     ))}
     <small>{hintFor(field)}</small>
-  </ListingSectionFieldset>
+  </AdminFieldset>
 );
 
 /**
@@ -236,25 +236,21 @@ export const adminListingDefaultsPage = (
   );
   return renderAdminPageSpec({
     body: (
-      <SaveForm
+      <AdminSaveForm
         action="/admin/listing-defaults"
         id="listing-defaults"
+        layout="sections"
         submitLabel={t("listing_defaults.save")}
       >
-        {/* jscpd:ignore-start -- prose heading/intro shell coincidence */}
-        <div class="prose">
-          <h2>{t("listing_defaults.title")}</h2>
-          <p>{t("listing_defaults.intro")}</p>
-        </div>
-        {/* jscpd:ignore-end */}
-        <ListingSectionFieldset
-          legend={t("listing_defaults.book_now_text.title")}
-        >
+        <p>{t("listing_defaults.intro")}</p>
+        <AdminFieldset legend={t("listing_defaults.book_now_text.title")}>
           <p>{t("listing_defaults.book_now_text.intro")}</p>
           <BookNowTextControl value={bookNowText} />
-        </ListingSectionFieldset>
-        {fields.map(renderField)}
-      </SaveForm>
+        </AdminFieldset>
+        <AdminFieldset legend={t("listing_defaults.title")}>
+          {fields.map(renderField)}
+        </AdminFieldset>
+      </AdminSaveForm>
     ),
     flash: { error, success },
     guide: "listings",
