@@ -143,9 +143,8 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
         "Set on 1 listing.",
       );
       expectIncludesAll(html, [
-        'value="Easy"',
+        `value="Easy"`,
         `<a href="/admin/listing/${listing.id}">Climbing</a>`,
-        `href="/admin/attributes/${attribute.id}"`,
         `<a class="danger" href="/admin/attributes/${attribute.id}/options/${easy.id}/delete">Delete option</a>`,
       ]);
     });

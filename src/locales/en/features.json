@@ -6,7 +6,6 @@
   "features.status.enabled": "Enabled",
   "features.status.disabled": "Disabled",
   "features.status_label": "Status:",
-  "features.back_to_settings": "Back to settings",
   "features.save": "Save feature",
   "features.enable_label": "Enable this feature",
   "features.in_use": "This feature is in use.",

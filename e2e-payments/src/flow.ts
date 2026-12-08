@@ -66,12 +66,6 @@ export const login = async (
     await session.fillField("password", owner.password);
     await session.clickButton(await catalogWords("login", "login.submit"));
   }
-  // A just-migrated install may show an interstitial.
-  if ((await session.bodyText()).includes("Migration complete")) {
-    await session.clickLink(
-      await catalogWords("seed-data", "admin.seeds.back"),
-    );
-  }
   try {
     await session.page.waitForFunction(
       (selector) => document.querySelectorAll(selector).length === 0,

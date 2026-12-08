@@ -1,4 +1,3 @@
-import { assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminSeedsPage } from "#templates/admin/seeds.tsx";
 import {
@@ -24,9 +23,5 @@ describe("adminSeedsPage", () => {
   it("carries the page title and the create button's icon", () => {
     const html = adminSeedsPage(OWNER_SESSION);
     expectIncludesAll(html, ["<title>Example data</title>", "#plus"]);
-  });
-
-  it("offers the way back to the dashboard", () => {
-    assertStringIncludes(adminSeedsPage(OWNER_SESSION), 'href="/admin"');
   });
 });

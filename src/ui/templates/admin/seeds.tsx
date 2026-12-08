@@ -8,7 +8,6 @@ import {
   type FlashPageRenderer,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import { BackButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { seedsForm } from "#templates/fields/seeds.ts";
 
@@ -26,10 +25,6 @@ export const adminSeedsPage: FlashPageRenderer = (session, error, success) =>
           <p>{t("admin.seeds.intro")}</p>
           <Raw html={seedsForm.render()} />
         </AdminSaveForm>
-
-        <p>
-          <BackButton href="/admin">{t("admin.seeds.back")}</BackButton>
-        </p>
       </>
     ),
     flash: { error, success },
