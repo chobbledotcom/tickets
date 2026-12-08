@@ -40,7 +40,6 @@
   "questions.edit_answer.title": "Edit answer",
   "questions.edit_answer.heading": "Edit answer",
   "questions.edit_answer.question_context": "Answer for: {text}",
-  "questions.edit_answer.back_to_question": "Back to question",
   "questions.edit_answer.running_totals": "Selection total",
   "questions.edit_answer.running_totals_note": "This is a running total; edit it for imports or corrections. Accuracy is not guaranteed.",
   "questions.edit_answer.running_totals_error_title": "Answer selection total does not match customer answers.",

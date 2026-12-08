@@ -6,7 +6,6 @@
 
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
-import { BackButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { layoutPage } from "#templates/layout-page.tsx";
@@ -74,10 +73,5 @@ export const demoResetPage = (error?: string): string =>
         <h2>{t("settings.advanced.database_reset.heading")}</h2>
         <ResetFields />
       </SaveForm>
-      <p>
-        <BackButton href="/admin">
-          {t("settings.advanced.database_reset.back_to_login")}
-        </BackButton>
-      </p>
     </>,
   );

@@ -2,6 +2,8 @@
  * its two siblings. The catch-all target, so its parsers always produce one. */
 
 import {
+  countAllAttendees,
+  countAttendeesForListings,
   getAllAttendeePiiBlobs,
   getAttendeePiiBlobsForListings,
 } from "#db/attendees/pii.ts";
@@ -48,7 +50,6 @@ const audienceTargetFrom = (raw: string | null): AudienceTarget => ({
 });
 
 export const audienceSpec: TargetSpec<AudienceTarget> = {
-  allowEmpty: true,
   composeControl: (target) => ({
     label: "Audience",
     mode: "select",
@@ -66,6 +67,18 @@ export const audienceSpec: TargetSpec<AudienceTarget> = {
   },
   fromForm: (form) => audienceTargetFrom(form.getString("audience")),
   fromQuery: (params) => audienceTargetFrom(params.get("audience")),
+  loadComposeSummary: async (target, _privateKey, now) => {
+    const attendeeCount =
+      target.audience === "all"
+        ? await countAllAttendees()
+        : await countAttendeesForListings(
+            await audienceListingIds(target.audience, now),
+          );
+    return {
+      attendeeCount,
+      targetLabel: audienceById(target.audience).label,
+    };
+  },
   loadPiiBlobs: async (target, now) =>
     target.audience === "all"
       ? getAllAttendeePiiBlobs()

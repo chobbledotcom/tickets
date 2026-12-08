@@ -11,6 +11,7 @@ import {
   targetFromForm,
   targetFromQuery,
 } from "#shared/bulk-email-targets/registry.ts";
+import { getAllCacheStats } from "#shared/cache-registry.ts";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,
@@ -149,8 +150,10 @@ describeWithEnv("resolveRecipientEmails", { db: true }, () => {
     return { active, inactive, past, pk: await getTestPrivateKey() };
   };
 
-  it("all-attendees audience returns every de-duplicated address", async () => {
+  it("all-attendees audience returns every de-duplicated address without pinning decrypt cache", async () => {
     const { pk } = await setup();
+    const before =
+      getAllCacheStats().find((stat) => stat.name === "decrypt")?.entries ?? 0;
     expect(
       await resolveRecipientEmails({ audience: "all", kind: "audience" }, pk),
     ).toEqual([
@@ -159,6 +162,9 @@ describeWithEnv("resolveRecipientEmails", { db: true }, () => {
       "carol@example.com",
       "dave@example.com",
     ]);
+    const after =
+      getAllCacheStats().find((stat) => stat.name === "decrypt")?.entries ?? 0;
+    expect(after).toBe(before);
   });
 
   it("normalises stored addresses before it returns recipients", async () => {

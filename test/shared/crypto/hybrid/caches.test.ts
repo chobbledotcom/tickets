@@ -47,10 +47,12 @@ const sessionPrivateKeyFor = async (
 };
 
 describe("hybrid crypto caches", () => {
-  it("names its two caches in the cache registry", () => {
-    const names = getAllCacheStats().map((stat) => stat.name);
+  it("names its two caches in the cache registry and exposes decrypt capacity", () => {
+    const stats = getAllCacheStats();
+    const names = stats.map((stat) => stat.name);
     expect(names).toContain("decrypt");
     expect(names).toContain("privateKeys");
+    expect(stats.find((stat) => stat.name === "decrypt")?.capacity).toBe(500);
   });
 
   it("refuses an RSA key size of zero", async () => {
@@ -86,6 +88,35 @@ describe("hybrid crypto caches", () => {
         const before = statEntries("decrypt") ?? 0;
         await hybridDecrypt(sealed, privateKey);
         expect(statEntries("decrypt")).toBe(before + 1);
+      });
+
+      it("skips writing to the decrypt cache when cache is false", async () => {
+        const sealed = await hybridEncrypt(
+          "do not pin",
+          await ownerPublicKey(),
+        );
+        const before = statEntries("decrypt") ?? 0;
+        expect(await hybridDecrypt(sealed, privateKey, { cache: false })).toBe(
+          "do not pin",
+        );
+        expect(statEntries("decrypt")).toBe(before);
+      });
+
+      it("caps the decrypt cache at its declared capacity", async () => {
+        const pub = await ownerPublicKey();
+        const capacity =
+          getAllCacheStats().find((stat) => stat.name === "decrypt")
+            ?.capacity ?? 0;
+        expect(capacity).toBe(500);
+        const blobs = await Promise.all(
+          Array.from({ length: capacity + 2 }, (_, i) =>
+            hybridEncrypt(`item-${i}`, pub),
+          ),
+        );
+        for (const blob of blobs) {
+          await hybridDecrypt(blob, privateKey);
+        }
+        expect(statEntries("decrypt")).toBe(capacity);
       });
 
       it("serves a repeat decrypt of one ciphertext without repeating the RSA work", async () => {

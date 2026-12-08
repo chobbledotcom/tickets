@@ -26,7 +26,7 @@ export type ConfirmPageProps = {
   session: AdminSession;
   error?: string | undefined;
   /** Optional content rendered between AdminPage's header and the Flash/error
-   *  notice — used by group-actions to render its back-link to the group page. */
+   *  notice, such as the note an attendee note delete page shows. */
   prefix?: Child;
   /** The ConfirmForm action URL. */
   action: string;

@@ -18,7 +18,6 @@
   "attributes.edit_option.title": "Edit option",
   "attributes.edit_option.heading": "Edit option",
   "attributes.edit_option.attribute_context": "Option for: {name}",
-  "attributes.edit_option.back_to_attribute": "Back to attribute",
   "attributes.edit_option.save": "Save option",
   "attributes.edit_option.listings_heading": "Listings using this option",
   "attributes.edit_option.listings_count": "Set on {count} {count, plural, one {listing} other {listings}}.",

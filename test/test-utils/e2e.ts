@@ -48,9 +48,6 @@ export const setupAndLogin = async (browser: TestBrowser): Promise<void> => {
     { password: "password", username: "admin" },
     "Login",
   );
-  if (browser.containsText("Migration complete")) {
-    await browser.clickLink("Back to dashboard");
-  }
 };
 
 /** Fill in the login form the browser is looking at as the seeded admin. */

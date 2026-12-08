@@ -15,18 +15,31 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   buildPiiBlob,
+  countAllAttendees,
+  countAttendeesForListingDay,
+  countAttendeesForListings,
   decryptAttendeeFields,
   decryptAttendeeOrNull,
   decryptAttendees,
   decryptPiiBlob,
   encryptAttendeeFields,
   encryptPiiBlob,
+  hasListingDayRecipientEmail,
+  hasListingRecipientEmail,
   PII_BLOB_VERSION,
   parsePiiBlob,
 } from "#db/attendees/pii.ts";
 import { settings } from "#db/settings.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  bookTestAttendee,
+  createTestAttendeeDirect,
+} from "#test-utils/db-helpers/attendees.ts";
+import {
+  createDailyTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { Attendee } from "#types";
 
@@ -230,5 +243,73 @@ describeWithEnv("PII crypto", { db: true }, () => {
 
     const decrypted = await decryptAttendeeOrNull(await encryptedRow(), key);
     expect(decrypted?.name).toBe("Aggie Attendee");
+  });
+
+  it("counts real attendees across all listings, specific listings, and one day", async () => {
+    const listing = await createTestListing({ maxAttendees: 10, name: "Show" });
+    const daily = await createDailyTestListing({ name: "Course" });
+    await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
+    await createTestAttendeeDirect(listing.id, "Ghost", "ghost@example.com", 0);
+    await bookTestAttendee(
+      [{ date: "2026-03-02", listingId: daily.id, quantity: 1 }],
+      "Rachel",
+      "rachel@example.com",
+    );
+
+    expect(await countAllAttendees()).toBe(2);
+    expect(await countAttendeesForListings([])).toBe(0);
+    expect(await countAttendeesForListings([listing.id])).toBe(1);
+    expect(await countAttendeesForListings([listing.id, daily.id])).toBe(2);
+    expect(
+      await countAttendeesForListingDay(daily.id, {
+        endAt: "2026-03-03T00:00:00.000Z",
+        startAt: "2026-03-02T00:00:00.000Z",
+      }),
+    ).toBe(1);
+    expect(
+      await countAttendeesForListingDay(daily.id, {
+        endAt: "2026-03-04T00:00:00.000Z",
+        startAt: "2026-03-03T00:00:00.000Z",
+      }),
+    ).toBe(0);
+  });
+
+  it("hasListingRecipientEmail scans across keyset pages until an email is found", async () => {
+    const key = await getTestPrivateKey();
+    const listing = await createTestListing({ maxAttendees: 10, name: "Scan" });
+    expect(await hasListingRecipientEmail(listing.id, key, 1)).toBe(false);
+
+    await createTestAttendeeDirect(listing.id, "Blank One", "");
+    await createTestAttendeeDirect(listing.id, "Blank Two", "   ");
+    expect(await hasListingRecipientEmail(listing.id, key, 1)).toBe(false);
+
+    await createTestAttendeeDirect(listing.id, "Found", "found@example.com");
+    expect(await hasListingRecipientEmail(listing.id, key, 1)).toBe(true);
+  });
+
+  it("hasListingDayRecipientEmail checks emails booked onto the requested day", async () => {
+    const key = await getTestPrivateKey();
+    const daily = await createDailyTestListing({ name: "DayScan" });
+    const day = {
+      endAt: "2026-03-03T00:00:00.000Z",
+      startAt: "2026-03-02T00:00:00.000Z",
+    };
+    await bookTestAttendee(
+      [{ date: "2026-03-02", listingId: daily.id, quantity: 1 }],
+      "Blank",
+      "",
+    );
+    expect(
+      await hasListingDayRecipientEmail({ day, listingId: daily.id }, key),
+    ).toBe(false);
+
+    await bookTestAttendee(
+      [{ date: "2026-03-02", listingId: daily.id, quantity: 1 }],
+      "Rachel",
+      "rachel@example.com",
+    );
+    expect(
+      await hasListingDayRecipientEmail({ day, listingId: daily.id }, key),
+    ).toBe(true);
   });
 });

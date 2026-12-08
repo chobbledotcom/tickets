@@ -3,8 +3,12 @@
  * against, and the query string they are reached by. */
 
 import {
+  countAttendeesForListingDay,
+  countAttendeesForListings,
   getAttendeePiiBlobsForListingDay,
   getAttendeePiiBlobsForListings,
+  hasListingDayRecipientEmail,
+  hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
 import { dateToRange } from "#db/capacity.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -55,9 +59,19 @@ const listingScoped = {
  * this rather than spelling the listing part out again. */
 const listingQuery = (listingId: number): string => `?listing=${listingId}`;
 
+/** Build a compose summary when the scope has at least one emailable attendee. */
+const listingComposeSummary = async (
+  attendeeCount: number,
+  hasEmail: () => Promise<boolean>,
+  describe: () => Promise<TargetDescription>,
+): Promise<{ attendeeCount: number; targetLabel: string } | null> => {
+  if (attendeeCount === 0 || !(await hasEmail())) return null;
+  const { targetLabel } = await describe();
+  return { attendeeCount, targetLabel };
+};
+
 export const listingSpec: TargetSpec<ListingTarget> = {
   ...listingScoped,
-  allowEmpty: false,
   composeControl: (target) =>
     fixedControl("listingId", String(target.listingId)),
   composeCopy: BULK_COMPOSE_COPY,
@@ -66,6 +80,12 @@ export const listingSpec: TargetSpec<ListingTarget> = {
     form: "listingId",
     query: "listing",
   }),
+  loadComposeSummary: async (target, privateKey) =>
+    listingComposeSummary(
+      await countAttendeesForListings([target.listingId]),
+      () => hasListingRecipientEmail(target.listingId, privateKey),
+      () => describeListingAttendees(target.listingId),
+    ),
   loadPiiBlobs: (target) => getAttendeePiiBlobsForListings([target.listingId]),
   toQuery: (target) => listingQuery(target.listingId),
 };
@@ -97,7 +117,6 @@ const listingDayTargetFrom = async (
 
 export const listingDaySpec: TargetSpec<ListingDayTarget> = {
   ...listingScoped,
-  allowEmpty: false,
   composeControl: (target) => ({
     fields: [
       ["listingId", String(target.listingId)],
@@ -113,6 +132,22 @@ export const listingDaySpec: TargetSpec<ListingDayTarget> = {
     ),
   fromForm: (form) => listingDayTargetFrom(form, "listingId"),
   fromQuery: (params) => listingDayTargetFrom(params, "listing"),
+  loadComposeSummary: async (target, privateKey) => {
+    const day = dateToRange(target.day);
+    return listingComposeSummary(
+      await countAttendeesForListingDay(target.listingId, day),
+      () =>
+        hasListingDayRecipientEmail(
+          { day, listingId: target.listingId },
+          privateKey,
+        ),
+      () =>
+        describeListingAttendees(
+          target.listingId,
+          ` on ${formatDateLabel(target.day)}`,
+        ),
+    );
+  },
   loadPiiBlobs: (target) =>
     getAttendeePiiBlobsForListingDay(target.listingId, dateToRange(target.day)),
   toQuery: (target) => `${listingQuery(target.listingId)}&day=${target.day}`,

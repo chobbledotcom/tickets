@@ -31,10 +31,6 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
         "Create example data",
       );
     });
-
-    it("contains back to dashboard link", async () => {
-      await assertAdminHtml("/admin/seeds", 'href="/admin"');
-    });
   });
 
   describe("POST /admin/seeds", () => {
