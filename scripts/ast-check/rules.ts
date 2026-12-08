@@ -10,6 +10,7 @@
 import * as v from "valibot";
 import * as groupByCallback from "#scripts/check-groupby-callback/rules.ts";
 import * as nulCompositeKeys from "#scripts/check-nul-composite-keys/rules.ts";
+import * as rawJsonParse from "#scripts/check-raw-json-parse/rules.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 
 /** One declarative AST check specification. */
@@ -20,6 +21,7 @@ export interface AstRuleSpec {
   readonly success: string;
 }
 
+/* jscpd:ignore-start -- static data, not code */
 /** Every registered per-file AST check over `src/`. */
 export const AST_RULES = {
   "groupby-callback": {
@@ -34,7 +36,14 @@ export const AST_RULES = {
     noun: "NUL-delimited composite key",
     success: "No template literal joins values with a NUL delimiter.",
   },
+  "raw-json-parse": {
+    findIssues: rawJsonParse.findIssues,
+    guide: '"One shared JSON boundary" in AGENTS.md',
+    noun: "raw JSON.parse try/catch",
+    success: "Every boundary JSON parse uses #shared/read-json.ts.",
+  },
 } as const satisfies Record<string, AstRuleSpec>;
+/* jscpd:ignore-end */
 
 /** Valid AST check names, derived from `AST_RULES`. */
 export type AstRuleName = keyof typeof AST_RULES;

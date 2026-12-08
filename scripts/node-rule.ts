@@ -29,17 +29,37 @@ export const isStaticMemberCall =
     );
   };
 
-/** Build a per-file AST rule from a node predicate and its finding copy. */
-export const nodeRule =
+/** Node types that introduce a nested function scope. */
+export const FUNCTION_NODE_TYPES = new Set([
+  "ArrowFunctionExpression",
+  "FunctionDeclaration",
+  "FunctionExpression",
+]);
+
+/** Whether `node` opens a nested function scope. */
+export const isNestedFunction = (node: ProgramNode): boolean =>
+  FUNCTION_NODE_TYPES.has(node.type as string);
+
+/** Build a per-file AST rule from a position collector and its finding copy. */
+export const positionsRule =
   (
-    matches: (node: ProgramNode) => boolean,
+    collectStarts: (file: string, content: string) => number[],
     copy: Omit<PerFileFinding, "line">,
   ) =>
   (file: string, content: string): PerFileFinding[] =>
-    [...nodesOf(parseProgram(file, content))]
-      .filter(matches)
-      .map((node) => ({
-        ...copy,
-        line: lineColumnAt(content, node.start as number).line,
-      }))
+    collectStarts(file, content)
+      .map((start) => ({ ...copy, line: lineColumnAt(content, start).line }))
       .toSorted(byLine);
+
+/** Build a per-file AST rule from a node predicate and its finding copy. */
+export const nodeRule = (
+  matches: (node: ProgramNode) => boolean,
+  copy: Omit<PerFileFinding, "line">,
+): ((file: string, content: string) => PerFileFinding[]) =>
+  positionsRule(
+    (file, content) =>
+      [...nodesOf(parseProgram(file, content))]
+        .filter(matches)
+        .map((node) => node.start as number),
+    copy,
+  );

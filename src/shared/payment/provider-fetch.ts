@@ -16,6 +16,7 @@ import {
 } from "#payment/transport-error.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { delay } from "#shared/now.ts";
+import { parseJsonWith } from "#shared/read-json.ts";
 
 /** How long one provider HTTP call can wait before it gives up. A refund
  * send is armed before its POST, so a stuck call must become a timeout the
@@ -64,13 +65,10 @@ type Attempt =
 export const readProviderJson = (
   detail: ProviderErrorDetail,
   body: string,
-): unknown => {
-  try {
-    return JSON.parse(body);
-  } catch {
+): unknown =>
+  parseJsonWith(() => {
     throw transportError.unusable(detail);
-  }
-};
+  })(body);
 
 const askOnce = async (
   url: string,

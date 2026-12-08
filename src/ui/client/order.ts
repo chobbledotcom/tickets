@@ -21,6 +21,7 @@ import type {
   CatalogListing,
   CatalogPackage,
 } from "#shared/external-order.ts";
+import { parseJsonResult } from "#shared/read-json.ts";
 import {
   applyStyles,
   buildButton,
@@ -184,12 +185,8 @@ class CartController {
       return [];
     }
     if (!raw) return [];
-    try {
-      const parsed = JSON.parse(raw);
-      // Untrusted host-page state, not app data: keep only well-formed entries
-      // so a corrupt value like `[null]` cannot throw in reconcile().
-      return Array.isArray(parsed) ? parsed.filter(isCartLine) : [];
-    } catch {
+    const parsed = parseJsonResult(raw);
+    if (!parsed.ok) {
       // Bad JSON from the host page — discard it but keep using storage.
       debugLog("discarding corrupt stored cart");
       try {
@@ -199,6 +196,9 @@ class CartController {
       }
       return [];
     }
+    // Untrusted host-page state, not app data: keep only well-formed entries
+    // so a corrupt value like `[null]` cannot throw in reconcile().
+    return Array.isArray(parsed.value) ? parsed.value.filter(isCartLine) : [];
   }
 
   private save(): void {

@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { makeCounter } from "#shared/counter.ts";
+import { parseJsonWith } from "#shared/read-json.ts";
 import { UptimeKumaError } from "./error.ts";
 
 export const SOCKET_TIMEOUT_MS = 10_000;
@@ -47,13 +48,9 @@ type PendingAck = {
 export const uptimeKumaConnectionError = (value: unknown): Error =>
   value instanceof Error ? value : new UptimeKumaError("connection_failed");
 
-const parseJson = (value: string): unknown => {
-  try {
-    return JSON.parse(value);
-  } catch {
-    throw new UptimeKumaError("invalid_response");
-  }
-};
+const parseJson = parseJsonWith(() => {
+  throw new UptimeKumaError("invalid_response");
+});
 
 const parseEvent = (value: string): [string, ...unknown[]] => {
   const event: unknown = parseJson(value);

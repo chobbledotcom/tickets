@@ -110,6 +110,12 @@ const STEPS = [
     cmd: ["task", "check:groupby-callback"],
     name: "check:groupby-callback",
   },
+  // Fail every JSON.parse wrapped in try/catch outside #shared/read-json.ts
+  // (see "Use #shared/read-json.ts for JSON parsing" in AGENTS.md).
+  {
+    cmd: ["task", "check:raw-json-parse"],
+    name: "check:raw-json-parse",
+  },
   // The coverage exclusion list only shrinks: fail on an entry the branch
   // adds against the merge base on origin/main (see "Never add a coverage
   // exclusion" in AGENTS.md).

@@ -13,6 +13,7 @@
 
 import type { SquareLinkEndEventId } from "#payment/square-link-end-machine-spec.ts";
 import type { FetchResult } from "#shared/fetch.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import type { SquareClient } from "#shared/square/client.ts";
 
 /** The one Square client method ending a payment link asks for, named through
@@ -42,14 +43,10 @@ export const endSquareLink = async (
  * we cannot read proves nothing either way, so the row retries rather than
  * guessing. */
 const jsonOrNull = (text: string): Record<string, unknown> | null => {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+  const parsed = parseJsonOrNull(text);
+  return typeof parsed === "object" && parsed !== null
+    ? (parsed as Record<string, unknown>)
+    : null;
 };
 
 /** The order Square proved it canceled, or null when the answer names none. */
