@@ -28,7 +28,12 @@ type NamedShape = RecordShape & { row: { name: string } };
  * the catalog stem of the record unless the page names another key. */
 type RecordEditPageConfig<Shape extends NamedShape> = Omit<
   EditEntityPageDef<FullRowOf<Shape>>,
-  "deleteDestination" | "deleteLabelKey" | "destination" | "load" | "recordId"
+  | "deleteDestination"
+  | "deleteLabelKey"
+  | "deleteVisible"
+  | "destination"
+  | "load"
+  | "recordId"
 > & { deleteLabelKey?: string };
 
 export const recordEditPage = <Shape extends NamedShape>(
@@ -37,6 +42,9 @@ export const recordEditPage = <Shape extends NamedShape>(
 ): EditEntityPage<FullRowOf<Shape>> =>
   defineEditEntityPage({
     deleteLabelKey: deleteLabelKeyOf(record),
+    ...(record.deleteBlock === undefined
+      ? {}
+      : { deleteVisible: (row) => record.deleteBlock?.(row) === null }),
     ...config,
     ...recordPageIds(record),
     load: loadWithSession(record.load),

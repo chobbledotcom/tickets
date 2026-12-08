@@ -308,8 +308,21 @@ const runWriteTransactionOnce = async <T>(
   }
 };
 
-/** Serialize interactive write transactions on the shared connection. */
+/** Queue work that must not compete with an interactive write. */
 const writeQueue: { tail: Promise<unknown> } = { tail: Promise.resolve() };
+
+const queueWrite = <T>(work: () => Promise<T>): Promise<T> => {
+  const run = (async () => {
+    await writeQueue.tail.catch(() => undefined);
+    return await work();
+  })();
+  writeQueue.tail = run;
+  return run;
+};
+
+/** Wait for earlier writes, then run one background statement. */
+export const executeQueuedWrite: RunStatement = (statement: SqlStatement) =>
+  queueWrite(() => execute(statement));
 
 /** Reserve one subrequest so a write transaction can always roll back. */
 const TRANSACTION_ROLLBACK_SUBREQUEST_RESERVE = {
@@ -325,20 +338,16 @@ const TRANSACTION_ROLLBACK_SUBREQUEST_RESERVE = {
 export const withTransaction = <T>(
   work: TransactionWork<T>,
   { invalidateCaches = true }: { invalidateCaches?: boolean } = {},
-): Promise<T> => {
-  const run = (async (): Promise<T> => {
-    await writeQueue.tail.catch(() => undefined);
-    return retryOnTransientDatabaseError(
+): Promise<T> =>
+  queueWrite(() =>
+    retryOnTransientDatabaseError(
       () =>
         withSubrequestReserve(TRANSACTION_ROLLBACK_SUBREQUEST_RESERVE, () =>
           runWriteTransactionOnce(work, invalidateCaches),
         ),
       { isRead: false },
-    );
-  })();
-  writeQueue.tail = run;
-  return run;
-};
+    ),
+  );
 
 /** Run work on the caller's open transaction, or open a new write transaction. */
 export const useTransaction = <T>(

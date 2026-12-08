@@ -13,8 +13,13 @@ import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
 import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /** The length cap of one field. Null means the field has no cap. */
-export const fieldCapOrNull = (field: FieldSpec): number | null =>
-  field.max ?? (FIELD_KINDS[field.kind].capped ? MAX_INPUT_LENGTH : null);
+export const fieldCapOrNull = (field: FieldSpec): number | null => {
+  // The `max` of an optional count limits its value, not its length.
+  if (field.kind === "optionalCount") return null;
+  return (
+    field.max ?? (FIELD_KINDS[field.kind].capped ? MAX_INPUT_LENGTH : null)
+  );
+};
 
 /** The name of a named record that declares no field list. */
 export const NAME_FIELD = {

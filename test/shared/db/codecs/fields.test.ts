@@ -28,6 +28,13 @@ describe("field codecs", () => {
     expect(Object.keys(codecs)).toEqual(["choice"]);
   });
 
+  it("gives an optional count its typed codec, by its column", () => {
+    const codecs = fieldCodecs("box", [
+      { key: "maxWeightG", kind: "optionalCount" },
+    ] as const);
+    expect(Object.keys(codecs)).toEqual(["max_weight_g"]);
+  });
+
   it("names each stored JSON field by its table when its value is invalid", () => {
     expect(() => listing.bookable_days.decode("bad json", 1)).toThrow(
       "listings.bookable_days",

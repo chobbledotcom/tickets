@@ -161,6 +161,9 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/site > /admin/site/reviews | sub-nav | settings",
   "/admin/site/reviews/new": "/admin/site > /admin/site/reviews | sub-nav | -",
   "/admin/sms": "/admin/ | no sub-nav | sms",
+  "/admin/stock/locations": "/admin/stock/locations | sub-nav | warehouse",
+  "/admin/stock/locations/new":
+    "/admin/stock/locations > /admin/stock/locations/new | sub-nav | -",
   "/admin/subscriptions": "/admin/subscriptions | no sub-nav | -",
   "/admin/update": "- | no sub-nav | software-updates",
   "/admin/users": "/admin/users | sub-nav | user-classes",
