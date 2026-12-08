@@ -10,6 +10,7 @@
 import * as v from "valibot";
 import * as groupByCallback from "#scripts/check-groupby-callback/rules.ts";
 import * as nulCompositeKeys from "#scripts/check-nul-composite-keys/rules.ts";
+import * as quadraticAccumulation from "#scripts/check-quadratic-accumulation/rules.ts";
 import * as rawJsonParse from "#scripts/check-raw-json-parse/rules.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 
@@ -35,6 +36,12 @@ export const AST_RULES = {
     guide: '"No NUL-delimited composite keys" in AGENTS.md',
     noun: "NUL-delimited composite key",
     success: "No template literal joins values with a NUL delimiter.",
+  },
+  "quadratic-accumulation": {
+    findIssues: quadraticAccumulation.findIssues,
+    guide: '"No quadratic collection copies" in AGENTS.md',
+    noun: "quadratic collection copy",
+    success: "No reduce or lazyRef rebuilds a collection on every step.",
   },
   "raw-json-parse": {
     findIssues: rawJsonParse.findIssues,
