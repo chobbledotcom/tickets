@@ -10,7 +10,6 @@ import {
 } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_DEFAULTS,
-  type StockItemKind,
   StockItemKindSchema,
   type TrackingMode,
   TrackingModeSchema,
@@ -19,7 +18,6 @@ import {
 /** Why the rules refuse a save. */
 export type StockItemRuleFailure =
   | "listing_missing"
-  | "listing_required"
   | "location_closed"
   | "location_missing"
   | "quantity_unit";
@@ -37,7 +35,6 @@ export type StockItemFailure =
  *  new reason is a type error until it has a status here. */
 export const STOCK_ITEM_FAILURE_STATUS = {
   listing_missing: 400,
-  listing_required: 400,
   location_closed: 409,
   location_missing: 400,
   notFound: 404,
@@ -53,7 +50,6 @@ export const STOCK_ITEM_FAILURE_STATUS = {
  *  `storedLocationId` is the location of the row before the save, or null
  *  for a new item. */
 export type StockItemFacts = {
-  readonly itemKind: StockItemKind;
   readonly listing: "found" | "missing" | null;
   readonly location: (StockLocationState & { readonly id: number }) | null;
   readonly quantity: number;
@@ -74,15 +70,12 @@ const locationRefusalOrNull = ({
     : "location_closed";
 };
 
-/** Why the listing link is wrong, or null. A main item needs a listing. An
- *  accessory can go without one. */
+/** Why the listing link is wrong, or null. The link is optional: an item
+ *  with no listing passes. */
 const listingRefusalOrNull = ({
-  itemKind,
   listing,
-}: StockItemFacts): StockItemRuleFailure | null => {
-  if (listing === "missing") return "listing_missing";
-  return listing === null && itemKind === "primary" ? "listing_required" : null;
-};
+}: StockItemFacts): StockItemRuleFailure | null =>
+  listing === "missing" ? "listing_missing" : null;
 
 /** Why the rules refuse a save, or null when the save can write. A row that
  *  is one unit has a quantity of 1. */

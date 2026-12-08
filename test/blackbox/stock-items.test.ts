@@ -66,10 +66,6 @@ const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
     "Another stock item already has this SKU. Choose a different SKU.",
   ],
   [
-    { listingId: "" },
-    "A main item needs a listing. Choose a listing, or change the kind to Accessory.",
-  ],
-  [
     { quantity: "3" },
     "A single item has a quantity of 1. Set the quantity to 1, or count this item as a batch.",
   ],
@@ -140,7 +136,6 @@ describeWithEnv("stock items", { db: true }, () => {
       const room = await stockRoom();
       const sent = await add(room.app, typed(room, { weightG: "9000" }));
       await add(room.app, {
-        itemKind: "accessory",
         listingId: "",
         locationId: String(room.bin.id),
         name: "Pegs",
@@ -154,7 +149,7 @@ describeWithEnv("stock items", { db: true }, () => {
       );
       expect(await listRows(room.app, LIST)).toEqual([
         ["TENT-01", "Tent one", "Main item", "1", "B1", "Tent"],
-        ["PEG", "Pegs", "Accessory", "40", "B1", "—"],
+        ["PEG", "Pegs", "Main item", "40", "B1", "—"],
       ]);
       const { html } = await room.app.get(`${LIST}/${tent!.id}`);
       expect(

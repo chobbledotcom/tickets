@@ -33,6 +33,7 @@ const optionalLimit = <const Name extends string>(name: Name) =>
     ),
   ] as const;
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const stockTables = declaredTables([
   [
     // One place that holds stock: a site, a shelf, a bin, or a vehicle. A
@@ -78,7 +79,7 @@ export const stockTables = declaredTables([
   ],
   [
     // One row of stock: one physical unit, or a batch of the same thing.
-    // A main item belongs to a listing. An accessory can go without one.
+    // The listing link is optional, so stock can stay apart from listings.
     // `sku` is sealed text, and `sku_index` is its blind index, so no two
     // items share a SKU. A unit has a quantity of 1. `revision` grows with
     // each write, so a write from a stale page is refused.
@@ -86,12 +87,7 @@ export const stockTables = declaredTables([
     {
       columns: [
         ["id", rowId],
-        [
-          "listing_id",
-          checked(sql`item_kind <> 'primary' OR listing_id IS NOT NULL`)(
-            wholeNumberStartingAtNull,
-          ),
-        ],
+        ["listing_id", wholeNumberStartingAtNull],
         ["location_id", wholeNumber],
         [
           "item_kind",
@@ -131,3 +127,4 @@ export const stockTables = declaredTables([
     },
   ],
 ]);
+/* jscpd:ignore-end */

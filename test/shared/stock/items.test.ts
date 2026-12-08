@@ -12,7 +12,6 @@ import { stockKeyText } from "#shared/stock/primitives.ts";
 
 /** A single main item of a listing, new, in a location that is in use. */
 const GOOD: StockItemFacts = {
-  itemKind: "primary",
   listing: "found",
   location: { id: 4, status: "active" },
   quantity: 1,
@@ -33,16 +32,11 @@ const CASES: readonly (readonly [
   ["a batch of 40", { quantity: 40, trackingMode: "bulk" }, null],
   ["an empty batch", { quantity: 0, trackingMode: "bulk" }, null],
   ["a listing that does not exist", { listing: "missing" }, "listing_missing"],
-  ["a main item with no listing", { listing: null }, "listing_required"],
+  ["an item with no listing", { listing: null }, null],
   [
-    "an accessory with no listing",
-    { itemKind: "accessory", listing: null },
-    null,
-  ],
-  [
-    "an accessory of a listing that does not exist",
-    { itemKind: "accessory", listing: "missing" },
-    "listing_missing",
+    "an item with no listing in a location that does not exist",
+    { listing: null, location: null },
+    "location_missing",
   ],
   ["a location that does not exist", { location: null }, "location_missing"],
   [
@@ -68,15 +62,14 @@ const CASES: readonly (readonly [
   ],
   [
     "a wrong listing answers before a wrong location",
-    { listing: null, location: null },
-    "listing_required",
+    { listing: "missing", location: null },
+    "listing_missing",
   ],
 ];
 
 /** The status of each reason. This table is independent of production. */
 const STATUSES = {
   listing_missing: 400,
-  listing_required: 400,
   location_closed: 409,
   location_missing: 400,
   notFound: 404,

@@ -388,4 +388,4 @@ src/shared/rest/field-reads.ts::unshownFieldOrNull~1fs2egm  ??→|| audited:1lkg
 # tag only to choose the branch of a split cell.
 src/shared/stock/machines.ts::stockLocationMoveOrRefusal~1x0ep93  → "mutated" audited:1op522s # the tag selects inside a split cell only, and the table declares none
 
-src/shared/stock/items.ts::stockItemRefusalOrNull~0mwn5wq  ?? → || audited:0hu61u8 # listingRefusalOrNull answers null or a reason, and each reason is a text that is not empty, so both operators pass only null to the location rule
+src/shared/stock/items.ts::stockItemRefusalOrNull~0mwn5wq  ?? → || audited:100ir9k # listingRefusalOrNull answers null or a reason, and each reason is a text that is not empty, so both operators pass only null to the location rule

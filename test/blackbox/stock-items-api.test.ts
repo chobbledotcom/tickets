@@ -36,7 +36,6 @@ const REFUSED_ADDS: readonly (readonly [
 ])[] = [
   [{ sku: " tent-01 " }, "sku_taken"],
   [{ listing_id: 999 }, "listing_missing"],
-  [{ listing_id: null }, "listing_required"],
   [{ item_kind: "accessory", listing_id: 999 }, "listing_missing"],
   [{ location_id: 999 }, "location_missing"],
   [{ quantity: 2 }, "quantity_unit"],
@@ -216,6 +215,28 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       expect((await listedItems(room.api)).map((row) => row.revision)).toEqual([
         2,
       ]);
+    });
+
+    it("a main item can lose its listing, and a new one needs none", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      await changeItem(room.api, tent.id, { listing_id: null, revision: 1 });
+      const spare = await addItem(room.api, {
+        location_id: room.bin.id,
+        name: "Spare tent",
+        sku: "TENT-02",
+      });
+      expect(
+        (await listedItems(room.api)).map((row) => [
+          row.sku,
+          row.item_kind,
+          row.listing_id,
+        ]),
+      ).toEqual([
+        ["TENT-01", "primary", null],
+        ["TENT-02", "primary", null],
+      ]);
+      expect(spare.revision).toBe(1);
     });
 
     it("refuses the SKU of another item, and keeps its own", async () => {

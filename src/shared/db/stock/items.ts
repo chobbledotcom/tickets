@@ -95,7 +95,6 @@ const savedFacts = async (
     ),
   );
   return {
-    itemKind: values.itemKind,
     listing: await listingFact(tx, values.listingId),
     location: location ?? null,
     quantity: values.quantity,
