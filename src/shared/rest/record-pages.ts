@@ -137,6 +137,9 @@ export type RecordPagesConfig<
     updateSavePath?: (id: number) => string;
     /** A pre-render delete guard, shown on the confirmation page. */
     deleteGuard?: (row: FullRowOf<Shape>, id: number) => Promise<string | null>;
+    /** Skip the pre-POST guard run when the delete command re-checks inside its
+     *  own write transaction. */
+    deleteGuardInTx?: true;
     /** The choice the delete command reads from the submitted form. */
     deleteInput?: (form: FormParams) => DeleteInput;
     /** Custom 404 response when a delete target does not exist. */
@@ -298,6 +301,7 @@ const listRouteFor = <Shape extends RecordShape>(
 type DeletePageConfig<Shape extends RecordShape, DeleteInput> = Pick<
   RecordPagesConfig<Shape, never, never, DeleteInput>,
   | "deleteGuard"
+  | "deleteGuardInTx"
   | "deleteInput"
   | "deleteOnNotFound"
   | "deletePreValidate"
@@ -321,6 +325,7 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
       record.deleteBlock?.(row) ??
       (await config.deleteGuard?.(row, id)) ??
       null,
+    ...(config.deleteGuardInTx ? { guardInTx: true } : {}),
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),

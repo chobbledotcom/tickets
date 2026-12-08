@@ -9,7 +9,11 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { ItemList } from "#templates/components/item-list.tsx";
 import type { Category } from "#types";
-import { type ChildCardState, homepagePage } from "./homepage.tsx";
+import {
+  type ChildCardState,
+  type DailyDateFilter,
+  homepagePage,
+} from "./homepage.tsx";
 import type { PublicNavProps } from "./shared.tsx";
 
 const CategoryIntro = ({
@@ -43,18 +47,22 @@ export const categoryPage = ({
   category,
   childCategories,
   childStateOf,
+  dateFilter,
   galleryView,
   listings,
   nav,
+  requestedDate,
   websiteTitle,
 }: {
   attributesByListing: ListingAttributesById;
   category: Category;
   childCategories: readonly Category[];
   childStateOf: (id: number) => ChildCardState;
+  dateFilter: DailyDateFilter | null;
   galleryView: boolean;
   listings: TicketListing[];
   nav: PublicNavProps;
+  requestedDate: string | null;
   websiteTitle: string;
 }): string =>
   homepagePage(
@@ -62,16 +70,18 @@ export const categoryPage = ({
     websiteTitle,
     [],
     childStateOf,
-    null,
+    dateFilter,
     nav,
     new Set<number>(),
-    null,
+    requestedDate,
     attributesByListing,
     galleryView,
     {
       beforeListings: (
         <CategoryIntro category={category} childCategories={childCategories} />
       ),
+      dateFilterPath: `/category/${category.slug}`,
+      hideListingsHeading: true,
       title: category.name,
     },
   );

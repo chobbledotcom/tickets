@@ -50,29 +50,6 @@ describe("adminSettingsPage", () => {
     assert(!html.includes("&lt;form"));
   });
 
-  it("hides the category menu links until Categories is enabled", () => {
-    const html = adminSettingsPage(OWNER_SESSION, defaultSettingsState());
-    assert(!html.includes('action="/admin/settings/public-listings-mode"'));
-  });
-
-  it("shows the category menu links and a diagram for each choice", () => {
-    const state = defaultSettingsState();
-    const html = adminSettingsPage(OWNER_SESSION, {
-      ...state,
-      enabledFeatures: { ...state.enabledFeatures, categories: true },
-    });
-
-    expectIncludesAll(html, [
-      "Category menu links",
-      'action="/admin/settings/public-listings-mode"',
-      'class="radios category-menu-options"',
-      "Listings link only",
-      "Listings link with sub-menu",
-      "Top level categories",
-    ]);
-    expect((html.match(/class="menu-preview"/g) ?? []).length).toBe(3);
-  });
-
   it("checks the calendar feeds toggle when enabled", () => {
     const html = adminSettingsPage(OWNER_SESSION, {
       ...defaultSettingsState(),

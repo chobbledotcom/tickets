@@ -68,7 +68,6 @@ import {
 import {
   buildCreateListingResource,
   buildUpdateListingResource,
-  categoryAssignmentsFromForm,
   parseListingForm,
 } from "./listings-form.ts";
 import { copyDuplicatedChildEdges } from "./listings-parents.ts";
@@ -224,7 +223,7 @@ const renderCreateListingError = async (
       images: await formImages(form, templateId),
       // The group checkboxes the operator submitted, so a rejected create
       // re-renders their selection rather than dropping every group.
-      selectedCategoryAssignments: categoryAssignmentsFromForm(form),
+      selectedCategoryIds: form.getNumberArray("categoryIds"),
       selectedGroupIds: form.getNumberArray("groupIds"),
       templateId,
       values: form.toRenderValues(),
@@ -346,7 +345,7 @@ export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listi
       ctx.groups,
       session,
       ctx.selectedGroupIds,
-      ctx.selectedCategoryAssignments,
+      ctx.selectedCategoryIds,
       ctx.categories,
     ),
   );

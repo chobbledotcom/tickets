@@ -5,8 +5,9 @@
 import {
   getAllCategories,
   getCategoryBySlug,
-  getCategoryListingRows,
+  getCategoryListingIds,
 } from "#db/categories.ts";
+import { getActiveHolidays } from "#db/holidays.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -19,26 +20,32 @@ import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
 import { childCardState } from "#templates/public/homepage.tsx";
 import { classifyForDiscovery } from "./discovery.ts";
-import { buildPublicListingCards } from "./public-listing-cards.ts";
+import {
+  buildPublicListingCards,
+  loadPublicDateFilter,
+} from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
 export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
-  _request,
+  request,
   { slug },
 ) =>
   requirePublicSite(async () => {
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
-    const [allCategories, links, nav] = await Promise.all([
+    const [allCategories, listingIds, nav] = await Promise.all([
       getAllCategories(),
-      getCategoryListingRows(category.id),
+      getCategoryListingIds(category.id),
       publicNavProps(null),
     ]);
-    const rows = compact(
-      await getListingsWithCountsByIds(links.map((link) => link.listingId)),
-    ).filter(isPublicListing);
-    const classification = await classifyForDiscovery(rows);
+    const rows = compact(await getListingsWithCountsByIds(listingIds)).filter(
+      isPublicListing,
+    );
+    const [classification, { dateFilter, requestedDate }] = await Promise.all([
+      classifyForDiscovery(rows),
+      loadPublicDateFilter(request, rows, getActiveHolidays),
+    ]);
     const { attributesByListing, listings } = await buildPublicListingCards(
       rows,
       classification,
@@ -57,9 +64,11 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
           classification.nonStandaloneChildIds,
           classification.addOnChildIds,
         ),
+        dateFilter,
         galleryView: settingsRead.listingMode === "image",
         listings,
         nav,
+        requestedDate,
         websiteTitle: settingsRead.websiteTitle,
       }),
     );

@@ -8,6 +8,7 @@
 import type { ChoiceOption } from "#shared/choice.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
+import type { SettingChoice } from "#shared/settings/values.ts";
 
 export type FormCopyBase = {
   titleKey: string;
@@ -78,18 +79,22 @@ type FieldSpecBase = {
   stateField: string;
 };
 
-/** The simple menu diagrams a radio option can carry. */
-export type RadioIllustration = "listings" | "submenu" | "categories";
-
 /** A radio group: one option per choice, no heading of its own. The save
- *  refuses any other posted value with the `invalidKey` message. */
+ *  refuses any other posted value with the `invalidKey` message. A preview
+ *  ties the option values to the setting's choice union at compile time. */
 export type RadiosFieldSpec = FieldSpecBase & {
   kind: "radios";
   invalidKey: string;
-  /** Optional menu diagram for each option, keyed by its stored value. */
-  illustrations?: Readonly<Record<string, RadioIllustration>>;
-  options: readonly ChoiceOption[];
-};
+} & (
+    | {
+        options: readonly ChoiceOption[];
+        preview?: undefined;
+      }
+    | {
+        options: readonly ChoiceOption<SettingChoice<"public_listings_mode">>[];
+        preview: "categoryMenu";
+      }
+  );
 
 /** A checkbox that posts `true` when ticked. */
 export type CheckboxFieldSpec = FieldSpecBase & {

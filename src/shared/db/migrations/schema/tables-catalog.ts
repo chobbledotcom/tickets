@@ -55,11 +55,7 @@ export const catalogTables = declaredTables([
         ["parent_category_id", wholeNumberOrNull],
       ],
       indexes: [
-        {
-          columns: ["slug_index"],
-          name: "idx_categories_slug_index",
-          unique: true,
-        },
+        uniqueIndex("idx_categories_slug_index", "slug_index"),
         plainIndex(
           "idx_categories_parent_order",
           "parent_category_id",
@@ -81,11 +77,7 @@ export const catalogTables = declaredTables([
         sortOrderColumn,
       ],
       indexes: [
-        {
-          columns: ["category_id", "listing_id"],
-          name: "idx_category_listings_pair",
-          unique: true,
-        },
+        uniqueIndex("idx_category_listings_pair", "category_id", "listing_id"),
         plainIndex("idx_category_listings_listing", "listing_id"),
         plainIndex("idx_category_listings_order", "category_id", "sort_order"),
       ],

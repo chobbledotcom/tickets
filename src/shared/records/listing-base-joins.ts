@@ -9,17 +9,14 @@ import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroupsTx } from "#db/groups.ts";
 import { writeListingDayCounts } from "#db/listing-prices.ts";
 import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
-import type {
-  ListingCategoryAssignment,
-  ListingInput,
-} from "#shared/records/listing-fields.ts";
+import type { ListingInput } from "#shared/records/listing-fields.ts";
 import type { DayPrices } from "#types";
 
 /** A listing write's related data, prepared before the row write so it commits
  *  in the same transaction. */
 export type PreparedListingBaseJoins = {
   attributeOptionIds: number[] | undefined;
-  categoryAssignments?: readonly ListingCategoryAssignment[] | undefined;
+  categoryIds?: readonly number[] | undefined;
   dayPrices: DayPrices | undefined;
   groupIds: number[] | undefined;
 };
@@ -36,7 +33,7 @@ export const prepareListingBaseJoins = (
   input: ListingInput,
 ): PreparedListingBaseJoins => ({
   attributeOptionIds: input.attributeOptionIds,
-  categoryAssignments: input.categoryAssignments,
+  categoryIds: input.categoryIds,
   dayPrices: input.dayPrices,
   groupIds: input.groupIds,
 });
@@ -67,18 +64,18 @@ export const persistListingBaseJoins = async (
       value.attributeOptionIds,
     );
   }
-  if (value.categoryAssignments !== undefined) {
+  if (value.categoryIds !== undefined) {
     const missing = await missingIdsInTableTx(
       tx,
       "categories",
-      value.categoryAssignments.map((assignment) => assignment.categoryId),
+      value.categoryIds,
     );
     refuseTheWriteOn(
       missing.length === 0
         ? null
         : "category_ids must name existing categories",
     );
-    await setListingCategoriesTx(tx, listingId, value.categoryAssignments);
+    await setListingCategoriesTx(tx, listingId, value.categoryIds);
   }
   // The group set this write makes effective: the submitted set, or the links
   // this transaction already holds when the body omitted group_ids. An omitted

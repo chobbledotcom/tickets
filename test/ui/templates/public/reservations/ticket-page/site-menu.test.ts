@@ -13,19 +13,17 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 
 /** A minimal public-nav prop set — the fixed root links only, no page tree. */
 const navProps = (): PublicNavProps => ({
-  categoryLinks: [],
   hasContact: false,
   hasNews: false,
   hasOrder: false,
   hasReviews: false,
   hasTerms: false,
-  listingCategoryLinks: [],
+  listingsNav: { kind: "default" },
   pages: {
     currentChildren: [],
     rootPageNodes: [],
     submenuLevels: [],
   },
-  showListings: true,
 });
 
 describe("ticketPage (site menu)", () => {

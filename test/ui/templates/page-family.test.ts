@@ -88,15 +88,13 @@ const adminDocument = () =>
 const publicDocument = () => {
   const forest = buildForest([navPage(1)], []);
   const nav: PublicNavProps = {
-    categoryLinks: [],
     hasContact: false,
     hasNews: false,
     hasOrder: false,
     hasReviews: false,
     hasTerms: true,
-    listingCategoryLinks: [],
+    listingsNav: { kind: "default" },
     pages: buildNavModel(forest, new Map() as TargetMap, navKey("page", 1)),
-    showListings: true,
   };
   return documentFor(publicPage("Welcome", "", nav)(""));
 };

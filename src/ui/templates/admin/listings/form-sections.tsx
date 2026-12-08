@@ -10,7 +10,6 @@ import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
-import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import { ListingGroupSelect } from "#templates/admin/group-select.tsx";
 import { ListingCategorySelect } from "#templates/admin/listings/category-select.tsx";
 import {
@@ -137,7 +136,7 @@ export const ListingFormSections = ({
   basicsFields,
   groups,
   categories,
-  selectedCategoryAssignments,
+  selectedCategoryIds,
   selectedGroupIds,
   dayPricesListing,
   durationWarning,
@@ -155,7 +154,7 @@ export const ListingFormSections = ({
   basicsFields: readonly Field[];
   groups: Group[];
   categories: readonly Category[];
-  selectedCategoryAssignments: readonly ListingCategoryAssignment[];
+  selectedCategoryIds: readonly number[];
   selectedGroupIds: number[];
   dayPricesListing?: ListingWithCount;
   durationWarning: string;
@@ -175,12 +174,8 @@ export const ListingFormSections = ({
   const descriptionAt = basicsFields.findIndex(
     (field) => field.name === "description",
   );
-  const beforeDescription = basicsFields.filter(
-    (_field, index) => index < descriptionAt,
-  );
-  const afterDescription = basicsFields.filter(
-    (_field, index) => index >= descriptionAt,
-  );
+  const beforeDescription = basicsFields.slice(0, descriptionAt);
+  const afterDescription = basicsFields.slice(descriptionAt);
   // A section body that opens with the child note, then the given fields, then
   // any extra content after them.
   const childNoteFields = (
@@ -201,7 +196,7 @@ export const ListingFormSections = ({
           {settingsRead.features.categories && (
             <ListingCategorySelect
               categories={categories}
-              selected={selectedCategoryAssignments}
+              selectedIds={selectedCategoryIds}
             />
           )}
           <Raw html={renderFields(afterDescription, values)} />
@@ -307,7 +302,7 @@ type ListingFormPageProps = Omit<
   | "isTemplated"
   | "pricingHeading"
   | "renderSection"
-  | "selectedCategoryAssignments"
+  | "selectedCategoryIds"
   | "selectedGroupIds"
   | "showUseDefaults"
 >;
@@ -321,7 +316,7 @@ export const listingFormState = (
   template: { id: string } | null,
   fields: ListingFieldsOptions = {},
   categories: readonly Category[] = [],
-  selectedCategoryAssignments: readonly ListingCategoryAssignment[] = [],
+  selectedCategoryIds: readonly number[] = [],
 ): {
   defaults: typeof settingsRead.listingDefaults;
   formSections: (props: ListingFormPageProps) => JSX.Element;
@@ -334,29 +329,26 @@ export const listingFormState = (
     ...(fields.nameAutofocus ? { nameAutofocus: true } : {}),
   };
   const showUseDefaults = showUseDefaultsToggle(view.closed, defaults);
-  const renderSection: ListingSectionRenderer = fields.includeSlug
-    ? (id, values) => getListingEditForm(view).section(id, values)
-    : (id, values) => getListingForm(view).section(id, values);
+  const formDef = fields.includeSlug
+    ? getListingEditForm(view)
+    : getListingForm(view);
+  const basicsFields = formDef.fields.filter(
+    (field) => field.section === "basics",
+  );
+  const renderSection: ListingSectionRenderer = (id, values) =>
+    formDef.section(id, values);
   return {
     defaults,
     formSections: (props) => (
       <ListingFormSections
         {...props}
-        basicsFields={
-          fields.includeSlug
-            ? getListingEditForm(view).fields.filter(
-                (field) => field.section === "basics",
-              )
-            : getListingForm(view).fields.filter(
-                (field) => field.section === "basics",
-              )
-        }
+        basicsFields={basicsFields}
         categories={categories}
         groups={groups}
         isTemplated={isTemplated}
         pricingHeading={view.copy.pricingHeading}
         renderSection={renderSection}
-        selectedCategoryAssignments={selectedCategoryAssignments}
+        selectedCategoryIds={selectedCategoryIds}
         selectedGroupIds={selectedGroupIds}
         showUseDefaults={showUseDefaults}
       />

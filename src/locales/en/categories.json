@@ -22,7 +22,6 @@
   "categories.name_label": "Category name",
   "categories.no_categories": "No categories configured.",
   "error.category_has_children": "Move or delete the child categories first.",
-  "error.category_order_invalid": "Order must be zero or more.",
   "error.category_parent_cycle": "A category cannot sit under itself.",
   "error.category_parent_missing": "The parent category does not exist.",
   "error.slug_in_use_category": "That slug is already in use by a category.",

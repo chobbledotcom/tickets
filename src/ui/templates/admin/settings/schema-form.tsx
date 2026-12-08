@@ -2,6 +2,7 @@
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { ChoiceOption } from "#shared/choice.ts";
 import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import { settingsFieldAttributes } from "#shared/settings/fields.ts";
 import type {
@@ -204,35 +205,41 @@ const booleanForm = (
     />,
   );
 
-const radiosField = (spec: RadiosFieldSpec, state: object): JSX.Element => (
-  <fieldset
-    class={
-      spec.illustrations === undefined
-        ? "radios"
-        : "radios category-menu-options"
-    }
-  >
-    {spec.options.map((option) => {
-      const illustration = spec.illustrations?.[option.value];
-      return (
-        <RadioOption
-          checked={stringState(state, spec.stateField) === option.value}
-          name={spec.fieldName}
-          value={option.value}
-        >
-          {illustration === undefined ? (
-            t(option.labelKey)
-          ) : (
-            <span class="category-menu-option-label">{t(option.labelKey)}</span>
-          )}
-          {illustration !== undefined && (
-            <CategoryMenuIllustration kind={illustration} />
-          )}
-        </RadioOption>
-      );
-    })}
+const radiosGroup = <Option extends ChoiceOption>(
+  spec: RadiosFieldSpec,
+  state: object,
+  className: string,
+  options: readonly Option[],
+  renderBody: (option: Option) => Child,
+): JSX.Element => (
+  <fieldset class={className}>
+    {options.map((option) => (
+      <RadioOption
+        checked={stringState(state, spec.stateField) === option.value}
+        name={spec.fieldName}
+        value={option.value}
+      >
+        {renderBody(option)}
+      </RadioOption>
+    ))}
   </fieldset>
 );
+
+const radiosField = (spec: RadiosFieldSpec, state: object): JSX.Element =>
+  spec.preview === "categoryMenu"
+    ? radiosGroup(
+        spec,
+        state,
+        "radios category-menu-options",
+        spec.options,
+        (option) => [
+          <span class="category-menu-option-label">{t(option.labelKey)}</span>,
+          <CategoryMenuIllustration mode={option.value} />,
+        ],
+      )
+    : radiosGroup(spec, state, "radios", spec.options, (option) =>
+        t(option.labelKey),
+      );
 
 const checkboxField = (spec: CheckboxFieldSpec, state: object): Child => [
   <SettingsCheckbox

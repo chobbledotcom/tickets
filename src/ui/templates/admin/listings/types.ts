@@ -11,7 +11,6 @@ import type {
   AttendeeListSetup,
   AttendeeListState,
 } from "#shared/attendee-list-controls.ts";
-import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import type { CheckedInStats } from "#templates/admin/detail-rows.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import type {
@@ -103,9 +102,7 @@ export type ListingEditPanelOptions = {
   error?: string | undefined;
   aggregateRecalculation?: ListingAggregateRecalculation | undefined;
   parents?: ListingParentsSection | undefined;
-  selectedCategoryAssignments?:
-    | readonly ListingCategoryAssignment[]
-    | undefined;
+  selectedCategoryIds?: readonly number[] | undefined;
   selectedGroupIds?: number[] | undefined;
   /** Set when undated bookings block a switch to booked-by-the-day. The card
    * names them and offers the move's date, and the form carries the organiser's

@@ -17,11 +17,11 @@ import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
 import { sendContactMessage } from "#shared/contact-form.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { parseIsoDateParam } from "#shared/dates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getContactEmailForm } from "#shared/forms/contact.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
+import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
@@ -30,16 +30,14 @@ import {
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
-import {
-  childCardState,
-  type DailyDateFilter,
-  homepagePage,
-} from "#templates/public/homepage.tsx";
-import type { GroupWithMembers, ListingWithCount } from "#types";
+import { childCardState, homepagePage } from "#templates/public/homepage.tsx";
+import type { GroupWithMembers } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import { loadDecidedGroups } from "./group-liveness.ts";
-import { loadDailyDateAvailability } from "./listing-date-availability.ts";
-import { buildPublicListingCards } from "./public-listing-cards.ts";
+import {
+  buildPublicListingCards,
+  loadPublicDateFilter,
+} from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
 /** Render a public site page with website title and content */
@@ -84,19 +82,6 @@ const soldOutPackageIds = (
       .map(({ group }) => group.id),
   );
 
-/** The /listings date filter (#51). Present whenever daily cards are on the
- * page so the form renders and invites a date. Per-listing unavailable ids
- * resolve once a date is chosen. A daily listing's capacity is a per-date
- * fact, so the cards claim nothing until the visitor picks one. */
-const dailyDateFilter = (
-  listings: readonly ListingWithCount[],
-  unavailableIds: ReadonlySet<number>,
-  requestedDate: string | null,
-): DailyDateFilter | null =>
-  listings.some((e) => e.listingType === "daily")
-    ? { date: requestedDate, unavailableIds }
-    : null;
-
 /** Handle GET /listings - public listings listing. Shows every active, visible
  * listing alongside the non-hidden groups. (Type filtering lives on the admin
  * listings dashboard, not the public page.) When daily listings are shown, a
@@ -107,8 +92,10 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
 ) =>
   requirePublicSite(async () => {
     if (
-      settingsRead.features.categories &&
-      settingsRead.publicListingsMode === "categories"
+      !publicListingsPageServes(
+        settingsRead.features.categories,
+        settingsRead.publicListingsMode,
+      )
     ) {
       return notFoundResponse();
     }
@@ -120,22 +107,15 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     // Parents with no bookable child read as sold out. A visible child keeps
     // its card but loses its standalone Book CTA (invariants I3/I6).
     const classification = await classifyForDiscovery(listings);
-    const requestedDate = parseIsoDateParam(
-      new URL(request.url).searchParams.get("date"),
-    );
     // One capacity snapshot answers both the dated cards and the package
     // sold-out badges: daily cards and package members share the read.
-    const unavailableOnDate =
-      requestedDate === null
-        ? new Set<number>()
-        : await loadDailyDateAvailability(
-            [
-              ...listings.filter((e) => e.listingType === "daily"),
-              ...publicGroups.flatMap(({ members }) => members),
-            ],
-            requestedDate,
-            holidays,
-          );
+    const { dateFilter, requestedDate, unavailableOnDate } =
+      await loadPublicDateFilter(
+        request,
+        listings,
+        () => holidays,
+        publicGroups.flatMap(({ members }) => members),
+      );
     const groups = publicGroups.map(({ group }) => group);
     const { attributesByListing, listings: homeListings } =
       await buildPublicListingCards(listings, classification);
@@ -155,7 +135,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
           classification.nonStandaloneChildIds,
           classification.addOnChildIds,
         ),
-        dailyDateFilter(listings, unavailableOnDate, requestedDate),
+        dateFilter,
         nav,
         soldOutPackages,
         requestedDate,

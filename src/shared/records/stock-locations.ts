@@ -13,16 +13,14 @@ import {
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   type RefusalWords,
-  removeRowOrRefuse,
-  resultWrites,
+  sharedResultWrites,
 } from "#shared/rest/record-command.ts";
 import {
   STOCK_LOCATION_FAILURE_STATUS,
   type StockLocationFailure,
-  type StockLocationSaveFailure,
 } from "#shared/stock/commands.ts";
 import { stockLocationDeletable } from "#shared/stock/machines.ts";
 import { STOCK_LOCATION_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
@@ -51,19 +49,9 @@ export const stockLocationRecord = defineNamedRowRecord<
   load: getStockLocation,
   nameLabel: "common.name",
   surface: "stockLocations",
-  write: resultWrites<
-    StockLocation,
-    StockLocationInput,
-    StockLocationSaveFailure,
-    DeleteVerdict
-  >({
-    ...stockLocationRefusals,
-    create: stockLocationWrites.create,
-    remove: removeRowOrRefuse({
-      ...stockLocationRefusals,
-      destroy: (location: StockLocation) => deleteStockLocation(location.id),
-    }),
-    transaction: "shared",
-    update: stockLocationWrites.update,
-  }),
+  write: sharedResultWrites(
+    stockLocationWrites,
+    deleteStockLocation,
+    stockLocationRefusals,
+  ),
 });

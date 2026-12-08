@@ -106,7 +106,7 @@ export const ListingEditPanel = ({
   error,
   aggregateRecalculation,
   parents,
-  selectedCategoryAssignments = [],
+  selectedCategoryIds = [],
   selectedGroupIds = [],
   assignUndatedDay,
 }: ListingEditPanelOptions): JSX.Element => {
@@ -127,7 +127,7 @@ export const ListingEditPanel = ({
     template,
     { includeSlug: true },
     categories,
-    selectedCategoryAssignments,
+    selectedCategoryIds,
   );
   return (
     <>

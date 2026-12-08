@@ -12,19 +12,17 @@ import { testGroup } from "#test-utils/factories.ts";
 
 /** A nav with no operator pages and every optional link off. */
 const emptyNav: PublicNavProps = {
-  categoryLinks: [],
   hasContact: false,
   hasNews: false,
   hasOrder: true,
   hasReviews: false,
   hasTerms: false,
-  listingCategoryLinks: [],
+  listingsNav: { kind: "default" },
   pages: {
     currentChildren: [],
     rootPageNodes: [],
     submenuLevels: [],
   },
-  showListings: true,
 };
 
 /** Live-availability states with nothing date-bound and no labels. */

@@ -51,11 +51,15 @@ export type DailyDateFilter = {
   unavailableIds: ReadonlySet<number>;
 };
 
-const renderDateFilter = (filter: DailyDateFilter): string => {
+const renderDateFilter = (
+  filter: DailyDateFilter,
+  actionPath: string,
+): string => {
+  const safePath = escapeHtml(actionPath);
   const clear = filter.date
-    ? ` <a href="/listings">${t("public.date_filter.show_all")}</a>`
+    ? ` <a href="${safePath}">${t("public.date_filter.show_all")}</a>`
     : "";
-  return `<form method="get" action="/listings" class="listings-date-filter">
+  return `<form method="get" action="${safePath}" class="listings-date-filter">
     <label for="listings-date">${t("public.date_filter.label")}</label>
     <input type="date" id="listings-date" name="date" value="${escapeHtml(
       filter.date ?? "",
@@ -357,11 +361,23 @@ const renderGroupCard = (
  * product-card gallery instead of the classic text cards.
  */
 /** What a caller adds to the listings page. The category page passes its own
- *  title, hides the generic heading, and puts its intro above the cards. */
+ *  title, hides the generic heading, sets the date filter action, and puts its
+ *  intro above the cards. */
 export type HomepageView = {
   beforeListings?: Child;
+  dateFilterPath?: string;
+  hideListingsHeading?: boolean;
   title?: string;
 };
+
+const cardList = (cardsHtml: string, galleryView: boolean): JSX.Element =>
+  galleryView ? (
+    <div class={CARD_GRID_CLASS}>
+      <Raw html={cardsHtml} />
+    </div>
+  ) : (
+    <Raw html={cardsHtml} />
+  );
 
 export const homepagePage = (
   listings: TicketListing[],
@@ -448,31 +464,26 @@ export const homepagePage = (
     nav,
   )(
     <>
-      {dateFilter !== null && <Raw html={renderDateFilter(dateFilter)} />}
       {view.beforeListings}
+      {dateFilter !== null && (
+        <Raw
+          html={renderDateFilter(
+            dateFilter,
+            view.dateFilterPath ?? "/listings",
+          )}
+        />
+      )}
       <PackagesSection groups={availablePackages}>
         <Raw html={renderGroupCards(availablePackages)} />
       </PackagesSection>
-      <h2>{listingsHeading}</h2>
+      {!view.hideListingsHeading && <h2>{listingsHeading}</h2>}
       <Raw html={renderGroupCards(regularGroups)} />
-      {galleryView ? (
-        <div class={CARD_GRID_CLASS}>
-          <Raw html={cardsHtml(availableCards)} />
-        </div>
-      ) : (
-        <Raw html={cardsHtml(availableCards)} />
-      )}
+      {cardList(cardsHtml(availableCards), galleryView)}
       {hasUnavailableSection && (
         <>
           <h2>{t("public.date_filter.unavailable_heading")}</h2>
           <Raw html={renderGroupCards(unavailablePackages)} />
-          {galleryView ? (
-            <div class={CARD_GRID_CLASS}>
-              <Raw html={cardsHtml(unavailableCards)} />
-            </div>
-          ) : (
-            <Raw html={cardsHtml(unavailableCards)} />
-          )}
+          {cardList(cardsHtml(unavailableCards), galleryView)}
         </>
       )}
     </>,

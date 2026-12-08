@@ -32,15 +32,13 @@ describe("sitePagePage (nav-model race)", () => {
       gone,
       [],
       {
-        categoryLinks: [],
         hasContact: false,
         hasNews: false,
         hasOrder: false,
         hasReviews: false,
         hasTerms: false,
-        listingCategoryLinks: [],
+        listingsNav: { kind: "default" },
         pages: model,
-        showListings: true,
       },
       "",
     );

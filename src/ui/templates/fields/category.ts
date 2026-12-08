@@ -1,7 +1,6 @@
 // effects: pure
 /** Category admin forms. The create form carries the shared fields. The edit
- *  form adds the slug. Parent and order are page controls, read raw by the
- *  routes. */
+ *  form adds the slug. The parent selector sits outside the shared form. */
 
 import type { FormValues } from "#shared/forms/definition.ts";
 import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";

@@ -424,3 +424,28 @@ export const indexedResultWrites = <
     transaction: words.transaction,
     update: writes.update,
   });
+
+/** The shared-transaction create, update, and refusable delete of a record
+ *  whose writes answer domain failure codes from one refusal vocabulary. */
+export const sharedResultWrites = <
+  Row extends { id: number },
+  Input,
+  Failure extends string,
+>(
+  writes: {
+    readonly create: ResultWrite<Row, [input: Input], Failure>;
+    readonly update: ResultWrite<Row, [id: number, input: Input], Failure>;
+  },
+  destroyById: (id: number) => Promise<Result<unknown, Failure>>,
+  words: RefusalWords<Failure>,
+) =>
+  resultWrites<Row, Input, Failure, DeleteVerdict>({
+    ...words,
+    create: writes.create,
+    remove: removeRowOrRefuse<Row, Failure>({
+      ...words,
+      destroy: (row) => destroyById(row.id),
+    }),
+    transaction: "shared",
+    update: writes.update,
+  });

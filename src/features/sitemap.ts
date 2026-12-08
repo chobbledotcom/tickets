@@ -24,6 +24,7 @@ import {
   publicCacheResponse,
 } from "#routes/public-origin.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
+import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { SLUG_PARAM_SERVES } from "#shared/route-pattern.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { escapeXml } from "#shared/xml.ts";
@@ -109,9 +110,9 @@ const publicPaths = async (): Promise<string[]> => {
       navFlags(),
       posts.length > 0,
       settings.reviewsEnabled && (await hasReviews()),
-      !(
-        settings.features.categories &&
-        settings.publicListingsMode === "categories"
+      publicListingsPageServes(
+        settings.features.categories,
+        settings.publicListingsMode,
       ),
     ),
     ...categories

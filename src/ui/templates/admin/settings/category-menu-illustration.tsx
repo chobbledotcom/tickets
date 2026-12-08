@@ -2,17 +2,33 @@
 /** Small menu diagrams for the visitor Listings link choices. */
 
 import { t } from "#i18n";
-import type { RadioIllustration } from "#shared/settings/form-schema.ts";
+import type { SettingChoice } from "#shared/settings/values.ts";
 
-const MenuRow = ({
-  active = false,
-  child = false,
-  label,
-}: {
-  active?: boolean;
-  child?: boolean;
-  label: string;
-}): JSX.Element => (
+type PreviewRow = {
+  readonly active?: true;
+  readonly child?: true;
+  readonly labelKey: string;
+};
+
+/* jscpd:ignore-start -- declarative preview rows, not code */
+const PREVIEW_ROWS: Record<
+  SettingChoice<"public_listings_mode">,
+  readonly PreviewRow[]
+> = {
+  categories: [
+    { active: true, labelKey: "settings.public_listings_preview_shows" },
+    { labelKey: "settings.public_listings_preview_music" },
+  ],
+  default: [{ active: true, labelKey: "terms.listings" }],
+  submenu: [
+    { active: true, labelKey: "terms.listings" },
+    { child: true, labelKey: "settings.public_listings_preview_shows" },
+    { child: true, labelKey: "settings.public_listings_preview_music" },
+  ],
+};
+/* jscpd:ignore-end */
+
+const MenuRow = ({ active, child, labelKey }: PreviewRow): JSX.Element => (
   <span
     class={[
       "menu-preview-row",
@@ -22,39 +38,20 @@ const MenuRow = ({
       .filter(Boolean)
       .join(" ")}
   >
-    {label}
+    {t(labelKey)}
   </span>
 );
 
 export const CategoryMenuIllustration = ({
-  kind,
+  mode,
 }: {
-  kind: RadioIllustration;
+  mode: SettingChoice<"public_listings_mode">;
 }): JSX.Element => (
   <div aria-hidden="true" class="menu-preview">
-    <MenuRow label={t("nav.public.home")} />
-    {kind === "categories" ? (
-      <>
-        <MenuRow active label={t("settings.public_listings_preview_shows")} />
-        <MenuRow label={t("settings.public_listings_preview_music")} />
-      </>
-    ) : (
-      <>
-        <MenuRow active label={t("terms.listings")} />
-        {kind === "submenu" && (
-          <>
-            <MenuRow
-              child
-              label={t("settings.public_listings_preview_shows")}
-            />
-            <MenuRow
-              child
-              label={t("settings.public_listings_preview_music")}
-            />
-          </>
-        )}
-      </>
-    )}
-    <MenuRow label={t("nav.public.order")} />
+    <MenuRow labelKey="nav.public.home" />
+    {PREVIEW_ROWS[mode].map((row) => (
+      <MenuRow {...row} />
+    ))}
+    <MenuRow labelKey="nav.public.order" />
   </div>
 );

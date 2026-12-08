@@ -1,9 +1,10 @@
 /** Category admin pages: the list, the create form, the edit panel, and the
- *  delete page. Parent and order are page controls outside the shared form. */
+ *  delete page. The parent select sits outside the shared form. */
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { categoryLabel } from "#shared/category-tree.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -30,52 +31,33 @@ import {
 import type { AdminSession, Category, ListingWithCount } from "#types";
 
 /** One parent option the page offers, already filtered to legal parents. */
-export type CategoryParentOption = {
+export type CategoryParentOption = Pick<Category, "id" | "name"> & {
   depth: number;
-  id: number;
-  name: string;
 };
 
-const indent = (depth: number): string => "— ".repeat(depth);
-
-/** The parent and order controls shared by the create and edit pages. */
-const CategoryExtraFields = ({
+/** The parent selector shared by the create and edit pages. */
+const CategoryParentField = ({
   parentOptions,
-  selectedParentId,
-  sortOrder,
+  selectedParentValue,
 }: {
   parentOptions: readonly CategoryParentOption[];
-  selectedParentId: number | null;
-  sortOrder: number;
+  selectedParentValue: string;
 }): JSX.Element => (
   <>
     <label for="category-parent">{t("categories.form.parent")}</label>
     <select id="category-parent" name="parentCategoryId">
-      <option selected={selectedParentId === null} value="">
+      <option selected={selectedParentValue === ""} value="">
         {t("categories.form.parent_none")}
       </option>
-      {parentOptions.map((option) => (
-        <option
-          selected={option.id === selectedParentId}
-          value={String(option.id)}
-        >
-          {indent(option.depth)}
-          {option.name}
-        </option>
-      ))}
+      {parentOptions.map((option) => {
+        const value = String(option.id);
+        return (
+          <option selected={value === selectedParentValue} value={value}>
+            {categoryLabel(option.depth, option.name)}
+          </option>
+        );
+      })}
     </select>
-    <label for="category-order">{t("categories.form.order")}</label>
-    <input
-      id="category-order"
-      min="0"
-      name="sortOrder"
-      required
-      type="number"
-      value={String(sortOrder)}
-    />
-    <p>
-      <small>{t("categories.form.order_hint")}</small>
-    </p>
   </>
 );
 
@@ -88,11 +70,7 @@ export const CategoryCreateFields = ({
   <fieldset>
     <legend>{t("categories.form.details")}</legend>
     <Raw html={getCategoryCreateForm().render()} />
-    <CategoryExtraFields
-      parentOptions={parentOptions}
-      selectedParentId={null}
-      sortOrder={0}
-    />
+    <CategoryParentField parentOptions={parentOptions} selectedParentValue="" />
   </fieldset>
 );
 
@@ -103,6 +81,7 @@ export const CategoryEditPanel = ({
   listings,
   parentOptions,
   selectedListingIds,
+  selectedParentValue,
   values,
 }: {
   category: Category;
@@ -110,6 +89,7 @@ export const CategoryEditPanel = ({
   listings: readonly ListingWithCount[];
   parentOptions: readonly CategoryParentOption[];
   selectedListingIds: ReadonlySet<number>;
+  selectedParentValue: string;
   values?: FormRenderValuesFor<ReturnType<typeof getCategoryForm>["fields"]>;
 }): JSX.Element => (
   <>
@@ -126,13 +106,13 @@ export const CategoryEditPanel = ({
               description: category.description,
               name: category.name,
               slug: category.slug,
+              sortOrder: String(category.sortOrder),
             },
           )}
         />
-        <CategoryExtraFields
+        <CategoryParentField
           parentOptions={parentOptions}
-          selectedParentId={category.parentCategoryId}
-          sortOrder={category.sortOrder}
+          selectedParentValue={selectedParentValue}
         />
       </fieldset>
       <CategoryListingsFields
@@ -194,6 +174,7 @@ export const categoryListPage = (listingCounts: ReadonlyMap<number, number>) =>
     list: {
       columns: categoryColumns(listingCounts),
       empty: catalogParagraph("categories.no_categories"),
+      guide: true,
     },
   }).listPage;
 

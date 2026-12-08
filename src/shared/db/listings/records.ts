@@ -23,7 +23,7 @@ import {
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { slugTakenIn } from "#db/slug-registry.ts";
-import { tableCache } from "#db/table-cache.ts";
+import { byHashedKey, tableCache } from "#db/table-cache.ts";
 import { byId, mapParallel } from "#fp";
 import {
   resolveListingDate,
@@ -246,10 +246,7 @@ export const getListingWithCountPrimary = async (
 };
 
 /** Read one listing by its plaintext slug when absence is expected. */
-export const getListingWithCountBySlug = async (
-  slug: string,
-): Promise<ListingWithCount | null> =>
-  listingsCache.getByKey(await hmacHash(slug));
+export const getListingWithCountBySlug = byHashedKey(listingsCache);
 
 /** Read listings by slug in input order, retaining nulls for missing rows. */
 export const getListingsBySlugs = async (

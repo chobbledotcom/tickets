@@ -4,6 +4,7 @@
  * path clears it by hand. The cache stats count its entries.
  */
 
+import { hmacHash } from "#crypto/hashing.ts";
 import { createKeyedCache, type KeyedCache } from "#db/keyed-cache.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -19,6 +20,12 @@ import {
 import { requestCache } from "#shared/request-cache.ts";
 
 const SLUGGED_CACHE_TTL_MS = 30_000;
+
+/** Read one cached row by its plaintext key, hashed through the blind index. */
+export const byHashedKey =
+  <Row>(cache: Pick<KeyedCache<Row>, "getByKey">) =>
+  async (plaintext: string): Promise<Row | null> =>
+    cache.getByKey(await hmacHash(plaintext));
 
 /** A row cache keyed by id and by its slug blind index. The two public
  *  catalog caches (groups and categories) share this shape. */

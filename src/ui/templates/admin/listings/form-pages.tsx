@@ -16,7 +16,6 @@ import {
   type TemplateId,
   type TemplateRequirement,
 } from "#shared/listing-templates.ts";
-import type { ListingCategoryAssignment } from "#shared/records/listing-fields.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   GuideVideoLink,
@@ -268,7 +267,7 @@ export const adminListingNewPage = (
     images?: readonly ChosenImage[];
     templateId?: string | null;
     values?: FieldValues;
-    selectedCategoryAssignments?: readonly ListingCategoryAssignment[];
+    selectedCategoryIds?: readonly number[];
     selectedGroupIds?: number[];
   },
 ): string => {
@@ -280,7 +279,7 @@ export const adminListingNewPage = (
     customiseOpen = false,
     images: submittedImages,
     values: submitted,
-    selectedCategoryAssignments = [],
+    selectedCategoryIds = [],
     selectedGroupIds = [],
   } = opts ?? {};
   const template =
@@ -293,7 +292,7 @@ export const adminListingNewPage = (
     template,
     {},
     categories,
-    selectedCategoryAssignments,
+    selectedCategoryIds,
   );
   const useDefaultsChecked = submitted
     ? submitted.useDefaults === "1"
@@ -341,7 +340,7 @@ export const adminDuplicateListingPage = (
   groups: Group[],
   session: AdminSession,
   selectedGroupIds: number[] = [],
-  selectedCategoryAssignments: readonly ListingCategoryAssignment[] = [],
+  selectedCategoryIds: readonly number[] = [],
   categories: readonly Category[] = [],
 ): string => {
   const values = listingToFieldValues(listing);
@@ -355,7 +354,7 @@ export const adminDuplicateListingPage = (
     template,
     { nameAutofocus: true },
     categories,
-    selectedCategoryAssignments,
+    selectedCategoryIds,
   );
   return createListingPageFromForm(
     form,

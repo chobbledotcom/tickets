@@ -1,4 +1,5 @@
 import { resultRows, type TxScope } from "#db/client.ts";
+import type { TableWithId } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { idSet } from "#shared/fp-records.ts";
 
@@ -25,7 +26,7 @@ export const txIdSet = async (
 /** A txIdSet lookup of one table's id column, bounded to the submitted ids.
  * `tail` carries any extra WHERE conditions after the id match. */
 export const txIdSetInTable =
-  (table: string, tail: SqlStatement = sql``) =>
+  (table: TableWithId, tail: SqlStatement = sql``) =>
   async (tx: TxScope, ids: readonly number[]): Promise<Set<number>> =>
     txIdSet(
       tx,
@@ -38,7 +39,7 @@ export const txIdSetInTable =
  *  transaction that will write the links. */
 export const missingIdsInTableTx = async (
   tx: TxScope,
-  table: string,
+  table: TableWithId,
   submitted: readonly number[],
 ): Promise<number[]> => {
   const found = await txIdSetInTable(table)(tx, submitted);

@@ -11,13 +11,12 @@
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
-  resultRows,
-  type TxScope,
-  useTransaction,
-  withTransaction,
-} from "#db/client.ts";
+  indexedWrites,
+  saveWritePair,
+  unclaimedInTable,
+} from "#db/blind-index-writes.ts";
+import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { existsOn, type RecordChanges, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -163,45 +162,37 @@ const unreadRow = (
   return stored.revision === input.expectedRevision ? null : "stale";
 };
 
-/** Place and write one location. `id` is null for a new location. */
-const saveStockLocation = (
+/** Place and write one location on `tx`. `id` is null for a new location. */
+const saveStockLocationTx = async (
+  tx: TxScope,
   id: number | null,
   input: StockLocationInput,
-  transaction?: TxScope,
-): Promise<Result<StockLocation, StockLocationSaveFailure>> =>
-  useTransaction(transaction, async (tx) => {
-    const rows = await treeRows(tx);
-    const stored = rows.find((row) => row.id === id);
-    const unreadable = id === null ? null : unreadRow(stored, input);
-    if (unreadable !== null) return errorResult(unreadable);
-    const kind = v.parse(StockLocationKindSchema, input.kind);
-    const placed = placeLocation(rows, id, {
-      code: input.code,
-      kind,
-      parentPath: input.parentPath,
-    });
-    if (!placed.ok) return placed;
-    // A new location starts at revision 1.
-    const write = placedWrite(
-      input,
-      kind,
-      placed.value,
-      (stored?.revision ?? 0) + 1,
-    );
-    const saved =
-      id === null
-        ? await indexed.create(write, undefined, tx)
-        : await indexed.update(id, write, tx);
-    if (!saved.ok) return saved;
-    await writeMovedPaths(tx, placed.value.moved);
-    return okResult(withPathParts(saved.value));
+): Promise<Result<StockLocation, StockLocationSaveFailure>> => {
+  const rows = await treeRows(tx);
+  const stored = rows.find((row) => row.id === id);
+  const unreadable = id === null ? null : unreadRow(stored, input);
+  if (unreadable !== null) return errorResult(unreadable);
+  const kind = v.parse(StockLocationKindSchema, input.kind);
+  const placed = placeLocation(rows, id, {
+    code: input.code,
+    kind,
+    parentPath: input.parentPath,
   });
-
-export const stockLocationWrites = {
-  create: (input: StockLocationInput, transaction?: TxScope) =>
-    saveStockLocation(null, input, transaction),
-  update: saveStockLocation,
+  if (!placed.ok) return placed;
+  // A new location starts at revision 1.
+  const write = placedWrite(
+    input,
+    kind,
+    placed.value,
+    (stored?.revision ?? 0) + 1,
+  );
+  const saved = await indexed.save(id, write, tx);
+  if (!saved.ok) return saved;
+  await writeMovedPaths(tx, placed.value.moved);
+  return okResult(withPathParts(saved.value));
 };
+
+export const stockLocationWrites = saveWritePair(saveStockLocationTx);
 
 /** The revision and the status that a write reads before it changes a row. */
 type StoredState = Pick<DecodedRowOf<"stock_locations">, "revision" | "status">;

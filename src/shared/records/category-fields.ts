@@ -1,10 +1,9 @@
 // effects: pure
 /** The category fields. The stored row, the write input, and the table
- *  columns derive from this one list. The category pages supply the slug,
- *  parent, and order outside the shared field list. */
+ *  columns derive from this one list. The category pages supply the slug and
+ *  parent outside the shared field list. */
 
-import type { BlindIndex } from "#crypto/sealed.ts";
-import type { FormField } from "#shared/rest/field-specs.ts";
+import type { FieldsInput, FormField } from "#shared/rest/field-specs.ts";
 
 /* jscpd:ignore-start -- a list of field records, not code */
 export const CATEGORY_FIELDS = [
@@ -23,23 +22,23 @@ export const CATEGORY_FIELDS = [
     markdown: true,
     required: false,
   },
+  {
+    default: 0,
+    header: "categories.form.order",
+    hint: "categories.form.order_hint",
+    key: "sortOrder",
+    kind: "count",
+    label: "categories.form.order",
+    min: 0,
+  },
 ] as const satisfies readonly FormField[];
 /* jscpd:ignore-end */
 
-/**
- * Category create/update input (camelCase).
- *
- * @unread-fields schema-driven: table.insert and table.update read each field
- * by its camelCase column key at run time.
- */
-export interface CategoryInput {
-  description: string;
+/** Category create and update input (camelCase). */
+export interface CategoryInput extends FieldsInput<typeof CATEGORY_FIELDS> {
   /** The listing links an edit submits. An absent set leaves the links alone. */
   listingIds?: readonly number[] | undefined;
-  name: string;
   /** `null` places the category at the top level. */
   parentCategoryId: number | null;
   slug: string;
-  slugIndex: BlindIndex;
-  sortOrder: number;
 }

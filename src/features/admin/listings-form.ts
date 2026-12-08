@@ -44,7 +44,6 @@ import {
 } from "#shared/listings-actions.ts";
 import {
   LISTING_FIELDS,
-  type ListingCategoryAssignment,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
@@ -168,16 +167,6 @@ export const checkedDurationDays = (values: {
   throw new Error("The booking duration form box holds no count");
 };
 
-/** The category ticks, as a rejected form submitted them. Used only to
- *  re-render the form after a refusal. */
-export const categoryAssignmentsFromForm = (
-  form: FormParams,
-): ListingCategoryAssignment[] =>
-  form.getNumberArray("categoryIds").map((categoryId) => ({
-    categoryId,
-    sortOrder: 0,
-  }));
-
 /** Read one submitted listing form. A form that sends a field box its page
  *  did not show is refused. Each shown box is read by its field kind. The
  *  "use listing defaults" switch sits outside the form definition. */
@@ -227,9 +216,6 @@ const readListingForm = <Values extends ListingFormValues>(
   ) {
     return errorResult(t("fields.validation.unshown_field"));
   }
-  const categoryAssignments = settingsRead.features.categories
-    ? categoryIds.value.map((categoryId) => ({ categoryId, sortOrder: 0 }))
-    : undefined;
   const fields = formFieldsInput(
     LISTING_FIELDS,
     { ...values, useDefaults: submitted.getString("useDefaults") },
@@ -243,7 +229,9 @@ const readListingForm = <Values extends ListingFormValues>(
         fields.listingType,
         mode,
       ),
-      categoryAssignments,
+      categoryIds: settingsRead.features.categories
+        ? categoryIds.value
+        : undefined,
       dayPrices: parseDayPricesFromForm(submitted, checkedDurationDays(values)),
       groupIds: groupIds.value,
     },

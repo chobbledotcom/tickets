@@ -324,9 +324,6 @@ export type Group = DecodedRowOf<"groups">;
 /** One public catalog category, sealed text decoded. */
 export type Category = DecodedRowOf<"categories">;
 
-/** One ordered category-to-listing link. */
-export type CategoryListing = DecodedRowOf<"category_listings">;
-
 /** A group paired with the active member listings used to decide and render it. */
 export interface GroupWithMembers {
   group: Group;
