@@ -14,7 +14,7 @@ export type FakeSeedOptions = {
   /** Show this feature as in use, so its page offers no switch. */
   inUseFeature?: string;
   /** Refuse the create call for this resource. */
-  refuseCreate?: "group" | "listing" | "review";
+  refuseCreate?: "attendee" | "group" | "listing" | "page" | "review";
   /** Answer a review create without the group link. */
   dropReviewGroupLink?: boolean;
 };
@@ -43,6 +43,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const features = new Set<string>();
   const groups: AnyRow[] = [];
   const listings: AnyRow[] = [];
+  const pages: AnyRow[] = [];
+  const attendees: AnyRow[] = [];
   const reviews: AnyRow[] = [];
   // single-assignment-ignore: test fake assigns ids
   let nextId = 1;
@@ -90,13 +92,39 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
 
   const create = async (
-    kind: "group" | "listing" | "review",
+    kind: "attendee" | "group" | "listing" | "page" | "review",
     request: Request,
   ): Promise<Response> => {
     if (options.refuseCreate === kind) {
       return json({ error: `${kind} refused` }, 500);
     }
     const body = (await request.json()) as Record<string, unknown>;
+    if (kind === "page") {
+      const sitePage = {
+        // single-assignment-ignore: test fake assigns the next id
+        id: nextId++,
+        name: body.name as string,
+        parent: null,
+        slug: body.slug as string,
+      };
+      // single-assignment-ignore: test fake records the new page
+      pages.push(sitePage);
+      return json({ page: sitePage }, 201);
+    }
+    if (kind === "attendee") {
+      const [line] = body.lines as { listingId: number }[];
+      const attendee = {
+        email: body.email as string,
+        // single-assignment-ignore: test fake assigns the next id
+        id: nextId++,
+        listing_id: line!.listingId,
+        name: body.name as string,
+        quantity: 1,
+      };
+      // single-assignment-ignore: test fake records the new attendee
+      attendees.push(attendee);
+      return json({ attendee }, 201);
+    }
     if (kind === "group") {
       const group = {
         // single-assignment-ignore: test fake assigns the next id
@@ -161,17 +189,34 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
 
   const API_ROUTES: Record<
     string,
-    readonly ["group" | "listing" | "review", () => unknown]
+    readonly [
+      "attendee" | "group" | "listing" | "page" | "review",
+      () => unknown,
+    ]
   > = {
+    "/api/admin/attendees": ["attendee", () => ({ attendees })],
     "/api/admin/groups": ["group", () => ({ groups })],
     "/api/admin/listings": ["listing", () => ({ currency: "GBP", listings })],
     "/api/admin/reviews": ["review", () => ({ reviews })],
+    "/api/admin/site-pages": ["page", () => ({ "site-pages": pages })],
+  };
+
+  const listingRoster = (pathname: string): Response | null => {
+    const found = pathname.match(/^\/api\/admin\/listings\/(\d+)\/attendees$/);
+    if (found === null) return null;
+    return json({
+      attendees: attendees.filter(
+        (attendee) => attendee.listing_id === Number(found[1]),
+      ),
+    });
   };
 
   const apiRoute = async (
     request: Request,
     pathname: string,
   ): Promise<Response> => {
+    const roster = listingRoster(pathname);
+    if (roster !== null) return roster;
     const [kind, list] = requiredMapValue(
       new Map(Object.entries(API_ROUTES)),
       pathname,
@@ -193,5 +238,5 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       : await apiRoute(request, pathname);
   };
 
-  return { calls, features, groups, listings, reviews, send };
+  return { attendees, calls, features, groups, listings, pages, reviews, send };
 };

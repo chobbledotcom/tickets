@@ -18,6 +18,19 @@ export const PREVIEW_LISTING = {
   name: "Big Show",
 } satisfies CreateListingBody;
 
+/** The about page that the preview puts in the public site. */
+export const PREVIEW_PAGE = {
+  name: "About Us",
+  slug: "about-us",
+} as const;
+
+/** The customers that the preview books on the example listing. */
+export const PREVIEW_ATTENDEES = [
+  { email: "buyer@example.com", name: "Ann Lee" },
+  { email: "ada@example.com", name: "Ada Lovelace" },
+] as const;
+
+/** The first review that the preview links to the example listing and group. */
 export const PREVIEW_REVIEW = {
   date: "2026-11-24",
   name: "Pat Reader",
@@ -25,3 +38,15 @@ export const PREVIEW_REVIEW = {
   text: "A fine day.",
   url: "https://reviews.example/pat",
 } satisfies Omit<CreateReviewBody, "items">;
+
+/** The reviews that the preview links to the example listing and group. */
+export const PREVIEW_REVIEWS = [
+  PREVIEW_REVIEW,
+  {
+    date: "2026-11-24",
+    name: "Linked reviewer",
+    rating: 5,
+    text: "A new review.",
+    url: "https://example.com/reviews/1",
+  },
+] as const satisfies readonly Omit<CreateReviewBody, "items">[];

@@ -2,9 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { Owner } from "#scripts/preview/configure.ts";
 import {
+  PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_LISTING,
-  PREVIEW_REVIEW,
+  PREVIEW_PAGE,
+  PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
@@ -17,6 +19,26 @@ const PACE = {
   delayMs: 0,
   sleep: () => Promise.resolve(),
 };
+
+const CREATED_LINES = [
+  `Enabled all ${ADMIN_FEATURES.length} features.`,
+  "Group created.",
+  "Listing created in the group.",
+  "About page created.",
+  ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} created.`),
+  ...PREVIEW_REVIEWS.map(
+    (review) => `Review ${review.name} created with both links.`,
+  ),
+];
+
+const KEPT_LINES = [
+  `Enabled all ${ADMIN_FEATURES.length} features.`,
+  "Group kept.",
+  "Listing kept.",
+  "About page kept.",
+  ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} kept.`),
+  ...PREVIEW_REVIEWS.map((review) => `Review ${review.name} kept.`),
+];
 
 const run = async (options: FakeSeedOptions = {}) => {
   const site = fakeSeedSite(options);
@@ -49,43 +71,34 @@ const expectWaitsThenSeeds = async (options: FakeSeedOptions) => {
       OWNER,
       pace,
     ),
-  ).toEqual({
-    ok: true,
-    value: [
-      `Enabled all ${ADMIN_FEATURES.length} features.`,
-      "Group created.",
-      "Listing created in the group.",
-      "Review created with both links.",
-    ],
-  });
+  ).toEqual({ ok: true, value: CREATED_LINES });
   expect(waits).toEqual([7]);
 };
 
 describe("seedSite", () => {
-  it("turns on every feature and creates one linked group, listing, and review", async () => {
+  it("turns on every feature and creates the example records", async () => {
     const { result, site } = await run();
 
-    expect(result).toEqual({
-      ok: true,
-      value: [
-        `Enabled all ${ADMIN_FEATURES.length} features.`,
-        "Group created.",
-        "Listing created in the group.",
-        "Review created with both links.",
-      ],
-    });
+    expect(result).toEqual({ ok: true, value: CREATED_LINES });
     expect(site.features.size).toBe(ADMIN_FEATURES.length);
     const group = site.groups[0];
     const listing = site.listings[0];
-    const review = site.reviews[0];
     expect(group?.name).toBe(PREVIEW_GROUP.name);
     expect(listing?.name).toBe(PREVIEW_LISTING.name);
     expect(listing?.group_ids).toEqual([group?.id]);
-    expect(review?.name).toBe(PREVIEW_REVIEW.name);
-    expect(review?.items).toEqual([
-      { item_id: listing?.id, item_type: "listing" },
-      { item_id: group?.id, item_type: "group" },
-    ]);
+    expect(site.pages.map((page) => page.name)).toEqual([PREVIEW_PAGE.name]);
+    expect(site.attendees.map((attendee) => attendee.name)).toEqual(
+      PREVIEW_ATTENDEES.map((person) => person.name),
+    );
+    expect(site.reviews.map((review) => review.name)).toEqual(
+      PREVIEW_REVIEWS.map((review) => review.name),
+    );
+    for (const review of site.reviews) {
+      expect(review?.items).toEqual([
+        { item_id: listing?.id, item_type: "listing" },
+        { item_id: group?.id, item_type: "group" },
+      ]);
+    }
   });
 
   it("keeps the records when a later run finds them", async () => {
@@ -94,25 +107,17 @@ describe("seedSite", () => {
 
     expect(await seedSite(client, OWNER, PACE)).toEqual({
       ok: true,
-      value: [
-        `Enabled all ${ADMIN_FEATURES.length} features.`,
-        "Group created.",
-        "Listing created in the group.",
-        "Review created with both links.",
-      ],
+      value: CREATED_LINES,
     });
     expect(await seedSite(client, OWNER, PACE)).toEqual({
       ok: true,
-      value: [
-        `Enabled all ${ADMIN_FEATURES.length} features.`,
-        "Group kept.",
-        "Listing kept.",
-        "Review kept.",
-      ],
+      value: KEPT_LINES,
     });
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(1);
-    expect(site.reviews).toHaveLength(1);
+    expect(site.pages).toHaveLength(1);
+    expect(site.attendees).toHaveLength(PREVIEW_ATTENDEES.length);
+    expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
   });
 
   it("stops when the site is not ready", async () => {
@@ -167,15 +172,7 @@ describe("seedSite", () => {
   it("keeps a feature that a saved record already carries on", async () => {
     const { result, site } = await run({ inUseFeature: "attributes" });
 
-    expect(result).toEqual({
-      ok: true,
-      value: [
-        `Enabled all ${ADMIN_FEATURES.length} features.`,
-        "Group created.",
-        "Listing created in the group.",
-        "Review created with both links.",
-      ],
-    });
+    expect(result).toEqual({ ok: true, value: CREATED_LINES });
     expect(site.features.has("attributes")).toBe(false);
     expect(site.groups).toHaveLength(1);
   });
@@ -206,7 +203,7 @@ describe("seedSite", () => {
     const { result } = await run({ dropReviewGroupLink: true });
 
     expect(result).toEqual({
-      error: `${PREVIEW_REVIEW.name}: The review answer did not keep both links.`,
+      error: `${PREVIEW_REVIEWS[0].name}: The review answer did not keep both links.`,
       ok: false,
     });
   });

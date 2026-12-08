@@ -1,6 +1,10 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
+import {
+  PREVIEW_ATTENDEES,
+  PREVIEW_REVIEWS,
+} from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
@@ -72,7 +76,13 @@ describeWithEnv(
           `Enabled all ${ADMIN_FEATURES.length} features.`,
           "Group created.",
           "Listing created in the group.",
-          "Review created with both links.",
+          "About page created.",
+          ...PREVIEW_ATTENDEES.map(
+            (person) => `Customer ${person.name} created.`,
+          ),
+          ...PREVIEW_REVIEWS.map(
+            (review) => `Review ${review.name} created with both links.`,
+          ),
         ],
       });
     });

@@ -13,9 +13,11 @@ import * as v from "valibot";
 import { requiredMapValue } from "#fp";
 import { loginWhenReady, type Owner } from "#scripts/preview/configure.ts";
 import {
+  PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_LISTING,
-  PREVIEW_REVIEW,
+  PREVIEW_PAGE,
+  PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import type { SiteClient } from "#scripts/preview/site-client.ts";
 import {
@@ -27,10 +29,14 @@ import {
 import {
   type AdminApiRequest,
   type AdminApiTransport,
+  adminApiCustomRoute,
   adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  type AdminApiResource,
+} from "#shared/admin-api-resources.ts";
 import type { CreateReviewBody } from "#shared/admin-api-reviews.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { errorMessage } from "#shared/error-message.ts";
@@ -103,6 +109,7 @@ const enableFeatures = (
 
 type Found = { id: number; line: string };
 type NamedRow = { id: number; name: string };
+type SeedLines = { created: string; kept: string };
 
 /** The value under a key that the answer must carry. */
 const atKey = <Value>(record: Record<string, Value>, key: string): Value =>
@@ -133,7 +140,7 @@ const keepOrCreate = async (
   listKey: string,
   rowKey: string,
   name: string,
-  lines: { created: string; kept: string },
+  lines: SeedLines,
   verify: (answer: unknown) => void = () => {},
 ): Promise<Found> => {
   try {
@@ -151,20 +158,29 @@ const keepOrCreate = async (
   }
 };
 
+/** Keep a root record with this name, or create it. */
+const ensureRoot = (
+  transport: AdminApiTransport,
+  entry: AdminApiResource & { readonly listSchema: v.GenericSchema },
+  body: unknown,
+  name: string,
+  lines: SeedLines,
+): Promise<Found> =>
+  keepOrCreate(
+    () => adminApiList(transport, entry),
+    () => adminApiWrite(transport, entry, "create", undefined, body),
+    entry.path,
+    entry.label.toLowerCase(),
+    name,
+    lines,
+  );
+
 /** Keep the group with this name, or create it. */
 const ensureGroup = (transport: AdminApiTransport): Promise<Found> =>
-  keepOrCreate(
-    () => adminApiList(transport, ADMIN_API_RESOURCES.groups),
-    () =>
-      adminApiWrite(
-        transport,
-        ADMIN_API_RESOURCES.groups,
-        "create",
-        undefined,
-        PREVIEW_GROUP,
-      ),
-    "groups",
-    "group",
+  ensureRoot(
+    transport,
+    ADMIN_API_RESOURCES.groups,
+    PREVIEW_GROUP,
     PREVIEW_GROUP.name,
     { created: "Group created.", kept: "Group kept." },
   );
@@ -180,18 +196,10 @@ const ensureListing = (
   transport: AdminApiTransport,
   groupId: number,
 ): Promise<Found> =>
-  keepOrCreate(
-    () => adminApiList(transport, ADMIN_API_RESOURCES.listings),
-    () =>
-      adminApiWrite(
-        transport,
-        ADMIN_API_RESOURCES.listings,
-        "create",
-        undefined,
-        listingBody(groupId),
-      ),
-    "listings",
-    "listing",
+  ensureRoot(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    listingBody(groupId),
     PREVIEW_LISTING.name,
     {
       created: "Listing created in the group.",
@@ -199,9 +207,64 @@ const ensureListing = (
     },
   );
 
-/** Build the one review that links the listing and the group. */
-const reviewBody = (listingId: number, groupId: number): CreateReviewBody => ({
-  ...PREVIEW_REVIEW,
+/** Keep the about page with this name, or create it. */
+const ensurePage = (transport: AdminApiTransport): Promise<Found> =>
+  ensureRoot(
+    transport,
+    ADMIN_API_RESOURCES["site-pages"],
+    PREVIEW_PAGE,
+    PREVIEW_PAGE.name,
+    { created: "About page created.", kept: "About page kept." },
+  );
+
+/** The listing's customers as the admin API answers with them. */
+const listingAttendees = (
+  transport: AdminApiTransport,
+  listingId: number,
+): Promise<unknown> =>
+  adminApiCustomRoute(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    "attendees",
+    listingId,
+  );
+
+/** Keep the customer with this name, or book them on the listing. */
+const ensureAttendee = (
+  transport: AdminApiTransport,
+  listingId: number,
+  person: (typeof PREVIEW_ATTENDEES)[number],
+): Promise<Found> =>
+  keepOrCreate(
+    () => listingAttendees(transport, listingId),
+    () =>
+      adminApiWrite(
+        transport,
+        ADMIN_API_RESOURCES.attendees,
+        "create",
+        undefined,
+        {
+          email: person.email,
+          lines: [{ listingId, quantity: 1 }],
+          name: person.name,
+        },
+      ),
+    "attendees",
+    "attendee",
+    person.name,
+    {
+      created: `Customer ${person.name} created.`,
+      kept: `Customer ${person.name} kept.`,
+    },
+  );
+
+/** Build the review that links the listing and the group. */
+const reviewBody = (
+  review: (typeof PREVIEW_REVIEWS)[number],
+  listingId: number,
+  groupId: number,
+): CreateReviewBody => ({
+  ...review,
   items: [
     { item_id: listingId, item_type: "listing" },
     { item_id: groupId, item_type: "group" },
@@ -231,6 +294,7 @@ const ensureReview = (
   transport: AdminApiTransport,
   listingId: number,
   groupId: number,
+  review: (typeof PREVIEW_REVIEWS)[number],
 ): Promise<Found> => {
   const wanted = [`listing:${listingId}`, `group:${groupId}`];
   return keepOrCreate(
@@ -241,14 +305,14 @@ const ensureReview = (
         ADMIN_API_RESOURCES.reviews,
         "create",
         undefined,
-        reviewBody(listingId, groupId),
+        reviewBody(review, listingId, groupId),
       ),
     "reviews",
     "review",
-    PREVIEW_REVIEW.name,
+    review.name,
     {
-      created: "Review created with both links.",
-      kept: "Review kept.",
+      created: `Review ${review.name} created with both links.`,
+      kept: `Review ${review.name} kept.`,
     },
     (answer) => {
       const found = reviewLinks(answer);
@@ -273,12 +337,22 @@ export const seedSite = (
       const transport = transportFor(client, csrfToken);
       const group = await ensureGroup(transport);
       const listing = await ensureListing(transport, group.id);
-      const review = await ensureReview(transport, listing.id, group.id);
+      const page = await ensurePage(transport);
+      const customers = await eachInOrder(PREVIEW_ATTENDEES, async (person) =>
+        okResult(await ensureAttendee(transport, listing.id, person)),
+      );
+      if (!customers.ok) return customers;
+      const reviews = await eachInOrder(PREVIEW_REVIEWS, async (review) =>
+        okResult(await ensureReview(transport, listing.id, group.id, review)),
+      );
+      if (!reviews.ok) return reviews;
       return okResult([
         `Enabled all ${ADMIN_FEATURES.length} features.`,
         group.line,
         listing.line,
-        review.line,
+        page.line,
+        ...customers.value.map((found) => found.line),
+        ...reviews.value.map((found) => found.line),
       ]);
     } catch (error) {
       return errorResult(errorMessage(error));
