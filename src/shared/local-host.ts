@@ -30,8 +30,8 @@ const isLocalIpv4 = (hostname: string): boolean => {
   const isIpv4 =
     labels.length === 4 && labels.every((label) => /^\d{1,3}$/.test(label));
   if (!isIpv4) return false;
-  const first = Number(labels[0]!);
-  const second = Number(labels[1]!);
+  const first = Number(labels[0]);
+  const second = Number(labels[1]);
   return (
     first === 10 || // 10.0.0.0/8
     first === 127 || // 127.0.0.0/8

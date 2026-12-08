@@ -2,6 +2,7 @@
 /** Minimal DER TLV codec for the RSA, X.509, and CMS shapes used here. */
 
 import { concatBytes } from "#crypto/utils.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 export interface DerValue {
   contents: Uint8Array;
@@ -51,7 +52,9 @@ export const encodeSequence = (parts: readonly Uint8Array[]): Uint8Array =>
 const compareBytes = (left: Uint8Array, right: Uint8Array): number => {
   const length = Math.min(left.length, right.length);
   for (let index = 0; index < length; index++) {
-    const difference = left[index]! - right[index]!;
+    const difference =
+      requireValue(left[index], "left byte missing") -
+      requireValue(right[index], "right byte missing");
     if (difference !== 0) return difference;
   }
   return left.length - right.length;
@@ -69,9 +72,10 @@ export const encodeInteger = (value: number): Uint8Array => {
     throw new Error(`Invalid DER integer: ${value}`);
   }
   const bytes = unsignedBytes(value);
+  const [firstByte] = bytes;
   // ASN.1 INTEGER is signed. Zero needs a byte, and a positive value whose
   // high bit is set needs a leading zero so it is not read as negative.
-  if (bytes.length === 0 || bytes[0]! >= 0x80) bytes.unshift(0);
+  if (firstByte === undefined || firstByte >= 0x80) bytes.unshift(0);
   return encodeDer(0x02, [new Uint8Array(bytes)]);
 };
 

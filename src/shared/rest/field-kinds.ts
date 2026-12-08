@@ -23,7 +23,7 @@ import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { bindFirst, constant } from "#shared/fp-bind.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   dateField,
   optionalTextField,
@@ -200,11 +200,13 @@ const questionDisplayTypeViews = (key: string) =>
 
 /** The values a select field offers. A select with no choices is a broken
  *  declaration, so it throws where the table loads. */
-const choiceValues = (field: FieldSpec): [string, ...string[]] =>
-  firstOf(
-    field.choices!.map(({ value }) => value),
-    `The select field ${field.key} declares no choices`,
+const choiceValues = (field: FieldSpec): [string, ...string[]] => {
+  const message = `The select field ${field.key} declares no choices`;
+  return firstOf(
+    requireValue(field.choices, message).map(({ value }) => value),
+    message,
   );
+};
 
 /** The largest number an optional count accepts: its declared `max`, or the
  *  largest whole number that JavaScript holds exactly. */

@@ -1,4 +1,6 @@
 // effects: pure
+import { requireValue } from "#shared/required-value.ts";
+
 type LargestRemainderOptions = {
   canReceive?: ((index: number) => boolean) | undefined;
   tieBreaker?: ((index: number) => number) | undefined;
@@ -43,12 +45,13 @@ export const largestRemainderAllocation = (
   const shares = weights.map((weight) => (amount * weight) / total);
   const floors = shares.map((share) => Math.floor(share));
   const leftover = amount - sumNumbers(floors);
+  const { canReceive } = options;
   const indexOptions: LargestRemainderOptions = {
     tieBreaker: options.tieBreaker,
   };
-  if (options.canReceive) {
+  if (canReceive) {
     indexOptions.canReceive = (index) =>
-      options.canReceive!(index, floors[index]!);
+      canReceive(index, requireValue(floors[index], "Missing floor value"));
   }
   const bumped = largestRemainderIndexes(shares, leftover, indexOptions);
   return floors.map((value, index) => value + (bumped.has(index) ? 1 : 0));

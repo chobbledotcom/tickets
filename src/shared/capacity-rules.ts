@@ -10,6 +10,7 @@
  */
 
 import { amongConstants, type Expr } from "#db/select/expression.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { type ListingType, ListingTypeSchema } from "#types";
 
 /** The two listing facts that decide which capacity checks apply. */
@@ -180,18 +181,23 @@ export const listingTypesWithRule = (
   key: CapacityRuleKey,
   rules: readonly CapacityRule[] = CAPACITY_RULES,
 ): ListingType[] => {
-  const rule = rules.find((candidate) => candidate.key === key)!;
+  const rule = requireValue(
+    rules.find((candidate) => candidate.key === key),
+    `Unknown capacity rule "${key}"`,
+  );
   return ListingTypeSchema.options.filter((listingType) => {
-    const [plain, customisable] = [false, true].map((customisableDays) =>
-      rule.appliesTo({ customisableDays, listingType }),
-    );
+    const plain = rule.appliesTo({ customisableDays: false, listingType });
+    const customisable = rule.appliesTo({
+      customisableDays: true,
+      listingType,
+    });
     if (plain !== customisable) {
       throw new Error(
         `Capacity rule "${key}" depends on customisable_days, so it cannot ` +
           "be keyed by listing type alone",
       );
     }
-    return plain!;
+    return plain;
   });
 };
 

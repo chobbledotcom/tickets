@@ -7,6 +7,7 @@ import type { Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { filter, once } from "#fp";
 import { DAY_NAMES } from "#shared/day-names.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import {
   formatDatetimeInTz,
@@ -32,7 +33,9 @@ const isLeapYear = (year: number): boolean =>
 
 /** Days in a specific month (1-indexed) */
 const daysInMonth = (year: number, month: number): number =>
-  month === 2 && isLeapYear(year) ? 29 : DAYS_IN_MONTH[month]!;
+  month === 2 && isLeapYear(year)
+    ? 29
+    : requireValue(DAYS_IN_MONTH[month], `Invalid month: ${month}`);
 
 /**
  * Add N months to an ISO timestamp, clamping to the last day of the target month.
@@ -93,7 +96,10 @@ const wholeDaysBetween = (from: string, to: string): number =>
 
 /** Get the day name for a YYYY-MM-DD date string */
 const getDayName = (dateStr: string): string =>
-  DAY_NAMES[new Date(`${dateStr}T00:00:00Z`).getUTCDay()]!;
+  requireValue(
+    DAY_NAMES[new Date(`${dateStr}T00:00:00Z`).getUTCDay()],
+    `Invalid date string: ${dateStr}`,
+  );
 
 /** Check if a date falls within any holiday range (inclusive) */
 const isHoliday = (dateStr: string, holidays: Holiday[]): boolean =>

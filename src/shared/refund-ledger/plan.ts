@@ -202,7 +202,7 @@ const reversalGroups = async (
     legs.filter((leg) => isRefundLeg(leg.kind)),
     (leg) => leg.eventGroup,
   );
-  const pending = await Promise.all(
+  const checked = await Promise.all(
     groups.map(async (group) => {
       const physical = await Promise.all(
         [...Map.groupBy(group.legs, (leg) => leg.eventGroup)].map(
@@ -221,14 +221,16 @@ const reversalGroups = async (
           },
         ),
       );
-      return { ...group, legs: physical.flat() };
+      return { original: group, pending: { ...group, legs: physical.flat() } };
     }),
   );
   return {
-    alreadyRecorded: groups.filter(
-      (_, index) => pending[index]!.legs.length === 0,
+    alreadyRecorded: checked.flatMap(({ original, pending }) =>
+      pending.legs.length === 0 ? [original] : [],
     ),
-    toRecord: pending.filter(({ legs }) => legs.length > 0),
+    toRecord: checked.flatMap(({ pending }) =>
+      pending.legs.length > 0 ? [pending] : [],
+    ),
   };
 };
 

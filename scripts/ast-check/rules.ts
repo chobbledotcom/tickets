@@ -9,6 +9,7 @@
 
 import * as v from "valibot";
 import * as groupByCallback from "#scripts/check-groupby-callback/rules.ts";
+import * as nonNullAssertions from "#scripts/check-non-null-assertions/rules.ts";
 import * as nulCompositeKeys from "#scripts/check-nul-composite-keys/rules.ts";
 import * as quadraticAccumulation from "#scripts/check-quadratic-accumulation/rules.ts";
 import * as rawJsonParse from "#scripts/check-raw-json-parse/rules.ts";
@@ -31,6 +32,12 @@ export const AST_RULES = {
     guide: '"Wrap Map.groupBy callbacks" in AGENTS.md',
     noun: "bare Map.groupBy callback",
     success: "Every Map.groupBy call uses an explicit callback.",
+  },
+  "non-null-assertions": {
+    findIssues: nonNullAssertions.findIssues,
+    guide: '"No non-null assertions" in AGENTS.md',
+    noun: "non-null assertion",
+    success: "No non-null assertions remain in src/.",
   },
   "nul-composite-keys": {
     findIssues: nulCompositeKeys.findIssues,

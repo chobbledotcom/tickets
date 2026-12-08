@@ -10,6 +10,7 @@ import {
 } from "#crypto/der.ts";
 import { readPem } from "#crypto/pem.ts";
 import { sameOrder } from "#fp";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 
 // PKCS #1 rsaEncryption. PKCS #8 requires this OID followed by DER NULL.
 const RSA_ENCRYPTION_OID = "1.2.840.113549.1.1.1";
@@ -84,7 +85,8 @@ const requirePkcs1 = (bytes: Uint8Array): void => {
   for (const field of fields.slice(0, RSA_PRIVATE_KEY_FIELDS)) {
     requireDerTag(field, 0x02, "RSA private key field");
   }
-  const version = fields[0]!.contents;
+  const [firstField] = firstOf(fields, "Incomplete RSA private key");
+  const version = firstField.contents;
   // Only two-prime RSA (version 0) is accepted by the Web Crypto path below.
   if (version.length !== 1 || version[0] !== 0) {
     throw new Error("Unsupported RSA private key version");
@@ -104,9 +106,14 @@ const requirePkcs8 = (bytes: Uint8Array): void => {
   // PrivateKeyInfo starts with version, algorithm, and privateKey. Standards
   // allow optional fields after these, which Web Crypto validates on import.
   if (fields.length < 3) throw new Error("Incomplete private key");
-  requireDerTag(fields[0]!, 0x02, "private key version");
-  requireRsaAlgorithm(fields[1]!.encoded);
-  requirePkcs1(requireDerTag(fields[2]!, 0x04, "private key bytes").contents);
+  const versionField = requireValue(fields[0], "Incomplete private key");
+  const algorithmField = requireValue(fields[1], "Incomplete private key");
+  const privateKeyField = requireValue(fields[2], "Incomplete private key");
+  requireDerTag(versionField, 0x02, "private key version");
+  requireRsaAlgorithm(algorithmField.encoded);
+  requirePkcs1(
+    requireDerTag(privateKeyField, 0x04, "private key bytes").contents,
+  );
 };
 
 /** Return an unencrypted RSA private key as PKCS#8 bytes for Web Crypto. */

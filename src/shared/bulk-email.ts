@@ -362,11 +362,12 @@ export const buildMailtoLink = (
 ): string => {
   const parts: string[] = [];
   let to = "";
-  if (emails.length === 1) {
-    to = emails[0]!;
-  } else if (emails.length > 1) {
+  const [first, second] = emails;
+  if (second !== undefined) {
     to = businessEmail;
     parts.push(`bcc=${emails.map((e) => encodeURIComponent(e)).join(",")}`);
+  } else if (first !== undefined) {
+    to = first;
   }
   if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
   if (body) {

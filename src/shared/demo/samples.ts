@@ -16,10 +16,14 @@ import {
   generateDescriptions,
   generateVenueNames,
 } from "#shared/band-name-generator.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Pick a random element from an array */
 export const randomChoice = <T>(arr: readonly T[]): T =>
-  arr[Math.floor(Math.random() * arr.length)]!;
+  requireValue(
+    arr[Math.floor(Math.random() * arr.length)],
+    "randomChoice: empty array",
+  );
 
 /* jscpd:ignore-start -- a list of strings, not code */
 /** Demo attendee names (full names for demo mode overrides) */

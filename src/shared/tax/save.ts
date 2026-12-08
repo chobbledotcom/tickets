@@ -25,6 +25,7 @@ import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { reassessmentStatements } from "#shared/tax/corrections.ts";
 import {
@@ -79,12 +80,16 @@ const addLegacyAssessments = (
   );
   for (const [bookingGroup, original] of originals) {
     if (latest.has(bookingGroup)) continue;
+    const [firstLeg] = firstOf(
+      original,
+      `Legacy booking group ${bookingGroup} has no legs`,
+    );
     const assessment = assessTax(originalBasis(original), NO_TAX);
     latest.set(bookingGroup, {
       attendeeId,
       bookingGroup,
       eventGroup: bookingGroup,
-      occurredAt: original[0]!.occurredAt,
+      occurredAt: firstLeg.occurredAt,
       state: {
         assessment,
         kind: legs.some((leg) => leg.reversesGroup === bookingGroup)

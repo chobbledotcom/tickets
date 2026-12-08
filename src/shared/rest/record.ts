@@ -240,14 +240,16 @@ const buildRecord = <
     creating: boolean,
   ): JoinWrite<State>[] => {
     const writes: JoinWrite<State>[] = [];
-    if (plan?.persist) {
-      writes.push((tx, id, state) => plan.persist!(tx, id, prepared, state));
+    const persist = plan?.persist;
+    if (persist) {
+      writes.push((tx, id, state) => persist(tx, id, prepared, state));
     }
-    if (spec.afterWrite) {
-      writes.push((tx, id, state) => spec.afterWrite!(tx, id, value, state));
+    const { afterWrite, order } = spec;
+    if (afterWrite) {
+      writes.push((tx, id, state) => afterWrite(tx, id, value, state));
     }
-    if (spec.order && creating) {
-      writes.push((tx, id) => spec.order!.append({ key: id, transaction: tx }));
+    if (order && creating) {
+      writes.push((tx, id) => order.append({ key: id, transaction: tx }));
     }
     if (!spec.logAfterCommit) writes.push(logWrite(value, verb));
     return writes;

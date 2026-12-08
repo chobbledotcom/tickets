@@ -6,6 +6,7 @@ import {
   nodeFixedQuantity,
   type PriceRule,
 } from "#booking/tree.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { type DayPricedListing, dayPriceFor } from "#types";
 
 /** The discriminant of {@link PriceRule} — the set of price tiers. Their
@@ -117,7 +118,10 @@ const PRICE_RULES: { [K in PriceRuleKind]: PriceRuleSpec<K> } = {
     appliesTo: (inputs) => inputs.overrideMinor !== undefined,
     // `appliesTo` guarantees the override is set.
     build: (inputs) => ({
-      amountMinor: inputs.overrideMinor!,
+      amountMinor: requireValue(
+        inputs.overrideMinor,
+        "OVERRIDE rule requires overrideMinor",
+      ),
       kind: "OVERRIDE",
     }),
     // The flat package price, including an explicit free `0`.
@@ -158,9 +162,10 @@ const PRICE_RULE_PRECEDENCE = orderedKinds([
  * share, so the precedence can never fork per surface. */
 export const selectPriceRule = (inputs: PriceRuleInputs): PriceRule => {
   // `BASE` always applies and is last, so a matching kind is always found.
-  const kind = PRICE_RULE_PRECEDENCE.find((k) =>
-    PRICE_RULES[k].appliesTo(inputs),
-  )!;
+  const kind = requireValue(
+    PRICE_RULE_PRECEDENCE.find((k) => PRICE_RULES[k].appliesTo(inputs)),
+    "selectPriceRule: no matching price rule",
+  );
   return PRICE_RULES[kind].build(inputs);
 };
 
@@ -224,7 +229,12 @@ const packageMemberDays = (
   chosenDays: number | undefined,
 ): number => {
   const fixedDays = childDaysFromParent<number | null>(node.listing, null, 1);
-  return fixedDays === null ? chosenDays! : fixedDays;
+  return fixedDays === null
+    ? requireValue(
+        chosenDays,
+        "packageMemberDays: customisable member requires chosenDays",
+      )
+    : fixedDays;
 };
 
 /** The bundle total for one package. Fixed members use their own spans.

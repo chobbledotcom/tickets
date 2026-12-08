@@ -146,6 +146,9 @@ jobs:
       - name: Check for unmarked self-recursion
         run: deno task check:unbounded-recursion
 
+      - name: Check for non-null assertions
+        run: deno task check:non-null-assertions
+
       - name: Check the coverage exclusion list only shrinks
         run: deno task check:coverage-exclusions
 
