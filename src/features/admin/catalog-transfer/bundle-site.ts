@@ -22,6 +22,7 @@ import type {
   ListingMembership,
 } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
+import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requiredMapValueWithMessage } from "#shared/required-map-value.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Group, ListingWithCount, NamedRecord } from "#types";
@@ -75,21 +76,8 @@ export const groupOptIns = (
 ): GroupOptIns =>
   requiredMapValueWithMessage(addOnsByGroup, groupId, "Group add-ons missing");
 
-/** The group-scoped opt-in add-ons covering `groupIds`, one query, names
- * decrypted for the refusal message. These are the only opt-ins that can
- * reach a planned listing. A planned listing carries no add-on links of its
- * own, so only a group it joins reaches one. */
-const optInAddOnsByGroupId = async (
-  groupIds: readonly number[],
-): Promise<ValidationContext["optInAddOnsByGroup"]> => {
-  const byGroup = new Map<number, GroupOptIns>();
-  if (groupIds.length === 0) return byGroup;
-  // Every requested group gets an entry, so the checks read one without a
-  // fallback.
-  for (const groupId of groupIds) {
-    byGroup.set(groupId, { addOnIds: new Set(), addOns: [] });
-  }
-  const rows = await readRows(
+const readGroupOptInRows = (groupIds: readonly number[]) =>
+  readRows(
     from(tables.modifier_groups, { modifier: {} })
       .where((link) => [
         equal(link.modifier.active, 1),
@@ -103,12 +91,36 @@ const optInAddOnsByGroupId = async (
         name: link.modifier.name,
       })),
   );
-  for (const row of rows) {
-    const optIns = groupOptIns(byGroup, row.groupId);
-    optIns.addOns.push({ id: row.modifierId, name: row.name });
-    optIns.addOnIds.add(row.modifierId);
-  }
-  return byGroup;
+
+/** The group-scoped opt-in add-ons covering `groupIds`, one query, names
+ * decrypted for the refusal message. These are the only opt-ins that can
+ * reach a planned listing. A planned listing carries no add-on links of its
+ * own, so only a group it joins reaches one. */
+const optInAddOnsByGroupId = async (
+  groupIds: readonly number[],
+): Promise<ValidationContext["optInAddOnsByGroup"]> => {
+  if (groupIds.length === 0) return new Map();
+  const rowsByGroup = Map.groupBy(
+    await readGroupOptInRows(groupIds),
+    (row) => row.groupId,
+  );
+  // Every requested group gets an entry, so the checks read one without a
+  // fallback.
+  return new Map(
+    groupIds.map((groupId): [number, GroupOptIns] => {
+      const groupRows = rowsByGroup.get(groupId) ?? [];
+      return [
+        groupId,
+        {
+          addOnIds: new Set(groupRows.map((row) => row.modifierId)),
+          addOns: groupRows.map((row) => ({
+            id: row.modifierId,
+            name: row.name,
+          })),
+        },
+      ];
+    }),
+  );
 };
 
 /** The membership pairs both sides declared, indexed by each side's name so
@@ -168,19 +180,6 @@ export const buildContext = async (
   for (const [body, refs] of memberRefs) {
     fail.failIf(body.group.name, firstReferenceError(refs));
   }
-  const context: ValidationContext = {
-    bundle,
-    groupIndexByName,
-    groupsByParentId: new Map(),
-    listingIndexByName,
-    listingRefs,
-    memberRefs,
-    optInAddOnsByGroup: new Map(),
-    siteGroupById: new Map(),
-    siteGroupIds: [],
-    siteListingById: new Map(),
-    siteListingsWithParent: new Set(),
-  };
   const siteGroupIds = unique(
     [...listingRefs.values()].flatMap((refs) => siteIdsOf(refs.groups)),
   );
@@ -189,28 +188,39 @@ export const buildContext = async (
     ...parentIds,
     ...[...memberRefs.values()].flatMap(siteIdsOf),
   ]);
-  context.siteListingById = new Map(
+  const siteListingById = new Map(
     (await requireListingsWithCountsByIds(siteListingIds)).map((row) => [
       row.id,
       row,
     ]),
   );
-  context.siteGroupById = await getGroupsById();
-  context.siteGroupIds = siteGroupIds;
+  const siteGroupById = await getGroupsById();
   // Every stored parent's own groups, one batched read, for the
   // hidden-package edge rule.
-  context.groupsByParentId =
+  const groupsByParentId =
     parentIds.length === 0
-      ? new Map()
+      ? new Map<number, number[]>()
       : await listingGroups.getIdsByKeys(parentIds);
   // The site listings that sit under a parent of their own: the nesting rule
   // the edge write applies to every named parent.
   const parentLinks = await listingParents.getIdsByKeys(parentIds);
-  context.siteListingsWithParent = new Set(
+  const siteListingsWithParent = new Set(
     [...parentLinks].flatMap(([id, links]) => (links.length > 0 ? [id] : [])),
   );
-  context.optInAddOnsByGroup = await optInAddOnsByGroupId(siteGroupIds);
-  return context;
+  const optInAddOnsByGroup = await optInAddOnsByGroupId(siteGroupIds);
+  return {
+    bundle,
+    groupIndexByName,
+    groupsByParentId,
+    listingIndexByName,
+    listingRefs,
+    memberRefs,
+    optInAddOnsByGroup,
+    siteGroupById,
+    siteGroupIds,
+    siteListingById,
+    siteListingsWithParent,
+  };
 };
 
 /** The stored listing row behind a site reference. */
@@ -261,36 +271,6 @@ export const groupViewOf = (
   };
 };
 
-/** One side's membership declarations, merged into the shared pair indexes. */
-const mergePair = (
-  pairs: MembershipPairs,
-  listingName: string,
-  groupName: string,
-  listing: BundleRef,
-  group: BundleRef,
-  spec: PlannedMembership,
-  blamedItem: string,
-  fail: FailureCollector,
-): void => {
-  const listingKey = matchKey(listingName);
-  const groupKey = matchKey(groupName);
-  const existing = pairs.byGroup.get(groupKey)?.get(listingKey);
-  const pair = { group, listing, spec };
-  if (existing === undefined) {
-    const byListingKey = pairs.byGroup.get(groupKey) ?? new Map();
-    byListingKey.set(listingKey, pair);
-    pairs.byGroup.set(groupKey, byListingKey);
-    const byGroupKey = pairs.byListing.get(listingKey) ?? new Map();
-    byGroupKey.set(groupKey, pair);
-    pairs.byListing.set(listingKey, byGroupKey);
-    return;
-  }
-  const conflict = !sameMembership(existing.spec, spec)
-    ? `Listing "${listingName}" and group "${groupName}" are linked twice, with different settings — keep one link.`
-    : null;
-  fail.failIf(blamedItem, conflict);
-};
-
 /** The entries of one list whose named reference resolved, each paired with
  * its resolution. Unresolved names are the item's own reported failure, so
  * the walk skips them. */
@@ -316,29 +296,61 @@ type DeclaredPair = {
   listingRef: BundleRef;
 };
 
-/** Merge one declared membership into the pair indexes, or record the
- * refusal for its overrides on the item that declared it. */
-const mergeDeclaredPair = (
-  pairs: MembershipPairs,
-  fail: FailureCollector,
-  declared: DeclaredPair,
-): void => {
-  const spec = membershipSpec(declared.entry, declared.isPackage);
-  if (!spec.ok) {
-    fail.failItem(declared.item, spec.error);
-    return;
-  }
-  mergePair(
-    pairs,
-    declared.listing,
-    declared.group,
-    declared.listingRef,
-    declared.groupRef,
-    spec.value,
-    declared.item,
-    fail,
-  );
+type IndexedPair = {
+  groupKey: string;
+  listingKey: string;
+  pair: PlannedPair;
 };
+
+/** Membership declarations collected from the listing side of the bundle. */
+const listingDeclaredPairs = (context: ValidationContext): DeclaredPair[] =>
+  context.bundle.listings.flatMap((body) => {
+    const refs = refsOf(
+      context.listingRefs,
+      body,
+      `Listing ${body.listing.name}`,
+    ).groups;
+    return resolvable(
+      body.groups,
+      refs,
+      (membership: ListingMembership) => membership.group,
+    ).map(({ entry, resolved }) => ({
+      entry: {
+        dayPrices: entry.dayPrices,
+        packagePrice: entry.packagePrice,
+        quantity: entry.quantity,
+      },
+      group: entry.group,
+      groupRef: resolved,
+      isPackage: groupViewOf(resolved, context).isPackage,
+      item: body.listing.name,
+      listing: body.listing.name,
+      listingRef: { bundleKey: matchKey(body.listing.name) },
+    }));
+  });
+
+/** Membership declarations collected from the group side of the bundle. */
+const groupDeclaredPairs = (context: ValidationContext): DeclaredPair[] =>
+  context.bundle.groups.flatMap((body) => {
+    const refs = refsOf(context.memberRefs, body, `Group ${body.group.name}`);
+    return resolvable(
+      body.members,
+      refs,
+      (membership: GroupMember) => membership.listing,
+    ).map(({ entry: member, resolved }) => ({
+      entry: {
+        dayPrices: member.dayPrices,
+        packagePrice: member.packagePrice,
+        quantity: member.quantity,
+      },
+      group: body.group.name,
+      groupRef: { bundleKey: matchKey(body.group.name) },
+      isPackage: body.group.isPackage ?? false,
+      item: body.group.name,
+      listing: member.listing,
+      listingRef: resolved,
+    }));
+  });
 
 /** Collect the membership pairs from both sides, so a listing and a group
  * that declare the same link must agree or the import refuses. The key is the
@@ -347,56 +359,61 @@ export const collectPairs = (
   context: ValidationContext,
   fail: FailureCollector,
 ): MembershipPairs => {
-  const pairs: MembershipPairs = { byGroup: new Map(), byListing: new Map() };
-  for (const body of context.bundle.listings) {
-    const refs = refsOf(
-      context.listingRefs,
-      body,
-      `Listing ${body.listing.name}`,
-    ).groups;
-    for (const { entry, resolved } of resolvable(
-      body.groups,
-      refs,
-      (membership: ListingMembership) => membership.group,
-    )) {
-      mergeDeclaredPair(pairs, fail, {
-        entry: {
-          dayPrices: entry.dayPrices,
-          packagePrice: entry.packagePrice,
-          quantity: entry.quantity,
-        },
-        group: entry.group,
-        groupRef: resolved,
-        isPackage: groupViewOf(resolved, context).isPackage,
-        item: body.listing.name,
-        listing: body.listing.name,
-        listingRef: { bundleKey: matchKey(body.listing.name) },
-      });
+  const declared = [
+    ...listingDeclaredPairs(context),
+    ...groupDeclaredPairs(context),
+  ];
+  const checked = declared.map((item) => {
+    const spec = membershipSpec(item.entry, item.isPackage);
+    if (!spec.ok) {
+      return { declared: item, error: spec.error, ok: false as const };
+    }
+    return {
+      declared: item,
+      groupKey: matchKey(item.group),
+      listingKey: matchKey(item.listing),
+      ok: true as const,
+      pair: {
+        group: item.groupRef,
+        listing: item.listingRef,
+        spec: spec.value,
+      },
+    };
+  });
+  const valid = checked.filter((entry) => entry.ok);
+  const firstByGroup = groupToNestedMap(
+    (entry: (typeof valid)[number]) => entry.groupKey,
+    (entry) => [entry.listingKey, entry] as const,
+  )(valid.toReversed());
+  const firstFor = (entry: (typeof valid)[number]) =>
+    requireValue(
+      firstByGroup.get(entry.groupKey)?.get(entry.listingKey),
+      "Expected indexed membership pair",
+    );
+  for (const entry of checked) {
+    if (!entry.ok) {
+      fail.failItem(entry.declared.item, entry.error);
+      continue;
+    }
+    const first = firstFor(entry);
+    if (first !== entry && !sameMembership(first.pair.spec, entry.pair.spec)) {
+      fail.failItem(
+        entry.declared.item,
+        `Listing "${entry.declared.listing}" and group "${entry.declared.group}" are linked twice, with different settings — keep one link.`,
+      );
     }
   }
-  for (const body of context.bundle.groups) {
-    const refs = refsOf(context.memberRefs, body, `Group ${body.group.name}`);
-    for (const { entry: member, resolved } of resolvable(
-      body.members,
-      refs,
-      (membership: GroupMember) => membership.listing,
-    )) {
-      mergeDeclaredPair(pairs, fail, {
-        entry: {
-          dayPrices: member.dayPrices,
-          packagePrice: member.packagePrice,
-          quantity: member.quantity,
-        },
-        group: body.group.name,
-        groupRef: { bundleKey: matchKey(body.group.name) },
-        isPackage: body.group.isPackage ?? false,
-        item: body.group.name,
-        listing: member.listing,
-        listingRef: resolved,
-      });
-    }
-  }
-  return pairs;
+  const accepted = valid.filter((entry) => firstFor(entry) === entry);
+  return {
+    byGroup: groupToNestedMap(
+      (entry: IndexedPair) => entry.groupKey,
+      (entry) => [entry.listingKey, entry.pair] as const,
+    )(accepted),
+    byListing: groupToNestedMap(
+      (entry: IndexedPair) => entry.listingKey,
+      (entry) => [entry.groupKey, entry.pair] as const,
+    )(accepted),
+  };
 };
 
 /** The merged spec of one named pair, which both collection walks wrote. */

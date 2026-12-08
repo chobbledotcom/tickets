@@ -6,7 +6,7 @@
  */
 
 import { checkLinesCapacity } from "#db/attendees/capacity/checks.ts";
-import { compact, sumOf } from "#fp";
+import { compact, mapNotNullish, sumOf } from "#fp";
 import { t } from "#i18n";
 import {
   type BookedFormLine,
@@ -105,25 +105,23 @@ export const computeWarnings = async (
     parsed,
     excludeAttendeeId,
   );
-  const byListing = new Map<number, string[]>();
-  const top: string[] = [];
   // One warning set per LISTING (its lines share capacity and the date range).
   // It attaches to the listing's first booked line and shows on each of its rows.
-  const seenListings = new Set<number>();
-  for (const line of booked) {
-    if (seenListings.has(line.listingId)) continue;
-    seenListings.add(line.listingId);
-    const total = booked
-      .filter((other) => other.listingId === line.listingId)
-      .reduce((sum, other) => sum + other.quantity, 0);
-    const warns = compact([
-      overDurationWarning(line, parsed.dayCount),
-      overbooked.has(line.listingId) ? overbookMessage(line, total) : null,
-    ]);
-    if (warns.length > 0) {
-      byListing.set(line.listingId, warns);
-      top.push(...warns);
-    }
-  }
-  return { byListing, top };
+  const entries = mapNotNullish(
+    ([listingId, lines]: [number, BookedFormLine[]]):
+      | [number, string[]]
+      | null => {
+      const first = lines[0]!;
+      const total = sumOf((line: BookedFormLine) => line.quantity)(lines);
+      const warns = compact([
+        overDurationWarning(first, parsed.dayCount),
+        overbooked.has(listingId) ? overbookMessage(first, total) : null,
+      ]);
+      return warns.length > 0 ? [listingId, warns] : null;
+    },
+  )(Map.groupBy(booked, ({ listingId }) => listingId));
+  return {
+    byListing: new Map(entries),
+    top: entries.flatMap(([, warns]) => warns),
+  };
 };

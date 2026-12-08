@@ -270,7 +270,7 @@ const commitWrite = async <Row, Error extends string>(
 /** Run one domain write and log its row, in the transaction the record
  *  chose. A written row commits its line. A code answers not-found or the
  *  refusal message. A transactional validation error answers as a refusal. */
-const writeLogged = <Row, Error extends string>(
+export const writeLogged = <Row, Error extends string>(
   op: LoggedWrite<Row, Error>,
 ): Promise<WriteVerdict<Row>> => {
   const persist = op.persist;

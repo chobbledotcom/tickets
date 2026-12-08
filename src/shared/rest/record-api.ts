@@ -82,6 +82,11 @@ export type RecordApiConfig<
     WriteBody<Entry["updateBodySchema"]>,
     FullRowOf<Shape>
   >;
+  /** An update whose command reads its own row in its transaction. */
+  updateFromBody?: (
+    id: number,
+    body: WriteBody<Entry["updateBodySchema"]>,
+  ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
   /** A side effect run around the row write: its `validate` runs before the
    * write, its `persist` inside it. */
   sideEffect?: CrudSideEffect<
@@ -262,6 +267,16 @@ export const recordApi = <
         }
       : undefined;
 
+  const parseBody = <Key extends "createBodySchema" | "updateBodySchema">(
+    key: Key,
+    body: Record<string, unknown>,
+  ): Result<WriteBody<Entry[Key]>> => {
+    const schema = entry[key];
+    return schema === undefined
+      ? okResult(body as WriteBody<Entry[Key]>)
+      : (parseApiBody(schema, body) as Result<WriteBody<Entry[Key]>>);
+  };
+
   /** Parse one write body with its schema, then map it to the record's input.
    *  An entry with no schema keeps the body as sent. */
   const parseWrite = async <
@@ -273,17 +288,22 @@ export const recordApi = <
   ): Promise<
     Result<{ body: WriteBody<Entry[Key]>; input: InputOf<Shape> }>
   > => {
-    const schema = entry[key];
-    const parsed =
-      schema === undefined
-        ? okResult(body as WriteBody<Entry[Key]>)
-        : (parseApiBody(schema, body) as Result<WriteBody<Entry[Key]>>);
+    const parsed = parseBody(key, body);
     if (!parsed.ok) return parsed;
     const input = await toInput(parsed.value);
     return input.ok
       ? okResult({ body: parsed.value, input: input.value })
       : input;
   };
+
+  const respondToWrite = (
+    verdict: WriteVerdict<FullRowOf<Shape>>,
+    status: number,
+    session: AuthSession,
+  ): Promise<Response> =>
+    verdict.kind === "written"
+      ? respondWithRow(verdict.row, status, session)
+      : Promise.resolve(apiFailureResponse(singular, verdict));
 
   /** Validate one write input, run the write, and answer its verdict. */
   const runValidatedWrite = <Body>(
@@ -295,12 +315,9 @@ export const recordApi = <
     status: number,
     session: AuthSession,
   ): Promise<Response> =>
-    answerParsed(raw, async ({ body, input }) => {
-      const verdict = await write(input, body);
-      return verdict.kind === "written"
-        ? respondWithRow(verdict.row, status, session)
-        : apiFailureResponse(singular, verdict);
-    });
+    answerParsed(raw, async ({ body, input }) =>
+      respondToWrite(await write(input, body), status, session),
+    );
 
   const handleCreate: RouteHandlerFn = (request) =>
     withAuth(request, readPolicy, (session, rawBody) =>
@@ -420,11 +437,22 @@ export const recordApi = <
     return routes;
   };
 
-  // A record that no body edits gives no update mapper, so it has no handler.
-  const updateHandler =
-    config.toUpdateInput === undefined
-      ? undefined
-      : handleUpdate(config.toUpdateInput);
+  const updateFromBody = config.updateFromBody;
+  const updateHandler: RouteHandlerFn | undefined =
+    updateFromBody !== undefined
+      ? (request, params) =>
+          withAuth(request, readPolicy, (session, body) =>
+            answerParsed(parseBody("updateBodySchema", body), async (parsed) =>
+              respondToWrite(
+                await updateFromBody(params[paramName] as number, parsed),
+                200,
+                session,
+              ),
+            ),
+          )
+      : config.toUpdateInput === undefined
+        ? undefined
+        : handleUpdate(config.toUpdateInput);
   const standard: [keyof AdminApiServes, string, RouteHandlerFn | undefined][] =
     [
       ["list", `GET /api/admin/${name}`, handleList],

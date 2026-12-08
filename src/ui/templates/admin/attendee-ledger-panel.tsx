@@ -10,6 +10,7 @@
 
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { OrderSummary } from "#db/attendees/balance.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import {
@@ -114,15 +115,16 @@ const PaymentLink = ({ link }: { link: string }): JSX.Element => (
 );
 
 const OfflineCollection = ({ view }: ViewProps): JSX.Element => {
-  const reasonKeys: string[] = [];
-  if (!view.paymentsEnabled) {
-    reasonKeys.push("attendee_balance.offline_reason_no_provider");
-  }
-  // A no-quantity-only order has nothing to pay into, so the public /pay page
-  // refuses it. Do not offer a link that dead-ends.
-  if (view.summary.lines.length === 0) {
-    reasonKeys.push("attendee_balance.offline_reason_no_lines");
-  }
+  const reasonKeys = compact([
+    !view.paymentsEnabled
+      ? "attendee_balance.offline_reason_no_provider"
+      : null,
+    // A no-quantity-only order has nothing to pay into, so the public /pay page
+    // refuses it. Do not offer a link that dead-ends.
+    view.summary.lines.length === 0
+      ? "attendee_balance.offline_reason_no_lines"
+      : null,
+  ]);
   return (
     <div class="prose">
       <h3>{t("attendee_balance.collect_offline_heading")}</h3>

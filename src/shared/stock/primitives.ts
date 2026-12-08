@@ -40,3 +40,37 @@ export const STOCK_LOCATION_RANK: Readonly<Record<StockLocationKind, number>> =
 
 /** The words the activity log uses for a location. */
 export const STOCK_LOCATION_ACTIVITY_NAME = "Stock location";
+
+/* jscpd:ignore-start -- static data, not code */
+/** Whether the record names a main item or an accessory. */
+export const StockItemKindSchema = v.picklist(["primary", "accessory"]);
+export type StockItemKind = v.InferOutput<typeof StockItemKindSchema>;
+
+/** How a row counts its stock: one physical unit, or a batch of the same
+ *  thing with a quantity. */
+export const UNIT_TRACKING_MODE = "unit";
+export const UNIT_QUANTITY = 1;
+export const TrackingModeSchema = v.picklist([UNIT_TRACKING_MODE, "bulk"]);
+export type TrackingMode = v.InferOutput<typeof TrackingModeSchema>;
+
+/* jscpd:ignore-end */
+
+/** The words the activity log uses for a stock item. */
+export const STOCK_ITEM_ACTIVITY_NAME = "Stock item";
+
+/** What a new stock item holds when its write names no value: a single
+ *  main item. The column defaults, the form, and the write all read these. */
+export const STOCK_ITEM_DEFAULTS = {
+  itemKind: "primary",
+  quantity: UNIT_QUANTITY,
+  trackingMode: UNIT_TRACKING_MODE,
+} as const satisfies {
+  itemKind: StockItemKind;
+  quantity: number;
+  trackingMode: TrackingMode;
+};
+
+/** A code as the stock tables keep it: trimmed and in capitals. Two codes
+ *  that differ only in case are the same code. A SKU and each part of a
+ *  location path are such codes. */
+export const stockKeyText = (text: string): string => text.trim().toUpperCase();

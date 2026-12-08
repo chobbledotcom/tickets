@@ -5,7 +5,7 @@ const locations = "src/shared/db/stock/locations.ts";
 
 export const stockLocationCommands: ModelGuide = {
   badOutcome:
-    "An old page clears a newer quarantine, a retired location holds a location, or a command for a deleted location gives a server error.",
+    "An old page clears a newer quarantine, a retired location holds stock or a child, or a command for a deleted location gives a server error.",
   cast: [
     {
       meaning:
@@ -23,14 +23,19 @@ export const stockLocationCommands: ModelGuide = {
     },
     {
       meaning:
+        "The number of stock records at the location. Each record is one item in this example.",
+      term: "stock",
+    },
+    {
+      meaning:
         "The result of one production command and the stored state before and after it.",
       term: "fact",
     },
   ],
   claim:
-    "Each status event, save, and delete gets the verdict that the rules require, in every order. A retired or deleted location holds no location.",
+    "Each observed command gets the required verdict, in every order the model permits. A retired or deleted location holds no stock or child location.",
   limits: [
-    "The facts cover one location with at most one child at the start. They do not cover the paths of the tree or the kinds of location.",
+    "The facts cover one location, at most one child, and up to two items. They do not cover moves of existing stock or location paths.",
     "The model assumes that one transaction completes before the next. It does not prove database locks, HTTP status codes, or form display.",
   ],
   module: "StockLocationCommands",
@@ -44,8 +49,9 @@ export const stockLocationCommands: ModelGuide = {
       values: [
         { name: "status", value: "active" },
         { name: "hasChild", value: "FALSE" },
+        { name: "stock", value: "0" },
       ],
-      what: "A new location is In use and holds no location. Each status event and each save carries the revision of the page.",
+      what: "A new location is In use. It holds no child or stock. Each status event and save carries the revision of the page.",
     },
     {
       code: [
@@ -82,14 +88,18 @@ export const stockLocationCommands: ModelGuide = {
       what: "A written command adds one to the revision or deletes the row. A refused command changes nothing. The second of two deletes finds no row and answers not found.",
     },
     {
-      code: [{ path: locations, symbol: "transitionStockLocation" }],
-      rules: ["NoChildWhenClosed", "Safety"],
+      code: [
+        { path: locations, symbol: "transitionStockLocation" },
+        { path: "src/shared/db/stock/items.ts", symbol: "stockItemWrites" },
+      ],
+      rules: ["NoContentsWhenClosed", "Safety"],
       title: "Keep a retired location empty",
       values: [
         { name: "status", value: "retired" },
         { name: "hasChild", value: "FALSE" },
+        { name: "stock", value: "0" },
       ],
-      what: "A location with a child cannot retire. A retired location takes no child. Thus no retired or deleted location holds a location.",
+      what: "A child or stock blocks retirement. If retirement comes first, the location takes neither. If one of two items leaves, the other still blocks retirement.",
     },
   ],
   title: "Keep stock location commands safe",

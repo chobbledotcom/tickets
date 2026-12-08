@@ -42,7 +42,9 @@ import {
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
 import {
+  StockItemRowSchema,
   StockLocationRowSchema,
+  stockItemApi,
   stockLocationApi,
 } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
@@ -471,6 +473,10 @@ export const ADMIN_API_RESOURCES = {
     feature: "site",
     ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
     updateBodySchema: UpdateSitePageBodySchema,
+  },
+  "stock-items": {
+    ...stockItemApi,
+    ...resourceTableRow("Item", "stock-items", StockItemRowSchema),
   },
   "stock-locations": {
     ...stockLocationApi,

@@ -17,7 +17,7 @@ import {
 import type { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import type { Holiday } from "#db/holidays.ts";
-import { requiredMapValue } from "#fp";
+import { requiredMapValue, sumByKey } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import {
   type ChildCapacityPart,
@@ -248,17 +248,25 @@ export const combinedChildCapacity = ({
     ),
   );
 
-/** Removes one reserved line's places from every capped pool the listing
+/** Removes each reserved line's places from every capped pool the listing
  *  draws from. A pool the map omits carries no cap. */
-const reserveLineInPools = (
-  charged: Map<number, number>,
+const reserveLinesInPools = (
+  remaining: ReadonlyMap<number, number>,
   groupIds: readonly number[],
-): void => {
-  for (const groupId of groupIds) {
-    if (charged.has(groupId)) {
-      charged.set(groupId, requiredMapValue(charged, groupId) - 1);
-    }
-  }
+): Map<number, number> => {
+  const deducted = sumByKey(
+    ([groupId]: readonly [number, number]) => groupId,
+    ([, count]) => count,
+  )([
+    ...[...remaining.keys()].map((groupId) => [groupId, 0] as const),
+    ...groupIds.map((groupId) => [groupId, 1] as const),
+  ]);
+  return new Map(
+    [...remaining].map(([groupId, spots]) => [
+      groupId,
+      spots - requiredMapValue(deducted, groupId),
+    ]),
+  );
 };
 
 /** Whether the parent's capped pools still hold the lines the rest of the
@@ -281,10 +289,9 @@ const parentPoolsHoldRest = (
  *  children share, so `parentPoolsHoldRest` bounds the parent's own pools. */
 const restServesAfterReservation =
   (
-    caps: ChildCapacityInfo,
+    charged: ReadonlyMap<number, number>,
     minimum: number,
     childId: number,
-    childGroupIds: readonly number[],
     parentGroupIds: readonly number[],
   ) =>
   ({ ceilings }: ParentPairEvaluation): boolean => {
@@ -292,9 +299,6 @@ const restServesAfterReservation =
     // A child the pair's evaluation omits folds on no offered pair, so it
     // cannot join a booking on the pair.
     if (own === undefined || own.part.ownMax < 1) return false;
-    const charged = datelessRemainingFor(caps);
-    reserveLineInPools(charged, [...childGroupIds, ...parentGroupIds]);
-    if (!parentPoolsHoldRest(charged, parentGroupIds, minimum)) return false;
     return (
       combinedChildCapacityForParent(
         parentGroupIds,
@@ -324,13 +328,20 @@ export const childJoinsMinimumBooking = (
   evaluations: readonly ParentPairEvaluation[],
 ): boolean => {
   const facts = childFoldFactsFor({ caps, child, holidays, parent });
+  const parentGroupIds = listingGroups.idsFor(caps.membership, parent.id);
+  const charged = reserveLinesInPools(datelessRemainingFor(caps), [
+    ...facts.groupIds,
+    ...parentGroupIds,
+  ]);
+  if (!parentPoolsHoldRest(charged, parentGroupIds, parent.minQuantity)) {
+    return false;
+  }
   return evaluations.some(
     restServesAfterReservation(
-      caps,
+      charged,
       parent.minQuantity,
       child.id,
-      facts.groupIds,
-      listingGroups.idsFor(caps.membership, parent.id),
+      parentGroupIds,
     ),
   );
 };

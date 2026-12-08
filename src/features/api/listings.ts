@@ -65,22 +65,28 @@ export const handleListListings = async (): Promise<Response> => {
   return apiResponse({ listings, packages });
 };
 
+const servableDailyDates = async (
+  listing: ListingWithCount,
+): Promise<string[]> => {
+  const holidays = await getActiveHolidays();
+  // A daily parent's API dates must match what the web selector offers. A
+  // date no required child can serve (for the inherited span) is removed
+  // from the parent's own calendar. The API therefore never advertises a
+  // date the fold rejects. For a non-parent daily listing this is a no-op.
+  return keepParentDailyDatesChildrenCanServe(
+    listing,
+    getAvailableDates(listing, holidays),
+    holidays,
+  );
+};
+
 /** GET /api/listings/:slug — single listing detail */
 export const handleGetListing = withGuardedListing(
   async (_request, listing, isSoldOutParent) => {
-    let availableDates: string[] | undefined;
-    if (listing.listingType === "daily") {
-      const holidays = await getActiveHolidays();
-      // A daily parent's API dates must match what the web selector offers. A
-      // date no required child can serve (for the inherited span) is removed
-      // from the parent's own calendar. The API therefore never advertises a
-      // date the fold rejects. For a non-parent daily listing this is a no-op.
-      availableDates = await keepParentDailyDatesChildrenCanServe(
-        listing,
-        getAvailableDates(listing, holidays),
-        holidays,
-      );
-    }
+    const availableDates =
+      listing.listingType === "daily"
+        ? await servableDailyDates(listing)
+        : undefined;
     const [publicListing, children] = await Promise.all([
       toResolvedPublicListing(listing, availableDates),
       buildChildPublicListings(listing),
@@ -114,13 +120,10 @@ const buildChildAvailability = (
   quantity: number,
 ): Promise<{ slug: string; available: boolean }[] | null> =>
   mapParentChildren(parent, async (child) => {
-    let childDateAvail = true;
-    if (child.listingType === "daily" && date) {
-      childDateAvail = getBookableStartDates(
-        child,
-        await getActiveHolidays(),
-      ).includes(date);
-    }
+    const childDateAvail =
+      child.listingType === "daily" && date
+        ? getBookableStartDates(child, await getActiveHolidays()).includes(date)
+        : true;
     return {
       available:
         child.active &&
@@ -147,16 +150,12 @@ export const handleCheckAvailability = withGuardedListing(
     const date = url.searchParams.get("date") || undefined;
     // A daily parent is available only on dates its required children can serve.
     // A daily listing with no children is returned unchanged by the helper.
-    if (listing.listingType === "daily" && date) {
-      const holidays = await getActiveHolidays();
-      const childServableDates = await keepParentDailyDatesChildrenCanServe(
-        listing,
-        getAvailableDates(listing, holidays),
-        holidays,
-      );
-      if (!childServableDates.includes(date)) {
-        return apiResponse({ available: false });
-      }
+    if (
+      listing.listingType === "daily" &&
+      date &&
+      !(await servableDailyDates(listing)).includes(date)
+    ) {
+      return apiResponse({ available: false });
     }
     const available = await listingHasSpots(listing, quantity, date);
     // For a parent, also report each required child's availability for the chosen

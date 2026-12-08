@@ -1,9 +1,16 @@
 // effects: pure
-/** Warehouse tables: the places that hold stock. */
+/** Warehouse tables: the places that hold stock, and the stock. */
 
-import { sql, sqlName } from "#db/sql.ts";
+import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
-import { STOCK_LOCATION_KINDS } from "#shared/stock/primitives.ts";
+import {
+  STOCK_ITEM_DEFAULTS,
+  STOCK_LOCATION_KINDS,
+  StockItemKindSchema,
+  TrackingModeSchema,
+  UNIT_QUANTITY,
+  UNIT_TRACKING_MODE,
+} from "#shared/stock/primitives.ts";
 import {
   checked,
   defaulted,
@@ -11,12 +18,13 @@ import {
   rowId,
   text,
   textStartingBlank,
+  wholeNumber,
   wholeNumberStartingAtNull,
   wholeNumberStartingAtOne,
 } from "./scalar-columns.ts";
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
-/** A limit that a location can leave out. A stored limit is never below
+/** A measure that a row can leave out. A stored measure is never below
  *  zero. Weights are in grams, lengths in millimetres, and volumes in cubic
  *  centimetres. */
 const optionalLimit = <const Name extends string>(name: Name) =>
@@ -27,6 +35,7 @@ const optionalLimit = <const Name extends string>(name: Name) =>
     ),
   ] as const;
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const stockTables = declaredTables([
   [
     // One place that holds stock: a site, a shelf, a bin, or a vehicle. A
@@ -70,4 +79,54 @@ export const stockTables = declaredTables([
       ],
     },
   ],
+  [
+    // One row of stock: one physical unit, or a batch of the same thing.
+    // The listing link is optional, so stock can stay apart from listings.
+    // `sku` is sealed text, and `sku_index` is its blind index, so no two
+    // items share a SKU. A unit has a quantity of 1. `revision` grows with
+    // each write, so a write from a stale page is refused.
+    "stock_items",
+    {
+      columns: [
+        ["id", rowId],
+        ["listing_id", wholeNumberStartingAtNull],
+        ["location_id", wholeNumber],
+        [
+          "item_kind",
+          oneOf(
+            "item_kind",
+            StockItemKindSchema.options,
+          )(defaulted(text, STOCK_ITEM_DEFAULTS.itemKind)),
+        ],
+        [
+          "tracking_mode",
+          oneOf(
+            "tracking_mode",
+            TrackingModeSchema.options,
+          )(defaulted(text, STOCK_ITEM_DEFAULTS.trackingMode)),
+        ],
+        ["sku", text],
+        ["sku_index", text],
+        ["name", text],
+        ["description", textStartingBlank],
+        [
+          "quantity",
+          checked(
+            sql`quantity >= 0 AND (tracking_mode <> ${sqlLiteral(UNIT_TRACKING_MODE)} OR quantity = ${sqlLiteral(UNIT_QUANTITY)})`,
+          )(defaulted(wholeNumber, STOCK_ITEM_DEFAULTS.quantity)),
+        ],
+        optionalLimit("weight_g"),
+        optionalLimit("length_mm"),
+        optionalLimit("width_mm"),
+        optionalLimit("height_mm"),
+        ["revision", wholeNumberStartingAtOne],
+      ],
+      indexes: [
+        plainIndex("idx_stock_items_listing", "listing_id"),
+        plainIndex("idx_stock_items_location", "location_id"),
+        uniqueIndex("idx_stock_items_sku", "sku_index"),
+      ],
+    },
+  ],
 ]);
+/* jscpd:ignore-end */

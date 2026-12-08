@@ -4,7 +4,7 @@
  */
 
 import { getListingsByGroupIds } from "#db/groups.ts";
-import { unique } from "#fp";
+import { mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import type { ListingBody } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -54,16 +54,16 @@ export const validateListings = async (
 ): Promise<ListingPlan[]> => {
   const siblingsByGroup = await getListingsByGroupIds(context.siteGroupIds);
   const closed = closedFieldsFor(LISTING_FIELDS, adminLevel);
-  const plans: ListingPlan[] = [];
-  for (const [body, refs] of context.listingRefs) {
+  const entries = [...context.listingRefs].map(([body, refs]) => ({
+    body,
+    plan: {
+      input: listingDataToInput(body.listing, "", "", siteIdsOf(refs.groups)),
+      parentKeys: body.parents.map(matchKey),
+    },
+    refs,
+  }));
+  for (const { body, plan, refs } of entries) {
     const item = body.listing.name;
-    const input = listingDataToInput(
-      body.listing,
-      "",
-      "",
-      siteIdsOf(refs.groups),
-    );
-    plans.push({ input, parentKeys: body.parents.map(matchKey) });
     if (fail.hasFailed(item)) continue;
     fail.failIf(
       item,
@@ -71,7 +71,7 @@ export const validateListings = async (
     );
     fail.failIf(
       item,
-      await validateListingInput(input, undefined, { siblingsByGroup }),
+      await validateListingInput(plan.input, undefined, { siblingsByGroup }),
     );
     // A group that holds a stored built-site plan can only lose members.
     // The single import refuses this join inside its write transaction.
@@ -79,9 +79,9 @@ export const validateListings = async (
       item,
       storedPlanJoinError(siteIdsOf(refs.groups), siblingsByGroup),
     );
-    checkSitePackageJoins(context, pairs, input, item, fail);
+    checkSitePackageJoins(context, pairs, plan.input, item, fail);
   }
-  return plans;
+  return entries.map(({ plan }) => plan);
 };
 
 /** The refusal for a join into a site group that holds a stored built-site
@@ -247,21 +247,17 @@ const addOnReachesParent = (
   addOnId: number,
   parent: BundleRef,
 ): boolean => {
-  let parentGroupIds: readonly number[] = [];
-  if ("siteId" in parent) {
-    parentGroupIds = requiredMapValueWithMessage(
-      context.groupsByParentId,
-      parent.siteId,
-      "Parent groups missing",
-    );
-  } else {
-    parentGroupIds = unique(siteGroupIdsOfListing(pairs, parent.bundleKey));
-  }
-  for (const groupId of parentGroupIds) {
-    const optIns = groupOptIns(context.optInAddOnsByGroup, groupId);
-    if (optIns.addOnIds.has(addOnId)) return true;
-  }
-  return false;
+  const parentGroupIds =
+    "siteId" in parent
+      ? requiredMapValueWithMessage(
+          context.groupsByParentId,
+          parent.siteId,
+          "Parent groups missing",
+        )
+      : unique(siteGroupIdsOfListing(pairs, parent.bundleKey));
+  return parentGroupIds.some((groupId) =>
+    groupOptIns(context.optInAddOnsByGroup, groupId).addOnIds.has(addOnId),
+  );
 };
 
 /** The add-on dead-end refusal for one child-parent edge, or null. A
@@ -276,13 +272,13 @@ const childAddOnDeadEndError = (
 ): string | null => {
   if (plan.input.bookableAlone ?? false) return null;
   const groupIds = unique(siteGroupIdsOfListing(deps.pairs, childKey));
-  const judged = new Map<number, string>();
-  for (const groupId of groupIds) {
-    const optIns = groupOptIns(deps.context.optInAddOnsByGroup, groupId);
-    for (const addOn of optIns.addOns) {
-      judged.set(addOn.id, addOn.name);
-    }
-  }
+  const judged = new Map(
+    groupIds.flatMap((groupId) =>
+      groupOptIns(deps.context.optInAddOnsByGroup, groupId).addOns.map(
+        (addOn): [number, string] => [addOn.id, addOn.name],
+      ),
+    ),
+  );
   for (const [addOnId, addOnName] of judged) {
     const reaches = addOnReachesParent(deps, addOnId, parent);
     if (!reaches) return childAddOnError(addOnName, plan.input.name);
@@ -326,27 +322,31 @@ const edgeRefusal = (
 /** One listing item's parent edges: each edge runs the checks the edge write
  * guards, in its order. The first refusal fails the item and stops it. */
 const validateItemEdges = (
-  { context, fail, listingPlans, pairs }: EdgeCheckDeps,
+  deps: EdgeCheckDeps,
   body: ListingBody,
   plan: ListingPlan,
 ): PlannedEdge[] => {
-  const deps = { context, fail, listingPlans, pairs };
+  const { context, fail } = deps;
   const item = body.listing.name;
-  const edges: PlannedEdge[] = [];
-  for (const parentName of body.parents) {
-    const resolved = resolvedReference(
-      refsOf(context.listingRefs, body, `Listing ${body.listing.name}`).parents,
-      parentName,
-    );
-    if (resolved === undefined) continue;
+  const parentRefs = refsOf(
+    context.listingRefs,
+    body,
+    `Listing ${item}`,
+  ).parents;
+  const resolvedParents = mapNotNullish((parentName: string) =>
+    resolvedReference(parentRefs, parentName),
+  )(body.parents);
+  for (const resolved of resolvedParents) {
     const refusal = edgeRefusal(deps, body, plan, resolved);
     if (refusal !== null) {
       fail.failItem(item, refusal);
-      break;
+      return [];
     }
-    edges.push({ child: { bundleKey: matchKey(item) }, parent: resolved });
   }
-  return edges;
+  return resolvedParents.map((parent) => ({
+    child: { bundleKey: matchKey(item) },
+    parent,
+  }));
 };
 
 /** The parent edges of every listing item, each one validated. */
@@ -356,12 +356,10 @@ export const validateEdges = (
   pairs: MembershipPairs,
   fail: FailureCollector,
 ): PlannedEdge[] => {
-  const edges: PlannedEdge[] = [];
   const deps = { context, fail, listingPlans, pairs };
-  for (const [index, body] of context.bundle.listings.entries()) {
-    if (body.parents.length > 0) {
-      edges.push(...validateItemEdges(deps, body, listingPlans[index]!));
-    }
-  }
-  return edges;
+  return context.bundle.listings.flatMap((body, index) =>
+    body.parents.length > 0
+      ? validateItemEdges(deps, body, listingPlans[index]!)
+      : [],
+  );
 };

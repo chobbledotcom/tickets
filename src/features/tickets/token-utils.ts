@@ -172,6 +172,23 @@ const buildAttendeeView = (
   webhooks_pending: base.webhooks_pending,
 });
 
+const entriesForAttendee =
+  (listings: ReadonlyMap<number, ListingWithCount>) =>
+  (awb: AttendeeWithBookings): TokenEntry[] =>
+    awb.bookings.flatMap((booking) => {
+      const listing = listings.get(booking.listing_id);
+      return listing && hasTicketQuantity(booking)
+        ? [
+            {
+              attendee: buildAttendeeView(awb, booking),
+              ledgerEventGroup: booking.ledger_event_group,
+              listing,
+              parentListingId: booking.parent_listing_id,
+            },
+          ]
+        : [];
+    });
+
 /**
  * Resolve attendees with bookings to token entries.
  * Expands each attendee × booking into a separate TokenEntry.
@@ -184,33 +201,22 @@ export const resolveEntries = async (
   const allListingIds = unique(
     attendeesWithBookings.flatMap((a) => a.bookings.map((b) => b.listing_id)),
   );
-  const listings = new Map<number, ListingWithCount>();
-  await Promise.all(
-    allListingIds.map(async (id) => {
-      const listing = await getListingWithCount(id);
-      if (listing) listings.set(id, listing);
-    }),
+  const fetchedListings = await Promise.all(
+    allListingIds.map(
+      async (id) => [id, await getListingWithCount(id)] as const,
+    ),
+  );
+  const listings = new Map<number, ListingWithCount>(
+    fetchedListings.flatMap(([id, listing]) =>
+      listing ? [[id, listing]] : [],
+    ),
   );
 
   // Expand each attendee × booking into a TokenEntry, dropping no-quantity
   // sentinel lines (quantity 0) — they must not render, produce a wallet pass, or
   // be checkable. Filtering here (not in the shared getAttendeesByTokens, which
   // the webhook/merge flows also use) keeps entries[0] a real line, never a ghost.
-  const entries: TokenEntry[] = [];
-  for (const awb of attendeesWithBookings) {
-    for (const booking of awb.bookings) {
-      const listing = listings.get(booking.listing_id);
-      if (listing && hasTicketQuantity(booking)) {
-        entries.push({
-          attendee: buildAttendeeView(awb, booking),
-          ledgerEventGroup: booking.ledger_event_group,
-          listing,
-          parentListingId: booking.parent_listing_id,
-        });
-      }
-    }
-  }
-  return entries;
+  return attendeesWithBookings.flatMap(entriesForAttendee(listings));
 };
 
 /** Decrypt PII in token entries' attendees using the given private key */

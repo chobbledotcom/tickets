@@ -35,19 +35,18 @@ import type { Group, GroupListing } from "#types";
  *  Absent values take the same defaults as the stored columns. */
 const toPackageMemberInput = (
   member: PackageMemberBody,
-): PackageMemberInput => {
+): PackageMemberInput => ({
   // A day-price key arrives as JSON text. The table holds a day count.
-  const dayPrices: Record<number, number> = {};
-  for (const [days, price] of Object.entries(member.day_prices ?? {})) {
-    dayPrices[Number(days)] = price;
-  }
-  return {
-    dayPrices,
-    listingId: member.listing_id,
-    price: member.price ?? null,
-    quantity: member.quantity ?? 1,
-  };
-};
+  dayPrices: Object.fromEntries(
+    Object.entries(member.day_prices ?? {}).map(([days, price]) => [
+      Number(days),
+      price,
+    ]),
+  ),
+  listingId: member.listing_id,
+  price: member.price ?? null,
+  quantity: member.quantity ?? 1,
+});
 
 /** Map a stored membership row (plus any per-day overrides) to the JSON
  * `package_members` entry shape clients PUT. List and single-row hydration

@@ -111,6 +111,6 @@ export const resolveSharedDates = (
   return {
     dayCount: Math.max(...dated.map((d) => d.duration)),
     hasMixedTimings: true,
-    startDate: [...dated.map((d) => d.startDate)].sort()[0]!,
+    startDate: dated.map((d) => d.startDate).toSorted()[0]!,
   };
 };

@@ -129,6 +129,7 @@ describe("admin api resource table", () => {
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
       }),
+      "stock-items": declared("Item", "stock-items"),
       "stock-locations": declared("Location", "stock-locations", {
         custom: {
           transition: { method: "POST", subpath: ":locationId/transition" },

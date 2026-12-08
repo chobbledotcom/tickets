@@ -53,7 +53,7 @@ import { IMAGE_ENDPOINTS } from "./admin-api-example/images.ts";
 import { QUESTION_ENDPOINTS } from "./admin-api-example/questions.ts";
 import { REDIRECT_DOCS } from "./admin-api-example/redirects.ts";
 import { SITE_PAGE_ENDPOINTS } from "./admin-api-example/site-pages.ts";
-import { stockLocationDocs } from "./admin-api-example/stock.ts";
+import { stockItemDocs, stockLocationDocs } from "./admin-api-example/stock.ts";
 
 /** The running totals a listing carries. Only a booking can move them, so a
  * listing that was just created has none of each. */
@@ -453,6 +453,7 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       ADMIN_API_RESOURCES["external-sources"],
       EXTERNAL_SOURCE_ENDPOINTS,
     ),
+    ...stockItemDocs(view),
     ...stockLocationDocs(view),
     ...IMAGE_ENDPOINTS,
     ...recordDocs("reviews", "a review", REVIEW_DOCS).map((doc) =>

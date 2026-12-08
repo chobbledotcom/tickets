@@ -3,12 +3,11 @@ import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
 import {
-  formRevisionOrNull,
   planStockLocationTransition,
-  RevisionSchema,
   readStockLocationTransitionForm,
   STOCK_LOCATION_FAILURE_STATUS,
 } from "#shared/stock/commands.ts";
+import { formRevisionOrNull, RevisionSchema } from "#shared/stock/revision.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason. This table is independent of the
@@ -33,13 +32,13 @@ const PLANS = [
   [
     ["active", 3],
     ["mark_full", 3],
-    { blockedByChildren: null, changes: { revision: 4, status: "full" } },
+    { blockedByContents: null, changes: { revision: 4, status: "full" } },
   ],
   [
     ["active", 1],
     ["retire", 1],
     {
-      blockedByChildren: "not_empty",
+      blockedByContents: "not_empty",
       changes: { revision: 2, status: "retired" },
     },
   ],

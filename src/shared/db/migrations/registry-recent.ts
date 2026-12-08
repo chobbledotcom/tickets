@@ -207,5 +207,11 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-08_subscribed_booking_index",
     () => import("./2026-12-08_subscribed_booking_index.ts"),
   ),
+  // The things that the warehouse holds.
+  entry("2026-12-09_stock_items", () => import("./2026-12-09_stock_items.ts")),
+  entry(
+    "2026-12-10_optional_stock_listing",
+    () => import("./2026-12-10_optional_stock_listing.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

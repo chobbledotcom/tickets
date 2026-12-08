@@ -16,7 +16,7 @@ import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { sql } from "#db/sql.ts";
-import { filter, map, pipe, unique } from "#fp";
+import { filter, map, mapNotNullish, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { formGuard, formPolicyFor } from "#routes/auth.ts";
 import {
@@ -319,13 +319,10 @@ const keyedDecisions =
     boxName: (key: string) => string,
     toChoice: (raw: string) => Choice,
   ) =>
-  (form: FormParams, keys: readonly string[]): Record<string, Choice> => {
-    const decisions: Record<string, Choice> = {};
-    for (const key of keys) {
-      decisions[key] = toChoice(form.getString(boxName(key)));
-    }
-    return decisions;
-  };
+  (form: FormParams, keys: readonly string[]): Record<string, Choice> =>
+    Object.fromEntries(
+      keys.map((key) => [key, toChoice(form.getString(boxName(key)))]),
+    );
 
 /** Parse PII decisions from form (each field: "source" or "target") */
 const parsePiiDecisions = (form: FormParams, diff: AttendeeMergeDiff) =>
@@ -359,14 +356,13 @@ const toBookingChoice = oneChoiceOf(
 const parseConflictDecisions = <T>(
   diff: AttendeeMergeDiff,
   parse: (key: string) => T | undefined,
-): Record<string, T> => {
-  const out: Record<string, T> = {};
-  for (const { key } of conflictBookingEntries(diff)) {
-    const value = parse(key);
-    if (value !== undefined) out[key] = value;
-  }
-  return out;
-};
+): Record<string, T> =>
+  Object.fromEntries(
+    mapNotNullish(({ key }: { key: string }): [string, T] | null => {
+      const value = parse(key);
+      return value === undefined ? null : [key, value];
+    })(conflictBookingEntries(diff)),
+  );
 
 /** Reads one decision per conflicting booking, from the fields a prefix names. */
 const conflictDecisions =

@@ -29,6 +29,7 @@ import type {
   ListingTransfer,
 } from "#shared/catalog-transfer/schema.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
+import { readJson } from "#shared/read-json.ts";
 import { slugify } from "#shared/slug.ts";
 import { adminCatalogImportPage } from "#templates/admin/catalog-transfer.tsx";
 import { CatalogExportError, exportGroup, exportListing } from "./export.ts";
@@ -112,14 +113,12 @@ const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
     );
     if (file instanceof Response) return file;
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(await file.text());
-    } catch {
+    const parsed = await readJson(async () => JSON.parse(await file.text()));
+    if (!parsed.ok) {
       return errorRedirect(IMPORT_PATH, t("catalog_transfer.invalid_json"));
     }
 
-    const result = await importCatalog(parsed, session.adminLevel);
+    const result = await importCatalog(parsed.value, session.adminLevel);
     if (!result.ok) return errorRedirect(IMPORT_PATH, result.error);
     const imported = result.value;
 

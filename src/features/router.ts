@@ -3,7 +3,7 @@
  * Declarative router with pattern matching and typed route params
  */
 
-import { reduce } from "#fp";
+import { groupToMap } from "#fp";
 import type { PathMethodRoute } from "#routes/types.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
@@ -85,6 +85,15 @@ const compareSpecificity = (a: string, b: string): number => {
   return aParams - bParams || aLit - bLit;
 };
 
+const compileRouteEntry = ([pattern, handler]: [string, RouteHandlerFn]): {
+  method: string;
+  route: CompiledRoute;
+} => {
+  const { method, path } = parseRoutePattern(pattern);
+  const { regex, paramNames, numericParams } = compileRoutePathPattern(path);
+  return { method, route: { handler, numericParams, paramNames, regex } };
+};
+
 /**
  * Compile all routes for efficient matching.
  *
@@ -96,24 +105,13 @@ const compareSpecificity = (a: string, b: string): number => {
 const compileRoutes = (
   routes: Record<string, RouteHandlerFn>,
 ): Map<string, CompiledRoute[]> => {
-  const sortedEntries = Object.entries(routes).sort(([a], [b]) =>
+  const sortedEntries = Object.entries(routes).toSorted(([a], [b]) =>
     compareSpecificity(parseRoutePattern(a).path, parseRoutePattern(b).path),
   );
-  return reduce(
-    (
-      compiled: Map<string, CompiledRoute[]>,
-      [pattern, handler]: [string, RouteHandlerFn],
-    ) => {
-      const { method, path } = parseRoutePattern(pattern);
-      const { regex, paramNames, numericParams } =
-        compileRoutePathPattern(path);
-      const methodRoutes = compiled.get(method) ?? [];
-      methodRoutes.push({ handler, numericParams, paramNames, regex });
-      compiled.set(method, methodRoutes);
-      return compiled;
-    },
-    new Map(),
-  )(sortedEntries);
+  return groupToMap(
+    (entry: { method: string; route: CompiledRoute }) => entry.method,
+    (entry) => entry.route,
+  )(sortedEntries.map(compileRouteEntry));
 };
 
 /**
@@ -123,16 +121,13 @@ const extractParams = (
   paramNames: string[],
   numericParams: Set<string>,
   match: RegExpMatchArray,
-): RouteParams => {
-  const params: RouteParams = {};
-  for (const [i, name] of paramNames.entries()) {
-    const value = match[i + 1];
-    if (value !== undefined) {
-      params[name] = numericParams.has(name) ? Number(value) : value;
-    }
-  }
-  return params;
-};
+): RouteParams =>
+  Object.fromEntries(
+    paramNames.map((name, i) => {
+      const value = match[i + 1]!;
+      return [name, numericParams.has(name) ? Number(value) : value];
+    }),
+  );
 
 /**
  * Try to match a single route against a path

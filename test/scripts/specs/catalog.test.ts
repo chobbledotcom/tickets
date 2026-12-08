@@ -109,6 +109,7 @@ const EVERY_STORY_ID = [
   "payments.what-a-paid-booking-earned",
   "records.backup-and-restore",
   "records.keeping-only-what-is-needed",
+  "records.warehouse-stock",
   "records.where-a-record-appears-elsewhere",
   "servicing.hold-and-cost",
   "servicing.the-work-coming-up",

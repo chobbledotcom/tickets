@@ -1,13 +1,12 @@
 /** The booking rows that started a Stripe subscription. */
 
 import * as v from "valibot";
-import {
-  queryAllPrimary,
-  queryOnePrimary,
-  resultRows,
-  type TxScope,
-} from "#db/client.ts";
+import { queryOnePrimary } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
+import {
+  type ListingCheck,
+  refusalWhileRows,
+} from "#db/listings/delete-check.ts";
 import { readRows } from "#db/read.ts";
 import { desc, greaterThan, literal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -201,20 +200,9 @@ export const liveBookingOfAttendees = (
   attendeeIds: readonly number[],
 ): SqlStatement => liveBookings().where({ attendeeId: attendeeIds }).probe();
 
-/** Why one listing cannot be deleted, or null. The read joins the caller's
- * transaction when it runs inside one. */
-export type ListingCheck = (
-  listingId: number,
-  tx?: TxScope,
-) => Promise<string | null>;
-
 /** The refusal while a booking of the listing has a subscription that still
  * charges. */
-export const liveListingRefusal: ListingCheck = async (listingId, tx) => {
-  const read = liveBookings().where({ listingId }).probe();
-  const rows =
-    tx === undefined
-      ? await queryAllPrimary(read)
-      : resultRows(await tx.execute(read));
-  return rows.length > 0 ? t("error.subscription_live") : null;
-};
+export const liveListingRefusal: ListingCheck = refusalWhileRows(
+  (listingId) => liveBookings().where({ listingId }).probe(),
+  () => t("error.subscription_live"),
+);

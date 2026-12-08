@@ -190,6 +190,16 @@ export const AREAS_M_Z = {
     prefix: "review",
     singular: "review",
   }),
+  // Staff manage the stock that the warehouse holds. Only an owner deletes
+  // an item.
+  stockItems: recordArea({
+    audience: STAFF_ADMIN_LEVELS,
+    basePath: "/admin/stock/items",
+    deleteAudience: OWNER_AUDIENCE,
+    name: "stockItems",
+    saveToRecord: true,
+    singular: "stockItem",
+  }),
   // Staff manage the places that hold stock. Only an owner deletes one.
   stockLocations: recordArea({
     audience: STAFF_ADMIN_LEVELS,

@@ -32,7 +32,7 @@ import { takenSlugIndexes } from "#db/slug-registry.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { insertingAll } from "#db/write.ts";
-import { requiredMapValue, unique } from "#fp";
+import { groupToMap, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -195,13 +195,10 @@ const writeBundle = async (
       groupId: groupIdOf(pair.group),
       listingId: listingIdOf(pair.listing),
     }));
-    const edgeRows: { childId: number; parentId: number }[] = [];
-    for (const edge of edges) {
-      edgeRows.push({
-        childId: listingIdOf(edge.child),
-        parentId: listingIdOf(edge.parent),
-      });
-    }
+    const edgeRows = edges.map((edge) => ({
+      childId: listingIdOf(edge.child),
+      parentId: listingIdOf(edge.parent),
+    }));
     // The rows the memberships and edges link to must still exist. `listing_
     // parents` and `group_listings` carry no foreign key, so a vanished row
     // becomes a silent orphan edge or membership.
@@ -240,12 +237,10 @@ const writeBundle = async (
     // transaction's state: parent existence, nesting, and the package
     // conflicts. The field and add-on reachability rules then run once for
     // every edge together.
-    const parentIdsByChild = new Map<number, number[]>();
-    for (const edge of edgeRows) {
-      const parents = parentIdsByChild.get(edge.childId) ?? [];
-      parents.push(edge.parentId);
-      parentIdsByChild.set(edge.childId, parents);
-    }
+    const parentIdsByChild = groupToMap(
+      (edge: { childId: number; parentId: number }) => edge.childId,
+      (edge) => edge.parentId,
+    )(edgeRows);
     for (const [childId, parentIds] of parentIdsByChild) {
       requireListingChildrenPackageCheck(
         await guardEdgeWriteTx({

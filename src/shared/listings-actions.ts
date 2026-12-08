@@ -20,10 +20,16 @@ import {
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import { refuseUndatedSwitchTx } from "#db/listings/daily-switch.ts";
 import { deleteListing } from "#db/listings/delete.ts";
+import {
+  type ListingCheck,
+  refusalWhileRows,
+} from "#db/listings/delete-check.ts";
 import { getListingWithCount, isSlugTaken } from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
-import { type ListingCheck, liveListingRefusal } from "#db/subscriptions.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import { liveListingRefusal } from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
@@ -300,12 +306,24 @@ export const validateListingInput = async (
   );
 };
 
-/** Why the listing cannot be deleted, or null. Its bookings go with it, so a
- * booking whose subscription still charges refuses. A deleted listing serves
- * no page, so the deactivation add-on rule applies too. */
-export const listingDeleteError: ListingCheck = async (listingId, tx) =>
-  (await liveListingRefusal(listingId, tx)) ??
-  deactivationOrphanedAddOnError(new Set([listingId]), tx);
+/** The rules of a listing delete, in the order that they answer. A booking
+ * whose subscription still charges refuses, because the bookings go with the
+ * listing. A stock item that names the listing refuses. A deleted listing
+ * serves no page, so the deactivation add-on rule applies too. */
+const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
+  liveListingRefusal,
+  refusalWhileRows(
+    (listingId) => from(tables.stock_items).where({ listingId }).probe(),
+    () => t("error.listing_has_stock"),
+  ),
+  (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
+];
+
+/** Why the listing cannot be deleted, or null. */
+export const listingDeleteError: ListingCheck = (listingId, tx) =>
+  firstProblem((check: ListingCheck) => check(listingId, tx))(
+    LISTING_DELETE_CHECKS,
+  );
 
 /**
  * Run one guarded lifecycle write. The orphaned-add-on guard and write share

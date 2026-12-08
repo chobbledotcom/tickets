@@ -18,6 +18,7 @@ import {
 import { getAllListings } from "#db/listings/records.ts";
 import {
   bookingAssignmentKey,
+  filterByMatchingAssignments,
   getLogisticsAssignmentsForAttendees,
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
@@ -27,9 +28,10 @@ import {
   fieldById,
   filter,
   flatMap,
+  groupToMap,
   map,
+  mapNotNullish,
   pipe,
-  reduce,
   requiredMapValue,
   sortStrings,
   unique,
@@ -79,15 +81,17 @@ import {
 const buildStandardListingDateMap = (
   listings: ListingWithCount[],
 ): Map<string, number[]> =>
-  reduce((acc: Map<string, number[]>, listing: ListingWithCount) => {
-    const calDate = listingDateToCalendarDate(listing.date);
-    if (calDate) {
-      const ids = acc.get(calDate) ?? [];
-      ids.push(listing.id);
-      acc.set(calDate, ids);
-    }
-    return acc;
-  }, new Map())(listings);
+  groupToMap(
+    (entry: { calDate: string; id: number }) => entry.calDate,
+    (entry) => entry.id,
+  )(
+    mapNotNullish(
+      (listing: ListingWithCount): { calDate: string; id: number } | null => {
+        const calDate = listingDateToCalendarDate(listing.date);
+        return calDate ? { calDate, id: listing.id } : null;
+      },
+    )(listings),
+  );
 
 /** Every date a listing offers: available, already booked, and fixed. */
 const compileDateOptions = (
@@ -172,17 +176,12 @@ const filterAttendeesByAgent = async (
   const assignments = await getLogisticsAssignmentsForAttendees(
     attendeeIds(attendees),
   );
-  // The booking keys whose assignment matches the filter. An attendee row is
-  // kept when its (attendee, listing) booking is among them.
-  const matching = new Set(
-    assignments
-      .filter((a) =>
-        assignmentMatchesAgentFilter(agentFilter, a.startAgentId, a.endAgentId),
-      )
-      .map((a) => bookingAssignmentKey(a.attendeeId, a.listingId)),
-  );
-  return attendees.filter((a) =>
-    matching.has(bookingAssignmentKey(a.id, a.listingId)),
+  return filterByMatchingAssignments(
+    attendees,
+    (a) => a.listingId,
+    assignments,
+    (a) =>
+      assignmentMatchesAgentFilter(agentFilter, a.startAgentId, a.endAgentId),
   );
 };
 
@@ -213,7 +212,7 @@ const buildLogisticsCsvContext = async (
 
 /** Sort attendees by newest registration first */
 const sortAttendeesByCreatedDesc = (attendees: Attendee[]): Attendee[] =>
-  [...attendees].sort(
+  attendees.toSorted(
     (a, b) => new Date(b.created).getTime() - new Date(a.created).getTime(),
   );
 
@@ -289,6 +288,44 @@ const buildAvailabilityRows = async (
   )(bookable);
 };
 
+/** Load, sort, and filter every attendee booked on one selected calendar date. */
+const loadCalendarAttendeesForDate = async (
+  dateFilter: string,
+  listingCtx: Awaited<ReturnType<typeof loadListingContext>>,
+  agentFilter: AgentFilter,
+): Promise<CalendarAttendeeRow[]> => {
+  const {
+    allListings,
+    dailyListings,
+    standardListings,
+    standardListingDateMap,
+  } = listingCtx;
+  const privateKey = await requireRequestPrivateKey();
+  const [rawDailyAttendees, standardAttendees] = await Promise.all([
+    getDailyListingAttendeesByDate(dateFilter),
+    loadStandardListingAttendees(
+      dateFilter,
+      standardListingDateMap,
+      privateKey,
+      standardListings,
+    ),
+  ]);
+  const hasPaidDailyListing = dailyListings.some(isPaidListing);
+  const dailyAttendees = await decryptAttendees(
+    rawDailyAttendees,
+    privateKey,
+    hasPaidDailyListing,
+  );
+  const sortedAttendees = sortAttendeesByCreatedDesc([
+    ...dailyAttendees,
+    ...standardAttendees,
+  ]);
+  return filterAttendeesByAgent(
+    buildCalendarAttendees(allListings, sortedAttendees),
+    agentFilter,
+  );
+};
+
 /**
  * Handle GET /admin/calendar
  */
@@ -322,33 +359,13 @@ const handleAdminCalendarGet = (request: Request) =>
       const { agents, agentFilter } = dateFilter
         ? await resolveAgentFilter(request)
         : { agentFilter: "all" as AgentFilter, agents: [] };
-      let attendees: CalendarAttendeeRow[] = [];
-      if (dateFilter) {
-        const privateKey = await requireRequestPrivateKey();
-        const [rawDailyAttendees, standardAttendees] = await Promise.all([
-          getDailyListingAttendeesByDate(dateFilter),
-          loadStandardListingAttendees(
+      const attendees = dateFilter
+        ? await loadCalendarAttendeesForDate(
             dateFilter,
-            standardListingDateMap,
-            privateKey,
-            standardListings,
-          ),
-        ]);
-        const hasPaidDailyListing = dailyListings.some(isPaidListing);
-        const dailyAttendees = await decryptAttendees(
-          rawDailyAttendees,
-          privateKey,
-          hasPaidDailyListing,
-        );
-        const sortedAttendees = sortAttendeesByCreatedDesc([
-          ...dailyAttendees,
-          ...standardAttendees,
-        ]);
-        attendees = await filterAttendeesByAgent(
-          buildCalendarAttendees(allListings, sortedAttendees),
-          agentFilter,
-        );
-      }
+            listingCtx,
+            agentFilter,
+          )
+        : [];
 
       const availableDates = compileDateOptions(
         dailyListings,

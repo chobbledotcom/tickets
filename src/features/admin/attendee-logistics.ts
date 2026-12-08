@@ -131,17 +131,21 @@ export const parseLogisticsPlan = (
     const n = parsePositiveInt(raw);
     return n !== null && agentIds.has(n) ? n : null;
   };
-  const perListing = new Map<number, LogisticsAssignment>();
-  for (const line of deliveredBookedLines(lines)) {
-    const id = line.listingId;
-    const ids = split ? [id] : [];
-    perListing.set(id, {
-      endAgentId: valid(form.getString(endAgentField(...ids))),
-      endTime: form.getString(endTimeField(...ids)),
-      startAgentId: valid(form.getString(startAgentField(...ids))),
-      startTime: form.getString(startTimeField(...ids)),
-    });
-  }
+  const perListing = new Map(
+    deliveredBookedLines(lines).map((line): [number, LogisticsAssignment] => {
+      const id = line.listingId;
+      const ids = split ? [id] : [];
+      return [
+        id,
+        {
+          endAgentId: valid(form.getString(endAgentField(...ids))),
+          endTime: form.getString(endTimeField(...ids)),
+          startAgentId: valid(form.getString(startAgentField(...ids))),
+          startTime: form.getString(startTimeField(...ids)),
+        },
+      ];
+    }),
+  );
   return { perListing, split };
 };
 

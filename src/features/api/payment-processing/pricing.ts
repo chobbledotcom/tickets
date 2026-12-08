@@ -7,7 +7,7 @@
  * than completed.
  */
 
-import { sumOf } from "#fp";
+import { sumByKey, sumOf } from "#fp";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -86,14 +86,11 @@ export const orderLineTotal = (order: PricedOrder): number =>
 
 /** Each intent item's charged total, keyed by the item OBJECT (a listing
  * booked through two paths is two items, each with its own amount). */
-export const paidByItem = (order: PricedOrder): Map<CheckoutItem, number> => {
-  const paid = new Map<CheckoutItem, number>();
-  for (const line of order.lines) {
-    const current = paid.get(line.item) ?? 0;
-    paid.set(line.item, current + line.chargedUnitAmount * line.quantity);
-  }
-  return paid;
-};
+export const paidByItem = (order: PricedOrder): Map<CheckoutItem, number> =>
+  sumByKey(
+    (line: PricedOrder["lines"][number]) => line.item,
+    (line) => line.chargedUnitAmount * line.quantity,
+  )(order.lines);
 
 /**
  * Computed WITHOUT refunding, so the booking is stored first and the refund

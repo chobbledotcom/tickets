@@ -12,7 +12,7 @@ import type {
   TextAnswer,
 } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
-import { filter, map } from "#fp";
+import { filter, groupToMap, map } from "#fp";
 import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
@@ -45,20 +45,17 @@ export type AnswerInfo = {
 const collectValuesByListing =
   (questionListingMap: QuestionListingMap, selectedListingIds: Set<number>) =>
   <T>(pairs: (readonly [number, T])[]): Record<string, T[]> => {
-    const result: Record<string, T[]> = {};
-    for (const [questionId, value] of pairs) {
-      const listingIds = questionListingMap.get(questionId) ?? [
-        ...selectedListingIds,
-      ];
-      for (const listingId of listingIds) {
-        if (!selectedListingIds.has(listingId)) continue;
-        const key = String(listingId);
-        const list = result[key] ?? [];
-        list.push(value);
-        result[key] = list;
-      }
-    }
-    return result;
+    const entries = pairs.flatMap(([questionId, value]) =>
+      (questionListingMap.get(questionId) ?? [...selectedListingIds])
+        .filter((listingId) => selectedListingIds.has(listingId))
+        .map((listingId) => [String(listingId), value] as const),
+    );
+    return Object.fromEntries(
+      groupToMap(
+        ([key]: readonly [string, T]) => key,
+        ([, value]: readonly [string, T]) => value,
+      )(entries),
+    );
   };
 
 /** Pairs each answered choice question with its chosen answer id. Skips the
@@ -135,14 +132,13 @@ export const ticketFormErrorResponse = (ctx: TicketCtx) => {
 const positiveQuantities = (
   form: FormParams,
   entries: readonly { field: string; id: number }[],
-): Map<number, number> => {
-  const quantities = new Map<number, number>();
-  for (const { field, id } of entries) {
-    const quantity = parseQuantityValue(form.get(field) || "0", 0);
-    if (quantity > 0) quantities.set(id, quantity);
-  }
-  return quantities;
-};
+): Map<number, number> =>
+  new Map(
+    entries.flatMap(({ field, id }) => {
+      const quantity = parseQuantityValue(form.get(field) || "0", 0);
+      return quantity > 0 ? [[id, quantity] as const] : [];
+    }),
+  );
 
 /** Parse quantity values from ticket form */
 export const parseQuantities = (

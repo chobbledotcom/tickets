@@ -34,6 +34,19 @@ export type PaymentCspConfig = {
   sandbox?: boolean | undefined;
 };
 
+const buildStyleDirective = (
+  assetCdnOrigin: string | null,
+  bunnyFonts: boolean,
+): string | null => {
+  if (!assetCdnOrigin && !bunnyFonts) return null;
+  const styleSources = compact([
+    "'self'",
+    assetCdnOrigin,
+    ...(bunnyFonts ? [BUNNY_FONTS_ORIGIN] : []),
+  ]);
+  return `style-src ${styleSources.join(" ")}`;
+};
+
 /**
  * An embeddable page omits frame-ancestors here. `applySecurityHeaders` adds it
  * when embed host restrictions are configured.
@@ -49,41 +62,6 @@ export const buildCspHeader = (
   bunnyFonts = false,
   guideOrigins: readonly string[] = guideVideoOrigins(currentGuideVideos()),
 ): string => {
-  const directives = [
-    "default-src 'self'",
-    `img-src ${["'self'", "https://tile.openstreetmap.org", ...guideOrigins].join(" ")}`,
-    "base-uri 'self'",
-    "object-src 'none'",
-  ];
-
-  if (assetCdnOrigin) {
-    directives.push(`script-src 'self' ${assetCdnOrigin}`);
-    directives.push(`frame-src ${assetCdnOrigin}`);
-  }
-
-  // The admin guide modal plays the CDN-hosted MP4. Its origin can differ from
-  // the asset origin, and a site with no published videos names no extra host.
-  if (guideOrigins.length > 0) {
-    directives.push(`media-src ${guideOrigins.join(" ")}`);
-  }
-
-  if (assetCdnOrigin || bunnyFonts) {
-    const styleSources = compact([
-      "'self'",
-      assetCdnOrigin,
-      ...(bunnyFonts ? [BUNNY_FONTS_ORIGIN] : []),
-    ]);
-    directives.push(`style-src ${styleSources.join(" ")}`);
-  }
-
-  if (bunnyFonts) {
-    directives.push(`font-src 'self' ${BUNNY_FONTS_ORIGIN}`);
-  }
-
-  if (botpoisonEnabled) {
-    directives.push("connect-src 'self' https://api.botpoison.com");
-  }
-
   // The buyer's form posts straight to the provider's hosted checkout, so the
   // policy must name that provider's origins or the browser blocks the
   // redirect. The registry declares them, so a new provider cannot reach here
@@ -93,12 +71,24 @@ export const buildCspHeader = (
     provider === null
       ? []
       : providerCheckoutFormOrigins(provider, payment?.sandbox === true);
-  directives.push(["form-action 'self'", ...checkoutOrigins].join(" "));
 
-  if (!embeddable) {
-    directives.unshift("frame-ancestors 'none'");
-  }
-  return directives.join("; ");
+  return compact([
+    embeddable ? null : "frame-ancestors 'none'",
+    "default-src 'self'",
+    `img-src ${["'self'", "https://tile.openstreetmap.org", ...guideOrigins].join(" ")}`,
+    "base-uri 'self'",
+    "object-src 'none'",
+    ...(assetCdnOrigin
+      ? [`script-src 'self' ${assetCdnOrigin}`, `frame-src ${assetCdnOrigin}`]
+      : []),
+    // The admin guide modal plays the CDN-hosted MP4. Its origin can differ from
+    // the asset origin, and a site with no published videos names no extra host.
+    guideOrigins.length > 0 ? `media-src ${guideOrigins.join(" ")}` : null,
+    buildStyleDirective(assetCdnOrigin, bunnyFonts),
+    bunnyFonts ? `font-src 'self' ${BUNNY_FONTS_ORIGIN}` : null,
+    botpoisonEnabled ? "connect-src 'self' https://api.botpoison.com" : null,
+    ["form-action 'self'", ...checkoutOrigins].join(" "),
+  ]).join("; ");
 };
 
 /**
@@ -180,21 +170,11 @@ const isTrackingParam = (key: string): boolean => TRACKING_PARAMS.includes(key);
  * Returns the clean path (preserving non-tracking query params) or null if no stripping needed.
  */
 export const getCleanUrl = (url: URL): string | null => {
-  let hasTracking = false;
-  for (const key of url.searchParams.keys()) {
-    if (isTrackingParam(key)) {
-      hasTracking = true;
-      break;
-    }
-  }
-  if (!hasTracking) return null;
+  if (!url.searchParams.keys().some(isTrackingParam)) return null;
 
-  const clean = new URLSearchParams();
-  for (const [key, value] of url.searchParams.entries()) {
-    if (!isTrackingParam(key)) {
-      clean.append(key, value);
-    }
-  }
+  const clean = new URLSearchParams(
+    [...url.searchParams.entries()].filter(([key]) => !isTrackingParam(key)),
+  );
   const search = clean.toString();
   return search ? `${url.pathname}?${search}` : url.pathname;
 };

@@ -382,4 +382,5 @@ src/shared/rest/field-reads.ts::unshownFieldOrNull~1fs2egm  ??→|| audited:1lkg
 
 # No cell of the stock location table is a split move. The reader takes the
 # tag only to choose the branch of a split cell.
-src/shared/stock/machines.ts::stockLocationMoveOrRefusal~1x0ep93  → "mutated" audited:11ijbhv # the tag selects inside a split cell only, and the table declares none
+src/shared/stock/machines.ts::stockLocationMoveOrRefusal~1x0ep93  → "mutated" audited:1op522s # the tag selects inside a split cell only, and the table declares none
+

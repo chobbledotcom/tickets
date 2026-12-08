@@ -15,6 +15,23 @@ const HEX_ESCAPE = /^[0-9a-f]{1,6}/i;
 /** One read: the value and the position after it. */
 type Span = [string, number];
 
+/** Advance a state up to `limit` steps until `done` holds, with logarithmic
+ * call depth so large stylesheets do not overflow the stack. */
+const repeatUntil = <State>(
+  initial: State,
+  limit: number,
+  done: (state: State) => boolean,
+  step: (state: State) => State,
+): State => {
+  const run = (state: State, depth: number): State => {
+    if (done(state)) return state;
+    if (depth === 0) return step(state);
+    return run(run(state, depth - 1), depth - 1);
+  };
+  const depth = limit <= 1 ? 0 : Math.ceil(Math.log2(limit));
+  return run(initial, depth);
+};
+
 /** True when the character can appear inside an identifier. */
 const isIdentChar = (c: string | undefined): boolean =>
   c !== undefined && (/[a-z0-9_-]/i.test(c) || c.charCodeAt(0) > 127);
@@ -59,6 +76,12 @@ const afterBackslash = (
   return [value + c, i + 2];
 };
 
+/** How many whitespace characters follow a hex escape at `at`. */
+const hexWhitespaceSkip = (css: string, at: number): number => {
+  if (css[at] === "\r") return css[at + 1] === "\n" ? 2 : 1;
+  return isWhitespace(css[at]) ? 1 : 0;
+};
+
 /** Append the one character at `i` to `value`. A character that starts a CSS
  * escape decodes the escape: up to six hex digits and one following
  * whitespace, or the literal next character. The whitespace is one newline,
@@ -69,12 +92,10 @@ const appendChar = (css: string, i: number, value: string, eof = ""): Span => {
   const hex = HEX_ESCAPE.exec(css.slice(i + 1, i + 7));
   if (hex) {
     const code = Number.parseInt(hex[0], 16);
-    let after = i + 1 + hex[0].length;
-    if (css[after] === "\r") after += css[after + 1] === "\n" ? 2 : 1;
-    else if (isWhitespace(css[after])) after += 1;
+    const endOfHex = i + 1 + hex[0].length;
     return [
       value + (code > 0x10ffff ? "\u{FFFD}" : String.fromCodePoint(code)),
-      after,
+      endOfHex + hexWhitespaceSkip(css, endOfHex),
     ];
   }
   return afterBackslash(css, i, value, eof);
@@ -89,21 +110,35 @@ const readRun = (
   i: number,
   stops: (c: string, at: number) => boolean,
   eof = "",
-): Span => {
-  let value = "";
-  let j = i;
-  while (j < css.length && !stops(css[j]!, j)) {
-    [value, j] = appendChar(css, j, value, eof);
-  }
-  return [value, j];
-};
+): Span =>
+  repeatUntil<Span>(
+    ["", i],
+    css.length - i,
+    ([, j]) => j >= css.length || stops(css[j]!, j),
+    ([value, j]) => appendChar(css, j, value, eof),
+  );
 
 /** The position after one run of whitespace. */
-const afterWhitespace = (css: string, i: number): number => {
-  let k = i;
-  while (isWhitespace(css[k])) k++;
-  return k;
-};
+const afterWhitespace = (css: string, i: number): number =>
+  repeatUntil(
+    i,
+    css.length - i,
+    (k) => !isWhitespace(css[k]),
+    (k) => k + 1,
+  );
+
+/** The position after whitespace and comments between a quoted url string and
+ * its close. */
+const skipUrlGap = (css: string, i: number): number =>
+  repeatUntil(
+    afterWhitespace(css, i),
+    css.length - i,
+    (k) => !(css[k] === "/" && css[k + 1] === "*"),
+    (k) => {
+      const end = css.indexOf("*/", k + 2);
+      return end === -1 ? css.length : afterWhitespace(css, end + 2);
+    },
+  );
 
 /** The position after the parenthesis that closes a broken url token, or the
  * end of the text. A broken token fetches nothing, so its text does not
@@ -153,16 +188,7 @@ const readUrlBody = (css: string, i: number): Span => {
     const [value, after] = readString(css, start);
     // The gap between the string and the close holds whitespace and
     // comments: the tokenizer reads both between tokens.
-    let k = afterWhitespace(css, after);
-    while (css[k] === "/" && css[k + 1] === "*") {
-      const end = css.indexOf("*/", k + 2);
-      if (end === -1) {
-        k = css.length;
-        break;
-      }
-      k = afterWhitespace(css, end + 2);
-    }
-    return endUrlBody(css, value, k);
+    return endUrlBody(css, value, skipUrlGap(css, after));
   }
   const [raw, stopped] = readRun(
     css,
@@ -210,79 +236,71 @@ type Scan = {
   targetRead: boolean;
 };
 
-/** Read the @import prelude's address slot, and say whether it was waiting
- * for the address. The slot is read once per prelude. */
-const takeImportTarget = (scan: Scan): boolean => {
-  const waiting = scan.inImport && !scan.targetRead;
-  scan.targetRead = true;
-  return waiting;
-};
-
-/** The position after one identifier or at-keyword. The decoded word moves
- * the scanner: @import opens a prelude whose first address token is the
+/** Next scanner state after one identifier or at-keyword. The decoded word
+ * moves the scanner: @import opens a prelude whose first address token is the
  * stylesheet address, and url() reads an address token. Every other word is
  * plain text. The `at` flag says whether the word follows an @ sign. */
-const scanWord = (css: string, i: number, scan: Scan, at: boolean): number => {
+const scanWord = (css: string, i: number, scan: Scan, at: boolean): Scan => {
   const [word, next] = readRun(
     css,
     i,
-    (c, at) =>
-      (c !== "\\" && !isIdentChar(c)) || (c === "\\" && isNewline(css, at + 1)),
+    (c, pos) =>
+      (c !== "\\" && !isIdentChar(c)) ||
+      (c === "\\" && isNewline(css, pos + 1)),
   );
   const keyword = word.toLowerCase();
   if (at && keyword === "import") {
-    scan.inImport = true;
-    scan.targetRead = false;
-    return next;
+    return { ...scan, inImport: true, position: next, targetRead: false };
   }
   if (!at && keyword === "url" && css[next] === "(") {
     const [value, end] = readUrlBody(css, next + 1);
-    takeImportTarget(scan);
-    scan.matched = isBunnyFontsAddress(value);
-    return end;
+    return {
+      ...scan,
+      matched: isBunnyFontsAddress(value),
+      position: end,
+      targetRead: true,
+    };
   }
-  return next;
+  return { ...scan, position: next };
 };
 
-/** The position after one string token. A string is an address only while
- * the scanner waits for the @import stylesheet address. A string elsewhere
- * is data the browser never fetches. */
-const scanString = (css: string, i: number, scan: Scan): number => {
+/** Next scanner state after one string token. A string is an address only
+ * while the scanner waits for the @import stylesheet address. A string
+ * elsewhere is data the browser never fetches. */
+const scanString = (css: string, i: number, scan: Scan): Scan => {
   const [value, next] = readString(css, i);
-  if (takeImportTarget(scan) && isBunnyFontsAddress(value)) {
-    scan.matched = true;
-  }
-  return next;
+  const waiting = scan.inImport && !scan.targetRead;
+  return {
+    ...scan,
+    matched: waiting && isBunnyFontsAddress(value),
+    position: next,
+    targetRead: true,
+  };
 };
 
 /** Move the scanner past one token. A comment outside a string hides its
  * text from the browser, so the scanner skips it. */
-const scanToken = (css: string, scan: Scan): void => {
+const scanToken = (css: string, scan: Scan): Scan => {
   const i = scan.position;
   const c = css[i];
   if (c === "/" && css[i + 1] === "*") {
     const end = css.indexOf("*/", i + 2);
-    scan.position = end === -1 ? css.length : end + 2;
-    return;
+    return { ...scan, position: end === -1 ? css.length : end + 2 };
   }
-  if (c === '"' || c === "'") {
-    scan.position = scanString(css, i, scan);
-    return;
-  }
-  if (c === "@") {
-    scan.position = scanWord(css, i + 1, scan, true);
-    return;
-  }
+  if (c === '"' || c === "'") return scanString(css, i, scan);
+  if (c === "@") return scanWord(css, i + 1, scan, true);
   if (c === ";" || c === "{" || c === "}") {
-    scan.inImport = false;
-    scan.position = i + 1;
-    return;
+    return { ...scan, inImport: false, position: i + 1 };
   }
-  if (isIdentChar(c) || c === "\\") {
-    scan.position = scanWord(css, i, scan, false);
-    return;
-  }
-  scan.position = i + 1;
+  if (isIdentChar(c) || c === "\\") return scanWord(css, i, scan, false);
+  return { ...scan, position: i + 1 };
+};
+
+/** Advance one token, clamping position forward by at least one character so
+ * the scan always ends. */
+const advanceToken = (css: string, scan: Scan): Scan => {
+  const next = scanToken(css, scan);
+  return { ...next, position: Math.max(next.position, scan.position + 1) };
 };
 
 /** True when the custom CSS loads its stylesheet or a font file from
@@ -297,16 +315,16 @@ const scanToken = (css: string, scan: Scan): void => {
  * The position clamp keeps the walk advancing by one character when a token
  * reader returns no progress, so the scan always ends. */
 export const cssUsesBunnyFonts = (css: string): boolean => {
-  const scan: Scan = {
+  const initial: Scan = {
     inImport: false,
     matched: false,
     position: 0,
     targetRead: false,
   };
-  while (scan.position < css.length && !scan.matched) {
-    const before = scan.position;
-    scanToken(css, scan);
-    scan.position = Math.max(scan.position, before + 1);
-  }
-  return scan.matched;
+  return repeatUntil(
+    initial,
+    css.length,
+    (scan) => scan.position >= css.length || scan.matched,
+    (scan) => advanceToken(css, scan),
+  ).matched;
 };
