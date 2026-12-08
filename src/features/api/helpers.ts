@@ -150,12 +150,15 @@ export const withActiveListing =
  *  public API keeps its wire keys, such as `special_instructions`, so each
  *  key becomes the form box name. */
 export const toFormParams = (body: Record<string, unknown>): FormParams =>
-  Object.entries(body).reduce((params, [key, value]) => {
-    if (value !== null && value !== undefined) {
-      params.set(fieldName(key), String(value));
-    }
-    return params;
-  }, new FormParams());
+  new FormParams(
+    Object.fromEntries(
+      Object.entries(body).flatMap(([key, value]) =>
+        value !== null && value !== undefined
+          ? [[fieldName(key), String(value)]]
+          : [],
+      ),
+    ),
+  );
 
 /**
  * Throttle a booking request by client IP. The booking endpoints are

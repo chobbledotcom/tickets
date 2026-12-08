@@ -165,6 +165,47 @@ export const attendeeBaseFields = (
   statusId: publicStatusId,
 });
 
+type PreparedSession = {
+  attendeeInput: AttendeeInput;
+  listings: ListingWithCount[];
+  plan: BookingBatchPlan;
+};
+
+const loadCompletion = async (
+  input: Parameters<typeof paidBookingTail>[0],
+): Promise<
+  { ok: true; value: PaidBookingTail } | { error: unknown; ok: null }
+> => {
+  try {
+    return { ok: true, value: await paidBookingTail(input) };
+  } catch (error) {
+    return { error, ok: null };
+  }
+};
+
+const createBookingBatch = async (
+  attendeeInput: AttendeeInput,
+  plan: BookingBatchPlan,
+  completion: PaidBookingTail,
+): Promise<
+  | { ok: true; value: CreateAttendeeResult | "sold-out" }
+  | { error: unknown; freeTexts: FreeTextAnswers | undefined; ok: null }
+> => {
+  try {
+    return {
+      ok: true,
+      value: await attendeesApi.createBookingAtomic(
+        attendeeInput,
+        plan,
+        completion.ride,
+      ),
+    };
+  } catch (error) {
+    // A recovery that queues the sends still needs the text from the order.
+    return { error, freeTexts: completion.freeTexts, ok: null };
+  }
+};
+
 /**
  * Create the attendee plus per-listing bookings atomically, finalizing the
  * payment session in the SAME batch (see batchFinalizeStatements). The batch
@@ -188,100 +229,104 @@ export const createAttendeeForSession = async (
   parentIdsByChild: ReadonlyMap<number, readonly number[]>,
   codeSpecs: ModifierSpec[],
 ): Promise<HonourResult> => {
-  let prepared: {
-    attendeeInput: AttendeeInput;
-    plan: BookingBatchPlan;
-    completion: PaidBookingTail;
-  };
-  try {
-    // Per-line paid amounts are keyed by checkout item object, so one listing
-    // booked through two paths keeps each path's own price and package.
-    const paidByIntentItem = paidByItem(pricedOrder);
-    const listingById = new Map(
-      validatedItems.map(({ listing }) => [listing.id, listing]),
-    );
-    const bookings = withSubscriptionPlan(
-      bookingsForOrder(
-        {
-          allocations: intent.allocations,
-          date: intent.date,
-          dayCount: intent.dayCount,
-        },
-        checkoutBookingLines(
-          pricingIntent.items,
-          listingById,
-          paidByIntentItem,
-        ),
-      ),
-      session.subscription,
-      pricedOrder.tax.policy,
-    );
-    const remainingBalance =
-      intent.reservationAmount === undefined
-        ? 0
-        : pricedOrder.tax.total - orderLineTotal(pricedOrder);
-
-    // Build every fallible input before starting the atomic write. A failure
-    // here means nothing committed yet, while a write failure below must be
-    // checked against primary state before deciding whether to refund.
-    const plan = await bookingBatchPlan(
-      pricedOrder.modifierApplications,
-      {
-        eventId: session.id,
-        occurredAt: businessTime(session),
-        pricedOrder,
-      },
-      {
-        paymentReference: paymentReferenceOf(session),
-        sessionId: session.id,
-      },
-    );
-    // A failure before the batch leaves the order available for another delivery.
-    let completion: PaidBookingTail;
+  const prepareSession = async (): Promise<
+    { ok: true; value: PreparedSession } | Extract<HonourResult, { ok: false }>
+  > => {
     try {
-      completion = await paidBookingTail({
-        codeSpecs,
-        intent,
-        // The listings in booking-row order, the order the created entries keep.
-        listings: bookings.map((booking) =>
-          requiredMapValue(listingById, booking.listingId),
+      // Per-line paid amounts are keyed by checkout item object, so one listing
+      // booked through two paths keeps each path's own price and package.
+      const paidByIntentItem = paidByItem(pricedOrder);
+      const listingById = new Map(
+        validatedItems.map(({ listing }) => [listing.id, listing]),
+      );
+      const bookings = withSubscriptionPlan(
+        bookingsForOrder(
+          {
+            allocations: intent.allocations,
+            date: intent.date,
+            dayCount: intent.dayCount,
+          },
+          checkoutBookingLines(
+            pricingIntent.items,
+            listingById,
+            paidByIntentItem,
+          ),
         ),
-        modifierApplications: pricedOrder.modifierApplications,
-      });
+        session.subscription,
+        pricedOrder.tax.policy,
+      );
+      const remainingBalance =
+        intent.reservationAmount === undefined
+          ? 0
+          : pricedOrder.tax.total - orderLineTotal(pricedOrder);
+
+      // Build every fallible input before starting the atomic write. A failure
+      // here means nothing committed yet, while a write failure below must be
+      // checked against primary state before deciding whether to refund.
+      const plan = await bookingBatchPlan(
+        pricedOrder.modifierApplications,
+        {
+          eventId: session.id,
+          occurredAt: businessTime(session),
+          pricedOrder,
+        },
+        {
+          paymentReference: paymentReferenceOf(session),
+          sessionId: session.id,
+        },
+      );
+      return {
+        ok: true,
+        value: {
+          attendeeInput: {
+            ...attendeeBaseFields(
+              session.paymentReference,
+              intent,
+              publicStatusId,
+            ),
+            bookings,
+            parentIdsByChild,
+            remainingBalance,
+            ticketToken,
+          },
+          // The listings in booking-row order, the order the created entries keep.
+          listings: bookings.map((booking) =>
+            requiredMapValue(listingById, booking.listingId),
+          ),
+          plan,
+        },
+      };
     } catch (error) {
-      return { error, ok: null };
+      return {
+        detail: `Unexpected error preparing session ${session.id}: ${String(
+          error,
+        )}`,
+        ok: false,
+        reason: "unexpected_error",
+      };
     }
-    prepared = {
-      attendeeInput: {
-        ...attendeeBaseFields(session.paymentReference, intent, publicStatusId),
-        bookings,
-        parentIdsByChild,
-        remainingBalance,
-        ticketToken,
-      },
-      completion,
-      plan,
-    };
-  } catch (error) {
-    return {
-      detail: `Unexpected error preparing session ${session.id}: ${String(
-        error,
-      )}`,
-      ok: false,
-      reason: "unexpected_error",
-    };
-  }
-  let result: CreateAttendeeResult | "sold-out";
-  try {
-    result = await attendeesApi.createBookingAtomic(
-      prepared.attendeeInput,
-      prepared.plan,
-      prepared.completion.ride,
-    );
-  } catch (error) {
-    // A recovery that queues the sends still needs the text from the order.
-    return { error, freeTexts: prepared.completion.freeTexts, ok: null };
-  }
+  };
+
+  const prepared = await prepareSession();
+  if (!prepared.ok) return prepared;
+
+  // A failure before the batch leaves the order available for another delivery.
+  const completion = await loadCompletion({
+    codeSpecs,
+    intent,
+    listings: prepared.value.listings,
+    modifierApplications: pricedOrder.modifierApplications,
+  });
+  if (!completion.ok) return completion;
+
+  const created = await createBookingBatch(
+    prepared.value.attendeeInput,
+    prepared.value.plan,
+    completion.value,
+  );
+  if (!created.ok) return created;
+
+  const result = created.value;
   if (result === "sold-out") {
     return {
       detail: "a chosen add-on or extra sold out during payment",
@@ -304,5 +349,5 @@ export const createAttendeeForSession = async (
     };
   }
   const entries = pairEntriesByListing(result.attendees, validatedItems);
-  return { entries, freeTexts: prepared.completion.freeTexts, ok: true };
+  return { entries, freeTexts: completion.value.freeTexts, ok: true };
 };

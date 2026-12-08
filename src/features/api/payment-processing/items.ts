@@ -255,45 +255,46 @@ export const validateAllItems = async (
   const quantities = quantitiesByListingId(intent.items);
   const allocatedQuantities = allocatedQuantityByChildId(allocations);
   const dailyFoldedIds = foldedDailyChildIds(foldedChildIds, listingsById);
-  const validatedItems: ValidatedItem[] = [];
-  for (const item of intent.items) {
+  const itemRefusal = (
+    item: BookingIntent["items"][number],
+  ): { error: string; status?: number } | null => {
     const listing = listingsById.get(item.e);
-    if (!listing) {
-      return validationFailure(
-        session,
-        { error: "Listing not found", status: 404 },
-        item.e,
-      );
-    }
+    if (!listing) return { error: "Listing not found", status: 404 };
     const name = nameFor(item, listing);
     const vp = validateListingForPayment(listing, name, item.q);
-    if (!vp.ok) return validationFailure(session, vp, item.e);
-    const maxRefusal = aboveMaximumRefusal(
-      listing,
+    if (!vp.ok) return vp;
+    return aboveMaximumRefusal(
+      vp.listing,
       name,
       dailyFoldedIds,
       quantities,
       allocatedQuantities,
     );
-    if (maxRefusal) return validationFailure(session, maxRefusal, item.e);
+  };
+  for (const item of intent.items) {
+    const refusal = itemRefusal(item);
+    if (refusal) return validationFailure(session, refusal, item.e);
+  }
+  const validatedItems: ValidatedItem[] = intent.items.map((item) => {
+    const listing = requiredMapValue(listingsById, item.e);
     const itemGroupId = lineGroupId(item);
     // `null` here means "fail closed" (the line is no longer a valid package
     // member). It is carried through so the price-mismatch pass refunds it
     // via the normal stored-placeholder path.
-    validatedItems.push({
+    return {
       expectedPrice: expectedItemPrice(
         itemGroupId === undefined ? undefined : pricingByGroup.get(itemGroupId),
         itemGroupId,
         foldedChildIds,
         item,
-        vp.listing,
+        listing,
         intent.dayCount ?? 1,
       ),
       item,
-      listing: vp.listing,
-      name,
-    });
-  }
+      listing,
+      name: nameFor(item, listing),
+    };
+  });
   // Order-level package check: if any bundle's signed lines no longer match
   // its current membership, fail every line closed. Current membership
   // changes when a member is added or removed, or when quantities no longer

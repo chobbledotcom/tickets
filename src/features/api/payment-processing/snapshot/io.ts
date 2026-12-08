@@ -50,14 +50,11 @@ const listingStatement = (listingIds: number[]): SqlStatement => {
         )`);
 };
 
-const usableContactHashes = async (
-  intent: BookingIntent,
-): Promise<string[]> => {
-  const values: Promise<string>[] = [];
-  if (intent.email?.trim()) values.push(hashEmail(intent.email));
-  if (intent.phone?.trim()) values.push(hashPhone(intent.phone));
-  return Promise.all(values);
-};
+const usableContactHashes = (intent: BookingIntent): Promise<string[]> =>
+  Promise.all([
+    ...(intent.email?.trim() ? [hashEmail(intent.email)] : []),
+    ...(intent.phone?.trim() ? [hashPhone(intent.phone)] : []),
+  ]);
 
 const snapshotStatements = (
   eventGroup: string,

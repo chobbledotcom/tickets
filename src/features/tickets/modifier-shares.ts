@@ -8,7 +8,7 @@
  * income, the figure the card shows as its price.
  */
 
-import { groupToMap, requiredMapValue, sum } from "#fp";
+import { sum } from "#fp";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 
@@ -38,23 +38,20 @@ const splitOrder = (
   entries: readonly TokenEntry[],
   modifiers: readonly ModifierLine[],
 ): Map<TokenEntry, ModifierLine[]> => {
-  const shares = new Map<TokenEntry, ModifierLine[]>(
-    entries.map((entry) => [entry, []]),
+  const allocated = modifiers.map((modifier) => ({
+    name: modifier.name,
+    parts: allocateAcrossOrder(entries, Math.abs(modifier.amount)),
+    sign: Math.sign(modifier.amount),
+  }));
+  return new Map(
+    entries.map((entry, index) => [
+      entry,
+      allocated.flatMap(({ name, parts, sign }) => {
+        const amount = sign * parts[index]!;
+        return amount !== 0 ? [{ amount, name }] : [];
+      }),
+    ]),
   );
-  for (const modifier of modifiers) {
-    const parts = allocateAcrossOrder(entries, Math.abs(modifier.amount));
-    const sign = Math.sign(modifier.amount);
-    for (const [index, entry] of entries.entries()) {
-      const amount = sign * parts[index]!;
-      if (amount !== 0) {
-        requiredMapValue(shares, entry).push({
-          amount,
-          name: modifier.name,
-        });
-      }
-    }
-  }
-  return shares;
 };
 
 /** Run `split` on each order's cards and gather what it gives for every card. */
@@ -64,18 +61,12 @@ const splitByOrder = <Share>(
     orderEntries: readonly TokenEntry[],
     order: string,
   ) => Map<TokenEntry, Share>,
-): Map<TokenEntry, Share> => {
-  const byOrder = groupToMap(
-    (entry: TokenEntry) => entry.ledgerEventGroup,
-    (entry: TokenEntry) => entry,
-  )(entries);
-  const shares = new Map<TokenEntry, Share>();
-  for (const [order, orderEntries] of byOrder) {
-    for (const [entry, share] of split(orderEntries, order))
-      shares.set(entry, share);
-  }
-  return shares;
-};
+): Map<TokenEntry, Share> =>
+  new Map(
+    [...Map.groupBy(entries, (entry) => entry.ledgerEventGroup)].flatMap(
+      ([order, orderEntries]) => [...split(orderEntries, order)],
+    ),
+  );
 
 /** The modifier lines each booking card shows. An order with no modifier legs
  *  has no entry in `modifiersByOrder`, so its cards show none. */
@@ -91,13 +82,12 @@ export const splitModifiersAcrossCards = (
 const splitOrderTax = (
   entries: readonly TokenEntry[],
   tax: number,
-): Map<TokenEntry, number> => {
-  const shares = new Map<TokenEntry, number>();
-  for (const [index, part] of allocateAcrossOrder(entries, tax).entries()) {
-    if (part > 0) shares.set(entries[index]!, part);
-  }
-  return shares;
-};
+): Map<TokenEntry, number> =>
+  new Map(
+    allocateAcrossOrder(entries, tax).flatMap((part, index) =>
+      part > 0 ? [[entries[index]!, part] as const] : [],
+    ),
+  );
 
 /** The tax each booking card shows: its share of the tax that its order adds
  *  to the total. It follows the same weights as the modifier split, so the
