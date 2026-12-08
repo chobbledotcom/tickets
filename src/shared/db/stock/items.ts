@@ -26,6 +26,7 @@ import {
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { errorResult, type Result } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
@@ -41,9 +42,13 @@ import {
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  type StockItemStatus,
+} from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
+  type StockMovementKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
 import type { StatusTransitionFailure } from "#shared/stock/status-machine.ts";
@@ -180,14 +185,23 @@ const skuWrite = (
   };
 };
 
-/** One row of the history of an item, as the page of the item shows it. */
-export type StockMovement = Pick<
-  DecodedRowOf<"stock_movements">,
-  "created" | "fromStatus" | "id" | "kind" | "toStatus"
-> & {
+type MovementRow = DecodedRowOf<"stock_movements">;
+
+/** One row of the history of an item, as the page of the item shows it. A
+ *  status change always holds the status before it. */
+export type StockMovement = Pick<MovementRow, "created" | "id" | "toStatus"> & {
   readonly fromPlace: MovementPlace;
   readonly toPlace: MovementPlace;
-};
+} & (
+    | {
+        readonly fromStatus: StockItemStatus;
+        readonly kind: "status_change";
+      }
+    | {
+        readonly fromStatus: MovementRow["fromStatus"];
+        readonly kind: Exclude<StockMovementKind, "status_change">;
+      }
+  );
 
 /** The history of one item, newest first. Each row reads the path of each
  *  location that it names in the same statement. */
@@ -207,25 +221,38 @@ const itemMovementsQuery = (id: number) =>
       toStatus: movement.toStatus,
     }));
 
-/** One stored row of history with each location as the page names it. */
-const withPlaces = <
-  Row extends {
-    readonly fromLocationId: number | null;
-    readonly fromPath: string | null;
-    readonly toLocationId: number | null;
-    readonly toPath: string | null;
-  },
->({
+/** One stored row of history as the page shows it. Each location becomes
+ *  the place that the page names. The table refuses a status change with no
+ *  status before it, so such a row is a fault. */
+const shownMovement = ({
   fromLocationId,
   fromPath,
+  fromStatus,
+  kind,
   toLocationId,
   toPath,
   ...movement
-}: Row) => ({
-  ...movement,
-  fromPlace: movementPlace(fromLocationId, fromPath),
-  toPlace: movementPlace(toLocationId, toPath),
-});
+}: Pick<MovementRow, "created" | "fromStatus" | "id" | "kind" | "toStatus"> &
+  Pick<MovementRow, "fromLocationId" | "toLocationId"> & {
+    readonly fromPath: string | null;
+    readonly toPath: string | null;
+  }): StockMovement => {
+  const shown = {
+    ...movement,
+    fromPlace: movementPlace(fromLocationId, fromPath),
+    toPlace: movementPlace(toLocationId, toPath),
+  };
+  return kind === "status_change"
+    ? {
+        ...shown,
+        fromStatus: requireValue(
+          fromStatus,
+          `The status change ${movement.id} holds no status before it`,
+        ),
+        kind,
+      }
+    : { ...shown, fromStatus, kind };
+};
 
 /** Read the choices and the history of one item in a single primary batch. */
 export const stockItemEditData = async (id: number) => {
@@ -236,7 +263,7 @@ export const stockItemEditData = async (id: number) => {
   ]);
   return {
     choices: orderChoices(listings, locations),
-    movements: movements.map(withPlaces),
+    movements: movements.map(shownMovement),
   };
 };
 

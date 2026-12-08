@@ -14,9 +14,7 @@ import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
-import { requireValue } from "#shared/required-value.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
-import type { StockMovementKind } from "#shared/stock/primitives.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -143,27 +141,24 @@ const statusWord = catalogLabel("stock.item_status");
 /** What the From and To cells of each kind of row show. A change of status
  *  shows the two statuses. A move shows the two locations. A new item shows
  *  a dash and the location that it arrived at. */
-const MOVEMENT_ENDS: Readonly<
-  Record<
-    StockMovementKind,
-    (movement: StockMovement) => readonly [from: string, to: string]
-  >
-> = {
-  move: ({ fromPlace, toPlace }) => [placeText(fromPlace), placeText(toPlace)],
-  receive: ({ toPlace }) => ["—", placeText(toPlace)],
-  status_change: ({ fromStatus, toStatus }) => [
-    statusWord(
-      requireValue(fromStatus, "A status change holds a prior status"),
-    ),
-    statusWord(toStatus),
-  ],
+const movementEnds = (
+  movement: StockMovement,
+): readonly [from: string, to: string] => {
+  switch (movement.kind) {
+    case "move":
+      return [placeText(movement.fromPlace), placeText(movement.toPlace)];
+    case "receive":
+      return ["—", placeText(movement.toPlace)];
+    case "status_change":
+      return [statusWord(movement.fromStatus), statusWord(movement.toStatus)];
+  }
 };
 
 /** One end of a row of history: 0 is From, and 1 is To. */
 const movementEnd =
   (end: 0 | 1) =>
   (movement: StockMovement): string =>
-    MOVEMENT_ENDS[movement.kind](movement)[end];
+    movementEnds(movement)[end];
 
 /** The history of an item: when each row arrived, and what it records. */
 const movementTable = defineTable<StockMovement>([
