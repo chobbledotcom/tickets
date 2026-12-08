@@ -8,20 +8,20 @@
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
-  firstRowOn,
+  deleteStoredRow,
   type KeyedWrite,
   keyedSave,
+  onStoredRow,
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
-import { deleteFrom } from "#db/write.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -178,19 +178,9 @@ export const stockLocationWrites = revisionWrites({
 /** The revision and the status that a write reads before it changes a row. */
 type StoredState = Pick<DecodedRowOf<"stock_locations">, "revision" | "status">;
 
-/** Read the live row in the write transaction. A parallel delete can remove
- *  it after the route loads it. */
-const onStoredLocation = <Value, Failure extends string>(
-  id: number,
-  work: (tx: TxScope, stored: StoredState) => Promise<Result<Value, Failure>>,
-): Promise<Result<Value, Failure | "notFound">> =>
-  withTransaction(async (tx) => {
-    const stored = await firstRowOn(
-      tx,
-      from(table).where({ id }).pick("revision", "status"),
-    );
-    return stored === undefined ? errorResult("notFound") : work(tx, stored);
-  });
+/** The read of the live revision and status of one location. */
+const storedState = (id: number) =>
+  from(table).where({ id }).pick("revision", "status");
 
 /** Whether a location holds another location or a stock item. */
 const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
@@ -202,8 +192,8 @@ export const transitionStockLocation = (
   id: number,
   command: StockLocationTransition,
 ): Promise<Result<StockLocation, StockLocationTransitionFailure>> =>
-  onStoredLocation<StockLocation, StockLocationTransitionFailure>(
-    id,
+  onStoredRow<StoredState, StockLocation, StockLocationTransitionFailure>(
+    storedState(id),
     async (tx, stored) => {
       const planned = planStockLocationTransition(stored, command);
       if (!planned.ok) return planned;
@@ -227,13 +217,9 @@ export const transitionStockLocation = (
 
 /** Delete one location. Only a status that the machine marks as deletable
  *  lets its location go. Such a location holds no other location. */
-export const deleteStockLocation = (
-  id: number,
-): Promise<Result<null, StockLocationDeleteFailure>> =>
-  onStoredLocation(id, async (tx, stored) => {
-    if (!stockLocationDeletable(stored)) {
-      return errorResult("not_retired");
-    }
-    await tx.execute(deleteFrom(table).where({ id }));
-    return okResult(null);
-  });
+export const deleteStockLocation = deleteStoredRow(
+  table,
+  storedState,
+  (stored): StockLocationDeleteFailure | null =>
+    stockLocationDeletable(stored) ? null : "not_retired",
+);

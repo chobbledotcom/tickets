@@ -8,12 +8,12 @@
  */
 
 import type { TxScope } from "#db/client.ts";
-import { executeChangedRow } from "#db/guarded-writes.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
+  deleteStoredRow,
   firstRowOn,
   type KeyedWrite,
   keyedSave,
@@ -22,8 +22,7 @@ import {
   revisionWrites,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
-import { deleteFrom } from "#db/write.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, type Result } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
@@ -183,9 +182,8 @@ export const stockItemWrites = revisionWrites({
 });
 
 /** Delete one item. */
-export const deleteStockItem = async (
-  id: number,
-): Promise<Result<null, "notFound">> =>
-  (await executeChangedRow(deleteFrom(table).where({ id })))
-    ? okResult(null)
-    : errorResult("notFound");
+export const deleteStockItem = deleteStoredRow(
+  table,
+  (id) => from(table).where({ id }).pick("id"),
+  (): "notFound" | null => null,
+);

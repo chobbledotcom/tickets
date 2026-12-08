@@ -76,11 +76,11 @@ const boxWithChoices =
       ...(field.hint === undefined ? {} : { hint: field.hint }),
       label: field.label,
       name: field.name,
-      ...(field.required === undefined ? {} : { required: field.required }),
       options: [
         { label: t(idBox.blank), value: "" },
         ...idBox.choices(choices),
       ],
+      required: field.required === true,
       section: sectionOf(field),
       type: "select",
     };

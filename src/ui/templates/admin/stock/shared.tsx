@@ -40,11 +40,7 @@ export const revisionEditPanel =
       error,
       <>
         <RevisionInput
-          revision={
-            submitted === undefined
-              ? row.revision
-              : (submitted[REVISION_FIELD] ?? "")
-          }
+          revision={{ revision: row.revision, ...submitted }[REVISION_FIELD]}
         />
         {fields}
       </>,

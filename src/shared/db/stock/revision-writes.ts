@@ -7,13 +7,19 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
-import { resultRows, type TxScope, useTransaction } from "#db/client.ts";
+import {
+  resultRows,
+  type TxScope,
+  useTransaction,
+  withTransaction,
+} from "#db/client.ts";
 import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { RowsStatement } from "#db/sql.ts";
+import { deleteFrom } from "#db/write.ts";
 import { columnName } from "#shared/column-names.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { errorResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 
 /** The columns one save writes, and the text that its blind index covers. */
@@ -128,7 +134,7 @@ export const firstRowOn = async <Row>(
   return row;
 };
 
-/** Read a stock row whose revision the open transaction has checked. */
+/** Read a stock row after the open transaction checks its revision. */
 export const readCheckedRowOn =
   <Name extends "stock_items" | "stock_locations">(table: TableHandle<Name>) =>
   async (tx: TxScope, id: number) =>
@@ -136,3 +142,30 @@ export const readCheckedRowOn =
       await firstRowOn(tx, recordsOf(table).byId(id).everyColumn()),
       `Row ${id} from ${table.name} left its transaction`,
     );
+
+/** Run `work` on the live row of a read, in a write transaction. A parallel
+ *  delete can remove the row after the route loads it. */
+export const onStoredRow = <Stored, Value, Failure extends string>(
+  query: RowsStatement<Stored>,
+  work: (tx: TxScope, stored: Stored) => Promise<Result<Value, Failure>>,
+): Promise<Result<Value, Failure | "notFound">> =>
+  withTransaction(async (tx) => {
+    const stored = await firstRowOn(tx, query);
+    return stored === undefined ? errorResult("notFound") : work(tx, stored);
+  });
+
+/** The delete of one stock row. `stored` reads what `refusal` needs, and
+ *  `refusal` gives the reason to keep the row, or null. */
+export const deleteStoredRow =
+  <Stored, Failure extends string>(
+    table: TableHandle<"stock_items"> | TableHandle<"stock_locations">,
+    stored: (id: number) => RowsStatement<Stored>,
+    refusal: (stored: Stored) => Failure | null,
+  ) =>
+  (id: number): Promise<Result<null, Failure | "notFound">> =>
+    onStoredRow(stored(id), async (tx, row) => {
+      const reason = refusal(row);
+      if (reason !== null) return errorResult(reason);
+      await tx.execute(deleteFrom(table).where({ id }));
+      return okResult(null);
+    });
