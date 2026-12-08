@@ -25,6 +25,7 @@ import type {
 import { rememberReadinessFailureFindings } from "./readiness-findings.ts";
 import { refundReadinessMessage } from "./readiness-problem.ts";
 import { type RefundNotStartedReason, reportRefundProblem } from "./report.ts";
+import { recordReviewChange } from "./row-reviews.ts";
 
 type FailedReadiness = Extract<RefundReadinessResult, { kind: "not_ready" }>;
 type BlockedRefundRun = { kind: "blocked" };
@@ -116,7 +117,7 @@ const reportSharedReference = (
   held: HeldRefundWork,
 ): string => {
   for (const sessionId of sharedRowSessionIds(held)) {
-    held.findings.reviews.set(sessionId, {
+    recordReviewChange(held.findings, sessionId, {
       kind: "review",
       reason: { kind: "shared_reference" },
     });
@@ -133,7 +134,7 @@ const reconcileSharedReferences = (held: HeldRefundWork): void => {
       PAYMENT_REVIEW_RETIREMENT[reason.kind] === "unique_reference" &&
       !shared.has(sessionId)
     ) {
-      held.findings.reviews.set(sessionId, {
+      recordReviewChange(held.findings, sessionId, {
         kind: "resolved",
         reason: "shared_reference",
       });

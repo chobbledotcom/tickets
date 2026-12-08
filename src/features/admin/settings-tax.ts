@@ -30,17 +30,21 @@ const parseTaxRate = (
   return { ok: true, rateBasisPoints };
 };
 
+const tryParseTaxPolicy = (raw: string): TaxPolicy | null => {
+  if (!raw) return null;
+  try {
+    return parseTaxPolicy(raw);
+  } catch {
+    return null;
+  }
+};
+
 /** Reads the tax form. The form definition already refused a mode that the
  *  radios do not offer. */
 export const parseTaxSettings = (values: TaxValues): TaxFormResult => {
   const { expectedTax, taxMode, taxRate } = values;
-  if (!expectedTax) return { error: t("settings.tax_invalid"), ok: false };
-  let expected: TaxPolicy;
-  try {
-    expected = parseTaxPolicy(expectedTax);
-  } catch {
-    return { error: t("settings.tax_invalid"), ok: false };
-  }
+  const expected = tryParseTaxPolicy(expectedTax);
+  if (expected === null) return { error: t("settings.tax_invalid"), ok: false };
   if (taxMode === "none" && taxRate === "")
     return { expected, ok: true, policy: { mode: "none" } };
   const rate = parseTaxRate(taxRate);

@@ -98,66 +98,88 @@ type LedgerPosting = {
   readonly whole: boolean;
 };
 
-const tallyProviderRefund = (
-  counts: RefundCounts,
-  result: CandidateRefund,
-  listingId: number,
-  postings: LedgerPosting[],
-): void => {
-  const { candidate, outcome, returned } = result;
-  if (outcome === "failed") {
-    counts.failedCount++;
-    logBulkRefundProblem(outcome, candidate, listingId);
-  } else if (outcome === "pending") {
-    counts.pendingCount++;
-  } else if (outcome === "withheld") {
-    counts.failedCount++;
-  }
+const toPosting = ({
+  candidate,
+  outcome,
+  returned,
+}: CandidateRefund): LedgerPosting[] =>
   // Record whatever came back, even when a sibling charge did not.
-  if (returned.length > 0) {
-    postings.push({
-      attendeeId: candidate.attendee.id,
-      authorities: returned,
-      references: returned.map(({ reference }) => reference),
-      whole: outcome === "refunded",
-    });
-  }
-};
+  returned.length > 0
+    ? [
+        {
+          attendeeId: candidate.attendee.id,
+          authorities: returned,
+          references: returned.map(({ reference }) => reference),
+          whole: outcome === "refunded",
+        },
+      ]
+    : [];
 
-/** Post whatever came back for one wave, and retain any missed ledger write. */
-const recordWave = async (
+const recordOrRememberFailure = async (
   record: RecordRefunds,
-  counts: RefundCounts,
   postings: readonly LedgerPosting[],
   findings: RunFindings,
-  listingId: number,
-  recordedAuthorities: RefundAuthorityReceipt[],
-): Promise<void> => {
-  let results: Awaited<ReturnType<RecordRefunds>>;
+): Promise<Awaited<ReturnType<RecordRefunds>>> => {
   try {
-    results = await record(postings);
+    return await record(postings);
   } catch (error) {
     for (const { attendeeId, references } of postings) {
       rememberFailedRefundLedger(findings, attendeeId, references);
     }
     throw error;
   }
-  for (const { attendeeId, authorities, references, whole } of postings) {
-    const result = requiredMapValue(results, attendeeId);
-    const applied = applyRefundLedgerFindings(
-      findings,
-      attendeeId,
-      references,
-      result,
-    );
-    recordedAuthorities.push(...recordedRefundAuthorities(authorities, result));
-    if (applied.hasUnrecorded) {
-      counts.notRecordedCount++;
-      reportRefundNotRecorded({ attendeeId, listingId });
-    } else if (applied.allRecorded && whole) {
-      counts.refundedCount++;
-    }
+};
+
+type PostingOutcome = {
+  readonly authorities: RefundAuthorityReceipt[];
+  readonly notRecorded: boolean;
+  readonly refunded: boolean;
+};
+
+const applyPostingResult = (
+  posting: LedgerPosting,
+  results: Awaited<ReturnType<RecordRefunds>>,
+  findings: RunFindings,
+  listingId: number,
+): PostingOutcome => {
+  const { attendeeId, authorities, references, whole } = posting;
+  const result = requiredMapValue(results, attendeeId);
+  const applied = applyRefundLedgerFindings(
+    findings,
+    attendeeId,
+    references,
+    result,
+  );
+  if (applied.hasUnrecorded) {
+    reportRefundNotRecorded({ attendeeId, listingId });
   }
+  return {
+    authorities: recordedRefundAuthorities(authorities, result),
+    notRecorded: applied.hasUnrecorded,
+    refunded: !applied.hasUnrecorded && applied.allRecorded && whole,
+  };
+};
+
+/** Post whatever came back for one wave, and retain any missed ledger write. */
+const recordWave = async (
+  record: RecordRefunds,
+  postings: readonly LedgerPosting[],
+  findings: RunFindings,
+  listingId: number,
+): Promise<{
+  notRecordedCount: number;
+  recordedAuthorities: RefundAuthorityReceipt[];
+  refundedCount: number;
+}> => {
+  const results = await recordOrRememberFailure(record, postings, findings);
+  const applied = postings.map((posting) =>
+    applyPostingResult(posting, results, findings, listingId),
+  );
+  return {
+    notRecordedCount: applied.filter((item) => item.notRecorded).length,
+    recordedAuthorities: applied.flatMap((item) => item.authorities),
+    refundedCount: applied.filter((item) => item.refunded).length,
+  };
 };
 
 /** Boundaries a refund run crosses after its candidate list is loaded. */
@@ -228,24 +250,24 @@ const recordDispatchedBatch = async (
   },
   findings: RunFindings,
 ): Promise<RefundCounts> => {
-  const counts = noRefunds();
-  const remember = (result: CandidateRefund): void =>
-    rememberCandidateFindings(findings, result);
   const providerResults = waves.flat();
-  const postings: LedgerPosting[] = [];
   for (const result of providerResults) {
-    remember(result);
-    tallyProviderRefund(counts, result, listingId, postings);
+    rememberCandidateFindings(findings, result);
+    if (result.outcome === "failed") {
+      logBulkRefundProblem(result.outcome, result.candidate, listingId);
+    }
   }
-  const recordedAuthorities: RefundAuthorityReceipt[] = [];
-  await recordWave(
-    writes.record,
-    counts,
-    postings,
-    findings,
-    listingId,
-    recordedAuthorities,
-  );
+  const postings = providerResults.flatMap(toPosting);
+  const { notRecordedCount, recordedAuthorities, refundedCount } =
+    await recordWave(writes.record, postings, findings, listingId);
   await writes.recordAuthorities(recordedAuthorities);
-  return counts;
+  return {
+    failedCount: providerResults.filter(
+      ({ outcome }) => outcome === "failed" || outcome === "withheld",
+    ).length,
+    notRecordedCount,
+    pendingCount: providerResults.filter(({ outcome }) => outcome === "pending")
+      .length,
+    refundedCount,
+  };
 };

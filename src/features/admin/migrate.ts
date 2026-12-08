@@ -14,6 +14,7 @@ import {
   rebuildLegacyPaymentReferences,
   type StatedPaymentProviders,
 } from "#db/payment-reference-rebuild.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
@@ -23,7 +24,7 @@ import { encodedAfter } from "#shared/encoded-after.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { adminMigrateRebuildPaymentsPage } from "#templates/admin/migrate.tsx";
-import { isPaymentProvider, type PaymentProviderType } from "#types";
+import { isPaymentProvider } from "#types";
 import { verifyOrRedirect } from "./confirmation.ts";
 
 const REBUILD_PATH = "/admin/migrate/rebuild-payment-references";
@@ -39,18 +40,14 @@ const statedProvidersFor = (
   form: FormParams,
   page: readonly LegacyPaymentReferencePreview[],
 ): StatedPaymentProviders | null => {
-  const providers = new Map<string, PaymentProviderType>();
-  for (const row of page) {
-    if (row.alreadyTagged) {
-      continue;
-    }
+  const entries = rowsNeedingProvider(page).map((row) => {
     const stated = form.getString(providerField(row.paymentSessionId));
-    if (!isPaymentProvider(stated)) {
-      return null;
-    }
-    providers.set(row.paymentSessionId, stated);
-  }
-  return providers;
+    return isPaymentProvider(stated)
+      ? ([row.paymentSessionId, stated] as const)
+      : null;
+  });
+  if (entries.some((entry) => entry === null)) return null;
+  return new Map(compact(entries));
 };
 
 /** The rows whose provider the owner has to state: everything the page does

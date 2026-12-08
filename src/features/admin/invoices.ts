@@ -342,6 +342,7 @@ const handleInvoiceCancelPost: TypedRouteHandler<"POST /admin/invoices/:id/cance
 
 const handleInvoiceDeletePost: TypedRouteHandler<"POST /admin/invoices/:id/delete"> =
   invoiceCommand("invoiceDelete")(async (invoice) => {
+    // single-assignment-ignore: records delete removes a database row
     await records.invoices.delete(invoice.id);
     return adminRedirect(
       "invoices",

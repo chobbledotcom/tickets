@@ -112,20 +112,18 @@ const parseBookableDays = (
  * matching the inputs the form renders. Blank rows are skipped so the count
  * is not offered. {@link parseDayPrices} drops any non-numeric entries.
  */
-const parseDayPricesFromForm = (
-  form: FormParams,
-  maxDays: number,
-): DayPrices => {
-  const result: DayPrices = {};
-  for (const n of range(1, maxDays + 1)) {
-    // Optional per-day price: blank ⇒ skip (that day is not offered). A non-blank
-    // value that fails to parse is caught by validateDayPricesFromForm before
-    // the save, so here a null result is only ever a blank.
-    const price = parseOptionalMinorUnits(form.getString(`dayPrice${n}`));
-    if (price !== null) result[n] = price;
-  }
-  return parseDayPrices(result);
-};
+const parseDayPricesFromForm = (form: FormParams, maxDays: number): DayPrices =>
+  // Optional per-day price: blank ⇒ skip (that day is not offered). A non-blank
+  // value that fails to parse is caught by validateDayPricesFromForm before
+  // the save, so here a null result is only ever a blank.
+  parseDayPrices(
+    Object.fromEntries(
+      range(1, maxDays + 1).flatMap((n) => {
+        const price = parseOptionalMinorUnits(form.getString(`dayPrice${n}`));
+        return price === null ? [] : [[n, price] as const];
+      }),
+    ),
+  );
 
 /**
  * Reject the save when a `dayPrice<n>` field carries a non-blank value that

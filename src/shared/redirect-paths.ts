@@ -8,6 +8,7 @@
 
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
+  decodeUriComponentOrNull,
   hasControlCharacter,
   hasPathEscapeShape,
   isPathUnder,
@@ -53,12 +54,9 @@ const pathPart = (address: string): string => address.replace(/[?#].*$/s, "");
  *  percent-encoded counts too, and so does a malformed escape. */
 const escapesTheSite = (path: string): boolean => {
   if (hasControlCharacter(path)) return true;
-  try {
-    return hasPathEscapeShape(decodeURIComponent(path));
-  } catch {
-    // A malformed escape is never a real page address.
-    return true;
-  }
+  // A malformed escape is never a real page address.
+  const decoded = decodeUriComponentOrNull(path);
+  return decoded === null || hasPathEscapeShape(decoded);
 };
 
 /** The key of the page that a "from" address names, or the reason the
