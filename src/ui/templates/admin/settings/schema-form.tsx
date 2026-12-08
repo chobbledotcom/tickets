@@ -21,6 +21,7 @@ import type {
   TextareaSettingsFormConfig,
   TextSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
+import { CategoryMenuIllustration } from "#templates/admin/settings/category-menu-illustration.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
@@ -204,16 +205,28 @@ const booleanForm = (
   );
 
 const radiosField = (spec: RadiosFieldSpec, state: object): JSX.Element => (
-  <fieldset class="radios">
-    {spec.options.map((option) => (
-      <RadioOption
-        checked={stringState(state, spec.stateField) === option.value}
-        name={spec.fieldName}
-        value={option.value}
-      >
-        {t(option.labelKey)}
-      </RadioOption>
-    ))}
+  <fieldset
+    class={
+      spec.illustrations === undefined
+        ? "radios"
+        : "radios category-menu-options"
+    }
+  >
+    {spec.options.map((option) => {
+      const illustration = spec.illustrations?.[option.value];
+      return (
+        <RadioOption
+          checked={stringState(state, spec.stateField) === option.value}
+          name={spec.fieldName}
+          value={option.value}
+        >
+          {t(option.labelKey)}
+          {illustration !== undefined && (
+            <CategoryMenuIllustration kind={illustration} />
+          )}
+        </RadioOption>
+      );
+    })}
   </fieldset>
 );
 

@@ -84,7 +84,8 @@ export const adminSettingsPage = (
       {HeaderImageForm(s)}
       {settingsForm(SETTINGS_FORMS.theme, s)}
       {settingsForm(SETTINGS_FORMS.dashboardType, s)}
-      {settingsForm(SETTINGS_FORMS.publicListingsMode, s)}
+      {s.enabledFeatures.categories &&
+        settingsForm(SETTINGS_FORMS.publicListingsMode, s)}
 
       {PaymentProviderForm(s)}
       {ExistingPaymentProviderForm(s)}

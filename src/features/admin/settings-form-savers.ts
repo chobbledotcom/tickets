@@ -146,7 +146,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   },
   publicListingsMode: {
     log: ({ publicListingsMode }) =>
-      `Listings link set to ${publicListingsMode}`,
+      `Category menu links set to ${publicListingsMode}`,
     save: ({ publicListingsMode }) =>
       settings.update.publicListingsMode(publicListingsMode),
   },

@@ -78,11 +78,16 @@ type FieldSpecBase = {
   stateField: string;
 };
 
+/** The simple menu diagrams a radio option can carry. */
+export type RadioIllustration = "listings" | "submenu" | "categories";
+
 /** A radio group: one option per choice, no heading of its own. The save
  *  refuses any other posted value with the `invalidKey` message. */
 export type RadiosFieldSpec = FieldSpecBase & {
   kind: "radios";
   invalidKey: string;
+  /** Optional menu diagram for each option, keyed by its stored value. */
+  illustrations?: Readonly<Record<string, RadioIllustration>>;
   options: readonly ChoiceOption[];
 };
 

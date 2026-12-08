@@ -154,6 +154,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
     fields: [
       {
         fieldName: "publicListingsMode",
+        illustrations: {
+          categories: "categories",
+          default: "listings",
+          submenu: "submenu",
+        },
         invalidKey: "error.invalid_public_listings_mode",
         kind: "radios",
         options: choiceSettingOptions(CONFIG_KEYS.PUBLIC_LISTINGS_MODE, {
@@ -166,7 +171,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     ],
     kind: "fields",
     name: "publicListingsMode",
-    routeLabel: "Listings link",
+    routeLabel: "Category menu links",
   }),
   definition({
     copy: {

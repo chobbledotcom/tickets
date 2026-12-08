@@ -73,7 +73,7 @@ const PUBLIC_LISTINGS_MODE: Choice = {
   other: "submenu",
   page: "/admin/settings",
   questionKey: "settings.public_listings_mode",
-  savedName: "Listings link",
+  savedName: "Category menu links",
   start: "default",
 };
 
@@ -134,10 +134,22 @@ const pick = (app: App, choice: Choice, value: string): Promise<Page> =>
 const chosenNow = async (app: App, choice: Choice): Promise<string> =>
   chosenValue((await app.get(choice.page)).html, choice);
 
+/** The owner, with Categories on when the choice's form needs it. */
+const loggedInFor = async (choice: Choice): Promise<App> => {
+  const app = await loggedIn();
+  if (choice.action === PUBLIC_LISTINGS_MODE.action) {
+    const enabled = await app.submit("/admin/features/categories", {
+      enabled: "true",
+    });
+    expect(enabled.status).toBe(302);
+  }
+  return app;
+};
+
 for (const choice of CHOICES) {
   describeWithEnv(`the setting ${choice.action}`, { db: true }, () => {
     it("the page asks the question, with the starting choice chosen", async () => {
-      const app = await loggedIn();
+      const app = await loggedInFor(choice);
       const page = await app.get(choice.page);
       expect(page.status).toBe(200);
       expect(page.html).toContain(t(choice.questionKey));
@@ -145,7 +157,7 @@ for (const choice of CHOICES) {
     });
 
     it("a new choice saves, says so beside its form, and stays chosen", async () => {
-      const app = await loggedIn();
+      const app = await loggedInFor(choice);
       const sent = await pick(app, choice, choice.other);
       const to = new URL(redirectOf(sent), "http://localhost");
       expect(to.pathname).toBe(choice.page);
@@ -157,7 +169,7 @@ for (const choice of CHOICES) {
     });
 
     it("the starting choice saves again after a change", async () => {
-      const app = await loggedIn();
+      const app = await loggedInFor(choice);
       await pick(app, choice, choice.other);
       const back = await followed(app, await pick(app, choice, choice.start));
       expect(back.html).toContain(savedMessage(choice, choice.start));
@@ -169,6 +181,7 @@ for (const choice of CHOICES) {
       choice.other,
       (app) => chosenNow(app, choice),
       choice.start,
+      () => loggedInFor(choice),
     );
   });
 }
@@ -185,7 +198,7 @@ for (const [choice, messageKey] of REFUSALS) {
     describe("refuses a value it does not offer", () => {
       for (const value of ["nonsense", null]) {
         it(`refuses ${value ?? "no value"} and keeps the saved choice`, async () => {
-          const app = await loggedIn();
+          const app = await loggedInFor(choice);
           const sent = await send(app, choice, { [choice.field]: value });
           expect((await followed(app, sent)).html).toContain(t(messageKey));
           expect(await chosenNow(app, choice)).toBe(choice.start);
