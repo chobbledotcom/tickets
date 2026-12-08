@@ -91,9 +91,9 @@ const listingChoicesQuery = () =>
 const locationChoicesQuery = () =>
   from(tables.stock_locations).pick("id", "path");
 
-const orderChoices = (
-  listings: { id: number; name: string }[],
-  locations: { id: number; path: string }[],
+const orderChoices = <Listing, Location extends { readonly path: string }>(
+  listings: readonly Listing[],
+  locations: readonly Location[],
 ) => ({ listings: listings.toReversed(), locations: inTreeOrder(locations) });
 
 /** Read just the labels on the primary, not a cache of the catalogue. */

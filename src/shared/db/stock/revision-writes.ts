@@ -8,6 +8,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
+  queryOnePrimary,
   resultRows,
   type TxScope,
   useTransaction,
@@ -169,6 +170,12 @@ export const readCheckedRowOn =
       await firstRowOn(tx, recordsOf(table).byId(id).everyColumn()),
       `Row ${id} from ${table.name} left its transaction`,
     );
+
+/** Whether a stock row exists on the primary, without decrypting any column. */
+export const stockRowExistsPrimary =
+  (table: TableHandle<StockTableName>) =>
+  async (id: number): Promise<boolean> =>
+    (await queryOnePrimary(recordsOf(table).byId(id).probe())) !== null;
 
 /** Read the live revision and status of one stock row inside a write
  *  transaction. */

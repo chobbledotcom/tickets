@@ -6,6 +6,7 @@
 
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
+import { tables } from "#db/select/tables.ts";
 import {
   getAllStockItems,
   readStockItemOn,
@@ -17,11 +18,15 @@ import {
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
-import type { RevisionChecked } from "#db/stock/revision-writes.ts";
+import {
+  type RevisionChecked,
+  stockRowExistsPrimary,
+} from "#db/stock/revision-writes.ts";
 import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
+import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
@@ -34,7 +39,7 @@ import {
   stockLocationRecord,
   stockLocationRefusals,
 } from "#shared/records/stock-locations.ts";
-import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import {
   bodyMappers,
@@ -114,7 +119,8 @@ const revisionMappers = <
 
 /** The route that moves one row to the status that the event of the body
  *  names. The write reads the row on the primary inside its transaction, so
- *  a replica behind the primary does not answer 404. */
+ *  a replica behind the primary does not answer 404. A refused body still
+ *  answers 404 when no row holds the id on the primary. */
 const transitionRoute = <
   Row extends { readonly id: number },
   Command,
@@ -122,6 +128,7 @@ const transitionRoute = <
 >(
   record: RecordSurface & { readonly api: { readonly label: string } },
   spec: {
+    exists: (id: number) => Promise<boolean>;
     move: StatusMove<Command, Row, Failure>;
     refusals: RefusalWords<NoInfer<Failure>>;
     schema: v.GenericSchema<unknown, Command>;
@@ -132,29 +139,37 @@ const transitionRoute = <
   const policy = recordJsonPolicy(record);
   const responseKey = record.api.label.toLowerCase();
   return (request, params) =>
-    withAuth(request, policy, (_session, body) =>
-      answerParsed(parseApiBody(spec.schema, body), async (command) => {
-        const moved = await spec.move(params[param] as number, command);
-        return moved.ok
-          ? jsonResponse({
-              [responseKey]: recordWireRow(moved.value, spec.stripKeys),
-            })
-          : apiFailureResponse(
-              record.api.label,
-              refusalVerdict(spec.refusals, moved.error),
-            );
-      }),
-    );
+    withAuth(request, policy, async (_session, body) => {
+      const id = params[param] as number;
+      const parsed = parseApiBody(spec.schema, body);
+      if (!parsed.ok) {
+        return (await spec.exists(id))
+          ? apiErrorResponse(parsed.error)
+          : apiFailureResponse(record.api.label, { kind: "not-found" });
+      }
+      const moved = await spec.move(id, parsed.value);
+      return moved.ok
+        ? jsonResponse({
+            [responseKey]: recordWireRow(moved.value, spec.stripKeys),
+          })
+        : apiFailureResponse(
+            record.api.label,
+            refusalVerdict(spec.refusals, moved.error),
+          );
+    });
 };
 
-/* jscpd:ignore-start -- static stock API private column list */
-const PRIVATE_FIELDS = {
-  item: ["sku_index"] as const,
-  location: ["path_index"] as const,
+/* jscpd:ignore-start -- static stock API table metadata */
+const STOCK_API_META = {
+  item: { stripKeys: ["sku_index"] as const, table: tables.stock_items },
+  location: {
+    stripKeys: ["path_index"] as const,
+    table: tables.stock_locations,
+  },
 } as const;
 /* jscpd:ignore-end */
 
-type StockKind = keyof typeof STOCK_SYSTEM.fields;
+type StockKind = keyof typeof STOCK_API_META;
 
 /** The options of the JSON API of one stock record: the status route, the
  *  private keys to leave out, and the revision-checked body reads. */
@@ -177,7 +192,8 @@ const stockApiOptions = <
   >,
   refusals: RefusalWords<NoInfer<Failure>>,
 ) => {
-  const stripKeys = PRIVATE_FIELDS[kind];
+  const meta = STOCK_API_META[kind];
+  const stripKeys: (typeof STOCK_API_META)[Kind]["stripKeys"] = meta.stripKeys;
   const fields = STOCK_SYSTEM.fields[kind];
   const schema = STOCK_SYSTEM.machines[kind]
     .TransitionSchema as v.GenericSchema<
@@ -187,6 +203,7 @@ const stockApiOptions = <
   return {
     customHandlers: {
       transition: transitionRoute(record, {
+        exists: stockRowExistsPrimary(meta.table),
         move,
         refusals,
         schema,
