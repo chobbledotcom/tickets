@@ -1,3 +1,4 @@
+import type { IndexedPaymentReferenceSource } from "#db/payment-reference-store.ts";
 import { rowsForIds } from "#db/rows-for-ids.ts";
 import {
   type RowsStatement,
@@ -11,11 +12,8 @@ import {
 /** Maximum payment-reference rows one attendee refund can open. */
 export const MAX_REFUND_REFERENCES_PER_ATTENDEE = 10;
 
-export type PaymentReferenceRow = {
+export type PaymentReferenceRow = IndexedPaymentReferenceSource & {
   attendee_id: number;
-  payment_reference: string;
-  payment_reference_index: string;
-  payment_session_id: string;
   protected_state: string;
   reference_number: number;
   refund_state_name: string | null;

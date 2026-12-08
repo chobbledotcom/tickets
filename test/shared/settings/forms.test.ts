@@ -9,7 +9,6 @@ import {
   SETTINGS_FORMS,
   settingsFormFieldAttributes,
 } from "#shared/settings/forms.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
@@ -29,7 +28,6 @@ type SettingsFormDefinition = (typeof SETTINGS_FORM_DEFINITIONS)[number];
 const single = (
   name: FormName,
   page: Page,
-  keyName: keyof typeof CONFIG_KEYS,
   kind: "boolean" | "text" | "textarea",
   action: string,
   formId: string,
@@ -40,7 +38,6 @@ const single = (
   action,
   fieldName,
   formId,
-  key: CONFIG_KEYS[keyName],
   kind,
   name,
   page,
@@ -82,7 +79,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "businessEmail",
     "main",
-    "BUSINESS_EMAIL",
     "text",
     "/admin/settings/business-email",
     "settings-business-email",
@@ -117,7 +113,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "terms",
     "main",
-    "TERMS_AND_CONDITIONS",
     "textarea",
     "/admin/settings/terms",
     "settings-terms",
@@ -128,7 +123,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "siteFooter",
     "main",
-    "SITE_FOOTER",
     "textarea",
     "/admin/settings/site-footer",
     "settings-site-footer",
@@ -147,7 +141,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "embedHosts",
     "main",
-    "EMBED_HOSTS",
     "text",
     "/admin/settings/embed-hosts",
     "settings-embed-hosts",
@@ -158,7 +151,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "bookingFee",
     "main",
-    "BOOKING_FEE",
     "text",
     "/admin/settings/booking-fee",
     "settings-booking-fee",
@@ -169,7 +161,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "listingColumnOrder",
     "advanced",
-    "LISTING_COLUMN_ORDER",
     "text",
     "/admin/settings/listing-column-order",
     "settings-listing-column-order",
@@ -180,7 +171,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "attendeeColumnOrder",
     "advanced",
-    "ATTENDEE_COLUMN_ORDER",
     "text",
     "/admin/settings/attendee-column-order",
     "settings-attendee-column-order",
@@ -191,7 +181,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "customCss",
     "advanced",
-    "CUSTOM_CSS",
     "textarea",
     "/admin/settings/custom-css",
     "settings-custom-css",
@@ -202,7 +191,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "showPublicApi",
     "advanced",
-    "SHOW_PUBLIC_API",
     "boolean",
     "/admin/settings/show-public-api",
     "settings-show-public-api",
@@ -229,7 +217,6 @@ const EXPECTED_FORM_ROWS: readonly (
   [
     "externalOrder",
     "advanced",
-    "EXTERNAL_ORDER_ENABLED",
     "boolean",
     "/admin/settings/external-order",
     "settings-external-order",
@@ -299,7 +286,6 @@ const definitionRow = (definition: SettingsFormDefinition) =>
     : {
         ...endpointRow(definition),
         fieldName: definition.fieldName,
-        key: definition.key,
         kind: definition.kind,
         name: definition.name,
         routeLabel: definition.routeLabel,

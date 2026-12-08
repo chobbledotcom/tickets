@@ -24,7 +24,6 @@ export interface AdminSurfaceContext {
 
 export type AdminAudience = readonly AdminLevel[];
 export type AdminRouteIntent = "view" | "write-form";
-export type AdminNavKind = "landing" | "link" | "create" | "import";
 
 /** How long read-only mode keeps a write open. `"always"` covers sign-in and
  * sign-out, which stay open while an update runs. `"read-only"` covers the

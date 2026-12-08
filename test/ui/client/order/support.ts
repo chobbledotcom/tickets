@@ -31,7 +31,6 @@ export const makeCatalog = (
     currency: "GBP",
     debug,
     decimalPlaces: 2,
-    generatedAt: "2026-06-30T00:00:00Z",
     listings,
     origin: ORIGIN,
     packages,

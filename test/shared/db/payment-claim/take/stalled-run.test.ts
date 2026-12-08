@@ -35,7 +35,6 @@ describeWithEnv(
 
       expect(resumed).toMatchObject({ kind: "claimed" });
       expect(await claimCurrentAttendeeRows([attendeeId])).toEqual({
-        blockedBy: { kind: "held" },
         kind: "blocked",
       });
     });
@@ -65,7 +64,6 @@ describeWithEnv(
       expect(resumed.heldSince).not.toBe(stalled.heldSince);
       expect(await protectedStateOf("sess-stall")).toBe(CLAIM_MIRROR);
       expect(await claimCurrentAttendeeRows([attendeeId])).toEqual({
-        blockedBy: { kind: "held" },
         kind: "blocked",
       });
     });
@@ -76,7 +74,6 @@ describeWithEnv(
       await putRowState("sess-p1", await staleClaimSlot(other), CLAIM_MIRROR);
 
       expect(await claimCurrentAttendeeRows([ours])).toEqual({
-        blockedBy: { kind: "foreign" },
         kind: "blocked",
       });
     });

@@ -10,10 +10,10 @@
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { MessageFields } from "#shared/forms/message-fields.tsx";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import type { AdminSession } from "#types";
@@ -27,8 +27,7 @@ const SupportForm = ({
 }: {
   nagLabel: string | null;
 }): JSX.Element => (
-  <CsrfForm action="/admin/support">
-    <h2>{t("support.contact_support")}</h2>
+  <AdminPostForm action="/admin/support" legend={t("support.contact_support")}>
     <MessageFields>
       {nagLabel && (
         <p>
@@ -40,7 +39,7 @@ const SupportForm = ({
         </p>
       )}
     </MessageFields>
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 export const adminSupportPage = (opts: {

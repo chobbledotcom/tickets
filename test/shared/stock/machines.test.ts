@@ -4,7 +4,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
+import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import { planStockLocationTransition } from "#shared/stock/commands.ts";
 import {
   STOCK_LOCATION_EMPTY_STATUSES,
@@ -21,6 +21,7 @@ import { machineGraph } from "#test-utils/machine-graph.ts";
 import {
   registerConformanceSweep,
   registerTableChecks,
+  terminalNodeIds,
 } from "#test-utils/machine-spec.ts";
 
 /** The required destination of every permitted command. Omitted commands
@@ -183,9 +184,9 @@ describe("stock location machine", () => {
   });
 
   it("a retired location has no way back", () => {
-    expect([
-      derivedNodeIds(spec).terminal(),
-      graph.successors("retired"),
-    ]).toEqual([["retired"], []]);
+    expect([terminalNodeIds(spec), graph.successors("retired")]).toEqual([
+      ["retired"],
+      [],
+    ]);
   });
 });

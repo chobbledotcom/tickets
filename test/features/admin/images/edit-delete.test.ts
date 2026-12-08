@@ -188,8 +188,8 @@ describeWithEnv(
         );
         assertStringIncludes(body, 'name="csrfToken"');
         assertStringIncludes(body, '<div class="image-library-preview">');
-        // No page shell, no heading, and no page title.
-        expect(body).not.toMatch(/<html|Edit Modal body|admin-nav/);
+        assertStringIncludes(body, "<legend>Edit Modal body</legend>");
+        expect(body).not.toMatch(/<html\b|<h1\b|<title\b|admin-nav/);
       });
 
       it("lists a deactivated listing muted at the end of its row", async () => {

@@ -163,7 +163,6 @@ describe("evaluateOrder — plain availability", () => {
       false,
     );
     expect(states.get("listing:2")).toEqual({
-      byKey: "listing:1",
       byName: "Base unit",
       kind: "blocked",
     });
@@ -200,7 +199,6 @@ describe("evaluateOrder — selections and cart order", () => {
     );
 
   const blockedByParty = {
-    byKey: "package:7",
     byName: "Party Bundle",
     kind: "blocked",
   };
@@ -350,7 +348,6 @@ describe("evaluateOrder — group pools", () => {
       false,
     );
     expect(states.get("listing:2")).toEqual({
-      byKey: "listing:1",
       byName: "Morning Slot",
       kind: "blocked",
     });

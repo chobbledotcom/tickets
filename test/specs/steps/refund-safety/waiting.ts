@@ -2,7 +2,6 @@ import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { FakeTime } from "@std/testing/time";
 import { claimLeaseMs } from "#payment/claim.ts";
-import type { ProviderRefundResource } from "#payment/resources.ts";
 import { STALE_RESERVATION_MS } from "#shared/limits.ts";
 import { safetyBooking } from "#test/specs/support/refund-safety/state.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
@@ -37,19 +36,6 @@ const passClaimLease = (world: TicketsWorld): void => {
   clockFor(world).tick(claimLeaseMs(STALE_RESERVATION_MS) + 1);
 };
 
-const stripeRefundFor = (
-  world: TicketsWorld,
-  who: string,
-): ProviderRefundResource => {
-  const booking = safetyBooking(world, who);
-  return {
-    id: `re_${booking.sessionId}`,
-    kind: "stripe_refund",
-    parentId: booking.paymentReference,
-    provider: "stripe",
-  };
-};
-
 /** Show a later completed provider refund and let the renewed claim expire. */
 const providerReportsReturned = (
   world: TicketsWorld,
@@ -74,7 +60,6 @@ Given(
     const booking = safetyBooking(this, who);
     const provider = refundProviderFor(this);
     const charge = untouchedChargeFor(this, who);
-    const refund = stripeRefundFor(this, who);
     provider.showCharge("stripe", booking.paymentReference, charge);
     provider.answer(
       "stripe",
@@ -82,7 +67,6 @@ Given(
       {
         amount: charge.captured,
         kind: "accepted",
-        proof: { kind: "named_refund", refund },
       },
       {
         resource: {
@@ -90,7 +74,6 @@ Given(
           refunds: [
             refundObservation({
               amount: charge.captured,
-              refund,
               status: "pending",
             }),
           ],

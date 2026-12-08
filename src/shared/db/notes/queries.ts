@@ -94,7 +94,6 @@ const notes = () => from(tables.system_notes).as("system_notes");
 /** The columns of a note that is still sealed. */
 const SEALED_NOTE = [
   "id",
-  "entityType",
   "entityId",
   "type",
   "note",

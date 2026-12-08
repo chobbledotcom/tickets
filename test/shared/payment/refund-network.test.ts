@@ -32,7 +32,7 @@ describe("transport retries inside one refund", () => {
           activeAuthorityCount: 1,
           mayRecordReturns: false,
           returnedAuthorityCount: 0,
-          sendReferences: [{ index: "0", provider }],
+          sendReferences: [{ provider }],
         }).external,
     );
 

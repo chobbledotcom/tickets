@@ -18,7 +18,6 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { START_DATE_BOX, START_DATE_FIELD } from "#shared/order-select.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
@@ -34,6 +33,7 @@ import type {
 import { EditQuestions } from "#templates/admin/attendees.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxLabel,
   type FormSection,
@@ -159,11 +159,6 @@ const formHasError = (data: AttendeeFormTemplateData): boolean =>
     data.saveError || data.formError || data.attendeeError || data.dateError,
   ) || data.parsed.lines.some((line) => line.error !== null);
 
-/**
- * The editable attendee form: contact details, the shared date range, optional
- * custom questions, and the listing editor — all inside one CsrfForm. The
- * CsrfForm renders the flash inline when a redirect targeted this form's id.
- */
 /** The attendee's own contact fields — name, status, and the optional email,
  * phone, address, and special instructions. The form's first section. */
 const ContactDetailFields = ({ data }: AttendeeFormProps): JSX.Element => (
@@ -278,6 +273,16 @@ const editFormSections = (data: AttendeeFormTemplateData): FormSection[] =>
             </output>
           )}
           <ListingEditor data={data} />
+          {data.holdsLineAnswers && (
+            <div class="checkboxes">
+              <CheckboxLabel
+                checked={false}
+                label={` ${t("attendee_form.delete_removed_answers")}`}
+                name="delete_removed_answers"
+                value="1"
+              />
+            </div>
+          )}
         </>
       ),
       legend: t("attendee_form.registrations_heading"),
@@ -291,7 +296,7 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
       ? "/admin/attendees/new"
       : `/admin/attendees/${data.attendee!.id}`;
   return (
-    <CsrfForm action={formAction} id={ATTENDEE_FORM_ID}>
+    <AdminPostForm action={formAction} id={ATTENDEE_FORM_ID} layout="sections">
       {data.returnUrl && (
         <input name="returnUrl" type="hidden" value={data.returnUrl} />
       )}
@@ -305,23 +310,10 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
 
       <LogisticsSection logistics={data.logistics} />
 
-      <hr />
-
-      {data.holdsLineAnswers && (
-        <p>
-          <CheckboxLabel
-            checked={false}
-            label={` ${t("attendee_form.delete_removed_answers")}`}
-            name="delete_removed_answers"
-            value="1"
-          />
-        </p>
-      )}
-
       <SaveActions>
         {isEdit ? t("attendee_form.save") : t("attendee_form.create")}
       </SaveActions>
-    </CsrfForm>
+    </AdminPostForm>
   );
 };
 

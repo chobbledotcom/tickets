@@ -15,6 +15,7 @@ import type {
  * generic write cannot break the order. */
 export type QuestionInput = {
   answerLevel?: QuestionAnswerLevel | undefined;
+  /** @unread-fields schema-driven: Questions table writes assignAll through its column schema. */
   assignAll?: boolean;
   displayType: QuestionDisplayType;
   text: string;

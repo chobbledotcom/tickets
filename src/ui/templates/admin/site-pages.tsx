@@ -24,8 +24,8 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { contentEntityEditPanel } from "#templates/admin/site-content.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { InlineFormButton } from "#templates/components/inline-form-button.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
   translatedTableColumn,
@@ -181,9 +181,10 @@ const ItemPicker = ({
   options: SelectOption[];
 }): JSX.Element | null =>
   options.length === 0 ? null : (
-    <SaveForm
+    <AdminSaveForm
       action={`${LIST}/${pageId}/items`}
       class="inline-add"
+      layout="inline"
       submitIcon="plus"
       submitLabel={t("site.pages.add_item")}
     >
@@ -196,7 +197,7 @@ const ItemPicker = ({
           ))}
         </select>
       </label>{" "}
-    </SaveForm>
+    </AdminSaveForm>
   );
 
 /** The Edit tab's panel: the page-fields form (name, editable slug + public

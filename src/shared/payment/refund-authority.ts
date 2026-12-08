@@ -14,7 +14,7 @@ import {
   validateSendArmedRefundState,
 } from "#payment/refund-authority-state.ts";
 
-export type ActiveSentRefundState = SendArmedRefundState | ObservingRefundState;
+type ActiveSentRefundState = SendArmedRefundState | ObservingRefundState;
 type AutomaticRefundState = ReadyRefundState | ActiveSentRefundState;
 
 /** Require a generation that can already be past the provider boundary. */

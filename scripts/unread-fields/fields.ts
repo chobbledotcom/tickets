@@ -34,6 +34,16 @@ export interface OwnedField {
   symbols: ts.Symbol[];
 }
 
+export interface ExportedShapeTarget {
+  readonly node: Shape;
+  readonly owner: readonly Step[];
+}
+
+export interface FileExportedFields {
+  readonly fields: OwnedField[];
+  readonly shapes: ExportedShapeTarget[];
+}
+
 interface FieldStore {
   has: (path: readonly Step[], name: FieldName) => boolean;
   remember: RememberField;
@@ -229,12 +239,17 @@ const visitBorrowedSignatures = (
   }
 };
 
-const visitShape = (walk: ExportWalk, exported: ExportedShape): void => {
-  const { namespaces, shape } = exported;
-  const owner: Step[] = [
-    ...namespaces.map((namespace) => ({ name: namespace })),
-    shape.name ? { name: shape.name.text } : { way: DEFAULT_REACH },
-  ];
+const shapeOwner = ({ namespaces, shape }: ExportedShape): Step[] => [
+  ...namespaces.map((namespace) => ({ name: namespace })),
+  shape.name ? { name: shape.name.text } : { way: DEFAULT_REACH },
+];
+
+const visitShape = (
+  walk: ExportWalk,
+  exported: ExportedShape,
+): ExportedShapeTarget => {
+  const { shape } = exported;
+  const owner = shapeOwner(exported);
   const target = walk.targetOfShape(shape);
   const state: WalkState = {
     activeReferences: new Set(),
@@ -259,18 +274,19 @@ const visitShape = (walk: ExportWalk, exported: ExportedShape): void => {
     borrowed.onTheClass,
   );
   visitBorrowedSignatures(walk, owner, state, borrowed.signatures);
+  return { node: shape, owner };
 };
 
 /** Create one source-file scanner with shared checker caches. */
 export const exportedFields = (
   checker: ts.TypeChecker,
   root: string,
-): ((source: ts.SourceFile) => OwnedField[]) => {
+): ((source: ts.SourceFile) => FileExportedFields) => {
   const targetOfShape = bindFirst(shapeTarget)(checker);
   const isExportedTarget = createExportedTargetLookup(checker, targetOfShape);
   return (source) => {
     const container = checker.getSymbolAtLocation(source);
-    if (!container) return [];
+    if (!container) return { fields: [], shapes: [] };
     const store = createFieldStore(checker);
     const context: VisitContext = {
       checker,
@@ -287,13 +303,9 @@ export const exportedFields = (
       targetOfShape,
       visitor,
     };
-    for (const exported of exportedShapes(
-      checker,
-      container,
-      source.fileName,
-    )) {
-      visitShape(walk, exported);
-    }
-    return store.values();
+    const shapes = exportedShapes(checker, container, source.fileName).map(
+      (exported) => visitShape(walk, exported),
+    );
+    return { fields: store.values(), shapes };
   };
 };

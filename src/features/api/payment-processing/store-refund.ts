@@ -146,7 +146,7 @@ export const settleBalanceSession = async (
   // Settle + finalize already committed atomically above. The listing (which
   // may since be deleted) is resolved lazily by the redirect for its thank-you
   // link, so we carry only its id here.
-  return sessionSuccess(attendeeId, listingId);
+  return sessionSuccess(listingId);
 };
 
 /**

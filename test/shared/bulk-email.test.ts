@@ -22,7 +22,7 @@ const reply = (
   status: number,
   body: string,
   outcome: BatchMessageOutcome = TOOK_ALL,
-): BulkBatchResponse => ({ body, ok: status < 400, outcome, status });
+): BulkBatchResponse => ({ body, outcome, status });
 
 describe("summarizeProviderResponse", () => {
   it("notes when there were no responses at all", () => {

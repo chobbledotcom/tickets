@@ -113,7 +113,7 @@ export const refundNodeOf = (state: RefundAuthorityState): RefundNodeId => {
 
 /** One stored state standing for a whole family the machine must treat the
  * same way — keyed, keyless, or keyed past its replay window. */
-export type RefundRepresentative = MachineRepresentative<RefundAuthorityState>;
+type RefundRepresentative = MachineRepresentative<RefundAuthorityState>;
 
 const readyKeyed = readyRefund({
   evidenceRevision: 1,
@@ -160,7 +160,7 @@ const ownerChoiceNeededRun =
   (state: RefundAuthorityState) =>
     markRefundOwnerChoiceNeeded(state, NOW, reason);
 
-export type RefundNode = MachineNode<RefundAuthorityState, RefundNodeId>;
+type RefundNode = MachineNode<RefundAuthorityState, RefundNodeId>;
 
 /** Every node with the real states behind it — all built by the production
  * constructors, several through multi-step paths. A representative can
@@ -187,7 +187,6 @@ export const REFUND_NODES: readonly RefundNode[] = [
   {
     // The one node with no owner or system exit: only fresh provider
     // evidence can settle an inconclusive conflict, so it can wait.
-    awaits: "provider",
     id: "check",
     reps: providerConflictReps(WAIT_EVIDENCE),
   },
@@ -302,10 +301,7 @@ export type RefundEventId =
   | "replay"
   | "unreadable";
 
-export type RefundMachineEvent = MachineEvent<
-  RefundAuthorityState,
-  RefundEventId
->;
+type RefundMachineEvent = MachineEvent<RefundAuthorityState, RefundEventId>;
 
 const refundEvent = (
   id: RefundEventId,

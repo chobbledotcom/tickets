@@ -11,13 +11,13 @@ import type { LegacyPaymentReferencePreview } from "#db/payment-reference-rebuil
 import { t } from "#i18n";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import {
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
 } from "#shared/payment-providers.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
 
 export type RebuildPaymentsPageData = {
@@ -64,9 +64,10 @@ const RebuildForm = ({
 }): JSX.Element => {
   const toTag = page.filter((record) => !record.alreadyTagged).length;
   return (
-    <CsrfForm
+    <AdminPostForm
       action="/admin/migrate/rebuild-payment-references"
       id="migrate-rebuild"
+      legend={t("migrate.rebuild.heading")}
     >
       <table>
         <thead>
@@ -95,7 +96,7 @@ const RebuildForm = ({
       <p class="actions">
         <button type="submit">{t("migrate.rebuild.button")}</button>
       </p>
-    </CsrfForm>
+    </AdminPostForm>
   );
 };
 

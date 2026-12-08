@@ -99,7 +99,6 @@ export const refundAnswerFrom = (
   return {
     ...answer,
     kind: "pending",
-    state: row.state.kind,
   };
 };
 

@@ -10,7 +10,6 @@
 import type { PaymentConflict } from "#payment/conflict.ts";
 import { type ObservationOutcome, refundOutcomeOf } from "#payment/diagnose.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import type { RefundRequest } from "#payment/refund-attempt.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 
 /** What to do about a refund somebody asked for. Only `send` reaches a
@@ -20,12 +19,6 @@ export type RefundAdmission =
   | { kind: "already_returned" }
   | { kind: "in_flight" }
   | { kind: "send" };
-
-/** Admission from charge facts that were already validated at the provider
- * boundary. It cannot carry a read failure because no read happens here. */
-export type ObservedRefundAdmission =
-  | Exclude<RefundAdmission, { kind: "send" }>
-  | { kind: "send"; request: RefundRequest };
 
 /** The answer for each way a reading can come out settled, listed
  *  exhaustively so a new outcome must say what it does about refunds. */
@@ -49,7 +42,7 @@ export const admitRefund = (outcome: ObservationOutcome): RefundAdmission =>
 /** An answer that sends no money. A failed provider read keeps its exact
  * reason so each recovery path can make the right repair. */
 export type WithheldRefund =
-  | Exclude<ObservedRefundAdmission, { kind: "send" }>
+  | Exclude<RefundAdmission, { kind: "send" }>
   | {
       kind: "read_failed";
       read: Exclude<ProviderRead<ChargeMoney>, { status: "found" }>;
@@ -89,12 +82,5 @@ const ADMISSION_REASONS = {
 >;
 
 /** Decide from one already-validated provider reading without reading again. */
-export const admitObservedRefund = (
-  paymentReference: string,
-  charge: ChargeMoney,
-): ObservedRefundAdmission => {
-  const admission = admitRefund(refundOutcomeOf([charge]));
-  return admission.kind === "send"
-    ? { kind: "send", request: { charge, paymentReference } }
-    : admission;
-};
+export const admitObservedRefund = (charge: ChargeMoney): RefundAdmission =>
+  admitRefund(refundOutcomeOf([charge]));

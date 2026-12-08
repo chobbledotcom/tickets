@@ -32,13 +32,11 @@ import {
 } from "#payment/refund-authority-state.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { PaymentProviderType } from "#types";
 
 export type RefundAuthorityRow = {
   readonly callbackReplayIndex: string | null;
   readonly captured: Money;
   readonly id: number;
-  readonly provider: PaymentProviderType;
   readonly referenceIndex: string;
   readonly refunded: Money;
   readonly revision: number;
@@ -55,7 +53,6 @@ type StoredRefundAuthorityRow = {
   capturedAmount: number;
   currency: Money["currency"];
   id: number;
-  provider: PaymentProviderType;
   referenceIndex: string;
   refundedAmount: number;
   refundRevision: number;
@@ -65,7 +62,6 @@ type StoredRefundAuthorityRow = {
 /** The columns of one refund authority that a read or a write gives back. */
 export const REFUND_AUTHORITY_COLUMN_NAMES = [
   "id",
-  "provider",
   "referenceIndex",
   "callbackReplayIndex",
   "capturedAmount",
@@ -110,7 +106,6 @@ const authorityRow = (row: StoredRefundAuthorityRow): RefundAuthorityRow => ({
   callbackReplayIndex: row.callbackReplayIndex,
   captured: { amount: Number(row.capturedAmount), currency: row.currency },
   id: Number(row.id),
-  provider: row.provider,
   referenceIndex: row.referenceIndex,
   refunded: { amount: Number(row.refundedAmount), currency: row.currency },
   revision: Number(row.refundRevision),

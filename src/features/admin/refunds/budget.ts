@@ -1,6 +1,7 @@
 import { DATABASE_MAX_ATTEMPTS } from "#db/busy-error.ts";
 import {
   paymentReferencesByIndex,
+  type ReferenceOwner,
   type TaggedRefundPaymentReference,
 } from "#db/payment-references.ts";
 import { sum } from "#fp";
@@ -53,9 +54,7 @@ const PROVIDER_CALL_PLANS = {
   },
 } satisfies Record<PaymentProviderType, ProviderCallPlan>;
 
-export type RefundBudgetCandidate = {
-  readonly references: readonly TaggedRefundPaymentReference[];
-};
+type RefundBudgetCandidate = ReferenceOwner<TaggedRefundPaymentReference>;
 
 const physicalCalls = (
   provider: PaymentProviderType,
@@ -288,7 +287,6 @@ export const refundReadinessFits = (
   subrequestCostFits(refundReadinessSubrequestCost(budget), remaining);
 
 export type RefundSendBudgetReference = {
-  readonly index: string;
   readonly provider: PaymentProviderType;
 };
 

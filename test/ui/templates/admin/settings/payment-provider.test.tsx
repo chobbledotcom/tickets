@@ -28,8 +28,7 @@ describe("settings payment provider forms", () => {
       expectIncludesAll(html, [
         'action="/admin/settings/payment-provider-recovery"',
         'id="settings-payment-provider-recovery"',
-        '<div class="prose">',
-        '<fieldset class="radios">',
+        "<legend>Provider for existing payments</legend>",
       ]);
       for (const provider of ["stripe", "square"]) {
         const input = inputTagWithValue(html, provider);

@@ -68,13 +68,17 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
 
   it("leaves owner-key rows untouched", async () => {
     const legacyId = await insertLegacyActivity("legacy");
-    const owner = await logActivity("already owner-key");
-    const ownerBefore = await rawActivityMessage(owner.id);
+    await logActivity("already owner-key");
+    const ownerRow = await queryOne<{ id: number }>(
+      sql`SELECT id FROM activity_log WHERE id != ${legacyId}`,
+    );
+    const ownerId = ownerRow!.id;
+    const ownerBefore = await rawActivityMessage(ownerId);
 
     const converted = await backfillActivityLogBatch(settings.publicKey);
 
     expect(converted).toBe(1); // only the legacy row matched
-    expect(await rawActivityMessage(owner.id)).toBe(ownerBefore); // byte-for-byte
+    expect(await rawActivityMessage(ownerId)).toBe(ownerBefore); // byte-for-byte
     expect((await rawActivityMessage(legacyId)).startsWith(HYBRID_PREFIX)).toBe(
       true,
     );
@@ -83,18 +87,15 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
   it("writes each re-encrypted message back to its own row (by id)", async () => {
     const id1 = await insertLegacyActivity("first plaintext");
     const id2 = await insertLegacyActivity("second plaintext");
+    expect(id2).toBeGreaterThan(id1);
 
     await backfillActivityLogBatch(settings.publicKey);
 
-    // Keyed by row id: a crossed id in the batched UPDATEs would swap these.
-    const byId = new Map(
-      (await withTestSession(() => getAllActivityLog())).map((e) => [
-        e.id,
-        e.message,
-      ]),
+    // Ordered by row id descending: a crossed id in the batched UPDATEs swaps these.
+    const messages = (await withTestSession(() => getAllActivityLog())).map(
+      (e) => e.message,
     );
-    expect(byId.get(id1)).toBe("first plaintext");
-    expect(byId.get(id2)).toBe("second plaintext");
+    expect(messages).toEqual(["second plaintext", "first plaintext"]);
   });
 
   it("returns 0 when no legacy rows remain", async () => {

@@ -9,8 +9,9 @@ import {
   recoveryRowAfter,
   type SumupRecoveryState,
 } from "#payment/sumup-recovery-machine-spec.ts";
-import { derivedNodeIds, movesIn } from "#shared/schema-atlas/machine-spec.ts";
+import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
+import { terminalNodeIds } from "#test-utils/machine-spec.ts";
 
 const graph = machineGraph({
   events: RECOVERY_EVENTS,
@@ -21,11 +22,11 @@ const graph = machineGraph({
 
 /** The closed nodes, read off the declared table the way production reads
  * its own derived lists. */
-const RECOVERY_TERMINAL = derivedNodeIds({
+const RECOVERY_TERMINAL = terminalNodeIds({
   events: RECOVERY_EVENTS,
   moves: RECOVERY_MOVES,
   nodes: RECOVERY_NODES,
-}).terminal();
+});
 
 describe("sumup recovery machine graph", () => {
   it("every node is reachable from a freshly staged row", () => {

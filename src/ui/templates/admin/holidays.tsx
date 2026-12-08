@@ -63,7 +63,9 @@ export const HolidayEditPanel = ({
   error?: string;
   values?: HolidayRenderValues;
 }): JSX.Element =>
-  recordEditPanel("holidayEdit", t("common.save_changes"))(
+  recordEditPanel("holidayEdit", t("common.save_changes"), {
+    legend: holiday.name,
+  })(
     holiday.id,
     error,
     <Raw

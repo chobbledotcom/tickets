@@ -10,9 +10,9 @@ import {
   findHeldAnchor,
   finishPlaceholderRefund,
   loadRefundResume,
-  type PlaceholderFailureResult,
 } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { settleRejectedSubscription } from "#routes/api/payment-processing/rejected-subscription.ts";
+import type { PaymentFailureResult } from "#routes/api/webhook-types.ts";
 import {
   CHECKOUT_SESSION,
   type CheckoutProbe,
@@ -117,7 +117,7 @@ const expectedCheckoutFailure = (
 
 const completePlaceholder = async (
   rejection: MalformedRejection,
-): Promise<PlaceholderFailureResult> => {
+): Promise<PaymentFailureResult> => {
   const resume = await loadRefundResume(
     checkoutReference,
     CHECKOUT_SESSION,

@@ -222,7 +222,7 @@ export const postAttendeeRefund = async ({
   await postTransfers(
     await mapRefund({
       occurredAt: BOOKING_OCCURRED_AT,
-      orderLegs: asOrderLegs(bookingInputs, BOOKING_OCCURRED_AT),
+      orderLegs: asOrderLegs(bookingInputs),
     }),
   );
 };

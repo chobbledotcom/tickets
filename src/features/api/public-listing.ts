@@ -15,6 +15,7 @@ export type CoreListingFields = {
   date: string | null;
 };
 
+/** @unread-fields external-output: apiResponse serialises the complete public listing. */
 export type PublicListing = CoreListingFields & {
   location: string | null;
   /** Filename of the listing's primary image, or `null` when it has none. Like

@@ -82,7 +82,9 @@ export const TEMPLATE_SEEDS: Record<string, ListingRenderValues> = {
 };
 /* jscpd:ignore-end */
 
-type ListingSectionId = ReturnType<typeof getListingForm>["sections"][number];
+type ListingSectionId = Parameters<
+  ReturnType<typeof getListingForm>["section"]
+>[0];
 type ListingSectionRenderer = (
   id: ListingSectionId,
   values: FieldValues,
@@ -188,7 +190,7 @@ export const ListingFormSections = ({
     images
       ? {
           children: <ListingImagesField selected={images} />,
-          className: "listing-section listing-section--images",
+          className: "admin-form-section listing-section--images",
           legend: t("listings_table.images"),
         }
       : null,
@@ -198,7 +200,7 @@ export const ListingFormSections = ({
     },
     {
       children: childNoteFields("daily"),
-      className: "listing-section listing-section--daily",
+      className: "admin-form-section listing-section--daily",
       legend: t("listings_table.daily_scheduling"),
     },
     {

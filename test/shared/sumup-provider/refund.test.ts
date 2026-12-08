@@ -105,7 +105,6 @@ describe("sending a SumUp refund", () => {
     ).toEqual({
       amount: gbp(1000),
       kind: "completed",
-      proof: { charge: fresh, kind: "charge_observation" },
     });
   });
 
@@ -132,7 +131,6 @@ describe("sending a SumUp refund", () => {
     expect(await refund({ kind: "sent" }, foundCharge(fresh))).toEqual({
       amount: gbp(1000),
       kind: "accepted",
-      proof: { charge: fresh, kind: "charge_observation" },
     });
   });
 });

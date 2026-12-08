@@ -17,11 +17,11 @@ import type { ProviderRefundCasePage } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/provider-refund-cases.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
 import {
   choiceOptions,
@@ -66,10 +66,13 @@ const OrphansForm = ({
   | "paymentWorkPage"
   | "purgeableOrphanCount"
 >): JSX.Element => (
-  /* jscpd:ignore-start -- CsrfForm prose opener matching lower section */
-  <CsrfForm action="/admin/privacy/orphans" id="privacy-orphans">
+  /* jscpd:ignore-start -- AdminPostForm prose opener matching lower section */
+  <AdminPostForm
+    action="/admin/privacy/orphans"
+    id="privacy-orphans"
+    legend={t("privacy.orphans.heading")}
+  >
     <div class="prose">
-      <h2>{t("privacy.orphans.heading")}</h2>
       <Raw html={t("privacy.orphans.intro_html")} />
       {/* jscpd:ignore-end */}
       <p>
@@ -144,14 +147,17 @@ const OrphansForm = ({
         {t("privacy.orphans.purge_button")}
       </button>
     </p>
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 /** GDPR erasure form: pick email/phone, enter the value, delete the record. */
 const EraseForm = (): JSX.Element => (
-  <CsrfForm action="/admin/privacy/erase" id="privacy-erase">
+  <AdminPostForm
+    action="/admin/privacy/erase"
+    id="privacy-erase"
+    legend={t("privacy.erase.heading")}
+  >
     <div class="prose">
-      <h2>{t("privacy.erase.heading")}</h2>
       <Raw html={t("privacy.erase.intro_html")} />
     </div>
     <label>
@@ -173,7 +179,7 @@ const EraseForm = (): JSX.Element => (
     <button class="danger" type="submit">
       {t("privacy.erase.button")}
     </button>
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 export const adminPrivacyPage = dataPageRenderer(

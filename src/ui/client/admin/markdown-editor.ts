@@ -33,7 +33,7 @@ const TOGGLE_LABELS: Record<EditorMode, string> = {
   rich: "Edit markdown",
 };
 
-export interface MarkdownEditorHandle {
+interface MarkdownEditorHandle {
   setMode: (mode: EditorMode) => void;
   view: EditorView;
 }

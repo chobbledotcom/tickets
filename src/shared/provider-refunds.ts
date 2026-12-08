@@ -5,7 +5,7 @@ import { markRefundAuthorityRecorded } from "#db/provider-refund-authority-chang
 import { mapParallel } from "#fp";
 import {
   admitObservedRefund,
-  type ObservedRefundAdmission,
+  type RefundAdmission,
   type WithheldRefund,
 } from "#payment/admit-refund.ts";
 import { type Money, sameMoney } from "#payment/money.ts";
@@ -97,7 +97,7 @@ export type RefundEngineProvider = Pick<
 
 /** The facts shared by every step reconciling one durable refund. */
 export interface ProviderRefundWork {
-  readonly admission: ObservedRefundAdmission;
+  readonly admission: RefundAdmission;
   readonly charge: ChargeMoney;
   readonly now: number;
   readonly provider: RefundEngineProvider;
@@ -124,7 +124,6 @@ interface ReturnedRefundResult extends RefundResultFacts {
 interface PendingRefundResult extends RefundResultFacts {
   readonly authority: RefundAuthorityReceipt;
   readonly kind: "pending";
-  readonly state: "observing" | "send_armed";
 }
 
 interface ReadyRefundResult extends RefundResultFacts {
@@ -255,10 +254,7 @@ const requestOne = async (
   if (read.status !== "found") {
     return await answerUnreadableRefund(target, prepared, read, now);
   }
-  const admission = admitObservedRefund(
-    target.reference.reference,
-    read.resource,
-  );
+  const admission = admitObservedRefund(read.resource);
   if (
     prepared === null &&
     target.mode === "observe_only" &&

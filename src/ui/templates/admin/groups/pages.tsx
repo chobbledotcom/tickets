@@ -23,6 +23,7 @@ const groupColumns: readonly TableColumn<Group>[] = [
 ];
 
 export const groupPages = defineRecordPages(groupRecord, {
+  fieldLayout: "sections",
   list: {
     columns: groupColumns,
     empty: catalogParagraph("groups.no_groups"),

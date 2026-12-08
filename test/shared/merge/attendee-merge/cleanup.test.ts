@@ -18,9 +18,7 @@ describeWithEnv("attendee merge cleanup", { db: true }, () => {
     await insertCheckoutStage(target.id, "merge-target-stage");
     await insertCheckoutStage(source.id, "merge-source-stage");
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     expect(
       await queryAll<{ attendee_id: number }>(
         sql`SELECT attendee_id FROM checkout_stages WHERE attendee_id IN (${target.id}, ${source.id})`,
@@ -33,9 +31,7 @@ describeWithEnv("attendee merge cleanup", { db: true }, () => {
     const sourceConfirmation = await insertRefundConfirmationFixture(source.id);
     const targetConfirmation = await insertRefundConfirmationFixture(target.id);
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     expect(
       await queryAll<{ attendee_id: number }>(
         sql`SELECT attendee_id
@@ -69,9 +65,7 @@ describeWithEnv("attendee merge cleanup", { db: true }, () => {
       listing2.id,
     );
 
-    const { result } = await runMerge({ source, target });
-
-    expect(result.success).toBe(true);
+    await runMerge({ source, target });
     expect(
       await queryOne<{ assigned_attendee_id: number | null }>(
         sql`SELECT assigned_attendee_id FROM built_sites WHERE id = ${site.id}`,

@@ -203,12 +203,12 @@ describe("admin image templates", () => {
     expectIncludesAll(body, [
       '<div class="image-library-preview">',
       '<form action="/admin/images/3/edit" autocomplete="off" method="POST">',
+      "<legend>Edit Poster</legend>",
       'name="csrfToken"',
       'value="Poster"',
       'value="listing:4"',
     ]);
-    // The body carries no page heading of its own.
-    assert(!body.includes("Edit Poster"));
+    expect(body.match(/<h1\b/g) ?? []).toEqual([]);
   });
 
   it("renders the edit form with its fields and delete action", () => {
@@ -421,7 +421,7 @@ describe("admin image templates", () => {
       );
 
       expectIncludesAll(html, [
-        '<fieldset class="checkboxes image-picker-checkboxes">',
+        "<legend>Select existing images</legend>",
         "/icons.svg#plus",
       ]);
       const first = html.indexOf('name="imageIds" type="checkbox" value="1"');

@@ -19,6 +19,7 @@ import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { getDefaultDbProvider } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
+import type { DatabaseCredentials } from "#shared/provider-types.ts";
 import { errorResult, type Outcome } from "#shared/result.ts";
 import { generateScheduledTaskKey } from "#shared/scheduled-keys.ts";
 import { withSiteDb } from "#shared/site-db.ts";
@@ -134,8 +135,6 @@ export type PreparedBuildSite = Extract<BuildSiteResult, { ok: true }> & {
  * the row when a later step fails and no unfinished site stays recorded. */
 export type RetainPreparedSite = (site: PreparedBuildSite) => Promise<number>;
 
-type BuildSiteCredentials = { dbUrl: string; dbToken: string };
-
 /** Generate a random 32-byte base64 encryption key */
 export const generateEncryptionKey = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -175,7 +174,7 @@ export const collectHostSecrets = (
 
 /** Build the base per-site secrets: DB credentials and encryption key. */
 const buildBaseSecrets = (
-  dbCredentials: BuildSiteCredentials,
+  dbCredentials: DatabaseCredentials,
   encryptionKey: string,
 ): [string, string][] => [
   ["DB_URL", dbCredentials.dbUrl],
@@ -211,7 +210,7 @@ const getDbCredentials = async (
 ): Promise<
   | {
       ok: true;
-      credentials: BuildSiteCredentials;
+      credentials: DatabaseCredentials;
       dbProvider: DbProvider;
     }
   | { ok: false; error: string }
@@ -244,7 +243,7 @@ const getDbCredentials = async (
 const buildSiteOnProvider = async (
   input: BuildSiteInput,
   code: string,
-  dbCredentials: BuildSiteCredentials,
+  dbCredentials: DatabaseCredentials,
   dbProvider: DbProvider,
   hostSupportText: string | null,
   hostingProvider: HostingProvider,

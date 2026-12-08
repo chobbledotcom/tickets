@@ -9,7 +9,7 @@ import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Session } from "#types";
@@ -54,9 +54,10 @@ export const adminSessionsPage = (
           <>
             <br />
 
-            <SaveForm
+            <AdminSaveForm
               action="/admin/sessions"
               class="one-button"
+              layout="inline"
               submitClass="danger"
               submitIcon="log-out"
               submitLabel={t("sessions.logout_others", {

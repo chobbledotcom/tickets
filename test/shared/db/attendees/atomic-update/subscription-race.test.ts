@@ -75,7 +75,7 @@ describeWithEnv(
           subscribed.id,
         ]);
 
-        const { result } = await runMerge({
+        await runMerge({
           decide: bookingChoice(
             bookingKey(subscribed.id, null, 0, 0),
             "take_source",
@@ -83,7 +83,6 @@ describeWithEnv(
           source,
           target,
         });
-        expect(result.success).toBe(true);
         const beforeEdit = await loadExistingLines(target.id);
         expect(
           beforeEdit.map(({ booking }) => ({

@@ -208,6 +208,11 @@ export const attendeeTables = declaredTables([
           "subscription_status",
           "subscription_id",
         ),
+        {
+          columns: ["id"],
+          name: "idx_listing_attendees_subscribed_id",
+          where: sql`subscription_id != ''`,
+        },
       ],
     },
   ],

@@ -39,9 +39,11 @@ export const expectClosedCheckoutFailure = async (
   if (!(thrown instanceof Error)) throw new Error("Checkout threw a non-error");
   if (original !== undefined) expect(thrown).not.toBe(original);
   expect(thrown.name).toBe("ProviderCheckoutError");
-  for (const field of ["provider", "reason", "statusCode"] as const) {
-    expect(Reflect.get(thrown, field)).toBe(expected[field]);
-  }
+  const suffix =
+    expected.statusCode === undefined ? "" : `:${expected.statusCode}`;
+  expect(thrown.message).toBe(
+    `${expected.provider} checkout failed (${expected.reason}${suffix})`,
+  );
   for (const field of ["cause", "requestId", "body", "error"]) {
     expect(Reflect.get(thrown, field)).toBe(undefined);
   }

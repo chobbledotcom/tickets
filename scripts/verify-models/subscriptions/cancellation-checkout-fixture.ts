@@ -223,15 +223,6 @@ export const withCheckoutProvider: CancellationProvider<
     return Promise.resolve({
       amount: request.charge.captured,
       kind: "completed" as const,
-      proof: {
-        kind: "named_refund" as const,
-        refund: {
-          id: "re_failed",
-          kind: "stripe_refund" as const,
-          parentId: request.paymentReference,
-          provider: "stripe" as const,
-        },
-      },
     });
   };
   return withRestoredProvider(restoreProvider, probe, run);

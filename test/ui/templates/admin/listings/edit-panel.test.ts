@@ -219,7 +219,7 @@ describe("adminListingEditPage form sections", () => {
     );
     // Income correction stays in a dedicated warned form, apart from counts.
     expectIncludesAll(html, [
-      "<h2>Adjust income</h2>",
+      "<legend>Adjust income</legend>",
       `action="/admin/listing/${listing.id}/income"`,
       'name="income"',
       "This adds a correction to Money.",

@@ -27,6 +27,8 @@ export type AtlasState = {
   readonly facts: readonly AtlasFact[];
   readonly id: string;
   readonly labelKey: string;
+  /** @unread-fields external-output: adminSchemaAtlasPage serialises each
+   * state layout into #schema-atlas-data JSON for the client SVG renderer. */
   readonly layout: { readonly x: number; readonly y: number };
   /** The state a fresh record starts in. */
   readonly start?: true;

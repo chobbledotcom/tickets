@@ -10,10 +10,7 @@ import type { Window } from "happy-dom";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { withRequestStore } from "#shared/request-context.ts";
-import {
-  enhanceMarkdownTextarea,
-  type MarkdownEditorHandle,
-} from "#src/ui/client/admin/markdown-editor.ts";
+import { enhanceMarkdownTextarea } from "#src/ui/client/admin/markdown-editor.ts";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import { createDomInstaller, requireElement } from "#test-utils/happy-dom.ts";
@@ -66,7 +63,7 @@ export const enhanced = (
     imageStorage?: false;
   } = {},
 ): {
-  handle: MarkdownEditorHandle;
+  handle: ReturnType<typeof enhanceMarkdownTextarea>;
   textarea: HTMLTextAreaElement;
   window: Window;
 } => {

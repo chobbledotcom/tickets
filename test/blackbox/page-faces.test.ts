@@ -36,6 +36,18 @@ const faceOf = (html: string): string => {
   ].join(" | ");
 };
 
+/** Every admin task either stays inline or names its fields with a legend. */
+const expectNamedForms = (path: string, html: string): void => {
+  for (const [form, tag] of html.matchAll(/(<form\b[^>]*>)[\s\S]*?<\/form>/g)) {
+    const classes = tag?.match(/\bclass="([^"]*)"/)?.[1]?.split(/\s+/);
+    if (!classes?.includes("inline")) {
+      expect(form, `${path}: ${tag}`).toMatch(
+        /<fieldset\b[^>]*>\s*<legend\b[^>]*>[^<\s]/,
+      );
+    }
+  }
+};
+
 /** Routes that answer a file or a fragment, not a page. */
 const NOT_PAGES = new Set([
   "backupDownload",
@@ -65,7 +77,10 @@ const facesOf = async (
         ([, page]) =>
           page.status === 200 && page.html.includes('id="main-nav"'),
       )
-      .map(([key, page]) => [key, faceOf(page.html)]),
+      .map(([key, page]) => {
+        expectNamedForms(key, page.html);
+        return [key, faceOf(page.html)];
+      }),
   );
 };
 

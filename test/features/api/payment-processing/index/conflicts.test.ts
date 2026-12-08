@@ -77,7 +77,6 @@ describeWithEnv(
           ),
         ),
       ).toEqual({
-        attendee: { id: attendee.id },
         listingId: listing.id,
         success: true,
         ticketTokens: ["stored-token"],

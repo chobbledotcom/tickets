@@ -6,7 +6,6 @@ import {
 } from "#routes/admin/ledger/taxed-charges.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
@@ -24,7 +23,8 @@ import {
   type LedgerNames,
 } from "#templates/admin/ledger.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
-import { ConfirmForm } from "#templates/components/save-form.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession } from "#types";
 
@@ -61,7 +61,12 @@ const ledgerEntryPage = (
   child: Child,
 ): string =>
   renderAdminPageSpec({
-    body: child,
+    body: (
+      <>
+        <h1>{t(headingKey)}</h1>
+        {child}
+      </>
+    ),
     flash: { error },
     route: "ledger",
     session,
@@ -76,6 +81,7 @@ const LedgerEntryForm = ({
   extraFields,
   fieldsHtml,
   icon,
+  legend,
   returnUrl,
 }: {
   action: string;
@@ -85,16 +91,17 @@ const LedgerEntryForm = ({
   extraFields?: Child;
   fieldsHtml: string;
   icon: "plus" | "save";
+  legend: string;
   returnUrl: string;
 }): JSX.Element => (
-  <CsrfForm action={action}>
+  <AdminPostForm action={action} legend={legend}>
     {children}
     {hiddenInputs([["returnUrl", returnUrl]])}
     <Raw html={fieldsHtml} />
     {extraFields}
     <SubmitButton icon={icon}>{buttonText}</SubmitButton>
     {afterFields}
-  </CsrfForm>
+  </AdminPostForm>
 );
 
 /** The choice of the booking order whose tax a new extra amount joins. It
@@ -151,10 +158,10 @@ export const adminLedgerEntryNewPage = ({
       extraFields={<TaxOrderField orders={taxOrders} />}
       fieldsHtml={defineLedgerEntryAddForm(options).render(values)}
       icon="plus"
+      legend={t("admin.ledger.add.heading")}
       returnUrl={returnUrl}
     >
       <div class="prose">
-        <h1>{t("admin.ledger.add.heading")}</h1>
         <p>
           {t("admin.ledger.add.account")}{" "}
           <strong>{accountLabelText(account, names)}</strong>
@@ -193,7 +200,6 @@ export const adminLedgerEntryEditPage = ({
     error,
     <>
       <div class="prose">
-        <h1>{t("admin.ledger.edit.heading")}</h1>
         <p>{humanDescription(transfer, accountCellFor(names))}</p>
         {taxRevision === null ? null : (
           <p>{t("admin.ledger.taxed_charge.hint")}</p>
@@ -204,6 +210,7 @@ export const adminLedgerEntryEditPage = ({
         buttonText={t("common.save_changes")}
         fieldsHtml={ledgerEntryForm.render(values)}
         icon="save"
+        legend={t("admin.ledger.edit.heading")}
         returnUrl={returnUrl}
       >
         {taxRevisionInput(taxRevision)}
@@ -212,11 +219,11 @@ export const adminLedgerEntryEditPage = ({
         action={`/admin/ledger/entries/${transfer.id}/delete`}
         buttonText={t("admin.ledger.delete.submit")}
         label={t("admin.ledger.delete.label")}
+        legend={t("admin.ledger.delete.heading")}
         name={formatCurrency(amount)}
         returnUrl={returnUrl}
       >
         {taxRevisionInput(taxRevision)}
-        <h2>{t("admin.ledger.delete.heading")}</h2>
         <p>
           {t(
             taxRevision === null

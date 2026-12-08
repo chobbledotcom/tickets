@@ -8,13 +8,13 @@ import type { FlashFields } from "#shared/flash-fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxFieldset,
   ItemCheckboxList,
 } from "#templates/components/aggregate-sections.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { NewResourceForm } from "#templates/components/new-resource-form.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { getInviteUserForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, AdminSession, LogisticsAgent } from "#types";
@@ -44,7 +44,7 @@ const AgentSelector = ({
   selected,
 }: AgentSelectorProps): JSX.Element => (
   <CheckboxFieldset
-    className="checkboxes"
+    className="admin-form-section checkboxes"
     hint={t("users.agents.hint")}
     legend={t("users.agents.legend")}
   >
@@ -190,9 +190,13 @@ export const UserAgentsPanel = ({
         </em>
       </p>
     ) : (
-      <SaveForm action={action} submitLabel={t("users.agents.save")}>
+      <AdminSaveForm
+        action={action}
+        layout="sections"
+        submitLabel={t("users.agents.save")}
+      >
         <AgentSelector agents={agents} selected={selectedIds} />
-      </SaveForm>
+      </AdminSaveForm>
     )}
   </>
 );

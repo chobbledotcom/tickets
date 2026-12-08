@@ -177,22 +177,13 @@ export const stripeRefundRequestShape = (
 
 /** A completed Stripe refund answer for route tests that stub the adapter. */
 export const completedStripeRefund = (
-  paymentReference = "pi_1",
-  refundId = "re_1",
+  _paymentReference = "pi_1",
+  _refundId = "re_1",
   amount = 1000,
   currency: Currency = "GBP",
 ): Extract<RefundAttemptResult, { kind: "completed" }> => ({
   amount: { amount, currency },
   kind: "completed",
-  proof: {
-    kind: "named_refund",
-    refund: {
-      id: refundId,
-      kind: "stripe_refund",
-      parentId: paymentReference,
-      provider: "stripe",
-    },
-  },
 });
 
 /** Stub behaviour that completes exactly the Stripe refund it was asked for. */

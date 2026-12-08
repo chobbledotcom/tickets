@@ -50,7 +50,6 @@ type TransferRow = TransferEndpoints & {
   id: number | bigint;
   amount: number | bigint;
   occurred_at: number | bigint;
-  recorded_at: number | bigint;
   reference: string;
   event_group: string;
   kind: string;
@@ -60,7 +59,7 @@ type TransferRow = TransferEndpoints & {
   posted_by: string;
 };
 
-const COLUMNS = sql`id, source_type, source_id, dest_type, dest_id, amount, occurred_at, recorded_at, reference, event_group, kind, memo, reverses_id, reverses_group, posted_by`;
+const COLUMNS = sql`id, source_type, source_id, dest_type, dest_id, amount, occurred_at, reference, event_group, kind, memo, reverses_id, reverses_group, posted_by`;
 
 /** Turn a database row into the {@link Transfer} the rest of the code uses.
  *  A kindless leg is stored as `kind = ''` (see {@link legRow}). It maps
@@ -75,7 +74,6 @@ const rowToTransfer = (row: TransferRow): Transfer => ({
   memo: row.memo,
   occurredAt: epochMsToIso(Number(row.occurred_at)),
   postedBy: row.posted_by,
-  recordedAt: epochMsToIso(Number(row.recorded_at)),
   reference: row.reference,
   ...(row.reverses_id === null ? {} : { reversesId: Number(row.reverses_id) }),
   ...(row.reverses_group === "" ? {} : { reversesGroup: row.reverses_group }),

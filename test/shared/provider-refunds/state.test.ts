@@ -105,7 +105,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
       refundDependencies(provider),
     );
 
-    expect(answer).toMatchObject({ kind: "pending", state: "observing" });
+    expect(answer).toMatchObject({ kind: "pending" });
     expect(
       await requestProviderRefund(
         {
@@ -115,7 +115,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
         },
         refundDependencies(provider),
       ),
-    ).toMatchObject({ kind: "pending", state: "observing" });
+    ).toMatchObject({ kind: "pending" });
     expect(sends).toBe(0);
     expect(
       (

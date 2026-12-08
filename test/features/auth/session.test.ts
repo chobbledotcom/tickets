@@ -10,6 +10,8 @@ import { createTestManagerSession, testCookie } from "#test-utils/session.ts";
 // AdminSession.settingsNagItems population
 // ---------------------------------------------------------------------------
 
+const SUPERUSER_NAG_HREF = "/admin/settings#settings-superuser";
+
 const getOwnerSession = async () => {
   const cookie = await testCookie();
   const request = new Request("http://localhost/admin/", {
@@ -32,10 +34,7 @@ describeWithEnv("AuthSession.settingsNagItems", { db: true }, () => {
     expect(Array.isArray(session.settingsNagItems)).toBe(true);
     expect(
       session.settingsNagItems!.every(
-        (i) =>
-          typeof i.id === "string" &&
-          typeof i.label === "string" &&
-          typeof i.href === "string",
+        (i) => typeof i.label === "string" && typeof i.href === "string",
       ),
     ).toBe(true);
   });
@@ -56,7 +55,7 @@ describeWithEnv("AuthSession.settingsNagItems", { db: true }, () => {
     settings.setForTest({ superuser_choice: "" });
     const session = await getOwnerSession();
     const hasSuperuser = session.settingsNagItems!.some(
-      (i) => i.id === "superuser",
+      (i) => i.href === SUPERUSER_NAG_HREF,
     );
     expect(hasSuperuser).toBe(true);
   });
@@ -65,8 +64,8 @@ describeWithEnv("AuthSession.settingsNagItems", { db: true }, () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "self-managed" });
     const session = await getOwnerSession();
-    expect(session.settingsNagItems!.some((i) => i.id === "superuser")).toBe(
-      false,
-    );
+    expect(
+      session.settingsNagItems!.some((i) => i.href === SUPERUSER_NAG_HREF),
+    ).toBe(false);
   });
 });

@@ -4,11 +4,9 @@
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import {
-  CheckboxLabel,
-  SectionFieldset,
-} from "#templates/components/aggregate-sections.tsx";
-import type { NamedRecord } from "#types";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
+import type { LinkableItem } from "#types";
 
 export type LinkedItemOption = {
   /** The refusal that blocks this item from joining, or null/absent when it
@@ -40,9 +38,6 @@ export type LinkedItemsGridLabels = {
   more: (type: string) => string;
   note: (count: number) => string;
 };
-
-/** A linkable record with its active flag (deactivated records render muted). */
-export type LinkableItem = NamedRecord & { active: boolean };
 
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
  * options — the shared shape every simple (id-valued) caller feeds the list. */
@@ -138,7 +133,7 @@ const GridGroup = ({
   const fill = firstCount - checked.length;
   const remaining = unchecked.slice(fill);
   return (
-    <SectionFieldset className="linked-items-type" legend={group.label}>
+    <AdminFieldset legend={group.label}>
       <GridOptions
         name={name}
         options={[...checked, ...unchecked.slice(0, fill)]}
@@ -149,7 +144,7 @@ const GridGroup = ({
           <GridOptions name={name} options={remaining} />
         </details>
       )}
-    </SectionFieldset>
+    </AdminFieldset>
   );
 };
 
@@ -200,7 +195,7 @@ export const LinkedItemsCheckboxes = ({
   if (only) {
     return (
       <fieldset class="checkboxes">
-        <strong>{heading({ count, type: only.label.toLowerCase() })}</strong>
+        <legend>{heading({ count, type: only.label.toLowerCase() })}</legend>
         {leading}
         {checkboxes(only.options)}
       </fieldset>

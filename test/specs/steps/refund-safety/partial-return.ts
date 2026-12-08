@@ -13,7 +13,6 @@ import {
   chargeMoney,
   gbp,
   refundObservation,
-  refundResource,
 } from "#test-utils/payment-state.ts";
 
 Given(
@@ -28,12 +27,6 @@ Given(
       refunds: [
         refundObservation({
           amount: gbp(returned),
-          reason: "provider_failed",
-          refund: {
-            ...refundResource,
-            id: `re_failed_${booking.sessionId}`,
-            parentId: booking.paymentReference,
-          },
           status: "failed",
         }),
       ],

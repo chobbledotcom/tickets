@@ -17,7 +17,7 @@ import {
 } from "./fields/names.ts";
 import type { OwnedField } from "./fields.ts";
 import { answered } from "./host.ts";
-import { namesAMember, readsTheValue } from "./writes.ts";
+import { inCheckExpression, namesAMember, readsTheValue } from "./writes.ts";
 
 /** The symbols a field's name stands for beyond its own. */
 type SymbolsOfAName = (
@@ -123,6 +123,23 @@ const drawnFrom = (
   return;
 };
 
+/** The property symbols an `in` check tests on every arm of its right side. */
+const symbolsOfInCheck = (
+  checker: ts.TypeChecker,
+  node: ts.Node,
+  check: ts.BinaryExpression,
+): readonly ts.Symbol[] => {
+  const key = fieldNameText(node as FieldName);
+  const target = checker.getNonNullableType(
+    checker.getTypeAtLocation(check.right),
+  );
+  const arms = target.isUnion() ? target.types : [target];
+  return arms.flatMap((arm) => {
+    const property = checker.getPropertyOfType(arm, key);
+    return property ? checker.getRootSymbols(property) : [];
+  });
+};
+
 /** The property symbols one member mention reaches. A shorthand binding
  * (`const { total } = row`) resolves through the type it binds from; the
  * plain symbol of the binding answers with the local it declares. */
@@ -131,6 +148,8 @@ const symbolsAtMention = (
   node: ts.Node,
 ): readonly ts.Symbol[] => {
   const { parent } = node;
+  const inCheck = inCheckExpression(node, parent);
+  if (inCheck) return symbolsOfInCheck(checker, node, inCheck);
   if (ts.isIdentifier(node)) {
     const drawn = drawnFrom(checker, node, parent);
     const bound = drawn && checker.getPropertyOfType(drawn, node.text);

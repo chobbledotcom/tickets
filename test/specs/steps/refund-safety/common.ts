@@ -62,7 +62,6 @@ export const completedRefundFor = (
   return {
     amount: charge.captured,
     kind: "completed",
-    proof: { charge, kind: "charge_observation" },
   };
 };
 

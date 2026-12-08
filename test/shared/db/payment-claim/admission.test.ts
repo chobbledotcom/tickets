@@ -114,7 +114,6 @@ describeWithEnv(
       expect(await protectedStateOf(sessionId)).toBe(CLAIM_MIRROR);
       expect(await loadRefundAuthorityByReference(referenceIndex)).toBeNull();
       expect(await claimAttendeeRows([loaded])).toEqual({
-        blockedBy: { kind: "held" },
         kind: "blocked",
       });
     });

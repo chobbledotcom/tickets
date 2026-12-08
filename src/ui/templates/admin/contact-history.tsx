@@ -10,11 +10,12 @@ import type { ContactRecord } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { ContactNotes } from "#templates/admin/attendee-page.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { TextField } from "#templates/components/text-field.tsx";
@@ -89,48 +90,52 @@ export const ContactHistoryForm = ({
   /** Inline validation error from a rejected save (re-rendered in place). */
   formError?: string | null;
 }): JSX.Element => (
-  <CsrfForm action={`/admin/history/${hmac}`} id="contact-history-form">
+  <AdminPostForm
+    action={`/admin/history/${hmac}`}
+    id="contact-history-form"
+    layout="sections"
+  >
     {formError && <ErrorAlert>{formError}</ErrorAlert>}
 
-    {COUNT_FIELDS.map(([name, labelKey, column]) => (
-      <CountField label={t(labelKey)} name={name} value={record[column]} />
-    ))}
-
-    <label>
-      {t("contact_history.last_subject_label")}
-      <input name="lastSubject" type="text" value={record.lastSubject} />
-    </label>
-
-    <Raw
-      html={renderField(
-        {
-          hintHtml: formattingHint(),
-          label: t("contact_history.notes_label"),
-          markdown: true,
-          maxlength: MAX_TEXTAREA_LENGTH,
-          name: "adminNotes",
-          type: "textarea",
-        },
-        record.adminNotes,
+    <AdminFieldset legend={t("attendee_form.contact_history")}>
+      {COUNT_FIELDS.map(([name, labelKey, column]) => (
+        <CountField label={t(labelKey)} name={name} value={record[column]} />
+      ))}
+      <label>
+        {t("contact_history.last_subject_label")}
+        <input name="lastSubject" type="text" value={record.lastSubject} />
+      </label>
+      <p class="muted small">
+        {t("contact_history.last_contacted_label")}:{" "}
+        {record.lastContact
+          ? formatDatetimeShort(record.lastContact)
+          : t("contact_history.never")}
+      </p>
+    </AdminFieldset>
+    <AdminFieldset legend={t("contact_history.notes_label")}>
+      <Raw
+        html={renderField(
+          {
+            hintHtml: formattingHint(),
+            label: t("contact_history.notes_label"),
+            markdown: true,
+            maxlength: MAX_TEXTAREA_LENGTH,
+            name: "adminNotes",
+            type: "textarea",
+          },
+          record.adminNotes,
+        )}
+      />
+      {record.adminNotes && (
+        <section>
+          <h2>{t("contact_history.note_preview_label")}</h2>
+          <ContactNotes notes={record.adminNotes} />
+        </section>
       )}
-    />
-
-    <p class="muted small">
-      {t("contact_history.last_contacted_label")}:{" "}
-      {record.lastContact
-        ? formatDatetimeShort(record.lastContact)
-        : t("contact_history.never")}
-    </p>
-
-    {record.adminNotes && (
-      <section>
-        <h2>{t("contact_history.note_preview_label")}</h2>
-        <ContactNotes notes={record.adminNotes} />
-      </section>
-    )}
+    </AdminFieldset>
 
     <p>
       <SubmitButton icon="save">{t("contact_history.save")}</SubmitButton>
     </p>
-  </CsrfForm>
+  </AdminPostForm>
 );

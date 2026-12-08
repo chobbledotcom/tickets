@@ -82,12 +82,7 @@ const runFor = async (
   state: SafetyState,
 ): Promise<{
   readonly calls: { readonly prepare: number; readonly ready: number };
-  readonly result:
-    | RunResult
-    | {
-        kind: "blocked";
-        reason: "refund_in_progress";
-      };
+  readonly result: RunResult | { kind: "blocked" };
   readonly settlements: RowSettlement[];
 }> => {
   const recorded = recordingClaim(state);
@@ -124,7 +119,7 @@ const runFor = async (
 const releasedWithoutChangingSafetyState = (): RowSettlement => ({
   commandId: COMMAND_ID,
   heldSince: HELD_SINCE,
-  rows: new Map([[ROW_SESSION_ID, { claim: "release", phase: "checking" }]]),
+  rows: new Map([[ROW_SESSION_ID, { phase: "checking" }]]),
 });
 
 describe("refund readiness action admission", () => {

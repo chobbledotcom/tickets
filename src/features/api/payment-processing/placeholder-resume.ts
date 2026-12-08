@@ -59,14 +59,10 @@ import { endFailedCheckoutSubscription } from "#shared/subscriptions/cancellatio
 const BOOKING_SAVED_MESSAGE =
   "We couldn't complete your booking, so we've saved your details and a member of our team can help you rebook.";
 
-export interface PlaceholderFailureResult extends PaymentFailureResult {
-  readonly status: 200;
-}
-
 export const placeholderFailure = (
   spec: PlaceholderRefund,
   refunded: boolean,
-): PlaceholderFailureResult => ({
+): PaymentFailureResult => ({
   detail: spec.detail,
   error: refunded
     ? BOOKING_SAVED_MESSAGE
@@ -95,7 +91,7 @@ export const settlementForHeldClaim = (
 ): RowSettlement => ({
   commandId: claim.commandId,
   heldSince: claim.writtenAt,
-  rows: new Map([[sessionId, { claim: "release", phase: claim.phase }]]),
+  rows: new Map([[sessionId, { phase: claim.phase }]]),
 });
 
 /** One name per attendee-and-charges pair, so every run that reaches the
@@ -148,7 +144,7 @@ const recordUnreturnedRefund = async (
 export const finishPlaceholderRefund = async (
   session: ValidatedPaymentSession,
   work: PlaceholderMoneyTarget,
-): Promise<PlaceholderFailureResult> => {
+): Promise<PaymentFailureResult> => {
   await endFailedCheckoutSubscription(session.subscription);
   const refundResult = await requestSessionRefund(session);
   const refunded = providerRefundReturned(refundResult, {

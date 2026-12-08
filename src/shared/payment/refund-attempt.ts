@@ -7,17 +7,7 @@ import type {
   ProviderReader,
   ProviderUnavailableReason,
 } from "#payment/provider-read.ts";
-import type {
-  ChargeMoney,
-  ProviderRefundResource,
-} from "#payment/resources.ts";
-
-/** Evidence that identifies the refund or the provider reading that confirms
- * it. SumUp names no refund resource in its answer, so only its fresh charge
- * reading can prove what happened. */
-export type RefundProof =
-  | { kind: "named_refund"; refund: ProviderRefundResource }
-  | { charge: ChargeMoney; kind: "charge_observation" };
+import type { ChargeMoney } from "#payment/resources.ts";
 
 /** Why a provider definitely refused a refund without moving money. */
 export type RefundRejectionReason = "canceled" | "failed" | "rejected";
@@ -31,8 +21,8 @@ export type RefundUncertaintyReason =
  * the call landed on the provider. `not_sent` means it definitely did not
  * leave this process. */
 export type RefundAttemptResult =
-  | { amount: Money; kind: "completed"; proof: RefundProof }
-  | { amount: Money; kind: "accepted"; proof: RefundProof }
+  | { amount: Money; kind: "completed" }
+  | { amount: Money; kind: "accepted" }
   | { kind: "rejected"; reason: RefundRejectionReason }
   | { kind: "not_sent"; reason: "not_configured" }
   | {
@@ -119,10 +109,9 @@ const observedRefund = ({
 /** Every fresh money state says what it proves about the attempted send. */
 const REREAD_JUDGMENT = {
   conflict: observedRefund,
-  fully_refunded: ({ charge, request }) => ({
+  fully_refunded: ({ request }) => ({
     amount: request.charge.captured,
     kind: "completed",
-    proof: { charge, kind: "charge_observation" },
   }),
   ready: ({ attempt }) => attempt,
   refund_pending: observedRefund,

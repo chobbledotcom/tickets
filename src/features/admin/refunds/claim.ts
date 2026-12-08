@@ -7,7 +7,7 @@ import {
 } from "#db/payment-claim/take.ts";
 import { type RowSettlement, settleAttendeeRows } from "#db/payment-claim.ts";
 import { requiredMapValue } from "#fp";
-import { claimRefusal, heldPaymentRows } from "#payment/claim.ts";
+import { heldPaymentRows } from "#payment/claim.ts";
 import type { PaymentReviewReason } from "#payment/review.ts";
 import type {
   PaymentReviewChange,
@@ -40,8 +40,8 @@ export type RunFindings = {
 
 /** Why a run cannot take the complete set it loaded. */
 export type RefundRunBlock =
-  | { kind: "claim_held"; reason: string }
-  | { kind: "payment_set_changed"; reason: string }
+  | { kind: "claim_held" }
+  | { kind: "payment_set_changed" }
   | { kind: "too_many_reference_holders" };
 
 /** The exact checking fence provider preparation must still own. */
@@ -112,7 +112,6 @@ const settlementEntry = (
     sessionId,
     {
       ...(books === undefined ? {} : { books }),
-      claim: "release",
       phase: requiredMapValue(claim.phases, sessionId),
       ...(review === undefined ? {} : { review }),
     },
@@ -157,6 +156,15 @@ const initialUnrecorded = (
   );
 };
 
+const BLOCK_FOR_CLAIM = {
+  blocked: "claim_held",
+  changed: "payment_set_changed",
+  too_many_reference_holders: "too_many_reference_holders",
+} as const satisfies Record<
+  Exclude<ClaimResult["kind"], "claimed" | "not_admitted">,
+  RefundRunBlock["kind"]
+>;
+
 /** Hold every attendee this run will touch, do the work, then let go. */
 export const underAttendeeClaim = async <TResult>(
   rowClaim: RowClaim,
@@ -180,27 +188,14 @@ export const underAttendeeClaim = async <TResult>(
     REFUND_SETTLEMENT_SUBREQUEST_RESERVE,
     () => rowClaim.claim(attendees, run.admit),
   );
-  if (claim.kind === "changed") {
-    return run.blocked({
-      kind: "payment_set_changed",
-      reason:
-        "the attendee or payment set changed while this refund was starting",
-    });
-  }
-  if (claim.kind === "too_many_reference_holders") {
-    return run.blocked({ kind: "too_many_reference_holders" });
-  }
-  if (claim.kind === "blocked") {
-    return run.blocked({
-      kind: "claim_held",
-      reason: claimRefusal(claim.blockedBy),
-    });
-  }
   if (claim.kind === "not_admitted") {
     return requireValue(
       run.admissionRefused,
       "Refund claim refused without an admission gate",
     )();
+  }
+  if (claim.kind !== "claimed") {
+    return run.blocked({ kind: BLOCK_FOR_CLAIM[claim.kind] });
   }
   const findings: RunFindings = {
     recorded: new Set(),

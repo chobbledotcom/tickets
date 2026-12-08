@@ -95,7 +95,7 @@ export const recoverOrRefundUnexpectedCreate = async ({
       siteTokenIndex: intent.siteTokenIndex,
       source: "public",
     });
-    return sessionSuccess(decision.attendeeId, listingId);
+    return sessionSuccess(listingId);
   }
   if (decision.kind === "retry") {
     await releaseReservation(session.id);

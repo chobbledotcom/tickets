@@ -22,8 +22,7 @@ describeWithEnv(
     const errors = setupErrorSpy();
 
     const blockedRowClaim = (): RowClaim => ({
-      claim: () =>
-        Promise.resolve({ blockedBy: { kind: "held" }, kind: "blocked" }),
+      claim: () => Promise.resolve({ kind: "blocked" }),
       settle: () => Promise.resolve(),
     });
 
@@ -36,7 +35,7 @@ describeWithEnv(
         { claim: blockedRowClaim() },
       );
 
-      expect(result).toEqual({ kind: "blocked", reason: "refund_in_progress" });
+      expect(result).toEqual({ kind: "blocked" });
       expect([...untouched.reads, ...untouched.refunds]).toEqual([]);
     });
 

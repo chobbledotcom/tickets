@@ -12,8 +12,8 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
@@ -101,8 +101,9 @@ export const adminFeaturePage = ({
           )}
         </div>
       ) : (
-        <SaveForm
+        <AdminSaveForm
           action={`/admin/features/${feature.slug}`}
+          legend={t(feature.labelKey)}
           submitLabel={t("features.save")}
         >
           <SettingsCheckbox
@@ -111,7 +112,7 @@ export const adminFeaturePage = ({
             labelClass="checkbox"
             name="enabled"
           />
-        </SaveForm>
+        </AdminSaveForm>
       )}
     </>,
   );

@@ -7,7 +7,10 @@
 import type { DecodedRowOf, NewRowOf, TableWithId } from "#db/select/tables.ts";
 
 /** The stored shapes one record declaration names. A record that omits a
- * read shape reads its write row. */
+ * read shape reads its write row.
+ *
+ * @unread-fields schema-driven: RowOf, InputOf, FullRowOf, ListRowOf, and
+ * StateOf read each member through indexed access. */
 export type RecordShape = {
   row: { id: number };
   input: unknown;
@@ -17,7 +20,10 @@ export type RecordShape = {
 };
 
 /** Build the shape of one record from its row, input, and optional read and
- * state shapes. */
+ * state shapes.
+ *
+ * @unread-fields schema-driven: defineRecord reads the built shape through
+ * RowOf, InputOf, FullRowOf, ListRowOf, and StateOf. */
 export type RecordShapeOf<
   Row extends { id: number },
   Input,

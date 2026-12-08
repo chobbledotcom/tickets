@@ -1,7 +1,6 @@
 /** Form model for admin servicing events. */
 
-import type { ListingBooking } from "#db/attendee-types.ts";
-import { SERVICING_KIND } from "#db/attendees/kind.ts";
+import type { ServicingEventInput } from "#db/attendees/servicing.ts";
 import { t } from "#i18n";
 import {
   LINE_LISTING_PREFIX,
@@ -20,12 +19,6 @@ import { START_DATE_BOX } from "#shared/order-select.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
 import type { ListingWithCount } from "#types";
-
-export type ServicingCreateInput = {
-  bookings: ListingBooking[];
-  kind: typeof SERVICING_KIND;
-  name: string;
-};
 
 export type ServicingListingForForm = Pick<
   ListingWithCount,
@@ -85,7 +78,7 @@ export const parseServicingForm = (
 
 export const normalizeServicingForSave = (
   parsed: ParsedAttendeeForm,
-): ServicingCreateInput => {
+): ServicingEventInput => {
   const hasDailyBooking = parsed.lines.some(
     (line) => isBookedLine(line) && line.listing.listingType === "daily",
   );
@@ -94,7 +87,6 @@ export const normalizeServicingForSave = (
   }
   return {
     bookings: toCreateInput(parsed).bookings.filter((b) => b.quantity! > 0),
-    kind: SERVICING_KIND,
     name: parsed.name.trim(),
   };
 };

@@ -2,23 +2,12 @@
  * target's values. */
 
 import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
-import type { ContactInfoKey } from "#shared/contact-info.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
   AttendeeMergeDiffAnswerItem,
   MergeAnswerChoice,
 } from "#shared/merge/attendee-merge-types.ts";
-
-/** The contact fields the operator takes from the source. `updateTargetPii`
- *  writes them. */
-export const piiFieldsTakenFromSource = (
-  diff: AttendeeMergeDiff,
-  decision: AttendeeMergeDecisionInput,
-): ContactInfoKey[] =>
-  diff.piiFields
-    .filter((field) => decision.pii[field.field] === "source")
-    .map((field) => field.field);
 
 /** What one answer decision does to the target answer. */
 type AnswerChoice =
@@ -59,7 +48,6 @@ export const applyAnswerDecisions = async (
   decision: AttendeeMergeDecisionInput,
 ): Promise<{
   finalAnswers: Map<number, number>;
-  answersKept: number;
   answersTakenFromSource: number;
   answersCleared: number;
 }> => {
@@ -88,7 +76,6 @@ export const applyAnswerDecisions = async (
 
   return {
     answersCleared: kinds.filter((kind) => kind === "cleared").length,
-    answersKept: kinds.filter((kind) => kind === "kept").length,
     answersTakenFromSource: kinds.filter((kind) => kind === "taken").length,
     finalAnswers,
   };

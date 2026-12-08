@@ -8,6 +8,7 @@ import { committedEntries } from "#routes/api/payment-processing/committed-entri
 import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
 import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { singleListingPayment } from "./index/helpers.ts";
 
 /** The committed booking line and its attendee row as the database holds
@@ -44,7 +45,12 @@ describeWithEnv("payment processing > committed entries", { db: true }, () => {
     );
     const booked = await processPaymentSession("committed-entries-1", data);
     assert(booked.success, "Expected the payment to book");
-    const attendeeId = booked.attendee.id;
+    const processed = await getProcessedPayment("committed-entries-1");
+    assert(
+      processed !== null && processed.attendeeId !== null,
+      "Expected the processed payment to record the attendee",
+    );
+    const attendeeId = processed.attendeeId;
     const stored = await storedLineOf(attendeeId);
     const items: ValidatedItem[] = [
       {

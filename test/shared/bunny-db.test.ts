@@ -95,7 +95,6 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     if (result.ok) {
       expect(result.value.dbUrl).toBe("libsql://my-site.lite.bunnydb.net");
       expect(result.value.dbToken).toBe("bny_token_abc");
-      expect(result.value.dbId).toBe("db_test123");
     }
 
     expect(fetchCalls.length).toBe(4);

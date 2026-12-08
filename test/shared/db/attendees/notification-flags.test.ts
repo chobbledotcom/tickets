@@ -12,6 +12,7 @@ import {
   pendingFlagsCountStatement,
 } from "#db/attendees/notification-flags.ts";
 import {
+  BROWSING_FIELDS,
   getAttendeeBookingRowsRaw,
   getAttendeeOrNull,
   getAttendeesPage,
@@ -123,6 +124,7 @@ describeWithEnv(
       });
       expect(await countAttendeesWithPendingFlags()).toBe(0);
       const page = await getAttendeesPage({
+        fields: BROWSING_FIELDS,
         listingIds: null,
         page: 0,
         sort: "newest",

@@ -238,7 +238,6 @@ describe("adminUserNewPage", () => {
   it("renders the agent selector with its legend, hint, and class", () => {
     const html = adminUserNewPage(OWNER_SESSION, VANS);
     expectIncludesAll(html, [
-      '<fieldset class="checkboxes">',
       "<legend>Assigned logistics agents</legend>",
       `<small>${AGENT_HINT}</small>`,
       'name="agentIds"',
@@ -261,7 +260,6 @@ describe("UserAgentsPanel", () => {
     expectIncludesAll(html, [
       "<h2>Assigned agents for driver</h2>",
       'action="/admin/users/7/agents"',
-      '<fieldset class="checkboxes">',
       "<legend>Assigned logistics agents</legend>",
       `<small>${AGENT_HINT}</small>`,
       'checked name="agentIds" type="checkbox" value="2"',

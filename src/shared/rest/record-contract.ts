@@ -129,7 +129,10 @@ export type DeleteCommand<Answer extends DeleteVerdict = DeleteVerdict> =
   ActorCommand<[id: number, input?: unknown], Answer>;
 
 /** The answers one record's three commands give. A record's declaration
- * narrows them, so a door never handles an answer its record cannot give. */
+ * narrows them, so a door never handles an answer its record cannot give.
+ *
+ * @unread-fields schema-driven: AdminRecord types its create, update, and
+ * remove commands through indexed access on its answers. */
 export type RecordAnswers<FullRow> = {
   readonly create: WriteVerdict<FullRow>;
   readonly remove: DeleteVerdict;
@@ -212,7 +215,10 @@ type CommandAnswer<
     ? Answer
     : Fallback;
 
-/** The answers a record gives, derived from its declared spec. */
+/** The answers a record gives, derived from its declared spec.
+ *
+ * @unread-fields schema-driven: defineRecord passes the declared answers to
+ * AdminRecord, which reads each command answer through indexed access. */
 export type AnswersOf<Shape extends RecordShape, Spec> = {
   readonly create: CommandAnswer<
     SpecWrites<Spec>,
@@ -433,6 +439,8 @@ export interface AdminRecord<
    *  API, which the API record type then excludes. */
   readonly nameField: NameField;
   readonly remove: DeleteCommand<Answers["remove"]>;
+  /** @unread-fields schema-driven: recordPages and recordApi read the record
+   * rule through the page and JSON doors. */
   readonly rule: RecordRule<InputOf<Shape>, RowOf<Shape>>;
   readonly update: UpdateCommand<
     InputOf<Shape>,

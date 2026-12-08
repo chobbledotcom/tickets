@@ -1,13 +1,13 @@
 // effects: pure
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import {
   Icon,
   type IconName,
   SubmitButton,
 } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 export const SiteActionForm = ({
   siteId,
@@ -19,9 +19,12 @@ export const SiteActionForm = ({
   children: Child;
 }): JSX.Element => (
   <WritableOnly>
-    <CsrfForm action={`/admin/built-sites/${siteId}/${action}`}>
+    <AdminPostForm
+      action={`/admin/built-sites/${siteId}/${action}`}
+      layout="inline"
+    >
       {children}
-    </CsrfForm>
+    </AdminPostForm>
   </WritableOnly>
 );
 

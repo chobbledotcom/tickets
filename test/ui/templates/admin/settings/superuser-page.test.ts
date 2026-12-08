@@ -53,16 +53,9 @@ describe("adminSettingsPage > SuperuserForm", () => {
     });
 
     it("does not render when recovery is unavailable", () => {
-      const reasons = [
-        "missing-env",
-        "invalid-env",
-        "invalid-username",
-      ] as const;
-      for (const reason of reasons) {
-        const html = renderSuperuser({ available: false, reason });
-        assert(!html.includes("Superuser Recovery"));
-        assert(!html.includes("superuserChoice"));
-      }
+      const html = renderSuperuser({ available: false });
+      assert(!html.includes("Superuser Recovery"));
+      assert(!html.includes("superuserChoice"));
     });
   });
 

@@ -6,13 +6,12 @@
  */
 
 import { t } from "#i18n";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
-  type LinkableItem,
   LinkedItemsCheckboxes,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
-import type { Modifier, NamedRecord } from "#types";
+import type { LinkableItem, Modifier, NamedRecord } from "#types";
 
 /** Each linkable scope kind → the form field its checkboxes post under and the
  * term key for its plural type name. Adding a scope kind is one self-contained
@@ -68,8 +67,9 @@ export const ScopeLinksForm = ({
 }): JSX.Element => {
   const { field, term } = SCOPE_LINK_KINDS[links.kind];
   return (
-    <SaveForm
+    <AdminSaveForm
       action={`/admin/modifiers/${modifier.id}/links`}
+      legend={t("modifiers.form.scope")}
       submitLabel={t("modifiers.scope.save")}
     >
       {links.options.length === 0 ? (
@@ -82,7 +82,7 @@ export const ScopeLinksForm = ({
           selected={links.selected}
         />
       )}
-    </SaveForm>
+    </AdminSaveForm>
   );
 };
 
@@ -96,8 +96,9 @@ export const AnswerLinksForm = ({
   modifier: Modifier;
   answerLinks: AnswerLinks;
 }): JSX.Element => (
-  <SaveForm
+  <AdminSaveForm
     action={`/admin/modifiers/${modifier.id}/answers`}
+    legend={t("terms.answers")}
     submitLabel={t("modifiers.answers.save")}
   >
     <p>
@@ -116,5 +117,5 @@ export const AnswerLinksForm = ({
         selected={answerLinks.selected}
       />
     )}
-  </SaveForm>
+  </AdminSaveForm>
 );

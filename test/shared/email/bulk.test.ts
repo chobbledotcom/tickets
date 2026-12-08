@@ -32,7 +32,7 @@ const payload = (n: number): BulkEmailPayload => ({
 const tookAll = { reasons: [], refused: 0, unconfirmed: 0 };
 
 /** The stub fetch returns an empty 200, so each batch records this response. */
-const okBatch = { body: "", ok: true, outcome: tookAll, status: 200 };
+const okBatch = { body: "", outcome: tookAll, status: 200 };
 
 /** Two-recipient payload with the bulk unsubscribe placeholder — used by the
  *  SendGrid and Mailgun personalization tests to check per-recipient
@@ -53,11 +53,9 @@ describe("sendBulkEmails", () => {
   const expectPostedBatch = (result: BulkSendResult, expectedUrl: string) => {
     expect(result).toEqual({
       attempted: 2,
-      batches: 1,
       failed: 0,
       responses: [okBatch],
       taken: result.taken,
-      unconfirmed: 0,
     });
     expect(result.taken).toHaveLength(2);
     const [url] = fetch.getFetchArgs();
@@ -83,7 +81,6 @@ describe("sendBulkEmails", () => {
 
     expect(result).toEqual({
       attempted: 3,
-      batches: 1,
       failed: 0,
       responses: [okBatch],
       taken: [
@@ -91,7 +88,6 @@ describe("sendBulkEmails", () => {
         validEmail("user1@example.com"),
         validEmail("user2@example.com"),
       ],
-      unconfirmed: 0,
     });
     expect(fetch.callCount()).toBe(1);
     const [url] = fetch.getFetchArgs();
@@ -127,11 +123,9 @@ describe("sendBulkEmails", () => {
 
     expect(result).toEqual({
       attempted: 101,
-      batches: 2,
       failed: 0,
       responses: [okBatch, okBatch],
       taken: result.taken,
-      unconfirmed: 0,
     });
     expect(result.taken).toHaveLength(101);
     expect(fetch.callCount()).toBe(2);
@@ -277,18 +271,15 @@ describe("sendBulkEmails", () => {
       const result = await sendBulkEmails(config, payload(3));
       expect(result).toEqual({
         attempted: 3,
-        batches: 1,
         failed: 3,
         responses: [
           {
             body: "nope",
-            ok: false,
             outcome: { reasons: [], refused: 3, unconfirmed: 0 },
             status: 500,
           },
         ],
         taken: [],
-        unconfirmed: 0,
       });
       const logged = errorSpy.calls.some((c) =>
         String(c.args[0]).includes("E_EMAIL_SEND"),
@@ -348,31 +339,23 @@ describe("sendBulkEmails", () => {
     expect(reason).toBe("Postmark error 406: Recipient [redacted] is inactive");
   });
 
-  it("leaves the batch unconfirmed when Postmark's reply cannot be read", async () => {
-    replyWith("not json at all");
+  const expectUnconfirmedBatch = async (body: string): Promise<void> => {
+    replyWith(body);
     const result = await sendBulkEmails(postmark, payload(2));
-
     // Postmark took the batch, so these are not refusals. Calling them
     // refused would invite a second send to people who already have it.
-    expect(result.unconfirmed).toBe(2);
+    expect(result.responses[0]?.outcome.unconfirmed).toBe(2);
     expect(result.failed).toBe(0);
-  });
+  };
 
-  it("leaves the batch unconfirmed when a Postmark reply is the wrong shape", async () => {
-    replyWith('{"Message":"queued"}');
-    const result = await sendBulkEmails(postmark, payload(2));
+  it("leaves the batch unconfirmed when Postmark's reply cannot be read", () =>
+    expectUnconfirmedBatch("not json at all"));
 
-    expect(result.unconfirmed).toBe(2);
-    expect(result.failed).toBe(0);
-  });
+  it("leaves the batch unconfirmed when a Postmark reply is the wrong shape", () =>
+    expectUnconfirmedBatch('{"Message":"queued"}'));
 
-  it("leaves the batch unconfirmed when Postmark skips a message", async () => {
-    replyWith(postmarkReply(0));
-    const result = await sendBulkEmails(postmark, payload(2));
-
-    expect(result.unconfirmed).toBe(2);
-    expect(result.failed).toBe(0);
-  });
+  it("leaves the batch unconfirmed when Postmark skips a message", () =>
+    expectUnconfirmedBatch(postmarkReply(0)));
 
   it("keeps an unconfirmed recipient out of the taken list", async () => {
     replyWith("not json at all");
@@ -391,7 +374,7 @@ describe("sendBulkEmails", () => {
       validEmail("user0@example.com"),
       validEmail("user2@example.com"),
     ]);
-    expect(result.unconfirmed).toBe(0);
+    expect(result.responses[0]?.outcome.unconfirmed).toBe(0);
   });
 
   it("does not log an error for a batch it merely could not confirm", async () => {
@@ -436,11 +419,9 @@ describe("sendBulkEmails", () => {
     const result = await sendBulkEmails(config, payload(0));
     expect(result).toEqual({
       attempted: 0,
-      batches: 0,
       failed: 0,
       responses: [],
       taken: [],
-      unconfirmed: 0,
     });
     expect(fetch.callCount()).toBe(0);
   });

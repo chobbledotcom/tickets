@@ -5,7 +5,6 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp-records.ts";
@@ -39,12 +38,16 @@ import {
   type IconName,
   SaveChangesButton,
 } from "#templates/components/actions.tsx";
+import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import {
+  AdminPostForm,
+  AdminSaveForm,
+} from "#templates/components/admin-form.tsx";
 import {
   ItemLinkCheckboxes,
   type ItemLinks,
   itemLinkGridLabels,
 } from "#templates/components/item-link-checkboxes.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Image } from "#types";
@@ -148,14 +151,15 @@ const imageUploadForm = (
   icon: IconName,
   label: string,
 ): JSX.Element => (
-  <SaveForm
+  <AdminSaveForm
     action={action}
     enctype="multipart/form-data"
+    legend={t("images.item.upload_new")}
     submitIcon={icon}
     submitLabel={label}
   >
     <Raw html={renderFields(imageUploadFields(), imageValue())} />
-  </SaveForm>
+  </AdminSaveForm>
 );
 
 /** The image library list. The section sub-nav holds the Add link. Build it
@@ -212,8 +216,13 @@ export const imageEditBody = ({
 }: ImageEditContent): JSX.Element => (
   <>
     <div class="image-library-preview">{thumbnail(image, 0)}</div>
-    <CsrfForm action={adminPath("imageEdit", { id: image.id })}>
-      <Raw html={renderFields(imageFields(), imageValue(image))} />
+    <AdminPostForm
+      action={adminPath("imageEdit", { id: image.id })}
+      layout="sections"
+    >
+      <AdminFieldset legend={t("images.edit.heading", { name: image.name })}>
+        <Raw html={renderFields(imageFields(), imageValue(image))} />
+      </AdminFieldset>
       <ItemLinkCheckboxes
         empty={t("images.linked_items.empty")}
         grid={itemLinkGridLabels(
@@ -224,7 +233,7 @@ export const imageEditBody = ({
         name="imageItems"
       />
       {SaveChangesButton()}
-    </CsrfForm>
+    </AdminPostForm>
     {isReadOnly() ? null : imageDeleteZone(image)}
   </>
 );
@@ -258,7 +267,7 @@ const itemImageCheckboxes = (
   selectedIds: ReadonlySet<number>,
   startPosition: number,
 ): JSX.Element => (
-  <fieldset class="checkboxes image-picker-checkboxes">
+  <div class="checkboxes image-picker-checkboxes">
     {images.map((image, index) => (
       <label>
         <input
@@ -271,7 +280,7 @@ const itemImageCheckboxes = (
         <span>{image.name}</span>
       </label>
     ))}
-  </fieldset>
+  </div>
 );
 
 const itemImageOptions = (
@@ -311,8 +320,7 @@ export const ItemImagesPanel = ({
       ) : (
         renderTable(imageTable, linkedImages, { reorder })
       )}
-      <h2>{t("images.item.select_existing")}</h2>
-      <CsrfForm action={action}>
+      <AdminPostForm action={action} legend={t("images.item.select_existing")}>
         {imagesOrEmpty(allImages, () =>
           itemImageCheckboxes(
             itemImageOptions(allImages, linkedImages),
@@ -321,8 +329,7 @@ export const ItemImagesPanel = ({
           ),
         )}
         {SaveChangesButton()}
-      </CsrfForm>
-      <h2>{t("images.item.upload_new")}</h2>
+      </AdminPostForm>
       {imageUploadForm(uploadAction, "plus", t("images.item.upload_submit"))}
     </>
   );

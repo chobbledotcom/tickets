@@ -1,22 +1,10 @@
 // effects: pure
-/**
- * Shared wrapper for an admin settings section.
- *
- * Every settings form is the same shell: a CSRF-protected POST form whose
- * heading and intro sit in a `.prose` block, the section's own fields in the
- * middle, and a single save button at the foot. Each section declares its
- * endpoint, its copy, and its fields as children.
- *
- * Sections that don't share the shape (a bare `<h2>`, a button mid-form, a
- * secondary action in a `<footer>`) keep using {@link CsrfForm} directly.
- */
-
 import type { Child } from "#jsx/jsx-runtime.ts";
 import {
   type SettingsEndpointName,
   settingsFormTarget,
 } from "#shared/settings/endpoints.ts";
-import { SaveForm } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import type { TitledBlock } from "#templates/components/titled-block.ts";
 
 /** Where a section posts: a settings endpoint, or the action and id of the
@@ -42,13 +30,15 @@ export const SettingsSection = ({
   enctype?: string;
   submitLabel: string;
 } & TitledBlock): JSX.Element => (
-  <SaveForm {...targetOf(target)} enctype={enctype} submitLabel={submitLabel}>
-    <div class="prose">
-      <h2>{title}</h2>
-      {description}
-    </div>
+  <AdminSaveForm
+    {...targetOf(target)}
+    enctype={enctype}
+    legend={title}
+    submitLabel={submitLabel}
+  >
+    {description && <div class="prose">{description}</div>}
     {children}
-  </SaveForm>
+  </AdminSaveForm>
 );
 
 /** The heading, intro, endpoint, and save-label a settings section needs,

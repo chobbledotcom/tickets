@@ -17,7 +17,6 @@ import {
   resolveAllowOrigin,
   serializeCatalog,
 } from "#shared/external-order.ts";
-import { nowIso } from "#shared/now.ts";
 import { loadBookablePackages } from "./group-liveness.ts";
 
 const JS_CONTENT_TYPE = "application/javascript; charset=utf-8";
@@ -91,7 +90,6 @@ export const handleOrderJs = async (request: Request): Promise<Response> => {
     currency,
     debug: url.searchParams.get("debug") === "true",
     decimalPlaces: getDecimalPlaces(currency),
-    generatedAt: nowIso(),
     listings,
     origin: url.origin,
     packages,

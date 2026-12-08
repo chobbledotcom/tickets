@@ -124,7 +124,7 @@ form.listing-form--no-location label:has([name="location"]) {
 form.listing-form--templated.listing-form--no-daily:not(
   :has(#customise-listing:checked)
 ) {
-  .listing-section:has([name="customisableDays"]),
+  .admin-form-section:has([name="customisableDays"]),
   :is(#{$field-wrapper}):has([name="customisableDays"]),
   #day-prices {
     display: none;

@@ -109,9 +109,6 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       // The redelivery finds the booking already exists: it answers 200 and
       // runs nothing again — no second booking, no second email.
       expect(await processPaymentSession(id, data)).toEqual(first);
-      expect((await getProcessedPayment(id))?.attendeeId).toBe(
-        first.attendee.id,
-      );
     });
     // Exactly one confirmation email went out across both deliveries: the
     // queued sends flush when the request context ends.
@@ -119,6 +116,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
 
     const attendees = await getAttendeesRaw(listing.id);
     expect(attendees).toHaveLength(1);
+    expect((await getProcessedPayment(id))?.attendeeId).toBe(attendees[0]?.id);
     expect(attendees[0]?.quantity).toBe(1);
     expect(attendees[0]?.price_paid).toBe(1000);
     // The batch wrote the registration activity exactly once. Queueing the
@@ -299,7 +297,6 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     using debug = spy(console, "debug");
     try {
       expect(await processPaymentSession(id, data)).toEqual({
-        attendee: { id: attendeeId },
         listingId: listing.id,
         success: true,
         ticketTokens: [],

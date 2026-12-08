@@ -51,7 +51,7 @@ type ConfirmRefund = (
 ) => Promise<RefundConfirmation>;
 
 export type RefreshPaymentResult =
-  | { kind: "blocked"; reason: "refund_in_progress" }
+  | { kind: "blocked" }
   | { kind: "current" }
   | { kind: "needs_review"; message: string }
   | { kind: "not_ready"; message: string }
@@ -162,23 +162,20 @@ const unreturnedResult = (
   observed: readonly ProviderRefundResult[],
   needsReview: boolean,
 ): RefreshPaymentResult => {
+  const hasResult = (kind: ProviderRefundResult["kind"]): boolean =>
+    observed.some((result) => result.kind === kind);
   if (
     needsReview ||
-    observed.some(
-      (result) =>
-        result.kind === "needs_owner_choice" ||
-        result.kind === "needs_provider_check",
-    )
+    hasResult("needs_owner_choice") ||
+    hasResult("needs_provider_check")
   ) {
     return { kind: "needs_review", message: REVIEW_REQUIRED_MESSAGE };
   }
-  if (observed.some((result) => result.kind === "pending")) {
-    return { kind: "blocked", reason: "refund_in_progress" };
-  }
-  if (observed.some((result) => result.kind === "changed")) {
+  if (hasResult("pending")) return { kind: "blocked" };
+  if (hasResult("changed")) {
     throw new Error("Observed payment refresh reached an owner revision fence");
   }
-  if (observed.some((result) => result.kind === "withheld")) {
+  if (hasResult("withheld")) {
     throw new Error("Observed payment refresh lost its provider evidence");
   }
   return { kind: "current" };

@@ -8,6 +8,7 @@ import {
   formatUnreadFieldProblem,
   reconcileUnreadFields,
 } from "#scripts/unread-fields/reconcile.ts";
+import type { InvalidRuleProblem } from "#scripts/unread-fields/tags.ts";
 
 const identity = (field = "total"): FindingIdentity => ({
   exportedFrom: "src/sum.ts",
@@ -36,22 +37,30 @@ const rule = (
   },
 });
 
+const invalid = (line: number, message: string): InvalidRuleProblem => ({
+  file: "src/sum.ts",
+  kind: "invalid rule",
+  line,
+  message,
+});
+
+const reconcile = (
+  findings: readonly Finding[],
+  rules: readonly ExemptionRule[] = [],
+  invalidRules: readonly InvalidRuleProblem[] = [],
+) => reconcileUnreadFields({ findings, invalidRules, rules });
+
 const kindsOf = (
   findings: readonly Finding[],
-  baseline: readonly FindingIdentity[] = [],
   rules: readonly ExemptionRule[] = [],
-): string[] =>
-  reconcileUnreadFields(baseline, rules)(findings).map(({ kind }) => kind);
+  invalidRules: readonly InvalidRuleProblem[] = [],
+): string[] => reconcile(findings, rules, invalidRules).map(({ kind }) => kind);
 
 describe("unread-field reconciliation", () => {
-  it("accepts exact baseline debt and a current rule", () => {
-    expect(
-      kindsOf(
-        [finding(), finding("external")],
-        [identity()],
-        [rule([{ name: "Sum" }])],
-      ),
-    ).toEqual([]);
+  it("accepts a reported field under a current rule", () => {
+    expect(kindsOf([finding("external")], [rule([{ name: "Sum" }])])).toEqual(
+      [],
+    );
   });
 
   it("rejects both kinds of new unread field", () => {
@@ -64,57 +73,43 @@ describe("unread-field reconciliation", () => {
     ).toEqual(["new unread field", "new unread field"]);
   });
 
-  it("calls a removed or newly read entry stale", () => {
-    expect(
-      kindsOf([finding("baseline", "read")], [identity("baseline")]),
-    ).toEqual(["stale baseline"]);
-    expect(kindsOf([finding("read", "read")], [], [rule()])).toEqual([
+  it("calls a newly read rule stale", () => {
+    expect(kindsOf([finding("read", "read")], [rule()])).toEqual([
       "stale rule",
     ]);
   });
 
-  it("lets baseline debt win over a rule on the same owner", () => {
-    const problems = reconcileUnreadFields([identity()], [rule()])([finding()]);
-
-    expect(problems.map(formatUnreadFieldProblem)).toEqual([
-      "stale rule: src/sum.ts :: Sum -- external-output: sendSum serialises the complete value. The baseline already holds the unread fields here. Remove this rule or its baseline entry.",
-    ]);
-  });
-
-  it("reports duplicate findings and baseline entries", () => {
-    expect(kindsOf([finding(), finding()], [identity(), identity()])).toEqual([
+  it("reports duplicate findings", () => {
+    expect(kindsOf([finding(), finding()], [rule()])).toEqual([
       "duplicate finding",
-      "duplicate baseline",
-    ]);
-  });
-
-  it("reports one duplicate exemption for two rules on one owner", () => {
-    expect(kindsOf([finding("external")], [], [rule(), rule()])).toEqual([
       "duplicate exemption",
     ]);
   });
 
-  it("reports one stale problem for a duplicated absent entry", () => {
-    expect(kindsOf([], [identity(), identity()])).toEqual([
-      "duplicate baseline",
-      "stale baseline",
+  it("reports one duplicate exemption for two rules on one owner", () => {
+    expect(kindsOf([finding("external")], [rule(), rule()])).toEqual([
+      "duplicate exemption",
     ]);
   });
 
-  it("sorts problem kinds before exact identities", () => {
-    const problems = reconcileUnreadFields(
-      [identity("z")],
+  it("sorts invalid rules ahead of other kinds by file and line", () => {
+    const problems = reconcile(
+      [finding("b"), finding("a")],
       [{ ...rule(), path: [{ name: "Absent" }] }],
-    )([finding("b"), finding("a")]);
+      [invalid(12, "second"), invalid(3, "first")],
+    );
 
     expect(
       problems.map((problem) =>
-        problem.kind === "stale rule"
-          ? problem.kind
-          : `${problem.kind}:${problem.identity.field}`,
+        problem.kind === "invalid rule"
+          ? `${problem.kind}:${problem.line}`
+          : problem.kind === "stale rule"
+            ? problem.kind
+            : `${problem.kind}:${problem.identity.field}`,
       ),
     ).toEqual([
-      "stale baseline:z",
+      "invalid rule:3",
+      "invalid rule:12",
       "stale rule",
       "new unread field:a",
       "new unread field:b",
@@ -122,10 +117,10 @@ describe("unread-field reconciliation", () => {
   });
 
   it("sorts two stale rules by the owner they name", () => {
-    const problems = reconcileUnreadFields(
+    const problems = reconcile(
       [],
       [rule([{ name: "Zed" }]), rule([{ name: "Alpha" }])],
-    )([]);
+    );
 
     expect(
       problems.map((problem) =>
@@ -134,8 +129,16 @@ describe("unread-field reconciliation", () => {
     ).toEqual(["src/sum.ts :: Alpha", "src/sum.ts :: Zed"]);
   });
 
+  it("formats an invalid rule with file, line, and repair hint", () => {
+    const [problem] = reconcile([], [], [invalid(7, "Unknown kind")]);
+
+    expect(formatUnreadFieldProblem(problem!)).toBe(
+      "invalid rule: src/sum.ts:7 -- Unknown kind",
+    );
+  });
+
   it("formats enough evidence to repair a new field", () => {
-    const [problem] = reconcileUnreadFields([], [])([finding()]);
+    const [problem] = reconcile([finding()]);
 
     expect(formatUnreadFieldProblem(problem!)).toBe(
       'new unread field [never read]: src/sum.ts :: name("Sum") / name("total")' +
@@ -144,7 +147,7 @@ describe("unread-field reconciliation", () => {
   });
 
   it("keeps the rule's reason in a stale diagnostic", () => {
-    const [problem] = reconcileUnreadFields([], [rule()])([]);
+    const [problem] = reconcile([], [rule()]);
 
     expect(formatUnreadFieldProblem(problem!)).toBe(
       "stale rule: src/sum.ts :: Sum -- external-output: sendSum serialises the complete value",
@@ -152,18 +155,18 @@ describe("unread-field reconciliation", () => {
   });
 
   it("formats a plain policy problem", () => {
-    const [problem] = reconcileUnreadFields([identity()], [])([]);
+    const [problem] = reconcile([finding()], [rule(), rule()]);
 
     expect(formatUnreadFieldProblem(problem!)).toBe(
-      'stale baseline: src/sum.ts :: name("Sum") / name("total")',
+      'duplicate exemption: src/sum.ts :: name("Sum") / name("total")',
     );
   });
 
   it("names the readable path of a nested stale rule", () => {
-    const [problem] = reconcileUnreadFields(
+    const [problem] = reconcile(
       [],
       [rule([{ name: "Sum" }, { name: "inner" }, { way: "[]" }])],
-    )([]);
+    );
 
     assertStringIncludes(formatUnreadFieldProblem(problem!), 'Sum.inner["[]"]');
   });

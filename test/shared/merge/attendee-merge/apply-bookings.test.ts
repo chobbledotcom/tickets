@@ -21,13 +21,12 @@ const runMergeAndGetMovedBooking = async (
   target: MergePair["target"],
   sourceListingId: number,
 ) => {
-  const { result } = await runMerge({
+  await runMerge({
     source,
     sourcePii: pii("Bob", "b@test.com"),
     target,
     targetPii: pii("Alice", "a@test.com"),
   });
-  expect(result.success).toBe(true);
   const moved = (await getBookings(target.id)).filter(
     ({ listing_id }) => listing_id === sourceListingId,
   );
@@ -113,17 +112,14 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           diff.bookingItems.map(({ conflictClass: kind }) => kind),
         ).toEqual([bookingCase.conflictClass]);
         expect(result).toEqual({
-          success: true,
           summary: {
             answersCleared: 0,
-            answersKept: 0,
             answersTakenFromSource: 0,
             bookingsCredited: 0,
             bookingsMoved: 0,
             bookingsReplacedTarget: bookingCase.replacedTarget,
             bookingsSkipped: bookingCase.skipped,
             bookingsWrittenOff: 0,
-            piiFieldsFromSource: [],
           },
         });
         expect(

@@ -143,7 +143,7 @@ describe("the shared attendee-list controls", () => {
     expect(html).toMatch(/<select[^>]*name="group"/);
     expect(html).toMatch(/<option value="">All groups<\/option>/);
     expect(html).toMatch(/<option selected value="5">/);
-    expect(html).toMatch(/<form[^>]*class="filter-row"/);
+    expect(html).toMatch(/<form[^>]*class="filter-row inline"/);
     expect(html).toMatch(/<form[^>]*method="get"/);
   });
 

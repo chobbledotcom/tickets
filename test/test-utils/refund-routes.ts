@@ -280,7 +280,7 @@ export const grantingRowClaim = (
         entries
           .filter(([, change]) => matches(change))
           .map(([sessionId]) => sessionId);
-      released.push(idsMatching((change) => change.claim === "release"));
+      released.push(entries.map(([sessionId]) => sessionId));
       reviewChanges.push(
         new Map(
           entries.flatMap(([sessionId, change]) =>

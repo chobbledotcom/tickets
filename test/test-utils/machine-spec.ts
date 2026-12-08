@@ -5,12 +5,36 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
+  derivedNodeIds,
   type MachineEvent,
   type MachineMoves,
   type MachineNode,
   type MachineRepresentative,
   movesIn,
+  nodeIdsWhere,
 } from "#shared/schema-atlas/machine-spec.ts";
+
+/** Shape tags a split cell names; empty for plain or absent cells. */
+export const splitTagsOf = <NodeId extends string, EventId extends string>(
+  moves: MachineMoves<NodeId, EventId>,
+  node: NodeId,
+  event: EventId,
+): readonly string[] => {
+  const move = moves[node][event];
+  return typeof move === "object" ? Object.keys(move.perRep) : [];
+};
+
+/** Nodes no declared cell moves, in declaration order. */
+export const terminalNodeIds = <
+  NodeId extends string,
+  EventId extends string,
+  Event extends { readonly id: EventId },
+>(
+  machine: Parameters<typeof derivedNodeIds<NodeId, EventId, Event>>[0],
+): readonly NodeId[] => {
+  const movable = new Set(derivedNodeIds(machine).movedBy(() => true));
+  return nodeIdsWhere(machine.nodes, (node) => !movable.has(node.id));
+};
 
 /** Everything one machine's mirror test hands the shared executors. */
 export type MachineSpec<
@@ -146,7 +170,7 @@ export const registerTableChecks = <
     for (const node of spec.nodes) {
       const tags = new Set(node.reps.map(({ tag }) => tag));
       for (const event of spec.events) {
-        for (const tag of reader.splitTags(node.id, event.id)) {
+        for (const tag of splitTagsOf(spec.moves, node.id, event.id)) {
           expect(
             tags.has(tag),
             `${node.id} × ${event.id} splits on unknown [${tag}]`,

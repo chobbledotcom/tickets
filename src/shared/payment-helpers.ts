@@ -21,10 +21,7 @@ import {
   logError,
 } from "#shared/logger.ts";
 import { namedError } from "#shared/named-error.ts";
-import {
-  PAYMENT_PROVIDERS,
-  type PaymentProviderMeta,
-} from "#shared/payment-providers.ts";
+import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { withPriceProof } from "#shared/payment-signature.ts";
 import type {
   CheckoutIntent,
@@ -231,7 +228,7 @@ export const assembleCheckoutMetadata = async (
   total: number,
 ): Promise<Record<string, string>> => {
   const record = await orderRecord(intent);
-  const { orderCarrier }: PaymentProviderMeta = PAYMENT_PROVIDERS[providerType];
+  const { orderCarrier } = PAYMENT_PROVIDERS[providerType];
   return withPriceProof(
     orderCarrier === "sealed-bundle"
       ? await sealedOrderMetadata(record, intent)

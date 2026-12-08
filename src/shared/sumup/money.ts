@@ -77,10 +77,7 @@ const readSumupRefund = (
     return { reason: "malformed_money", status: "invalid" };
   }
   return {
-    resource:
-      status === "failed"
-        ? { amount, reason: "provider_failed", status }
-        : { amount, status },
+    resource: { amount, status },
     status: "found",
   };
 };
@@ -174,6 +171,5 @@ export const sumupRefundOutcome = (
   return {
     amount: request.charge.captured,
     kind: returned === freshCharge.captured.amount ? "completed" : "accepted",
-    proof: { charge: freshCharge, kind: "charge_observation" },
   };
 };

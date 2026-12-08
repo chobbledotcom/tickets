@@ -53,17 +53,13 @@ mechanisms to copy:
   the parsing/validation, and the `FormValuesFor<>` value types.
   `createFormRoute`/`createAuthedFormRoute` (`src/shared/app-forms.ts`) wire
   that same schema to both the GET (render) and POST (validate) handlers.
-- **Form section headers are a `FormSection[]`, never a hand-rolled heading.** A
-  form's grouped sections are modelled as data — a `FormSection[]` (`legend`
-  - `children`) rendered by `FormSections`
-    (`src/ui/templates/components/aggregate-sections.tsx`), which turns each
-    entry into a legend-led `SectionFieldset`. A single section uses
-    `SectionFieldset` directly. Never head a form section with an `<h3>`/`<h4>`
-    — a `<legend>` is the section header, and routing every section through
-    `FormSections`/`SectionFieldset` keeps that so. The listing form
-    (`listings/form-sections.tsx`) and the attendee form
-    (`admin/attendee-form.tsx`) both build a `FormSection[]`, and show how to
-    make a section conditional (`compact` drops the ones that do not apply).
+- **Admin forms have two layouts.** For a task with its own form, give
+  `AdminSaveForm`, `AdminPostForm` or `AdminGetForm` a `legend`. For several
+  groups, use `layout="sections"` and give each group a legend with
+  `FormSections` or `AdminFieldset`. Keep labels and hints beside their controls.
+  Use `layout="inline"` for a task beside the item or list that it affects.
+  Inline forms can contain search boxes, selectors and confirmation fields.
+  Public forms keep their own layout for use in other sites.
 - **One vocabulary for "attached to any record".** `defineRecordTarget`
   (`src/shared/db/record-target.ts`): a domain says which kinds of record it
   accepts and which two columns hold the kind and the id, and gets back the

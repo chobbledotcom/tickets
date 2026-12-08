@@ -2,7 +2,10 @@
 import { t } from "#i18n";
 import type { ListingCopyContext } from "#shared/listing-templates.ts";
 
-/** The nouns a listing form uses for its unit and its buyer. */
+/** The nouns a listing form uses for its unit and its buyer.
+ *
+ * @unread-fields dynamic-read: listingFormView passes the copy to t as ICU
+ * values, and t reads each field by placeholder name. */
 export type ListingCopy = {
   capacity: string;
   document: string;

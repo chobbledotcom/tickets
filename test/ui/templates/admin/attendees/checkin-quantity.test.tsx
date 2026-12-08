@@ -37,7 +37,6 @@ describe("attendee check-in quantity page", () => {
     // The one direction's form: its page frame, the hidden direction and
     // filter fields, and the count select the page reads back.
     expectIncludesAll(html, [
-      'class="stack"',
       'class="prose"',
       'id="checkin-admit-count"',
       'name="checkIn" type="hidden" value="true"',
@@ -91,11 +90,11 @@ describe("attendee check-in quantity page", () => {
     ]);
   });
 
-  it("each form is a stacked layout with named fields and direction ids", () => {
+  it("keeps each direction compact and labels its quantity select", () => {
     const html = renderPage({ checked_in: 1, id: 11, quantity: 3 });
 
     expectIncludesAll(html, [
-      '<form action="/admin/listing/5/attendee/11/checkin" autocomplete="off" method="POST" class="stack">',
+      '<form action="/admin/listing/5/attendee/11/checkin" autocomplete="off" method="POST" class="stack inline">',
       'name="returnFilter" type="hidden" value="all"',
       'name="quantity"',
       'for="checkin-admit-count"',

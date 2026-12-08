@@ -145,11 +145,9 @@ export const AttendeeStatusEditPanel = ({
   error?: string;
   values?: FormParams;
 }): JSX.Element =>
-  recordEditPanel("statusEdit", t("statuses.form_save_button"))(
-    status.id,
-    error,
-    statusFields(status, values),
-  );
+  recordEditPanel("statusEdit", t("statuses.form_save_button"), {
+    legend: t("common.status"),
+  })(status.id, error, statusFields(status, values));
 
 export const statusPages = defineRecordPages(statusRecord, {
   list: {

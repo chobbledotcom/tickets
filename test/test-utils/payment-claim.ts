@@ -217,10 +217,7 @@ export const releaseClaimRows = (
     phases: ReadonlyMap<string, RefundClaim["phase"]>;
   },
   sessionIds: readonly string[],
-  changes: ReadonlyMap<
-    string,
-    Omit<PaymentRowSettlement, "claim" | "phase">
-  > = new Map(),
+  changes: ReadonlyMap<string, Omit<PaymentRowSettlement, "phase">> = new Map(),
 ): Promise<void> =>
   settleAttendeeRows({
     commandId: claim.commandId,
@@ -230,7 +227,6 @@ export const releaseClaimRows = (
         sessionId,
         {
           ...changes.get(sessionId),
-          claim: "release",
           phase: requiredMapValue(claim.phases, sessionId),
         } as const,
       ]),

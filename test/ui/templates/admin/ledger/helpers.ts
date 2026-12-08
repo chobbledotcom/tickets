@@ -37,7 +37,6 @@ export const transfer = (
     eventGroup: "evt-1",
     id: 1,
     occurredAt: "2026-06-21T09:00:00.000Z",
-    recordedAt: "2026-06-21T09:00:00.000Z",
     reference: "ref-1",
     source: { id: "1", type: "attendee" },
   });

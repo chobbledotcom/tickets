@@ -19,6 +19,7 @@ import { SELECT_PREFIX, START_DATE_FIELD } from "#shared/order-select.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { adminListingLink } from "#templates/admin/admin-page.tsx";
+import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { OrderCartButtonBody } from "#templates/public/order-gallery.tsx";
@@ -103,10 +104,10 @@ export const AvailabilityChecker = ({
           <em>{t("availability.no_bookable_listings")}</em>
         </p>
       ) : (
-        <form
+        <AdminGetForm
           action="/admin/attendees/new"
           class="selectable-form"
-          method="get"
+          layout="inline"
         >
           {/* jscpd:ignore-end */}
           {date && <input name={START_DATE_FIELD} type="hidden" value={date} />}
@@ -131,7 +132,7 @@ export const AvailabilityChecker = ({
               />
             </button>
           </div>
-        </form>
+        </AdminGetForm>
       )}
     </div>
   </details>

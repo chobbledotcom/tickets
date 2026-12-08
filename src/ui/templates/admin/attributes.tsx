@@ -16,6 +16,7 @@ import {
   rowDeletePage,
 } from "#templates/admin/delete-page.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   FormSections,
   IdCheckboxLabel,
@@ -27,7 +28,6 @@ import {
   parentCountColumns,
   reorderableListPage,
 } from "#templates/components/reorder-list.tsx";
-import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import {
@@ -75,6 +75,7 @@ export const adminAttributesPage = (
   reorderableListPage({
     addFormHtml: getAttributeForm().render(),
     addLabel: t("attributes.add_submit"),
+    addLayout: { layout: "inline" },
     columns: parentCountColumns({
       childCount: (attribute) => attribute.options.length,
       childHeader: t("attributes.options_column"),
@@ -135,8 +136,9 @@ export const adminAttributePage = (
         <h1>{flatText(attribute.name)}</h1>
 
         <WritableOnly>
-          <SaveForm
+          <AdminSaveForm
             action={`/admin/attributes/${attribute.id}/edit`}
+            legend={t("attributes.attribute_column")}
             submitLabel={t("attributes.update")}
           >
             <Raw
@@ -144,7 +146,7 @@ export const adminAttributePage = (
                 values ?? { name: attribute.name, scope: attribute.scope },
               )}
             />
-          </SaveForm>
+          </AdminSaveForm>
         </WritableOnly>
 
         {/* jscpd:ignore-start -- declarative ordered-child section spec */}
@@ -270,8 +272,9 @@ export const ListingAttributesPanel = (
       </p>
     ),
     (availableAttributes) => (
-      <SaveForm
+      <AdminSaveForm
         action={`/admin/listing/${listing.id}/attributes`}
+        layout="sections"
         submitLabel={t("common.save")}
       >
         <FormSections
@@ -294,11 +297,11 @@ export const ListingAttributesPanel = (
             // The row-based checkbox layout the logistics tab's user selector
             // uses. An attribute's options flow as a wrapping row under its
             // legend, instead of stacking one per line.
-            className: "checkboxes listing-section",
+            className: "checkboxes admin-form-section",
             legend: attribute.name,
           }))}
         />
-      </SaveForm>
+      </AdminSaveForm>
     ),
   );
 };

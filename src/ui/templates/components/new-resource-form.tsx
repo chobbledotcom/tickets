@@ -1,15 +1,18 @@
 // effects: pure
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { IconName } from "#templates/components/actions.tsx";
-import { saveFormComponent } from "#templates/components/save-form.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
+import { HeadedContent } from "#templates/components/prose-heading.tsx";
 
-/** The shared body of an admin "create resource" new-page: a {@link SaveForm}
- *  wrapping `<h1>{title}</h1>` and the rendered fields, with the submit
- *  icon/label from `submitIcon`/`submitLabel`. Built from {@link saveFormComponent}
- *  so the form scaffold lives in one place. The user invite page uses it.
- *  Extra `children` (for example, an agent selector) render between the fields and the
- *  submit button when given. */
-export const NewResourceForm = saveFormComponent<{
+export const NewResourceForm = ({
+  action,
+  children,
+  fieldsHtml,
+  id,
+  submitIcon = "plus",
+  submitLabel,
+  title,
+}: {
   action: string;
   children?: Child;
   fieldsHtml: string;
@@ -17,14 +20,17 @@ export const NewResourceForm = saveFormComponent<{
   submitLabel: string;
   submitIcon?: IconName;
   title: string;
-}>(({ children, fieldsHtml, submitIcon = "plus", submitLabel, title }) => ({
-  children: (
-    <>
-      <h1>{title}</h1>
+}): JSX.Element => (
+  <HeadedContent heading={title}>
+    <AdminSaveForm
+      action={action}
+      id={id}
+      legend={title}
+      submitIcon={submitIcon}
+      submitLabel={submitLabel}
+    >
       <Raw html={fieldsHtml} />
       {children}
-    </>
-  ),
-  submitIcon,
-  submitLabel,
-}));
+    </AdminSaveForm>
+  </HeadedContent>
+);

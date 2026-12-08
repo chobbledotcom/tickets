@@ -12,7 +12,10 @@ const sumupCaller = providerCaller(() => providerDetail.sumup());
 
 const SUMUP_API_BASE = "https://api.sumup.com";
 
-/** The body SumUp needs to open one hosted checkout. */
+/** The body SumUp needs to open one hosted checkout.
+ *
+ * @unread-fields provider-input: sumupInit serialises the complete checkout
+ * request. */
 export type SumupCheckoutRequest = {
   amount: number;
   checkout_reference: string;

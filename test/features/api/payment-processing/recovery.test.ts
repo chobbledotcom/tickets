@@ -108,7 +108,6 @@ describeWithEnv(
       });
 
       expect(result).toEqual({
-        attendee: { id: attendee.id },
         listingId: loaded.id,
         success: true,
         ticketTokens: [],

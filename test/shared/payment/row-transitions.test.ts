@@ -30,7 +30,7 @@ const CLAIM = checkingClaimFor(
 const claimed = (rest: Omit<PaymentRowState, "claim"> = {}): PaymentRowState =>
   grantClaim(rest, CLAIM);
 
-const release: PaymentRowSettlement = { claim: "release", phase: "checking" };
+const release: PaymentRowSettlement = { phase: "checking" };
 
 describe("payment > row transitions", () => {
   it("the checking fence copies the attendee set and stamps its identity", () => {

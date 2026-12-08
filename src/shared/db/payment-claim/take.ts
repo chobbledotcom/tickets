@@ -16,12 +16,7 @@ import {
   type TaggedRefundPaymentReference,
 } from "#db/payment-references.ts";
 import { sql, sqlList, sqlLiteral } from "#db/sql.ts";
-import {
-  type ClaimDecision,
-  claimLeaseMs,
-  decideClaim,
-  holdsTheRow,
-} from "#payment/claim.ts";
+import { claimLeaseMs, decideClaim, holdsTheRow } from "#payment/claim.ts";
 import type { PaymentReviewReason } from "#payment/review.ts";
 import type { RefundClaimPhase } from "#payment/row-state.ts";
 import { checkingClaimFor, grantClaim } from "#payment/row-transitions.ts";
@@ -44,7 +39,7 @@ const sessionIdsByAttendee = <Row extends { sessionId: string }>(
 
 /** What happened when a run asked for an attendee's rows. */
 export type ClaimResult =
-  | { blockedBy: ClaimDecision; kind: "blocked" }
+  | { kind: "blocked" }
   | { kind: "changed" }
   | { kind: "not_admitted" }
   | { kind: "too_many_reference_holders" }
@@ -279,7 +274,7 @@ export const claimAttendeeRows = async (
     });
     const refused = judged.find(({ decision }) => !holdsTheRow(decision));
     if (refused !== undefined) {
-      return { blockedBy: refused.decision, kind: "blocked" };
+      return { kind: "blocked" };
     }
     const returned = new Set(
       storedRows

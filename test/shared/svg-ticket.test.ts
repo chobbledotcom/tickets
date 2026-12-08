@@ -17,7 +17,6 @@ const makeTicketData = (
 ): SvgTicketData => ({
   attendeeDate: null,
   checkinUrl: "https://example.com/checkin/abc123",
-  currency: "GBP",
   listingDate: "",
   listingLocation: "",
   listingName: "Summer Concert",

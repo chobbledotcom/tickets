@@ -17,13 +17,11 @@ import { nowIso } from "#shared/now.ts";
 
 export interface SmsMessageRow {
   attendee_id: number;
-  created: string;
   id: number;
   listing_id: number;
-  provider_id: string;
 }
 
-const COLUMNS = sql`id, attendee_id, listing_id, provider_id, created`;
+const COLUMNS = sql`id, attendee_id, listing_id`;
 
 /** Record a sent message's gateway id against its attendee. */
 export const recordSmsMessage = async (input: {

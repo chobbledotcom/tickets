@@ -453,10 +453,10 @@
     "participle": 1
   },
   "src/shared/db/attendees/queries.ts": {
-    "long-sentence": 11,
-    "contraction": 2,
-    "semicolon": 6,
-    "wordy": 4,
+    "long-sentence": 10,
+    "contraction": 1,
+    "semicolon": 5,
+    "wordy": 3,
     "banned-modal": 2,
     "present-perfect": 1
   },
@@ -524,10 +524,8 @@
     "semicolon": 1
   },
   "src/shared/db/groups/candidates.ts": {
-    "long-sentence": 2,
-    "semicolon": 2,
-    "present-perfect": 1,
-    "banned-modal": 1
+    "long-sentence": 1,
+    "semicolon": 1
   },
   "src/shared/db/groups/membership.ts": {
     "long-sentence": 5,
@@ -563,10 +561,10 @@
     "semicolon": 2
   },
   "src/shared/db/listing-prices.ts": {
-    "semicolon": 5,
-    "long-sentence": 8,
+    "long-sentence": 7,
     "banned-modal": 3,
     "contraction": 4,
+    "semicolon": 4,
     "wordy": 1
   },
   "src/shared/db/listings/select.ts": {
@@ -726,9 +724,9 @@
     "long-sentence": 7,
     "contraction": 1,
     "semicolon": 6,
-    "wordy": 2,
     "banned-modal": 2,
-    "present-perfect": 4
+    "present-perfect": 4,
+    "wordy": 1
   },
   "src/shared/db/prune.ts": {
     "banned-modal": 2,
@@ -1101,8 +1099,8 @@
     "wordy": 3
   },
   "src/shared/schema-atlas/machine-spec.ts": {
-    "long-sentence": 9,
-    "semicolon": 4
+    "long-sentence": 8,
+    "semicolon": 3
   },
   "src/shared/schema-atlas/sumup-recovery.ts": {
     "long-sentence": 2,
@@ -1626,9 +1624,8 @@
     "semicolon": 1
   },
   "src/ui/templates/components/aggregate-sections.tsx": {
-    "long-sentence": 3,
-    "contraction": 2,
-    "semicolon": 1
+    "long-sentence": 1,
+    "contraction": 1
   },
   "src/ui/templates/components/badge.tsx": {
     "long-sentence": 2,
@@ -1671,13 +1668,10 @@
     "long-sentence": 3
   },
   "src/ui/templates/components/save-form.tsx": {
-    "long-sentence": 3,
-    "semicolon": 2,
+    "semicolon": 1,
     "wordy": 2
   },
   "src/ui/templates/components/settings-section.tsx": {
-    "long-sentence": 1,
-    "contraction": 1,
     "wordy": 1
   },
   "src/ui/templates/components/table.tsx": {

@@ -146,7 +146,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
 
     expect(
       await requestProviderRefund(sendRefundTarget(payment), dependencies),
-    ).toMatchObject({ kind: "pending", state: "observing" });
+    ).toMatchObject({ kind: "pending" });
     unavailable = true;
     now += REFUND_OBSERVATION_DELAY_MS;
     expect(

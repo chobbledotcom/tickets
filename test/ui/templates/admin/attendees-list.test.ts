@@ -157,7 +157,6 @@ describe("adminAttendeesListPage", () => {
     const noteRow: SystemNote = {
       created: "2026-06-23T10:00:00.000Z",
       entityId: 1,
-      entityType: "attendee",
       id: 1,
       note: "needs a follow-up call",
       type: "system",

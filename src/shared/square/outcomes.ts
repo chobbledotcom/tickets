@@ -10,7 +10,6 @@ import {
   type Rung,
   refuseUnless,
 } from "#payment/provider-resource-read.ts";
-import type { RefundProof } from "#payment/refund-attempt.ts";
 
 /** Translate a known Square read failure, leaving internal bugs unclaimed. */
 const squareReadFailure = (error: unknown): ProviderRead<never> | undefined =>
@@ -39,17 +38,3 @@ export const readSquareById = <Client, Value>(
       ...extraRungs,
     ]),
   );
-
-/** Turn Square's named refund into the provider-neutral proof. */
-export const namedSquareRefund = (refund: {
-  id: string;
-  paymentId: string;
-}): RefundProof => ({
-  kind: "named_refund",
-  refund: {
-    id: refund.id,
-    kind: "square_refund",
-    parentId: refund.paymentId,
-    provider: "square",
-  },
-});

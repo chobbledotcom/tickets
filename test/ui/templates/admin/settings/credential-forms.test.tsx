@@ -90,7 +90,7 @@ describe("Apple Wallet form", () => {
 
   it("points its heading, action, and guide link at the Apple Wallet route", () => {
     expectIncludesAll(appleWallet(), [
-      "<h2>Apple Wallet</h2>",
+      "<legend>Apple Wallet</legend>",
       'action="/admin/settings/apple-wallet"',
       'id="settings-apple-wallet"',
       'href="/admin/guide#apple-wallet"',
@@ -144,7 +144,7 @@ describe("Google Wallet form", () => {
 
   it("targets the Google Wallet route, guide, and save copy", () => {
     expectIncludesAll(googleWallet(), [
-      "<h2>Google Wallet</h2>",
+      "<legend>Google Wallet</legend>",
       'action="/admin/settings/google-wallet"',
       'id="settings-google-wallet"',
       'href="/admin/guide#google-wallet"',
@@ -230,7 +230,7 @@ describe("SMS gateway form", () => {
 
   it("posts to the sms gateway route with its guide link and webhook note", () => {
     expectIncludesAll(smsGateway(), [
-      "<h2>SMS Gateway</h2>",
+      "<legend>SMS Gateway</legend>",
       'action="/admin/settings/sms-gateway"',
       'id="settings-sms-gateway"',
       "Save SMS Gateway",

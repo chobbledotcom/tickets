@@ -36,8 +36,6 @@ const diffWith = (
   answerItems: [],
   bookingItems: [],
   piiFields: [],
-  sourceId: 2,
-  targetId: 1,
   version: "merge-v1",
   ...overrides,
 });
@@ -110,7 +108,7 @@ describe("MergeDecisionTables", () => {
     );
 
     expectIncludesAll(html, [
-      '<fieldset class="listing-section"><legend>Custom Question Answers</legend>',
+      '<fieldset class="admin-form-section"><legend>Custom Question Answers</legend>',
       '<th scope="row">Favourite colour?</th>',
       '<input checked name="answer10" type="radio" value="target"> Red',
       '<input name="answer10" type="radio" value="source"> Blue',

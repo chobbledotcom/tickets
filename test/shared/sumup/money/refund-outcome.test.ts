@@ -40,7 +40,6 @@ const pending = (amount: number): RefundObservation => ({
 
 const failed = (amount: number): RefundObservation => ({
   amount: gbp(amount),
-  reason: "provider_failed",
   status: "failed",
 });
 
@@ -166,7 +165,6 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
       expect(outcomeOf(submission, foundCharge(fresh))).toEqual({
         amount: gbp(1000),
         kind: "completed",
-        proof: { charge: fresh, kind: "charge_observation" },
       });
     });
   }
@@ -176,7 +174,6 @@ describe("deciding a SumUp send from one fresh transaction reading", () => {
     expect(outcomeOf(SENT, foundCharge(fresh))).toEqual({
       amount: gbp(1000),
       kind: "accepted",
-      proof: { charge: fresh, kind: "charge_observation" },
     });
   });
 });

@@ -41,10 +41,9 @@ const rejected = {
   reason: "rejected",
 } as const satisfies RefundAttemptResult;
 
-const completedAfter = (charge: ChargeMoney): RefundAttemptResult => ({
+const completedAfter = (): RefundAttemptResult => ({
   amount: request.charge.captured,
   kind: "completed",
-  proof: { charge, kind: "charge_observation" },
 });
 
 const judge = (freshCharge: ProviderRead<ChargeMoney>): RefundAttemptResult =>
@@ -54,7 +53,7 @@ describe("uncertain refund reread judgment", () => {
   it("completes only from an exact fully refunded charge", () => {
     const charge = chargeMoney(1000, 1000);
     expect(judge({ resource: charge, status: "found" })).toEqual(
-      completedAfter(charge),
+      completedAfter(),
     );
   });
 
@@ -204,7 +203,7 @@ for (const adapter of [
       const charge = chargeMoney(1000, 1000);
       expect(await refundAfterRead(adapter, charge)).toEqual({
         calls: ["send", "read"],
-        result: completedAfter(charge),
+        result: completedAfter(),
       });
     });
 
@@ -219,7 +218,7 @@ for (const adapter of [
       const charge = chargeMoney(1000, 1000);
       expect(await refundAfterRead(adapter, charge, rejected)).toEqual({
         calls: ["send", "read"],
-        result: completedAfter(charge),
+        result: completedAfter(),
       });
     });
 
@@ -250,7 +249,7 @@ for (const adapter of [
       });
     }
 
-    const completed = completedAfter(chargeMoney(1000, 1000));
+    const completed = completedAfter();
     if (completed.kind !== "completed") {
       throw new Error("Completed refund fixture was not completed");
     }

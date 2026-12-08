@@ -8,7 +8,10 @@ import {
   getAttendeeBookingRowsByTokens,
 } from "#db/attendees/tokens.ts";
 import type { ContactPreferenceRow } from "#db/contact-preferences.ts";
-import { decodeRecentBookingTokens } from "#db/contact-tokens.ts";
+import {
+  type BookingToken,
+  decodeRecentBookingTokens,
+} from "#db/contact-tokens.ts";
 import { compact, unique } from "#fp";
 import {
   type AttendeeContactHashes,
@@ -20,7 +23,7 @@ const PREVIOUS_BOOKINGS_LIMIT = 100;
 const TOKENS_PER_CHANNEL_LIMIT = PREVIOUS_BOOKINGS_LIMIT * 4;
 
 const newestTokensForChannel = (
-  tokens: { token: string }[],
+  tokens: BookingToken[],
   currentToken: string,
 ): string[] =>
   tokens
@@ -30,7 +33,7 @@ const newestTokensForChannel = (
     .reverse();
 
 const cappedTokensFor = (
-  tokenLists: { token: string }[][],
+  tokenLists: BookingToken[][],
   currentToken: string,
 ): string[] =>
   unique(

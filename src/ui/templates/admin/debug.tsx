@@ -6,12 +6,12 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatLimitValue } from "#shared/format-units.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type {
   DebugPageState,
   WalletDebugConfig,
 } from "#templates/admin/debug-state.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge, statusBadge } from "#templates/components/badge.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
@@ -42,13 +42,13 @@ const sentryStatus = (configured: boolean): JSX.Element => (
       t("common.not_configured"),
     )}
     {configured ? (
-      <CsrfForm
+      <AdminPostForm
         action="/admin/debug/sentry"
-        class="inline"
         id={SENTRY_TEST_FORM_ID}
+        layout="inline"
       >
         <button type="submit">{t("debug.test_sentry")}</button>
-      </CsrfForm>
+      </AdminPostForm>
     ) : null}
   </>
 );

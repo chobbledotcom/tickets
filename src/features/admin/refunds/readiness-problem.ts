@@ -1,7 +1,10 @@
 // effects: pure
 import type { RefundReferenceProblem } from "#db/payment-references.ts";
 import { t } from "#i18n";
-import type { RefundReadinessRead } from "./readiness.ts";
+import type {
+  RefundReadinessRead,
+  RefundReadinessResult,
+} from "./readiness.ts";
 
 const REFERENCE_PROBLEM_MESSAGE = {
   legacy_unindexed: "error.payment_history_incomplete",
@@ -28,6 +31,9 @@ const evidenceFailureReason = ({ evidence }: RefundReadinessRead): string => {
 };
 
 /** Explain why complete provider evidence cannot be established. */
-export const refundReadinessMessage = (readiness: {
-  readonly reads: readonly RefundReadinessRead[];
-}): string => readiness.reads.map(evidenceFailureReason).join(" ");
+export const refundReadinessMessage = (
+  readiness: Pick<
+    Extract<RefundReadinessResult, { kind: "not_ready" }>,
+    "reads"
+  >,
+): string => readiness.reads.map(evidenceFailureReason).join(" ");

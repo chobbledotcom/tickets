@@ -5,12 +5,11 @@
 
 import type { StockLocation } from "#db/stock/locations.ts";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
-import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { entityToFieldValues } from "#shared/forms/values.ts";
+import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockLocationRecord } from "#shared/records/stock-locations.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { REVISION_FIELD } from "#shared/stock/commands.ts";
 import {
   formatVolumeCm3,
@@ -24,18 +23,25 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
+  groupedRecordFields,
   guidedFormPages,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { sectionedForm } from "#templates/components/aggregate-sections.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
 export const getStockLocationForm = fieldsForm(STOCK_SYSTEM.fields.location);
 
-/** The form as the pages draw it: one fieldset for each section. */
-const getSectionedForm = sectionedForm(getStockLocationForm);
+/** The fields as the pages draw them: one fieldset for each section that
+ *  the fields name. The section of a field is the catalog key of its legend. */
+const locationSections = (values?: FieldValues): JSX.Element =>
+  groupedRecordFields(
+    getStockLocationForm().fields,
+    (field) => requireValue(field.section, `${field.name} names no section`),
+    values,
+  );
 
 export const stockLocationDeletePage = recordDeletePage<StockLocation>(
   "stockLocationDelete",
@@ -93,9 +99,10 @@ const RevisionInput = ({ location }: { location: StockLocation }) => (
 const StatusButtons = ({ location }: { location: StockLocation }) => {
   const events = stockLocationEventsFrom(location.status);
   return events.length === 0 ? null : (
-    <CsrfForm
+    <AdminPostForm
       action={adminPath("stockLocationStatus", { id: location.id })}
       class="actions"
+      layout="inline"
     >
       <RevisionInput location={location} />
       {events.map((event) => (
@@ -103,7 +110,7 @@ const StatusButtons = ({ location }: { location: StockLocation }) => {
           {t(`stock.location.event.${event}`)}
         </SubmitButton>
       ))}
-    </CsrfForm>
+    </AdminPostForm>
   );
 };
 
@@ -115,16 +122,14 @@ export const StockLocationEditPanel = ({
   values,
 }: { location: StockLocation } & SubmittedValueProps): JSX.Element => (
   <>
-    {recordEditPanel("stockLocationEdit", t("common.save_changes"))(
+    {recordEditPanel("stockLocationEdit", t("common.save_changes"), {
+      layout: "sections",
+    })(
       location.id,
       error,
       <>
         <RevisionInput location={location} />
-        <Raw
-          html={getSectionedForm().render(
-            values ?? locationFieldValues(location),
-          )}
-        />
+        {locationSections(values ?? locationFieldValues(location))}
       </>,
     )}
     <h2>{t("stock.location.status")}</h2>
@@ -135,11 +140,12 @@ export const StockLocationEditPanel = ({
 
 export const getStockLocationPages = guidedFormPages(
   stockLocationRecord,
-  getSectionedForm,
+  () => ({ render: () => String(locationSections()) }),
   locationColumns,
   {
     add: "stock.location.add.heading",
     intro: "stock.location.intro",
     none: "stock.location.none",
   },
+  "sections",
 );

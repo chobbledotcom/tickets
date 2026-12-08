@@ -21,7 +21,7 @@ export type SvgTicketData = Pick<
   | "attendeeDate"
   | "quantity"
   | "checkinUrl"
-> & { pricePaid: string; currency: string; purchaseOnly?: boolean };
+> & { pricePaid: string; purchaseOnly?: boolean };
 
 /** SVG dimensions */
 const WIDTH = 400;

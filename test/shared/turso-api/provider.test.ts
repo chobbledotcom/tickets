@@ -62,7 +62,6 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
         if (result.ok) {
           expect(result.value.dbUrl).toBe("libsql://my-site.turso.io");
           expect(result.value.dbToken).toBe("jwt_token");
-          expect(result.value.dbId).toBe("db_test");
         }
 
         expect(fetchCalls.length).toBe(2);

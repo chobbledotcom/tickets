@@ -137,6 +137,10 @@ export const CatalogBundleSchema = v.pipe(
     "The bundle holds no listings and no groups — add at least one item.",
   ),
 );
+/**
+ * @unread-fields persisted-format: CatalogBundleSchema validates and
+ *   serialises the versioned export bundle format.
+ */
 export type CatalogBundle = v.InferOutput<typeof CatalogBundleSchema>;
 
 /** A catalog transfer blob: one listing, one group, or a bundle of many. */

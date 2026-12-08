@@ -7,7 +7,6 @@ import {
   gbp,
   partlyRefundedCharge,
   refundObservation,
-  refundResource,
 } from "#test-utils/payment-state.ts";
 
 /** What a reading is named by: its problem when it has one, otherwise how far
@@ -18,10 +17,9 @@ const verdict = (...charges: ChargeMoney[]): string => {
 };
 
 const usd = (amount: number) => ({ amount, currency: "USD" });
-const stillGoing = (amount: number, id?: string) =>
+const stillGoing = (amount: number) =>
   refundObservation({
     amount: gbp(amount),
-    ...(id === undefined ? {} : { refund: { ...refundResource, id } }),
     status: "pending",
   });
 
@@ -74,9 +72,7 @@ describe("what charges alone come to, with no agreed total", () => {
       "a refund the provider tried and could not finish",
       [
         chargeMoneyWith({
-          refunds: [
-            refundObservation({ reason: "provider_failed", status: "failed" }),
-          ],
+          refunds: [refundObservation({ status: "failed" })],
         }),
       ],
       "ready",
@@ -92,8 +88,6 @@ describe("what charges alone come to, with no agreed total", () => {
             refundObservation({ amount: gbp(40) }),
             refundObservation({
               amount: gbp(30),
-              reason: "provider_failed",
-              refund: { ...refundResource, id: "re_2" },
               status: "failed",
             }),
           ],
@@ -111,7 +105,6 @@ describe("what charges alone come to, with no agreed total", () => {
           refunds: [
             refundObservation({
               amount: gbp(1),
-              reason: "provider_failed",
               status: "failed",
             }),
           ],
@@ -145,9 +138,7 @@ describe("what charges alone come to, with no agreed total", () => {
 
   it("parks a reading holding two refunds in flight for owner review", () => {
     expect(
-      verdict(
-        chargeMoneyWith({ refunds: [stillGoing(40), stillGoing(40, "re_2")] }),
-      ),
+      verdict(chargeMoneyWith({ refunds: [stillGoing(40), stillGoing(40)] })),
     ).toBe("multiple_pending_refunds");
   });
 });
