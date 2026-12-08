@@ -1,7 +1,21 @@
 // effects: pure
 /** Run steps one after another. */
 
-import { okResult, type Result } from "#shared/result.ts";
+import { errorMessage } from "#shared/error-message.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+
+/** Turn a rejected result promise into an error result. */
+export const catchResult = <Value>(
+  promise: Promise<Result<Value>>,
+): Promise<Result<Value>> =>
+  promise.catch((error: unknown) => errorResult(errorMessage(error)));
+
+/** How long to wait for a site step to answer. */
+export type Pace = {
+  attempts: number;
+  delayMs: number;
+  sleep: (ms: number) => Promise<void>;
+};
 
 /** Turn the value of a result. An error passes on as it is. */
 export const mapped = <Answer, Value>(
@@ -19,26 +33,53 @@ export const andThen = async <From, To>(
   return done.ok ? next(done.value) : done;
 };
 
-/** Run one step for each item, in order, and stop at the first failure. The
+/** Read a value until `done` accepts it, or the attempts run out. The answer
+ * is the last value read, whether or not `done` accepted it. */
+export const poll = async <Value>(
+  pace: Pace,
+  read: () => Promise<Value>,
+  done: (value: Value) => boolean,
+  attempt = 1,
+  delayFor: (delayMs: number, attempt: number) => number = (delayMs) => delayMs,
+): Promise<Value> => {
+  const value = await read();
+  if (done(value) || attempt >= pace.attempts) return value;
+  await pace.sleep(delayFor(pace.delayMs, attempt));
+  return poll(pace, read, done, attempt + 1, delayFor);
+};
+
+/** Run a step for each item, in order, and stop at the first failure. The
  * answer holds what each step reported. */
 export const eachInOrder = async <Item, Report>(
   items: readonly Item[],
   step: (item: Item) => Promise<Result<Report>>,
+  index = 0,
 ): Promise<Result<Report[]>> => {
-  const reports: Report[] = [];
-  for (const item of items) {
-    const done = await step(item);
-    if (!done.ok) return done;
-    reports.push(done.value);
-  }
-  return okResult(reports);
+  if (index >= items.length) return okResult([]);
+  const done = await step(items[index]!);
+  if (!done.ok) return done;
+  return mapped(await eachInOrder(items, step, index + 1), (rest) => [
+    done.value,
+    ...rest,
+  ]);
+};
+
+/** Run an async step for each item, in order, and collect the answers. */
+export const mapInOrder = async <Item, Value>(
+  items: readonly Item[],
+  step: (item: Item) => Promise<Value>,
+  index = 0,
+): Promise<Value[]> => {
+  if (index >= items.length) return [];
+  const value = await step(items[index]!);
+  return [value, ...(await mapInOrder(items, step, index + 1))];
 };
 
 /** Run each step in order, and stop at the first failure. The answer joins
  * the lines that the steps reported. */
 export const inSequence = async (
   steps: readonly (() => Promise<Result<string[]>>)[],
-): Promise<Result<string[]>> => {
-  const reports = await eachInOrder(steps, (step) => step());
-  return reports.ok ? okResult(reports.value.flat()) : reports;
-};
+): Promise<Result<string[]>> =>
+  mapped(await eachInOrder(steps, (step) => step()), (reports) =>
+    reports.flat(),
+  );

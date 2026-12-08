@@ -115,6 +115,22 @@ describe("preview workflow", () => {
     expect(setup).not.toContain("BUNNY_");
   });
 
+  it("seeds the preview after setup, and reaches only the preview", async () => {
+    const deploy = jobText(await readWorkflow(), "deploy");
+    const seed = stepText(deploy, "Add the preview example records");
+
+    expect(
+      deploy.indexOf("name: Add the preview example records"),
+    ).toBeGreaterThan(deploy.indexOf("name: Set up the preview"));
+    expectIncludesAll(seed, [
+      'site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"',
+      '--allow-net="$site_hosts"',
+      'scripts/preview.ts seed "$SITE_URL"',
+    ]);
+    expect(seed).not.toContain("api.bunny.net");
+    expect(seed).not.toContain("BUNNY_");
+  });
+
   it("deletes the Stripe webhooks when it deletes the preview", async () => {
     const cleanup = jobText(await readWorkflow(), "cleanup");
 

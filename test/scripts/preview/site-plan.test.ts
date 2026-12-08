@@ -1,6 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { readSitePlan, readStripeKey } from "#scripts/preview/site-plan.ts";
+import {
+  readOwner,
+  readSitePlan,
+  readStripeKey,
+} from "#scripts/preview/site-plan.ts";
 
 const ENV: Record<string, string> = {
   PREVIEW_OWNER_PASSWORD: "a-shared-password",
@@ -62,6 +66,29 @@ describe("readSitePlan", () => {
     expect(result).toEqual({
       error:
         "STRIPE_SECRET_KEY must be a Stripe test key. It starts with sk_test_.",
+      ok: false,
+    });
+  });
+});
+
+describe("readOwner", () => {
+  it("reads the owner login", () => {
+    expect(readOwner((key) => ENV[key])).toEqual({
+      ok: true,
+      value: { password: "a-shared-password", username: "preview-owner" },
+    });
+  });
+
+  it("names every missing owner secret", () => {
+    expect(
+      readOwner((key) =>
+        key === "PREVIEW_OWNER_PASSWORD" || key === "PREVIEW_OWNER_USERNAME"
+          ? " "
+          : ENV[key],
+      ),
+    ).toEqual({
+      error:
+        "Set these secrets for the preview: PREVIEW_OWNER_PASSWORD, PREVIEW_OWNER_USERNAME.",
       ok: false,
     });
   });

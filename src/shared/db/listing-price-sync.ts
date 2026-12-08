@@ -1,7 +1,7 @@
 /**
  * The `base` mirror: keeping the `listing_prices` `("base", "")` rows in step
  * with the `listings.unit_price` column. One mechanism serves every caller:
- * the save hook after listing writes, the seed and bulk-clone flows, and the
+ * the save hook after listing writes, the bulk-clone flow, and the
  * migration backfill. Validation, guarded writes, and primary read-back cannot
  * drift between them.
  */
