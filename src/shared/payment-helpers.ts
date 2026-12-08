@@ -29,6 +29,7 @@ import type {
   WebhookEvent,
   WebhookVerifyResult,
 } from "#shared/payments.ts";
+import { parseJsonResult } from "#shared/read-json.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 import type { ContactInfo, PaymentProviderType } from "#types";
 
@@ -314,14 +315,12 @@ export const parseWebhookPayload = (
   errorCode: ErrorCodeType,
   toEvent: (body: unknown) => WebhookEvent | null,
 ): WebhookVerifyResult => {
-  let body: unknown;
-  try {
-    body = JSON.parse(payload);
-  } catch (err) {
-    logError({ code: errorCode, detail: `invalid JSON: ${err}` });
+  const parsed = parseJsonResult(payload);
+  if (!parsed.ok) {
+    logError({ code: errorCode, detail: `invalid JSON: ${parsed.error}` });
     return UNREADABLE_WEBHOOK;
   }
-  const listing = toEvent(body);
+  const listing = toEvent(parsed.value);
   if (listing === null) {
     logError({ code: errorCode, detail: "JSON payload is not an event" });
     return UNREADABLE_WEBHOOK;

@@ -9,6 +9,7 @@ import {
   type RejectedBuyerField,
 } from "#payment/transport-error.ts";
 import type { FetchResult } from "#shared/fetch.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 
 /** Square API version for all requests. */
 export const SQUARE_API_VERSION = "2025-01-23";
@@ -37,14 +38,10 @@ const namedInvalidField = (
 
 /** Keep only the closed validation fact checkout needs from an error body. */
 const readInvalidField = (responseBody: string): RejectedBuyerField | null => {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(responseBody);
-  } catch {
-    // An error body is optional validation evidence, not application data.
-    return null;
-  }
-  const parsed = v.safeParse(SquareApiErrorResponseSchema, raw);
+  const parsed = v.safeParse(
+    SquareApiErrorResponseSchema,
+    parseJsonOrNull(responseBody),
+  );
   if (!parsed.success) return null;
   return (
     parsed.output.errors

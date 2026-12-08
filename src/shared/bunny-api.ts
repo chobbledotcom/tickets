@@ -3,7 +3,7 @@
  *  resource clients (pull zone, DNS, edge script) all read this module. It
  *  reads none of them. */
 
-import type { GenericSchema } from "valibot";
+import * as v from "valibot";
 import {
   type ApiClient,
   type ApiClientFetch,
@@ -14,6 +14,7 @@ import { dryRunOrFetchText } from "#shared/builder-dry-run.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { type FetchResult, parseApiError } from "#shared/fetch.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import type { Result } from "#shared/result.ts";
 
 const BUNNY_API_BASE = "https://api.bunny.net";
@@ -34,14 +35,12 @@ export type BunnyApiResult = { ok: true } | BunnyApiError;
 export const bunnyDryRunFetch: ApiClientFetch = (url, buildInit) =>
   dryRunOrFetchText(url, buildInit);
 
+const BunnyErrorKeySchema = v.object({ ErrorKey: v.optional(v.string()) });
+
 /** Extract the Bunny-specific ErrorKey from a raw response body, if present. */
 const extractBunnyErrorKey = (text: string): string | undefined => {
-  try {
-    const json = JSON.parse(text) as { ErrorKey?: string };
-    return json.ErrorKey;
-  } catch {
-    return;
-  }
+  const parsed = v.safeParse(BunnyErrorKeySchema, parseJsonOrNull(text));
+  return parsed.success ? parsed.output.ErrorKey : undefined;
 };
 
 /** Parse a Bunny API error response into a BunnyApiError. */
@@ -106,7 +105,7 @@ const done = (): { ok: true } => ({ ok: true });
  */
 export const bunnyGetJson = async <T>(
   path: string,
-  schema: GenericSchema<unknown, T>,
+  schema: v.GenericSchema<unknown, T>,
   label: string,
 ): Promise<{ ok: true; data: T } | BunnyApiError> =>
   bunnyResult(await bunnyClient.request(path, {}, schema, label), withData);

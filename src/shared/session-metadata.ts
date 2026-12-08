@@ -10,6 +10,7 @@ import type {
   SessionMetadata,
   ValidatedPaymentSession,
 } from "#shared/payments.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
 import { isRecord } from "#types";
 
@@ -148,13 +149,9 @@ const collectPackedFields = (
  * the order, so a corrupt `b` does not stop the handler first.
  */
 const parsePackedFields = (raw: string): Partial<Record<string, string>> => {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return {};
-    return collectPackedFields((key) => parsed[key]);
-  } catch {
-    return {};
-  }
+  const parsed = parseJsonOrNull(raw);
+  if (!isRecord(parsed)) return {};
+  return collectPackedFields((key) => parsed[key]);
 };
 
 /**

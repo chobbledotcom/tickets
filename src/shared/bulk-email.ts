@@ -47,6 +47,7 @@ import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { rewriteImageDestinations } from "#shared/markdown.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowMs } from "#shared/now.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 import { isRecord } from "#types";
 
@@ -107,12 +108,7 @@ export const serializeDraft = (draft: BulkEmailDraft): string =>
 /** Parse a stored draft, returning null for missing or malformed values. */
 export const parseDraft = (raw: string): BulkEmailDraft | null => {
   if (!raw) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
+  const parsed = parseJsonOrNull(raw);
   return isBulkEmailDraft(parsed) ? parsed : null;
 };
 
