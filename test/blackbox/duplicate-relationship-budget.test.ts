@@ -95,7 +95,8 @@ const copyDuringPackageSave = async (
         /^\s*INSERT INTO "?groups"?\s*\(/i.test(sql),
       );
       if (inserted < 0) return null;
-      return db.batch(statements, mode).then(async (results) => {
+      const savePackage = async () => {
+        const results = await db.batch(statements, mode);
         const id = v.parse(v.number(), results[inserted]!.rows[0]!.id);
         const saved = await api.put(`/api/admin/groups/${id}`, {
           hide_package_listings: hidden,
@@ -106,7 +107,8 @@ const copyDuringPackageSave = async (
           status: 200,
         });
         return results;
-      });
+      };
+      return savePackage();
     },
   });
   try {
