@@ -9,10 +9,12 @@ import {
   type StockLocation,
   type StockLocationInput,
   stockLocationWrites,
+  transitionStockLocation,
 } from "#db/stock/locations.ts";
 import {
   stockRecordSpec,
   stockRefusals,
+  stockStatus,
 } from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -23,7 +25,7 @@ import {
 
 /** The answers of a location command that writes nothing. The save, the
  *  status command, and the delete all read them. */
-export const stockLocationRefusals = stockRefusals<StockLocationFailure>(
+const stockLocationRefusals = stockRefusals<StockLocationFailure>(
   "stock.location.error",
   STOCK_LOCATION_FAILURE_STATUS,
 );
@@ -39,4 +41,11 @@ export const stockLocationRecord = defineNamedRowRecord<
     stockLocationWrites,
     deleteStockLocation,
   ),
+);
+
+/** The status command of a stock location. */
+export const stockLocationStatus = stockStatus(
+  "location",
+  transitionStockLocation,
+  stockLocationRefusals,
 );

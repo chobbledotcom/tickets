@@ -383,7 +383,7 @@ describe("declaredTableOrNone", () => {
 });
 
 describe("machinePairFrom", () => {
-  it("reads events and moves from a machine object or from legacy exports", () => {
+  it("reads events and moves from a machine object or from legacy exports, and refuses a module with neither", () => {
     const pair = { events: [oneEvent], moves: { a: { e: "a" } } };
     expect(machinePairFrom({ MACHINE: pair }, "MACHINE")).toEqual(pair);
     expect(
@@ -393,5 +393,8 @@ describe("machinePairFrom", () => {
         ["LEGACY_EVENTS", "LEGACY_MOVES"],
       ),
     ).toEqual(pair);
+    expect(() => machinePairFrom({}, "MACHINE")).toThrow(
+      "The machine module exports no MACHINE",
+    );
   });
 });

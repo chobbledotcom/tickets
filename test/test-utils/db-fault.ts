@@ -197,3 +197,18 @@ export const withStockMovementFault = refusedWriteFault(
   "stock movement write refused",
   sql`WHEN NEW.kind = 'status_change'`,
 );
+
+/** A retired stock item returns to use while its delete runs: the removal of
+ * a row of its history makes the item Available again. The delete of the
+ * item then finds no retired row. */
+export const withStockItemBackInUse = <T>(body: () => Promise<T>): Promise<T> =>
+  withDbFault(
+    sql`CREATE TRIGGER test_stock_item_back_in_use
+      AFTER DELETE ON stock_movements
+      BEGIN
+        UPDATE stock_items SET status = 'available'
+          WHERE id = OLD.stock_item_id;
+      END`,
+    "test_stock_item_back_in_use",
+    body,
+  );

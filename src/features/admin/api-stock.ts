@@ -11,12 +11,10 @@ import {
   getAllStockItems,
   readStockItemOn,
   stockItemWrites,
-  transitionStockItem,
 } from "#db/stock/items.ts";
 import {
   readStockLocationOn,
   stockLocationWrites,
-  transitionStockLocation,
 } from "#db/stock/locations.ts";
 import {
   type RevisionChecked,
@@ -33,11 +31,11 @@ import type { RouteHandlerFn } from "#routes/router.ts";
 import { adminApiIdParam } from "#shared/admin-api-resources.ts";
 import {
   stockItemRecord,
-  stockItemRefusals,
+  stockItemStatus,
 } from "#shared/records/stock-items.ts";
 import {
   stockLocationRecord,
-  stockLocationRefusals,
+  stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
@@ -123,15 +121,15 @@ const revisionMappers = <
  *  answers 404 when no row holds the id on the primary. */
 const transitionRoute = <
   Row extends { readonly id: number },
-  Command,
+  Schema extends v.GenericSchema,
   Failure extends string,
 >(
   record: RecordSurface & { readonly api: { readonly label: string } },
   spec: {
     exists: (id: number) => Promise<boolean>;
-    move: StatusMove<Command, Row, Failure>;
+    move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
     refusals: RefusalWords<NoInfer<Failure>>;
-    schema: v.GenericSchema<unknown, Command>;
+    schema: Schema;
     stripKeys: readonly string[];
   },
 ): RouteHandlerFn => {
@@ -172,10 +170,14 @@ const STOCK_API_META = {
 type StockKind = keyof typeof STOCK_API_META;
 
 /** The options of the JSON API of one stock record: the status route, the
- *  private keys to leave out, and the revision-checked body reads. */
+ *  private keys to leave out, and the revision-checked body reads. `kind`
+ *  names the fields, so `update` must take their input. The machine of
+ *  `status` gives the schema of the body, so its `move` must take the
+ *  command of that machine. */
 const stockApiOptions = <
   Kind extends StockKind,
   Row extends { readonly id: number; name: string },
+  Schema extends v.GenericSchema,
   Failure extends string,
 >(
   kind: Kind,
@@ -185,38 +187,31 @@ const stockApiOptions = <
   },
   load: (tx: TxScope, id: number) => Promise<Row>,
   update: RevisionUpdater<(typeof STOCK_SYSTEM.fields)[Kind], Row, Failure>,
-  move: StatusMove<
-    v.InferOutput<(typeof STOCK_SYSTEM.machines)[Kind]["TransitionSchema"]>,
-    Row,
-    Failure
-  >,
-  refusals: RefusalWords<NoInfer<Failure>>,
+  status: {
+    readonly machine: { readonly TransitionSchema: Schema };
+    readonly move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
+    readonly refusals: RefusalWords<NoInfer<Failure>>;
+  },
 ) => {
   const meta = STOCK_API_META[kind];
   const stripKeys: (typeof STOCK_API_META)[Kind]["stripKeys"] = meta.stripKeys;
-  const fields = STOCK_SYSTEM.fields[kind];
-  const schema = STOCK_SYSTEM.machines[kind]
-    .TransitionSchema as v.GenericSchema<
-    unknown,
-    v.InferOutput<(typeof STOCK_SYSTEM.machines)[Kind]["TransitionSchema"]>
-  >;
   return {
     customHandlers: {
       transition: transitionRoute(record, {
         exists: stockRowExistsPrimary(meta.table),
-        move,
-        refusals,
-        schema,
+        move: status.move,
+        refusals: status.refusals,
+        schema: status.machine.TransitionSchema,
         stripKeys,
       }),
     },
     stripKeys,
     ...revisionMappers({
       activityName: record.activityName,
-      fields,
+      fields: STOCK_SYSTEM.fields[kind],
       load,
       update,
-      words: refusals,
+      words: status.refusals,
     }),
   };
 };
@@ -228,8 +223,7 @@ export const stockLocationApiRoutes = recordApi(
     stockLocationRecord,
     readStockLocationOn,
     stockLocationWrites.updateFrom,
-    transitionStockLocation,
-    stockLocationRefusals,
+    stockLocationStatus,
   ),
 );
 
@@ -240,7 +234,6 @@ export const stockItemApiRoutes = recordApi(
     stockItemRecord,
     readStockItemOn,
     stockItemWrites.updateFrom,
-    transitionStockItem,
-    stockItemRefusals,
+    stockItemStatus,
   ),
 );

@@ -20,35 +20,30 @@ import {
 } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
 
-type StockKind = keyof typeof STOCK_SYSTEM.machines;
-type EventOf<Kind extends StockKind> = v.InferOutput<
-  (typeof STOCK_SYSTEM.machines)[Kind]["EventSchema"]
->;
-
 /** The documented routes of one stock resource, while the warehouse feature
  *  is on. The delete names the example row, and the update sends the
  *  revision that the caller read. The status example runs `event` through
- *  the machine from its start status at revision 1. */
+ *  `machine` from its start status at revision 1. `event` must be an event
+ *  of that machine. */
 const stockDocs =
-  <Kind extends StockKind>(
-    kind: Kind,
+  <Status extends string, Event extends string>(
+    path: "stock-items" | "stock-locations",
+    machine: {
+      readonly plan: (
+        stored: StoredStatus<Status>,
+        command: { event: Event; revision: number },
+      ) => Result<StoredStatus<Status>, string>;
+      readonly start: Status;
+      readonly TransitionSchema: v.GenericSchema;
+    },
     one: string,
     createBody: { readonly name: string },
     example: object,
     newName: string,
-    event: EventOf<Kind>,
+    event: NoInfer<Event>,
   ) =>
   (view: DocsView): EndpointDoc[] => {
-    const path = `stock-${kind}s` as const;
     const resource = ADMIN_API_RESOURCES[path];
-    const machine = STOCK_SYSTEM.machines[kind] as {
-      readonly plan: (
-        stored: StoredStatus<string>,
-        command: { event: string; revision: number },
-      ) => Result<StoredStatus<string>, "refused" | "stale">;
-      readonly start: string;
-      readonly TransitionSchema: v.GenericSchema;
-    };
     const startRow = {
       ...example,
       revision: 1,
@@ -111,7 +106,8 @@ const EXAMPLE = {
 };
 
 export const stockLocationDocs = stockDocs(
-  "location",
+  "stock-locations",
+  STOCK_SYSTEM.machines.location,
   "a location",
   CREATE_BODY,
   EXAMPLE,
@@ -143,7 +139,8 @@ const ITEM_EXAMPLE = {
 };
 
 export const stockItemDocs = stockDocs(
-  "item",
+  "stock-items",
+  STOCK_SYSTEM.machines.item,
   "a stock item",
   ITEM_CREATE_BODY,
   ITEM_EXAMPLE,

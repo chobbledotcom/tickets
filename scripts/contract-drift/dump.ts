@@ -186,7 +186,10 @@ export const machinePairFrom = (
     | { events: MachineEvents; moves: unknown }
     | undefined;
   if (machine !== undefined) return machine;
-  const [eventsKey, movesKey] = legacy!;
+  if (legacy === undefined) {
+    throw new Error(`The machine module exports no ${machineKey}`);
+  }
+  const [eventsKey, movesKey] = legacy;
   return {
     events: module[eventsKey] as MachineEvents,
     moves: module[movesKey],

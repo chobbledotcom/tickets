@@ -4,15 +4,10 @@
  * the listings and the locations that an item can name.
  */
 
-import {
-  stockItemChoices,
-  stockItemEditData,
-  transitionStockItem,
-} from "#db/stock/items.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { stockItemChoices, stockItemEditData } from "#db/stock/items.ts";
 import {
   stockItemRecord,
-  stockItemRefusals,
+  stockItemStatus,
 } from "#shared/records/stock-items.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -25,7 +20,7 @@ import {
 } from "#templates/admin/stock/items.tsx";
 import { submittedValueProps } from "./entity-write-tab.ts";
 import { recordEditPage } from "./record-edit-page.ts";
-import { revisionFormInput } from "./stock-form-input.ts";
+import { revisionForm } from "./stock-form-input.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
 
 const stockItemPage = recordEditPage(stockItemRecord, {
@@ -38,21 +33,17 @@ const stockItemPage = recordEditPage(stockItemRecord, {
 });
 
 const pages = recordPages(stockItemRecord, {
-  form: getStockItemForm(),
+  ...revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm),
   renderDelete: stockItemDeletePage,
   renderEditError: stockItemPage.renderEditError,
   renderList: stockItemListPage,
   renderNew: async (...args) =>
     stockItemNewPage(await stockItemChoices())(...args),
-  toInput: revisionFormInput(STOCK_SYSTEM.fields.item, getStockItemForm),
 });
 
-export const adminHandlers = defineAdminRoutes(
-  stockRecordRoutes({
-    move: transitionStockItem,
-    pages,
-    record: stockItemRecord,
-    refusals: stockItemRefusals,
-    tabs: stockItemPage,
-  }),
-);
+export const adminHandlers = stockRecordRoutes({
+  pages,
+  record: stockItemRecord,
+  status: stockItemStatus,
+  tabs: stockItemPage,
+});

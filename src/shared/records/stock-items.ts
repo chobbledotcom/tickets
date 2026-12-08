@@ -10,10 +10,12 @@ import {
   type StockItemInput,
   type StockItemListRow,
   stockItemWrites,
+  transitionStockItem,
 } from "#db/stock/items.ts";
 import {
   stockRecordSpec,
   stockRefusals,
+  stockStatus,
 } from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -24,7 +26,7 @@ import {
 
 /** The answers of an item command that writes nothing. The save, the status
  *  command, and the delete all read them. */
-export const stockItemRefusals = stockRefusals<StockItemFailure>(
+const stockItemRefusals = stockRefusals<StockItemFailure>(
   "stock.item.error",
   STOCK_ITEM_FAILURE_STATUS,
 );
@@ -40,4 +42,11 @@ export const stockItemRecord = defineNamedRowRecord<
     stockItemWrites,
     deleteStockItem,
   ),
+);
+
+/** The status command of a stock item. */
+export const stockItemStatus = stockStatus(
+  "item",
+  transitionStockItem,
+  stockItemRefusals,
 );

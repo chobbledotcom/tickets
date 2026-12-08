@@ -106,3 +106,11 @@ export const stockRecordSpec = <
     }),
   };
 };
+
+/** The status command of one stock record. It holds the machine that reads
+ *  the command, the write that runs it, and the answers of a refusal. */
+export const stockStatus = <const Kind extends StockKind, Move, Words>(
+  kind: Kind,
+  move: Move,
+  refusals: Words,
+) => ({ machine: STOCK_SYSTEM.machines[kind], move, refusals });

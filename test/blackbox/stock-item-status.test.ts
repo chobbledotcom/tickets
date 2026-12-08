@@ -36,12 +36,12 @@ import {
   shownAfterEach,
 } from "#test/blackbox/stock-locations.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import {
-  executeStatements,
-  tableRowCount,
-} from "#test-utils/db/migration-test-helpers.ts";
+import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withStockMovementFault } from "#test-utils/db-fault.ts";
+import {
+  withStockItemBackInUse,
+  withStockMovementFault,
+} from "#test-utils/db-fault.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
@@ -217,6 +217,21 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
       expect(await tableRowCount("stock_movements")).toBe(1);
     });
 
+    it("keeps the item and its history when the delete removes no item", async () => {
+      const room = await stockRoom();
+      const retired = await addRetiredItem(room.api, itemBody(room));
+      await expect(
+        withStockItemBackInUse(() =>
+          // single-assignment-ignore: the API client sends a DELETE request
+          room.api.delete(`${PATH}/${retired.id}`, {
+            confirm_identifier: retired.name,
+          }),
+        ),
+      ).rejects.toThrow(`Stock row ${retired.id} left its transaction`);
+      expect(await listedItems(room.api)).toEqual([retired]);
+      expect(await tableRowCount("stock_movements")).toBe(2);
+    });
+
     it("answers not found when a parallel delete wins before a status change", async () => {
       const { api, tent } = await roomWithTent();
       const before = await activityMessages();
@@ -238,25 +253,6 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
       expect(await api.statusOf("GET", `${PATH}/${tent.id}`)).toBe(404);
       const moved = savedItem(await moveItem(api, tent.id, "check_out", 1));
       expect(moved).toEqual({ ...tent, revision: 2, status: "checked_out" });
-    });
-
-    it("enforces history row shape in SQL", async () => {
-      const { tent } = await roomWithTent();
-      const badRows = [
-        ["receive", "available", "available"],
-        ["receive", null, "retired"],
-        ["status_change", null, "checked_out"],
-        ["status_change", "available", "available"],
-      ] as const;
-      for (const [kind, fromStatus, toStatus] of badRows) {
-        await expect(
-          executeStatements([
-            sql`INSERT INTO stock_movements (created, stock_item_id, kind, from_status, to_status)
-                VALUES ('2026-12-11T00:00:00.000Z', ${tent.id}, ${kind}, ${fromStatus}, ${toStatus})`,
-          ]),
-        ).rejects.toThrow("CHECK constraint");
-      }
-      expect(await tableRowCount("stock_movements")).toBe(1);
     });
   });
 

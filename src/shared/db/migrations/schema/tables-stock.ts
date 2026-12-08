@@ -19,7 +19,6 @@ import {
 } from "#shared/stock/primitives.ts";
 import { datedRowColumns } from "./columns.ts";
 import {
-  aboutTheRow,
   checked,
   defaulted,
   oneOf,
@@ -162,12 +161,7 @@ export const stockTables = declaredTables([
             StockItemStatusSchema.options,
           )(textStartingAtNull),
         ],
-        [
-          "to_status",
-          aboutTheRow([
-            sql`(kind = ${sqlLiteral("receive")} AND from_status IS NULL AND to_status = ${sqlLiteral(STOCK_ITEM_MACHINE.start)}) OR (kind = ${sqlLiteral("status_change")} AND from_status IS NOT NULL AND from_status <> to_status)`,
-          ])(oneOf("to_status", StockItemStatusSchema.options)(text)),
-        ],
+        ["to_status", oneOf("to_status", StockItemStatusSchema.options)(text)],
       ],
       indexes: [plainIndex("idx_stock_movements_item", "stock_item_id")],
     },

@@ -3,15 +3,11 @@
  * location to another status. Both doors read the one stock location record.
  */
 
-import {
-  type StockLocation,
-  transitionStockLocation,
-} from "#db/stock/locations.ts";
+import type { StockLocation } from "#db/stock/locations.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   stockLocationRecord,
-  stockLocationRefusals,
+  stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -23,7 +19,7 @@ import {
   stockLocationDeletePage,
 } from "#templates/admin/stock/locations.tsx";
 import { recordPanelPage } from "./record-edit-page.ts";
-import { revisionFormInput } from "./stock-form-input.ts";
+import { revisionForm } from "./stock-form-input.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
 
 const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
@@ -32,22 +28,15 @@ const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
 );
 
 const pages = recordPages(stockLocationRecord, {
-  form: getStockLocationForm(),
+  ...revisionForm(STOCK_SYSTEM.fields.location, getStockLocationForm),
   renderDelete: stockLocationDeletePage,
   renderEditError: stockLocationPage.renderEditError,
   ...pageRenders(getStockLocationPages),
-  toInput: revisionFormInput(
-    STOCK_SYSTEM.fields.location,
-    getStockLocationForm,
-  ),
 });
 
-export const adminHandlers = defineAdminRoutes(
-  stockRecordRoutes({
-    move: transitionStockLocation,
-    pages,
-    record: stockLocationRecord,
-    refusals: stockLocationRefusals,
-    tabs: stockLocationPage,
-  }),
-);
+export const adminHandlers = stockRecordRoutes({
+  pages,
+  record: stockLocationRecord,
+  status: stockLocationStatus,
+  tabs: stockLocationPage,
+});

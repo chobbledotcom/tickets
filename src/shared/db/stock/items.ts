@@ -259,14 +259,17 @@ export const transitionStockItem: (
 ) => Promise<Result<StockItem, StatusTransitionFailure>> = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
   machine: STOCK_ITEM_MACHINE,
-  table,
+  rows: recordsOf(table),
   written: (tx, item, stored) =>
     recordMovement(tx, "status_change", stored.status, item),
 });
 
 /** Delete one item and its history. */
-export const deleteStockItem = deleteStoredRow(
-  table,
-  STOCK_ITEM_MACHINE,
-  (id) => [deleteFrom(tables.stock_movements).where({ stockItemId: id })],
-);
+export const deleteStockItem = deleteStoredRow({
+  before: (id) => [
+    deleteFrom(tables.stock_movements).where({ stockItemId: id }),
+  ],
+  machine: STOCK_ITEM_MACHINE,
+  remove: deleteFrom(table),
+  rows: recordsOf(table),
+});

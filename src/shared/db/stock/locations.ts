@@ -22,6 +22,7 @@ import {
   statusCommand,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
+import { deleteFrom } from "#db/write.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type {
   StockLocationSaveFailure,
@@ -188,7 +189,7 @@ const moveStockLocation = statusCommand({
       ? "not_empty"
       : null,
   machine: STOCK_LOCATION_MACHINE,
-  table,
+  rows: recordsOf(table),
 });
 
 /** Move one location to another status. The answer holds the two parts of
@@ -202,7 +203,8 @@ export const transitionStockLocation = async (
 };
 
 /** Delete one location. A location that can go holds no other location. */
-export const deleteStockLocation = deleteStoredRow(
-  table,
-  STOCK_LOCATION_MACHINE,
-);
+export const deleteStockLocation = deleteStoredRow({
+  machine: STOCK_LOCATION_MACHINE,
+  remove: deleteFrom(table),
+  rows: recordsOf(table),
+});
