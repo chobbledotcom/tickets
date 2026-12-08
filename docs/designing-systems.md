@@ -375,10 +375,8 @@ require decryption:
   `src/shared/db/attendees/queries.ts`), and `decryptAttendees` runs only at
   render time. `decryptPiiBlob`'s `paidListing` flag even gates which fields
   come out of the blob, and `getAttendeeNamesByIds` decrypts just the name.
-- **Skip encrypted columns entirely when you can.** `getUserAuthFieldsById`
-  (`SELECT id, admin_level`) and `getAttendeeKindsByIds` (`SELECT id, kind`)
-  answer their questions without touching a ciphertext — the same discipline as
-  "Select only needed columns", applied to plaintext-in-memory.
+- **Skip encrypted columns when you can.** `findApiKeyAuthOrNull` needs the
+  role, not the key name. `getAttendeeKindsByIds` needs only the id and kind.
 - **Declarative encryption at the column layer.**
   The `sealed` codecs in `src/shared/db/codecs/` decrypt each column that a
   read selects. Declare a new encrypted column in `CODECS`. Do not wire it by
