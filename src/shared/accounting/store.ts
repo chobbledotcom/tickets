@@ -97,7 +97,7 @@ export const postTransfersTx = async (
   const snapshot = await loadBatchSnapshot([inputs], tx.batch);
   const planned = planGroup(inputs, snapshot, nowIso());
   if (planned.kind === "conflict") throw planned.error;
-  for (const statement of planned.inserts) await tx.execute(statement);
+  if (planned.inserts.length > 0) await tx.batch(planned.inserts);
 };
 
 /**

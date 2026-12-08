@@ -75,6 +75,23 @@ export const withExternalLinkWriteFault = refusedWriteFault(
   "external link write refused",
 );
 
+/** Refuse a later booking line if the create gets past a full listing. */
+export const withBookingLineWriteFault = (listingId: number) =>
+  refusedWriteFault(
+    "test_booking_line_write_fault",
+    sql`INSERT ON listing_attendees`,
+    "booking line write refused",
+    sql`WHEN NEW.listing_id = ${sqlLiteral(listingId)}`,
+  );
+
+/** Let the sale through and refuse the payment in the same ledger event. */
+export const withPaymentLegWriteFault = refusedWriteFault(
+  "test_payment_leg_write_fault",
+  sql`INSERT ON transfers`,
+  "payment leg write refused",
+  sql`WHEN NEW.kind = 'payment'`,
+);
+
 /** A duplicate booking hits a lock if it tries to record its own sale. */
 export const withDuplicateSaleLocked = refusedWriteFault(
   "test_duplicate_sale_locked",

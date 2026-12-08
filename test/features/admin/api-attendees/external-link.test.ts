@@ -1,11 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { assertJson, expectJsonResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   withDuplicateSaleLocked,
   withExternalLinkClaimedElsewhere,
   withExternalLinkWriteFault,
+  withPaymentLegWriteFault,
 } from "#test-utils/db-fault.ts";
 import { raceAttendeeCreates } from "#test-utils/db-helpers/attendee-atomic-create.ts";
 import {
@@ -28,11 +30,9 @@ import {
 } from "#test-utils/settings.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
-/** The two ways that the link write of a create can fail. The first refuses
- * the write. The second skips it, as a racing create that stored the id first
- * would, so the guarded insert changes no row. */
+/** Each fault must leave the external id free for a retry. */
 /* jscpd:ignore-start -- static data, not code */
-const LINK_WRITE_FAULTS = [
+const CREATE_WRITE_FAULTS = [
   {
     externalId: "INV-4",
     fair: "Fault Fair",
@@ -48,6 +48,15 @@ const LINK_WRITE_FAULTS = [
     fault: withExternalLinkClaimedElsewhere,
     name: "a create that loses the guarded link write",
     refusal: { name: "ExternalIdTaken" },
+  },
+  {
+    externalId: "INV-6",
+    fair: "Payment Fair",
+    fault: withPaymentLegWriteFault,
+    name: "a create whose payment fails after the sale",
+    refusal: {
+      message: expect.stringContaining("payment leg write refused"),
+    },
   },
 ] as const;
 /* jscpd:ignore-end */
@@ -146,6 +155,7 @@ describeWithEnv(
 
     it("returns the winner even when a duplicate sale would hit a write lock", async () => {
       const { listingId, sourceId } = await setup("Race Fair");
+      const earlierActivity = await activityMessages();
       const book = (name: string) =>
         bookLinked(listingId, sourceId, "INV-3", {
           lines: [{ listingId, price: 500, quantity: 1 }],
@@ -165,6 +175,11 @@ describeWithEnv(
         { link_id: attendee.id, link_type: "attendee" },
       ]);
       expect(await transfersOfKind("sale")).toMatchObject([{ amount: 500 }]);
+      expect(await activityMessages()).toEqual([
+        `External link 'INV-3' added to '${SOURCE_BODY.name}'`,
+        "Customer 'Winner' added via API",
+        ...earlierActivity,
+      ]);
     });
 
     it("the same external id at another source is a separate attendee", async () => {
@@ -187,19 +202,23 @@ describeWithEnv(
       fault,
       name,
       refusal,
-    } of LINK_WRITE_FAULTS) {
+    } of CREATE_WRITE_FAULTS) {
       it(`${name} stores no attendee, and a retry succeeds`, async () => {
         const { listingId, sourceId } = await setup(fair);
-        await expect(
-          fault(() => bookLinked(listingId, sourceId, externalId)),
-        ).rejects.toMatchObject(refusal);
+        const book = () =>
+          bookLinked(listingId, sourceId, externalId, {
+            lines: [{ listingId, price: 500, quantity: 1 }],
+            payments: [{ amount: 350 }],
+            ticketToken: "linked-create-retry",
+          });
+        await expect(fault(book)).rejects.toMatchObject(refusal);
         expect(await rosterAttendeeIds(listingId)).toEqual([]);
         expect(await linksFor(sourceId, externalId)).toEqual([]);
+        expect(await transfersOfKind("sale")).toEqual([]);
+        expect(await transfersOfKind("payment")).toEqual([]);
 
-        const retry = await assertJson(
-          bookLinked(listingId, sourceId, externalId),
-          201,
-        );
+        const retry = await assertJson(book(), 201);
+        expect(retry.attendee.remaining_balance).toBe(150);
         expect(await rosterAttendeeIds(listingId)).toEqual([retry.attendee.id]);
         expect(await linksFor(sourceId, externalId)).toHaveLength(1);
       });

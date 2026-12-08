@@ -6,8 +6,9 @@ import type {
 } from "#db/attendee-types.ts";
 import { attendeeIdOfToken } from "#db/attendees/reads.ts";
 import {
+  type BatchExecutor,
   executeBatchWithResults,
-  resultRows,
+  insertedRowId,
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
@@ -88,20 +89,18 @@ const guardedBookings = (statements: SqlStatement[]): SqlStatement[] =>
 export const attendeeByToken = (tokenIndex: string): Expr<number> =>
   valued(sql`(${attendeeIdOfToken(tokenIndex)})`);
 
-const runAtomicBatch = async (
+const runBookingBatch = async (
+  batch: BatchExecutor,
   prepared: PreparedWrite,
   trailing: SqlStatement[] = [],
 ): Promise<WriteOutcome | null> => {
   try {
-    const results = await executeBatchWithResults([
-      prepared.attendeeInsert,
+    const [attendee] = await batch([
+      sql`${prepared.attendeeInsert} RETURNING id`,
       ...guardedBookings(prepared.bookingStatements),
       ...trailing,
-      ...prepared.activityStatements,
-      attendeeIdOfToken(prepared.enc.ticketTokenIndex),
     ]);
-    const rows = resultRows<{ id: number }>(results[results.length - 1]!);
-    return { insertId: Number(rows[0]!.id) };
+    return { insertId: insertedRowId(attendee) };
   } catch (error) {
     if (isBookingWriteGuardFailure(error)) return null;
     throw error;
@@ -117,21 +116,13 @@ export const writeWithCreationWork = (
   creationWork: AttendeeCreationWork,
 ): Promise<WriteOutcome | null> =>
   withTransaction<WriteOutcome>(async (tx) => {
-    await tx.execute(prepared.attendeeInsert);
-    for (const statement of prepared.bookingStatements) {
-      if ((await tx.execute(statement)).rowsAffected !== 1) {
-        throw new IncompleteBooking();
-      }
-    }
-    const attendeeRows = resultRows<{ id: number }>(
-      await tx.execute(attendeeIdOfToken(prepared.enc.ticketTokenIndex)),
-    );
-    const attendeeId = Number(attendeeRows[0]!.id);
-    await creationWork(tx, attendeeId);
+    const written = await runBookingBatch(tx.batch, prepared);
+    if (written === null) throw new IncompleteBooking();
+    await creationWork(tx, written.insertId);
     for (const statement of prepared.activityStatements) {
       await tx.execute(statement);
     }
-    return { insertId: attendeeId };
+    return written;
   }).catch((error) => {
     if (error instanceof IncompleteBooking) return null;
     throw error;
@@ -141,7 +132,10 @@ export const writeAsBatch = (
   prepared: PreparedWrite,
   tail?: BatchTail,
 ): Promise<WriteOutcome | null> =>
-  runAtomicBatch(prepared, tail?.(prepared.enc.ticketTokenIndex));
+  runBookingBatch(executeBatchWithResults, prepared, [
+    ...(tail?.(prepared.enc.ticketTokenIndex) ?? []),
+    ...prepared.activityStatements,
+  ]);
 
 const noExistingLedgerCondition = (legs: TransferInput[]): SqlStatement => {
   if (legs.length === 0) return sql`1 = 1`;
@@ -201,12 +195,13 @@ export const writeAsLedgerBatch = async (
         prepared.enc.ticketToken,
       )
     : [];
-  return runAtomicBatch(prepared, [
+  return runBookingBatch(executeBatchWithResults, prepared, [
     ...usages,
     ...legs,
     ...eventGroup,
     assessment,
     ...finalize,
     ...(tail?.(tokenIndex) ?? []),
+    ...prepared.activityStatements,
   ]);
 };

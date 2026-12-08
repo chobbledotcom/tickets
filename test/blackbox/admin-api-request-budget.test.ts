@@ -35,11 +35,11 @@ describeWithEnv("admin API database budget", { db: true }, () => {
     expect(calls).toBeLessThanOrEqual(5);
   });
 
-  for (const [lineCount, payments, limit] of [
-    [1, [], 22],
-    [2, [{ amount: 200 }, { amount: 100 }], 26],
+  for (const [lineCount, payments] of [
+    [1, []],
+    [2, [{ amount: 200 }, { amount: 100 }]],
   ] as const) {
-    it(`books ${lineCount} lines and ${payments.length} payments within ${limit} database calls`, async () => {
+    it(`books ${lineCount} lines and ${payments.length} payments within 20 database calls`, async () => {
       const { api, sourceId } = await budgetApi();
       const listing = (name: string) =>
         addListing(api, { max_attendees: 10, name, unit_price: 500 });
@@ -65,7 +65,7 @@ describeWithEnv("admin API database budget", { db: true }, () => {
         status: 201,
       });
       expect(calls).toBeGreaterThan(0);
-      expect(calls).toBeLessThanOrEqual(limit);
+      expect(calls).toBeLessThanOrEqual(20);
     });
   }
 });
