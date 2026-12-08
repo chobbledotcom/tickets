@@ -32,7 +32,11 @@ const csvBody = async (query = ""): Promise<string> =>
 describeWithEnv("the attendees CSV export", { db: true }, () => {
   describe("GET /admin/attendees/csv", () => {
     it("exports matching attendees with their listing as CSV", async () => {
-      const listing = await makeListing("Gala Night");
+      const listing = await createTestListing({
+        date: "2030-01-15T14:00",
+        location: "Village Hall",
+        name: "Gala Night",
+      });
       const { attendee } = await createTestAttendeeDirect(
         listing.id,
         "Alice",
@@ -49,7 +53,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       expectIncludesAll(csv, [
         "Alice",
         "alice@example.com",
-        "Gala Night",
+        "Gala Night,Customer,2030-01-15 14:00,Village Hall",
         "12.34",
       ]);
     });

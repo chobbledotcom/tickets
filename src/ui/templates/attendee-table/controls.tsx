@@ -38,7 +38,6 @@ import {
   SelectField,
   type SelectOption,
 } from "#templates/components/select-field.tsx";
-import type { ListingWithCount } from "#types";
 
 /** One attendee list's controls and choices, handed around as a pair. */
 export type AttendeeListView = {
@@ -74,7 +73,9 @@ const categoriesOf = (view: AttendeeListView): ListingFilter[] =>
 
 /** Listing options sorted by name, deactivated listings flagged inline, with a
  * leading "all listings" entry. */
-const listingOptions = (listings: ListingWithCount[]): SelectOption[] => {
+const listingOptions = (
+  listings: AttendeeListSetup["listings"],
+): SelectOption[] => {
   const sorted = sortByName(listings);
   return [
     { label: t("attendees_list.all_listings"), value: "" },

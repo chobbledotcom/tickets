@@ -5,7 +5,7 @@
  * Each kind reads the whole list of attendees at once, so a list page costs
  * the same few reads as one attendee page. */
 
-import type { TicketPair } from "#booking/ticket-moves.ts";
+import { linePair, type TicketPair } from "#booking/ticket-moves.ts";
 import { getBookedLines } from "#db/attendees/booked-lines.ts";
 import {
   type AttendeeCoreBundle,
@@ -21,7 +21,7 @@ import {
   assignedBuiltSiteExistsStatement,
   assignedSiteListings,
 } from "#db/built-sites/claims.ts";
-import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
+import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
   getAttendeeIdsWithPaymentReference,
@@ -33,10 +33,16 @@ import {
 } from "#db/questions/attendee-answers/at-booking.ts";
 import { countHiddenLineAnswers } from "#db/questions/attendee-answers/hidden.ts";
 import { readBatch } from "#db/read.ts";
-import { compact, fieldById, groupToMap, requiredMapValue, unique } from "#fp";
+import {
+  fieldById,
+  groupToMap,
+  mapNotNullish,
+  requiredMapValue,
+  unique,
+} from "#fp";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type { ListingWithCount } from "#types";
+import type { Attendee, Listing } from "#types";
 import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,
@@ -64,6 +70,12 @@ type PaymentReferenceRead = (
   attendees: readonly RefundPaymentReferenceSource[],
 ) => Promise<ReadonlySet<number>>;
 
+type WarningListing = Pick<Listing, "id" | "name" | "assignBuiltSite">;
+type BrowserWarningLine = Pick<
+  Attendee,
+  "id" | "listing_id" | "quantity" | "payment_id"
+>;
+
 /** What every kind reads from: the attendees, the lines that they book, and
  * every listing with its name. */
 type WarningSubject = {
@@ -71,7 +83,7 @@ type WarningSubject = {
   /** The decrypted payment id of each attendee, from the caller's rows. */
   attendees: readonly RefundPaymentReferenceSource[];
   booked: readonly TicketPair[];
-  listings: readonly ListingWithCount[];
+  listings: readonly WarningListing[];
   names: ReadonlyMap<number, string>;
   readPaymentReferences: PaymentReferenceRead;
 };
@@ -86,25 +98,21 @@ type WarningLoader<K extends WarningKind> = (
 /** The booked parents of one attendee that hold none of their children. */
 const parentsWithoutChild = (
   bookedIds: readonly number[],
-  childrenByParent: ReadonlyMap<
-    number,
-    readonly { id: number; name: string }[]
-  >,
+  childIdsByParent: ReadonlyMap<number, readonly number[]>,
   names: ReadonlyMap<number, string>,
-): WarningOf<"parent_without_child">[] =>
-  compact(
-    unique([...bookedIds]).map((listingId) => {
-      const children = childrenByParent.get(listingId);
-      return children === undefined ||
-        children.some((child) => bookedIds.includes(child.id))
-        ? null
-        : {
-            children: children.map((child) => child.name),
-            kind: "parent_without_child",
-            parent: requiredMapValue(names, listingId),
-          };
-    }),
-  );
+  childNames = names,
+): WarningOf<"parent_without_child">[] => {
+  const booked = new Set(bookedIds);
+  return mapNotNullish((listingId: number) => {
+    const children = childIdsByParent.get(listingId);
+    if (!children?.length || children.some((id) => booked.has(id))) return null;
+    return {
+      children: children.map((id) => requiredMapValue(childNames, id)),
+      kind: "parent_without_child" as const,
+      parent: requiredMapValue(names, listingId),
+    };
+  })(booked);
+};
 
 /** The plan warning for one buyer, or null when the buyer needs none. One
  * site serves every plan row the buyer holds. A refunded plan's claim still
@@ -142,8 +150,7 @@ const WARNING_LOADERS: { [K in WarningKind]: WarningLoader<K> } = {
     ),
   parent_without_child: async ({ booked, names }) => {
     if (booked.length === 0) return new Map();
-    const { listingsByKey } = await hydrateListingLinks(
-      listingChildren,
+    const childIdsByParent = await listingChildren.getIdsByKeys(
       unique(booked.map((line) => line.listingId)),
     );
     const byAttendee = groupToMap(
@@ -155,7 +162,7 @@ const WARNING_LOADERS: { [K in WarningKind]: WarningLoader<K> } = {
         .map(
           ([id, bookedIds]): [number, WarningOf<"parent_without_child">[]] => [
             id,
-            parentsWithoutChild(bookedIds, listingsByKey, names),
+            parentsWithoutChild(bookedIds, childIdsByParent, names),
           ],
         )
         .filter(([, warnings]) => warnings.length > 0),
@@ -205,28 +212,10 @@ const WARNING_LOADERS: { [K in WarningKind]: WarningLoader<K> } = {
   },
 };
 
-/** Every warning for each attendee in the list, in the order of the kinds. An
- * attendee with none is absent. The caller passes the rows it already
- * decrypted, so no warning decrypts an attendee. A caller that already holds
- * the payment references of every attendee in the list gives them here, so
- * the load does not read them again. */
-export const loadAttendeeWarnings = async (
-  attendees: readonly RefundPaymentReferenceSource[],
-  readPaymentReferences: PaymentReferenceRead = getAttendeeIdsWithPaymentReference,
+const warningsForLines = async (
+  facts: Omit<WarningSubject, "names">,
 ): Promise<Map<number, AttendeeWarning[]>> => {
-  const attendeeIds = unique(attendees.map(({ id }) => id));
-  const [booked, listings] = await Promise.all([
-    getBookedLines(attendeeIds),
-    getAllListings(),
-  ]);
-  const subject = {
-    attendeeIds,
-    attendees,
-    booked,
-    listings,
-    names: fieldById("name")(listings),
-    readPaymentReferences,
-  };
+  const subject = { ...facts, names: fieldById("name")(facts.listings) };
   const byKind = await Promise.all(
     Object.values(WARNING_LOADERS).map((load) => load(subject)),
   );
@@ -241,6 +230,44 @@ export const loadAttendeeWarnings = async (
     ),
   );
 };
+
+const warningAttendeeIds = (
+  attendees: readonly RefundPaymentReferenceSource[],
+) => unique(attendees.map(({ id }) => id));
+
+/** A listing roster supplies only its own lines. Check each whole order. */
+export const loadAttendeeWarnings = async (
+  attendees: readonly RefundPaymentReferenceSource[],
+  readPaymentReferences: PaymentReferenceRead,
+): Promise<Map<number, AttendeeWarning[]>> => {
+  const attendeeIds = warningAttendeeIds(attendees);
+  const [booked, listings] = await Promise.all([
+    getBookedLines(attendeeIds),
+    getAllListings(),
+  ]);
+  return warningsForLines({
+    attendeeIds,
+    attendees,
+    booked,
+    listings,
+    readPaymentReferences,
+  });
+};
+
+/** Even with a filter, browser rows cover each order in full. */
+export const loadBrowserAttendeeWarnings = (
+  attendees: readonly BrowserWarningLine[],
+  listings: readonly WarningListing[],
+): Promise<Map<number, AttendeeWarning[]>> =>
+  warningsForLines({
+    attendeeIds: warningAttendeeIds(attendees),
+    attendees,
+    booked: mapNotNullish((line: BrowserWarningLine) =>
+      line.quantity > 0 ? linePair(line) : null,
+    )(attendees),
+    listings,
+    readPaymentReferences: getAttendeeIdsWithPaymentReference,
+  });
 
 /** The warnings on the attendee page, and the hidden answers that the page
  * lists. The answers are read only when there are some. */
@@ -288,10 +315,13 @@ export const buildAttendeePageWarnings = (
   const bookedIds = existing
     .filter(({ booking }) => booking.quantity > 0)
     .map(({ booking }) => booking.listing_id);
-  const childrenByParent = groupToMap(
+  const childIdsByParent = groupToMap(
     (row: AttendeeParentChildRow) => row.parent_id,
-    (row) => ({ id: row.child_id, name: row.child_name }),
-  )([...facts.parentChildren]);
+    (row) => row.child_id,
+  )(facts.parentChildren);
+  const childNames = new Map(
+    facts.parentChildren.map((row) => [row.child_id, row.child_name]),
+  );
   const planIds = new Set(bookedPlanListingIds(subject));
   const planRows: PlanSaleRow[] = existing
     .filter(({ booking }) => planIds.has(booking.listing_id))
@@ -316,7 +346,7 @@ export const buildAttendeePageWarnings = (
     ...(facts.hiddenAnswers.length > 0
       ? [{ count: facts.hiddenAnswers.length, kind: "hidden_answers" as const }]
       : []),
-    ...parentsWithoutChild(bookedIds, childrenByParent, names),
+    ...parentsWithoutChild(bookedIds, childIdsByParent, names, childNames),
     ...(planWarning === null ? [] : [planWarning]),
   ];
   return { hiddenAnswers: facts.hiddenAnswers, warnings };

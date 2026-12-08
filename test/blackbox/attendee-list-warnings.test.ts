@@ -48,6 +48,9 @@ const rosterText = async (
     (await owner.get(`/admin/listing/${listing.id}/attendees${query}`)).html,
   );
 
+const filteredBrowserText = async (shop: Discos, listing: { id: number }) =>
+  textOf((await shop.owner.get(`/admin/attendees?listing=${listing.id}`)).html);
+
 /** The warning about a listing booked without its Glow Pack. */
 const withoutGlowPack = (parent: string) =>
   `${parent} needs one of its child listings booked too (Glow Pack). Add one on the customer's Edit tab.`;
@@ -86,15 +89,42 @@ describeWithEnv(
       );
     });
 
-    it("a listing's warning summary names a warning about another listing in the booking", async () => {
+    it("the browser and roster warn about a parent outside the chosen listing", async () => {
       const shop = await openDiscos();
       await book(shop, [1, 1], {});
+      const linked = await shop.api.put(
+        `/api/admin/listings/${shop.discoA.id}`,
+        { child_listing_ids: [shop.discoB.id] },
+      );
+      expect(linked.status).toBe(200);
+      const withChild = await filteredBrowserText(shop, shop.discoA);
+      expect(withChild).toContain("PTA Parent");
+      expect(withChild).not.toContain("needs one of its child listings");
 
       await addGlowPack(shop, [shop.discoA]);
 
       expect(await rosterText(shop, shop.discoB)).toContain(
         `1 ${ROSTER_SUMMARY} PTA Parent ${withoutGlowPack("Disco A")}`,
       );
+      expect(await filteredBrowserText(shop, shop.discoB)).toContain(
+        `1 customer on this page has warnings about their whole order PTA Parent ${withoutGlowPack("Disco A")}`,
+      );
+    });
+
+    it("a parent with no quantity keeps its hidden answers but needs no child", async () => {
+      const shop = await bookedThree();
+      const path = `/admin/attendees/${shop.id}`;
+      const saved = await shop.owner.submit(
+        `${path}/edit`,
+        { noqty0: "1", qty0: "0" },
+        path,
+      );
+      expect(saved.status).toBe(302);
+      await addGlowPack(shop, [shop.discoA]);
+
+      const page = await filteredBrowserText(shop, shop.discoA);
+      expect(page).toContain(`PTA Parent ${hidden(3)}`);
+      expect(page).not.toContain(withoutGlowPack("Disco A"));
     });
 
     it("a listing's warning summary names only the attendees of the chosen date", async () => {
