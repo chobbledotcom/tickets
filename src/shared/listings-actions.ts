@@ -23,6 +23,7 @@ import { deleteListing } from "#db/listings/delete.ts";
 import { getListingWithCount, isSlugTaken } from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
+import { stockListingRefusal } from "#db/stock/items.ts";
 import { type ListingCheck, liveListingRefusal } from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -300,12 +301,21 @@ export const validateListingInput = async (
   );
 };
 
-/** Why the listing cannot be deleted, or null. Its bookings go with it, so a
- * booking whose subscription still charges refuses. A deleted listing serves
- * no page, so the deactivation add-on rule applies too. */
-export const listingDeleteError: ListingCheck = async (listingId, tx) =>
-  (await liveListingRefusal(listingId, tx)) ??
-  deactivationOrphanedAddOnError(new Set([listingId]), tx);
+/** The rules of a listing delete, in the order that they answer. A booking
+ * whose subscription still charges refuses, because the bookings go with the
+ * listing. A stock item that names the listing refuses. A deleted listing
+ * serves no page, so the deactivation add-on rule applies too. */
+const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
+  liveListingRefusal,
+  stockListingRefusal,
+  (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
+];
+
+/** Why the listing cannot be deleted, or null. */
+export const listingDeleteError: ListingCheck = (listingId, tx) =>
+  firstProblem((check: ListingCheck) => check(listingId, tx))(
+    LISTING_DELETE_CHECKS,
+  );
 
 /**
  * Run one guarded lifecycle write. The orphaned-add-on guard and write share

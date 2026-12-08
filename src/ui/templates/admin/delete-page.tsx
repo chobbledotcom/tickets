@@ -144,6 +144,11 @@ const DELETE_PAGES = {
     paragraphs: ["confirm"],
     resource: "statuses",
   },
+  stockItemDelete: {
+    list: "stockItems",
+    paragraphs: ["confirm", "prompt"],
+    resource: "stock.item",
+  },
   stockLocationDelete: {
     list: "stockLocations",
     paragraphs: ["confirm", "prompt"],

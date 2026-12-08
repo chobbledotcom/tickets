@@ -120,7 +120,7 @@ describe("stock location machine", () => {
     ).toEqual({
       ok: true,
       value: {
-        blockedByChildren: "not_empty",
+        blockedByContents: "not_empty",
         changes: { revision: 3, status: "retired" },
       },
     });

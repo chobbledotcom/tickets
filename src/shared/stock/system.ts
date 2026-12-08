@@ -3,7 +3,10 @@
  *  record, the forms, the JSON API, and the state map on `/admin/schema` all
  *  read their words and rules from here. */
 
-import { STOCK_LOCATION_FIELDS } from "#shared/stock/fields.ts";
+import {
+  STOCK_ITEM_FIELDS,
+  STOCK_LOCATION_FIELDS,
+} from "#shared/stock/fields.ts";
 import {
   STOCK_LOCATION_EVENTS,
   STOCK_LOCATION_MOVES,
@@ -18,7 +21,7 @@ import {
 export const STOCK_SYSTEM = {
   /** The admin feature that shows the warehouse. */
   feature: "warehouse",
-  fields: { location: STOCK_LOCATION_FIELDS },
+  fields: { item: STOCK_ITEM_FIELDS, location: STOCK_LOCATION_FIELDS },
   locationKinds: STOCK_LOCATION_KINDS,
   locationRank: STOCK_LOCATION_RANK,
   machines: {

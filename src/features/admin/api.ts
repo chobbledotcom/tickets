@@ -24,7 +24,10 @@ import { questionApiRoutes } from "#routes/admin/api-questions.ts";
 import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
 import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
-import { stockLocationApiRoutes } from "#routes/admin/api-stock.ts";
+import {
+  stockItemApiRoutes,
+  stockLocationApiRoutes,
+} from "#routes/admin/api-stock.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -249,6 +252,7 @@ export const adminApiRoutes = {
   ...redirectApiRoutes,
   ...listingApiRoutes,
   ...reviewApiRoutes,
+  ...stockItemApiRoutes,
   ...stockLocationApiRoutes,
   ...sitePageApiRoutes,
 };

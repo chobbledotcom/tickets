@@ -1,7 +1,8 @@
 // effects: pure
-/** The stock location wire shapes: one location row, its two write bodies,
- *  and the body that moves it to another status. The resource table and the
- *  location routes read them from here. */
+/** The stock wire shapes: one location row and one item row, and the two
+ *  write bodies of each. The module also holds the body that moves a
+ *  location to another status. The resource table and the stock routes read
+ *  them from here. */
 
 import * as v from "valibot";
 import {
@@ -26,9 +27,10 @@ export const StockLocationRowSchema = idRow({
   status: StockLocationStatusSchema,
 });
 
-const bodies = apiBodyPair(views, {
-  updateOnly: { revision: RevisionSchema },
-});
+/** An update names the revision that its caller read. */
+const UPDATE_READS_REVISION = { updateOnly: { revision: RevisionSchema } };
+
+const bodies = apiBodyPair(views, UPDATE_READS_REVISION);
 
 /** The write bodies, the feature, and the status route of the resource. */
 export const stockLocationApi = {
@@ -38,4 +40,22 @@ export const stockLocationApi = {
   },
   feature: STOCK_SYSTEM.feature,
   updateBodySchema: bodies.update,
+} as const;
+
+const itemViews = apiFieldsOf(STOCK_SYSTEM.fields.item);
+
+/** One stock item as the admin API answers with it. An update sends the
+ *  `revision` that it read. */
+export const StockItemRowSchema = idRow({
+  ...fieldViews(itemViews, "create"),
+  revision: v.number(),
+});
+
+const itemBodies = apiBodyPair(itemViews, UPDATE_READS_REVISION);
+
+/** The write bodies and the feature of the stock items resource. */
+export const stockItemApi = {
+  createBodySchema: itemBodies.create,
+  feature: STOCK_SYSTEM.feature,
+  updateBodySchema: itemBodies.update,
 } as const;

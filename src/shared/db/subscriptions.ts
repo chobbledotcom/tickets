@@ -208,13 +208,25 @@ export type ListingCheck = (
   tx?: TxScope,
 ) => Promise<string | null>;
 
+/** A listing check that refuses with `message` while `read` finds a row of
+ * the listing. */
+export const refusalWhileRows =
+  (
+    read: (listingId: number) => SqlStatement,
+    message: () => string,
+  ): ListingCheck =>
+  async (listingId, tx) => {
+    const probe = read(listingId);
+    const rows =
+      tx === undefined
+        ? await queryAllPrimary(probe)
+        : resultRows(await tx.execute(probe));
+    return rows.length > 0 ? message() : null;
+  };
+
 /** The refusal while a booking of the listing has a subscription that still
  * charges. */
-export const liveListingRefusal: ListingCheck = async (listingId, tx) => {
-  const read = liveBookings().where({ listingId }).probe();
-  const rows =
-    tx === undefined
-      ? await queryAllPrimary(read)
-      : resultRows(await tx.execute(read));
-  return rows.length > 0 ? t("error.subscription_live") : null;
-};
+export const liveListingRefusal: ListingCheck = refusalWhileRows(
+  (listingId) => liveBookings().where({ listingId }).probe(),
+  () => t("error.subscription_live"),
+);

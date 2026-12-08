@@ -129,17 +129,22 @@ export const stockLocationEventsFrom = (
     (event) => stockLocationMoveOrRefusal(from, event) !== "refused",
   );
 
-const DELETABLE_STATUSES = nodeIdsWhere(
-  STOCK_LOCATION_NODES,
-  (node) => node.deletable,
-);
+/** A question about the state of a location that one fact of its node
+ *  answers. */
+const statusFact = (holds: (node: StockLocationNode) => boolean) => {
+  const statuses = nodeIdsWhere(STOCK_LOCATION_NODES, holds);
+  return ({ status }: StockLocationState): boolean => statuses.includes(status);
+};
 
 /** Whether an operator can delete the location in this state. */
-export const stockLocationDeletable = ({
-  status,
-}: StockLocationState): boolean => DELETABLE_STATUSES.includes(status);
+export const stockLocationDeletable = statusFact((node) => node.deletable);
 
-/** The statuses that a location enters only while it holds no location. A
+/** Whether new stock can go into a location in this state. */
+export const stockLocationAcceptsPutaway = statusFact(
+  (node) => node.acceptsPutaway,
+);
+
+/** The statuses that a location enters only while it holds nothing. A
  *  location in such a status also takes no new location. */
 export const STOCK_LOCATION_EMPTY_STATUSES = nodeIdsWhere(
   STOCK_LOCATION_NODES,

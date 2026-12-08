@@ -1,0 +1,103 @@
+/**
+ * The steps that every stock item test shares: a warehouse with one listing
+ * and one bin, and another system that adds and changes stock items over the
+ * admin JSON API.
+ */
+
+import { expect } from "@std/expect";
+import * as v from "valibot";
+import { t } from "#i18n";
+import {
+  STOCK_ITEM_FAILURE_STATUS,
+  type StockItemFailure,
+} from "#shared/stock/items.ts";
+import type { Answer, Api } from "#test/blackbox/api.ts";
+import { addListing } from "#test/blackbox/seed.ts";
+import {
+  addLocation,
+  listedRows,
+  openWarehouse,
+} from "#test/blackbox/stock-locations.ts";
+
+export const PATH = "/api/admin/stock-items";
+export const LIST = "/admin/stock/items";
+
+const Measure = v.nullable(v.number());
+
+export const Row = v.strictObject({
+  description: v.string(),
+  height_mm: Measure,
+  id: v.number(),
+  item_kind: v.string(),
+  length_mm: Measure,
+  listing_id: v.nullable(v.number()),
+  location_id: v.number(),
+  name: v.string(),
+  quantity: v.number(),
+  revision: v.number(),
+  sku: v.string(),
+  tracking_mode: v.string(),
+  weight_g: Measure,
+  width_mm: Measure,
+});
+export type Row = v.InferOutput<typeof Row>;
+
+const ItemAnswer = v.object({ item: Row });
+
+/** The owner with the warehouse on, a key, a listing named Tent, and a bin
+ *  with the code B1. */
+export const stockRoom = async () => {
+  const shop = await openWarehouse();
+  const listing = await addListing(shop.api, {
+    max_attendees: 5,
+    name: "Tent",
+  });
+  const bin = await addLocation(shop.api, ["bin", "B1"]);
+  return { ...shop, bin, listing };
+};
+export type StockRoom = Awaited<ReturnType<typeof stockRoom>>;
+
+/** The body of a main item of the listing, in the bin. */
+export const itemBody = (
+  { bin, listing }: Pick<StockRoom, "bin" | "listing">,
+  more: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  listing_id: listing.id,
+  location_id: bin.id,
+  name: "Tent one",
+  sku: "TENT-01",
+  ...more,
+});
+
+/** The item that a write answered with. */
+export const savedItem = ({ body }: Answer): Row =>
+  v.parse(ItemAnswer, body).item;
+
+/** Add one item. */
+export const addItem = async (
+  api: Api,
+  body: Record<string, unknown>,
+): Promise<Row> => {
+  const answer = await api.post(PATH, body);
+  expect([answer.status, answer.body]).toEqual([201, answer.body]);
+  return savedItem(answer);
+};
+
+/** Every item that the list route answers, in its order. */
+export const listedItems = listedRows(PATH, "stock-items", Row);
+
+/** A reason that the API answers with a message of the catalog. */
+export type ItemRefusalKey = Exclude<StockItemFailure, "notFound">;
+
+/** The answer of a save that a rule refuses. */
+export const itemRefusal = (key: ItemRefusalKey): [number, string] => [
+  STOCK_ITEM_FAILURE_STATUS[key],
+  t(`stock.item.error.${key}`),
+];
+
+/** Change one item. The body names the revision that the caller read. */
+export const changeItem = (
+  api: Api,
+  id: number,
+  body: Record<string, unknown>,
+): Promise<Answer> => api.put(`${PATH}/${id}`, body);

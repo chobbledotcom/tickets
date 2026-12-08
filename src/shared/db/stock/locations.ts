@@ -1,26 +1,24 @@
 /**
  * Stock locations table operations.
  *
- * A location keeps its whole path as sealed text and as a blind index. The
- * blind index keeps the path unique: the condition that no other row holds
- * it is part of each write statement. A write that moves a location also
- * writes the new path of each location below it, in the same transaction.
- * Each write adds one to `revision`, and an update names the revision that
- * its page read, so a stale page changes nothing.
+ * A location keeps its whole path as sealed text and as a blind index, so no
+ * two locations share a path. A write that moves a location also writes the
+ * new path of each location below it, in the same transaction.
  */
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
-import {
-  resultRows,
-  type TxScope,
-  useTransaction,
-  withTransaction,
-} from "#db/client.ts";
-import { existsOn, type RecordChanges, recordsOf } from "#db/record-table.ts";
+import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import {
+  firstRowOn,
+  type KeyedWrite,
+  keyedSave,
+  type RevisionChecked,
+  revisionWrites,
+} from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { firstOf } from "#shared/required-value.ts";
@@ -59,9 +57,7 @@ export type StockLocation = DecodedRowOf<"stock_locations"> & {
 
 /** A location to write. An update names the revision that its page read.
  *  A create names none. */
-export type StockLocationInput = StockLocationFieldsInput & {
-  readonly expectedRevision: number | null;
-};
+export type StockLocationInput = StockLocationFieldsInput & RevisionChecked;
 
 const withPathParts = (
   row: DecodedRowOf<"stock_locations">,
@@ -95,22 +91,9 @@ const treeRows = async (tx: TxScope) =>
     ),
   );
 
-/** The columns one save writes, and the path that its blind index covers. */
-type PlacedWrite = {
-  readonly columns: Omit<RecordChanges<"stock_locations">, "pathIndex">;
-  readonly path: string;
-};
+type PlacedWrite = KeyedWrite<"stock_locations", "pathIndex">;
 
-const indexed = indexedWrites({
-  columns: (write: PlacedWrite) => write.columns,
-  index: {
-    field: "pathIndex",
-    of: (write: PlacedWrite) => hmacHash(write.path),
-    taken: "path_taken",
-    unclaimed: unclaimedInTable("path_index", table.name),
-  },
-  table,
-});
+const saveByPath = keyedSave(table, "pathIndex", "path_index", "path_taken");
 
 /** Write the new path of each location below one that moved. */
 const writeMovedPaths = async (
@@ -150,30 +133,23 @@ const placedWrite = (
     path: place.path,
     revision,
   },
-  path: place.path,
+  key: place.path,
 });
 
-/** Why an update cannot start from the row that its page read, or null. A
- *  parallel delete can remove the row after the route loads it. */
-const unreadRow = (
-  stored: { readonly revision: number } | undefined,
-  input: StockLocationInput,
-): "notFound" | "stale" | null => {
-  if (stored === undefined) return "notFound";
-  return stored.revision === input.expectedRevision ? null : "stale";
-};
-
-/** Place and write one location. `id` is null for a new location. */
-const saveStockLocation = (
-  id: number | null,
-  input: StockLocationInput,
-  transaction?: TxScope,
-): Promise<Result<StockLocation, StockLocationSaveFailure>> =>
-  useTransaction(transaction, async (tx) => {
+/** The create and the update of a location. Each one places the location in
+ *  the tree and then writes it. */
+export const stockLocationWrites = revisionWrites({
+  read: async (tx, id) => {
     const rows = await treeRows(tx);
-    const stored = rows.find((row) => row.id === id);
-    const unreadable = id === null ? null : unreadRow(stored, input);
-    if (unreadable !== null) return errorResult(unreadable);
+    return { rows, stored: rows.find((row) => row.id === id) };
+  },
+  save: async (
+    tx,
+    id,
+    input: StockLocationInput,
+    { rows },
+    revision,
+  ): Promise<Result<StockLocation, StockLocationSaveFailure>> => {
     const kind = v.parse(StockLocationKindSchema, input.kind);
     const placed = placeLocation(rows, id, {
       code: input.code,
@@ -181,27 +157,16 @@ const saveStockLocation = (
       parentPath: input.parentPath,
     });
     if (!placed.ok) return placed;
-    // A new location starts at revision 1.
-    const write = placedWrite(
-      input,
-      kind,
-      placed.value,
-      (stored?.revision ?? 0) + 1,
+    const saved = await saveByPath(
+      id,
+      placedWrite(input, kind, placed.value, revision),
+      tx,
     );
-    const saved =
-      id === null
-        ? await indexed.create(write, undefined, tx)
-        : await indexed.update(id, write, tx);
     if (!saved.ok) return saved;
     await writeMovedPaths(tx, placed.value.moved);
     return okResult(withPathParts(saved.value));
-  });
-
-export const stockLocationWrites = {
-  create: (input: StockLocationInput, transaction?: TxScope) =>
-    saveStockLocation(null, input, transaction),
-  update: saveStockLocation,
-};
+  },
+});
 
 /** The revision and the status that a write reads before it changes a row. */
 type StoredState = Pick<DecodedRowOf<"stock_locations">, "revision" | "status">;
@@ -213,11 +178,17 @@ const onStoredLocation = <Value, Failure extends string>(
   work: (tx: TxScope, stored: StoredState) => Promise<Result<Value, Failure>>,
 ): Promise<Result<Value, Failure | "notFound">> =>
   withTransaction(async (tx) => {
-    const [stored] = resultRows(
-      await tx.execute(from(table).where({ id }).pick("revision", "status")),
+    const stored = await firstRowOn(
+      tx,
+      from(table).where({ id }).pick("revision", "status"),
     );
     return stored === undefined ? errorResult("notFound") : work(tx, stored);
   });
+
+/** Whether a location holds another location or a stock item. */
+const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
+  (await existsOn(tx, from(table).where({ parentId: id }))) ||
+  existsOn(tx, from(tables.stock_items).where({ locationId: id }));
 
 /** Apply one status command against the row inside the write transaction. */
 export const transitionStockLocation = (
@@ -229,12 +200,9 @@ export const transitionStockLocation = (
     async (tx, stored) => {
       const planned = planStockLocationTransition(stored, command);
       if (!planned.ok) return planned;
-      const { blockedByChildren, changes } = planned.value;
-      if (
-        blockedByChildren !== null &&
-        (await existsOn(tx, from(table).where({ parentId: id })))
-      ) {
-        return errorResult(blockedByChildren);
+      const { blockedByContents, changes } = planned.value;
+      if (blockedByContents !== null && (await holdsAnything(tx, id))) {
+        return errorResult(blockedByContents);
       }
       const update = await recordsOf(table).updateStatement(id, changes);
       const [row] = firstOf(

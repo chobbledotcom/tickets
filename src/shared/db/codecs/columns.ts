@@ -184,6 +184,12 @@ export const CODECS = {
   },
   site_page_items: { item_type: typed<SitePageItemType>() },
   site_pages: { ...SEALED_PAGE_TEXT, hidden: yesNo },
+  stock_items: {
+    description: blankAsItself(sealed),
+    name: sealed,
+    sku: sealed,
+    sku_index: typed<BlindIndex>(),
+  },
   stock_locations: {
     name: sealed,
     notes: blankAsItself(sealed),

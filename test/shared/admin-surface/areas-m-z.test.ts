@@ -167,6 +167,11 @@ const PATHS = {
   statusMoveAfter: "/admin/settings/statuses/:id/move-after",
   statusMoveBefore: "/admin/settings/statuses/:id/move-before",
   statusNew: "/admin/settings/statuses/new",
+  stockItem: "/admin/stock/items/:id",
+  stockItemDelete: "/admin/stock/items/:id/delete",
+  stockItemEdit: "/admin/stock/items/:id/edit",
+  stockItemNew: "/admin/stock/items/new",
+  stockItems: "/admin/stock/items",
   stockLocation: "/admin/stock/locations/:id",
   stockLocationDelete: "/admin/stock/locations/:id/delete",
   stockLocationEdit: "/admin/stock/locations/:id/edit",
@@ -219,6 +224,7 @@ describe("the M-Z admin areas", () => {
       sitePages: ["site"],
       siteReviews: ["site"],
       sms: ["sms"],
+      stockItems: ["stock"],
       stockLocations: ["stock"],
       subscriptions: ["subscriptions"],
       support: ["support"],
@@ -239,6 +245,8 @@ describe("the M-Z admin areas", () => {
   it("land a status save on the status page, and a list save on the list", () => {
     expect(routesDeclaring("afterSave")).toEqual([
       ["statusEdit", "status"],
+      ["stockItems", "stockItem"],
+      ["stockItemEdit", "stockItem"],
       ["stockLocations", "stockLocation"],
       ["stockLocationEdit", "stockLocation"],
     ]);

@@ -33,13 +33,13 @@ const PLANS = [
   [
     ["active", 3],
     ["mark_full", 3],
-    { blockedByChildren: null, changes: { revision: 4, status: "full" } },
+    { blockedByContents: null, changes: { revision: 4, status: "full" } },
   ],
   [
     ["active", 1],
     ["retire", 1],
     {
-      blockedByChildren: "not_empty",
+      blockedByContents: "not_empty",
       changes: { revision: 2, status: "retired" },
     },
   ],

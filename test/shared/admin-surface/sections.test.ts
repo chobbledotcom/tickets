@@ -32,7 +32,7 @@ const SECTION_ORDER = [
   "images",
   "modifiers",
   "ledger",
-  "stockLocations",
+  "stockItems",
   "site",
   "builtSites",
   "settings",

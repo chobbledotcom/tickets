@@ -189,6 +189,7 @@
   "error.child_listing_deleted": "A listing selected as a child was deleted. Please try again.",
   "error.child_listing_nested": "A selected child now has its own children. Please reload and try again.",
   "error.listing_deleted": "This listing was deleted. Please go back and try again.",
+  "error.listing_has_stock": "Stock items still belong to this listing. Give them another listing or delete them first.",
   "error.listing_already_active": "This listing is already active. Nothing to do.",
   "error.listing_already_deactivated": "This listing is already deactivated. Nothing to do.",
   "error.parent_listing_nested": "This listing is now a child of another listing. Please reload and try again.",

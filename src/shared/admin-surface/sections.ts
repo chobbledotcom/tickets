@@ -132,9 +132,17 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     navLink("modifierNew", "nav.sub.add"),
   ]),
   featureSection("ledger", "nav.ledger", "money"),
-  featureSection("stockLocations", "nav.warehouse", "warehouse", [
-    navLink("stockLocationNew", "nav.sub.add"),
-  ]),
+  // The warehouse opens on its stock. The places that hold the stock are one
+  // step away.
+  section(
+    "stockItems",
+    "nav.warehouse",
+    [navLink("stockLocations", "nav.warehouse.locations")],
+    {
+      landingLabelKey: "nav.warehouse.stock",
+      visible: featureVisible("warehouse"),
+    },
+  ),
   section(
     "site",
     "nav.site",

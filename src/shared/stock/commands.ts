@@ -89,7 +89,7 @@ export const STOCK_LOCATION_FAILURE_STATUS = {
 
 type StoredState = StockLocationState & { readonly revision: number };
 type TransitionPlan = {
-  readonly blockedByChildren: "not_empty" | null;
+  readonly blockedByContents: "not_empty" | null;
   readonly changes: StoredState;
 };
 
@@ -102,9 +102,19 @@ export const planStockLocationTransition = (
   const status = stockLocationMoveOrRefusal(stored.status, command.event);
   if (status === "refused") return errorResult(status);
   return okResult({
-    blockedByChildren: STOCK_LOCATION_EMPTY_STATUSES.includes(status)
+    blockedByContents: STOCK_LOCATION_EMPTY_STATUSES.includes(status)
       ? "not_empty"
       : null,
     changes: { revision: stored.revision + 1, status },
   });
+};
+
+/** Why an update cannot start from the row that its page read, or null. A
+ *  parallel delete can remove the row after the route loads it. */
+export const unreadRowOrNull = (
+  stored: { readonly revision: number } | undefined,
+  expectedRevision: number | null,
+): "notFound" | "stale" | null => {
+  if (stored === undefined) return "notFound";
+  return stored.revision === expectedRevision ? null : "stale";
 };
