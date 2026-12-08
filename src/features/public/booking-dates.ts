@@ -179,26 +179,31 @@ const childDatesForParentDayCounts = (
   );
 };
 
+/** Daily-child start dates for one parent, keyed by parent and child. */
+const dailyChildDateEntries = (
+  parent: ListingWithCount,
+  children: readonly TicketListing[],
+  holidays: Holiday[],
+): [string, ChildDatesByDayCount][] =>
+  children
+    .filter((child) => child.listing.listingType === "daily")
+    .map((child) => [
+      pairKey(parent.id, child.listing.id),
+      childDatesForParentDayCounts(child, parent, holidays),
+    ]);
+
 /** Daily-child start dates, keyed by parent and child together. */
 export const buildChildDatesById = (
   activeListings: TicketListing[],
   childrenByParentId: ChildrenByParentId,
   holidays: Holiday[],
-): Map<string, ChildDatesByDayCount> => {
-  const result = new Map<string, ChildDatesByDayCount>();
-  for (const { listing: parent } of activeListings) {
-    const children = childrenByParentId.get(parent.id);
-    if (!children) continue;
-    for (const child of children) {
-      if (child.listing.listingType !== "daily") continue;
-      result.set(
-        pairKey(parent.id, child.listing.id),
-        childDatesForParentDayCounts(child, parent, holidays),
-      );
-    }
-  }
-  return result;
-};
+): Map<string, ChildDatesByDayCount> =>
+  new Map(
+    activeListings.flatMap(({ listing: parent }) => {
+      const children = childrenByParentId.get(parent.id);
+      return children ? dailyChildDateEntries(parent, children, holidays) : [];
+    }),
+  );
 
 /** Keeps daily parent dates where at least one required child can be booked. */
 export const keepParentDailyDatesChildrenCanServe = async (

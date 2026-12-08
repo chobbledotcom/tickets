@@ -121,6 +121,20 @@ export const migrationInProgressResponse = async (): Promise<Response> =>
     "retry-after": `${MIGRATION_IN_PROGRESS_REFRESH_SECONDS}`,
   });
 
+const htmlRedirect = (
+  status: 301 | 302,
+  location: string,
+  cookie?: string,
+): Response =>
+  new Response(null, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      location,
+      ...(cookie ? { "set-cookie": cookie } : {}),
+    },
+    status,
+  });
+
 /**
  * Create bare 302 redirect response (no message).
  * Use for external URLs, setup flow, public pages, and other cases
@@ -128,16 +142,8 @@ export const migrationInProgressResponse = async (): Promise<Response> =>
  * For admin redirects that must show a message, use `redirect` instead.
  * Automatically appends ?iframe=true when the current request is in iframe mode.
  */
-export const redirectResponse = (url: string, cookie?: string): Response => {
-  const headers: HeadersInit = {
-    "content-type": "text/html; charset=utf-8",
-    location: appendIframeParam(url),
-  };
-  if (cookie) {
-    headers["set-cookie"] = cookie;
-  }
-  return new Response(null, { headers, status: 302 });
-};
+export const redirectResponse = (url: string, cookie?: string): Response =>
+  htmlRedirect(302, appendIframeParam(url), cookie);
 
 /**
  * Create a 301 redirect response to a saved address. A path of this site keeps
@@ -145,13 +151,10 @@ export const redirectResponse = (url: string, cookie?: string): Response => {
  * its host.
  */
 export const permanentRedirectResponse = (target: string): Response =>
-  new Response(null, {
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      location: target.startsWith("/") ? appendIframeParam(target) : target,
-    },
-    status: 301,
-  });
+  htmlRedirect(
+    301,
+    target.startsWith("/") ? appendIframeParam(target) : target,
+  );
 
 /** Options for redirect */
 type RedirectOpts = {
@@ -211,6 +214,12 @@ const maybeStashForm = (explicit?: URLSearchParams): string | null => {
   return serialized ? stashForm(serialized) : null;
 };
 
+const applyRedirectForm = (url: URL, formId: string): URL => {
+  const next = new URL(`#${formId.replace(/^#/, "")}`, url);
+  next.searchParams.set("form", formId);
+  return next;
+};
+
 /**
  * Redirect with a success or error message (PRG pattern).
  * Stores the message in a flash cookie instead of the query string
@@ -228,10 +237,7 @@ export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
   const u = new URL(target, "http://localhost");
   const flashId = getRequestId();
   u.searchParams.set("flash", flashId);
-  if (opts?.formId) {
-    u.searchParams.set("form", opts.formId);
-    u.hash = opts.formId;
-  }
+  const destination = opts?.formId ? applyRedirectForm(u, opts.formId) : u;
   const flash = buildFlashCookie(
     flashId,
     message,
@@ -240,7 +246,10 @@ export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
     opts?.level,
     succeeded ? undefined : (maybeStashForm(opts?.form) ?? undefined),
   );
-  const response = redirectResponse(u.pathname + u.search + u.hash, flash);
+  const response = redirectResponse(
+    destination.pathname + destination.search + destination.hash,
+    flash,
+  );
   if (opts?.cookie) withCookie(response, opts.cookie);
   return response;
 };

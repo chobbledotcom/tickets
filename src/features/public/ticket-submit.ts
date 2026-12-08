@@ -90,13 +90,12 @@ export const parseQuantityPrefill = (
   listings: TicketListing[],
 ): BookingPrefill | undefined => {
   const params = new URL(request.url).searchParams;
-  const map = new Map<number, TicketPrefill>();
-  for (const { listing } of listings) {
-    const qty = parsePositiveInt(params.get(`q_${listing.id}`) ?? "");
-    if (qty !== null) {
-      map.set(listing.id, { quantity: qty });
-    }
-  }
+  const map = new Map<number, TicketPrefill>(
+    listings.flatMap(({ listing }) => {
+      const qty = parsePositiveInt(params.get(`q_${listing.id}`) ?? "");
+      return qty !== null ? [[listing.id, { quantity: qty }] as const] : [];
+    }),
+  );
   const date = parseIsoDateParam(params.get("date"));
   const promo = matchKey(params.get("promo") ?? "");
   if (map.size === 0 && date === null && promo === "") return;

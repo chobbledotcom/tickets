@@ -18,6 +18,7 @@ import {
 import { getAllListings } from "#db/listings/records.ts";
 import {
   bookingAssignmentKey,
+  filterByMatchingAssignments,
   getLogisticsAssignmentsForAttendees,
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
@@ -172,17 +173,12 @@ const filterAttendeesByAgent = async (
   const assignments = await getLogisticsAssignmentsForAttendees(
     attendeeIds(attendees),
   );
-  // The booking keys whose assignment matches the filter. An attendee row is
-  // kept when its (attendee, listing) booking is among them.
-  const matching = new Set(
-    assignments
-      .filter((a) =>
-        assignmentMatchesAgentFilter(agentFilter, a.startAgentId, a.endAgentId),
-      )
-      .map((a) => bookingAssignmentKey(a.attendeeId, a.listingId)),
-  );
-  return attendees.filter((a) =>
-    matching.has(bookingAssignmentKey(a.id, a.listingId)),
+  return filterByMatchingAssignments(
+    attendees,
+    (a) => a.listingId,
+    assignments,
+    (a) =>
+      assignmentMatchesAgentFilter(agentFilter, a.startAgentId, a.endAgentId),
   );
 };
 

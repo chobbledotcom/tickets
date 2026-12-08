@@ -82,6 +82,38 @@ const preparedOrderOr = async (
   return prepared.ok ? prepared : onError(prepared.error);
 };
 
+/** Validate contact fields, price with the buyer's real visit count, and
+ * re-validate when repricing turns a free order into a paid one. */
+const resolveContactAndPricing = async (
+  form: FormParams,
+  foldedCtx: TicketCtx,
+  pricingParams: PreparedOrder["pricingParams"],
+  requiresPaidFields: boolean,
+) => {
+  const validated = validateTicketFields(form, foldedCtx, requiresPaidFields);
+  if (validated instanceof Response) return validated;
+  const initialContact = extractContact(validated);
+  const initialPricing = await priceSubmissionWithContact(
+    initialContact,
+    pricingParams,
+  );
+  const paidUpgradeValidation = validatePaymentUpgrade(
+    form,
+    foldedCtx,
+    requiresPaidFields,
+    initialPricing.pricedOrder.total > 0,
+  );
+  if (paidUpgradeValidation instanceof Response) return paidUpgradeValidation;
+  if (!paidUpgradeValidation) {
+    return { contact: initialContact, ...initialPricing };
+  }
+  const contact = extractContact(paidUpgradeValidation);
+  return {
+    contact,
+    ...(await priceSubmissionWithContact(contact, pricingParams)),
+  };
+};
+
 /** Process submitted form after CSRF and demo overrides. */
 const processSubmission = async (
   request: Request,
@@ -101,30 +133,14 @@ const processSubmission = async (
   const foldedCtx = pricingParams.ctx;
   const thankYouUrl = singleListingThankYouUrl(ctx, pricingParams.items);
 
-  const requiresPaidFields = pricedOrder.total > 0;
-  const validated = validateTicketFields(form, foldedCtx, requiresPaidFields);
-  if (validated instanceof Response) return validated;
-  let contact = extractContact(validated);
-  let {
-    intent,
-    pricedOrder: finalPricedOrder,
-    visits,
-  } = await priceSubmissionWithContact(contact, pricingParams);
-  const paidUpgradeValidation = validatePaymentUpgrade(
+  const resolved = await resolveContactAndPricing(
     form,
     foldedCtx,
-    requiresPaidFields,
-    finalPricedOrder.total > 0,
+    pricingParams,
+    pricedOrder.total > 0,
   );
-  if (paidUpgradeValidation instanceof Response) return paidUpgradeValidation;
-  if (paidUpgradeValidation) {
-    contact = extractContact(paidUpgradeValidation);
-    ({
-      intent,
-      pricedOrder: finalPricedOrder,
-      visits,
-    } = await priceSubmissionWithContact(contact, pricingParams));
-  }
+  if (resolved instanceof Response) return resolved;
+  const { contact, intent, pricedOrder: finalPricedOrder, visits } = resolved;
 
   // Run the sold-out check at the buyer's real visit count, now known. A tier
   // that does not apply — a cart below its minimum, or too few visits — is not
