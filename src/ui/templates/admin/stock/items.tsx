@@ -14,6 +14,7 @@ import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
 import type { StockMovementKind } from "#shared/stock/primitives.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -32,7 +33,6 @@ import {
   sectionedFields,
   sectionOf,
   wordColumn,
-  wordOrDash,
 } from "#templates/admin/stock/shared.tsx";
 import { idOptions } from "#templates/components/select-field.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -40,6 +40,7 @@ import {
   datetimeColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
+import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
@@ -137,9 +138,11 @@ const placeText = (place: MovementPlace): string => {
     : place.path;
 };
 
+const statusWord = catalogLabel("stock.item_status");
+
 /** What the From and To cells of each kind of row show. A change of status
  *  shows the two statuses. A move shows the two locations. A new item shows
- *  the location that it arrived at. */
+ *  a dash and the location that it arrived at. */
 const MOVEMENT_ENDS: Readonly<
   Record<
     StockMovementKind,
@@ -147,13 +150,12 @@ const MOVEMENT_ENDS: Readonly<
   >
 > = {
   move: ({ fromPlace, toPlace }) => [placeText(fromPlace), placeText(toPlace)],
-  receive: ({ fromStatus, toPlace }) => [
-    wordOrDash("stock.item_status", fromStatus),
-    placeText(toPlace),
-  ],
+  receive: ({ toPlace }) => ["—", placeText(toPlace)],
   status_change: ({ fromStatus, toStatus }) => [
-    wordOrDash("stock.item_status", fromStatus),
-    wordOrDash("stock.item_status", toStatus),
+    statusWord(
+      requireValue(fromStatus, "A status change holds a prior status"),
+    ),
+    statusWord(toStatus),
   ],
 };
 

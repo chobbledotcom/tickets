@@ -259,7 +259,7 @@ const recordMovement = (
   );
 
 /** The create and the update of an item. Each one checks the rules and then
- *  writes. A create also starts the history of the item. */
+ *  writes. A create starts the history of the item, and a move adds a row. */
 export const stockItemWrites = revisionWrites({
   read: async (tx, id) => {
     const stored: StoredItem | undefined =

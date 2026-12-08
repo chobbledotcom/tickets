@@ -146,9 +146,10 @@ export const stockTables = declaredTables([
   ],
   [
     // The history of one stock item. A row records the arrival of the item,
-    // one change of its status, or one move to another location. A row of
-    // another kind holds no location. No write changes a row. The rows of an
-    // item leave with the item.
+    // one change of its status, or one move to another location. An arrival
+    // holds only its destination, or none for an older row. A status change
+    // holds no location. No write changes a row. The rows of an item leave
+    // with the item.
     "stock_movements",
     {
       columns: [
@@ -164,7 +165,12 @@ export const stockTables = declaredTables([
         ],
         ["to_status", oneOf("to_status", StockItemStatusSchema.options)(text)],
         ["from_location_id", wholeNumberStartingAtNull],
-        ["to_location_id", wholeNumberStartingAtNull],
+        [
+          "to_location_id",
+          checked(
+            sql`(kind = 'receive' AND from_status IS NULL AND from_location_id IS NULL) OR (kind = 'status_change' AND from_status IS NOT NULL AND from_status <> to_status AND from_location_id IS NULL AND to_location_id IS NULL) OR (kind = 'move' AND from_status IS NOT NULL AND from_status = to_status AND from_location_id IS NOT NULL AND to_location_id IS NOT NULL AND from_location_id <> to_location_id)`,
+          )(wholeNumberStartingAtNull),
+        ],
       ],
       indexes: [plainIndex("idx_stock_movements_item", "stock_item_id")],
     },

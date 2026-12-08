@@ -113,11 +113,23 @@ Moves == {
 \* @type: Set(Str);
 Movable == {"available", "reserved", "maintenance", "damaged"}
 
+\* A command that wrote nothing leaves the item where it was, and the history
+\* as it was. The newest row still holds the same values.
+\* @type: ($commandFactsFact) => Bool;
+KeptHistory(fact) ==
+  /\ fact.afterLocation = fact.beforeLocation
+  /\ fact.afterRows = fact.beforeRows
+  /\ fact.afterNewestKind = fact.beforeNewestKind
+  /\ fact.afterNewestFromLocation = fact.beforeNewestFromLocation
+  /\ fact.afterNewestToLocation = fact.beforeNewestToLocation
+  /\ fact.afterNewestFrom = fact.beforeNewestFrom
+  /\ fact.afterNewestTo = fact.beforeNewestTo
+
 \* What a written command must leave in the history. A status event adds one
 \* row that names the status on each side of the move, and no location. A
 \* move adds one row that names the location on each side, and the status
-\* that the item keeps. A save adds none. A delete removes each row. Only a
-\* move changes the location of an item.
+\* that the item keeps. A save changes neither the location nor the history.
+\* A delete removes each row. Only a move changes the location of an item.
 \* @type: ($commandFactsFact) => Bool;
 WrittenHistory(fact) ==
   /\ (fact.action \in Events =>
@@ -135,24 +147,12 @@ WrittenHistory(fact) ==
       /\ fact.afterNewestTo = fact.beforeStatus
       /\ fact.afterNewestFromLocation = fact.beforeLocation
       /\ fact.afterNewestToLocation = fact.afterLocation)
-  /\ (fact.action = "save" => fact.afterRows = fact.beforeRows)
+  /\ (fact.action = "save" => KeptHistory(fact))
   /\ (fact.action = "delete" =>
       /\ fact.afterRows = 0
       /\ fact.afterLocation = "none")
   /\ (fact.action \notin {"move", "delete"} =>
       fact.afterLocation = fact.beforeLocation)
-
-\* A command that wrote nothing leaves the item where it was, and the history
-\* as it was. The newest row still holds the same values.
-\* @type: ($commandFactsFact) => Bool;
-KeptHistory(fact) ==
-  /\ fact.afterLocation = fact.beforeLocation
-  /\ fact.afterRows = fact.beforeRows
-  /\ fact.afterNewestKind = fact.beforeNewestKind
-  /\ fact.afterNewestFromLocation = fact.beforeNewestFromLocation
-  /\ fact.afterNewestToLocation = fact.beforeNewestToLocation
-  /\ fact.afterNewestFrom = fact.beforeNewestFrom
-  /\ fact.afterNewestTo = fact.beforeNewestTo
 
 \* The verdict of the rules of an item. A move of an item that is not in the
 \* warehouse is refused. Each other command writes.

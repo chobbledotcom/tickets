@@ -188,6 +188,20 @@ describeWithEnv("the move of a stock item", { db: true }, () => {
       );
     });
 
+    it("a quarantine location holding a moved damaged item cannot retire until the item leaves", async () => {
+      const { api, bin, second, tent } = await roomWithTwoBins();
+      await moveLocation(api, second.id, "quarantine", 1);
+      await moveItem(api, tent.id, "report_damaged", 1);
+      await changeItem(api, tent.id, { location_id: second.id, revision: 2 });
+      expect(
+        refusalOf(await moveLocation(api, second.id, "retire", 2)),
+      ).toEqual([409, t("stock.location.error.not_empty")]);
+      await changeItem(api, tent.id, { location_id: bin.id, revision: 3 });
+      expect((await moveLocation(api, second.id, "retire", 2)).status).toBe(
+        200,
+      );
+    });
+
     it("refuses a move to a location that does not exist, and a move from an old page", async () => {
       const { api, app, second, tent } = await roomWithTwoBins();
       const answers = await inTurn(
