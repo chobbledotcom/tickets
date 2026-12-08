@@ -108,7 +108,7 @@ const EXPECTED_FORM_ROWS: readonly (
     "/admin/settings/public-listings-mode",
     "settings-public-listings-mode",
     ["publicListingsMode"],
-    "Listings link",
+    "Category menu links",
   ],
   [
     "calendarFeeds",
