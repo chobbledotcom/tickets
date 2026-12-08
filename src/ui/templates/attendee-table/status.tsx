@@ -63,8 +63,7 @@ const PARTY_LINKS: Record<
 
 /** One roster line's check-in controls. A single-ticket booking keeps the
  * direct toggle (one POST with no intermediate page), as pinned by the
- * roster Feature. A larger booking links to the quantity page instead, one
- * link per allowed direction. */
+ * roster Feature. A larger booking links to the quantity page instead. */
 const CheckinControls = ({
   attendee,
   booking,

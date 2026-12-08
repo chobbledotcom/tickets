@@ -1,8 +1,4 @@
 // effects: pure
-/** Quantity resolve/clamp helpers for the ticket form: deriving the pre-fill,
- * restoring a just-submitted value on a validation re-render, and clamping to
- * the allowed range. Shared by the per-listing and package-count restores so the
- * two cannot drift. */
 
 import { quantityBelowMin } from "#booking/model.ts";
 import {
@@ -33,9 +29,6 @@ export const pricedMonthsForListing = (
 ): number | undefined =>
   monthsPerUnitOf(resolvePurchaseUnit(listing, { renewal: renewal === true }));
 
-/** Labels each count with the months it buys, or undefined for plain counts.
- *  One unit of a plan prices its whole initial term (`initial_site_months`).
- *  A renewal page prices the same listings by their months per unit. */
 export const monthLabelsForListing = (
   listing: MonthsListing,
   renewal?: boolean | undefined,

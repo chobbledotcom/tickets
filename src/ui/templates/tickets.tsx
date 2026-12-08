@@ -292,10 +292,6 @@ const renderTicketCard = (
   `;
 };
 
-/**
- * Ticket view page - shows individual cards for each ticket with its own QR code
- * The QR code encodes the /checkin/:token URL for admin scanning
- */
 /** Group key for collapsing a package booking into one card: rows sharing a
  * token AND a (real) package id are one card. Keying on the token keeps two
  * attendees who share a package (`/t/a+b`) on separate cards, each with its
@@ -311,8 +307,9 @@ type CardUnit =
 
 /** Group cards into render units: package rows collapse into one bucket per
  *  (token, package), and other rows stay standalone cards. Direct wallet
- *  endpoints 404 any token containing a package row. A standalone card under
- *  such a token sets `tokenHasPackage` and omits wallet links. */
+ *  endpoints 404 any token containing a package row (see
+ *  `lookupSingleTokenPassData`). A standalone card under such a token sets
+ *  `tokenHasPackage` and omits wallet links. */
 const cardUnits = (
   cards: TicketCard[],
   displayFor: (card: TicketCard) => PackageDisplay | undefined,
@@ -348,9 +345,6 @@ const cardUnits = (
   return units;
 };
 
-/** Render each card to HTML. Package rows collapse into one package card per
- * bucket, rendered once. Other rows render as normal cards, omitting wallet
- * links when their token also carries a package (the pass returns 404). */
 const renderCardsHtml = (
   cards: TicketCard[],
   packageDisplays: ReadonlyMap<number, PackageDisplay>,
@@ -374,6 +368,10 @@ const renderCardsHtml = (
   );
 };
 
+/**
+ * Ticket view page - shows individual cards for each ticket with its own QR code
+ * The QR code encodes the /checkin/:token URL for admin scanning
+ */
 export const ticketViewPage = (
   cards: TicketCard[],
   appleWalletEnabled = false,

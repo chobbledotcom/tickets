@@ -5,10 +5,6 @@
  * `parent_listing_id`. Reads return the **relationship only** — never an
  * availability-filtered set: bookability is date/duration-specific, so callers
  * evaluate it at render/submit against the submitted date.
- *
- * Only accessors with a production consumer live here. The booking-page batch
- * loader and edit-on-child writer land alongside the gate/booking work that
- * uses them, so the module stays free of unused exports.
  */
 
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";

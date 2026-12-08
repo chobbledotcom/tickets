@@ -124,8 +124,6 @@ const firstAssignableCandidate = (
 export const claimedSiteIdStatement: BuyerPlanStatement =
   buyerAssignmentStatementFor({ select: sql`id` });
 
-/** One buyer's take from the pool: a claimed site, an already-served site
- * from an earlier claim, or an empty pool. */
 export type PooledSiteTake =
   | { kind: "claimed"; site: BuiltSite }
   | { kind: "served"; site: BuiltSite }

@@ -136,7 +136,7 @@ export type UnansweredSumupRow = {
   readonly state: SumupRecoveryState;
 };
 
-/** Every checkout that can hold money nobody answered for: the whole count,
+/** Every checkout that can still hold unaccounted money: the whole count,
  * and a bounded oldest-first sample of the rows. */
 export type UnansweredSumupMoney = {
   readonly rows: readonly UnansweredSumupRow[];

@@ -70,20 +70,12 @@ export interface LedgerNames {
  * link to the owning record. Singletons and deleted entities have no link. */
 type AccountLabel = { text: string; href?: string };
 
-/** Resolver config for one row-backed account type: its names map, record
- * detail page link, and i18n key for the "#<id>" fallback. Currying over this
- * keeps the three row-backed types identical. */
 type RowAccountKind = {
   names: (refs: LedgerNames) => Map<number, string>;
   href: (id: number, refs: LedgerNames) => string;
   fallbackKey: string;
 };
 
-/** Row-backed account resolvers keyed by ledger account type. Exhaustive over
- * {@link RowAccountType}, so a new type must define its label source and link
- * target here. Every target is the record's own admin page, never the ledger
- * again. Each target comes from the one route declaration, not a path written
- * here. */
 /** Both `cost` and `revenue` legs are backed by a listing, so they read the
  * same names, link to the same listing page, and share one fallback key. */
 const listingBackedKind: RowAccountKind = {
@@ -92,6 +84,11 @@ const listingBackedKind: RowAccountKind = {
   names: (refs) => refs.listings,
 };
 
+/** Row-backed account resolvers keyed by ledger account type. Exhaustive over
+ * {@link RowAccountType}, so a new type must define its label source and link
+ * target here. Every target is the record's own admin page, never the ledger
+ * again. Each target comes from the one route declaration, not a path written
+ * here. */
 const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
   attendee: {
     fallbackKey: "admin.ledger.fallback.attendee",
@@ -202,12 +199,6 @@ export const amountColumn = <Row,>(
   cell: (row: Row) => JSX.Element | string,
 ): LedgerColumn<Row> => ({ cell, class: "amount", headerKey });
 
-/**
- * Render a scrollable table from a column spec — the one place a ledger
- * table's header row, body rows, and empty-state row are assembled. The
- * empty-state colspan derives from the spec's length, so it can never drift
- * from the column count the way a hand-written `colspan="4"` can.
- */
 export const LedgerColumnsTable = <Row,>({
   columns,
   rows,
@@ -309,9 +300,6 @@ const HumanLedgerTable = makeTransferTable((accountCell, returnUrl) =>
   ),
 );
 
-/** Everything the render-only ledger page needs: visible transfers, their name
- *  lookup, and range-scoped stats. Also carries filter state and data for the
- *  date pickers and listing select. */
 export type LedgerPageData = LedgerFilterData & {
   transfers: Transfer[];
   names: LedgerNames;
@@ -323,9 +311,6 @@ export type LedgerPageData = LedgerFilterData & {
   returnUrl: string;
 };
 
-/** The range-scoped stats table: a key/value figure table headed by the
- *  listing name when scoped to one listing. The whole-business view needs no
- *  heading because the page title already says "Ledger". */
 const LedgerStats = ({ data }: { data: LedgerPageData }): JSX.Element => (
   <>
     {data.statsHeading && <h2>{data.statsHeading}</h2>}

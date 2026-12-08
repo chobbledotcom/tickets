@@ -6,7 +6,7 @@
  * payment, no processed reference, nothing still owed, and not refunded. The
  * last two clauses keep settled and refunded bookings out. A refunded
  * balance-paid booking can lose its processed reference once a `refund_cash`
- * leg exists, and otherwise reads as a bare sale.
+ * leg exists. Without those clauses, it reads as a bare sale.
  */
 
 import { REVENUE } from "#accounting/accounts.ts";

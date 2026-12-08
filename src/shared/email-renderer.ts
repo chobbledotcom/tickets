@@ -148,8 +148,6 @@ export type BuyerEntryGroup = {
   hiddenPackageName?: string;
 };
 
-/** One walked group. A collapsed package's rows carry its display. A row that
- * stands alone carries none. */
 type EntryGroup = { entries: EmailEntry[]; display?: PackageDisplay };
 
 /** A projection over an order's entries and their package displays — the shared

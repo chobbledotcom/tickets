@@ -34,9 +34,6 @@ type PaymentProviderMeta = {
   readonly credentialKey: string;
   /** Human-readable display name — radio label and prose. */
   readonly label: string;
-  /** Whether one exact refund request can safely be repeated. A keyed
-   * provider lands a repeat on the original refund. A keyless one pays
-   * twice. */
   readonly refundCapability: RefundProviderCapability;
   /** The settings-form field carrying this provider's secret credential. The
    * form renders this name, masks stored values by it, and reads the mask back
@@ -45,9 +42,9 @@ type PaymentProviderMeta = {
   /** How this provider's webhook is wired, or null when it sends none.
    *
    * One nullable column keeps three related facts aligned: the signature header,
-   * whether unsigned requests fail, and whether domain changes need webhook
-   * updates. A provider whose webhooks are unsigned re-establishes authenticity
-   * by reading its own API back instead. */
+   * whether the endpoint refuses unsigned requests, and whether domain changes
+   * need webhook updates. A provider whose webhooks are unsigned re-establishes
+   * authenticity by reading its own API back instead. */
   readonly webhook: {
     /** Request header carrying the signature. */
     readonly signatureHeader: string;

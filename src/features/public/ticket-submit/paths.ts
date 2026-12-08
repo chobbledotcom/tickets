@@ -175,9 +175,9 @@ export const reserveTicketOrder = async (
   // Notify only after stock is committed. A rolled-back order must not
   // trigger a registration notification. The registration activity lines
   // rode the batch itself, so this is a send-only queue: no second
-  // registration log write happens here. Hash before passing on so the
-  // renewal lookup uses the same blind index the paid path carries through
-  // Stripe session metadata.
+  // registration log write happens here. Hash `siteToken` before passing it
+  // on so the renewal lookup uses the same blind index the paid path carries
+  // through Stripe session metadata.
   const siteTokenIndex = ctx.siteToken
     ? await hmacHash(ctx.siteToken)
     : undefined;

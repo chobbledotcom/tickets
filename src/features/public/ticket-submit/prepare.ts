@@ -152,9 +152,6 @@ export const prepareOrder = async (
   }
   await applyQrTokenOverride(form, ctx, customPricesResult);
 
-  // Fold each in-cart parent's selected child into the order. Expand the
-  // listing set and quantity/custom-price maps so per-listing paths below treat
-  // children as ordinary lines.
   const fold = await foldSelectedChildren(
     ctx,
     form,
@@ -175,10 +172,6 @@ export const prepareOrder = async (
   // questionListingMap already includes child questions from getTicketContext.
   const foldedCtx: TicketCtx = { ...ctx, listings: fold.listings };
 
-  // Build per-path lines from the tree: one line per booked top-level node
-  // plus one per folded child. Each node prices by its own rule, and a package
-  // member's override scopes to that path. Hidden-package names are masked
-  // after building.
   const allocationsByParent = Map.groupBy(
     fold.allocations,
     (allocation) => allocation.parentId,

@@ -10,8 +10,6 @@ import {
   type SignedWebhookScheme,
 } from "#shared/signed-webhook.ts";
 
-/** Input passed from the webhook door to each provider verifier: body text,
- * raw arrived bytes, signature header, and public webhook URL. */
 export type ProviderDelivery = {
   readonly bytes: Uint8Array;
   readonly payload: string;

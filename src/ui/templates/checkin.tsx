@@ -34,9 +34,9 @@ type CheckinAdminPageOptions = {
 };
 
 /** Fixed door-safe columns for a door-only login's ticket page. The projection
- * blanks contact fields, so a custom staff-table layout holding only contact
- * fields hides every column. Fixing these columns prevents an empty table. The
- * date column hides itself for date-less tickets. */
+ * blanks contact fields, so reusing a contact-only staff-table layout leaves
+ * no visible columns. Fixing these columns prevents an empty table. The date
+ * column hides itself for date-less tickets. */
 const DOOR_SAFE_COLUMNS: TableLayout<AttendeeColumnKey> = {
   columnKeys: ["name", "listings", "date", "qty", "status"],
   filters: new Map(),

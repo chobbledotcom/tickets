@@ -47,7 +47,6 @@ export const bookingError = {
   fallback: "Registration failed. Please try again.",
   /** Out of capacity, with no listing name to point at. */
   generic: "Sorry, not enough spots available",
-  /** A booking for a date the listing does not offer. */
   invalidDate: "Please select a valid date",
   /** Above the listing's maximum quantity. */
   maximum: namedLimit("public.ticket.maximum_per_booking", "maximum"),

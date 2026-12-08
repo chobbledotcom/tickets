@@ -51,11 +51,6 @@ const chooseReplyTo = (
   return { replyTo: submitter, warning: null };
 };
 
-/**
- * Send a contact-form message to the site's business email. The submitter is
- * already validated as a ValidEmail. They become Reply-To unless anti-spoof
- * handling redirects it. Returns true when the provider accepted the message.
- */
 export const sendContactMessage = async (
   submitter: ValidEmail,
   message: string,

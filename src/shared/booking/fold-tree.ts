@@ -95,9 +95,6 @@ export type FoldChildrenResult =
     })
   | { ok: false; error: string };
 
-/** Resolved inputs the fold needs beyond the tree. Includes page date, day
- * count, customisable flag, base quantity and custom-price maps, and active
- * holidays. */
 export type FoldBase = OrderSpan & {
   customPrices: Map<number, number>;
   /** Absent when the booking has no concealed package names. */

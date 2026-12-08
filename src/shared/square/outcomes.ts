@@ -11,7 +11,6 @@ import {
   refuseUnless,
 } from "#payment/provider-resource-read.ts";
 
-/** Translate a known Square read failure. Internal bugs stay unclaimed. */
 const squareReadFailure = (error: unknown): ProviderRead<never> | undefined =>
   providerFailureOf(error)?.read;
 

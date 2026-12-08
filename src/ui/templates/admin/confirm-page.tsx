@@ -64,10 +64,6 @@ export type ConfirmPageProps = {
   children?: Child;
 };
 
-/** Curried builder for admin "delete this X" confirmation pages sharing the
- *  `(entity, session, error?) => ConfirmPage({...})` shape. Pass a builder
- *  from entity to page props (action URL, labels, confirm copy). The returned
- *  function binds session and error notice in one shared wrapper. */
 export const entityDeletePage =
   <Entity,>(
     build: (entity: Entity) => Omit<ConfirmPageProps, "session" | "error">,

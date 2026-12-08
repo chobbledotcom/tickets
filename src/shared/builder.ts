@@ -87,9 +87,6 @@ const SECRET_PAIRS: readonly (readonly [string, string])[] = [
   ["BOTPOISON_PUBLIC_KEY", "BOTPOISON_SECRET_KEY"],
 ];
 
-/** The other name of a two-key secret, for keys that only work as a pair.
- * Returns null for standalone names, which is the normal case for most copy
- * list secrets. */
 export const pairSiblingOrNull = (name: string): string | null => {
   const pair = SECRET_PAIRS.find(([a, b]) => a === name || b === name);
   if (pair === undefined) return null;

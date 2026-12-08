@@ -1,11 +1,4 @@
 // effects: pure
-/**
- * A CSRF-protected POST form that ends with a single save-style submit button.
- *
- * This is the shared tail of every "fill in the fields, press save" form.
- * Admin settings sections and money-adjust panels all close the same way.
- * Owning the button row here keeps those forms from rewriting it.
- */
 
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
@@ -23,7 +16,6 @@ export const SaveForm = ({
 }: Parameters<typeof CsrfForm>[0] & {
   submitLabel: Child;
   submitIcon?: IconName;
-  /** Class for the submit button, for example "danger" for a destructive action. */
   submitClass?: string;
   disabled?: boolean;
 }): JSX.Element => (
@@ -53,11 +45,6 @@ export const renderedFieldsSaveForm =
     </SaveForm>
   );
 
-/** Build a form component that wraps its body in a {@link SaveForm}. Pass a
- *  mapper from component props to submit config and body. The factory wires
- *  the shared `<SaveForm action id …>` scaffold once so forms never repeat
- *  it. Any props type with `action` (and optional `id`) works, so new forms
- *  need only one `saveFormComponent(...)` call. */
 export const saveFormComponent =
   <P extends { action: string; id?: string }>(
     toForm: (props: P) => {
@@ -92,10 +79,6 @@ type ConfirmFormProps = {
   children?: Child;
 };
 
-/** A confirm-and-submit form using the shared save-form scaffold. Includes an
- *  optional prose intro, return-url, hidden fields, and (unless `confirmName`
- *  is false) the type-the-name box. A `danger` action turns the submit button
- *  red and swaps its icon to the bin. */
 export const ConfirmForm = saveFormComponent<ConfirmFormProps>(
   ({
     name,

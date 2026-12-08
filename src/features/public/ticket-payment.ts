@@ -352,10 +352,8 @@ export const getTicketContext = async (
     getOptionalAddOns(listingIds),
     group ? getImageFilenamesForItem("group", group.id) : undefined,
   ]);
-  // The header entity whose image gallery the page renders: the group on a
-  // group page, or the sole listing on a single-listing page. A multi-listing
-  // combo has no single header. Keep only the reference here. The render path
-  // reads images lazily in renderCtx, so submit, quote, and API pay nothing.
+  // Keep only the header reference here. The render path reads images lazily in
+  // renderCtx, so submit, quote, and API pay nothing.
   const galleryTarget = ticketGalleryTarget(activeListings, group);
   // A daily parent's offered dates must intersect the union of its children's
   // bookable dates. The client compatibility script also needs each daily

@@ -60,7 +60,6 @@ type CannedBody = (url: string) => string;
  * reports a write that Bunny never received. */
 const insideSiteBuild = createBooleanScope();
 
-/** Run `fn` as a site build so its external calls can use dry-run answers. */
 export const runWithSiteBuildScope = insideSiteBuild.runUnder;
 
 /** The canned answers for the site-build surface, tried in order. Each pattern
@@ -107,9 +106,6 @@ const CANNED_BODIES: readonly (readonly [RegExp, CannedBody])[] = [
   [DRY_RUN_RELEASE_ASSET, () => "export {}; // dry-run site build"],
 ];
 
-/** Run one site-build call. Inside a build scope with the flag on and a mapped
- * URL, charge the budget and return the canned body. Otherwise run the real
- * fetch with `init()`. */
 export const dryRunOrFetchText = (
   url: string,
   init: () => RequestInit,

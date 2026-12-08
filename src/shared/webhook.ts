@@ -113,10 +113,6 @@ export type RegistrationEntry = {
   attendee: WebhookAttendee;
 };
 
-/** One package group's pricing for the payload. Holds each member's flat
- * override (positive or explicit `0`, absent when unset) and per-day
- * overrides (day count → minor units). Mirrors the loader's shape without
- * unused fields. */
 type PackagePricingByGroup = ReadonlyMap<number, RegistrationPackagePricing>;
 
 /** The full per-unit price for a booking line, computed via

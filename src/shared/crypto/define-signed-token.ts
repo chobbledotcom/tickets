@@ -71,14 +71,6 @@ export type SignedToken<Payload extends ExpiringPayload, Context> = {
   verify: (context: Context, token: string) => Promise<Payload | null>;
 };
 
-/**
- * Build the `{ sign, verify }` pair for one signed-token scheme.
- *
- * `sign` encodes the payload and appends an HMAC over the scheme's message.
- * `verify` checks the prefix and HMAC, decodes the payload, runs the scheme's
- * structural guard, and enforces expiry and clock-skew bounds. It returns the
- * typed payload on success or `null` on any failure.
- */
 export const defineSignedToken = <Payload extends ExpiringPayload, Context>(
   scheme: SignedTokenScheme<Payload, Context>,
 ): SignedToken<Payload, Context> => {

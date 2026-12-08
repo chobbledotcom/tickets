@@ -49,10 +49,6 @@ export const toMinorUnits = (
   currency: string = settingsRead.currency,
 ): number => minorUnitsIn(currency)(majorUnits);
 
-/**
- * Convert minor units to major units string for form display.
- * For example, toMajorUnits(1050) → "10.50" (for GBP).
- */
 export const toMajorUnits = (minorUnits: number): string => {
   const { divisor, places } = currencyFormat(settingsRead.currency);
   return (minorUnits / divisor).toFixed(places);

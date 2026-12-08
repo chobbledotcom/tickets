@@ -122,9 +122,10 @@ type VariablePriceFields = Pick<
 
 /** A listing's price cannot be shown without a checkout-only input when it is
  * a daily (date-required) listing, has customisable day counts, or is
- * pay-what-you-want. Answer-priced questions are not treated as variable here.
- * The widget total is an indicative lower bound, and loading every question
- * and modifier graph per public fetch is not worth it. */
+ * pay-what-you-want. Answer-priced questions are not treated as variable here
+ * by design. The widget total is an indicative lower bound, and loading every
+ * question and modifier graph per public fetch is not worth it. The checkout
+ * caveat covers the difference. */
 const isVariablePrice = (listing: VariablePriceFields): boolean =>
   listing.listingType === "daily" ||
   listing.customisableDays ||

@@ -80,8 +80,8 @@ export interface OwnerRecoveryRefundTarget extends ProviderRefundTargetFacts {
   readonly mode: "send";
 }
 
-/** A callback proves its charge afresh. Direct callers state whether money can
- * move. Owner recovery also pins the exact authority revision it showed. */
+/** A callback proves its charge afresh. Direct callers state whether to send
+ * money. Owner recovery also pins the exact authority revision it showed. */
 export type ProviderRefundTarget =
   | CallbackRefundTarget
   | DirectRefundTarget

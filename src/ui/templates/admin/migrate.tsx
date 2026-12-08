@@ -4,7 +4,8 @@
  * The one address support sends people to when a payment cannot be refunded
  * because its stored record predates the blind payment index. Old records do
  * not say which provider took them, and a site can change provider. This page
- * lists the rows the next run will rewrite and collects each provider. */
+ * lists the rows the next run will rewrite and collects the owner's provider
+ * choice for each row. */
 
 import type { LegacyPaymentReferencePreview } from "#db/payment-reference-rebuild.ts";
 import { t } from "#i18n";

@@ -38,9 +38,6 @@ export type TableLayoutDefinition<TKey extends string> = {
 
 const LIQUID_TAG_RE = /\{\{\s*([^}]+?)\s*\}\}/g;
 
-/** Split `{{body}}` into the column key and any filter expression.
- *  `created` → `{ key: "created", filter: undefined }`.
- *  `created | date: "%B"` → `{ key: "created", filter: "created | date: \"%B\"" }`. */
 const parseTagBody = (
   body: string,
 ): { key: string; filter: string | undefined } => {

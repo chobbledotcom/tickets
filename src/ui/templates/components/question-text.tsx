@@ -49,8 +49,9 @@ type QuestionWrapArgs = {
  * factory so the wrapper names it correctly in both layouts. Simple markdown
  * sits inside a `<label>`, which focuses and names the control implicitly.
  * Complex prose renders in a `<div class="prose">` above the control inside a
- * `<div>`, and passes its id as `aria-labelledby`. Both carry `.custom-question`
- * (plus any `data-listing-ids`) for the visibility script.
+ * `<div>`. The control receives that prose id as `aria-labelledby` for
+ * assistive tech. Both carry `.custom-question` (plus any `data-listing-ids`)
+ * for the visibility script.
  */
 export const questionWrapper = (
   { listingIds, q }: QuestionWrapArgs,

@@ -232,8 +232,8 @@ export const questionTables = declaredTables([
         ["site_data_revision", wholeNumberStartingAtZero],
         // Release channel this site opts into: 'alpha' takes every deploy,
         // 'beta' takes beta + release, 'release' only stable releases. The
-        // upgrade workflow passes the published tier. The master returns sites
-        // at that tier or more eager (see UPDATE_TIERS in built-sites.ts).
+        // upgrade workflow passes the published tier. The master returns only
+        // sites at that tier or more eager (see UPDATE_TIERS in built-sites.ts).
         // Operational metadata, not PII, so it lives outside the encrypted
         // site_data blob and stays SQL-filterable.
         ["updates", oneOf("updates", UPDATE_TIERS)(defaulted(text, "release"))],

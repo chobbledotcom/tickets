@@ -1,15 +1,4 @@
 // effects: pure
-/**
- * Public news templates for `/news` and `/news/:slug`. The list shows newest
- * first with one shared Card per post (name, snippet, first image). The post
- * page renders SEO meta, a CSS-only image gallery, and the markdown body.
- *
- * The gallery is pure CSS: each image adds a hidden radio, a full-size image,
- * and a thumbnail `<label>`. The stylesheet shows only the checked radio's
- * full image (first-checked by default) at full content width. Thumbs wrap in
- * a flex row of up to five below. Clicking a thumb re-checks its radio and
- * swaps the main image without JavaScript.
- */
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
@@ -57,11 +46,8 @@ export const newsListPage = (
   );
 };
 
-/** The /news/:slug post page: SEO meta (like site pages) and one `.prose`
- * block. The block combines the title, published date (date only, in italics),
- * image gallery, and markdown body. The heading and date read as part of the
- * article instead of page chrome. The shared shell renders no `<h1>`
- * (`showHeading: false`). This page supplies it inside the prose. */
+/** Passes `showHeading: false` so the heading and date sit inside `.prose` as
+ * part of the article instead of page chrome. */
 export const newsPostPage = seoContentPage<NewsPost>(
   { showHeading: false },
   (post, images) => (

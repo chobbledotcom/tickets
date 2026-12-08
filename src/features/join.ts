@@ -82,14 +82,10 @@ const validateInvite = async (
   return { user, username: await decryptUsername(user) };
 };
 
-// Runs after an invite code passes checks, with the code, the invited user,
-// and their decrypted username.
 type InviteHandler = ResponseHandler<
   [code: string, user: User, username: string]
 >;
 
-// The same, for a route: the incoming request comes first, then the checked
-// invite details.
 type RequestInviteHandler = ResponseHandler<
   [request: Request, ...invite: Parameters<InviteHandler>]
 >;
@@ -135,7 +131,7 @@ const setPasswordRoute = (code: string, user: User) =>
       }
       // Editors activate keyless with no DATA_KEY to unwrap. Every other role
       // unwraps the handoff with this invite code and re-wraps it under the new
-      // password's KEK. Calling validateInvite guarantees a handoff for
+      // password's KEK. validateInvite already guarantees a handoff for
       // non-editors.
       const accepted = user.inviteWrappedDataKey
         ? await acceptInvite(

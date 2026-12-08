@@ -222,10 +222,6 @@ const HAS_REAL_LINE = sql`EXISTS (
        WHERE attendee_id = attendees.id AND quantity > 0
      )`;
 
-/** Select the encrypted pii_blob of each real-audience attendee (an
- * ATTENDEE_KIND row with a real line) matching one extra narrowing clause, then
- * return just the blobs. Every bulk-email audience read unwraps the blob the
- * same way. They differ only in which attendees match. */
 const selectAudiencePiiBlobs = async (
   extraWhere: SqlStatement,
 ): Promise<OwnerKeyEncrypted[]> => {

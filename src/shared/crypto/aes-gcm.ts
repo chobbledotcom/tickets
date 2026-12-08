@@ -102,8 +102,6 @@ export const aesGcmDecryptRaw = (
     ciphertext as BufferSource,
   );
 
-/** Curried by usage, then by key bytes, so each entry point below already has
- * the key source it needs. */
 const importsAesKey =
   (usages: KeyUsage[]) =>
   (keyBytes: Uint8Array): WebKeySource =>

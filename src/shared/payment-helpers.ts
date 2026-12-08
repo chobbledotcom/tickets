@@ -216,9 +216,9 @@ const sealedOrderMetadata = async (
 
 /**
  * Build a checkout's signed metadata for the given provider. When a provider
- * keeps no order of its own, we seal the order in our database. Its metadata
- * holds only the token, so metadata caps never block an order. SumUp stages
- * its checkout locally and stores the record whole.
+ * keeps no order of its own, seal the order in our database. Its metadata
+ * holds only the token, so metadata caps never block an order. A provider
+ * whose checkout is staged locally (such as SumUp) stores the record whole.
  */
 export const assembleCheckoutMetadata = async (
   providerType: PaymentProviderType,

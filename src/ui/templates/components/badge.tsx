@@ -1,14 +1,4 @@
 // effects: pure
-/**
- * The small pill/label `<span>` used across admin and public pages. Every badge
- * renders `<span class="{variant class}">{children}</span>`. The variant picks
- * the class from one exhaustive table so call sites never hand-type class
- * strings.
- *
- * `statusBadge` handles the common boolean case: an "ok" pill when a flag is
- * set, and a "missing" pill when it is not. Pages share it instead of defining
- * custom two-arm components.
- */
 
 import type { Child } from "#jsx/jsx-runtime.ts";
 

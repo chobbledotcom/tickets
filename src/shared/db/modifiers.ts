@@ -136,9 +136,8 @@ export const getActiveModifiers = async (tx?: TxScope): Promise<Modifier[]> => {
 };
 
 /** Get a single modifier by id, decrypted, with its ledger-projected
- * totalRevenue. Admin edit and recalculate pages use this single-row read to
- * see the projected figure instead of the dropped column. A plain table read
- * returns only the stored {@link ModifierRow}. */
+ * totalRevenue. Admin edit and recalculate pages use this single-row read
+ * because a plain table read returns only the stored {@link ModifierRow}. */
 export const getModifier = async (id: number): Promise<Modifier | null> => {
   const row = await queryOne<StoredModifier>(
     modifierSelect([equal(MODIFIER_ROW.id, id)]),
@@ -155,10 +154,9 @@ export type ModifierAggregateValues = AggregateValues<ModifierAggregateField>;
 export type ModifierAggregateRecalculation =
   AggregateRecalculation<ModifierAggregateField>;
 
-/** Compare stored modifier count aggregates against usage rows.
- * Takes the stored {@link ModifierRow} — totalRevenue is no longer a
- * recalculable aggregate (it projects from the ledger), so only the counts are
- * compared. */
+/** Compare stored modifier count aggregates against usage rows. Takes the
+ * stored {@link ModifierRow} because totalRevenue projects from the ledger
+ * instead of a stored aggregate. */
 export const getModifierAggregateRecalculation = async (
   modifier: ModifierRow,
 ): Promise<ModifierAggregateRecalculation> => {

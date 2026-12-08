@@ -31,8 +31,8 @@ import type { ListingWithCount } from "#types";
  * when sold on its own. An order can book a listing through overlapping
  * packages and standalone, with separate price, quantity, and row per path.
  * `standaloneListingIds` names package members also sold standalone.
- * Non-members always sell standalone. `root` names a regular group page's
- * identity. A package page needs no root because `packages` supplies it. */
+ * Non-members always sell standalone. `rootGroupId` names a regular group
+ * page's identity. A package page needs no root because `packages` supplies it. */
 export type BuildTreeInput = {
   readonly listings: readonly TicketListing[];
   readonly rootGroupId?: number | undefined;
@@ -90,11 +90,6 @@ const buildChildNode =
     visibility: parentHidden || child.listing.hidden ? "HIDDEN" : "SHOWN",
   });
 
-/** Required-child nodes of the parent addressed by `parentNodeKey`, or none
- * when it has no children. Every node kind shares this, including a package
- * member that is itself a parent. `parentHidden` carries the parent node's
- * visibility down so every descendant of a hidden package member is hidden
- * too. */
 const buildChildren = (
   input: BuildTreeInput,
   parentNodeKey: string,
@@ -105,8 +100,6 @@ const buildChildren = (
     ...(input.childrenByParentId?.get(parentId) ?? []),
   ]);
 
-/** The facets that differ between the two top-level node kinds (a standalone
- * listing and a package member). Everything else about the node is shared. */
 type TopLevelNodeFacets = {
   readonly nodeKey: string;
   readonly edgeRef: BookingNode["edgeRef"];

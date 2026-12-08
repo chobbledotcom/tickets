@@ -16,8 +16,8 @@ import type { LinkableItem } from "#types";
 /** A candidate listing for the form: enough to sort it, name it, and show
  *  whether it is active. The form needs nothing else, so this read skips
  *  money, day-price, and image subqueries, plus encrypted columns beyond the
- *  name. Its availability values are effective, so it sorts like a full
- *  listing record. */
+ *  name. Its availability fields hold the resolved values, so it sorts like a
+ *  full listing record. */
 export type GroupListingCandidate = OrderedListing &
   Pick<LinkableItem, "active">;
 
@@ -34,8 +34,8 @@ const CANDIDATE_COLUMNS = [
   "maximumDaysAfter",
   "sortOrder",
   // The form sorts daily listings by their next bookable date, which reads the
-  // three availability fields above. Those fields are inheritable, so the row
-  // carries `useDefaults` and applies site settings before returning.
+  // three availability fields above. Those fields can inherit site defaults, so
+  // the query fetches `useDefaults` and applies site settings before returning.
   "useDefaults",
 ] as const;
 
@@ -57,8 +57,8 @@ export const getListingsNotInGroup = async (
       .pick(...CANDIDATE_COLUMNS),
   );
   return rows.map((row) => {
-    // The flag finishes its job once settings are applied. Leaving it on the
-    // candidate invites a second, pointless overlay.
+    // The flag is no longer needed once settings are applied. Leaving it on
+    // the candidate risks a second, pointless overlay.
     const { useDefaults: _resolved, ...candidate } = resolveListingDefaults(
       resolveListingDate(row),
       settingsRead.listingDefaults,

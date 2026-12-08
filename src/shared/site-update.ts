@@ -168,10 +168,6 @@ export const readSiteScriptVersion = (
 ): Promise<Result<string | null>> =>
   readSiteSetting(site, CURRENT_SCRIPT_VERSION_KEY);
 
-/**
- * Gather the update panel state for a site. Compares its recorded version
- * (when we hold its database keys) against the latest known release.
- */
 export const loadBuiltSiteUpdateState = async (
   site: BuiltSite,
 ): Promise<BuiltSiteUpdateState> => {

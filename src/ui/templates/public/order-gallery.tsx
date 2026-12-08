@@ -119,12 +119,6 @@ const renderSelectableCard =
     });
   };
 
-/**
- * One listing card in the order gallery. A `<label>` wraps a hidden checkbox so
- * the whole card toggles selection without JavaScript. CSS highlights the card
- * via `:checked`. Sold-out, closed, or read-only listings render dimmed and
- * non-selectable so they cannot be added to an order.
- */
 const renderOrderCard =
   (states: OrderGalleryStates, attributesByListing: ListingAttributesById) =>
   (info: TicketListing): string => {
@@ -175,8 +169,6 @@ const renderOrderPackageCard =
     )(pkg.group.id, pkg.group.name, "", "");
   };
 
-/** Optional date field shown when any daily listing or daily package member is
- * on the page. Lets the visitor pick a date up front for live availability. */
 const renderDateField = (): string =>
   `<div class="order-date" data-order-date>
       <label>${escapeHtml(t("public.order.date_label"))}
@@ -193,8 +185,8 @@ const renderDateField = (): string =>
  * checkboxes and a floating cart submit button. Submitting goes to `/order`,
  * which redirects to the pre-filled booking page. Selection styling and item
  * counts use pure CSS (`:checked`, a counter, and `:has()`). The enhancement
- * script only adds live availability and updates the add-order field. The cart
- * button sits last in the DOM so its CSS counter sees every checkbox.
+ * script only adds live availability and updates the order-added field. The
+ * cart button sits last in the DOM so its CSS counter sees every checkbox.
  */
 export const orderGalleryPage = (
   listings: TicketListing[],

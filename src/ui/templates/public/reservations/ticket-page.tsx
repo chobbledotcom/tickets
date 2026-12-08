@@ -1,12 +1,4 @@
 // effects: pure
-/**
- * Ticket page — register for one or more listings.
- *
- * Single entry point wiring the booking tree, day-count config, contact fields,
- * rows, child questions, and header/form into a page. Single listings show rich
- * details (image, description, date, location). Multiple listings show a
- * compact row layout with per-listing quantity selectors or package sections.
- */
 
 import type { BuildTreeInput } from "#booking/build-tree.ts";
 import {
@@ -252,9 +244,6 @@ export const ticketPage = ({
     attributesByListing,
   );
 
-  // A package page shows one "number of packages" selector plus read-only
-  // member rows (each at its fixed quantity). A mixed page shows each package
-  // as a titled section above per-listing controls.
   const listingArea = buildPageListingRows({
     attributesByListing,
     childCtx,

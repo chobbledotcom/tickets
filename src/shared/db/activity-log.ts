@@ -66,10 +66,6 @@ const newestEntries = (where: Matching<Node<"activity_log">>, limit: number) =>
     .limit(limit)
     .everyColumn();
 
-/**
- * Decrypt a stored log message, routing by format prefix. Owner-key (hybrid)
- * rows need the session private key. Legacy env-key rows decrypt without it.
- */
 const decryptLogMessage = (
   message: StoredLogMessage,
   privateKey: CryptoKey | null,
@@ -125,9 +121,6 @@ export const logActivities = async (
   transaction?: TxScope,
 ): Promise<ActivityLogEntry[]> => {
   if (activities.length === 0) return [];
-  // Encrypt with the owner's public key. A set-up site always has one, so
-  // there is no env-key fallback. If the snapshot was reset earlier in this
-  // request, ownerPublicKey loads it.
   const publicKey = await ownerPublicKey();
   const statements = await Promise.all(
     activities.map(async (activity) => {

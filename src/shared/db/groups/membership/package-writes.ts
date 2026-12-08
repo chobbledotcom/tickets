@@ -76,10 +76,10 @@ const requirePackageGroupMembersTx = refusingTheWriteOn(
   packageGroupMembersErrorTx,
 );
 
-/** Rechecks the sold-hidden invariant inside the write transaction. When a
- *  hidden package is un-packaged, a checkout committed after the request-level
- *  `soldHiddenPackageError` check must roll back instead of revealing
- *  concealed member names. */
+/** Rechecks the sold-hidden invariant inside the write transaction. When
+ *  un-packaging a hidden package, this write rolls back if a checkout committed
+ *  after the request-level `soldHiddenPackageError` check. That prevents
+ *  revealing concealed member names. */
 const requireNotSoldHiddenPackageTx = async (
   tx: TxScope,
   groupId: number,
@@ -127,10 +127,6 @@ export const readPackageFlagsTxOrNull = async (
     ),
   )[0] ?? null;
 
-/** Runs both package guards in one call so every group write path applies the
- *  same transaction-local checks. Package members stay valid, and a hidden
- *  package with sold tickets cannot be un-packaged. With the stored pick
- *  counts kept, the stored members also face the pick-count judge. */
 const requirePackageGuardsTx = async (
   tx: TxScope,
   groupId: number,
@@ -361,10 +357,6 @@ export const setGroupListings = async (
   });
 };
 
-/** The rejection reasons for one add-listings batch. A built-site plan joins
- *  no group (ordinary or package), and a stored plan member holds every
- *  joiner out. Every joiner must match the group's settings, and package rules
- *  hold for every joiner. */
 const addListingsBatchError = async (
   tx: TxScope,
   listings: readonly ListingState[],

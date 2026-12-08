@@ -34,8 +34,6 @@ export type QuestionControlView = {
   listingIds?: string | undefined;
 };
 
-/** The control each single-control question type renders inside its label
- * wrapper. Radio questions render their controls in a fieldset instead. */
 const singleControls: Record<
   Exclude<QuestionDisplayType, "radio">,
   (

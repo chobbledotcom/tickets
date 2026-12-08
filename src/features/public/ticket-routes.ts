@@ -87,8 +87,8 @@ export const handleTicketQrGet = async (
   { slug }: { slug: string },
 ): Promise<Response> => {
   const listing = await getListingWithCountBySlug(slug);
-  // The standalone page's own gate: a child has no page, and an inactive
-  // listing's page is off, so either QR encodes a dead end.
+  // Match the standalone page gate. A child has no page and an inactive listing
+  // is off, so refuse QRs for dead ends.
   if (listing) {
     return (await standalonePageServes(listing))
       ? qrResponse(slug)

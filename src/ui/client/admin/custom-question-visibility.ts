@@ -45,11 +45,6 @@ const SOURCE_QTY: Record<
   q: (listingId) => namedControlQty(`quantity${listingId}`),
 };
 
-/** How many tickets a line takes from its source. Reads a listing's quantity,
- * a package count times the member's fixed quantity, or a child's quantity
- * under one parent. A parent's sole child takes all of the parent's tickets. A
- * child takes none while its parent is not in the cart, as the order books
- * none. */
 const sourceQty = (source: string): number => {
   const [kind = "", first = "", second = ""] = source.split(":");
   return Object.hasOwn(SOURCE_QTY, kind)

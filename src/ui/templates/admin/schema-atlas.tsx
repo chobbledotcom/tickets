@@ -210,9 +210,9 @@ const LiveCheckSection = ({
   </AtlasReportSection>
 );
 
-/** SumUp checkouts that can hold unanswered money: the exact count and the
- * oldest rows. Legal states, not anomalies — but states an operator must see,
- * because nothing else counts them. */
+/** SumUp checkouts that possibly hold unanswered money: the exact count and
+ * the oldest rows. Legal states, not anomalies — but states an operator must
+ * see, because nothing else counts them. */
 /* jscpd:ignore-start -- second AtlasReportSection call matching LiveCheckSection */
 const UnansweredMoneySection = ({
   unanswered,

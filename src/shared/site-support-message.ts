@@ -116,7 +116,7 @@ const supportValue = (entry: DenoEnvVar | null): string | null =>
 const readDenoSupportMessage = (appId: string): Promise<SupportMessageResult> =>
   withDenoSupportEntry(appId, async (entry) => okResult(supportValue(entry)));
 
-/** Set a Deno app's support message as a plain env var. Update an existing
+/** Set a Deno app's support message as a plain env var. Updates an existing
  * record through its id with its own contexts. This edits a dashboard-created
  * all-contexts record in place instead of shadowing it with a second
  * production entry. */

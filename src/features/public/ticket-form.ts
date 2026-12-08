@@ -75,9 +75,6 @@ const answeredQuestionPairs = (
     )
     .map((question, index) => [question.id, info.answerIds[index]!] as const);
 
-/** Files chosen answer ids and free-text answers under every selected listing
- * their question applies to. This is the one place both per-listing answer
- * maps are built. */
 export const listingAnswerMaps = (
   info: AnswerInfo,
   questionListingMap: QuestionListingMap,
@@ -95,8 +92,6 @@ export const listingAnswerMaps = (
   };
 };
 
-/** Outcome of resolving a page's booking date: chosen date, null when no dates
- * are offered, or an error. */
 export type PageDateResolution =
   | { ok: true; date: string | null }
   | { ok: false; error: string };
@@ -176,9 +171,6 @@ export const listingsWithQuantity = (
   return filter(({ qty }: ListingQty) => qty > 0)(withQty);
 };
 
-/** Parse opt-in add-on selections from the form into a modifier-id → quantity
- * map. Only add-ons offered on the page are read, each clamped to its ceiling.
- * Zero or invalid entries are dropped so they do not apply. */
 export const parseAddOnSelections = (
   form: FormParams,
   addOns: AddOnOption[],

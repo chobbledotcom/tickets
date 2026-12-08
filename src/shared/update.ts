@@ -58,10 +58,6 @@ export type ReleaseInfo = {
   assetUrl: string | null;
 };
 
-/**
- * Parse a release tag (vYYYY-MM-DD-HHMMSS) to a Date.
- * Returns null if the tag does not match the expected format.
- */
 export const parseReleaseTag = (tag: string): Date | null => {
   const match = tag.match(/^v(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})$/);
   if (!match) return null;
@@ -97,7 +93,6 @@ export const getEffectiveBuildTimestamp = effectiveValue(
   BUILD_TIMESTAMP,
 );
 
-/** Override for BUILD_COMMIT in tests. A null value falls back to the compile-time constant. */
 const [getBuildCommitOverride, setBuildCommitOverride] = lazyRef<string | null>(
   () => null,
 );
@@ -128,7 +123,6 @@ export const isNewerVersion = (
   return releaseDate.getTime() > new Date(buildTimestamp).getTime();
 };
 
-/** Read plaintext settings markers in one query. Absent rows read as "". */
 const readSettingMarkers = async (
   keys: string[],
 ): Promise<Map<string, string>> => {
@@ -265,8 +259,7 @@ const fetchAndDownloadRelease = async (): Promise<{
 
 /**
  * Download a release asset from GitHub and deploy it to a Bunny edge script.
- * Defaults to this host's own script. Pass `scriptId` to deploy the same
- * release to another site. Uses the shared bunny-cdn module for upload+publish.
+ * Defaults to this host's script when `scriptId` is omitted.
  */
 export const deployRelease = async (
   assetUrl: string,

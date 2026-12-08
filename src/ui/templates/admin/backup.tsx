@@ -16,7 +16,6 @@ export type BackupEntry = {
   /** Friendly, timezone-aware datetime label, for example
    *  "Monday 15 January 2024 at 12:30 UTC" */
   label: string;
-  /** Human-readable file size, for example "1MB" */
   sizeLabel: string;
   /** Raw UTC timestamp exactly as it appears in the backup's filename,
    *  for example "2024-01-15T12-30-00-000Z" — the backup's unambiguous identifier. */

@@ -311,7 +311,7 @@ export const logErrorLocal = (context: ErrorContext): void =>
 /** Deliver a reporter's copy of an error. Reporter modules import on first
  * error rather than at module load. Each reporter logs delivery failures
  * through `logErrorLocal`, so a static import creates a cycle. Activity-log
- * persistence defers its import below for the same reason. */
+ * persistence above defers its import for the same reason. */
 const fanOutError = (context: ErrorContext): void => {
   if (!hasPendingWorkScope()) return;
   addPendingWork(sendNtfyCopy(context));

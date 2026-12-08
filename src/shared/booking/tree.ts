@@ -21,9 +21,6 @@ export type EdgeRef =
   | { readonly kind: "group_member"; readonly groupId: number }
   | { readonly kind: "parent_child"; readonly parentId: number };
 
-/** How many of a node an order takes. `REQUIRED`/`FIXED` are known before render
- * (a package member's `fixed × packageQty`). `OPTIONAL`/`BUYER_CHOICE` are chosen
- * by the buyer. */
 export type QuantityRule =
   | { readonly kind: "FIXED"; readonly qty: number }
   | { readonly kind: "BUYER_CHOICE" };
@@ -143,8 +140,6 @@ export const childPriceFieldName = boxNameOfKind("childPrice");
 export const packageQuantityFieldName = boxNameOfKind("packageQuantity");
 /* jscpd:ignore-end */
 
-/** A node's per-package fixed quantity. A `FIXED` (package member) node carries
- * it. Any other rule contributes 1 (a buyer-chosen node counts once per unit). */
 export const nodeFixedQuantity = (node: BookingNode): number =>
   node.quantityRule.kind === "FIXED" ? node.quantityRule.qty : 1;
 

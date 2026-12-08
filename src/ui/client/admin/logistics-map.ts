@@ -26,8 +26,6 @@ export type MapLibrary = {
   createMap(element: HTMLElement, lat: number, lng: number): LogisticsMap;
 };
 
-/** Parse the lat/lng input values into map coordinates, or null when they
- * do not point anywhere (blank, non-numeric, or off the globe). */
 export const readMapPin = (
   lat: string,
   lng: string,

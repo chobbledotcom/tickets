@@ -198,11 +198,6 @@ const renderPackageMemberRow = (
     </div>
   `;
 
-/** One package's booking controls: package count selector and member rows with
- * fixed quantities. Hidden-listing packages show only the selector. The `limit`
- * field is the max bundles bookable. The `childCtxFor` callback decides whether
- * a member row renders the child selector (shared parents render once, see
- * {@link buildPageListingRows}). */
 type PackageRenderInput = {
   pkg: PagePackage;
   members: TicketListing[];
@@ -214,6 +209,11 @@ type PackageRenderInput = {
   attributesByListing: ListingAttributesById;
 };
 
+/** One package's booking controls: package count selector and member rows with
+ * fixed quantities. Hidden-listing packages show only the selector. `limit` is
+ * the max bundles bookable. `childCtxFor` decides whether a member row renders
+ * the child selector (shared parents render once, see
+ * {@link buildPageListingRows}). */
 const renderPackageControls = ({
   attributesByListing,
   bundleMinimum,
@@ -293,11 +293,6 @@ const renderSingleListingControls: RenderListingControls = (
   return `${labelledQuantity}${controls.priceHtml}${controls.termNote}${controls.childBlock}`;
 };
 
-/** Render the per-listing rows (with their child blocks). A single-listing page
- * shows just the controls (details live in the header). Multi-listing pages
- * show a compact row each. Both honour per-listing quantity pre-fills. The
- * `childCtxFor` callback suppresses the child block on a row that also has a
- * package member row (which carries the selector). */
 const buildListingRows = (
   rows: readonly PageListingRow[],
   isSingleListing: boolean,
@@ -374,9 +369,6 @@ export const buildPageListingRows = (opts: {
     claimedChildParents.add(memberListingId);
     return opts.childCtx;
   };
-  // Bundle one package's render inputs in one place so single-package and
-  // multi-package layouts share assembly. Duplicating this risks drifting one
-  // path's limit or child-ctx wiring.
   const packageInput = ({
     limit,
     pkg,

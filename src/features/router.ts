@@ -73,14 +73,6 @@ const parseRoutePattern = (
   };
 };
 
-/**
- * Compile all routes for efficient matching.
- *
- * Routes are sorted so more-specific patterns (fewer params, longer literals)
- * are tried first. Literal routes like "/join/complete" beat "/join/:code"
- * regardless of order. Tooling can sort route tables alphabetically without
- * changing match behaviour.
- */
 const routeSpecificity = (path: string): [number, number] => {
   const paramCount = (path.match(/:\w+/g) ?? []).length;
   const literalLength = path.replace(/:\w+/g, "").length;
@@ -93,6 +85,14 @@ const compareSpecificity = (a: string, b: string): number => {
   return aParams - bParams || aLit - bLit;
 };
 
+/**
+ * Compile all routes for efficient matching.
+ *
+ * Routes are sorted so more-specific patterns (fewer params, longer literals)
+ * are tried first. Literal routes like "/join/complete" beat "/join/:code"
+ * regardless of order. Tooling can sort route tables alphabetically without
+ * changing match behaviour.
+ */
 const compileRoutes = (
   routes: Record<string, RouteHandlerFn>,
 ): Map<string, CompiledRoute[]> => {

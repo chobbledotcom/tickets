@@ -35,7 +35,7 @@ export type DebugFooterData = {
 
 /** Set while an admin page renders so its footer is emitted by the Layout. Holds
  * the viewer's role to gate utility links (for example, the activity log is
- * staff-only, and the guide hides from delivery agents). */
+ * staff-only, and the footer hides the guide from delivery agents). */
 export type AdminFooterState = { adminLevel: AdminLevel | null };
 
 /** Flag the current render as an admin page so its footer (with logout) shows,

@@ -64,9 +64,8 @@ export const wholeNumberCheck =
 export const validateWholeNumber = (label: string): ValueCheck =>
   wholeNumberCheck(() => t("fields.validation.whole_number", { label }));
 
-/** Declare a whole-number form field: parser, field-named check, and number
- *  input. The field adds its own label, bounds, and required flag. Bounds check
- *  and report the range. */
+/** Shared shape for a whole-number field. Callers add `label`, `required`, and
+ *  `min`/`max` bounds (which enforce and report the range). */
 export const wholeNumberFieldShape = (label: string) =>
   ({
     parse: parseSignedInt,
@@ -248,10 +247,8 @@ export const buildHiddenField = (
 /** Validate date format (YYYY-MM-DD) */
 export const validateDate = matchedBy(isIsoDate, "fields.validation.date");
 
-/** Shared slug field skeleton: name, pattern, validation, label, title. Callers
- * spread this and add their own `hint` or `publicLinkPath`. The listing/group
- * edit page uses one hint and the SEO content editor another, so only the
- * difference stays local. */
+/** Shared slug field base. Omits `hint` and `publicLinkPath` because
+ * listing/group edit pages and the SEO content editor each supply their own. */
 export const slugFieldBase = () =>
   ({
     label: t("common.slug"),

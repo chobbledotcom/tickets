@@ -116,9 +116,7 @@ const renderAnswerEditPage = childEditPage({
   route: "questions",
 });
 
-/** Answer edit page with back link, answer text, selection total (with drift
- * warning and recalculate), triggered price modifier, and delete action.
- * Ordering still lives on the question page. */
+/** Answer edit page. Ordering still lives on the question page. */
 export const adminAnswerEditPage = (
   question: QuestionWithAnswers,
   answer: Answer,

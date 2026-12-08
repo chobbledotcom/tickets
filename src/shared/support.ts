@@ -5,9 +5,9 @@
  * recovery), the admin area gains a Support page. It shows the host's
  * SUPPORT_PAGE_TEXT markdown and a message form delivered to the host. The site
  * operator is the only sender, so there is no submitter email to collect. The
- * message sends from the host's address with the business email as Reply-To
- * and displayed "From:". A configurable post-submit window nags about repeats
- * to discourage duplicates.
+ * app sends messages from the host's address with the business email as
+ * Reply-To and displayed "From:". A configurable post-submit window nags about
+ * repeats to discourage duplicates.
  */
 
 import { settings } from "#db/settings.ts";

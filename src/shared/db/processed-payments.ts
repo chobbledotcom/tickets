@@ -52,8 +52,8 @@ import { requireValue } from "#shared/required-value.ts";
 export { STALE_RESERVATION_MS };
 
 /**
- * A processed_payments row sits in one of three lifecycle states across two
- * columns. **Reserved** has NULL attendee_id and empty failure_data.
+ * A processed_payments row is in exactly one of three lifecycle states across
+ * two columns. **Reserved** has NULL attendee_id and empty failure_data.
  * **Finalized** has attendee_id set. **Failed** has NULL attendee_id and
  * failure_data set. This predicate is the single source of truth for the
  * unresolved shape, so the encoding cannot drift between call sites.

@@ -60,11 +60,6 @@ const SCHEDULED_MONITOR_RULES: ScheduledMonitorRule[] = [
   { holds: carriesAuthorization },
 ];
 
-/**
- * A monitor matches the scheduled request when every rule holds. Rules are
- * data, so adding one adds one table entry, and this fold makes every
- * decision.
- */
 export const siteMonitorMatches = (
   monitor: UptimeKumaMonitor,
   context: ScheduledMatchContext,

@@ -327,7 +327,6 @@ export const underRefundClaim = (
 ): boolean =>
   references.some((reference) => reference.heldRowSessionIds.length > 0);
 
-/** Whether any of these charges can still be with the provider. */
 export const stillWithTheProvider = (
   references: readonly RefundPaymentReference[],
 ): boolean => {

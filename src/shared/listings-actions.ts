@@ -117,7 +117,7 @@ type ListingUpdateCheck = (
  * group is not a package or the listing is a valid member. A package member
  * must not be priced by the buyer or be another listing's add-on. It can gate
  * children only on a VISIBLE package. A hidden package collapses members to
- * the package name. Otherwise, a member's child selector leaks them. Shares
+ * the package name. Allowing a member's child selector exposes them. Shares
  * the rules with the group-side save via {@link packageMemberError}. (Brand-new
  * child edges submitted on the same write are caught before the row commits
  * in the API's prepareChildEdges.) */
@@ -188,11 +188,6 @@ const validateListingGroup: ListingUpdateCheck = async (
   })(groupIds);
 };
 
-/**
- * Validate the customisable-days configuration. When enabled, a listing must
- * offer at least one priced day count in [1, duration_days]. It cannot also
- * allow pay-what-you-want, because the two pricing models conflict.
- */
 const validateCustomisableDays = (input: ListingInput): string | null => {
   if (!input.customisableDays) return null;
   if (input.canPayMore) {
@@ -288,9 +283,6 @@ export const validateListingInput = async (
   if (customisableError) return customisableError;
   const groupError = await validateListingGroup(input, existingId, preloaded);
   if (groupError) return groupError;
-  // A type, duration, or renewal edit can break a parent/child edge that the
-  // booking gate cannot date or price. Re-check every touching edge against
-  // the pending fields and block the save on both web form and JSON API.
   const edgeError = await validateListingEdges(input, existingId, undefined);
   if (edgeError) return edgeError;
 
@@ -380,11 +372,6 @@ export const buildDuplicateListingInput = async (
   ...overrides,
 });
 
-/**
- * The outcome of {@link toggleListingActive}: the updated listing, an
- * already-in-state no-op, or a guard error (a deactivation that orphans a
- * child-scoped add-on). Callers map each case to their own response shape.
- */
 export type ToggleActiveResult =
   | { updated: ListingWithCount }
   | { noChange: true }

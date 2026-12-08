@@ -181,7 +181,6 @@ type RssItem = {
   title: string;
   link: string;
   description: string;
-  /** RSS pubDate source. Null omits the optional element. */
   pubDate: string | null;
 };
 

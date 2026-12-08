@@ -32,7 +32,6 @@ import { defineStoredJson } from "#shared/validation/stored-json.ts";
  */
 export const computeAddressSearchIndex = blindIndexFor("");
 
-/** The oldest `created` a cache row can have and still be served. */
 const freshCutoffIso = (): string => isoBefore(ADDRESS_CACHE_MS);
 
 export const addressCachePruneStatement = (): SqlStatement =>

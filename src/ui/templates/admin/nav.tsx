@@ -156,10 +156,10 @@ const toNodes = (items: LabeledLink[], highlight: string): NavNode[] =>
  *
  * A page deep in a section (session list, settings sub-page, site editor tab)
  * passes the section's route as `active`. We cannot tell it apart from the
- * landing page by `active` alone. Highlighting the matching sub-item wrongly
- * lights the landing link on every such page. Only highlight a sub-item when
- * `active` is more specific than the section route (such as a create page).
- * The section itself is already highlighted on the top-level bar. */
+ * landing page by `active` alone. Highlight a sub-item only when `active` is
+ * more specific than the section route (such as a create page). Otherwise,
+ * every deep page lights the landing link by mistake. The section itself is
+ * already highlighted on the top-level bar. */
 const sectionLevels = (
   sectionItems: Section | null,
   active: string,

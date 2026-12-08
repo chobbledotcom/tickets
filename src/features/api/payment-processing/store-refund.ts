@@ -146,9 +146,9 @@ export const settleBalanceSession = async (
     );
   }
 
-  // Settle and finalize already committed atomically above. The listing can
-  // already be deleted, so the redirect resolves it lazily for its thank-you
-  // link. Carry only its id here.
+  // Settle and finalize already committed atomically above. The listing can be
+  // deleted by now, so the redirect resolves it lazily for its thank-you link.
+  // Carry only its id here.
   return sessionSuccess(listingId);
 };
 

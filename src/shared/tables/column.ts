@@ -16,18 +16,14 @@ import type { ColumnKind } from "#templates/components/table-columns.ts";
 
 type TableHeader = Child | (() => Child);
 
-/** Attributes a column's cell can attach to its <td>: the values a caller
- *  can need (data-* attributes for JS hooks, simple class overrides). The
- *  `class` key overlaps with the column-level `class` kind, so the renderer
- *  merges both into one class string. */
+/** Per-cell `<td>` attributes (such as `data-*` hooks or class overrides). The
+ *  renderer merges the `class` key with column-level classes into one class
+ *  string. */
 export type TableAttrs = Record<string, string | number | boolean | undefined>;
 
 export type TableColumn<TRow, TContext = undefined> = {
   /** The <th> content, or a function that reads translated copy at render time. */
   readonly header: TableHeader;
-  /** Render the <td> inner content for one row. The context is the per-table
-   *  `TContext` (default `undefined`). Columns without context can ignore
-   *  parameters after `row`. */
   readonly cell: (
     row: TRow,
     ctx: TContext,
@@ -42,8 +38,6 @@ export type TableColumn<TRow, TContext = undefined> = {
    *  `"cell-description"` or `"actions-col"`). This does NOT set the `<th>`.
    *  Use `headerClassName` for that. */
   readonly className?: string;
-  /** A free-form class applied to this column's `<th>` only. Use when header
-   *  and body cells need different classes (for example, attendee status). */
   readonly headerClassName?: string;
   /** Per-cell attributes (for example `{"data-id": row.id}`). Useful for tables
    *  with data attributes read by client JS hooks. The `class` key merges with

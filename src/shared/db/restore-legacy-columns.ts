@@ -43,8 +43,8 @@ const currentSchemaColumns = (): Map<string, Set<string>> =>
   );
 
 /** Parse a dump statement's quoted column list into names. Returns null if any
- *  token is not a plain quoted identifier, so the INSERT rejects hand-edited
- *  dumps. */
+ *  token is not a plain quoted identifier. Hand-edited dumps then stay for the
+ *  INSERT itself to reject. */
 const parseColumnList = (list: string): string[] | null => {
   const names: string[] = [];
   for (const token of list.split(", ")) {
@@ -95,8 +95,8 @@ const recordedMigrationIds = (statements: string[]): Set<string> =>
  * migration is dated on or after the newest shipped one. A recorded id dated
  * later than every known id can only come from a newer build. An unrecognised
  * id on the newest date is ambiguous (newer same-day migration or orphaned
- * rename). It fails closed as "newer" unless the dump misses a known migration
- * and therefore predates this build. A dump with no schema_migrations
+ * rename). It fails closed as "newer" unless the dump is missing a known
+ * migration and therefore predates this build. A dump with no schema_migrations
  * statements reads as fully pending.
  */
 export const dumpMigrationState = (
@@ -124,9 +124,9 @@ export const dumpMigrationState = (
 /**
  * ALTER statements re-adding every column the dump writes to a declared table
  * but the current schema no longer carries. Each column is added without a
- * type so SQLite gives it BLOB affinity. Replayed values store exactly as the
- * dump's literals encode them. The pending migration that dropped the column
- * decides its fate on the next boot.
+ * type so SQLite gives it BLOB affinity. SQLite stores replayed values exactly
+ * as the dump's literals encode them. The pending migration that dropped the
+ * column decides its fate on the next boot.
  */
 export const legacyColumnRestores = (statements: string[]): SqlStatement[] => {
   const declaredColumns = currentSchemaColumns();

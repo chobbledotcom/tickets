@@ -24,10 +24,11 @@ const PENDING_SLOT = storeSlot("pending", () => []);
 /**
  * Run `fn`, then drain the queue once more on the way out. An error logged
  * *after* the request's own flush (for example while finalising the response)
- * still queues work. Work that outlives its request completes during whatever
- * runs next. On Bunny that is a killed fetch, and in tests it causes a
- * sanitizer failure in an unrelated test. The request entry composes this
- * runner around the handler, so the drain runs inside the live request context.
+ * still queues work. Without this drain, work that outlives its request
+ * completes during whatever runs next. On Bunny that is a killed fetch, and in
+ * tests it causes a sanitizer failure in an unrelated test. The request entry
+ * composes this runner around the handler, so the drain runs inside the live
+ * request context.
  */
 export const runWithPendingWork: ScopeRunner = async (fn) => {
   try {

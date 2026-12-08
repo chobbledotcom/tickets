@@ -373,11 +373,6 @@ const reportAfterBookingFailure =
     logError({ code: ErrorCode.SITE_ASSIGNMENT, detail, error });
   };
 
-/** What a booking passes to its notification queue. `source` is required, so
- * every booking path states how the booking was made. Optional fields carry
- * plaintext free-text answers, preloaded package facts, site-assignment
- * entries, renewal token hash, and attendees whose pending flags each send
- * clears. */
 export interface NotifyRegistrationOptions {
   /** The attendees whose pending-notification flags this queue's sends own:
    * the email send clears `email_pending` when its far side accepts, the

@@ -87,11 +87,6 @@ export const PublicNav = (props: PublicNavProps): JSX.Element =>
     rootLis: (nested) => rootItems(props, nested),
   });
 
-/** Compute which public pages have content.
- * The Contact link also shows when the contact form is active, even if the
- * contact page has no descriptive text of its own. The Order link shows
- * whenever the owner enables the order page. The Reviews link follows its
- * page switch and shows only while a review is saved. */
 export const navFlags = () => ({
   hasContact: !!settingsRead.contactPageText || isContactFormActive(),
   hasOrder: settingsRead.orderEnabled,
@@ -224,10 +219,6 @@ export const feedDiscoveryTags = (hasNews: boolean): string =>
     feedDiscoveryTag("text/calendar", "terms.listings", "/feeds/listings.ics"),
   ].join("\n");
 
-/** Build `<title>` and head extras for an operator-authored page with SEO
- * fields. Prefers `metaTitle` over the display name (suffixed with the
- * website title). A non-empty `metaDescription` adds an escaped description
- * tag after feed-discovery links. */
 const seoPageHead = (
   page: { name: string; metaTitle: string; metaDescription: string },
   websiteTitle: string,
@@ -306,9 +297,6 @@ export const AmountLine = (props: LabelledAmountProps): JSX.Element => (
   </p>
 );
 
-/** The "Packages" heading that opens both homepage listings and the order
- *  gallery. Shown only when package groups exist, wrapping caller-supplied
- *  package cards. */
 export const PackagesSection = ({
   groups,
   children,
@@ -323,15 +311,8 @@ export const PackagesSection = ({
     </>
   ) : null;
 
-/** Curried public-page helper. The homepage, order-gallery, and basic-pages
- *  all open with
- *    String(<PublicLayout beforeContent={...}>
- *      {websiteTitle && <h1>{websiteTitle}</h1>}{body}{showLoginFooter &&
- *      <LoginFooter />}</PublicLayout>)
- *  — this captures that so they only declare their differences (title, body).
- *  The login link tells visitors where the admin door is and belongs only on
- *  the true homepage. Every other public page (listings, order, terms,
- *  contact) leaves it out. */
+/** Shared public-page shell. Set `showLoginFooter` only on the true homepage so
+ *  visitors find the admin login link there. Every other public page omits it. */
 export const publicPage =
   (
     title: string,
@@ -357,10 +338,6 @@ export const publicPage =
       </PublicLayout>,
     );
 
-/** Render listing image HTML if an image is set.
- *
- * In `thumb` contexts (list rows, gallery cards), uses the stored thumbnail
- * when present. Falls back to the full image when no thumbnail filename exists. */
 export const renderListingImage = (
   listing: Pick<ItemImageColumns, "imageUrl" | "imageThumbUrl"> & {
     imageAltText?: string | undefined;

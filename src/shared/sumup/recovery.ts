@@ -44,9 +44,9 @@ const PAID_EVENTS: Record<CallbackOutcome["kind"], RecoveryEventId> = {
   unpaid: "read_paid_contradiction",
   // Signed and ours, but the booking failed to read. Ask again.
   unreadable: "read_paid_unreadable",
-  // SumUp says paid and the engine says otherwise. These three cannot happen
-  // from a paid reading today. If one ever does, the two sides disagree about
-  // a checkout we created, which is a contradiction.
+  // SumUp says paid and the engine says otherwise. This cannot happen from a
+  // paid reading today. If it ever does, the two sides disagree about a
+  // checkout we created, which is a contradiction.
   unrecognised: "read_paid_contradiction",
   // No booking, and a return that was needed did not go through.
   unsettled: "read_paid_unsettled",

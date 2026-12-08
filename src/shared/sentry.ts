@@ -4,8 +4,9 @@
  * remove unused SDK exports, and a deployment without `SENTRY_URL` skips the
  * retained code entirely.
  *
- * Every report includes the site, route, and request id from the console logs.
- * One endpoint serves many sites and still links back to each request.
+ * Every report includes the site, route, and the same request id that console
+ * logs carry. One endpoint serves many sites and still links back to each
+ * request.
  */
 
 import { lazyRef } from "#fp";

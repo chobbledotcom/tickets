@@ -60,16 +60,17 @@ export const N_PLUS_ONE_THRESHOLD = 25;
  */
 export const TRANSACTION_ROUNDTRIP_THRESHOLD = 30;
 
-/** Count one actual libsql client call and stop before call 51 reaches the
- * network. Unlike advisory N+1 reporting, this stays hard in production because
- * Bunny rejects the same request immediately afterwards anyway. */
 /**
+ * Count one actual libsql client call and stop before call 51 reaches the
+ * network. Unlike advisory N+1 reporting, this stays hard in production because
+ * Bunny rejects the same request immediately afterwards anyway.
+ *
  * `enforceBudget: false` exempts the call from the *budget* allowance only — the
  * reserve/allowance cap the migration runner sets below the real limit. The hard
  * round-trip limit below always applies: it mirrors Bunny's platform cap, which
  * no call, cleanup included, can exceed. A rollback bypasses our stricter
- * reserve, but it still fails if it exceeds the platform limit. Bunny rejects
- * those requests too.
+ * reserve, but is still blocked if it exceeds the platform limit (just as Bunny
+ * rejects it).
  */
 export const countDatabaseRoundTrip = (
   operation: string,
@@ -131,11 +132,6 @@ export const logCompletedSql = async (sql: string): Promise<void> => {
 };
 
 /**
- * Count a read round-trip within a request and fire once, exactly when the
- * count crosses the threshold. Writes and queries outside a request scope (the
- * fallback state, for example startup migrations) are never counted.
- */
-/**
  * Surface a guard violation. Throw in dev and test so the offending request
  * fails loudly. Report via the error log in production (see
  * {@link setN1GuardNotifyOnly}) so production never aborts a real request.
@@ -150,6 +146,11 @@ const reportGuardViolation = (detail: string): void => {
   }
 };
 
+/**
+ * Count a read round-trip within a request and fire once, exactly when the
+ * count crosses the threshold. Writes and queries outside a request scope (the
+ * fallback state, for example startup migrations) are never counted.
+ */
 const enforceN1Guard = (state: QueryLogState, sql: string): void => {
   if (!isReadSql(sql)) return;
   const count = (state.readCounts.get(sql) ?? 0) + 1;

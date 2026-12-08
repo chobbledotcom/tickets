@@ -196,7 +196,7 @@ export const parseIsoDateParam = (value: string | null): string | null => {
  * Check whether `days` consecutive days from `date` are valid for a daily
  * listing. Every day must be a bookable weekday, outside holidays, and inside
  * the booking window. Enforces the chosen span on "customisable days" listings
- * at submit time, when the day count is known.
+ * at submit time, because the day count is unknown when the date list renders.
  */
 export const isBookingRangeValid = (
   listing: Listing,
@@ -240,12 +240,9 @@ export const normalizeDatetime = (value: string, label: string): string => {
   }
 };
 
-/** Every YYYY-MM-DD day a stored `[date, endDate)` booking covers. The end is
- * exclusive, and a booking with no end recorded covers only the day it starts. */
-/** The stored `[date, endDate)` booking's start and exclusive end day. The
- *  end is one day before the stored exclusive end. With no end stored, the
- *  span covers only the start day. A stored date the rule refuses stops the
- *  request loudly. */
+/** The stored `[date, endDate)` booking's start and inclusive last day.
+ *  `lastDay` is one day before the stored exclusive end, or null when no end
+ *  is stored. A stored date the rule refuses stops the request loudly. */
 export const storedBookingSpan = (
   date: string,
   endDate: string | null,
@@ -257,6 +254,8 @@ export const storedBookingSpan = (
   return { lastDay, start };
 };
 
+/** Every YYYY-MM-DD day a stored `[date, endDate)` booking covers. The end is
+ * exclusive, and a booking with no end recorded covers only the day it starts. */
 export const coveredDays = (
   date: string | null,
   endDate: string | null,

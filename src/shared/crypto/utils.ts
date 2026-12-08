@@ -5,11 +5,6 @@
 
 import { replacing } from "#shared/replacements.ts";
 
-/**
- * Constant-time string comparison to prevent timing attacks.
- * Iterates over the longer string and XORs the lengths so
- * different-length inputs do not leak via an early return.
- */
 export const constantTimeEqual = (a: string, b: string): boolean => {
   const encoder = new TextEncoder();
   const bufA = encoder.encode(a);

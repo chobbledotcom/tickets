@@ -50,8 +50,6 @@ export const visitSiteUrl = (siteUrl: string): string | undefined => {
   return renderedUrl(url);
 };
 
-/** The stable hostname for the same site as `hostname`. Any hostname that
- * matches no table row is returned unchanged. */
 export const toStableHostname = (hostname: string): string => {
   for (const [raw, stable] of STABLE_HOST_SUFFIXES) {
     if (hostname.endsWith(raw)) {

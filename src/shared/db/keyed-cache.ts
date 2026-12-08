@@ -68,8 +68,8 @@ export const createKeyedCache = <T>(
   const primaryRefill = createPrimaryCacheRefill(now);
 
   // Index a freshly-loaded row into both dictionaries unless an invalidation
-  // raced the fetch (generation moved). A stale row can predate a write, so it
-  // returns to this caller without being cached.
+  // raced the fetch (generation moved). A stale row can predate a write, so
+  // this returns the row to the caller without caching it.
   const remember = (gen: number, row: T): T => {
     if (gen === generation.current()) {
       byId.set(idOf(row), row);

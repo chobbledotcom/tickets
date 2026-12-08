@@ -16,12 +16,6 @@ import {
 import { Layout } from "#templates/layout.tsx";
 import { messagePublicPage, simplePublicPage } from "./prose-page.tsx";
 
-/**
- * Curried error-page factory. The temporary, database-busy, migration, and
- * not-activated pages share one prose-heading shape. This captures it so the
- * four pages only declare their differences (head style, title/heading keys,
- * body).
- */
 const errorPage =
   (titleKey: string, headingKey: string, headExtra: string) =>
   (body: Child): string =>
@@ -51,10 +45,6 @@ const qrBookBookingLink = (slug: string | null): JSX.Element | false =>
     </p>
   );
 
-/** Shared renderer for a QR-book error page: a simple page with one `<p>`
- *  explanation and a fallback link when the listing has a standalone page.
- *  Both token-error and checkout-error pages use this so body markup exists
- *  once. A null slug means the listing has no standalone page. */
 const qrBookPage = (
   titleKey: string,
   headingKey: string,

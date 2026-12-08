@@ -29,10 +29,10 @@ const paymentFinalizeGuard = (
  *
  * A run snapshots the attendee's charges once before refunding. Without this
  * guard, a charge landing mid-run is missed while the run reports success.
- * Reads the plaintext mirror rather than the record because this is a plain
- * SQL guard and live claims appear there. Kept OUT of `requiredWhen` on
- * purpose. A held attendee must abort the batch for callback retry, not
- * succeed as a no-op.
+ * Reads the plaintext mirror instead of the record because this is a plain SQL
+ * guard. A live claim always wins as the row's mirrored state. Kept OUT of
+ * `requiredWhen` on purpose. A held attendee must abort the batch for callback
+ * retry, not succeed as a no-op.
  */
 const noRefundRunHolding = (attendeeId: SqlSlot): SqlStatement =>
   sql`NOT EXISTS (SELECT 1 FROM processed_payments AS holder

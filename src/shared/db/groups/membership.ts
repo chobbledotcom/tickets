@@ -245,10 +245,6 @@ type MembershipsChecker<Result> = (
   groupIds: readonly number[],
 ) => Promise<Result>;
 
-/** Judge one (listing, group) membership pair inside the write transaction.
- *  The group must exist, and the listing must not be a built-site plan (plans
- *  are booked alone, even outside packages). Group members must stay
- *  homogeneous, obey package rules, and keep pick counts within caps. */
 const oneMembershipErrorTx = async (
   listing: ListingState,
   states: Map<number, GroupState>,
@@ -278,10 +274,6 @@ const oneMembershipErrorTx = async (
 /** The membership pairs a write creates, judged inside its transaction. */
 export type MembershipPairRef = { groupId: number; listingId: number };
 
-/** Load the transaction's member and group states for a membership check.
- *  Returns an early refusal before per-pair checks if a listing vanished or a
- *  group holds a built-site plan. Such a group can only lose members, never
- *  gain them. */
 const membershipCheckStatesTx = async (
   tx: TxScope,
   listingIds: readonly number[],
@@ -304,11 +296,9 @@ const membershipCheckStatesTx = async (
   };
 };
 
-/** Recheck membership pairs inside the write transaction. The group must
- *  exist, and the listing must not be a built-site plan (even for ordinary
- *  groups). Members must stay homogeneous, obey package rules, and fit their
- *  pick-count caps. `hasChildrenByListingId` overrides a listing's intended
- *  child state from an edge written earlier in the same transaction. */
+/** Recheck membership pairs inside the write transaction.
+ *  `hasChildrenByListingId` overrides a listing's intended child state from an
+ *  edge written earlier in the same transaction. */
 const validateMembershipPairsWithChildStateTx = async (
   tx: TxScope,
   pairs: readonly MembershipPairRef[],

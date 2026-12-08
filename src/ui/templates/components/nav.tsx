@@ -23,8 +23,6 @@ export const NodeLink = ({ node }: { node: NavNode }): JSX.Element =>
     <span>{node.label}</span>
   );
 
-/** Flat `<li>` list of nodes. `nested` supplies a node's extra children (the
- * desktop level nesting beneath the active node). Omit it for a plain list. */
 export const nodeLis = (
   nodes: readonly NavNode[],
   nested: (node: NavNode) => JSX.Element | null = () => null,

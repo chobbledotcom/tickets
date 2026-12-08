@@ -10,7 +10,6 @@
 import { filter, map, pipe } from "#fp";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 
-/** One tab after its visibility predicate runs. */
 export interface TabState {
   labelKey: string;
   /** URL segment under the entity's base path. "" is the default tab. */

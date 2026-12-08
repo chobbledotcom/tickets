@@ -372,9 +372,6 @@ const handlePaymentWebhook = async (request: Request): Promise<Response> => {
     return webhookAckResponse();
   }
 
-  // Delegate session extraction to the provider. Each provider resolves a
-  // session from its own webhook listing structure. Then settle it through the
-  // engine the SumUp recovery task also runs.
   return answerCallback(
     await settlePaymentCallback(await provider.resolveWebhookSession(listing)),
   );

@@ -57,7 +57,7 @@ export const NO_CUSTOM_PRICES: ReadonlyMap<number, number> = new Map();
  * use a narrower listing shape with no pay-more fields. They omit `payMore`
  * and never select `PAY_MORE`. */
 export type PriceRuleInputs = {
-  /** A flat package override (incl. an explicit free `0`). Absent for a
+  /** A flat package override (including an explicit free `0`). Absent for a
    * non-member line. */
   readonly overrideMinor: number | undefined;
   /** A customisable member's per-day overrides (day count → per-unit minor). */
@@ -81,10 +81,6 @@ type PriceEvalContext = {
 const submittedOrUnitPrice = (ctx: PriceEvalContext): number =>
   ctx.customPrices.get(ctx.listing.id) ?? ctx.listing.unitPrice;
 
-/** Everything one price tier knows about itself: when it wins (`appliesTo`),
- * how to build its rule (`build`), and how to price it (`evaluate`). Each
- * method is generic in `kind`, so `build` and `evaluate` see the narrowed
- * {@link PriceRule} variant. */
 type PriceRuleSpec<K extends PriceRuleKind> = {
   readonly appliesTo: (inputs: PriceRuleInputs) => boolean;
   readonly build: (inputs: PriceRuleInputs) => Extract<PriceRule, { kind: K }>;
@@ -207,7 +203,7 @@ export const effectivePrice = (
  * its cheapest bookable child's price. `bookableChildIds` limits the minimum
  * to children a buyer can choose, a render fact absent from the tree.
  * `childSupportsDays` drops children that cannot serve this span, so an
- * unoffered day count never prices as free. Returns 0 for childless members
+ * unoffered day count must not price as free. Returns 0 for childless members
  * or parents with no bookable child, which the bookable gate rejects earlier. */
 const minBookableChildPrice = (
   node: BookingNode,

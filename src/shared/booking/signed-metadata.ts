@@ -24,8 +24,6 @@ import { allocatedQuantityByChildId } from "#shared/child-parents.ts";
  * instead, because a child reached under two parents collapses to one line.
  */
 
-/** The compact edge fields spread onto a {@link BookingItem}: a package member
- * carries `k:"p"` and its group id in `r`. Everything else is untagged. */
 export const signedEdgeFor = (
   packageGroupId: number | undefined,
   isFoldedChild: boolean,
@@ -65,9 +63,6 @@ export const bookedPathGroupIds = (
     .filter((item) => listingId === undefined || item.e === listingId)
     .map((item) => lineGroupId(item) ?? 0);
 
-/** Reconstruct a top-level line's canonical `nodeKey` from its compact edge tag.
- * A package or group member needs its group id (`r`). A line missing that ref
- * (or untagged) is a standalone `listing:<id>`. */
 export const lineNodeKey = (line: BookingItem): string => {
   if (line.k === "p") return packageMemberNodeKey(line.r, line.e);
   if (line.k === "g") return groupMemberNodeKey(line.r, line.e);

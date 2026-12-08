@@ -264,10 +264,6 @@ export const errorRedirect = (
   formId?: string,
 ): Response => redirect(url, message, false, formId ? { formId } : undefined);
 
-/**
- * Redirect with a neutral informational message (PRG pattern), for example confirming
- * an opt-out. Rendered in the info style rather than success or error.
- */
 export const infoRedirect = (url: string, message: string): Response =>
   redirect(url, message, true, { level: "info" });
 

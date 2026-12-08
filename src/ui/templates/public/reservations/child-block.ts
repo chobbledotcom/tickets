@@ -1,8 +1,4 @@
 // effects: pure
-/** Per-parent child selector rendering. Emits each bookable child as a quantity
- * row, or an informational auto-select marker when there is only one. Also
- * renders total guidance, pay-more price inputs, and deduped non-required
- * questions. Requiredness and totals are enforced server-side. */
 
 import {
   type ChildDatesByDayCount,
@@ -65,9 +61,6 @@ const childPriceInput = (
       )
     : "";
 
-/** The `name (price)` label a visible child shows: the escaped listing name
- * followed by its {@link childPriceLabel}, trimmed. Shared by the selectable
- * option and the sole auto-select marker so the two cannot drift. */
 const namedChildPriceLabel = (
   child: TicketListing,
   parent: ListingWithCount,
@@ -79,10 +72,6 @@ const namedChildPriceLabel = (
     showZero,
   )}`.trim();
 
-/** Shared inputs to a child-option render: parent, child, daily-child date
- * map, whether to show £0 prices, and pre-rendered attribute HTML. Bundling
- * these once keeps the selectable and sole-auto-select renderers from
- * repeating and drifting across five parameters. */
 type ChildOptionInput = {
   parent: ListingWithCount;
   child: TicketListing;
@@ -91,10 +80,6 @@ type ChildOptionInput = {
   attributesHtml: string;
 };
 
-/** Shared parts derived from one {@link ChildOptionInput}: bookable flag,
- * parent id, child listing, date/span attributes, and `name (price)` label.
- * Also builds the pay-more price input, or "" when unbookable. Deriving them
- * once keeps both child renderers in sync. */
 const childOptionParts = ({
   child,
   childDatesById,
@@ -119,13 +104,10 @@ const childOptionParts = ({
   };
 };
 
-/** Render one child as a per-unit quantity row: a `childQty<parentId>_<childId>`
- *  select over `0..childLimit`, plus — for a bookable pay-more child — its
- *  non-required price input. A sold-out/closed/inactive child renders a disabled
- *  select fixed at 0, never selectable. The select is non-required in
- *  markup. The server fold validates the per-parent total. A bookable
- *  child also carries its date/span compatibility attributes ({@link
- *  childDateAttrs}) for the client compatibility script. */
+/** Render a selectable child row, or a disabled zero select when unbookable.
+ *  The select stays non-required because the server fold validates the
+ *  per-parent total. Bookable rows carry {@link childDateAttrs} for the
+ *  compatibility script. */
 const renderChildOption = (
   input: ChildOptionInput,
   childLimit: number,

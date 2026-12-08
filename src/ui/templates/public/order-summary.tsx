@@ -13,9 +13,6 @@ import { monthsPerUnitOf } from "#shared/purchase-unit.ts";
 export const quantityLabel = (quantity: number, name: string): string =>
   quantity > 1 ? `${quantity}× ${name}` : name;
 
-/** A row label for one grouped set of lines. Month-based lines state the
- *  total months bought instead of the raw unit count. Plain lines keep the
- *  ×quantity form. */
 const summaryRowLabel = (lines: PricedLine[]): string => {
   const count = sumOf((line: PricedLine) => line.quantity)(lines);
   const name = lines[0]!.item.name;
@@ -128,9 +125,5 @@ export const orderSummary = (order: PricedOrder, isDeposit = false): string =>
     </div>,
   );
 
-/**
- * Render a short message for when the order cannot be totalled yet — nothing
- * selected, a validation gate unmet, or an expired form token.
- */
 export const orderSummaryMessage = (message: string): string =>
   String(<p class="order-summary-message">{message}</p>);

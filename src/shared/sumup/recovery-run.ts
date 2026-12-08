@@ -48,7 +48,8 @@ const recoverOne = async (checkout: DueSumupCheckout): Promise<void> => {
   }
   const wrote = await applySumupRecoveryEvent(checkout, event);
   // Losing the write means another runner answered this row first with the
-  // same evidence. Its answer stands. Writing ours overwrites its check time.
+  // same evidence. Its answer stands, so do not overwrite the check time it
+  // just set.
   logDebug(
     "SumUp",
     wrote

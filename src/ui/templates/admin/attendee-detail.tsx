@@ -69,12 +69,6 @@ export const BookingStatusBadges = ({
   ) : null;
 };
 
-/**
- * The muted "(inactive)" marker shown after an inactive listing's name, or
- * nothing when the listing is active. Shared by the read-only bookings summary
- * and the listing-editor rows. Setting `leadingSpace` adds a space before the
- * marker for inline callers right after the name.
- */
 export const InactiveNote = ({
   active,
   leadingSpace,
@@ -145,12 +139,6 @@ const bookingColumns: readonly TableColumn<
 
 const bookingsTable = defineTable(bookingColumns);
 
-/**
- * Read-only summary of the listings an attendee currently books, shown near
- * the top of the edit page. Renders one row per booking with quantity, dates
- * (for daily listings), check-in/refund status, and a total ticket count.
- * Returns null when nothing is booked so the caller can drop the section.
- */
 export const AttendeeBookingsTable = ({
   bookings,
 }: {

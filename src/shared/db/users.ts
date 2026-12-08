@@ -363,16 +363,3 @@ export const isInviteValid = async (user: User): Promise<boolean> => {
  */
 export const isInviteExpired = async (user: User): Promise<boolean> =>
   user.inviteCodeHash !== null && !(await isInviteValid(user));
-
-/**
- * Delete expired, un-activated invited users. This removes the
- * invite_wrapped_data_key handoff — a copy of the DATA_KEY wrapped under the
- * invite code. An intercepted invite link can no longer unwrap it from a
- * database dump once the invite expires.
- *
- * Only un-activated invites are eligible: a row must have no DATA_KEY wrap AND
- * no password set. Because acceptInvite writes both in one atomic UPDATE, an
- * activated user never matches and the prune cannot delete an active account.
- * Although invite_expiry is encrypted per row, only a handful of invites are
- * outstanding, so decrypting each is cheap.
- */

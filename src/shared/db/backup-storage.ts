@@ -88,10 +88,6 @@ const BACKUP_TIME_TAIL = new RegExp(`${BACKUP_TIMESTAMP}\\.zip$`);
  *  no extra characters, so it also rejects any path separators. */
 const BACKUP_LEAF = new RegExp(`^backup-${BACKUP_TIMESTAMP}\\.zip$`);
 
-/**
- * Parse the epoch-ms encoded in a backup filename, or null if it does not match.
- * Inverse of backupTimestamp: "…/backup-2024-01-15T12-30-00-000Z.zip" → epoch ms.
- */
 export const parseBackupTime = (filename: string): number | null => {
   const m = filename.match(BACKUP_TIME_TAIL);
   if (!m) return null;

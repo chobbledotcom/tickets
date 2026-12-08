@@ -18,8 +18,6 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { chunk } from "#fp";
 
-/** A `listings` row projected to the one column the `base` mirror derives
- *  from. `unit_price` can be NULL (mirrored as 0). */
 const ListingPriceSourceRowSchema = v.object({
   id: v.number(),
   unitPrice: v.nullable(v.number()),

@@ -157,11 +157,6 @@ const stepProse = (
   return { next: end + 1, text: prose + copy.slice(open, end + 1) };
 };
 
-/**
- * Rewrite one literal node's copy: prose is rebranded. HTML tags (with their
- * attributes) and `<code>` examples pass through verbatim, even when an ICU
- * argument split them across nodes.
- */
 const rebrandLiteral = (
   copy: string,
   rebrandProse: ProseRewriter,
@@ -241,7 +236,7 @@ export const buildReplacer = (raw: string | undefined): Replacer => {
     const [from = "", to = ""] = pair.split("|");
     const search = from.trim().toLowerCase();
     const replace = to.trim().toLowerCase();
-    // Skip blanks and malformed pairs. The first definition of a term wins.
+    // First definition of a term wins.
     if (!search || !replace || map.has(search)) continue;
     map.set(search, { lower: replace, title: titleCase(replace) });
   }

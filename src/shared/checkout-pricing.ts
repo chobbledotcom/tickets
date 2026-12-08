@@ -203,8 +203,6 @@ const allocateAmount = (weights: number[], amount: number): number[] => {
   return allocateByLargestRemainder(effectiveWeights, amount);
 };
 
-/** Result of applying modifiers: updated ticket lines, added extra lines, and
- * net modifier total. The booking fee uses the adjusted subtotal. */
 type ModifierResult = {
   lines: PricedLine[];
   extras: ExtraLine[];

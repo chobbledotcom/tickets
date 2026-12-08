@@ -1,13 +1,8 @@
 // effects: pure
 /**
- * Shared wrapper for an admin settings section.
- *
- * Every settings form shares one shell: a CSRF-protected POST form with a
- * heading and intro in `.prose`, fields in the middle, and one save button.
- * Each section declares its endpoint, its copy, and its fields as children.
- *
- * Sections that do not share the shape (a bare `<h2>`, a button mid-form, a
- * secondary action in a `<footer>`) keep using {@link CsrfForm} directly.
+ * Shared wrapper for an admin settings section. Sections with a bare `<h2>`, a
+ * button mid-form, or a secondary action in a `<footer>` keep using
+ * {@link CsrfForm} directly.
  */
 
 import type { Child } from "#jsx/jsx-runtime.ts";
@@ -37,7 +32,6 @@ export const SettingsSection = ({
 }: SectionTarget & {
   /** Intro paragraph(s) shown under the heading, inside the `.prose` block. */
   description?: Child;
-  /** Set for forms that upload files (for example `multipart/form-data`). */
   enctype?: string;
   submitLabel: string;
 } & TitledBlock): JSX.Element => (

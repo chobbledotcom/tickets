@@ -152,9 +152,9 @@ const pruneStatements = (): SqlStatement[] => [
          OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
        )`,
   ),
-  // A Square link stops taking payment after 180 days at the latest. A handle
-  // row older than 180 days plus the webhook window holds nothing worth
-  // ending. Younger rows stay until the expiry task observes their end.
+  // A Square link stops taking payment after Square's 180-day lifetime at the
+  // latest. A handle row older than that plus the webhook window holds nothing
+  // worth ending. Younger rows stay until the expiry task observes their end.
   boundedDelete(
     "square_link_ends",
     sql`created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}`,

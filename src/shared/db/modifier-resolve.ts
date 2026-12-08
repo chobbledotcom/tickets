@@ -418,7 +418,6 @@ type ListingActivity = {
   active?: boolean;
 };
 
-/** Listing id with its group memberships for candidate reachability checks. */
 export type ListingGroupMembership = ListingActivity & {
   groupIds: number[];
 };

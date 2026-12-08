@@ -258,10 +258,6 @@ export const buildBulkPayload = async (params: {
 
 // ── Contact-frequency insight ───────────────────────────────────────
 
-/**
- * One-line summary of how often a set of recipients received messages, from
- * their per-email contact counts. Empty when there are no recipients.
- */
 export const contactFrequencySummary = (counts: number[]): string => {
   if (counts.length === 0) return "";
   const total = sum(counts);

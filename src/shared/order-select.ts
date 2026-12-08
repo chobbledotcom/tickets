@@ -62,9 +62,10 @@ export const selectedStartDate = (params: URLSearchParams): string => {
 
 /**
  * Return the selection as ordered option keys ("listing:5", "package:3").
- * The `order` field sets the sequence for selected keys it names. Missing
- * selected keys are appended in id order for visitors without JavaScript. A
- * tampered `order` value cannot add or keep an unselected key.
+ * The client-maintained `order` field sets the sequence for selected keys it
+ * names. Selected keys omitted from `order` are appended in id order, so
+ * visitors without JavaScript still get a deterministic order. A tampered
+ * `order` value cannot add or keep an unselected key.
  */
 export const orderedSelectionKeys = (params: URLSearchParams): string[] => {
   const selected = new Set([

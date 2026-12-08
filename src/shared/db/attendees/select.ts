@@ -45,17 +45,6 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
 import type { Attendee } from "#types";
 
-/**
- * Projected from the ledger rather than a stored column, so the projection and
- * the stats that exclude refunded bookings cannot answer differently.
- *
- * Asked per BOOKING ORDER (`ledger_event_group`), not per person. One person
- * can hold two orders for the same listing after a merge. Reversing one must
- * not mark the other refunded, because the scanner rejects refunded tickets.
- * A reversal leg stores the undone order in `reverses_group` for SQL joins.
- */
-/** SQL expressions a booking row provides to the refunded projection. Covers
- *  who booked, on which listing, in which order, and quantity-0 placeholders. */
 export type RefundedRowExprs = {
   attendeeId: Expr<number>;
   eventGroup: Expr<string>;
@@ -95,6 +84,15 @@ const legExists = (test: LegTest): Expr<boolean> =>
 
 const isRefund = (leg: Leg): Expr<boolean> => matchesGlob(leg.kind, "refund_*");
 
+/**
+ * Projected from the ledger rather than a stored column, so the projection and
+ * the stats that exclude refunded bookings cannot answer differently.
+ *
+ * Asked per BOOKING ORDER (`ledger_event_group`), not per person. One person
+ * can hold two orders for the same listing after a merge. Reversing one must
+ * not mark the other refunded, because the scanner rejects refunded tickets.
+ * A reversal leg stores the undone order in `reverses_group` for SQL joins.
+ */
 export const refundedForBooking = (row: RefundedRowExprs): Expr<boolean> => {
   const { attendeeId, eventGroup, listingId, placeholderWhen } = row;
   const wasSold = legExists(saleLeg(attendeeId, listingId, eventGroup));

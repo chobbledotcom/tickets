@@ -1,14 +1,9 @@
 // effects: pure
 /**
- * A labelled text input — `<label>{label}<input autocomplete="off" …/></label>`.
- * Admin settings forms share this wrapper for business-email, embed-hosts,
- * SMS-gateway, and wallet fields so the label and input scaffold cannot drift.
- * The duplicate-group form reuses it via `autofocus`, `required`, and
- * `duplicate`.
- *
- * `value` is left `undefined` for masked secret fields (renders no `value`
- * attribute). Set `duplicate` to mark the field for the live duplicate-preview
- * script, which finds inputs by their `data-duplicate-field` name.
+ * Labelled text input. `value` is left `undefined` for masked secret fields
+ * (renders no `value` attribute). Set `duplicate` to mark the field for the
+ * live duplicate-preview script, which finds inputs by their
+ * `data-duplicate-field` name.
  */
 
 import type { Child } from "#jsx/jsx-runtime.ts";

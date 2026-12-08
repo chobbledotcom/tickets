@@ -1,9 +1,4 @@
 // effects: pure
-/** Pure child capacity and pricing helpers. They compute a parent's effective
- * max with its children, owed child questions, per-child prices, and per-child
- * capacity reserved for parent selectors. Per-child prices cover fixed,
- * inherited, and "from" values under a customisable parent. Callers fetch.
- * This module computes. */
 
 import {
   childCanBeBooked,
@@ -88,9 +83,6 @@ export const childPriceMinor = (
 ): number | null => {
   if (!child.customisableDays) return child.unitPrice;
   const duration = parentRenderDuration(parent);
-  // Customisable parent, no single duration yet: price by the cheapest span the
-  // parent can actually offer (parent∩child counts).
-  // A fixed-duration parent prices the child at the inherited duration.
   // `dayPriceFor` returns null for an out-of-range span (admin blocks unpriced
   // inherited spans).
   return duration === null
@@ -98,12 +90,6 @@ export const childPriceMinor = (
     : dayPriceFor(child, duration);
 };
 
-/** Price label shown in a child option: `(£X)` for fixed or inherited prices,
- * or `from £X` for a customisable child under a customisable parent. Omitted
- * when unpriced, or when `showZero` is false and the price is £0. The block
- * hides all prices when every bookable child is free, so solo and all-free
- * selectors drop "(£0)". One paid sibling keeps all prices (including £0) for
- * comparison. */
 export const childPriceLabel = (
   child: ListingWithCount,
   parent: ListingWithCount,

@@ -105,7 +105,6 @@ export const whileMigrationLockOwned = (
 ): SqlStatement =>
   sql`${write} WHERE EXISTS (SELECT 1 FROM settings WHERE key = ${MIGRATION_LOCK_KEY} AND value = ${lockToken})`;
 
-/** Run statements in one batch that fails when the lease is lost. */
 export const executeWhileMigrationLockOwned = async (
   statements: SqlStatement[],
   lockToken: string,

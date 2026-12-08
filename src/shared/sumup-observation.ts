@@ -48,9 +48,9 @@ export type SumupCheckout = {
   reference: string;
   /** SumUp checkout lifecycle status. */
   status: SumupCheckoutStatus;
-  /** Total amount in the app's minor units, or null when missing or finer than
-   *  the currency allows. Rounding that books an amount SumUp never took. The
-   *  boundary refuses a null either way. */
+  /** Total amount in minor units, or null when missing or finer than the
+   *  currency allows. Do not round: that books an amount SumUp never took.
+   *  The boundary refuses null either way. */
   amountMinor: number | null;
   /** The currency the checkout was taken in, exactly as SumUp gave it (upper-
    *  cased), or null when the response carried none. A code that is not three
@@ -111,7 +111,6 @@ const UNRECORDED_CHILD: ChildVerdict = {
   moneyVouchedFor: false,
 };
 
-/** One lifecycle status's rule for the charges a checkout can carry. */
 type ChildRule = (
   c: WireCheckout,
   charge: WireTransaction | undefined,
@@ -197,15 +196,14 @@ const toSumupCheckout = (
     typeof c.currency === "string" && c.currency.trim() !== ""
       ? c.currency.toUpperCase()
       : null;
-  // Only a well-formed code can reach the currency helpers: Intl throws on
-  // anything else, and an unusable code falls back to the site's.
+  // Pass only a well-formed code to the currency helpers: Intl throws on
+  // anything else, so unusable codes fall back to the site currency.
   const conversionCurrency = isCurrency(currency)
     ? currency
     : facts.siteCurrency;
-  // An amount finer than the currency allows rounds to something SumUp never
-  // charged, so it is as unreadable as an absent one. Money the named charge
-  // did not vouch for is unreadable too. A booking must never be priced by a
-  // record the captured charge itself does not confirm.
+  // Reject amounts finer than the currency allows: rounding produces a value
+  // SumUp never charged. Reject unvouched money too: never price a booking
+  // from a record the captured charge does not confirm.
   const readable =
     children.moneyVouchedFor &&
     amount !== null &&

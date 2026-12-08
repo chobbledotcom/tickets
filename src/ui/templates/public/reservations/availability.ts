@@ -48,8 +48,6 @@ const standaloneRowUnavailable = (
   );
 };
 
-/** Each page package's bundle limit, plus whether the whole page must show as
- * sold out (nothing standalone left AND no package bookable). */
 export const packagePageAvailability = <P extends PagePackage>(
   packages: P[],
   tree: BookingTree,
@@ -85,10 +83,6 @@ export const headerListing = (
 /** One page listing with the booking node its row reads. */
 export type PageListingRow = { info: TicketListing; node: BookingNode };
 
-/** Build the page's booking tree and row-shaping facts. Returns each listing
- * paired with its node and the standalone quantity rows (`BUYER_CHOICE`
- * nodes). Also reports whether the page is a single package with no
- * standalone listings. */
 export const buildPageTree = (
   input: BuildTreeInput,
   packageCount: number,

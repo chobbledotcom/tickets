@@ -67,10 +67,6 @@ export const stashForm = (data: string): string | null => {
   return token;
 };
 
-/**
- * Redeem a token: return its stashed body exactly once, then delete it.
- * Returns null when the token is unknown or expired.
- */
 export const takeForm = (token: string): string | null => {
   const entry = store.get(token);
   if (!entry) return null;

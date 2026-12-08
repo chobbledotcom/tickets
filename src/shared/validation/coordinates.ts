@@ -5,12 +5,11 @@
  *
  * Coordinates stay the strings the operator or lookup provider typed, so a
  * saved pin re-renders as entered. This module only checks that a submitted
- * pair is a valid location. This module is pure.
+ * pair is a valid location.
  */
 
 import * as v from "valibot";
 
-/** A plain decimal number, for example "57.14774" or "-2.096323". */
 const DECIMAL_REGEX = /^-?\d+(\.\d+)?$/;
 
 /** A coordinate string whose magnitude stays within `limit` degrees. */
@@ -32,11 +31,6 @@ export type CoordinatePairParse =
   | { ok: true; pin: CoordinatePair }
   | { ok: false };
 
-/**
- * Parse a submitted lat/lng pair. Both blank means "no pin", and both valid
- * means a pin (trimmed, otherwise as entered). Anything else (half a pair, a
- * non-number, or an out-of-range value) fails.
- */
 export const parseCoordinatePair = (
   rawLat: string,
   rawLng: string,

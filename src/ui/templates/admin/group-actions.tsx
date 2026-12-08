@@ -64,9 +64,6 @@ const CountThenGroup = ({
   </>
 );
 
-/** The opening "<count> in <group>" impact paragraph a confirm page leads with.
- *  `lead` and `trail` frame the count sentence. Deactivate wraps it with a
- *  warning and consequences intro, while reactivate shows it bare. */
 const ImpactParagraph = ({
   count,
   group,

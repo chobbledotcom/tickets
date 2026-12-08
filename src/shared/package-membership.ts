@@ -12,7 +12,6 @@
  */
 import { t } from "#i18n";
 
-/** The listing fields the member rules read. The name is for the message. */
 type MemberListing = { name: string; canPayMore: boolean };
 type MemberRuleListing = Pick<MemberListing, "canPayMore">;
 
@@ -94,12 +93,6 @@ export const planRuleError = (
   return key === undefined ? null : t(key);
 };
 
-/**
- * The user-facing error naming the listing and the specific reason it cannot
- * be a package member, or null when it can. Pure: the caller supplies the
- * listing's name and pay-more flag, its touching edges, and whether the
- * package hides its listings.
- */
 export const packageMemberError = (
   listing: MemberListing,
   edges: MemberEdges,

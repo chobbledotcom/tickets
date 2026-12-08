@@ -37,13 +37,6 @@ const escapeValue = (value: string): string =>
 const joinRows = (header: string, rows: readonly string[]): string =>
   rows.length === 0 ? header : `${header}\n${rows.join("\n")}`;
 
-/**
- * Build CSV text from items and the columns that describe them. Headers and
- * cells are escaped. A value starting like a spreadsheet formula gets a quoted
- * tab in front so no app runs it. Throws only when no columns are given.
- * Duplicate headers are allowed, for example two custom questions with the
- * same name. Spreadsheets accept them too.
- */
 /** One line of CSV cells for the columns, each cell read through `read` and
  * made inert before it is escaped. */
 const cellLine = <T>(
@@ -52,6 +45,13 @@ const cellLine = <T>(
 ): string =>
   columns.map((column) => escapeValue(stopFormula(read(column)))).join(",");
 
+/**
+ * Build CSV text from items and the columns that describe them. Headers and
+ * cells are escaped. A value starting like a spreadsheet formula gets a quoted
+ * tab in front so no app runs it. Throws only when no columns are given.
+ * Duplicate headers are allowed, for example two custom questions with the
+ * same name. Spreadsheets accept them too.
+ */
 const generate = <T>(
   items: readonly T[],
   columns: readonly Column<T>[],

@@ -61,8 +61,6 @@ export const existingSitePageIdsStatement = (
 /** One full page by blind-index slug lookup (the `/page/:slug` read). */
 export const getSitePageBySlugIndex = rowBySlugIndex(tables.site_pages);
 
-/** One full page by id (the admin edit read). */
-
 /** A create or update provides every editable column. The blind index is
  * computed HERE from the slug (never caller-supplied), so `slug` and
  * `slug_index` always move together. A drifted index breaks lookups and the

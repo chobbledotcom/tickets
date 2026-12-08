@@ -142,8 +142,9 @@ export const mapParentChildren = async <T>(
  * Inactive (`active=0`) children are omitted because `toPublicListing` does not
  * expose `active`. Otherwise an inactive child with spare capacity reads
  * `isClosed:false` and positive `maxPurchasable` while booking rejects it
- * (`childActive` in shared.tsx). The detail endpoint must not advertise refused
- * children. It applies the same `active` predicate as `buildChildAvailability`. */
+ * (`childActive` in model.ts). The detail endpoint must not advertise children
+ * that booking rejects. It applies the same `active` predicate as
+ * `buildChildAvailability`. */
 export const buildChildPublicListings = async (
   parent: ListingWithCount,
 ): Promise<PublicListing[]> =>

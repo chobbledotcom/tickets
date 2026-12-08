@@ -17,7 +17,6 @@ import { requireValue } from "#shared/required-value.ts";
 
 /** One cached read that can take its answer from a shared batch. */
 export type FillableRead = {
-  /** The statement this read otherwise runs on its own. */
   readonly statement: SqlStatement;
   /** Put this answer into the read's request cache. */
   readonly fill: (result: ResultSet) => Promise<void> | void;

@@ -8,8 +8,8 @@
  * floating button. The form submits via GET to `/admin/attendees/new` so
  * chosen listings and the selected date arrive pre-filled. Selection and live
  * count are pure CSS. A small progressive-enhancement script
- * (`client/admin/availability-checker.ts`) persists open/closed state across a
- * single navigation.
+ * (`client/admin/availability-checker.ts`) only persists open/closed state
+ * across a single navigation.
  */
 
 import { t } from "#i18n";
@@ -34,8 +34,7 @@ export type AvailabilityRow = {
   canPayMore: boolean;
 };
 
-/** Price label mirroring the public order card: "Free" for £0 listings, a
- * "From" prefix when the buyer can pay more. */
+/** Mirrors the public order card price label. */
 const priceLabel = (row: AvailabilityRow): string =>
   row.unitPrice <= 0
     ? t("availability.free")

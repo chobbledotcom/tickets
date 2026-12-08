@@ -113,9 +113,6 @@ const PaymentLink = ({ link }: { link: string }): JSX.Element => (
   />
 );
 
-/** Why no online payment link is offered. Spells out each blocking reason so
- * an owner knows whether to connect a provider or collect the balance by
- * hand. */
 const OfflineCollection = ({ view }: ViewProps): JSX.Element => {
   const reasonKeys: string[] = [];
   if (!view.paymentsEnabled) {

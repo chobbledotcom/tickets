@@ -49,8 +49,8 @@ export type CheckoutItem = {
   packageGroupId?: number | undefined;
   /** What one purchased unit buys. Absent means plain tickets. A months unit
    *  names the term shown at checkout and in the order summary. For example,
-   *  ×3 beside a "(1 Month)" plan buys three months of one site. Display only:
-   *  fulfilment reads its own facts. */
+   *  ×3 beside a "(1 Month)" plan buys three months of one site, not three
+   *  sites. Display only: fulfilment reads its own facts. */
   purchaseUnit?: PurchaseUnit | undefined;
   /** The recurring price of one unit as the listing states it, and how often
    *  Stripe charges it. The tax mode of the site decides whether VAT is inside
@@ -97,8 +97,8 @@ export const checkoutItem = (
 
 /**
  * A modifier resolved for a specific checkout — the input the pricing pipeline
- * applies. Eligibility (scope, stock, codes) is decided upstream. By the time
- * a spec reaches pricing it applies. `value` is the signed calc value (see
+ * applies. Eligibility (scope, stock, codes) is decided upstream, so every
+ * spec reaching pricing already applies. `value` is the signed calc value (see
  * `modifierDelta`). `listingIds` scopes charged items (`null` means the whole
  * order). `quantity` is the count taken (1 for automatic or code modifiers,
  * more for opt-in add-ons).

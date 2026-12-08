@@ -1,6 +1,4 @@
 // effects: pure
-/** JSX components for the ticket page: the header block, opt-in add-on
- * selectors, promo-code field, and full booking form body. */
 
 import type { AttributeWithOptions } from "#db/attributes.ts";
 import type { AddOnOption } from "#db/modifier-resolve.ts";

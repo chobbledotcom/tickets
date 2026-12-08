@@ -130,8 +130,6 @@ export const renderPayMoreInput = (
   );
 };
 
-/** Render terms and conditions block with agreement checkbox. The checkbox stays
- * ticked when a validation error re-renders so agreement is not lost. */
 export const renderTermsAndCheckbox = (terms: string): string => {
   const checked = savedFormValue("agreeTerms") === "1" ? " checked" : "";
   return (

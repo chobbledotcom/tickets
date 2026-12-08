@@ -45,9 +45,9 @@ export const reportBrokenImage = (detail: string, error?: unknown): void => {
 };
 
 /**
- * Decrypt a stored image filename that must exist. When it decrypts to an
- * empty value, report the broken record (naming `source`, for example
- * "image 12 filename") and return {@link BROKEN_IMAGE_FILENAME}.
+ * Decrypt a stored image filename that must exist. Reports an empty result
+ * under `source` (for example "image 12 filename") and falls back to
+ * {@link BROKEN_IMAGE_FILENAME} instead of failing the page.
  */
 export const decryptImageFilename = async (
   stored: string,

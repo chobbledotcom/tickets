@@ -135,8 +135,8 @@ export const resolveSumupCheckoutById = async (
   // Unsigned webhooks: only fetch checkouts we created. Spam and other
   // integrations' listings never cost an API call — one indexed read answers
   // the pre-filter and carries the sealed row for later. Refusing retryably
-  // covers callbacks racing our staging write. One fixed refusal also tells a
-  // forger nothing about whether an id exists.
+  // instead of acknowledging covers callbacks racing our staging write. One
+  // fixed refusal also tells a forger nothing about whether an id exists.
   const sealed = await getSealedSumupCheckout({ sumupId });
   if (sealed === null) {
     return unusable("checkout is not one we staged", category);

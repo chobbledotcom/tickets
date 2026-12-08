@@ -203,9 +203,9 @@ export const runSheetBookingKey = (
   )}`;
 
 /** The matched booking rows the agent can view. Each row's full slot identity
- * comes from `listing_attendees` rows with a leg owned by `agentIds` on
- * `dates`. Callers filter richer rows (for example token entries) by testing
- * each row's {@link runSheetBookingKey} against this set. A multi-row
+ * comes from `listing_attendees` rows with a leg owned by one of `agentIds` on
+ * one of `dates`. Callers filter richer rows (for example token entries) by
+ * testing each row's {@link runSheetBookingKey} against this set. A multi-row
  * attendee then exposes only rows whose legs the agent owns. */
 export const getAgentRunSheetBookings = async (
   agentIds: number[],
@@ -278,10 +278,11 @@ export const getAgentRunSheetDates = async (
 };
 
 /**
- * Mark a booking leg done or undone when its logistics agent is in `agentIds`.
- * This enforces that an agent user updates only their own runs. Only the row
- * whose leg falls on `date` updates, scoping marks to the shown day. Returns
- * true when a row was updated (the agent owns the leg on that date).
+ * Mark a booking leg done or undone only when its logistics agent is in
+ * `agentIds`. This enforces that an agent user updates only their own runs.
+ * Only the row whose leg falls on `date` updates, scoping marks to the shown
+ * day. Returns true when a row was updated (the agent owns the leg on that
+ * date).
  */
 export const setLegDone = async (
   attendeeId: number,

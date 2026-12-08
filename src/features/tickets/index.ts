@@ -93,16 +93,11 @@ const taxSharesFor: SharesFor<number> = async (entries) =>
     ),
   );
 
-/** Curry a ticket handler over the shared preamble. Look up tokens, drop
- * no-quantity ghost lines, and return 404 when nothing remains. Then pass the
- * real entries and tokens to `render`. */
 const withResolvedEntries =
   (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
   (_request: Request, tokens: string[]): Promise<Response> =>
     withResolvedTokenEntries(tokens, (entries) => render(entries, tokens));
 
-/** Handle GET /t/:tokens. One token can map to several cards (multi-listing).
- * They share the first URL token (same attendee). */
 const handleTicketView = withResolvedEntries(async (entries, tokens) => {
   // This view does not decrypt, so each resolved attendee carries only its token
   // INDEX. Map every URL token to its index, then re-attach the matching token to

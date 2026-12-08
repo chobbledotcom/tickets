@@ -158,9 +158,9 @@ const getBuiltSiteFields = (visitUrl?: string) =>
       label: t("fields.built_site.updates"),
       name: "updates",
       // Ordered safest-first so release heads the dropdown (the create form
-      // pre-selects it and the table layer defaults to it). Omit `defaultValue`
-      // because validation fills an omitted field with the default, silently
-      // overwriting an existing channel on edit. The route carries only a
+      // pre-selects it and the table layer defaults to it). Omit `defaultValue`:
+      // with it, validation fills an omitted field with the default and silently
+      // overwrites an existing channel on edit. The route carries only a
       // recognised value so an absent field preserves the stored channel.
       options: [
         { label: t("fields.built_site.updates_release"), value: "release" },

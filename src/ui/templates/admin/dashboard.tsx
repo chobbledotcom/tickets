@@ -54,8 +54,6 @@ import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
 /** Keeps only the listings that are still active. */
 const activeOnly = filter((e: ListingWithCount) => e.active);
 
-/** Dashboard quick-create shortcuts to add a listing or attendee from the home
- *  page. Each section's sub-nav reaches the same create flows once opened. */
 export const DashboardQuickActions = (): JSX.Element => (
   <p class="actions">
     <ActionButton href="/admin/listing/new" icon="plus">

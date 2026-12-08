@@ -119,9 +119,9 @@ const retireParts = (
 
 /** The status delete page with type-the-name confirmation. When attendees hold
  *  the status, shows the count, a warning, and a required reassignment picker.
- *  Otherwise shows any blocking prerequisite above a confirmation that the save
- *  still refuses on submit. The picker posts `reassignStatusId` for the delete
- *  transaction. */
+ *  When blocked, shows the blocking prerequisite above a confirmation that the
+ *  save still refuses on submit. The picker posts `reassignStatusId` for the
+ *  delete transaction. */
 export const retireStatusDeletePage = (
   status: AttendeeStatus,
   retire: StatusRetire | null,

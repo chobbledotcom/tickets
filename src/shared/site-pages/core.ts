@@ -232,8 +232,6 @@ export const buildNavModel = (
   const currentIsLeaf =
     current !== null && sitePageItemTargets.fromKey(current).kind !== "page";
 
-  // The single node key to highlight in level `i`. Levels above the deepest
-  // highlight the next chain page, and the deepest highlights the current leaf.
   const activeKeyAt = (i: number): TargetKey | null =>
     i < deepest
       ? pageKey(chain[i + 1] as number)

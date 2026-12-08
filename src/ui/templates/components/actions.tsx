@@ -83,12 +83,6 @@ export const ActionButton = ({
   </a>
 );
 
-/**
- * A form submit button with a leading icon. Mirrors {@link ActionButton} for
- * the primary action of a form (for example "Save", "Create Listing"). Pass
- * `class` to layer on the existing button modifiers (`secondary`, `danger`, …)
- * and an optional `id` for buttons targeted by client scripts.
- */
 export const SubmitButton = ({
   icon,
   class: className,
@@ -135,11 +129,6 @@ export const SaveChangesButton = (): SafeHtml =>
 /** The "Save" submit button (shorter label than SaveChangesButton). */
 export const SaveButton = (): SafeHtml => saveButton("common.save");
 
-/**
- * Render `children` as an inert `<span>` or an `<a>` link. This provides one
- * markup shape for swapping a link to plain text (disabled buttons, read-only
- * pages). `asSpan` picks the span. `spanClass` and `title` decorate it.
- */
 export const SpanOrLink = ({
   asSpan,
   class: className,

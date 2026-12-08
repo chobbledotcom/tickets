@@ -6,7 +6,7 @@
  * `const CATALOG = {…};` statement to this module body (see
  * `src/features/public/order-js.ts`).
  *
- * The trailing `export {}` keeps this a true ES module. A disallowed site
+ * The trailing named export keeps this a true ES module. A disallowed site
  * loading `/order.js` as a classic `<script>` past CORS hits module-only
  * syntax and fails to run.
  *
@@ -68,8 +68,6 @@ const isCartLine = (value: unknown): value is CartLine => {
   );
 };
 
-/** Parse a `data-add-quantity` attribute. Defaults to 1. Invalid, zero,
- * negative, or fractional values become 1 (per the spec). */
 const parseAddQuantity = (raw: string | undefined): number => {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : 1;
@@ -213,9 +211,9 @@ class CartController {
   }
 
   /** Drop stored slugs missing from the catalog (hidden, removed, or inactive)
-   * and merge duplicate lines for one slug. Corrupt storage can hold both, and
-   * duplicates emit `q_<id>` twice in the Continue URL (only the first counts).
-   * Records a notice when items are dropped. */
+   * and merge duplicate lines for one slug. Corrupt storage can hold both.
+   * Unmerged duplicates emit `q_<id>` twice in the Continue URL, where only
+   * the first counts. Records a notice when items are dropped. */
   private reconcile(lines: CartLine[]): CartLine[] {
     const merged = new Map<string, number>();
     let dropped = false;

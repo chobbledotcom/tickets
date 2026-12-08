@@ -201,17 +201,6 @@ export type RowSettlement = {
   readonly rows: ReadonlyMap<string, PaymentRowSettlement>;
 };
 
-/**
- * Release the rows a run claimed. Any other fields on those rows stay intact.
- *
- * Only the exact `heldSince` claim is released. A stalled run past the
- * staleness cutoff must not strip the live claim off work another run
- * resumed.
- *
- * Every settlement releases the short-lived fence. Provider uncertainty is
- * durable provider-refund work, not a reason to retain an attendee-row claim.
- * Every other field is preserved unless its change is named explicitly.
- */
 const rewriteRows = async (
   sessionIds: readonly string[],
   next: (row: PaymentRowRecord) => PaymentRowState | null,
@@ -219,8 +208,9 @@ const rewriteRows = async (
   if (sessionIds.length === 0) return;
   // Uses two batches rather than a transaction. Nothing between the read and
   // write needs one, and each write requires the exact record it read. Pinned
-  // to the primary because a caller can read its own claim. A lagging replica
-  // matches no write and leaves the claim standing.
+  // to the primary because a caller can read a claim it just wrote. Reading a
+  // lagging replica makes the conditional write match nothing and leave the
+  // claim standing.
   const stored = await queryAllPrimary<StoredPaymentClaimRow>(
     paymentClaimRowsSql(sql`payment_session_id IN (${sqlList(sessionIds)})`),
   );
@@ -234,6 +224,17 @@ const rewriteRows = async (
   if (writes.length > 0) await executeBatch(writes);
 };
 
+/**
+ * Release the rows a run claimed. Any other fields on those rows stay intact.
+ *
+ * Only the exact `heldSince` claim is released. A stalled run past the
+ * staleness cutoff must not strip the live claim off work another run
+ * resumed.
+ *
+ * Every settlement releases the short-lived fence. Provider uncertainty is
+ * durable provider-refund work, not a reason to retain an attendee-row claim.
+ * Every other field is preserved unless its change is named explicitly.
+ */
 export const settleAttendeeRows = ({
   commandId,
   heldSince,

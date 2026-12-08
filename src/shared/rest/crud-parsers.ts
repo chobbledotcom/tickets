@@ -241,11 +241,9 @@ export type EntityHandler<Row> = (
 ) => Promise<Response>;
 
 /**
- * Auth + entity lookup helper.
- * Calls withAuth, fetches the entity by ID, and passes it to the callback.
- * Returns 404 automatically if the entity does not exist. The policy is
- * required: every route declares the audience its matching admin page grants,
- * so no extra route can fall back to an undeclared one.
+ * Authenticate and load an entity by ID, returning 404 when missing. The
+ * policy is required so every route declares the audience its matching admin
+ * page grants, never falling back to an undeclared one.
  */
 export const withApiEntity = <Row>(
   request: Request,

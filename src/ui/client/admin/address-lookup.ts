@@ -131,10 +131,6 @@ const fillCoordinates = (match: AddressMatch | undefined): void => {
   fillInput(inputs.lngInput, located ? match!.lng : "");
 };
 
-/** Copy the chosen address into the textarea and hide the dropdown. Fires an
- *  input event so enhancements (for example, the char counter) react right
- *  away. On pages with extras, it also shows the diff from typed text and
- *  fills the lat/lng pin inputs. */
 const chooseAddress = (parts: PanelParts): void => {
   const { resultsLabel, select, textarea } = parts;
   if (!select.value) return;

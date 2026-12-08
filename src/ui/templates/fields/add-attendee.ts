@@ -1,10 +1,4 @@
 // effects: pure
-/**
- * Admin "add attendee" form. Builds on the public ticket fields because a
- * manually added booking is still a booking. Disables native autofill so the
- * operator does not autofill their own details. Appends quantity, date, and
- * (for customisable daily listings) a day-count selector.
- */
 
 import { compact } from "#fp";
 import { t } from "#i18n";

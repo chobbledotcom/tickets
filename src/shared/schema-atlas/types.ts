@@ -74,8 +74,6 @@ export const dedupeEdges = (edges: readonly AtlasEdge[]): AtlasEdge[] => {
   });
 };
 
-/** The edges out of one node. Tries every trigger against every representative
- * state behind it. Each success is one way the record can move. */
 export const edgesFromTriggers = <State>(
   triggers: readonly AtlasTrigger<State>[],
   nodeIdOf: (state: State) => string,

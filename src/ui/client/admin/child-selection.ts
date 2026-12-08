@@ -209,19 +209,12 @@ export const onChangeOf = (selector: string, listener: () => void): void => {
   }
 };
 
-/** Run `listener` when any control changes the active-listing set: quantity,
- * per-child quantity, or package count selectors. Package selectors activate
- * every member at once. */
 export const onSelectionChange = (listener: () => void): void =>
   onChangeOf(
     '[name^="quantity"], [name^="childQty"], [name^="packageQuantity"]',
     listener,
   );
 
-/** Shared init scaffold for parent/child enhancement scripts. No-ops when no
- * child selector exists. Otherwise runs `perParent` for each parent id once
- * now and on each `register` change. `initChildRequired` and `initChildCompat`
- * differ only in `register` and `perParent`. */
 export const initParentSelectors = (
   register: (update: () => void) => void,
   perParent: (parentId: string) => void,

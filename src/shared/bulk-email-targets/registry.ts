@@ -50,7 +50,6 @@ const specOf = <K extends BulkEmailTarget["kind"]>(
 export const targetQuery = (target: BulkEmailTarget): string =>
   specOf(target).toQuery(target);
 
-/** How the compose form shows or edits this target (selector or fixed). */
 export const targetComposeControl = (target: BulkEmailTarget): ComposeControl =>
   specOf(target).composeControl(target);
 
@@ -125,7 +124,6 @@ const targetFrom =
   (source: Source): Promise<BulkEmailTarget | null> =>
     firstTarget(parsers, source);
 
-/** Resolve a compose-page target from query params, or null if it is gone. */
 export const targetFromQuery = targetFrom(QUERY_PARSERS);
 
 /** Resolve a target from posted form fields, or null if a named target is gone. */

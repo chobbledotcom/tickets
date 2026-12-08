@@ -342,8 +342,9 @@ const answerSaveStatements = (
  * Repeated answers to a question collapse to the last. `alongside` runs after
  * the answers in the same write, even when there are no answers to save.
  *
- * The string rows are encrypted and indexed BEFORE the transaction opens. That
- * work is CPU-bound and otherwise holds the SQLite writer open for nothing.
+ * The string rows are encrypted and indexed BEFORE the transaction opens. Doing
+ * that CPU-bound work inside the transaction holds the SQLite writer open for
+ * nothing.
  */
 export const prepareAttendeeAnswerSave = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,

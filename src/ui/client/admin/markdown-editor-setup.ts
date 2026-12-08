@@ -58,7 +58,6 @@ export const serializeMarkdown = (doc: Node): string =>
 export const roundTripsCleanly = (text: string): boolean =>
   serializeMarkdown(parseMarkdown(text)).trim() === text.trim();
 
-/** Insert a hard line break (Shift-Enter), or exit a code block first. */
 const insertHardBreak: Command = chainCommands(exitCode, (state, dispatch) => {
   dispatch?.(
     state.tr

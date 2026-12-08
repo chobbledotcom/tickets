@@ -118,11 +118,6 @@ export type GetListingsQuery = {
   order?: ListingOrder;
 };
 
-/**
- * The listing reader. Reading by group starts from membership rows and folds a
- * listing's memberships into one row, naming which groups matched. Every other
- * read starts from the listings themselves.
- */
 const listingStatement = (query: GetListingsQuery): SqlStatement => {
   const conditions = whereConditions(query.where);
   const order =

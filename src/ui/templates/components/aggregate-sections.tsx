@@ -44,8 +44,6 @@ export type FormSection = {
   children: Child;
 };
 
-/** Build a list renderer from a single-section renderer. Renders each section
- *  in order into one fragment. Shared by form-section and guide-section folds. */
 export const sectionsRenderer =
   <Section,>(
     renderSection: (section: Section) => JSX.Element,

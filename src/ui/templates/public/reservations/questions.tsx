@@ -14,13 +14,7 @@ import { type PageLine, renderLineQuestion } from "./line-questions.tsx";
 /** Render one question control. `required` is the HTML constraint: page listings
  * emit required controls. Folded child questions render non-required because
  * the server enforces requiredness only for the selected child. `listingIds`
- * (when present) lets the visibility script show or hide controls.
- *
- * Question text can contain markdown. Simple single-paragraph text embeds
- * inside `<label>` or `<legend>` so clicking focuses the control. Complex
- * markdown renders in `<div class="prose">` before the control. The wrapper
- * becomes a `<div>` (or drops the legend) so long prose is not trapped inside
- * a label. */
+ * (when present) lets the visibility script show or hide controls. */
 export const renderQuestion = (
   q: QuestionWithAnswers,
   required: boolean,

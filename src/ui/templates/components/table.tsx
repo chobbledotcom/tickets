@@ -39,11 +39,9 @@ type TableRenderShell<TRow, TContext> = {
   /** Empty-state body rendered in a single `<td colspan>` when rows is
    *  empty. When omitted, an empty rows array renders no body at all. */
   readonly empty?: Child | undefined;
-  /** Optional `<tfoot>` content (for example a totals row). */
   readonly foot?: Child | undefined;
   /** Extra class on the table-scroll wrapper. */
   readonly scrollClass?: string | undefined;
-  /** Extra class on the <table> element (for example "availability-table"). */
   readonly tableClass?: string | undefined;
   /** Attributes on the <tbody> element. */
   readonly bodyAttrs?: Record<string, string> | undefined;
@@ -90,10 +88,6 @@ type RenderOptionArgs<TContext, TOptions> = [TContext] extends [undefined]
   ? [options?: TOptions]
   : [options: TOptions];
 
-/** Combine a column's class kind (for example "amount"), its `className` (for
- *  example "actions-col"), and `cellAttrs` class into one string. Returns an
- *  empty string when all inputs are empty so the renderer omits the class
- *  attribute. */
 const combineClasses = (
   kind: ColumnKind | undefined,
   ...names: readonly (string | number | boolean | undefined)[]
@@ -352,7 +346,7 @@ export const renderListPartTable = <TItem, TContext = undefined>(
 
 /** The standard reorder column: the drag handle and the arrows, prepended to
  *  a table's columns when the operator can re-order rows. Hidden entirely in
- *  read-only mode, because those moves post to a route that refuses. */
+ *  read-only mode, because the target route refuses reorder posts. */
 const reorderColumn = <TRow, TContext = undefined>(
   options: ReorderColumnOptions<TRow>,
 ): TableColumn<TRow, TContext> => ({

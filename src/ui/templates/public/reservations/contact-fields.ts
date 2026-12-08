@@ -1,9 +1,4 @@
 // effects: pure
-/** Contact-field building and paid-status checks for the booking form. The
- * contact fields rendered are the page listings' fields (required) plus any
- * extra a possible child requires (rendered non-required). Paid-status helpers
- * decide whether the provider-imposed email field is required, present, or
- * absent. A listing counts as paid when ANY path this page sells it charges. */
 
 import type { TicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";

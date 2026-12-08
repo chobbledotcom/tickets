@@ -129,9 +129,6 @@ const ActionRows = ({
   </>
 );
 
-/** An `<article>` led by a translated `<h3>` heading, then its content. The
- * actions section and logistics "other attendees" list share this shell. The
- * caller hides it when there is nothing to show. */
 export const TitledSection = ({
   titleKey,
   children,

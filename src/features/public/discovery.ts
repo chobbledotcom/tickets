@@ -175,9 +175,6 @@ export const classifyForDiscovery = async (
   return { addOnChildIds, childIds, nonStandaloneChildIds, soldOutParentIds };
 };
 
-/** Force a {@link TicketListing} into the sold-out state (no Book CTA, no
- * purchasable quantity). This projects a parent with no bookable child onto
- * the state the booking gate enforces. */
 const asSoldOut = (info: TicketListing): TicketListing => ({
   ...info,
   isSoldOut: true,

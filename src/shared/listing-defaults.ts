@@ -129,8 +129,6 @@ export const listingDefaultLabelKey = listingDefaultTextKey("label");
 
 export const listingDefaultHintKey = listingDefaultTextKey("hint");
 
-/** A kebab-case CSS marker class per field (for example `usesLogistics` →
- * `listing-form--default-uses-logistics`). */
 export const listingDefaultFieldClass = (field: keyof Listing): string =>
   `listing-form--default-${columnName(field).replace(/_/g, "-")}`;
 

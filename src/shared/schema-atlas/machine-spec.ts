@@ -32,7 +32,8 @@ export const machineRep = <State>(
 
 /** Read a stored state word back through its machine's own picklist,
  * refusing unknown words. A row carrying an unknown word means a database this
- * code cannot reason about, so raise it where it is read. */
+ * code cannot reason about. This function throws where the row is read
+ * instead of passing the word inward. */
 export const parseMachineState =
   <State extends string>(
     schema: v.GenericSchema<unknown, State>,

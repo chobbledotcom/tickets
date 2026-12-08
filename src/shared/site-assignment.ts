@@ -94,8 +94,6 @@ type SiteAssignmentOutcome = {
   missedBuyers: MissedBuyer[];
 };
 
-/** Assign built sites to the entries that need them. Sites come only from the
- * pool of assignable sites stocked by the operator. */
 const assignSitesForEntries = async (
   entries: EmailEntry[],
 ): Promise<SiteAssignmentOutcome> => {
@@ -185,7 +183,6 @@ const assignSitesForEntries = async (
   return { emails, missedBuyers };
 };
 
-/** Absolute /setup/ link for a site — siteUrl can be a bare hostname. */
 const siteSetupUrl = (siteUrl: string): string =>
   `${siteBaseUrl(siteUrl)}/setup/`;
 

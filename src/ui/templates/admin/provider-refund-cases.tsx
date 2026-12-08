@@ -60,8 +60,6 @@ const formattedMoney = ({
 }: ProviderRefundCase["captured"]): string =>
   `${formatCurrency(amount, currency)} ${currency}`;
 
-/** Money rows an owner reviews before acting: the capture, any returned
- * amount, and the unreturned remainder when only part came back. */
 const detailMoneyRows = (
   refundCase: ProviderRefundCase,
 ): readonly (readonly [string, ProviderRefundCase["captured"]])[] => {

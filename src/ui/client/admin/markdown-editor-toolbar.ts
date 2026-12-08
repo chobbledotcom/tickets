@@ -161,9 +161,8 @@ export interface Toolbar {
   update: (state: EditorState) => void;
 }
 
-/** A toolbar button carrying its visible text and accessible name. It
- * preserves the editor selection: a mousedown that shifts focus to the button
- * collapses it before the command runs. */
+/** Prevents default on mousedown so clicking the button keeps focus and
+ * selection in the editor until the command runs. */
 export const createToolbarButton = (
   className: string,
   text: string,

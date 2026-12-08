@@ -21,10 +21,6 @@ import {
 } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
 
-/** Bind a site editor page to its title key, nav path, and a body built from
- *  its two stored values. Returns a `(session, a, b, error?, success?) =>
- *  string` page. Site editors differ only in their title, path, and value
- *  rendering — never in this wrapper. */
 const siteDataPage = <A, B>(
   titleKey: string,
   route: AdminDestinationId,

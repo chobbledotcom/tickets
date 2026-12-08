@@ -36,7 +36,7 @@ export type EdgeListing = DayPricedListing & {
 /** One directed parent-to-child listing relationship. */
 export type ParentChildEdge = { childId: number; parentId: number };
 
-/** Explain that a child hides an opt-in add-on reachable only through it. */
+/** Error message when a child hides an opt-in add-on reachable only through it. */
 export const childAddOnError = (addOn: string, name: string): string =>
   t("listings_table.children_err_child_addon", { addon: addOn, name });
 
@@ -48,7 +48,7 @@ const parentFixedDuration = (parent: EdgeListing): number =>
   parent.listingType === "daily" ? clampDurationDays(parent.durationDays) : 1;
 
 /**
- * Whether `child`'s booking span matches the duration it inherits from
+ * Whether `child`'s booking span can match the duration it inherits from
  * `parent`. Only children that inherit a span need to agree:
  *
  * - Plain standard child: folds as `date: null`, inherits nothing, fits any

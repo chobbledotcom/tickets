@@ -208,9 +208,6 @@ export const getAttendeesPage = async ({
   const oldestFirst = sort === "oldest";
   const limit = ATTENDEES_PAGE_SIZE + 1;
   const offset = page * ATTENDEES_PAGE_SIZE;
-  // The inner subquery pages the ATTENDEE ids (grouped, so paging counts
-  // attendees not lines). Then getAttendees returns every booking line for
-  // those attendees.
   const rows = await loadAttendeeRows({
     order: oldestFirst ? "id_asc" : "id_desc",
     where: {
@@ -288,9 +285,10 @@ export const getFirstBooking = async (
  * `sale` leg in the row's ledger_event_group. A sale leg amount is always > 0,
  * so its existence means a non-zero projected price_paid. A refund keeps the
  * gross leg, so a refunded line still reads as paid. One query checks all IDs
- * against the live ledger instead of the edit form's submitted key. A stale
- * or missing key can leave it null, so this keeps recorded payments off a
- * fresh quantity-0 row. Callers pass a non-empty list.
+ * against the live ledger instead of trusting the edit form's submitted key. A
+ * stale or missing key can miss an existing row, so querying the ledger stops
+ * a paid line from turning into a fresh quantity-0 row. Callers pass a
+ * non-empty list.
  */
 export const hasPaidLine: LineTest<number[]> = (attendeeId, listingIds) =>
   readExists(

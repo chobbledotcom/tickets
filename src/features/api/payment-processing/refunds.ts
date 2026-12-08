@@ -249,11 +249,6 @@ const refundAndLog = async (
   return refunded;
 };
 
-/**
- * Refund the session and return a handled-failure PaymentResult. Post-payment
- * failures (validation, price mismatch, balance mismatch) share this helper so
- * each site avoids repeating the refundAndLog and status block.
- */
 export const refundAndFail = async (
   session: ValidatedPaymentSession,
   message: string,

@@ -343,8 +343,6 @@ const groupNeedsFor =
       ticketsNeeded: packageQty,
     }));
 
-/** How many whole packages fit each pooled need. Sums tickets needed per key
- * (child id or group id), then divides that pool of spots by the sum. */
 const limitsFromPooledNeeds =
   <Need extends { ticketsNeeded: number }>(
     keyOf: (need: Need) => number,
@@ -439,8 +437,9 @@ export const treePackageBundleMinimum = (
  * page. Calls {@link packageBundleLimit} over that package's member nodes and
  * listings (`page` holds the whole page's limit info, narrowed here). The page
  * render, submit clamp, and API all share this ceiling. A package with no
- * member node on this page (for example, dropped as another listing's child)
- * sells nothing. Its limit is 0, never `Math.min()`'s Infinity. */
+ * member node on this page (for example, when every member is dropped as
+ * another listing's child) sells nothing. Its limit is 0, never `Math.min()`'s
+ * Infinity. */
 export const pagePackageBundleLimit = (
   tree: BookingTree,
   pkg: TreePackage,

@@ -73,9 +73,9 @@ const matchingFirst =
 /** Deactivated options sort to the end of their row (rendered muted). */
 const activeFirst = matchingFirst((option) => option.active);
 
-/** The already-linked (checked) options lead, and every other option keeps its
- * relative order. Applied over {@link activeFirst}, so the displayed order is:
- * linked first, then within each half active-before-muted. */
+/** Put linked (checked) options first while keeping each half in its original
+ * order. Applied over {@link activeFirst}, so the displayed order is linked
+ * first, then active before muted within each half. */
 const selectedFirst = matchingFirst((option) => option.checked);
 
 const countChecked = sumOf((option: LinkedItemOption) =>

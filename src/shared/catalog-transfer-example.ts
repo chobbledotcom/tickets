@@ -47,11 +47,6 @@ export const CATALOG_LISTING_EXAMPLE: ListingTransfer = {
   version: CATALOG_TRANSFER_VERSION,
 };
 
-/**
- * A group export/import blob. Shows a bookable package (`isPackage`) with its
- * own capacity and hidden member listings. Member listings are referenced by
- * name with package-price, quantity, and per-day-count price overrides.
- */
 export const CATALOG_GROUP_EXAMPLE: GroupTransfer = {
   group: {
     description: "Both days of the festival at one price.",

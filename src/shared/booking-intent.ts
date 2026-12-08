@@ -22,16 +22,16 @@ import {
 /** A positive integer (≥ 1): a listing id or a group id. */
 const positiveInt = integerAtLeast(1);
 
+type BookingItemBase = { e: number; p: number; q: number };
+
 /** One line of a booking: listing `e`, quantity `q`, line total `p` in minor
  *  units, and edge tag (`k` kind, `r` group id). The webhook rebuilds the
  *  line's nodeKey from the edge tag — see signed-metadata.ts.
  *
  *  Quantity 0 is allowed on purpose for an admin sentinel or a refunded or
  *  deleted listing. Later code keeps quantity 0 instead of reading it as 1.
- *  The edge tag is a pair because half of one quietly rebuilds the wrong
- *  nodeKey instead of failing. */
-type BookingItemBase = { e: number; p: number; q: number };
-
+ *  The edge tag is always a complete pair. Half of one otherwise quietly
+ *  rebuilds the wrong nodeKey instead of failing. */
 export type BookingItem =
   | (BookingItemBase & { k?: undefined; r?: undefined })
   | (BookingItemBase & { k: "p" | "g"; r: number });

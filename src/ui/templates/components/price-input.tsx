@@ -43,9 +43,8 @@ export const moneyPattern = byCurrencyPlaces(
 
 /**
  * A price/amount input in major units (for example `10.50`). `step` always
- * comes from the currency. Pass `min` for a lower bound (`"0"` for
- * non-negative, or omit for signed). Pass `required` for mandatory fields and
- * `id` to pair with `<label for>`. A box with no `<label>` passes `ariaLabel`.
+ * comes from the currency. Pass `min="0"` for non-negative fields, or omit
+ * `min` for signed ones.
  */
 export const PriceInput = ({
   ariaLabel,

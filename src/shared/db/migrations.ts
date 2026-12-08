@@ -244,8 +244,9 @@ export const initDb = async (opts: InitDbOptions = {}): Promise<void> => {
   await initDbUncached(opts.allowMissingSettings ?? false);
   // Self-record the running build's version so a parent host can read it back.
   // Best-effort and once per isolate (initDb caches the ready client below).
-  // Pending work runs inside a request so it overlaps instead of gating the
-  // first response. Callers outside a request scope still wait for it.
+  // Inside a request, attach it as pending work so it overlaps instead of
+  // gating the first response. Callers outside a request scope still wait for
+  // it.
   const recorded = recordScriptVersion();
   if (hasPendingWorkScope()) {
     addPendingWork(recorded);
@@ -335,7 +336,8 @@ const initDbUncached = async (allowMissingSettings: boolean): Promise<void> => {
   let result: LockedMigrationResult;
   try {
     // Re-check after acquiring the lock because another process can finish
-    // first. That check also decides whether the lease is real yet.
+    // before we take the lock. That check also decides whether the lease is
+    // real yet.
     const recheck = await probeDbState();
     held = await storedLease(lease, recheck.state === "missing_settings");
     result = await runAcquiredMigrations(recheck, held.token);

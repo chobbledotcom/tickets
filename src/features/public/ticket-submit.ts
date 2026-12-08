@@ -29,13 +29,6 @@ import {
   type TicketSharedContext,
 } from "./types.ts";
 
-/**
- * Inputs to the booking-page framework: the listings to offer and a context
- * provider for their fields, dates, questions, and terms. It also holds the
- * default `/ticket/<slugs>` slugs and an optional per-listing pre-fill. Shared
- * by {@link handleTicket} and its callers so every booking scenario uses one
- * named request shape.
- */
 export type BookingRequest = {
   request: Request;
   /** Slugs forming the default `/ticket/<slugs>` form action. */
@@ -126,12 +119,6 @@ export type BySlugsHandler<R> = (
   mode?: "calculate",
 ) => R;
 
-/**
- * Handle a booking page by slugs (multi-listing). `mode` selects between
- * completing the booking (the default) and pricing it as a `/calculate`
- * running-total quote. Both load the same active listings and share one
- * rendering and submission path.
- */
 export const handleBySlugs: BySlugsHandler<Promise<Response>> = (
   request,
   slugs,

@@ -155,9 +155,9 @@ const joinedUser = (row: SessionUserRow): UserAuthFields | null =>
  * Read a session and the user it belongs to together.
  *
  * Auth needs both rows, and the user id comes from the session. Two separate
- * reads cannot overlap and add two round trips on cold edge servers. A
- * session with a deleted user still returns so the caller clears the stale
- * row instead of treating it as unknown.
+ * reads cannot overlap and take two sequential waits on cold edge servers. A
+ * session with a deleted user still returns so the caller can tell it apart
+ * from an unknown token and clear the stale row.
  *
  * Admin level controls viewer permissions, so it is read fresh every time
  * and never served from the session cache.

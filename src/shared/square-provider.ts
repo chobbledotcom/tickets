@@ -301,7 +301,8 @@ export const squarePaymentProvider: PaymentProvider = {
 
     // A webhook names the payment Square just reported COMPLETED, so it wins.
     // The order's tenders can lag behind it or still lead with an earlier
-    // payment. Reading either one calls this captured charge unpaid.
+    // payment. Using the order's tenders instead can report this captured
+    // charge as unpaid.
     const { payment, paymentReference } = await readOrderPayment(
       order,
       paidPaymentId,

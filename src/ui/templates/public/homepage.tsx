@@ -31,9 +31,9 @@ const statusBadgeParagraph = (message: string): string =>
   `<p>${String(<Badge variant="danger">{message}</Badge>)}</p>`;
 
 /** How a public listing card treats a child listing. Bookings never start from
- * a child, so it never gets a Book/Buy CTA. Use `"addon"` for a live parent
- * page (shows the add-on note) and `"unavailable"` when no active parent can
- * offer it. Use `"none"` for a regular listing. */
+ * a child, so it never gets a Book/Buy CTA. `"addon"` means a live parent page
+ * offers it (shows the add-on note). `"unavailable"` means no active parent
+ * offers it. `"none"` is a regular listing. */
 export type ChildCardState = "none" | "addon" | "unavailable";
 
 export const childCardState =

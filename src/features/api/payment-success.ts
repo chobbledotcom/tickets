@@ -101,14 +101,13 @@ const bookedResponse = async ({
   result,
   session,
 }: Extract<RedirectOutcome, { kind: "booked" }>): Promise<Response> => {
-  // A parent booking carries an explicit thank-you URL in its signed metadata.
-  // Folding a child into a multi-listing order does not drop that redirect.
-  // The token-derive render keys off booked listing ids, so it cannot recover
-  // that URL once more than one listing is booked. Instead, a parent booking
-  // renders the success page directly below, where the verified intent still
-  // holds the URL. A balance checkout's single synthetic line references a
-  // listing without a path. A balance payment never shows a thank-you redirect,
-  // whatever its original booking's paths were.
+  // A parent booking carries an explicit thank-you URL in its signed metadata
+  // so folding a child into a multi-listing order does not drop it. The
+  // token-derive render keys off booked listing ids, so it cannot recover that
+  // URL once more than one listing is booked. Instead, a parent booking renders
+  // the success page directly below, where the verified intent still holds the
+  // URL. A balance checkout's synthetic line selects no path, so a balance
+  // payment never shows a thank-you redirect, whatever its original paths were.
   const isBalancePayment = intent.balanceAttendeeId !== undefined;
   const bookingGroupIds = isBalancePayment
     ? []
@@ -344,8 +343,6 @@ const renderSuccessFromTokens = async (
 export const handlePaymentSuccess = async (
   request: Request,
 ): Promise<Response> => {
-  // Stripe uses session_id via {CHECKOUT_SESSION_ID} template variable.
-  // Square appends orderId as a query parameter to the redirect URL.
   const sessionId = redirectSessionId(request);
   if (sessionId) return processSessionAndRedirect(sessionId, request);
 

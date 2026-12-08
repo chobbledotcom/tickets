@@ -145,19 +145,11 @@ const readSumupResource = (
     sumupReadFailure(resourceName, err),
   );
 
-/**
- * Turn a failed merchant lookup into an actionable connection-test message.
- *
- * SumUp answers with 401 whenever it rejects the API key. Usually the wrong
- * key was pasted. The dashboard highlights a "Public API key", but checkouts
- * need a *secret* key from For Developers → API Keys (shown once). Less
- * often, the key was truncated or mismatched with the merchant code (for
- * example, sandbox vs live). Because the raw body is an opaque trace id, 401
- * returns guidance while other errors pass through unchanged.
- */
 const SUMUP_KEY_REJECTED =
   '401 Unauthorized — SumUp rejected this API key. The most common cause is using the wrong key: the "Public API key" shown on the SumUp dashboard will not work here. You need a secret API key — create one under For Developers → API Keys (https://me.sumup.com/en-gb/settings/api-keys), then copy the key it shows you, which is only displayed once. If you are already using a secret key, check it was copied in full and that the API key and Merchant Code belong to the same SumUp account (a sandbox key will not work with a live merchant code, or vice-versa).';
 
+/** SumUp's raw 401 body is an opaque trace id, so replace 401 with actionable
+ * guidance and pass other errors (network failures, 5xx) through unchanged. */
 const sumupKeyError = (err: unknown): string =>
   transportFactsOf(err)?.statusCode === 401
     ? SUMUP_KEY_REJECTED

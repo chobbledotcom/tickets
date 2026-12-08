@@ -52,12 +52,6 @@ const orphanIds = (cutoffIso: string): SqlStatement => sql`SELECT attendee.id
       AND ${HAS_NO_BOOKINGS}
       AND NOT ${HAS_PAYMENT_WORK}`;
 
-/**
- * Find one page of orphans kept alive by refund or payment-review work. Only
- * ids and plaintext payment-state mirrors are read. Attendee PII is never
- * loaded or decrypted. These records stay visible regardless of age until
- * their work is resolved and ordinary orphan cleanup can take them.
- */
 export const ORPHAN_PAYMENT_WORK_PAGE_SIZE = 20;
 
 export type OrphanPaymentWorkCursor =
@@ -151,8 +145,13 @@ const PAGE_ORDER: Record<PaymentWorkPageDirection["kind"], SqlStatement> = {
   forward: sql`ASC`,
 };
 
-/** One keyset page of protected orphans. The query starts at the partial
- * payment-work index and reads only attendee ids. One extra id is lookahead. */
+/**
+ * Find one keyset page of protected orphans kept alive by refund or
+ * payment-review work. Starts at the partial payment-work index and reads only
+ * attendee ids and plaintext payment-state mirrors, never attendee PII. One
+ * extra id is lookahead. Records stay visible regardless of age until their
+ * work resolves and ordinary orphan cleanup can take them.
+ */
 export const getOrphanPaymentWorkPage = async (
   cursor: OrphanPaymentWorkCursor = {},
 ): Promise<OrphanPaymentWorkPage> => {

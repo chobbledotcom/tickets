@@ -41,8 +41,6 @@ const fetchStates = async (
   return response.ok ? ((await response.json()) as AvailabilityBody) : null;
 };
 
-/** Record a card's (un)ticking in the added-order list and return the new
- * hidden-field value, or null when the change was not a card checkbox. */
 const trackAddedOrder = (
   added: string[],
   target: EventTarget | null,

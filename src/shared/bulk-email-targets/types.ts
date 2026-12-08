@@ -126,7 +126,7 @@ export type TargetDescription = {
 };
 
 /**
- * How the compose form lets the owner see and adjust a target. The view renders
+ * How the compose form lets the owner see or adjust a target. The view renders
  * either a `select` chooser or a `fixed` target. A `fixed` target uses hidden
  * inputs to round-trip a pre-chosen value shown as a label. A new target kind
  * declares one of these. The template never branches on the kind.

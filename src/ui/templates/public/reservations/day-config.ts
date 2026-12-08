@@ -1,9 +1,4 @@
 // effects: pure
-/** Day-count selection config and child-question splitting for the booking
- * form. `dayConfig` derives the shared "number of days" selector (and
- * single-listing prices) from the page's listings. `splitChildQuestions`
- * splits questions into required page-level questions and non-required
- * per-parent child questions. */
 
 import {
   type ChildDatesByDayCount,
@@ -20,21 +15,13 @@ import { dayPriceFor, type ListingWithCount } from "#types";
 import { foldReserveByChildId } from "./child-pricing.ts";
 import type { ChildRenderCtx } from "./types.ts";
 
-/** Price one whole bundle for a given day count on a customisable package
- * page. Each member uses its flat override, else its per-day override, else
- * its entered day price (never base × days). Adds minimum unavoidable child
- * charge and multiplies by fixed package quantity. Walks the canonical tree
- * so selector labels cannot drift from checkout. `customPrices` is empty
- * because pay-more listings cannot join packages. */
+/** Price one bundle for a day count via the canonical tree so selector labels
+ * cannot drift from checkout. */
 const packageDayCountPriceFor =
   (tree: BookingTree, bookableChildren: ReadonlySet<number>) =>
   (days: number): number =>
     packageBundleTotal(tree, days, bookableChildren);
 
-/** Resolve the day-count option pricer for a page. A single customisable
- * package page prices each option as the bundle total. Every other page
- * keeps the pricer from {@link dayConfig} (single-listing day prices or
- * none). */
 export const resolveDayCountPriceFor = (
   singlePackagePage: boolean,
   tree: BookingTree,
