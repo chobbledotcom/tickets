@@ -8,6 +8,7 @@ import { t } from "#i18n";
 import { type Column, CSV } from "#shared/csv/index.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { listingCategory, listingFilterLabel } from "#shared/listing-filter.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
@@ -26,7 +27,9 @@ const priceRange = (minMinor: number, maxMinor: number): string =>
  * is then not reported as Free. Otherwise it shows the unit price, or
  * "Free" when genuinely free. */
 const listingPriceLabel = (l: ListingWithCount): string => {
-  const dayPrices = availableDayCounts(l).map((n) => dayPriceFor(l, n)!);
+  const dayPrices = availableDayCounts(l).map((n) =>
+    requireValue(dayPriceFor(l, n), "Available day count has a day price"),
+  );
   if (dayPrices.length > 0) {
     return priceRange(Math.min(...dayPrices), Math.max(...dayPrices));
   }

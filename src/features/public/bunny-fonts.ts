@@ -110,7 +110,10 @@ const readRun = (
 ): Span =>
   repeatUntil<Span>(
     ["", i],
-    ([, j]) => j >= css.length || stops(css[j]!, j),
+    ([, j]) => {
+      const c = css[j];
+      return c === undefined || stops(c, j);
+    },
     ([value, j]) => appendChar(css, j, value, eof),
   );
 
@@ -159,7 +162,7 @@ const endUrlBody = (css: string, value: string, k: number): Span => {
 /** One string token: the decoded value between two equal quotes. The end of
  * the text terminates the string too. A raw newline makes it a bad string
  * that holds nothing, and the browser fetches nothing for it. */
-const readString = (css: string, i: number, quote = css[i]!): Span => {
+const readString = (css: string, i: number, quote: string): Span => {
   const [value, j] = readRun(
     css,
     i + 1,
@@ -179,7 +182,7 @@ const readUrlBody = (css: string, i: number): Span => {
   const start = afterWhitespace(css, i);
   const c = css[start];
   if (c === '"' || c === "'") {
-    const [value, after] = readString(css, start);
+    const [value, after] = readString(css, start, c);
     // The gap between the string and the close holds whitespace and
     // comments: the tokenizer reads both between tokens.
     return endUrlBody(css, value, skipUrlGap(css, after));
@@ -261,8 +264,13 @@ const scanWord = (css: string, i: number, scan: Scan, at: boolean): Scan => {
 /** Next scanner state after one string token. A string is an address only
  * while the scanner waits for the @import stylesheet address. A string
  * elsewhere is data the browser never fetches. */
-const scanString = (css: string, i: number, scan: Scan): Scan => {
-  const [value, next] = readString(css, i);
+const scanString = (
+  css: string,
+  i: number,
+  quote: string,
+  scan: Scan,
+): Scan => {
+  const [value, next] = readString(css, i, quote);
   const waiting = scan.inImport && !scan.targetRead;
   return {
     ...scan,
@@ -281,7 +289,7 @@ const scanToken = (css: string, scan: Scan): Scan => {
     const end = css.indexOf("*/", i + 2);
     return { ...scan, position: end === -1 ? css.length : end + 2 };
   }
-  if (c === '"' || c === "'") return scanString(css, i, scan);
+  if (c === '"' || c === "'") return scanString(css, i, c, scan);
   if (c === "@") return scanWord(css, i + 1, scan, true);
   if (c === ";" || c === "{" || c === "}") {
     return { ...scan, inImport: false, position: i + 1 };

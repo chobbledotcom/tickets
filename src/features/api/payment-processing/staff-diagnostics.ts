@@ -22,11 +22,13 @@ export const staffPaymentDiagnostics = async (
   if (request === undefined) return;
   const session = await getAuthenticatedSession(request);
   if (session?.adminLevel !== "owner") return;
-  const known = [
+  const rows = [
     { key: "payment.staff.provider", value: facts.provider },
     { key: "payment.staff.session", value: facts.sessionId },
     { key: "payment.staff.status", value: facts.status },
-  ].filter((row) => row.value !== undefined);
+  ].flatMap(({ key, value }) =>
+    value === undefined ? [] : [{ label: t(key), value }],
+  );
   return {
     reasons: [
       t("payment.staff.reason_abandoned"),
@@ -34,6 +36,6 @@ export const staffPaymentDiagnostics = async (
       t("payment.staff.reason_webhook"),
       t("payment.staff.reason_account"),
     ],
-    rows: known.map((row) => ({ label: t(row.key), value: row.value! })),
+    rows,
   };
 };

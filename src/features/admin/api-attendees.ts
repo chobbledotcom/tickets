@@ -42,6 +42,7 @@ import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { withoutHiddenKeys } from "#shared/records/write-access.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -221,7 +222,10 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   if (!result.success) {
     return apiErrorResponse("The order could not be created");
   }
-  const attendee = result.attendees[0]!;
+  const attendee = requireValue(
+    result.attendees[0],
+    "Attendee create returned no rows",
+  );
   const listingsById = byId(lines.map((line) => line.listing));
   // Notification behaviour matches a manual admin add: the buyer email waits
   // for the admin page's Re-send action, and the listings' webhooks fire. An
@@ -234,7 +238,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   }
   await logActivity(
     `Customer '${parsed.name}' added via API`,
-    lines[0]!.listing.id,
+    requireValue(lines[0], "API booking has no lines").listing.id,
     attendee.id,
   );
   if (externalLink !== undefined) {

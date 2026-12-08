@@ -36,6 +36,7 @@ import { groupToMap, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { generateSlug } from "#shared/slug.ts";
 import type { AdminLevel } from "#types";
 import {
@@ -67,7 +68,10 @@ export const freshSlugs = async (
     if (taken.size === 0 && new Set(slugIndexes).size === slugIndexes.length) {
       return slugs.map((slug, index) => ({
         slug,
-        slugIndex: slugIndexes[index]!,
+        slugIndex: requireValue(
+          slugIndexes[index],
+          "Generated slug index missing",
+        ),
       }));
     }
   }
@@ -114,6 +118,9 @@ const parentEdgeStatements = (
   );
 };
 
+const idAt = (ids: readonly number[], index: number): number =>
+  requireValue(ids[index], "Inserted id missing");
+
 /** The ids an INSERT … RETURNING batch reported, statement by statement. */
 const insertedIds = (
   results: readonly ResultSet[],
@@ -122,7 +129,13 @@ const insertedIds = (
 ): number[] =>
   results
     .slice(from, to)
-    .map((result) => resultRows<{ id: number }>(result)[0]!.id);
+    .map(
+      (result) =>
+        requireValue(
+          resultRows<{ id: number }>(result)[0],
+          "Insert returned no id",
+        ).id,
+    );
 
 /** Each planned row's new id, keyed by the row's normalised name. */
 const plannedIdsOf = <Plan>(
@@ -130,7 +143,9 @@ const plannedIdsOf = <Plan>(
   ids: readonly number[],
   nameOf: (plan: Plan) => string,
 ): ReadonlyMap<string, number> =>
-  new Map(plans.map((plan, index) => [matchKey(nameOf(plan)), ids[index]!]));
+  new Map(
+    plans.map((plan, index) => [matchKey(nameOf(plan)), idAt(ids, index)]),
+  );
 
 /** Create every planned row in one transaction. Before the edges commit,
  *  re-run the single import's own write guards against the transaction's
@@ -143,30 +158,28 @@ const writeBundle = async (
 ): Promise<ImportedEntity[]> => {
   const { edges, groupPlans, listingPlans, pairs } = plan;
   const listingCount = listingPlans.length;
+  const slugAt = (index: number) =>
+    requireValue(slugs[index], "Bundle slug missing");
   return withTransaction(async (tx) => {
     const listingStatements = await Promise.all(
       listingPlans.map((listingPlan, index) =>
         records.listings.insertStatement(
           newListingValues({
             ...listingPlan.input,
-            slug: slugs[index]!.slug,
-            slugIndex: slugs[index]!.slugIndex,
+            ...slugAt(index),
           }),
         ),
       ),
     );
     const groupStatements = await Promise.all(
-      groupPlans.map((groupPlan, index) =>
-        records.groups.insertStatement(
+      groupPlans.map((groupPlan, index) => {
+        const { slug, slugIndex } = slugAt(listingCount + index);
+        return records.groups.insertStatement(
           newGroupValues(
-            groupDataToInput(
-              groupPlan.body.group,
-              slugs[listingCount + index]!.slug,
-              slugs[listingCount + index]!.slugIndex,
-            ),
+            groupDataToInput(groupPlan.body.group, slug, slugIndex),
           ),
-        ),
-      ),
+        );
+      }),
     );
     const results = await tx.batch([...listingStatements, ...groupStatements]);
     const listingIds = insertedIds(results, 0, listingCount);
@@ -217,7 +230,7 @@ const writeBundle = async (
     await tx.batch([
       ...listingPlans.flatMap((listingPlan, index) =>
         dayCountPriceStatements(
-          listingIds[index]!,
+          idAt(listingIds, index),
           listingPlan.input.dayPrices,
         ),
       ),
@@ -262,12 +275,12 @@ const writeBundle = async (
     await syncListingPricesForIds(listingIds, tx);
     return [
       ...listingPlans.map((listingPlan, index) => ({
-        id: listingIds[index]!,
+        id: idAt(listingIds, index),
         kind: "listing" as const,
         name: listingPlan.input.name,
       })),
       ...groupPlans.map((groupPlan, index) => ({
-        id: groupIds[index]!,
+        id: idAt(groupIds, index),
         kind: "group" as const,
         name: groupPlan.body.group.name,
       })),

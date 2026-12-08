@@ -5,6 +5,7 @@
 
 import { groupToMap } from "#fp";
 import type { PathMethodRoute } from "#routes/types.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
   compileRoutePathPattern,
@@ -124,7 +125,10 @@ const extractParams = (
 ): RouteParams =>
   Object.fromEntries(
     paramNames.map((name, i) => {
-      const value = match[i + 1]!;
+      const value = requireValue(
+        match[i + 1],
+        `Missing route capture for ${name}`,
+      );
       return [name, numericParams.has(name) ? Number(value) : value];
     }),
   );

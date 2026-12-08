@@ -17,6 +17,7 @@ import {
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { firstOf } from "#shared/required-value.ts";
 import type { ListingWithCount } from "#types";
 
 /** Unavailability message shown when all listings are sold out or closed */
@@ -77,7 +78,7 @@ export const headerListing = (
   packages: PagePackage[],
 ): ListingWithCount | null =>
   listings.length === 1 && !packages.some((pkg) => pkg.hideListings)
-    ? listings[0]!.listing
+    ? firstOf(listings, "Single-listing header has no listing")[0].listing
     : null;
 
 /** One page listing with the booking node its row reads. */
@@ -88,7 +89,7 @@ export type PageListingRow = { info: TicketListing; node: BookingNode };
  * Every other kind keeps the first node seen. */
 const preferredBookingNode = (nodes: readonly BookingNode[]): BookingNode =>
   nodes.findLast((node) => node.quantityRule.kind === "BUYER_CHOICE") ??
-  nodes[0]!;
+  firstOf(nodes, "Booking node group is empty")[0];
 
 export const buildPageTree = (
   input: BuildTreeInput,

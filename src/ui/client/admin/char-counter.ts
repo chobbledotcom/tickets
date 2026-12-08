@@ -17,6 +17,6 @@ export const initCharCounters = (): void => {
     };
     update();
     ta.addEventListener("input", update);
-    ta.parentNode!.insertBefore(counter, ta.nextSibling);
+    ta.after(counter);
   }
 };

@@ -15,6 +15,7 @@ import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { filter, groupToMap, map } from "#fp";
 import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { extractContact } from "#templates/fields/ticket.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
@@ -70,7 +71,16 @@ const answeredQuestionPairs = (
         question.displayType !== "free_text" &&
         question.answers.some((a) => a.active),
     )
-    .map((question, index) => [question.id, info.answerIds[index]!] as const);
+    .map(
+      (question, index) =>
+        [
+          question.id,
+          requireValue(
+            info.answerIds[index],
+            `Missing answer id for question ${question.id}`,
+          ),
+        ] as const,
+    );
 
 export const listingAnswerMaps = (
   info: AnswerInfo,

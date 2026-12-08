@@ -33,7 +33,7 @@ import { isPublicListing } from "#shared/listing-visibility.ts";
 import { nowIso } from "#shared/now.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { replacing } from "#shared/replacements.ts";
-import { getRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type ListingWithCount,
   loadSortedListings,
@@ -311,7 +311,7 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
     request,
     { allowApiKey: true, body: "json", roles: ["owner", "manager", "agent"] },
     async (session) => {
-      const privateKey = await getRequestPrivateKey();
+      const privateKey = await requireRequestPrivateKey();
       const listings = await getAllListings();
       const listingById = mapById(identity<ListingWithCount>)(listings);
       const rawAttendees = await getAttendeesByListingIds(
@@ -320,7 +320,7 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
         true,
       );
       const attendees = await filterCalendarFeedAttendees(
-        await decryptAttendees(rawAttendees, privateKey!),
+        await decryptAttendees(rawAttendees, privateKey),
         session,
       );
       const domain = getEffectiveDomain();

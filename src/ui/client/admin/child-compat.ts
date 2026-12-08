@@ -11,6 +11,7 @@
  *
  * Only JS-driven disabling is toggled. A SERVER-disabled child carries no
  * `data-child-qty` marker, so it is never touched. */
+import { requireValue } from "#shared/required-value.ts";
 import {
   childQtyControls,
   fireChange,
@@ -61,7 +62,12 @@ const datesForSpan = (
   span: string,
 ): string[] | null => {
   if (span !== "") return bySpan.get(span) ?? null;
-  if (bySpan.size === 1) return [...bySpan.values()][0]!;
+  if (bySpan.size === 1) {
+    return requireValue(
+      bySpan.values().next().value,
+      "Single-span date map has no entry",
+    );
+  }
   return null;
 };
 

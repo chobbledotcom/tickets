@@ -33,6 +33,7 @@ import { priceCheckout } from "#shared/checkout-pricing.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   extractContact,
   type TicketFormValues,
@@ -43,9 +44,9 @@ import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
 const childFormEntries = (
   parentId: number,
   childId: number,
+  price: number | undefined,
   group: readonly ApiChildSelection[],
 ): [string, string][] => {
-  const price = group[0]!.customPrice;
   const qty = sumOf((s: ApiChildSelection) => s.quantity)(group);
   const qtyEntry: [string, string] = [
     childQuantityFieldName(parentId, childId),
@@ -93,16 +94,20 @@ export const applyChildSelectionsToForm = (
     selections,
     (selection) => requiredMapValue(childBySlug, selection.slug).listing.id,
   );
-  const conflict = [...byChild.values()].find((group) =>
-    group.some((selection) => selection.customPrice !== group[0]!.customPrice),
+  const grouped = [...byChild].map(([childId, group]) => {
+    const [first] = firstOf(group, "Grouped child selection is empty");
+    return { childId, first, group };
+  });
+  const conflict = grouped.find(({ first, group }) =>
+    group.some((selection) => selection.customPrice !== first.customPrice),
   );
   if (conflict) {
     return apiError(
-      `Conflicting prices for '${conflict[0]!.slug}'. Send one entry per child with a single price.`,
+      `Conflicting prices for '${conflict.first.slug}'. Send one entry per child with a single price.`,
     );
   }
-  const entries = [...byChild].flatMap(([childId, group]) =>
-    childFormEntries(parentId, childId, group),
+  const entries = grouped.flatMap(({ childId, first, group }) =>
+    childFormEntries(parentId, childId, first.customPrice, group),
   );
   for (const [key, value] of entries) {
     // single-assignment-ignore: FormParams extends URLSearchParams and sets fields in place
@@ -289,11 +294,14 @@ export const processParentApiBooking = async (
 
   // Build the parent's ticket context (children + availability), then map the
   // submitted child slugs onto the fold's per-child quantity form.
-  const [parentListing] = await buildTicketListingsWithGroupCapacity([listing]);
-  const sharedCtx = await getTicketContext([parentListing!]);
+  const [parentListing] = firstOf(
+    await buildTicketListingsWithGroupCapacity([listing]),
+    `Missing ticket listing for ${listing.id}`,
+  );
+  const sharedCtx = await getTicketContext([parentListing]);
   const ctx: TicketCtx = {
     ...sharedCtx,
-    listings: [parentListing!],
+    listings: [parentListing],
     slugs: [listing.slug],
   };
   const form = toFormParams(body);

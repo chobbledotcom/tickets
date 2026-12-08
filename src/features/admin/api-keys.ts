@@ -89,11 +89,10 @@ const pages = recordPages(apiKeyRecord, {
   renderDelete: adminApiKeyDeletePage,
   renderList: (keys, session, flashSuccess) => {
     // The API key is embedded in the flash success message after a newline.
-    const newLineIdx = flashSuccess?.indexOf("\n") ?? -1;
-    const success =
-      newLineIdx >= 0 ? flashSuccess!.slice(0, newLineIdx) : flashSuccess;
-    const newKey =
-      newLineIdx >= 0 ? flashSuccess!.slice(newLineIdx + 1) : undefined;
+    const flash = flashSuccess ?? "";
+    const newLineIdx = flash.indexOf("\n");
+    const success = newLineIdx >= 0 ? flash.slice(0, newLineIdx) : flashSuccess;
+    const newKey = newLineIdx >= 0 ? flash.slice(newLineIdx + 1) : undefined;
     return adminApiKeysPage(keys, session, {
       error: getFlash().error,
       newKey,

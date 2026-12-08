@@ -36,6 +36,7 @@ import {
   splitListItem,
 } from "prosemirror-schema-list";
 import { type Command, EditorState, type Transaction } from "prosemirror-state";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Parse markdown text into an editing document. */
 export const parseMarkdown = (text: string): Node =>
@@ -140,7 +141,11 @@ const linkRule = (): InputRule =>
     state.tr.replaceWith(
       start,
       end,
-      schema.text(match[1]!, [schema.marks.link.create({ href: match[2]! })]),
+      schema.text(requireValue(match[1], "Link rule matched without text"), [
+        schema.marks.link.create({
+          href: requireValue(match[2], "Link rule matched without URL"),
+        }),
+      ]),
     ),
   );
 
@@ -158,7 +163,7 @@ export const editorInputRules = (): InputRule[] => [
   })),
   wrappingInputRule(/^\s*>\s$/, schema.nodes.blockquote),
   textblockTypeInputRule(/^(#{1,6})\s$/, schema.nodes.heading, (match) => ({
-    level: match[1]!.length,
+    level: requireValue(match[1], "Heading rule matched without hashes").length,
   })),
   textblockTypeInputRule(/^```$/, schema.nodes.code_block),
   linkRule(),

@@ -35,6 +35,7 @@ import {
   apiCreateLedgerPoster,
   NO_RECEIPTS,
 } from "#shared/checkout-complete.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
 import type { Attendee, ListingWithCount } from "#types";
@@ -84,7 +85,8 @@ export const applyCreate = async (
   listingsById: Map<number, ListingWithCount>,
 ): Promise<SaveOutcome> => {
   const input = toCreateInput(parsed);
-  if (input.bookings.length === 0) {
+  const [firstBooking] = input.bookings;
+  if (firstBooking === undefined) {
     return { ok: false, saveError: t("attendee_form.error_no_lines") };
   }
   // Admin manual add can deliberately overbook (a warning shows, the system
@@ -111,8 +113,11 @@ export const applyCreate = async (
     return { ok: false, saveError: t("attendee_form.error_capacity") };
   }
   const { attendees } = createResult;
-  const firstListingId = input.bookings[0]!.listingId;
-  const newId = attendees[0]!.id;
+  const firstListingId = firstBooking.listingId;
+  const newId = requireValue(
+    attendees[0],
+    "Attendee create returned no rows",
+  ).id;
   await applyLogisticsPlan(newId, logisticsPlan);
   // An online booking tells the listings' webhooks, and so does a manual add.
   // Webhooks only: the buyer email waits for the "Re-send notification"

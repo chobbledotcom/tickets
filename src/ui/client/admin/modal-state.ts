@@ -81,12 +81,12 @@ export const transitionModals = (
 ): readonly ModalState[] => {
   if (event.type === "resize") return resizeModals(states, event);
   const index = states.findIndex((state) => state.key === event.key);
-  if (index < 0) {
+  const state = states[index];
+  if (state === undefined) {
     return event.type === "open"
       ? [...states, { expandedPoint: null, key: event.key, point: event.point }]
       : states;
   }
-  const state = states[index]!;
   if (event.type === "open" || event.type === "raise") {
     return index === states.length - 1
       ? states

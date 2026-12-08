@@ -240,16 +240,18 @@ const attendeeColumns = ({
         },
       ]
     : []),
-  ...listingInfoColumns<Attendee>(
-    {
-      show: Boolean(listingInfo?.listingDate),
-      value: () => formatDatetimeShortInTz(listingInfo!.listingDate, tz),
-    },
-    {
-      show: Boolean(listingInfo?.listingLocation),
-      value: () => listingInfo!.listingLocation,
-    },
-  ),
+  ...(listingInfo
+    ? listingInfoColumns<Attendee>(
+        {
+          show: Boolean(listingInfo.listingDate),
+          value: () => formatDatetimeShortInTz(listingInfo.listingDate, tz),
+        },
+        {
+          show: Boolean(listingInfo.listingLocation),
+          value: () => listingInfo.listingLocation,
+        },
+      )
+    : []),
   ...standardAttendeeColumns(domain),
   ...questionColumns(attendees, questionData),
 ];

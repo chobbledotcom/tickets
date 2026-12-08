@@ -13,6 +13,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { pairKey } from "#shared/keys.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { renderListingAttributes } from "#templates/public/listing-attributes.ts";
 import type { ListingWithCount } from "#types";
 import {
@@ -173,8 +174,11 @@ export const renderChildBlock = (
   const showZero = !bookable.every(
     (child) => childPriceMinor(child.listing, parent) === 0,
   );
+  const soleChildId = sole
+    ? firstOf(bookable, "Sole bookable child missing")[0].listing.id
+    : null;
   const isSole = (child: TicketListing): boolean =>
-    bookable.length === 1 && bookable[0]!.listing.id === child.listing.id;
+    child.listing.id === soleChildId;
   const optionInput = (child: TicketListing): ChildOptionInput => ({
     attributesHtml: renderListingAttributes(
       ctx.attributesByListing.get(child.listing.id),

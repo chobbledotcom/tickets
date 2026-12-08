@@ -13,6 +13,7 @@ import {
   isBookedLine,
   type ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 
 /** A booked daily listing booked for longer than its own duration allows —
@@ -50,6 +51,9 @@ const listingBookingFor = (
   };
 };
 
+const firstLine = (lines: readonly BookedFormLine[]): BookedFormLine =>
+  requireValue(lines[0], "Grouped booking lines are non-empty");
+
 /** The set of booked listing ids that overbook capacity. The check is one
  * batched self-excluding pass (the same one the save uses) over each
  * listing's summed lines. A daily listing with no valid shared date is
@@ -59,7 +63,7 @@ const overbookedListingIds = async (
   parsed: ParsedAttendeeForm,
   excludeAttendeeId: number | undefined,
 ): Promise<Set<number>> => {
-  const groups = [
+  const grouped = [
     ...Map.groupBy(
       booked.filter(
         (line) =>
@@ -67,19 +71,18 @@ const overbookedListingIds = async (
       ),
       ({ listingId }) => listingId,
     ).values(),
-  ];
+  ].map((lines) => ({
+    first: firstLine(lines),
+    quantity: sumOf((line: BookedFormLine) => line.quantity)(lines),
+  }));
   const fits = await checkLinesCapacity(
-    groups.map((lines) =>
-      listingBookingFor(
-        lines[0]!,
-        sumOf((line: BookedFormLine) => line.quantity)(lines),
-        parsed,
-      ),
+    grouped.map(({ first, quantity }) =>
+      listingBookingFor(first, quantity, parsed),
     ),
     excludeAttendeeId,
   );
   return new Set(
-    groups.flatMap((lines, i) => (fits[i] ? [] : [lines[0]!.listingId])),
+    grouped.flatMap(({ first }, i) => (fits[i] ? [] : [first.listingId])),
   );
 };
 
@@ -111,7 +114,7 @@ export const computeWarnings = async (
     ([listingId, lines]: [number, BookedFormLine[]]):
       | [number, string[]]
       | null => {
-      const first = lines[0]!;
+      const first = firstLine(lines);
       const total = sumOf((line: BookedFormLine) => line.quantity)(lines);
       const warns = compact([
         overDurationWarning(first, parsed.dayCount),
