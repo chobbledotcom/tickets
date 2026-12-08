@@ -225,7 +225,7 @@ const rewriteRows = async (
 };
 
 /**
- * Release the rows a run claimed. Any other fields on those rows stay intact.
+ * Release the rows a run claimed and apply each row's named settlement changes.
  *
  * Only the exact `heldSince` claim is released. A stalled run past the
  * staleness cutoff must not strip the live claim off work another run

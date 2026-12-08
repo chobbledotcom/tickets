@@ -122,7 +122,7 @@ export const soleParentPackageIds = (
 };
 
 /** Stamp each folded child row with its parent's package when the parent books
- * through one path (see {@link soleParentPackageIds}). Bundle add-ons then
+ * through only one path (see {@link soleParentPackageIds}). Bundle add-ons then
  * group under it on tickets and emails. Top-level rows keep the package their
  * own line carries. */
 export const stampChildRowPackages = <

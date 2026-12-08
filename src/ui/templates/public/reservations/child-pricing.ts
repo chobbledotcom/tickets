@@ -72,11 +72,12 @@ const childFromPrice = (
 
 /** The numeric price shown for a child under a parent, in minor units.
  * Returns null when the child has no price for the inherited or overlapping
- * span. Customisable children use their inherited duration price rather than
- * `unit_price`, which is 0 on free-input listings. Under a fixed parent this
- * is the inherited day price, and under a customisable parent it is the
- * minimum shared day price. Fixed-price children return `unit_price`. Both
- * the label below and the "all free" check read this. */
+ * span. Customisable children use their inherited duration price instead of
+ * `unit_price`, which is 0 on free-input customisable listings. Otherwise they
+ * advertise "free" while checkout charges the day price. Under a fixed parent
+ * this is the inherited day price. Under a customisable parent it is the
+ * minimum shared day price. Fixed-price children return `unit_price`. Both the
+ * label below and the "all free" check read this. */
 export const childPriceMinor = (
   child: ListingWithCount,
   parent: ListingWithCount,

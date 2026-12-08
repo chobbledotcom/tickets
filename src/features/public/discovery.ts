@@ -83,9 +83,9 @@ const parentBookable = (
  * Classify the given listings for a discovery surface (see
  * {@link DiscoveryClassification}).
  *
- * `soldOutParentIds` contains a parent only when it has child edges and *none*
- * of its children are bookable for combined parent+child demand. A parent with
- * no edges is an ordinary listing and is never forced sold out here.
+ * `soldOutParentIds` contains a parent only when it has at least one child edge
+ * and *none* of its children are bookable for combined parent+child demand. A
+ * parent with no edges is an ordinary listing and is never forced sold out here.
  */
 export const classifyForDiscovery = async (
   listings: readonly ListingWithCount[],

@@ -1,9 +1,4 @@
 // effects: pure
-/**
- * Shared question-text rendering. Simple text sits inside a `<label>` so
- * clicking focuses the control. Complex text renders in a `<div class="prose">`
- * block above the control.
- */
 
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";

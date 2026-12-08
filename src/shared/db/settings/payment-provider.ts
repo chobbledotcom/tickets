@@ -97,9 +97,9 @@ const changeProviderStatement = ({
   firstCredential,
   chosenCredentialKey,
 }: ProviderChange): SqlStatement => {
-  // A credential save selects its provider only when that provider is already
-  // chosen, or when it is the first credential on an unconfigured site.
-  // Otherwise a stale save cannot replace a newer choice.
+  // A credential save selects its provider only if already chosen, or if it is
+  // the first credential with no provider chosen yet. Otherwise a stale save
+  // cannot replace a newer choice.
   const credentialSaveWins = sql`${STORED_PROVIDER} = ${chosen}
           OR (
             ${firstCredential} = 1

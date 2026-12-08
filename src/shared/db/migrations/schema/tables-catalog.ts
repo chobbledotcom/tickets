@@ -38,12 +38,12 @@ export const catalogTables = declaredTables([
 
   [
     // Many-to-many membership between groups and listings: one row means
-    // listing_id belongs to group_id. Replaces the old single listings.group_id
-    // FK so a listing can sit in several groups at once. No FKs (house style).
-    // The app keeps it consistent and delete paths prune both sides. `quantity`
-    // is units per package (at least 1, default 1). Flat price overrides live
-    // in `listing_prices` ("group" dimension). The PK covers group→listings
-    // lookups. The extra index serves listing→groups.
+    // listing_id belongs to group_id. A listing can sit in several groups at
+    // once. No FKs (house style). The app keeps it consistent and delete paths
+    // prune both sides. `quantity` is units per package (at least 1, default
+    // 1). Flat price overrides live in `listing_prices` ("group" dimension).
+    // The PK covers group→listings lookups. The extra index serves
+    // listing→groups.
     "group_listings",
     {
       columns: [

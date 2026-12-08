@@ -148,9 +148,9 @@ const galleryEntry = (
   </>
 );
 
-/** A CSS-only image gallery shared by public news posts and content pages.
- * Renders nothing without images. Otherwise shows the first image full-width
- * and any remaining images as radio-driven thumbnails without script. */
+/** CSS-only image gallery shared across public pages. Renders nothing without
+ * images. Shows the first image full-width. With multiple images, each entry
+ * adds a radio-driven thumbnail to swap the main image without script. */
 export const PublicImageGallery = ({
   images,
 }: {

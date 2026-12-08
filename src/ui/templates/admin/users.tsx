@@ -32,13 +32,12 @@ export interface DisplayUser {
   username: string;
 }
 
-/** Checkbox list for picking the logistics agents an agent user drives.
- * Submits the chosen ids under the repeated `agent_ids` field. */
 type AgentSelectorProps = {
   agents: LogisticsAgent[];
   selected: ReadonlySet<number>;
 };
 
+/** Checkbox list for picking the logistics agents an agent user drives. */
 const AgentSelector = ({
   agents,
   selected,
@@ -93,9 +92,6 @@ const usersTable = defineTable<DisplayUser>([
   },
 ]);
 
-/**
- * Admin user management page
- */
 export type UsersPageOpts = FlashFields & {
   inviteLink: string;
 };

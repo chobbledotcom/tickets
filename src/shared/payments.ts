@@ -256,10 +256,10 @@ export type WebhookVerifyResult =
   | { valid: true; listing: WebhookEvent }
   | { valid: false; error: string };
 
-/** Result of resolving a webhook's session. Returns the session, `"skip"` to
+/** Result of resolving a webhook's session: the session, `"skip"` to
  *  acknowledge without processing, or `"retry"` for the fixed retryable
- *  refusal. Returns a rejection for an unreadable paid charge, or null when
- *  the event is provably not ours. */
+ *  refusal. It can also be a rejection for an unreadable paid charge, or null
+ *  when the event is provably not ours. */
 export type WebhookSessionResult =
   | ValidatedPaymentSession
   | "skip"
@@ -361,11 +361,6 @@ export interface PaymentProvider {
   ): Promise<WebhookVerifyResult>;
 }
 
-/**
- * Resolve the active payment provider based on admin settings.
- * Lazy-loads the provider module to avoid importing unused SDKs.
- * Returns null if no provider is configured.
- */
 /** Lazy module loaders per provider — avoids importing unused SDKs. */
 const providerLoaders: Record<
   PaymentProviderType,
@@ -399,6 +394,11 @@ const resolveProvider = async (
   return loadPaymentProvider(providerType);
 };
 
+/**
+ * Resolve the active payment provider based on admin settings.
+ * Lazy-loads the provider module to avoid importing unused SDKs.
+ * Returns null if no provider is configured.
+ */
 export const getActivePaymentProvider = (): Promise<PaymentProvider | null> =>
   resolveProvider(paymentsApi.getConfiguredProvider, "", () =>
     logDebug("Payment", "No payment provider configured in settings"),

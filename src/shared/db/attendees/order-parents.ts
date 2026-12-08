@@ -49,10 +49,8 @@ export const annotateOrderParents = async <Booking extends ListingBooking>(
   bookings: Booking[],
   parentsByChild?: ReadonlyMap<number, readonly number[]>,
 ): Promise<Booking[]> => {
-  // Pre-expanded orders (expandChildAllocations path) already carry orderToken
-  // and exact parentListingId. Skip the edge-based recomputation to preserve
-  // true multi-parent provenance — recomputing overwrites correct parent ids
-  // with the lossy "first in-order parent" fallback.
+  // Recomputing will overwrite pre-expanded parent ids with the lossy
+  // "first in-order parent" fallback.
   if (bookings.some((b) => b.orderToken)) return bookings;
   const parentByChild = await inOrderParentByChild(
     bookings.map((b) => b.listingId),

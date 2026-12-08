@@ -161,9 +161,9 @@ export const buildWebhookPayload = (
   )(entries);
 
   // A package member's base listing is free (the charge is the package
-  // override), so `isPaidListing` alone reports `price_paid: null` for an
-  // order that charged the buyer. Treat any positive amount actually paid as
-  // paid so integrations do not under-count package revenue.
+  // override), so using `isPaidListing` alone will report `price_paid: null`
+  // for an order that charged the buyer. Treat any positive amount actually
+  // paid as paid so integrations do not under-count package revenue.
   const isPaidOrder =
     entries.some(({ listing }) => isPaidListing(listing)) || totalPricePaid > 0;
   return {

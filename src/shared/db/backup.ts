@@ -392,9 +392,9 @@ export const inspectBackupZip = (zipData: Uint8Array): BackupInspection =>
  * Drops all tables, reinitializes the schema, then executes all SQL
  * statements in bounded sequential transactions.
  *
- * Refuses a dump from a newer build BEFORE wiping anything. Replaying it
- * silently discards data from tables this build lacks. An accidental rollback
- * then looks like a successful restore.
+ * Refuses a dump from a newer build BEFORE wiping anything. Otherwise,
+ * replaying it will silently discard data from tables this build lacks. An
+ * accidental rollback will then look like a successful restore.
  */
 export const restoreFromSql = async (
   dump: string,
@@ -425,7 +425,7 @@ export const restoreFromSql = async (
     // The database was just wiped, so rebuild with unconditional IF NOT EXISTS
     // creates. Never read schema state from the database here. Right after
     // drops, replicas or the primary can briefly serve the pre-wipe schema.
-    // Stale schema reads fail verification or skip CREATEs before import.
+    // Stale schema reads can fail verification or skip CREATEs before import.
     report("rebuilding");
     await rebuildWipedSchema();
     await removeDeferredSchemaWork();
