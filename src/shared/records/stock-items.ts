@@ -21,8 +21,6 @@ import {
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFailure,
 } from "#shared/stock/items.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
-import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 
 /** The answers of an item command that writes nothing. The save, the status
  *  command, and the delete all read them. */
@@ -36,13 +34,9 @@ export const stockItemRecord = defineNamedRowRecord<
 >()(
   stockRecordSpec(
     "item",
-    "stockItems",
-    STOCK_ITEM_ACTIVITY_NAME,
-    "stock.item.delete.confirm_label",
     getStockItemList,
     getStockItem,
     stockItemRefusals,
-    STOCK_ITEM_MACHINE,
     stockItemWrites,
     deleteStockItem,
   ),

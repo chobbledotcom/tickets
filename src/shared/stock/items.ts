@@ -17,6 +17,11 @@ import {
   UNIT_QUANTITY,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
+import {
+  SHARED_STOCK_FAILURE_STATUS,
+  type StatusDeleteFailure,
+  type StatusTransitionFailure,
+} from "#shared/stock/status-machine.ts";
 
 /** Why the rules refuse a save. */
 export type StockItemRuleFailure =
@@ -37,31 +42,22 @@ export type StockItemTransition = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.TransitionSchema
 >;
 
-/** Why a status command writes nothing. */
-export type StockItemTransitionFailure = "notFound" | "refused" | "stale";
-
-/** Why a delete writes nothing. */
-export type StockItemDeleteFailure = "notFound" | "not_retired";
-
 export type StockItemFailure =
   | StockItemSaveFailure
-  | StockItemTransitionFailure
-  | StockItemDeleteFailure;
+  | StatusTransitionFailure
+  | StatusDeleteFailure;
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason that a command writes nothing. A wrong
  *  input is 400. A row or a location in a state that refuses the command is
  *  409. A new reason is a type error until it has a status here. */
 export const STOCK_ITEM_FAILURE_STATUS = {
+  ...SHARED_STOCK_FAILURE_STATUS,
   listing_missing: 400,
   location_closed: 409,
   location_missing: 400,
-  not_retired: 409,
-  notFound: 404,
   quantity_unit: 400,
-  refused: 409,
   sku_taken: 400,
-  stale: 409,
 } as const satisfies Record<StockItemFailure, number>;
 /* jscpd:ignore-end */
 

@@ -5,8 +5,8 @@
  */
 
 import {
-  getStockItemMovements,
   stockItemChoices,
+  stockItemEditData,
   transitionStockItem,
 } from "#db/stock/items.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
@@ -15,7 +15,6 @@ import {
   stockItemRefusals,
 } from "#shared/records/stock-items.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   getStockItemForm,
@@ -32,9 +31,8 @@ import { stockRecordRoutes } from "./stock-status.ts";
 const stockItemPage = recordEditPage(stockItemRecord, {
   edit: async (item, _ctx, rejected) =>
     StockItemEditPanel({
-      choices: await stockItemChoices(),
+      ...(await stockItemEditData(item.id)),
       item,
-      movements: await getStockItemMovements(item.id),
       ...submittedValueProps(rejected),
     }),
 });
@@ -50,12 +48,11 @@ const pages = recordPages(stockItemRecord, {
 });
 
 export const adminHandlers = defineAdminRoutes(
-  stockRecordRoutes(
-    stockItemRecord,
+  stockRecordRoutes({
+    move: transitionStockItem,
     pages,
-    stockItemPage,
-    transitionStockItem,
-    STOCK_ITEM_MACHINE.readForm,
-    stockItemRefusals,
-  ),
+    record: stockItemRecord,
+    refusals: stockItemRefusals,
+    tabs: stockItemPage,
+  }),
 );

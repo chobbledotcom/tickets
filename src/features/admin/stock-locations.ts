@@ -14,7 +14,6 @@ import {
   stockLocationRefusals,
 } from "#shared/records/stock-locations.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import {
@@ -44,12 +43,11 @@ const pages = recordPages(stockLocationRecord, {
 });
 
 export const adminHandlers = defineAdminRoutes(
-  stockRecordRoutes(
-    stockLocationRecord,
+  stockRecordRoutes({
+    move: transitionStockLocation,
     pages,
-    stockLocationPage,
-    transitionStockLocation,
-    STOCK_LOCATION_MACHINE.readForm,
-    stockLocationRefusals,
-  ),
+    record: stockLocationRecord,
+    refusals: stockLocationRefusals,
+    tabs: stockLocationPage,
+  }),
 );

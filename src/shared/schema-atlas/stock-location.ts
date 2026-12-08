@@ -10,10 +10,7 @@ import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
 /** A location starts on the left and leaves on the right. The three states
  *  that hold it back sit between. */
 export const stockLocationAtlas: AtlasMachine = STOCK_LOCATION_MACHINE.atlas({
-  facts: {
-    accepts_putaway: (node) => node.acceptsPutaway,
-    deletable: (node) => node.deletable,
-  },
+  facts: ["acceptsPutaway", "deletable"],
   layouts: {
     active: { x: 140, y: 240 },
     full: { x: 420, y: 80 },
@@ -21,6 +18,5 @@ export const stockLocationAtlas: AtlasMachine = STOCK_LOCATION_MACHINE.atlas({
     quarantine: { x: 420, y: 240 },
     retired: { x: 700, y: 240 },
   },
-  start: "active",
 });
 /* jscpd:ignore-end */

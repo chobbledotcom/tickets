@@ -5,6 +5,7 @@
  *  leaves out is a declared refusal. */
 
 import * as v from "valibot";
+import { columnName } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -12,10 +13,10 @@ import {
   factsFromNode,
   type MachineEvent,
   type MachineLayouts,
-  type MachineMoves,
   type MachineNode,
   machineRep,
   movesIn,
+  nodeIdsWhere,
   refusingMove,
 } from "#shared/schema-atlas/machine-spec.ts";
 import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
@@ -36,6 +37,13 @@ export type StatusNode<Status extends string, Facts> = MachineNode<
 > &
   Facts;
 
+/** The table of moves of a status machine: each status maps each permitted
+ *  event to its one target status. A cell that the table leaves out is a
+ *  declared refusal. */
+export type StatusMoves<Status extends string, Event extends string> = Readonly<
+  Record<Status, Readonly<Partial<Record<Event, Status>>>>
+>;
+
 /** The write of one status command. It answers the row, or the reason that
  *  it wrote nothing. */
 export type StatusMove<Command, Row, Failure extends string> = (
@@ -54,33 +62,54 @@ export type StoredStatus<Status extends string> = StatusState<Status> & {
   readonly revision: number;
 };
 
+/** The failure codes that every status-driven stock delete answers. */
+export type StatusDeleteFailure = "notFound" | "not_retired";
+
+/** The failure codes that every status-driven stock transition answers. */
+export type StatusTransitionFailure = "notFound" | "refused" | "stale";
+
+/** The HTTP status of each failure code that every stock record shares. */
+export const SHARED_STOCK_FAILURE_STATUS = {
+  not_retired: 409,
+  notFound: 404,
+  refused: 409,
+  stale: 409,
+} as const satisfies Record<
+  StatusDeleteFailure | StatusTransitionFailure,
+  number
+>;
+
 /** The machine of one stock record. `atlasId` names the machine on
- *  `/admin/schema`, and `what` names the record in a refusal. `facts` gives
- *  the default of each fact that a rule reads. `statuses` names each status
- *  in order, with the facts that differ from the default. */
+ *  `/admin/schema`, and `what` names the record in a refusal. `statusIds`
+ *  names each status in order, and `start` is the status of a new row.
+ *  `facts` gives the default of each fact, and `statusFacts` names the
+ *  statuses whose facts differ from the default. */
 export const statusMachine = <
-  Status extends string,
+  const StatusIds extends readonly [string, ...string[]],
   const EventIds extends readonly [string, ...string[]],
-  FactName extends string,
+  FactName extends string = never,
 >(spec: {
   atlasId: string;
   eventIds: EventIds;
   facts: StatusFacts<FactName>;
-  moves: MachineMoves<Status, EventIds[number]>;
-  statuses: readonly (readonly [
-    Status,
-    Partial<StatusFacts<NoInfer<FactName>>>?,
-  ])[];
+  moves: StatusMoves<NoInfer<StatusIds[number]>, NoInfer<EventIds[number]>>;
+  start: NoInfer<StatusIds[number]>;
+  statusFacts?: Partial<
+    Record<NoInfer<StatusIds[number]>, Partial<StatusFacts<NoInfer<FactName>>>>
+  >;
+  statusIds: StatusIds;
   what: string;
 }) => {
+  type Status = StatusIds[number];
   type Event = EventIds[number];
   type Facts = StatusFacts<FactName>;
-  const nodes = spec.statuses.map(
-    ([status, facts]): StatusNode<Status, Facts> => ({
+  const StatusSchema = v.picklist(spec.statusIds);
+  const nodes: readonly StatusNode<Status, Facts>[] = spec.statusIds.map(
+    (status: Status): StatusNode<Status, Facts> => ({
       ...spec.facts,
       id: status,
       reps: [machineRep("stored", { status })],
-      ...facts,
+      ...spec.statusFacts?.[status],
     }),
   );
   const EventSchema = v.picklist(
@@ -98,13 +127,13 @@ export const statusMachine = <
   /** The one move for a command. An empty cell names no target, and that
    *  is the declared refusal. */
   const moveOrRefusal = (from: Status, event: Event): Status | "refused" => {
-    const [to = "refused"] = reader.targets(from, event);
-    return to;
+    const target = spec.moves[from][event];
+    return target === undefined ? "refused" : target;
   };
   /** The statuses whose node holds one fact. */
   const statusesWhere = (
     holds: (node: StatusNode<Status, Facts>) => boolean,
-  ): readonly Status[] => nodes.filter(holds).map((node): Status => node.id);
+  ): readonly Status[] => nodeIdsWhere(nodes, holds);
   /** A question about the state of a row that one fact of its node
    *  answers. */
   const where = (holds: (node: StatusNode<Status, Facts>) => boolean) => {
@@ -112,6 +141,7 @@ export const statusMachine = <
     return ({ status }: StatusState<Status>): boolean =>
       statuses.includes(status);
   };
+  const deletableStatuses = statusesWhere((node) => node.deletable);
   const events: readonly MachineEvent<StatusState<Status>, Event>[] =
     spec.eventIds.map((id: Event) => ({
       actor: "owner",
@@ -122,13 +152,10 @@ export const statusMachine = <
     }));
   return {
     /** The map of the machine on `/admin/schema`. `facts` names each fact
-     *  that a status shows, and `start` is the status of a new row. */
+     *  that a status shows. The start status comes from this machine. */
     atlas: (view: {
-      facts: Readonly<
-        Record<string, (node: StatusNode<Status, Facts>) => boolean>
-      >;
+      facts: readonly (FactName | "deletable")[];
       layouts: MachineLayouts<Status>;
-      start: Status;
     }): AtlasMachine =>
       atlasMachineFrom(
         {
@@ -139,11 +166,11 @@ export const statusMachine = <
         {
           extraOf: factsFromNode(
             (node: StatusNode<Status, Facts>) =>
-              Object.entries(view.facts).map(([name, holds]) => ({
-                labelKey: `schema.${spec.atlasId}.fact.${name}`,
-                value: holds(node) ? "yes" : "no",
+              view.facts.map((name) => ({
+                labelKey: `schema.${spec.atlasId}.fact.${columnName(name)}`,
+                value: node[name] ? "yes" : "no",
               })),
-            view.start,
+            spec.start,
           ),
           id: spec.atlasId,
           layouts: view.layouts,
@@ -151,6 +178,8 @@ export const statusMachine = <
       ),
     /** Whether an operator can delete the row in this state. */
     deletable: where((node) => node.deletable),
+    /** The statuses in which an operator can delete a row. */
+    deletableStatuses,
     EventSchema,
     events,
     /** The events that move a row out of one status, in declaration order.
@@ -158,6 +187,7 @@ export const statusMachine = <
     eventsFrom: (from: Status): Event[] =>
       spec.eventIds.filter((event) => moveOrRefusal(from, event) !== "refused"),
     moveOrRefusal,
+    moves: spec.moves,
     nodes,
     /** Plan one status command against the live row. An old revision is
      *  refused before the table of moves is read. */
@@ -179,6 +209,8 @@ export const statusMachine = <
         event: form.getString("event"),
         [REVISION_FIELD]: formRevisionOrNull(form),
       }),
+    StatusSchema,
+    start: spec.start,
     statusesWhere,
     TransitionSchema,
     where,

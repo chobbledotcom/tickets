@@ -6,28 +6,27 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
-import type { MachineMoves } from "#shared/schema-atlas/machine-spec.ts";
-import { statusMachine } from "#shared/stock/status-machine.ts";
-
-type DoorStatus = "open" | "scrapped" | "shut";
+import {
+  SHARED_STOCK_FAILURE_STATUS,
+  statusMachine,
+} from "#shared/stock/status-machine.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const MOVES: MachineMoves<DoorStatus, "open" | "scrap" | "shut"> = {
-  open: { shut: "shut" },
-  scrapped: {},
-  shut: { open: "open", scrap: "scrapped" },
-};
-
 const DOOR = statusMachine({
   atlasId: "doors",
   eventIds: ["shut", "open", "scrap"],
   facts: { deletable: false, locks: false },
-  moves: MOVES,
-  statuses: [
-    ["open"],
-    ["shut", { locks: true }],
-    ["scrapped", { deletable: true }],
-  ],
+  moves: {
+    open: { shut: "shut" },
+    scrapped: {},
+    shut: { open: "open", scrap: "scrapped" },
+  },
+  start: "shut",
+  statusFacts: {
+    scrapped: { deletable: true },
+    shut: { locks: true },
+  },
+  statusIds: ["open", "shut", "scrapped"],
   what: "door",
 });
 
@@ -72,9 +71,35 @@ describe("status machine", () => {
   });
 
   it("offers the events of each status in declaration order", () => {
-    expect(
-      (["open", "shut", "scrapped"] as const).map(DOOR.eventsFrom),
-    ).toEqual([["shut"], ["open", "scrap"], []]);
+    expect(DOOR.StatusSchema.options.map(DOOR.eventsFrom)).toEqual([
+      ["shut"],
+      ["open", "scrap"],
+      [],
+    ]);
+  });
+
+  it("exposes the status picklist, start status, moves, and deletable statuses", () => {
+    expect(SHARED_STOCK_FAILURE_STATUS).toEqual({
+      not_retired: 409,
+      notFound: 404,
+      refused: 409,
+      stale: 409,
+    });
+    expect([
+      DOOR.StatusSchema.options,
+      DOOR.start,
+      DOOR.deletableStatuses,
+      DOOR.moves,
+    ]).toEqual([
+      ["open", "shut", "scrapped"],
+      "shut",
+      ["scrapped"],
+      {
+        open: { shut: "shut" },
+        scrapped: {},
+        shut: { open: "open", scrap: "scrapped" },
+      },
+    ]);
   });
 
   it("reads a status form, and refuses one with no valid event or revision", () => {
@@ -161,15 +186,14 @@ describe("status machine", () => {
     );
   });
 
-  it("draws the machine with its facts, and starts at the named status", () => {
+  it("draws the machine with its facts and its declared start status", () => {
     const atlas = DOOR.atlas({
-      facts: { locks: (node) => node.locks },
+      facts: ["locks"],
       layouts: {
         open: { x: 1, y: 2 },
         scrapped: { x: 5, y: 6 },
         shut: { x: 3, y: 4 },
       },
-      start: "shut",
     });
     expect(atlas.id).toBe("doors");
     expect(

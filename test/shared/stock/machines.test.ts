@@ -10,15 +10,10 @@ import {
   type MachineMoves,
   movesIn,
 } from "#shared/schema-atlas/machine-spec.ts";
-import { planStockLocationTransition } from "#shared/stock/commands.ts";
 import {
-  STOCK_ITEM_EVENTS,
   STOCK_ITEM_MACHINE,
-  STOCK_ITEM_MOVES,
   STOCK_LOCATION_EMPTY_STATUSES,
-  STOCK_LOCATION_EVENTS,
   STOCK_LOCATION_MACHINE,
-  STOCK_LOCATION_MOVES,
   stockLocationAcceptsPutaway,
 } from "#shared/stock/machines.ts";
 import type { StatusNode, StatusState } from "#shared/stock/status-machine.ts";
@@ -175,12 +170,15 @@ type Suite<Status extends string, Event extends string, Facts> = {
   readonly factsOf: (state: StatusState<Status>) => readonly boolean[];
   readonly label: string;
   readonly machine: {
+    readonly deletableStatuses: readonly Status[];
     readonly EventSchema: v.GenericSchema<unknown, Event>;
     readonly eventsFrom: (from: Status) => Event[];
     readonly plan: (
       stored: StatusState<Status> & { revision: number },
       command: { event: Event; revision: number },
     ) => unknown;
+    readonly start: Status;
+    readonly StatusSchema: { readonly options: readonly Status[] };
   };
   readonly moves: MachineMoves<Status, Event>;
   readonly nodes: readonly StatusNode<Status, Facts>[];
@@ -218,12 +216,12 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
     });
 
     it("the stock system declares this machine", () => {
-      expect(suite.declared).toEqual({
-        events: suite.events,
-        moves: suite.moves,
-        nodes: suite.nodes,
-        statuses,
-      });
+      expect(suite.declared).toBe(suite.machine);
+      expect([
+        suite.machine.StatusSchema.options,
+        suite.machine.start,
+        suite.machine.deletableStatuses,
+      ]).toEqual([statuses, statuses[0], [retired]]);
     });
 
     it("offers the events of each status in button order", () => {
@@ -321,7 +319,7 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
 statusMachineSuite({
   buttons: LOCATION_BUTTONS,
   declared: STOCK_SYSTEM.machines.location,
-  events: STOCK_LOCATION_EVENTS,
+  events: STOCK_LOCATION_MACHINE.events,
   expectedMoves: LOCATION_MOVES,
   facts: LOCATION_FACTS,
   factsOf: (state) => [
@@ -331,7 +329,7 @@ statusMachineSuite({
   ],
   label: "stock location",
   machine: STOCK_LOCATION_MACHINE,
-  moves: STOCK_LOCATION_MOVES,
+  moves: STOCK_LOCATION_MACHINE.moves,
   nodes: STOCK_LOCATION_MACHINE.nodes,
   permitted: ["full", "reopen", "active"],
   refusedWhenRetired: "reopen",
@@ -341,32 +339,15 @@ statusMachineSuite({
 statusMachineSuite({
   buttons: ITEM_BUTTONS,
   declared: STOCK_SYSTEM.machines.item,
-  events: STOCK_ITEM_EVENTS,
+  events: STOCK_ITEM_MACHINE.events,
   expectedMoves: ITEM_MOVES,
   facts: ITEM_FACTS,
   factsOf: (state) => [STOCK_ITEM_MACHINE.deletable(state)],
   label: "stock item",
   machine: STOCK_ITEM_MACHINE,
-  moves: STOCK_ITEM_MOVES,
+  moves: STOCK_ITEM_MACHINE.moves,
   nodes: STOCK_ITEM_MACHINE.nodes,
   permitted: ["missing", "check_in", "available"],
   refusedWhenRetired: "check_in",
   unknownEvent: "lose",
-});
-
-describe("stock location status plan", () => {
-  it("plans the revision, target, and required check for children", () => {
-    expect(
-      planStockLocationTransition(
-        { revision: 2, status: "active" },
-        { event: "retire", revision: 2 },
-      ),
-    ).toEqual({
-      ok: true,
-      value: {
-        blockedByContents: "not_empty",
-        changes: { revision: 3, status: "retired" },
-      },
-    });
-  });
 });

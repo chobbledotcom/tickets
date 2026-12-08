@@ -20,8 +20,6 @@ import {
   STOCK_LOCATION_FAILURE_STATUS,
   type StockLocationFailure,
 } from "#shared/stock/commands.ts";
-import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
-import { STOCK_LOCATION_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 
 /** The answers of a location command that writes nothing. The save, the
  *  status command, and the delete all read them. */
@@ -35,13 +33,9 @@ export const stockLocationRecord = defineNamedRowRecord<
 >()(
   stockRecordSpec(
     "location",
-    "stockLocations",
-    STOCK_LOCATION_ACTIVITY_NAME,
-    "common.name",
     getAllStockLocations,
     getStockLocation,
     stockLocationRefusals,
-    STOCK_LOCATION_MACHINE,
     stockLocationWrites,
     deleteStockLocation,
   ),

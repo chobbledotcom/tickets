@@ -20,16 +20,13 @@ import {
   readCheckedRowOn,
   revisionWrites,
   statusCommand,
-  storedStatusOn,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
-import { deleteFrom } from "#db/write.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import {
-  planStockLocationTransition,
-  type StockLocationSaveFailure,
-  type StockLocationTransition,
-  type StockLocationTransitionFailure,
+import { okResult, type Result } from "#shared/result.ts";
+import type {
+  StockLocationSaveFailure,
+  StockLocationTransition,
+  StockLocationTransitionFailure,
 } from "#shared/stock/commands.ts";
 import type { StockLocationFieldsInput } from "#shared/stock/fields.ts";
 import {
@@ -39,7 +36,10 @@ import {
   parentPathOf,
   placeLocation,
 } from "#shared/stock/hierarchy.ts";
-import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
+import {
+  STOCK_LOCATION_EMPTY_STATUSES,
+  STOCK_LOCATION_MACHINE,
+} from "#shared/stock/machines.ts";
 import {
   STOCK_LOCATION_ACTIVITY_NAME,
   type StockLocationKind,
@@ -174,11 +174,6 @@ export const stockLocationWrites = revisionWrites({
   },
 });
 
-/** The revision and the status that a write reads before it changes a row. */
-type StoredState = Pick<DecodedRowOf<"stock_locations">, "revision" | "status">;
-
-const storedState = storedStatusOn<StoredState>(recordsOf(table).byId);
-
 /** Whether a location holds another location or a stock item. */
 const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
   (await existsOn(tx, from(table).where({ parentId: id }))) ||
@@ -187,24 +182,13 @@ const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
 /** Apply one status command against the row inside the write transaction. */
 const moveStockLocation = statusCommand({
   activityName: STOCK_LOCATION_ACTIVITY_NAME,
-  plan: async (
-    tx: TxScope,
-    id: number,
-    stored: StoredState,
-    command: StockLocationTransition,
-  ): Promise<
-    Result<StoredState, Exclude<StockLocationTransitionFailure, "notFound">>
-  > => {
-    const planned = planStockLocationTransition(stored, command);
-    if (!planned.ok) return planned;
-    const { blockedByContents, changes } = planned.value;
-    return blockedByContents !== null && (await holdsAnything(tx, id))
-      ? errorResult(blockedByContents)
-      : okResult(changes);
-  },
-  stored: storedState,
-  update: recordsOf(table).updateStatement,
-  written: () => Promise.resolve(),
+  check: async (tx, id, next) =>
+    STOCK_LOCATION_EMPTY_STATUSES.includes(next.status) &&
+    (await holdsAnything(tx, id))
+      ? "not_empty"
+      : null,
+  machine: STOCK_LOCATION_MACHINE,
+  table,
 });
 
 /** Move one location to another status. The answer holds the two parts of
@@ -219,7 +203,6 @@ export const transitionStockLocation = async (
 
 /** Delete one location. A location that can go holds no other location. */
 export const deleteStockLocation = deleteStoredRow(
-  storedState,
-  STOCK_LOCATION_MACHINE.deletable,
-  (id) => [deleteFrom(table).where({ id })],
+  table,
+  STOCK_LOCATION_MACHINE,
 );

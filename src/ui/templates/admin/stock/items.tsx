@@ -14,7 +14,6 @@ import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -157,12 +156,7 @@ export const StockItemEditPanel = ({
         values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
       ),
     )}
-    <StatusPanel
-      events={STOCK_ITEM_MACHINE.eventsFrom(item.status)}
-      kind="item"
-      route="stockItemStatus"
-      row={item}
-    />
+    <StatusPanel kind="item" row={item} />
     <h2>{t("stock.movement.heading")}</h2>
     {renderTable(movementTable, movements)}
   </>

@@ -3,7 +3,8 @@
 
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import {
-  NEW_STOCK_ITEM_STATUS,
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -18,6 +19,7 @@ import {
 } from "#shared/stock/primitives.ts";
 import { datedRowColumns } from "./columns.ts";
 import {
+  aboutTheRow,
   checked,
   defaulted,
   oneOf,
@@ -71,7 +73,7 @@ export const stockTables = declaredTables([
           oneOf(
             "status",
             StockLocationStatusSchema.options,
-          )(defaulted(text, "active")),
+          )(defaulted(text, STOCK_LOCATION_MACHINE.start)),
         ],
         optionalLimit("max_weight_g"),
         optionalLimit("inner_length_mm"),
@@ -132,7 +134,7 @@ export const stockTables = declaredTables([
           oneOf(
             "status",
             StockItemStatusSchema.options,
-          )(defaulted(text, NEW_STOCK_ITEM_STATUS)),
+          )(defaulted(text, STOCK_ITEM_MACHINE.start)),
         ],
         ["revision", wholeNumberStartingAtOne],
       ],
@@ -160,7 +162,12 @@ export const stockTables = declaredTables([
             StockItemStatusSchema.options,
           )(textStartingAtNull),
         ],
-        ["to_status", oneOf("to_status", StockItemStatusSchema.options)(text)],
+        [
+          "to_status",
+          aboutTheRow([
+            sql`(kind = ${sqlLiteral("receive")} AND from_status IS NULL AND to_status = ${sqlLiteral(STOCK_ITEM_MACHINE.start)}) OR (kind = ${sqlLiteral("status_change")} AND from_status IS NOT NULL AND from_status <> to_status)`,
+          ])(oneOf("to_status", StockItemStatusSchema.options)(text)),
+        ],
       ],
       indexes: [plainIndex("idx_stock_movements_item", "stock_item_id")],
     },

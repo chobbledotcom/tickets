@@ -14,7 +14,6 @@ import {
   volumeLimitCm3OrNull,
 } from "#shared/stock/format.ts";
 import { depthOf } from "#shared/stock/hierarchy.ts";
-import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
@@ -92,12 +91,7 @@ export const StockLocationEditPanel = ({
       values,
       locationSections(values ?? locationFieldValues(location)),
     )}
-    <StatusPanel
-      events={STOCK_LOCATION_MACHINE.eventsFrom(location.status)}
-      kind="location"
-      route="stockLocationStatus"
-      row={location}
-    />
+    <StatusPanel kind="location" row={location} />
   </>
 );
 

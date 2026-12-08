@@ -1,7 +1,7 @@
 import {
   deleteStockItem,
-  getAllStockItems,
-  getStockItemMovements,
+  getStockItem,
+  stockItemEditData,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
@@ -88,8 +88,8 @@ const CASES: readonly Case[] = [
 /** What the database holds for one item. Zero denotes no revision, and
  *  `none` denotes no row of history. */
 const stored = async (id: number) => {
-  const row = (await getAllStockItems()).find((item) => item.id === id);
-  const rows = await getStockItemMovements(id);
+  const row = await getStockItem(id);
+  const { movements: rows } = await stockItemEditData(id);
   return {
     newestFrom: rows[0]?.fromStatus ?? "none",
     newestTo: rows[0]?.toStatus ?? "none",

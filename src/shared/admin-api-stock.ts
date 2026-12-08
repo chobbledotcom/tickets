@@ -18,56 +18,66 @@ import {
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
-const views = apiFieldsOf(STOCK_SYSTEM.fields.location);
-
-/** One location as the admin API answers with it. `path` is the code of each
- *  location from the top of the tree down to this one. An update sends the
- *  `revision` that it read. */
-export const StockLocationRowSchema = idRow({
-  ...fieldViews(views, "create"),
-  path: v.string(),
-  revision: v.number(),
-  status: StockLocationStatusSchema,
-});
-
 /** An update names the revision that its caller read. */
 const UPDATE_READS_REVISION = {
   updateOnly: { [REVISION_FIELD]: RevisionSchema },
 };
 
-/** The write bodies, the feature, and the status route of one stock
+/** The wire row, write bodies, feature, and status route of one stock
  *  resource. `param` names the id of the row in the status route. */
-const stockApi = <
+const stockResource = <
   Views extends Parameters<typeof apiBodyPair>[0],
+  Status extends v.GenericSchema,
   const Param extends string,
->(
-  fieldsOf: Views,
-  param: Param,
-) => {
-  const bodies = apiBodyPair(fieldsOf, UPDATE_READS_REVISION);
+  Extra extends v.ObjectEntries = Record<never, never>,
+>(spec: {
+  extraRow?: Extra;
+  fields: Views;
+  param: Param;
+  status: Status;
+}) => {
+  const bodies = apiBodyPair(spec.fields, UPDATE_READS_REVISION);
   return {
-    createBodySchema: bodies.create,
-    custom: {
-      transition: {
-        method: "POST",
-        subpath: `:${param}/transition`,
+    api: {
+      createBodySchema: bodies.create,
+      custom: {
+        transition: {
+          method: "POST",
+          subpath: `:${spec.param}/transition`,
+        },
       },
-    },
-    feature: STOCK_SYSTEM.feature,
-    updateBodySchema: bodies.update,
-  } as const;
+      feature: STOCK_SYSTEM.feature,
+      updateBodySchema: bodies.update,
+    } as const,
+    row: idRow({
+      ...fieldViews(spec.fields, "create"),
+      ...spec.extraRow,
+      revision: v.number(),
+      status: spec.status,
+    }),
+  };
 };
 
-export const stockLocationApi = stockApi(views, "locationId");
+const locationResource = stockResource({
+  extraRow: { path: v.string() },
+  fields: apiFieldsOf(STOCK_SYSTEM.fields.location),
+  param: "locationId",
+  status: StockLocationStatusSchema,
+});
 
-const itemViews = apiFieldsOf(STOCK_SYSTEM.fields.item);
-
-/** One stock item as the admin API answers with it. An update sends the
+/** One location as the admin API answers with it. `path` is the code of each
+ *  location from the top of the tree down to this one. An update sends the
  *  `revision` that it read. */
-export const StockItemRowSchema = idRow({
-  ...fieldViews(itemViews, "create"),
-  revision: v.number(),
+export const StockLocationRowSchema = locationResource.row;
+export const stockLocationApi = locationResource.api;
+
+const itemResource = stockResource({
+  fields: apiFieldsOf(STOCK_SYSTEM.fields.item),
+  param: "itemId",
   status: StockItemStatusSchema,
 });
 
-export const stockItemApi = stockApi(itemViews, "itemId");
+/** One stock item as the admin API answers with it. An update sends the
+ *  `revision` that it read. */
+export const StockItemRowSchema = itemResource.row;
+export const stockItemApi = itemResource.api;

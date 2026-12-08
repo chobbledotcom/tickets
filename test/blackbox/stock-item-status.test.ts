@@ -36,9 +36,14 @@ import {
   shownAfterEach,
 } from "#test/blackbox/stock-locations.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
+import {
+  executeStatements,
+  tableRowCount,
+} from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withStockMovementFault } from "#test-utils/db-fault.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -219,6 +224,39 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
       const answer = await moveItem(api, tent.id, "check_out", 1);
       expect(refusalOf(answer)).toEqual([404, "Item not found"]);
       expect(await activityMessages()).toEqual(before);
+    });
+
+    it("moves a new item on the primary when the replica cannot see it", async () => {
+      const { api, tent } = await roomWithTent();
+      const readsItem = (statement: string): boolean =>
+        statement.startsWith("SELECT") &&
+        statement.includes("stock_items") &&
+        statement.includes("sku_index");
+      using _replica = aroundDbRead(readsItem, () =>
+        Promise.resolve(emptyResultSet()),
+      );
+      expect(await api.statusOf("GET", `${PATH}/${tent.id}`)).toBe(404);
+      const moved = savedItem(await moveItem(api, tent.id, "check_out", 1));
+      expect(moved).toEqual({ ...tent, revision: 2, status: "checked_out" });
+    });
+
+    it("enforces history row shape in SQL", async () => {
+      const { tent } = await roomWithTent();
+      const badRows = [
+        ["receive", "available", "available"],
+        ["receive", null, "retired"],
+        ["status_change", null, "checked_out"],
+        ["status_change", "available", "available"],
+      ] as const;
+      for (const [kind, fromStatus, toStatus] of badRows) {
+        await expect(
+          executeStatements([
+            sql`INSERT INTO stock_movements (created, stock_item_id, kind, from_status, to_status)
+                VALUES ('2026-12-11T00:00:00.000Z', ${tent.id}, ${kind}, ${fromStatus}, ${toStatus})`,
+          ]),
+        ).rejects.toThrow("CHECK constraint");
+      }
+      expect(await tableRowCount("stock_movements")).toBe(1);
     });
   });
 

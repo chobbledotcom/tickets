@@ -1,16 +1,16 @@
 /**
  * The doc entries of the stock locations and stock items resources. The
- * paths and the body fields come from the resource table.
+ * paths and the body fields come from the resource table, and the status
+ * example derives from each status machine.
  */
 
 import type * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
-import {
-  STOCK_ITEM_MACHINE,
-  STOCK_LOCATION_MACHINE,
-} from "#shared/stock/machines.ts";
+import { type Result, requireSuccess } from "#shared/result.ts";
+import type { StoredStatus } from "#shared/stock/status-machine.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   type DocsView,
   type EndpointDoc,
@@ -20,30 +20,54 @@ import {
 } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
 
+type StockKind = keyof typeof STOCK_SYSTEM.machines;
+type EventOf<Kind extends StockKind> = v.InferOutput<
+  (typeof STOCK_SYSTEM.machines)[Kind]["EventSchema"]
+>;
+
 /** The documented routes of one stock resource, while the warehouse feature
  *  is on. The delete names the example row, and the update sends the
- *  revision that the caller read. The status example fires `event` on the
- *  example row at revision 1, and the row answers at `status`. */
+ *  revision that the caller read. The status example runs `event` through
+ *  the machine from its start status at revision 1. */
 const stockDocs =
-  <Event extends string>(
-    path: "stock-items" | "stock-locations",
+  <Kind extends StockKind>(
+    kind: Kind,
     one: string,
     createBody: { readonly name: string },
     example: object,
     newName: string,
-    schema: v.GenericSchema<unknown, { event: Event; revision: number }>,
-    event: Event,
-    status: string,
+    event: EventOf<Kind>,
   ) =>
   (view: DocsView): EndpointDoc[] => {
+    const path = `stock-${kind}s` as const;
     const resource = ADMIN_API_RESOURCES[path];
+    const machine = STOCK_SYSTEM.machines[kind] as {
+      readonly plan: (
+        stored: StoredStatus<string>,
+        command: { event: string; revision: number },
+      ) => Result<StoredStatus<string>, "refused" | "stale">;
+      readonly start: string;
+      readonly TransitionSchema: v.GenericSchema;
+    };
+    const startRow = {
+      ...example,
+      revision: 1,
+      status: machine.start,
+    };
+    const moved = requireSuccess(
+      machine.plan(
+        { revision: 1, status: machine.start },
+        { event, revision: 1 },
+      ),
+      `Stock docs event ${event} must be permitted from ${machine.start}`,
+    );
     return shownFor(view)(resource, [
       ...recordDocsFor(view.access)(path, one, {
         createBody,
         deleteBody: {
           confirm_identifier: createBody.name,
         } satisfies DeleteBody,
-        example,
+        example: startRow,
         updateBody: { name: newName, revision: 1 } satisfies ApiBody<
           Entry["updateBodySchema"]
         > &
@@ -52,12 +76,12 @@ const stockDocs =
       }),
       {
         description: `Move ${one} to another status`,
-        fields: schemaRows(schema),
+        fields: schemaRows(machine.TransitionSchema),
         method: "POST",
         path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
         request: json({ event, revision: 1 }),
         response: json({
-          [resource.label.toLowerCase()]: { ...example, revision: 2, status },
+          [resource.label.toLowerCase()]: { ...startRow, ...moved },
         }),
       },
     ]);
@@ -84,19 +108,15 @@ const EXAMPLE = {
   notes: "",
   parent_id: 4,
   path: "WH1/A/R03",
-  revision: 1,
-  status: "active",
 };
 
 export const stockLocationDocs = stockDocs(
-  "stock-locations",
+  "location",
   "a location",
   CREATE_BODY,
   EXAMPLE,
   "Rack 3 (north)",
-  STOCK_LOCATION_MACHINE.TransitionSchema,
   "mark_full",
-  "full",
 );
 
 type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
@@ -118,19 +138,15 @@ const ITEM_EXAMPLE = {
   item_kind: "primary",
   length_mm: null,
   quantity: 1,
-  revision: 1,
-  status: "available",
   tracking_mode: "unit",
   width_mm: null,
 };
 
 export const stockItemDocs = stockDocs(
-  "stock-items",
+  "item",
   "a stock item",
   ITEM_CREATE_BODY,
   ITEM_EXAMPLE,
   "Tent one (repaired)",
-  STOCK_ITEM_MACHINE.TransitionSchema,
   "check_out",
-  "checked_out",
 );
