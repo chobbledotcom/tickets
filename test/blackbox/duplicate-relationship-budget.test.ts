@@ -2,19 +2,26 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import { type Api, createApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing } from "#test/blackbox/seed.ts";
 import { times } from "#test-utils/arrays.ts";
 import {
   expectFlash,
+  expectIncludesAll,
   expectRedirect,
   expectRedirectWithFlash,
+  parseFlashCookie,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
 import { listingEditPageHtml } from "#test-utils/parents.ts";
-import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+import {
+  measureWarmRequest,
+  wrapDbClient,
+} from "#test-utils/record-queries.ts";
 import {
   adminFormPost,
   adminGet,
@@ -65,6 +72,50 @@ const measurePost = async (
 const listing = (api: Api, name: string, groupIds: number[] = []) =>
   addListing(api, { group_ids: groupIds, max_attendees: 20, name });
 
+const copyFestival = (form: string, newName: string) =>
+  adminFormPost(form, {
+    nameFind: "Festival",
+    nameReplace: newName,
+    newName,
+  });
+
+/** A second operator saves the new group after its batch commits, before
+ * the first operator attaches its children. Both operators use real routes. */
+const copyDuringPackageSave = async (
+  api: Api,
+  group: number,
+  hidden: boolean,
+) => {
+  const db = rawDbClient();
+  const restore = wrapDbClient({
+    batch: () => {},
+    execute: () => null,
+    takeBatch: (statements, mode) => {
+      const inserted = statements.findIndex(({ sql }) =>
+        /^\s*INSERT INTO "?groups"?\s*\(/i.test(sql),
+      );
+      if (inserted < 0) return null;
+      return db.batch(statements, mode).then(async (results) => {
+        const id = v.parse(v.number(), results[inserted]!.rows[0]!.id);
+        const saved = await api.put(`/api/admin/groups/${id}`, {
+          hide_package_listings: hidden,
+          is_package: true,
+        });
+        expect(saved).toMatchObject({
+          body: { group: { hide_package_listings: hidden, is_package: true } },
+          status: 200,
+        });
+        return results;
+      });
+    },
+  });
+  try {
+    return await copyFestival(`/admin/groups/${group}/duplicate`, "Spring");
+  } finally {
+    restore();
+  }
+};
+
 describeWithEnv("Duplicate with required child listings", { db: true }, () => {
   it("copies twelve children with no more database calls than one child", async () => {
     const api = createApi(inProcess, await createTestApiKeyToken());
@@ -108,11 +159,7 @@ describeWithEnv("Duplicate with required child listings", { db: true }, () => {
     const copy = async (name: string, linked: number) => {
       const form = `/admin/groups/${group}/duplicate`;
       const { calls, response } = await measurePost(form, () =>
-        adminFormPost(form, {
-          nameFind: "Festival",
-          nameReplace: name,
-          newName: name,
-        }),
+        copyFestival(form, name),
       );
       expectRedirect(response, /^\/admin\/groups\/\d+\?/);
       expectFlash(response, `Duplicated 'Festival' to '${name}' (x6 listings)`);
@@ -131,4 +178,33 @@ describeWithEnv("Duplicate with required child listings", { db: true }, () => {
     for (const stage of stages.slice(1)) await linkStage(stage);
     expect(await copy("Summer", stages.length)).toBeLessThanOrEqual(one);
   });
+
+  for (const hidden of [false, true]) {
+    const visibility = hidden ? "hidden" : "visible";
+    it(`respects a ${visibility} package saved before the copy attaches its children`, async () => {
+      const api = createApi(inProcess, await createTestApiKeyToken());
+      const group = await addGroup(api, "Festival");
+      const parent = await listing(api, "Festival parent", [group]);
+      const child = await listing(api, "Festival child", [group]);
+      const outsideParent = await listing(api, "Outside parent");
+      const outsideChild = await listing(api, "Outside child");
+      await setChildren(api, parent.id, [outsideChild.id]);
+      await setChildren(api, outsideParent.id, [child.id]);
+
+      const { response } = await copyDuringPackageSave(api, group, hidden);
+      expectRedirect(response, /^\/admin\/groups\/\d+\?/);
+      expectIncludesAll(parseFlashCookie(response).error!, [
+        "Duplicated 'Festival' to 'Spring' (x2 listings)",
+        t("error.package_child_is_member"),
+        ...(hidden ? [t("error.package_gate_in_hidden")] : []),
+      ]);
+      const ids = await listingIds(api);
+      await expectChildren(
+        requiredMapValue(ids, "Spring parent"),
+        hidden ? [] : [outsideChild.id],
+      );
+      await expectChildren(parent.id, [outsideChild.id]);
+      await expectChildren(outsideParent.id, [child.id]);
+    });
+  }
 });

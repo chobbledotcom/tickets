@@ -214,7 +214,6 @@ export const childSelectionError = (
   parentIsChild: boolean,
   childIsParent: (id: number) => boolean,
 ): string | null => {
-  if (!childIds.length) return null;
   if (childIds.some((id) => !facts.listings.has(id))) {
     return t("listings_table.children_err_missing");
   }

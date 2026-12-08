@@ -1,6 +1,10 @@
 import type { TxScope } from "#db/client.ts";
 import { edgePackageMembershipsTx } from "#db/listing-edge-write.ts";
-import { linkIdsOf, listingChildren } from "#db/listing-parents.ts";
+import {
+  linkIdsOf,
+  listingChildren,
+  listingIdsWithLinks,
+} from "#db/listing-parents.ts";
 import { currentEdgeBookingFactsTx } from "#db/listing-relationship-validation.ts";
 import { requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
@@ -9,6 +13,19 @@ import {
   packageChildEdgeConflict,
   packageChildEdgeErrorOrNull,
 } from "#shared/package-membership.ts";
+
+/** Each replacement removes one parent from its old children and adds one
+ * to its new children. The stored counts stay on the transaction snapshot. */
+const changeParentCounts = (
+  changes: Map<number, number>,
+  children: readonly number[],
+  delta: -1 | 1,
+): void => {
+  for (const id of children) {
+    // single-assignment-ignore: Accumulate accepted edges before the batch write.
+    changes.set(id, (changes.get(id) ?? 0) + delta);
+  }
+};
 
 /** Each accepted set replaces one parent's links. Later checks must see the
  * earlier decisions, even though the transaction writes all the sets at once. */
@@ -22,23 +39,27 @@ export const copyGroupChildSetsTx = async (
   const facts = await currentEdgeBookingFactsTx(tx, ids);
   const packages = await edgePackageMembershipsTx(tx, ids);
   const accepted = new Map<number, number[]>();
-  const addedChildren = new Set<number>();
+  const parentChanges = new Map<number, number>();
   const warnings = new Set<string>();
 
-  const hasChildren = (id: number): boolean =>
-    (accepted.get(id) ?? requiredMapValue(links.childIdsByParent, id)).length >
-    0;
-  const hasParent = (id: number): boolean =>
-    addedChildren.has(id) ||
-    requiredMapValue(links.parentIdsByChild, id).some(
-      (parent) => !accepted.has(parent),
-    );
+  const parents = listingIdsWithLinks(links.childIdsByParent);
 
   for (const [id, children] of plans) {
     const parent = facts.listings.get(id);
-    const error = parent
-      ? childSelectionError(parent, children, facts, hasParent(id), hasChildren)
-      : t("error.listing_deleted");
+    if (!parent) {
+      // single-assignment-ignore: Keep the first occurrence of each warning.
+      warnings.add(t("error.listing_deleted"));
+      continue;
+    }
+    const storedParents = requiredMapValue(links.parentIdsByChild, id);
+    const parentCount = storedParents.length + (parentChanges.get(id) ?? 0);
+    const error = childSelectionError(
+      parent,
+      children,
+      facts,
+      parentCount > 0,
+      (childId) => parents.has(childId),
+    );
     const warning =
       error ??
       packageChildEdgeErrorOrNull(
@@ -54,8 +75,11 @@ export const copyGroupChildSetsTx = async (
     } else {
       // single-assignment-ignore: Record this parent's accepted replacement once.
       accepted.set(id, children);
-      // single-assignment-ignore: Later parents must see these accepted children.
-      for (const child of children) addedChildren.add(child);
+      // single-assignment-ignore: Each group plan names at least one child.
+      parents.add(id);
+      const previous = requiredMapValue(links.childIdsByParent, id);
+      changeParentCounts(parentChanges, previous, -1);
+      changeParentCounts(parentChanges, children, 1);
     }
   }
   await listingChildren.setIdsByKeysTx(tx, accepted);
