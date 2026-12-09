@@ -278,7 +278,7 @@ describe("adminAttendeesListPage", () => {
       });
       assertStringIncludes(
         html,
-        'href="/admin/attendees?listing=7&sort=oldest"',
+        'href="/admin/attendees?listing=7&amp;sort=oldest"',
       );
     });
   });
@@ -371,10 +371,9 @@ describe("adminAttendeesListPage", () => {
       // legitimately keep the listing/page, which would otherwise mask the reset.
       const bar =
         html.match(/<div class="table-actions">Showing.*?<\/div>/s)?.[0] ?? "";
-      // The bar is injected via <Raw>, so its ampersands stay unescaped.
       assertStringIncludes(
         bar,
-        'href="/admin/attendees?type=daily&sort=oldest"',
+        'href="/admin/attendees?type=daily&amp;sort=oldest"',
       );
       assert(!bar.includes("listing=7")); // specific-listing filter dropped
       assert(!bar.includes("page=")); // page reset to the first page

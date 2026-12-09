@@ -231,8 +231,8 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
         await adminGet(`/admin/attendees?group=${group.id}`)
       ).text();
       expectIncludesAll(html, [
-        `group=${group.id}&sort=oldest`,
-        `csv?group=${group.id}`,
+        `href="/admin/attendees?group=${group.id}&amp;sort=oldest"`,
+        `href="/admin/attendees/csv?group=${group.id}"`,
       ]);
     });
 

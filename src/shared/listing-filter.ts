@@ -7,7 +7,6 @@
  */
 
 import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { renderFilterBar } from "#shared/filter-bar.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingType, NamedRecord } from "#types";
@@ -135,9 +134,7 @@ export const intersectListingIds = (
 /**
  * Render the "Group: All groups / <name> …" filter as the same plain
  * paragraph of links the type and attribute filters use. Only the groups the
- * site stores are offered, so an option never names a missing group. Group
- * names carry user input, so they are escaped like the attribute filter's
- * wording.
+ * site stores are offered, so an option never names a missing group.
  */
 export const renderGroupFilter = (
   activeGroupId: number | null,
@@ -155,6 +152,6 @@ export const renderGroupFilter = (
         ...groups.map((group) => ({
           active: group.id === activeGroupId,
           href: hrefFor(group.id),
-          label: escapeHtml(group.name),
+          label: group.name,
         })),
       ]);

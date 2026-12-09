@@ -38,7 +38,7 @@ describe("adminCalendarPage filters", () => {
     });
     expectIncludesAll(html, [
       'href="/admin/calendar?date=2026-03-15#attendees"',
-      'href="/admin/calendar?date=2026-03-15&agent=none#attendees"',
+      'href="/admin/calendar?date=2026-03-15&amp;agent=none#attendees"',
     ]);
   });
 

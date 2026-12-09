@@ -296,11 +296,9 @@ describeWithEnv(
 
       it("filter links preserve ?date= query parameter", async () => {
         const { listing, html } = await fetchDate1Roster();
-        // The shared filter bar injects its links raw, so the ampersand
-        // between the query parameters is not entity-escaped.
         expectIncludesAll(html, [
-          `/admin/listing/${listing.id}/attendees?filter=in&date=${validDate1}`,
-          `/admin/listing/${listing.id}/attendees?filter=out&date=${validDate1}`,
+          `/admin/listing/${listing.id}/attendees?filter=in&amp;date=${validDate1}`,
+          `/admin/listing/${listing.id}/attendees?filter=out&amp;date=${validDate1}`,
         ]);
       });
     });
