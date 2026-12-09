@@ -64,6 +64,17 @@ describeWithEnv(
       expect(list.html).toContain(`href="/admin/categories/${peerId}"`);
     });
 
+    it("shows the category address without a link when the public site is off", async () => {
+      const { app } = await openShop();
+      const category = await makeCategory(app, { name: "Shows" });
+      const path = `/category/${category.slug}`;
+      await app.submit("/admin/features/site", { enabled: null });
+      const overview = await app.get(`${CATEGORIES}/${category.id}`);
+      expect(overview.status).toBe(200);
+      expect(overview.html).toContain(path);
+      expect(overview.html).not.toContain(`href="${path}"`);
+    });
+
     it("lets operators view the categories list and category overview in read-only mode without editing", async () => {
       const { app, category, listing } =
         await shopWithListing("Read-Only Ticket");
@@ -75,11 +86,16 @@ describeWithEnv(
         categoryIds: String(category.id),
       });
 
-      const actionsTab = await app.get(`${CATEGORIES}/${category.id}/actions`);
-      expect(actionsTab.status).toBe(200);
-      expect(actionsTab.html).toContain(
-        `href="/admin/categories/${category.id}/delete"`,
+      const detailPath = `${CATEGORIES}/${category.id}`;
+      const writable = await app.get(detailPath);
+      const writeTabs = ["edit", "actions"].map(
+        (tab) => `href="${detailPath}/${tab}"`,
       );
+      for (const link of writeTabs) expect(writable.html).toContain(link);
+
+      const actions = await app.get(`${detailPath}/actions`);
+      expect(actions.status).toBe(200);
+      expect(actions.html).toContain(`${detailPath}/delete`);
 
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
 
@@ -99,12 +115,7 @@ describeWithEnv(
       expect(overview.html).toContain(`/category/${category.slug}`);
       expect(overview.html).toContain("Read-Only Ticket");
       expect(overview.html).toContain("Evening");
-      expect(overview.html).not.toContain(
-        `action="/admin/categories/${category.id}/edit"`,
-      );
-      expect(overview.html).not.toContain(
-        `/admin/categories/${category.id}/delete`,
-      );
+      for (const link of writeTabs) expect(overview.html).not.toContain(link);
 
       const childOverview = await app.get(`${CATEGORIES}/${child.id}`);
       expect(childOverview.status).toBe(200);
@@ -185,7 +196,10 @@ describeWithEnv(
         `${CATEGORIES}/${subA.id}/move-before`,
       );
       expect(badMove.status).toBe(302);
-      const afterBad = await app.get(CATEGORIES);
+      const afterBad = await app.get(
+        requireValue(badMove.location, "Missing redirect"),
+      );
+      expect(afterBad.html).toContain("That list changed since you opened it.");
       expect(afterBad.html.indexOf("Sub Two")).toBeLessThan(
         afterBad.html.indexOf("Sub One"),
       );

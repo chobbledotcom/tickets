@@ -16,7 +16,6 @@ import {
   type RenderedCard,
   renderGalleryCard,
   renderGroupCard,
-  renderGroupGalleryCard,
   renderListingCard,
 } from "./listing-cards.tsx";
 import {
@@ -122,13 +121,13 @@ export const homepagePage = (
   const renderGroupCards = (gs: Group[]): string =>
     joinStrings(
       gs.map((g) =>
-        galleryView
-          ? renderGroupGalleryCard(
-              g,
-              soldOutPackageIds.has(g.id),
-              view.groupImages?.get(g.id),
-            )
-          : renderGroupCard(g, soldOutPackageIds.has(g.id), siteText),
+        renderGroupCard(
+          g,
+          soldOutPackageIds.has(g.id),
+          siteText,
+          galleryView,
+          view.groupImages?.get(g.id),
+        ),
       ),
     );
   const packageGroups = groups

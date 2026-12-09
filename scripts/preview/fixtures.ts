@@ -89,10 +89,11 @@ export const PREVIEW_CATEGORIES = [
   ...PREVIEW_CHILD_CATEGORIES,
 ] as const;
 
-/** The listings page intro and category menu mode that the preview sets. */
+/** Show image cards on the listings page and categories in its menu. */
 export const PREVIEW_LISTINGS_PAGE = {
   content:
     "Browse upcoming shows, club nights, and workshops at the Lantern Hall.",
+  listing_mode: "image",
   public_listings_mode: "submenu",
 } as const;
 

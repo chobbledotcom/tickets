@@ -8,6 +8,7 @@ import {
   getCategoryLinksByCategories,
   isCategorySlugTaken,
 } from "#db/categories.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { snakeCaseKeys } from "#shared/column-names.ts";
@@ -26,7 +27,9 @@ import { okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 
 const hydrateCategoryLinks = async (rows: readonly Category[]) => {
-  const links = await getCategoryLinksByCategories(rows.map((row) => row.id));
+  const links = await runWithPrimaryReads(() =>
+    getCategoryLinksByCategories(rows.map((row) => row.id)),
+  );
   return mapById((row: Category) =>
     snakeCaseKeys(requiredMapValue(links, row.id)),
   )(rows);

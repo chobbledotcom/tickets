@@ -19,7 +19,7 @@ import {
   groups,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { getFirstImagesForItems } from "#db/images.ts";
+import { getGroupCardImages } from "#db/images.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
@@ -58,11 +58,8 @@ export const loadGroupCardImages = (
   galleryView: boolean,
   groupList: readonly Group[],
 ): Promise<Map<number, ItemImageColumns> | undefined> =>
-  galleryView && groupList.length > 0
-    ? getFirstImagesForItems(
-        "group",
-        groupList.map((group) => group.id),
-      )
+  galleryView
+    ? getGroupCardImages(groupList.map((group) => group.id))
     : Promise.resolve(undefined);
 
 /** Resolve embedded image shortcodes across a catalog page's intro, items, and footer. */

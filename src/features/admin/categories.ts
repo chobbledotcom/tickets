@@ -8,19 +8,18 @@ import {
   categoryGroupLinks,
   categoryHasChildren,
   categoryListingLinks,
-  categoryOrder,
   getAdminCategories,
   getCategoryLinkIds,
   isCategorySlugTaken,
+  withCategoryOrder,
 } from "#db/categories.ts";
 import { getGroupChoices, getGroupsInOrder } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import {
-  getAllListings,
-  getListingsWithCountsByIds,
-} from "#db/listings/records.ts";
+import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
-import { compact } from "#fp";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   customSection,
@@ -150,6 +149,11 @@ const toEditInput = (
     listingIds: form.getNumberArray("listingIds"),
   });
 
+const adminCategoryLinks = (categoryId: number) =>
+  runWithPrimaryReads(() => getCategoryLinkIds(categoryId));
+
+/** The Edit tab's panel, with the parents the loaded categories allow and the
+ *  listings and groups the category can link. */
 const loadEditPanel = async (
   category: Category,
   rejected?: RejectedEdit,
@@ -159,7 +163,7 @@ const loadEditPanel = async (
       getAdminCategories(),
       getAllListings(),
       getGroupChoices(),
-      getCategoryLinkIds(category.id),
+      adminCategoryLinks(category.id),
     ]);
   const storedParent =
     category.parentCategoryId === null ? "" : String(category.parentCategoryId);
@@ -205,13 +209,15 @@ const linkedSummaryRow = (
 const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
   const [all, { groupIds, listingIds }] = await Promise.all([
     getAdminCategories(),
-    getCategoryLinkIds(category.id),
+    adminCategoryLinks(category.id),
   ]);
-  const [listingsRaw, linkedGroups] = await Promise.all([
-    getListingsWithCountsByIds(listingIds),
-    getGroupsInOrder(groupIds),
-  ]);
-  const listings = compact(listingsRaw);
+  const [names, linkedGroups] = await runWithPrimaryReads(() =>
+    Promise.all([listingNamesByIds(listingIds), getGroupsInOrder(groupIds)]),
+  );
+  const listings = listingIds.map((id) => ({
+    id,
+    name: requiredMapValue(names, id),
+  }));
   const parent =
     category.parentCategoryId === null
       ? undefined
@@ -222,7 +228,9 @@ const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
     { labelKey: "common.name", value: category.name },
     { labelKey: "common.slug", value: category.slug },
     {
-      href: publicPath,
+      ...(settingsRead.features.site && settingsRead.features.categories
+        ? { href: publicPath }
+        : {}),
       labelKey: "categories.overview.public_url",
       value: publicPath,
     },
@@ -286,14 +294,7 @@ export const categoryPage = defineEntityPage<Category>({
 
 /** Reorder a category within its sibling group (same parentCategoryId). */
 const categoryOrderRoutes = orderedListRoutes(ORDERED_LISTS.category, {
-  order: categoryOrder,
-  rows: async (_parent, targetId) => {
-    const all = await getAdminCategories();
-    const target = all.find((category) => category.id === targetId);
-    return target === undefined
-      ? []
-      : categoryChildren(all, target.parentCategoryId);
-  },
+  withOrder: withCategoryOrder,
 });
 
 const pages = recordPages(categoryRecord, {
