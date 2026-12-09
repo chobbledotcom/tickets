@@ -9,6 +9,10 @@
 import * as v from "valibot";
 import { compact, map, sameOrder } from "#fp";
 import {
+  ensureCategories,
+  type ListingSeedStep,
+} from "#scripts/preview/categories.ts";
+import {
   loginWhenReady,
   type OwnerSiteStep,
 } from "#scripts/preview/configure.ts";
@@ -43,6 +47,7 @@ import {
   ensureListingText,
   ensurePageText,
   setHomePage,
+  setListingsPage,
 } from "#scripts/preview/text.ts";
 import { ensureWarehouse } from "#scripts/preview/warehouse.ts";
 import {
@@ -232,10 +237,7 @@ const linkListingToPage = async (
 };
 
 /** Ensure every preview customer is booked on the listing. */
-const ensureAttendees = async (
-  transport: AdminApiTransport,
-  listingId: number,
-): Promise<string[]> =>
+const ensureAttendees: ListingSeedStep = async (transport, listingId) =>
   linesOf(
     await ensureRecords(
       "name",
@@ -343,6 +345,8 @@ const seedSignedIn = async (
     },
   });
   const listingText = await ensureListingText(transport, listing);
+  const categories = await ensureCategories(transport, listing.id);
+  const listingsPageLine = await setListingsPage(transport);
   const page = await seed(
     ADMIN_API_RESOURCES["site-pages"],
     "name",
@@ -373,6 +377,8 @@ const seedSignedIn = async (
     group.line,
     listing.line,
     listingText,
+    ...categories,
+    listingsPageLine,
     page.line,
     pageText,
     homeLine,

@@ -46,6 +46,56 @@ export const PREVIEW_HOME = {
     "Tickets for live music, comedy, and club nights in Bristol. Choose a show and book your place.",
 } as const;
 
+export type PreviewCategory = {
+  readonly description: string;
+  readonly linkedToListing: boolean;
+  readonly name: string;
+  readonly parent: string | null;
+  readonly sortOrder: number;
+};
+
+/** The top-level categories that the preview creates. */
+export const PREVIEW_ROOT_CATEGORIES = [
+  {
+    description: "Concerts, gigs, and late-night sessions at the Lantern Hall.",
+    linkedToListing: true,
+    name: "Live Music",
+    parent: null,
+    sortOrder: 1,
+  },
+  {
+    description: "Small-group talks and hands-on sessions.",
+    linkedToListing: false,
+    name: "Workshops",
+    parent: null,
+    sortOrder: 2,
+  },
+] as const satisfies readonly PreviewCategory[];
+
+/** The child categories nested under top-level preview categories. */
+export const PREVIEW_CHILD_CATEGORIES = [
+  {
+    description: "Late-night DJs and live sets in Bristol.",
+    linkedToListing: true,
+    name: "Club Nights",
+    parent: "Live Music",
+    sortOrder: 1,
+  },
+] as const satisfies readonly (PreviewCategory & { readonly parent: string })[];
+
+/** Every preview category in seed order, parents before children. */
+export const PREVIEW_CATEGORIES = [
+  ...PREVIEW_ROOT_CATEGORIES,
+  ...PREVIEW_CHILD_CATEGORIES,
+] as const;
+
+/** The listings page intro and category menu mode that the preview sets. */
+export const PREVIEW_LISTINGS_PAGE = {
+  content:
+    "Browse upcoming shows, club nights, and workshops at the Lantern Hall.",
+  public_listings_mode: "submenu",
+} as const;
+
 /** The customers that the preview books on the example listing. */
 export const PREVIEW_ATTENDEES = [
   { email: "buyer@example.com", name: "Ann Lee" },

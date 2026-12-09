@@ -68,6 +68,8 @@ After setup, the deploy runs `scripts/preview.ts seed` with the owner login.
 The command turns on every admin feature. It then adds the example records:
 
 - one group and one listing in that group
+- three categories (two at the top level and one child) with the listing linked to a parent and its child
+- listings page intro copy and the category submenu navigation mode
 - an about page with the listing linked to it
 - copy for the home page, the about page, and the listing
 - two images linked to the listing and the about page

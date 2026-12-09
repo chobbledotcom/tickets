@@ -1,52 +1,14 @@
-import * as v from "valibot";
 import { requiredMapValue } from "#fp";
 import type { Send } from "#scripts/preview/site-client.ts";
-import { requireSuccess } from "#shared/result.ts";
-import type {
-  StatusPlanner,
-  StoredStatus,
-} from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import {
+  type AnyRow,
+  type JsonBody,
+  planStockTransition,
+  type ResourceKind,
+  seedRowBuilders,
+} from "./fake-seed-rows.ts";
 import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
-
-/** Plan one stock transition against `row` using `machine`'s own schemas. */
-const planStockTransition = <Status extends string, Event extends string>(
-  machine: StatusPlanner<Status, Event> & {
-    readonly StatusSchema: v.GenericSchema<unknown, Status>;
-    readonly TransitionSchema: v.GenericSchema<
-      unknown,
-      Parameters<StatusPlanner<Status, Event>["plan"]>[1]
-    >;
-  },
-  row: Record<string, unknown>,
-  rawBody: unknown,
-): {
-  readonly event: Event;
-  readonly value: StoredStatus<Status>;
-} => {
-  const command = v.parse(machine.TransitionSchema, rawBody);
-  const value = requireSuccess(
-    machine.plan(
-      {
-        revision: v.parse(v.number(), row.revision),
-        status: v.parse(machine.StatusSchema, row.status),
-      },
-      command,
-    ),
-    `Unexpected transition refusal for ${command.event}`,
-  );
-  return { event: command.event, value };
-};
-
-export type ResourceKind =
-  | "attendee"
-  | "group"
-  | "image"
-  | "item"
-  | "listing"
-  | "location"
-  | "page"
-  | "review";
 
 export type FakeSeedOptions = {
   /** The status of each setup page request, in order. The last one repeats. */
@@ -65,7 +27,7 @@ export type FakeSeedOptions = {
   /** Refuse the transition call for this stock resource. */
   refuseTransition?: "item" | "location";
   /** Refuse the update call for this resource. */
-  refuseUpdate?: "image" | "listing" | "page";
+  refuseUpdate?: "category" | "image" | "listing" | "page";
   /** Answer a review create without the group link. */
   dropReviewGroupLink?: boolean;
   /** Refuse the page item form. */
@@ -74,10 +36,11 @@ export type FakeSeedOptions = {
   refuseHomeRead?: boolean;
   /** Refuse the home page write. */
   refuseHomeWrite?: boolean;
+  /** Refuse the listings page read. */
+  refuseListingsRead?: boolean;
+  /** Refuse the listings page write. */
+  refuseListingsWrite?: boolean;
 };
-
-type AnyRow = Record<string, unknown> & { id: number; name: string };
-type JsonBody = Record<string, unknown>;
 
 const json = (value: unknown, status = 200): Response =>
   new Response(JSON.stringify(value), {
@@ -92,6 +55,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const features = new Set<string>();
   const rows: Record<ResourceKind, AnyRow[]> = {
     attendee: [],
+    category: [],
     group: [],
     image: [],
     item: [],
@@ -108,7 +72,9 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const pageItems: { listingId: number; pageId: number }[] = [];
   const state = {
     homeContent: "",
+    listingsContent: "",
     nextId: 1,
+    publicListingsMode: "default",
     setupRequests: 0,
     updateMode: options.updateModeFirst ?? 0,
     updateText: options.updateTextFirst ?? 0,
@@ -121,94 +87,17 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return id;
   };
 
-  const buildRow: Record<ResourceKind, (id: number, body: JsonBody) => AnyRow> =
-    {
-      attendee: (id, body) => {
-        const [line] = body.lines as { listingId: number }[];
-        return {
-          email: body.email as string,
-          id,
-          listing_id: line!.listingId,
-          name: body.name as string,
-          quantity: 1,
-        };
-      },
-      group: (id, body) => ({
-        id,
-        is_package: false,
-        name: body.name as string,
-      }),
-      image: (id, body) => ({
-        alt_text: body.alt_text as string,
-        id,
-        items: [],
-        name: body.name as string,
-        thumb_url: "https://images.example/thumb.png",
-        url: "https://images.example/image.png",
-      }),
-      item: (id, body) => ({
-        height_mm: null,
-        length_mm: null,
-        width_mm: null,
-        ...body,
-        id,
-        name: body.name as string,
-        revision: 1,
-        status: STOCK_SYSTEM.machines.item.start,
-      }),
-      listing: (id, body) => ({
-        description: body.description as string,
-        group_ids: body.group_ids as number[],
-        id,
-        location: body.location as string,
-        name: body.name as string,
-        slug: `preview-${id}`,
-      }),
-      location: (id, body) => {
-        const parent = (body.parent_path as string | undefined) ?? "";
-        const code = body.code as string;
-        return {
-          inner_height_mm: null,
-          inner_length_mm: null,
-          inner_width_mm: null,
-          max_volume_cm3: null,
-          max_weight_g: null,
-          notes: "",
-          ...body,
-          id,
-          name: body.name as string,
-          parent_path: parent,
-          path: parent === "" ? code : `${parent}/${code}`,
-          revision: 1,
-          status: STOCK_SYSTEM.machines.location.start,
-        };
-      },
-      page: (id, body) => ({
-        content: body.content as string,
-        id,
-        name: body.name as string,
-        parent: null,
-        slug: body.slug as string,
-      }),
-      review: (id, body) => ({
-        date: body.date as string,
-        id,
-        items: (body.items as { item_id: number; item_type: string }[]).filter(
-          (item) =>
-            !(options.dropReviewGroupLink && item.item_type === "group"),
-        ),
-        name: body.name as string,
-        rating: body.rating as number,
-        text: body.text as string,
-        url: null,
-      }),
-    };
+  const buildRow = seedRowBuilders(options.dropReviewGroupLink);
 
   const API_ROUTES: Record<
     string,
     { kind: ResourceKind; list?: () => unknown }
   > = {
     "/api/admin/attendees": { kind: "attendee" },
+    "/api/admin/categories": {
+      kind: "category",
+      list: () => ({ categories: rows.category }),
+    },
     "/api/admin/groups": {
       kind: "group",
       list: () => ({ groups: rows.group }),
@@ -299,19 +188,50 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return featurePage(slug);
   };
 
-  const homeRoute = async (request: Request): Promise<Response> => {
-    if (options.refuseHomeRead === true) {
-      return json({ error: "home refused" }, 500);
-    }
+  const fixedPages = {
+    home: {
+      read: () => ({ content: state.homeContent, name: "home" }),
+      refusedRead: options.refuseHomeRead === true,
+      refusedWrite: options.refuseHomeWrite === true,
+      write: (body: { content: string }) => {
+        // single-assignment-ignore: test fake stores home page text
+        state.homeContent = body.content;
+      },
+    },
+    listings: {
+      read: () => ({
+        content: state.listingsContent,
+        listing_mode: "text",
+        name: "listings",
+        public_listings_mode: state.publicListingsMode,
+      }),
+      refusedRead: options.refuseListingsRead === true,
+      refusedWrite: options.refuseListingsWrite === true,
+      write: (body: { content: string; public_listings_mode?: string }) => {
+        // single-assignment-ignore: test fake stores listings intro text
+        state.listingsContent = body.content;
+        // single-assignment-ignore: test fake stores public listings mode
+        state.publicListingsMode = body.public_listings_mode as string;
+      },
+    },
+  };
+
+  const fixedPageRoute = async (
+    request: Request,
+    name: "home" | "listings",
+  ): Promise<Response> => {
+    const spec = fixedPages[name];
+    if (spec.refusedRead) return json({ error: `${name} refused` }, 500);
     if (request.method === "PUT") {
-      if (options.refuseHomeWrite === true) {
-        return json({ error: "home refused" }, 500);
-      }
-      const body = (await request.json()) as { content: string };
-      // single-assignment-ignore: test fake stores home page text
-      state.homeContent = body.content;
+      if (spec.refusedWrite) return json({ error: `${name} refused` }, 500);
+      spec.write(
+        (await request.json()) as {
+          content: string;
+          public_listings_mode?: string;
+        },
+      );
     }
-    return json({ page: { content: state.homeContent, name: "home" } });
+    return json({ page: spec.read() });
   };
 
   const updateRowRoute = async (
@@ -319,7 +239,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     pathname: string,
   ): Promise<Response | null> => {
     const match = pathname.match(
-      /^(\/api\/admin\/(?:images|listings|site-pages))\/(\d+)$/,
+      /^(\/api\/admin\/(?:categories|images|listings|site-pages))\/(\d+)$/,
     );
     if (request.method !== "PUT" || match === null) return null;
     const { kind } = requiredMapValue(
@@ -370,7 +290,10 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     pathname: string,
   ): Promise<Response> => {
     if (pathname === "/api/admin/site-pages/home") {
-      return await homeRoute(request);
+      return await fixedPageRoute(request, "home");
+    }
+    if (pathname === "/api/admin/site-pages/listings") {
+      return await fixedPageRoute(request, "listings");
     }
     const updated = await updateRowRoute(request, pathname);
     if (updated !== null) return updated;
@@ -438,6 +361,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   return {
     attendees: rows.attendee,
     calls,
+    categories: rows.category,
     features,
     groups: rows.group,
     get homeContent(): string {
@@ -446,9 +370,15 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     images: rows.image,
     items: rows.item,
     listings: rows.listing,
+    get listingsContent(): string {
+      return state.listingsContent;
+    },
     locations: rows.location,
     pageItems,
     pages: rows.page,
+    get publicListingsMode(): string {
+      return state.publicListingsMode;
+    },
     reviews: rows.review,
     send,
     transitions,

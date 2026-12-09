@@ -3,10 +3,12 @@ import { describe, it } from "@std/testing/bdd";
 import type { Owner } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_ATTENDEES,
+  PREVIEW_CATEGORIES,
   PREVIEW_GROUP,
   PREVIEW_HOME,
   PREVIEW_IMAGES,
   PREVIEW_LISTING,
+  PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
   PREVIEW_STOCK_ITEMS,
@@ -74,11 +76,40 @@ describe("seedSite", () => {
 
     expect(result).toEqual({ ok: true, value: CREATED_LINES });
     expect(site.features.size).toBe(ADMIN_FEATURES.length);
+    expect(site.features.has("categories")).toBe(true);
     const group = site.groups[0];
     const listing = site.listings[0];
     expect(group?.name).toBe(PREVIEW_GROUP.name);
     expect(listing?.name).toBe(PREVIEW_LISTING.name);
     expect(listing?.group_ids).toEqual([group?.id]);
+    const liveMusic = site.categories[0];
+    expect(site.categories.map((category) => category.name)).toEqual(
+      PREVIEW_CATEGORIES.map((category) => category.name),
+    );
+    expect(site.categories).toMatchObject([
+      {
+        description: PREVIEW_CATEGORIES[0].description,
+        listing_ids: [listing?.id],
+        parent_category_id: null,
+        sort_order: 1,
+      },
+      {
+        description: PREVIEW_CATEGORIES[1].description,
+        listing_ids: [],
+        parent_category_id: null,
+        sort_order: 2,
+      },
+      {
+        description: PREVIEW_CATEGORIES[2].description,
+        listing_ids: [listing?.id],
+        parent_category_id: liveMusic?.id,
+        sort_order: 1,
+      },
+    ]);
+    expect(site.listingsContent).toBe(PREVIEW_LISTINGS_PAGE.content);
+    expect(site.publicListingsMode).toBe(
+      PREVIEW_LISTINGS_PAGE.public_listings_mode,
+    );
     expect(site.pages.map((page) => page.name)).toEqual([PREVIEW_PAGE.name]);
     expect(site.pages[0]?.content).toBe(PREVIEW_PAGE.content);
     expect(site.listings[0]?.description).toBe(PREVIEW_LISTING.description);
@@ -110,6 +141,9 @@ describe("seedSite", () => {
       ]);
     }
     // Each multi-record collection is listed once, not once per item.
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/categories"),
+    ).toHaveLength(1);
     expect(
       site.calls.filter((call) => call === "GET /api/admin/images"),
     ).toHaveLength(1);
@@ -181,6 +215,7 @@ describe("seedSite", () => {
     ).toEqual([]);
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(1);
+    expect(site.categories).toHaveLength(PREVIEW_CATEGORIES.length);
     expect(site.pages).toHaveLength(1);
     expect(site.pageItems).toHaveLength(1);
     expect(site.attendees).toHaveLength(PREVIEW_ATTENDEES.length);
@@ -189,14 +224,18 @@ describe("seedSite", () => {
     expect(site.items).toHaveLength(PREVIEW_STOCK_ITEMS.length);
   });
 
-  it("updates existing listing text, page text, and image links when they drifted", async () => {
+  it("updates existing listing text, categories, page text, and image links when they drifted", async () => {
     const site = fakeSeedSite();
     const client = createSiteClient("https://site.example", site.send);
 
     await seedSite(client, OWNER, PACE);
-    // Simulate an older preview whose copy and image links drifted.
+    // Simulate an older preview whose copy, categories, and image links drifted.
     // single-assignment-ignore: test mutates fake state to simulate drift
     site.listings[0]!.description = "Old description";
+    // single-assignment-ignore: test mutates fake state to simulate drift
+    site.categories[0]!.listing_ids = [];
+    // single-assignment-ignore: test mutates fake state to simulate drift
+    site.categories[2]!.description = "Old category copy";
     // single-assignment-ignore: test mutates fake state to simulate drift
     site.pages[0]!.content = "Old page body";
     // single-assignment-ignore: test mutates fake state to simulate drift
@@ -205,6 +244,11 @@ describe("seedSite", () => {
     expect(await seedSite(client, OWNER, PACE)).toEqual({
       ok: true,
       value: seedLines("kept", {
+        categories: [
+          `Category ${PREVIEW_CATEGORIES[0].name} updated.`,
+          `Category ${PREVIEW_CATEGORIES[1].name} kept.`,
+          `Category ${PREVIEW_CATEGORIES[2].name} updated.`,
+        ],
         images: [
           `Image ${PREVIEW_IMAGES[0].body.name} kept.`,
           `Image ${PREVIEW_IMAGES[1].body.name} linked.`,
@@ -214,6 +258,10 @@ describe("seedSite", () => {
       }),
     });
     expect(site.listings[0]?.description).toBe(PREVIEW_LISTING.description);
+    expect(site.categories[0]?.listing_ids).toEqual([site.listings[0]?.id]);
+    expect(site.categories[2]?.description).toBe(
+      PREVIEW_CATEGORIES[2].description,
+    );
     expect(site.pages[0]?.content).toBe(PREVIEW_PAGE.content);
     expect(site.images[1]?.items).toEqual([
       { item_id: site.listings[0]?.id, item_type: "listing" },
@@ -323,6 +371,21 @@ describe("seedSite", () => {
 
     expect(result).toEqual({
       error: "Setting the home page text answered 500.",
+      ok: false,
+    });
+  });
+
+  it("reports a refused category create and listings page read or write", async () => {
+    expect((await run({ refuseCreate: "category" })).result).toEqual({
+      error: `${PREVIEW_CATEGORIES[0].name}: category refused (status 500)`,
+      ok: false,
+    });
+    expect((await run({ refuseListingsRead: true })).result).toEqual({
+      error: "Reading the listings page answered 500.",
+      ok: false,
+    });
+    expect((await run({ refuseListingsWrite: true })).result).toEqual({
+      error: "Setting the listings page answered 500.",
       ok: false,
     });
   });
