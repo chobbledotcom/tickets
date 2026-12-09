@@ -195,6 +195,16 @@ export const EVIDENCE_CAPTURES = [
     "#listing-edit-form",
   ),
   canonicalDesktopCapture(
+    "editors.adding-a-listing",
+    "physical-product-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "editors.adding-a-listing",
+    "physical-product-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
     "minimum-quantity.choices-skip-below-the-minimum",
     "public-booking-page",
     ".page-regions.public-page",
