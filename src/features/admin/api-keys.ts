@@ -54,7 +54,6 @@ const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
     (await apiKeyRecord.getAll({ session })).find((key) => key.id === id) ??
     null,
   navRoute: "apiKeys",
-  recordId: (apiKey) => apiKey.id,
   tabs: [
     overviewTab([
       summarySection((apiKey) => Promise.resolve(apiKeySummaryRows(apiKey))),
