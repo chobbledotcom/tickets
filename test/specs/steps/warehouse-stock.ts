@@ -1,4 +1,4 @@
-import { Given, Then, When } from "@cucumber/cucumber";
+import { type DataTable, Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
@@ -122,5 +122,60 @@ Then(
       `<td>Status changed</td><td>${secondFrom}</td><td>${secondTo}</td>`,
       `<td>Status changed</td><td>${firstFrom}</td><td>${firstTo}</td>`,
     ]);
+  },
+);
+
+When(
+  "the owner attaches {string} to {string}",
+  async function (
+    this: TicketsWorld,
+    accessoryName: string,
+    parentName: string,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(parentName);
+    const choice = requireValue(
+      choicesOffered(browser.currentHtml, "accessoryItemId").find(({ label }) =>
+        label.endsWith(`— ${accessoryName}`),
+      ),
+      `The form does not offer ${accessoryName}`,
+    );
+    await browser.submitForm(
+      { accessoryItemId: choice.value, quantityRequired: "1" },
+      "Attach accessory",
+    );
+  },
+);
+
+Then(
+  "{string} lists these parent items:",
+  async function (
+    this: TicketsWorld,
+    accessoryName: string,
+    expected: DataTable,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(accessoryName);
+    const table = requireValue(
+      /<h2>Used as an accessory for<\/h2>([\s\S]*?)<\/table>/.exec(
+        browser.currentHtml,
+      )?.[1],
+      "The item page does not show its parent table",
+    );
+    const parents = rowsOnList(table, /^\/admin\/stock\/items\/(\d+)$/);
+    expect(parents.map(({ name }) => name)).toEqual(expected.raw().flat());
+  },
+);
+
+Then(
+  "the item cannot retire while kit links remain",
+  function (this: TicketsWorld) {
+    const browser = scenarioBrowser(this);
+    expect(browser.currentHtml).toContain("<h2>Status</h2><p>Available</p>");
+    expect(browser.pageText).toContain(
+      "This item is still linked to another item in a kit.",
+    );
   },
 );

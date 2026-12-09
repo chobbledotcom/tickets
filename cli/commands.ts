@@ -445,8 +445,8 @@ export const bodySchemaFor = (
   command: Extract<ParsedCommand, { kind: "write" }>,
 ): v.GenericSchema | undefined => {
   if (command.verb === "delete") return DeleteBodySchema;
-  if (command.child) return command.child.def.bodySchema;
+  const target = command.child?.def ?? entry;
   return command.verb === "create"
-    ? entry.createBodySchema
-    : entry.updateBodySchema;
+    ? target.createBodySchema
+    : target.updateBodySchema;
 };

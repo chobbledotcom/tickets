@@ -156,9 +156,10 @@ describeWithEnv(
           locationPath,
         ]),
       );
-      const firstItemHistory = (
-        await listRows(owner, "/admin/stock/items/1")
-      ).map(([, ...rest]) => rest);
+      const firstItemPage = await owner.get("/admin/stock/items/1");
+      const firstItemHistory = (await listRows(owner, "/admin/stock/items/1"))
+        .filter((row) => row.length === 4)
+        .map(([, ...rest]) => rest);
       const expectedStatusMoves = planStatusTrail(
         STOCK_SYSTEM.machines.item,
         PREVIEW_STOCK_ITEMS[0].events,
@@ -175,6 +176,18 @@ describeWithEnv(
       expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual(
         [t("stock.movement.kind.receive"), "—"],
       );
+      expect(firstItemPage.html).toContain(t("stock.kit.accessories_heading"));
+      expect(firstItemPage.html).toContain("CBL-XLR");
+      expect(firstItemPage.html).toContain("STND-01");
+
+      const cablesHref = (await owner.get("/admin/stock/items")).html.match(
+        /href="(\/admin\/stock\/items\/\d+)">XLR Cable Pack/,
+      )?.[1];
+      expect(cablesHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
+      const cablesPage = await owner.get(cablesHref ?? "");
+      expect(cablesPage.html).toContain(t("stock.kit.parents_heading"));
+      expect(cablesPage.html).toContain("PA-01");
+      expect(cablesPage.html).toContain("AMP-01");
 
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),

@@ -28,6 +28,7 @@ import {
 
 /** Why the rules refuse a save. */
 export type StockItemRuleFailure =
+  | "accessory_quantity_unit"
   | "listing_missing"
   | "location_closed"
   | "location_missing"
@@ -41,6 +42,11 @@ export type StockItemSaveFailure =
   | "sku_taken"
   | "stale";
 
+/** Why a status command writes nothing. */
+export type StockItemTransitionFailure =
+  | StatusTransitionFailure
+  | "has_kit_links";
+
 /** The body of a status command of an item. */
 export type StockItemTransition = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.TransitionSchema
@@ -48,7 +54,7 @@ export type StockItemTransition = v.InferOutput<
 
 export type StockItemFailure =
   | StockItemSaveFailure
-  | StatusTransitionFailure
+  | StockItemTransitionFailure
   | StatusDeleteFailure;
 
 /* jscpd:ignore-start -- static data, not code */
@@ -57,6 +63,8 @@ export type StockItemFailure =
  *  409. A new reason is a type error until it has a status here. */
 export const STOCK_ITEM_FAILURE_STATUS = {
   ...SHARED_STOCK_FAILURE_STATUS,
+  accessory_quantity_unit: 400,
+  has_kit_links: 409,
   listing_missing: 400,
   location_closed: 409,
   location_missing: 400,
@@ -73,6 +81,7 @@ export const STOCK_ITEM_FAILURE_STATUS = {
  *  for a new item. `status` is the status of the row before the save. A new
  *  item has the start status. */
 export type StockItemFacts = {
+  readonly hasMultiUnitAccessoryLink: boolean;
   readonly listing: "found" | "missing" | null;
   readonly location: (StockLocationState & { readonly id: number }) | null;
   readonly quantity: number;
@@ -117,11 +126,9 @@ const locationRefusalOrNull = (
 export const stockItemRefusalOrNull = (
   facts: StockItemFacts,
 ): StockItemRuleFailure | null => {
-  if (
-    facts.trackingMode === UNIT_TRACKING_MODE &&
-    facts.quantity !== UNIT_QUANTITY
-  ) {
-    return "quantity_unit";
+  if (facts.trackingMode === UNIT_TRACKING_MODE) {
+    if (facts.quantity !== UNIT_QUANTITY) return "quantity_unit";
+    if (facts.hasMultiUnitAccessoryLink) return "accessory_quantity_unit";
   }
   if (facts.listing === "missing") return "listing_missing";
   return locationRefusalOrNull(facts);

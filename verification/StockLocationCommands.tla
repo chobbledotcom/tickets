@@ -155,11 +155,11 @@ Init ==
 ApplyCommand ==
   \E index \in CommandFactsIndices:
     LET fact == CommandFactsAt(index) IN
-    /\ fact.beforeChild = hasChild
     /\ fact.beforeStock = stock
-    /\ hasChild' := fact.afterChild
     /\ stock' := fact.afterStock
-    /\ ApplyRow(status, safeSoFar, fact, SafeCommand(fact))
+    /\ ApplyFlaggedRow(
+         status, hasChild, safeSoFar, fact,
+         fact.beforeChild, fact.afterChild, SafeCommand(fact))
 
 \* A retired or deleted location holds neither a child nor stock.
 NoContentsWhenClosed ==

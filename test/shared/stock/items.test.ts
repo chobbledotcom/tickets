@@ -15,6 +15,7 @@ import { stockKeyText } from "#shared/stock/primitives.ts";
 
 /** A single main item of a listing, new, in a location that is in use. */
 const GOOD: StockItemFacts = {
+  hasMultiUnitAccessoryLink: false,
   listing: "found",
   location: { id: 4, status: "active" },
   quantity: 1,
@@ -33,6 +34,16 @@ const CASES: readonly (readonly [
   ["a single main item of a listing", {}, null],
   ["a single item with a quantity of 2", { quantity: 2 }, "quantity_unit"],
   ["a single item with a quantity of 0", { quantity: 0 }, "quantity_unit"],
+  [
+    "a single item that a kit link needs more than 1 of",
+    { hasMultiUnitAccessoryLink: true },
+    "accessory_quantity_unit",
+  ],
+  [
+    "a batch that a kit link needs more than 1 of",
+    { hasMultiUnitAccessoryLink: true, quantity: 4, trackingMode: "bulk" },
+    null,
+  ],
   ["a batch of 40", { quantity: 40, trackingMode: "bulk" }, null],
   ["an empty batch", { quantity: 0, trackingMode: "bulk" }, null],
   ["a listing that does not exist", { listing: "missing" }, "listing_missing"],
@@ -149,6 +160,8 @@ const CASES: readonly (readonly [
 
 /** The status of each reason. This table is independent of production. */
 const STATUSES = {
+  accessory_quantity_unit: 400,
+  has_kit_links: 409,
   listing_missing: 400,
   location_closed: 409,
   location_missing: 400,

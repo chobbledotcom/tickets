@@ -18,6 +18,7 @@ import {
   catalogParagraph,
   defineRecordPages,
   deleteLinkColumn,
+  recordLinkColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
 import {
@@ -172,9 +173,12 @@ type CategoryCounts = {
 
 /** The list columns. The name always links to the read-only Overview tab. */
 const categoryColumns = (counts: CategoryCounts): TableColumn<Category>[] => [
-  translatedTableColumn<Category>("common.name", (category) => (
-    <a href={adminPath("category", { id: category.id })}>{category.name}</a>
-  )),
+  recordLinkColumn(
+    "common.name",
+    "category",
+    (category) => category.id,
+    (category) => category.name,
+  ),
   translatedTableColumn<Category>("categories.list.listings", (category) =>
     String(counts.listings.get(category.id) ?? 0),
   ),

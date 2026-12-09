@@ -29,26 +29,9 @@ const textChildDoc = (idParam: string, path: string) => ({
   idParam,
   path,
   verbs: {
-    create: {
-      body: {
-        fields: [{ name: "text", required: true, type: "string" }],
-        kind: "fields",
-      },
-    },
-    delete: {
-      body: {
-        fields: [
-          { name: "confirm_identifier", required: true, type: "string" },
-        ],
-        kind: "fields",
-      },
-    },
-    update: {
-      body: {
-        fields: [{ name: "text", required: true, type: "string" }],
-        kind: "fields",
-      },
-    },
+    create: fieldsBody(["text", "string", true]),
+    delete: fieldsBody(["confirm_identifier", "string", true]),
+    update: fieldsBody(["text", "string", true]),
   },
 });
 
@@ -125,6 +108,16 @@ describe("CLI describe", () => {
     expect(doc.resources.questions!.children.answers).toEqual(
       textChildDoc("answerId", "answers"),
     );
+    const kitOptions = [
+      ["packed_inside_parent", "boolean", false],
+      ["quantity_required", "number", false],
+      ["required_in_kit", "boolean", false],
+    ] as const;
+    expect(doc.resources["stock-items"]!.children.accessories!.verbs).toEqual({
+      create: fieldsBody(["accessory_item_id", "number", true], ...kitOptions),
+      delete: fieldsBody(["confirm_identifier", "string", true]),
+      update: fieldsBody(...kitOptions),
+    });
     expect(doc.resources.listings!.customRoutes).toEqual({
       attendees: { method: "GET", subpath: ":listingId/attendees" },
       deactivate: { method: "POST", subpath: ":listingId/deactivate" },
@@ -467,7 +460,7 @@ describe("CLI body schemas", () => {
         gadgetEntry,
         writeCommand(["create", "gadgets", "3/parts", "{}"]),
       ),
-    ).toBe(gadgetEntry.children!.parts!.bodySchema);
+    ).toBe(gadgetEntry.children!.parts!.createBodySchema);
     expect(
       bodySchemaFor(gadgetEntry, writeCommand(["delete", "gadgets", "5"])),
     ).toBe(DeleteBodySchema);

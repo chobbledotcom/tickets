@@ -14,7 +14,6 @@ import { logActivity } from "#db/activity-log.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { t } from "#i18n";
-import { verifyIdentifier } from "#routes/admin/confirmation.ts";
 import {
   hasLedgerName,
   loadLedgerNames,
@@ -54,6 +53,7 @@ import {
   taxedOrders,
 } from "#shared/tax/charges.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
+import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,

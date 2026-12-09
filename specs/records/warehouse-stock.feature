@@ -43,3 +43,24 @@ Feature: The owner keeps stock in the warehouse
       When the owner changes the status of "PA Speaker" with "Reserve"
       And the owner changes the status of "PA Speaker" with "Check out"
       Then "PA Speaker" has status "Checked out" and its history records "Available" to "Reserved" then "Reserved" to "Checked out"
+
+  @rule:warehouse.item-kit-accessories
+  @surface:admin
+  Rule: One accessory can belong to more than one kit without loops
+    The owner attaches an accessory to multiple items, sees both sides on each
+    item's page, and cannot retire an item while kit links remain.
+
+    @case:warehouse.shared-accessory-across-kits
+    Scenario: The owner shares an accessory between two items and cannot retire either while linked
+      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      And the owner adds stock named "Backup Amp" with SKU "AMP-01" to "B1"
+      And the owner adds stock named "XLR Cable" with SKU "CBL-01" to "B1"
+      When the owner attaches "XLR Cable" to "PA Speaker"
+      Then "XLR Cable" lists these parent items:
+        | PA Speaker |
+      When the owner attaches "XLR Cable" to "Backup Amp"
+      Then "XLR Cable" lists these parent items:
+        | PA Speaker |
+        | Backup Amp |
+      When the owner changes the status of "PA Speaker" with "Retire"
+      Then the item cannot retire while kit links remain

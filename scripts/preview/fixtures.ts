@@ -330,4 +330,41 @@ export const PREVIEW_STOCK_ITEMS = [
     locationPath: "VAN1",
   },
 ] as const satisfies readonly PreviewStockItem[];
+
+export type PreviewItemSku =
+  (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
+
+export type PreviewStockAccessory = {
+  readonly accessorySku: PreviewItemSku;
+  readonly packedInsideParent: boolean;
+  readonly parentSku: PreviewItemSku;
+  readonly quantityRequired: number;
+  readonly requiredInKit: boolean;
+};
+
+/** Kit accessory links seeded on the preview. CBL-XLR is shared across two
+ *  parents with different needed quantities and packed inside PA-01 only. */
+export const PREVIEW_STOCK_ACCESSORIES = [
+  {
+    accessorySku: "CBL-XLR",
+    packedInsideParent: true,
+    parentSku: "PA-01",
+    quantityRequired: 2,
+    requiredInKit: true,
+  },
+  {
+    accessorySku: "STND-01",
+    packedInsideParent: false,
+    parentSku: "PA-01",
+    quantityRequired: 1,
+    requiredInKit: false,
+  },
+  {
+    accessorySku: "CBL-XLR",
+    packedInsideParent: false,
+    parentSku: "AMP-01",
+    quantityRequired: 1,
+    requiredInKit: true,
+  },
+] as const satisfies readonly PreviewStockAccessory[];
 /* jscpd:ignore-end */

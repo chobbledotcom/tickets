@@ -110,4 +110,13 @@ ApplyRow(status, safeSoFar, fact, safe) ==
   /\ fact.beforeStatus = status
   /\ status' := fact.afterStatus
   /\ safeSoFar' := (safeSoFar /\ safe)
+
+\* Apply one observed fact to the row status, one boolean companion flag, and
+\* safety memory. The fact must match both the current status and flag before
+\* the step.
+\* @type: (Str, Bool, Bool, { beforeStatus: Str, afterStatus: Str, a }, Bool, Bool, Bool) => Bool;
+ApplyFlaggedRow(status, flag, safeSoFar, fact, beforeFlag, afterFlag, safe) ==
+  /\ beforeFlag = flag
+  /\ flag' := afterFlag
+  /\ ApplyRow(status, safeSoFar, fact, safe)
 =================================================================================
