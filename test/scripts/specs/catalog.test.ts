@@ -59,6 +59,7 @@ const EVERY_STORY_ID = [
   "catalogue.choosing-a-bulk-action-for-a-group",
   "catalogue.copy-a-group-of-listings",
   "catalogue.describing-what-is-on-offer",
+  "catalogue.each-listing-type-has-a-guide",
   "catalogue.narrowing-a-long-list-down",
   "catalogue.removing-a-listing-from-a-group",
   "catalogue.seeing-each-group-on-the-dashboard",
