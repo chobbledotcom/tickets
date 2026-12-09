@@ -212,6 +212,19 @@ export const adminApiList = async <E extends AdminApiResource>(
   return rootCall(transport, entry, "list", listSchema, undefined, undefined);
 };
 
+/** List one resource through an explicit list schema. Use this read when a
+ *  caller must accept a server that answers a smaller row than the resource
+ *  entry declares. */
+export const adminApiListWithSchema = async <T>(
+  transport: AdminApiTransport,
+  entry: AdminApiResource,
+  schema: v.GenericSchema<T>,
+): Promise<T> =>
+  request(transport, entry.path, schema, {
+    method: "GET",
+    path: `/api/admin/${entry.path}`,
+  });
+
 /** One write: POST creates on the collection, PUT updates the row. The body
  *  type follows the entry's declared schema for that verb. */
 export const adminApiWrite = async <

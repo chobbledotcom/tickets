@@ -7,12 +7,23 @@
  */
 
 import { attempt } from "#scripts/importers/command.ts";
+import {
+  categoryIdsForRow,
+  categoryPathsFor,
+  ensureCategoryTree,
+} from "#scripts/importers/etsy/categories.ts";
+import {
+  choiceError,
+  claimErrors,
+  type ImportableChoice,
+  isImportable,
+  type RowDecision,
+} from "#scripts/importers/etsy/choices.ts";
 import type { ImportOptions } from "#scripts/importers/etsy/flags.ts";
 import { mirrorImages } from "#scripts/importers/etsy/images.ts";
 import {
   chooseListing,
   cleanListingName,
-  type ListingChoice,
   type ListingRef,
 } from "#scripts/importers/etsy/match.ts";
 import {
@@ -26,11 +37,11 @@ import {
   createEtsySource,
   ETSY_SOURCE_NAME,
   etsySourceOrNull,
-  listingClaimConflict,
   requiredEtsySource,
   resolveCurrency,
   type SiteImage,
   type SiteLink,
+  siteCategories,
   siteImages,
   siteListings,
   sourceLinks,
@@ -62,12 +73,22 @@ const priceOf = (
   return toMinorUnits(price.amount, wanted);
 };
 
+/** The category ids a write links, or an empty object when the row has no
+ *  category path. */
+const categoryField = (
+  categoryIds: readonly number[],
+): { category_ids?: number[] } =>
+  categoryIds.length === 0 ? {} : { category_ids: [...categoryIds] };
+
 /** The body that creates one hidden product listing. The price is zero when
- *  the snapshot does not name a price in the wanted currency. */
+ *  the snapshot does not name a price in the wanted currency. A row without a
+ *  category path links no category. */
 const listingBody = (
   row: EtsySnapshotRow,
   price: number | null,
+  categoryIds: readonly number[],
 ): CreateListingBody => ({
+  ...categoryField(categoryIds),
   description: row.description,
   fields: "email",
   hidden: true,
@@ -77,35 +98,6 @@ const listingBody = (
   name: cleanListingName(row.title),
   unit_price: price ?? 0,
 });
-
-type ImportableChoice = Exclude<
-  ListingChoice,
-  { kind: "ambiguous" | "broken-link" | "manual-missing" | "no-title" }
->;
-
-type FaultChoice = Exclude<ListingChoice, ImportableChoice>;
-
-const isImportable = (choice: ListingChoice): choice is ImportableChoice =>
-  choice.kind !== "ambiguous" &&
-  choice.kind !== "broken-link" &&
-  choice.kind !== "manual-missing" &&
-  choice.kind !== "no-title";
-
-/** The operator-facing reason a choice cannot be imported. */
-const choiceError = (choice: FaultChoice): string => {
-  switch (choice.kind) {
-    case "ambiguous":
-      return `Several listings match this Etsy title: ${choice.candidates
-        .map((listing) => listing.name)
-        .join(", ")}. Use --link to choose one.`;
-    case "broken-link":
-      return `The Etsy link points to listing ${choice.linkId}, which is not on the site.`;
-    case "manual-missing":
-      return `--link names listing ${choice.listingId}, which is not on the site.`;
-    case "no-title":
-      return "The Etsy row has no title.";
-  }
-};
 
 /** What one row did, and which listing it touched. */
 type RowFacts = {
@@ -132,12 +124,14 @@ const resultRow = (
   facts: RowFacts,
 ): RowReport => ({
   action: facts.action,
+  categories: row.categoryPath,
   errors: facts.errors,
   etsyId: row.id,
   images: facts.images,
   listingId: facts.listingId,
   price: facts.price,
   score: choice.kind === "fuzzy" ? choice.score : null,
+  shopSections: row.shopSections,
   title: row.title,
   via: VIA[choice.kind],
 });
@@ -174,18 +168,21 @@ const planReport = (
 
 const errorRow = (row: EtsySnapshotRow, message: string): RowReport => ({
   action: "error",
+  categories: row.categoryPath,
   errors: [message],
   etsyId: row.id,
   images: emptyImageReport(),
   listingId: null,
   price: "pending",
   score: null,
+  shopSections: row.shopSections,
   title: row.title,
   via: null,
 });
 
 /** The handles one row's decisions need. */
 type RowSite = {
+  readonly categoryIds: ReadonlyMap<string, number>;
   readonly images: readonly SiteImage[];
   readonly listings: readonly ListingRef[];
   readonly links: ReadonlyMap<string, SiteLink>;
@@ -233,20 +230,29 @@ export const updateListing = async (
   );
 };
 
-/** Write the price and description of an existing listing. An omitted price
- *  leaves the stored price alone; a row with no description does not erase
- *  the stored words. */
+/** Write the price, description, and categories of an existing listing. An
+ *  omitted price leaves the stored price alone; a row with no description does
+ *  not erase the stored words; an empty category path leaves the stored links
+ *  alone. */
 const updateDetails = async (
   transport: AdminApiTransport,
   listingId: number,
   row: EtsySnapshotRow,
   price: number | null,
+  categoryIds: readonly number[],
 ): Promise<void> => {
   const body: UpdateListingBody = {
+    ...categoryField(categoryIds),
     ...(row.description === "" ? {} : { description: row.description }),
     ...(price === null ? {} : { unit_price: price }),
   };
-  if (body.description === undefined && body.unit_price === undefined) return;
+  if (
+    body.description === undefined &&
+    body.unit_price === undefined &&
+    body.category_ids === undefined
+  ) {
+    return;
+  }
   await updateListing(transport, listingId, body);
 };
 
@@ -287,13 +293,18 @@ type RowRun = {
 /** Create a new listing, link it to Etsy, then mirror its images. */
 const createRow = async (run: RowRun): Promise<RowReport> => {
   const { choice, options, price, row, site } = run;
+  const categoryIds = categoryIdsForRow(
+    row.categoryPath,
+    row.shopSections,
+    site.categoryIds,
+  );
   const created = await attempt(() =>
     adminApiWrite(
       site.transport,
       ADMIN_API_RESOURCES.listings,
       "create",
       undefined,
-      listingBody(row, price),
+      listingBody(row, price, categoryIds),
     ),
   );
   if ("error" in created) return errorRow(row, created.error);
@@ -329,7 +340,17 @@ const updateRow = async (
       : await linkRow(run.site, listingId, run.row.id);
   if (linkError !== null) return errorRow(run.row, linkError);
   const details = await attempt(() =>
-    updateDetails(run.site.transport, listingId, run.row, run.price),
+    updateDetails(
+      run.site.transport,
+      listingId,
+      run.row,
+      run.price,
+      categoryIdsForRow(
+        run.row.categoryPath,
+        run.row.shopSections,
+        run.site.categoryIds,
+      ),
+    ),
   );
   if ("error" in details) {
     return resultRow(run.row, run.choice, {
@@ -373,11 +394,6 @@ const rowChoice = (
   return isImportable(choice) ? choice : choiceError(choice);
 };
 
-type RowDecision = {
-  readonly row: EtsySnapshotRow;
-  readonly choice: ImportableChoice | string;
-};
-
 const importRow = async (
   { row, choice }: RowDecision,
   options: ImportOptions,
@@ -394,32 +410,6 @@ const importRow = async (
   return choice.kind === "create"
     ? createRow(run)
     : updateRow({ ...run, choice });
-};
-
-const claimErrors = (
-  decisions: readonly RowDecision[],
-  links: ReadonlyMap<string, SiteLink>,
-): ReadonlyMap<number, string> => {
-  const stored = [...links].flatMap(([etsyId, link]) =>
-    link.linkType === "listing" ? [{ etsyId, listingId: link.linkId }] : [],
-  );
-  const planned = decisions.flatMap(({ row, choice }) =>
-    typeof choice === "string" || choice.kind === "create"
-      ? []
-      : [{ etsyId: row.id, listingId: choice.listing.id }],
-  );
-  const byListing = Map.groupBy(
-    [...stored, ...planned],
-    (claim) => claim.listingId,
-  );
-  return new Map(
-    [...byListing].flatMap(([listingId, claims]) => {
-      const ids = [...new Set(claims.map((claim) => claim.etsyId))];
-      return ids.length > 1
-        ? [[listingId, listingClaimConflict(listingId, ids)] as const]
-        : [];
-    }),
-  );
 };
 
 /** The site and network handles one import uses. */
@@ -443,10 +433,32 @@ export const runImport = async ({
   const existingSource = await etsySourceOrNull(transport);
   const links = await sourceLinks(transport, existingSource);
   const loaded = await siteImages(transport);
+  const categoryPaths = rows.flatMap((row) =>
+    categoryPathsFor(row.categoryPath, row.shopSections),
+  );
+  const existingCategories =
+    categoryPaths.length === 0 ? [] : await siteCategories(transport);
+  const siteOptions = {
+    ...options,
+    currency,
+    imageLimit: loaded.error === null ? options.imageLimit : 0,
+  };
+  const decisions = rows.map((row) => ({
+    choice: rowChoice(row, siteOptions, {
+      links,
+      listings: catalog.listings,
+    }),
+    row,
+  }));
+  const conflicts = claimErrors(decisions, links);
+  const categoryTree = options.plan
+    ? { created: 0, idsByPath: new Map<string, number>() }
+    : await ensureCategoryTree(transport, categoryPaths, existingCategories);
   const source = options.plan
     ? existingSource
     : (existingSource ?? (await createEtsySource(transport)));
   const site: RowSite = {
+    categoryIds: categoryTree.idsByPath,
     images: loaded.images,
     links,
     listings: catalog.listings,
@@ -454,16 +466,6 @@ export const runImport = async ({
     source,
     transport,
   };
-  const siteOptions = {
-    ...options,
-    currency,
-    imageLimit: loaded.error === null ? options.imageLimit : 0,
-  };
-  const decisions = rows.map((row) => ({
-    choice: rowChoice(row, siteOptions, site),
-    row,
-  }));
-  const conflicts = claimErrors(decisions, links);
   const reports: RowReport[] = [];
   for (const decision of decisions) {
     // single-assignment-ignore: The reports accumulate in row order.
@@ -474,6 +476,6 @@ export const runImport = async ({
     plan: options.plan,
     rows: reports,
     source: ETSY_SOURCE_NAME,
-    summary: summarize(reports),
+    summary: summarize(reports, categoryTree.created),
   };
 };

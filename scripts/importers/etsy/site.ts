@@ -1,6 +1,6 @@
 /** The site side of the Etsy import: the source, link, image, and listing lookups. */
 
-import type * as v from "valibot";
+import * as v from "valibot";
 import {
   createSource,
   type SiteSource,
@@ -11,6 +11,7 @@ import {
   AdminApiError,
   type AdminApiTransport,
   adminApiList,
+  adminApiListWithSchema,
 } from "#shared/admin-api-client.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -25,6 +26,12 @@ export type SiteListing = {
   readonly groupIds: readonly number[];
   readonly id: number;
   readonly name: string;
+};
+/** One category on the site: its id, its name, and its parent. */
+export type SiteCategory = {
+  readonly id: number;
+  readonly name: string;
+  readonly parentId: number | null;
 };
 /** The site's listings and the one currency the site stores prices in. The
  *  currency is null on a site that does not answer with it. */
@@ -194,6 +201,43 @@ export const siteListings = async (
       name,
     })),
   };
+};
+
+/** The category fields this import reads. A site can run older code that does
+ *  not answer with the newer group links, so the read ignores them. */
+const SiteCategoriesSchema = v.looseObject({
+  categories: v.array(
+    v.looseObject({
+      id: v.number(),
+      name: v.string(),
+      parent_category_id: v.nullable(v.number()),
+    }),
+  ),
+});
+
+/** The site categories, or a refusal when their feature is off. */
+export const siteCategories = async (
+  transport: AdminApiTransport,
+): Promise<SiteCategory[]> => {
+  try {
+    const { categories } = await adminApiListWithSchema(
+      transport,
+      ADMIN_API_RESOURCES.categories,
+      SiteCategoriesSchema,
+    );
+    return categories.map(({ id, name, parent_category_id }) => ({
+      id,
+      name,
+      parentId: parent_category_id,
+    }));
+  } catch (error) {
+    if (error instanceof AdminApiError && error.status === 403) {
+      throw new Error(
+        "The Categories feature is off. Turn it on in Settings, then run the import again.",
+      );
+    }
+    throw error;
+  }
 };
 
 /** The groups of every listing, keyed by listing id. */

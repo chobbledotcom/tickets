@@ -7,13 +7,12 @@
 
 import * as v from "valibot";
 import { ensureUnique } from "#scripts/importers/etsy/unique.ts";
-import { decodeHtmlEntities } from "#shared/html-entities.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
 
 /** The snapshot format version. A file at another version is refused. */
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 3;
 
 export type EtsyPrice = {
   readonly amount: number;
@@ -21,6 +20,7 @@ export type EtsyPrice = {
 };
 
 export type EtsySnapshotRow = {
+  readonly categoryPath: readonly string[];
   readonly description: string;
   readonly id: string;
   readonly images: readonly string[];
@@ -28,6 +28,7 @@ export type EtsySnapshotRow = {
   readonly price: EtsyPrice | null;
   readonly reviewCount: number | null;
   readonly salePrice: EtsyPrice | null;
+  readonly shopSections: readonly string[];
   readonly title: string;
   readonly url: string | null;
 };
@@ -46,6 +47,7 @@ const PriceSchema = v.object({
 });
 
 const SnapshotRowSchema = v.strictObject({
+  categoryPath: v.array(v.string()),
   description: v.string(),
   id: v.pipe(v.string(), v.nonEmpty()),
   images: v.array(v.string()),
@@ -53,6 +55,7 @@ const SnapshotRowSchema = v.strictObject({
   price: v.nullable(PriceSchema),
   reviewCount: NullableNumber,
   salePrice: v.nullable(PriceSchema),
+  shopSections: v.array(v.string()),
   title: v.string(),
   url: NullableString,
 });
@@ -64,21 +67,27 @@ const SnapshotFileSchema = v.strictObject({
 
 /** The fields the Etsy actor answers with that this tool reads. Other fields
  *  stay in the raw row and are ignored. */
+/* jscpd:ignore-start -- static Valibot actor schema, not code */
 const ActorRowSchema = v.looseObject({
+  category: OptionalNullableStringSchema,
+  categoryPath: v.optional(
+    v.nullable(v.union([v.string(), v.array(v.string())])),
+  ),
   currency: OptionalNullableStringSchema,
-  descriptionHTML: OptionalNullableStringSchema,
-  descriptionHtml: OptionalNullableStringSchema,
-  descriptionMarkdown: OptionalNullableStringSchema,
-  descriptionText: OptionalNullableStringSchema,
+  description: OptionalNullableStringSchema,
   id: v.union([v.string(), v.number()]),
   images: v.optional(v.nullable(v.array(v.string()))),
-  lastListedDate: OptionalNullableStringSchema,
-  originalPrice: v.optional(v.unknown()),
+  listingReviewCount: v.optional(v.unknown()),
   price: v.optional(v.unknown()),
-  reviewCount: v.optional(v.unknown()),
+  renewedAt: OptionalNullableStringSchema,
+  salePrice: v.optional(v.unknown()),
+  sectionName: OptionalNullableStringSchema,
+  shopCurrency: OptionalNullableStringSchema,
+  shopPrice: v.optional(v.unknown()),
   title: OptionalNullableStringSchema,
   url: OptionalNullableStringSchema,
 });
+/* jscpd:ignore-end */
 
 const itemsSchema = v.array(v.unknown());
 
@@ -86,34 +95,53 @@ const itemsSchema = v.array(v.unknown());
 const textOf = (value: string | null | undefined): string =>
   value?.trim() ?? "";
 
-/** Turn the Etsy description HTML into the plain text the listing stores. */
-export const htmlToText = (html: string): string =>
-  decodeHtmlEntities(
-    html
-      .replace(/<br\s*\/?>/gi, "\n\n")
-      .replace(/<\/(p|div|li|h\d)>/gi, "\n\n")
-      .replace(/<li[^>]*>/gi, "\u2022 ")
-      .replace(/<[^>]+>/g, ""),
-  )
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-
 /** A description with each line break kept as a paragraph break. Etsy
  *  descriptions are plain text, so a single line break is the seller's
  *  formatting and Markdown would otherwise collapse it into a space. */
 const paragraphs = (text: string): string =>
   text.replace(/\r\n?/g, "\n").trim().replace(/\n+/g, "\n\n");
 
-/** The one description the listing stores. The actor's Markdown keeps the
- *  seller's paragraph breaks; the text fields are the fallback. */
-const descriptionOf = (row: v.InferOutput<typeof ActorRowSchema>): string => {
-  const markdown = textOf(row.descriptionMarkdown);
-  if (markdown !== "") return paragraphs(markdown);
-  const html = textOf(row.descriptionHtml) || textOf(row.descriptionHTML);
-  if (html !== "") return htmlToText(html);
-  return paragraphs(textOf(row.descriptionText));
+/** The one description the listing stores. The shop actor answers with plain
+ *  text that keeps the seller's paragraph breaks. */
+const descriptionOf = (row: v.InferOutput<typeof ActorRowSchema>): string =>
+  paragraphs(textOf(row.description));
+
+/** A category slug as a person reads it: "spa_and_relaxation" becomes
+ *  "Spa & Relaxation". */
+const titleOfSlug = (slug: string): string =>
+  slug
+    .replace(/_and_/g, " & ")
+    .replace(/_/g, " ")
+    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+
+/** The category segments the actor named, from the top level to the leaf. The
+ *  shop actor names the path as a dotted slug string and the leaf with its
+ *  own words. */
+const categoryPathOf = (
+  row: v.InferOutput<typeof ActorRowSchema>,
+): readonly string[] => {
+  const cleaned = (segments: readonly string[]): string[] =>
+    segments.map(textOf).filter((name) => name !== "");
+  const named = row.categoryPath;
+  const array = Array.isArray(named) ? cleaned(named) : [];
+  if (array.length > 0) return array;
+  const slugs = cleaned((typeof named === "string" ? named : "").split("."));
+  if (slugs.length > 0) {
+    const leaf = textOf(row.category);
+    return slugs.map((slug, index) =>
+      index === slugs.length - 1 && leaf !== "" ? leaf : titleOfSlug(slug),
+    );
+  }
+  const leaf = textOf(row.category);
+  return leaf === "" ? [] : cleaned(leaf.split("<"));
 };
+
+/** The shop sections the row belongs to. The shop actor names one section in
+ *  each row. */
+const shopSectionsOf = (
+  row: v.InferOutput<typeof ActorRowSchema>,
+): readonly string[] =>
+  [textOf(row.sectionName)].filter((section) => section !== "");
 
 /** A three-letter currency code, or null when the actor gives none. */
 const currencyOf = (value: string | null | undefined): string | null => {
@@ -204,14 +232,23 @@ const rowOf = (raw: unknown, index: number): EtsySnapshotRow => {
   );
   const id = idOf(row, index);
   const currency = currencyOf(row.currency);
+  const price =
+    priceOf(row.shopPrice, currencyOf(row.shopCurrency)) ??
+    priceOf(row.price, currency);
+  const sale = priceOf(row.salePrice, currency);
   return {
+    categoryPath: categoryPathOf(row),
     description: descriptionOf(row),
     id,
     images: row.images ?? [],
-    listedOn: textOf(row.lastListedDate) || null,
-    price: priceOf(row.originalPrice, currency) ?? priceOf(row.price, currency),
-    reviewCount: countOf(row.reviewCount),
-    salePrice: priceOf(row.price, currency),
+    listedOn: textOf(row.renewedAt) || null,
+    price,
+    reviewCount: countOf(row.listingReviewCount),
+    salePrice:
+      sale !== null && price !== null && sale.currency === price.currency
+        ? sale
+        : null,
+    shopSections: shopSectionsOf(row),
     title: textOf(row.title),
     url: textOf(row.url) || null,
   };
