@@ -11,6 +11,7 @@ import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
 import {
   AttachAccessoryBodySchema,
+  type StockItemAccessoryRowSchema,
   UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
@@ -137,13 +138,26 @@ const ITEM_EXAMPLE = {
   width_mm: null,
 };
 
-const ACCESSORY_LINK_EXAMPLE = {
+const ITEM_RESOURCE = ADMIN_API_RESOURCES["stock-items"];
+const ACCESSORIES_COLLECTION_PATH = `/api/admin/${ITEM_RESOURCE.path}/${ITEM_RESOURCE.custom.accessories.subpath}`;
+const ACCESSORY_ITEM_PATH = `${ACCESSORIES_COLLECTION_PATH}/:${ITEM_RESOURCE.children.accessories.idParam}`;
+
+const ATTACH_ACCESSORY_BODY = {
   accessory_item_id: 15,
   packed_inside_parent: true,
-  parent_item_id: 12,
   quantity_required: 2,
   required_in_kit: true,
-};
+} satisfies v.InferInput<typeof AttachAccessoryBodySchema>;
+
+const ACCESSORY_LINK_EXAMPLE = {
+  ...ATTACH_ACCESSORY_BODY,
+  parent_item_id: ITEM_EXAMPLE.id,
+} satisfies v.InferOutput<typeof StockItemAccessoryRowSchema>;
+
+const UPDATE_ACCESSORY_BODY = {
+  packed_inside_parent: false,
+  quantity_required: 1,
+} satisfies v.InferInput<typeof UpdateAccessoryBodySchema>;
 
 const baseStockItemDocs = stockDocs(
   "stock-items",
@@ -159,45 +173,36 @@ const ACCESSORY_ENDPOINTS: EndpointDoc[] = [
   {
     description: "List accessories attached to a stock item, and its parents",
     method: "GET",
-    path: "/api/admin/stock-items/:itemId/accessories",
+    path: ACCESSORIES_COLLECTION_PATH,
     response: json({ accessories: [ACCESSORY_LINK_EXAMPLE], parents: [] }),
   },
   {
     description: "Attach an accessory to a stock item",
     fields: schemaRows(AttachAccessoryBodySchema),
     method: "POST",
-    path: "/api/admin/stock-items/:itemId/accessories",
-    request: json({
-      accessory_item_id: 15,
-      packed_inside_parent: true,
-      quantity_required: 2,
-      required_in_kit: true,
-    }),
+    path: ACCESSORIES_COLLECTION_PATH,
+    request: json(ATTACH_ACCESSORY_BODY),
     response: json({ accessory: ACCESSORY_LINK_EXAMPLE }),
   },
   {
     description: "Update the options of an attached accessory link",
     fields: schemaRows(UpdateAccessoryBodySchema),
     method: "PUT",
-    path: "/api/admin/stock-items/:itemId/accessories/:accessoryId",
-    request: json({ packed_inside_parent: false, quantity_required: 1 }),
+    path: ACCESSORY_ITEM_PATH,
+    request: json(UPDATE_ACCESSORY_BODY),
     response: json({
-      accessory: {
-        ...ACCESSORY_LINK_EXAMPLE,
-        packed_inside_parent: false,
-        quantity_required: 1,
-      },
+      accessory: { ...ACCESSORY_LINK_EXAMPLE, ...UPDATE_ACCESSORY_BODY },
     }),
   },
   {
     description: "Detach an accessory from a stock item",
     method: "DELETE",
-    path: "/api/admin/stock-items/:itemId/accessories/:accessoryId",
+    path: ACCESSORY_ITEM_PATH,
     response: json({ status: "ok" }),
   },
 ];
 
 export const stockItemDocs = (view: DocsView): EndpointDoc[] => [
   ...baseStockItemDocs(view),
-  ...shownFor(view)(ADMIN_API_RESOURCES["stock-items"], ACCESSORY_ENDPOINTS),
+  ...shownFor(view)(ITEM_RESOURCE, ACCESSORY_ENDPOINTS),
 ];

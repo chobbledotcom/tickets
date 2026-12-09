@@ -4,7 +4,9 @@
  *  accessory can be packed inside at most one parent at a time. */
 
 import * as v from "valibot";
+import type { FormParams } from "#shared/form-data.ts";
 import { reachableFrom } from "#shared/graph.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
@@ -15,6 +17,7 @@ import {
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
+import { parseSignedInt } from "#shared/validation/number.ts";
 
 /** One stored edge in the kit graph, as its two item ids. */
 export type KitEdge = {
@@ -85,6 +88,56 @@ export const UpdateAccessoryBodySchema = v.object({
   quantity_required: v.optional(PositiveWholeNumber),
   required_in_kit: v.optional(v.boolean()),
 });
+
+/** Map wire-named kit link options (complete or sparse) to camelCase. */
+export const kitOptionsFromWire = <
+  Body extends {
+    readonly packed_inside_parent?: boolean | undefined;
+    readonly quantity_required?: number | undefined;
+    readonly required_in_kit?: boolean | undefined;
+  },
+>(
+  body: Body,
+): {
+  readonly packedInsideParent: Body["packed_inside_parent"];
+  readonly quantityRequired: Body["quantity_required"];
+  readonly requiredInKit: Body["required_in_kit"];
+} => ({
+  packedInsideParent: body.packed_inside_parent,
+  quantityRequired: body.quantity_required,
+  requiredInKit: body.required_in_kit,
+});
+
+/** Read and validate the HTML Attach accessory form against the API body
+ *  schema so both doors apply the same whole-number and default rules. */
+export const readAttachAccessoryForm = (
+  form: FormParams,
+): Result<
+  KitLinkOptions & { readonly accessoryItemId: number },
+  "accessory_missing" | "quantity_invalid"
+> => {
+  const rawId = parseSignedInt(form.getString("accessoryItemId").trim());
+  const rawQty = form.getString("quantityRequired").trim();
+  const parsedQty = rawQty === "" ? UNIT_QUANTITY : parseSignedInt(rawQty);
+  const parsed = v.safeParse(AttachAccessoryBodySchema, {
+    accessory_item_id: rawId,
+    packed_inside_parent: form.getString("packedInsideParent") === "true",
+    quantity_required: parsedQty,
+    required_in_kit: form.getString("requiredInKit") === "true",
+  });
+  if (!parsed.success) {
+    const firstKey = parsed.issues[0]?.path?.[0]?.key;
+    return errorResult(
+      firstKey === "quantity_required"
+        ? "quantity_invalid"
+        : "accessory_missing",
+    );
+  }
+  return okResult({
+    accessoryItemId: parsed.output.accessory_item_id,
+    ...kitOptionsFromWire(parsed.output),
+  });
+};
 
 /** Adjacency list from each accessory id to all of its direct parent ids. */
 const parentsByAccessory = (

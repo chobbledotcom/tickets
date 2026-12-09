@@ -69,6 +69,7 @@ import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import {
   AttachAccessoryBodySchema,
+  kitOptionsFromWire,
   type StockAccessoryFailure,
   UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
@@ -241,6 +242,7 @@ export const stockLocationApiRoutes = recordApi(
 );
 
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
+const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
 
 const wireAccessory = (link: StockItemAccessory) => recordWireRow(link, []);
 
@@ -258,16 +260,6 @@ const accessoryAnswer = (
     ? jsonResponse({ accessory: wireAccessory(result.value) }, status)
     : accessoryFailure(result.error);
 
-const accessoryPatchFrom = (body: {
-  readonly packed_inside_parent?: boolean | undefined;
-  readonly quantity_required?: number | undefined;
-  readonly required_in_kit?: boolean | undefined;
-}) => ({
-  packedInsideParent: body.packed_inside_parent,
-  quantityRequired: body.quantity_required,
-  requiredInKit: body.required_in_kit,
-});
-
 const itemRoute =
   (
     run: (
@@ -281,6 +273,26 @@ const itemRoute =
       run(params.itemId as number, params.accessoryId as number, body),
     );
 
+/** Parse an accessory request body, answering 404 when the parent item is
+ *  missing so invalid bodies still distinguish missing items from bad input. */
+const withAccessoryBody = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  run: (
+    itemId: number,
+    accessoryId: number,
+    parsed: v.InferOutput<Schema>,
+  ) => Promise<Response>,
+): RouteHandlerFn =>
+  itemRoute(async (itemId, accessoryId, body) => {
+    const parsed = parseApiBody(schema, body);
+    if (!parsed.ok) {
+      return (await itemExistsPrimary(itemId))
+        ? apiErrorResponse(parsed.error)
+        : apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });
+    }
+    return await run(itemId, accessoryId, parsed.value);
+  });
+
 const handleAccessoryList = itemRoute(async (itemId) => {
   const links = await getStockItemKitLinks(itemId);
   return links === null
@@ -291,33 +303,29 @@ const handleAccessoryList = itemRoute(async (itemId) => {
       });
 });
 
-const handleAccessoryCreate = itemRoute(async (itemId, _accessoryId, body) => {
-  const parsed = parseApiBody(AttachAccessoryBodySchema, body);
-  if (!parsed.ok) {
-    return (await stockRowExistsPrimary(tables.stock_items)(itemId))
-      ? apiErrorResponse(parsed.error)
-      : apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });
-  }
-  const attached = await attachStockItemAccessory(itemId, {
-    accessoryItemId: parsed.value.accessory_item_id,
-    packedInsideParent: parsed.value.packed_inside_parent,
-    quantityRequired: parsed.value.quantity_required,
-    requiredInKit: parsed.value.required_in_kit,
-  });
-  return accessoryAnswer(attached, 201);
-});
-
-const handleAccessoryUpdate = itemRoute(async (itemId, accessoryId, body) => {
-  const parsed = parseApiBody(UpdateAccessoryBodySchema, body);
-  if (!parsed.ok) return apiErrorResponse(parsed.error);
-  return accessoryAnswer(
-    await updateStockItemAccessory(
-      itemId,
-      accessoryId,
-      accessoryPatchFrom(parsed.value),
+const handleAccessoryCreate = withAccessoryBody(
+  AttachAccessoryBodySchema,
+  async (itemId, _accessoryId, parsed) =>
+    accessoryAnswer(
+      await attachStockItemAccessory(itemId, {
+        accessoryItemId: parsed.accessory_item_id,
+        ...kitOptionsFromWire(parsed),
+      }),
+      201,
     ),
-  );
-});
+);
+
+const handleAccessoryUpdate = withAccessoryBody(
+  UpdateAccessoryBodySchema,
+  async (itemId, accessoryId, parsed) =>
+    accessoryAnswer(
+      await updateStockItemAccessory(
+        itemId,
+        accessoryId,
+        kitOptionsFromWire(parsed),
+      ),
+    ),
+);
 
 const handleAccessoryDelete = itemRoute(async (itemId, accessoryId) => {
   const detached = await detachStockItemAccessory(itemId, accessoryId);

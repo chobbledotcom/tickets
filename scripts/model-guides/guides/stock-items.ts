@@ -145,7 +145,7 @@ export const stockCommandRules: ModelGuide = {
         "SafeRowCommand",
         "StartRow",
         "ApplyRow",
-        "StepValue",
+        "ApplyFlaggedRow",
       ],
       title: "Change the row only as the verdict says",
       values: [

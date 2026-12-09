@@ -3,13 +3,13 @@ import {
   PREVIEW_CATEGORIES,
   PREVIEW_IMAGES,
   PREVIEW_REVIEWS,
-  PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
   kitLinkLine,
   planStatusTrail,
+  previewKitLinksByParent,
   warehouseRecordLine,
 } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
@@ -76,8 +76,10 @@ export const seedLines = (
           : planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
       ),
     ),
-    ...PREVIEW_STOCK_ACCESSORIES.map(({ accessorySku, parentSku }) =>
-      kitLinkLine(parentSku, accessorySku, created),
-    ),
+    ...[...previewKitLinksByParent().values()]
+      .flat()
+      .map(({ accessorySku, parentSku }) =>
+        kitLinkLine(parentSku, accessorySku, created),
+      ),
   ];
 };

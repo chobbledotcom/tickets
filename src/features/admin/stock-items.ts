@@ -30,11 +30,12 @@ import {
 import { refusalVerdict } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type { Result } from "#shared/result.ts";
 import {
-  isPositiveSafeInteger,
-  parseSignedInt,
-} from "#shared/validation/number.ts";
+  readAttachAccessoryForm,
+  type StockAccessoryFailure,
+} from "#shared/stock/accessories.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   getStockItemForm,
   StockItemEditPanel,
@@ -65,49 +66,40 @@ const pages = recordPages(stockItemRecord, {
     stockItemNewPage(await stockItemChoices())(...args),
 });
 
-const positiveFieldOrNull = (raw: string, fallback?: number): number | null => {
-  const trimmed = raw.trim();
-  if (trimmed === "" && fallback !== undefined) return fallback;
-  const parsed = parseSignedInt(trimmed);
-  return parsed !== null && isPositiveSafeInteger(parsed) ? parsed : null;
-};
+const KIT_FORM_ERRORS = {
+  accessory_missing: "stock.item.error.accessory_missing",
+  quantity_invalid: "stock.kit.quantity_invalid",
+} as const;
 
-const kitFormError = (id: number, key: string): Response =>
-  adminRedirect("stockItem", { id }, t(key), false);
+const kitActionResponse = (
+  targetId: number,
+  successKey: string,
+  result: Result<unknown, StockAccessoryFailure>,
+): Response | Promise<Response> =>
+  result.ok
+    ? adminRedirect("stockItem", { id: targetId }, t(successKey), true)
+    : pageFailureResponse(
+        refusalVerdict(stockItemAccessoryRefusals, result.error),
+        adminPath("stockItem", { id: targetId }),
+      );
 
 const handleAttachAccessory = createIdEntityHandler(stockItemRecord.load)(
   formGuardAt("stockItemAccessoryAttach"),
 )(async (item, _session, form) => {
-  const accessoryItemId = positiveFieldOrNull(
-    form.getString("accessoryItemId"),
-  );
-  if (accessoryItemId === null) {
-    return kitFormError(item.id, "stock.item.error.accessory_missing");
+  const read = readAttachAccessoryForm(form);
+  if (!read.ok) {
+    return adminRedirect(
+      "stockItem",
+      { id: item.id },
+      t(KIT_FORM_ERRORS[read.error]),
+      false,
+    );
   }
-  const quantityRequired = positiveFieldOrNull(
-    form.getString("quantityRequired"),
-    1,
+  return kitActionResponse(
+    item.id,
+    "stock.item.success.accessory_attached",
+    await attachStockItemAccessory(item.id, read.value),
   );
-  if (quantityRequired === null) {
-    return kitFormError(item.id, "stock.kit.quantity_invalid");
-  }
-  const attached = await attachStockItemAccessory(item.id, {
-    accessoryItemId,
-    packedInsideParent: form.getString("packedInsideParent") === "true",
-    quantityRequired,
-    requiredInKit: form.getString("requiredInKit") === "true",
-  });
-  return attached.ok
-    ? adminRedirect(
-        "stockItem",
-        { id: item.id },
-        t("stock.item.success.accessory_attached"),
-        true,
-      )
-    : pageFailureResponse(
-        refusalVerdict(stockItemAccessoryRefusals, attached.error),
-        adminPath("stockItem", { id: item.id }),
-      );
 });
 
 const handleDetachAccessory = createEntityHandler<
@@ -118,18 +110,11 @@ const handleDetachAccessory = createEntityHandler<
 )(async (item, _session, form, _request, params) => {
   const targetId =
     form.getString("from") === "accessory" ? params.accessoryId : item.id;
-  const detached = await detachStockItemAccessory(item.id, params.accessoryId);
-  return detached.ok
-    ? adminRedirect(
-        "stockItem",
-        { id: targetId },
-        t("stock.item.success.accessory_detached"),
-        true,
-      )
-    : pageFailureResponse(
-        refusalVerdict(stockItemAccessoryRefusals, detached.error),
-        adminPath("stockItem", { id: targetId }),
-      );
+  return kitActionResponse(
+    targetId,
+    "stock.item.success.accessory_detached",
+    await detachStockItemAccessory(item.id, params.accessoryId),
+  );
 });
 
 export const adminHandlers = defineAdminRoutes({

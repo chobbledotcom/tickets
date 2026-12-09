@@ -3,6 +3,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { FormParams } from "#shared/form-data.ts";
 import {
   AttachAccessoryBodySchema,
   ancestorsOf,
@@ -11,6 +12,8 @@ import {
   type KitEdge,
   type KitItemSummary,
   type KitLinkOptions,
+  kitOptionsFromWire,
+  readAttachAccessoryForm,
   STOCK_ACCESSORY_FAILURE_STATUS,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
@@ -232,6 +235,70 @@ describe("stock item kit accessory rules", () => {
     expect(
       v.safeParse(AttachAccessoryBodySchema, { accessory_item_id: 0 }).success,
     ).toBe(false);
+  });
+
+  it("reads the HTML attach form through the API body schema", () => {
+    expect(
+      readAttachAccessoryForm(
+        new FormParams(
+          new URLSearchParams({
+            accessoryItemId: " 7 ",
+            packedInsideParent: "true",
+            quantityRequired: " 3 ",
+            requiredInKit: "true",
+          }),
+        ),
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        accessoryItemId: 7,
+        packedInsideParent: true,
+        quantityRequired: 3,
+        requiredInKit: true,
+      },
+    });
+    expect(
+      readAttachAccessoryForm(
+        new FormParams(
+          new URLSearchParams({
+            accessoryItemId: "7",
+            quantityRequired: "  ",
+          }),
+        ),
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        accessoryItemId: 7,
+        packedInsideParent: false,
+        quantityRequired: 1,
+        requiredInKit: false,
+      },
+    });
+    expect(
+      readAttachAccessoryForm(
+        new FormParams(new URLSearchParams({ accessoryItemId: "" })),
+      ),
+    ).toEqual({ error: "accessory_missing", ok: false });
+    expect(
+      readAttachAccessoryForm(
+        new FormParams(
+          new URLSearchParams({ accessoryItemId: "7", quantityRequired: "0" }),
+        ),
+      ),
+    ).toEqual({ error: "quantity_invalid", ok: false });
+    expect(
+      kitOptionsFromWire({
+        packed_inside_parent: true,
+        quantity_required: 2,
+        required_in_kit: false,
+      }),
+    ).toEqual({
+      packedInsideParent: true,
+      quantityRequired: 2,
+      requiredInKit: false,
+    });
   });
 
   it("assigns every accessory failure an HTTP status", () => {

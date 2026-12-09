@@ -23,6 +23,7 @@ import {
   PATH,
   stockRoom,
 } from "#test/blackbox/stock-items.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 type AccessoryRefusalKey = Exclude<StockAccessoryFailure, "notFound">;
@@ -179,6 +180,17 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     expect(detached.status).toBe(200);
     expect(detached.body).toEqual({ status: "ok" });
 
+    // Every committed attach, update, and detach writes an activity log entry.
+    const kitLogs = (await activityMessages()).filter((msg) =>
+      msg.includes("accessory 'XLR Cables'"),
+    );
+    expect(kitLogs).toEqual([
+      "Stock item 'Power Amp' detached accessory 'XLR Cables'",
+      "Stock item 'PA Speaker' updated accessory 'XLR Cables'",
+      "Stock item 'Power Amp' attached accessory 'XLR Cables'",
+      "Stock item 'PA Speaker' attached accessory 'XLR Cables'",
+    ]);
+
     const detachedAgain = await detachLink(amp.id, cables.id);
     expect(detachedAgain.status).toBe(404);
   });
@@ -269,6 +281,13 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     expect(
       (
         await room.api.post(`${PATH}/999999/accessories`, {
+          accessory_item_id: mic.id,
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await room.api.post(`${PATH}/999999/accessories`, {
           accessory_item_id: "bad",
         })
       ).status,
@@ -287,6 +306,13 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
         }),
       ),
     ).toEqual(accessoryRefusal("accessory_missing"));
+    expect(
+      (
+        await room.api.put(`${PATH}/999999/accessories/${mic.id}`, {
+          quantity_required: 0,
+        })
+      ).status,
+    ).toBe(404);
     expect(
       (
         await room.api.put(`${PATH}/${rig.id}/accessories/${mic.id}`, {
@@ -417,5 +443,37 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       from: "parent",
     });
     expect(missingDetach.status).toBe(404);
+  });
+
+  it("serializes concurrent packed-parent and mutual-cycle attaches inside transactions", async () => {
+    const room = await stockRoom();
+    const first = await addItem(room.api, itemBody(room, { sku: "RACE-A" }));
+    const second = await addItem(room.api, itemBody(room, { sku: "RACE-B" }));
+    const shared = await addItem(
+      room.api,
+      itemBody(room, { item_kind: "accessory", sku: "RACE-ACC" }),
+    );
+
+    const packedRace = await Promise.all([
+      room.api.post(`${PATH}/${first.id}/accessories`, {
+        accessory_item_id: shared.id,
+        packed_inside_parent: true,
+      }),
+      room.api.post(`${PATH}/${second.id}/accessories`, {
+        accessory_item_id: shared.id,
+        packed_inside_parent: true,
+      }),
+    ]);
+    expect(packedRace.map((res) => res.status).toSorted()).toEqual([201, 409]);
+
+    const cycleRace = await Promise.all([
+      room.api.post(`${PATH}/${first.id}/accessories`, {
+        accessory_item_id: second.id,
+      }),
+      room.api.post(`${PATH}/${second.id}/accessories`, {
+        accessory_item_id: first.id,
+      }),
+    ]);
+    expect(cycleRace.map((res) => res.status).toSorted()).toEqual([201, 400]);
   });
 });

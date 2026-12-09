@@ -177,15 +177,16 @@ const ItemAccessoriesListSchema = v.looseObject({
   accessories: v.array(StockItemAccessoryRowSchema),
 });
 
+/** The preview kit links grouped by parent SKU in seed execution order. */
+export const previewKitLinksByParent = () =>
+  Map.groupBy(PREVIEW_STOCK_ACCESSORIES, (link) => link.parentSku);
+
 /** Attach every preview kit accessory link that is not already present. */
 const ensureKitLinks = async (
   transport: AdminApiTransport,
   itemIdBySku: ReadonlyMap<string, number>,
 ): Promise<string[]> => {
-  const byParent = Map.groupBy(
-    PREVIEW_STOCK_ACCESSORIES,
-    (link) => link.parentSku,
-  );
+  const byParent = previewKitLinksByParent();
   const groups = await mapInOrder(
     [...byParent.entries()],
     async ([sku, links]) => {

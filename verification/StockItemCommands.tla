@@ -209,8 +209,9 @@ Init ==
 ApplyCommand ==
   \E index \in CommandFactsIndices:
     LET fact == CommandFactsAt(index) IN
-    /\ StepValue(linked, fact.beforeLinked, fact.afterLinked)
-    /\ ApplyRow(status, safeSoFar, fact, SafeCommand(fact))
+    ApplyFlaggedRow(
+      status, linked, safeSoFar, fact,
+      fact.beforeLinked, fact.afterLinked, SafeCommand(fact))
 
 \* The claim: no order of the observed commands reaches an unsafe fact. The
 \* checker checks Init first. Then it takes one step from each state that
