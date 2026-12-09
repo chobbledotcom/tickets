@@ -406,6 +406,7 @@
   "listings_table.category_none": "No categories yet. Add one from the Categories page.",
   "listings_table.watch_guide_video": "Watch guide video",
   "listings_table.create_listing_guide": "Create a listing",
+  "listings_table.create_physical_product_guide": "Create a physical product",
   "fields.listing.thank_you_url_placeholder": "https://example.com/thank-you",
   "fields.listing.webhook_url_placeholder": "https://example.com/webhook"
 }

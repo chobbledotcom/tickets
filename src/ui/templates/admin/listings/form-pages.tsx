@@ -240,17 +240,17 @@ const newPageImages = (
   listingImagesEnabled(templateId) ? (images ?? []) : undefined;
 
 const NewListingHeading = ({
-  guideVideoUrl,
+  guideVideo,
 }: {
-  guideVideoUrl?: string | undefined;
+  guideVideo?: { title: string; url: string } | undefined;
 }): JSX.Element => (
   <div class="guide-video-heading">
     <h1>{t("listings_table.add_listing")}</h1>
-    {guideVideoUrl !== undefined && (
+    {guideVideo !== undefined && (
       <GuideVideoLink
-        href={guideVideoUrl}
+        href={guideVideo.url}
         label={t("listings_table.watch_guide_video")}
-        title={t("listings_table.create_listing_guide")}
+        title={guideVideo.title}
       />
     )}
   </div>
@@ -263,7 +263,7 @@ export const adminListingNewPage = (
     categories?: readonly Category[];
     customiseOpen?: boolean;
     error?: string;
-    guideVideoUrl?: string;
+    guideVideo?: { title: string; url: string };
     images?: readonly ChosenImage[];
     templateId?: string | null;
     values?: FieldValues;
@@ -274,7 +274,7 @@ export const adminListingNewPage = (
   const {
     categories = [],
     error,
-    guideVideoUrl,
+    guideVideo,
     templateId,
     customiseOpen = false,
     images: submittedImages,
@@ -309,7 +309,7 @@ export const adminListingNewPage = (
     template,
     t("listings_table.add_listing"),
     <>
-      <NewListingHeading guideVideoUrl={guideVideoUrl} />
+      <NewListingHeading guideVideo={guideVideo} />
       <Flash error={error} />
       {templateId && (
         <input name="templateId" type="hidden" value={templateId} />

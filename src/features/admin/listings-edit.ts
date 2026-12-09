@@ -35,9 +35,12 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { guideVideoFor } from "#shared/guide-video.ts";
 import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { type ChosenImage, imageChoicesOf } from "#shared/images/picker.ts";
+import {
+  CREATE_PHYSICAL_PRODUCT_GUIDE_SLUG,
+  listingGuideVideo,
+} from "#shared/listing-guide-video.ts";
 import { listingImagesEnabled } from "#shared/listing-image-field.ts";
 import { unmetRequirementOrNull } from "#shared/listing-template-access.ts";
 import {
@@ -113,6 +116,13 @@ const chosenTemplateOrPicker = (
     : { template };
 };
 
+/** The modal title for the guide the page shows. The title names the video
+ * that is actually linked, so a fallback says it is the general guide. */
+const guideVideoTitleKey = (slug: string): string =>
+  slug === CREATE_PHYSICAL_PRODUCT_GUIDE_SLUG
+    ? "listings_table.create_physical_product_guide"
+    : "listings_table.create_listing_guide";
+
 /** Load every group and render the new-listing form. Shared by the empty-form
  *  GET and the rejected-create re-render, which both fetch the group list then
  *  hand it to {@link adminListingNewPage}. */
@@ -125,12 +135,19 @@ const renderNewListingPage = async (
     groups.getAll(),
     getAllCategories(),
   ]);
-  const video = guideVideoFor(currentGuideVideos(), "create-a-listing");
+  const guide = listingGuideVideo(currentGuideVideos(), opts.templateId);
   return htmlResponse(
     adminListingNewPage(allGroups, session, {
       ...opts,
       categories: allCategories,
-      ...(video === null ? {} : { guideVideoUrl: video.video }),
+      ...(guide === null
+        ? {}
+        : {
+            guideVideo: {
+              title: t(guideVideoTitleKey(guide.slug)),
+              url: guide.video,
+            },
+          }),
     }),
     status,
   );

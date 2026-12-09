@@ -61,7 +61,7 @@ describe("adminListingNewPage", () => {
     const href =
       "https://assets.example.com/static/guides/abc/create-a-listing/index.html";
     const html = adminListingNewPage([], OWNER_SESSION, {
-      guideVideoUrl: href,
+      guideVideo: { title: "Create a listing", url: href },
     });
 
     expectIncludesAll(html, [
@@ -77,6 +77,20 @@ describe("adminListingNewPage", () => {
     assert(
       !adminListingNewPage([], OWNER_SESSION).includes("data-guide-video"),
     );
+  });
+
+  it("names the physical product video when the page shows it", () => {
+    const html = adminListingNewPage([], OWNER_SESSION, {
+      guideVideo: {
+        title: "Create a physical product",
+        url: "https://assets.example.com/guides/physical.mp4",
+      },
+    });
+
+    expectIncludesAll(html, [
+      'data-guide-title="Create a physical product"',
+      'href="https://assets.example.com/guides/physical.mp4"',
+    ]);
   });
 
   it("draws each count box at the value its column takes by default", () => {
