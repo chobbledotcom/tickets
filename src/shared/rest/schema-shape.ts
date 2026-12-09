@@ -17,6 +17,12 @@ export type SchemaShape =
   | { kind: "string" }
   | { kind: "unknown"; type: string };
 
+/** An optional never field rejects a key. No JSON value can set it. */
+const acceptsField = (schema: v.GenericSchema): boolean =>
+  schema.type !== "optional" ||
+  (schema as v.OptionalSchema<v.GenericSchema, undefined>).wrapped.type !==
+    "never";
+
 /** Read the shape of one valibot schema. */
 export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
   switch (schema.type) {
@@ -46,11 +52,13 @@ export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
         .entries;
       return {
         entries: Object.fromEntries(
-          Object.entries(entries).map(([key, entry]) => [
-            key,
-            // recursion-ignore: bounded by static schema nesting depth
-            schemaShape(entry),
-          ]),
+          Object.entries(entries)
+            .filter(([, entry]) => acceptsField(entry))
+            .map(([key, entry]) => [
+              key,
+              // recursion-ignore: bounded by static schema nesting depth
+              schemaShape(entry),
+            ]),
         ),
         kind: "object",
       };

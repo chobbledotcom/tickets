@@ -24,24 +24,17 @@ describeWithEnv("db > migrations > stock item listings", { db: true }, () => {
     expect(await indexExists("idx_stock_item_listings_pair")).toBe(true);
     expect(await indexExists("idx_stock_item_listings_listing")).toBe(true);
 
-    // One stock item can link to two listings with different quantities.
-    await runWrite(
-      sql`INSERT INTO stock_item_listings (stock_item_id, listing_id, quantity_required)
-          VALUES (${cables.id}, ${room.listing.id}, 2)`,
-    );
-    await runWrite(
-      sql`INSERT INTO stock_item_listings (stock_item_id, listing_id, quantity_required)
-          VALUES (${cables.id}, ${secondListing.id}, 4)`,
-    );
+    const link = (listingId: number, quantity: number) =>
+      runWrite(sql`INSERT INTO stock_item_listings (stock_item_id, listing_id, quantity_required)
+        VALUES (${cables.id}, ${listingId}, ${quantity})`);
 
-    const rejected = [
-      sql`INSERT INTO stock_item_listings (stock_item_id, listing_id, quantity_required)
-          VALUES (${cables.id}, ${room.listing.id}, 1)`,
-      sql`INSERT INTO stock_item_listings (stock_item_id, listing_id, quantity_required)
-          VALUES (${cables.id}, ${secondListing.id}, 0)`,
-    ];
-    for (const bad of rejected) {
-      await expect(runWrite(bad)).rejects.toThrow();
-    }
+    await expect(link(secondListing.id, 0)).rejects.toThrow(
+      "CHECK constraint failed",
+    );
+    await link(secondListing.id, 1);
+    await link(room.listing.id, 2);
+    await expect(link(room.listing.id, 1)).rejects.toThrow(
+      "UNIQUE constraint failed",
+    );
   });
 });

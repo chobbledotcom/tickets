@@ -118,12 +118,14 @@ type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
 
 const ITEM_CREATE_BODY = {
   location_id: 7,
-  name: "Tent one",
-  sku: "TENT-01",
+  name: "Camping tents",
+  quantity: 6,
+  sku: "TENTS",
+  tracking_mode: "bulk",
   weight_g: 9000,
 } satisfies ApiBody<ItemEntry["createBodySchema"]>;
 
-/** Example stock item response: one tent in location 7. */
+/** The batch of tents at location 7. */
 const ITEM_EXAMPLE = {
   ...ITEM_CREATE_BODY,
   description: "",
@@ -131,8 +133,6 @@ const ITEM_EXAMPLE = {
   id: 12,
   item_kind: "primary",
   length_mm: null,
-  quantity: 1,
-  tracking_mode: "unit",
   width_mm: null,
 };
 
@@ -144,7 +144,7 @@ const baseStockItemDocs = stockDocs(
   "a stock item",
   ITEM_CREATE_BODY,
   ITEM_EXAMPLE,
-  "Tent one (repaired)",
+  "Festival tents",
   "check_out",
 );
 

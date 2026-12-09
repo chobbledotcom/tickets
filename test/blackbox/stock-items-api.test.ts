@@ -38,6 +38,9 @@ const readsItem = (statement: string): boolean =>
   statement.includes("stock_items") &&
   statement.includes("sku_index");
 
+const LISTING_FIELD_ERROR =
+  "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";
+
 /* jscpd:ignore-start -- static data, not code */
 /** An add that a rule refuses: what the body changes, and the rule. The
  *  room already holds the item TENT-01. */
@@ -56,6 +59,7 @@ const BAD_ADDS: readonly (readonly [Record<string, unknown>, string])[] = [
   [{ sku: undefined }, "sku is required"],
   [{ name: undefined }, "name is required"],
   [{ location_id: undefined }, "location_id is required"],
+  [{ listing_id: 3 }, LISTING_FIELD_ERROR],
   [{ sku: "  " }, "sku is required"],
   [{ item_kind: "spare" }, "item_kind has an invalid value"],
   [{ tracking_mode: "pallet" }, "tracking_mode has an invalid value"],
@@ -77,6 +81,7 @@ const BAD_CHANGES: readonly (readonly [
   string,
 ])[] = [
   [{ revision: 1, sku: "  " }, 400, "sku cannot be empty"],
+  [{ listing_id: null, revision: 1 }, 400, LISTING_FIELD_ERROR],
   [{ name: "Late", revision: 0 }, 400, NO_REVISION],
   [{ name: "Late", revision: 1.5 }, 400, NO_REVISION],
   [{ name: "Late" }, 409, STALE],

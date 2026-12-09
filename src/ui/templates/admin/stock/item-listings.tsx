@@ -23,7 +23,7 @@ const LISTING_LINK_LABELS: LinkSectionLabels = {
   choiceFieldName: "listingId",
   choiceLabel: "stock.item.listing",
   choosePrompt: "stock.listings.choose_listing",
-  empty: "stock.listings.none",
+  emptyKey: "stock.listings.none",
   heading: "stock.listings.heading",
 };
 /* jscpd:ignore-end */

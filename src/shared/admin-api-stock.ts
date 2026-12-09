@@ -88,6 +88,18 @@ const itemResource = stockResource({
   status: StockItemStatusSchema,
 });
 
+const itemWriteBody = <Entries extends v.ObjectEntries>(
+  schema: v.ObjectSchema<Entries, undefined>,
+) =>
+  v.object({
+    ...schema.entries,
+    listing_id: v.optional(
+      v.never(
+        "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.",
+      ),
+    ),
+  });
+
 /** One stock item as the admin API answers with it. An update sends the
  *  `revision` that it read. */
 export const StockItemRowSchema = itemResource.row;
@@ -109,9 +121,11 @@ export const stockItemApi = {
       updateBodySchema: UpdateItemListingBodySchema,
     },
   },
+  createBodySchema: itemWriteBody(itemResource.api.createBodySchema),
   custom: {
     ...itemResource.api.custom,
     accessories: { method: "GET", subpath: ":itemId/accessories" },
     listings: { method: "GET", subpath: ":itemId/listings" },
   },
+  updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
 } as const;

@@ -43,7 +43,7 @@ export type LinkSectionLabels = {
   readonly choiceFieldName: string;
   readonly choiceLabel: string;
   readonly choosePrompt: string;
-  readonly empty: string;
+  readonly emptyKey: string;
   readonly heading: string;
 };
 
@@ -53,8 +53,6 @@ export type LinkOptionChoice = {
   readonly name: string;
 };
 
-/** One link section on a stock item Edit tab: heading, empty state or table,
- *  and an inline Attach form hidden while retired or when no choices remain. */
 export const StockItemLinkSection = <Row, Choice extends LinkOptionChoice>({
   choices,
   extraFields,
@@ -74,7 +72,7 @@ export const StockItemLinkSection = <Row, Choice extends LinkOptionChoice>({
 }): JSX.Element => (
   <>
     <h2>{t(labels.heading)}</h2>
-    {rows.length === 0 ? <p>{t(labels.empty)}</p> : renderTable(table, rows)}
+    {rows.length === 0 ? <p>{t(labels.emptyKey)}</p> : renderTable(table, rows)}
     {STOCK_ITEM_MACHINE.deletable(item) || choices.length === 0 ? null : (
       <AdminPostForm
         action={adminPath(labels.attachDestination, { id: item.id })}

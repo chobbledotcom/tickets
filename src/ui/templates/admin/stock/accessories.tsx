@@ -32,7 +32,7 @@ const KIT_LINK_LABELS: LinkSectionLabels = {
   choiceFieldName: "accessoryItemId",
   choiceLabel: "stock.kit.accessory",
   choosePrompt: "stock.kit.choose_accessory",
-  empty: "stock.kit.none",
+  emptyKey: "stock.kit.none",
   heading: "stock.kit.accessories_heading",
 };
 /* jscpd:ignore-end */
