@@ -6,14 +6,29 @@
  */
 
 import { type GuideVideoAssets, guideVideoFor } from "./guide-video.ts";
+import type { TemplateId } from "./listing-templates.ts";
 
 const CREATE_LISTING_GUIDE_SLUG = "create-a-listing";
-const CREATE_PHYSICAL_PRODUCT_GUIDE_SLUG = "create-a-physical-product";
+
+/** The guide slug for each named listing template. Custom listings use the
+ * general guide. */
+export const LISTING_GUIDE_SLUGS = {
+  "day-pass": "create-a-day-pass",
+  donation: "create-a-donation",
+  "hireable-item": "create-a-hireable-item",
+  "one-off-event": "create-an-event",
+  "online-digital": "create-a-digital-product",
+  "physical-product": "create-a-physical-product",
+  subscription: "create-a-subscription",
+  "weekly-event": "create-a-weekly-class",
+} satisfies Record<TemplateId, string>;
 
 /** The guide slug for a template's create form. */
 const listingGuideSlug = (templateId: string | null | undefined): string =>
-  templateId === "physical-product"
-    ? CREATE_PHYSICAL_PRODUCT_GUIDE_SLUG
+  templateId !== null &&
+  templateId !== undefined &&
+  Object.hasOwn(LISTING_GUIDE_SLUGS, templateId)
+    ? LISTING_GUIDE_SLUGS[templateId as TemplateId]
     : CREATE_LISTING_GUIDE_SLUG;
 
 /** The video for a template's create form. A template with no published video

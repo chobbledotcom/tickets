@@ -205,6 +205,76 @@ export const EVIDENCE_CAPTURES = [
     ".page-regions.public-page",
   ),
   canonicalDesktopCapture(
+    "guide-listing-type.one-off-event",
+    "one-off-event-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.one-off-event",
+    "one-off-event-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.weekly-event",
+    "weekly-event-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.weekly-event",
+    "weekly-event-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.day-pass",
+    "day-pass-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.day-pass",
+    "day-pass-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.online-digital",
+    "online-digital-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.online-digital",
+    "online-digital-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.hireable-item",
+    "hireable-item-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.hireable-item",
+    "hireable-item-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.subscription",
+    "subscription-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.subscription",
+    "subscription-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.donation",
+    "donation-form",
+    "#listing-edit-form",
+  ),
+  canonicalDesktopCapture(
+    "guide-listing-type.donation",
+    "donation-page",
+    ".page-regions.public-page",
+  ),
+  canonicalDesktopCapture(
     "minimum-quantity.choices-skip-below-the-minimum",
     "public-booking-page",
     ".page-regions.public-page",

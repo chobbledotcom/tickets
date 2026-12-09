@@ -8,6 +8,7 @@
 
 import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
+import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import {
@@ -89,7 +90,12 @@ export const editorJourney = invitedRoleJourney({
 });
 
 /** The editor opens one of their own pages. */
-const openAsEditor: OpensAPage = opensPagesAs(editorJourney.browser);
+export const openAsEditor: OpensAPage = opensPagesAs(editorJourney.browser);
+
+/** The editor opens the new-listing picker. */
+export const openNewListingEditor = (
+  world: TicketsWorld,
+): Promise<TestBrowser> => openAsEditor(world, "/admin/listing/new");
 
 /** What one sale of this thing brought in, in pounds and pence. A round figure
  * nothing else on the page would show by accident. */
@@ -121,6 +127,31 @@ export const listingSoldAsOrNull = async (
 ): Promise<ListingWithCount | null> =>
   (await getAllListings()).find((listing) => listing.name === name) ?? null;
 
+/** Save the served create form and leave the form and public page for a guide.
+ * The caller has already chosen the template card. */
+export const saveNewListingForGuide = async (
+  world: TicketsWorld,
+  browser: TestBrowser,
+  typed: Readonly<Record<string, string>>,
+  name: string,
+  formCapture: EvidenceCaptureId,
+  pageCapture: EvidenceCaptureId,
+): Promise<void> => {
+  expectCanReallySend(browser.currentHtml, typed);
+  await browser.submitForm(typed, t("listings_table.create_listing"));
+  const made = await listingSoldAsOrNull(name);
+  if (made === null) {
+    throw new Error(`The site sells no listing called ${name}`);
+  }
+  leaveEvidencePage(
+    world,
+    [formCapture],
+    `/admin/listing/${made.id}/edit`,
+    sessionCookie(browser),
+  );
+  leaveEvidencePage(world, [pageCapture], `/ticket/${made.slug}`);
+};
+
 /** The editor starts a new listing, picks the physical product kind from the
  * kinds the site offers, fills the form in and saves it. The guide video for
  * that form uses the pages this journey leaves behind. */
@@ -132,20 +163,16 @@ export const editorAddsListing: ActOnOneThing = async (world, name) => {
     unitPrice: "0",
   };
   await enablePublicSite();
-  const browser = await openAsEditor(world, "/admin/listing/new");
+  const browser = await openNewListingEditor(world);
   await browser.clickLink(t("listings_table.template_physical_product"));
-  expectCanReallySend(browser.currentHtml, typed);
-  await browser.submitForm(typed, t("listings_table.create_listing"));
-  const made = await listingSoldAsOrNull(name);
-  if (made === null)
-    throw new Error(`The site sells no listing called ${name}`);
-  leaveEvidencePage(
+  await saveNewListingForGuide(
     world,
-    ["physical-product-form"],
-    `/admin/listing/${made.id}/edit`,
-    sessionCookie(browser),
+    browser,
+    typed,
+    name,
+    "physical-product-form",
+    "physical-product-page",
   );
-  leaveEvidencePage(world, ["physical-product-page"], `/ticket/${made.slug}`);
 };
 
 /** Where a listing forwards its bookings now, or nothing when it forwards them
