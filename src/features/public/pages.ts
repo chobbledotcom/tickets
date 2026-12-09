@@ -104,13 +104,15 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     const { attributesByListing, listings: homeListings } =
       await buildPublicListingCards(listings, classification);
     const soldOutPackages = soldOutPackageIds(publicGroups, unavailableOnDate);
-    await addCatalogPageImageUrls(
-      homeListings.map((entry) => entry.listing),
-      groups,
-      settingsRead.listingsIntroText,
-    );
     const galleryView = settingsRead.listingMode === "image";
-    const groupImages = await loadGroupCardImages(galleryView, groups);
+    const [groupImages] = await Promise.all([
+      loadGroupCardImages(galleryView, groups),
+      addCatalogPageImageUrls(
+        homeListings.map((entry) => entry.listing),
+        groups,
+        settingsRead.listingsIntroText,
+      ),
+    ]);
     return htmlResponse(
       homepagePage(
         homeListings,
@@ -127,7 +129,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         attributesByListing,
         galleryView,
         {
-          ...(groupImages === undefined ? {} : { groupImages }),
+          groupImages,
           ...(settingsRead.listingsIntroText
             ? { introText: settingsRead.listingsIntroText }
             : {}),

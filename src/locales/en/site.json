@@ -15,7 +15,7 @@
   "site.listings.text_hint": "Shown at the top of the public listings page instead of the default All listings heading (max {max} characters).",
   "site.listings.text_placeholder": "Browse what is on sale...",
   "site.listings.mode": "Listing mode",
-  "site.listings.mode_hint": "Choose how the public listings page shows each listing. Text mode keeps the classic prose list. Image mode shows a product card gallery with each listing's picture, name, and price.",
+  "site.listings.mode_hint": "Text shows a list with descriptions. Image shows cards for listings, groups, and packages. Each card uses the first picture. Listing cards also show the price.",
   "site.listings.mode_text": "Text",
   "site.listings.mode_image": "Image",
   "site.listings.invalid_mode": "Invalid listing mode selection",

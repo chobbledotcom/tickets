@@ -19,7 +19,7 @@ import { readOneRow, readRows } from "#db/read.ts";
 
 import { allRowsNewestFirst, records, rowValuesOf } from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
-import { readForIds } from "#db/rows-for-ids.ts";
+import { type ReadByIds, readForIds } from "#db/rows-for-ids.ts";
 import {
   among,
   and,
@@ -34,7 +34,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
-import { groupToMap, unique } from "#fp";
+import { groupToMap, mapParallel, unique } from "#fp";
 import { decryptImageFilenameOrEmpty } from "#shared/images/broken.ts";
 import type { PickerImage } from "#shared/images/picker.ts";
 import {
@@ -181,41 +181,22 @@ export const getImagesForItem = (
     })),
   );
 
-/** The first linked image of each requested item, keyed by item id. One query
- *  covers the whole batch. Items with no image are absent from the map. */
-export const getFirstImagesForItems = async (
-  itemType: ItemLinkType,
-  itemIds: readonly number[],
-): Promise<Map<number, ItemImageColumns>> => {
-  const uniqueIds = unique([...itemIds]);
-  const rows = await readForIds(uniqueIds, () =>
+const openGroupImage = async (row: SealedItemImages & { id: number }) =>
+  [row.id, await openItemImages(row, `group ${row.id}`)] as const;
+
+/** Read only the first picture of each group, in the operator's image order. */
+export const getGroupCardImages: ReadByIds<ItemImageColumns> = async (ids) => {
+  const rows = await readForIds(ids, () =>
     readRows(
-      from(tables.image_uses, { image: {} })
-        .where((use) => [
-          equal(use.itemType, itemType),
-          among(use.itemId, uniqueIds),
-        ])
-        .orderBy((use) => [use.itemId, use.sortOrder, use.imageId])
-        .select((use) => ({
-          itemId: use.itemId,
-          ...imageFileColumns(use.image),
+      from(tables.groups)
+        .where((group) => among(group.id, ids))
+        .select((group) => ({
+          id: group.id,
+          ...itemImageValues("group", group.id),
         })),
     ),
   );
-  const byItem = Map.groupBy(rows, (row) => row.itemId);
-  return new Map(
-    [...byItem].map(([itemId, group]) => {
-      const first = requireValue(group[0], "Grouped image row missing");
-      return [
-        itemId,
-        {
-          imageAltText: first.altText,
-          imageThumbUrl: first.filenameThumb,
-          imageUrl: first.filename,
-        },
-      ];
-    }),
-  );
+  return new Map(await mapParallel(openGroupImage)(rows));
 };
 
 /** The columns of one link between an image and a record. */
