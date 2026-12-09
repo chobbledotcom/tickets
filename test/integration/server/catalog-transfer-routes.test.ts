@@ -5,49 +5,18 @@ import { execute } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { expectActivityLogged } from "#test-utils/activity-log.ts";
 import {
   expectFlashRedirect,
   expectIncludesAll,
   expectStatus,
 } from "#test-utils/assertions.ts";
+import { importFile, importUpload } from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectDownloadHeaders } from "#test-utils/download.ts";
-import { mockMultipartRequest } from "#test-utils/mocks.ts";
-import { adminGet, getTestSession } from "#test-utils/session.ts";
-
-/** POST a file to the import endpoint as an uploaded attachment, or with no
- *  file at all when `file` is omitted. */
-const importFile = async (file?: {
-  data: string;
-  name: string;
-}): Promise<Response> => {
-  const { cookie } = await getTestSession();
-  const csrfToken = await signCsrfToken();
-  return handleRequest(
-    mockMultipartRequest(
-      "/admin/catalog/import",
-      { csrfToken },
-      cookie,
-      file === undefined
-        ? undefined
-        : {
-            contentType: "application/json",
-            data: new TextEncoder().encode(file.data),
-            fieldName: "catalogFile",
-            name: file.name,
-          },
-    ),
-  );
-};
-
-/** POST a JSON blob to the import endpoint as `catalog.json`. */
-const importUpload = (blob: unknown): Promise<Response> =>
-  importFile({ data: JSON.stringify(blob), name: "catalog.json" });
+import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (catalog transfer)", { db: true }, () => {
   describe("GET export", () => {
@@ -218,59 +187,6 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       });
       const location = response.headers.get("location") ?? "";
       expectIncludesAll(location, ["/admin/catalog/import", "flash="]);
-    });
-
-    it("imports a bundle and flashes the created counts", async () => {
-      const response = await importUpload({
-        groups: [{ group: { name: "Bundle Day" }, members: [] }],
-        kind: "bundle",
-        listings: [
-          {
-            groups: [{ group: "Bundle Day" }],
-            listing: { maxAttendees: 10, name: "Bundle Act 1", unitPrice: 500 },
-            parents: [],
-          },
-          {
-            groups: [],
-            listing: { maxAttendees: 10, name: "Bundle Act 2", unitPrice: 700 },
-            parents: [],
-          },
-        ],
-        version: 1,
-      });
-      await expectFlashRedirect(
-        "/admin/listings",
-        "2 listings and 1 group imported.",
-      )(response);
-      // The activity log carries one line for the whole import.
-      await expectActivityLogged(
-        "Bundle import: 2 listings and 1 groups created",
-      );
-    });
-
-    it("surfaces a bundle failure as a flash and creates nothing", async () => {
-      await createTestListing({ name: "Bundle Clash" });
-      const response = await importUpload({
-        groups: [],
-        kind: "bundle",
-        listings: [
-          {
-            groups: [],
-            listing: { maxAttendees: 5, name: "Bundle Clash" },
-            parents: [],
-          },
-        ],
-        version: 1,
-      });
-      await expectFlashRedirect(
-        "/admin/catalog/import",
-        'No records were created. Please fix these problems and upload the file again: "Bundle Clash": A listing or group named "Bundle Clash" already exists — rename or remove it before importing.',
-        false,
-      )(response);
-      // The pre-existing row is untouched; the import created nothing.
-      expect(
-        (await getAllListings()).filter((l) => l.name === "Bundle Clash"),
-      ).toHaveLength(1);
     });
   });
 });
