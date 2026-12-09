@@ -9,6 +9,7 @@
  * item keeps its link. Page targets are always live.
  */
 
+import { getAllCategories } from "#db/categories.ts";
 import { fillTogether } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
@@ -18,6 +19,15 @@ import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
 import { compact, filter, map, pipe, unique } from "#fp";
+import {
+  categoryChildren,
+  categoryLabel,
+  categoryTree,
+} from "#shared/category-tree.ts";
+import {
+  effectivePublicListingsMode,
+  type PublicListingsMode,
+} from "#shared/public-listings-mode.ts";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import {
@@ -33,7 +43,11 @@ import type {
   TargetKey,
   TargetMap,
 } from "#shared/site-pages/types.ts";
-import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
+import {
+  navFlags,
+  type PublicListingsNav,
+  type PublicNavProps,
+} from "#templates/public/shared.tsx";
 import type { SitePageItem, SitePageItemType } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import { loadBookableGroupIds } from "./group-liveness.ts";
@@ -48,6 +62,20 @@ const leafIds = (
     map((i: SitePageItem) => i.itemId),
     unique,
   )([...items]);
+
+/** One leaf target entry for the nav target map. */
+const leafTargetEntry = (
+  type: SitePageItemType,
+  row: { id: number; name: string; slug: string },
+  live: boolean,
+): [TargetKey, ResolvedTarget] => [
+  sitePageItemTargets.key(sitePageItemTargets.of(type)(row.id)),
+  {
+    href: `/ticket/${row.slug}`,
+    label: row.name,
+    live,
+  },
+];
 
 /** Resolve every referenced listing/group to its presentation + liveness. */
 const resolveTargets = async (
@@ -65,18 +93,6 @@ const resolveTargets = async (
   const referencedGroups = allGroups.filter((group) =>
     groupIds.includes(group.id),
   );
-  const targets = new Map<TargetKey, ResolvedTarget>();
-  const setLeaf = (
-    type: SitePageItemType,
-    row: { id: number; name: string; slug: string },
-    live: boolean,
-  ): void => {
-    targets.set(sitePageItemTargets.key(sitePageItemTargets.of(type)(row.id)), {
-      href: `/ticket/${row.slug}`,
-      label: row.name,
-      live,
-    });
-  };
   // A referenced listing is live iff its own booking page serves. It must be
   // active, not a renewal tier, have a standalone public page, and not be a
   // parent projected sold out. One classification over the referenced listings
@@ -91,15 +107,6 @@ const resolveTargets = async (
         };
   const bookableLeaf = (listing: { id: number }): boolean =>
     !nonStandaloneChildIds.has(listing.id) && !soldOutParentIds.has(listing.id);
-  for (const listing of referenced) {
-    setLeaf(
-      "listing",
-      listing,
-      listing.active &&
-        !isQualifyingTierListing(listing) &&
-        bookableLeaf(listing),
-    );
-  }
   // A group is live iff its /ticket/<group> page serves via the shared
   // groupBookable gate. A regular group needs one standalone-bookable visible
   // member, and a package needs the whole bundle to fit. This matches what the
@@ -107,10 +114,20 @@ const resolveTargets = async (
   // dead page. Members and package booking facts are loaded in batches, so a
   // page with many group leaves does not add one query per group.
   const bookableGroupIds = await loadBookableGroupIds(referencedGroups);
-  for (const group of referencedGroups) {
-    setLeaf("group", group, bookableGroupIds.has(group.id));
-  }
-  return targets;
+  return new Map([
+    ...referenced.map((listing) =>
+      leafTargetEntry(
+        "listing",
+        listing,
+        listing.active &&
+          !isQualifyingTierListing(listing) &&
+          bookableLeaf(listing),
+      ),
+    ),
+    ...referencedGroups.map((group) =>
+      leafTargetEntry("group", group, bookableGroupIds.has(group.id)),
+    ),
+  ]);
 };
 
 /** Build the public nav view model for the current target (`null` on fixed
@@ -161,18 +178,51 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
+/** The nav links for the active listings mode. Only the links that the mode
+ *  renders are built. */
+const loadPublicListingsNav = async (
+  mode: PublicListingsMode,
+): Promise<PublicListingsNav> => {
+  if (mode === "default" || mode === "hidden") return { kind: mode };
+  const all = await getAllCategories();
+  if (mode === "categories") {
+    return {
+      kind: "categories",
+      links: categoryChildren(all, null).map((category) => ({
+        href: `/category/${category.slug}`,
+        label: category.name,
+      })),
+    };
+  }
+  return {
+    kind: "submenu",
+    links: categoryTree(all).map(({ category, depth }) => ({
+      href: `/category/${category.slug}`,
+      label: categoryLabel(depth, category.name),
+    })),
+  };
+};
+
 /** The full prop set {@link PublicNav} renders: the settings-driven page
- * flags, the news flag (see {@link hasNewsPosts}), and the site-pages tree —
- * built once per request by each public handler. */
+ * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
+ * site-pages tree. Each public handler builds it once per request. */
 export const publicNavProps = async (
   current: TargetKey | null,
 ): Promise<PublicNavProps> => {
-  await fillNavReads();
+  const mode = effectivePublicListingsMode(
+    settingsRead.features.categories,
+    settingsRead.publicListingsMode,
+  );
+  const [, listingsNav] = await Promise.all([
+    fillNavReads(),
+    loadPublicListingsNav(mode),
+  ]);
   return {
     ...navFlags(),
     hasNews: await hasNewsPosts(),
     hasReviews:
       settingsRead.reviewsEnabled && !getIframeMode() && (await hasReviews()),
+    listingsNav,
     pages: await publicNavModel(current),
   };
 };

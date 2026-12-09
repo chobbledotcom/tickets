@@ -19,7 +19,7 @@ import {
 
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
-import { resultRows, type TxScope } from "#db/client.ts";
+import { requireOne, resultRows, type TxScope } from "#db/client.ts";
 import { readRows } from "#db/read.ts";
 import { batchOnScope } from "#db/scope-batch.ts";
 import { desc, valued } from "#db/select/expression.ts";
@@ -27,7 +27,12 @@ import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
-import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
@@ -86,7 +91,13 @@ const decryptLogMessage = (
 const ownerPublicKey = async (): Promise<string> => {
   if (settings.publicKey) return settings.publicKey;
   await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
-  return settings.publicKey;
+  if (settings.publicKey) return settings.publicKey;
+  // A concurrent cache reset can blank the snapshot during loadKeys. Read the
+  // stored row into a local binding so that reset cannot lose it.
+  const row = await requireOne<{ value: string }>(
+    sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.PUBLIC_KEY}`,
+  );
+  return row.value;
 };
 
 /** Accept an listing ID as a number or an object with `.id` */
@@ -140,7 +151,8 @@ export const logActivities = async (
       resultRows<Omit<ActivityLogEntry, "message">>(result)[0],
       "Activity log row missing",
     ),
-    message: activities[index]!.message,
+    message: requireValue(activities[index], "Activity log input missing")
+      .message,
   }));
 };
 

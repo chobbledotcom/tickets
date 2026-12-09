@@ -26,6 +26,16 @@ export const publicMessageGroups = (
   ...groups: readonly MessageGroup[]
 ): readonly MessageGroup[] => [...PUBLIC_SHELL_MESSAGE_GROUPS, ...groups];
 
+/** The copy a listings discovery page renders: listing cards, their
+ *  availability, and the public page shell. The default /listings page and a
+ *  category page read the same set. */
+export const PUBLIC_LISTINGS_MESSAGE_GROUPS = publicMessageGroups(
+  "attributes",
+  "availability",
+  "public-site",
+  "tickets",
+);
+
 export const SETUP_MESSAGE_GROUPS = [
   "common",
   "login",
@@ -47,6 +57,7 @@ export const ADMIN_API_MESSAGE_GROUPS = [
   "activity-log",
   "attendees",
   "attributes",
+  "categories",
   "common",
   "entity-pages",
   "features",

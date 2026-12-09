@@ -6,6 +6,11 @@
 
 import { assertEquals } from "@std/assert";
 import * as v from "valibot";
+import {
+  PREVIEW_ATTENDEES,
+  PREVIEW_GROUP,
+  PREVIEW_LISTING,
+} from "#scripts/preview/fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { type Answer, type Api, createApi } from "#test/blackbox/api.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -172,9 +177,14 @@ export const loggedInWithFeatures = async (): Promise<App> => {
 
 /** One listing, one group and one booking, made through the API. */
 export const addShopRecords = async (api: Api) => {
-  const listing = await addListing(api, { max_attendees: 5, name: "Big Show" });
-  const groupId = await addGroup(api, "Summer Club");
-  const attendeeId = await addBooking(api, listing, { name: "Ann Lee" });
+  const listing = await addListing(api, {
+    max_attendees: PREVIEW_LISTING.max_attendees,
+    name: PREVIEW_LISTING.name,
+  });
+  const groupId = await addGroup(api, PREVIEW_GROUP.name);
+  const attendeeId = await addBooking(api, listing, {
+    name: PREVIEW_ATTENDEES[0].name,
+  });
   return { attendeeId, groupId, listing };
 };
 

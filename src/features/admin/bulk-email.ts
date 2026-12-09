@@ -68,6 +68,7 @@ import {
   getEmailConfig,
 } from "#shared/email.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -175,13 +176,12 @@ const partitionRecipients = async (
 ): Promise<{ sendable: string[]; skipped: number }> => {
   if (!marketing) return { sendable: recipients, skipped: 0 };
   const unsubscribed = await getUnsubscribedHashSet();
-  const sendable: string[] = [];
-  let skipped = 0;
-  for (const email of recipients) {
-    if (unsubscribed.has(await hashEmail(email))) skipped++;
-    else sendable.push(email);
-  }
-  return { sendable, skipped };
+  const hashes = await hashAll(recipients);
+  const sendable = recipients.filter(
+    (_, i) =>
+      !unsubscribed.has(requireValue(hashes[i], "Recipient hash missing")),
+  );
+  return { sendable, skipped: recipients.length - sendable.length };
 };
 
 /** The flash itself is rendered by the targeted form or the Layout backstop,

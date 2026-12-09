@@ -1,4 +1,5 @@
 import { sql, sqlName } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { liveIndexRows } from "./live-schema.ts";
 import { SCHEMA } from "./schema/index.ts";
 import type { MigrationContext, SchemaRequirement } from "./types.ts";
@@ -29,9 +30,12 @@ export const recreateSlotIndex = async ({
  * the one declaration so this list can never drift from what `syncIndexes`
  * creates. */
 export const slotIndexColumns = (): readonly string[] =>
-  SCHEMA.flatMap(([, table]) => table.indexes ?? []).find(
-    (index) => index.name === SLOT_INDEX,
-  )!.columns;
+  requireValue(
+    SCHEMA.flatMap(([, table]) => table.indexes ?? []).find(
+      (index) => index.name === SLOT_INDEX,
+    ),
+    `schema index ${SLOT_INDEX} is missing`,
+  ).columns;
 
 /** Verify the slot index exists AND its live definition carries every declared
  * identity column. Recreation happens under the index's old name. A bare
@@ -39,8 +43,8 @@ export const slotIndexColumns = (): readonly string[] =>
  * definition that somehow survived (the snapshot-lag class the sync layer
  * documents). Read the live CREATE INDEX sql and demand every column. */
 export const verifySlotIndex = async (): Promise<void> => {
-  const rows = await liveIndexRows(sql`name = ${SLOT_INDEX}`);
-  const live = rows.length > 0 ? String(rows[0]!.sql) : "";
+  const [first] = await liveIndexRows(sql`name = ${SLOT_INDEX}`);
+  const live = first !== undefined ? String(first.sql) : "";
   const missing = slotIndexColumns().filter((column) => !live.includes(column));
   if (missing.length > 0) {
     throw new Error(

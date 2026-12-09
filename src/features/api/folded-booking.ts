@@ -7,6 +7,7 @@ import {
   childPriceFieldName,
   childQuantityFieldName,
 } from "#booking/tree.ts";
+import { requiredMapValue, sumOf } from "#fp";
 import { startActiveCheckout } from "#payment/checkout-outcome.ts";
 import { apiError } from "#routes/api/cors.ts";
 import {
@@ -32,12 +33,29 @@ import { priceCheckout } from "#shared/checkout-pricing.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   extractContact,
   type TicketFormValues,
   tryValidateTicketFields,
 } from "#templates/fields/ticket.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
+
+const childFormEntries = (
+  parentId: number,
+  childId: number,
+  price: number | undefined,
+  group: readonly ApiChildSelection[],
+): [string, string][] => {
+  const qty = sumOf((s: ApiChildSelection) => s.quantity)(group);
+  const qtyEntry: [string, string] = [
+    childQuantityFieldName(parentId, childId),
+    String(qty),
+  ];
+  return price === undefined
+    ? [qtyEntry]
+    : [[childPriceFieldName(parentId, childId), String(price)], qtyEntry];
+};
 
 /** Translate one parent's resolved child selections into the `childQty*` /
  * `childPrice*` fields the shared fold reads on `form`. Each submitted slug
@@ -61,7 +79,10 @@ export const applyChildSelectionsToForm = (
       c,
     ]),
   );
-  const qtyByChild = new Map<number, number>();
+  const unknown = selections.find((s) => !childBySlug.has(s.slug));
+  if (unknown) {
+    return apiError(`'${unknown.slug}' is not a child of this listing.`);
+  }
   // The fold stores ONE `childPrice*` per child for its whole quantity. Two
   // entries for one child cannot both be honoured when their `customPrice`
   // values differ (or one sets a price and another leaves it default). A
@@ -69,35 +90,28 @@ export const applyChildSelectionsToForm = (
   // it. Track each child's submitted price and reject a conflict with a 400
   // rather than charging the wrong amount. A single aggregated entry, or
   // repeats agreeing on the price, is accepted.
-  const priceByChild = new Map<number, number | undefined>();
-  for (const selection of selections) {
-    const child = childBySlug.get(selection.slug);
-    if (!child) {
-      return apiError(`'${selection.slug}' is not a child of this listing.`);
-    }
-    const childId = child.listing.id;
-    if (
-      priceByChild.has(childId) &&
-      priceByChild.get(childId) !== selection.customPrice
-    ) {
-      return apiError(
-        `Conflicting prices for '${selection.slug}'. Send one entry per child with a single price.`,
-      );
-    }
-    priceByChild.set(childId, selection.customPrice);
-    qtyByChild.set(
-      childId,
-      (qtyByChild.get(childId) ?? 0) + selection.quantity,
+  const byChild = Map.groupBy(
+    selections,
+    (selection) => requiredMapValue(childBySlug, selection.slug).listing.id,
+  );
+  const grouped = [...byChild].map(([childId, group]) => {
+    const [first] = firstOf(group, "Grouped child selection is empty");
+    return { childId, first, group };
+  });
+  const conflict = grouped.find(({ first, group }) =>
+    group.some((selection) => selection.customPrice !== first.customPrice),
+  );
+  if (conflict) {
+    return apiError(
+      `Conflicting prices for '${conflict.first.slug}'. Send one entry per child with a single price.`,
     );
-    if (selection.customPrice !== undefined) {
-      form.set(
-        childPriceFieldName(parentId, childId),
-        String(selection.customPrice),
-      );
-    }
   }
-  for (const [childId, qty] of qtyByChild) {
-    form.set(childQuantityFieldName(parentId, childId), String(qty));
+  const entries = grouped.flatMap(({ childId, first, group }) =>
+    childFormEntries(parentId, childId, first.customPrice, group),
+  );
+  for (const [key, value] of entries) {
+    // single-assignment-ignore: FormParams sets URLSearchParams fields in place
+    form.set(key, value);
   }
   return null;
 };
@@ -280,11 +294,14 @@ export const processParentApiBooking = async (
 
   // Build the parent's ticket context (children + availability), then map the
   // submitted child slugs onto the fold's per-child quantity form.
-  const [parentListing] = await buildTicketListingsWithGroupCapacity([listing]);
-  const sharedCtx = await getTicketContext([parentListing!]);
+  const [parentListing] = firstOf(
+    await buildTicketListingsWithGroupCapacity([listing]),
+    `Missing ticket listing for ${listing.id}`,
+  );
+  const sharedCtx = await getTicketContext([parentListing]);
   const ctx: TicketCtx = {
     ...sharedCtx,
-    listings: [parentListing!],
+    listings: [parentListing],
     slugs: [listing.slug],
   };
   const form = toFormParams(body);
@@ -302,10 +319,9 @@ export const processParentApiBooking = async (
   // fixed-price parent contributes nothing here.
   const parentCustomPrice = resolveCustomPrice(listing, form);
   if (parentCustomPrice instanceof Response) return parentCustomPrice;
-  const customPrices = new Map<number, number>();
-  if (parentCustomPrice !== undefined) {
-    customPrices.set(listing.id, parentCustomPrice);
-  }
+  const customPrices = new Map<number, number>(
+    parentCustomPrice !== undefined ? [[listing.id, parentCustomPrice]] : [],
+  );
 
   const tree = buildBookingTree(ctxToBuildTreeInput(ctx));
   const built = await foldAndBuildOrderLines(

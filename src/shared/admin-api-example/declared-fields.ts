@@ -8,6 +8,8 @@
  */
 
 import type { SnakeWord } from "#shared/column-names.ts";
+import type { UpdateCategoryBody } from "#shared/records/category-body.ts";
+import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import type {
   PackageMemberBody,
   UpdateGroupBody,
@@ -20,6 +22,8 @@ import {
 } from "#shared/records/listing-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { ExtraField, ExtraFieldMap, ValueForm } from "./field-docs.ts";
 import { listOfObjects } from "./value-forms.ts";
 
@@ -53,8 +57,17 @@ const PACKAGE_MEMBERS: ValueForm = listOfObjects(
   Object.keys(PACKAGE_MEMBER_KEYS),
 );
 
+const CATEGORY_EXTRA_FIELDS = {
+  listing_ids: ID_LIST,
+  parent_category_id: {
+    value: { form: "or_null", of: { form: "whole_number", min: 1 } },
+  },
+  slug: UPDATE_SLUG,
+} satisfies ExtraFields<UpdateCategoryBody, typeof CATEGORY_FIELDS>;
+
 const LISTING_EXTRA_FIELDS = {
   attribute_option_ids: ID_LIST,
+  category_ids: ID_LIST,
   child_listing_ids: ID_LIST,
   group_ids: ID_LIST,
   slug: UPDATE_SLUG,
@@ -81,12 +94,29 @@ const listOnly = (fields: FieldSpecs): DeclaredFields => ({
   fields,
 });
 
+const revisionFields = (fields: FieldSpecs): DeclaredFields => ({
+  access: fields,
+  extras: {
+    [REVISION_FIELD]: {
+      only: "update",
+      required: true,
+      value: { form: "whole_number", min: 1 },
+    },
+  },
+  fields,
+});
+
 /** The declared write fields of each resource that keeps them here, by
  *  resource path. A resource that is absent here carries its field list on its
  *  resource table entry. Otherwise it declares its fields in the body schemas
  *  of the resource table. */
 export const DECLARED_FIELDS: Readonly<Record<string, DeclaredFields>> = {
   "attendee-statuses": listOnly(STATUS_FIELDS),
+  categories: {
+    access: CATEGORY_FIELDS,
+    extras: CATEGORY_EXTRA_FIELDS,
+    fields: CATEGORY_FIELDS,
+  },
   groups: {
     access: GROUP_FIELDS,
     extras: GROUP_EXTRA_FIELDS,
@@ -97,4 +127,6 @@ export const DECLARED_FIELDS: Readonly<Record<string, DeclaredFields>> = {
     extras: LISTING_EXTRA_FIELDS,
     fields: LISTING_FIELDS,
   },
+  "stock-items": revisionFields(STOCK_SYSTEM.fields.item),
+  "stock-locations": revisionFields(STOCK_SYSTEM.fields.location),
 };

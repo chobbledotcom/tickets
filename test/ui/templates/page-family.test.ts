@@ -93,6 +93,7 @@ const publicDocument = () => {
     hasOrder: false,
     hasReviews: false,
     hasTerms: true,
+    listingsNav: { kind: "default" },
     pages: buildNavModel(forest, new Map() as TargetMap, navKey("page", 1)),
   };
   return documentFor(publicPage("Welcome", "", nav)(""));

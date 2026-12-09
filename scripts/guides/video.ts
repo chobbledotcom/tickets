@@ -34,14 +34,38 @@ export interface GuideVideoPointer {
   video: string;
 }
 
-const PointerSchema = v.strictObject({
-  inputs: v.pipe(v.string(), v.regex(HASH_PATTERN, "Invalid inputs hash")),
+const POINTER_COMMON_FIELDS = {
   schemaVersion: v.literal(1),
   video: v.pipe(v.string(), v.regex(VIDEO_PATH_PATTERN, "Invalid video path")),
+};
+
+const PointerSchema = v.strictObject({
+  ...POINTER_COMMON_FIELDS,
+  inputs: v.pipe(v.string(), v.regex(HASH_PATTERN, "Invalid inputs hash")),
 });
 
 export const parseGuideVideoPointer: (input: unknown) => GuideVideoPointer =
   parserFor(PointerSchema);
+
+/** The object a deploy reads to find the newest footage for one guide
+ * without a browser. It matches only the storyboard and pipeline that
+ * produced it, so an edited storyboard never reuses an older video. */
+export interface GuideCurrentPointer {
+  schemaVersion: 1;
+  storyboard: string;
+  video: string;
+}
+
+const CurrentPointerSchema = v.strictObject({
+  ...POINTER_COMMON_FIELDS,
+  storyboard: v.pipe(
+    v.string(),
+    v.regex(HASH_PATTERN, "Invalid storyboard hash"),
+  ),
+});
+
+export const parseGuideCurrentPointer: (input: unknown) => GuideCurrentPointer =
+  parserFor(CurrentPointerSchema);
 
 /** What decides whether a guide's footage is still current: the evidence
  * screenshot hashes it was anchored to, the storyboard that drove it, and the
@@ -73,6 +97,19 @@ export const guideVideoInputsHash = async ({
     )
   ).slice(0, HASH_CHARS);
 
+/** The identity of one storyboard under the current pipeline. A deploy
+ * compares this hash with a current pointer, so it needs no evidence
+ * capture. */
+export const guideStoryboardHash = async ({
+  slug,
+  storyboard,
+}: Omit<GuideVideoInputs, "anchors">): Promise<string> =>
+  (
+    await sha256Hex(
+      JSON.stringify({ pipeline: GUIDE_PIPELINE_VERSION, slug, storyboard }),
+    )
+  ).slice(0, HASH_CHARS);
+
 /** One artifact's place under the guide folder: its subfolder and its file
  * extension. */
 interface GuidePathShape {
@@ -80,17 +117,23 @@ interface GuidePathShape {
   folder: string;
 }
 
-/** The name of one guide artifact: its slug, then the key that names it. */
+/** The name of one guide artifact: its slug, then the key that names it. A
+ * keyless artifact belongs to the guide alone, such as its current pointer. */
 const guidePath = (
   { extension, folder }: GuidePathShape,
   slug: string,
-  key: string,
-): string => `guides/${folder}${slug}-${key}${extension}`;
+  key?: string,
+): string =>
+  `guides/${folder}${slug}${key === undefined ? "" : `-${key}`}${extension}`;
 
 const VIDEO_PATH_SHAPE: GuidePathShape = { extension: ".mp4", folder: "" };
 const POINTER_PATH_SHAPE: GuidePathShape = {
   extension: ".json",
   folder: "pointers/",
+};
+const CURRENT_PATH_SHAPE: GuidePathShape = {
+  extension: ".json",
+  folder: "current/",
 };
 
 /** The storage path of one video, relative to the CDN zone root. The name is
@@ -104,3 +147,7 @@ export const guideVideoPointerPath = (
   slug: string,
   inputsHash: string,
 ): string => guidePath(POINTER_PATH_SHAPE, slug, inputsHash);
+
+/** The storage path of the current pointer for one guide. */
+export const guideCurrentPointerPath = (slug: string): string =>
+  guidePath(CURRENT_PATH_SHAPE, slug);

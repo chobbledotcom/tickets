@@ -7,10 +7,7 @@ import type {
   DocsView,
   EndpointDoc,
 } from "#shared/admin-api-example/endpoint-doc.ts";
-import {
-  adminApiEndpoints,
-  BOOKING_TOTAL_FIELDS,
-} from "#shared/admin-api-example.ts";
+import { apiDocs, BOOKING_TOTAL_FIELDS } from "#shared/admin-api-example.ts";
 import {
   ADMIN_FEATURES,
   type EnabledFeatures,
@@ -22,6 +19,7 @@ export const OPEN_ACCESS: WriteAccess = {
   features: {
     attributes: true,
     builder: true,
+    categories: true,
     logistics: true,
     subscriptions: true,
   },
@@ -41,8 +39,13 @@ export const OPEN_VIEW: DocsView = {
   features: everyFeature(true),
 };
 
+const OPEN_DOCS = apiDocs(OPEN_VIEW);
+
 /** The whole admin docs: every resource and every field. */
-export const ADMIN_API_ENDPOINTS: EndpointDoc[] = adminApiEndpoints(OPEN_VIEW);
+export const ADMIN_API_ENDPOINTS: EndpointDoc[] = OPEN_DOCS.admin;
+
+/** The whole public docs: every browsing, booking, package, and category route. */
+export const PUBLIC_API_ENDPOINTS: EndpointDoc[] = OPEN_DOCS.public;
 
 /** The running totals a record only gains by being booked, all at zero on a
  * record that was just created. Absent on a resource that has none. */

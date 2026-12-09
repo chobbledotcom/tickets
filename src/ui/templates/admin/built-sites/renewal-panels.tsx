@@ -6,6 +6,7 @@ import {
   isProvisioned,
   isReservedRenewal,
 } from "#shared/renewal-helpers.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { renewalUrlFor } from "#shared/site-renewal.ts";
 import {
   ConfirmActionButton,
@@ -51,7 +52,9 @@ const OverrideDeadlineForm = deadlineForm(
 );
 
 const provisionedPanel = (site: BuiltSite): JSX.Element => {
-  const renewalUrl = renewalUrlFor(site.renewalToken!);
+  const renewalUrl = renewalUrlFor(
+    requireValue(site.renewalToken, "Provisioned site has no renewal token"),
+  );
   return (
     <ProsePanel
       label={t("built_sites.current_deadline")}

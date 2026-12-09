@@ -13,14 +13,14 @@ import {
   releaseMigrationLockStatement,
   whileMigrationLockOwned,
 } from "./lock.ts";
-import { SCHEMA, SCHEMA_HASH } from "./schema/index.ts";
+import { SCHEMA_HASH } from "./schema/index.ts";
 import {
   DB_SCHEMA_HASH_KEY,
   LATEST_DB_UPDATE_KEY,
   LATEST_UPDATE,
   SCHEMA_MIGRATIONS_TABLE,
 } from "./schema/version.ts";
-import { createTableSql } from "./schema-sql.ts";
+import { createTableSql, currentSchemaTable } from "./schema-sql.ts";
 import type { Migration } from "./types.ts";
 
 /** The key/value pairs naming the schema this build expects. */
@@ -133,7 +133,10 @@ export const recordMigrationBatch = (
 
 const ensureMigrationTrackingTable = async (): Promise<void> => {
   await getDb().execute(
-    createTableSql(SCHEMA.find(([name]) => name === SCHEMA_MIGRATIONS_TABLE)!),
+    createTableSql([
+      SCHEMA_MIGRATIONS_TABLE,
+      currentSchemaTable(SCHEMA_MIGRATIONS_TABLE),
+    ]),
   );
 };
 

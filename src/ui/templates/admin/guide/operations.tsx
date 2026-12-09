@@ -136,5 +136,8 @@ export const operationsSections = (): GuideSection[] => [
     "what_is_the_warehouse",
     "warehouse_add_location",
     "warehouse_location_status",
+    "warehouse_add_stock",
+    "warehouse_item_status",
+    "warehouse_move_stock",
   ]),
 ];

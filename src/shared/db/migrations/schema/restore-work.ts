@@ -16,8 +16,8 @@ const NON_UNIQUE_INDEX = /^CREATE INDEX IF NOT EXISTS (.+?) ON /;
 const restoreDeferredIndexOrNull = (
   statement: SqlStatement,
 ): RestoreDeferredIndex | null => {
-  const found = NON_UNIQUE_INDEX.exec(statement.sql);
-  return found === null ? null : { name: found[1]!, sql: statement };
+  const name = NON_UNIQUE_INDEX.exec(statement.sql)?.[1];
+  return name === undefined ? null : { name, sql: statement };
 };
 
 /** Non-unique indexes rebuilt after bulk restore rows are loaded. */

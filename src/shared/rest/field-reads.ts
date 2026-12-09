@@ -30,11 +30,13 @@ import {
 } from "#shared/rest/field-specs.ts";
 import { apiRefusal, fieldValueSchema } from "#shared/rest/field-values.ts";
 import {
+  type AsyncResult,
   errorResult,
   okResult,
   parseEach,
   type Result,
 } from "#shared/result.ts";
+import { normalizeSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
@@ -204,7 +206,7 @@ export const readBody = <Fields extends FieldSpecs>(
 };
 
 /** A field that every writer can set. */
-type OpenField = FieldSpec & { feature?: never; lockedFor?: never };
+export type OpenField = FieldSpec & { feature?: never; lockedFor?: never };
 
 /** No field of an open record is closed to any writer. */
 const NOTHING_CLOSED: ClosedFields = new Map();
@@ -227,6 +229,43 @@ export const bodyMappers = <const Fields extends readonly OpenField[]>(
     stored: FieldsStored<Fields>,
   ) => readOpenBody(fields, body, stored),
 });
+
+/** Create and update mappers for a slugged record over an open field list.
+ *  Each mapper reads the fields, resolves the slug, and strips `slug_index`. */
+export const sluggedBodyMappers = <
+  const Fields extends readonly OpenField[],
+  Body extends { slug?: string | undefined } & Record<string, unknown>,
+  Row extends FieldsStored<Fields> & { slug: string },
+  Input,
+>(
+  fields: Fields,
+  generateSlug: () => Promise<{ slug: string }>,
+  build: (
+    values: FieldsInput<Fields> & { slug: string },
+    body: Body,
+    existing: Row | null,
+  ) => AsyncResult<Input>,
+) => {
+  const map = async (
+    body: Body,
+    existing: Row | null,
+  ): Promise<Result<Input>> => {
+    const read = readOpenBody(fields, body, existing);
+    if (!read.ok) return read;
+    const slug =
+      existing === null
+        ? (await generateSlug()).slug
+        : body.slug !== undefined
+          ? normalizeSlug(body.slug)
+          : existing.slug;
+    return build({ ...read.value, slug }, body, existing);
+  };
+  return {
+    stripKeys: ["slug_index"] as const,
+    toCreateInput: (body: Body) => map(body, null),
+    toUpdateInput: (body: Body, existing: Row) => map(body, existing),
+  };
+};
 
 /** Read the fields that one checked form showed. A field the page did not
  *  show is left out, so the write keeps its stored value or column

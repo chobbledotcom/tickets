@@ -251,6 +251,26 @@ const listingChildrenHandler = createIdEntityHandler<ListingWithCount>(
   getListingWithCount,
 )(formGuard(CONTENT_FORM));
 
+const commitListingChildren = async (
+  id: number,
+  childIds: number[],
+): Promise<
+  | { conflict: PackageChildEdgeBlock | null; ok: true }
+  | { message: string; ok: false }
+> => {
+  try {
+    const conflict = await withTransaction((tx: TxScope) =>
+      setListingChildrenWithPackageCheckTx(tx, id, childIds),
+    );
+    return { conflict, ok: true };
+  } catch (error) {
+    return {
+      message: transactionValidationMessageOrRethrow(error),
+      ok: false,
+    };
+  }
+};
+
 export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/:id/children"> =
   listingChildrenHandler(async (listing, _session, form, _request, { id }) => {
     const submitted = form.getPositiveIdArray("childListingIds");
@@ -268,22 +288,14 @@ export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/
       return redirect(`/admin/listing/${id}/edit`, result.error, false);
     }
     const { childIds } = result;
-    let packageConflict: PackageChildEdgeBlock | null;
-    try {
-      packageConflict = await withTransaction((tx: TxScope) =>
-        setListingChildrenWithPackageCheckTx(tx, id, childIds),
-      );
-    } catch (error) {
-      return redirect(
-        "/admin/listings",
-        transactionValidationMessageOrRethrow(error),
-        false,
-      );
+    const saved = await commitListingChildren(id, childIds);
+    if (!saved.ok) {
+      return redirect("/admin/listings", saved.message, false);
     }
-    if (packageConflict) {
+    if (saved.conflict) {
       return redirect(
         `/admin/listing/${id}/edit`,
-        packageChildEdgeError(packageConflict),
+        packageChildEdgeError(saved.conflict),
         false,
       );
     }

@@ -207,14 +207,6 @@ const EXPECTED_FORM_ROWS: readonly (
     "Address lookup settings",
   ],
   [
-    "listingMode",
-    "advanced",
-    "/admin/settings/listing-mode",
-    "settings-listing-mode",
-    ["listingMode"],
-    "Listing mode",
-  ],
-  [
     "externalOrder",
     "advanced",
     "boolean",

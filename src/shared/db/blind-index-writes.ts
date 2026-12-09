@@ -113,19 +113,24 @@ export type IndexedTable<
   columns: (input: Input) => WithoutIndex<Name, Field>;
 }>;
 
+/** One write against a stored id, or against `null` to create. */
+type IdWrite<Id, Name extends TableWithId, Input, Taken> = (
+  id: Id,
+  input: Input,
+  transaction?: TxScope,
+) => WrittenRow<Name, Taken | "notFound">;
+
 /** The create and update of one indexed table. A create also writes the
- *  columns that `writtenColumns` gives inside its transaction. */
+ *  columns that `writtenColumns` gives inside its transaction. `save` runs
+ *  create for `id === null` and update for a stored id. */
 export type IndexedWrites<Name extends TableWithId, Input, Taken> = Readonly<{
   create: (
     input: Input,
     writtenColumns?: (tx: TxScope) => Promise<RecordChanges<Name>>,
     transaction?: TxScope,
   ) => WrittenRow<Name, Taken>;
-  update: (
-    id: number,
-    input: Input,
-    transaction?: TxScope,
-  ) => WrittenRow<Name, Taken | "notFound">;
+  save: IdWrite<number | null, Name, Input, Taken>;
+  update: IdWrite<number, Name, Input, Taken>;
 }>;
 
 /** The row an indexed write stored, or the reason it stored none. */
@@ -175,38 +180,76 @@ export const indexedWrites = <
       return answer(row, tx);
     });
 
+  const create: IndexedWrites<Name, Input, Taken>["create"] = (
+    input,
+    writtenColumns,
+    transaction,
+  ) =>
+    indexedWrite(
+      input,
+      transaction,
+      async (tx, values, value) =>
+        recordsOf(table).insertStatement(
+          // The values name every column of a new row.
+          {
+            ...values,
+            ...(writtenColumns === undefined ? {} : await writtenColumns(tx)),
+          } as NewRecord<Name>,
+          { when: guard(value) },
+        ),
+      (row) => (row === undefined ? errorResult(index.taken) : okResult(row)),
+    );
+
+  const update: IndexedWrites<Name, Input, Taken>["update"] = (
+    id,
+    input,
+    transaction,
+  ) =>
+    indexedWrite(
+      input,
+      transaction,
+      (_tx, values, value) =>
+        recordsOf(table).updateStatement(id, values, () => guard(value, id)),
+      // The failed update cannot tell a missing row from a held index, so
+      // only this rejection path reads the row.
+      async (row, tx) =>
+        row
+          ? okResult(row)
+          : errorResult(
+              (await existsOn(tx, recordsOf(table).byId(id)))
+                ? index.taken
+                : "notFound",
+            ),
+    );
+
   return {
-    create: (input, writtenColumns, transaction) =>
-      indexedWrite(
-        input,
-        transaction,
-        async (tx, values, value) =>
-          recordsOf(table).insertStatement(
-            // The values name every column of a new row.
-            {
-              ...values,
-              ...(writtenColumns === undefined ? {} : await writtenColumns(tx)),
-            } as NewRecord<Name>,
-            { when: guard(value) },
-          ),
-        (row) => (row === undefined ? errorResult(index.taken) : okResult(row)),
-      ),
-    update: (id, input, transaction) =>
-      indexedWrite(
-        input,
-        transaction,
-        (_tx, values, value) =>
-          recordsOf(table).updateStatement(id, values, () => guard(value, id)),
-        // The failed update cannot tell a missing row from a held index, so
-        // only this rejection path reads the row.
-        async (row, tx) =>
-          row
-            ? okResult(row)
-            : errorResult(
-                (await existsOn(tx, recordsOf(table).byId(id)))
-                  ? index.taken
-                  : "notFound",
-              ),
-      ),
+    create,
+    save: (id, input, transaction) =>
+      id === null
+        ? create(input, undefined, transaction)
+        : update(id, input, transaction),
+    update,
+  };
+};
+
+/** Wrap one transactional `save(tx, id | null, input)` as the `{ create, update }`
+ *  pair that `resultWrites` takes. */
+export const saveWritePair = <Input, Row, Failure>(
+  saveTx: (
+    tx: TxScope,
+    id: number | null,
+    input: Input,
+  ) => Promise<Result<Row, Failure>>,
+) => {
+  const run = (
+    id: number | null,
+    input: Input,
+    transaction?: TxScope,
+  ): Promise<Result<Row, Failure>> =>
+    useTransaction(transaction, (tx) => saveTx(tx, id, input));
+  return {
+    create: (input: Input, transaction?: TxScope) =>
+      run(null, input, transaction),
+    update: run,
   };
 };

@@ -18,7 +18,7 @@ src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durat
 # attendees/tokens.ts — `?? → ||` sites where the operand is a Map#get() whose
 # value is always a truthy object or array (never a falsy-but-non-null value),
 # so ?? and || agree for every possible value.
-src/shared/db/attendees/tokens.ts::resultsInTokenOrder.tokenToResult~17m7xgj  ?? → || audited:1blv7jv # resultsInTokenOrder: byTokenIndex.get() is Result|undefined; Result is AttendeeWithBookings or AttendeeBookingRows (always a truthy object), so ?? and || agree
+src/shared/db/attendees/tokens.ts::resultsInTokenOrder.tokenToResult~0hb0h7o  ?? → || audited:0pz7php # resultsInTokenOrder: byTokenIndex.get() is Result|undefined; Result is AttendeeWithBookings or AttendeeBookingRows (always a truthy object), so ?? and || agree
 src/shared/db/attendees/tokens.ts::resultsInTokenOrder~0uhrwgz  ?? → || audited:1blv7jv # resultsInTokenOrder: tokenToResult.get() is Result|undefined; Result is always a truthy object (see 159), so ?? and || agree
 
 # db/capacity.ts — duration defaults that clampDurationDays clamps: a

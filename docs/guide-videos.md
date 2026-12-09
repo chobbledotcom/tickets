@@ -46,10 +46,10 @@ deno task guide:evidence
 deno task guide:publish
 ```
 
-The deploy workflows run the guide evidence and the publish action before the
-edge build. The evidence produces the screenshot hashes that decide whether a
-guide needs recording again. A branch preview runs the same action against the
-staging CDN.
+The publish workflow runs the guide evidence and the publish command. The
+evidence produces the screenshot hashes that decide whether a guide needs
+recording again. A deploy does not record a guide: its build reads the current
+pointers from the CDN. See [Workflow](#workflow).
 
 ### Preview locally
 
@@ -119,7 +119,21 @@ publish run reads the pointer first:
 A change to the pipeline (the scale factor, the encoder settings) bumps
 `GUIDE_PIPELINE_VERSION`, so old pointers stop matching and the next run
 re-renders. The upload verifies every object's bytes and content type. A failed
-publish stops the deploy, so the app never links to a missing video.
+publish stops the run, so a deploy never links to a missing video.
+
+Beside the video the command writes a current pointer at
+`guides/current/<slug>.json`. It names the storyboard hash, the pipeline
+version, and the video object. A deploy reads this pointer, so it needs no
+browser:
+
+- pointer present, its storyboard hash and pipeline match, and the video is
+  served — the build bakes the existing URL.
+- pointer absent or different — the build bakes no URL for that guide, and the
+  page hides its link. The next publish run writes the pointer.
+
+A publish run with a reusable video writes the current pointer only when the
+guide has none for this storyboard. It does not replace footage that a later
+run already published.
 
 The deploy or preview build bakes a JSON map into `GUIDE_VIDEOS`. The create
 listing form shows a small video camera link beside its title when the map names
@@ -136,17 +150,22 @@ it when the map names a video.
 
 ## Workflow
 
-`publish-guides.yml` is the manual publish from the Actions tab. Every deploy
-job runs the same action, `publish-guide-videos`, before the edge build and
-passes the returned map to the build action.
+`publish-guides.yml` publishes the videos. It runs after each merge to main and
+from the Actions tab. The action captures the guide evidence first, because the
+render decision reads the screenshot hashes from `reports/evidence/manifest.json`.
+A guide whose inputs match reuses its CDN object. A guide whose anchors changed
+is recorded, rendered, and uploaded again. Then the run writes the current
+pointer.
 
-The action reads the deploy job's environment secrets. A branch preview
-publishes to the staging CDN. A deploy publishes to its own CDN.
+A merge publishes to the staging CDN and the production CDN. A branch preview
+reads the staging CDN, so the staging publish keeps its pointers current. The
+action reads the environment secrets.
 
-The action captures the guide evidence first, because the render decision reads
-the screenshot hashes from `reports/evidence/manifest.json`. The publish action
-checks each guide on its own. A guide whose inputs match reuses its CDN object.
-A guide whose anchors changed is recorded and rendered again.
+A deploy builds the edge script. The build action runs `guide:resolve` before
+`build:edge`. The resolve step reads `guides/current/<slug>.json` for each guide
+and checks its storyboard hash and pipeline version. A match bakes the video URL.
+A mismatch bakes nothing for that guide and prints a warning. A deploy needs no
+browser and no evidence capture.
 
 Three.js is never bundled into the deployed script: the build asserts that
 `WebGLRenderer` and `THREE.` appear nowhere in the output.

@@ -131,6 +131,24 @@ jobs:
       - name: Check repeated call chains
         run: deno task check:call-chains
 
+      - name: Check for NUL-delimited composite keys
+        run: deno task check:nul-composite-keys
+
+      - name: Check for bare Map.groupBy callbacks
+        run: deno task check:groupby-callback
+
+      - name: Check for raw try/catch JSON.parse
+        run: deno task check:raw-json-parse
+
+      - name: Check for quadratic collection accumulation
+        run: deno task check:quadratic-accumulation
+
+      - name: Check for unmarked self-recursion
+        run: deno task check:unbounded-recursion
+
+      - name: Check for non-null assertions
+        run: deno task check:non-null-assertions
+
       - name: Check the coverage exclusion list only shrinks
         run: deno task check:coverage-exclusions
 

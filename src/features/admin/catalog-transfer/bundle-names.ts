@@ -9,6 +9,7 @@ import {
   isNameTakenAnywhere,
   loadCatalogNameIndex,
 } from "#db/name-registry.ts";
+import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -16,29 +17,34 @@ import {
   fieldsTooLongErrorOrNull,
   NAME_FIELD,
 } from "#shared/rest/field-caps.ts";
+import { seenBefore } from "#shared/seen-before.ts";
 import type { BundleFailure } from "./bundle-plan.ts";
 import { nameTakenError } from "./import-listing.ts";
 
 /** Collects one entry per failing item, naming every reason found for it. */
 export const failureCollector = () => {
-  const failures: BundleFailure[] = [];
-  const failedItems = new Set<string>();
+  const byItem = new Map<string, string[]>();
   const failItem = (item: string, reason: string): void => {
-    const failure = failures.find((entry) => entry.item === item);
-    if (failure === undefined) {
-      failures.push({ item, reasons: [reason] });
-      failedItems.add(item);
+    const reasons = byItem.get(item);
+    if (reasons === undefined) {
+      // single-assignment-ignore: collector accumulates validation failures across phases
+      byItem.set(item, [reason]);
       return;
     }
-    if (!failure.reasons.includes(reason)) failure.reasons.push(reason);
+    if (!reasons.includes(reason)) {
+      // single-assignment-ignore: collector appends distinct reasons per item
+      reasons.push(reason);
+    }
   };
   return {
     failIf: (item: string, reason: string | null): void => {
       if (reason !== null) failItem(item, reason);
     },
     failItem,
-    failures,
-    hasFailed: (item: string): boolean => failedItems.has(item),
+    get failures(): BundleFailure[] {
+      return [...byItem].map(([item, reasons]) => ({ item, reasons }));
+    },
+    hasFailed: (item: string): boolean => byItem.has(item),
   };
 };
 
@@ -60,28 +66,26 @@ export const checkItemNames = async (
   bundle: CatalogBundle,
   fail: FailureCollector,
 ): Promise<ItemNameIndexes> => {
-  const listingIndexByName = new Map<string, number>();
-  const groupIndexByName = new Map<string, number>();
   const duplicateNameMessage = (name: string): string =>
     `A bundle can't hold two items named "${name}" — rename one of them.`;
-  const indexItem = (
-    name: string,
-    own: Map<string, number>,
-    other: Map<string, number>,
-  ): void => {
-    const key = matchKey(name);
-    if (own.has(key) || other.has(key)) {
-      fail.failItem(name, duplicateNameMessage(name));
-      return;
-    }
-    own.set(key, own.size);
-  };
-  for (const body of bundle.listings) {
-    indexItem(body.listing.name, listingIndexByName, groupIndexByName);
-  }
-  for (const body of bundle.groups) {
-    indexItem(body.group.name, groupIndexByName, listingIndexByName);
-  }
+  const isDuplicate = seenBefore();
+  const indexNames = (names: readonly string[]): Map<string, number> =>
+    new Map(
+      mapNotNullish((name: string): string | null => {
+        const key = matchKey(name);
+        if (isDuplicate(key)) {
+          fail.failItem(name, duplicateNameMessage(name));
+          return null;
+        }
+        return key;
+      })(names).map((key, index): [string, number] => [key, index]),
+    );
+  const listingIndexByName = indexNames(
+    bundle.listings.map((body) => body.listing.name),
+  );
+  const groupIndexByName = indexNames(
+    bundle.groups.map((body) => body.group.name),
+  );
 
   const siteIndex = await loadCatalogNameIndex();
   // The bundle inserts its rows directly, so the record's length check never

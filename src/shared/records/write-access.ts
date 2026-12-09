@@ -20,6 +20,7 @@ import type { AdminLevel } from "#types";
 export const siteFeatures = (): WriteAccess["features"] => ({
   attributes: settingsRead.features.attributes,
   builder: isBuilderEnabled(),
+  categories: settingsRead.features.categories,
   logistics: settingsRead.features.logistics,
   subscriptions: settingsRead.features.subscriptions,
 });

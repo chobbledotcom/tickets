@@ -60,6 +60,7 @@ import { matchKey } from "#shared/keys.ts";
 import { buildDuplicateListingInput } from "#shared/listings-actions.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { itemAt } from "#shared/required-value.ts";
 import {
   fieldsTooLongErrorOrNull,
   NAME_FIELD,
@@ -192,19 +193,22 @@ const firstDuplicateNameError = async (
   newGroupName: string,
   cloneInputs: readonly { input: ListingInput }[],
 ): Promise<string | null> => {
-  const seen = new Set<string>();
-  const names = [newGroupName, ...cloneInputs.map(({ input }) => input.name)];
-  for (const name of names) {
+  const entries = [
+    newGroupName,
+    ...cloneInputs.map(({ input }) => input.name),
+  ].map((name, index) => ({ index, key: matchKey(name), name }));
+  const firstIndexByKey = new Map(
+    entries.map(({ index, key }) => [key, index] as const).toReversed(),
+  );
+  for (const { index, key, name } of entries) {
     // The length rule is re-checked for the same reason as the uniqueness
     // rule: the batch insert bypasses the validators the form and API run.
     // One over-long clone name breaks Square checkouts like any other.
     const lengthError = fieldsTooLongErrorOrNull([NAME_FIELD], { name });
     if (lengthError) return lengthError;
-    const key = matchKey(name);
-    if (seen.has(key)) {
+    if (requiredMapValue(firstIndexByKey, key) < index) {
       return t("fields.validation.duplicate_clone_names", { name });
     }
-    seen.add(key);
     if (await isNameTakenAnywhere(name)) {
       return t("fields.validation.clone_name_taken", { name });
     }
@@ -234,13 +238,13 @@ const handleDuplicateGroupPost = groupFormPost(
       ),
     );
     const slugs = await freshSlugs(listings.length + 1);
-    const { slug, slugIndex } = slugs[0]!;
+    const { slug, slugIndex } = itemAt(slugs, 0, "Group slug missing");
     // A copy inherits stored fields, not the defaults in the displayed row.
     const cloneInputs = listings.map((listing, index) => {
       const stored = requiredMapValue(storedById, listing.id);
       return {
         input: buildDuplicateListingInput(stored, {
-          ...slugs[index + 1]!,
+          ...itemAt(slugs, index + 1, "Listing slug missing"),
           closesAt: shiftUtcIsoByDays(stored.closesAt ?? "", dayOffset),
           date: shiftUtcIsoByDays(stored.date, dayOffset),
           name: applyNameReplacement(stored.name, nameFind, nameReplace),
@@ -311,7 +315,7 @@ const handleDuplicateGroupPost = groupFormPost(
     const idMap = new Map(
       cloneInputs.map(({ sourceId }, index) => [
         sourceId,
-        insertedRowId(results[index + 1]!),
+        insertedRowId(itemAt(results, index + 1, "Listing insert missing")),
       ]),
     );
     // The batch bypasses createListing, so write the base prices here.

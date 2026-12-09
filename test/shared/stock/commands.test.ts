@@ -2,13 +2,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
-import {
-  formRevisionOrNull,
-  planStockLocationTransition,
-  RevisionSchema,
-  readStockLocationTransitionForm,
-  STOCK_LOCATION_FAILURE_STATUS,
-} from "#shared/stock/commands.ts";
+import { STOCK_LOCATION_FAILURE_STATUS } from "#shared/stock/commands.ts";
+import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
+import { formRevisionOrNull, RevisionSchema } from "#shared/stock/revision.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason. This table is independent of the
@@ -30,19 +26,8 @@ const EXPECTED_STATUS = {
 
 /** A stored state, a command, and the plan or the refusal. */
 const PLANS = [
-  [
-    ["active", 3],
-    ["mark_full", 3],
-    { blockedByChildren: null, changes: { revision: 4, status: "full" } },
-  ],
-  [
-    ["active", 1],
-    ["retire", 1],
-    {
-      blockedByChildren: "not_empty",
-      changes: { revision: 2, status: "retired" },
-    },
-  ],
+  [["active", 3], ["mark_full", 3], { revision: 4, status: "full" }],
+  [["active", 1], ["retire", 1], { revision: 2, status: "retired" }],
   [["active", 3], ["mark_full", 2], "stale"],
   [["active", 3], ["mark_full", 4], "stale"],
   [["retired", 3], ["reopen", 3], "refused"],
@@ -70,7 +55,7 @@ describe("stock location commands", () => {
 
   it("plans a write against the live revision, and refuses the rest", () => {
     const plans = PLANS.map(([[status, revision], [event, sent]]) => {
-      const plan = planStockLocationTransition(
+      const plan = STOCK_LOCATION_MACHINE.plan(
         { revision, status },
         { event, revision: sent },
       );
@@ -97,7 +82,7 @@ describe("stock location commands", () => {
 
   it("reads a status form, and refuses one with no event or an old shape", () => {
     const read = (fields: Record<string, string>) => {
-      const parsed = readStockLocationTransitionForm(formOf(fields));
+      const parsed = STOCK_LOCATION_MACHINE.readForm(formOf(fields));
       return parsed.success ? parsed.output : null;
     };
     expect([

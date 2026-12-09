@@ -170,6 +170,21 @@ export const LinkedItemsGrid = ({
   </div>
 );
 
+/** The listing checkbox grid that a page saves as its whole member set. */
+export const ListingCheckboxes = ({
+  labels,
+  options,
+}: {
+  labels: LinkedItemsGridLabels;
+  options: readonly LinkedItemOption[];
+}): JSX.Element => (
+  <LinkedItemsGrid
+    groups={[{ label: t("terms.listings"), options }]}
+    labels={labels}
+    name="listingIds"
+  />
+);
+
 export const LinkedItemsCheckboxes = ({
   groups,
   name,

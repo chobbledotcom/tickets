@@ -29,18 +29,6 @@ interface Choice extends SettingsForm {
 }
 
 /* jscpd:ignore-start -- static data, not code */
-const LISTING_MODE: Choice = {
-  action: "/admin/settings/listing-mode",
-  control: "radios",
-  field: "listingMode",
-  formId: "settings-listing-mode",
-  other: "image",
-  page: "/admin/settings-advanced",
-  questionKey: "settings.advanced.listing_mode",
-  savedName: "Listing mode",
-  start: "text",
-};
-
 const THEME: Choice = {
   action: "/admin/settings/theme",
   control: "radios",
@@ -89,7 +77,6 @@ const CHOICES: Choice[] = [
     start: "false",
   },
   DASHBOARD_TYPE,
-  LISTING_MODE,
   THEME,
 ];
 /* jscpd:ignore-end */
@@ -162,7 +149,6 @@ for (const choice of CHOICES) {
 
 const REFUSALS: [choice: Choice, messageKey: string][] = [
   [DASHBOARD_TYPE, "error.invalid_dashboard_type"],
-  [LISTING_MODE, "error.invalid_listing_mode"],
   [THEME, "error.invalid_theme"],
 ];
 

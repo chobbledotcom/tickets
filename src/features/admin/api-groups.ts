@@ -20,11 +20,9 @@ import {
   type PackageMemberInput,
 } from "#shared/records/group-fields.ts";
 import { groupRecord } from "#shared/records/groups.ts";
-import { parseUpdateSlug } from "#shared/rest/crud-parsers.ts";
-import { readOpenBody } from "#shared/rest/field-reads.ts";
+import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { normalizeSlug } from "#shared/slug.ts";
 import type { Group, GroupListing } from "#types";
 
 // DELETE /api/admin/groups/:groupId takes the shared DeleteBody the
@@ -35,19 +33,18 @@ import type { Group, GroupListing } from "#types";
  *  Absent values take the same defaults as the stored columns. */
 const toPackageMemberInput = (
   member: PackageMemberBody,
-): PackageMemberInput => {
+): PackageMemberInput => ({
   // A day-price key arrives as JSON text. The table holds a day count.
-  const dayPrices: Record<number, number> = {};
-  for (const [days, price] of Object.entries(member.day_prices ?? {})) {
-    dayPrices[Number(days)] = price;
-  }
-  return {
-    dayPrices,
-    listingId: member.listing_id,
-    price: member.price ?? null,
-    quantity: member.quantity ?? 1,
-  };
-};
+  dayPrices: Object.fromEntries(
+    Object.entries(member.day_prices ?? {}).map(([days, price]) => [
+      Number(days),
+      price,
+    ]),
+  ),
+  listingId: member.listing_id,
+  price: member.price ?? null,
+  quantity: member.quantity ?? 1,
+});
 
 /** Map a stored membership row (plus any per-day overrides) to the JSON
  * `package_members` entry shape clients PUT. List and single-row hydration
@@ -68,32 +65,6 @@ const toMember = (
       }
     : {}),
 });
-
-const toGroupInput = async (
-  body: CreateGroupBody | UpdateGroupBody,
-  existing: Group | null,
-): Promise<Result<GroupInput>> => {
-  const fields = readOpenBody(GROUP_FIELDS, body, existing);
-  if (!fields.ok) return fields;
-
-  // The body schema checked every member, and an absent list leaves the
-  // stored overrides alone. An empty list clears them.
-  const members = body.package_members?.map(toPackageMemberInput);
-  if (!existing && members !== undefined) {
-    return errorResult(
-      "package_members cannot be set on create; create the group, assign listings, then update it",
-    );
-  }
-
-  const slug = existing
-    ? await parseUpdateSlug(body, existing.slug, normalizeSlug, hmacHash)
-    : await generateUniqueGroupSlug();
-  return okResult({
-    ...fields.value,
-    ...slug,
-    packageMembers: members,
-  });
-};
 
 export const groupApiRoutes = recordApi(groupRecord, {
   // Only package groups appear in the map. Non-package groups hydrate to no
@@ -117,7 +88,27 @@ export const groupApiRoutes = recordApi(groupRecord, {
       }),
     );
   },
-  stripKeys: ["slug_index"],
-  toCreateInput: (body) => toGroupInput(body, null),
-  toUpdateInput: toGroupInput,
+  ...sluggedBodyMappers(
+    GROUP_FIELDS,
+    generateUniqueGroupSlug,
+    async (
+      values,
+      body: CreateGroupBody | UpdateGroupBody,
+      existing: Group | null,
+    ): Promise<Result<GroupInput>> => {
+      // The body schema checked every member, and an absent list leaves the
+      // stored overrides alone. An empty list clears them.
+      const members = body.package_members?.map(toPackageMemberInput);
+      if (!existing && members !== undefined) {
+        return errorResult(
+          "package_members cannot be set on create; create the group, assign listings, then update it",
+        );
+      }
+      return okResult({
+        ...values,
+        packageMembers: members,
+        slugIndex: await hmacHash(values.slug),
+      });
+    },
+  ),
 });

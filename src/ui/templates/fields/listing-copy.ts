@@ -37,10 +37,7 @@ const word = (context: ListingCopyContext, name: (typeof WORD_NAMES)[number]) =>
   t(`listings_table.copy.${context}.${localeKey(name)}`);
 
 /** The templated words for one listing form vocabulary. */
-export const listingCopy = (context: ListingCopyContext): ListingCopy => {
-  const copy = {} as ListingCopy;
-  for (const name of WORD_NAMES) {
-    copy[name] = word(context, name);
-  }
-  return copy;
-};
+export const listingCopy = (context: ListingCopyContext): ListingCopy =>
+  Object.fromEntries(
+    WORD_NAMES.map((name) => [name, word(context, name)]),
+  ) as ListingCopy;

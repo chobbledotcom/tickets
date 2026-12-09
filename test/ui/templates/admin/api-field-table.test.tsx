@@ -1,8 +1,10 @@
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import { FieldTable } from "#templates/admin/api-field-table.tsx";
 import { adminApiDocsPage } from "#templates/admin/api-keys.tsx";
-import { ADMIN_API_ENDPOINTS } from "#test/shared/admin-api-example/helpers.ts";
+import {
+  ADMIN_API_ENDPOINTS,
+  PUBLIC_API_ENDPOINTS,
+} from "#test/shared/admin-api-example/helpers.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

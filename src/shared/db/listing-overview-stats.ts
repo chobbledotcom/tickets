@@ -183,11 +183,10 @@ export const getListingOverviewStats = async (
   );
   // Only a paid listing can carry never-paid sales, so a free listing skips the
   // ledger scan entirely.
-  const [counts, incompleteSaleTotal] = await Promise.all([
+  const [row, incompleteSaleTotal] = await Promise.all([
     countsPromise,
     paid ? incompleteSales(listing.id) : Promise.resolve(0),
   ]);
-  const row = counts!;
   return {
     completeQuantitySum: Number(row.complete_quantity_sum),
     incompleteQuantity: Number(row.incomplete_quantity),

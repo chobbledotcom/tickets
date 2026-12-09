@@ -1,6 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { lazyRef } from "#fp";
 import {
   AdminApiError,
   type AdminApiResponse,
@@ -154,17 +155,33 @@ describe("admin api client", () => {
     expect(answer).toEqual({ status: "ok" });
   });
 
-  it("a custom route sends the table's method and substituted id", async () => {
-    const toggled = stubTransport({ status: "inactive" });
+  it("a custom route sends the table's method, substituted id, and body", async () => {
+    const [getSent, setSent] = lazyRef<{
+      body?: unknown;
+      method: string;
+      path: string;
+    } | null>(() => null);
+    const transport: AdminApiTransport = (options) => {
+      setSent({
+        body: options.body,
+        method: options.method,
+        path: options.path,
+      });
+      return Promise.resolve({ data: { status: "inactive" }, status: 200 });
+    };
     const answer = await adminApiCustomRoute(
-      toggled.transport,
-      ADMIN_API_RESOURCES.listings,
-      "deactivate",
+      transport,
+      ADMIN_API_RESOURCES["stock-items"],
+      "transition",
       5,
+      {},
+      { event: "reserve", revision: 1 },
     );
-    expect(toggled.calls).toEqual([
-      { method: "POST", path: "/api/admin/listings/5/deactivate" },
-    ]);
+    expect(getSent()).toEqual({
+      body: { event: "reserve", revision: 1 },
+      method: "POST",
+      path: "/api/admin/stock-items/5/transition",
+    });
     expect(answer).toEqual({ status: "inactive" });
   });
 

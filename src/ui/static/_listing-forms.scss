@@ -96,6 +96,85 @@ select[data-package-members] {
   padding: 0;
 }
 
+/* The category menu choices: each option is a selectable card with a small
+   menu diagram. Colours come from the active theme's existing variables. */
+.radios.category-menu-options {
+  display: grid;
+  gap: var(--space-m);
+  grid-auto-rows: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.radios.category-menu-options label {
+  align-content: start;
+  align-items: start;
+  border: 2px solid var(--color-bg-secondary);
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  display: grid;
+  font-weight: 600;
+  gap: var(--space-s);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  height: 100%;
+  padding: var(--space-s);
+}
+
+.radios.category-menu-options label:has(input:checked) {
+  background: var(--color-accent);
+  border-color: var(--color-link);
+}
+
+.radios.category-menu-options label > input {
+  grid-column: 1;
+  grid-row: 1;
+  margin-right: 0;
+  margin-top: 0.35rem;
+}
+
+.category-menu-option-label {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.radios.category-menu-options .menu-preview {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.menu-preview {
+  border-left: 2px solid var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  font-weight: 400;
+  gap: 0.15rem;
+  padding-left: var(--space-s);
+}
+
+.menu-preview-active {
+  color: var(--color-link);
+  font-weight: 700;
+}
+
+.menu-preview-child {
+  padding-left: var(--space-m);
+}
+
+/* Listing categories read as one field, not a form section. Keep the legend at
+   label size and remove the section gap around its hint and choices. */
+.listing-category-fieldset {
+  gap: var(--space-xs);
+}
+
+.listing-category-fieldset > p {
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin: 0;
+}
+
 /* Linked-items list: one .checkboxes row per item type, the type name leading
    each row. The rows carry their own flex layout, so the list chrome goes. */
 .linked-items {

@@ -240,10 +240,10 @@ export const {
   TOKEN_WINDOW_MS,
 } = registerLimits(LIMIT_SPECS_BEFORE_PAYMENTS);
 
-/** Longest provider webhook retry window (days). Pruned payment rows must outlive this. */
+/** Longest provider webhook retry window (days). Pruned rows must outlive this. */
 export const WEBHOOK_RETRY_WINDOW_DAYS = 3;
 
-/** Days to keep a sealed card order: 24-hour Stripe checkout, retries, and one extra day. */
+/** Days to keep a sealed card order: 24h Stripe checkout, retries, plus one day. */
 const CHECKOUT_BUNDLE_RETENTION_DAYS = 1 + WEBHOOK_RETRY_WINDOW_DAYS + 1;
 export const CHECKOUT_BUNDLE_RETENTION_MS =
   CHECKOUT_BUNDLE_RETENTION_DAYS * DAY_MS;

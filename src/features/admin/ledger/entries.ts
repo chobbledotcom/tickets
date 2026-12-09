@@ -45,6 +45,7 @@ import {
   ledgerEntryEditHref,
 } from "#shared/ledger-links.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
   type TaxedCharge,
@@ -86,7 +87,10 @@ const shownAmount = (transfer: Transfer, charge: TaxedCharge | null): number =>
 
 const blankEntryValues = (options: LedgerEntryAddOption[]) => ({
   amount: "",
-  entryType: options[0]!.type,
+  entryType: requireValue(
+    options[0],
+    "Manual ledger entry options are non-empty",
+  ).type,
   occurredAt: utcToLocalInput(nowIso(), settingsRead.timezone),
 });
 

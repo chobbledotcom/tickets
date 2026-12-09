@@ -84,11 +84,12 @@ const mergeInterval = (
  * Overlapping intervals merge so concurrent reads count once.
  */
 export const sqlWallClockMs = (entries: readonly QueryLogEntry[]): number => {
-  if (entries.length === 0) return 0;
   const intervals = pipe(map(intervalOf), (list: readonly Interval[]) =>
     list.toSorted((a, b) => a[0] - b[0]),
   )(entries);
-  const [firstStart, firstEnd] = intervals[0]!;
+  const [first] = intervals;
+  if (!first) return 0;
+  const [firstStart, firstEnd] = first;
   const merged = reduce(mergeInterval, {
     end: firstEnd,
     start: firstStart,

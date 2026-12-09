@@ -8,6 +8,7 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   combinedFailures,
   isMissingSettingsTableError,
@@ -109,11 +110,14 @@ export const executeWhileMigrationLockOwned = async (
   statements: SqlStatement[],
   lockToken: string,
 ): Promise<void> => {
-  const [ownership] = await executeBatchWithResults([
-    sql`UPDATE settings SET value = value WHERE key = ${MIGRATION_LOCK_KEY} AND value = ${lockToken}`,
-    ...statements,
-  ]);
-  if (ownership!.rowsAffected !== 1) {
+  const [ownership] = firstOf(
+    await executeBatchWithResults([
+      sql`UPDATE settings SET value = value WHERE key = ${MIGRATION_LOCK_KEY} AND value = ${lockToken}`,
+      ...statements,
+    ]),
+    "migration lock check result is missing",
+  );
+  if (ownership.rowsAffected !== 1) {
     throw new MigrationInProgressError(
       "Database migration lock ownership was lost before completion.",
     );

@@ -16,6 +16,7 @@ import {
   type RecordTarget,
   type RecordTargets,
 } from "#db/record-target.ts";
+import type { TableWithId } from "#db/select/tables.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
 /** The kinds of record a reusable link can point at. */
@@ -33,7 +34,7 @@ export const isItemLinkType = guardFor(ItemLinkTypeSchema);
 
 /** The table each kind of link target lives in. Trusted constants, never
  *  anything a user typed. */
-export const itemLinkTables: Readonly<Record<ItemLinkType, string>> = {
+export const itemLinkTables: Readonly<Record<ItemLinkType, TableWithId>> = {
   group: "groups",
   listing: "listings",
   news: "news_posts",

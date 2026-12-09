@@ -125,6 +125,10 @@ See [Branch previews](docs/preview-deploys.md). A new secret for the workflow
 must go in that environment and in the secret list of
 `test/scripts/preview-workflow.test.ts`.
 
+When a new feature carries the `has-preview` label, also update
+`scripts/preview/` so the preview shows it. See
+[Seed new features](docs/preview-deploys.md#seed-new-features).
+
 ## Dependency Install Policy
 
 CI and the container image install dependencies with one command,
@@ -209,6 +213,48 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   If a site must stay, put
   `// single-assignment-ignore: <reason of three words or more>` on its line or
   on the line above.
+- **No NUL-delimited composite keys**: Never join interpolated values with a NUL
+  byte (`\0`, `\x00`, `\u0000`) to build a map or cache key. Use a nested map
+  (`groupToNestedMap`) or `JSON.stringify([a, b])` instead.
+  `deno task check:nul-composite-keys` fails every such template literal in
+  `src/`.
+- **Wrap `Map.groupBy` callbacks**: Never pass a bare function reference as the
+  second argument to `Map.groupBy(items, fn)`. `Map.groupBy` passes
+  `(item, index)`, which leaks the index into a callback with an optional second
+  parameter. Always write `(item) => fn(item)`.
+  `deno task check:groupby-callback` fails every bare callback reference in
+  `src/`.
+- **Keep `try/catch` narrow**: Wrap only the throwing boundary call (such as
+  `decodeURIComponent` or `JSON.parse`), never the downstream validation logic.
+- **Use `#shared/read-json.ts` for JSON parsing**: Never wrap `JSON.parse` in a
+  local `try/catch` in `src/`. Use `readJson`, `parseJsonOrNull`, or
+  `parseJsonWith` from `#shared/read-json.ts` instead.
+  `deno task check:raw-json-parse` fails every raw `try/catch` around
+  `JSON.parse` outside `src/shared/read-json.ts`.
+- **Avoid quadratic collection copies**: Never rebuild an array, `Map`, or `Set`
+  on every step of a `.reduce()` callback (via `[...acc.prop, ...]`,
+  `new Map([...acc, ...])`, `new Set([...acc, ...])`, or `acc.concat(...)`) or
+  inside a `lazyRef` setter. Use `Map.groupBy`, `flatMap`, `mapSequential`, or a
+  local O(n) builder instead. `deno task check:quadratic-accumulation` enforces
+  this across `src/`.
+- **No unmarked self-recursion**: Never write self-recursive functions over
+  variable-length inputs in `src/`. Use `iterateUntil`, `iterateUntilAsync`, or
+  `collectPages` from `#fp` instead. When recursion is bounded by a fixed tree
+  or schema depth, put `// recursion-ignore: <reason of three words or more>` on
+  the call line or the line above. `deno task check:unbounded-recursion`
+  enforces this across `src/`.
+- **No non-null assertions**: Never use the TypeScript postfix `!` operator in
+  `src/`. Narrow the value, destructure, or call `requireValue`, `firstOf`, or
+  `requiredMapValue` instead. `deno task check:non-null-assertions` enforces
+  this across `src/` with no exceptions.
+- **Re-anchor moved equivalent mutants**: When a refactor moves an expression
+  that `scripts/mutation/equivalent-mutants/*.txt` lists, update its anchor and
+  stamp instead of deleting the entry while the mutant still exists.
+- **Do not use `Promise.withResolvers` + `Promise.race` as a mutable cell**:
+  Return the value directly, or use `lazyRef` from `#fp` when a callback must
+  record a value.
+- **Keep expensive solver work lazy**: Do not replace lazy memoization with
+  eager evaluation over unbookable or unused items.
 - **Name a thing the way the site names it**: A story, test, or comment calls a
   thing what its label, message, or column heading calls it. Copy the word a
   person reads in `src/locales/en/*.json`, never the identifier beside it in
@@ -260,6 +306,11 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   guide is data in `src/ui/templates/admin/guide/`. Add or edit the section the
   operator reads, and write its words in
   [Simple Language](#simple-language--how-we-talk-to-users).
+- **Keep the preview seed up to date**: When a new feature carries
+  `has-preview`, update `scripts/preview/` so the preview shows it. Reuse one
+  set of fixtures across the seed and every test or example surface. Write
+  records through the admin API so every new feature stays editable over the
+  API. See [Seed new features](docs/preview-deploys.md#seed-new-features).
 - **Unify systems — the answer is yes**: When two systems do almost the same
   job, find the single abstraction that does both.
 - **Copy the shared shape, not the nearest one**: When a helper already does
@@ -753,6 +804,20 @@ automatic.
 - `deno task check:call-chains` — fail every chain of three or more methods
   that repeats at two or more sites in `src/`. A finding asks for one helper in
   place of the chain. Nothing is accepted
+- `deno task check:nul-composite-keys` — fail every interpolated template
+  literal in `src/` that joins values with a NUL byte (`\0`, `\x00`, `\u0000`).
+  Use nested maps (`groupToNestedMap`) or `JSON.stringify([a, b])` instead.
+  Nothing is accepted
+- `deno task check:groupby-callback` — fail every bare function reference passed
+  directly to `Map.groupBy` in `src/`. Wrap the callback as `(item) => fn(item)`.
+  Nothing is accepted
+- `deno task check:raw-json-parse` — fail every `JSON.parse` wrapped in
+  `try/catch` outside `src/shared/read-json.ts`. Use `readJson`,
+  `parseJsonOrNull`, or `parseJsonWith` from `#shared/read-json.ts` instead.
+  Nothing is accepted
+- `deno task check:quadratic-accumulation` — fail hidden O(n^2) collection
+  copies inside `.reduce()` callbacks and `lazyRef` setters in `src/`. Nothing
+  is accepted
 - `deno task check:single-assignment` — hold the unmarked mutation sites of
   every source tree to the count that
   `scripts/check-single-assignment/counts.json` records for it, and hold the

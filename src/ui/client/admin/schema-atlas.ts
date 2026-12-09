@@ -7,6 +7,8 @@
  * carries the same facts, so the page is complete without this script.
  */
 
+import { parseJsonOrNull } from "#shared/read-json.ts";
+
 type PayloadEdge = {
   actor: string;
   label: string;
@@ -229,17 +231,9 @@ const mountMachine = (machine: PayloadMachine): void => {
 export const initSchemaAtlas = (): void => {
   const data = document.querySelector("#schema-atlas-data");
   if (data === null) return;
-  let machines: PayloadMachine[];
-  try {
-    // String(textContent): a null textContent reads as "null", whose parse
-    // cannot carry machines, so the catch answers for it too.
-    machines = (
-      JSON.parse(String(data.textContent)) as {
-        machines: PayloadMachine[];
-      }
-    ).machines;
-  } catch {
-    return;
-  }
-  for (const machine of machines) mountMachine(machine);
+  const parsed = parseJsonOrNull(String(data.textContent)) as {
+    machines?: PayloadMachine[];
+  } | null;
+  if (!parsed?.machines) return;
+  for (const machine of parsed.machines) mountMachine(machine);
 };

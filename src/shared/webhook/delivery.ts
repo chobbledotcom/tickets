@@ -23,6 +23,7 @@ import {
   type RegistrationPackageFacts,
   waitForRegistrationDeliveries,
 } from "#shared/registration-package-facts.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";
 import {
@@ -204,6 +205,16 @@ const SEND_ORDER = [
   "email",
 ] as const satisfies readonly PendingNotificationSide[];
 
+/** Restore claimed flags for a recovery send's single flag-owning attendee. */
+const restoreClaimedFor = (
+  attendees: readonly number[],
+  recoverSides: readonly ClaimedNotificationSide[],
+) =>
+  restoreClaimedNotificationFlags(
+    firstOf(attendees, "Recovery send has no flag-owning attendee")[0],
+    recoverSides,
+  );
+
 /** Which queued sides this send will attempt. Reading the email setup can
  * reject (an unknown stored provider). The claim is a lease for sends that
  * never run. A refusal here releases it and reports. The flags keep saying
@@ -222,10 +233,7 @@ const attemptedSides = async (
       send.clearPendingFlagsFor !== undefined
     ) {
       try {
-        await restoreClaimedNotificationFlags(
-          send.clearPendingFlagsFor[0]!,
-          send.recoverSides,
-        );
+        await restoreClaimedFor(send.clearPendingFlagsFor, send.recoverSides);
       } catch (restoreError) {
         // A restore that itself fails is logged with its name. The
         // original refusal is still the error this boundary throws, so
@@ -335,10 +343,7 @@ const queueRegistrationNotifications = async (
       await bestEffort(
         "Restoring a recovery's claimed flags failed",
         async () => {
-          await restoreClaimedNotificationFlags(
-            clearPendingFlagsFor[0]!,
-            recoverSides,
-          );
+          await restoreClaimedFor(clearPendingFlagsFor, recoverSides);
         },
       );
     }

@@ -16,6 +16,7 @@ import {
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { START_DATE_BOX } from "#shared/order-select.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
 import type { ListingWithCount } from "#types";
@@ -55,16 +56,17 @@ export const buildServicingFieldSchema = (): Field[] => [
  * so servicing and attendee forms keep one booking parser.
  */
 const withQuantityAliases = (form: FormParams): FormParams => {
-  const normalized = new FormParams(form.toString());
-  let index = 0;
-  for (const [field, value] of form.entries()) {
+  const aliases = [...form.entries()].flatMap(([field, value]) => {
     const id = QUANTITY_ALIAS.exec(field)?.[1];
-    if (id === undefined) continue;
-    normalized.append(`${LINE_LISTING_PREFIX}${index}`, id);
-    normalized.append(`${QTY_PREFIX}${index}`, value);
-    index++;
-  }
-  return normalized;
+    return id === undefined ? [] : [{ id, value }];
+  });
+  const aliasEntries: [string, string][] = aliases.flatMap(
+    ({ id, value }, index) => [
+      [`${LINE_LISTING_PREFIX}${index}`, id],
+      [`${QTY_PREFIX}${index}`, value],
+    ],
+  );
+  return new FormParams([...form.entries(), ...aliasEntries]);
 };
 
 export const parseServicingForm = (
@@ -86,7 +88,9 @@ export const normalizeServicingForSave = (
     throw new Error(t("servicing.error.daily_start_date"));
   }
   return {
-    bookings: toCreateInput(parsed).bookings.filter((b) => b.quantity! > 0),
+    bookings: toCreateInput(parsed).bookings.filter(
+      (b) => requireValue(b.quantity, "Servicing booking has a quantity") > 0,
+    ),
     name: parsed.name.trim(),
   };
 };

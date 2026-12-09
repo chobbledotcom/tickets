@@ -19,7 +19,7 @@ const RESOURCES: Record<string, AdminApiResource> = ADMIN_API_RESOURCES;
 
 /** The fixed pages a site-page client reads and writes by name. */
 const FIXED_PAGE_ROUTES = Object.fromEntries(
-  ["contact", "home", "terms"].flatMap((page) =>
+  ["contact", "home", "listings", "terms"].flatMap((page) =>
     ["DELETE", "GET", "POST", "PUT"].map((method) => [
       `${page}-${method.toLowerCase()}`,
       { method, subpath: page },
@@ -97,6 +97,7 @@ describe("admin api resource table", () => {
       attributes: declared("Attribute", "attributes", {
         children: { options: { idParam: "optionId", path: "options" } },
       }),
+      categories: declared("Category", "categories"),
       "external-sources": declared("Source", "external-sources", {
         children: { links: { idParam: "linkId", path: "links" } },
         custom: {
@@ -128,6 +129,11 @@ describe("admin api resource table", () => {
       reviews: declared("Review", "reviews"),
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
+      }),
+      "stock-items": declared("Item", "stock-items", {
+        custom: {
+          transition: { method: "POST", subpath: ":itemId/transition" },
+        },
       }),
       "stock-locations": declared("Location", "stock-locations", {
         custom: {

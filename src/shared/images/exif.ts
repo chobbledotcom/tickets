@@ -11,6 +11,7 @@
  * missing or malformed tag yields 1 (display as stored).
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import type { RawImage } from "./types.ts";
 
 /** The EXIF orientation values: 1 unrotated, then the flips and quarter turns
@@ -27,12 +28,9 @@ const readUint = (
   littleEndian: boolean,
   width: 2 | 4,
 ): number => {
-  let value = 0;
-  for (let index = 0; index < width; index += 1) {
-    const at = littleEndian ? offset + index : offset + width - 1 - index;
-    value |= bytes[at]! << (8 * index);
-  }
-  return value >>> 0;
+  const slice = bytes.subarray(offset, offset + width);
+  const ordered = littleEndian ? slice.toReversed() : slice;
+  return ordered.reduce((value, byte) => value * 256 + byte, 0);
 };
 
 const EXIF_HEADER = Uint8Array.from([0x45, 0x78, 0x69, 0x66, 0x00, 0x00]);
@@ -51,7 +49,7 @@ const exifApp1Payload = (data: Uint8Array): Uint8Array | undefined => {
   let offset = 2;
   while (offset + 4 <= data.length) {
     if (data[offset] !== 0xff) return;
-    const marker = data[offset + 1]!;
+    const marker = requireValue(data[offset + 1], "JPEG marker missing");
     if (isStandaloneMarker(marker)) {
       offset += 2;
       continue;
@@ -93,7 +91,7 @@ const orientationEntryValue = (
 /** Read the TIFF structure from an APP1 payload and return the orientation
  * tag's value, or undefined when the structure does not carry a usable one. */
 const orientationFromTiff = (tiff: Uint8Array): ExifOrientation | undefined => {
-  const byteOrder = String.fromCharCode(tiff[0]!, tiff[1]!);
+  const byteOrder = String.fromCharCode(...tiff.subarray(0, 2));
   const littleEndian = byteOrder === "II";
   if (
     (!littleEndian && byteOrder !== "MM") ||

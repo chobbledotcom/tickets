@@ -38,6 +38,7 @@ import {
 } from "#shared/rest/field-specs.ts";
 import type { AdminListing, Group } from "#types";
 import { attributeDocs } from "./admin-api-example/attributes.ts";
+import { CATEGORY_DOCS } from "./admin-api-example/categories.ts";
 import {
   crudDocsFor,
   type DocsView,
@@ -50,10 +51,11 @@ import {
 import { EXTERNAL_SOURCE_ENDPOINTS } from "./admin-api-example/external-sources.ts";
 import { extraFieldDocs } from "./admin-api-example/field-docs.ts";
 import { IMAGE_ENDPOINTS } from "./admin-api-example/images.ts";
+import { publicApiEndpoints } from "./admin-api-example/public.ts";
 import { QUESTION_ENDPOINTS } from "./admin-api-example/questions.ts";
 import { REDIRECT_DOCS } from "./admin-api-example/redirects.ts";
-import { SITE_PAGE_ENDPOINTS } from "./admin-api-example/site-pages.ts";
-import { stockLocationDocs } from "./admin-api-example/stock.ts";
+import { sitePageEndpoints } from "./admin-api-example/site-pages.ts";
+import { stockItemDocs, stockLocationDocs } from "./admin-api-example/stock.ts";
 
 /** The running totals a listing carries. Only a booking can move them, so a
  * listing that was just created has none of each. */
@@ -66,14 +68,16 @@ export const BOOKING_TOTAL_FIELDS = [
 ];
 
 /** The example listing, exactly as the admin endpoints answer with it. It
- * adds the ids of the groups it is in and the attribute options it selects.
- * The example is in neither. */
+ * adds the ids of the groups and categories it is in and the attribute options
+ * it selects. The example is in none of them. */
 export const ADMIN_API_EXAMPLE_ADMIN_LISTING: SnakeCased<AdminListing> & {
   attribute_option_ids: number[];
+  category_ids: number[];
   group_ids: number[];
 } = {
   ...snakeCaseKeys(toAdminListing(API_EXAMPLE_LISTING)),
   attribute_option_ids: [],
+  category_ids: [],
   group_ids: [],
 };
 
@@ -413,12 +417,16 @@ const listingDocs = (access: WriteAccess): EndpointDoc[] => {
 
 /** Every documented admin route, as one viewer of one site sees the docs.
  *  A resource whose feature is off has no routes here. */
-export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
+const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
   const { access } = view;
   const shown = shownFor(view);
   const recordDocs = recordDocsFor(access);
   return [
     ...shown(ADMIN_API_RESOURCES.attributes, attributeDocs(access)),
+    ...shown(
+      ADMIN_API_RESOURCES.categories,
+      recordDocs("categories", "a category", CATEGORY_DOCS),
+    ),
     ...listingDocs(access),
     ...recordDocs("groups", "a group", GROUP_DOCS),
     ...recordDocs("holidays", "a holiday", HOLIDAY_DOCS, "owner"),
@@ -448,11 +456,15 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       response: attendeeAnswer(access),
     },
     ...shown(ADMIN_API_RESOURCES.questions, QUESTION_ENDPOINTS),
-    ...shown(ADMIN_API_RESOURCES["site-pages"], SITE_PAGE_ENDPOINTS),
+    ...shown(
+      ADMIN_API_RESOURCES["site-pages"],
+      sitePageEndpoints(view.features),
+    ),
     ...shown(
       ADMIN_API_RESOURCES["external-sources"],
       EXTERNAL_SOURCE_ENDPOINTS,
     ),
+    ...stockItemDocs(view),
     ...stockLocationDocs(view),
     ...IMAGE_ENDPOINTS,
     ...recordDocs("reviews", "a review", REVIEW_DOCS).map((doc) =>
@@ -477,3 +489,11 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     },
   ];
 };
+
+/** Both documented route sets (public and admin) for one viewer of one site. */
+export const apiDocs = (
+  view: DocsView,
+): { admin: EndpointDoc[]; public: EndpointDoc[] } => ({
+  admin: adminApiEndpoints(view),
+  public: publicApiEndpoints(view.features),
+});

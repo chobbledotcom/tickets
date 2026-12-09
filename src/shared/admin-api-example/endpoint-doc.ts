@@ -105,7 +105,7 @@ const writeDocs = (
   fields: FieldDocs,
   [createBody, updateBody, deleteBody]: [unknown, unknown, unknown],
   [created, updated]: [string, string],
-): EndpointDoc[] => [
+): [EndpointDoc, EndpointDoc, EndpointDoc] => [
   writeDoc("POST", base, create, fields.create, createBody, created),
   writeDoc("PUT", byId, update, fields.update, updateBody, updated),
   deleteDoc(byId, del, deleteBody),
@@ -239,15 +239,6 @@ const resourceFieldDocs = (
  *  Descriptions are passed in, because they carry per-resource wording such
  *  as the holiday's owner-only note. `desc` is [list, get, create, update,
  *  delete]. */
-/** The route each doc entry of {@link crudDocsFor} describes, in order. */
-const CRUD_ROUTE_ORDER = [
-  "list",
-  "get",
-  "create",
-  "update",
-  "delete",
-] as const satisfies readonly (keyof AdminApiServes)[];
-
 /** What the docs of one resource are built from. */
 export type CrudDocsParts = {
   entry: AdminApiResource;
@@ -266,6 +257,8 @@ export type CrudDocsParts = {
    *  body that carries something else — a file's bytes, for one — passes its
    *  own answer. */
   createResponse?: Record<string, unknown>;
+  /** Values the server changes after an update, such as the new revision. */
+  updatedRecord?: Record<string, unknown>;
   /** What the stored defaults give a new record where the create body is
    * silent, for fields whose default differs from the example record. */
   newRecordDefaults?: Record<string, unknown>;
@@ -289,32 +282,38 @@ export const crudDocsFor =
     // An update answers with the record as it now reads. A create answers with
     // the record as just stored: what the caller sent, over the defaults, with
     // nothing yet booked against it.
-    const updated = answerWith(updateBody);
+    const updated = answerWith(updateBody, c.updatedRecord ?? {});
     const created =
       c.createResponse === undefined
         ? answerWith(c.newRecordDefaults ?? {}, createBody, c.freshRecord ?? {})
         : json({ [singular]: c.createResponse });
     const fields = resourceFieldDocs(c.entry, closed);
     const [list, get, create, update, del] = c.desc;
-    const docs: EndpointDoc[] = [
-      {
-        description: list,
-        method: "GET",
-        path: base,
-        response: json(listResponse),
-      },
-      { description: get, method: "GET", path: byId, response: one },
-      ...writeDocs(
-        [base, byId],
-        [create, update, del],
-        fields,
-        [createBody, updateBody, c.deleteBody],
-        [created, updated],
-      ),
+    const [createDoc, updateDoc, removeDoc] = writeDocs(
+      [base, byId],
+      [create, update, del],
+      fields,
+      [createBody, updateBody, c.deleteBody],
+      [created, updated],
+    );
+    const routes: readonly (readonly [keyof AdminApiServes, EndpointDoc])[] = [
+      [
+        "list",
+        {
+          description: list,
+          method: "GET",
+          path: base,
+          response: json(listResponse),
+        },
+      ],
+      ["get", { description: get, method: "GET", path: byId, response: one }],
+      ["create", createDoc],
+      ["update", updateDoc],
+      ["delete", removeDoc],
     ];
     // The docs follow the routes the resource serves, in the order above.
-    return docs.filter((_doc, index) =>
-      adminApiServes(c.entry, CRUD_ROUTE_ORDER[index]!),
+    return routes.flatMap(([route, doc]) =>
+      adminApiServes(c.entry, route) ? [doc] : [],
     );
   };
 

@@ -31,19 +31,18 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import {
-  type AdminRecord,
-  type DeleteVerdict,
-  deleteDestinationFor,
-  type FullRowOf,
-  type InputOf,
-  type ListRowOf,
-  type LoadCommand,
-  type RecordShape,
-  type RecordSurface,
-  type StateOf,
-  type WritePlan,
-  type WriteVerdict,
+import type {
+  AdminRecord,
+  DeleteVerdict,
+  FullRowOf,
+  InputOf,
+  ListRowOf,
+  LoadCommand,
+  RecordShape,
+  RecordSurface,
+  StateOf,
+  WritePlan,
+  WriteVerdict,
 } from "#shared/rest/record.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -137,6 +136,9 @@ export type RecordPagesConfig<
     updateSavePath?: (id: number) => string;
     /** A pre-render delete guard, shown on the confirmation page. */
     deleteGuard?: (row: FullRowOf<Shape>, id: number) => Promise<string | null>;
+    /** Skip the pre-POST guard run when the delete command re-checks inside its
+     *  own write transaction. */
+    deleteGuardInTx?: true;
     /** The choice the delete command reads from the submitted form. */
     deleteInput?: (form: FormParams) => DeleteInput;
     /** Custom 404 response when a delete target does not exist. */
@@ -243,7 +245,7 @@ const resolvePagePaths = (
   const newPath = `${listPath}/new`;
   return {
     createErrorPath: newPath,
-    deletePath: adminDestination(deleteDestinationFor(record)).pattern,
+    deletePath: adminDestination(record.deleteDestination).pattern,
     editPath: declaredPathOrNull(`${listPath}/:id/edit`),
     listPath,
     newPath: declaredPathOrNull(newPath),
@@ -298,6 +300,7 @@ const listRouteFor = <Shape extends RecordShape>(
 type DeletePageConfig<Shape extends RecordShape, DeleteInput> = Pick<
   RecordPagesConfig<Shape, never, never, DeleteInput>,
   | "deleteGuard"
+  | "deleteGuardInTx"
   | "deleteInput"
   | "deleteOnNotFound"
   | "deletePreValidate"
@@ -321,6 +324,7 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
       record.deleteBlock?.(row) ??
       (await config.deleteGuard?.(row, id)) ??
       null,
+    ...(config.deleteGuardInTx ? { guardInTx: true } : {}),
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
@@ -383,12 +387,11 @@ export const recordPages = <
     config.renderListRequest,
   );
 
+  const { renderNew } = config;
   const newGet =
-    auth.new === null || config.renderNew === undefined
+    auth.new === null || renderNew === undefined
       ? null
-      : authPage(auth.new)((session) =>
-          config.renderNew!(session, getFlash().error),
-        );
+      : authPage(auth.new)((session) => renderNew(session, getFlash().error));
 
   /** Parse one submitted form, then run the handler or answer its error. */
   const runParsedForm = async (
@@ -449,11 +452,12 @@ export const recordPages = <
     );
   };
 
+  const editAuth = auth.edit;
   const editPost: IdRouteHandler | null =
-    editPath === null || auth.edit === null
+    editPath === null || editAuth === null
       ? null
       : (request, { id }) =>
-          auth.edit!(request, (session, form) =>
+          editAuth(request, (session, form) =>
             runParsedForm(
               form,
               true,

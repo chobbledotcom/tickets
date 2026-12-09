@@ -38,6 +38,7 @@ import {
   type RefundWorkFacts,
   withRefundWorkFacts,
 } from "#shared/provider-refunds/work.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 export type ProviderRefundEvidence =
   | { readonly kind: "read_provider" }
@@ -290,7 +291,10 @@ export const requestProviderRefund = async (
   target: ProviderRefundTarget,
   dependencies: ProviderRefundDependencies = DEFAULT_DEPENDENCIES,
 ): Promise<ProviderRefundResult> =>
-  (await requestProviderRefunds([target], dependencies))[0]!;
+  firstOf(
+    await requestProviderRefunds([target], dependencies),
+    "Provider refund returned no result",
+  )[0];
 
 /** Retire the local-recording obligation for every successfully posted return. */
 export const recordProviderRefunds = async (

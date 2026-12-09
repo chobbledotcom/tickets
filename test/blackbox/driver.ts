@@ -29,8 +29,9 @@ export interface Page {
 }
 
 /** The fields to send, by name. They replace what the form holds. A null
- * leaves the field out, as a browser does for a box that is not ticked. */
-export type Fields = Record<string, string | null>;
+ * leaves the field out, as a browser does for a box that is not ticked. An
+ * array sends one entry per value, as a browser does for multiple checkboxes. */
+export type Fields = Record<string, string | readonly string[] | null>;
 
 export interface App {
   /** The `cookie` header value that the visitor now sends. */
@@ -41,6 +42,7 @@ export interface App {
   /** Open `path`, fill the form that the page offers, and send it. `form`
    * names the form by its action, and defaults to `path`. */
   submit(path: string, fields?: Fields, form?: string): Promise<Page>;
+  submitPage(page: Page, action: string, fields?: Fields): Promise<Page>;
   /** The target that this visitor sends to. */
   readonly target: Target;
 }
@@ -140,20 +142,35 @@ const bodyFor = (
   };
 };
 
+/** Expand one field override into the entries a browser sends for it. */
+const fieldEntries = (
+  name: string,
+  value: string | readonly string[] | null,
+): [string, string][] =>
+  value === null
+    ? []
+    : Array.isArray(value)
+      ? value.map((item): [string, string] => [name, item])
+      : [[name, value as string]];
+
 /** The entries of a form with each named field replaced, in browser order. */
 const withFields = (
   entries: [string, string][],
   fields: Fields,
 ): [string, string][] => {
-  const replaced = entries.map(([name, value]): [string, string | null] => {
-    const field = fields[name];
-    return [name, field === undefined ? value : field];
-  });
   const known = new Set(entries.map(([name]) => name));
-  const added = Object.entries(fields).filter(([name]) => !known.has(name));
-  return [...replaced, ...added].filter(
-    (entry): entry is [string, string] => entry[1] !== null,
+  const replaced = entries.flatMap(
+    ([name, value], index): [string, string][] => {
+      const field = fields[name];
+      if (field === undefined) return [[name, value]];
+      const firstAt = entries.findIndex(([entryName]) => entryName === name);
+      return firstAt === index ? fieldEntries(name, field) : [];
+    },
   );
+  const added = Object.entries(fields).flatMap(([name, value]) =>
+    known.has(name) ? [] : fieldEntries(name, value),
+  );
+  return [...replaced, ...added];
 };
 
 /** A visitor with no cookies, or with the cookie header `cookie`. */
@@ -187,12 +204,12 @@ export const createApp = (target: Target, cookie = ""): App => {
 
   const get = (path: string): Promise<Page> => send(path);
 
-  const submit = async (
-    path: string,
+  const submitPage = async (
+    page: Page,
+    action: string,
     fields: Fields = {},
-    action: string = path,
   ): Promise<Page> => {
-    const { form, pressed } = formWithAction((await get(path)).html, action);
+    const { form, pressed } = formWithAction(page.html, action);
     const { body, headers } = bodyFor(
       form,
       withFields([...extractFormEntries(form), ...pressed], fields),
@@ -200,12 +217,16 @@ export const createApp = (target: Target, cookie = ""): App => {
     return await send(action, { body, headers, method: "POST" });
   };
 
+  const submit = async (path: string, fields?: Fields, action = path) =>
+    submitPage(await get(path), action, fields);
+
   return {
     cookieHeader,
     get,
     logIn: (username = TEST_ADMIN_USERNAME, password = TEST_ADMIN_PASSWORD) =>
       submit("/admin/", { password, username }, "/admin/login"),
     submit,
+    submitPage,
     target,
   };
 };

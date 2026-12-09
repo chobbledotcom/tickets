@@ -64,6 +64,26 @@ export const bookingAssignmentKey = (
 ): string => `${attendeeId}|${listingId}`;
 /* jscpd:ignore-end */
 
+/** Keep only rows whose booking matches a logistics assignment predicate. */
+export const filterByMatchingAssignments = <
+  A extends { attendeeId: number; listingId: number },
+  R extends { id: number },
+>(
+  attendees: readonly R[],
+  listingIdOf: (row: R) => number,
+  assignments: readonly A[],
+  matches: (assignment: A) => boolean,
+): R[] => {
+  const keys = new Set(
+    assignments
+      .filter(matches)
+      .map((a) => bookingAssignmentKey(a.attendeeId, a.listingId)),
+  );
+  return attendees.filter((row) =>
+    keys.has(bookingAssignmentKey(row.id, listingIdOf(row))),
+  );
+};
+
 /**
  * Persist an attendee's logistics assignments: the split flag plus, for each
  * listed listing, the drop-off/collection agents on its booking row(s). A

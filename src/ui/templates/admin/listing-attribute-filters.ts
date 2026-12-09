@@ -1,5 +1,6 @@
 // effects: pure
 import type { ListingAttributesById } from "#db/attributes.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
@@ -36,15 +37,19 @@ const filterParams = ({
   activeAttributes,
   groupId,
   type,
-}: ListingLinkFilters): URLSearchParams => {
-  const params = new URLSearchParams();
-  if (type !== "all") params.set("type", type);
-  if (groupId !== null) params.set("group", String(groupId));
-  for (const [attributeId, optionId] of activeAttributes) {
-    params.set(attributeFilterParam(attributeId), String(optionId));
-  }
-  return params;
-};
+}: ListingLinkFilters): URLSearchParams =>
+  new URLSearchParams(
+    compact<[string, string]>([
+      type !== "all" ? ["type", type] : null,
+      groupId !== null ? ["group", String(groupId)] : null,
+      ...[...activeAttributes].map(
+        ([attributeId, optionId]): [string, string] => [
+          attributeFilterParam(attributeId),
+          String(optionId),
+        ],
+      ),
+    ]),
+  );
 
 const hrefWithParams = (path: string, params: URLSearchParams): string => {
   const query = params.toString();
@@ -59,11 +64,13 @@ export const typeFilterHref =
 export const attributeFilterHref =
   (path: string, filters: ListingLinkFilters) =>
   (attributeId: number, optionId: number | null): string => {
-    const params = filterParams(filters);
-    const name = attributeFilterParam(attributeId);
-    if (optionId === null) params.delete(name);
-    else params.set(name, String(optionId));
-    return hrefWithParams(path, params);
+    const activeAttributes: SelectedAttributeFilters =
+      optionId === null
+        ? new Map(
+            [...filters.activeAttributes].filter(([id]) => id !== attributeId),
+          )
+        : new Map([...filters.activeAttributes, [attributeId, optionId]]);
+    return hrefWithParams(path, filterParams({ ...filters, activeAttributes }));
   };
 
 /** Link targets for the group filter bar: each keeps the current type and

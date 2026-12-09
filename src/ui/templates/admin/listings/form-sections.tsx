@@ -5,10 +5,13 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
 import { ListingGroupSelect } from "#templates/admin/group-select.tsx";
+import { ListingCategorySelect } from "#templates/admin/listings/category-select.tsx";
 import {
   type FormSection,
   FormSections,
@@ -19,7 +22,7 @@ import {
   getListingForm,
   listingFormView,
 } from "#templates/fields/listing.ts";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { AdminSession, Category, Group, ListingWithCount } from "#types";
 import { renderDayPricesFieldset } from "./form-values.tsx";
 import { ListingImagesField } from "./listing-images.tsx";
 
@@ -130,7 +133,10 @@ export const DurationWarning = ({
 export const ListingFormSections = ({
   renderSection,
   values,
+  basicsFields,
   groups,
+  categories,
+  selectedCategoryIds,
   selectedGroupIds,
   dayPricesListing,
   durationWarning,
@@ -145,7 +151,10 @@ export const ListingFormSections = ({
 }: {
   renderSection: ListingSectionRenderer;
   values: FieldValues;
+  basicsFields: readonly Field[];
   groups: Group[];
+  categories: readonly Category[];
+  selectedCategoryIds: readonly number[];
   selectedGroupIds: number[];
   dayPricesListing?: ListingWithCount;
   durationWarning: string;
@@ -162,6 +171,11 @@ export const ListingFormSections = ({
 }): JSX.Element => {
   const sectionFields = (id: ListingSectionId): string =>
     renderSection(id, values);
+  const descriptionAt = basicsFields.findIndex(
+    (field) => field.name === "description",
+  );
+  const beforeDescription = basicsFields.slice(0, descriptionAt);
+  const afterDescription = basicsFields.slice(descriptionAt);
   // A section body that opens with the child note, then the given fields, then
   // any extra content after them.
   const childNoteFields = (
@@ -178,7 +192,14 @@ export const ListingFormSections = ({
     {
       children: (
         <>
-          <Raw html={sectionFields("basics")} />
+          <Raw html={renderFields(beforeDescription, values)} />
+          {settingsRead.features.categories && (
+            <ListingCategorySelect
+              categories={categories}
+              selectedIds={selectedCategoryIds}
+            />
+          )}
+          <Raw html={renderFields(afterDescription, values)} />
           <ListingGroupSelect
             groups={groups}
             selectedGroupIds={selectedGroupIds}
@@ -275,10 +296,13 @@ export const ListingFormSections = ({
 
 type ListingFormPageProps = Omit<
   Parameters<typeof ListingFormSections>[0],
+  | "basicsFields"
+  | "categories"
   | "groups"
   | "isTemplated"
   | "pricingHeading"
   | "renderSection"
+  | "selectedCategoryIds"
   | "selectedGroupIds"
   | "showUseDefaults"
 >;
@@ -291,6 +315,8 @@ export const listingFormState = (
   selectedGroupIds: number[],
   template: { id: string } | null,
   fields: ListingFieldsOptions = {},
+  categories: readonly Category[] = [],
+  selectedCategoryIds: readonly number[] = [],
 ): {
   defaults: typeof settingsRead.listingDefaults;
   formSections: (props: ListingFormPageProps) => JSX.Element;
@@ -303,18 +329,26 @@ export const listingFormState = (
     ...(fields.nameAutofocus ? { nameAutofocus: true } : {}),
   };
   const showUseDefaults = showUseDefaultsToggle(view.closed, defaults);
-  const renderSection: ListingSectionRenderer = fields.includeSlug
-    ? (id, values) => getListingEditForm(view).section(id, values)
-    : (id, values) => getListingForm(view).section(id, values);
+  const formDef = fields.includeSlug
+    ? getListingEditForm(view)
+    : getListingForm(view);
+  const basicsFields = formDef.fields.filter(
+    (field) => field.section === "basics",
+  );
+  const renderSection: ListingSectionRenderer = (id, values) =>
+    formDef.section(id, values);
   return {
     defaults,
     formSections: (props) => (
       <ListingFormSections
         {...props}
+        basicsFields={basicsFields}
+        categories={categories}
         groups={groups}
         isTemplated={isTemplated}
         pricingHeading={view.copy.pricingHeading}
         renderSection={renderSection}
+        selectedCategoryIds={selectedCategoryIds}
         selectedGroupIds={selectedGroupIds}
         showUseDefaults={showUseDefaults}
       />

@@ -17,6 +17,7 @@ import { getOpenInvoice } from "#db/invoices.ts";
 import { loadAccountLedger } from "#routes/admin/ledger/statements.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { computeReservationDeposit } from "#shared/reservation-amount.ts";
 import { AttendeeLedgerPanel } from "#templates/admin/attendee-ledger-panel.tsx";
 import {
@@ -33,7 +34,10 @@ export const loadAttendeeLedgerPanel = async (
 ): Promise<JSX.Element> => {
   const account = attendeeAccount(attendeeId);
   // The entity page already loaded this attendee, so its balance state exists.
-  const state = (await getAttendeeBalanceState(attendeeId))!;
+  const state = requireValue(
+    await getAttendeeBalanceState(attendeeId),
+    `Missing balance state for attendee ${attendeeId}`,
+  );
 
   const [status, summary, token, ledger, openInvoice] = await Promise.all([
     state.statusId ? getAttendeeStatus(state.statusId) : Promise.resolve(null),

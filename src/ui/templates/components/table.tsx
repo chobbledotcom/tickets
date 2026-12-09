@@ -67,7 +67,7 @@ export type TableContextOptions<TContext> = [TContext] extends [undefined]
 type TableRenderOptions<TRow, TContext> = TableRenderFrame<TRow, TContext> &
   TableContextOptions<TContext>;
 
-/** Per-render options for keyed tables: column selection, filters, context, and framing. */
+/** Per-render keyed table options: columns, filters, context, and framing. */
 type KeyedTableRenderOptions<
   TRow,
   TContext,

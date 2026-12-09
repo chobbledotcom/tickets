@@ -17,6 +17,7 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 import { deleteFrom, insertInto, insertingAll, update } from "#db/write.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { GroupListing } from "#types";
 
 /** Flat override, quantity, and per-day override maps for a package group. */
@@ -94,8 +95,10 @@ export const listingGroupDiffStatements = (
             groupId: toRemove,
             listingId,
           }),
-          // Non-null because toRemove is non-empty inside this branch.
-          removePrices([listingId], toRemove)!,
+          requireValue(
+            removePrices([listingId], toRemove),
+            "price removal statement is missing for removed groups",
+          ),
         ]
       : []),
     ...insertingAll(

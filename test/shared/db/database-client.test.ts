@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { createDatabaseClient } from "#db/database-client.ts";
 import { sql } from "#db/sql.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { withTempDir } from "#test-utils/files.ts";
 import { hranaTestDatabase, hranaTestFetch } from "#test-utils/hrana.ts";
 
 describe("primary read pipeline", () => {
@@ -67,5 +68,46 @@ describe("primary read pipeline", () => {
     } finally {
       client.close();
     }
+  });
+
+  it("resets a file client after lock contention so later RETURNING inserts commit", async () => {
+    await withTempDir(async (dir) => {
+      const client = createDatabaseClient({ url: `file:${dir}/local.db` });
+      try {
+        await client.execute(
+          sql`CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)`,
+        );
+        const held = await client.transaction("write");
+        try {
+          await expect(
+            client.execute(
+              sql`INSERT INTO items (name) VALUES (${"blocked"}) RETURNING id`,
+            ),
+          ).rejects.toThrow(/locked|BUSY/i);
+          await expect(
+            client.batch(
+              [sql`INSERT INTO items (name) VALUES (${"blocked-batch"})`],
+              "write",
+            ),
+          ).rejects.toThrow(/locked|BUSY/i);
+        } finally {
+          await held.commit();
+        }
+        const inserted = await client.execute(
+          sql`INSERT INTO items (name) VALUES (${"saved"}) RETURNING id`,
+        );
+        const id = Number(inserted.rows[0]?.id);
+        const [found] = await client.batch(
+          [sql`SELECT name FROM items WHERE id = ${id}`],
+          "write",
+        );
+        expect(found?.rows.map((row) => row.name)).toEqual(["saved"]);
+        await expect(
+          client.execute(sql`SELECT * FROM missing_table`),
+        ).rejects.toThrow(/no such table/i);
+      } finally {
+        client.close();
+      }
+    });
   });
 });

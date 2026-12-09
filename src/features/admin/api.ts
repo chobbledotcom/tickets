@@ -9,6 +9,7 @@
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
+import { getCategoryIdsByListings } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -16,6 +17,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { attendeeStatusApiRoutes } from "#routes/admin/api-attendee-statuses.ts";
 import { attributeApiRoutes } from "#routes/admin/api-attributes.ts";
+import { categoryApiRoutes } from "#routes/admin/api-categories.ts";
 import { externalSourceApiRoutes } from "#routes/admin/api-external-sources.ts";
 import { groupApiRoutes } from "#routes/admin/api-groups.ts";
 import { holidayApiRoutes } from "#routes/admin/api-holidays.ts";
@@ -24,7 +26,10 @@ import { questionApiRoutes } from "#routes/admin/api-questions.ts";
 import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
 import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
-import { stockLocationApiRoutes } from "#routes/admin/api-stock.ts";
+import {
+  stockItemApiRoutes,
+  stockLocationApiRoutes,
+} from "#routes/admin/api-stock.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -51,7 +56,7 @@ import type {
   SideEffectCall,
 } from "#shared/rest/crud-api-types.ts";
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
-import { recordApi, recordJsonDeletePolicy } from "#shared/rest/record-api.ts";
+import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
@@ -73,13 +78,15 @@ import { ADMIN_API_MOUNT } from "./api-mount.ts";
 // Custom routes (activate/deactivate, attendees)
 // =============================================================================
 
+const listingStaffPolicy = recordJsonPolicy(listingRecord.deleteDestination);
+
 // The listing deactivate and reactivate routes are staff-only, the same
 // audience the dashboard's lifecycle controls declare
 // (areas-a-l.ts "listings": listingDelete, deactivate, reactivate).
 const listingGate = apiEntityGate(
   getListingWithCount,
   "Listing",
-  recordJsonDeletePolicy(listingRecord),
+  listingStaffPolicy,
 );
 
 /** Toggle listing active/inactive state */
@@ -111,13 +118,16 @@ const hydrateListingJoins = async (
   rows: { id: number }[],
 ): Promise<HydratedRows> => {
   const ids = rows.map((row) => row.id);
-  const [groupIdsByListing, optionIdsByListing] = await Promise.all([
-    listingGroups.getIdsByKeys(ids),
-    listingAttributeOptions.getIdsByKeys(ids),
-  ]);
+  const [groupIdsByListing, optionIdsByListing, categoryIdsByListing] =
+    await Promise.all([
+      listingGroups.getIdsByKeys(ids),
+      listingAttributeOptions.getIdsByKeys(ids),
+      getCategoryIdsByListings(ids),
+    ]);
   /* jscpd:ignore-end */
   return mapById((row: (typeof rows)[number]) => ({
     attribute_option_ids: requiredMapValue(optionIdsByListing, row.id),
+    category_ids: requiredMapValue(categoryIdsByListing, row.id),
     group_ids: listingGroups.idsFor(groupIdsByListing, row.id),
   }))(rows);
 };
@@ -159,7 +169,7 @@ const handleListingAttendees: RouteHandlerFn = (request, { listingId }) =>
           )
         ).map(toApiAttendee),
       }),
-    recordJsonDeletePolicy(listingRecord),
+    listingStaffPolicy,
   );
 
 /** The JSON write's join validation: the base joins come from the input. The
@@ -241,6 +251,7 @@ export const adminApiRoutes = {
   "POST /api/admin/attendees": handleCreateAttendee,
   "PUT /api/admin/attendees/:attendeeId": handleUpdateAttendee,
   ...attributeApiRoutes,
+  ...categoryApiRoutes,
   ...externalSourceApiRoutes,
   ...holidayApiRoutes,
   ...groupApiRoutes,
@@ -249,6 +260,7 @@ export const adminApiRoutes = {
   ...redirectApiRoutes,
   ...listingApiRoutes,
   ...reviewApiRoutes,
+  ...stockItemApiRoutes,
   ...stockLocationApiRoutes,
   ...sitePageApiRoutes,
 };

@@ -42,6 +42,7 @@ const props = (live: boolean): PublicNavProps => {
     hasOrder: false,
     hasReviews: false,
     hasTerms: true,
+    listingsNav: { kind: "default" },
     pages: buildNavModel(forest, targets, navKey("listing", 7)),
   };
 };

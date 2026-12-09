@@ -77,3 +77,13 @@ export const hasPathEscapeShape = (decodedPath: string): boolean =>
  *  and `/admin/x`, and does not hold `/administration`. */
 export const isPathUnder = (path: string, prefix: string): boolean =>
   path === prefix || path.startsWith(`${prefix}/`);
+
+/** Decode percent-escapes, or return null when the input holds a malformed
+ *  escape sequence. */
+export const decodeUriComponentOrNull = (text: string): string | null => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+};

@@ -3,9 +3,12 @@ import { describe, it } from "@std/testing/bdd";
 import {
   GUIDE_DEVICE_SCALE_FACTOR,
   GUIDE_PIPELINE_VERSION,
+  guideCurrentPointerPath,
+  guideStoryboardHash,
   guideVideoInputsHash,
   guideVideoObjectPath,
   guideVideoPointerPath,
+  parseGuideCurrentPointer,
   parseGuideVideoPointer,
 } from "#scripts/guides/video.ts";
 
@@ -46,6 +49,30 @@ describe("guideVideoInputsHash", () => {
   });
 });
 
+describe("guideStoryboardHash", () => {
+  const INPUTS = {
+    slug: "create-a-listing",
+    storyboard: '{"slug":"create-a-listing"}',
+  };
+
+  it("names one storyboard under one pipeline", async () => {
+    expect(await guideStoryboardHash(INPUTS)).toMatch(/^[a-f0-9]{16}$/);
+    expect(await guideStoryboardHash(INPUTS)).toBe(
+      await guideStoryboardHash({ ...INPUTS }),
+    );
+  });
+
+  it("changes with the storyboard and with the guide", async () => {
+    const base = await guideStoryboardHash(INPUTS);
+    expect(await guideStoryboardHash({ ...INPUTS, storyboard: "{}" })).not.toBe(
+      base,
+    );
+    expect(
+      await guideStoryboardHash({ ...INPUTS, slug: "another-guide" }),
+    ).not.toBe(base);
+  });
+});
+
 describe("guide video paths", () => {
   it("name the object after the content hash and the pointer by the inputs hash", () => {
     expect(guideVideoObjectPath("create-a-listing", "0123456789abcdef00")).toBe(
@@ -53,6 +80,9 @@ describe("guide video paths", () => {
     );
     expect(guideVideoPointerPath("create-a-listing", "0123456789abcdef")).toBe(
       "guides/pointers/create-a-listing-0123456789abcdef.json",
+    );
+    expect(guideCurrentPointerPath("create-a-listing")).toBe(
+      "guides/current/create-a-listing.json",
     );
   });
 });
@@ -91,6 +121,44 @@ describe("parseGuideVideoPointer", () => {
       },
     ]) {
       expect(() => parseGuideVideoPointer(pointer)).toThrow();
+    }
+  });
+});
+
+describe("parseGuideCurrentPointer", () => {
+  it("reads a written current pointer", () => {
+    expect(
+      parseGuideCurrentPointer({
+        schemaVersion: 1,
+        storyboard: "0123456789abcdef",
+        video: "guides/create-a-listing-0123456789abcdef.mp4",
+      }),
+    ).toEqual({
+      schemaVersion: 1,
+      storyboard: "0123456789abcdef",
+      video: "guides/create-a-listing-0123456789abcdef.mp4",
+    });
+  });
+
+  it("rejects a current pointer that names another object or schema", () => {
+    for (const pointer of [
+      {
+        schemaVersion: 1,
+        storyboard: "0123456789abcdef",
+        video: "guides/create-a-listing.mp4",
+      },
+      {
+        schemaVersion: 2,
+        storyboard: "0123456789abcdef",
+        video: "guides/create-a-listing-0123456789abcdef.mp4",
+      },
+      {
+        schemaVersion: 1,
+        storyboard: "abc",
+        video: "guides/x-0123456789abcdef.mp4",
+      },
+    ]) {
+      expect(() => parseGuideCurrentPointer(pointer)).toThrow();
     }
   });
 });

@@ -29,6 +29,7 @@ import {
   type LoadedAttendee,
   loadPackagePaths,
 } from "#routes/admin/attendee-page-data.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
 
@@ -55,10 +56,19 @@ export const bookedIntervals = (entity: {
     };
   }[];
 }): DayRange[] =>
-  entity.existing
-    .map(({ booking }) => booking)
-    .filter((booking) => booking.quantity > 0 && booking.start_at !== null)
-    .map((booking) => ({ endAt: booking.end_at!, startAt: booking.start_at! }));
+  entity.existing.flatMap(({ booking }) =>
+    booking.quantity > 0 && booking.start_at !== null
+      ? [
+          {
+            endAt: requireValue(
+              booking.end_at,
+              "Dated booking has no end date",
+            ),
+            startAt: booking.start_at,
+          },
+        ]
+      : [],
+  );
 
 /** Whether a booking's [start_at, end_at) range overlaps any of the windows.
  * It is the same predicate the SQL uses, re-applied per window so a gap
@@ -81,13 +91,13 @@ const loadOtherAttendees = async (
 ): Promise<AttendeeLogisticsTabData["others"]> => {
   const intervals = bookedIntervals(entity);
   if (intervals.length === 0) return [];
-  const starts = intervals.map((interval) => interval.startAt).sort();
-  const ends = intervals.map((interval) => interval.endAt).sort();
+  const starts = intervals.map((interval) => interval.startAt).toSorted();
+  const ends = intervals.map((interval) => interval.endAt).toSorted();
   const rows = (
     await getOverlappingBookings(
       entity.attendee.id,
-      starts[0]!,
-      ends[ends.length - 1]!,
+      requireValue(starts[0], "Booked intervals are non-empty"),
+      requireValue(ends.at(-1), "Booked intervals are non-empty"),
     )
   ).filter((row) => overlapsAnyInterval(intervals, row));
   if (rows.length === 0) return [];

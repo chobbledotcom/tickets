@@ -12,11 +12,10 @@ describe("parseLiveTarget", () => {
     expect(parseLiveTarget("SUMUP")).toBe("sumup");
   });
 
-  it("defaults to free when given undefined", () => {
-    expect(parseLiveTarget("free")).toBe("free");
-  });
-
-  it("throws on an unknown target", () => {
+  it("throws on an unknown or missing target", () => {
+    expect(() => parseLiveTarget(undefined)).toThrow(
+      /unknown target "" \(expected free/,
+    );
     expect(() => parseLiveTarget("paypal")).toThrow(
       /unknown target.*expected free/,
     );

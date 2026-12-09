@@ -44,7 +44,7 @@ describeWithEnv(
         const encrypted = await encryptBytes(imageData);
 
         await withCdnProxy(
-          () => new Response(encrypted as any, { status: 200 }),
+          () => new Response(new Uint8Array(encrypted), { status: 200 }),
           async () => {
             const response = await proxyRequest();
             expect(response.status).toBe(200);

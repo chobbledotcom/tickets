@@ -11,6 +11,7 @@
 
 import { type GenericSchema, safeParse } from "valibot";
 import { type FetchResult, fetchText, parseApiError } from "#shared/fetch.ts";
+import { parseJsonWith } from "#shared/read-json.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 /** How a client fetches one URL. The default is `fetchText`. A client that
@@ -133,13 +134,7 @@ const defaultParseError = (
 /** The shared JSON read: one parsed body, or undefined when the text is torn.
  * JSON.parse never produces undefined for a real document, so undefined can
  * only mean torn text — a body of `null` still reads as null. */
-const jsonBodyOrUndefined = (text: string): unknown | undefined => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return;
-  }
-};
+const jsonBodyOrUndefined = parseJsonWith(() => undefined);
 
 /** A body the client cannot read: a torn JSON document, or a valid document
  * that fails its schema. Named after the label the request carried, the way

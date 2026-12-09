@@ -164,9 +164,10 @@ const loadRefundCallbackBinding = async ({
        FROM payment_charges AS charge
       WHERE charge.reference_index = ${referenceIndex} OR charge.callback_replay_index = ${callbackReplayIndex}`,
   );
-  if (owners.length === 0) return null;
-  if (owners.length === 1) {
-    const owner = authorityRow(owners[0]!);
+  const [first, second] = owners;
+  if (first === undefined) return null;
+  if (second === undefined) {
+    const owner = authorityRow(first);
     if (
       owner.referenceIndex === referenceIndex &&
       owner.callbackReplayIndex === callbackReplayIndex

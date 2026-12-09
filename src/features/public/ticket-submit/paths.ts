@@ -67,13 +67,17 @@ export const startTicketCheckout = async (
 ): Promise<CheckoutStart> => {
   const { info, intent } = params;
   const { lineTextAnswers: lines, textAnswers: booking } = info;
-  if (booking.length > 0 || lines.length > 0) {
-    intent.textAnswers = { booking, ...(lines.length > 0 ? { lines } : {}) };
-  }
+  const checkoutIntent: CheckoutIntent =
+    booking.length > 0 || lines.length > 0
+      ? {
+          ...intent,
+          textAnswers: { booking, ...(lines.length > 0 ? { lines } : {}) },
+        }
+      : intent;
   return startProviderCheckout(
-    `ticket items=${intent.items.length}`,
+    `ticket items=${checkoutIntent.items.length}`,
     request,
-    intent,
+    checkoutIntent,
   );
 };
 

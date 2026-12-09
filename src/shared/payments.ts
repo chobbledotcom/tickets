@@ -160,7 +160,7 @@ export type CheckoutSessionResult =
  * Provider-specific packing is removed at extraction. */
 export type SessionMetadata = ContactInfo & {
   /**
-   * @unread-fields schema-driven: SESSION_FIELDS in src/shared/session-metadata.ts derives
+   * @unread-fields schema-driven: SESSION_FIELDS in session-metadata.ts derives
    * METADATA_FIELDS and RECEIPT_FIELDS from keyof SessionMetadata.
    */
   _origin: string;

@@ -28,6 +28,7 @@ import {
   groupPackageRows,
   type PackageRowGroup,
 } from "#shared/package-rows.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import {
@@ -46,7 +47,7 @@ type TemplateEntry = {
     quantity: number;
     price_paid: string;
     date: string | null;
-    /** Human-readable booking date (or range for multi-day). Empty string when no date. */
+    /** Human-readable booking date or multi-day range. Empty string when absent. */
     date_range_label: string;
   };
   listing: {
@@ -59,7 +60,7 @@ type TemplateEntry = {
 /**
  * Data object passed to Liquid templates
  *
- * @unread-fields dynamic-read: Liquid reads each TemplateData field and nested entry field by
+ * @unread-fields dynamic-read: Liquid reads TemplateData and entry fields by
  * template name.
  */
 export type TemplateData = {
@@ -200,13 +201,16 @@ export const buyerEntryGroups: FromOrderEntries<BuyerEntryGroup[]> = (
         : { entries: group.entries, hiddenPackageName: group.display.name },
   )(entryGroupsBy(entries, displays, (display) => display.hideListings));
 
+const firstEntry = (entries: readonly EmailEntry[]): EmailEntry =>
+  firstOf(entries, "Email order has no entries")[0];
+
 /** The names heading the email: each package once (by its display name, in
  * first-booked order — hidden or not) beside the plain rows' listing names. */
 const orderDisplayNames: FromOrderEntries<string> = (entries, displays) =>
   nameList(
     map((group: EntryGroup) =>
       group.display === undefined
-        ? group.entries[0]!.listing.name
+        ? firstEntry(group.entries).listing.name
         : group.display.name,
     )(entryGroupsBy(entries, displays, () => true)),
   );
@@ -220,7 +224,7 @@ const collapsedPackageEntry = (
   packageName: string,
   answers: AnswerLine[],
 ): TemplateEntry => {
-  const base = toTemplateEntry(entries[0]!, []);
+  const base = toTemplateEntry(firstEntry(entries), []);
   const summary = collapsedPackageSummary(entries);
   const dated = summary.widestDated
     ? toTemplateEntry(summary.widestDated, []).attendee
@@ -264,15 +268,17 @@ export const buildTemplateData = async (
     options.packageDisplays ?? (await packageDisplaysForRows(entries));
   const entryAnswers = entryAnswerLines(options.answerLines);
   const templateEntries: TemplateEntry[] = options.hidePackageMembers
-    ? buyerEntryGroups(entries, displays).map((group) =>
-        group.hiddenPackageName === undefined
-          ? toTemplateEntry(group.entries[0]!, entryAnswers(group.entries[0]!))
-          : collapsedPackageEntry(
-              group.entries,
-              group.hiddenPackageName,
-              group.entries.flatMap(entryAnswers),
-            ),
-      )
+    ? buyerEntryGroups(entries, displays).map((group) => {
+        if (group.hiddenPackageName === undefined) {
+          const entry = firstEntry(group.entries);
+          return toTemplateEntry(entry, entryAnswers(entry));
+        }
+        return collapsedPackageEntry(
+          group.entries,
+          group.hiddenPackageName,
+          group.entries.flatMap(entryAnswers),
+        );
+      })
     : map((entry: EmailEntry) => toTemplateEntry(entry, entryAnswers(entry)))(
         entries,
       );
@@ -280,8 +286,11 @@ export const buildTemplateData = async (
   return {
     // remaining_balance is order-level (identical on every entry), so read it
     // from the first booking rather than summing across listings.
-    amount_owed: String(entries[0]!.attendee.remaining_balance),
-    attendee: templateEntries[0]!.attendee,
+    amount_owed: String(firstEntry(entries).attendee.remaining_balance),
+    attendee: requireValue(
+      templateEntries[0],
+      "Email template data has no entries",
+    ).attendee,
     currency,
     entries: templateEntries,
     listing_names: orderDisplayNames(entries, displays),
@@ -302,7 +311,7 @@ const renderTemplate = async (
   return result.trim();
 };
 
-/** Render all 3 parts (subject, html, text) using custom templates with fallback to defaults */
+/** Render subject, html, and text using custom templates with default fallback. */
 export interface RenderedEmailContent extends EmailContent {
   errors: readonly unknown[];
 }

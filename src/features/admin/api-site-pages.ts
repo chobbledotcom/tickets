@@ -36,6 +36,7 @@ import type { SitePage } from "#types";
 import {
   planParentChange,
   toFixedPageContent,
+  toListingsPageUpdate,
   toPageWrite,
 } from "./api-site-pages-input.ts";
 
@@ -49,7 +50,7 @@ const allPages = (): Promise<SitePage[]> =>
 
 /** The page-write audience: the roles the Site → Pages page declares, with
  *  API-key auth. The surface table is the one place the roles are written. */
-const SITE_API = recordJsonPolicy(sitePageRecord);
+const SITE_API = recordJsonPolicy(sitePageRecord.list);
 
 /** The tx step a planned parent move runs inside the update's transaction:
  *  false is the lost race a concurrent move leaves behind. */
@@ -66,15 +67,29 @@ const hydrateParents = async (
   }))(rows);
 };
 
-// ─── Fixed pages (home, contact, terms) ────────────────────────
+// ─── Fixed pages (home, listings, contact, terms) ──────────────
 
 /** The text that the fixed page's setting holds. */
 const fixedPageText = (page: FixedPage): string => settings[page.setting];
 
+const listingsPagePayload = () => ({
+  content: settings.listingsIntroText,
+  listing_mode: settings.listingMode,
+  name: "listings" as const,
+  ...(settings.features.categories
+    ? { public_listings_mode: settings.publicListingsMode }
+    : {}),
+});
+
 /** The fixed page as the API answers with it: only its name and its
- *  content. A fixed page has no id, slug, parent, or hidden flag. */
+ *  content (plus listing display modes on `listings`). */
 const fixedPageResponse = (page: FixedPage, content: string): Response =>
-  jsonResponse({ [RESPONSE_KEY]: { content, name: page.name } });
+  jsonResponse({
+    [RESPONSE_KEY]:
+      page.name === "listings"
+        ? listingsPagePayload()
+        : { content, name: page.name },
+  });
 
 /** A fixed-page route's body handler: the parsed JSON body in, the response
  *  out. */
@@ -94,12 +109,32 @@ const fixedPageRoute =
 const handleFixedGet = (page: FixedPage): RouteHandlerFn =>
   fixedPageRoute(async () => fixedPageResponse(page, fixedPageText(page)));
 
-/** PUT /api/admin/site-pages/:name — update one fixed page's content. The
- *  shared content rule refuses a field the page cannot carry, and an
- *  unusable content value. The settings writer stores the text and bumps
- *  the settings version, so the public page and the sitemap reload. */
+/** PUT /api/admin/site-pages/:name — update one fixed page. `listings` saves
+ *  intro content, listing mode, and (when Categories is on) category menu links
+ *  in one write. The other fixed pages save their content only. */
 const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
   fixedPageRoute(async (body) => {
+    if (page.name === "listings") {
+      const parsed = toListingsPageUpdate(
+        body,
+        {
+          content: settings.listingsIntroText,
+          listingMode: settings.listingMode,
+          publicListingsMode: settings.publicListingsMode,
+        },
+        settings.features.categories,
+      );
+      if (!parsed.ok) return apiErrorResponse(parsed.error);
+      await settings.update.listingsIntroText(parsed.value.content);
+      await settings.update.listingMode(parsed.value.listingMode);
+      if (settings.features.categories) {
+        await settings.update.publicListingsMode(
+          parsed.value.publicListingsMode,
+        );
+      }
+      await logActivity(`${ENTRY.label} '${page.name}' updated`);
+      return fixedPageResponse(page, parsed.value.content);
+    }
     const content = toFixedPageContent(body, fixedPageText(page));
     if (!content.ok) return apiErrorResponse(content.error);
     await settings.update[page.setting](content.value);

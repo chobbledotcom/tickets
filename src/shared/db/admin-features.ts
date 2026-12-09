@@ -3,7 +3,7 @@ import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import {
-  executeBatchWithResults,
+  executeBatchWithoutCacheInvalidation,
   queryOne,
   queryOnePrimary,
   requireOnePrimary,
@@ -40,6 +40,7 @@ import {
   parseListingDefaults,
   serializeListingDefaults,
 } from "#shared/listing-defaults.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 const StoredValueSchema = v.object({ value: v.string() });
@@ -196,10 +197,15 @@ const saveLogisticsDisable = async (
 ): Promise<void> => {
   const { featureResultIndex, statements } =
     logisticsDisableStatements(prepared);
-  const results = await executeBatchWithResults(statements);
+  const results = await executeBatchWithoutCacheInvalidation(statements);
   const row = v.parse(
     StoredValueSchema,
-    resultRows<unknown>(results[featureResultIndex]!)[0],
+    resultRows<unknown>(
+      requireValue(
+        results[featureResultIndex],
+        "Enabled features result missing",
+      ),
+    )[0],
   );
   syncLogisticsDisable(prepared, row.value);
 };

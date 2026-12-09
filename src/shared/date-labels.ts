@@ -10,6 +10,7 @@ import {
   storedBookingSpan,
 } from "#shared/dates.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
@@ -57,8 +58,10 @@ export const formatMonthLabel = (month: string): string => {
 /** Format a YYYY-MM-DD date as the short month and two-digit year a review
  *  card shows, for example "Nov '24". */
 export const formatMonthYearShortLabel = (dateStr: string): string => {
-  const [month, year] = formatMonthLabel(dateStr.slice(0, 7)).split(" ");
-  return `${month!.slice(0, 3)} '${year!.slice(-2)}`;
+  const d = new Date(`${dateStr.slice(0, 7)}-01T00:00:00Z`);
+  const month = monthName(d.getUTCMonth());
+  const year = String(d.getUTCFullYear());
+  return `${month.slice(0, 3)} '${year.slice(-2)}`;
 };
 
 /**
@@ -113,11 +116,14 @@ const MONTH_NAMES = [
   "December",
 ] as const;
 
+const monthName = (monthIndex: number): string =>
+  requireValue(MONTH_NAMES[monthIndex], `Invalid month index: ${monthIndex}`);
+
 /** Calendar days keep their date. Instants use the site's local day and time. */
 export const formatRecordDate = (value: string, dayOnly = false): string => {
   const local =
     value.length === 10 ? value : utcToLocalInput(value, settingsRead.timezone);
-  const month = MONTH_NAMES[Number(local.slice(5, 7)) - 1]!;
+  const month = monthName(Number(local.slice(5, 7)) - 1);
   const day = `${Number(local.slice(8, 10))} ${month.slice(0, 3)} ${local.slice(2, 4)}`;
   return dayOnly || local.length === 10 ? day : `${day}, ${local.slice(11)}`;
 };

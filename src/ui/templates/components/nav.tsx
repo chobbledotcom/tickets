@@ -43,16 +43,18 @@ const DesktopLevels = ({
 }: {
   levels: readonly NavLevel[];
   depth: number;
-}): JSX.Element | null =>
-  depth >= levels.length ? null : (
+}): JSX.Element | null => {
+  const level = levels[depth];
+  return level === undefined ? null : (
     <ul class="admin-subnav">
-      {nodeLis(levels[depth]!.nodes, (node) =>
+      {nodeLis(level.nodes, (node) =>
         node.active ? (
           <DesktopLevels depth={depth + 1} levels={levels} />
         ) : null,
       )}
     </ul>
   );
+};
 
 /** A named nav bar built for one `admin-nav--{variant}` layout: give it the
  * accessible name and the `<li>`s (and an optional id) and it renders the bar.
@@ -71,6 +73,10 @@ const mobileNavBar = navBar("mobile");
 /** The desktop sidebar shell around the top-level `<li>`s. */
 const desktopNavShell = navBar("desktop");
 
+/** One mobile bar for each submenu level. */
+const mobileLevelBars = (levels: readonly NavLevel[]): JSX.Element[] =>
+  levels.map((level) => mobileNavBar(level.label, nodeLis(level.nodes)));
+
 /** Render one whole leveled navigation. `rootLis` builds the top-level row for
  * each viewport. Its `nested` argument supplies the desktop nesting beneath
  * the active root (always null on mobile). Callers that splice fixed links
@@ -81,24 +87,31 @@ const desktopNavShell = navBar("desktop");
  * left-hand column. */
 export const leveledNav = (opts: {
   label: string;
-  rootLis: (nested: (node: NavNode) => JSX.Element | null) => JSX.Element[];
+  rootLis: (
+    nested: (node: NavNode) => JSX.Element | null,
+    desktop: boolean,
+  ) => JSX.Element[];
   levels: readonly NavLevel[];
+  /** Extra mobile bars for a fixed root link's children. Desktop renders those
+   *  children beside the root link, so it ignores this list. */
+  mobileLevels?: readonly NavLevel[] | undefined;
   id?: string;
 }): JSX.Element => (
   <div class="admin-nav-group">
     {desktopNavShell(
       opts.label,
-      opts.rootLis((node) =>
-        node.active ? <DesktopLevels depth={0} levels={opts.levels} /> : null,
+      opts.rootLis(
+        (node) =>
+          node.active ? <DesktopLevels depth={0} levels={opts.levels} /> : null,
+        true,
       ),
       opts.id,
     )}
     {mobileNavBar(
       opts.label,
-      opts.rootLis(() => null),
+      opts.rootLis(() => null, false),
     )}
-    {opts.levels.map((level) =>
-      mobileNavBar(level.label, nodeLis(level.nodes)),
-    )}
+    {mobileLevelBars(opts.mobileLevels ?? [])}
+    {mobileLevelBars(opts.levels)}
   </div>
 );

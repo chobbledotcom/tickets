@@ -32,6 +32,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { type FreeTextAnswers, heldFreeTexts } from "#shared/email/answers.ts";
 import { parseListingFields } from "#shared/listing-fields.ts";
 import type { ModifierSpec } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { registeredActivityMessage } from "#shared/webhook/delivery.ts";
 import type { ListingWithCount } from "#types";
 
@@ -131,8 +132,12 @@ export const paidBookingTail = async ({
 
   // The booking's activity lines, sealed with the owner public key before the
   // batch opens.
+  const firstListing = requireValue(
+    listings[0],
+    "Paid booking has no listings",
+  );
   const sealedActivities: BookedActivity[] = await sealBookedActivities([
-    ...promoActivityLines(codeSpecs, modifierApplications, listings[0]!),
+    ...promoActivityLines(codeSpecs, modifierApplications, firstListing),
     ...listings.map((listing) => ({
       listing,
       message: registeredActivityMessage(listing.name),

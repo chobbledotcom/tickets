@@ -64,13 +64,17 @@ const prefixRoute = (
 export const foldPrefixes = (
   specs: Readonly<Record<string, PrefixSpec>>,
 ): FoldedPrefixes => {
-  const routes: Record<string, PrefixRoute> = {};
-  const settings: Record<string, readonly string[]> = {};
-  for (const [prefix, spec] of Object.entries(specs)) {
-    settings[prefix] = spec.settings;
-    if (spec.handler !== undefined) {
-      routes[prefix] = prefixRoute({ ...spec, handler: spec.handler });
-    }
-  }
-  return { routes, settings };
+  const entries = Object.entries(specs);
+  return {
+    routes: Object.fromEntries(
+      entries.flatMap(([prefix, spec]) =>
+        spec.handler !== undefined
+          ? [[prefix, prefixRoute({ ...spec, handler: spec.handler })]]
+          : [],
+      ),
+    ),
+    settings: Object.fromEntries(
+      entries.map(([prefix, spec]) => [prefix, spec.settings]),
+    ),
+  };
 };

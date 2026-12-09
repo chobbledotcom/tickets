@@ -27,6 +27,7 @@ import type {
   SnapshotRows,
 } from "#routes/api/payment-processing/snapshot/types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { GroupListing, ListingWithCount } from "#types";
 
 const selectIn = (
@@ -50,14 +51,17 @@ const listingStatement = (listingIds: number[]): SqlStatement => {
         )`);
 };
 
-const usableContactHashes = async (
-  intent: BookingIntent,
-): Promise<string[]> => {
-  const values: Promise<string>[] = [];
-  if (intent.email?.trim()) values.push(hashEmail(intent.email));
-  if (intent.phone?.trim()) values.push(hashPhone(intent.phone));
-  return Promise.all(values);
-};
+const usableContactHashes = (intent: BookingIntent): Promise<string[]> =>
+  Promise.all(
+    (
+      [
+        [intent.email, hashEmail],
+        [intent.phone, hashPhone],
+      ] as const
+    )
+      .filter(([value]) => value.trim().length > 0)
+      .map(([value, hash]) => hash(value)),
+  );
 
 const snapshotStatements = (
   eventGroup: string,
@@ -185,7 +189,10 @@ export const loadPaidOrderSnapshot = async (
     publicStatuses,
   ] = await readBatch(snapshotStatements(eventGroup, intent, contactHashes));
   // The ledger read has no FROM clause, so it always gives one row.
-  const { has_legs, owner_attendee_id } = ledger!;
+  const { has_legs, owner_attendee_id } = requireValue(
+    ledger,
+    "Ledger snapshot returned no row",
+  );
   const rows: SnapshotRows = {
     childEdges: childEdges.map((row) => ({
       childId: row.childListingId,

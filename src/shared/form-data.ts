@@ -34,12 +34,12 @@ export class FormParams extends URLSearchParams {
     return this.getString(key) === "1";
   }
 
-  /** A single field parsed as a strict non-negative integer, or null when blank/invalid. */
+  /** Single field parsed as a non-negative integer, or null when blank/invalid. */
   getOptionalInt(key: string): number | null {
     return parseNonNegativeInt(this.getString(key));
   }
 
-  /** All repeated values parsed as strict positive decimal ids, dropping invalid values. */
+  /** Repeated values parsed as positive decimal ids, dropping invalid values. */
   getNumberArray(key: string): number[] {
     return this.getAll(key)
       .map(parsePositiveInt)

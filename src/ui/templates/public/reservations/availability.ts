@@ -14,9 +14,10 @@ import {
   type BookingTree,
   standaloneListingIds,
 } from "#booking/tree.ts";
-import { reduce, requiredMapValue } from "#fp";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { firstOf } from "#shared/required-value.ts";
 import type { ListingWithCount } from "#types";
 
 /** Unavailability message shown when all listings are sold out or closed */
@@ -77,11 +78,18 @@ export const headerListing = (
   packages: PagePackage[],
 ): ListingWithCount | null =>
   listings.length === 1 && !packages.some((pkg) => pkg.hideListings)
-    ? listings[0]!.listing
+    ? firstOf(listings, "Single-listing header has no listing")[0].listing
     : null;
 
 /** One page listing with the booking node its row reads. */
 export type PageListingRow = { info: TicketListing; node: BookingNode };
+
+/** A BUYER_CHOICE node wins over any earlier node for the same listing id. A
+ * dual-path listing resolves to its standalone node, not its member node.
+ * Every other kind keeps the first node seen. */
+const preferredBookingNode = (nodes: readonly BookingNode[]): BookingNode =>
+  nodes.findLast((node) => node.quantityRule.kind === "BUYER_CHOICE") ??
+  firstOf(nodes, "Booking node group is empty")[0];
 
 export const buildPageTree = (
   input: BuildTreeInput,
@@ -94,15 +102,11 @@ export const buildPageTree = (
 } => {
   const tree = buildBookingTree(input);
   const standaloneRowIds = standaloneListingIds(tree);
-  // A BUYER_CHOICE node wins over any earlier node for the same listing id. A
-  // dual-path listing resolves to its standalone node, not its member node.
-  // Every other kind keeps the first node seen.
-  const nodeByListingId = reduce((acc, node: BookingNode) => {
-    if (!acc.has(node.listingId) || node.quantityRule.kind === "BUYER_CHOICE") {
-      acc.set(node.listingId, node);
-    }
-    return acc;
-  }, new Map<number, BookingNode>())([...tree.nodes]);
+  const nodeByListingId = new Map(
+    [...Map.groupBy(tree.nodes, (node) => node.listingId)].map(
+      ([listingId, nodes]) => [listingId, preferredBookingNode(nodes)],
+    ),
+  );
   // The tree is built from this page's listings, so every listing has a node.
   // Pair them here, once, so no renderer carries a lookup or a message.
   const rows = input.listings.map((info) => ({

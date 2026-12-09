@@ -1,9 +1,13 @@
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
+import { getGroupRemainingByListingId } from "#db/attendees/capacity/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { compact } from "#fp";
+import { isRegistrationClosed } from "#routes/format.ts";
+import { classifyForDiscovery } from "#routes/public/discovery.ts";
 import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
 import { getAvailableDates } from "#shared/dates.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
 
 /** The plain listing fields shared by the public API shape and the syndication
@@ -71,7 +75,7 @@ export const resolvedToPublicListing = (
   availableDates: string[] | undefined,
 ): PublicListing => {
   const { isClosed: closed, isSoldOut, listing, maxPurchasable } = resolved;
-  const result: PublicListing = {
+  return {
     canPayMore: listing.canPayMore,
     customisableDays: listing.customisableDays,
     date: listing.date || null,
@@ -90,20 +94,48 @@ export const resolvedToPublicListing = (
     purchaseOnly: listing.purchaseOnly,
     slug: listing.slug,
     unitPrice: listing.unitPrice,
-  };
-
-  if (availableDates) {
-    result.availableDates = availableDates;
-  }
-
-  if (listing.customisableDays) {
+    ...(availableDates ? { availableDates } : {}),
     // availableDayCounts only yields priced counts, so dayPriceFor is non-null.
-    result.dayPrices = Object.fromEntries(
-      availableDayCounts(listing).map((n) => [n, dayPriceFor(listing, n)!]),
-    );
-  }
+    ...(listing.customisableDays
+      ? {
+          dayPrices: Object.fromEntries(
+            availableDayCounts(listing).map((n) => [
+              n,
+              requireValue(
+                dayPriceFor(listing, n),
+                `Missing day price for listing ${listing.id} (${n} days)`,
+              ),
+            ]),
+          ),
+        }
+      : {}),
+  };
+};
 
-  return result;
+/** Project public listings for discovery endpoints: omit non-standalone
+ *  children, clamp group capacity, and mark parents with no bookable child as
+ *  sold out. Shared by `/api/listings` and `/api/categories/:slug` so both
+ *  surfaces report identical bookability. */
+export const toPublicDiscoveryListings = async (
+  visibleListings: ListingWithCount[],
+): Promise<PublicListing[]> => {
+  const { nonStandaloneChildIds, soldOutParentIds } =
+    await classifyForDiscovery(visibleListings);
+  const bookableListings = visibleListings.filter(
+    (e) => !nonStandaloneChildIds.has(e.id),
+  );
+  const groupRemaining = await getGroupRemainingByListingId(bookableListings);
+  return bookableListings.map((e) => {
+    const publicListing = toPublicListing(
+      e,
+      isRegistrationClosed(e),
+      undefined,
+      groupRemaining.get(e.id),
+    );
+    return soldOutParentIds.has(e.id)
+      ? { ...publicListing, isSoldOut: true, maxPurchasable: 0 }
+      : publicListing;
+  });
 };
 
 /** Resolve a listing row to its public shape with its closed flag and
@@ -115,8 +147,11 @@ export const toResolvedPublicListing = async (
   listing: ListingWithCount,
   availableDates: string[] | undefined,
 ): Promise<PublicListing> => {
-  const [resolved] = await buildTicketListingsWithGroupCapacity([listing]);
-  return resolvedToPublicListing(resolved!, availableDates);
+  const resolved = await buildTicketListingsWithGroupCapacity([listing]);
+  return resolvedToPublicListing(
+    requireValue(resolved[0], `Missing resolved listing for ${listing.id}`),
+    availableDates,
+  );
 };
 
 /** Map a parent's required children to a per-child result. Returns null when

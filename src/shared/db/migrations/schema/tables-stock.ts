@@ -1,22 +1,38 @@
 // effects: pure
-/** Warehouse tables: the places that hold stock. */
+/** Warehouse tables: the places that hold stock, and the stock. */
 
-import { sql, sqlName } from "#db/sql.ts";
-import { StockLocationStatusSchema } from "#shared/stock/machines.ts";
-import { STOCK_LOCATION_KINDS } from "#shared/stock/primitives.ts";
+import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
+  StockItemStatusSchema,
+  StockLocationStatusSchema,
+} from "#shared/stock/machines.ts";
+import {
+  STOCK_ITEM_DEFAULTS,
+  STOCK_LOCATION_KINDS,
+  StockItemKindSchema,
+  StockMovementKindSchema,
+  TrackingModeSchema,
+  UNIT_QUANTITY,
+  UNIT_TRACKING_MODE,
+} from "#shared/stock/primitives.ts";
+import { datedRowColumns } from "./columns.ts";
 import {
   checked,
   defaulted,
   oneOf,
   rowId,
   text,
+  textStartingAtNull,
   textStartingBlank,
+  wholeNumber,
   wholeNumberStartingAtNull,
   wholeNumberStartingAtOne,
 } from "./scalar-columns.ts";
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
-/** A limit that a location can leave out. A stored limit is never below
+/** A measure that a row can leave out. A stored measure is never below
  *  zero. Weights are in grams, lengths in millimetres, and volumes in cubic
  *  centimetres. */
 const optionalLimit = <const Name extends string>(name: Name) =>
@@ -27,6 +43,7 @@ const optionalLimit = <const Name extends string>(name: Name) =>
     ),
   ] as const;
 
+/* jscpd:ignore-start -- static table schema data, not code */
 export const stockTables = declaredTables([
   [
     // One place that holds stock: a site, a shelf, a bin, or a vehicle. A
@@ -55,7 +72,7 @@ export const stockTables = declaredTables([
           oneOf(
             "status",
             StockLocationStatusSchema.options,
-          )(defaulted(text, "active")),
+          )(defaulted(text, STOCK_LOCATION_MACHINE.start)),
         ],
         optionalLimit("max_weight_g"),
         optionalLimit("inner_length_mm"),
@@ -70,4 +87,93 @@ export const stockTables = declaredTables([
       ],
     },
   ],
+  [
+    // One row of stock: one physical unit, or a batch of the same thing.
+    // The listing link is optional, so stock can stay apart from listings.
+    // `sku` is sealed text, and `sku_index` is its blind index, so no two
+    // items share a SKU. A unit has a quantity of 1. `status` says where the
+    // item is in its life. `revision` grows with each write, so a write from
+    // a stale page is refused.
+    "stock_items",
+    {
+      columns: [
+        ["id", rowId],
+        ["listing_id", wholeNumberStartingAtNull],
+        ["location_id", wholeNumber],
+        [
+          "item_kind",
+          oneOf(
+            "item_kind",
+            StockItemKindSchema.options,
+          )(defaulted(text, STOCK_ITEM_DEFAULTS.itemKind)),
+        ],
+        [
+          "tracking_mode",
+          oneOf(
+            "tracking_mode",
+            TrackingModeSchema.options,
+          )(defaulted(text, STOCK_ITEM_DEFAULTS.trackingMode)),
+        ],
+        ["sku", text],
+        ["sku_index", text],
+        ["name", text],
+        ["description", textStartingBlank],
+        [
+          "quantity",
+          checked(
+            sql`quantity >= 0 AND (tracking_mode <> ${sqlLiteral(UNIT_TRACKING_MODE)} OR quantity = ${sqlLiteral(UNIT_QUANTITY)})`,
+          )(defaulted(wholeNumber, STOCK_ITEM_DEFAULTS.quantity)),
+        ],
+        optionalLimit("weight_g"),
+        optionalLimit("length_mm"),
+        optionalLimit("width_mm"),
+        optionalLimit("height_mm"),
+        [
+          "status",
+          oneOf(
+            "status",
+            StockItemStatusSchema.options,
+          )(defaulted(text, STOCK_ITEM_MACHINE.start)),
+        ],
+        ["revision", wholeNumberStartingAtOne],
+      ],
+      indexes: [
+        plainIndex("idx_stock_items_listing", "listing_id"),
+        plainIndex("idx_stock_items_location", "location_id"),
+        uniqueIndex("idx_stock_items_sku", "sku_index"),
+      ],
+    },
+  ],
+  [
+    // The history of one stock item. A row records the arrival of the item,
+    // one change of its status, or one move to another location. An arrival
+    // holds only its destination, or none for an older row. A status change
+    // holds no location. No write changes a row. The rows of an item leave
+    // with the item.
+    "stock_movements",
+    {
+      columns: [
+        ...datedRowColumns,
+        ["stock_item_id", wholeNumber],
+        ["kind", oneOf("kind", StockMovementKindSchema.options)(text)],
+        [
+          "from_status",
+          oneOf(
+            "from_status",
+            StockItemStatusSchema.options,
+          )(textStartingAtNull),
+        ],
+        ["to_status", oneOf("to_status", StockItemStatusSchema.options)(text)],
+        ["from_location_id", wholeNumberStartingAtNull],
+        [
+          "to_location_id",
+          checked(
+            sql`(kind = 'receive' AND from_status IS NULL AND from_location_id IS NULL) OR (kind = 'status_change' AND from_status IS NOT NULL AND from_status <> to_status AND from_location_id IS NULL AND to_location_id IS NULL) OR (kind = 'move' AND from_status IS NOT NULL AND from_status = to_status AND from_location_id IS NOT NULL AND to_location_id IS NOT NULL AND from_location_id <> to_location_id)`,
+          )(wholeNumberStartingAtNull),
+        ],
+      ],
+      indexes: [plainIndex("idx_stock_movements_item", "stock_item_id")],
+    },
+  ],
 ]);
+/* jscpd:ignore-end */

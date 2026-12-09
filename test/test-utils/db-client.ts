@@ -23,21 +23,23 @@ const isWriteLockContention = (error: unknown): boolean =>
     error.message.toLowerCase().includes("database is locked"));
 
 /**
- * Run one client call, freeing abandoned connections when it loses the write
- * lock. libsql's local client abandons each interactive transaction's
- * connection (see reclaim-fds.ts), and an abandoned connection can sit on the
- * file's write lock until garbage collection finalises it — a phantom holder
- * no live code can release. Freeing it here means the production client's
- * normal retry, which follows this failure, finds the lock free instead of
- * dying as DatabaseBusyError after a full backoff ladder.
+ * Run one client call, freeing abandoned connections and reconnecting on lock
+ * contention. libsql abandons each transaction connection and also leaves a
+ * failed RETURNING statement open on the main connection, which blocks later
+ * auto-commits until reconnected.
  */
 const freeAbandonedConnectionsOnBusy = async <T>(
+  client: Client,
   run: () => Promise<T>,
 ): Promise<T> => {
   try {
     return await run();
   } catch (error) {
-    if (isWriteLockContention(error)) reclaimLeakedFdsNow();
+    if (isWriteLockContention(error)) {
+      reclaimLeakedFdsNow();
+      await client.reconnect();
+      await client.executeMultiple(FAST_WRITE_SETTINGS);
+    }
     throw error;
   }
 };
@@ -58,12 +60,14 @@ export const createTestDbClient = async (path: string): Promise<Client> => {
   await client.executeMultiple(FAST_WRITE_SETTINGS);
   return proxyMembers(client, {
     batch: (statements: InStatement[], mode?: TransactionMode) =>
-      freeAbandonedConnectionsOnBusy(() => client.batch(statements, mode)),
+      freeAbandonedConnectionsOnBusy(client, () =>
+        client.batch(statements, mode),
+      ),
     execute: wrapExecute(client, (_statement, run) =>
-      freeAbandonedConnectionsOnBusy(run),
+      freeAbandonedConnectionsOnBusy(client, run),
     ),
     transaction: async (mode?: TransactionMode) => {
-      const transaction = await freeAbandonedConnectionsOnBusy(() =>
+      const transaction = await freeAbandonedConnectionsOnBusy(client, () =>
         beginTransaction(client, mode),
       );
       // The transaction now owns the old connection; set up the new one before

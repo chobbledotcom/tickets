@@ -113,6 +113,18 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     );
   });
 
+  it("the listings intro setting keeps the indentation of a code block", async () => {
+    await expectFormStoresMarkdown(
+      "/admin/site/listings",
+      {
+        listingMode: "text",
+        listingsIntroText: MARKDOWN_BOX,
+        publicListingsMode: "default",
+      },
+      () => settings.listingsIntroText,
+    );
+  });
+
   it("the page form keeps the indentation of a code block", async () => {
     await adminFormPost("/admin/site/pages", {
       content: MARKDOWN_BOX,

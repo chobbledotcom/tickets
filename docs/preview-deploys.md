@@ -27,13 +27,13 @@ environment. The job summary shows the same address. The address ends in
 
 ## Guide videos
 
-The preview deploy job publishes the branch guide videos before the build. The
-job has the preview environment, so it reads the staging CDN secrets directly.
-The preview build bakes the returned map into the page.
+The preview deploy job builds the branch guide videos into the page. The build
+action reads the current pointer of each guide from the staging CDN. The job has
+the preview environment, so its build reads the staging CDN secrets.
 
-The job checks each guide on its own. A guide whose anchors still match reuses
-its CDN object. A guide whose anchors changed is recorded, rendered, and
-uploaded again. A failed publish stops the preview deploy.
+A guide whose storyboard hash and pipeline version still match shows its current
+video. A guide whose storyboard changed shows no video until a publish run
+writes a new pointer. The publishers run after each merge to main.
 
 The uploaded videos stay on the staging CDN after the preview closes. Their
 names come from the video bytes, so a later preview can reuse them.
@@ -61,6 +61,45 @@ The Stripe save registers a webhook for the preview in the sandbox Stripe
 account. The cleanup deletes that webhook when the pull request closes. A
 preview only accepts a Stripe test key. A key that does not start with
 `sk_test_` stops the run.
+
+## Example records
+
+After setup, the deploy runs `scripts/preview.ts seed` with the owner login.
+The command turns on every admin feature. It then adds the example records:
+
+- one group and one listing in that group
+- three categories (two at the top level and one child) with the listing linked to a parent and its child
+- listings page intro copy and the category submenu navigation mode
+- an about page with the listing linked to it
+- copy for the home page, the about page, and the listing
+- two images linked to the listing and the about page
+- two customers on the listing
+- two reviews linked to the listing and the group
+- warehouse locations in a tree, with some moved to Full and In quarantine
+- stock items, with status moves that add rows to their history
+
+The command runs on every deploy and keeps each record that already has the
+same name, path, or SKU. A later deploy therefore does not add a second copy.
+
+The seed code lives in `scripts/preview/`. No seed page or seed code lives in
+`src/`.
+
+### Seed new features
+
+When a pull request adds a feature with `has-preview`, update `scripts/preview/`
+so the preview shows that feature. A reviewer can then open the preview and see
+the feature with real records and states.
+
+Keep one set of example data across the repository. Share the same fixtures and
+schemas across:
+
+- the preview seed in `scripts/preview/fixtures.ts`
+- the unit and black-box tests in `test/`
+- the Cucumber specs in `specs/`
+- the admin API examples in `src/shared/admin-api-example/`
+
+The preview seed writes through the public admin API. That path also forces
+each new feature to expose its records and edits through the admin API.
 
 ## Names
 

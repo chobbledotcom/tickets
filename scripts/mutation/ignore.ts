@@ -31,6 +31,7 @@ import { namesInDirectory, readTextFileOrNull } from "#scripts/not-found.ts";
 import { rel } from "#scripts/project-root.ts";
 import { entryLines } from "#scripts/registry-lines.ts";
 import { seenBefore } from "#shared/seen-before.ts";
+import { decodeUriComponentOrNull } from "#shared/url-safety.ts";
 import type { Mutant } from "./generate.ts";
 import { percentEncode } from "./percent-encode.ts";
 import type { MutantResult, Status } from "./summary.ts";
@@ -77,17 +78,6 @@ const escapeForLine = (text: string): string =>
     .replace(/[\n\r\u2028\u2029]/g, percentEncode)
     .replace(/^\s+/, percentEncode)
     .replace(/\s+$/, percentEncode);
-
-/** The path a line was written with, back to the file it names — or nothing
- * when it holds a `%` that begins no escape. Escaping never writes one, so a
- * line carrying one names no real file and is malformed. */
-const unescapePath = (text: string): string | null => {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return null;
-  }
-};
 
 /** A path onto a line: everything `escapeForLine` handles, plus every `:`. A
  * path is the one field before the `::` that ends it, so a `::` of its own
@@ -142,7 +132,7 @@ export const parseIgnoreLine = (line: string): ParsedIgnoreLine | null => {
   const writtenPath = located[1]!;
   const anchor = located[2]!;
   const mutation = located[3]!;
-  const sourcePath = unescapePath(writtenPath);
+  const sourcePath = decodeUriComponentOrNull(writtenPath);
   if (sourcePath === null) return null;
   // `from` and `to` are escaped, so the first arrow left is the one splitting
   // them.

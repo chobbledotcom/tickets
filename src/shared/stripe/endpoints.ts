@@ -1,4 +1,5 @@
 import { settingsRead } from "#db/settings/read.ts";
+import { collectPages } from "#fp";
 import {
   type CredentialCheck,
   refusedCredential,
@@ -31,18 +32,19 @@ const nextPageCursor = (page: StripeWebhookEndpointList): string => {
 };
 
 // Follows Stripe's list cursor so endpoints beyond the first page are seen.
-const fetchWebhookEndpoints = async (
+const fetchWebhookEndpoints = (
   client: StripeClient,
-  cursor?: string,
-): Promise<StripeWebhookEndpoint[]> => {
-  const page = await client.webhookEndpoints.list(cursor);
-  return page.has_more
-    ? [
-        ...page.data,
-        ...(await fetchWebhookEndpoints(client, nextPageCursor(page))),
-      ]
-    : [...page.data];
-};
+): Promise<StripeWebhookEndpoint[]> =>
+  collectPages<string | undefined, StripeWebhookEndpoint>(
+    undefined,
+    async (cursor) => {
+      const page = await client.webhookEndpoints.list(cursor);
+      return {
+        items: page.data,
+        next: page.has_more ? nextPageCursor(page) : null,
+      };
+    },
+  );
 
 const listStaleEndpointIds = async (
   client: StripeClient,

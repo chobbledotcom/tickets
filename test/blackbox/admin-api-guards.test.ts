@@ -8,6 +8,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { mapSequential } from "#fp";
 import { handleRequest } from "#routes";
 import {
   ADMIN_FEATURES_BY_KEY,
@@ -205,15 +206,17 @@ describeWithEnv("Admin API guards", { db: true }, () => {
         route.entry.feature !== undefined,
     );
     const features = [...new Set(gated.map(({ entry }) => entry.feature))];
-    const failures = await collectFailures(features, (feature) =>
+    // Feature toggles mutate shared settings; check each feature in turn so
+    // off/on writes do not overlap.
+    const checked = await mapSequential((feature: AdminFeatureKey) =>
       featureOffFailures(
         app,
         key,
         feature,
         gated.filter(({ entry }) => entry.feature === feature),
       ),
-    );
-    expect(failures).toEqual([]);
+    )(features);
+    expect(checked.flat()).toEqual([]);
   });
 
   it("a refused write stores nothing", async () => {

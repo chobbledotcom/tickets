@@ -11,7 +11,11 @@ import {
   memberDayPricesFault,
 } from "#shared/groups/package-member-values.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import { type ApiBody, apiBodyPair } from "#shared/rest/api-body-fields.ts";
+import {
+  type ApiBody,
+  apiBodyPair,
+  UPDATE_SLUG_FIELD,
+} from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
   numberWhere,
@@ -90,7 +94,7 @@ const groupBodies = apiBodyPair(apiFieldsOf(GROUP_FIELDS), {
   createOnly: { package_members: packageMembersField },
   updateOnly: {
     package_members: packageMembersField,
-    slug: v.string("slug must be a string"),
+    ...UPDATE_SLUG_FIELD,
   },
 });
 
@@ -102,7 +106,7 @@ export const UpdateGroupBodySchema = groupBodies.update;
 
 export type CreateGroupBody = ApiBody<typeof CreateGroupBodySchema>;
 /**
- * @unread-fields dynamic-read: toGroupInput in api-groups.ts reads the slug by key off the raw
- * JSON body record.
+ * @unread-fields dynamic-read: toGroupInput reads slug by key off the raw JSON
+ * body record.
  */
 export type UpdateGroupBody = ApiBody<typeof UpdateGroupBodySchema>;

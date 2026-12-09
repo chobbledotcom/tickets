@@ -11,6 +11,7 @@
 import * as v from "valibot";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
@@ -57,7 +58,10 @@ export const DEFAULT_AUDIENCE_ID: AudienceId = "active";
 
 /** Look up an audience definition by id (ids come from AUDIENCES, always present). */
 export const audienceById = (id: AudienceId): Audience =>
-  AUDIENCES.find((a) => a.id === id)!;
+  requireValue(
+    AUDIENCES.find((a) => a.id === id),
+    `Unknown audience: ${id}`,
+  );
 
 // ── Target type ─────────────────────────────────────────────────────
 

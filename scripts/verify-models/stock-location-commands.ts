@@ -1,29 +1,31 @@
-import { generateKeyPair } from "#crypto/hybrid.ts";
+import {
+  deleteStockItem,
+  getAllStockItems,
+  stockItemWrites,
+  transitionStockItem,
+} from "#db/stock/items.ts";
 import {
   deleteStockLocation,
   getAllStockLocations,
-  type StockLocationInput,
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
-import { once } from "#fp";
 import {
-  corruptOneFact,
-  type ModelDataSource,
-  type TlaFact,
-  tlaModule,
-  tlaRecords,
-} from "#scripts/verify-models/data.ts";
-import {
-  installPublicKey,
-  observeInOrder,
-  withSubscriptionDb,
-} from "#scripts/verify-models/subscriptions/environment.ts";
+  addLocation,
+  atBothAges,
+  atCurrentAge,
+  commandModel,
+  itemForm,
+  locationForm,
+  movedTo,
+  sendInOrder,
+} from "#scripts/verify-models/stock-fixtures.ts";
+import { observeInOrder } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import {
+  STOCK_LOCATION_MACHINE,
   type StockLocationEvent,
-  StockLocationEventSchema,
   type StockLocationStatus,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -34,9 +36,11 @@ const fields = {
   afterChild: "Bool",
   afterRevision: "Int",
   afterStatus: "Str",
+  afterStock: "Int",
   beforeChild: "Bool",
   beforeRevision: "Int",
   beforeStatus: "Str",
+  beforeStock: "Int",
   outcome: "Str",
   requestRevision: "Int",
 } as const;
@@ -55,14 +59,17 @@ const ROUTES: Record<StockLocationStatus, readonly StockLocationEvent[]> = {
 const PLAIN_ACTIONS = ["delete", "add_child", "move_in"] as const;
 /* jscpd:ignore-end */
 
-type Fact = TlaFact<typeof fields>;
-
-const REVISION_ACTIONS = [...StockLocationEventSchema.options, "save"] as const;
+const REVISION_ACTIONS = [
+  ...STOCK_LOCATION_MACHINE.EventSchema.options,
+  "save",
+] as const;
 
 type Action =
   | (typeof REVISION_ACTIONS)[number]
   | (typeof PLAIN_ACTIONS)[number]
-  | "remove_child";
+  | "remove_child"
+  | "putaway"
+  | "remove_item";
 
 /** One command, and the location that it meets. `stale` means that another
  *  operator saved the location after the page read its revision. */
@@ -71,7 +78,14 @@ type Case = {
   readonly child: boolean;
   readonly stale: boolean;
   readonly status: StockLocationStatus | "absent";
+  readonly stock?: number;
 };
+
+const withoutChild = (
+  action: Action,
+  status: Case["status"],
+  stock = 0,
+): Case => ({ action, child: false, stale: false, status, stock });
 
 /** Each command against each status, with and without a child, and each
  *  command against a deleted location. Production cannot build a retired
@@ -85,53 +99,36 @@ const CASES: readonly Case[] = [
       })),
     )
     .flatMap((state) => [
-      ...REVISION_ACTIONS.flatMap((action) =>
-        [false, true].map((stale) => ({ ...state, action, stale })),
+      ...atBothAges(REVISION_ACTIONS, state),
+      ...atCurrentAge(
+        [...PLAIN_ACTIONS, ...(state.child ? ["remove_child" as const] : [])],
+        state,
       ),
-      ...[
-        ...PLAIN_ACTIONS,
-        ...(state.child ? ["remove_child" as const] : []),
-      ].map((action) => ({ ...state, action, stale: false })),
     ]),
-  ...[...REVISION_ACTIONS, "delete" as const].map((action) => ({
-    action,
-    child: false,
-    stale: false,
-    status: "absent" as const,
-  })),
+  ...[...REVISION_ACTIONS, "delete" as const].map((action) =>
+    withoutChild(action, "absent"),
+  ),
+  ...[1, 2].flatMap((stock) =>
+    (["retire", "remove_item"] as const).map((action) =>
+      withoutChild(action, "active", stock),
+    ),
+  ),
+  ...(["active", "retired", "absent"] as const).map((status) =>
+    withoutChild("putaway", status),
+  ),
+  withoutChild("putaway", "active", 1),
 ];
-
-/** The form of one location with no limit. A location at the top is a site. */
-const formOf = (
-  code: string,
-  parentPath: string,
-  expectedRevision: number | null,
-): StockLocationInput => ({
-  code,
-  expectedRevision,
-  innerHeightMm: null,
-  innerLengthMm: null,
-  innerWidthMm: null,
-  kind: parentPath === "" ? "site" : "zone",
-  maxVolumeCm3: null,
-  maxWeightG: null,
-  name: code,
-  notes: "",
-  parentPath,
-});
-
-const add = async (code: string, parentPath: string) =>
-  requireSuccess(
-    await stockLocationWrites.create(formOf(code, parentPath, null)),
-    `The model cannot add ${code}`,
-  );
 
 /** What the database holds for one location. Zero denotes no revision. */
 const stored = async (id: number) => {
-  const rows = await getAllStockLocations();
+  const [rows, items] = await Promise.all([
+    getAllStockLocations(),
+    getAllStockItems(),
+  ]);
   const row = rows.find((location) => location.id === id);
   return {
     child: rows.find((location) => location.parentId === id),
+    items: items.filter((item) => item.locationId === id),
     revision: row?.revision ?? 0,
     status: row?.status ?? ("absent" as const),
   };
@@ -153,17 +150,23 @@ const prepare = async (
   code: string,
   child: boolean,
   status: StockLocationStatus,
+  stock: number,
 ): Promise<number> => {
-  const { id } = await add(code, "");
-  if (child) await add("Z", code);
-  await observeInOrder(ROUTES[status], async (event) =>
-    requireSuccess(
-      await transitionStockLocation(id, {
-        event,
-        revision: (await stored(id)).revision,
-      }),
-      `The model cannot send ${event} to ${code}`,
-    ),
+  const { id } = await addLocation(code, "");
+  if (child) await addLocation("Z", code);
+  await observeInOrder(
+    Array.from({ length: stock }, (_, index) => index),
+    async (index) =>
+      requireSuccess(
+        await stockItemWrites.create(itemForm(`${code}-${index}`, id, null)),
+        `The model cannot add stock to ${code}`,
+      ),
+  );
+  await sendInOrder(ROUTES[status], code, async (event) =>
+    transitionStockLocation(id, {
+      event,
+      revision: (await stored(id)).revision,
+    }),
   );
   return id;
 };
@@ -177,158 +180,131 @@ const send = async (
 ) => {
   switch (action) {
     case "save":
-      return stockLocationWrites.update(id, formOf(code, "", revision));
+      return stockLocationWrites.update(id, locationForm(code, "", revision));
     case "delete":
       return deleteStockLocation(id);
     case "add_child":
-      return stockLocationWrites.create(formOf("N", code, null));
+      return stockLocationWrites.create(locationForm("N", code, null));
     case "move_in": {
-      const other = await add(`${code}M`, "");
+      const other = await addLocation(`${code}M`, "");
       return stockLocationWrites.update(
         other.id,
-        formOf(other.code, code, other.revision),
+        locationForm(other.code, code, other.revision),
       );
     }
     case "remove_child":
       return retireAndDelete(
         requireValue((await stored(id)).child, `${code} holds no child`).id,
       );
+    case "putaway":
+      return stockItemWrites.create(itemForm(`${code}-N`, id, null));
+    case "remove_item": {
+      const item = requireValue(
+        (await stored(id)).items[0],
+        `${code} holds no stock`,
+      );
+      requireSuccess(
+        await transitionStockItem(item.id, {
+          event: "retire",
+          revision: item.revision,
+        }),
+        `The model cannot retire the item ${item.sku}`,
+      );
+      return deleteStockItem(item.id);
+    }
     default:
       return transitionStockLocation(id, { event: action, revision });
   }
 };
 
-/** Read both sides of the real write. An unexpected error does not become
- *  a refusal fact. */
-const observe = async ([at, kase]: [number, Case]): Promise<Fact> => {
+/** The values of one location that a fact holds on each side. */
+const state = async (id: number) => {
+  const { child, items, revision, status } = await stored(id);
+  return { child: child !== undefined, revision, status, stock: items.length };
+};
+
+/** Build the location of one case. */
+const prepareCase = async (at: number, kase: Case) => {
   const code = `S${at}`;
   const id = await prepare(
     code,
     kase.child,
     kase.status === "absent" ? "retired" : kase.status,
+    kase.stock ?? 0,
   );
-  // The revision that the page of the operator read.
-  const page = (await stored(id)).revision;
-  if (kase.status === "absent") {
-    requireSuccess(
-      await deleteStockLocation(id),
-      `The model cannot delete ${code}`,
-    );
-  }
-  if (kase.stale) {
-    requireSuccess(
-      await stockLocationWrites.update(id, formOf(code, "", page)),
-      `The model cannot save ${code} before the old command`,
-    );
-  }
-  const before = await stored(id);
-  const verdict = await send(kase.action, id, code, page);
-  const after = await stored(id);
   return {
-    action: kase.action,
-    afterChild: after.child !== undefined,
-    afterRevision: after.revision,
-    afterStatus: after.status,
-    beforeChild: before.child !== undefined,
-    beforeRevision: before.revision,
-    beforeStatus: before.status,
-    outcome: verdict.ok ? "written" : verdict.error,
-    requestRevision: REVISION_ACTIONS.some((name) => name === kase.action)
-      ? page
-      : 0,
+    id,
+    name: code,
+    send: (action: Action, page: number) => send(action, id, code, page),
   };
 };
 
-const ownerKeyPair = once(generateKeyPair);
+const commands = commandModel("StockLocationCommands", fields, CASES, {
+  carriesRevision: (action) => REVISION_ACTIONS.some((name) => name === action),
+  fact: (observed) => observed,
+  prepare: prepareCase,
+  read: state,
+  remove: deleteStockLocation,
+});
 
-/** One run of the cases serves the proof and each control. */
-const proofFacts = once(
-  (): Promise<Fact[]> =>
-    withSubscriptionDb(async () => {
-      const { publicKey } = await ownerKeyPair();
-      await installPublicKey(publicKey);
-      return observeInOrder([...CASES.entries()], observe);
-    }),
-);
-
-const commandData =
-  (control?: (facts: readonly Fact[]) => readonly Fact[]): ModelDataSource =>
-  async () => {
-    const facts = await proofFacts();
-    return tlaModule("StockLocationCommandsData", [
-      tlaRecords("CommandFacts", fields, control ? control(facts) : facts),
-    ]);
-  };
-
-/** Change the one fact that holds every value of `victim`. */
-const control = (
-  victim: Partial<Fact>,
-  change: (fact: Fact) => Partial<Fact>,
-): ModelDataSource =>
-  commandData((facts) =>
-    corruptOneFact(
-      facts,
-      (fact) => {
-        const held: Readonly<Record<string, unknown>> = fact;
-        return Object.entries(victim).every(
-          ([key, value]) => held[key] === value,
-        );
-      },
-      `The model has no fact with ${JSON.stringify(victim)}`,
-      (fact) => ({ ...fact, ...change(fact) }),
-    ),
-  );
-
-/** The write of a status event that the command must refuse. */
-const moved =
-  (afterStatus: StockLocationStatus) =>
-  (fact: Fact): Partial<Fact> => ({
-    afterRevision: fact.beforeRevision + 1,
-    afterStatus,
-    outcome: "written",
-  });
-
-export const stockLocationCommandData = commandData();
+export const stockLocationCommandData = commands.data;
 
 /* jscpd:ignore-start -- static data, not code */
 /** A stale command commits, as it would without the revision check. */
-export const staleReopenData = control(
+export const staleReopenData = commands.control(
   {
     action: "reopen",
     beforeChild: false,
     beforeStatus: "quarantine",
     outcome: "stale",
   },
-  moved("active"),
+  movedTo<StockLocationStatus>("active"),
 );
 
 /** The second delete fails with a server error instead of not found. */
-export const failedSecondDeleteData = control(
+export const failedSecondDeleteData = commands.control(
   { action: "delete", beforeStatus: "absent" },
   () => ({ outcome: "failed" }),
 );
 
 /** A location retires while it holds a child. */
-export const retiredWithChildData = control(
-  { action: "retire", beforeStatus: "active", outcome: "not_empty" },
-  moved("retired"),
+export const retiredWithChildData = commands.control(
+  {
+    action: "retire",
+    beforeChild: true,
+    beforeStatus: "active",
+    outcome: "not_empty",
+  },
+  movedTo<StockLocationStatus>("retired"),
 );
 
 /** A retired location takes a new child. */
-export const childOfRetiredData = control(
+export const childOfRetiredData = commands.control(
   { action: "add_child", beforeStatus: "retired" },
   () => ({ afterChild: true, outcome: "written" }),
 );
 
 /** A retired location opens again. */
-export const reopenedRetiredData = control(
+export const reopenedRetiredData = commands.control(
   { action: "reopen", beforeStatus: "retired", outcome: "refused" },
-  moved("active"),
+  movedTo<StockLocationStatus>("active"),
 );
 
 /** A delete removes a location that is in use. */
-export const deletedInUseData = control(
+export const deletedInUseData = commands.control(
   { action: "delete", beforeChild: false, beforeStatus: "active" },
   () => ({ afterRevision: 0, afterStatus: "absent", outcome: "written" }),
+);
+
+/** A location retires while it still holds stock. */
+export const retiredWithStockData = commands.control(
+  { action: "retire", beforeStatus: "active", beforeStock: 1 },
+  movedTo<StockLocationStatus>("retired"),
+);
+
+/** Stock enters a retired location. */
+export const stockOfRetiredData = commands.control(
+  { action: "putaway", beforeStatus: "retired" },
+  () => ({ afterStock: 1, outcome: "written" }),
 );
 /* jscpd:ignore-end */

@@ -106,11 +106,12 @@ export const validateParsedForm = (
       : null;
   const formError = validatePaidNoQuantity(parsed);
 
-  const hasLineError = parsed.lines.reduce((failed, line) => {
-    const error = validateLine(line);
-    line.error = error;
-    return failed || error !== null;
-  }, false);
+  const lines = parsed.lines.map((line) => ({
+    ...line,
+    error: validateLine(line),
+  }));
+  const values: ParsedAttendeeForm = { ...parsed, lines };
+  const hasLineError = lines.some((line) => line.error !== null);
 
   if (attendeeError || dateError || formError || hasLineError) {
     return {
@@ -118,10 +119,10 @@ export const validateParsedForm = (
       dateError,
       formError,
       valid: false,
-      values: parsed,
+      values,
     };
   }
-  return { valid: true, values: parsed };
+  return { valid: true, values };
 };
 
 /** A status/balance mismatch surfaced on the attendee form. */

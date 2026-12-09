@@ -95,7 +95,7 @@ const handleQuestionBookings: RouteHandlerFn = (request, params) =>
           await requireRequestPrivateKey(),
         ),
       }),
-    recordJsonPolicy(questionRecord),
+    recordJsonPolicy(questionRecord.list),
   );
 
 export const questionApiRoutes = recordApi(questionRecord, {

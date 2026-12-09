@@ -14,6 +14,7 @@ import type {
   TableName,
 } from "#db/select/tables.ts";
 import { columnName } from "#shared/column-names.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** A codec as the runner holds it, whatever its types. */
 type Converter = Readonly<{
@@ -72,7 +73,15 @@ export const decodeResults = (
   results: readonly ResultSet[],
 ): Promise<ResultSet[]> =>
   Promise.all(
-    results.map((result, index) => decodeResult(statements[index]!, result)),
+    results.map((result, index) =>
+      decodeResult(
+        requireValue(
+          statements[index],
+          "batch result is missing its statement",
+        ),
+        result,
+      ),
+    ),
   );
 
 /** The stored values of some new values, column for column. */

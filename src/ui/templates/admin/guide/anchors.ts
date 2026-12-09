@@ -17,6 +17,7 @@ const GUIDE_SECTION_TITLES = {
   "built-sites": "built_sites",
   "bulk-email": "bulk_email",
   calendar: "calendar",
+  categories: "categories",
   checkin: "check_in_and_qr_scanner",
   "column-order": "column_order",
   "custom-domain": "custom_domain",

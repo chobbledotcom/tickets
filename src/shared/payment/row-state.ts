@@ -20,7 +20,11 @@ const SortedAttendeeIdsSchema = v.pipe(
   v.array(integerAtLeast(1)),
   v.nonEmpty(),
   v.check(
-    (ids) => ids.every((id, index) => index === 0 || ids[index - 1]! < id),
+    (ids) =>
+      ids.every((id, index) => {
+        const previous = ids[index - 1];
+        return previous === undefined || previous < id;
+      }),
     "Refund claim attendee ids must be sorted and unique",
   ),
 );

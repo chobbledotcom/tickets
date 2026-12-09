@@ -321,6 +321,9 @@ export type User = Omit<
 /** A stored group. */
 export type Group = DecodedRowOf<"groups">;
 
+/** One public catalog category, sealed text decoded. */
+export type Category = DecodedRowOf<"categories">;
+
 /** A group paired with the active member listings used to decide and render it. */
 export interface GroupWithMembers {
   group: Group;

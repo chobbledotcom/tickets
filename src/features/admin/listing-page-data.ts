@@ -24,6 +24,7 @@ import {
 } from "#db/attendees/pii.ts";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
+import { getAllCategories, getCategoryIdsForListing } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
@@ -65,6 +66,7 @@ import { ListingRosterPanel } from "#templates/admin/listings/roster.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import {
   type Attendee,
+  type Category,
   type Group,
   isOwnerRole,
   isPaidListing,
@@ -84,11 +86,19 @@ export const getListingAndGroups = async (
   listingId: number,
 ): Promise<{
   aggregateRecalculation: ListingAggregateRecalculation;
+  categories: Category[];
   groups: Group[];
   listing: ListingWithCount;
+  selectedCategoryIds: number[];
   selectedGroupIds: number[];
 } | null> => {
-  const [stored, allGroups, selectedGroupIds] = await Promise.all([
+  const [
+    stored,
+    allGroups,
+    selectedGroupIds,
+    allCategories,
+    selectedCategoryIds,
+  ] = await Promise.all([
     // The edit form reads the listing's *stored* values, not the resolved
     // view. An edit to an inheriting listing must not bake the current
     // defaults into its row. The type-derived date is the one exception: the
@@ -97,13 +107,17 @@ export const getListingAndGroups = async (
     getStoredListingWithCount(listingId),
     groups.getAll(),
     listingGroups.getIds(listingId),
+    getAllCategories(),
+    getCategoryIdsForListing(listingId),
   ]);
   const listing = stored === null ? null : resolveListingDate(stored);
   return listing
     ? {
         aggregateRecalculation: await getListingAggregateRecalculation(listing),
+        categories: allCategories,
         groups: allGroups,
         listing,
+        selectedCategoryIds,
         selectedGroupIds,
       }
     : null;

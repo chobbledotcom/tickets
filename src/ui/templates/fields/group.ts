@@ -5,30 +5,29 @@
  * the form order and the box texts.
  */
 
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import { firstOf } from "#shared/required-value.ts";
 import type { FieldSpec, FormField } from "#shared/rest/field-specs.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import {
   fieldsFormFrom,
   fieldsToBoxes,
+  withSlugAfterName,
 } from "#templates/fields/record-fields.ts";
-import {
-  getSlugField,
-  validateDescription,
-} from "#templates/fields/validators.ts";
+import { validateDescription } from "#templates/fields/validators.ts";
 
 /** The group fields by key. The list is static, so every key is present. */
-const GROUP_BY_KEY: Readonly<Record<string, FieldSpec>> = Object.fromEntries(
+const GROUP_BY_KEY: ReadonlyMap<string, FieldSpec> = new Map(
   GROUP_FIELDS.map((field) => [field.key, field]),
 );
 
 /** One field of the group list. */
-const groupField = (key: string): FieldSpec => GROUP_BY_KEY[key]!;
+const groupField = (key: string): FieldSpec =>
+  requiredMapValue(GROUP_BY_KEY, key);
 
 /** The catalog keys of the group form. */
 /* jscpd:ignore-start -- static data, not code */
@@ -126,13 +125,8 @@ const groupCreateFields = () => fieldsToBoxes(groupFormFields());
 export const getGroupCreateForm = fieldsFormFrom(groupCreateFields);
 
 /** The edit form: the create form with the slug after the name. */
-const groupEditFields = () => {
-  const [name, ...remaining] = firstOf(
-    groupCreateFields(),
-    "The group form has no name field",
-  );
-  return [name, getSlugField(), ...remaining] as const;
-};
+const groupEditFields = () =>
+  withSlugAfterName(groupCreateFields(), "The group form has no name field");
 
 export const getGroupForm = fieldsFormFrom(groupEditFields);
 

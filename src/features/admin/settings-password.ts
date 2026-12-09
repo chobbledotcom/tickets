@@ -81,7 +81,10 @@ export const handleAdminSettingsPost = settingsRoute(
       oldKekVersion: user.kekVersion,
       oldPassword: validation.currentPassword,
       oldPasswordHash: passwordHash,
-      oldWrappedDataKey: user.wrappedDataKey!,
+      oldWrappedDataKey: requireValue(
+        user.wrappedDataKey,
+        "Active user has no wrapped data key",
+      ),
     });
     if (!success) {
       return errorPage(t("error.password_update_failed"), "settings-password");

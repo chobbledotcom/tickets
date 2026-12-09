@@ -20,6 +20,7 @@ import {
   sitePlanMemberError,
 } from "#shared/package-membership.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { ListingType } from "#types";
 
 type GroupStateRow = {
@@ -75,7 +76,10 @@ export const groupStatesTx = async (
       state.members.push({
         customisableDays: row.customisable_days === 1,
         id: row.listing_id,
-        listingType: row.listing_type!,
+        listingType: requireValue(
+          row.listing_type,
+          "joined listing row is missing listing_type",
+        ),
         quantity: row.group_quantity,
       });
     }
@@ -235,7 +239,7 @@ export const submittedMembersCapErrorTx = async (
   return null;
 };
 
-/** Rechecks every selected group after the listing row write, before membership changes. */
+/** Rechecks selected groups after the listing write, before membership changes. */
 export type ListingGroupMembershipValidation =
   | { listingMissing: true }
   | { error: string | null; listingMissing: false };

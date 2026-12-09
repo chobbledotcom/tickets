@@ -5,6 +5,7 @@
  *  parseApiBody fills every declared key in before it parses. */
 
 import * as v from "valibot";
+import { positiveIntegerSchema } from "#shared/validation/number.ts";
 
 /** One field's two views: the complete value a create takes, and the value an
  *  update takes. An update view is optional, so an absent key keeps the stored
@@ -45,6 +46,17 @@ const picklistMessage = (field: string, refusedMessage: string) =>
 
 /** One view for both a create and an update. */
 export const sameViews = <View>(view: View) => ({ create: view, update: view });
+
+/** An optional list of positive integer ids. A non-array answers the label's
+ *  own message. A bad entry fails closed rather than being dropped. */
+export const idListField = (
+  label: string,
+  arrayMessage = `${label} must be an array`,
+  entryMessage = `${label} must contain only positive integer ids`,
+) =>
+  sameViews(
+    v.optional(v.array(positiveIntegerSchema(entryMessage), arrayMessage)),
+  );
 
 /** Text without the white space around it. */
 export const trimText = (text: string): string => text.trim();
@@ -190,6 +202,11 @@ export const apiBodyPair = <
     ),
   };
 };
+
+/** The optional slug field accepted on an update when creates auto-generate one. */
+export const UPDATE_SLUG_FIELD = {
+  slug: v.string("slug must be a string"),
+} as const;
 
 /** One admin API row: the fields the client reads plus the server-owned id.
  *  The row stays open, because the server owns the rest of the stored row. */

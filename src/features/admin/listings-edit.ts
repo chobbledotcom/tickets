@@ -6,6 +6,7 @@
  * This module wires them to the new/edit/duplicate pages.
  */
 
+import { getAllCategories } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { anyHiddenPackageGroup, groups } from "#db/groups.ts";
 import { getImagesByIds } from "#db/images.ts";
@@ -120,11 +121,15 @@ const renderNewListingPage = async (
   opts: NonNullable<Parameters<typeof adminListingNewPage>[2]>,
   status?: number,
 ): Promise<Response> => {
-  const allGroups = await groups.getAll();
+  const [allGroups, allCategories] = await Promise.all([
+    groups.getAll(),
+    getAllCategories(),
+  ]);
   const video = guideVideoFor(currentGuideVideos(), "create-a-listing");
   return htmlResponse(
     adminListingNewPage(allGroups, session, {
       ...opts,
+      categories: allCategories,
       ...(video === null ? {} : { guideVideoUrl: video.video }),
     }),
     status,
@@ -218,6 +223,7 @@ const renderCreateListingError = async (
       images: await formImages(form, templateId),
       // The group checkboxes the operator submitted, so a rejected create
       // re-renders their selection rather than dropping every group.
+      selectedCategoryIds: form.getNumberArray("categoryIds"),
       selectedGroupIds: form.getNumberArray("groupIds"),
       templateId,
       values: form.toRenderValues(),
@@ -339,6 +345,8 @@ export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listi
       ctx.groups,
       session,
       ctx.selectedGroupIds,
+      ctx.selectedCategoryIds,
+      ctx.categories,
     ),
   );
 

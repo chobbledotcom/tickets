@@ -1,7 +1,7 @@
 /**
  * The `base` mirror: keeping the `listing_prices` `("base", "")` rows in step
  * with the `listings.unit_price` column. One mechanism serves every caller:
- * the save hook after listing writes, the seed and bulk-clone flows, and the
+ * the save hook after listing writes, the bulk-clone flow, and the
  * migration backfill. Validation, guarded writes, and primary read-back cannot
  * drift between them.
  */
@@ -17,6 +17,7 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { chunk } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 
 const ListingPriceSourceRowSchema = v.object({
   id: v.number(),
@@ -76,7 +77,12 @@ export const syncListingPricesForIds = async (
       ...page.flatMap((id) => [guardedBaseDelete(id), guardedBaseInsert(id)]),
     ];
     const results = await batchOnScope(statements, transaction);
-    v.parse(v.array(ListingPriceSourceRowSchema), resultRows(results[0]!));
+    v.parse(
+      v.array(ListingPriceSourceRowSchema),
+      resultRows(
+        requireValue(results[0], "Listing price source result missing"),
+      ),
+    );
   }
 };
 

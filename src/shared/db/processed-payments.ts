@@ -182,8 +182,15 @@ export const reserveSession = async (
     ).returning("paymentSessionId"),
     paymentSessionRead(sessionId),
   ]);
-  if (resultRows(claimResult!)[0] !== undefined) return { reserved: true };
-  const existing = resultRows<ProcessedPayment>(lookupResult!)[0];
+  if (
+    resultRows(requireValue(claimResult, "Payment claim result missing"))[0] !==
+    undefined
+  ) {
+    return { reserved: true };
+  }
+  const existing = resultRows<ProcessedPayment>(
+    requireValue(lookupResult, "Payment lookup result missing"),
+  )[0];
   if (!existing) {
     throw new Error(`Reserved payment session is missing: ${sessionId}`);
   }

@@ -265,13 +265,17 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
  * show. Only rendered options are judged, no numbers are returned, and a
  * "blocked" label only names an item the visitor selected.
  */
-const handleOrderAvailability = withEvaluatedOrder((_catalog, evaluation) => {
-  const states: Record<string, { state: string; label: string }> = {};
-  for (const [key, state] of evaluation.states) {
-    states[key] = { label: stateLabel(state), state: state.kind };
-  }
-  return jsonResponse({ dateNeeded: evaluation.dateNeeded, states });
-});
+const handleOrderAvailability = withEvaluatedOrder((_catalog, evaluation) =>
+  jsonResponse({
+    dateNeeded: evaluation.dateNeeded,
+    states: Object.fromEntries(
+      [...evaluation.states].map(([key, state]) => [
+        key,
+        { label: stateLabel(state), state: state.kind },
+      ]),
+    ),
+  }),
+);
 
 /** Route public order requests. */
 export const routeOrder = createRouter(

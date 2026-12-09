@@ -190,7 +190,9 @@ describeWithEnv(
     });
 
     it("checks all packages with one shared set of package reads", async () => {
-      const first = await recordGroupPageQueries("package", 0, 1);
+      const firstNames = await addGroupPageFixtures("package", 0, 1);
+      await recordListingsPage(firstNames);
+      const first = await recordListingsPage(firstNames);
       const seen = await recordGroupPageQueries("package", 1, 3);
 
       const packageRows = seen.filter((sql) =>

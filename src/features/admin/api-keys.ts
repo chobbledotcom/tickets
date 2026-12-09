@@ -11,11 +11,10 @@ import {
   defineAdminRoutes,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
-import { pageGuardFor } from "#routes/auth.ts";
+import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
-import { adminApiEndpoints } from "#shared/admin-api-example.ts";
+import { apiDocs } from "#shared/admin-api-example.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { type ApiKeyDisplay, apiKeyRecord } from "#shared/records/api-keys.ts";
@@ -32,7 +31,7 @@ import {
  * Handle POST /admin/api-keys (create new API key)
  */
 const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
-  createActionHandler({
+  createActionHandler<AuthSession, string>({
     execute: async (session, form) => {
       const verdict = await apiKeyRecord.create(
         { name: form.getString("name") },
@@ -40,16 +39,11 @@ const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
         { session },
       );
       if (verdict.kind === "refused") throw new Error(verdict.message);
-      (session as Record<string, unknown>).createdApiKey = verdict.row.secret;
+      return verdict.row.secret;
     },
-    message: (session) => {
-      const apiKey = (session as Record<string, unknown>)
-        .createdApiKey as string;
-      return `API key created\n${apiKey}`;
-    },
+    message: (_session, _form, apiKey) => `API key created\n${apiKey}`,
     pattern: "/admin/api-keys",
-    redactedSecret: (session) =>
-      (session as Record<string, unknown>).createdApiKey as string | undefined,
+    redactedSecret: (_session, _form, apiKey) => apiKey,
     successRedirect: "/admin/api-keys",
   });
 
@@ -76,17 +70,15 @@ const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
 const handleApiDocsGet: TypedRouteHandler<"GET /admin/api-keys/docs"> = (
   request,
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/api-keys/docs"))(request, (session) =>
-    htmlResponse(
-      adminApiDocsPage(
-        session,
-        PUBLIC_API_ENDPOINTS,
-        adminApiEndpoints({
-          access: writeAccessFor(session.adminLevel),
-          features: settingsRead.features,
-        }),
-      ),
-    ),
+  pageGuardFor(adminDestinationAt("/admin/api-keys/docs"))(
+    request,
+    (session) => {
+      const docs = apiDocs({
+        access: writeAccessFor(session.adminLevel),
+        features: settingsRead.features,
+      });
+      return htmlResponse(adminApiDocsPage(session, docs.public, docs.admin));
+    },
   );
 
 /** The API key page routes, bound from the API key record's declaration. */
@@ -94,11 +86,10 @@ const pages = recordPages(apiKeyRecord, {
   renderDelete: adminApiKeyDeletePage,
   renderList: (keys, session, flashSuccess) => {
     // The API key is embedded in the flash success message after a newline.
-    const newLineIdx = flashSuccess?.indexOf("\n") ?? -1;
-    const success =
-      newLineIdx >= 0 ? flashSuccess!.slice(0, newLineIdx) : flashSuccess;
-    const newKey =
-      newLineIdx >= 0 ? flashSuccess!.slice(newLineIdx + 1) : undefined;
+    const flash = flashSuccess ?? "";
+    const newLineIdx = flash.indexOf("\n");
+    const success = newLineIdx >= 0 ? flash.slice(0, newLineIdx) : flashSuccess;
+    const newKey = newLineIdx >= 0 ? flash.slice(newLineIdx + 1) : undefined;
     return adminApiKeysPage(keys, session, {
       error: getFlash().error,
       newKey,

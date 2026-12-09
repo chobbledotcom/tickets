@@ -1,6 +1,7 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
+import { runAstCheckCli } from "#scripts/ast-check/run.ts";
 import { runAliasCheck } from "#scripts/check-aliases/run.ts";
 import { runDoubleCastsCheck } from "#scripts/check-double-casts/run.ts";
 import { runEmptyCatchCheck } from "#scripts/check-empty-catch/run.ts";
@@ -175,6 +176,56 @@ describe("the per-file check runners", () => {
         `${dir.path}/authored.css`,
         `${dir.path}/run.sh`,
       ]);
+    });
+  });
+
+  describe("ast-check registry", () => {
+    const runNul = (
+      roots: readonly string[],
+      out: Parameters<typeof runAstCheckCli>[2],
+    ) => runAstCheckCli("nul-composite-keys", roots, out);
+    const expr = (name: string) => `\${${name}}`;
+
+    it("rejects an unknown rule name with exit code 2", async () => {
+      const unknown = await check(
+        (roots, out) => runAstCheckCli("unknown-rule", roots, out),
+        "ok.ts",
+        "export const x = 1;\n",
+      );
+      expect(unknown.code).toBe(2);
+      assertStringIncludes(unknown.errors[0] ?? "", "Unknown AST check");
+    });
+
+    it("rejects a missing rule name with exit code 2", async () => {
+      const missing = await check(
+        (roots, out) => runAstCheckCli(undefined, roots, out),
+        "ok.ts",
+        "export const x = 1;\n",
+      );
+      expect(missing.code).toBe(2);
+      assertStringIncludes(missing.errors[0] ?? "", "(none)");
+    });
+
+    it("passes a clean tree for a registered AST rule", async () => {
+      const pass = await check(
+        runNul,
+        "ok.ts",
+        `export const x = \`${expr("1")}:${expr("2")}\`;\n`,
+      );
+      expect(pass.code).toBe(0);
+      assertArrayIncludes(pass.out, [
+        "No template literal joins values with a NUL delimiter.",
+      ]);
+    });
+
+    it("fails a dirty tree for a registered AST rule", async () => {
+      const fail = await check(
+        runNul,
+        "bad.ts",
+        `export const k = (a: string, b: string) => \`${expr("a")}\\0${expr("b")}\`;\n`,
+      );
+      expect(fail.code).toBe(1);
+      assertStringIncludes(fail.errors[0] ?? "", "[nul-composite-key]");
     });
   });
 });

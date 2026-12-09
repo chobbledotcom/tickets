@@ -11,6 +11,7 @@ import {
   sqlName,
   sqlNames,
 } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { APP_SCHEMA, SCHEMA } from "./schema/index.ts";
 import { ticketCountPredicateFor } from "./schema/listing-aggregates.ts";
 import { TRIGGERS } from "./schema/triggers.ts";
@@ -74,9 +75,9 @@ export const currentSchemaColumnsPresentIn = (
   );
 
 const copyExpressionFor = ([column, type]: Column): SqlStatement => {
-  const defaultMatch = type.sql.match(/DEFAULT\s+'([^']*)'/i);
-  return defaultMatch
-    ? sql`COALESCE(${sqlName(column)}, ${sqlLiteral(defaultMatch[1]!)})`
+  const defaultValue = type.sql.match(/DEFAULT\s+'([^']*)'/i)?.[1];
+  return defaultValue !== undefined
+    ? sql`COALESCE(${sqlName(column)}, ${sqlLiteral(defaultValue)})`
     : sqlName(column);
 };
 
@@ -131,7 +132,7 @@ export const canCreateTrigger = (
   liveTables: LiveTables,
   rebuildingTable?: string,
 ): boolean =>
-  Object.keys(trigger.uses).every((dependency) => {
+  Object.entries(trigger.uses).every(([dependency, requiredColumns]) => {
     const columns = liveColumnsForTriggerDependency(
       dependency,
       liveTables,
@@ -139,14 +140,17 @@ export const canCreateTrigger = (
     );
     return (
       columns !== undefined &&
-      trigger.uses[dependency]!.every((column) => columns.has(column))
+      requiredColumns.every((column) => columns.has(column))
     );
   });
 
 /** Return the declared column names for an application schema table. */
 export const getAppSchemaColumns = (tableName: string): Set<string> =>
   new Set(
-    APP_SCHEMA.find(([n]) => n === tableName)![1].columns.map(([c]) => c),
+    requireValue(
+      APP_SCHEMA.find(([n]) => n === tableName),
+      `unknown app schema table ${tableName}`,
+    )[1].columns.map(([c]) => c),
   );
 
 /** Build the CREATE TABLE IF NOT EXISTS statement for one schema entry. */

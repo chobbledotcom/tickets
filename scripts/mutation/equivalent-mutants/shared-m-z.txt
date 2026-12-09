@@ -252,7 +252,7 @@ src/shared/payment/resource-id.ts::ResourceIdSchema~1pmki6u  Resource id must be
 # discard valibot issue text on purpose (a stored value could carry private
 # data), so no caller, page, or log can ever see this string — no input
 # distinguishes it from "".
-src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~1d17kt9  Refund claim attendee ids must be sorted and unique → "" audited:1nuct90 # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
+src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~17dw9jt  Refund claim attendee ids must be sorted and unique → "" audited:1cb18pf # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
 
 # types.ts: every write path validates day-count keys as whole numbers of
 # 1 or more before they are stored (the DayPriceKeySchema regex [1-9]\d*,
@@ -260,10 +260,6 @@ src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~1d17kt9  Refund claim a
 # input carries a day count below 1. The schema's own minimum check agrees
 # with the regex on every string that reaches it.
 src/shared/types.ts::DayPriceKeySchema~0yvxbbw 1 → 0 audited:0vghtr7 # the regex already admits only keys >= 1, so >= 1 and >= 0 agree on every string that reaches the check
-
-# seeds.ts — two thresholds no seeded value can fall between.
-src/shared/seeds.ts::prepareAttendee.paymentId~01ncynu  0 → 1 audited:0oov4uv # a seeded listing's unit price is 0 or one of the demo prices (500 and up), so no listing sits between the two thresholds
-src/shared/seeds.ts::createSeeds~0ghuowu  0 → 1 audited:0oov4uv # the customisable listing always yields a delete plus one multi-row insert, so the list holds 0 or 2 statements, never 1
 
 # superuser.ts — the cache generation's starting number. Only a CHANGE in the
 # generation matters: a lookup snapshots it before its await and compares that
@@ -383,7 +379,3 @@ src/shared/validation/string.ts::NonEmptyStringSchema~19qgdi8  NonEmptyString→
 src/features/admin/images.ts::handleImageEditGet~07bwflp  ! → ∅ audited:0qhp2w3 # applyFlash only records the form id from the form search value, and neither the image edit form (it has no id) nor the layout reads that id for this page, so applying or skipping it gives the same page
 src/shared/receipt-replay.ts::newReceiptLegs.legs~0bk9mk3  api-receipt → "" audited:09ztsws # The label only feeds the digest that names a receipt's event. The code reads that digest for equality alone, and no other event group starts with an empty label, so each receipt still gets its own event.
 src/shared/rest/field-reads.ts::unshownFieldOrNull~1fs2egm  ??→|| audited:1lkgmcb # find answers a declared field key or undefined, and a declared key is a field name that is never the empty string, so ?? and || fall back on exactly the same values
-
-# No cell of the stock location table is a split move. The reader takes the
-# tag only to choose the branch of a split cell.
-src/shared/stock/machines.ts::stockLocationMoveOrRefusal~1x0ep93  → "mutated" audited:11ijbhv # the tag selects inside a split cell only, and the table declares none

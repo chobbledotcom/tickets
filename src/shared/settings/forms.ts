@@ -351,28 +351,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
   }),
   definition({
     copy: {
-      descriptionKey: "settings.advanced.listing_mode_hint",
-      submitLabelKey: "settings.advanced.save_listing_mode",
-      titleKey: "settings.advanced.listing_mode",
-    },
-    fields: [
-      {
-        fieldName: "listingMode",
-        invalidKey: "error.invalid_listing_mode",
-        kind: "radios",
-        options: choiceSettingOptions(CONFIG_KEYS.LISTING_MODE, {
-          image: "settings.advanced.listing_mode_image",
-          text: "settings.advanced.listing_mode_text",
-        }),
-        stateField: "listingMode",
-      },
-    ],
-    kind: "fields",
-    name: "listingMode",
-    routeLabel: "Listing mode",
-  }),
-  definition({
-    copy: {
       descriptionKey: "settings.advanced.external_order_hint",
       titleKey: "settings.advanced.external_order",
     },

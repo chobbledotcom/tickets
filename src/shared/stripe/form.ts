@@ -30,10 +30,12 @@ const formEntries = (
   }
   if (Array.isArray(value)) {
     return value.flatMap((item, index) =>
+      // recursion-ignore: bounded by Stripe request payload depth
       formEntries(`${key}[${index}]`, item),
     );
   }
   return Object.entries(value).flatMap(([childKey, childValue]) =>
+    // recursion-ignore: bounded by Stripe request payload depth
     formEntries(`${key}[${childKey}]`, childValue),
   );
 };

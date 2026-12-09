@@ -23,7 +23,7 @@ import {
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { slugTakenIn } from "#db/slug-registry.ts";
-import { tableCache } from "#db/table-cache.ts";
+import { byHashedKey, tableCache } from "#db/table-cache.ts";
 import { byId, mapParallel } from "#fp";
 import {
   resolveListingDate,
@@ -33,7 +33,7 @@ import {
   LISTING_FIELDS,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   type DayPrices,
   DayPricesSchema,
@@ -226,7 +226,10 @@ export const getListingsWithCountsByIds = (
 export const requireListingWithCount = async (
   id: number,
 ): Promise<ListingWithCount> =>
-  (await requireListingsWithCountsByIds([id]))[0]!;
+  firstOf(
+    await requireListingsWithCountsByIds([id]),
+    `Listing not found: ${id}`,
+  )[0];
 
 /** Read one listing when absence is expected. */
 /* jscpd:ignore-start -- one-line entity cache facade */
@@ -246,10 +249,7 @@ export const getListingWithCountPrimary = async (
 };
 
 /** Read one listing by its plaintext slug when absence is expected. */
-export const getListingWithCountBySlug = async (
-  slug: string,
-): Promise<ListingWithCount | null> =>
-  listingsCache.getByKey(await hmacHash(slug));
+export const getListingWithCountBySlug = byHashedKey(listingsCache);
 
 /** Read listings by slug in input order, retaining nulls for missing rows. */
 export const getListingsBySlugs = async (

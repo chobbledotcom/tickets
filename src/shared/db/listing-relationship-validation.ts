@@ -13,6 +13,7 @@ import {
   type EdgeBookingListing,
   type ParentChildEdge,
 } from "#shared/listing-parents-rules.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { DayPrices } from "#types";
 
 type EdgeListingRow = Omit<EdgeBookingListing, "dayPrices">;
@@ -99,11 +100,17 @@ export const currentEdgeBookingFactsTx = async (
              ORDER BY modifier_id`),
   ]);
   const listings = listingById(
-    resultRows<EdgeListingRow>(listingResult!),
-    resultRows<DayPriceRow>(priceResult!),
+    resultRows<EdgeListingRow>(
+      requireValue(listingResult, "Listing relationship read missing"),
+    ),
+    resultRows<DayPriceRow>(
+      requireValue(priceResult, "Listing day-price read missing"),
+    ),
   );
   const scopes = Map.groupBy(
-    resultRows<AddOnScopeRow>(scopeResult!),
+    resultRows<AddOnScopeRow>(
+      requireValue(scopeResult, "Add-on scope read missing"),
+    ),
     (row) => row.listing_id,
   );
   const modifiers = new Map(
@@ -164,11 +171,15 @@ export const requireTouchingRelationshipsTx = async (
              ORDER BY listingParent.parent_listing_id`,
   ]);
   await requireCurrentRelationshipRules(tx, [
-    ...resultRows<{ id: number }>(childResult!).map(({ id: childId }) => ({
+    ...resultRows<{ id: number }>(
+      requireValue(childResult, "Child listing edge read missing"),
+    ).map(({ id: childId }) => ({
       childId,
       parentId: listingId,
     })),
-    ...resultRows<{ id: number }>(parentResult!).map(({ id: parentId }) => ({
+    ...resultRows<{ id: number }>(
+      requireValue(parentResult, "Parent listing edge read missing"),
+    ).map(({ id: parentId }) => ({
       childId: listingId,
       parentId,
     })),

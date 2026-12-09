@@ -138,7 +138,7 @@ export const validatePhone = lengthThenFormat(
   "fields.validation.phone",
 );
 
-/** Usernames permit letters, digits, hyphens, and underscores, but no initial punctuation. */
+/** Usernames allow letters, digits, hyphens, and underscores (no leading mark). */
 const UsernameSchema = v.pipe(
   v.string(),
   v.nonEmpty(() => t("fields.validation.username_min")),

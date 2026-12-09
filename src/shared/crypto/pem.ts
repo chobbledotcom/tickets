@@ -1,5 +1,6 @@
 // effects: pure
 import { fromBase64 } from "#crypto/utils.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 
 export interface PemValue {
   bytes: Uint8Array;
@@ -29,16 +30,20 @@ export const readPem = (
 ): PemValue => {
   const matches = [...pem.matchAll(PEM_BLOCK)];
   if (matches.length !== 1) throw new Error("Expected one PEM block");
-  const match = matches[0]!;
-  const before = pem.slice(0, match.index);
-  const after = pem.slice(match.index! + match[0].length);
+  const [match] = firstOf(matches, "Expected one PEM block");
+  const matchIndex = requireValue(match.index, "PEM match missing index");
+  const before = pem.slice(0, matchIndex);
+  const after = pem.slice(matchIndex + match[0].length);
   if (!isExportMetadata(before) || !isExportMetadata(after)) {
     throw new Error("Unexpected data outside PEM block");
   }
-  const label = match[1]!;
+  const label = requireValue(match[1], "PEM match missing label");
   if (!allowedLabels.includes(label))
     throw new Error(`Unexpected PEM label: ${label}`);
-  const base64 = match[2]!.replace(/\s/g, "");
+  const base64 = requireValue(match[2], "PEM match missing body").replace(
+    /\s/g,
+    "",
+  );
   if (!BASE64.test(base64)) throw new Error("Invalid PEM base64 data");
   return { bytes: fromBase64(base64), label };
 };

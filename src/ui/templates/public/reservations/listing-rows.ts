@@ -23,6 +23,7 @@ import type {
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { renderListingAttributes } from "#templates/public/listing-attributes.ts";
 import { renderListingImage } from "#templates/public/shared.tsx";
 import type { PageListingRow } from "./availability.ts";
@@ -48,11 +49,40 @@ export const renderListingDescription = (description: string): string =>
 export const soldOutLabel = (text: string = t("public.sold_out")): string =>
   `<span class="sold-out-label">${text}</span>`;
 
-/** Render each ticket entry to its HTML row and join the rows into one string. */
-const joinRenderedRows = <T>(
+type RenderedPart = { html: string; rendered: Set<number> };
+
+/** Render each ticket entry to its HTML row while threading rendered question ids. */
+const joinRenderedParts = <T>(
   entries: readonly T[],
-  renderRow: (entry: T) => string,
-): string => entries.map(renderRow).join("");
+  rendered: Set<number>,
+  renderEntry: (entry: T, rendered: Set<number>) => RenderedPart,
+): RenderedPart =>
+  entries.reduce<RenderedPart>(
+    (acc, entry) => {
+      const part = renderEntry(entry, acc.rendered);
+      return { html: acc.html + part.html, rendered: part.rendered };
+    },
+    { html: "", rendered },
+  );
+
+const childBlockPart = (
+  info: TicketListing,
+  childCtx: ChildRenderCtx | undefined,
+  rendered: Set<number>,
+): RenderedPart =>
+  childCtx
+    ? renderChildBlock(info, { ...childCtx, rendered })
+    : { html: "", rendered };
+
+type ListingRowInput = {
+  attributes?: AttributeWithOptions[] | undefined;
+  childCtx: ChildRenderCtx | undefined;
+  hideQuantity: boolean;
+  info: TicketListing;
+  node: BookingNode;
+  prefill: TicketPrefill | undefined;
+  renewal?: boolean | undefined;
+};
 
 /** Render quantity selector for an listing row.
  *
@@ -60,28 +90,31 @@ const joinRenderedRows = <T>(
  * available range) — used by multi-listing scenarios such as the order cart.
  * A renewal page prices its counts by the listings' months per unit. */
 const listingControls = (
-  info: TicketListing,
-  node: BookingNode,
-  hideQuantity: boolean,
-  prefill: TicketPrefill | undefined,
-  childCtx: ChildRenderCtx | undefined,
-  renewal?: boolean | undefined,
+  { childCtx, hideQuantity, info, node, prefill, renewal }: ListingRowInput,
+  rendered: Set<number>,
 ): {
   childBlock: string;
   priceHtml: string;
   quantityHtml: string;
+  rendered: Set<number>;
   termNote: string;
 } => {
   const { listing } = info;
   const maxPurchasable = childLimitedMax(info, childCtx);
-  const fieldName = nodeQuantityFieldName(node)!;
-  const priceFieldName = nodePriceFieldName(node)!;
+  const fieldName = requireValue(
+    nodeQuantityFieldName(node),
+    "Listing node has no quantity field",
+  );
+  const childPart = childBlockPart(info, childCtx, rendered);
   return {
-    childBlock: childCtx ? renderChildBlock(info, childCtx) : "",
+    childBlock: childPart.html,
     priceHtml: listing.canPayMore
       ? renderPayMoreInput(
           listing,
-          priceFieldName,
+          requireValue(
+            nodePriceFieldName(node),
+            "Pay-more listing node has no price field",
+          ),
           prefill?.customPriceMinor,
           true,
           renewal,
@@ -100,43 +133,34 @@ const listingControls = (
           monthLabelsForListing(listing, renewal),
           listing.minQuantity,
         )}</select>`,
+    rendered: childPart.rendered,
     termNote: termNoteFor(listing, hideQuantity, renewal),
   };
 };
 
 /** Renders one listing's controls: bare on a single-listing page, in its own
  *  row on multi-listing pages. */
-type RenderListingControls = (
-  info: TicketListing,
-  node: BookingNode,
-  hideQuantity: boolean,
-  prefill?: TicketPrefill,
-  childCtx?: ChildRenderCtx,
-  attributes?: AttributeWithOptions[],
-  renewal?: boolean,
-) => string;
-const renderListingRow: RenderListingControls = (
-  info,
-  node,
-  hideQuantity,
-  prefill,
-  childCtx,
-  attributes,
-  renewal,
-): string => {
+const renderListingRow = (
+  input: ListingRowInput,
+  rendered: Set<number>,
+): RenderedPart => {
+  const { attributes, childCtx, info } = input;
   const { listing, isClosed } = info;
   const imageHtml = renderListingImage(listing);
   const attributesHtml = renderListingAttributes(attributes);
 
   if (isClosed) {
-    return `
+    return {
+      html: `
       <div class="ticket-row sold-out">
         ${imageHtml}
         <label>${escapeHtml(listing.name)}</label>
         ${attributesHtml}
         ${soldOutLabel(t("public.registration_closed"))}
       </div>
-    `;
+    `,
+      rendered,
+    };
   }
 
   // Required children can cap the parent below its own capacity. A ceiling
@@ -144,7 +168,8 @@ const renderListingRow: RenderListingControls = (
   const soldOut =
     info.isSoldOut || childLimitedMax(info, childCtx) < listing.minQuantity;
   if (soldOut) {
-    return `
+    return {
+      html: `
       <div class="ticket-row sold-out">
         ${imageHtml}
         <label>${escapeHtml(listing.name)}</label>
@@ -152,29 +177,26 @@ const renderListingRow: RenderListingControls = (
         ${attributesHtml}
         ${soldOutLabel()}
       </div>
-    `;
+    `,
+      rendered,
+    };
   }
 
-  const { childBlock, priceHtml, quantityHtml, termNote } = listingControls(
-    info,
-    node,
-    hideQuantity,
-    prefill,
-    childCtx,
-    renewal,
-  );
-
-  return `
+  const controls = listingControls(input, rendered);
+  return {
+    html: `
     <div class="ticket-row">
       ${imageHtml}
-      <label>${escapeHtml(listing.name)}${quantityHtml}</label>
+      <label>${escapeHtml(listing.name)}${controls.quantityHtml}</label>
       ${renderListingDescription(listing.description)}
       ${attributesHtml}
-      ${priceHtml}
-      ${termNote}
-      ${childBlock}
+      ${controls.priceHtml}
+      ${controls.termNote}
+      ${controls.childBlock}
     </div>
-  `;
+  `,
+    rendered: controls.rendered,
+  };
 };
 
 /** Package member row showing name and read-only per-package quantity. The
@@ -185,8 +207,12 @@ const renderPackageMemberRow = (
   info: TicketListing,
   fixedQty: number,
   childCtx: ChildRenderCtx | undefined,
+  rendered: Set<number>,
   attributes?: AttributeWithOptions[],
-): string => `
+): RenderedPart => {
+  const childPart = childBlockPart(info, childCtx, rendered);
+  return {
+    html: `
     <div class="ticket-row package-member">
       ${renderListingImage(info.listing)}
       <label>${escapeHtml(
@@ -194,9 +220,12 @@ const renderPackageMemberRow = (
       )} <span class="package-member-qty">&times;${fixedQty}</span></label>
       ${renderListingDescription(info.listing.description)}
       ${renderListingAttributes(attributes)}
-      ${childCtx ? renderChildBlock(info, childCtx) : ""}
+      ${childPart.html}
     </div>
-  `;
+  `,
+    rendered: childPart.rendered,
+  };
+};
 
 type PackageRenderInput = {
   pkg: PagePackage;
@@ -214,14 +243,17 @@ type PackageRenderInput = {
  * the max bundles bookable. `childCtxFor` decides whether a member row renders
  * the child selector (shared parents render once, see
  * {@link buildPageListingRows}). */
-const renderPackageControls = ({
-  attributesByListing,
-  bundleMinimum,
-  childCtxFor,
-  limit,
-  members,
-  pkg,
-}: PackageRenderInput): string => {
+const renderPackageControls = (
+  {
+    attributesByListing,
+    bundleMinimum,
+    childCtxFor,
+    limit,
+    members,
+    pkg,
+  }: PackageRenderInput,
+  rendered: Set<number>,
+): RenderedPart => {
   // Encode every member as `id:fixedQty`. The client uses this to show and
   // require listing-scoped questions once selected, even when members are
   // hidden. It also tells child scripts how many units each bundle books of a
@@ -241,88 +273,91 @@ const renderPackageControls = ({
     undefined,
     bundleMinimum,
   )}</select></label>`;
-  const memberRows = pkg.hideListings
-    ? ""
-    : joinRenderedRows(members, (e) =>
+  const memberPart = pkg.hideListings
+    ? { html: "", rendered }
+    : joinRenderedParts(members, rendered, (e, currentRendered) =>
         renderPackageMemberRow(
           e,
           pkg.quantities.get(e.listing.id) ?? 1,
           childCtxFor(e.listing.id),
+          currentRendered,
           attributesByListing.get(e.listing.id),
         ),
       );
-  return selector + memberRows;
+  return { html: selector + memberPart.html, rendered: memberPart.rendered };
 };
 
 /** Render one package as a titled section on a multi-item page. Shows name,
  * description, and controls, or a dimmed sold-out card when no bundle fits (or
  * a raised minimum exceeds the cap). Other items stay usable, matching the
  * order gallery's sold-out cards. */
-const renderPackageSection = (input: PackageRenderInput): string => {
+const renderPackageSection = (
+  input: PackageRenderInput,
+  rendered: Set<number>,
+): RenderedPart => {
   const { bundleMinimum, limit, pkg } = input;
-  const unavailable = limit < bundleMinimum;
   const heading = `<legend>${escapeHtml(pkg.name)}</legend>`;
-  const body = unavailable
-    ? soldOutLabel()
-    : renderListingDescription(pkg.description) + renderPackageControls(input);
-  return `<fieldset class="ticket-package${
-    unavailable ? " sold-out" : ""
-  }" data-package-section="${pkg.groupId}">${heading}${body}</fieldset>`;
+  if (limit < bundleMinimum) {
+    return {
+      html: `<fieldset class="ticket-package sold-out" data-package-section="${pkg.groupId}">${heading}${soldOutLabel()}</fieldset>`,
+      rendered,
+    };
+  }
+  const controls = renderPackageControls(input, rendered);
+  return {
+    html: `<fieldset class="ticket-package" data-package-section="${pkg.groupId}">${heading}${renderListingDescription(pkg.description)}${controls.html}</fieldset>`,
+    rendered: controls.rendered,
+  };
 };
 
-const renderSingleListingControls: RenderListingControls = (
-  info,
-  node,
-  hideQuantity,
-  prefill,
-  childCtx,
-  _attributes,
-  renewal,
-): string => {
-  const controls = listingControls(
-    info,
-    node,
-    hideQuantity,
-    prefill,
-    childCtx,
-    renewal,
-  );
-  const labelledQuantity = hideQuantity
+const renderSingleListingControls = (
+  input: ListingRowInput,
+  rendered: Set<number>,
+): RenderedPart => {
+  const controls = listingControls(input, rendered);
+  const labelledQuantity = input.hideQuantity
     ? controls.quantityHtml
-    : `<label>${monthsQuantity(info.listing, renewal)}${controls.quantityHtml}</label>`;
-  return `${labelledQuantity}${controls.priceHtml}${controls.termNote}${controls.childBlock}`;
+    : `<label>${monthsQuantity(input.info.listing, input.renewal)}${controls.quantityHtml}</label>`;
+  return {
+    html: `${labelledQuantity}${controls.priceHtml}${controls.termNote}${controls.childBlock}`,
+    rendered: controls.rendered,
+  };
 };
 
 const buildListingRows = (
   rows: readonly PageListingRow[],
   isSingleListing: boolean,
   hideQuantity: boolean,
+  rendered: Set<number>,
   prefill: BookingPrefill | undefined,
   childCtxFor: (info: TicketListing) => ChildRenderCtx | undefined,
-  attributesByListing: ListingAttributesById = new Map(),
+  attributesByListing: ListingAttributesById,
   renewal?: boolean,
-): string =>
-  isSingleListing
+): RenderedPart => {
+  const rowInput = (
+    { info, node }: PageListingRow,
+    attributes?: AttributeWithOptions[],
+  ): ListingRowInput => ({
+    attributes,
+    childCtx: childCtxFor(info),
+    hideQuantity,
+    info,
+    node,
+    prefill: prefill?.listings.get(info.listing.id),
+    renewal,
+  });
+  return isSingleListing
     ? renderSingleListingControls(
-        rows[0]!.info,
-        rows[0]!.node,
-        hideQuantity,
-        prefill?.listings.get(rows[0]!.info.listing.id),
-        childCtxFor(rows[0]!.info),
-        undefined,
-        renewal,
+        rowInput(firstOf(rows, "Single-listing page has no rows")[0]),
+        rendered,
       )
-    : joinRenderedRows(rows, ({ info, node }) =>
+    : joinRenderedParts(rows, rendered, (row, currentRendered) =>
         renderListingRow(
-          info,
-          node,
-          hideQuantity,
-          prefill?.listings.get(info.listing.id),
-          childCtxFor(info),
-          attributesByListing.get(info.listing.id),
-          renewal,
+          rowInput(row, attributesByListing.get(row.info.listing.id)),
+          currentRendered,
         ),
       );
+};
 
 /** The page's listing area, and the most tickets that the quantity control
  * of a listing's own row offers. */
@@ -357,56 +392,59 @@ export const buildPageListingRows = (opts: {
       .map(({ info }) => info)
       .filter((info) => memberIds.has(info.listing.id));
   };
-  // Render one child selector per parent across all package sections. The first
-  // section selling a parent claims its child block, and later overlapping
-  // bundles suppress it. Otherwise, duplicate same-named child fields silently
-  // drop the buyer's chosen mix.
-  const claimedChildParents = new Set<number>();
-  const claimChildCtx = (
-    memberListingId: number,
-  ): ChildRenderCtx | undefined => {
-    if (claimedChildParents.has(memberListingId)) return;
-    claimedChildParents.add(memberListingId);
-    return opts.childCtx;
-  };
-  const packageInput = ({
-    limit,
-    pkg,
-  }: PackageBundleLimit<PagePackage>): PackageRenderInput => {
+  const preparedPackages = opts.packageLimits.map(({ limit, pkg }) => {
     const members = membersOf(pkg);
+    const bundleMinimum = packageBundleMinimum(
+      pkg.quantities,
+      new Map(members.map((e) => [e.listing.id, e.listing.minQuantity])),
+    );
     return {
-      attributesByListing,
-      bundleMinimum: packageBundleMinimum(
-        pkg.quantities,
-        new Map(members.map((e) => [e.listing.id, e.listing.minQuantity])),
-      ),
-      childCtxFor: claimChildCtx,
+      bundleMinimum,
+      // A sold-out or hidden package renders no member rows, so it never claims
+      // a child selector from a later package or a standalone row.
+      claimsMembers:
+        !pkg.hideListings && (opts.singlePackagePage || limit >= bundleMinimum),
       limit,
       members,
       pkg,
     };
-  };
-  // Suppress the child block only on rows whose child selector a package
-  // section claimed. A sold-out or hidden package never calls claimChildCtx, so
-  // a standalone parent that is also its member must keep its child selector.
-  // Otherwise the buyer sees no child choice for a bookable standalone path.
+  });
+  // Render one child selector per parent across all package sections. The first
+  // section selling a parent claims its child block, and later overlapping
+  // bundles suppress it. Otherwise, duplicate same-named child fields silently
+  // drop the buyer's chosen mix.
+  const claimingPackageByListingId = new Map(
+    preparedPackages
+      .flatMap((entry, index) =>
+        entry.claimsMembers
+          ? entry.members.map((member) => [member.listing.id, index] as const)
+          : [],
+      )
+      .toReversed(),
+  );
+  const packageInput = (
+    entry: (typeof preparedPackages)[number],
+    index: number,
+  ): PackageRenderInput => ({
+    attributesByListing,
+    bundleMinimum: entry.bundleMinimum,
+    childCtxFor: (memberListingId) =>
+      claimingPackageByListingId.get(memberListingId) === index
+        ? opts.childCtx
+        : undefined,
+    limit: entry.limit,
+    members: entry.members,
+    pkg: entry.pkg,
+  });
   const standaloneChildCtx = (
     info: TicketListing,
   ): ChildRenderCtx | undefined =>
-    claimedChildParents.has(info.listing.id) ? undefined : opts.childCtx;
-  const sectionsAndRows = (): string => {
-    const packageSections = opts.packageLimits
-      .map((entry) => renderPackageSection(packageInput(entry)))
-      .join("");
-    const standalone = opts.rows.filter(({ info }) =>
-      opts.standaloneRowIds.has(info.listing.id),
-    );
-    // A cart of overlapping bundles can have no standalone rows at all (every
-    // listing books through a package). The sections are the whole page then.
-    if (standalone.length === 0) return packageSections;
-    return packageSections + standaloneRows(standalone);
-  };
-  const standaloneRows = (standalone: readonly PageListingRow[]): string =>
+    claimingPackageByListingId.has(info.listing.id) ? undefined : opts.childCtx;
+  const initialRendered = opts.childCtx?.rendered ?? new Set<number>();
+  const standaloneRows = (
+    standalone: readonly PageListingRow[],
+    rendered: Set<number>,
+  ): RenderedPart =>
     buildListingRows(
       standalone,
       // The bare single-listing controls (no name row — details live in the
@@ -415,15 +453,36 @@ export const buildPageListingRows = (opts: {
       // sees an unlabelled quantity selector under the bundle.
       opts.isSingleListing && opts.packageLimits.length === 0,
       opts.hideQuantity,
+      rendered,
       opts.prefill,
       standaloneChildCtx,
       attributesByListing,
       opts.renewal,
     );
-  // The render claims each child selector first, so the claims are complete
-  // before a caller asks for a row's most tickets.
+  const sectionsAndRows = (): string => {
+    const packagesPart = joinRenderedParts(
+      preparedPackages.map((entry, index) => packageInput(entry, index)),
+      initialRendered,
+      renderPackageSection,
+    );
+    const standalone = opts.rows.filter(({ info }) =>
+      opts.standaloneRowIds.has(info.listing.id),
+    );
+    // A cart of overlapping bundles can have no standalone rows at all (every
+    // listing books through a package). The sections are the whole page then.
+    if (standalone.length === 0) return packagesPart.html;
+    return (
+      packagesPart.html + standaloneRows(standalone, packagesPart.rendered).html
+    );
+  };
   const html = opts.singlePackagePage
-    ? renderPackageControls(packageInput(opts.packageLimits[0]!))
+    ? renderPackageControls(
+        packageInput(
+          firstOf(preparedPackages, "Single-package page has no package")[0],
+          0,
+        ),
+        initialRendered,
+      ).html
     : sectionsAndRows();
   return {
     html,

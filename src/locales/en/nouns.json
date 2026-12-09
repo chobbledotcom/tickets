@@ -6,6 +6,8 @@
   "terms.attributes": "Attributes",
   "terms.group": "Group",
   "terms.groups": "Groups",
+  "terms.category": "Category",
+  "terms.categories": "Categories",
   "terms.images": "Images",
   "terms.modifiers": "Modifiers",
   "terms.ticket": "Order",
@@ -20,5 +22,6 @@
   "terms.bookings": "Orders",
   "terms.news": "News",
   "terms.site.pages": "Pages",
+  "terms.stock.item": "Stock",
   "terms.stock.location": "Locations"
 }
