@@ -2,6 +2,12 @@
 /** The fixed words and limits of warehouse stock. */
 
 import * as v from "valibot";
+import type { FormParams } from "#shared/form-data.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
+
+/** A whole number of at least 1, used for ids and link quantities. */
+export const PositiveWholeNumber = integerAtLeast(1);
 
 /** The largest length of one side: 100 m. The volume of a box with three such
  *  sides is 10^15 mm³, which a JavaScript whole number holds exactly. */
@@ -83,3 +89,36 @@ export const STOCK_ITEM_DEFAULTS = {
  *  that differ only in case are the same code. A SKU and each part of a
  *  location path are such codes. */
 export const stockKeyText = (text: string): string => text.trim().toUpperCase();
+
+/** Whether a link quantity violates a single-unit item's tracking mode. */
+export const quantityExceedsUnit = (
+  trackingMode: TrackingMode,
+  quantityRequired: number,
+): boolean =>
+  trackingMode === UNIT_TRACKING_MODE && quantityRequired !== UNIT_QUANTITY;
+
+/** Read the quantity box of an Attach link form, defaulting an empty box to 1. */
+export const readOptionalQuantityField = (form: FormParams): number | null => {
+  const raw = form.getString("quantityRequired").trim();
+  return raw === "" ? UNIT_QUANTITY : parseSignedInt(raw);
+};
+
+/** Validate an Attach link form against its API body schema so HTML and JSON
+ *  doors apply the same whole-number and default rules. */
+export const parseAttachLinkBody = <
+  Schema extends v.GenericSchema,
+  MissingError extends string,
+>(
+  schema: Schema,
+  raw: Record<string, unknown>,
+  missingError: MissingError,
+): Result<v.InferOutput<Schema>, MissingError | "quantity_invalid"> => {
+  const parsed = v.safeParse(schema, raw);
+  if (!parsed.success) {
+    const firstKey = parsed.issues[0]?.path?.[0]?.key;
+    return errorResult(
+      firstKey === "quantity_required" ? "quantity_invalid" : missingError,
+    );
+  }
+  return okResult(parsed.output);
+};

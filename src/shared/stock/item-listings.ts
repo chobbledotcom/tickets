@@ -1,0 +1,106 @@
+// effects: pure
+/** The rules and wire shapes of stock item listing links. One stock item can
+ *  fulfill multiple listings, each with its own required quantity. */
+
+import * as v from "valibot";
+import type { FormParams } from "#shared/form-data.ts";
+import { okResult, type Result } from "#shared/result.ts";
+import type { KitItemSummary } from "#shared/stock/accessories.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import {
+  PositiveWholeNumber,
+  parseAttachLinkBody,
+  quantityExceedsUnit,
+  readOptionalQuantityField,
+  UNIT_QUANTITY,
+} from "#shared/stock/primitives.ts";
+import { parseSignedInt } from "#shared/validation/number.ts";
+
+/** Why a stock item listing link command writes nothing. */
+export type StockItemListingFailure =
+  | "item_retired"
+  | "listing_already_attached"
+  | "listing_missing"
+  | "listing_quantity_unit"
+  | "notFound";
+
+/* jscpd:ignore-start -- static data, not code */
+/** The HTTP status of each reason that a listing link command writes nothing. */
+export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
+  item_retired: 409,
+  listing_already_attached: 409,
+  listing_missing: 400,
+  listing_quantity_unit: 400,
+  notFound: 404,
+} as const satisfies Record<StockItemListingFailure, number>;
+/* jscpd:ignore-end */
+
+/** One item-to-listing link as the admin API answers with it. */
+export const StockItemListingRowSchema = v.object({
+  listing_id: PositiveWholeNumber,
+  quantity_required: PositiveWholeNumber,
+  stock_item_id: PositiveWholeNumber,
+});
+
+/** The body of a request that links a listing to a stock item. */
+export const AttachItemListingBodySchema = v.object({
+  listing_id: PositiveWholeNumber,
+  quantity_required: v.optional(PositiveWholeNumber, UNIT_QUANTITY),
+});
+
+/** The body of a request that updates the required quantity of a listing link. */
+export const UpdateItemListingBodySchema = v.object({
+  quantity_required: PositiveWholeNumber,
+});
+
+/** Read and validate the HTML Attach listing form against the API body schema
+ *  so both doors apply the same whole-number and default rules. */
+export const readAttachItemListingForm = (
+  form: FormParams,
+): Result<
+  { readonly listingId: number; readonly quantityRequired: number },
+  "listing_missing" | "quantity_invalid"
+> => {
+  const parsed = parseAttachLinkBody(
+    AttachItemListingBodySchema,
+    {
+      listing_id: parseSignedInt(form.getString("listingId")),
+      quantity_required: readOptionalQuantityField(form),
+    },
+    "listing_missing",
+  );
+  return parsed.ok
+    ? okResult({
+        listingId: parsed.value.listing_id,
+        quantityRequired: parsed.value.quantity_required,
+      })
+    : parsed;
+};
+
+/** Why updating an existing listing link is refused, or null when permitted. */
+export const updateItemListingRefusalOrNull = (facts: {
+  readonly item: Pick<KitItemSummary, "trackingMode">;
+  readonly quantityRequired: number;
+}): StockItemListingFailure | null =>
+  quantityExceedsUnit(facts.item.trackingMode, facts.quantityRequired)
+    ? "listing_quantity_unit"
+    : null;
+
+/** Why linking `listing` to `item` is refused, or null when permitted. */
+export const attachItemListingRefusalOrNull = (facts: {
+  readonly alreadyAttached: boolean;
+  readonly item: Pick<KitItemSummary, "status" | "trackingMode">;
+  readonly quantityRequired: number;
+}): StockItemListingFailure | null => {
+  if (facts.alreadyAttached) return "listing_already_attached";
+  if (STOCK_ITEM_MACHINE.deletable(facts.item)) return "item_retired";
+  return updateItemListingRefusalOrNull(facts);
+};
+
+/** The listings not yet linked to this stock item. */
+export const attachableListingChoices = <
+  Listing extends { readonly id: number },
+>(
+  listings: readonly Listing[],
+  linkedListingIds: ReadonlySet<number>,
+): Listing[] => listings.filter((listing) => !linkedListingIds.has(listing.id));

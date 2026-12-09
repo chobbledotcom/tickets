@@ -17,6 +17,11 @@ import {
   UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
 import {
+  AttachItemListingBodySchema,
+  StockItemListingRowSchema,
+  UpdateItemListingBodySchema,
+} from "#shared/stock/item-listings.ts";
+import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -96,9 +101,17 @@ export const stockItemApi = {
       responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
       updateBodySchema: UpdateAccessoryBodySchema,
     },
+    listings: {
+      createBodySchema: AttachItemListingBodySchema,
+      idParam: "listingId",
+      path: "listings",
+      responseSchema: v.looseObject({ listing: StockItemListingRowSchema }),
+      updateBodySchema: UpdateItemListingBodySchema,
+    },
   },
   custom: {
     ...itemResource.api.custom,
     accessories: { method: "GET", subpath: ":itemId/accessories" },
+    listings: { method: "GET", subpath: ":itemId/listings" },
   },
 } as const;

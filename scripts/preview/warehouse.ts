@@ -10,6 +10,7 @@ import { requiredMapValue } from "#fp";
 import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import type {
@@ -29,6 +30,7 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
+import { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import type {
   StatusPlanner,
   StoredStatus,
@@ -218,6 +220,38 @@ const ensureKitLinks = async (
   return groups.flat();
 };
 
+/** The report line for one seeded listing link. */
+export const listingLinkLine = (itemSku: string, attached: boolean): string =>
+  `Listing link ${itemSku} ${attached ? "attached" : "kept"}.`;
+
+const ItemListingsListSchema = v.looseObject({
+  listings: v.array(StockItemListingRowSchema),
+});
+
+/** Attach every preview stock-item listing link that is not already present. */
+const ensureListingLinks = (
+  transport: AdminApiTransport,
+  listingId: number,
+  itemIdBySku: ReadonlyMap<string, number>,
+): Promise<string[]> =>
+  mapInOrder(PREVIEW_STOCK_LISTINGS, async (link) => {
+    const itemId = requiredMapValue(itemIdBySku, link.itemSku);
+    const { listings } = v.parse(
+      ItemListingsListSchema,
+      await adminApiCustomRoute(transport, ITEMS, "listings", itemId),
+    );
+    if (listings.some((row) => row.listing_id === listingId)) {
+      return listingLinkLine(link.itemSku, false);
+    }
+    await namedStep(`listing:${link.itemSku}`, () =>
+      adminApiChildCreate(transport, ITEMS, "listings", itemId, {
+        listing_id: listingId,
+        quantity_required: link.quantityRequired,
+      }),
+    );
+    return listingLinkLine(link.itemSku, true);
+  });
+
 const idByKey = (
   records: readonly {
     readonly ensured: { readonly id: number };
@@ -226,9 +260,9 @@ const idByKey = (
 ): Map<string, number> =>
   new Map(records.map(({ ensured, key }) => [key, ensured.id]));
 
-/** Ensure the preview's warehouse locations, stock items, kit links, and
- *  status moves. Items are placed while newly created locations are still
- *  In use, then locations move to their target statuses. */
+/** Ensure the preview's warehouse locations, stock items, listing links, kit
+ *  links, and status moves. Items are placed while newly created locations
+ *  are still In use, then locations move to their target statuses. */
 export const ensureWarehouse = async ({
   listingId,
   seed,
@@ -262,14 +296,19 @@ export const ensureWarehouse = async ({
   const items = await itemApi.ensure(
     PREVIEW_STOCK_ITEMS,
     ({ body }) => body.sku,
-    ({ body, linkListing, locationPath }) => ({
+    ({ body, locationPath }) => ({
       ...body,
-      listing_id: linkListing ? listingId : null,
       location_id: requiredMapValue(locationIdByPath, locationPath),
     }),
   );
-  const linkLines = await ensureKitLinks(transport, idByKey(items));
+  const itemIdBySku = idByKey(items);
+  const listingLinkLines = await ensureListingLinks(
+    transport,
+    listingId,
+    itemIdBySku,
+  );
+  const linkLines = await ensureKitLinks(transport, itemIdBySku);
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
-  return [...locationLines, ...itemLines, ...linkLines];
+  return [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines];
 };

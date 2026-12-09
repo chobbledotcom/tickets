@@ -249,10 +249,9 @@ export type PreviewLocationPath =
 export type PreviewStockItem = {
   readonly body: Omit<
     v.InferOutput<typeof stockItemApi.createBodySchema>,
-    "listing_id" | "location_id"
+    "location_id"
   >;
   readonly events: readonly StockItemEvent[];
-  readonly linkListing: boolean;
   readonly locationPath: PreviewLocationPath;
 };
 
@@ -270,7 +269,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 18_500,
     },
     events: ["reserve", "check_out"],
-    linkListing: true,
     locationPath: "WH1/A/S01",
   },
   {
@@ -284,7 +282,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 320,
     },
     events: ["reserve"],
-    linkListing: true,
     locationPath: "WH1/A/S01",
   },
   {
@@ -298,7 +295,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 9_200,
     },
     events: ["report_damaged", "start_maintenance"],
-    linkListing: false,
     locationPath: "WH1/A/S01",
   },
   {
@@ -312,7 +308,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 4_800,
     },
     events: [],
-    linkListing: true,
     locationPath: "WH1/A/B01",
   },
   {
@@ -326,13 +321,24 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 4_100,
     },
     events: ["dispatch_transfer"],
-    linkListing: false,
     locationPath: "VAN1",
   },
 ] as const satisfies readonly PreviewStockItem[];
 
 export type PreviewItemSku =
   (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
+
+export type PreviewStockListing = {
+  readonly itemSku: PreviewItemSku;
+  readonly quantityRequired: number;
+};
+
+/** Listing links seeded on the preview against the example listing. */
+export const PREVIEW_STOCK_LISTINGS = [
+  { itemSku: "PA-01", quantityRequired: 1 },
+  { itemSku: "MIC-01", quantityRequired: 1 },
+  { itemSku: "CBL-XLR", quantityRequired: 2 },
+] as const satisfies readonly PreviewStockListing[];
 
 export type PreviewStockAccessory = {
   readonly accessorySku: PreviewItemSku;

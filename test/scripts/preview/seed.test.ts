@@ -13,6 +13,7 @@ import {
   PREVIEW_REVIEWS,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
@@ -170,17 +171,24 @@ describe("seedSite", () => {
         planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
       ]),
     );
-    expect(
-      site.items.map((item) => [
-        item.sku,
-        item.status,
-        item.listing_id === listing?.id,
-      ]),
-    ).toEqual(
-      PREVIEW_STOCK_ITEMS.map(({ body, events, linkListing }) => [
+    expect(site.items.map((item) => [item.sku, item.status])).toEqual(
+      PREVIEW_STOCK_ITEMS.map(({ body, events }) => [
         body.sku,
         planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
-        linkListing,
+      ]),
+    );
+    const skuByItemId = new Map(site.items.map((item) => [item.id, item.sku]));
+    expect(
+      site.listingLinks.map((link) => [
+        skuByItemId.get(link.stock_item_id),
+        link.listing_id,
+        link.quantity_required,
+      ]),
+    ).toEqual(
+      PREVIEW_STOCK_LISTINGS.map(({ itemSku, quantityRequired }) => [
+        itemSku,
+        listing?.id,
+        quantityRequired,
       ]),
     );
     expect(site.transitions.map(({ event, kind }) => [kind, event])).toEqual([
@@ -442,6 +450,13 @@ describe("seedSite", () => {
     const refusedKitLink = await run({ refuseAttachAccessory: true });
     expect(refusedKitLink.result).toEqual({
       error: `${firstLink.parentSku} -> ${firstLink.accessorySku}: kit link refused (status 409)`,
+      ok: false,
+    });
+
+    const firstListingLink = PREVIEW_STOCK_LISTINGS[0];
+    const refusedListingLink = await run({ refuseAttachListing: true });
+    expect(refusedListingLink.result).toEqual({
+      error: `listing:${firstListingLink.itemSku}: listing link refused (status 409)`,
       ok: false,
     });
   });

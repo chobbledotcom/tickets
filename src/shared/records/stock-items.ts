@@ -24,6 +24,10 @@ import {
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
 import {
+  STOCK_ITEM_LISTING_FAILURE_STATUS,
+  type StockItemListingFailure,
+} from "#shared/stock/item-listings.ts";
+import {
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFailure,
 } from "#shared/stock/items.ts";
@@ -39,6 +43,12 @@ const stockItemRefusals = stockRefusals<StockItemFailure>(
 export const stockItemAccessoryRefusals = stockRefusals<StockAccessoryFailure>(
   "stock.item.error",
   STOCK_ACCESSORY_FAILURE_STATUS,
+);
+
+/** The answers of a listing link command that writes nothing. */
+export const stockItemListingRefusals = stockRefusals<StockItemListingFailure>(
+  "stock.item.error",
+  STOCK_ITEM_LISTING_FAILURE_STATUS,
 );
 
 export const stockItemRecord = defineNamedRowRecord<

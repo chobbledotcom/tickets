@@ -211,10 +211,6 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   ),
   // The things that the warehouse holds.
   entry("2026-12-09_stock_items", () => import("./2026-12-09_stock_items.ts")),
-  entry(
-    "2026-12-10_optional_stock_listing",
-    () => import("./2026-12-10_optional_stock_listing.ts"),
-  ),
   // The status of a stock item, and the history of its changes.
   entry(
     "2026-12-11_stock_item_status",
@@ -234,6 +230,11 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   entry(
     "2026-12-13_stock_item_accessories",
     () => import("./2026-12-13_stock_item_accessories.ts"),
+  ),
+  // Many-to-many links between stock items and the listings they fulfill.
+  entry(
+    "2026-12-14_stock_item_listings",
+    () => import("./2026-12-14_stock_item_listings.ts"),
   ),
 ];
 /* jscpd:ignore-end */

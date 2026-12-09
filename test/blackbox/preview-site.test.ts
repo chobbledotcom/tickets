@@ -177,6 +177,8 @@ describeWithEnv(
       expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual(
         [t("stock.movement.kind.receive"), "—"],
       );
+      expect(firstItemPage.html).toContain(t("stock.listings.heading"));
+      expect(firstItemPage.html).toContain(PREVIEW_LISTING.name);
       expect(firstItemPage.html).toContain(t("stock.kit.accessories_heading"));
       expect(firstItemPage.html).toContain("CBL-XLR");
       expect(firstItemPage.html).toContain("STND-01");

@@ -4,10 +4,12 @@ import {
   PREVIEW_IMAGES,
   PREVIEW_REVIEWS,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
   kitLinkLine,
+  listingLinkLine,
   planStatusTrail,
   previewKitLinksByParent,
   warehouseRecordLine,
@@ -75,6 +77,9 @@ export const seedLines = (
           ? null
           : planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
       ),
+    ),
+    ...PREVIEW_STOCK_LISTINGS.map(({ itemSku }) =>
+      listingLinkLine(itemSku, created),
     ),
     ...[...previewKitLinksByParent().values()]
       .flat()

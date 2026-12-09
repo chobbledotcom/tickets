@@ -56,7 +56,6 @@ export const itemForm = (
   expectedRevision,
   heightMm: null,
   lengthMm: null,
-  listingId: null,
   locationId,
   name: sku,
   sku,

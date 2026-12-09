@@ -10,6 +10,7 @@ import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
+import type { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
@@ -116,14 +117,13 @@ export const stockLocationDocs = stockDocs(
 type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
 
 const ITEM_CREATE_BODY = {
-  listing_id: 3,
   location_id: 7,
   name: "Tent one",
   sku: "TENT-01",
   weight_g: 9000,
 } satisfies ApiBody<ItemEntry["createBodySchema"]>;
 
-/** Example stock item response: one tent of listing 3, in location 7. */
+/** Example stock item response: one tent in location 7. */
 const ITEM_EXAMPLE = {
   ...ITEM_CREATE_BODY,
   description: "",
@@ -138,27 +138,6 @@ const ITEM_EXAMPLE = {
 
 const ITEM_RESOURCE = ADMIN_API_RESOURCES["stock-items"];
 
-const ATTACH_ACCESSORY_BODY = {
-  accessory_item_id: 15,
-  packed_inside_parent: true,
-  quantity_required: 2,
-  required_in_kit: true,
-} satisfies v.InferInput<
-  typeof ITEM_RESOURCE.children.accessories.createBodySchema
->;
-
-const ACCESSORY_LINK_EXAMPLE = {
-  ...ATTACH_ACCESSORY_BODY,
-  parent_item_id: ITEM_EXAMPLE.id,
-} satisfies v.InferOutput<typeof StockItemAccessoryRowSchema>;
-
-const UPDATE_ACCESSORY_BODY = {
-  packed_inside_parent: false,
-  quantity_required: 1,
-} satisfies v.InferInput<
-  typeof ITEM_RESOURCE.children.accessories.updateBodySchema
->;
-
 const baseStockItemDocs = stockDocs(
   "stock-items",
   STOCK_SYSTEM.machines.item,
@@ -169,30 +148,94 @@ const baseStockItemDocs = stockDocs(
   "check_out",
 );
 
-const ACCESSORY_ENDPOINTS: EndpointDoc[] = [
-  {
-    description: "List accessories attached to a stock item, and its parents",
-    method: "GET",
-    path: childDocBase(ITEM_RESOURCE, "accessories"),
-    response: json({ accessories: [ACCESSORY_LINK_EXAMPLE], parents: [] }),
+const itemChildEndpoints = <Child extends keyof typeof ITEM_RESOURCE.children>(
+  child: Child,
+  spec: {
+    readonly createBody: v.InferInput<
+      (typeof ITEM_RESOURCE.children)[Child]["createBodySchema"]
+    >;
+    readonly deleteName: string;
+    readonly desc: readonly [string, string, string, string];
+    readonly listResponse: object;
+    readonly responseKey: "accessory" | "listing";
+    readonly row: object;
+    readonly updateBody: v.InferInput<
+      (typeof ITEM_RESOURCE.children)[Child]["updateBodySchema"]
+    >;
   },
-  ...childWriteDocs([ITEM_RESOURCE, "accessories"], {
-    createBody: ATTACH_ACCESSORY_BODY,
-    created: { accessory: ACCESSORY_LINK_EXAMPLE },
-    deleteBody: { confirm_identifier: "Tent pegs" } satisfies DeleteBody,
+): EndpointDoc[] => [
+  {
+    description: spec.desc[0],
+    method: "GET",
+    path: childDocBase(ITEM_RESOURCE, child),
+    response: json(spec.listResponse),
+  },
+  ...childWriteDocs([ITEM_RESOURCE, child], {
+    createBody: spec.createBody,
+    created: { [spec.responseKey]: spec.row },
+    deleteBody: { confirm_identifier: spec.deleteName } satisfies DeleteBody,
+    desc: [spec.desc[1], spec.desc[2], spec.desc[3]],
+    updateBody: spec.updateBody,
+    updated: { [spec.responseKey]: { ...spec.row, ...spec.updateBody } },
+  }),
+];
+
+/* jscpd:ignore-start -- static data, not code */
+const ACCESSORY_ROW = {
+  accessory_item_id: 15,
+  packed_inside_parent: true,
+  parent_item_id: ITEM_EXAMPLE.id,
+  quantity_required: 2,
+  required_in_kit: true,
+} satisfies v.InferOutput<typeof StockItemAccessoryRowSchema>;
+
+const LISTING_ROW = {
+  listing_id: 3,
+  quantity_required: 1,
+  stock_item_id: ITEM_EXAMPLE.id,
+} satisfies v.InferOutput<typeof StockItemListingRowSchema>;
+/* jscpd:ignore-end */
+
+const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
+  ...itemChildEndpoints("accessories", {
+    createBody: {
+      accessory_item_id: ACCESSORY_ROW.accessory_item_id,
+      packed_inside_parent: ACCESSORY_ROW.packed_inside_parent,
+      quantity_required: ACCESSORY_ROW.quantity_required,
+      required_in_kit: ACCESSORY_ROW.required_in_kit,
+    },
+    deleteName: "Tent pegs",
     desc: [
+      "List accessories attached to a stock item, and its parents",
       "Attach an accessory to a stock item",
       "Update the options of an attached accessory link",
       "Detach an accessory by confirming its current name",
     ],
-    updateBody: UPDATE_ACCESSORY_BODY,
-    updated: {
-      accessory: { ...ACCESSORY_LINK_EXAMPLE, ...UPDATE_ACCESSORY_BODY },
+    listResponse: { accessories: [ACCESSORY_ROW], parents: [] },
+    responseKey: "accessory",
+    row: ACCESSORY_ROW,
+    updateBody: { packed_inside_parent: false, quantity_required: 1 },
+  }),
+  ...itemChildEndpoints("listings", {
+    createBody: {
+      listing_id: LISTING_ROW.listing_id,
+      quantity_required: LISTING_ROW.quantity_required,
     },
+    deleteName: "Weekend camping",
+    desc: [
+      "List listings linked to a stock item",
+      "Link a listing to a stock item",
+      "Update the required quantity of a listing link",
+      "Detach a listing link by confirming its current name",
+    ],
+    listResponse: { listings: [LISTING_ROW] },
+    responseKey: "listing",
+    row: LISTING_ROW,
+    updateBody: { quantity_required: 2 },
   }),
 ];
 
 export const stockItemDocs = (view: DocsView): EndpointDoc[] => [
   ...baseStockItemDocs(view),
-  ...shownFor(view)(ITEM_RESOURCE, ACCESSORY_ENDPOINTS),
+  ...shownFor(view)(ITEM_RESOURCE, ITEM_CHILD_ENDPOINTS),
 ];

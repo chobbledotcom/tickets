@@ -29,7 +29,7 @@ import {
 /** Why the rules refuse a save. */
 export type StockItemRuleFailure =
   | "accessory_quantity_unit"
-  | "listing_missing"
+  | "listing_quantity_unit"
   | "location_closed"
   | "location_missing"
   | "not_movable"
@@ -45,7 +45,8 @@ export type StockItemSaveFailure =
 /** Why a status command writes nothing. */
 export type StockItemTransitionFailure =
   | StatusTransitionFailure
-  | "has_kit_links";
+  | "has_kit_links"
+  | "has_listing_links";
 
 /** The body of a status command of an item. */
 export type StockItemTransition = v.InferOutput<
@@ -65,7 +66,8 @@ export const STOCK_ITEM_FAILURE_STATUS = {
   ...SHARED_STOCK_FAILURE_STATUS,
   accessory_quantity_unit: 400,
   has_kit_links: 409,
-  listing_missing: 400,
+  has_listing_links: 409,
+  listing_quantity_unit: 400,
   location_closed: 409,
   location_missing: 400,
   not_movable: 409,
@@ -75,14 +77,13 @@ export const STOCK_ITEM_FAILURE_STATUS = {
 /* jscpd:ignore-end */
 
 /** The facts that the rules read. The write reads them from the database
- *  inside its transaction. `listing` is null when the save names no
- *  listing, and `location` is null when no location has the id.
+ *  inside its transaction. `location` is null when no location has the id.
  *  `storedLocationId` is the location of the row before the save, or null
  *  for a new item. `status` is the status of the row before the save. A new
  *  item has the start status. */
 export type StockItemFacts = {
   readonly hasMultiUnitAccessoryLink: boolean;
-  readonly listing: "found" | "missing" | null;
+  readonly hasMultiUnitListingLink: boolean;
   readonly location: (StockLocationState & { readonly id: number }) | null;
   readonly quantity: number;
   readonly status: StockItemStatus;
@@ -129,8 +130,8 @@ export const stockItemRefusalOrNull = (
   if (facts.trackingMode === UNIT_TRACKING_MODE) {
     if (facts.quantity !== UNIT_QUANTITY) return "quantity_unit";
     if (facts.hasMultiUnitAccessoryLink) return "accessory_quantity_unit";
+    if (facts.hasMultiUnitListingLink) return "listing_quantity_unit";
   }
-  if (facts.listing === "missing") return "listing_missing";
   return locationRefusalOrNull(facts);
 };
 
@@ -138,19 +139,17 @@ export const stockItemRefusalOrNull = (
  *  one out. */
 export type StockItemDefaulted = {
   readonly itemKind?: string | undefined;
-  readonly listingId?: number | null | undefined;
   readonly quantity?: number | undefined;
   readonly trackingMode?: string | undefined;
 };
 
 /** The values of a save, with the default in place of each value that the
- *  write left out. A save that names no listing has none. */
+ *  write left out. */
 export const stockItemValues = (input: StockItemDefaulted) => ({
   itemKind: v.parse(
     StockItemKindSchema,
     input.itemKind ?? STOCK_ITEM_DEFAULTS.itemKind,
   ),
-  listingId: input.listingId ?? null,
   quantity: input.quantity ?? STOCK_ITEM_DEFAULTS.quantity,
   trackingMode: v.parse(
     TrackingModeSchema,

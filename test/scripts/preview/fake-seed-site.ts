@@ -28,6 +28,8 @@ export type FakeSeedOptions = {
   refuseTransition?: "item" | "location";
   /** Refuse attaching a kit accessory link. */
   refuseAttachAccessory?: boolean;
+  /** Refuse attaching a stock-item listing link. */
+  refuseAttachListing?: boolean;
   /** Refuse the update call for this resource. */
   refuseUpdate?: "category" | "image" | "listing" | "page";
   /** Answer a review create without the group link. */
@@ -77,6 +79,11 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     parent_item_id: number;
     quantity_required: number;
     required_in_kit: boolean;
+  }[] = [];
+  const listingLinks: {
+    listing_id: number;
+    quantity_required: number;
+    stock_item_id: number;
   }[] = [];
   const pageItems: { listingId: number; pageId: number }[] = [];
   const listingsPage = {
@@ -347,11 +354,39 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     );
   };
 
+  const listingLinkRoute = async (
+    request: Request,
+    pathname: string,
+  ): Promise<Response | null> => {
+    const match = pathname.match(
+      /^\/api\/admin\/stock-items\/(\d+)\/listings$/,
+    );
+    if (match === null) return null;
+    const itemId = Number(match[1]);
+    if (request.method === "GET") {
+      return json({
+        listings: listingLinks.filter((link) => link.stock_item_id === itemId),
+      });
+    }
+    if (options.refuseAttachListing === true) {
+      return json({ error: "listing link refused" }, 409);
+    }
+    const body = (await request.json()) as {
+      listing_id: number;
+      quantity_required: number;
+    };
+    const link = { ...body, stock_item_id: itemId };
+    // single-assignment-ignore: test fake records attached listing link
+    listingLinks.push(link);
+    return json({ listing: link }, 201);
+  };
+
   const specialApiRoutes = [
     fixedPageOrNull,
     updateRowRoute,
     transitionRoute,
     accessoryRoute,
+    listingLinkRoute,
     rosterRoute,
   ];
 
@@ -426,6 +461,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     images: rows.image,
     items: rows.item,
     kitLinks,
+    listingLinks,
     listings: rows.listing,
     listingsPage,
     locations: rows.location,

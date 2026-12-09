@@ -11,11 +11,12 @@ import {
   STOCK_ACCESSORY_FAILURE_STATUS,
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
-import type { Answer } from "#test/blackbox/api.ts";
 import {
+  addBulkItem,
   addItem,
   addRetiredItem,
   changeItem,
+  errorOf,
   itemBody,
   itemRefusal,
   LIST,
@@ -33,11 +34,6 @@ const accessoryRefusal = (key: AccessoryRefusalKey): [number, string] => [
   t(`stock.item.error.${key}`),
 ];
 
-const errorOf = (answer: Answer): [number, unknown] => [
-  answer.status,
-  (answer.body as { error?: unknown }).error,
-];
-
 describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
   it("shares a bulk accessory across two parents with single-parent packing and updates in place", async () => {
     const room = await stockRoom();
@@ -49,16 +45,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       room.api,
       itemBody(room, { name: "Power Amp", sku: "AMP-01" }),
     );
-    const cables = await addItem(
-      room.api,
-      itemBody(room, {
-        item_kind: "accessory",
-        name: "XLR Cables",
-        quantity: 12,
-        sku: "CBL-XLR",
-        tracking_mode: "bulk",
-      }),
-    );
+    const cables = await addBulkItem(room);
 
     const first = await room.api.post(`${PATH}/${pa.id}/accessories`, {
       accessory_item_id: cables.id,

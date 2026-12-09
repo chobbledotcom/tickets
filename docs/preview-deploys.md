@@ -77,6 +77,7 @@ The command turns on every admin feature. It then adds the example records:
 - two reviews linked to the listing and the group
 - warehouse locations in a tree, with some moved to Full and In quarantine
 - stock items, with status moves that add rows to their history
+- stock-to-listing links, including a bulk item with a required quantity of 2
 - kit accessory links, including one shared accessory linked to two parent items
 
 The command runs on every deploy and keeps each record that already has the
