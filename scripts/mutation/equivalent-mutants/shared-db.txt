@@ -217,3 +217,4 @@ src/shared/db/select/expression.ts::and~0es27cz  1 → 0 audited:18f8anp # With 
 src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:107v3ak # the first grouped attribute is an object or undefined, and an object is never falsy
 src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:0b6zj6c # an insert or update with a returning clause always gives back its row inside the write transaction, so requireValue never throws
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
+src/shared/db/listing-edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? → || audited:0rss1dp # childSelectionError returns null or a nonempty catalogue message. Both operators select the package check only for null.

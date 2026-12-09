@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { sql, sqlLiteral } from "#db/sql.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { type Api, createApi } from "#test/blackbox/api.ts";
@@ -8,6 +9,7 @@ import { inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing } from "#test/blackbox/seed.ts";
 import { times } from "#test-utils/arrays.ts";
 import {
+  expectErrorFlash,
   expectFlash,
   expectIncludesAll,
   expectRedirect,
@@ -15,6 +17,7 @@ import {
   parseFlashCookie,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
 import { listingEditPageHtml } from "#test-utils/parents.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
@@ -179,6 +182,52 @@ describeWithEnv("Duplicate with required child listings", { db: true }, () => {
     const one = await copy("Spring", 1);
     for (const stage of stages.slice(1)) await linkStage(stage);
     expect(await copy("Summer", stages.length)).toBeLessThanOrEqual(one);
+  });
+
+  it("refuses a gate when an earlier copy keeps its link to that listing", async () => {
+    const api = createApi(inProcess, await createTestApiKeyToken());
+    const group = await addGroup(api, "Festival");
+    const first = await listing(api, "Festival show", [group]);
+    const second = await listing(api, "Festival trip", [group]);
+    const pass = await addListing(api, {
+      group_ids: [group],
+      max_attendees: 13,
+      name: "Festival pass",
+    });
+    const seat = await listing(api, "Seat");
+    await setChildren(api, first.id, [seat.id]);
+    await setChildren(api, second.id, [seat.id]);
+    // The operator attaches the source pass and the later copy to the first copy.
+    const { response } = await withDbFault(
+      sql`CREATE TRIGGER keep_copy_child AFTER INSERT ON group_listings
+          WHEN NEW.listing_id = (SELECT MAX(id) FROM listings)
+          BEGIN
+            INSERT INTO listing_parents (parent_listing_id, child_listing_id)
+            SELECT copies.earlier, child.id
+            FROM (SELECT MIN(copy.id) AS earlier, MAX(copy.id) AS later FROM listings AS copy
+                  WHERE copy.id > ${sqlLiteral(seat.id)} AND copy.max_attendees = 20) AS copies
+            JOIN listings AS child ON child.id IN (copies.later, ${sqlLiteral(pass.id)});
+          END`,
+      "keep_copy_child",
+      () => copyFestival(`/admin/groups/${group}/duplicate`, "Spring"),
+    );
+    const ids = await listingIds(api);
+    const names = ["Spring show", "Spring trip"].toSorted(
+      (a, b) => requiredMapValue(ids, a) - requiredMapValue(ids, b),
+    );
+    const [earlier, later] = names;
+    expectErrorFlash(
+      response,
+      t("listings_table.children_err_parent_is_child", { name: later! }),
+    );
+    await expectChildren(requiredMapValue(ids, earlier!), [
+      seat.id,
+      pass.id,
+      requiredMapValue(ids, later!),
+      requiredMapValue(ids, "Spring pass"),
+    ]);
+    await expectChildren(requiredMapValue(ids, later!), []);
+    await expectChildren(second.id, [seat.id]);
   });
 
   for (const hidden of [false, true]) {

@@ -240,7 +240,11 @@ export const remapDuplicatedGroupEdges = async (
       tx,
     );
     const outside = [...incoming].map(([id, children]) => {
-      const all = [...requiredMapValue(existing, id), ...children];
+      const all = [
+        ...(outgoing.get(id) ?? []),
+        ...requiredMapValue(existing, id),
+        ...children,
+      ];
       return [id, unique(all)] as const;
     });
     return copyGroupChildSetsTx(tx, new Map([...outgoing, ...outside]));

@@ -42,6 +42,8 @@ export const copyGroupChildSetsTx = async (
   const parentChanges = new Map<number, number>();
   const warnings = new Set<string>();
 
+  // A clone of a source parent cannot also be a remapped child. If a plan
+  // names that clone directly, its source or outside parent retains the link.
   const parents = listingIdsWithLinks(links.childIdsByParent);
 
   for (const [id, children] of plans) {
@@ -75,8 +77,6 @@ export const copyGroupChildSetsTx = async (
     } else {
       // single-assignment-ignore: Record this parent's accepted replacement once.
       accepted.set(id, children);
-      // single-assignment-ignore: Each group plan names at least one child.
-      parents.add(id);
       const previous = requiredMapValue(links.childIdsByParent, id);
       changeParentCounts(parentChanges, previous, -1);
       changeParentCounts(parentChanges, children, 1);
