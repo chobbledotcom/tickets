@@ -6,10 +6,7 @@ import * as v from "valibot";
 import type { FormParams } from "#shared/form-data.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { KitItemSummary } from "#shared/stock/accessories.ts";
-import {
-  STOCK_ITEM_MACHINE,
-  type StockItemStatus,
-} from "#shared/stock/machines.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import {
   PositiveWholeNumber,
   parseAttachLinkBody,
@@ -56,9 +53,7 @@ export const UpdateItemListingBodySchema = v.object({
   quantity_required: PositiveWholeNumber,
 });
 
-/** Read and validate an HTML link form (target id + optional quantity) against
- *  the API body schema so both doors apply the same whole-number and default
- *  rules. */
+/** Use the API rules for the selected record and the optional quantity. */
 export const readLinkTargetForm =
   <Missing extends string>(field: string, missing: Missing) =>
   (
@@ -110,15 +105,3 @@ export const attachableListingChoices = <
   listings: readonly Listing[],
   linkedListingIds: ReadonlySet<number>,
 ): Listing[] => listings.filter((listing) => !linkedListingIds.has(listing.id));
-
-/** Non-retired stock items not yet linked to this listing. */
-export const attachableStockItemChoices = <
-  Item extends { readonly id: number; readonly status: StockItemStatus },
->(
-  items: readonly Item[],
-  linkedItemIds: ReadonlySet<number>,
-): Item[] =>
-  items.filter(
-    (item) =>
-      !STOCK_ITEM_MACHINE.deletable(item) && !linkedItemIds.has(item.id),
-  );

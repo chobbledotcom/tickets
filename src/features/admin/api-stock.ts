@@ -262,14 +262,20 @@ const wireLink = (link: StockItemAccessory | StockItemListing) =>
 const itemNotFound = (): Response =>
   apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });
 
-const itemChildFailure = <Failure extends string>(
+const itemChildFailure = async <Failure extends string>(
   refusals: RefusalWords<Failure>,
   error: Failure,
-): Response =>
-  apiFailureResponse(
-    stockItemRecord.api.label,
-    refusalVerdict(refusals, error),
-  );
+  linkParentId?: number,
+): Promise<Response> => {
+  const verdict = refusalVerdict(refusals, error);
+  const label =
+    verdict.kind === "not-found" &&
+    linkParentId !== undefined &&
+    (await itemExistsPrimary(linkParentId))
+      ? "Link"
+      : stockItemRecord.api.label;
+  return apiFailureResponse(label, verdict);
+};
 
 const itemChildAnswer = <
   Row extends StockItemAccessory | StockItemListing,
@@ -278,11 +284,12 @@ const itemChildAnswer = <
   key: "accessory" | "listing",
   refusals: RefusalWords<Failure>,
   result: Result<Row, Failure>,
-  status = 200,
-): Response =>
+  status: number,
+  linkParentId?: number,
+): Response | Promise<Response> =>
   result.ok
     ? jsonResponse({ [key]: wireLink(result.value) }, status)
-    : itemChildFailure(refusals, result.error);
+    : itemChildFailure(refusals, result.error, linkParentId);
 
 const itemChildRoute =
   (
@@ -367,7 +374,7 @@ const itemChildHandlers = <
       if (detached.ok) return jsonResponse({ status: "ok" });
       return detached.error === "confirmation_mismatch"
         ? apiErrorResponse(identifierMismatchMessage(spec.label))
-        : itemChildFailure(spec.refusals, detached.error);
+        : itemChildFailure(spec.refusals, detached.error, itemId);
     }),
     update: withItemChildBody(
       childSpec.updateBodySchema,
@@ -380,6 +387,8 @@ const itemChildHandlers = <
             params[childSpec.idParam] as number,
             parsed,
           ),
+          200,
+          itemId,
         ),
     ),
   };

@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { csrfTokenOrNull } from "#scripts/preview/site-client.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import {
@@ -10,6 +11,8 @@ import {
   addRetiredItem,
   itemBody,
   LIST,
+  moveItem,
+  PATH,
   stockRoom,
 } from "#test/blackbox/stock-items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -45,6 +48,35 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       }),
     );
     expect(posted.status).toBe(404);
+  });
+
+  it("keeps the listing open when another operator deletes the selected stock item", async () => {
+    const room = await stockRoom();
+    const item = await addItem(room.api, itemBody(room));
+    const path = `/admin/listing/${room.listing.id}/stock`;
+    const page = await room.app.get(path);
+    expect(page.html).toContain(`${item.sku} — ${item.name}`);
+    const submit = () =>
+      room.app.submitPage(page, path, { stockItemId: String(item.id) });
+
+    await moveItem(room.api, item.id, "retire", item.revision);
+    // single-assignment-ignore: the API client sends a DELETE request
+    const removed = await room.api.delete(`${PATH}/${item.id}`, {
+      confirm_identifier: item.name,
+    });
+    expect(removed.status).toBe(200);
+    const refused = await submit();
+    expect(refused.status).toBe(302);
+    expect(refused.location).toContain(path);
+    const notice = await room.app.get(refused.location ?? "");
+    expect(notice.status).toBe(200);
+    expect(notice.html).toContain(t("stock.listing_stock.item_missing"));
+
+    // single-assignment-ignore: the API client sends a DELETE request
+    await room.api.delete(`/api/admin/listings/${room.listing.id}`, {
+      confirm_identifier: "Tent",
+    });
+    expect((await submit()).status).toBe(404);
   });
 
   it("links and detaches stock items from the listing Stock tab", async () => {
@@ -132,7 +164,11 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     });
     expect(linkedSecond.status).toBe(302);
     const afterSecond = await room.app.get(linkedSecond.location ?? "");
-    expectIncludesAll(afterSecond.html, ["TENT-01", "Bell Tent"]);
+    const rows = await listRows(room.app, stockTabUrl);
+    expect(rows.map((row) => row.slice(0, 5))).toEqual([
+      ["TENT-01", "Bell Tent", "Available", "B1", "1"],
+      ["CBL-01", "Stage Cables", "Available", "B1", "3"],
+    ]);
     expect(afterSecond.html).not.toContain(`action="${stockTabUrl}"`);
 
     // Attempting to attach a retired item directly is refused.

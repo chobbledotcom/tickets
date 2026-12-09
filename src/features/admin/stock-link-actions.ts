@@ -75,7 +75,13 @@ export const listingStockAttach = createIdEntityHandler(records.listings.find)(
       attachStockItemListing(id, listing.id, quantityRequired),
     form,
     read: readStockItemLinkForm,
-    refusals: stockItemListingRefusals,
+    refusals: {
+      message: (error) =>
+        error === "notFound"
+          ? t(LINK_FORM_ERRORS.item_missing)
+          : stockItemListingRefusals.message(error),
+      notFound: "listing_missing",
+    },
     returnPath: adminPath("listingStock", { id: listing.id }),
     successKey: "stock.listing_stock.attached",
   });

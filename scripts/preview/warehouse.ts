@@ -307,6 +307,9 @@ export const ensureWarehouse = async ({
       location_id: requiredMapValue(locationIdByPath, locationPath),
     }),
   );
+  // A retry keeps existing statuses, so finish the moves before any link can fail.
+  const itemLines = await itemApi.transition(items);
+  const locationLines = await locationApi.transition(locations);
   const itemIdBySku = idByKey(items);
   const listingLinkLines = await ensureItemLinks(
     transport,
@@ -334,7 +337,5 @@ export const ensureWarehouse = async ({
       required_in_kit: link.requiredInKit,
     }),
   );
-  const itemLines = await itemApi.transition(items);
-  const locationLines = await locationApi.transition(locations);
   return [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines];
 };

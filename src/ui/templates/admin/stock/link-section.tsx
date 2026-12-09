@@ -128,7 +128,6 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   </>
 );
 
-/** Render a link section on a stock item's Edit tab, hiding Attach when retired. */
 export const StockItemLinkSection = <Row, Choice extends LinkOptionChoice>({
   item,
   labels,

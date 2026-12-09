@@ -22,6 +22,7 @@ import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type { AnyRow } from "./fake-seed-rows.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import { seedLines } from "./seed-lines.ts";
 
@@ -37,12 +38,27 @@ const KEPT_LINES = seedLines("kept");
 
 const run = async (options: FakeSeedOptions = {}) => {
   const site = fakeSeedSite(options);
-  const result = await seedSite(
-    createSiteClient("https://site.example", site.send),
-    OWNER,
-    PACE,
+  const client = createSiteClient("https://site.example", site.send);
+  const retry = () => seedSite(client, OWNER, PACE);
+  return { client, result: await retry(), retry, site };
+};
+
+const expectWarehouseStatuses = (site: {
+  items: AnyRow[];
+  locations: AnyRow[];
+}) => {
+  expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
+    PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
+      path,
+      planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
+    ]),
   );
-  return { result, site };
+  expect(site.items.map((item) => [item.sku, item.status])).toEqual(
+    PREVIEW_STOCK_ITEMS.map(({ body, events }) => [
+      body.sku,
+      planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
+    ]),
+  );
 };
 
 /** Check that a wait for the update lock ends with growing quiet gaps, then
@@ -166,18 +182,7 @@ describe("seedSite", () => {
     expect(
       site.calls.filter((call) => call === "GET /api/admin/stock-items"),
     ).toHaveLength(1);
-    expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
-      PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
-        path,
-        planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
-      ]),
-    );
-    expect(site.items.map((item) => [item.sku, item.status])).toEqual(
-      PREVIEW_STOCK_ITEMS.map(({ body, events }) => [
-        body.sku,
-        planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
-      ]),
-    );
+    expectWarehouseStatuses(site);
     const skuByItemId = new Map(site.items.map((item) => [item.id, item.sku]));
     const nameByListingId = new Map(
       site.listings.map((row) => [row.id, row.name]),
@@ -208,15 +213,13 @@ describe("seedSite", () => {
   });
 
   it("keeps unchanged records on a later run without repeating writes", async () => {
-    const site = fakeSeedSite();
-    const client = createSiteClient("https://site.example", site.send);
-
-    expect(await seedSite(client, OWNER, PACE)).toEqual({
+    const { result, retry, site } = await run();
+    expect(result).toEqual({
       ok: true,
       value: CREATED_LINES,
     });
     const callsAfterFirst = site.calls.length;
-    expect(await seedSite(client, OWNER, PACE)).toEqual({
+    expect(await retry()).toEqual({
       ok: true,
       value: KEPT_LINES,
     });
@@ -242,10 +245,7 @@ describe("seedSite", () => {
   });
 
   it("updates existing listing text, categories, page text, and image links when they drifted", async () => {
-    const site = fakeSeedSite();
-    const client = createSiteClient("https://site.example", site.send);
-
-    await seedSite(client, OWNER, PACE);
+    const { retry, site } = await run();
     // Simulate an older preview whose copy, categories, and image links drifted.
     // single-assignment-ignore: test mutates fake state to simulate drift
     site.listings[0]!.description = "Old description";
@@ -260,7 +260,7 @@ describe("seedSite", () => {
     // single-assignment-ignore: test restores an older preview layout
     site.listingsPage.listing_mode = "text";
 
-    expect(await seedSite(client, OWNER, PACE)).toEqual({
+    expect(await retry()).toEqual({
       ok: true,
       value: seedLines("kept", {
         categories: [
@@ -434,19 +434,35 @@ describe("seedSite", () => {
     });
   });
 
-  it("reports a refused warehouse create or status move with its path or SKU", async () => {
+  it("reports a refused warehouse create with its path", async () => {
     const refusedLocation = await run({ refuseCreate: "location" });
     expect(refusedLocation.result).toEqual({
       error: `${PREVIEW_STOCK_LOCATIONS[0].path}: location refused (status 500)`,
       ok: false,
     });
+  });
 
-    const refusedItemMove = await run({ refuseTransition: "item" });
+  it("keeps an operator's move even when it matches the first fixture move", async () => {
+    const options: FakeSeedOptions = { refuseTransition: "item" };
+    const refusedItemMove = await run(options);
     expect(refusedItemMove.result).toEqual({
       error: `${PREVIEW_STOCK_ITEMS[0].body.sku}: item transition refused (status 409)`,
       ok: false,
     });
+    // single-assignment-ignore: the test clears the simulated refusal
+    Object.assign(options, { refuseTransition: undefined });
+    const speaker = refusedItemMove.site.items[0]!;
+    const move = await refusedItemMove.client.json(
+      "POST",
+      `/api/admin/stock-items/${speaker.id}/transition`,
+      { event: "reserve", revision: 1 },
+    );
+    expect(move.status).toBe(200);
+    expect((await refusedItemMove.retry()).ok).toBe(true);
+    expect(speaker).toMatchObject({ revision: 2, status: "reserved" });
+  });
 
+  it("reports a refused location move or kit link", async () => {
     const firstMovedLocation = PREVIEW_STOCK_LOCATIONS.find(
       ({ events }) => events.length > 0,
     );
@@ -462,12 +478,22 @@ describe("seedSite", () => {
       error: `${firstLink.parentSku} -> ${firstLink.accessorySku}: kit link refused (status 409)`,
       ok: false,
     });
+  });
 
+  it("finishes status moves before a refused listing link and attaches it on retry", async () => {
     const firstListingLink = PREVIEW_STOCK_LISTINGS[0];
-    const refusedListingLink = await run({ refuseAttachListing: true });
-    expect(refusedListingLink.result).toEqual({
+    const options = { refuseAttachListing: true };
+    const { result, retry, site } = await run(options);
+    expect(result).toEqual({
       error: `${firstListingLink.itemSku} -> ${firstListingLink.listingName}: listing link refused (status 409)`,
       ok: false,
     });
+    expectWarehouseStatuses(site);
+    expect(site.listingLinks).toEqual([]);
+    // single-assignment-ignore: the test clears the simulated refusal
+    options.refuseAttachListing = false;
+    expect((await retry()).ok).toBe(true);
+    expectWarehouseStatuses(site);
+    expect(site.listingLinks).toHaveLength(PREVIEW_STOCK_LISTINGS.length);
   });
 });

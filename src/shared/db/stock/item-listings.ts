@@ -8,26 +8,31 @@
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
-import { and, equal, greaterThan } from "#db/select/expression.ts";
+import {
+  among,
+  and,
+  equal,
+  greaterThan,
+  not,
+  notInQuery,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { kitItemChoicesQuery } from "#db/stock/accessories.ts";
 import {
   commitLinkWrite,
   itemSummaryQuery,
   pairLinkOps,
   requireAttachPair,
   type StockMemberSummary,
-  stockMemberResolver,
 } from "#db/stock/link-writes.ts";
 import { insertInto } from "#db/write.ts";
 import type { Result } from "#shared/result.ts";
 import {
-  attachableStockItemChoices,
   attachItemListingRefusalOrNull,
   type StockItemListingFailure,
   updateItemListingRefusalOrNull,
 } from "#shared/stock/item-listings.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 
 const linksTable = tables.stock_item_listings;
@@ -83,19 +88,41 @@ export const itemListingsQuery = (stockItemId: number) =>
       stockItemId: link.stockItemId,
     }));
 
+const linkedStockItemsQuery = (listingId: number) =>
+  from(linksTable, { stockItem: { location: {} } })
+    .where({ listingId })
+    .sortedBy("stockItemId")
+    .select((link) => ({
+      itemId: link.stockItemId,
+      listingId: link.listingId,
+      locationPath: link.stockItem.location.path,
+      name: link.stockItem.name,
+      quantityRequired: link.quantityRequired,
+      sku: link.stockItem.sku,
+      status: link.stockItem.status,
+      stockItemId: link.stockItemId,
+    }));
+
+const attachableStockItemsQuery = (listingId: number) => {
+  const linkedIds = from(linksTable)
+    .where({ listingId })
+    .values((link) => link.stockItemId);
+  return from(itemsTable)
+    .where((item) => [
+      not(among(item.status, STOCK_ITEM_MACHINE.deletableStatuses)),
+      notInQuery(item.id, linkedIds),
+    ])
+    .sortedBy("id")
+    .pick("id", "name", "sku");
+};
+
 /** Read one listing's linked stock items and attachable choices in one batch. */
 export const listingStockData = async (listingId: number) => {
-  const [links, items, locations] = await readBatchPrimary([
-    from(linksTable).where({ listingId }).sortedBy("stockItemId").everyColumn(),
-    kitItemChoicesQuery(),
-    from(tables.stock_locations).pick("id", "path"),
+  const [linkedItems, attachableItems] = await readBatchPrimary([
+    linkedStockItemsQuery(listingId),
+    attachableStockItemsQuery(listingId),
   ]);
-  const toMember = stockMemberResolver(items, locations);
-  const linkedItemIds = new Set(links.map((link) => link.stockItemId));
-  return {
-    attachableItems: attachableStockItemChoices(items, linkedItemIds),
-    linkedItems: links.map((link) => toMember(link, link.stockItemId)),
-  };
+  return { attachableItems, linkedItems };
 };
 
 /** Read one item's listing links on the primary, or null when missing. */

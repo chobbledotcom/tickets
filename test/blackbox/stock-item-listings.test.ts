@@ -226,34 +226,30 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
         }),
       ),
     ).toEqual(linkRefusal("listing_missing"));
-    expect((await room.api.get(`${PATH}/99999/listings`)).status).toBe(404);
-    expect(
-      (
-        await room.api.post(`${PATH}/99999/listings`, {
-          listing_id: 0,
-        })
-      ).status,
-    ).toBe(404);
-    expect(
-      (
-        await room.api.put(`${PATH}/99999/listings/${room.listing.id}`, {
-          quantity_required: 0,
-        })
-      ).status,
-    ).toBe(404);
-    expect(
-      (
-        await room.api.put(`${PATH}/${unit.id}/listings/99999`, {
-          quantity_required: 1,
-        })
-      ).status,
-    ).toBe(404);
-    // single-assignment-ignore: the API client sends a DELETE request
-    const missingDelete = await room.api.delete(
-      `${PATH}/${unit.id}/listings/99999`,
-      { confirm_identifier: "Tent" },
-    );
-    expect(missingDelete.status).toBe(404);
+    const missingItem = `${PATH}/99999/listings`;
+    expect((await room.api.get(missingItem)).status).toBe(404);
+    for (const id of [0, room.listing.id]) {
+      const attach = await room.api.post(missingItem, { listing_id: id });
+      expect(errorOf(attach)).toEqual([404, "Item not found"]);
+    }
+    const missingParentLink = `${missingItem}/${room.listing.id}`;
+    const badUpdate = await room.api.put(missingParentLink, {
+      quantity_required: 0,
+    });
+    expect(errorOf(badUpdate)).toEqual([404, "Item not found"]);
+    for (const [link, message] of [
+      [missingParentLink, "Item not found"],
+      [`${PATH}/${unit.id}/listings/99999`, "Link not found"],
+      [`${PATH}/${retired.id}/listings/${room.listing.id}`, "Link not found"],
+    ] as const) {
+      const update = await room.api.put(link, { quantity_required: 1 });
+      expect(errorOf(update)).toEqual([404, message]);
+      // single-assignment-ignore: the API client sends a DELETE request
+      const detach = await room.api.delete(link, {
+        confirm_identifier: "Tent",
+      });
+      expect(errorOf(detach)).toEqual([404, message]);
+    }
 
     // Non-positive and unsafe integers return 400 on existing items.
     for (const invalid of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {

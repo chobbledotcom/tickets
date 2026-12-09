@@ -7,7 +7,6 @@ import { FormParams } from "#shared/form-data.ts";
 import {
   AttachItemListingBodySchema,
   attachableListingChoices,
-  attachableStockItemChoices,
   attachItemListingRefusalOrNull,
   readLinkTargetForm,
   STOCK_ITEM_LISTING_FAILURE_STATUS,
@@ -91,20 +90,6 @@ describe("stock item listing link rules", () => {
       expect(
         attachableListingChoices(listings, new Set([2])).map((l) => l.id),
       ).toEqual([1, 3]);
-    });
-  });
-
-  describe("attachableStockItemChoices", () => {
-    it("excludes retired items and items already linked to the listing", () => {
-      const items = [
-        { id: 1, name: "Speaker", sku: "PA-01", status: "available" as const },
-        { id: 2, name: "Mic", sku: "MIC-01", status: "reserved" as const },
-        { id: 3, name: "Old Amp", sku: "AMP-01", status: "retired" as const },
-        { id: 4, name: "Cables", sku: "CBL-01", status: "available" as const },
-      ];
-      expect(
-        attachableStockItemChoices(items, new Set([1])).map((item) => item.id),
-      ).toEqual([2, 4]);
     });
   });
 
