@@ -7,8 +7,9 @@ import { FormParams } from "#shared/form-data.ts";
 import {
   AttachItemListingBodySchema,
   attachableListingChoices,
+  attachableStockItemChoices,
   attachItemListingRefusalOrNull,
-  readAttachItemListingForm,
+  readLinkTargetForm,
   STOCK_ITEM_LISTING_FAILURE_STATUS,
   StockItemListingRowSchema,
   UpdateItemListingBodySchema,
@@ -93,6 +94,20 @@ describe("stock item listing link rules", () => {
     });
   });
 
+  describe("attachableStockItemChoices", () => {
+    it("excludes retired items and items already linked to the listing", () => {
+      const items = [
+        { id: 1, name: "Speaker", sku: "PA-01", status: "available" as const },
+        { id: 2, name: "Mic", sku: "MIC-01", status: "reserved" as const },
+        { id: 3, name: "Old Amp", sku: "AMP-01", status: "retired" as const },
+        { id: 4, name: "Cables", sku: "CBL-01", status: "available" as const },
+      ];
+      expect(
+        attachableStockItemChoices(items, new Set([1])).map((item) => item.id),
+      ).toEqual([2, 4]);
+    });
+  });
+
   it("validates create, update, and row wire schemas through MAX_SAFE_INTEGER", () => {
     const maximum = Number.MAX_SAFE_INTEGER;
     expect(v.parse(AttachItemListingBodySchema, { listing_id: 3 })).toEqual({
@@ -132,28 +147,31 @@ describe("stock item listing link rules", () => {
     expect(v.is(UpdateItemListingBodySchema, {})).toBe(false);
   });
 
-  it("reads the HTML attach listing form through the API body schema", () => {
+  it("reads link target forms through the API body schema", () => {
+    const readListing = readLinkTargetForm("listingId", "listing_missing");
+    const readItem = readLinkTargetForm("stockItemId", "item_missing");
     expect(
-      readAttachItemListingForm(
+      readListing(
         new FormParams(
           new URLSearchParams({ listingId: " 5 ", quantityRequired: " 3 " }),
         ),
       ),
-    ).toEqual({ ok: true, value: { listingId: 5, quantityRequired: 3 } });
+    ).toEqual({ ok: true, value: { id: 5, quantityRequired: 3 } });
     expect(
-      readAttachItemListingForm(
+      readItem(
         new FormParams(
-          new URLSearchParams({ listingId: "5", quantityRequired: "  " }),
+          new URLSearchParams({ quantityRequired: "  ", stockItemId: "7" }),
         ),
       ),
-    ).toEqual({ ok: true, value: { listingId: 5, quantityRequired: 1 } });
+    ).toEqual({ ok: true, value: { id: 7, quantityRequired: 1 } });
     expect(
-      readAttachItemListingForm(
-        new FormParams(new URLSearchParams({ listingId: "" })),
-      ),
+      readListing(new FormParams(new URLSearchParams({ listingId: "" }))),
     ).toEqual({ error: "listing_missing", ok: false });
     expect(
-      readAttachItemListingForm(
+      readItem(new FormParams(new URLSearchParams({ stockItemId: "" }))),
+    ).toEqual({ error: "item_missing", ok: false });
+    expect(
+      readListing(
         new FormParams(
           new URLSearchParams({ listingId: "5", quantityRequired: "0" }),
         ),

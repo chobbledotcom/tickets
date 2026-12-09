@@ -6,7 +6,10 @@ import * as v from "valibot";
 import type { FormParams } from "#shared/form-data.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { KitItemSummary } from "#shared/stock/accessories.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  type StockItemStatus,
+} from "#shared/stock/machines.ts";
 import {
   PositiveWholeNumber,
   parseAttachLinkBody,
@@ -53,29 +56,32 @@ export const UpdateItemListingBodySchema = v.object({
   quantity_required: PositiveWholeNumber,
 });
 
-/** Read and validate the HTML Attach listing form against the API body schema
- *  so both doors apply the same whole-number and default rules. */
-export const readAttachItemListingForm = (
-  form: FormParams,
-): Result<
-  { readonly listingId: number; readonly quantityRequired: number },
-  "listing_missing" | "quantity_invalid"
-> => {
-  const parsed = parseAttachLinkBody(
-    AttachItemListingBodySchema,
-    {
-      listing_id: parseSignedInt(form.getString("listingId")),
-      quantity_required: readOptionalQuantityField(form),
-    },
-    "listing_missing",
-  );
-  return parsed.ok
-    ? okResult({
-        listingId: parsed.value.listing_id,
-        quantityRequired: parsed.value.quantity_required,
-      })
-    : parsed;
-};
+/** Read and validate an HTML link form (target id + optional quantity) against
+ *  the API body schema so both doors apply the same whole-number and default
+ *  rules. */
+export const readLinkTargetForm =
+  <Missing extends string>(field: string, missing: Missing) =>
+  (
+    form: FormParams,
+  ): Result<
+    { readonly id: number; readonly quantityRequired: number },
+    Missing | "quantity_invalid"
+  > => {
+    const parsed = parseAttachLinkBody(
+      AttachItemListingBodySchema,
+      {
+        listing_id: parseSignedInt(form.getString(field)),
+        quantity_required: readOptionalQuantityField(form),
+      },
+      missing,
+    );
+    return parsed.ok
+      ? okResult({
+          id: parsed.value.listing_id,
+          quantityRequired: parsed.value.quantity_required,
+        })
+      : parsed;
+  };
 
 /** Why updating an existing listing link is refused, or null when permitted. */
 export const updateItemListingRefusalOrNull = (facts: {
@@ -104,3 +110,15 @@ export const attachableListingChoices = <
   listings: readonly Listing[],
   linkedListingIds: ReadonlySet<number>,
 ): Listing[] => listings.filter((listing) => !linkedListingIds.has(listing.id));
+
+/** Non-retired stock items not yet linked to this listing. */
+export const attachableStockItemChoices = <
+  Item extends { readonly id: number; readonly status: StockItemStatus },
+>(
+  items: readonly Item[],
+  linkedItemIds: ReadonlySet<number>,
+): Item[] =>
+  items.filter(
+    (item) =>
+      !STOCK_ITEM_MACHINE.deletable(item) && !linkedItemIds.has(item.id),
+  );

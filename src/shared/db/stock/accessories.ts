@@ -17,13 +17,15 @@ import { sql } from "#db/sql.ts";
 import {
   commitLinkWrite,
   itemSummaryQuery,
-  locationPathsById,
+  type LocationPathRow,
   pairLinkOps,
   requireAttachPair,
+  type StockChoiceItem,
+  type StockMemberSummary,
+  stockMemberResolver,
 } from "#db/stock/link-writes.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto } from "#db/write.ts";
-import { requiredMapValue } from "#fp";
 import type { Result } from "#shared/result.ts";
 import {
   attachAccessoryRefusalOrNull,
@@ -31,9 +33,7 @@ import {
   type StockAccessoryFailure,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
-import type { StatusState } from "#shared/stock/status-machine.ts";
 
 const linksTable = tables.stock_item_accessories;
 const itemsTable = tables.stock_items;
@@ -41,17 +41,7 @@ const itemsTable = tables.stock_items;
 export type StockItemAccessory = DecodedRowOf<"stock_item_accessories">;
 
 /** One linked item shown in a kit table on a stock item's Edit tab. */
-export type StockItemKitMember = StatusState<StockItemStatus> & {
-  readonly accessoryItemId: number;
-  readonly itemId: number;
-  readonly locationPath: string;
-  readonly name: string;
-  readonly packedInsideParent: boolean;
-  readonly parentItemId: number;
-  readonly quantityRequired: number;
-  readonly requiredInKit: boolean;
-  readonly sku: string;
-};
+export type StockItemKitMember = StockItemAccessory & StockMemberSummary;
 
 const linkExists = (
   tx: TxScope,
@@ -87,40 +77,18 @@ export const kitItemChoicesQuery = () =>
 /** Every link for the kit panels and Attach accessory choices. */
 export const allKitLinksQuery = () => from(linksTable).everyColumn();
 
-type KitChoiceItem = StatusState<StockItemStatus> & {
-  readonly id: number;
-  readonly locationId: number;
-  readonly name: string;
-  readonly sku: string;
-};
-
 /** Assemble both kit tables of `itemId` from the loaded links, items, and
  *  location paths without extra joins. */
 export const kitMembersOf = (
   links: readonly StockItemAccessory[],
-  items: readonly KitChoiceItem[],
-  locations: readonly { readonly id: number; readonly path: string }[],
+  items: readonly StockChoiceItem[],
+  locations: readonly LocationPathRow[],
   itemId: number,
 ): {
   readonly accessories: StockItemKitMember[];
   readonly parents: StockItemKitMember[];
 } => {
-  const itemById = new Map(items.map((item) => [item.id, item]));
-  const pathById = locationPathsById(locations);
-  const toMember = (
-    link: StockItemAccessory,
-    otherId: number,
-  ): StockItemKitMember => {
-    const other = requiredMapValue(itemById, otherId);
-    return {
-      ...link,
-      itemId: otherId,
-      locationPath: requiredMapValue(pathById, other.locationId),
-      name: other.name,
-      sku: other.sku,
-      status: other.status,
-    };
-  };
+  const toMember = stockMemberResolver(items, locations);
   const membersFor = (
     matchKey: "accessoryItemId" | "parentItemId",
     otherKey: "accessoryItemId" | "parentItemId",

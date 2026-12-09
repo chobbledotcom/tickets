@@ -8,25 +8,22 @@ import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import {
   detachLinkColumn,
-  type LinkSectionLabels,
-  quantityRequiredColumn,
+  formatStockItemChoice,
+  type StockItemChoice,
   StockItemLinkSection,
+  type StockItemLinkSectionLabels,
+  stockMemberColumns,
 } from "#templates/admin/stock/link-section.tsx";
-import { wordColumn } from "#templates/admin/stock/shared.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-
-/** One item choice offered by the Attach accessory dropdown. */
-export type AttachableKitItem = Pick<StockItem, "id" | "name" | "sku">;
 
 const yesNoText = (flag: boolean): string =>
   flag ? t("common.yes") : t("common.no");
 
 /* jscpd:ignore-start -- static data, not code */
-const KIT_LINK_LABELS: LinkSectionLabels = {
+const KIT_LINK_LABELS: StockItemLinkSectionLabels = {
   attach: "stock.kit.attach",
   attachDestination: "stockItemAccessoryAttach",
   choiceFieldName: "accessoryItemId",
@@ -39,16 +36,7 @@ const KIT_LINK_LABELS: LinkSectionLabels = {
 
 const kitMemberTable = (fromSide: "accessory" | "parent") =>
   defineTable<StockItemKitMember>([
-    translatedTableColumn("stock.item.sku", (row) => row.sku),
-    recordLinkColumn(
-      "common.name",
-      "stockItem",
-      (row) => row.itemId,
-      (row) => row.name,
-    ),
-    wordColumn("stock.item.status", "stock.item_status", "status"),
-    translatedTableColumn("stock.item.location", (row) => row.locationPath),
-    quantityRequiredColumn((row) => row.quantityRequired),
+    ...stockMemberColumns<StockItemKitMember>(),
     translatedTableColumn("stock.kit.required_in_kit", (row) =>
       yesNoText(row.requiredInKit),
     ),
@@ -61,7 +49,7 @@ const kitMemberTable = (fromSide: "accessory" | "parent") =>
           accessoryId: row.accessoryItemId,
           id: row.parentItemId,
         }),
-      () => <input name="from" type="hidden" value={fromSide} />,
+      fromSide,
     ),
   ]);
 
@@ -76,7 +64,7 @@ export const StockItemKitPanel = ({
   parents,
 }: {
   accessories: readonly StockItemKitMember[];
-  attachableChoices: readonly AttachableKitItem[];
+  attachableChoices: readonly StockItemChoice[];
   item: Pick<StockItem, "id" | "status">;
   parents: readonly StockItemKitMember[];
 }): JSX.Element => (
@@ -95,7 +83,7 @@ export const StockItemKitPanel = ({
           </label>
         </>
       }
-      formatChoice={(choice) => `${choice.sku} — ${choice.name}`}
+      formatChoice={formatStockItemChoice}
       item={item}
       labels={KIT_LINK_LABELS}
       rows={accessories}

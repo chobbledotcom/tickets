@@ -27,12 +27,12 @@ import {
   defineRecordPages,
   editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
-import {
-  type AttachableKitItem,
-  StockItemKitPanel,
-} from "#templates/admin/stock/accessories.tsx";
+import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import type { LinkOptionChoice } from "#templates/admin/stock/link-section.tsx";
+import type {
+  LinkOptionChoice,
+  StockItemChoice,
+} from "#templates/admin/stock/link-section.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
@@ -158,7 +158,7 @@ export const StockItemEditPanel = ({
   values,
 }: {
   accessories: readonly StockItemKitMember[];
-  attachableChoices: readonly AttachableKitItem[];
+  attachableChoices: readonly StockItemChoice[];
   attachableListings: readonly LinkOptionChoice[];
   choices: StockItemChoices;
   item: StockItem;

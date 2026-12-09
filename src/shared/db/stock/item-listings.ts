@@ -11,15 +11,19 @@ import { existsOn, recordsOf } from "#db/record-table.ts";
 import { and, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { kitItemChoicesQuery } from "#db/stock/accessories.ts";
 import {
   commitLinkWrite,
   itemSummaryQuery,
   pairLinkOps,
   requireAttachPair,
+  type StockMemberSummary,
+  stockMemberResolver,
 } from "#db/stock/link-writes.ts";
 import { insertInto } from "#db/write.ts";
 import type { Result } from "#shared/result.ts";
 import {
+  attachableStockItemChoices,
   attachItemListingRefusalOrNull,
   type StockItemListingFailure,
   updateItemListingRefusalOrNull,
@@ -35,6 +39,9 @@ export type StockItemListing = DecodedRowOf<"stock_item_listings">;
 export type StockItemListingMember = StockItemListing & {
   readonly listingName: string;
 };
+
+/** One linked stock item shown on a listing's Stock tab. */
+export type ListingStockMember = StockItemListing & StockMemberSummary;
 
 /** Whether a stock item is linked to any listing. */
 export const hasListingLinks = (tx: TxScope, id: number): Promise<boolean> =>
@@ -76,6 +83,21 @@ export const itemListingsQuery = (stockItemId: number) =>
       stockItemId: link.stockItemId,
     }));
 
+/** Read one listing's linked stock items and attachable choices in one batch. */
+export const listingStockData = async (listingId: number) => {
+  const [links, items, locations] = await readBatchPrimary([
+    from(linksTable).where({ listingId }).sortedBy("stockItemId").everyColumn(),
+    kitItemChoicesQuery(),
+    from(tables.stock_locations).pick("id", "path"),
+  ]);
+  const toMember = stockMemberResolver(items, locations);
+  const linkedItemIds = new Set(links.map((link) => link.stockItemId));
+  return {
+    attachableItems: attachableStockItemChoices(items, linkedItemIds),
+    linkedItems: links.map((link) => toMember(link, link.stockItemId)),
+  };
+};
+
 /** Read one item's listing links on the primary, or null when missing. */
 export const getStockItemListings = async (
   stockItemId: number,
@@ -104,87 +126,85 @@ type PreparedListingLink =
   | { readonly refusal: StockItemListingFailure }
   | { readonly itemName: string; readonly targetName: string };
 
-const saveListingLink = (
-  stockItemId: number,
-  listingId: number,
-  quantityRequired: number,
-  verb: "attached" | "updated",
-  prepare: (tx: TxScope) => Promise<PreparedListingLink>,
-  write: Parameters<TxScope["execute"]>[0],
-): ListingLinkSaveResult =>
-  commitLinkWrite({
-    kind: "listing",
-    run: async (tx) => {
-      const planned = await prepare(tx);
-      return "refusal" in planned
-        ? planned
-        : {
-            ...planned,
-            row: { listingId, quantityRequired, stockItemId },
-            write,
-          };
-    },
-    verb,
-  });
+const listingLinkCommand =
+  (
+    verb: "attached" | "updated",
+    prepare: (
+      tx: TxScope,
+      stockItemId: number,
+      listingId: number,
+      quantityRequired: number,
+    ) => Promise<PreparedListingLink>,
+    write: (
+      stockItemId: number,
+      listingId: number,
+      quantityRequired: number,
+    ) => Parameters<TxScope["execute"]>[0],
+  ) =>
+  (
+    stockItemId: number,
+    listingId: number,
+    quantityRequired: number,
+  ): ListingLinkSaveResult =>
+    commitLinkWrite({
+      kind: "listing",
+      run: async (tx) => {
+        const planned = await prepare(
+          tx,
+          stockItemId,
+          listingId,
+          quantityRequired,
+        );
+        return "refusal" in planned
+          ? planned
+          : {
+              ...planned,
+              row: { listingId, quantityRequired, stockItemId },
+              write: write(stockItemId, listingId, quantityRequired),
+            };
+      },
+      verb,
+    });
 
-/** Link `input.listingId` to `stockItemId` inside a write transaction. */
-export const attachStockItemListing = (
-  stockItemId: number,
-  input: { readonly listingId: number; readonly quantityRequired: number },
-): ListingLinkSaveResult =>
-  saveListingLink(
-    stockItemId,
-    input.listingId,
-    input.quantityRequired,
-    "attached",
-    async (tx) => {
-      const [items, listings, existing] = await readBatchOn(tx, [
-        itemSummaryQuery(stockItemId),
-        from(tables.listings).where({ id: input.listingId }).pick("id", "name"),
-        from(linksTable)
-          .where({ listingId: input.listingId, stockItemId })
-          .probe(),
-      ]);
-      const pair = requireAttachPair(items, listings, "listing_missing");
-      if ("refusal" in pair) return pair;
-      const { item, target: listing } = pair;
-      const refusal = attachItemListingRefusalOrNull({
-        alreadyAttached: existing.length > 0,
-        item,
-        quantityRequired: input.quantityRequired,
-      });
-      return refusal !== null
-        ? { refusal }
-        : { itemName: item.name, targetName: listing.name };
-    },
-    insertInto(linksTable, {
-      listingId: input.listingId,
-      quantityRequired: input.quantityRequired,
-      stockItemId,
-    }),
-  );
+/** Link `listingId` to `stockItemId` inside a write transaction. */
+export const attachStockItemListing = listingLinkCommand(
+  "attached",
+  async (tx, stockItemId, listingId, quantityRequired) => {
+    const [items, listings, existing] = await readBatchOn(tx, [
+      itemSummaryQuery(stockItemId),
+      from(tables.listings).where({ id: listingId }).pick("id", "name"),
+      from(linksTable).where({ listingId, stockItemId }).probe(),
+    ]);
+    const pair = requireAttachPair(items, listings, "listing_missing");
+    if ("refusal" in pair) return pair;
+    const { item, target: listing } = pair;
+    const refusal = attachItemListingRefusalOrNull({
+      alreadyAttached: existing.length > 0,
+      item,
+      quantityRequired,
+    });
+    return refusal !== null
+      ? { refusal }
+      : { itemName: item.name, targetName: listing.name };
+  },
+  (stockItemId, listingId, quantityRequired) =>
+    insertInto(linksTable, { listingId, quantityRequired, stockItemId }),
+);
 
 /** Update the required quantity of an existing listing link. */
-export const updateStockItemListing = (
-  stockItemId: number,
-  listingId: number,
-  quantityRequired: number,
-): ListingLinkSaveResult =>
-  saveListingLink(
-    stockItemId,
-    listingId,
-    quantityRequired,
-    "updated",
-    async (tx) => {
-      const stored = await listingLinkOps.read(tx, stockItemId, listingId);
-      if (stored === undefined) return { refusal: "notFound" };
-      const refusal = updateItemListingRefusalOrNull({
-        item: { trackingMode: stored.itemTrackingMode },
-        quantityRequired,
-      });
-      return refusal !== null
-        ? { refusal }
-        : { itemName: stored.itemName, targetName: stored.targetName };
-    },
+export const updateStockItemListing = listingLinkCommand(
+  "updated",
+  async (tx, stockItemId, listingId, quantityRequired) => {
+    const stored = await listingLinkOps.read(tx, stockItemId, listingId);
+    if (stored === undefined) return { refusal: "notFound" };
+    const refusal = updateItemListingRefusalOrNull({
+      item: { trackingMode: stored.itemTrackingMode },
+      quantityRequired,
+    });
+    return refusal !== null
+      ? { refusal }
+      : { itemName: stored.itemName, targetName: stored.targetName };
+  },
+  (stockItemId, listingId, quantityRequired) =>
     listingLinkOps.update(stockItemId, listingId, { quantityRequired }),
-  );
+);

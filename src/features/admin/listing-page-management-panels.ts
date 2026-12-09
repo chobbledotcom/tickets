@@ -7,6 +7,7 @@ import {
   getAllQuestionsWithAnswers,
   getListingQuestionIds,
 } from "#db/questions/queries.ts";
+import { listingStockData } from "#db/stock/item-listings.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
@@ -17,6 +18,7 @@ import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
 import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx";
 import { ListingQuestionsPanel } from "#templates/admin/questions.tsx";
+import { ListingStockPanel } from "#templates/admin/stock/item-listings.tsx";
 import type { ListingWithCount } from "#types";
 import {
   getListingAndGroups,
@@ -121,6 +123,13 @@ export const loadListingAttributesPanel: ListingPanelLoader =
     (listing, attributes, selectedOptionIds) =>
       ListingAttributesPanel({ attributes, listing, selectedOptionIds }),
   );
+
+/** Build the Stock tab: stock items linked to this listing and an attach form. */
+export const loadListingStockPanel: ListingPanelLoader = async ({ listing }) =>
+  ListingStockPanel({
+    ...(await listingStockData(listing.id)),
+    listingId: listing.id,
+  });
 
 /** Build the QR tab. A child without a standalone page does not show this tab. */
 export const loadListingQrPanel = async ({

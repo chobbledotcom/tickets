@@ -14,13 +14,11 @@ import {
   stockItemChoices,
   stockItemEditData,
 } from "#db/stock/items.ts";
-import { t } from "#i18n";
 import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
 import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
-import { adminRedirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import {
@@ -29,15 +27,11 @@ import {
   stockItemRecord,
   stockItemStatus,
 } from "#shared/records/stock-items.ts";
-import {
-  type RefusalWords,
-  refusalVerdict,
-} from "#shared/rest/record-command.ts";
-import { pageFailureResponse } from "#shared/rest/record-failure.ts";
+import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import type { Result } from "#shared/result.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
-import { readAttachItemListingForm } from "#shared/stock/item-listings.ts";
+import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   getStockItemForm,
@@ -49,6 +43,11 @@ import {
 import { submittedValueProps } from "./entity-write-tab.ts";
 import { recordEditPage } from "./record-edit-page.ts";
 import { revisionForm } from "./stock-form-input.ts";
+import {
+  itemLinkActionResponse,
+  type LinkFormError,
+  runLinkAttachForm,
+} from "./stock-link-actions.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
 
 const stockItemPage = recordEditPage(stockItemRecord, {
@@ -68,25 +67,6 @@ const pages = recordPages(stockItemRecord, {
   renderNew: async (...args) =>
     stockItemNewPage(await stockItemChoices())(...args),
 });
-
-const LINK_FORM_ERRORS = {
-  accessory_missing: "stock.item.error.accessory_missing",
-  listing_missing: "stock.item.error.listing_missing",
-  quantity_invalid: "stock.kit.quantity_invalid",
-} as const;
-
-const itemLinkActionResponse = <Failure extends string>(
-  refusals: RefusalWords<Failure>,
-  targetId: number,
-  successKey: string,
-  result: Result<unknown, Failure>,
-): Response | Promise<Response> =>
-  result.ok
-    ? adminRedirect("stockItem", { id: targetId }, t(successKey), true)
-    : pageFailureResponse(
-        refusalVerdict(refusals, result.error),
-        adminPath("stockItem", { id: targetId }),
-      );
 
 /* jscpd:ignore-start -- static data, not code */
 const ITEM_LINK_CONFIG = {
@@ -118,14 +98,14 @@ const itemLinkHandlers = <
       id: number,
       childId: number,
     ) => Promise<Result<void, Failure>>;
-    readonly read: (
-      form: Parameters<typeof readAttachAccessoryForm>[0],
-    ) => Result<Input, keyof typeof LINK_FORM_ERRORS>;
-    readonly redirectTarget?: (
+    readonly detachReturnPath: (
       item: StockItem,
       form: Parameters<typeof readAttachAccessoryForm>[0],
       childId: number,
-    ) => number;
+    ) => string;
+    readonly read: (
+      form: Parameters<typeof readAttachAccessoryForm>[0],
+    ) => Result<Input, LinkFormError>;
     readonly refusals: RefusalWords<Failure>;
   },
 ) => {
@@ -135,23 +115,16 @@ const itemLinkHandlers = <
   return {
     attach: createIdEntityHandler(stockItemRecord.load)(
       formGuardAt(attachDestination),
-    )(async (item, _session, form) => {
-      const read = spec.read(form);
-      if (!read.ok) {
-        return adminRedirect(
-          "stockItem",
-          { id: item.id },
-          t(LINK_FORM_ERRORS[read.error]),
-          false,
-        );
-      }
-      return itemLinkActionResponse(
-        spec.refusals,
-        item.id,
-        `stock.item.success.${kind}_attached`,
-        await spec.attach(item.id, read.value),
-      );
-    }),
+    )((item, _session, form) =>
+      runLinkAttachForm({
+        attach: (input) => spec.attach(item.id, input),
+        form,
+        read: spec.read,
+        refusals: spec.refusals,
+        returnPath: adminPath("stockItem", { id: item.id }),
+        successKey: `stock.item.success.${kind}_attached`,
+      }),
+    ),
     detach: createEntityHandler<
       { id: number } & Record<Param, number>,
       StockItem
@@ -160,7 +133,7 @@ const itemLinkHandlers = <
         const childId = params[param as Param];
         return itemLinkActionResponse(
           spec.refusals,
-          spec.redirectTarget?.(item, form, childId) ?? item.id,
+          spec.detachReturnPath(item, form, childId),
           `stock.item.success.${kind}_detached`,
           await spec.detach(item.id, childId),
         );
@@ -169,19 +142,28 @@ const itemLinkHandlers = <
   };
 };
 
+const readListingLinkForm = readLinkTargetForm("listingId", "listing_missing");
+
 const accessoryHandlers = itemLinkHandlers("accessory", {
   attach: attachStockItemAccessory,
   detach: kitLinkOps.detach,
+  detachReturnPath: (item, form, accessoryId) =>
+    adminPath("stockItem", {
+      id: form.getString("from") === "accessory" ? accessoryId : item.id,
+    }),
   read: readAttachAccessoryForm,
-  redirectTarget: (item, form, accessoryId) =>
-    form.getString("from") === "accessory" ? accessoryId : item.id,
   refusals: stockItemAccessoryRefusals,
 });
 
 const listingHandlers = itemLinkHandlers("listing", {
-  attach: attachStockItemListing,
+  attach: (stockItemId, { id, quantityRequired }) =>
+    attachStockItemListing(stockItemId, id, quantityRequired),
   detach: listingLinkOps.detach,
-  read: readAttachItemListingForm,
+  detachReturnPath: (item, form, listingId) =>
+    form.getString("from") === "listing"
+      ? adminPath("listingStock", { id: listingId })
+      : adminPath("stockItem", { id: item.id }),
+  read: readListingLinkForm,
   refusals: stockItemListingRefusals,
 });
 

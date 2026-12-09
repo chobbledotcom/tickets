@@ -444,10 +444,11 @@ export const stockItemApiRoutes = recordApi(
       >({
         child: "listings",
         create: (itemId, parsed) =>
-          attachStockItemListing(itemId, {
-            listingId: parsed.listing_id,
-            quantityRequired: parsed.quantity_required,
-          }),
+          attachStockItemListing(
+            itemId,
+            parsed.listing_id,
+            parsed.quantity_required,
+          ),
         detach: listingLinkOps.detachConfirmed,
         label: "Listing name",
         refusals: stockItemListingRefusals,

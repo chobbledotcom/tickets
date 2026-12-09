@@ -10,9 +10,12 @@ import { type TableHandle, tables } from "#db/select/tables.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom, update } from "#db/write.ts";
+import { requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { StockItemStatus } from "#shared/stock/machines.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
+import type { StatusState } from "#shared/stock/status-machine.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
 /** Read the stock item fields that link rules check inside a transaction. */
@@ -86,11 +89,50 @@ export const requireAttachPair = <Item, Target, Missing extends string>(
   return { item, target };
 };
 
+/** Minimal location row carrying only id and slash-delimited path. */
+export type LocationPathRow = { readonly id: number; readonly path: string };
+
+/** Minimal stock item row used to build linked-item tables and dropdowns. */
+export type StockChoiceItem = StatusState<StockItemStatus> & {
+  readonly id: number;
+  readonly locationId: number;
+  readonly name: string;
+  readonly sku: string;
+};
+
 /** Index location rows by id to their slash-delimited path. */
 export const locationPathsById = (
-  locations: readonly { readonly id: number; readonly path: string }[],
+  locations: readonly LocationPathRow[],
 ): ReadonlyMap<number, string> =>
   new Map(locations.map((location) => [location.id, location.path]));
+
+/** Displayed summary columns of one linked stock item row. */
+export type StockMemberSummary = StatusState<StockItemStatus> & {
+  readonly itemId: number;
+  readonly locationPath: string;
+  readonly name: string;
+  readonly sku: string;
+};
+
+/** Resolve linked stock item ids to their displayed summary columns. */
+export const stockMemberResolver = (
+  items: readonly StockChoiceItem[],
+  locations: readonly LocationPathRow[],
+) => {
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const pathById = locationPathsById(locations);
+  return <Link>(link: Link, itemId: number): Link & StockMemberSummary => {
+    const item = requiredMapValue(itemById, itemId);
+    return {
+      ...link,
+      itemId,
+      locationPath: requiredMapValue(pathById, item.locationId),
+      name: item.name,
+      sku: item.sku,
+      status: item.status,
+    };
+  };
+};
 
 type LinkTableName = "stock_item_accessories" | "stock_item_listings";
 type LinkUpdate<Name extends LinkTableName> = (

@@ -226,6 +226,21 @@ describeWithEnv(
         t("stock.listings.attach"),
       ]);
 
+      const bigShowStock = await owner.get("/admin/listing/1/stock");
+      expectIncludesAll(bigShowStock.html, [
+        t("stock.listing_stock.heading"),
+        "PA-01",
+        "MIC-01",
+        "CBL-XLR",
+        "AMP-01 — Backup Amplifier",
+        t("stock.listing_stock.attach"),
+      ]);
+      const unlinkedListingStock = await owner.get("/admin/listing/3/stock");
+      expectIncludesAll(unlinkedListingStock.html, [
+        t("stock.listing_stock.none"),
+        t("stock.listing_stock.attach"),
+      ]);
+
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
