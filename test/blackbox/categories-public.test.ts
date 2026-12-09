@@ -53,28 +53,14 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect(publicPage.html).not.toContain("<h1>Shows</h1>");
   });
 
-  it("renders a category in gallery mode and shows child category links in dragged order", async () => {
+  it("renders a category in gallery mode without a child category list", async () => {
     const {
       app,
       category: parent,
       listing,
     } = await shopWithListing("Gallery Ticket");
     await assignListing(app, listing.id, parent.id);
-    const late = await childOf(app, parent.id, "Late shows");
-    const evening = await childOf(app, parent.id, "Evening");
-    const afternoon = await childOf(app, parent.id, "Afternoon");
-
-    // Drag Afternoon before Late shows and Evening before Late shows.
-    await app.submit(
-      "/admin/categories",
-      { anchor: String(late.id) },
-      `/admin/categories/${afternoon.id}/move-before`,
-    );
-    await app.submit(
-      "/admin/categories",
-      { anchor: String(late.id) },
-      `/admin/categories/${evening.id}/move-before`,
-    );
+    await childOf(app, parent.id, "Evening");
 
     await app.submit("/admin/site/listings", { listingMode: "image" });
 
@@ -82,12 +68,7 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect(page.status).toBe(200);
     expect(page.html).toContain("card-grid");
     expect(page.html).toContain("Gallery Ticket");
-    const aAt = page.html.indexOf(`href="/category/${afternoon.slug}"`);
-    const bAt = page.html.indexOf(`href="/category/${evening.slug}"`);
-    const lateAt = page.html.indexOf(`href="/category/${late.slug}"`);
-    expect(aAt).toBeGreaterThan(-1);
-    expect(aAt).toBeLessThan(bAt);
-    expect(bAt).toBeLessThan(lateAt);
+    expect(page.html).not.toContain("Categories in this category");
   });
 
   it("filters daily listings on a category page by ?date=", async () => {

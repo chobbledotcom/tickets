@@ -14,7 +14,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { defineRoutes, type TypedRouteHandler } from "#routes/router.ts";
-import { categoryChildren } from "#shared/category-tree.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
@@ -45,11 +44,10 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
-    const [{ allCategories, groups: publicGroups, listings: rows }, nav] =
-      await Promise.all([
-        loadPublicCategoryContents(category.id),
-        publicNavProps(null, category.id),
-      ]);
+    const [{ groups: publicGroups, listings: rows }, nav] = await Promise.all([
+      loadPublicCategoryContents(category.id),
+      publicNavProps(null, category.id),
+    ]);
     const cards = await loadCatalogPageCards(
       request,
       rows,
@@ -61,7 +59,6 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
       categoryPage({
         ...cards,
         category,
-        childCategories: categoryChildren(allCategories, category.id),
         nav,
         websiteTitle: settingsRead.websiteTitle,
       }),

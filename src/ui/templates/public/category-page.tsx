@@ -1,13 +1,10 @@
 // effects: pure
-/** One public category page: its description and child categories above its
- *  listing cards. */
+/** One public category page: its description above its listing cards. */
 
 import type { TicketListing } from "#booking/model.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";
-import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
-import { ItemList } from "#templates/components/item-list.tsx";
 import type { Category, Group, ItemImageColumns } from "#types";
 import { homepagePage } from "./homepage.tsx";
 import type { ChildCardState, DailyDateFilter } from "./listing-cards.tsx";
@@ -15,34 +12,18 @@ import type { PublicNavProps } from "./shared.tsx";
 
 const CategoryIntro = ({
   category,
-  childCategories,
 }: {
   category: Category;
-  childCategories: readonly Category[];
 }): JSX.Element | null =>
-  category.description === "" && childCategories.length === 0 ? null : (
+  category.description === "" ? null : (
     <div class="prose">
-      {category.description !== "" && (
-        <Raw html={renderMarkdown(category.description)} />
-      )}
-      {childCategories.length > 0 && (
-        <>
-          <h2>{t("public.category.subcategories")}</h2>
-          <ItemList
-            items={childCategories}
-            render={(child) => (
-              <a href={`/category/${child.slug}`}>{child.name}</a>
-            )}
-          />
-        </>
-      )}
+      <Raw html={renderMarkdown(category.description)} />
     </div>
   );
 
 export const categoryPage = ({
   attributesByListing,
   category,
-  childCategories,
   childStateOf,
   dateFilter,
   galleryView,
@@ -54,7 +35,6 @@ export const categoryPage = ({
 }: {
   attributesByListing: ListingAttributesById;
   category: Category;
-  childCategories: readonly Category[];
   childStateOf: (id: number) => ChildCardState;
   dateFilter: DailyDateFilter | null;
   galleryView: boolean;
@@ -80,9 +60,7 @@ export const categoryPage = ({
     attributesByListing,
     galleryView,
     {
-      beforeListings: (
-        <CategoryIntro category={category} childCategories={childCategories} />
-      ),
+      beforeListings: <CategoryIntro category={category} />,
       dateFilterPath: `/category/${category.slug}`,
       groupImages: groupView.images,
       hideListingsHeading: true,
