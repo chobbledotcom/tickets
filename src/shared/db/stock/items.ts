@@ -26,13 +26,19 @@ import {
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { errorResult, type Result } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
+  type MovementPlace,
+  movementPlace,
+  type SavedMovement,
   type StockItemFacts,
   type StockItemSaveFailure,
   type StockItemTransition,
+  savedMovementOrNull,
+  statusChangeOf,
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
@@ -115,8 +121,8 @@ type SkuWrite = KeyedWrite<"stock_items", "skuIndex">;
 
 const saveBySku = keyedSave(table, "skuIndex", "sku_taken");
 
-/** The location and the revision of an item before its save. */
-type StoredItem = Pick<StockItem, "locationId" | "revision">;
+/** The location, the revision, and the status of an item before its save. */
+type StoredItem = Pick<StockItem, "locationId" | "revision" | "status">;
 
 /** Whether the listing that a save names exists. Null when it names none. */
 const listingFact = async (
@@ -149,6 +155,7 @@ const savedFacts = async (
     listing: await listingFact(tx, values.listingId),
     location: location ?? null,
     quantity: values.quantity,
+    status: stored?.status ?? STOCK_ITEM_MACHINE.start,
     storedLocationId: stored?.locationId ?? null,
     trackingMode: values.trackingMode,
   };
@@ -178,17 +185,74 @@ const skuWrite = (
   };
 };
 
-/** One row of the history of an item, as the page of the item shows it. */
-export type StockMovement = Pick<
-  DecodedRowOf<"stock_movements">,
-  "created" | "fromStatus" | "id" | "kind" | "toStatus"
->;
+type MovementRow = DecodedRowOf<"stock_movements">;
 
+/** One row of the history of an item, as the page of the item shows it. A
+ *  status change always holds the status before it. */
+export type StockMovement = Pick<MovementRow, "created" | "id" | "toStatus"> & {
+  readonly fromPlace: MovementPlace;
+  readonly toPlace: MovementPlace;
+} & (
+    | {
+        readonly fromStatus: StockItemStatus;
+        readonly kind: "status_change";
+      }
+    | {
+        readonly fromStatus: MovementRow["fromStatus"];
+        readonly kind: Exclude<StockMovementKind, "status_change">;
+      }
+  );
+
+/** The history of one item, newest first. Each row reads the path of each
+ *  location that it names in the same statement. */
 const itemMovementsQuery = (id: number) =>
-  from(tables.stock_movements)
+  from(tables.stock_movements, { fromLocation: {}, toLocation: {} })
     .where({ stockItemId: id })
     .orderBy((movement) => [desc(movement.id)])
-    .pick("created", "fromStatus", "id", "kind", "toStatus");
+    .select((movement) => ({
+      created: movement.created,
+      fromLocationId: movement.fromLocationId,
+      fromPath: movement.fromLocation.path,
+      fromStatus: movement.fromStatus,
+      id: movement.id,
+      kind: movement.kind,
+      toLocationId: movement.toLocationId,
+      toPath: movement.toLocation.path,
+      toStatus: movement.toStatus,
+    }));
+
+/** One stored row of history as the page shows it. Each location becomes
+ *  the place that the page names. The table refuses a status change with no
+ *  status before it, so such a row is a fault. */
+const shownMovement = ({
+  fromLocationId,
+  fromPath,
+  fromStatus,
+  kind,
+  toLocationId,
+  toPath,
+  ...movement
+}: Pick<MovementRow, "created" | "fromStatus" | "id" | "kind" | "toStatus"> &
+  Pick<MovementRow, "fromLocationId" | "toLocationId"> & {
+    readonly fromPath: string | null;
+    readonly toPath: string | null;
+  }): StockMovement => {
+  const shown = {
+    ...movement,
+    fromPlace: movementPlace(fromLocationId, fromPath),
+    toPlace: movementPlace(toLocationId, toPath),
+  };
+  return kind === "status_change"
+    ? {
+        ...shown,
+        fromStatus: requireValue(
+          fromStatus,
+          `The status change ${movement.id} holds no status before it`,
+        ),
+        kind,
+      }
+    : { ...shown, fromStatus, kind };
+};
 
 /** Read the choices and the history of one item in a single primary batch. */
 export const stockItemEditData = async (id: number) => {
@@ -197,29 +261,32 @@ export const stockItemEditData = async (id: number) => {
     locationChoicesQuery(),
     itemMovementsQuery(id),
   ]);
-  return { choices: orderChoices(listings, locations), movements };
+  return {
+    choices: orderChoices(listings, locations),
+    movements: movements.map(shownMovement),
+  };
 };
 
-/** Add one row to the history of an item, on the transaction of its write.
- *  `from` is the status before the write, or null for a new item. */
+/** Add one row to the history of an item, on the transaction of its write. */
 const recordMovement = (
   tx: TxScope,
-  kind: StockMovementKind,
-  from: StockItemStatus | null,
   item: Pick<StockItem, "id" | "status">,
+  movement: SavedMovement,
 ): Promise<unknown> =>
   tx.execute(
     insertInto(tables.stock_movements, {
       created: nowIso(),
-      fromStatus: from,
-      kind,
+      fromLocationId: movement.fromLocationId,
+      fromStatus: movement.fromStatus,
+      kind: movement.kind,
       stockItemId: item.id,
+      toLocationId: movement.toLocationId,
       toStatus: item.status,
     }),
   );
 
 /** The create and the update of an item. Each one checks the rules and then
- *  writes. A create also starts the history of the item. */
+ *  writes. A create starts the history of the item, and a move adds a row. */
 export const stockItemWrites = revisionWrites({
   read: async (tx, id) => {
     const stored: StoredItem | undefined =
@@ -227,7 +294,7 @@ export const stockItemWrites = revisionWrites({
         ? undefined
         : await firstRowOn(
             tx,
-            from(table).where({ id }).pick("locationId", "revision"),
+            from(table).where({ id }).pick("locationId", "revision", "status"),
           );
     return { stored };
   },
@@ -244,9 +311,9 @@ export const stockItemWrites = revisionWrites({
     );
     if (refusal !== null) return errorResult(refusal);
     const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
-    if (saved.ok && id === null) {
-      await recordMovement(tx, "receive", null, saved.value);
-    }
+    if (!saved.ok) return saved;
+    const movement = savedMovementOrNull(stored, saved.value);
+    if (movement !== null) await recordMovement(tx, saved.value, movement);
     return saved;
   },
 });
@@ -261,7 +328,7 @@ export const transitionStockItem: (
   machine: STOCK_ITEM_MACHINE,
   rows: recordsOf(table),
   written: (tx, item, stored) =>
-    recordMovement(tx, "status_change", stored.status, item),
+    recordMovement(tx, item, statusChangeOf(stored)),
 });
 
 /** Delete one item and its history. */

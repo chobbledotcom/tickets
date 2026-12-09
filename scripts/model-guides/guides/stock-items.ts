@@ -5,7 +5,7 @@ const items = "src/shared/db/stock/items.ts";
 
 export const stockItemCommands: ModelGuide = {
   badOutcome:
-    "An old page changes an item that another operator saved, a retired item returns to use, a status changes with no history row, or a delete removes an item that is not retired.",
+    "An old page changes an item that another operator saved, a retired item returns to use, an item that is away moves, a change leaves no history row, or a delete removes an item that is not retired.",
   cast: [
     {
       meaning: "One thing that the warehouse records, such as a tent.",
@@ -18,7 +18,7 @@ export const stockItemCommands: ModelGuide = {
     },
     {
       meaning:
-        "The list of rows that says what happened to an item. Each status change adds one row.",
+        "The list of rows that says what happened to an item. Each status change and each move adds one row.",
       term: "history",
     },
     {
@@ -28,14 +28,14 @@ export const stockItemCommands: ModelGuide = {
     },
   ],
   claim:
-    "Each observed command gets the required verdict, in every order the model permits. Each status change adds one history row that names both statuses.",
+    "Each observed command gets the required verdict, in every order the model permits. Each status change adds one history row that names both statuses. Each move adds one row that names both locations.",
   limits: [
-    "The facts cover one item at one location. They do not cover a move to another location, quantities, or accessories.",
+    "The facts cover one item and two locations that are in use. They do not cover which locations take an item, quantities, or accessories.",
     "The model assumes that one transaction completes before the next. It does not prove database locks, HTTP status codes, or form display.",
   ],
   module: "StockItemCommands",
   safety:
-    "A stale, refused, or missing command changes no state. A status moves only as the table of moves permits. Only a retired item can be deleted.",
+    "A stale, refused, or missing command changes no state. A status moves only as the table of moves permits. Only an item in the warehouse moves. Only a retired item can be deleted.",
   steps: [
     {
       code: [{ path: items, symbol: "stockItemWrites" }],
@@ -59,14 +59,14 @@ export const stockItemCommands: ModelGuide = {
     },
     {
       code: [{ path: items, symbol: "transitionStockItem" }],
-      rules: ["Moves"],
+      rules: ["Moves", "Movable", "OwnVerdict"],
       title: "Give each command its verdict",
       values: [
         { name: "fact.requestRevision", value: "2" },
         { name: "fact.beforeRevision", value: "3" },
         { name: "fact.outcome", value: "stale" },
       ],
-      what: "An operator reads a Missing tent at revision 2. Another operator saves the tent at revision 3. The old Check in command is stale. The tent stays Missing.",
+      what: "An operator reads a Missing tent at revision 2. Another operator saves the tent at revision 3. The old Check in command is stale. The tent stays Missing. A move of the Missing tent from a current page is also refused: only an item in the warehouse moves.",
     },
     {
       code: [
@@ -80,7 +80,7 @@ export const stockItemCommands: ModelGuide = {
         { name: "fact.afterNewestFrom", value: "available" },
         { name: "fact.afterNewestTo", value: "checked_out" },
       ],
-      what: "A written status event adds one to the revision and one row to the history. A refused command changes nothing. A delete of a retired item removes the item and its history.",
+      what: "A written status event adds one to the revision and one row to the history. A written move changes the location and adds one row that names both locations. A refused command changes nothing. A delete of a retired item removes the item and its history.",
     },
   ],
   title: "Keep stock item commands safe",
@@ -145,7 +145,7 @@ export const stockCommandRules: ModelGuide = {
         { name: "fact.beforeRevision", value: "3" },
         { name: "fact.afterRevision", value: "4" },
       ],
-      what: "A written event or save adds one to the revision. A written delete removes the row. A command that wrote nothing leaves the status and the revision as they were.",
+      what: "A written event, save, or move adds one to the revision. A written delete removes the row. A command that wrote nothing leaves the status and the revision as they were.",
     },
   ],
   title: "Share the rules of stock commands",

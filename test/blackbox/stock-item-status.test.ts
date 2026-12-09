@@ -10,13 +10,13 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockItemTransition } from "#shared/stock/items.ts";
-import type { App } from "#test/blackbox/driver.ts";
-import { listRows } from "#test/blackbox/record-pages.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
 import {
   addItem,
   addRetiredItem,
   changeItem,
+  expectKeptWithoutHistory,
+  historyOf,
   itemBody,
   itemRefusal,
   LIST,
@@ -38,10 +38,7 @@ import {
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  withStockItemBackInUse,
-  withStockMovementFault,
-} from "#test-utils/db-fault.ts";
+import { withStockItemBackInUse } from "#test-utils/db-fault.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
@@ -116,11 +113,6 @@ const roomWithTent = async () => {
   return { ...room, tent: await addItem(room.api, itemBody(room)) };
 };
 
-/** The History table of one item, with the newest row first: what
- *  happened, and the status before and after. */
-const historyOf = async (app: App, id: number): Promise<string[][]> =>
-  (await listRows(app, `${LIST}/${id}`)).map(([, ...row]) => row);
-
 const removeBeforeWrite = (id: number) =>
   writeBeforeTransaction(sql`DELETE FROM stock_items WHERE id = ${id}`);
 
@@ -189,14 +181,10 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
     });
 
     it("keeps the status when the row of history cannot be written", async () => {
-      const { api, app, tent } = await roomWithTent();
-      await expect(
-        withStockMovementFault(() => moveItem(api, tent.id, "check_out", 1)),
-      ).rejects.toThrow("stock movement write refused");
-      expect(await listedItems(api)).toEqual([tent]);
-      expect(await historyOf(app, tent.id)).toEqual([
-        ["Added", "—", "Available"],
-      ]);
+      const room = await roomWithTent();
+      await expectKeptWithoutHistory(room, room.tent, "status_change", () =>
+        moveItem(room.api, room.tent.id, "check_out", 1),
+      );
     });
 
     it("deletes only a retired item, and its history leaves with it", async () => {
@@ -282,7 +270,7 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
       expect((await app.get(LIST)).html).toContain("<td>Checked out</td>");
       expect(await historyOf(app, tent.id)).toEqual([
         ["Status changed", "Available", "Checked out"],
-        ["Added", "—", "Available"],
+        ["Added", "—", "B1"],
       ]);
     });
 

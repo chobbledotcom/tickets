@@ -18,6 +18,7 @@ import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
 /** The section of a stock field. Each stock field names one. */
 export const sectionOf = (field: Field): string =>
@@ -109,14 +110,13 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
   );
 };
 
-/** A column that shows the word in one field of a row. `stem` is the
- *  catalog key before the word. A row with no word there shows a dash. */
+/** A column that shows the catalog word for one field of a row. `stem` is the
+ *  catalog key before the word. */
 export const wordColumn = <Key extends string>(
   label: string,
   stem: string,
   key: Key,
-): TableColumn<Readonly<Record<Key, string | null>>> =>
-  translatedTableColumn(label, (row) => {
-    const word = row[key];
-    return word === null ? "—" : t(`${stem}.${word}`);
-  });
+): TableColumn<Readonly<Record<Key, string>>> => {
+  const word = catalogLabel(stem);
+  return translatedTableColumn(label, (row) => word(row[key]));
+};

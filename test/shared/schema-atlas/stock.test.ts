@@ -10,26 +10,28 @@ import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** Each location status as the map draws it: its place, whether new stock
- *  can go in, whether it can be deleted, and how many ways lead out. */
+ *  can go in, whether stock that is out of use can go in, whether it can be
+ *  deleted, and how many ways lead out. */
 const LOCATIONS = [
-  ["active", 140, 240, "yes", "no", 4],
-  ["full", 420, 80, "no", "no", 3],
-  ["quarantine", 420, 240, "no", "no", 3],
-  ["maintenance", 420, 400, "no", "no", 3],
-  ["retired", 700, 240, "no", "yes", 0],
+  ["active", 140, 240, "yes", "yes", "no", 4],
+  ["full", 420, 80, "no", "no", "no", 3],
+  ["quarantine", 420, 240, "no", "yes", "no", 3],
+  ["maintenance", 420, 400, "no", "no", "no", 3],
+  ["retired", 700, 240, "no", "no", "yes", 0],
 ];
 
-/** Each item status as the map draws it: its place, whether it can be
- *  deleted, and how many ways lead out. */
+/** Each item status as the map draws it: its place, whether it can move,
+ *  whether it is out of use, whether it can be deleted, and how many ways
+ *  lead out. */
 const ITEMS = [
-  ["available", 140, 280, "no", 7],
-  ["reserved", 420, 60, "no", 5],
-  ["checked_out", 420, 220, "no", 4],
-  ["in_transit", 420, 400, "no", 3],
-  ["maintenance", 700, 100, "no", 4],
-  ["damaged", 700, 280, "no", 2],
-  ["missing", 700, 460, "no", 2],
-  ["retired", 980, 280, "yes", 0],
+  ["available", 140, 280, "yes", "no", "no", 7],
+  ["reserved", 420, 60, "yes", "no", "no", 5],
+  ["checked_out", 420, 220, "no", "no", "no", 4],
+  ["in_transit", 420, 400, "no", "no", "no", 3],
+  ["maintenance", 700, 100, "yes", "yes", "no", 4],
+  ["damaged", 700, 280, "yes", "yes", "no", 2],
+  ["missing", 700, 460, "no", "no", "no", 2],
+  ["retired", 980, 280, "no", "no", "yes", 0],
 ];
 
 /** Each machine: its map, its id, the statuses as drawn, and the facts. */
@@ -43,9 +45,14 @@ const MACHINES: readonly (readonly [
     stockLocationAtlas,
     "stock_locations",
     LOCATIONS,
-    ["accepts_putaway", "deletable"],
+    ["accepts_putaway", "holds_out_of_use", "deletable"],
   ],
-  [stockItemAtlas, "stock_items", ITEMS, ["deletable"]],
+  [
+    stockItemAtlas,
+    "stock_items",
+    ITEMS,
+    ["movable", "out_of_use", "deletable"],
+  ],
 ];
 /* jscpd:ignore-end */
 

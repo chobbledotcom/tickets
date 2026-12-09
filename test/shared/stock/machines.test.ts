@@ -136,26 +136,28 @@ const ITEM_BUTTONS = {
   retired: [],
 };
 
-/** Each location status with its facts: stock can go in, the location must
- *  be empty first, and an operator can delete it. */
+/** Each location status with its facts: stock can go in, stock that is out
+ *  of use can go in, the location must be empty first, and an operator can
+ *  delete it. */
 const LOCATION_FACTS = {
-  active: [true, false, false],
-  full: [false, false, false],
-  maintenance: [false, false, false],
-  quarantine: [false, false, false],
-  retired: [false, true, true],
+  active: [true, true, false, false],
+  full: [false, false, false, false],
+  maintenance: [false, false, false, false],
+  quarantine: [false, true, false, false],
+  retired: [false, false, true, true],
 };
 
-/** Each item status with its fact: an operator can delete it. */
+/** Each item status with its facts: an operator can delete it, an operator
+ *  can move it, and it is out of use. */
 const ITEM_FACTS = {
-  available: [false],
-  checked_out: [false],
-  damaged: [false],
-  in_transit: [false],
-  maintenance: [false],
-  missing: [false],
-  reserved: [false],
-  retired: [true],
+  available: [false, true, false],
+  checked_out: [false, false, false],
+  damaged: [false, true, true],
+  in_transit: [false, false, false],
+  maintenance: [false, true, true],
+  missing: [false, false, false],
+  reserved: [false, true, false],
+  retired: [true, false, false],
 };
 /* jscpd:ignore-end */
 
@@ -324,6 +326,7 @@ statusMachineSuite({
   facts: LOCATION_FACTS,
   factsOf: (state) => [
     stockLocationAcceptsPutaway(state),
+    STOCK_LOCATION_MACHINE.where((node) => node.holdsOutOfUse)(state),
     STOCK_LOCATION_EMPTY_STATUSES.includes(state.status),
     STOCK_LOCATION_MACHINE.deletable(state),
   ],
@@ -342,7 +345,11 @@ statusMachineSuite({
   events: STOCK_ITEM_MACHINE.events,
   expectedMoves: ITEM_MOVES,
   facts: ITEM_FACTS,
-  factsOf: (state) => [STOCK_ITEM_MACHINE.deletable(state)],
+  factsOf: (state) => [
+    STOCK_ITEM_MACHINE.deletable(state),
+    STOCK_ITEM_MACHINE.where((node) => node.movable)(state),
+    STOCK_ITEM_MACHINE.where((node) => node.outOfUse)(state),
+  ],
   label: "stock item",
   machine: STOCK_ITEM_MACHINE,
   moves: STOCK_ITEM_MACHINE.moves,

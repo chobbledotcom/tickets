@@ -278,7 +278,7 @@ describeWithEnv("stock items", { db: true }, () => {
         typed(room, { name: "Tent two", sku: "TENT-02" }),
       );
       expect(errorOn(await followed(room.app, page))).toBe(
-        "That location does not take new stock now. Choose a location that is in use.",
+        "That location does not take this stock item now. Choose a location that is in use.",
       );
       expect(await listedItems(room.api)).toEqual([tent]);
     });
