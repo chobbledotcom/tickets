@@ -85,10 +85,11 @@ export const PREVIEW_CATEGORIES = [
   ...PREVIEW_CHILD_CATEGORIES,
 ] as const;
 
-/** The listings page intro and category menu mode that the preview sets. */
+/** Show image cards on the listings page and categories in its menu. */
 export const PREVIEW_LISTINGS_PAGE = {
   content:
     "Browse upcoming shows, club nights, and workshops at the Lantern Hall.",
+  listing_mode: "image",
   public_listings_mode: "submenu",
 } as const;
 
@@ -129,10 +130,10 @@ const PREVIEW_ABOUT_IMAGE =
 
 export type PreviewImage = {
   readonly body: v.InferOutput<typeof CreateImageBodySchema>;
-  readonly itemTypes: readonly ("listing" | "page")[];
+  readonly itemTypes: readonly ("group" | "listing" | "page")[];
 };
 
-/** The images that the preview shows on the listing and about page. */
+/** The images that the preview shows on the listing, group, and about page. */
 export const PREVIEW_IMAGES = [
   {
     body: {
@@ -150,7 +151,7 @@ export const PREVIEW_IMAGES = [
       file: PREVIEW_ABOUT_IMAGE,
       name: "About Us photo",
     },
-    itemTypes: ["listing", "page"],
+    itemTypes: ["group", "listing", "page"],
   },
 ] as const satisfies readonly PreviewImage[];
 

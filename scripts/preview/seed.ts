@@ -164,7 +164,7 @@ const itemLinkKey = (item: ItemRef): string =>
 const ensureImages = async (
   transport: AdminApiTransport,
   seed: RootSeeder,
-  itemIds: { listing: number; page: number },
+  itemIds: { group: number; listing: number; page: number },
 ): Promise<string[]> => {
   const ensured = await seed(
     ADMIN_API_RESOURCES.images,
@@ -362,6 +362,7 @@ const seedSignedIn = async (
   const homeLine = await setHomePage(transport);
   const linked = await linkListingToPage(client, page.id, listing.id);
   const images = await ensureImages(transport, seed, {
+    group: group.id,
     listing: listing.id,
     page: page.id,
   });

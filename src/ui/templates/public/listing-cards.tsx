@@ -12,7 +12,7 @@ import { renderMarkdown } from "#shared/markdown.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { Badge } from "#templates/components/badge.tsx";
 import { cardInner } from "#templates/components/card.tsx";
-import type { Group } from "#types";
+import type { Group, ItemImageColumns } from "#types";
 import { listingAttributesHtml } from "./listing-attributes.ts";
 import { listingPriceHtml } from "./listing-price.ts";
 import { renderListingImage } from "./shared.tsx";
@@ -77,34 +77,50 @@ const cardDateState = (
  *    set a date search moves into the page's "Unavailable" section. An
  *    add-on note is not an availability failure (the item is bookable
  *    through its parent), so it stays with the available cards.
- *  - `bookable` — whether the CTA IS the live Book/Buy link (not a status
- *    note): the gallery card makes the whole card that link. */
-type CardCta = {
-  html: string;
-  insideProse: boolean;
-  unavailable: boolean;
-  bookable: boolean;
-};
+ *  A live link supplies the text button or the gallery card's address. */
+type CardCta =
+  | { kind: "link"; href: string; label: string; unavailable: false }
+  | {
+      kind: "status";
+      html: string;
+      insideProse: boolean;
+      unavailable: boolean;
+    };
 
 /** The two prose-Badge failure states share one shape. */
 const unavailableBadgeCta = (message: string): CardCta => ({
-  bookable: false,
   html: statusBadgeParagraph(message),
   insideProse: true,
+  kind: "status",
   unavailable: true,
 });
 
-/** Everything else renders after the prose block. Only the Book/Buy link CTA
- *  is `bookable`. */
-const plainCta = (
-  html: string,
-  unavailable: boolean,
-  bookable = false,
-): CardCta => ({
-  bookable,
+/** Other status notes sit after the prose block. */
+const plainCta = (html: string, unavailable: boolean): CardCta => ({
   html,
   insideProse: false,
+  kind: "status",
   unavailable,
+});
+
+const bookingStatusOrNull = (
+  soldOut: boolean,
+  closed: boolean,
+): CardCta | null => {
+  if (soldOut) return unavailableBadgeCta(t("public.sold_out"));
+  return closed || isReadOnly()
+    ? plainCta(
+        `<p><strong>${t("public.registration_closed")}</strong></p>`,
+        true,
+      )
+    : null;
+};
+
+const bookingLink = (slug: string, label: string, date = ""): CardCta => ({
+  href: `/ticket/${escapeHtml(slug)}${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+  kind: "link",
+  label,
+  unavailable: false,
 });
 
 /** The words on a public booking button. The listing's own text wins over
@@ -126,13 +142,8 @@ const renderListingCardCta = (
   siteText: string,
 ): CardCta => {
   const { listing, isSoldOut, isClosed } = info;
-  if (isSoldOut) return unavailableBadgeCta(t("public.sold_out"));
-  if (isClosed || isReadOnly()) {
-    return plainCta(
-      `<p><strong>${t("public.registration_closed")}</strong></p>`,
-      true,
-    );
-  }
+  const status = bookingStatusOrNull(isSoldOut, isClosed);
+  if (status) return status;
   if (dateState.kind === "filtered-out") {
     return unavailableBadgeCta(
       t("public.date_filter.unavailable_on", {
@@ -157,16 +168,10 @@ const renderListingCardCta = (
     siteText,
     listing.purchaseOnly ? t("public.buy_now") : t("public.book_now"),
   );
-  const dateQuery =
-    dateState.kind === "serves"
-      ? `?date=${encodeURIComponent(dateState.date)}`
-      : "";
-  return plainCta(
-    `<p><a class="btn" href="/ticket/${escapeHtml(
-      listing.slug,
-    )}${dateQuery}">${bookLabel}</a></p>`,
-    false,
-    true,
+  return bookingLink(
+    listing.slug,
+    bookLabel,
+    dateState.kind === "serves" ? dateState.date : "",
   );
 };
 
@@ -218,6 +223,15 @@ const cardRenderer =
   (info) =>
     body({ attributesByListing, childStateOf, dateFilter, info, siteText });
 
+const proseCard = (name: string, details: string, cta: CardCta): string => {
+  const action =
+    cta.kind === "link"
+      ? `<p><a class="btn" href="${cta.href}">${cta.label}</a></p>`
+      : cta.html;
+  const inside = cta.kind === "status" && cta.insideProse;
+  return `<div class="prose"><h2>${escapeHtml(name)}</h2>${details}${inside ? action : ""}</div>${inside ? "" : action}`;
+};
+
 /** Render one listing card. */
 export const renderListingCard = cardRenderer(
   ({ info, childStateOf, dateFilter, attributesByListing, siteText }) => {
@@ -241,13 +255,12 @@ export const renderListingCard = cardRenderer(
       siteText,
     );
 
-    const proseHtml = `<div class="prose"><h2>${escapeHtml(
-      listing.name,
-    )}</h2>${linesHtml}${descriptionHtml}${attributesHtml}${
-      cta.insideProse ? cta.html : ""
-    }</div>`;
     return {
-      html: `${proseHtml}${cta.insideProse ? "" : cta.html}`,
+      html: proseCard(
+        listing.name,
+        linesHtml + descriptionHtml + attributesHtml,
+        cta,
+      ),
       unavailable: cta.unavailable,
     };
   },
@@ -259,15 +272,31 @@ const galleryDetailHtml = (listing: TicketListing["listing"]): string =>
   listingPriceHtml(listing) +
   cardDetailLinesHtml(listing, (content) => `<span>${content}</span>`);
 
-/** A gallery card's picture. A listing with no picture shows the site's header
+/** A gallery card's picture. An item with no picture shows the site's header
  *  image (usually the logo) as a faded watermark, when one is set. */
-const galleryCardImageHtml = (listing: TicketListing["listing"]): string =>
-  listing.imageUrl
-    ? renderListingImage(listing, "card-image", { thumb: true })
+const galleryCardImageHtml = (image?: ItemImageColumns): string =>
+  image?.imageUrl
+    ? renderListingImage(image, "card-image", { thumb: true })
     : renderListingImage(
         { imageThumbUrl: "", imageUrl: settingsRead.headerImageUrl },
         "card-image card-image-placeholder",
       );
+
+const galleryCard = (
+  name: string,
+  detailHtml: string,
+  image: ItemImageColumns | undefined,
+  cta: CardCta,
+): string => {
+  const body = cardInner({
+    detailHtml,
+    imageHtml: galleryCardImageHtml(image),
+    name,
+  });
+  return cta.kind === "link"
+    ? `<a class="card" href="${cta.href}">${body}</a>`
+    : `<div class="card">${body}${cta.html}</div>`;
+};
 
 /** Render one listing as a product-gallery card — the shop-index look image
  *  mode gives the listings page. The shared media
@@ -286,19 +315,10 @@ export const renderGalleryCard = cardRenderer(
       dateState,
       siteText,
     );
-    const body = cardInner({
-      detailHtml: galleryDetailHtml(listing),
-      imageHtml: galleryCardImageHtml(listing),
-      name: listing.name,
-    });
-    const dateQuery =
-      cta.bookable && dateState.kind === "serves"
-        ? `?date=${encodeURIComponent(dateState.date)}`
-        : "";
-    const html = cta.bookable
-      ? `<a class="card" href="/ticket/${escapeHtml(listing.slug)}${dateQuery}">${body}</a>`
-      : `<div class="card">${body}${cta.html}</div>`;
-    return { html, unavailable: cta.unavailable };
+    return {
+      html: galleryCard(listing.name, galleryDetailHtml(listing), listing, cta),
+      unavailable: cta.unavailable,
+    };
   },
 );
 
@@ -309,24 +329,18 @@ export const renderGroupCard = (
   group: Group,
   soldOut: boolean,
   siteText: string,
+  galleryView: boolean,
+  image?: ItemImageColumns,
 ): string => {
+  const cta =
+    bookingStatusOrNull(soldOut, false) ??
+    bookingLink(
+      group.slug,
+      bookingButtonText("", siteText, t("public.book_now")),
+    );
+  if (galleryView) return galleryCard(group.name, "", image, cta);
   const descriptionHtml = group.description
     ? renderMarkdown(group.description)
     : "";
-  if (soldOut) {
-    return `<div class="prose"><h2>${escapeHtml(
-      group.name,
-    )}</h2>${descriptionHtml}${statusBadgeParagraph(
-      t("public.sold_out"),
-    )}</div>`;
-  }
-  const linkHtml = isReadOnly()
-    ? `<p><strong>${t("public.registration_closed")}</strong></p>`
-    : `<p><a class="btn" href="/ticket/${escapeHtml(
-        group.slug,
-      )}">${bookingButtonText("", siteText, t("public.book_now"))}</a></p>`;
-
-  return `<div class="prose"><h2>${escapeHtml(
-    group.name,
-  )}</h2>${descriptionHtml}</div>${linkHtml}`;
+  return proseCard(group.name, descriptionHtml, cta);
 };

@@ -103,10 +103,11 @@ describe("seedSite", () => {
         parent_category_id: liveMusic?.id,
       },
     ]);
-    expect(site.listingsContent).toBe(PREVIEW_LISTINGS_PAGE.content);
-    expect(site.publicListingsMode).toBe(
-      PREVIEW_LISTINGS_PAGE.public_listings_mode,
-    );
+    expect(site.listingsPage).toEqual({
+      content: PREVIEW_LISTINGS_PAGE.content,
+      listing_mode: "image",
+      public_listings_mode: PREVIEW_LISTINGS_PAGE.public_listings_mode,
+    });
     expect(site.pages.map((page) => page.name)).toEqual([PREVIEW_PAGE.name]);
     expect(site.pages[0]?.content).toBe(PREVIEW_PAGE.content);
     expect(site.listings[0]?.description).toBe(PREVIEW_LISTING.description);
@@ -122,6 +123,7 @@ describe("seedSite", () => {
       { item_id: listing?.id, item_type: "listing" },
     ]);
     expect(site.images[1]?.items).toEqual([
+      { item_id: group?.id, item_type: "group" },
       { item_id: listing?.id, item_type: "listing" },
       { item_id: site.pages[0]?.id, item_type: "page" },
     ]);
@@ -237,6 +239,8 @@ describe("seedSite", () => {
     site.pages[0]!.content = "Old page body";
     // single-assignment-ignore: test mutates fake state to simulate drift
     site.images[1]!.items = [];
+    // single-assignment-ignore: test restores an older preview layout
+    site.listingsPage.listing_mode = "text";
 
     expect(await seedSite(client, OWNER, PACE)).toEqual({
       ok: true,
@@ -250,10 +254,12 @@ describe("seedSite", () => {
           `Image ${PREVIEW_IMAGES[0].body.name} kept.`,
           `Image ${PREVIEW_IMAGES[1].body.name} linked.`,
         ],
+        listingsPage: "Listings page set.",
         listingText: "Listing text set.",
         pageText: "About page text set.",
       }),
     });
+    expect(site.listingsPage.listing_mode).toBe("image");
     expect(site.listings[0]?.description).toBe(PREVIEW_LISTING.description);
     expect(site.categories[0]?.listing_ids).toEqual([site.listings[0]?.id]);
     expect(site.categories[2]?.description).toBe(
@@ -261,6 +267,7 @@ describe("seedSite", () => {
     );
     expect(site.pages[0]?.content).toBe(PREVIEW_PAGE.content);
     expect(site.images[1]?.items).toEqual([
+      { item_id: site.groups[0]?.id, item_type: "group" },
       { item_id: site.listings[0]?.id, item_type: "listing" },
       { item_id: site.pages[0]?.id, item_type: "page" },
     ]);
