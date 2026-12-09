@@ -33,7 +33,6 @@ type RecordEditPageConfig<Shape extends NamedShape> = Omit<
   | "deleteVisible"
   | "destination"
   | "load"
-  | "recordId"
 > & { deleteLabelKey?: string };
 
 export const recordEditPage = <Shape extends NamedShape>(
@@ -49,7 +48,6 @@ export const recordEditPage = <Shape extends NamedShape>(
     ...recordPageIds(record),
     load: loadWithSession(record.load),
     navRoute: config.navRoute ?? record.list,
-    recordId: (row) => row.id,
   });
 
 /** The standard page of a record whose Edit tab is one panel. The panel

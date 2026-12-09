@@ -4,6 +4,8 @@
  *  order. */
 
 import { iterateUntil } from "#fp";
+import { reachableFrom } from "#shared/graph.ts";
+import { compareByName } from "#shared/name-order.ts";
 import type { Category } from "#types";
 
 /** The dash prefix that shows a category's depth in a list. */
@@ -13,8 +15,12 @@ export const categoryIndent = (depth: number): string => "— ".repeat(depth);
 export const categoryLabel = (depth: number, name: string): string =>
   `${categoryIndent(depth)}${name}`;
 
-const compareCategories = (a: Category, b: Category): number =>
-  a.sortOrder - b.sortOrder || a.name.localeCompare(b.name) || a.id - b.id;
+type CategoryPosition = Pick<Category, "id" | "name" | "sortOrder">;
+
+export const compareCategories = (
+  a: CategoryPosition,
+  b: CategoryPosition,
+): number => a.sortOrder - b.sortOrder || compareByName(a, b) || a.id - b.id;
 
 /** The child categories of `parentId`, by their order and name. `null` gives
  *  the top level. */
@@ -27,7 +33,7 @@ export function categoryChildren(
     .toSorted(compareCategories);
 }
 
-const groupByParent = (
+export const categoriesByParent = (
   all: readonly Category[],
 ): Map<number | null, Category[]> =>
   Map.groupBy(all, (category) => category.parentCategoryId);
@@ -45,7 +51,7 @@ const orderedChildrenAtDepth = (
 export const categoryTree = (
   all: readonly Category[],
 ): readonly { category: Category; depth: number }[] => {
-  const byParent = groupByParent(all);
+  const byParent = categoriesByParent(all);
   const result: { category: Category; depth: number }[] = [];
   const stack = orderedChildrenAtDepth(byParent, null, 0).toReversed();
   return iterateUntil<void, readonly { category: Category; depth: number }[]>(
@@ -73,28 +79,9 @@ export const categoryDescendantIds = (
   all: readonly Category[],
   id: number,
 ): ReadonlySet<number> => {
-  const byParent = groupByParent(all);
-  const seen = new Set<number>([id]);
-  const found = new Set<number>();
-  const collectChild = (child: Category): number => {
-    // single-assignment-ignore: records visited category ids in O(1)
-    seen.add(child.id);
-    // single-assignment-ignore: collects descendant ids in O(n)
-    found.add(child.id);
-    return child.id;
-  };
-  return iterateUntil<readonly number[], ReadonlySet<number>>(
-    [id],
-    (frontier) => {
-      const next = frontier.flatMap((parentId) =>
-        (byParent.get(parentId) ?? [])
-          .filter((child) => !seen.has(child.id))
-          .map(collectChild),
-      );
-      return next.length === 0
-        ? { done: true, value: found }
-        : { done: false, next };
-    },
+  const byParent = categoriesByParent(all);
+  return reachableFrom(id, (parentId) =>
+    (byParent.get(parentId) ?? []).map((child) => child.id),
   );
 };
 

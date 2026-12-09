@@ -3,6 +3,7 @@
  * with its status buttons and history, and the delete page.
  */
 
+import type { StockItemKitMember } from "#db/stock/accessories.ts";
 import type {
   StockItem,
   StockItemListRow,
@@ -25,6 +26,10 @@ import {
   defineRecordPages,
   editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
+import {
+  type AttachableKitItem,
+  StockItemKitPanel,
+} from "#templates/admin/stock/accessories.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
@@ -168,18 +173,24 @@ const movementTable = defineTable<StockMovement>([
   translatedTableColumn("stock.movement.to", movementEnd(1)),
 ]);
 
-/** The Edit tab of the page of an item, with the status, its buttons, and
+/** The Edit tab of the page of an item, with the status, its kit links, and
  *  the history below the form. */
 export const StockItemEditPanel = ({
+  accessories,
+  attachableChoices,
   choices,
   item,
   movements,
+  parents,
   error,
   values,
 }: {
+  accessories: readonly StockItemKitMember[];
+  attachableChoices: readonly AttachableKitItem[];
   choices: StockItemChoices;
   item: StockItem;
   movements: readonly StockMovement[];
+  parents: readonly StockItemKitMember[];
 } & SubmittedValueProps): JSX.Element => (
   <>
     {revisionEditPanel("stockItemEdit")(
@@ -192,6 +203,12 @@ export const StockItemEditPanel = ({
       ),
     )}
     <StatusPanel kind="item" row={item} />
+    <StockItemKitPanel
+      accessories={accessories}
+      attachableChoices={attachableChoices}
+      item={item}
+      parents={parents}
+    />
     <h2>{t("stock.movement.heading")}</h2>
     {renderTable(movementTable, movements)}
   </>

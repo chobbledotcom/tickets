@@ -43,7 +43,6 @@ const editPage = defineEditEntityPage<Widget>({
   ],
   load: (id) => Promise.resolve(id === 404 ? null : WIDGET),
   navRoute: "holidays",
-  recordId: (widget) => widget.id,
 });
 
 describe("submittedValueProps", () => {

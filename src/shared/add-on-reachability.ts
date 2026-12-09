@@ -171,22 +171,6 @@ export const resolveWouldBeAddOns = (
   tx?: TxScope,
 ) => optionalAddOnsWithScopes(inMemoryGroupScopeResolver(allListings, tx), tx);
 
-/**
- * Like {@link childOnlyAddOnName}, with add-on scopes already resolved for the
- * pending listing set via {@link resolveWouldBeAddOns}. A save walking several
- * edges reads the scopes once instead of per edge.
- */
-export const childOnlyAddOnNameForListings = (
-  childId: number,
-  parentPageListingIds: readonly number[],
-  { optional, scopes }: OptionalAddOns,
-): string | null =>
-  childOnlyAddOnNameWithScopes(
-    { optional, scopes },
-    childId,
-    parentPageListingIds,
-  );
-
 const firstChildUnreachableAddOnForListings = (
   allListings: ListingGroupMembership[],
   childListingIds: Set<number>,
@@ -241,11 +225,9 @@ const orphanedAddOnAfterChange = ({
       const { addOns, nonStandalone } = await base();
       // A flagged child rescues any add-on via its own page, so skip the block.
       if (!nonStandalone.has(childId)) return null;
-      const addOn = childOnlyAddOnNameForListings(
-        childId,
-        [pageId],
-        await addOns(),
-      );
+      const addOn = childOnlyAddOnNameWithScopes(await addOns(), childId, [
+        pageId,
+      ]);
       return addOn
         ? t("listings_table.children_err_child_addon_save", { addon: addOn })
         : null;

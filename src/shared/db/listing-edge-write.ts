@@ -80,18 +80,35 @@ const requireExists = (
   if (count !== expected) throw new TransactionValidationError(message);
 };
 
-/** Whether any of these listings sits inside a package group. The hidden-only
- *  form also requires the package to hide what is inside it. */
-const packageMembershipExists = (
+/** The package rows for the selected listings. */
+const packageMembershipRows = (
   listings: SqlStatement,
   hiddenOnly: boolean,
 ): SqlStatement =>
-  sql`EXISTS(SELECT 1
+  sql`SELECT membership.listing_id, package.hide_package_listings
            FROM group_listings AS membership
                 JOIN groups AS package
                   ON package.id = membership.group_id
            WHERE membership.listing_id IN (${listings})
-             AND package.is_package = 1${hiddenOnly ? sql` AND package.hide_package_listings = 1` : sql``})`;
+             AND package.is_package = 1${hiddenOnly ? sql` AND package.hide_package_listings = 1` : sql``}`;
+
+export const edgePackageMembershipsTx = async (
+  tx: TxScope,
+  listingIds: readonly number[],
+) => {
+  const rows = resultRows<{
+    listing_id: number;
+    hide_package_listings: number;
+  }>(await tx.execute(packageMembershipRows(sqlList(listingIds), false)));
+  return {
+    hidden: new Set(
+      rows
+        .filter((row) => row.hide_package_listings)
+        .map((row) => row.listing_id),
+    ),
+    members: new Set(rows.map((row) => row.listing_id)),
+  };
+};
 
 /** Whether any parent→child edge names one of these listings on that side of
  *  the edge. */
@@ -125,8 +142,8 @@ export const guardEdgeWriteTx = async (
     resultRows<EdgeState>(
       await tx.execute(
         sql`SELECT
-          ${packageMembershipExists(childSlots, false)} AS child_is_package_member,
-          ${packageMembershipExists(parentSlots, true)} AS parent_is_hidden_package_member,
+          EXISTS(${packageMembershipRows(childSlots, false)}) AS child_is_package_member,
+          EXISTS(${packageMembershipRows(parentSlots, true)}) AS parent_is_hidden_package_member,
           ${listingCount(childSlots)} AS child_count,
           ${listingCount(parentSlots)} AS parent_count,
           ${edgeExists("childListingId", parentSlots)} AS parent_has_parent,

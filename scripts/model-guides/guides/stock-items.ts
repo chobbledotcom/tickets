@@ -30,7 +30,7 @@ export const stockItemCommands: ModelGuide = {
   claim:
     "Each observed command gets the required verdict, in every order the model permits. Each status change adds one history row that names both statuses. Each move adds one row that names both locations.",
   limits: [
-    "The facts cover one item and two locations that are in use. They do not cover which locations take an item, quantities, or accessories.",
+    "The facts cover one item, two locations that are in use, and one kit link. They do not cover which locations take an item, quantities, or multi-hop kit graphs.",
     "The model assumes that one transaction completes before the next. It does not prove database locks, HTTP status codes, or form display.",
   ],
   module: "StockItemCommands",
@@ -73,7 +73,13 @@ export const stockItemCommands: ModelGuide = {
         { path: items, symbol: "transitionStockItem" },
         { path: items, symbol: "deleteStockItem" },
       ],
-      rules: ["SafeCommand", "WrittenHistory", "KeptHistory", "Safety"],
+      rules: [
+        "SafeCommand",
+        "WrittenHistory",
+        "UnchangedHistory",
+        "KeptHistory",
+        "Safety",
+      ],
       title: "Change only what the command names",
       values: [
         { name: "fact.afterRows", value: "2" },
@@ -139,6 +145,7 @@ export const stockCommandRules: ModelGuide = {
         "SafeRowCommand",
         "StartRow",
         "ApplyRow",
+        "ApplyFlaggedRow",
       ],
       title: "Change the row only as the verdict says",
       values: [

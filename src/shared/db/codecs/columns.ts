@@ -194,6 +194,10 @@ export const CODECS = {
   },
   site_page_items: { item_type: typed<SitePageItemType>() },
   site_pages: { ...SEALED_PAGE_TEXT, hidden: yesNo },
+  stock_item_accessories: {
+    packed_inside_parent: yesNo,
+    required_in_kit: yesNo,
+  },
   stock_items: {
     ...fieldCodecs(
       "stock_items",

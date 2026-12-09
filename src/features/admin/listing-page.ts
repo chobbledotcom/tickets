@@ -160,8 +160,10 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
   audience: CONTENT_ADMIN_LEVELS,
   banner: loadBanner,
   destination: "listing",
-  load: (id) => loadListingForPage(id),
-  ...listingNoteFeature.page.slotsFor(({ listing }: LoadedListing) => listing),
+  load: loadListingForPage,
+  proseExtra: listingNoteFeature.page.noteLinkFor(
+    ({ listing }: LoadedListing) => listing,
+  ),
   tabs: [
     overview,
     panelTab(

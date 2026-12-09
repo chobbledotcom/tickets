@@ -315,8 +315,8 @@ const loadAttendeeBanner = async (entity: AttendeePageEntity, ctx: PageCtx) => {
 export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
   banner: loadAttendeeBanner,
   destination: "attendee",
-  load: (id) => loadAttendeePageEntity(id),
-  ...attendeeNoteFeature.page.slotsFor(
+  load: loadAttendeePageEntity,
+  proseExtra: attendeeNoteFeature.page.noteLinkFor(
     ({ attendee }: AttendeePageEntity) => attendee,
   ),
   tabs: [

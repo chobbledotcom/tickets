@@ -30,14 +30,9 @@ import {
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
-import { childCardState, homepagePage } from "#templates/public/homepage.tsx";
-import type { GroupWithMembers } from "#types";
-import { classifyForDiscovery } from "./discovery.ts";
+import { homepagePage } from "#templates/public/homepage.tsx";
 import { loadDecidedGroups } from "./group-liveness.ts";
-import {
-  buildPublicListingCards,
-  loadPublicDateFilter,
-} from "./public-listing-cards.ts";
+import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
 /** Render a public site page with website title and content */
@@ -61,27 +56,6 @@ const renderPublicPage: ResponseHandler<
 export const handleHome: ResponseHandler = () =>
   renderPublicPage("home", () => settingsRead.homepageText);
 
-/** A package is bought as one whole bundle, so one member that cannot be booked
- * on the chosen date makes the whole bundle unbookable. The date availability
- * itself is resolved once for the whole page in
- * {@link loadDailyDateAvailability}. This is the projection of that result. */
-const soldOutPackageIds = (
-  groups: readonly GroupWithMembers[],
-  unavailableIds: ReadonlySet<number>,
-): ReadonlySet<number> =>
-  new Set(
-    groups
-      .filter(
-        ({ group, members }) =>
-          group.isPackage &&
-          members.some(
-            (member) =>
-              member.listingType === "daily" && unavailableIds.has(member.id),
-          ),
-      )
-      .map(({ group }) => group.id),
-  );
-
 /** Handle GET /listings - public listings listing. Shows every active, visible
  * listing alongside the non-hidden groups. (Type filtering lives on the admin
  * listings dashboard, not the public page.) When daily listings are shown, a
@@ -104,47 +78,31 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
       loadSortedListings(isPublicListing),
       publicNavProps(null),
     ]);
-    // Parents with no bookable child read as sold out. A visible child keeps
-    // its card but loses its standalone Book CTA (invariants I3/I6).
-    const classification = await classifyForDiscovery(listings);
-    // One capacity snapshot answers both the dated cards and the package
-    // sold-out badges: daily cards and package members share the read.
-    const { dateFilter, requestedDate, unavailableOnDate } =
-      await loadPublicDateFilter(
-        request,
-        listings,
-        () => holidays,
-        publicGroups.flatMap(({ members }) => members),
-      );
-    const groups = publicGroups.map(({ group }) => group);
-    const { attributesByListing, listings: homeListings } =
-      await buildPublicListingCards(listings, classification);
-    const soldOutPackages = soldOutPackageIds(publicGroups, unavailableOnDate);
-    await addPageImageUrls([
-      ...homeListings.map((entry) => entry.listing.description),
-      ...groups.map((group) => group.description),
+    const cards = await loadCatalogPageCards(
+      request,
+      listings,
+      publicGroups,
+      () => holidays,
       settingsRead.listingsIntroText,
-      settingsRead.siteFooter,
-    ]);
-    const galleryView = settingsRead.listingMode === "image";
+    );
     return htmlResponse(
       homepagePage(
-        homeListings,
+        cards.listings,
         settingsRead.websiteTitle,
-        groups,
-        childCardState(
-          classification.nonStandaloneChildIds,
-          classification.addOnChildIds,
-        ),
-        dateFilter,
+        cards.groupView.groups,
+        cards.childStateOf,
+        cards.dateFilter,
         nav,
-        soldOutPackages,
-        requestedDate,
-        attributesByListing,
-        galleryView,
-        settingsRead.listingsIntroText
-          ? { introText: settingsRead.listingsIntroText }
-          : undefined,
+        cards.groupView.soldOutPackageIds,
+        cards.requestedDate,
+        cards.attributesByListing,
+        cards.galleryView,
+        {
+          groupImages: cards.groupView.images,
+          ...(settingsRead.listingsIntroText
+            ? { introText: settingsRead.listingsIntroText }
+            : {}),
+        },
       ),
     );
   });

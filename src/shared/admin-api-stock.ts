@@ -12,6 +12,11 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
+  AttachAccessoryBodySchema,
+  StockItemAccessoryRowSchema,
+  UpdateAccessoryBodySchema,
+} from "#shared/stock/accessories.ts";
+import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -81,4 +86,19 @@ const itemResource = stockResource({
 /** One stock item as the admin API answers with it. An update sends the
  *  `revision` that it read. */
 export const StockItemRowSchema = itemResource.row;
-export const stockItemApi = itemResource.api;
+export const stockItemApi = {
+  ...itemResource.api,
+  children: {
+    accessories: {
+      createBodySchema: AttachAccessoryBodySchema,
+      idParam: "accessoryId",
+      path: "accessories",
+      responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
+      updateBodySchema: UpdateAccessoryBodySchema,
+    },
+  },
+  custom: {
+    ...itemResource.api.custom,
+    accessories: { method: "GET", subpath: ":itemId/accessories" },
+  },
+} as const;

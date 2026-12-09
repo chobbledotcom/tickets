@@ -9,9 +9,12 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
+import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
+  childDocBase,
+  childWriteDocs,
   type DocsView,
   type EndpointDoc,
   json,
@@ -133,7 +136,30 @@ const ITEM_EXAMPLE = {
   width_mm: null,
 };
 
-export const stockItemDocs = stockDocs(
+const ITEM_RESOURCE = ADMIN_API_RESOURCES["stock-items"];
+
+const ATTACH_ACCESSORY_BODY = {
+  accessory_item_id: 15,
+  packed_inside_parent: true,
+  quantity_required: 2,
+  required_in_kit: true,
+} satisfies v.InferInput<
+  typeof ITEM_RESOURCE.children.accessories.createBodySchema
+>;
+
+const ACCESSORY_LINK_EXAMPLE = {
+  ...ATTACH_ACCESSORY_BODY,
+  parent_item_id: ITEM_EXAMPLE.id,
+} satisfies v.InferOutput<typeof StockItemAccessoryRowSchema>;
+
+const UPDATE_ACCESSORY_BODY = {
+  packed_inside_parent: false,
+  quantity_required: 1,
+} satisfies v.InferInput<
+  typeof ITEM_RESOURCE.children.accessories.updateBodySchema
+>;
+
+const baseStockItemDocs = stockDocs(
   "stock-items",
   STOCK_SYSTEM.machines.item,
   "a stock item",
@@ -142,3 +168,31 @@ export const stockItemDocs = stockDocs(
   "Tent one (repaired)",
   "check_out",
 );
+
+const ACCESSORY_ENDPOINTS: EndpointDoc[] = [
+  {
+    description: "List accessories attached to a stock item, and its parents",
+    method: "GET",
+    path: childDocBase(ITEM_RESOURCE, "accessories"),
+    response: json({ accessories: [ACCESSORY_LINK_EXAMPLE], parents: [] }),
+  },
+  ...childWriteDocs([ITEM_RESOURCE, "accessories"], {
+    createBody: ATTACH_ACCESSORY_BODY,
+    created: { accessory: ACCESSORY_LINK_EXAMPLE },
+    deleteBody: { confirm_identifier: "Tent pegs" } satisfies DeleteBody,
+    desc: [
+      "Attach an accessory to a stock item",
+      "Update the options of an attached accessory link",
+      "Detach an accessory by confirming its current name",
+    ],
+    updateBody: UPDATE_ACCESSORY_BODY,
+    updated: {
+      accessory: { ...ACCESSORY_LINK_EXAMPLE, ...UPDATE_ACCESSORY_BODY },
+    },
+  }),
+];
+
+export const stockItemDocs = (view: DocsView): EndpointDoc[] => [
+  ...baseStockItemDocs(view),
+  ...shownFor(view)(ITEM_RESOURCE, ACCESSORY_ENDPOINTS),
+];

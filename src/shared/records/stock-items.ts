@@ -20,6 +20,10 @@ import {
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
+  STOCK_ACCESSORY_FAILURE_STATUS,
+  type StockAccessoryFailure,
+} from "#shared/stock/accessories.ts";
+import {
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFailure,
 } from "#shared/stock/items.ts";
@@ -29,6 +33,12 @@ import {
 const stockItemRefusals = stockRefusals<StockItemFailure>(
   "stock.item.error",
   STOCK_ITEM_FAILURE_STATUS,
+);
+
+/** The answers of a kit accessory link command that writes nothing. */
+export const stockItemAccessoryRefusals = stockRefusals<StockAccessoryFailure>(
+  "stock.item.error",
+  STOCK_ACCESSORY_FAILURE_STATUS,
 );
 
 export const stockItemRecord = defineNamedRowRecord<

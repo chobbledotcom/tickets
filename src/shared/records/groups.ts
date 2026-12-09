@@ -4,6 +4,7 @@
  */
 
 import type { InValue } from "@libsql/client";
+import { categoryGroupLinks } from "#db/categories.ts";
 import { executeBatch } from "#db/client.ts";
 import {
   type PackageFlags,
@@ -107,6 +108,7 @@ export const deleteGroup = async (id: InValue) => {
   await resetGroupListings(groupId);
   await executeBatch([
     ...clearItemReferencesStatements("group", groupId),
+    deleteFrom(tables.category_groups).where({ groupId }),
     noteDeleteStatement("group", sql`${groupId}`),
     deleteFrom(tables.groups).where({ id: groupId }),
   ]);
@@ -120,14 +122,16 @@ const groupRule = ruleFromValidator<GroupInput, Group>(
 export const groupRecord = defineNamedRowRecord<
   RecordShapeOf<Group, GroupInput, Group, PackageFlags | null>
 >()({
-  afterWrite: (tx, id, input, flags) =>
-    writePackageMembersTx(
+  afterWrite: async (tx, id, input, flags) => {
+    await writePackageMembersTx(
       tx,
       id,
       flags,
       input,
       input.isPackage === false ? [] : input.packageMembers,
-    ),
+    );
+    await categoryGroupLinks.setItemCategoriesTx(tx, id, input.categoryIds);
+  },
   api: ADMIN_API_RESOURCES.groups,
   deleteRefusal: soldHiddenPackageError,
   fields: GROUP_FIELDS,

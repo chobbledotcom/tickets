@@ -2,6 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import {
+  CATEGORIES,
+  openShop,
+  topLevel,
+} from "#test/blackbox/categories-support.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/mocks.ts";
@@ -50,6 +55,26 @@ describeWithEnv("ordered list routes", { db: true }, () => {
 
   it("stores the order with the row after its anchor", async () => {
     expect((await moved("after", 1, "2")).stored).toEqual([[2, 1, 3]]);
+  });
+
+  it("keeps both category moves when two operators reorder the same list", async () => {
+    const { api, app } = await openShop();
+    const a = await topLevel(app, "Alpha");
+    const b = await topLevel(app, "Beta");
+    const c = await topLevel(app, "Charlie");
+    const d = await topLevel(app, "Delta");
+    const list = await app.get(CATEGORIES);
+    const before = (id: number, anchor: number) =>
+      app.submitPage(list, `${CATEGORIES}/${id}/move-before`, {
+        anchor: String(anchor),
+      });
+
+    const moved = await Promise.all([before(b.id, a.id), before(d.id, c.id)]);
+    expect(moved.map((page) => page.status)).toEqual([302, 302]);
+    const stored = await api.get("/api/admin/categories");
+    expect(stored.body).toMatchObject({
+      categories: [b, a, d, c].map(({ id }) => ({ id })),
+    });
   });
 
   for (const [title, anchor] of [

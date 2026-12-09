@@ -2,8 +2,7 @@
  * Categories table operations.
  *
  * A category has a sealed slug, name, and description, a nullable parent, and
- * an order among its siblings. The category_listings table links listings to
- * categories in a per-category order.
+ * an order among its siblings. Each category holds ordered listings and groups.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -14,23 +13,32 @@ import {
 } from "#db/blind-index-writes.ts";
 import {
   queryAll,
+  queryBatch,
   resultRows,
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
 import { membershipDiff } from "#db/groups/statements.ts";
-import { readExists, readRows } from "#db/read.ts";
+import { defineOrderedCollection } from "#db/ordered-collection.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { readExists } from "#db/read.ts";
 import { allRowsById, existsOn, rowValuesOf } from "#db/record-table.ts";
-import { among, equal } from "#db/select/expression.ts";
+import { readForIds } from "#db/rows-for-ids.ts";
+import { equal, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql, sqlList, sqlName } from "#db/sql.ts";
+import { sql, sqlList, sqlName, sqlRows } from "#db/sql.ts";
 import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
-import { missingIdsInTableTx } from "#db/transaction.ts";
-import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
+import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
+import { deleteFrom } from "#db/write.ts";
 import { mapById, requiredMapValue } from "#fp";
-import { categoryParentError, categoryTree } from "#shared/category-tree.ts";
+import {
+  categoryParentError,
+  categoryTree,
+  compareCategories,
+} from "#shared/category-tree.ts";
 import type { CategoryInput } from "#shared/records/category-fields.ts";
+import type { ChangeOrder, MoveOutcome } from "#shared/reorder.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 
@@ -39,17 +47,57 @@ const categories = sluggedRowCache(tables.categories, () =>
   allRowsById(tables.categories),
 );
 
-/** Every category, in tree order. */
+/** The place an operator drags each category to among its siblings. */
+const categoryOrder = defineOrderedCollection({
+  key: "id",
+  scope: "parent_category_id",
+  start: 1,
+  table: "categories",
+});
+
+const siblingsOf = (id: number) =>
+  from(tables.categories)
+    .join("target", tables.categories, (category) =>
+      wholeCondition(
+        sql`${category.parentCategoryId} IS ${category.target.parentCategoryId}`,
+      ),
+    )
+    .where((category) => equal(category.target.id, id))
+    .pick("id", "name", "sortOrder", "parentCategoryId");
+
+/** Read and change one sibling order under the same write lock. */
+export const withCategoryOrder = (
+  id: number,
+  change: ChangeOrder<number>,
+): Promise<MoveOutcome> =>
+  withTransaction(async (transaction) => {
+    const siblings = resultRows(await transaction.execute(siblingsOf(id)));
+    const [first] = siblings;
+    if (first === undefined) return "missing";
+    const keys = siblings.toSorted(compareCategories).map((row) => row.id);
+    return change(keys, (order) =>
+      categoryOrder.arrange({
+        keys: order,
+        scope: first.parentCategoryId,
+        transaction,
+      }),
+    );
+  });
+
+/** Every category, in tree order (cached for public reads). */
 export const getAllCategories = async (): Promise<Category[]> =>
   categoryTree(await categories.getAll()).map(({ category }) => category);
+
+/** Every category, in tree order, read from the primary for admin surfaces. */
+export const getAdminCategories = async (): Promise<Category[]> =>
+  categoryTree(
+    await runWithPrimaryReads(() => allRowsById(tables.categories)),
+  ).map(({ category }) => category);
 
 /** Every category while the feature is on, else none. The public discovery
  *  pages use this so the feature switch also gates the read. */
 export const getEnabledCategories = (enabled: boolean): Promise<Category[]> =>
   enabled ? getAllCategories() : Promise.resolve([]);
-
-/** Read one category by id, or null when missing. */
-export const getCategoryById = categories.getById;
 
 /** Read one category by its public slug. */
 export const getCategoryBySlug = byHashedKey(categories);
@@ -66,6 +114,7 @@ export const categoryHasChildren = (id: number): Promise<boolean> =>
 
 /** Why a category save writes nothing. */
 export type CategorySaveFailure =
+  | "groups_bad_choice"
   | "listings_bad_choice"
   | "notFound"
   | "parent_cycle"
@@ -102,185 +151,222 @@ const categoryParentLinksTx = async (
   )(rows);
 };
 
-type CategoryListingRow = {
+type CategoryItemLinkRow = {
   categoryId: number;
-  listingId: number;
+  itemId: number;
   sortOrder: number;
 };
 
-/** The base ordered query over `category_listings` for any filter. */
-const orderedCategoryLinkQuery = (
-  where: Parameters<ReturnType<typeof from<"category_listings">>["where"]>[0],
-) =>
-  from(tables.category_listings)
-    .where(where)
-    .sortedBy("sortOrder", "categoryId", "listingId")
-    .pick("categoryId", "listingId", "sortOrder");
+type LinkSide = "categoryId" | "itemId";
 
-/** The ordered listing links of one category or one listing on `tx`. */
-const categoryListingRowsTx = async (
-  where: { categoryId: number } | { listingId: number },
+const whenNonEmpty = <T, R>(
+  items: readonly T[],
+  build: (nonEmpty: readonly T[]) => R,
+): R[] => (items.length === 0 ? [] : [build(items)]);
+
+const numericPairs = (
+  rows: readonly Record<string, unknown>[],
+  valueKey: string,
+): Map<number, number> =>
+  new Map(rows.map((row) => [Number(row.category_id), Number(row[valueKey])]));
+
+const requireLinkedCategoriesTx = async (
   tx: TxScope,
-): Promise<CategoryListingRow[]> =>
-  resultRows(await tx.execute(orderedCategoryLinkQuery(where)));
-
-type CategoryLinkColumn = "categoryId" | "listingId";
-
-const linkWhere = (
-  column: CategoryLinkColumn,
-  id: number,
-): { categoryId: number } | { listingId: number } =>
-  column === "categoryId" ? { categoryId: id } : { listingId: id };
-
-/** One direction of ordered ids through `category_listings`, batched over
- *  many keys. Every requested id is present in the map, empty when unlinked. */
-const orderedLinkIdsByKeys =
-  (key: CategoryLinkColumn, value: CategoryLinkColumn) =>
-  async (ids: readonly number[]): Promise<Map<number, number[]>> => {
-    if (ids.length === 0) return new Map();
-    const rows = await readRows(
-      orderedCategoryLinkQuery((row) => [among(row[key], ids)]),
-    );
-    const byKey = Map.groupBy(rows, (row) => row[key]);
-    return new Map(
-      ids.map((id) => [id, (byKey.get(id) ?? []).map((row) => row[value])]),
-    );
-  };
-
-/** One direction of ordered ids through `category_listings` for a single id. */
-const orderedLinkIds =
-  (byKeys: (ids: readonly number[]) => Promise<Map<number, number[]>>) =>
-  async (id: number): Promise<number[]> =>
-    requiredMapValue(await byKeys([id]), id);
-
-/** The ordered category ids of each listed listing, keyed by listing id. */
-export const getCategoryIdsByListings = orderedLinkIdsByKeys(
-  "listingId",
-  "categoryId",
-);
-
-/** The ordered listing ids of each listed category, keyed by category id. */
-export const getCategoryListingIdsByCategories = orderedLinkIdsByKeys(
-  "categoryId",
-  "listingId",
-);
-
-/** The ordered category ids of one listing. */
-export const getCategoryIdsForListing = orderedLinkIds(
-  getCategoryIdsByListings,
-);
-
-/** The ordered listing ids of one category. */
-export const getCategoryListingIds = orderedLinkIds(
-  getCategoryListingIdsByCategories,
-);
-
-/** How many listings each category holds. A category with no links is absent
- *  from the map. */
-export const getCategoryListingCounts = async (): Promise<
-  Map<number, number>
-> =>
-  new Map(
-    (
-      await queryAll<{ category_id: number; listing_count: number }>(
-        sql`SELECT ${sqlName("category_id")} AS category_id, COUNT(*) AS listing_count FROM ${sqlName("category_listings")} GROUP BY ${sqlName("category_id")}`,
-      )
-    ).map((row) => [Number(row.category_id), Number(row.listing_count)]),
-  );
-
-/** The highest stored sort order for each listed category on `tx`. */
-const maxSortOrderByCategoryTx = async (
-  tx: TxScope,
-  categoryIds: readonly number[],
-): Promise<Map<number, number>> => {
-  const result = await tx.execute(
-    sql`SELECT ${sqlName("category_id")} AS category_id, MAX(${sqlName("sort_order")}) AS max_order FROM ${sqlName("category_listings")} WHERE ${sqlName("category_id")} IN (${sqlList(categoryIds)}) GROUP BY ${sqlName("category_id")}`,
-  );
-  return new Map(
-    result.rows.map((row) => [Number(row.category_id), Number(row.max_order)]),
+  ids: readonly number[],
+): Promise<void> => {
+  const missing = await missingIdsInTableTx(tx, "categories", ids);
+  refuseTheWriteOn(
+    missing.length === 0 ? null : "category_ids must name existing categories",
   );
 };
 
-/** Build one side's transactional link sync over `category_listings`: keep
- *  existing links intact, remove dropped ids, and append rows built by
- *  `buildAdded`. */
-const categoryLinkSyncer =
-  (
-    keyColumn: CategoryLinkColumn,
-    valueColumn: CategoryLinkColumn,
-    buildAdded: (
-      tx: TxScope,
-      keyId: number,
-      added: number[],
-      current: readonly CategoryListingRow[],
-    ) => Promise<NewValues<"category_listings">[]>,
-  ) =>
-  async (
-    tx: TxScope,
-    keyId: number,
-    nextIds: readonly number[],
-  ): Promise<void> => {
-    const current = await categoryListingRowsTx(
-      linkWhere(keyColumn, keyId),
-      tx,
+const groupedLinkIds = (
+  rows: readonly CategoryItemLinkRow[],
+  key: LinkSide,
+  value: LinkSide,
+) => {
+  const grouped = Map.groupBy(rows, (row) => Number(row[key]));
+  return (id: number) =>
+    (grouped.get(id) ?? []).map((row) => Number(row[value]));
+};
+
+/** Ordered many-to-many link operations shared by `category_listings` and
+ *  `category_groups`: batched reads, counts, and transactional sync from either
+ *  the category side or the item side. */
+const defineCategoryLinkTable = (
+  tableName: "category_groups" | "category_listings",
+  itemColumn: "group_id" | "listing_id",
+) => {
+  const tableSql = sqlName(tableName);
+  const itemSql = sqlName(itemColumn);
+  const categorySql = sqlName("category_id");
+  const orderSql = sqlName("sort_order");
+  const sideSql = (side: LinkSide) =>
+    side === "categoryId" ? categorySql : itemSql;
+
+  const selectByIds = (side: LinkSide, ids: readonly number[]) =>
+    sql`SELECT ${categorySql} AS categoryId, ${itemSql} AS itemId, ${orderSql} AS sortOrder
+          FROM ${tableSql}
+         WHERE ${sideSql(side)} IN (${sqlList(ids)})
+         ORDER BY ${orderSql} ASC, ${categorySql} ASC, ${itemSql} ASC`;
+
+  const categoryIdsByItems = async (ids: readonly number[]) => {
+    const rows = await readForIds(ids, () =>
+      queryAll<CategoryItemLinkRow>(selectByIds("itemId", ids)),
     );
-    const { added, removed } = membershipDiff(
-      new Set(current.map((row) => row[valueColumn])),
-      new Set(nextIds),
-    );
-    if (removed.length === 0 && added.length === 0) return;
-    const rowsToInsert =
-      added.length === 0 ? [] : await buildAdded(tx, keyId, added, current);
-    await tx.batch([
-      ...(removed.length === 0
-        ? []
-        : [
-            deleteFrom(tables.category_listings).where((row) => [
-              equal(row[keyColumn], keyId),
-              among(row[valueColumn], removed),
-            ]),
-          ]),
-      ...insertingAll(tables.category_listings, rowsToInsert),
-    ]);
+    const categoriesOf = groupedLinkIds(rows, "itemId", "categoryId");
+    return new Map(ids.map((id) => [id, categoriesOf(id)]));
   };
 
-/** Replace one category's listing links in this transaction. A link that
- *  stays keeps its order. A new link joins after the current links, in
- *  submitted order. */
-const setCategoryListingsTx = categoryLinkSyncer(
-  "categoryId",
-  "listingId",
-  (_tx, categoryId, added, current) => {
-    const nextOrder =
-      current.reduce((highest, link) => Math.max(highest, link.sortOrder), -1) +
-      1;
-    return Promise.resolve(
-      added.map((listingId, index) => ({
-        categoryId,
-        listingId,
-        sortOrder: nextOrder + index,
-      })),
+  const counts = async (): Promise<Map<number, number>> =>
+    numericPairs(
+      await queryAll<{ category_id: number; item_count: number }>(
+        sql`SELECT ${categorySql} AS category_id, COUNT(*) AS item_count
+              FROM ${tableSql} GROUP BY ${categorySql}`,
+      ),
+      "item_count",
     );
-  },
+
+  const maxSortOrderByCategoryTx = async (
+    tx: TxScope,
+    categoryIds: readonly number[],
+  ): Promise<Map<number, number>> =>
+    numericPairs(
+      (
+        await tx.execute(
+          sql`SELECT ${categorySql} AS category_id, MAX(${orderSql}) AS max_order
+                FROM ${tableSql}
+               WHERE ${categorySql} IN (${sqlList(categoryIds)})
+               GROUP BY ${categorySql}`,
+        )
+      ).rows,
+      "max_order",
+    );
+
+  const sync =
+    (
+      keySide: LinkSide,
+      valueSide: LinkSide,
+      buildAdded: (
+        tx: TxScope,
+        keyId: number,
+        added: number[],
+        current: readonly CategoryItemLinkRow[],
+      ) => Promise<readonly [number, number, number][]>,
+      validate?: typeof requireLinkedCategoriesTx,
+    ) =>
+    async (
+      tx: TxScope,
+      keyId: number,
+      nextIds: readonly number[] | undefined,
+    ): Promise<void> => {
+      if (nextIds === undefined) return;
+      await validate?.(tx, nextIds);
+      const current = resultRows<CategoryItemLinkRow>(
+        await tx.execute(selectByIds(keySide, [keyId])),
+      );
+      const { added, removed } = membershipDiff(
+        new Set(current.map((row) => Number(row[valueSide]))),
+        new Set(nextIds),
+      );
+      if (removed.length === 0 && added.length === 0) return;
+      const tuples =
+        added.length === 0 ? [] : await buildAdded(tx, keyId, added, current);
+      await tx.batch([
+        ...whenNonEmpty(
+          removed,
+          (ids) =>
+            sql`DELETE FROM ${tableSql} WHERE ${sideSql(keySide)} = ${keyId}
+                   AND ${sideSql(valueSide)} IN (${sqlList(ids)})`,
+        ),
+        ...whenNonEmpty(
+          tuples,
+          (rows) =>
+            sql`INSERT INTO ${tableSql} (${categorySql}, ${itemSql}, ${orderSql})
+                VALUES ${sqlRows(rows)}`,
+        ),
+      ]);
+    };
+
+  return {
+    categoryIdsByItems,
+    categoryIdsForItem: async (id: number) =>
+      requiredMapValue(await categoryIdsByItems([id]), id),
+    counts,
+    itemsQuery: (ids: readonly number[]) => selectByIds("categoryId", ids),
+    setCategoryItemsTx: sync(
+      "categoryId",
+      "itemId",
+      (_tx, categoryId, added, current) => {
+        const nextOrder =
+          current.reduce(
+            (highest, link) => Math.max(highest, Number(link.sortOrder)),
+            -1,
+          ) + 1;
+        return Promise.resolve(
+          added.map(
+            (itemId, index) => [categoryId, itemId, nextOrder + index] as const,
+          ),
+        );
+      },
+    ),
+    setItemCategoriesTx: sync(
+      "itemId",
+      "categoryId",
+      async (tx, itemId, added) => {
+        const maxByCategory = await maxSortOrderByCategoryTx(tx, added);
+        return added.map(
+          (catId) =>
+            [catId, itemId, (maxByCategory.get(catId) ?? -1) + 1] as const,
+        );
+      },
+      requireLinkedCategoriesTx,
+    ),
+  };
+};
+
+/** Link table operations for `category_listings`. */
+export const categoryListingLinks = defineCategoryLinkTable(
+  "category_listings",
+  "listing_id",
+);
+/** Link table operations for `category_groups`. */
+export const categoryGroupLinks = defineCategoryLinkTable(
+  "category_groups",
+  "group_id",
 );
 
-/** Replace one listing's category links inside the listing write's
- *  transaction. Existing links keep their per-category sort order, and newly
- *  added categories append after their current highest order. */
-export const setListingCategoriesTx = categoryLinkSyncer(
-  "listingId",
-  "categoryId",
-  async (tx, listingId, added) => {
-    const maxByCategory = await maxSortOrderByCategoryTx(tx, added);
-    return added.map((categoryId) => ({
-      categoryId,
-      listingId,
-      sortOrder: (maxByCategory.get(categoryId) ?? -1) + 1,
-    }));
-  },
-);
+type CategoryLinks = { groupIds: number[]; listingIds: number[] };
 
-/** Check parent placement and submitted listing ids before writing. */
+/** Linked listing and group ids for each listed category, keyed by category id. */
+export const getCategoryLinksByCategories = async (
+  categoryIds: readonly number[],
+): Promise<Map<number, CategoryLinks>> => {
+  if (categoryIds.length === 0) return new Map();
+  const [groups, listings] = await queryBatch([
+    categoryGroupLinks.itemsQuery(categoryIds),
+    categoryListingLinks.itemsQuery(categoryIds),
+  ]);
+  const itemsOf = (result: typeof groups) =>
+    groupedLinkIds(
+      resultRows<CategoryItemLinkRow>(result),
+      "categoryId",
+      "itemId",
+    );
+  const groupsOf = itemsOf(groups);
+  const listingsOf = itemsOf(listings);
+  return new Map(
+    categoryIds.map((id) => [
+      id,
+      { groupIds: groupsOf(id), listingIds: listingsOf(id) },
+    ]),
+  );
+};
+
+export const getCategoryLinkIds = async (id: number): Promise<CategoryLinks> =>
+  requiredMapValue(await getCategoryLinksByCategories([id]), id);
+
+/** Check parent placement and submitted listing/group ids before writing. */
 const validateCategorySaveTx = async (
   tx: TxScope,
   id: number | null,
@@ -298,6 +384,10 @@ const validateCategorySaveTx = async (
     const missing = await missingIdsInTableTx(tx, "listings", input.listingIds);
     if (missing.length > 0) return "listings_bad_choice";
   }
+  if (input.groupIds !== undefined) {
+    const missing = await missingIdsInTableTx(tx, "groups", input.groupIds);
+    if (missing.length > 0) return "groups_bad_choice";
+  }
   return null;
 };
 
@@ -309,16 +399,32 @@ export const categoryWrites = saveWritePair<
 >(async (tx, id, input) => {
   const refusal = await validateCategorySaveTx(tx, id, input);
   if (refusal !== null) return errorResult(refusal);
-  const saved = await indexed.save(id, input, tx);
+  const saved =
+    id === null
+      ? await indexed.create(
+          input,
+          async (transaction) => ({
+            sortOrder: await categoryOrder.next({
+              scope: input.parentCategoryId,
+              transaction,
+            }),
+          }),
+          tx,
+        )
+      : await indexed.update(id, input, tx);
   if (!saved.ok) return saved;
-  if (input.listingIds !== undefined) {
-    await setCategoryListingsTx(tx, saved.value.id, input.listingIds);
-  }
+  const { id: categoryId } = saved.value;
+  await categoryListingLinks.setCategoryItemsTx(
+    tx,
+    categoryId,
+    input.listingIds,
+  );
+  await categoryGroupLinks.setCategoryItemsTx(tx, categoryId, input.groupIds);
   return saved;
 });
 
 /** Delete one category atomically when it holds no child categories. Listings
- *  stay, and their category links leave. */
+ *  and groups stay, and their category links leave. */
 export const deleteCategory = (
   id: number,
 ): Promise<Result<null, CategoryDeleteFailure>> =>
@@ -333,6 +439,7 @@ export const deleteCategory = (
     }
     await tx.batch([
       deleteFrom(tables.category_listings).where({ categoryId: id }),
+      deleteFrom(tables.category_groups).where({ categoryId: id }),
       deleteFrom(tables.categories).where({ id }),
     ]);
     return okResult(null);

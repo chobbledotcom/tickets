@@ -68,12 +68,12 @@ export const seedRowBuilders = (
   },
   category: (id, body) => ({
     description: body.description as string,
+    group_ids: body.group_ids as number[],
     id,
     listing_ids: body.listing_ids as number[],
     name: body.name as string,
     parent_category_id: body.parent_category_id as number | null,
     slug: (body.name as string).toLowerCase().replaceAll(" ", "-"),
-    sort_order: body.sort_order as number,
   }),
   group: (id, body) => ({
     id,

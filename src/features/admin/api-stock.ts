@@ -4,9 +4,16 @@
  * The body reads come from the fields of each record.
  */
 
-import type * as v from "valibot";
+import * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
+import {
+  attachStockItemAccessory,
+  detachStockItemAccessoryConfirmed,
+  getStockItemKitLinks,
+  type StockItemAccessory,
+  updateStockItemAccessory,
+} from "#db/stock/accessories.ts";
 import {
   getAllStockItems,
   readStockItemOn,
@@ -24,12 +31,18 @@ import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
+import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { adminApiIdParam } from "#shared/admin-api-resources.ts";
 import {
+  adminApiIdParam,
+  DeleteBodySchema,
+} from "#shared/admin-api-resources.ts";
+import { stockItemApi } from "#shared/admin-api-stock.ts";
+import {
+  stockItemAccessoryRefusals,
   stockItemRecord,
   stockItemStatus,
 } from "#shared/records/stock-items.ts";
@@ -59,6 +72,10 @@ import {
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { okResult, type Result } from "#shared/result.ts";
+import {
+  kitOptionsFromWire,
+  type StockAccessoryFailure,
+} from "#shared/stock/accessories.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
@@ -134,7 +151,7 @@ const transitionRoute = <
   },
 ): RouteHandlerFn => {
   const param = adminApiIdParam(record.api.label);
-  const policy = recordJsonPolicy(record);
+  const policy = recordJsonPolicy(record.list);
   const responseKey = record.api.label.toLowerCase();
   return (request, params) =>
     withAuth(request, policy, async (_session, body) => {
@@ -227,13 +244,127 @@ export const stockLocationApiRoutes = recordApi(
   ),
 );
 
+const itemPolicy = recordJsonPolicy(stockItemRecord.list);
+const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
+
+const wireAccessory = (link: StockItemAccessory) => recordWireRow(link, []);
+
+const accessoryFailure = (error: StockAccessoryFailure): Response =>
+  apiFailureResponse(
+    stockItemRecord.api.label,
+    refusalVerdict(stockItemAccessoryRefusals, error),
+  );
+
+const accessoryAnswer = (
+  result: Result<StockItemAccessory, StockAccessoryFailure>,
+  status = 200,
+): Response =>
+  result.ok
+    ? jsonResponse({ accessory: wireAccessory(result.value) }, status)
+    : accessoryFailure(result.error);
+
+const itemRoute =
+  (
+    run: (
+      itemId: number,
+      accessoryId: number,
+      body: Record<string, unknown>,
+    ) => Promise<Response>,
+  ): RouteHandlerFn =>
+  (request, params) =>
+    withAuth(request, itemPolicy, (_session, body) =>
+      run(params.itemId as number, params.accessoryId as number, body),
+    );
+
+/** Parse an accessory request body, answering 404 when the parent item is
+ *  missing so invalid bodies still distinguish missing items from bad input. */
+const withAccessoryBody = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  run: (
+    itemId: number,
+    accessoryId: number,
+    parsed: v.InferOutput<Schema>,
+  ) => Promise<Response>,
+): RouteHandlerFn =>
+  itemRoute(async (itemId, accessoryId, body) => {
+    const parsed = parseApiBody(schema, body);
+    if (!parsed.ok) {
+      return (await itemExistsPrimary(itemId))
+        ? apiErrorResponse(parsed.error)
+        : apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });
+    }
+    return await run(itemId, accessoryId, parsed.value);
+  });
+
+const handleAccessoryList = itemRoute(async (itemId) => {
+  const links = await getStockItemKitLinks(itemId);
+  return links === null
+    ? apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" })
+    : jsonResponse({
+        accessories: links.accessories.map(wireAccessory),
+        parents: links.parents.map(wireAccessory),
+      });
+});
+
+const handleAccessoryCreate = withAccessoryBody(
+  stockItemApi.children.accessories.createBodySchema,
+  async (itemId, _accessoryId, parsed) =>
+    accessoryAnswer(
+      await attachStockItemAccessory(itemId, {
+        accessoryItemId: parsed.accessory_item_id,
+        ...kitOptionsFromWire(parsed),
+      }),
+      201,
+    ),
+);
+
+const handleAccessoryUpdate = withAccessoryBody(
+  stockItemApi.children.accessories.updateBodySchema,
+  async (itemId, accessoryId, parsed) =>
+    accessoryAnswer(
+      await updateStockItemAccessory(
+        itemId,
+        accessoryId,
+        kitOptionsFromWire(parsed),
+      ),
+    ),
+);
+
+const handleAccessoryDelete = itemRoute(async (itemId, accessoryId, body) => {
+  const parsed = v.safeParse(DeleteBodySchema, body);
+  const detached = await detachStockItemAccessoryConfirmed(
+    itemId,
+    accessoryId,
+    parsed.success ? parsed.output.confirm_identifier : null,
+  );
+  if (detached.ok) return jsonResponse({ status: "ok" });
+  return detached.error === "confirmation_mismatch"
+    ? apiErrorResponse(identifierMismatchMessage("Accessory name"))
+    : accessoryFailure(detached.error);
+});
+
+const itemOptions = stockApiOptions(
+  "item",
+  stockItemRecord,
+  readStockItemOn,
+  stockItemWrites.updateFrom,
+  stockItemStatus,
+);
+
 export const stockItemApiRoutes = recordApi(
   { ...stockItemRecord, getAll: getAllStockItems },
-  stockApiOptions(
-    "item",
-    stockItemRecord,
-    readStockItemOn,
-    stockItemWrites.updateFrom,
-    stockItemStatus,
-  ),
+  {
+    ...itemOptions,
+    childHandlers: {
+      accessories: {
+        create: handleAccessoryCreate,
+        delete: handleAccessoryDelete,
+        update: handleAccessoryUpdate,
+      },
+    },
+    customHandlers: {
+      ...itemOptions.customHandlers,
+      accessories: handleAccessoryList,
+    },
+  },
 );

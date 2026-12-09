@@ -157,6 +157,19 @@ export const editNameColumn = <
     ),
   );
 
+/** A table column whose link opens a row's admin page even in read-only mode. */
+export const recordLinkColumn = <TEntity, Id extends AdminRecordDestinationId>(
+  labelKey: string,
+  route: Id,
+  idOf: (entity: TEntity) => number,
+  labelOf: (entity: TEntity) => string,
+): TableColumn<TEntity> =>
+  translatedTableColumn(labelKey, (entity) => (
+    <a href={adminPath(route, { id: idOf(entity) } as AdminPathParams<Id>)}>
+      {labelOf(entity)}
+    </a>
+  ));
+
 /** The Actions column whose link opens the row's delete page. */
 export const deleteLinkColumn = <TEntity,>(
   href: (entity: TEntity) => string,

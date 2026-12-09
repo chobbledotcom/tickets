@@ -8,10 +8,7 @@
 
 import * as v from "valibot";
 import { compact, map, sameOrder } from "#fp";
-import {
-  ensureCategories,
-  type ListingSeedStep,
-} from "#scripts/preview/categories.ts";
+import { ensureCategories } from "#scripts/preview/categories.ts";
 import {
   loginWhenReady,
   type OwnerSiteStep,
@@ -164,7 +161,7 @@ const itemLinkKey = (item: ItemRef): string =>
 const ensureImages = async (
   transport: AdminApiTransport,
   seed: RootSeeder,
-  itemIds: { listing: number; page: number },
+  itemIds: { group: number; listing: number; page: number },
 ): Promise<string[]> => {
   const ensured = await seed(
     ADMIN_API_RESOURCES.images,
@@ -237,7 +234,10 @@ const linkListingToPage = async (
 };
 
 /** Ensure every preview customer is booked on the listing. */
-const ensureAttendees: ListingSeedStep = async (transport, listingId) =>
+const ensureAttendees = async (
+  transport: AdminApiTransport,
+  listingId: number,
+): Promise<string[]> =>
   linesOf(
     await ensureRecords(
       "name",
@@ -345,7 +345,10 @@ const seedSignedIn = async (
     },
   });
   const listingText = await ensureListingText(transport, listing);
-  const categories = await ensureCategories(transport, listing.id);
+  const categories = await ensureCategories(transport, {
+    groupId: group.id,
+    listingId: listing.id,
+  });
   const listingsPageLine = await setListingsPage(transport);
   const page = await seed(
     ADMIN_API_RESOURCES["site-pages"],
@@ -362,6 +365,7 @@ const seedSignedIn = async (
   const homeLine = await setHomePage(transport);
   const linked = await linkListingToPage(client, page.id, listing.id);
   const images = await ensureImages(transport, seed, {
+    group: group.id,
     listing: listing.id,
     page: page.id,
   });

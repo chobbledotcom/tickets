@@ -24,7 +24,7 @@ import {
 } from "#db/attendees/pii.ts";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
-import { getAllCategories, getCategoryIdsForListing } from "#db/categories.ts";
+import { categoryListingLinks, getAdminCategories } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
@@ -107,8 +107,8 @@ export const getListingAndGroups = async (
     getStoredListingWithCount(listingId),
     groups.getAll(),
     listingGroups.getIds(listingId),
-    getAllCategories(),
-    getCategoryIdsForListing(listingId),
+    getAdminCategories(),
+    categoryListingLinks.categoryIdsForItem(listingId),
   ]);
   const listing = stored === null ? null : resolveListingDate(stored);
   return listing

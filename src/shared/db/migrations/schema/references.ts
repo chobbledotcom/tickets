@@ -44,6 +44,10 @@ export const REFERENCES = {
     assigned_listing_id: "listings",
   },
   categories: { parent_category_id: "categories" },
+  category_groups: {
+    category_id: "categories",
+    group_id: "groups",
+  },
   category_listings: {
     category_id: "categories",
     listing_id: "listings",
@@ -86,6 +90,10 @@ export const REFERENCES = {
   sessions: { user_id: "users" },
   site_page_items: { page_id: "site_pages" },
   sms_messages: { attendee_id: "attendees", listing_id: "listings" },
+  stock_item_accessories: {
+    accessory_item_id: "stock_items",
+    parent_item_id: "stock_items",
+  },
   stock_items: { listing_id: "listings", location_id: "stock_locations" },
   stock_locations: { parent_id: "stock_locations" },
   stock_movements: {

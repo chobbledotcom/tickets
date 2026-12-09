@@ -314,6 +314,7 @@ describe("documented admin CRUD endpoints", () => {
       "source",
       "links",
       "item",
+      "accessories,parents",
       "location",
       "image",
       "review",
@@ -336,13 +337,13 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "DELETE",
     );
 
-    // The seventeen confirmed content deletes answer with a plain ok. The four
+    // The eighteen confirmed content deletes answer with a plain ok. The four
     // fixed-page deletes are refusals, because a fixed page cannot be
     // deleted.
     const okDeletes = deletes.filter(
       (endpoint) => "status" in JSON.parse(endpoint.response),
     );
-    expect(okDeletes.length).toBe(17);
+    expect(okDeletes.length).toBe(18);
     for (const endpoint of okDeletes) {
       expect(JSON.parse(endpoint.response)).toEqual({ status: "ok" });
     }

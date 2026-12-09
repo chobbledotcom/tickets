@@ -45,8 +45,6 @@ export type {
   StateOf,
 } from "#shared/rest/record-shape.ts";
 export {
-  deleteAudienceFor,
-  deleteDestinationFor,
   jsonAudienceFor,
   type RecordSurface,
   recordPageIds,

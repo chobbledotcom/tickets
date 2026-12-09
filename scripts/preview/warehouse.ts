@@ -8,6 +8,7 @@
 import * as v from "valibot";
 import { requiredMapValue } from "#fp";
 import {
+  PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
@@ -20,12 +21,14 @@ import type {
 import { foldInOrder, mapInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
   type AdminApiTransport,
+  adminApiChildCreate,
   adminApiCustomRoute,
   type adminApiList,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
+import { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
 import type {
   StatusPlanner,
   StoredStatus,
@@ -162,9 +165,70 @@ const stockKindFor =
       }),
   });
 
-/** Ensure the preview's warehouse locations, stock items, and status moves.
- *  Items are placed while newly created locations are still In use, then
- *  locations move to their target statuses. */
+/** The report line for one seeded kit accessory link. */
+export const kitLinkLine = (
+  parentSku: string,
+  accessorySku: string,
+  attached: boolean,
+): string =>
+  `Kit link ${parentSku} -> ${accessorySku} ${attached ? "attached" : "kept"}.`;
+
+const ItemAccessoriesListSchema = v.looseObject({
+  accessories: v.array(StockItemAccessoryRowSchema),
+});
+
+/** The preview kit links grouped by parent SKU in seed execution order. */
+export const previewKitLinksByParent = () =>
+  Map.groupBy(PREVIEW_STOCK_ACCESSORIES, (link) => link.parentSku);
+
+/** Attach every preview kit accessory link that is not already present. */
+const ensureKitLinks = async (
+  transport: AdminApiTransport,
+  itemIdBySku: ReadonlyMap<string, number>,
+): Promise<string[]> => {
+  const byParent = previewKitLinksByParent();
+  const groups = await mapInOrder(
+    [...byParent.entries()],
+    async ([sku, links]) => {
+      const parentId = requiredMapValue(itemIdBySku, sku);
+      const { accessories } = v.parse(
+        ItemAccessoriesListSchema,
+        await adminApiCustomRoute(transport, ITEMS, "accessories", parentId),
+      );
+      const existingIds = new Set(
+        accessories.map((link) => link.accessory_item_id),
+      );
+      return mapInOrder(links, async (link) => {
+        const accessoryId = requiredMapValue(itemIdBySku, link.accessorySku);
+        if (existingIds.has(accessoryId)) {
+          return kitLinkLine(link.parentSku, link.accessorySku, false);
+        }
+        await namedStep(`${link.parentSku} -> ${link.accessorySku}`, () =>
+          adminApiChildCreate(transport, ITEMS, "accessories", parentId, {
+            accessory_item_id: accessoryId,
+            packed_inside_parent: link.packedInsideParent,
+            quantity_required: link.quantityRequired,
+            required_in_kit: link.requiredInKit,
+          }),
+        );
+        return kitLinkLine(link.parentSku, link.accessorySku, true);
+      });
+    },
+  );
+  return groups.flat();
+};
+
+const idByKey = (
+  records: readonly {
+    readonly ensured: { readonly id: number };
+    readonly key: string;
+  }[],
+): Map<string, number> =>
+  new Map(records.map(({ ensured, key }) => [key, ensured.id]));
+
+/** Ensure the preview's warehouse locations, stock items, kit links, and
+ *  status moves. Items are placed while newly created locations are still
+ *  In use, then locations move to their target statuses. */
 export const ensureWarehouse = async ({
   listingId,
   seed,
@@ -194,9 +258,7 @@ export const ensureWarehouse = async ({
     ({ path }) => path,
     ({ body }) => body,
   );
-  const locationIdByPath = new Map(
-    locations.map(({ ensured, key }) => [key, ensured.id]),
-  );
+  const locationIdByPath = idByKey(locations);
   const items = await itemApi.ensure(
     PREVIEW_STOCK_ITEMS,
     ({ body }) => body.sku,
@@ -206,7 +268,8 @@ export const ensureWarehouse = async ({
       location_id: requiredMapValue(locationIdByPath, locationPath),
     }),
   );
+  const linkLines = await ensureKitLinks(transport, idByKey(items));
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
-  return [...locationLines, ...itemLines];
+  return [...locationLines, ...itemLines, ...linkLines];
 };

@@ -21,6 +21,7 @@ describe("CLI describe body fields", () => {
       ["scan_checks_in_all_listings", "boolean", false],
       ["show_hidden_listings", "boolean", false],
       ["terms_and_conditions", "string", false],
+      ["category_ids", "array", false, "number"],
       ["package_members", "array", false, "object"],
     ] as const;
 

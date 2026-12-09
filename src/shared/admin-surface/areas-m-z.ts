@@ -31,10 +31,12 @@ const stockArea = <
   const Name extends string,
   const Singular extends string,
   const Segment extends string,
+  const Extra extends Record<string, string> = Record<never, never>,
 >(
   name: Name,
   singular: Singular,
   segment: Segment,
+  extra?: Extra,
 ) =>
   recordArea({
     audience: STAFF_ADMIN_LEVELS,
@@ -43,7 +45,9 @@ const stockArea = <
     // The computed key holds the literal name that the cast states.
     extraWrites: {
       [`${singular}Status`]: `/admin/stock/${segment}/:id/status`,
-    } as Record<`${Singular}Status`, `/admin/stock/${Segment}/:id/status`>,
+      ...((extra ?? {}) as Extra),
+    } as Record<`${Singular}Status`, `/admin/stock/${Segment}/:id/status`> &
+      Extra,
     name,
     saveToRecord: true,
     singular,
@@ -218,7 +222,11 @@ export const AREAS_M_Z = {
   }),
   // Staff manage the stock that the warehouse holds. Only an owner deletes
   // an item.
-  stockItems: stockArea("stockItems", "stockItem", "items"),
+  stockItems: stockArea("stockItems", "stockItem", "items", {
+    stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
+    stockItemAccessoryDetach:
+      "/admin/stock/items/:id/accessories/:accessoryId/detach",
+  }),
   // Staff manage the places that hold stock. Only an owner deletes one.
   stockLocations: stockArea("stockLocations", "stockLocation", "locations"),
   support: {

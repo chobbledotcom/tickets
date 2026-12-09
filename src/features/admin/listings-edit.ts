@@ -6,7 +6,7 @@
  * This module wires them to the new/edit/duplicate pages.
  */
 
-import { getAllCategories } from "#db/categories.ts";
+import { getAdminCategories } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { anyHiddenPackageGroup, groups } from "#db/groups.ts";
 import { getImagesByIds } from "#db/images.ts";
@@ -123,7 +123,7 @@ const renderNewListingPage = async (
 ): Promise<Response> => {
   const [allGroups, allCategories] = await Promise.all([
     groups.getAll(),
-    getAllCategories(),
+    getAdminCategories(),
   ]);
   const video = guideVideoFor(currentGuideVideos(), "create-a-listing");
   return htmlResponse(

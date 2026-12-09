@@ -7,7 +7,7 @@
  * slug, or the reverse.
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
+import { hmacHash, hmacHashSync } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import {
   type IndexedWrites,
@@ -15,7 +15,7 @@ import {
   type UnclaimedIndex,
   unclaimedIndexCondition,
 } from "#db/blind-index-writes.ts";
-import { queryBatch, resultRows, rowExists } from "#db/client.ts";
+import { queryBatch, rowExists } from "#db/client.ts";
 import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import { equal, named } from "#db/select/expression.ts";
 import type { DecodedRowOf, TableHandle } from "#db/select/tables.ts";
@@ -24,7 +24,12 @@ import {
   type SluggedContentInput,
 } from "#db/slugged-content-input.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
-import { generateUniqueSlug, type SlugWithIndex } from "#shared/slug.ts";
+import { range } from "#fp";
+import {
+  generateSlug,
+  generateUniqueSlug,
+  type SlugWithIndex,
+} from "#shared/slug.ts";
 import type { SitePageItemType } from "#types";
 
 /** The slug-owning tables (plural form, one per {@link SitePageItemType}). */
@@ -115,25 +120,37 @@ export const isSlugTakenAnywhere = async (
   return !(await rowExists(sql`SELECT 1 WHERE ${available}`));
 };
 
-/** Which of these blind indexes does any slug-owning table already hold? Runs
- * one read per table in one batch. This batched form of
- * {@link isSlugTakenAnywhere} serves bulk imports like catalog bundles.
- * Checking row by row trips the N+1 read guard. */
-export const takenSlugIndexes = async (
-  slugIndexes: readonly string[],
-): Promise<Set<string>> => {
-  if (slugIndexes.length === 0) return new Set();
+/** One batch checks the shared public URL namespace for all candidates. */
+const anySlugHeld = async (
+  indexes: readonly BlindIndex[],
+): Promise<boolean> => {
+  const candidates = sqlList(indexes);
   const results = await queryBatch(
     SLUG_TABLES.map(
       (table) =>
-        sql`SELECT slug_index FROM ${sqlName(table)} WHERE slug_index IN (${sqlList(slugIndexes)})`,
+        sql`SELECT 1 FROM ${sqlName(table)} WHERE slug_index IN (${candidates}) LIMIT 1`,
     ),
   );
-  return new Set(
-    results.flatMap((result) =>
-      resultRows<{ slug_index: string }>(result).map((row) => row.slug_index),
-    ),
-  );
+  return results.some((result) => result.rows.length > 0);
+};
+
+/** Give each new row a distinct slug that no listing, group, or page holds. */
+export const freshSlugs = async (
+  count: number,
+  candidate: () => string = generateSlug,
+): Promise<SlugWithIndex<BlindIndex>[]> => {
+  if (count === 0) return [];
+  for (const _attempt of range(0, 10)) {
+    const slugs = Array.from({ length: count }, () => {
+      const slug = candidate();
+      return { slug, slugIndex: hmacHashSync(slug) };
+    });
+    const indexes = slugs.map(({ slugIndex }) => slugIndex);
+    if (new Set(indexes).size === count && !(await anySlugHeld(indexes))) {
+      return slugs;
+    }
+  }
+  throw new Error("Failed to generate unique slugs after 10 attempts");
 };
 
 /** `isSlugTakenAnywhere` for the rows one entity can edit — a listing edit must

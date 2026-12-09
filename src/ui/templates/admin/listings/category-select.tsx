@@ -11,9 +11,11 @@ import type { Category } from "#types";
 
 export const ListingCategorySelect = ({
   categories,
+  hintKey = "listings_table.category_hint",
   selectedIds,
 }: {
   categories: readonly Category[];
+  hintKey?: string;
   selectedIds: readonly number[];
 }): JSX.Element => {
   const tree = categoryTree(categories);
@@ -28,7 +30,7 @@ export const ListingCategorySelect = ({
   return (
     <CheckboxFieldset
       className="listing-category-fieldset"
-      hint={t("listings_table.category_hint")}
+      hint={t(hintKey)}
       legend={t("terms.categories")}
     >
       <div class="checkboxes">

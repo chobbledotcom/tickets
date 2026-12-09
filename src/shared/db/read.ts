@@ -9,6 +9,7 @@ import {
   queryBatch,
   queryBatchPrimary,
   resultRows,
+  type TxScope,
 } from "#db/client.ts";
 import { matchesNothing } from "#db/select/expression.ts";
 import type { Query } from "#db/select/shape.ts";
@@ -53,3 +54,10 @@ export const readBatch = batchReader(queryBatch);
 
 /** {@link readBatch} for a caller that must read its own writes. */
 export const readBatchPrimary = batchReader(queryBatchPrimary);
+
+/** {@link readBatch} on an open write transaction. */
+export const readBatchOn = <const Reads extends readonly SqlStatement[]>(
+  tx: TxScope,
+  reads: Reads,
+): Promise<RowsOfEach<Reads>> =>
+  batchReader((statements) => tx.batch(statements))(reads);

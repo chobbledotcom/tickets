@@ -19,7 +19,8 @@ import {
   getTestPackagePrices,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import type { Group } from "#types";
 
 /** The group a duplicate created, found by the name the test gave it. */
@@ -166,31 +167,35 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect(clone.date).not.toBe(source.date);
     });
 
-    it("duplicates a large group without tripping the transaction round-trip guard", async () => {
-      // 16 listings would be 1 + 16 + 16 = 33 statements in an interactive
-      // transaction (guard fires at 30); the single-batch clone must stay clear
-      // of it and land every membership row.
-      const group = await createTestGroup({ name: "Big" });
-      for (let i = 0; i < 16; i++) {
-        await createTestListing({ groupId: group.id, name: `Listing ${i}` });
-      }
-
-      const { response } = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
-        {
-          dateFind: "",
-          dateReplace: "",
-          // "Listing N" → "Clone N" keeps every clone name unique.
-          nameFind: "Listing",
-          nameReplace: "Clone",
-          newName: "Big Copy",
-        },
-      );
-
-      expect(response.status).toBe(302);
-      const newGroup = await duplicatedGroupNamed("Big Copy");
-      expect((await getListingsByGroupId(newGroup.id)).length).toBe(16);
-    });
+    for (const size of [0, 1, 40]) {
+      it(`copies ${size} listings within the same request budget`, async () => {
+        const group = await createTestGroup({ name: "Programme" });
+        const names = Array.from({ length: size }, (_, i) => `Morning ${i}`);
+        for (const name of names) {
+          await createTestListing({ groupId: group.id, name });
+        }
+        const path = `/admin/groups/${group.id}/duplicate`;
+        const { calls, result } = await measureWarmRequest(
+          () => adminGet(path),
+          () =>
+            adminFormPost(path, {
+              nameFind: "Morning",
+              nameReplace: "Evening",
+              newName: "Evening programme",
+            }),
+        );
+        expect(result.response.status).toBe(302);
+        const copy = await duplicatedGroupNamed("Evening programme");
+        const members = await getListingsByGroupId(copy.id);
+        expect(members.map((member) => member.name).toSorted()).toEqual(
+          names.map((name) => name.replace("Morning", "Evening")).toSorted(),
+        );
+        const slugs = [copy.slug, ...members.map((member) => member.slug)];
+        expect(new Set(slugs).size).toBe(size + 1);
+        expect(calls).toBeGreaterThan(0);
+        expect(calls).toBeLessThanOrEqual(40);
+      });
+    }
 
     it("copies the package flag, hide option, and remapped member overrides", async () => {
       const { getGroupDayPrices, getListingDayPrices } = await import(

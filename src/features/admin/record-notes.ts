@@ -17,7 +17,7 @@ import {
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
-import type { EntityPageDef, PageCtx } from "#routes/admin/entity-pages.ts";
+import type { PageCtx, SlotLoader } from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler } from "#routes/entity.ts";
@@ -134,9 +134,6 @@ const returnTo =
   (recordId: number, returnUrl: string): string =>
     returnUrl || recordPagePath(recordId);
 
-/** One page slot over a record and the request's context. */
-type RecordSlot<Entity, T> = (entity: Entity, ctx: PageCtx) => Promise<T>;
-
 /** One record kind's notes feature: the four note routes its route table
  * binds, and the page wiring its record page composes from the same config. */
 export interface RecordNoteFeature<Record extends { id: number }> {
@@ -144,17 +141,15 @@ export interface RecordNoteFeature<Record extends { id: number }> {
     /** The notes section as the record page's whole banner, or null for a
      * session that cannot decrypt notes (a content-only editor). A page whose
      * banner carries more composes its own from notesFor and noteDeleteUrl. */
-    banner: RecordSlot<Record, JSX.Element | null>;
+    banner: SlotLoader<Record>;
     noteDeleteUrl: (note: SystemNote) => string;
+    /** The staff note link for a page that holds the record. */
+    noteLinkFor: <Loaded>(
+      recordOf: (loaded: Loaded) => Record,
+    ) => SlotLoader<Loaded>;
     /** One record's notes, decrypted, with image references resolved. Empty
      * for a session that cannot derive the owner key. */
     notesFor: (entity: Record, session: AuthSession) => Promise<SystemNote[]>;
-    /** The "Add a note" link beside the heading and the record id, for a
-     * page whose loaded entity holds the record. The link is staff-only,
-     * like the banner. */
-    slotsFor: <Loaded>(
-      recordOf: (loaded: Loaded) => Record,
-    ) => Required<Pick<EntityPageDef<Loaded>, "proseExtra" | "recordId">>;
   };
   routes: RecordNoteHandlers;
 }
@@ -312,7 +307,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   /** The "Add a note" link beside the heading, returning to the record page.
    * Staff-only, like the notes it opens. Read-only mode hides it by the shared
    * link renderer. */
-  const proseExtra: RecordSlot<Record, JSX.Element | null> = (entity, ctx) => {
+  const proseExtra: SlotLoader<Record> = (entity, ctx) => {
     if (!staffSession(ctx)) return Promise.resolve(null);
     return addNoteLinkProse(
       withReturnUrl(
@@ -334,11 +329,9 @@ export const recordNoteFeature = <Record extends { id: number }>(
         });
       },
       noteDeleteUrl,
+      noteLinkFor: (recordOf) => (loaded, ctx) =>
+        proseExtra(recordOf(loaded), ctx),
       notesFor,
-      slotsFor: (recordOf) => ({
-        proseExtra: (loaded, ctx) => proseExtra(recordOf(loaded), ctx),
-        recordId: (loaded) => recordOf(loaded).id,
-      }),
     },
     routes: { addGet, addPost, deleteGet, deletePost },
   };

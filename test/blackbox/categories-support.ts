@@ -32,7 +32,7 @@ const slugOf = (html: string): string => {
 export const makeCategory = async (
   app: App,
   fields: Fields,
-): Promise<{ id: number; page: Page; slug: string }> => {
+): Promise<{ id: number; slug: string }> => {
   const made = await app.submit(NEW_CATEGORY, fields, CATEGORIES);
   expect(made.status).toBe(302);
   const location = requireValue(
@@ -44,8 +44,8 @@ export const makeCategory = async (
     `Unexpected category redirect: ${location}`,
   );
   const id = Number(match[1]);
-  const page = await app.get(`${CATEGORIES}/${id}`);
-  return { id, page, slug: slugOf(page.html) };
+  const edit = await app.get(`${CATEGORIES}/${id}/edit`);
+  return { id, slug: slugOf(edit.html) };
 };
 
 /** The category edit form on one category page. */
@@ -53,32 +53,19 @@ export const categoryEditForm = async (
   app: App,
   categoryId: number,
 ): Promise<{ action: string; page: Page; pagePath: string }> => {
-  const pagePath = `${CATEGORIES}/${categoryId}`;
+  const pagePath = `${CATEGORIES}/${categoryId}/edit`;
   return {
-    action: `${pagePath}/edit`,
+    action: pagePath,
     page: await app.get(pagePath),
     pagePath,
   };
 };
 
-export const topLevel = (app: App, name: string, sortOrder: number) =>
-  makeCategory(app, {
-    name,
-    parentCategoryId: "",
-    sortOrder: String(sortOrder),
-  });
+export const topLevel = (app: App, name: string) =>
+  makeCategory(app, { name, parentCategoryId: "" });
 
-export const childOf = (
-  app: App,
-  parentId: number,
-  name: string,
-  sortOrder: number,
-) =>
-  makeCategory(app, {
-    name,
-    parentCategoryId: String(parentId),
-    sortOrder: String(sortOrder),
-  });
+export const childOf = (app: App, parentId: number, name: string) =>
+  makeCategory(app, { name, parentCategoryId: String(parentId) });
 
 export const assignListing = (
   app: App,
@@ -110,7 +97,7 @@ export const openShop = async () => {
 /** A shop with one top level category. */
 export const shopWithCategory = async (name: string) => {
   const { api, app } = await openShop();
-  return { api, app, category: await topLevel(app, name, 1) };
+  return { api, app, category: await topLevel(app, name) };
 };
 
 export const addTicket = (
