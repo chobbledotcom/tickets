@@ -190,6 +190,8 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         expect(members.map((member) => member.name).toSorted()).toEqual(
           names.map((name) => name.replace("Morning", "Evening")).toSorted(),
         );
+        const slugs = [copy.slug, ...members.map((member) => member.slug)];
+        expect(new Set(slugs).size).toBe(size + 1);
         expect(calls).toBeGreaterThan(0);
         expect(calls).toBeLessThanOrEqual(40);
       });
