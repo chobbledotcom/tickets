@@ -1,6 +1,6 @@
 // effects: pure
+import { nodesDeepestFirst } from "#booking/node-order.ts";
 import {
-  type BookingNode,
   type BookingTree,
   childNodeKey,
   groupMemberNodeKey,
@@ -69,37 +69,24 @@ export const lineNodeKey = (line: BookingItem): string => {
   return listingNodeKey(line.e);
 };
 
-const collectNodeKeys = (node: BookingNode, acc: Set<string>): void => {
-  acc.add(node.nodeKey);
-  for (const child of node.children) collectNodeKeys(child, acc);
-};
-
 /** Every `nodeKey` in a tree — top-level nodes and all descendants — as the set
  * a signed line is revalidated against. */
-export const treeNodeKeys = (tree: BookingTree): Set<string> => {
-  const keys = new Set<string>();
-  for (const node of tree.nodes) collectNodeKeys(node, keys);
-  return keys;
-};
+export const treeNodeKeys = (tree: BookingTree): Set<string> =>
+  new Set(nodesDeepestFirst(tree).map((node) => node.nodeKey));
 
 /** Each current PARENT node's required-child listing ids, keyed by its
  * `nodeKey`. A signed line resolving to a parent node must carry SOME of that
  * parent's children as allocations or lines. The booking page never folds a
  * parent without a child mix. */
-const childIdsByParentNodeKey = (tree: BookingTree): Map<string, number[]> => {
-  const byKey = new Map<string, number[]>();
-  const walk = (node: BookingNode): void => {
-    if (node.children.length > 0) {
-      byKey.set(
+const childIdsByParentNodeKey = (tree: BookingTree): Map<string, number[]> =>
+  new Map(
+    nodesDeepestFirst(tree)
+      .filter((node) => node.children.length > 0)
+      .map((node) => [
         node.nodeKey,
         node.children.map((child) => child.listingId),
-      );
-    }
-    for (const child of node.children) walk(child);
-  };
-  for (const node of tree.nodes) walk(node);
-  return byKey;
-};
+      ]),
+  );
 
 /** A child also has its own path when its quantity exceeds its parent
  * allocations. */

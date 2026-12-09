@@ -22,6 +22,7 @@ import { formatDatetimeLabel } from "#shared/dates.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   downloadRaw,
   getBasename,
@@ -37,7 +38,9 @@ import {
 } from "#templates/admin/backup.tsx";
 
 const parseBackupEntry = (file: StorageFileMeta): BackupEntry => {
-  const takenAt = new Date(parseBackupTime(file.name)!);
+  const takenAt = new Date(
+    requireValue(parseBackupTime(file.name), "Backup path has a timestamp"),
+  );
   return {
     filename: getBasename(file.name),
     label: formatDatetimeLabel(takenAt.toISOString()),

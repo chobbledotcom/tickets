@@ -23,6 +23,7 @@ import type {
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { renderListingAttributes } from "#templates/public/listing-attributes.ts";
 import { renderListingImage } from "#templates/public/shared.tsx";
 import type { PageListingRow } from "./availability.ts";
@@ -100,15 +101,20 @@ const listingControls = (
 } => {
   const { listing } = info;
   const maxPurchasable = childLimitedMax(info, childCtx);
-  const fieldName = nodeQuantityFieldName(node)!;
-  const priceFieldName = nodePriceFieldName(node)!;
+  const fieldName = requireValue(
+    nodeQuantityFieldName(node),
+    "Listing node has no quantity field",
+  );
   const childPart = childBlockPart(info, childCtx, rendered);
   return {
     childBlock: childPart.html,
     priceHtml: listing.canPayMore
       ? renderPayMoreInput(
           listing,
-          priceFieldName,
+          requireValue(
+            nodePriceFieldName(node),
+            "Pay-more listing node has no price field",
+          ),
           prefill?.customPriceMinor,
           true,
           renewal,
@@ -341,7 +347,10 @@ const buildListingRows = (
     renewal,
   });
   return isSingleListing
-    ? renderSingleListingControls(rowInput(rows[0]!), rendered)
+    ? renderSingleListingControls(
+        rowInput(firstOf(rows, "Single-listing page has no rows")[0]),
+        rendered,
+      )
     : joinRenderedParts(rows, rendered, (row, currentRendered) =>
         renderListingRow(
           rowInput(row, attributesByListing.get(row.info.listing.id)),
@@ -468,7 +477,10 @@ export const buildPageListingRows = (opts: {
   };
   const html = opts.singlePackagePage
     ? renderPackageControls(
-        packageInput(preparedPackages[0]!, 0),
+        packageInput(
+          firstOf(preparedPackages, "Single-package page has no package")[0],
+          0,
+        ),
         initialRendered,
       ).html
     : sectionsAndRows();

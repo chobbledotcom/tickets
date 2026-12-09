@@ -12,8 +12,10 @@
  */
 
 import type { InValue } from "@libsql/client";
+import { iterateUntil } from "#fp";
 import { occurrencesIn } from "#fp-strings";
 import { refusalOf } from "#shared/fp-records.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 declare const MADE_BY_SQL_TAG: unique symbol;
 
@@ -67,9 +69,12 @@ const isBindable = (slot: unknown): slot is InValue =>
   slot instanceof ArrayBuffer ||
   slot instanceof Date;
 
+const piecesOf = (statement: SqlStatement): readonly Piece[] =>
+  requireValue(piecesBehind.get(statement), "SQL statement pieces missing");
+
 /** The pieces one template slot adds. */
 const piecesOfSlot = (slot: SqlSlot): readonly Piece[] => {
-  if (isSqlStatement(slot)) return piecesBehind.get(slot)!;
+  if (isSqlStatement(slot)) return piecesOf(slot);
   if (isBindable(slot)) return [{ bound: slot }];
   throw new Error(
     `A value in SQL must be a statement or a value libsql can bind. Got ${
@@ -129,16 +134,17 @@ const PLACE_MOVES: Record<TextPlace, readonly [string, TextPlace][]> = {
 
 /** The place a reader is in after `text`, when it started in `place` at
  * `from`. The nearest mark moves the reader, and the read goes on after it. */
-const placeAfter = (text: string, place: TextPlace, from = 0): TextPlace => {
-  const [nearest] = occurrencesIn(
-    text,
-    ([mark]: readonly [string, TextPlace]) => mark,
-    from,
-  )(PLACE_MOVES[place]);
-  if (nearest === undefined) return place;
-  const [mark, to] = nearest.item;
-  return placeAfter(text, to, nearest.at + mark.length);
-};
+const placeAfter = (text: string, place: TextPlace, from = 0): TextPlace =>
+  iterateUntil({ from, place }, (state) => {
+    const [nearest] = occurrencesIn(
+      text,
+      ([mark]: readonly [string, TextPlace]) => mark,
+      state.from,
+    )(PLACE_MOVES[state.place]);
+    if (nearest === undefined) return { done: true, value: state.place };
+    const [mark, to] = nearest.item;
+    return { done: false, next: { from: nearest.at + mark.length, place: to } };
+  });
 
 /** Refuse a slot inside a quoted SQL literal. SQLite reads `'?1'` as text, so
  * the value never binds. */
@@ -160,10 +166,14 @@ export const sql = (
   ...slots: readonly SqlSlot[]
 ): SqlStatement => {
   refuseSlotInQuotes(strings);
-  const pieces: Piece[] = [strings[0]!];
+  const pieces: Piece[] = [
+    requireValue(strings[0], "SQL template head missing"),
+  ];
   for (const [index, slot] of slots.entries()) {
     appendPieces(pieces, piecesOfSlot(slot));
-    pieces.push(strings[index + 1]!);
+    pieces.push(
+      requireValue(strings[index + 1], "SQL template segment missing"),
+    );
   }
   return statementOf(pieces);
 };
@@ -175,8 +185,8 @@ export const sqlJoin = (
 ): SqlStatement => {
   const pieces: Piece[] = [];
   for (const [index, part] of parts.entries()) {
-    if (index > 0) appendPieces(pieces, piecesBehind.get(separator)!);
-    appendPieces(pieces, piecesBehind.get(part)!);
+    if (index > 0) appendPieces(pieces, piecesOf(separator));
+    appendPieces(pieces, piecesOf(part));
   }
   return statementOf(pieces);
 };

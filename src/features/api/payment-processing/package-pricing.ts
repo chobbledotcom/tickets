@@ -47,10 +47,11 @@ export const expectedItemPrice = (
   dayCount: number,
 ): number | null => {
   const memberLine = lineGroupId !== undefined && !foldedChildIds.has(item.e);
-  if (memberLine && !pkg?.memberIds.has(item.e)) return null;
+  const memberPkg = memberLine ? pkg : undefined;
+  if (memberLine && !memberPkg?.memberIds.has(item.e)) return null;
   const rule = packageMemberPriceRule(
-    memberLine ? pkg!.priceMap.get(item.e) : undefined,
-    memberLine ? pkg!.dayPriceMap.get(item.e) : undefined,
+    memberPkg?.priceMap.get(item.e),
+    memberPkg?.dayPriceMap.get(item.e),
     listing.customisableDays,
   );
   return effectivePrice(rule, listing, NO_CUSTOM_PRICES, dayCount) * item.q;

@@ -40,9 +40,9 @@ export const extractSvgContent = (svg: string): string => {
 export const extractViewBox = (
   svg: string,
 ): { width: number; height: number } => {
-  const match = svg.match(/viewBox="([^"]+)"/);
-  if (!match) return { height: QR_SIZE, width: QR_SIZE };
-  const parts = match[1]!.split(/\s+/).map(Number);
+  const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1];
+  if (viewBox === undefined) return { height: QR_SIZE, width: QR_SIZE };
+  const parts = viewBox.split(/\s+/).map(Number);
   return { height: parts[3] ?? QR_SIZE, width: parts[2] ?? QR_SIZE };
 };
 

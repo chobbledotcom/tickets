@@ -183,10 +183,9 @@ export const loadBuiltSiteUpdateState = async (
   }
 
   const haveLatest = latestVersion !== "";
-  const updateAvailable =
-    Boolean(siteVersion) &&
-    haveLatest &&
-    isNewerVersion(latestVersion, siteVersion!);
+  const updateAvailable = Boolean(
+    siteVersion && haveLatest && isNewerVersion(latestVersion, siteVersion),
+  );
   const upToDate = Boolean(siteVersion) && haveLatest && !updateAvailable;
 
   // The provider's own config env var is the single source for "can deploy".

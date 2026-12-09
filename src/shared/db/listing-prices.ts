@@ -223,7 +223,9 @@ export const getGroupDayPricesByGroupIds = async (
   );
   const groupIdOf = (row: DayPriceRow): number =>
     Number(row.price_id.split("/")[0]);
-  for (const [groupId, groupRows] of Map.groupBy(rows, groupIdOf)) {
+  for (const [groupId, groupRows] of Map.groupBy(rows, (row) =>
+    groupIdOf(row),
+  )) {
     groups.set(groupId, foldGroupDayRows(groupRows));
   }
   return groups;

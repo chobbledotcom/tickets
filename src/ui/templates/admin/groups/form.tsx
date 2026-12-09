@@ -3,6 +3,7 @@ import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
@@ -76,7 +77,12 @@ const MemberDayPriceInputs = ({
             inputmode="decimal"
             name={`packageDayPrice${listing.id}Days${days}`}
             // Every count from availableDayCounts has a configured day price.
-            placeholder={toMajorUnits(dayPriceFor(listing, days)!)}
+            placeholder={toMajorUnits(
+              requireValue(
+                dayPriceFor(listing, days),
+                `Missing day price for ${days} days`,
+              ),
+            )}
             type="text"
             value={override === undefined ? "" : toMajorUnits(override)}
           />

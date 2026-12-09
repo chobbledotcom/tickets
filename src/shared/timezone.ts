@@ -14,6 +14,7 @@
 import { Temporal } from "temporal-polyfill";
 import { lazyRef } from "#fp";
 import { formatIsoForPreview } from "#shared/bulk-replace.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { succeeds } from "#shared/validation/succeeds.ts";
 
 /** Pad a number to two digits */
@@ -131,7 +132,10 @@ export const formatDatetimeInTz = (utcIso: string, tz: string): string => {
   const parts = longDateFormatter(tz).formatToParts(new Date(utcIso));
 
   const get = (type: string): string =>
-    parts.find((p) => p.type === type)!.value;
+    requireValue(
+      parts.find((p) => p.type === type),
+      `Missing formatted date part ${type}`,
+    ).value;
 
   return `${get("weekday")} ${day} ${get("month")} ${year} at ${pad2(hour)}:${pad2(
     minute,

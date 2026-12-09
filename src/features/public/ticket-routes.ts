@@ -11,6 +11,7 @@ import { verifyTokensWithRealLine } from "#routes/tickets/token-utils.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEmailConfig, hostEmail } from "#shared/email.ts";
 import { generateQrSvg } from "#shared/qr.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { splitParts } from "#shared/split.ts";
 import { successPage } from "#templates/payment.tsx";
 import { handleCartBySlugs } from "./cart.ts";
@@ -60,7 +61,11 @@ const slugHandler =
     }
     const response = await handleBySlugs(request, slugs, mode);
     if (response.status === 404 && slugs.length === 1) {
-      return handleGroupTicketBySlug(request, slugs[0]!, mode);
+      return handleGroupTicketBySlug(
+        request,
+        requireValue(slugs[0], "Single ticket slug missing"),
+        mode,
+      );
     }
     return response;
   };

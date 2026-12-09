@@ -132,8 +132,8 @@ const assignSitesForEntries = async (
     const booked = buyerPlans.filter(
       (e: EmailEntry) => e.attendee.quantity >= 1 && !e.attendee.refunded,
     );
-    if (booked.length === 0) continue;
-    const first = booked[0]!;
+    const [first] = booked;
+    if (!first) continue;
     // The term is whatever the plan states today. A buyer whose plan was
     // edited after booking is corrected by hand from their payment record.
     const months = sumOf(

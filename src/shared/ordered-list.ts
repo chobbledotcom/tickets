@@ -12,6 +12,7 @@
 
 import type { RouteParamsFor } from "#routes/router.ts";
 import type { MovePlace } from "#shared/reorder.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 
@@ -92,14 +93,20 @@ const writesOf = <Name extends string, RowPath extends string>(
     [`${name}MoveBefore`]: `${rowPath}/move-before`,
   }) as MoveWrites<Name, RowPath>;
 
+const paramNamesOf = (rowPath: string): [string, ...string[]] =>
+  firstOf(
+    [...rowPath.matchAll(/:(\w+)/g)].map((match) => match[0].slice(1)),
+    "Ordered list rowPath requires a route param",
+  );
+
 /** The key and params of a row that goes by its own id. The row's id fills
  *  the last param, and the parent fills the first when there are two. */
-const byOwnId = <RowPath extends string, Row, Key>(
-  rowPath: RowPath,
-): RowKey<RowPath, Row, Key> => {
-  const names = [...rowPath.matchAll(/:(\w+)/g)].map((match) => match[1]!);
-  const own = names[names.length - 1]!;
-  const parent = names.length > 1 ? names[0]! : undefined;
+const byOwnId = <RowPath extends string, Row, Key>([first, ...rest]: readonly [
+  string,
+  ...string[],
+]): RowKey<RowPath, Row, Key> => {
+  const own = rest.at(-1) ?? first;
+  const parent = rest.length > 0 ? first : undefined;
   return {
     keyOf: (params) => (params as Record<string, unknown>)[own] as Key,
     paramsOf: (row, parentId) =>
@@ -119,11 +126,12 @@ export const orderedListSpec = <
   declaration: Declaration<Name, RowPath, Row, Key>,
 ): OrderedListSpec<Name, RowPath, Row, Key> => {
   const { listPath, moved, name, rowPath } = declaration;
-  const fallback = byOwnId<RowPath, Row, Key>(rowPath);
+  const paramNames = paramNamesOf(rowPath);
+  const [first, ...rest] = paramNames;
+  const fallback = byOwnId<RowPath, Row, Key>(paramNames);
   const keyOf = declaration.keyOf ?? fallback.keyOf;
   const paramsOf = declaration.paramsOf ?? fallback.paramsOf;
-  const first = rowPath.match(/:(\w+)/)![1]!;
-  const hasParent = rowPath.indexOf(":") !== rowPath.lastIndexOf(":");
+  const hasParent = rest.length > 0;
   return {
     column: (...given) => {
       const parent = given[0] as ParentOf<RowPath>;

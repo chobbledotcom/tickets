@@ -1,6 +1,7 @@
 // effects: pure
 /// <reference lib="dom" />
 import * as v from "valibot";
+import { collectPages } from "#fp";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import {
   StoredListSchema,
@@ -100,22 +101,20 @@ export const downloadTicketCache = async (
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<void> => {
-  /** The entries of the page `from` names and of every page after it.
-   * `read` counts the people the pages before it read. */
-  const entriesFrom = async (
-    from: string | null,
-    read: number,
-  ): Promise<TicketCacheEntry[]> => {
+  const entries = await collectPages<
+    { from: string | null; read: number },
+    TicketCacheEntry
+  >({ from: null, read: 0 }, async ({ from, read }) => {
     const page = await fetchCachePage(cachePath, from, signal);
     const done = read + page.people;
     // People booked during the download can push the total past the
     // first page's count, so the shown count never passes the total.
     onProgress(Math.min(done, page.total), page.total);
-    return page.next === null
-      ? page.entries
-      : [...page.entries, ...(await entriesFrom(page.next, done))];
-  };
-  const entries = await entriesFrom(null, 0);
+    return {
+      items: page.entries,
+      next: page.next === null ? null : { from: page.next, read: done },
+    };
+  });
   signal.throwIfAborted();
   storeTicketCache(scanPath, entries);
 };

@@ -2,6 +2,7 @@
 /** Minimal DER TLV codec for the RSA, X.509, and CMS shapes used here. */
 
 import { concatBytes } from "#crypto/utils.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 export interface DerValue {
   contents: Uint8Array;
@@ -12,6 +13,7 @@ export interface DerValue {
 /** Big-endian bytes of a non-negative whole number. Zero is no bytes. Each
  * step shrinks the value 256-fold, so the recursion always bottoms out. */
 const unsignedBytes = (value: number): number[] =>
+  // recursion-ignore: base-256 reduction bounded by safe integer
   value <= 0 ? [] : [...unsignedBytes(Math.floor(value / 256)), value & 0xff];
 
 const encodeLength = (length: number): Uint8Array => {
@@ -50,7 +52,9 @@ export const encodeSequence = (parts: readonly Uint8Array[]): Uint8Array =>
 const compareBytes = (left: Uint8Array, right: Uint8Array): number => {
   const length = Math.min(left.length, right.length);
   for (let index = 0; index < length; index++) {
-    const difference = left[index]! - right[index]!;
+    const difference =
+      requireValue(left[index], "left byte missing") -
+      requireValue(right[index], "right byte missing");
     if (difference !== 0) return difference;
   }
   return left.length - right.length;
@@ -68,9 +72,10 @@ export const encodeInteger = (value: number): Uint8Array => {
     throw new Error(`Invalid DER integer: ${value}`);
   }
   const bytes = unsignedBytes(value);
+  const [firstByte] = bytes;
   // ASN.1 INTEGER is signed. Zero needs a byte, and a positive value whose
   // high bit is set needs a leading zero so it is not read as negative.
-  if (bytes.length === 0 || bytes[0]! >= 0x80) bytes.unshift(0);
+  if (firstByte === undefined || firstByte >= 0x80) bytes.unshift(0);
   return encodeDer(0x02, [new Uint8Array(bytes)]);
 };
 
@@ -79,6 +84,7 @@ const encodeBase128 = (value: bigint): number[] => {
   const last = Number(value & 0x7fn);
   const rest = value >> 7n;
   if (rest === 0n) return [last];
+  // recursion-ignore: base-128 reduction bounded by OID arc
   return [...encodeBase128(rest).map((byte) => byte | 0x80), last];
 };
 

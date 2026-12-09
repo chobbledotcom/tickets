@@ -5,6 +5,7 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
@@ -79,7 +80,10 @@ const RetentionNote = ({
 }): JSX.Element => {
   const count = backups.length;
   const remaining = maxBackups - count;
-  const oldest = backups[count - 1]!.label;
+  const oldest = requireValue(
+    backups.at(-1),
+    "Retention note requires at least one backup",
+  ).label;
   return (
     <div class="prose">
       <p>

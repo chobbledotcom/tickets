@@ -32,6 +32,7 @@ import {
 import { logDebug } from "#shared/logger.ts";
 import { isoBefore, now, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { SQUARE_LINK_RETENTION_MS } from "#shared/square/limits.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
@@ -230,13 +231,23 @@ const expiredInvitePage = async (
   const cutoff = now().getTime();
   const inviteStates = await Promise.all(
     candidates.map(async (row) => ({
-      expired: new Date(await decrypt(row.inviteExpiry!)).getTime() < cutoff,
+      expired:
+        new Date(
+          await decrypt(
+            requireValue(row.inviteExpiry, "Invite expiry missing"),
+          ),
+        ).getTime() < cutoff,
       id: row.id,
     })),
   );
   const hasMore = rows.length > MAINTENANCE_PRUNE_BATCH;
   return {
-    checkpoint: hasMore ? String(candidates[candidates.length - 1]!.id) : null,
+    checkpoint: hasMore
+      ? String(
+          requireValue(candidates.at(-1), "Invite candidate page entry missing")
+            .id,
+        )
+      : null,
     expiredIds: inviteStates
       .filter(({ expired }) => expired)
       .map(({ id }) => id),
@@ -278,7 +289,9 @@ export const runDatabasePruning = async (
   const fullBatch =
     invitePage.hasMore ||
     lastResultIndexes(batches).some(
-      (index) => results[index]!.rowsAffected === MAINTENANCE_PRUNE_BATCH,
+      (index) =>
+        requireValue(results[index], "Prune batch result missing")
+          .rowsAffected === MAINTENANCE_PRUNE_BATCH,
     );
   const deleted = results.reduce(
     (total, result) => total + result.rowsAffected,

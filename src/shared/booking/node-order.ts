@@ -15,6 +15,7 @@ export const nodesDeepestFirst = (tree: BookingTree): BookingNode[] => {
     const atDepth = byDepth[depth] ?? [];
     byDepth[depth] = atDepth;
     atDepth.push(...nodes);
+    // recursion-ignore: bounded by booking tree nesting depth
     for (const node of nodes) collect(node.children, depth + 1);
   };
   collect(tree.nodes, 0);

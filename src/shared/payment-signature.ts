@@ -13,6 +13,7 @@
  */
 
 import { constantTimeEqualBytes, hmacHashSync } from "#crypto/hashing.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { PACKED_FIELD, sessionFieldsWhere } from "#shared/session-metadata.ts";
 
 /** The logical checkout metadata a price signature is computed over — every
@@ -71,7 +72,11 @@ export const parsePriceProof = (
   proof: string,
 ): { total: number; sig: string } | null => {
   const match = /^(\d+)\.(.+)$/.exec(proof);
-  return match ? { sig: match[2]!, total: Number(match[1]) } : null;
+  if (!match) return null;
+  return {
+    sig: requireValue(match[2], "Price proof signature missing"),
+    total: Number(match[1]),
+  };
 };
 
 /** Whether `signature` is a valid server signature for `metadata` at `total`.

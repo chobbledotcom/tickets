@@ -42,6 +42,7 @@ import {
 import type { FormParams } from "#shared/form-data.ts";
 import { getTicketFieldsSetting } from "#shared/listing-fields.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
   type TicketFormValues,
@@ -252,7 +253,8 @@ export const applyQrTokenOverride = async (
 ): Promise<void> => {
   const token = form.getString("qrToken");
   if (!token || ctx.slugs.length !== 1) return;
-  const payload = await verifyQrBookToken(ctx.slugs[0]!, token);
+  const slug = requireValue(ctx.slugs[0], "Single booking slug missing");
+  const payload = await verifyQrBookToken(slug, token);
   if (!payload || payload.v < 0) return;
   for (const listing of listingsByPayMore(ctx, false)) {
     // single-assignment-ignore: callers pass the map to update in place

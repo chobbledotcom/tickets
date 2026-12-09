@@ -2,6 +2,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { buildEmbedSnippets } from "#shared/embed.ts";
+import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
 
 /** Multi-booking link builder: track checkbox selection order and
  * render a combined URL + embed snippets once 2+ listings are selected. */
@@ -11,14 +12,16 @@ export const initMultiBookingBuilder = (): void => {
   );
   if (!multiUrl) return;
 
-  const multiEmbedScript = document.querySelector<HTMLInputElement>(
+  const multiEmbedScript = requiredChild<HTMLInputElement>(
+    document,
     "[data-multi-booking-embed-script]",
-  )!;
-  const multiEmbedIframe = document.querySelector<HTMLInputElement>(
+  );
+  const multiEmbedIframe = requiredChild<HTMLInputElement>(
+    document,
     "[data-multi-booking-embed-iframe]",
-  )!;
+  );
   const selectedSlugs: string[] = [];
-  const domain = multiUrl.dataset.domain!;
+  const domain = requiredAttribute(multiUrl, "data-domain");
   const urlPlaceholder = multiUrl.placeholder;
   const embedScriptPlaceholder = multiEmbedScript.placeholder;
   const embedIframePlaceholder = multiEmbedIframe.placeholder;
@@ -27,7 +30,7 @@ export const initMultiBookingBuilder = (): void => {
     "[data-multi-booking-slug]",
   )) {
     cb.addEventListener("change", () => {
-      const slug = cb.dataset.multiBookingSlug!;
+      const slug = requiredAttribute(cb, "data-multi-booking-slug");
       if (cb.checked) {
         selectedSlugs.push(slug);
       } else {

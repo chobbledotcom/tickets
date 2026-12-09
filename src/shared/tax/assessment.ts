@@ -2,6 +2,7 @@
 import * as v from "valibot";
 import { sumByKey } from "#fp";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type TaxAssessment,
   type TaxBasis,
@@ -67,20 +68,22 @@ export const assessTax = (
   const shares = largestRemainderAllocation(weights, included ? taxAmount : 0);
   const chargeStart = basis.lines.length;
   const modifierStart = chargeStart + basis.charges.length;
+  const shareAt = (index: number): number =>
+    requireValue(shares[index], `Missing tax share at ${index}`);
   return {
     basis,
     charges: basis.charges.map((charge, index) => ({
-      gross: charge.gross - shares[chargeStart + index]!,
+      gross: charge.gross - shareAt(chargeStart + index),
     })),
     lines: basis.lines.map((line, index) => ({
       ...line,
-      gross: line.gross - shares[index]!,
+      gross: line.gross - shareAt(index),
     })),
     modifiers: basis.modifiers.map((modifier, index) => ({
       ...modifier,
       delta:
         modifier.delta > 0
-          ? modifier.delta - shares[modifierStart + index]!
+          ? modifier.delta - shareAt(modifierStart + index)
           : modifier.delta,
     })),
     policy,

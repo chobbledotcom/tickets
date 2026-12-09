@@ -270,8 +270,8 @@ describe("i18n", () => {
   });
 
   describe("message group loading", () => {
-    const GROUP = "seed-data" as const;
-    const KEY = "admin.seeds.title";
+    const GROUP = "validation" as const;
+    const KEY = "fields.validation.date";
 
     /** Swap the group's loader for the test, then restore it and the state.
      * The whole catalog is loaded back afterwards: these tests share an isolate
@@ -322,7 +322,7 @@ describe("i18n", () => {
       await withLoader(
         () => {
           calls += 1;
-          return Promise.resolve({ [KEY]: "Example data" });
+          return Promise.resolve({ [KEY]: "Invalid date" });
         },
         async () => {
           await ensureMessageGroups([GROUP]);
@@ -342,7 +342,7 @@ describe("i18n", () => {
         async () => {
           calls += 1;
           await gate;
-          return { [KEY]: "Example data" };
+          return { [KEY]: "Invalid date" };
         },
         async () => {
           const first = ensureMessageGroups([GROUP]);
@@ -361,7 +361,7 @@ describe("i18n", () => {
           calls += 1;
           return calls === 1
             ? Promise.reject(new Error("load failed"))
-            : Promise.resolve({ [KEY]: "Example data" });
+            : Promise.resolve({ [KEY]: "Invalid date" });
         },
         async () => {
           await expect(ensureMessageGroups([GROUP])).rejects.toThrow(
@@ -376,7 +376,7 @@ describe("i18n", () => {
     it("withMessageGroups loads the group before running the work", () =>
       withColdMessages(async () => {
         expect(await withMessageGroups([GROUP], () => t(KEY))).toBe(
-          "Example data",
+          "Please enter a valid date (YYYY-MM-DD)",
         );
       }));
   });

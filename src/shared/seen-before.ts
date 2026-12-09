@@ -22,13 +22,9 @@ export const firstDuplicateOrNull = <T>(
   items: readonly T[],
   keyOf: (item: T) => string,
 ): { index: number; item: T } | null => {
-  const firstByKey = new Map(
-    items
-      .map((item, index): [string, number] => [keyOf(item), index])
-      .toReversed(),
-  );
-  const index = items.findIndex(
-    (item, at) => firstByKey.get(keyOf(item)) !== at,
-  );
-  return index === -1 ? null : { index, item: items[index]! };
+  const isDuplicate = seenBefore();
+  for (const [index, item] of items.entries()) {
+    if (isDuplicate(keyOf(item))) return { index, item };
+  }
+  return null;
 };

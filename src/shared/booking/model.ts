@@ -9,6 +9,7 @@ import {
   PARENT_CHILD_GROUP_UNITS,
   type SharedGroupCapacity,
 } from "#shared/group-capacity.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   ascending,
   availableDayCounts,
@@ -79,12 +80,11 @@ export const childDateOk =
     // Only a daily listing carries a date, even when it prices day counts.
     if (child.listing.listingType !== "daily") return true;
     if (!date) return false;
-    return SPAN_RULES[childKindOf(child.listing)].childDateOk!(
-      child.listing,
-      date,
-      duration,
-      holidays,
+    const checkDate = requireValue(
+      SPAN_RULES[childKindOf(child.listing)].childDateOk,
+      "daily child has no date check",
     );
+    return checkDate(child.listing, date, duration, holidays);
   };
 
 /** Checks one parent plus one child can fit in their shared group. */

@@ -3,6 +3,7 @@
  * The door answers each ask once, through dialogs the caller hands in, so
  * this module holds the rules and none of the page. */
 
+import { iterateUntilAsync } from "#fp";
 import type { Wording } from "#shared/scanner-words.ts";
 import type { AnswerOf, ScanAnswer } from "./scan-answer.ts";
 import type { Say } from "./scanner-messages.ts";
@@ -111,20 +112,20 @@ export const settleScan = async (
   post: ScanPost,
   asks: readonly AskStatus[],
   door: AskingDoor,
-): Promise<Settled> => {
-  const settleFrom = async (
-    answer: ScanAnswer,
-    given: Given,
-  ): Promise<Settled> => {
-    const ask = pendingAskOrNull(answer, asks, given);
-    if (ask === null) return { answer, declined: false };
-    const choice = await askDoor(ask, door);
-    if (choice === null) return { answer: ask, declined: true };
-    const next = { ...given, ...choice };
-    return settleFrom(await post(next), next);
-  };
-  return settleFrom(await post({}), {});
-};
+): Promise<Settled> =>
+  iterateUntilAsync<{ answer: ScanAnswer; given: Given }, Settled>(
+    { answer: await post({}), given: {} },
+    async ({ answer, given }) => {
+      const ask = pendingAskOrNull(answer, asks, given);
+      if (ask === null)
+        return { done: true, value: { answer, declined: false } };
+      const choice = await askDoor(ask, door);
+      if (choice === null)
+        return { done: true, value: { answer: ask, declined: true } };
+      const next = { ...given, ...choice };
+      return { done: false, next: { answer: await post(next), given: next } };
+    },
+  );
 
 /** The questions a camera scan lets the door answer: the count, the ID
  * check, and whether to widen the door to the ticket's other listing. */

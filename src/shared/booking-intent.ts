@@ -11,6 +11,7 @@
 import * as v from "valibot";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { LineTicket, TextAnswer } from "#db/question-types.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseReservationAmount } from "#shared/reservation-amount.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
@@ -51,7 +52,13 @@ const BookingItemSchema: v.GenericSchema<unknown, BookingItem> = v.pipe(
   v.transform((item) =>
     item.k === undefined
       ? { e: item.e, p: item.p, q: item.q }
-      : { e: item.e, k: item.k, p: item.p, q: item.q, r: item.r! },
+      : {
+          e: item.e,
+          k: item.k,
+          p: item.p,
+          q: item.q,
+          r: requireValue(item.r, "edge tag r is required with k"),
+        },
   ),
 );
 

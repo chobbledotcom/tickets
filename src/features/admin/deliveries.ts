@@ -36,6 +36,7 @@ import {
 import { adminRedirect } from "#routes/response.ts";
 import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
@@ -83,7 +84,7 @@ const toBookingView = (
   bookingLegs: readonly AgentRunLeg[],
   lookups: LegLookups,
 ): DeliveryBookingView => {
-  const first = bookingLegs[0]!;
+  const first = requireValue(bookingLegs[0], "Booking legs are non-empty");
   const attendee = requiredMapValue(lookups.attendeeById, first.attendeeId);
   return {
     address: attendee.address,
@@ -98,6 +99,9 @@ const toBookingView = (
     ticketToken: attendee.ticket_token,
   };
 };
+
+const firstLegTime = (booking: DeliveryBookingView): string =>
+  requireValue(booking.legs[0], "Booking view has at least one leg").time;
 
 /** Group one date's legs into bookings, so a listing's drop-off and collection
  * for the day appear together under a single entry. Bookings are ordered by
@@ -117,7 +121,7 @@ const bookingsForDate = (
     .map((bookingLegs) => toBookingView(bookingLegs, lookups))
     .toSorted(
       (a, b) =>
-        a.legs[0]!.time.localeCompare(b.legs[0]!.time) ||
+        firstLegTime(a).localeCompare(firstLegTime(b)) ||
         a.listingName.localeCompare(b.listingName),
     );
 };

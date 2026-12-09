@@ -5,6 +5,8 @@
  * browser blocks the fonts when the policy does not name it.
  */
 
+import { iterateUntil } from "#fp";
+
 /** The CSP source that covers both the stylesheet and its font files. */
 export const BUNNY_FONTS_ORIGIN = "https://fonts.bunny.net";
 
@@ -15,22 +17,17 @@ const HEX_ESCAPE = /^[0-9a-f]{1,6}/i;
 /** One read: the value and the position after it. */
 type Span = [string, number];
 
-/** Advance a state up to `limit` steps until `done` holds, with logarithmic
- * call depth so large stylesheets do not overflow the stack. */
+/** Advance a state until `done` holds, without recursive call depth. */
 const repeatUntil = <State>(
   initial: State,
-  limit: number,
   done: (state: State) => boolean,
   step: (state: State) => State,
-): State => {
-  const run = (state: State, depth: number): State => {
-    if (done(state)) return state;
-    if (depth === 0) return step(state);
-    return run(run(state, depth - 1), depth - 1);
-  };
-  const depth = limit <= 1 ? 0 : Math.ceil(Math.log2(limit));
-  return run(initial, depth);
-};
+): State =>
+  iterateUntil(initial, (state) =>
+    done(state)
+      ? { done: true, value: state }
+      : { done: false, next: step(state) },
+  );
 
 /** True when the character can appear inside an identifier. */
 const isIdentChar = (c: string | undefined): boolean =>
@@ -113,8 +110,10 @@ const readRun = (
 ): Span =>
   repeatUntil<Span>(
     ["", i],
-    css.length - i,
-    ([, j]) => j >= css.length || stops(css[j]!, j),
+    ([, j]) => {
+      const c = css[j];
+      return c === undefined || stops(c, j);
+    },
     ([value, j]) => appendChar(css, j, value, eof),
   );
 
@@ -122,7 +121,6 @@ const readRun = (
 const afterWhitespace = (css: string, i: number): number =>
   repeatUntil(
     i,
-    css.length - i,
     (k) => !isWhitespace(css[k]),
     (k) => k + 1,
   );
@@ -132,7 +130,6 @@ const afterWhitespace = (css: string, i: number): number =>
 const skipUrlGap = (css: string, i: number): number =>
   repeatUntil(
     afterWhitespace(css, i),
-    css.length - i,
     (k) => !(css[k] === "/" && css[k + 1] === "*"),
     (k) => {
       const end = css.indexOf("*/", k + 2);
@@ -165,7 +162,7 @@ const endUrlBody = (css: string, value: string, k: number): Span => {
 /** One string token: the decoded value between two equal quotes. The end of
  * the text terminates the string too. A raw newline makes it a bad string
  * that holds nothing, and the browser fetches nothing for it. */
-const readString = (css: string, i: number, quote = css[i]!): Span => {
+const readString = (css: string, i: number, quote: string): Span => {
   const [value, j] = readRun(
     css,
     i + 1,
@@ -185,7 +182,7 @@ const readUrlBody = (css: string, i: number): Span => {
   const start = afterWhitespace(css, i);
   const c = css[start];
   if (c === '"' || c === "'") {
-    const [value, after] = readString(css, start);
+    const [value, after] = readString(css, start, c);
     // The gap between the string and the close holds whitespace and
     // comments: the tokenizer reads both between tokens.
     return endUrlBody(css, value, skipUrlGap(css, after));
@@ -267,8 +264,13 @@ const scanWord = (css: string, i: number, scan: Scan, at: boolean): Scan => {
 /** Next scanner state after one string token. A string is an address only
  * while the scanner waits for the @import stylesheet address. A string
  * elsewhere is data the browser never fetches. */
-const scanString = (css: string, i: number, scan: Scan): Scan => {
-  const [value, next] = readString(css, i);
+const scanString = (
+  css: string,
+  i: number,
+  quote: string,
+  scan: Scan,
+): Scan => {
+  const [value, next] = readString(css, i, quote);
   const waiting = scan.inImport && !scan.targetRead;
   return {
     ...scan,
@@ -287,7 +289,7 @@ const scanToken = (css: string, scan: Scan): Scan => {
     const end = css.indexOf("*/", i + 2);
     return { ...scan, position: end === -1 ? css.length : end + 2 };
   }
-  if (c === '"' || c === "'") return scanString(css, i, scan);
+  if (c === '"' || c === "'") return scanString(css, i, c, scan);
   if (c === "@") return scanWord(css, i + 1, scan, true);
   if (c === ";" || c === "{" || c === "}") {
     return { ...scan, inImport: false, position: i + 1 };
@@ -323,7 +325,6 @@ export const cssUsesBunnyFonts = (css: string): boolean => {
   };
   return repeatUntil(
     initial,
-    css.length,
     (scan) => scan.position >= css.length || scan.matched,
     (scan) => advanceToken(css, scan),
   ).matched;

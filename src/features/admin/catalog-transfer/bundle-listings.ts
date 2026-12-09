@@ -21,6 +21,7 @@ import {
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import { requiredMapValueWithMessage } from "#shared/required-map-value.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { closedFieldErrorOrNull } from "#shared/rest/field-specs.ts";
 import type { AdminLevel, ListingWithCount } from "#types";
 import type { FailureCollector } from "./bundle-names.ts";
@@ -140,13 +141,16 @@ export const bundleListingOf = (
   context: ValidationContext,
   listingPlans: readonly ListingPlan[],
 ): ListingPlan =>
-  listingPlans[
-    requiredMapValueWithMessage(
-      context.listingIndexByName,
-      ref.bundleKey,
-      "Bundle listing missing",
-    )
-  ]!;
+  requireValue(
+    listingPlans[
+      requiredMapValueWithMessage(
+        context.listingIndexByName,
+        ref.bundleKey,
+        "Bundle listing missing",
+      )
+    ],
+    "Bundle listing plan missing",
+  );
 
 /** Whether any group the listing joins satisfies `ok`. The pairs hold every
  * membership declaration the document merges, so both package scans read the
@@ -359,7 +363,11 @@ export const validateEdges = (
   const deps = { context, fail, listingPlans, pairs };
   return context.bundle.listings.flatMap((body, index) =>
     body.parents.length > 0
-      ? validateItemEdges(deps, body, listingPlans[index]!)
+      ? validateItemEdges(
+          deps,
+          body,
+          requireValue(listingPlans[index], "Bundle listing plan missing"),
+        )
       : [],
   );
 };

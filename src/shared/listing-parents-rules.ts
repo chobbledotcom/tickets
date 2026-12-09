@@ -13,6 +13,7 @@
 
 import { t } from "#i18n";
 import { firstReason, type Reason, reason } from "#shared/reasons.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   availableDayCounts,
   clampDurationDays,
@@ -84,7 +85,11 @@ const describedDayCounts = (counts: readonly number[]): string => {
   const sorted = [...counts].toSorted((a, b) => a - b);
   const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
   if (sorted.length <= 1) return sorted[0] === undefined ? "" : days(sorted[0]);
-  return `${sorted.slice(0, -1).join(", ")} or ${days(sorted[sorted.length - 1]!)}`;
+  const last = requireValue(
+    sorted.at(-1),
+    "Day counts list has no final entry",
+  );
+  return `${sorted.slice(0, -1).join(", ")} or ${days(last)}`;
 };
 
 /** A parent/child rule as a {@link Reason} over the pairing. */

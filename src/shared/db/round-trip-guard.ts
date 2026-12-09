@@ -30,6 +30,7 @@ import { extractUpdateColumns } from "#db/update-columns.ts";
 import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
 import { getEnv } from "#shared/env.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { retryWithBackoff } from "#shared/retry.ts";
 
 const WRITE_TABLE_RE =
@@ -43,8 +44,14 @@ export const invalidateForSql = (statement: string): void => {
   const writeSql = writeSqlOf(statement);
   const match = WRITE_TABLE_RE.exec(writeSql);
   if (!match) return;
-  const table = match[1]!.toLowerCase();
-  const firstWord = writeSql.trimStart().split(/\s/)[0]!.toLowerCase();
+  const table = requireValue(
+    match[1],
+    "Write table name capture missing",
+  ).toLowerCase();
+  const firstWord = requireValue(
+    writeSql.trimStart().split(/\s/)[0],
+    "Write statement keyword missing",
+  ).toLowerCase();
   invalidateCachesForWrite(table, {
     updatedColumns:
       firstWord === "update" ? extractUpdateColumns(writeSql) : null,

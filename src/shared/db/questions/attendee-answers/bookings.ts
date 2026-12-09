@@ -15,6 +15,7 @@ import { readOwnerAnswers } from "#db/questions/attendee-answers/owner-text.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { ascending } from "#types";
 
 /** The fields a stored answer row and its API answer share: the booking, the
@@ -59,8 +60,14 @@ const lineOfRow = (row: QuestionBookingRow): AnswerLine | null =>
     ? null
     : {
         listing_id: row.line_listing_id,
-        package_group_id: row.line_package_group_id!,
-        parent_listing_id: row.line_parent_listing_id!,
+        package_group_id: requireValue(
+          row.line_package_group_id,
+          "Booking line missing package_group_id",
+        ),
+        parent_listing_id: requireValue(
+          row.line_parent_listing_id,
+          "Booking line missing parent_listing_id",
+        ),
         start_at: row.line_start_at,
         ticket: row.unit_index,
       };

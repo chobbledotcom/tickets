@@ -144,6 +144,20 @@ const declaredRecords = <Records>(
     Records[keyof Records],
   ][];
 
+/** Pair each declared entry with its corresponding required handler. */
+const declaredWithHandlers = <
+  Records,
+  Handlers extends Record<keyof Records & string, unknown>,
+>(
+  records: Partial<Records> | undefined,
+  handlers: Handlers | undefined,
+  missingMessage: string,
+): [Records[keyof Records], Handlers[keyof Records & string]][] =>
+  declaredRecords<Records>(records).map(([key, item]) => [
+    item,
+    requireValue(handlers, missingMessage)[key],
+  ]);
+
 /** Add one declared child surface's three routes. */
 const addChildRoutes = (
   routes: Record<string, RouteHandlerFn>,
@@ -258,14 +272,16 @@ export const recordApi = <
     makeCall: (input: InputOf<Shape>) => RecordSideEffectCall<Entry, Shape>,
   ):
     | WritePlan<Prepared, StateOf<Shape>, InputOf<Shape>, FullRowOf<Shape>>
-    | undefined =>
-    config.sideEffect
+    | undefined => {
+    const { sideEffect } = config;
+    return sideEffect
       ? {
           persist: (tx, id, value, state) =>
-            config.sideEffect!.persist(tx, id, value, state),
-          prepare: (input) => config.sideEffect!.validate(makeCall(input)),
+            sideEffect.persist(tx, id, value, state),
+          prepare: (input) => sideEffect.validate(makeCall(input)),
         }
       : undefined;
+  };
 
   const parseBody = <Key extends "createBodySchema" | "updateBodySchema">(
     key: Key,
@@ -414,11 +430,14 @@ export const recordApi = <
 
   const declaredRoutes = (): Record<string, RouteHandlerFn> => {
     const routes: Record<string, RouteHandlerFn> = {};
-    const children = declaredRecords<NonNullable<Entry["children"]>>(
+    for (const [child, source] of declaredWithHandlers<
+      NonNullable<Entry["children"]>,
+      NonNullable<typeof config.childHandlers>
+    >(
       entry.children,
-    );
-    for (const [childKey, child] of children) {
-      const source = config.childHandlers![childKey];
+      config.childHandlers,
+      `${singular} declares child routes without childHandlers`,
+    )) {
       addChildRoutes(
         routes,
         name,
@@ -427,12 +446,15 @@ export const recordApi = <
         typeof source === "function" ? source(respondWithParent) : source,
       );
     }
-    const customRoutes = declaredRecords<NonNullable<Entry["custom"]>>(
+    for (const [custom, handler] of declaredWithHandlers<
+      NonNullable<Entry["custom"]>,
+      NonNullable<typeof config.customHandlers>
+    >(
       entry.custom,
-    );
-    for (const [customKey, custom] of customRoutes) {
-      routes[`${custom.method} /api/admin/${name}/${custom.subpath}`] =
-        config.customHandlers![customKey];
+      config.customHandlers,
+      `${singular} declares custom routes without customHandlers`,
+    )) {
+      routes[`${custom.method} /api/admin/${name}/${custom.subpath}`] = handler;
     }
     return routes;
   };

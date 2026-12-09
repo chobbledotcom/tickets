@@ -27,10 +27,9 @@ export const getQualifyingTierListings = async (): Promise<TierListing[]> => {
 /** Pick the cheapest qualifying tier listing. */
 export const pickTierListing = async (): Promise<TierListing | null> => {
   const qualifying = await getQualifyingTierListings();
-  if (qualifying.length === 0) return null;
-  const sorted = sort(
+  const [cheapest] = sort(
     (a: (typeof qualifying)[number], b: (typeof qualifying)[number]) =>
       a.unitPrice - b.unitPrice,
   )(qualifying);
-  return sorted[0]!;
+  return cheapest ?? null;
 };

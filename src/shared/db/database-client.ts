@@ -21,7 +21,7 @@ import {
 import promiseLimit from "promise-limit";
 import { wrapExecute, wrapTransactionOperations } from "#db/libsql-call.ts";
 import { isReadSql, sqlOf } from "#db/sql-text.ts";
-import { bracket } from "#fp";
+import { bracket, iterateUntil } from "#fp";
 import { makeCounter } from "#shared/counter.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 
@@ -35,13 +35,19 @@ const ERROR_CODES: Readonly<Record<string, string>> = {
   ProtoError: "HRANA_PROTO_ERROR",
 };
 
-const errorCode = (error: ClientError): string => {
-  if (error instanceof ResponseError && error.code !== undefined)
-    return error.code;
-  if (error instanceof ClosedError && error.cause instanceof ClientError)
-    return errorCode(error.cause);
-  return ERROR_CODES[error.name] ?? "UNKNOWN";
-};
+const errorCode = (error: ClientError): string =>
+  iterateUntil(error, (current) => {
+    if (current instanceof ResponseError && current.code !== undefined) {
+      return { done: true, value: current.code };
+    }
+    if (
+      current instanceof ClosedError &&
+      current.cause instanceof ClientError
+    ) {
+      return { done: false, next: current.cause };
+    }
+    return { done: true, value: ERROR_CODES[current.name] ?? "UNKNOWN" };
+  });
 
 const mappedClientError = (error: ClientError): LibsqlError =>
   new LibsqlError(error.message, errorCode(error), undefined, undefined, error);

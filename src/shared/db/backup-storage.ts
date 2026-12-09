@@ -2,6 +2,7 @@ import { databaseHostFor } from "#db/host.ts";
 import { compact } from "#fp";
 import { requireEnv } from "#shared/env.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { deleteFile, getBasename, listFiles } from "#shared/storage.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 
@@ -21,7 +22,10 @@ export const dbName = (url: string = requireEnv("DB_URL")): string => {
   if (databaseHostFor(url) === "local") return "local";
 
   const { hostname } = new URL(url);
-  const first = hostname.split(".")[0]!;
+  const first = requireValue(
+    hostname.split(".")[0],
+    "Database hostname segment missing",
+  );
 
   if (!hostname.endsWith(".lite.bunnydb.net")) return first;
   const dashIdx = first.indexOf("-");

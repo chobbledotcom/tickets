@@ -32,6 +32,7 @@ import { sumOf } from "#fp";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import { toCanonicalIso } from "#shared/payment-helpers.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 
 /** One paid `listing_attendees` row joined to its attendee's booking time. */
 type PaidRow = {
@@ -88,11 +89,12 @@ const attendeeLegs = async (
   attendeeId: number,
   rows: PaidRow[],
 ): Promise<TransferInput[]> => {
-  const occurredAt = toCanonicalIso(rows[0]!.created);
+  const [first] = firstOf(rows, `backfill: attendee ${attendeeId} has no rows`);
+  const occurredAt = toCanonicalIso(first.created);
   if (occurredAt === undefined) {
     throw new Error(
       `backfill: attendee ${attendeeId} has an unparseable created time ` +
-        `"${rows[0]!.created}"`,
+        `"${first.created}"`,
     );
   }
   const bookingLegs = await mapBooking({
@@ -170,9 +172,13 @@ const attendeeStatements = async (
   recordedAt: string,
 ): Promise<SqlStatement[]> => {
   const legs = await attendeeLegs(attendeeId, rows);
+  const [firstLeg] = firstOf(
+    legs,
+    `backfill: attendee ${attendeeId} produced no legs`,
+  );
   return [
     ...insertIfNewStatements(legs, recordedAt),
-    stampStatement(attendeeId, legs[0]!.eventGroup),
+    stampStatement(attendeeId, firstLeg.eventGroup),
   ];
 };
 
@@ -212,6 +218,6 @@ export const backfillTransfers = async (
     // stamp stay together in a single transaction, and the migration spends
     // O(pages) edge subrequests rather than one per attendee.
     await executeBatch(statements);
-    afterId = attendeeIds[attendeeIds.length - 1]!;
+    afterId = requireValue(attendeeIds.at(-1), "backfill: empty attendee page");
   }
 };

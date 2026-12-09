@@ -209,7 +209,7 @@ export const countPurgeableOrphanedAttendees = async (
   const row = await requireOne<{ count: number }>(
     sql`SELECT COUNT(*) AS count FROM (${orphanIds(cutoffIso)})`,
   );
-  return row!.count;
+  return row.count;
 };
 
 /**
@@ -226,5 +226,6 @@ export const purgeOrphanedAttendees = async (
   // The final statement (the attendees delete) reports how many orphans went.
   // executeBatchWithResults always returns one result per statement.
   const results = await executeBatchWithResults(statements);
-  return results[results.length - 1]!.rowsAffected;
+  return requireValue(results.at(-1), "Orphaned attendee delete result missing")
+    .rowsAffected;
 };

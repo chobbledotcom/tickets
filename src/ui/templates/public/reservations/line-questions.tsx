@@ -30,6 +30,7 @@ import { requiredMapValue, sum, uniqueBy } from "#fp";
 import { t, tWithHoles } from "#i18n";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { questionFieldset } from "#templates/components/question-text.tsx";
 import {
   restoredChildQty,
@@ -141,7 +142,9 @@ const soleChildIdOrNull = (
   children: readonly TicketListing[],
 ): number | null => {
   const bookable = children.filter(childCanBeBooked);
-  return bookable.length === 1 ? bookable[0]!.listing.id : null;
+  return bookable.length === 1
+    ? firstOf(bookable, "Sole bookable child missing")[0].listing.id
+    : null;
 };
 
 /** The child lines under one parent. A child line takes as many tickets as

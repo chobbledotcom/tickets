@@ -43,16 +43,18 @@ const DesktopLevels = ({
 }: {
   levels: readonly NavLevel[];
   depth: number;
-}): JSX.Element | null =>
-  depth >= levels.length ? null : (
+}): JSX.Element | null => {
+  const level = levels[depth];
+  return level === undefined ? null : (
     <ul class="admin-subnav">
-      {nodeLis(levels[depth]!.nodes, (node) =>
+      {nodeLis(level.nodes, (node) =>
         node.active ? (
           <DesktopLevels depth={depth + 1} levels={levels} />
         ) : null,
       )}
     </ul>
   );
+};
 
 /** A named nav bar built for one `admin-nav--{variant}` layout: give it the
  * accessible name and the `<li>`s (and an optional id) and it renders the bar.

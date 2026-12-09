@@ -31,9 +31,6 @@ src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1bqq4sr ??→|| 
 # "", so ?? and || pick the same side for every input.
 src/ui/templates/admin/schema-atlas.tsx::UnansweredMoneySection~15crpim ??→|| audited:149t04i # formatTimeAgo → string|null, never ""
 
-# seeds.tsx: the page passes no nav route, and no nav section owns the empty
-# string, so any non-route value renders the same unhighlighted nav.
-
 # group-actions.tsx — the duplicate page reads the stashed replacements once
 # into `restored`. savedFormValueOrNull answers string or null, and every
 # fallback here is "", so for null and for a submitted "" both operators

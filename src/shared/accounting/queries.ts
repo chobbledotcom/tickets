@@ -70,6 +70,7 @@ import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 import { groupToMap, requiredMapValue, unique, uniqueBy } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** Newest first by business time, ties broken by id so the order is stable. */
 const newestFirst = (leg: Leg): SqlStatement[] => [
@@ -289,7 +290,11 @@ const readProjectedFigureTx = async (
   const rows = resultRows<{ figure: number | bigint }>(
     await tx.execute(sql`SELECT ${subquery} AS figure`),
   );
-  return Number(rows[0]!.figure);
+  const [row] = firstOf(
+    rows,
+    "readProjectedFigureTx: scalar query returned no row",
+  );
+  return Number(row.figure);
 };
 
 /** A figure read by turning one id into its subquery. */

@@ -31,6 +31,7 @@ import {
   tabPath,
 } from "#shared/entity-pages/core.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -221,7 +222,13 @@ const resolveActions = <E>(
       // refuses an Actions tab without one, so this call always lands.
       href: action.href
         ? action.href(entity, ctx)
-        : adminRecordPath(action.destination, recordId!(entity)),
+        : adminRecordPath(
+            action.destination,
+            requireValue(
+              recordId,
+              "Entity page Actions tab requires recordId",
+            )(entity),
+          ),
       icon: action.icon,
       labelKey: action.labelKey,
     }));
@@ -319,7 +326,10 @@ const resolvePageTab = <E>(
   const activeSlug = resolveTabSlug(states, requestedTab);
   if (activeSlug === null) return null;
   return {
-    active: tabs.find((tab) => tab.slug === activeSlug)!,
+    active: requireValue(
+      tabs.find((tab) => tab.slug === activeSlug),
+      `Missing tab definition for slug "${activeSlug}"`,
+    ),
     activeSlug,
     states,
   };

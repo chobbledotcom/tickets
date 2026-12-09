@@ -16,6 +16,7 @@ import { ErrorCode, logError } from "#shared/logger.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { generateRenewalToken } from "#shared/renewal-token.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { Outcome } from "#shared/result.ts";
 import { serialQueue } from "#shared/serial-queue.ts";
 import { resolveHostingProvider } from "#shared/site-hosting.ts";
@@ -140,7 +141,12 @@ export const provisionSiteRenewal = async (
       current,
       {
         readOnlyFrom: cutoff,
-        renewalUrl: renewalUrlFor(current.renewalToken!),
+        renewalUrl: renewalUrlFor(
+          requireValue(
+            current.renewalToken,
+            "Reserved site renewal token missing",
+          ),
+        ),
       },
       errorContext,
     );

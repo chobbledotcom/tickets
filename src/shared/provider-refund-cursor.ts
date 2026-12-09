@@ -1,6 +1,7 @@
 // effects: pure
 import { hmacHash } from "#crypto/hashing.ts";
 import { base64ToBase64Url, constantTimeEqual } from "#crypto/utils.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 
 const PREFIX = "refund-cases:1:";
@@ -22,8 +23,8 @@ export const readProviderRefundCursor = async (
 ): Promise<number | null> => {
   const match = /^(\d+)\.([A-Za-z0-9_-]+)$/u.exec(cursor);
   if (match === null) return null;
-  const rawId = match[1]!;
-  const signature = match[2]!;
+  const rawId = requireValue(match[1], "Refund cursor id missing");
+  const signature = requireValue(match[2], "Refund cursor signature missing");
   const id = Number(rawId);
   if (!isPositiveSafeInteger(id) || String(id) !== rawId) return null;
   const expected = base64ToBase64Url(await hmacHash(PREFIX + rawId));
