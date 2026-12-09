@@ -31,7 +31,12 @@ import {
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { parseArray, requireStrings } from "#shared/rest/crud-parsers.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import {
@@ -126,12 +131,12 @@ export const parseContact = (body: AttendeeBody): Result<ContactInfo> => {
   const required = requireStrings({ name: body.name }, ["name"]);
   if (!required.ok) return required;
   const checked = { ...body, ...required.value };
-  const values = new Map<ContactInfoKey, string>();
-  for (const key of CONTACT_INFO_KEYS) {
+  const parsed = parseEach((key: ContactInfoKey) => {
     const value = contactValue(checked, key);
-    if (!value.ok) return value;
-    values.set(key, value.value);
-  }
+    return value.ok ? okResult([key, value.value] as const) : value;
+  })(CONTACT_INFO_KEYS);
+  if (!parsed.ok) return parsed;
+  const values = new Map(parsed.value);
   return okResult(contactInfoFrom((key) => requiredMapValue(values, key)));
 };
 

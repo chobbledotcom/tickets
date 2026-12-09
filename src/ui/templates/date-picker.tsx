@@ -130,7 +130,7 @@ const renderSelect = (
   )(dates);
   const splitIndex = dates.findIndex((d) => d.value >= sel.today);
   const insertAt = splitIndex === -1 ? options.length : splitIndex;
-  options.splice(
+  const withPlaceholder = options.toSpliced(
     insertAt,
     0,
     <option selected={!sel.selected} value={clearHref}>
@@ -139,7 +139,7 @@ const renderSelect = (
   );
   return (
     <select aria-label={ariaLabel} data-nav-select>
-      {options}
+      {withPlaceholder}
     </select>
   );
 };

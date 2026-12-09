@@ -70,7 +70,7 @@ type SpecificFields = {
 /**
  * Full settings snapshot type.
  *
- * @unread-fields dynamic-read: settingsRead reads each snapshot key dynamically through snap in
+ * @unread-fields dynamic-read: settingsRead reads snapshot keys via snap in
  * src/shared/db/settings/read.ts.
  */
 export type SettingsData = SpecificFields & ValueSettings & StringSettingFields;

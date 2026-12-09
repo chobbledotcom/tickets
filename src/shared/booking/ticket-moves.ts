@@ -49,7 +49,7 @@ export const pairBookingsOf = (
   pairs: readonly TicketPair[],
   lines: readonly StoredTicketLine[],
 ): Map<string, PairBooking> => {
-  const linesByPair = Map.groupBy(lines, linePairKey);
+  const linesByPair = Map.groupBy(lines, (line) => linePairKey(line));
   return new Map(
     pairs.map(({ attendeeId, listingId }) => {
       const key = pairKey(attendeeId, listingId);

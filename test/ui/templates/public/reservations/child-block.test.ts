@@ -79,7 +79,7 @@ describeWithEnv(
           questionListingMap: new Map(),
           questions: [],
           rendered: new Set(),
-        }),
+        }).html,
       ).toBe("");
     });
 

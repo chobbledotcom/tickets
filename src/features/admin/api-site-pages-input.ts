@@ -18,12 +18,15 @@ import { t } from "#i18n";
 import {
   type CreateSitePageBodySchema,
   FixedPageBodySchema,
+  ListingsPageBodySchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
 import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
 import { cappedBoxText, type Field } from "#shared/forms/field.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
+import type { ListingMode } from "#shared/listing-mode.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
+import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
 import { parseApiBody, writeRequiredText } from "#shared/rest/crud-parsers.ts";
 import {
   errorResult,
@@ -133,7 +136,39 @@ export const toPageWrite = (
  *  one gets the field-named refusal. */
 const FIXED_PAGE_BARRED_FIELDS = Object.keys(UpdateSitePageBodySchema.entries)
   .filter((key) => !(key in FixedPageBodySchema.entries))
-  .sort();
+  .toSorted();
+
+const barredFieldError = (body: Record<string, unknown>): string | null => {
+  for (const field of FIXED_PAGE_BARRED_FIELDS) {
+    if (body[field] !== undefined) {
+      return `${field} cannot change on a fixed page`;
+    }
+  }
+  return null;
+};
+
+const optionalContent = (
+  raw: string | undefined,
+  stored: string,
+): Result<string> =>
+  raw === undefined ? okResult(stored) : cleanedText(raw, "content");
+
+const parseFixedPage = <
+  T extends v.GenericSchema<unknown, { content?: string | undefined }>,
+>(
+  schema: T,
+  body: Record<string, unknown>,
+  storedContent: string,
+): Result<Omit<v.InferOutput<T>, "content"> & { content: string }> => {
+  const barred = barredFieldError(body);
+  if (barred !== null) return errorResult(barred);
+  const parsed = parseApiBody(schema, body);
+  if (!parsed.ok) return parsed;
+  const content = optionalContent(parsed.value.content, storedContent);
+  return content.ok
+    ? okResult({ ...parsed.value, content: content.value })
+    : content;
+};
 
 /** The fixed page's content: the one writable field of a home, contact or
  *  terms page. A body naming any content-page field a fixed page does not
@@ -147,16 +182,34 @@ export const toFixedPageContent = (
   body: Record<string, unknown>,
   stored: string,
 ): Result<string> => {
-  for (const field of FIXED_PAGE_BARRED_FIELDS) {
-    if (body[field] !== undefined) {
-      return errorResult(`${field} cannot change on a fixed page`);
-    }
+  const parsed = parseFixedPage(FixedPageBodySchema, body, stored);
+  return parsed.ok ? okResult(parsed.value.content) : parsed;
+};
+
+export type ListingsPageState = {
+  content: string;
+  listingMode: ListingMode;
+  publicListingsMode: PublicListingsMode;
+};
+
+/** Parse one unified update for `PUT /api/admin/site-pages/listings`. Every
+ *  field is optional and keeps its stored value when omitted. */
+export const toListingsPageUpdate = (
+  body: Record<string, unknown>,
+  stored: ListingsPageState,
+  categoriesEnabled: boolean,
+): Result<ListingsPageState> => {
+  if (!categoriesEnabled && body.public_listings_mode !== undefined) {
+    return errorResult("public_listings_mode needs categories turned on");
   }
-  const parsed = parseApiBody(FixedPageBodySchema, body);
+  const parsed = parseFixedPage(ListingsPageBodySchema, body, stored.content);
   if (!parsed.ok) return parsed;
-  return parsed.value.content === undefined
-    ? okResult(stored)
-    : cleanedText(parsed.value.content, "content");
+  return okResult({
+    content: parsed.value.content,
+    listingMode: parsed.value.listing_mode ?? stored.listingMode,
+    publicListingsMode:
+      parsed.value.public_listings_mode ?? stored.publicListingsMode,
+  });
 };
 
 /** The tx step both parent writes share: drop the page's current parent

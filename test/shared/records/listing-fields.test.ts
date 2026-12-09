@@ -17,12 +17,19 @@ import {
 
 /** A writer on a site with the given features off and the given locks on. */
 const accessOf = (
-  off: readonly ("attributes" | "builder" | "logistics" | "subscriptions")[],
+  off: readonly (
+    | "attributes"
+    | "builder"
+    | "categories"
+    | "logistics"
+    | "subscriptions"
+  )[],
   on: readonly ("demo" | "editor" | "nonOwner")[],
 ): WriteAccess => ({
   features: {
     attributes: !off.includes("attributes"),
     builder: !off.includes("builder"),
+    categories: !off.includes("categories"),
     logistics: !off.includes("logistics"),
     subscriptions: !off.includes("subscriptions"),
   },
@@ -109,13 +116,14 @@ describe("listing and group fields", () => {
 });
 
 describe("the listing link keys", () => {
-  it("only attribute options need a feature, and only an owner assigns them", () => {
+  it("only attribute options and categories need a feature, and only an owner assigns attribute options", () => {
     expect(LISTING_LINK_KEYS).toEqual([
       {
         feature: "attributes",
         key: "attributeOptionIds",
         lockedFor: ["nonOwner"],
       },
+      { feature: "categories", key: "categoryIds" },
       { key: "childListingIds" },
       { key: "groupIds" },
     ]);

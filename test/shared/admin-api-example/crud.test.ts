@@ -10,6 +10,7 @@ import * as v from "valibot";
 import { compact } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { CategoryRowSchema } from "#shared/records/category-body.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { fieldOfKey } from "#shared/rest/field-specs.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
@@ -34,30 +35,41 @@ const TZ_SUFFIX = /(?:Z|[+-]\d{2}:\d{2})$/i;
  * already be in that form: real, and unchanged by being stored. */
 const asStored = (date: string): string => new Date(date).toISOString();
 
+const adminDoc = (method: string, path: string): EndpointDoc =>
+  documented(ADMIN_API_ENDPOINTS, method, path);
+
 describe("documented admin CRUD endpoints", () => {
+  it("documents a required location on create and a new revision after a stock edit", () => {
+    const added = adminDoc("POST", "/api/admin/stock-items");
+    expect(
+      added.fields?.find(({ key }) => key === "location_id")?.required,
+    ).toBe(true);
+    const changed = adminDoc("PUT", "/api/admin/stock-items/:itemId");
+    expect(
+      changed.fields?.find(({ key }) => key === "revision")?.required,
+    ).toBe(true);
+    expect(JSON.parse(changed.request!).revision).toBe(1);
+    expect(JSON.parse(changed.response).item.revision).toBe(2);
+  });
+
   it("a created listing is answered with in full, and nothing more", () => {
     // The strict shape refuses a key the record does not have, so a total that
     // is removed or renamed cannot linger in the documented answer.
     const created = JSON.parse(
-      documented(ADMIN_API_ENDPOINTS, "POST", "/api/admin/listings").response,
+      adminDoc("POST", "/api/admin/listings").response,
     ).listing;
 
     expect(() => v.parse(AdminListingSchema, created)).not.toThrow();
   });
 
   it("the admin listing list also shows the groups a listing is in", () => {
-    const listEndpoint = documented(
-      ADMIN_API_ENDPOINTS,
-      "GET",
-      "/api/admin/listings",
-    );
-    const parsed = JSON.parse(listEndpoint.response);
+    const parsed = JSON.parse(adminDoc("GET", "/api/admin/listings").response);
     expect(() => v.parse(AdminListingSchema, parsed.listings[0])).not.toThrow();
   });
 
   it("the listing create example shows pay-more pricing", () => {
     const request = JSON.parse(
-      documented(ADMIN_API_ENDPOINTS, "POST", "/api/admin/listings").request!,
+      adminDoc("POST", "/api/admin/listings").request!,
     );
 
     expect(request.can_pay_more).toBe(true);
@@ -67,12 +79,9 @@ describe("documented admin CRUD endpoints", () => {
     // These bodies are what a caller copies. An example that hides the
     // listing, charges nothing, books nobody, or lets names transfer teaches
     // nothing, so each teaching value is pinned exactly.
-    const create = JSON.parse(
-      documented(ADMIN_API_ENDPOINTS, "POST", "/api/admin/listings").request!,
-    );
+    const create = JSON.parse(adminDoc("POST", "/api/admin/listings").request!);
     const update = JSON.parse(
-      documented(ADMIN_API_ENDPOINTS, "PUT", "/api/admin/listings/:listingId")
-        .request!,
+      adminDoc("PUT", "/api/admin/listings/:listingId").request!,
     );
 
     expect(create).toMatchObject({
@@ -165,32 +174,38 @@ describe("documented admin CRUD endpoints", () => {
     update: Record<string, unknown>;
     updateResponse: Record<string, unknown>;
   }[] =>
-    ["attributes", "listings", "groups", "holidays", "questions"].map(
-      (plural) => {
-        const singular = plural.slice(0, -1);
-        const displayField = plural === "questions" ? "text" : "name";
-        const forPath = (method: string, suffix: string) =>
-          documented(
-            ADMIN_API_ENDPOINTS,
-            method,
-            `/api/admin/${plural}${suffix}`,
-          );
-        const example = JSON.parse(forPath("GET", `/:${singular}Id`).response)[
+    (
+      [
+        ["attributes", "attribute"],
+        ["categories", "category"],
+        ["listings", "listing"],
+        ["groups", "group"],
+        ["holidays", "holiday"],
+        ["questions", "question"],
+      ] as const
+    ).map(([plural, singular]) => {
+      const displayField = plural === "questions" ? "text" : "name";
+      const forPath = (method: string, suffix: string) =>
+        documented(
+          ADMIN_API_ENDPOINTS,
+          method,
+          `/api/admin/${plural}${suffix}`,
+        );
+      const example = JSON.parse(forPath("GET", `/:${singular}Id`).response)[
+        singular
+      ];
+      return {
+        create: JSON.parse(forPath("POST", "").request!),
+        createResponse: JSON.parse(forPath("POST", "").response)[singular],
+        del: JSON.parse(forPath("DELETE", `/:${singular}Id`).request!),
+        example,
+        name: example[displayField],
+        update: JSON.parse(forPath("PUT", `/:${singular}Id`).request!),
+        updateResponse: JSON.parse(forPath("PUT", `/:${singular}Id`).response)[
           singular
-        ];
-        return {
-          create: JSON.parse(forPath("POST", "").request!),
-          createResponse: JSON.parse(forPath("POST", "").response)[singular],
-          del: JSON.parse(forPath("DELETE", `/:${singular}Id`).request!),
-          example,
-          name: example[displayField],
-          update: JSON.parse(forPath("PUT", `/:${singular}Id`).request!),
-          updateResponse: JSON.parse(
-            forPath("PUT", `/:${singular}Id`).response,
-          )[singular],
-        };
-      },
-    );
+        ],
+      };
+    });
 
   it("a create answers with the record as it was just stored", () => {
     for (const { create, createResponse, example } of documentedResources()) {
@@ -287,6 +302,7 @@ describe("documented admin CRUD endpoints", () => {
 
     expect(singleResponses.map((keys) => keys.join(","))).toEqual([
       "attribute",
+      "category",
       "listing",
       "attendees",
       "group",
@@ -297,6 +313,7 @@ describe("documented admin CRUD endpoints", () => {
       "page",
       "source",
       "links",
+      "item",
       "location",
       "image",
       "review",
@@ -319,20 +336,22 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "DELETE",
     );
 
-    // The fifteen confirmed content deletes answer with a plain ok. The three
+    // The seventeen confirmed content deletes answer with a plain ok. The four
     // fixed-page deletes are refusals, because a fixed page cannot be
     // deleted.
     const okDeletes = deletes.filter(
       (endpoint) => "status" in JSON.parse(endpoint.response),
     );
-    expect(okDeletes.length).toBe(15);
+    expect(okDeletes.length).toBe(17);
     for (const endpoint of okDeletes) {
       expect(JSON.parse(endpoint.response)).toEqual({ status: "ok" });
     }
     const fixedDeletes = deletes.filter((endpoint) =>
-      /^\/api\/admin\/site-pages\/(home|contact|terms)$/.test(endpoint.path),
+      /^\/api\/admin\/site-pages\/(home|listings|contact|terms)$/.test(
+        endpoint.path,
+      ),
     );
-    expect(fixedDeletes.length).toBe(3);
+    expect(fixedDeletes.length).toBe(4);
     for (const endpoint of fixedDeletes) {
       expect(JSON.parse(endpoint.response).error).toBe(
         "fixed pages cannot be deleted",
@@ -465,12 +484,15 @@ describe("documented admin CRUD endpoints", () => {
     );
   });
 
-  it("the documented group shows every field a group carries", () => {
+  it("the documented group and category examples match their strict schemas", () => {
     const group = JSON.parse(
-      documented(ADMIN_API_ENDPOINTS, "GET", "/api/admin/groups/:groupId")
-        .response,
+      adminDoc("GET", "/api/admin/groups/:groupId").response,
     ).group;
-
     expect(() => v.parse(AdminGroupSchema, group)).not.toThrow();
+
+    const category = JSON.parse(
+      adminDoc("GET", "/api/admin/categories/:categoryId").response,
+    ).category;
+    expect(() => v.parse(CategoryRowSchema, category)).not.toThrow();
   });
 });

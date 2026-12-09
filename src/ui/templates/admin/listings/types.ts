@@ -13,7 +13,13 @@ import type {
 } from "#shared/attendee-list-controls.ts";
 import type { CheckedInStats } from "#templates/admin/detail-rows.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
-import type { AdminSession, Attendee, Group, ListingWithCount } from "#types";
+import type {
+  AdminSession,
+  Attendee,
+  Category,
+  Group,
+  ListingWithCount,
+} from "#types";
 
 export type GroupContext = {
   group: Group;
@@ -91,10 +97,12 @@ export type ListingParentsSection = {
 export type ListingEditPanelOptions = {
   listing: ListingWithCount;
   groups: Group[];
+  categories?: readonly Category[] | undefined;
   session: AdminSession;
   error?: string | undefined;
   aggregateRecalculation?: ListingAggregateRecalculation | undefined;
   parents?: ListingParentsSection | undefined;
+  selectedCategoryIds?: readonly number[] | undefined;
   selectedGroupIds?: number[] | undefined;
   /** Set when undated bookings block a switch to booked-by-the-day. The card
    * names them and offers the move's date, and the form carries the organiser's

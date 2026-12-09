@@ -17,10 +17,7 @@ import type {
 } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import {
-  deleteDestinationFor,
-  type RecordSurface,
-} from "#shared/rest/record-contract.ts";
+import type { RecordSurface } from "#shared/rest/record-contract.ts";
 import {
   type ConfirmPageProps,
   type EntityDeletePage,
@@ -70,6 +67,12 @@ const DELETE_PAGES = {
     list: "builtSites",
     paragraphs: ["confirm", "prompt"],
     resource: "built_sites",
+  },
+  categoryDelete: {
+    danger: false,
+    list: "categories",
+    paragraphs: ["confirm", "note", "prompt"],
+    resource: "categories",
   },
   emailTemplateDelete: {
     list: "emails",
@@ -137,6 +140,11 @@ const DELETE_PAGES = {
     paragraphs: ["confirm"],
     resource: "statuses",
   },
+  stockItemDelete: {
+    list: "stockItems",
+    paragraphs: ["confirm", "prompt"],
+    resource: "stock.item",
+  },
   stockLocationDelete: {
     list: "stockLocations",
     paragraphs: ["confirm", "prompt"],
@@ -156,7 +164,7 @@ export type DeleteRoute = keyof typeof DELETE_PAGES;
 
 /** The catalog stem of a record: the `resource` of its delete page. */
 export const catalogStemOf = (record: RecordSurface): string => {
-  const route = deleteDestinationFor(record);
+  const route = record.deleteDestination;
   const pages: Readonly<Partial<Record<AdminDestinationId, DeletePageData>>> =
     DELETE_PAGES;
   const page = pages[route];

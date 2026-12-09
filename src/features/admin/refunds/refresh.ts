@@ -10,6 +10,7 @@ import {
 import { isPaymentOnlyAccount } from "#shared/refund-ledger/plan.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import type { RefundLedgerResult } from "#shared/refund-ledger/result.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type AuthorityBearingReference,
   recordedRefundAuthorities,
@@ -128,6 +129,20 @@ type RefreshPersistence = Required<
   Pick<RefreshPaymentDependencies, "record" | "recordAuthorities">
 >;
 
+const recordAttendeeOrRememberFailure = async (
+  record: RefreshPersistence["record"],
+  attendeeId: number,
+  references: readonly TaggedRefundReference[],
+  findings: RunFindings,
+): Promise<RefundLedgerResult> => {
+  try {
+    return await record(attendeeId, references);
+  } catch (error) {
+    rememberFailedRefundLedger(findings, attendeeId, references);
+    throw error;
+  }
+};
+
 /** Post returned money, then retire only matching durable authorities. */
 const persistReturnedReferences = async (
   attendeeId: number,
@@ -138,13 +153,12 @@ const persistReturnedReferences = async (
   if (returned.length === 0) return;
   const references = returned.map(({ reference }) => reference);
 
-  let result: RefundLedgerResult;
-  try {
-    result = await dependencies.record(attendeeId, references);
-  } catch (error) {
-    rememberFailedRefundLedger(findings, attendeeId, references);
-    throw error;
-  }
+  const result = await recordAttendeeOrRememberFailure(
+    dependencies.record,
+    attendeeId,
+    references,
+    findings,
+  );
   const ledger = applyRefundLedgerFindings(
     findings,
     attendeeId,
@@ -224,7 +238,13 @@ const refreshReadyCandidate = async (
       ),
   );
   const returned = observed.flatMap((result, offset) =>
-    returnedReference(result, candidate.references[offset]!.reference),
+    returnedReference(
+      result,
+      requireValue(
+        candidate.references[offset],
+        "Observed refund reference missing",
+      ).reference,
+    ),
   );
   const hasUnreturned = returned.length !== candidate.references.length;
   const attendeeId = candidate.attendee.id;

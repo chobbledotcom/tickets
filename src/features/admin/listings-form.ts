@@ -50,6 +50,7 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   formFieldsInput,
   shownFieldKeys,
@@ -115,20 +116,18 @@ const parseBookableDays = (
  * matching the inputs the form renders. Blank rows are skipped so the count
  * is not offered. {@link parseDayPrices} drops any non-numeric entries.
  */
-const parseDayPricesFromForm = (
-  form: FormParams,
-  maxDays: number,
-): DayPrices => {
-  const result: DayPrices = {};
-  for (const n of range(1, maxDays + 1)) {
-    // Optional per-day price: blank ⇒ skip (that day is not offered). A non-blank
-    // value that fails to parse is caught by validateDayPricesFromForm before
-    // the save, so here a null result is only ever a blank.
-    const price = parseOptionalMinorUnits(form.getString(`dayPrice${n}`));
-    if (price !== null) result[n] = price;
-  }
-  return parseDayPrices(result);
-};
+const parseDayPricesFromForm = (form: FormParams, maxDays: number): DayPrices =>
+  // Optional per-day price: blank ⇒ skip (that day is not offered). A non-blank
+  // value that fails to parse is caught by validateDayPricesFromForm before
+  // the save, so here a null result is only ever a blank.
+  parseDayPrices(
+    Object.fromEntries(
+      range(1, maxDays + 1).flatMap((n) => {
+        const price = parseOptionalMinorUnits(form.getString(`dayPrice${n}`));
+        return price === null ? [] : [[n, price] as const];
+      }),
+    ),
+  );
 
 /**
  * Reject the save when a `dayPrice<n>` field carries a non-blank value that
@@ -207,6 +206,18 @@ const readListingForm = <Values extends ListingFormValues>(
       t("fields.validation.pick_from_list", { label: t("terms.groups") }),
     );
   }
+  const categoryIds = submitted.getPositiveIdArray("categoryIds");
+  if (!categoryIds.ok) {
+    return errorResult(
+      t("fields.validation.pick_from_list", { label: t("terms.categories") }),
+    );
+  }
+  if (
+    !settingsRead.features.categories &&
+    submitted.getAll("categoryIds").length > 0
+  ) {
+    return errorResult(t("fields.validation.unshown_field"));
+  }
   const fields = formFieldsInput(
     LISTING_FIELDS,
     { ...values, useDefaults: submitted.getString("useDefaults") },
@@ -220,6 +231,9 @@ const readListingForm = <Values extends ListingFormValues>(
         fields.listingType,
         mode,
       ),
+      categoryIds: settingsRead.features.categories
+        ? categoryIds.value
+        : undefined,
       dayPrices: parseDayPricesFromForm(submitted, checkedDurationDays(values)),
       groupIds: groupIds.value,
     },
@@ -301,7 +315,13 @@ const writeCreateListingJoins: (
     // The override copy can raise the pick count above the fresh-join
     // default of one the membership check judged. Revalidate it as persisted.
     requireMembershipValidation(
-      await validateListingGroupMembershipsTx(tx)([id], input.groupIds!),
+      await validateListingGroupMembershipsTx(tx)(
+        [id],
+        requireValue(
+          input.groupIds,
+          "Create listing form always supplies groupIds",
+        ),
+      ),
     );
   }
   // The pictures chosen on the new listing form attach in the same write.

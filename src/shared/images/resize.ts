@@ -43,6 +43,7 @@ const areaAveragePixel = (
   row: Footprint,
 ): RgbaPixel => {
   const { data, width } = src;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let accR = 0;
   let accG = 0;
   let accB = 0;
@@ -54,13 +55,11 @@ const areaAveragePixel = (
       const wx = Math.min(column.end, sx + 1) - Math.max(column.start, sx);
       const weight = wx * wy;
       const offset = (sy * width + sx) * 4;
-      // In-bounds by construction (offset derived from valid sx/sy), so the
-      // non-null assertions never hide a missing source channel.
-      const alpha = data[offset + 3]!;
+      const alpha = view.getUint8(offset + 3);
       const alphaWeight = (alpha / 255) * weight;
-      accR += data[offset]! * alphaWeight;
-      accG += data[offset + 1]! * alphaWeight;
-      accB += data[offset + 2]! * alphaWeight;
+      accR += view.getUint8(offset) * alphaWeight;
+      accG += view.getUint8(offset + 1) * alphaWeight;
+      accB += view.getUint8(offset + 2) * alphaWeight;
       accA += alpha * weight;
       accW += weight;
     }

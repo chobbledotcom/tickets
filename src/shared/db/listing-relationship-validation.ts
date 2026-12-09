@@ -14,6 +14,7 @@ import {
   type ParentChildEdge,
   scopeIsChildDeadEnd,
 } from "#shared/listing-parents-rules.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { DayPrices } from "#types";
 
 type EdgeListingRow = Omit<EdgeListing, "dayPrices"> & {
@@ -70,7 +71,12 @@ const relationshipError = (
       new Set([parent.id]),
     ),
   );
-  return blocked ? childAddOnError(blocked[0]!.name, child.name) : null;
+  return blocked
+    ? childAddOnError(
+        requireValue(blocked[0], "Add-on scope row missing").name,
+        child.name,
+      )
+    : null;
 };
 
 /** Check current relationship fields and add-on scopes on the writer's open
@@ -127,11 +133,17 @@ const relationshipErrorTx = async (
                AND groupListing.listing_id IN (${ids})`),
   ]);
   const listings = listingById(
-    resultRows<EdgeListingRow>(listingResult!),
-    resultRows<DayPriceRow>(priceResult!),
+    resultRows<EdgeListingRow>(
+      requireValue(listingResult, "Listing relationship read missing"),
+    ),
+    resultRows<DayPriceRow>(
+      requireValue(priceResult, "Listing day-price read missing"),
+    ),
   );
   const scopes = Map.groupBy(
-    resultRows<AddOnScopeRow>(scopeResult!),
+    resultRows<AddOnScopeRow>(
+      requireValue(scopeResult, "Add-on scope read missing"),
+    ),
     (row) => row.modifier_id,
   );
   for (const edge of edges) {
@@ -161,11 +173,15 @@ export const requireTouchingRelationshipsTx = async (
              ORDER BY listingParent.parent_listing_id`,
   ]);
   await requireCurrentRelationshipRules(tx, [
-    ...resultRows<{ id: number }>(childResult!).map(({ id: childId }) => ({
+    ...resultRows<{ id: number }>(
+      requireValue(childResult, "Child listing edge read missing"),
+    ).map(({ id: childId }) => ({
       childId,
       parentId: listingId,
     })),
-    ...resultRows<{ id: number }>(parentResult!).map(({ id: parentId }) => ({
+    ...resultRows<{ id: number }>(
+      requireValue(parentResult, "Parent listing edge read missing"),
+    ).map(({ id: parentId }) => ({
       childId: listingId,
       parentId,
     })),

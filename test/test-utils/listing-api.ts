@@ -4,7 +4,7 @@ import { apiRequest } from "#test-utils/session.ts";
 
 type Body = Record<string, unknown>;
 
-type ListingAnswer = { listing: Record<string, any> & { id: number } };
+type ListingAnswer = { listing: Record<string, unknown> & { id: number } };
 
 /** POST a body to the admin JSON API listing create route. */
 export const postListing = (body: Body): Promise<Response> =>

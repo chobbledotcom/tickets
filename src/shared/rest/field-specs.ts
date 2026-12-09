@@ -43,7 +43,12 @@ export type FieldKind =
 
 /** The site features that a field can need. With the feature off, every
  *  write refuses the field. */
-export type Feature = "attributes" | "builder" | "logistics" | "subscriptions";
+export type Feature =
+  | "attributes"
+  | "builder"
+  | "categories"
+  | "logistics"
+  | "subscriptions";
 
 /** The writers that a field can be locked against. `nonOwner` is every
  *  writer below the owner. */
@@ -255,6 +260,7 @@ export const apiClosedFields = (closed: ClosedFields): ClosedFields =>
 const CLOSED_REFUSALS: Record<ClosedReason, (key: string) => string> = {
   attributes: (key) => `${key} needs attributes turned on`,
   builder: (key) => `${key} needs site building turned on`,
+  categories: (key) => `${key} needs categories turned on`,
   demo: (key) => `${key} cannot be set in the demo`,
   editor: (key) => `editors cannot set ${key}`,
   logistics: (key) => `${key} needs logistics turned on`,

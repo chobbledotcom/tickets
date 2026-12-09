@@ -14,9 +14,14 @@ declare const STORED: unique symbol;
 
 /** A column that the code reads and writes as `App`. `rowId` names the row in
  *  a read error. */
-export type Codec<Stored extends InValue, App> = Readonly<{
-  decode: (stored: Stored, rowId: unknown) => App | Promise<App>;
-  encode: (app: App) => Stored | Promise<Stored>;
+export type Codec<
+  Stored extends InValue,
+  App,
+  Encoded extends InValue = Stored,
+  Decoded = App,
+> = Readonly<{
+  decode: (stored: Stored, rowId: unknown) => Decoded | Promise<Decoded>;
+  encode: (app: App) => Encoded | Promise<Encoded>;
 }>;
 
 /** A column whose stored value has a narrower type than its SQL type. The
@@ -27,7 +32,9 @@ export type Typed<Stored extends InValue> = Readonly<{
 }>;
 
 /** The codec of any column. */
-export type ColumnCodec = Codec<any, any> | Typed<any>;
+export type ColumnCodec =
+  | Codec<never, never, InValue, unknown>
+  | Typed<InValue>;
 
 /** The stored type of a codec. */
 export type StoredOf<Column> =

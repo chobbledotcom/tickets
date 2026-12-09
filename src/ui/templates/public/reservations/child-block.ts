@@ -9,16 +9,18 @@ import {
 } from "#booking/model.ts";
 import { childTicketLimit, groupCapacityInfo } from "#booking/package-cap.ts";
 import { childPriceFieldName, childQuantityFieldName } from "#booking/tree.ts";
+import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { pairKey } from "#shared/keys.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { renderListingAttributes } from "#templates/public/listing-attributes.ts";
 import type { ListingWithCount } from "#types";
 import {
+  childBlockQuestions,
   childLimitedMax,
   childPriceLabel,
   childPriceMinor,
-  childQuestionsToRender,
 } from "./child-pricing.ts";
 import { renderPayMoreInput } from "./controls.ts";
 import { quantityOptions, restoredChildQty } from "./quantities.ts";
@@ -31,18 +33,16 @@ const childDateAttrs = (
   child: TicketListing,
   childDatesById: ReadonlyMap<string, ChildDatesByDayCount>,
 ): string => {
-  const attrs: string[] = [];
   const dates = childDatesById.get(pairKey(parentId, child.listing.id));
-  if (dates !== undefined) {
-    attrs.push(
-      ` data-child-dates="${escapeHtml(encodeChildDatesByDayCount(dates))}"`,
-    );
-  }
   const dayCounts = dayCountsChildSupports(child);
-  if (dayCounts !== null) {
-    attrs.push(` data-child-spans="${escapeHtml(dayCounts.join(","))}"`);
-  }
-  return attrs.join("");
+  return compact([
+    dates !== undefined
+      ? ` data-child-dates="${escapeHtml(encodeChildDatesByDayCount(dates))}"`
+      : null,
+    dayCounts !== null
+      ? ` data-child-spans="${escapeHtml(dayCounts.join(","))}"`
+      : null,
+  ]).join("");
 };
 
 /** The non-required pay-more price input a bookable child folds under a parent.
@@ -153,11 +153,13 @@ const renderSoleChildOption = (input: ChildOptionInput): string => {
 export const renderChildBlock = (
   parentInfo: TicketListing,
   ctx: ChildRenderCtx,
-): string => {
+): { html: string; rendered: Set<number> } => {
   const parent = parentInfo.listing;
   const parentId = parent.id;
   const children = ctx.children.get(parentId);
-  if (!children || children.length === 0) return "";
+  if (!children || children.length === 0) {
+    return { html: "", rendered: ctx.rendered };
+  }
   const bookable = children.filter(childCanBeBooked);
   // The parent's effective max is the per-parent total ceiling. Each child
   // select is also capped by its own parent+child order capacity below.
@@ -172,8 +174,11 @@ export const renderChildBlock = (
   const showZero = !bookable.every(
     (child) => childPriceMinor(child.listing, parent) === 0,
   );
+  const soleChildId = sole
+    ? firstOf(bookable, "Sole bookable child missing")[0].listing.id
+    : null;
   const isSole = (child: TicketListing): boolean =>
-    bookable.length === 1 && bookable[0]!.listing.id === child.listing.id;
+    child.listing.id === soleChildId;
   const optionInput = (child: TicketListing): ChildOptionInput => ({
     attributesHtml: renderListingAttributes(
       ctx.attributesByListing.get(child.listing.id),
@@ -203,22 +208,13 @@ export const renderChildBlock = (
           ),
     )
     .join("");
-  const questionsHtml = children
-    .map((child) => {
-      const toRender = childQuestionsToRender(child.listing.id, ctx);
-      for (const q of toRender) ctx.rendered.add(q.id);
-      return toRender
-        .map((q) =>
-          String(
-            renderQuestion(
-              q,
-              false,
-              ctx.questionListingMap?.get(q.id)?.join(" "),
-            ),
-          ),
-        )
-        .join("");
-    })
+  const { questions, rendered } = childBlockQuestions(children, ctx);
+  const questionsHtml = questions
+    .map((q) =>
+      String(
+        renderQuestion(q, false, ctx.questionListingMap?.get(q.id)?.join(" ")),
+      ),
+    )
     .join("");
   // The guidance stays true before the buyer chooses a parent quantity. The
   // live hint supplies the exact target. A sole child needs no choice or guidance.
@@ -232,8 +228,10 @@ export const renderChildBlock = (
     : `<legend>${escapeHtml(
         t("public.ticket.choose_option", { name: parent.name }),
       )}</legend>`;
-  return (
-    `<fieldset class="child-selector" data-parent-id="${parentId}">` +
-    `${legend}${note}${options}${questionsHtml}</fieldset>`
-  );
+  return {
+    html:
+      `<fieldset class="child-selector" data-parent-id="${parentId}">` +
+      `${legend}${note}${options}${questionsHtml}</fieldset>`,
+    rendered,
+  };
 };

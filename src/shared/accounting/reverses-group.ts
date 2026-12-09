@@ -16,6 +16,7 @@ import { executeBatch, queryAllPrimary, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList, sqlRows } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** One (refund group → booking group) attribution. */
 type ReversesPair = readonly [refundGroup: string, bookingGroup: string];
@@ -50,7 +51,9 @@ const cursorOf = (group: string): GroupCursor => group as GroupCursor;
 
 /** Every page's last group becomes the next cursor, brand-checked above. */
 const cursorAfter = (page: readonly { event_group: string }[]): GroupCursor =>
-  cursorOf(page[page.length - 1]!.event_group);
+  cursorOf(
+    requireValue(page.at(-1), "backfillReversesGroup: empty page").event_group,
+  );
 
 /** The cursor's terminal value: the walk finished and the final scan found no
  *  orphans. Kept, never deleted, because the migration runner verifies and
@@ -66,17 +69,20 @@ const pagePairs = async (
   pageSize: number,
   bookingGroups: readonly string[],
 ): Promise<ReversesPair[]> => {
-  const refundGroupOf = await Promise.all(
-    bookingGroups.map((group) => refundEventGroup(group)),
+  const paired: ReversesPair[] = await Promise.all(
+    bookingGroups.map(
+      async (group): Promise<ReversesPair> => [
+        await refundEventGroup(group),
+        group,
+      ],
+    ),
   );
   const stored = await eventGroupsPage(
     pageSize,
-    sql`kind ${REFUND_KIND} AND event_group IN (${sqlList(refundGroupOf)})`,
+    sql`kind ${REFUND_KIND} AND event_group IN (${sqlList(paired.map(([refundGroup]) => refundGroup))})`,
   );
   const storedGroups = new Set(stored.map((row) => row.event_group));
-  return bookingGroups
-    .map((group, index) => [refundGroupOf[index]!, group] as const)
-    .filter(([refundGroup]) => storedGroups.has(refundGroup));
+  return paired.filter(([refundGroup]) => storedGroups.has(refundGroup));
 };
 
 /** Stamp one page's pairs in a single UPDATE, joining each refund event's

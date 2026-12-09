@@ -31,6 +31,7 @@ import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import type { EmailEntry } from "#shared/email.ts";
 import { nowIso } from "#shared/now.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import { registeredActivityMessage } from "#shared/webhook/delivery.ts";
@@ -186,6 +187,7 @@ export const createFreeReservation = async ({
   return {
     entries,
     success: true,
-    token: attendees[0]!.ticket_token,
+    token: requireValue(attendees[0], "Reservation created no attendee")
+      .ticket_token,
   };
 };

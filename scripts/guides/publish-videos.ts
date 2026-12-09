@@ -18,9 +18,13 @@ import {
 } from "#scripts/static-cdn.ts";
 import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import { sha256Hex } from "#shared/sha256.ts";
+import { readCdnPointer } from "./cdn-pointer.ts";
+import { currentVideoFor } from "./resolve-videos.ts";
 import { parseGuideStoryboard } from "./storyboard.ts";
 import { GUIDE_SLUGS, guideStoryboard } from "./storyboards/index.ts";
 import {
+  guideCurrentPointerPath,
+  guideStoryboardHash,
   guideVideoInputsHash,
   guideVideoObjectPath,
   guideVideoPointerPath,
@@ -30,6 +34,7 @@ import {
 const MP4 = "video/mp4";
 const JSON_CONTENT_TYPE = "application/json; charset=utf-8";
 const POINTER_SCHEMA_VERSION = 1;
+const CURRENT_POINTER_SCHEMA_VERSION = 1;
 
 /** The evidence screenshot hashes for each guide, keyed by capture id. A build
  * that has not run the evidence capture cannot tell whether the footage is
@@ -64,27 +69,37 @@ const existingVideoPath = async (
     config,
     guideVideoPointerPath(slug, inputsHash),
   );
-  const response = await fetcher(pointerUrl);
-  if (!response.ok) {
-    await response.body?.cancel();
-    return null;
-  }
-  const pointer = await response
-    .json()
-    .then(parseGuideVideoPointer)
-    .catch((error: unknown) => {
-      console.warn(
-        `${slug}: ignoring the unusable pointer at ${pointerUrl}`,
-        error,
-      );
-      return null;
-    });
+  const pointer = await readCdnPointer(
+    fetcher,
+    pointerUrl,
+    parseGuideVideoPointer,
+    slug,
+  );
   if (pointer === null || pointer.inputs !== inputsHash) return null;
   const videoUrl = publicUrlFor(config, pointer.video);
   const head = await fetcher(videoUrl, { method: "HEAD" });
   await head.body?.cancel();
   return head.ok ? pointer.video : null;
 };
+
+/** The object that lets a deploy name this video without the evidence run. A
+ * publish run writes it beside the video, so the storyboard it matches and
+ * the object that serves it travel together. */
+const currentPointerObject = (
+  slug: string,
+  storyboard: string,
+  video: string,
+): CdnObject => ({
+  bytes: new TextEncoder().encode(
+    `${JSON.stringify(
+      { schemaVersion: CURRENT_POINTER_SCHEMA_VERSION, storyboard, video },
+      null,
+      2,
+    )}\n`,
+  ),
+  contentType: JSON_CONTENT_TYPE,
+  path: guideCurrentPointerPath(slug),
+});
 
 export const publishVideos = async (
   config: StaticCdnConfig,
@@ -100,15 +115,32 @@ export const publishVideos = async (
         `No screenshot anchors for ${slug}. Run "deno task specs:evidence" first.`,
       );
     }
-    const storyboard = parseGuideStoryboard(guideStoryboard(slug));
+    const storyboard = JSON.stringify(
+      parseGuideStoryboard(guideStoryboard(slug)),
+    );
+    const storyboardHash = await guideStoryboardHash({
+      slug,
+      storyboard,
+    });
     const inputsHash = await guideVideoInputsHash({
       anchors: slugAnchors,
       slug,
-      storyboard: JSON.stringify(storyboard),
+      storyboard,
     });
     const existing = await existingVideoPath(config, fetcher, slug, inputsHash);
     if (existing !== null) {
       console.log(`${slug}: footage unchanged, reusing ${existing}`);
+      const current = await currentVideoFor(config, fetcher, {
+        slug,
+        storyboard,
+      });
+      if (current === null) {
+        await publishCdnObjects(
+          config,
+          [currentPointerObject(slug, storyboardHash, existing)],
+          fetcher,
+        );
+      }
       videos[slug] = { video: publicUrlFor(config, existing) };
       continue;
     }
@@ -132,6 +164,7 @@ export const publishVideos = async (
         contentType: JSON_CONTENT_TYPE,
         path: pointerPath,
       },
+      currentPointerObject(slug, storyboardHash, objectPath),
     ];
     await publishCdnObjects(config, objects, fetcher);
     console.log(`${slug}: uploaded ${objectPath}`);

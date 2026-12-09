@@ -23,6 +23,12 @@ describe("defineStoredJson", () => {
     );
   });
 
+  it("rejects non-string stored values with storage context", () => {
+    expect(() => entriesJson.read(42, "test.entries row 5")).toThrow(
+      "Invalid stored JSON in test.entries row 5",
+    );
+  });
+
   it("rejects the wrong top-level shape", () => {
     expect(() => entriesJson.read('{"id":1}', "test.entries")).toThrow(
       /^Invalid stored JSON in test\.entries: Stored value does not match its schema$/,

@@ -168,18 +168,17 @@ export const loadGroupContext = async (
     capped.map((group) => group.id),
     dateFilter,
   );
-  let tightest: { ctx: GroupContext; remaining: number } | undefined;
-  for (const group of capped) {
+  const candidates = capped.map((group) => {
     // A capped group read earlier must still be capped now. A missing entry
     // means the two reads disagreed, and requiredMapValue surfaces that
     // loudly.
     const remaining = requiredMapValue(remainingMap, group.id);
-    if (tightest === undefined || remaining < tightest.remaining) {
-      tightest = {
-        ctx: { attendeeCount: group.maxAttendees - remaining, group },
-        remaining,
-      };
-    }
-  }
-  return tightest?.ctx;
+    return {
+      ctx: { attendeeCount: group.maxAttendees - remaining, group },
+      remaining,
+    };
+  });
+  return candidates.reduce((tightest, candidate) =>
+    candidate.remaining < tightest.remaining ? candidate : tightest,
+  ).ctx;
 };

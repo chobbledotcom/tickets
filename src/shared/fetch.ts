@@ -9,6 +9,7 @@
 
 import { concatBytes } from "#crypto/utils.ts";
 import { extendedBy, mapNotNullish } from "#fp";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { errorResult, type Result } from "#shared/result.ts";
 import { streamChunks } from "#shared/stream-chunks.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
@@ -92,14 +93,12 @@ export const apiErrorMessage = (
   text: string,
   keys: string[] = ["message", "error"],
 ): string => {
-  try {
-    const json = JSON.parse(text);
+  const json = parseJsonOrNull(text) as Record<string, unknown> | null;
+  if (json !== null) {
     for (const key of keys) {
-      const message = keyMessage(json?.[key]);
+      const message = keyMessage(json[key]);
       if (message !== null) return message;
     }
-  } catch {
-    /* use raw text */
   }
   return text;
 };

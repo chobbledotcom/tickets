@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { loadStaticCdnConfig } from "#scripts/static-cdn.ts";
+import { loadCdnUrl, loadStaticCdnConfig } from "#scripts/static-cdn.ts";
 import { CONFIG, ENV } from "./static-cdn-fixtures.ts";
 
 const REGIONAL_STORAGE_HOSTS = [
@@ -133,5 +133,22 @@ describe("loadStaticCdnConfig", () => {
     expect(() =>
       loadStaticCdnConfig({ ...ENV, BUNNY_ACCESS_KEY: "   " }),
     ).toThrow("BUNNY_ACCESS_KEY is required to purge the static CDN");
+  });
+});
+
+describe("loadCdnUrl", () => {
+  it("is null when the environment names no CDN", () => {
+    expect(loadCdnUrl({})).toBeNull();
+    expect(loadCdnUrl({ CDN_URL: "   " })).toBeNull();
+  });
+
+  it("uses the same clean base URL as the full config", () => {
+    expect(loadCdnUrl(ENV)).toBe("https://assets.example.com/static");
+  });
+
+  it("rejects a URL that is not a clean HTTPS base", () => {
+    expect(() => loadCdnUrl({ CDN_URL: "http://assets.example.com" })).toThrow(
+      "CDN_URL must use HTTPS",
+    );
   });
 });

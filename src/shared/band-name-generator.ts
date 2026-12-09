@@ -45,6 +45,7 @@ import {
   VENUE_TYPES,
   WEIRD_VENUES,
 } from "#shared/band-name-generator/word-pools/venues.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 // Re-export every pool so existing call sites and tests can keep using
 // `import { BAND_ADJECTIVES } from "#shared/band-name-generator.ts"`.
@@ -74,7 +75,10 @@ export const createRand = (seed: number): Rand => {
 
 /** Pick a random element from a non-empty readonly array using `rand` */
 export const pickFrom = <T>(rand: Rand, arr: readonly T[]): T =>
-  arr[Math.floor(rand() * arr.length)]!;
+  requireValue(
+    arr[Math.floor(rand() * arr.length)],
+    "Cannot pick from an empty list",
+  );
 
 // ---------------------------------------------------------------------------
 // Pattern templates
@@ -129,7 +133,10 @@ const fixArticles = (s: string): string =>
  */
 const renderTemplate = (template: string, rand: Rand): string => {
   const filled = template.replace(/\{(\w+)\}/g, (_, key: string) =>
-    pickFrom(rand, SLOT_POOLS[key]!),
+    pickFrom(
+      rand,
+      requireValue(SLOT_POOLS[key], `Unknown template slot: ${key}`),
+    ),
   );
   const articled = fixArticles(filled);
   return articled.charAt(0).toUpperCase() + articled.slice(1);

@@ -26,6 +26,7 @@ import {
   type TokenEntry,
 } from "#routes/tickets/token-utils.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   getRequestPrivateKey,
   requireRequestPrivateKey,
@@ -123,7 +124,7 @@ const resolveAttendeeName = async (
     [{ pii_blob: awb.pii_blob } as Attendee],
     privateKey,
   );
-  return decrypted[0]!.name;
+  return requireValue(decrypted[0], "Attendee decrypt returned no row").name;
 };
 
 /** Perform one scan's whole admission as one transaction: every unit's
@@ -142,8 +143,12 @@ const performCheckIns = async ({
   decision,
   delivery,
 }: AdmissionWrite): Promise<{ admitted: number; remaining: number }> => {
-  const attendeeId = decision.rows[0]!.attendee.id;
-  const listingOf = (unit: ScanUnit) => unit.rows[0]!.listing;
+  const attendeeId = requireValue(
+    decision.rows[0],
+    "Admit decision has no rows",
+  ).attendee.id;
+  const listingOf = (unit: ScanUnit) =>
+    requireValue(unit.rows[0], "Scan unit has no rows").listing;
   const listingNames = new Map(
     decision.units.map((unit) => [listingOf(unit).id, listingOf(unit).name]),
   );
@@ -288,7 +293,10 @@ const scanDecisionResponse = async (
       const bought = bookingHoldings(allEntries);
       const named = delivery.quantity;
       await noteOverAdmission(
-        decision.live[0]!.attendee.id,
+        requireValue(
+          decision.live[0],
+          "Already-checked-in decision has no live rows",
+        ).attendee.id,
         delivery,
         overAdmissionNoteText(named, 0, bought),
       );

@@ -5,7 +5,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { joinStrings, partition } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
@@ -17,6 +17,7 @@ import { listingAttributesHtml } from "./listing-attributes.ts";
 import { listingPriceHtml } from "./listing-price.ts";
 import {
   compareGroupsByName,
+  MarkdownProse,
   PackagesSection,
   type PublicNavProps,
   publicPage,
@@ -51,11 +52,15 @@ export type DailyDateFilter = {
   unavailableIds: ReadonlySet<number>;
 };
 
-const renderDateFilter = (filter: DailyDateFilter): string => {
+const renderDateFilter = (
+  filter: DailyDateFilter,
+  actionPath: string,
+): string => {
+  const safePath = escapeHtml(actionPath);
   const clear = filter.date
-    ? ` <a href="/listings">${t("public.date_filter.show_all")}</a>`
+    ? ` <a href="${safePath}">${t("public.date_filter.show_all")}</a>`
     : "";
-  return `<form method="get" action="/listings" class="listings-date-filter">
+  return `<form method="get" action="${safePath}" class="listings-date-filter">
     <label for="listings-date">${t("public.date_filter.label")}</label>
     <input type="date" id="listings-date" name="date" value="${escapeHtml(
       filter.date ?? "",
@@ -351,11 +356,36 @@ const renderGroupCard = (
   )}</h2>${descriptionHtml}</div>${linkHtml}`;
 };
 
-/**
- * Homepage with listings - lists all active upcoming listings with booking links.
- * With `galleryView` on (image listing mode), the cards render as a
- * product-card gallery instead of the classic text cards.
- */
+/** What a caller adds to the listings page (title, intro, heading override,
+ *  and date-filter action). */
+export type HomepageView = {
+  beforeListings?: Child;
+  dateFilterPath?: string;
+  hideListingsHeading?: boolean;
+  introText?: string;
+  title?: string;
+};
+
+const introOf = (view: HomepageView): Child =>
+  view.introText ? (
+    <MarkdownProse markdown={view.introText} />
+  ) : (
+    view.beforeListings
+  );
+
+const showListingsHeading = (view: HomepageView): boolean =>
+  !view.hideListingsHeading && !view.introText;
+
+const cardList = (cardsHtml: string, galleryView: boolean): JSX.Element =>
+  galleryView ? (
+    <div class={CARD_GRID_CLASS}>
+      <Raw html={cardsHtml} />
+    </div>
+  ) : (
+    <Raw html={cardsHtml} />
+  );
+
+/** Public listings page (text list or gallery cards when `galleryView` is on). */
 export const homepagePage = (
   listings: TicketListing[],
   websiteTitle: string,
@@ -367,8 +397,13 @@ export const homepagePage = (
   requestedDate: string | null,
   attributesByListing: ListingAttributesById,
   galleryView = false,
+  view: HomepageView = {},
 ): string => {
-  const title = titleWithSiteName(t("terms.listings"), websiteTitle);
+  const title = titleWithSiteName(
+    view.title ?? t("terms.listings"),
+    websiteTitle,
+  );
+  const intro = introOf(view);
 
   if (listings.length === 0 && groups.length === 0) {
     return publicPage(
@@ -376,9 +411,12 @@ export const homepagePage = (
       websiteTitle,
       nav,
     )(
-      <p>
-        <em>{t("public.no_listings_listed")}</em>
-      </p>,
+      <>
+        {intro}
+        <p>
+          <em>{t("public.no_listings_listed")}</em>
+        </p>
+      </>,
     );
   }
 
@@ -433,30 +471,28 @@ export const homepagePage = (
     nav,
   )(
     <>
-      {dateFilter !== null && <Raw html={renderDateFilter(dateFilter)} />}
+      {intro}
+      {dateFilter !== null && (
+        <Raw
+          html={renderDateFilter(
+            dateFilter,
+            view.dateFilterPath ?? "/listings",
+          )}
+        />
+      )}
       <PackagesSection groups={availablePackages}>
         <Raw html={renderGroupCards(availablePackages)} />
       </PackagesSection>
-      <h2>{t("public.all_bookable_listings")}</h2>
-      <Raw html={renderGroupCards(regularGroups)} />
-      {galleryView ? (
-        <div class={CARD_GRID_CLASS}>
-          <Raw html={cardsHtml(availableCards)} />
-        </div>
-      ) : (
-        <Raw html={cardsHtml(availableCards)} />
+      {showListingsHeading(view) && (
+        <h2>{t("public.all_bookable_listings")}</h2>
       )}
+      <Raw html={renderGroupCards(regularGroups)} />
+      {cardList(cardsHtml(availableCards), galleryView)}
       {hasUnavailableSection && (
         <>
           <h2>{t("public.date_filter.unavailable_heading")}</h2>
           <Raw html={renderGroupCards(unavailablePackages)} />
-          {galleryView ? (
-            <div class={CARD_GRID_CLASS}>
-              <Raw html={cardsHtml(unavailableCards)} />
-            </div>
-          ) : (
-            <Raw html={cardsHtml(unavailableCards)} />
-          )}
+          {cardList(cardsHtml(unavailableCards), galleryView)}
         </>
       )}
     </>,

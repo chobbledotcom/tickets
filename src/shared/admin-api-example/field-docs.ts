@@ -70,7 +70,7 @@ const createRow = (field: FieldSpec): FieldDocRow => {
 export type ExtraField = {
   /** The one verb that takes the key. Absent means both verbs take it. */
   only?: "create" | "update";
-  /** The key a create cannot go without. An update never requires a key. */
+  /** The key that the named verb or a create must supply. */
   required?: boolean;
   value: ValueForm;
 };
@@ -81,28 +81,20 @@ export type ExtraFieldMap = Readonly<Record<string, ExtraField>>;
 const byKey = (rows: FieldDocRow[]): FieldDocRow[] =>
   rows.toSorted((a, b) => a.key.localeCompare(b.key));
 
-/** The create row of one declared body key. */
-const extraRow = (key: string, field: ExtraField): FieldDocRow => ({
+/** The row of one declared body key. */
+const extraRow = (
+  verb: "create" | "update",
+  key: string,
+  field: ExtraField,
+): FieldDocRow => ({
   defaultJson: null,
   key,
-  required: field.required === true,
+  required: field.required === true && (field.only ?? "create") === verb,
   value: field.value,
 });
 
-/** What an update row says beside its create row: nothing is required, and
- *  the stored value is the default. */
+/** An update keeps each stored field that the body does not name. */
 const UPDATE_FACTS = { defaultJson: null, required: false };
-
-/** The rows of a create and of an update, each sorted by key. An update row
- *  is the create row with no requirement: an update can leave every key out,
- *  and it keeps the stored value. */
-const fieldDocsOf = (
-  create: readonly FieldDocRow[],
-  update: readonly FieldDocRow[],
-): FieldDocs => ({
-  create: byKey([...create]),
-  update: byKey(update.map((row) => ({ ...row, ...UPDATE_FACTS }))),
-});
 
 /** Whether a verb takes one declared key: the viewer can set it, and no other
  *  verb owns it. */
@@ -119,12 +111,14 @@ export const extraFieldDocs = (
   listed: readonly FieldDocRow[] = [],
 ): FieldDocs => {
   const rowsFor = (verb: "create" | "update"): FieldDocRow[] => [
-    ...listed,
+    ...(verb === "create"
+      ? listed
+      : listed.map((row) => ({ ...row, ...UPDATE_FACTS }))),
     ...Object.entries(extras).flatMap((entry) =>
-      takesKey(verb, closed)(entry) ? [extraRow(...entry)] : [],
+      takesKey(verb, closed)(entry) ? [extraRow(verb, ...entry)] : [],
     ),
   ];
-  return fieldDocsOf(rowsFor("create"), rowsFor("update"));
+  return { create: byKey(rowsFor("create")), update: byKey(rowsFor("update")) };
 };
 
 /** The field rows of a resource that a field list declares. A key that the
@@ -145,16 +139,19 @@ export const specFieldDocs = (
 const formOf = (shape: SchemaShape): ValueForm => {
   switch (shape.kind) {
     case "array":
+      // recursion-ignore: bounded by static schema nesting depth
       return { form: "list_of", of: formOf(shape.item) };
     case "boolean":
       return { form: "switch" };
     case "nullable":
+      // recursion-ignore: bounded by static schema nesting depth
       return { form: "or_null", of: formOf(shape.of) };
     case "number":
       return { form: "number" };
     case "object":
       return { form: "object", names: Object.keys(shape.entries) };
     case "optional":
+      // recursion-ignore: bounded by static schema nesting depth
       return formOf(shape.of);
     case "picklist":
       return { form: "one_of", names: shape.options };

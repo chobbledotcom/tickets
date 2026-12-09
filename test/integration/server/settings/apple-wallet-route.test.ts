@@ -23,7 +23,16 @@ const testCerts = generateTestCerts();
 const fetchPkpassResponse = (token: string) =>
   awaitTestRequest(`/wallet/${token}.pkpass`);
 
-const parsePkpassJson = async (token: string): Promise<Record<string, any>> => {
+interface PkpassJson {
+  authenticationToken: string;
+  eventTicket: { primaryFields: { value: string }[] };
+  passTypeIdentifier: string;
+  serialNumber: string;
+  teamIdentifier: string;
+  webServiceURL: string;
+}
+
+const parsePkpassJson = async (token: string): Promise<PkpassJson> => {
   const response = await fetchPkpassResponse(token);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const files = unzipSync(bytes);
@@ -138,7 +147,7 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     expect(passJson.passTypeIdentifier).toBe("pass.com.test.tickets");
     expect(passJson.teamIdentifier).toBe("TESTTEAM01");
     expect(passJson.serialNumber).toBe(token);
-    expect(passJson.eventTicket.primaryFields[0].value).toBe(listing.name);
+    expect(passJson.eventTicket.primaryFields[0]?.value).toBe(listing.name);
   });
 
   it("pass.json includes webServiceURL and authenticationToken for auto-updates", async () => {

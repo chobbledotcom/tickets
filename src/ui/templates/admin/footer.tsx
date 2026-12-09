@@ -21,7 +21,11 @@ import { compact, reduce } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type CacheStat, getAllCacheStats } from "#shared/cache-registry.ts";
-import { currentRequestStore } from "#shared/request-context.ts";
+import {
+  currentRequestStore,
+  storeSlot,
+  withRequestStore,
+} from "#shared/request-context.ts";
 import { getUptimeSeconds } from "#shared/uptime.ts";
 import { type AdminLevel, isStaffRole } from "#types";
 
@@ -38,12 +42,16 @@ export type DebugFooterData = {
  * staff-only, and the footer hides the guide from delivery agents). */
 export type AdminFooterState = { adminLevel: AdminLevel | null };
 
+const ADMIN_FOOTER_SLOT = storeSlot(
+  "adminFooter",
+  (): AdminFooterState => ({ adminLevel: null }),
+);
+
 /** Flag the current render as an admin page so its footer (with logout) shows,
  * recording the viewer's role for the footer's role-aware links. No-op outside
  * a request: an ambient marker can never leak into the next one. */
 export const markAdminFooter = (adminLevel: AdminLevel): void => {
-  const store = currentRequestStore();
-  if (store) store.adminFooter = { adminLevel };
+  withRequestStore((store) => ADMIN_FOOTER_SLOT.write(store, { adminLevel }));
 };
 
 /** Total query work: the sum of every query's duration, counting concurrent
@@ -152,10 +160,10 @@ export const adminFooterHtml = (
  * and resets the admin-page flag.
  */
 export const renderAdminFooter = (): string => {
-  const slot = currentRequestStore()?.adminFooter;
-  const adminLevel = slot?.adminLevel ?? null;
-  if (slot) slot.adminLevel = null;
-  if (!adminLevel) return "";
+  const store = currentRequestStore();
+  const adminLevel = store?.adminFooter?.adminLevel ?? null;
+  if (!store || !adminLevel) return "";
+  ADMIN_FOOTER_SLOT.write(store, ADMIN_FOOTER_SLOT.fresh());
   const debug = isFooterDebugEnabled()
     ? {
         cacheStats: getAllCacheStats(),

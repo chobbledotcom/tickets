@@ -32,6 +32,7 @@ import {
 import type { FormParams } from "#shared/form-data.ts";
 import { billedUnitPrice } from "#shared/manual-add-bill.ts";
 import { START_DATE_BOX } from "#shared/order-select.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import {
   type ContactInfo,
@@ -212,7 +213,7 @@ const lineBookingFields = (
   packageGroupId: line.packageGroupId,
   // A retained line always has a non-null quantity: isBookedLine guarantees
   // ≥ 1, and a no-quantity line is parsed/built with quantity 0.
-  quantity: line.quantity!,
+  quantity: requireValue(line.quantity, "Retained line has no quantity"),
 });
 
 export const toCreateInput = (

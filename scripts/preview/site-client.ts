@@ -17,11 +17,26 @@ export type Page = { html: string; location: string | null; status: number };
  * leaves the field out, as a browser does for a box that is not ticked. */
 export type Fields = Record<string, string | null>;
 
+/** What one JSON request gave back. The body is parsed JSON, or null when the
+ * site answered with no body. */
+export type JsonAnswer = { body: unknown; status: number };
+
 export interface SiteClient {
+  /** Read the CSRF token from a form on the page at `path`. */
+  csrfToken(path: string): Promise<string>;
   get(path: string): Promise<Page>;
+  /** Send a JSON request with the cookies this visitor holds. */
+  json(
+    method: "DELETE" | "GET" | "POST" | "PUT",
+    path: string,
+    body?: unknown,
+    csrfToken?: string,
+  ): Promise<JsonAnswer>;
   /** Open `path`, find the form with this `action` on it, and send it. The
    * action defaults to `path`. */
   submit(path: string, fields: Fields, action?: string): Promise<Page>;
+  /** Find the form with `action` in already-fetched `html`, and send it. */
+  submitHtml(html: string, fields: Fields, action: string): Promise<Page>;
 }
 
 const FORM_PATTERN = /<form\b[^>]*>[\s\S]*?<\/form>/gi;
@@ -36,20 +51,26 @@ const attributeOf = (tag: string, name: string): string | undefined =>
 const hasFlag = (tag: string, name: string): boolean =>
   new RegExp(`\\s${name}(?=[\\s/>=])`, "i").test(tag);
 
+const actionOf = (form: string): string | undefined =>
+  form.match(/<form\b[^>]*\saction="([^"]*)"/i)?.[1];
+
+const formsIn = (html: string): string[] => html.match(FORM_PATTERN) ?? [];
+
+/** The form of the page that posts to `action`, or null when the page has none. */
+const findFormOrNull = (html: string, action: string): string | null =>
+  formsIn(html).find((form) => actionOf(form) === action) ?? null;
+
 /** The form of the page that posts to `action`. A miss lists the actions that
  * the page does offer. */
 const formWithAction = (html: string, action: string): string => {
-  const forms = html.match(FORM_PATTERN) ?? [];
-  const actionOf = (form: string): string | undefined =>
-    form.match(/<form\b[^>]*\saction="([^"]*)"/i)?.[1];
-  const found = forms.find((form) => actionOf(form) === action);
-  if (found === undefined) {
-    const offered = forms.map((form) => actionOf(form) ?? "(none)").join(", ");
-    throw new Error(
-      `The page offers no form with action "${action}". Forms: ${offered || "none"}.`,
-    );
-  }
-  return found;
+  const found = findFormOrNull(html, action);
+  if (found !== null) return found;
+  const offered = formsIn(html)
+    .map((form) => actionOf(form) ?? "(none)")
+    .join(", ");
+  throw new Error(
+    `The page offers no form with action "${action}". Forms: ${offered || "none"}.`,
+  );
 };
 
 /** What a browser sends for each input of a form that it would send. */
@@ -64,6 +85,25 @@ const inputEntries = (form: string): [string, string][] =>
     const value = attributeOf(tag, "value") ?? (ticked ? "on" : "");
     return [[decodeHtmlEntities(name), decodeHtmlEntities(value)]];
   });
+
+/** The entries a browser would send for the form with `action`, or null when
+ * the page offers no such form. */
+export const formEntriesOrNull = (
+  html: string,
+  action: string,
+): [string, string][] | null => {
+  const form = findFormOrNull(html, action);
+  return form === null ? null : inputEntries(form);
+};
+
+/** The decoded CSRF token from an input on `html`, or null when absent. */
+export const csrfTokenOrNull = (html: string): string | null => {
+  const tag = (html.match(INPUT_PATTERN) ?? []).find(
+    (input) => attributeOf(input, "name") === "csrfToken",
+  );
+  const value = tag === undefined ? undefined : attributeOf(tag, "value");
+  return value === undefined ? null : decodeHtmlEntities(value);
+};
 
 /** The entries with each named field replaced, and the new names added. */
 const withFields = (
@@ -100,7 +140,10 @@ const rememberCookies = (
 export const createSiteClient = (origin: string, send: Send): SiteClient => {
   const jar = new Map<string, string>();
 
-  const request = async (path: string, init: RequestInit): Promise<Page> => {
+  const perform = async (
+    path: string,
+    init: RequestInit,
+  ): Promise<Response> => {
     const headers = new Headers(init.headers);
     if (jar.size > 0) {
       headers.set(
@@ -112,6 +155,11 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
       new Request(`${origin}${path}`, { ...init, headers }),
     );
     rememberCookies(jar, response);
+    return response;
+  };
+
+  const request = async (path: string, init: RequestInit): Promise<Page> => {
+    const response = await perform(path, init);
     return {
       html: await response.text(),
       location: response.headers.get("location"),
@@ -119,20 +167,54 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     };
   };
 
+  const submitHtml = (
+    html: string,
+    fields: Fields,
+    action: string,
+  ): Promise<Page> => {
+    const form = formWithAction(html, action);
+    if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {
+      throw new Error(`The form with action "${action}" needs multipart.`);
+    }
+    return request(action, {
+      body: new URLSearchParams(
+        withFields(inputEntries(form), fields),
+      ).toString(),
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      method: "POST",
+    });
+  };
+
   return {
-    get: (path) => request(path, {}),
-    submit: async (path, fields, action = path) => {
-      const form = formWithAction((await request(path, {})).html, action);
-      if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {
-        throw new Error(`The form with action "${action}" needs multipart.`);
+    csrfToken: async (path) => {
+      const token = csrfTokenOrNull((await request(path, {})).html);
+      if (token === null) {
+        throw new Error(`The page ${path} offers no CSRF token.`);
       }
-      return request(action, {
-        body: new URLSearchParams(
-          withFields(inputEntries(form), fields),
-        ).toString(),
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        method: "POST",
-      });
+      return token;
     },
+    get: (path) => request(path, {}),
+    json: async (method, path, body, csrfToken) => {
+      const tokenHeader =
+        csrfToken === undefined ? {} : { "x-csrf-token": csrfToken };
+      const response = await perform(
+        path,
+        body === undefined
+          ? { headers: tokenHeader, method }
+          : {
+              body: JSON.stringify(body),
+              headers: { ...tokenHeader, "content-type": "application/json" },
+              method,
+            },
+      );
+      const text = await response.text();
+      return {
+        body: text === "" ? null : JSON.parse(text),
+        status: response.status,
+      };
+    },
+    submit: async (path, fields, action = path) =>
+      submitHtml((await request(path, {})).html, fields, action),
+    submitHtml,
   };
 };

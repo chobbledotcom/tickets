@@ -115,6 +115,22 @@ describe("preview workflow", () => {
     expect(setup).not.toContain("BUNNY_");
   });
 
+  it("seeds the preview after setup, and reaches only the preview", async () => {
+    const deploy = jobText(await readWorkflow(), "deploy");
+    const seed = stepText(deploy, "Add the preview example records");
+
+    expect(
+      deploy.indexOf("name: Add the preview example records"),
+    ).toBeGreaterThan(deploy.indexOf("name: Set up the preview"));
+    expectIncludesAll(seed, [
+      'site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"',
+      '--allow-net="$site_hosts"',
+      'scripts/preview.ts seed "$SITE_URL"',
+    ]);
+    expect(seed).not.toContain("api.bunny.net");
+    expect(seed).not.toContain("BUNNY_");
+  });
+
   it("deletes the Stripe webhooks when it deletes the preview", async () => {
     const cleanup = jobText(await readWorkflow(), "cleanup");
 
@@ -180,25 +196,14 @@ describe("preview workflow", () => {
     ]);
   });
 
-  it("publishes the guide videos before the build", async () => {
+  it("builds the current guide videos without publishing them", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
-    const guides = stepText(deploy, "Publish guide videos");
 
-    expectIncludesAll(guides, [
-      "id: guides",
-      "uses: $/.github/actions/publish-guide-videos",
-      "secrets.BUNNY_STAGING_ACCOUNT_KEY",
-      "secrets.CDN_STAGING_URL",
-      "secrets.CDN_BUNNY_STAGING_STORAGE_ZONE_NAME",
-      "secrets.CDN_BUNNY_STAGING_STORAGE_ZONE_KEY",
-      "secrets.CDN_BUNNY_STAGING_STORAGE_HOST",
-      "secrets.CDN_BUNNY_STAGING_PULL_ZONE_ID",
-    ]);
+    expect(deploy).not.toContain("publish-guide-videos");
+    expect(deploy).not.toContain("guide_videos:");
+    expect(deploy).toContain("uses: $/.github/actions/build-bunny-script");
     expect(deploy).toContain(
-      `guide_videos: ${githubValue("steps.guides.outputs.guide_videos")}`,
-    );
-    expect(deploy.indexOf("name: Publish guide videos")).toBeLessThan(
-      deploy.indexOf("uses: $/.github/actions/build-bunny-script"),
+      `cdn_url: ${githubValue("secrets.CDN_STAGING_URL")}`,
     );
   });
 

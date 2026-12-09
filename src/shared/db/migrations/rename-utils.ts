@@ -1,6 +1,7 @@
 import { countRows, getDb } from "#db/client.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { escapeRegExp } from "#shared/regexp.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { liveIndexRows, pragmaRows } from "./live-schema.ts";
 import { currentSchemaColumnsPresentIn } from "./schema-sql.ts";
 import {
@@ -110,7 +111,10 @@ const countColumnValueStats = async ({
        COALESCE(SUM(CASE WHEN ${sqlName(legacy)} IS NOT NULL AND ${sqlName(target)} IS NOT NULL AND ${sqlName(legacy)} != ${sqlName(target)} THEN 1 ELSE 0 END), 0) AS conflict_count
      FROM ${sqlName(table)}`,
   );
-  const row = result.rows[0]!;
+  const [row] = firstOf(
+    result.rows,
+    `column value stats row is missing for ${table}`,
+  );
   return {
     conflictCount: Number(row.conflict_count),
     legacyCount: Number(row.legacy_count),

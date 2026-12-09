@@ -22,7 +22,7 @@ import {
   bookedListingNames,
 } from "#db/attendees/page-read.ts";
 import { assignedBuiltSiteExistsStatement } from "#db/built-sites/claims.ts";
-import { queryBatch, resultRows } from "#db/client.ts";
+import { queryBatch, type RowsResult, resultRows } from "#db/client.ts";
 import {
   type ContactPreferenceRow,
   contactPreferencesStatement,
@@ -59,6 +59,7 @@ import {
   presentContactHashes,
 } from "#routes/admin/contact-records.ts";
 import { loadPreviousBookingsFromRows } from "#routes/admin/previous-bookings.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type {
   ContactRecordsByChannel,
@@ -78,6 +79,9 @@ export type AttendeeOverviewBundle = {
   readonly statuses: AttendeeStatus[];
   readonly warnings: AttendeePageWarnings;
 };
+
+const batchRows = <Row>(result: RowsResult<Row> | undefined): Row[] =>
+  resultRows<Row>(requireValue(result, "Overview batch missing result"));
 
 /** Run the Round trip 2 batch, appending optional contact-preference and
  * built-site statements only when the attendee needs them. */
@@ -111,14 +115,14 @@ const fetchOverviewBatchRows = async (
   const contactRes = hasContacts ? optional[0] : undefined;
   const siteRes = hasPlans ? optional.at(-1) : undefined;
   return {
-    activityRows: resultRows<StoredActivityLogEntry>(activityRes!),
-    bookedRows: resultRows<ComparedRow>(bookedRes!),
+    activityRows: batchRows<StoredActivityLogEntry>(activityRes),
+    bookedRows: batchRows<ComparedRow>(bookedRes),
     contactRows: contactRes ? resultRows<ContactPreferenceRow>(contactRes) : [],
     hasAssignedPlanSite: siteRes ? siteRes.rows.length > 0 : false,
-    lineRows: resultRows<ComparedLineRow>(lineRes!),
-    noteRows: resultRows<SystemNoteRow>(noteRes!),
-    parentChildren: resultRows<AttendeeParentChildRow>(parentRes!),
-    statuses: resultRows<AttendeeStatus>(statusRes!),
+    lineRows: batchRows<ComparedLineRow>(lineRes),
+    noteRows: batchRows<SystemNoteRow>(noteRes),
+    parentChildren: batchRows<AttendeeParentChildRow>(parentRes),
+    statuses: batchRows<AttendeeStatus>(statusRes),
   };
 };
 

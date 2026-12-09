@@ -53,6 +53,12 @@ nav ul li {
     flex-wrap: wrap;
     justify-content: flex-start;
   }
+
+  /* Fixed-link children use their own mobile bar. The desktop nest would sit
+     inside the Listings item and break the top-row layout. */
+  .listing-category-subnav {
+    display: none;
+  }
 }
 
 /* The admin nav wraps a desktop sidebar nav and the mobile bars; CSS shows

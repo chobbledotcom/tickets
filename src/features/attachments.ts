@@ -28,28 +28,27 @@ import { parsePositiveInt } from "#shared/validation/number.ts";
 const sanitizeAsciiFilename = (name: string): string =>
   sanitizeBasename(name, [/[^\x20-\x7E]/g, ""], [/[":;\\]/g, "_"]);
 
+// attr-char per RFC 5987 §3.2.1 — alphanumerics plus a small set of safe punctuation
+const isRfc5987AttrChar = (byte: number): boolean =>
+  (byte >= 0x30 && byte <= 0x39) ||
+  (byte >= 0x41 && byte <= 0x5a) ||
+  (byte >= 0x61 && byte <= 0x7a) ||
+  byte === 0x2d ||
+  byte === 0x2e ||
+  byte === 0x5f ||
+  byte === 0x7e;
+
+const encodeRfc5987Byte = (byte: number): string =>
+  isRfc5987AttrChar(byte)
+    ? String.fromCharCode(byte)
+    : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+
 /** RFC 5987-encode a filename for the filename* parameter (UTF-8 percent-encoded). */
-const encodeRfc5987 = (name: string): string => {
-  const bytes = new TextEncoder().encode(getBasename(name) || "file");
-  let out = "";
-  for (const byte of bytes) {
-    // attr-char per RFC 5987 §3.2.1 — alphanumerics plus a small set of safe punctuation
-    if (
-      (byte >= 0x30 && byte <= 0x39) ||
-      (byte >= 0x41 && byte <= 0x5a) ||
-      (byte >= 0x61 && byte <= 0x7a) ||
-      byte === 0x2d ||
-      byte === 0x2e ||
-      byte === 0x5f ||
-      byte === 0x7e
-    ) {
-      out += String.fromCharCode(byte);
-    } else {
-      out += `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
-    }
-  }
-  return out;
-};
+const encodeRfc5987 = (name: string): string =>
+  Array.from(
+    new TextEncoder().encode(getBasename(name) || "file"),
+    encodeRfc5987Byte,
+  ).join("");
 
 /** Build a Content-Disposition value with both ASCII filename and RFC 5987 filename*. */
 const buildContentDisposition = (name: string): string => {

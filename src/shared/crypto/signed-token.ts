@@ -15,6 +15,7 @@ import {
   toBase64Url,
 } from "#crypto/utils.ts";
 import { nowSeconds } from "#shared/now.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 
 /** Encode a JSON-serializable payload as a base64url string. */
 export const encodeTokenPayload = (payload: unknown): string =>
@@ -27,7 +28,7 @@ export const isTokenObject = (v: unknown): v is Record<string, unknown> =>
 /** Decode a base64url payload back to a value, or null on any failure. */
 export const decodeTokenPayload = (encoded: string): unknown => {
   try {
-    return JSON.parse(new TextDecoder().decode(fromBase64Url(encoded)));
+    return parseJsonOrNull(new TextDecoder().decode(fromBase64Url(encoded)));
   } catch {
     return null;
   }

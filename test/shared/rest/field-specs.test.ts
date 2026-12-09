@@ -40,6 +40,7 @@ describe("field specs", () => {
         features: {
           attributes: true,
           builder: true,
+          categories: true,
           logistics,
           subscriptions: true,
         },
@@ -109,6 +110,7 @@ describe("field specs", () => {
       featureClosedKeys(FIELDS, {
         attributes: true,
         builder: true,
+        categories: true,
         logistics,
         subscriptions: true,
       });

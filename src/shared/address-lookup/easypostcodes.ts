@@ -40,12 +40,11 @@ type EasypostcodesEntry = v.InferOutput<
 const entryMatch = (entry: EasypostcodesEntry): AddressMatch | undefined => {
   const line = entry.envelopeAddress?.summaryLine;
   if (line === undefined) return;
-  const located = Boolean(entry.latitude && entry.longitude);
-  return {
-    lat: located ? entry.latitude! : "",
-    line,
-    lng: located ? entry.longitude! : "",
-  };
+  const coords =
+    entry.latitude && entry.longitude
+      ? { lat: entry.latitude, lng: entry.longitude }
+      : { lat: "", lng: "" };
+  return { ...coords, line };
 };
 
 /** Look up a normalised postcode against the EasyPostcodes API. An

@@ -1,78 +1,239 @@
 /**
- * Admin JSON API routes for stock locations — accessible via API key or
- * cookie+CSRF. The audience and the writes come from the stock location
- * record. The body reads come from the stock location fields.
+ * Admin JSON API routes for stock locations and stock items — accessible via
+ * API key or cookie+CSRF. The audience and the writes come from each record.
+ * The body reads come from the fields of each record.
  */
 
+import type * as v from "valibot";
+import type { TxScope } from "#db/client.ts";
+import { tables } from "#db/select/tables.ts";
 import {
-  type StockLocation,
-  type StockLocationInput,
-  transitionStockLocation,
+  getAllStockItems,
+  readStockItemOn,
+  stockItemWrites,
+} from "#db/stock/items.ts";
+import {
+  readStockLocationOn,
+  stockLocationWrites,
 } from "#db/stock/locations.ts";
+import {
+  type RevisionChecked,
+  stockRowExistsPrimary,
+} from "#db/stock/revision-writes.ts";
+import {
+  refuseTheWriteOn,
+  TransactionValidationError,
+} from "#db/transaction-error.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
+import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { adminApiIdParam } from "#shared/admin-api-resources.ts";
+import {
+  stockItemRecord,
+  stockItemStatus,
+} from "#shared/records/stock-items.ts";
 import {
   stockLocationRecord,
-  stockLocationRefusals,
+  stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
-import { parseApiBody, withApiEntity } from "#shared/rest/crud-parsers.ts";
-import { readOpenBody } from "#shared/rest/field-reads.ts";
+import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
+import {
+  bodyMappers,
+  type OpenField,
+  readOpenBody,
+} from "#shared/rest/field-reads.ts";
+import type { FieldsInput } from "#shared/rest/field-specs.ts";
+import { logNameActivity } from "#shared/rest/record.ts";
 import {
   recordApi,
   recordJsonPolicy,
   recordWireRow,
 } from "#shared/rest/record-api.ts";
-import { refusalVerdict } from "#shared/rest/record-command.ts";
+import {
+  type RefusalWords,
+  refusalVerdict,
+  writeLogged,
+} from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
+import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import { StockLocationTransitionSchema } from "#shared/stock/commands.ts";
+import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
-const FIELDS = STOCK_SYSTEM.fields.location;
-const LOCATION_LABEL = ADMIN_API_RESOURCES["stock-locations"].label;
-const PRIVATE_FIELDS = ["path_index"] as const;
+/** One revision-checked sparse update on an open transaction. */
+type RevisionUpdater<
+  Fields extends readonly OpenField[],
+  Row,
+  Failure extends string,
+> = (
+  id: number,
+  revision: number | null,
+  input: (tx: TxScope) => Promise<FieldsInput<Fields> & RevisionChecked>,
+  tx?: TxScope,
+) => Promise<Result<Row, Failure>>;
 
-/** The input of one write: the fields of the body, and the revision that
- *  the caller read. */
-const inputOf = (
-  body: Record<string, unknown>,
-  stored: StockLocation | null,
-  expectedRevision: number | null,
-): Result<StockLocationInput> => {
-  const read = readOpenBody(FIELDS, body, stored);
-  return read.ok ? okResult({ ...read.value, expectedRevision }) : read;
+/** A sparse change keeps the fields of the row whose revision it names. */
+const revisionMappers = <
+  const Fields extends readonly OpenField[],
+  Row extends { name: string },
+  Failure extends string,
+>(spec: {
+  activityName: string;
+  fields: Fields;
+  load: (tx: TxScope, id: number) => Promise<Row>;
+  update: RevisionUpdater<Fields, Row, Failure>;
+  words: RefusalWords<Failure>;
+}) => {
+  const { toCreateInput } = bodyMappers(spec.fields);
+  const log = logNameActivity(spec.activityName);
+  return {
+    toCreateInput: (body: Record<string, unknown>) => {
+      const read = toCreateInput(body);
+      return read.ok
+        ? okResult({ ...read.value, expectedRevision: null })
+        : read;
+    },
+    updateFromBody: (
+      id: number,
+      body: Record<string, unknown> & { revision?: number | undefined },
+    ) => {
+      const revision = body.revision ?? null;
+      const input = async (tx: TxScope) => {
+        const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
+        if (!read.ok) throw new TransactionValidationError(read.error);
+        refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
+        return { ...read.value, expectedRevision: revision };
+      };
+      return writeLogged<Row, Failure>({
+        log: (row, tx) => log(row.name, "updated", tx),
+        words: { ...spec.words, transaction: "shared" },
+        write: (tx) => spec.update(id, revision, input, tx),
+      });
+    },
+  };
 };
 
-/** Move one location to the status that the body's event names. */
-const handleTransition: RouteHandlerFn = (request, { locationId }) =>
-  withApiEntity(
-    request,
-    (id, session) => stockLocationRecord.load(id, { session }),
-    locationId as number,
-    LOCATION_LABEL,
-    async (location, _session, body) => {
-      const parsed = parseApiBody(StockLocationTransitionSchema, body);
-      if (!parsed.ok) return apiErrorResponse(parsed.error);
-      const moved = await transitionStockLocation(location.id, parsed.value);
+/** The route that moves one row to the status that the event of the body
+ *  names. The write reads the row on the primary inside its transaction, so
+ *  a replica behind the primary does not answer 404. A refused body still
+ *  answers 404 when no row holds the id on the primary. */
+const transitionRoute = <
+  Row extends { readonly id: number },
+  Schema extends v.GenericSchema,
+  Failure extends string,
+>(
+  record: RecordSurface & { readonly api: { readonly label: string } },
+  spec: {
+    exists: (id: number) => Promise<boolean>;
+    move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
+    refusals: RefusalWords<NoInfer<Failure>>;
+    schema: Schema;
+    stripKeys: readonly string[];
+  },
+): RouteHandlerFn => {
+  const param = adminApiIdParam(record.api.label);
+  const policy = recordJsonPolicy(record.list);
+  const responseKey = record.api.label.toLowerCase();
+  return (request, params) =>
+    withAuth(request, policy, async (_session, body) => {
+      const id = params[param] as number;
+      const parsed = parseApiBody(spec.schema, body);
+      if (!parsed.ok) {
+        return (await spec.exists(id))
+          ? apiErrorResponse(parsed.error)
+          : apiFailureResponse(record.api.label, { kind: "not-found" });
+      }
+      const moved = await spec.move(id, parsed.value);
       return moved.ok
         ? jsonResponse({
-            location: recordWireRow(moved.value, PRIVATE_FIELDS),
+            [responseKey]: recordWireRow(moved.value, spec.stripKeys),
           })
         : apiFailureResponse(
-            LOCATION_LABEL,
-            refusalVerdict(stockLocationRefusals, moved.error),
+            record.api.label,
+            refusalVerdict(spec.refusals, moved.error),
           );
-    },
-    recordJsonPolicy(stockLocationRecord),
-  );
+    });
+};
 
-export const stockLocationApiRoutes = recordApi(stockLocationRecord, {
-  customHandlers: { transition: handleTransition },
-  stripKeys: PRIVATE_FIELDS,
-  toCreateInput: (body) => inputOf(body, null, null),
-  toUpdateInput: (body, stored) =>
-    // An update that names no revision is stale.
-    inputOf(body, stored, body.revision ?? null),
-});
+/* jscpd:ignore-start -- static stock API table metadata */
+const STOCK_API_META = {
+  item: { stripKeys: ["sku_index"] as const, table: tables.stock_items },
+  location: {
+    stripKeys: ["path_index"] as const,
+    table: tables.stock_locations,
+  },
+} as const;
+/* jscpd:ignore-end */
+
+type StockKind = keyof typeof STOCK_API_META;
+
+/** The options of the JSON API of one stock record: the status route, the
+ *  private keys to leave out, and the revision-checked body reads. `kind`
+ *  names the fields, so `update` must take their input. The machine of
+ *  `status` gives the schema of the body, so its `move` must take the
+ *  command of that machine. */
+const stockApiOptions = <
+  Kind extends StockKind,
+  Row extends { readonly id: number; name: string },
+  Schema extends v.GenericSchema,
+  Failure extends string,
+>(
+  kind: Kind,
+  record: RecordSurface & {
+    readonly activityName: string;
+    readonly api: { readonly label: string };
+  },
+  load: (tx: TxScope, id: number) => Promise<Row>,
+  update: RevisionUpdater<(typeof STOCK_SYSTEM.fields)[Kind], Row, Failure>,
+  status: {
+    readonly machine: { readonly TransitionSchema: Schema };
+    readonly move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
+    readonly refusals: RefusalWords<NoInfer<Failure>>;
+  },
+) => {
+  const meta = STOCK_API_META[kind];
+  const stripKeys: (typeof STOCK_API_META)[Kind]["stripKeys"] = meta.stripKeys;
+  return {
+    customHandlers: {
+      transition: transitionRoute(record, {
+        exists: stockRowExistsPrimary(meta.table),
+        move: status.move,
+        refusals: status.refusals,
+        schema: status.machine.TransitionSchema,
+        stripKeys,
+      }),
+    },
+    stripKeys,
+    ...revisionMappers({
+      activityName: record.activityName,
+      fields: STOCK_SYSTEM.fields[kind],
+      load,
+      update,
+      words: status.refusals,
+    }),
+  };
+};
+
+export const stockLocationApiRoutes = recordApi(
+  stockLocationRecord,
+  stockApiOptions(
+    "location",
+    stockLocationRecord,
+    readStockLocationOn,
+    stockLocationWrites.updateFrom,
+    stockLocationStatus,
+  ),
+);
+
+export const stockItemApiRoutes = recordApi(
+  { ...stockItemRecord, getAll: getAllStockItems },
+  stockApiOptions(
+    "item",
+    stockItemRecord,
+    readStockItemOn,
+    stockItemWrites.updateFrom,
+    stockItemStatus,
+  ),
+);

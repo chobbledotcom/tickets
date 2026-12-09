@@ -24,13 +24,12 @@ import {
 import {
   type DangerTagged,
   type FlankingNav,
-  resolveTabSlug,
+  resolveTabsOrNull,
   splitActions,
-  type TabState,
-  tabLinks,
   tabPath,
 } from "#shared/entity-pages/core.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -221,7 +220,13 @@ const resolveActions = <E>(
       // refuses an Actions tab without one, so this call always lands.
       href: action.href
         ? action.href(entity, ctx)
-        : adminRecordPath(action.destination, recordId!(entity)),
+        : adminRecordPath(
+            action.destination,
+            requireValue(
+              recordId,
+              "Entity page Actions tab requires recordId",
+            )(entity),
+          ),
       icon: action.icon,
       labelKey: action.labelKey,
     }));
@@ -297,34 +302,6 @@ const resolveSlot = <E>(
 ): Promise<JSX.Element | null> =>
   loader ? loader(entity, ctx) : Promise.resolve(null);
 
-type ResolvedPageTab<E> = {
-  active: TabDef<E>;
-  activeSlug: string;
-  states: TabState[];
-};
-
-const resolvePageTab = <E>(
-  tabs: readonly TabDef<E>[],
-  entity: E,
-  session: AuthSession,
-  requestedTab: string,
-): ResolvedPageTab<E> | null => {
-  const states: TabState[] = tabs.map((tab) => ({
-    labelKey: tab.labelKey,
-    slug: tab.slug,
-    visible:
-      !(isReadOnly() && tab.intent === "write-form") &&
-      tab.visible?.(entity, session) !== false,
-  }));
-  const activeSlug = resolveTabSlug(states, requestedTab);
-  if (activeSlug === null) return null;
-  return {
-    active: tabs.find((tab) => tab.slug === activeSlug)!,
-    activeSlug,
-    states,
-  };
-};
-
 const loadPageSections = async <E>(
   active: TabDef<E>,
   entity: E,
@@ -366,15 +343,24 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
   ): Promise<Response> => {
     const entity = await def.load(id, session);
     if (!entity) return notFoundResponse();
-    const tab = resolvePageTab(def.tabs, entity, session, requestedTab);
+    const base = basePath(id);
+    const readOnly = isReadOnly();
+    const tab = resolveTabsOrNull(
+      def.tabs,
+      (tab) =>
+        !(readOnly && tab.intent === "write-form") &&
+        tab.visible?.(entity, session) !== false,
+      requestedTab,
+      base,
+    );
     if (!tab) return notFoundResponse();
     const ctx: PageCtx = {
-      activeTabSlug: tab.activeSlug,
+      activeTabSlug: tab.active.slug,
       baseUrl: opts.baseUrl ?? "",
       query: opts.query ?? new URLSearchParams(),
-      returnUrl: path(id, tab.activeSlug),
+      returnUrl: tabPath(base, tab.active.slug),
       session,
-      tabHref: (slug) => path(id, slug),
+      tabHref: (slug) => tabPath(base, slug),
     };
     const [sections, banner, proseExtra, titleNav] = await Promise.all([
       loadPageSections(tab.active, entity, ctx, opts.panel, def.recordId),
@@ -390,7 +376,7 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
         route: def.navRoute ?? def.destination,
         sections,
         session,
-        tabs: tabLinks(tab.states, basePath(id), tab.activeSlug),
+        tabs: tab.links,
         title: def.titleOf(entity),
         titleNav,
       }),

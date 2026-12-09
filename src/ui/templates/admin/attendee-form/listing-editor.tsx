@@ -15,6 +15,7 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { adminListingLink } from "#templates/admin/admin-page.tsx";
@@ -67,6 +68,12 @@ type ListingCell = (
   index: number,
 ) => JSX.Element;
 
+const lineListing = (line: AttendeeFormLine): ListingWithCount =>
+  requireValue(
+    line.listing,
+    `Missing listing for attendee line ${line.listingId}`,
+  );
+
 /** A cell that reads the row's listing: the factory hands the cell the line's
  *  listing, so the body starts from the listing it renders. */
 const listingCell =
@@ -79,7 +86,7 @@ const listingCell =
     ) => JSX.Element,
   ): ListingCell =>
   (line, data, index) =>
-    render(line.listing!, line, data, index);
+    render(lineListing(line), line, data, index);
 
 const listingNameCell = listingCell((listing, line, data) => {
   const label = pathLabel(line, data);
@@ -177,7 +184,7 @@ const listingNoticesCell = (
 
 /** The usual per-unit price of a row: its package path's, or the listing's. */
 const usualPrice = (line: AttendeeFormLine): number =>
-  line.packagePrice ?? line.listing!.unitPrice;
+  line.packagePrice ?? lineListing(line).unitPrice;
 
 /** The create form's agreed-price box, in major units. Blank applies the
  *  row's usual price, so the placeholder names it. */

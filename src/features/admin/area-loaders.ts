@@ -3,6 +3,7 @@ import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
 import type { MessageGroup } from "#locales/message-groups.generated.ts";
 import type { AdminAreaId } from "#shared/admin-surface/ids.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 type HandlerMap = Record<string, (...args: never[]) => unknown>;
 
@@ -22,14 +23,11 @@ const sameMessageGroups =
 const messageGroupsOf = (
   groups: Readonly<Record<string, readonly MessageGroup[]>>,
   segment: string,
-): readonly MessageGroup[] => {
-  if (!Object.hasOwn(groups, segment)) {
-    throw new Error(
-      `No message groups declared for admin segment "${segment}"`,
-    );
-  }
-  return groups[segment]!;
-};
+): readonly MessageGroup[] =>
+  requireValue(
+    Object.hasOwn(groups, segment) ? groups[segment] : undefined,
+    `No message groups declared for admin segment "${segment}"`,
+  );
 
 const messageGroupsBySegment = bindFirst(messageGroupsOf);
 
@@ -145,6 +143,10 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     // so it needs their refusal messages too.
     ["catalog-transfer", "groups", "listings-table", "validation"],
   ),
+  categories: area(
+    () => import("#routes/admin/categories.ts"),
+    ["categories", "entity-pages", "listings-table", "validation"],
+  ),
   contactHistory: area(
     () => import("#routes/admin/contact-history.ts"),
     ["attendees", "detail-rows", "entity-pages", "privacy"],
@@ -234,6 +236,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
       "availability",
       "built-sites",
       "capacity",
+      "categories",
       "csv",
       "date-picker",
       "deliveries",
@@ -299,10 +302,6 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#routes/admin/schema-atlas.ts"),
     ["schema-atlas", "settings"],
   ),
-  seeds: area(
-    () => import("#routes/admin/seeds.ts"),
-    ["seed-data", "validation"],
-  ),
   servicing: area(
     () => import("#routes/admin/servicing.tsx"),
     ["listings-table", "logistics", "servicing", "validation"],
@@ -352,6 +351,10 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   sms: area(
     () => import("#routes/admin/sms.ts"),
     ["attendees", "sms", "validation"],
+  ),
+  stockItems: area(
+    () => import("#routes/admin/stock-items.ts"),
+    ["entity-pages", "stock", "validation"],
   ),
   stockLocations: area(
     () => import("#routes/admin/stock-locations.ts"),

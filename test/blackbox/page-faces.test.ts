@@ -101,6 +101,9 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   // The import page marks its own Import link. It marked only Listings before.
   "/admin/catalog/import":
     "/admin/listings > /admin/catalog/import | sub-nav | import-export",
+  "/admin/categories": "/admin/categories | sub-nav | categories",
+  "/admin/categories/new":
+    "/admin/categories > /admin/categories/new | sub-nav | -",
   "/admin/debug": "/admin/settings > /admin/debug | sub-nav | settings",
   "/admin/deliveries":
     "/admin/calendar > /admin/deliveries | sub-nav | logistics",
@@ -142,7 +145,6 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/redirects/new": "- | no sub-nav | -",
   "/admin/scanner": "/admin/ | no sub-nav | -",
   "/admin/schema": "/admin/settings > /admin/schema | sub-nav | settings",
-  "/admin/seeds": "- | no sub-nav | -",
   "/admin/servicing": "/admin/servicing | sub-nav | servicing",
   "/admin/servicing/new":
     "/admin/servicing > /admin/servicing/new | sub-nav | -",
@@ -157,6 +159,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/site": "/admin/site | sub-nav | public-site",
   "/admin/site/contact":
     "/admin/site > /admin/site/contact | sub-nav | public-site",
+  "/admin/site/listings":
+    "/admin/site > /admin/site/listings | sub-nav | public-site",
   "/admin/site/news": "/admin/site > /admin/site/news | sub-nav | -",
   "/admin/site/news/new": "/admin/site > /admin/site/news | sub-nav | -",
   "/admin/site/order":
@@ -167,9 +171,12 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/site > /admin/site/reviews | sub-nav | settings",
   "/admin/site/reviews/new": "/admin/site > /admin/site/reviews | sub-nav | -",
   "/admin/sms": "/admin/ | no sub-nav | sms",
-  "/admin/stock/locations": "/admin/stock/locations | sub-nav | warehouse",
+  "/admin/stock/items": "/admin/stock/items | sub-nav | warehouse",
+  "/admin/stock/items/new": "/admin/stock/items | sub-nav | -",
+  "/admin/stock/locations":
+    "/admin/stock/items > /admin/stock/locations | sub-nav | warehouse",
   "/admin/stock/locations/new":
-    "/admin/stock/locations > /admin/stock/locations/new | sub-nav | -",
+    "/admin/stock/items > /admin/stock/locations | sub-nav | -",
   "/admin/subscriptions": "/admin/subscriptions | no sub-nav | -",
   "/admin/update": "- | no sub-nav | software-updates",
   "/admin/users": "/admin/users | sub-nav | user-classes",

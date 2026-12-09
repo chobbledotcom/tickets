@@ -3,7 +3,6 @@
  */
 
 import * as v from "valibot";
-import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
 import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
@@ -18,7 +17,6 @@ import {
   validMembers,
 } from "#db/groups/statements.ts";
 import { groupListings, listingGroups } from "#db/groups/table.ts";
-import { createKeyedCache } from "#db/keyed-cache.ts";
 import { linkIdsOf } from "#db/listing-parents.ts";
 import {
   getGroupDayPricesByGroupIds,
@@ -29,13 +27,13 @@ import {
 import { decryptListingWithCount } from "#db/listings/records.ts";
 import { type ListingRecordRow, listingReader } from "#db/listings/select.ts";
 import { readExists, readRows } from "#db/read.ts";
-import { type NewRecord, newRecordOf } from "#db/record-table.ts";
+import { allRowsById, type NewRecord, newRecordOf } from "#db/record-table.ts";
 import { among, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { slugTakenIn } from "#db/slug-registry.ts";
+import { generateUniqueEntitySlug, slugTakenIn } from "#db/slug-registry.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
-import { tableCache } from "#db/table-cache.ts";
+import { sluggedRowCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import {
   flatMap,
@@ -51,23 +49,16 @@ import {
   type GroupInput,
   type PackageMemberInput,
 } from "#shared/records/group-fields.ts";
-import { generateUniqueSlug, type SlugWithIndex } from "#shared/slug.ts";
+import type { SlugWithIndex } from "#shared/slug.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import type { Group, GroupListing, ListingWithCount } from "#types";
 
-const GROUPS_CACHE_TTL_MS = 30_000;
 const groupIdsJson = defineStoredJson(v.array(integerAtLeast(1)));
 
 /** Every group, keyed by id and by slug index. */
-export const groups = tableCache(
-  tables.groups,
-  createKeyedCache<Group>({
-    fetchAll: () => readRows(from(tables.groups).sortedBy("id").everyColumn()),
-    idOf: (g) => g.id,
-    keyOf: (g) => g.slugIndex,
-    ttlMs: GROUPS_CACHE_TTL_MS,
-  }),
+export const groups = sluggedRowCache(tables.groups, () =>
+  allRowsById(tables.groups),
 );
 
 /** The values of a new group from the form input. */
@@ -113,7 +104,7 @@ export const isGroupSlugTaken = slugTakenIn("groups");
 
 /** Generate a unique group slug, retrying on collision. */
 export const generateUniqueGroupSlug = (): Promise<SlugWithIndex<BlindIndex>> =>
-  generateUniqueSlug(hmacHash, isGroupSlugTaken);
+  generateUniqueEntitySlug(isGroupSlugTaken);
 
 /** Load members of several groups in one batched query, keyed by group id. */
 export const getListingsByGroupIds = async (

@@ -1,11 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  configureSite,
-  type Pace,
-  type SitePlan,
-} from "#scripts/preview/configure.ts";
+import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import type { Pace } from "#scripts/preview/steps.ts";
 import { type FakeSiteOptions, fakeSite } from "./fake-site.ts";
 
 const PLAN: SitePlan = {

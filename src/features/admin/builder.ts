@@ -9,6 +9,7 @@ import { logActivity } from "#db/activity-log.ts";
 import { providerOrBunny } from "#db/built-sites/types.ts";
 import { builtSites, updateBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
+import { lazyRef } from "#fp";
 import { t } from "#i18n";
 import { formPolicyFor } from "#routes/auth.ts";
 import { adminRedirect, notFoundResponse } from "#routes/response.ts";
@@ -110,7 +111,9 @@ const builderPost = createAuthedFormRoute({
     const dbError = dbProviderConfigError(dbProviderVal, values.dbUrl);
     if (dbError) return adminRedirect("builder", {}, dbError, false);
 
-    let retainedSiteId: number | null = null;
+    const [getRetainedSiteId, setRetainedSiteId] = lazyRef<number | null>(
+      () => null,
+    );
     const assignable = form.getFlag("assignable");
     const result = await settings.withCurrentTask("builder", () =>
       builderApi.buildSite(
@@ -123,7 +126,7 @@ const builderPost = createAuthedFormRoute({
         },
         async (prepared) => {
           const row = await retainPreparedSite(values.siteName, prepared);
-          retainedSiteId = row.id;
+          setRetainedSiteId(row.id);
           return row.id;
         },
       ),
@@ -135,6 +138,7 @@ const builderPost = createAuthedFormRoute({
     if (!buildResult.ok)
       return adminRedirect("builder", {}, buildResult.error, false);
 
+    const retainedSiteId = getRetainedSiteId();
     if (retainedSiteId === null) {
       throw new Error("Built site was published before it was retained");
     }

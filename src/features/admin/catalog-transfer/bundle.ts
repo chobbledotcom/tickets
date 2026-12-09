@@ -36,10 +36,11 @@ import { freshSlugs } from "#db/slug-registry.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { insertingAll } from "#db/write.ts";
-import { requiredMapValue, unique } from "#fp";
+import { groupToMap, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
 import type { AdminLevel } from "#types";
 import {
@@ -94,6 +95,9 @@ const parentEdgeStatements = (
   );
 };
 
+const idAt = (ids: readonly number[], index: number): number =>
+  requireValue(ids[index], "Inserted id missing");
+
 /** The ids an INSERT … RETURNING batch reported, statement by statement. */
 const insertedIds = (
   results: readonly ResultSet[],
@@ -107,7 +111,9 @@ const plannedIdsOf = <Plan>(
   ids: readonly number[],
   nameOf: (plan: Plan) => string,
 ): ReadonlyMap<string, number> =>
-  new Map(plans.map((plan, index) => [matchKey(nameOf(plan)), ids[index]!]));
+  new Map(
+    plans.map((plan, index) => [matchKey(nameOf(plan)), idAt(ids, index)]),
+  );
 
 /** Create every planned row in one transaction. Before the edges commit,
  *  re-run the single import's own write guards against the transaction's
@@ -120,30 +126,28 @@ const writeBundle = async (
 ): Promise<ImportedEntity[]> => {
   const { edges, groupPlans, listingPlans, pairs } = plan;
   const listingCount = listingPlans.length;
+  const slugAt = (index: number) =>
+    requireValue(slugs[index], "Bundle slug missing");
   return withTransaction(async (tx) => {
     const listingStatements = await Promise.all(
       listingPlans.map((listingPlan, index) =>
         records.listings.insertStatement(
           newListingValues({
             ...listingPlan.input,
-            slug: slugs[index]!.slug,
-            slugIndex: slugs[index]!.slugIndex,
+            ...slugAt(index),
           }),
         ),
       ),
     );
     const groupStatements = await Promise.all(
-      groupPlans.map((groupPlan, index) =>
-        records.groups.insertStatement(
+      groupPlans.map((groupPlan, index) => {
+        const { slug, slugIndex } = slugAt(listingCount + index);
+        return records.groups.insertStatement(
           newGroupValues(
-            groupDataToInput(
-              groupPlan.body.group,
-              slugs[listingCount + index]!.slug,
-              slugs[listingCount + index]!.slugIndex,
-            ),
+            groupDataToInput(groupPlan.body.group, slug, slugIndex),
           ),
-        ),
-      ),
+        );
+      }),
     );
     const results = await tx.batch([...listingStatements, ...groupStatements]);
     const listingIds = insertedIds(results, 0, listingCount);
@@ -172,13 +176,10 @@ const writeBundle = async (
       groupId: groupIdOf(pair.group),
       listingId: listingIdOf(pair.listing),
     }));
-    const edgeRows: { childId: number; parentId: number }[] = [];
-    for (const edge of edges) {
-      edgeRows.push({
-        childId: listingIdOf(edge.child),
-        parentId: listingIdOf(edge.parent),
-      });
-    }
+    const edgeRows = edges.map((edge) => ({
+      childId: listingIdOf(edge.child),
+      parentId: listingIdOf(edge.parent),
+    }));
     // The rows the memberships and edges link to must still exist. `listing_
     // parents` and `group_listings` carry no foreign key, so a vanished row
     // becomes a silent orphan edge or membership.
@@ -197,7 +198,7 @@ const writeBundle = async (
     await tx.batch([
       ...listingPlans.flatMap((listingPlan, index) =>
         dayCountPriceStatements(
-          listingIds[index]!,
+          idAt(listingIds, index),
           listingPlan.input.dayPrices,
         ),
       ),
@@ -217,12 +218,10 @@ const writeBundle = async (
     // transaction's state: parent existence, nesting, and the package
     // conflicts. The field and add-on reachability rules then run once for
     // every edge together.
-    const parentIdsByChild = new Map<number, number[]>();
-    for (const edge of edgeRows) {
-      const parents = parentIdsByChild.get(edge.childId) ?? [];
-      parents.push(edge.parentId);
-      parentIdsByChild.set(edge.childId, parents);
-    }
+    const parentIdsByChild = groupToMap(
+      (edge: { childId: number; parentId: number }) => edge.childId,
+      (edge) => edge.parentId,
+    )(edgeRows);
     for (const [childId, parentIds] of parentIdsByChild) {
       requireListingChildrenPackageCheck(
         await guardEdgeWriteTx({
@@ -244,12 +243,12 @@ const writeBundle = async (
     await syncListingPricesForIds(listingIds, tx);
     return [
       ...listingPlans.map((listingPlan, index) => ({
-        id: listingIds[index]!,
+        id: idAt(listingIds, index),
         kind: "listing" as const,
         name: listingPlan.input.name,
       })),
       ...groupPlans.map((groupPlan, index) => ({
-        id: groupIds[index]!,
+        id: idAt(groupIds, index),
         kind: "group" as const,
         name: groupPlan.body.group.name,
       })),

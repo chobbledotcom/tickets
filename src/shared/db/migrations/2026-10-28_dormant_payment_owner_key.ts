@@ -4,6 +4,7 @@ import {
   queryBatchPrimary,
 } from "#db/client.ts";
 import { sql, sqlList, sqlName } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { MigrationBuilder } from "./types.ts";
 
 /**
@@ -31,7 +32,17 @@ const storedRowCounts = async (): Promise<Map<string, number>> => {
     names.map((name) => sql`SELECT COUNT(*) AS stored FROM ${sqlName(name)}`),
   );
   return new Map(
-    names.map((name, index) => [name, Number(counts[index]!.rows[0]!.stored)]),
+    names.map((name, index) => {
+      const result = requireValue(
+        counts[index],
+        `row count result is missing for ${name}`,
+      );
+      const row = requireValue(
+        result.rows[0],
+        `row count row is missing for ${name}`,
+      );
+      return [name, Number(row.stored)];
+    }),
   );
 };
 

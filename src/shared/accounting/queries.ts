@@ -6,8 +6,8 @@
  * The balance queries add up signed amounts in SQL rather than loading every
  * transfer into memory. Each transfer adds its amount to the destination
  * account and subtracts it from the source account. An account's balance is
- * therefore the sum of those signed rows. The ledger only ever holds one currency (the write path
- * enforces it), so adding amounts up is always safe.
+ * therefore the sum of those signed rows. The ledger holds one currency (enforced
+ * on writes), so adding amounts up is always safe.
  */
 
 import {
@@ -70,6 +70,7 @@ import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 import { groupToMap, requiredMapValue, unique, uniqueBy } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** Newest first by business time, ties broken by id so the order is stable. */
 const newestFirst = (leg: Leg): SqlStatement[] => [
@@ -289,7 +290,11 @@ const readProjectedFigureTx = async (
   const rows = resultRows<{ figure: number | bigint }>(
     await tx.execute(sql`SELECT ${subquery} AS figure`),
   );
-  return Number(rows[0]!.figure);
+  const [row] = firstOf(
+    rows,
+    "readProjectedFigureTx: scalar query returned no row",
+  );
+  return Number(row.figure);
 };
 
 /** A figure read by turning one id into its subquery. */

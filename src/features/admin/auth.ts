@@ -4,6 +4,7 @@ import {
   unwrapKey,
   wrapKeyWithToken,
 } from "#crypto/keys.ts";
+import type { PasswordHash, WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { clearLoginAttempts, loginLimiter } from "#db/login-attempts.ts";
 import { createSession, deleteSession } from "#db/sessions.ts";
@@ -82,6 +83,25 @@ const createLoginSession = async (
   );
 };
 
+/** Unwrap DATA_KEY with the user's KEK scheme, or return null on a mismatch. */
+const unwrapUserDataKey = async (
+  wrappedDataKey: WrappedKey,
+  kekVersion: number,
+  password: string,
+  passwordHash: PasswordHash,
+): Promise<CryptoKey | null> => {
+  try {
+    const kek =
+      kekVersion >= 2
+        ? await deriveKEKFromPassword(password, passwordHash)
+        : await deriveKEK(passwordHash);
+    return await unwrapKey(wrappedDataKey, kek);
+  } catch {
+    // KEK mismatch. This cannot happen when password verification passed.
+    return null;
+  }
+};
+
 /**
  * Handle POST /admin/login
  */
@@ -157,19 +177,13 @@ const handleAdminLogin = async (
   // from the raw password, so the wrap cannot be reproduced from a DB dump.
   // Version 1 (legacy) derives it from the stored hash. A correct password is
   // the only thing that makes either unwrap succeed.
-  let dataKey: CryptoKey;
-  try {
-    dataKey =
-      user.kekVersion >= 2
-        ? await unwrapKey(
-            user.wrappedDataKey,
-            await deriveKEKFromPassword(password, passwordHash),
-          )
-        : await unwrapKey(user.wrappedDataKey, await deriveKEK(passwordHash));
-  } catch {
-    // KEK mismatch. This cannot happen when password verification passed.
-    return failedCredentialsRedirect();
-  }
+  const dataKey = await unwrapUserDataKey(
+    user.wrappedDataKey,
+    user.kekVersion,
+    password,
+    passwordHash,
+  );
+  if (!dataKey) return failedCredentialsRedirect();
 
   // Upgrade a legacy wrap to the password-bound scheme now that we hold the raw
   // password — closes the DB-dump-recoverable path for this user going forward.

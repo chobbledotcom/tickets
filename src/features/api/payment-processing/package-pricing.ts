@@ -47,10 +47,11 @@ export const expectedItemPrice = (
   dayCount: number,
 ): number | null => {
   const memberLine = lineGroupId !== undefined && !foldedChildIds.has(item.e);
-  if (memberLine && !pkg?.memberIds.has(item.e)) return null;
+  const memberPkg = memberLine ? pkg : undefined;
+  if (memberLine && !memberPkg?.memberIds.has(item.e)) return null;
   const rule = packageMemberPriceRule(
-    memberLine ? pkg!.priceMap.get(item.e) : undefined,
-    memberLine ? pkg!.dayPriceMap.get(item.e) : undefined,
+    memberPkg?.priceMap.get(item.e),
+    memberPkg?.dayPriceMap.get(item.e),
     listing.customisableDays,
   );
   return effectivePrice(rule, listing, NO_CUSTOM_PRICES, dayCount) * item.q;
@@ -61,14 +62,14 @@ export const packageBundleMismatch = (
   packageLines: readonly BookingItem[],
 ): boolean => {
   if (packageLines.length !== pkg.memberIds.size) return true;
-  const counts = new Set<number>();
-  for (const line of packageLines) {
-    if (!pkg.memberIds.has(line.e)) return true;
-    const count = line.q / (pkg.quantityMap.get(line.e) ?? 1);
-    if (!Number.isInteger(count) || count <= 0) return true;
-    counts.add(count);
+  if (packageLines.some((line) => !pkg.memberIds.has(line.e))) return true;
+  const counts = packageLines.map(
+    (line) => line.q / (pkg.quantityMap.get(line.e) ?? 1),
+  );
+  if (counts.some((count) => !Number.isInteger(count) || count <= 0)) {
+    return true;
   }
-  return counts.size > 1;
+  return new Set(counts).size > 1;
 };
 
 export const anyPackageBundleMismatch = (

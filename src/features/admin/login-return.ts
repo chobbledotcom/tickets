@@ -10,7 +10,11 @@
  * value keeps today's dashboard landing.
  */
 
-import { hasControlCharacter, hasPathEscapeShape } from "#shared/url-safety.ts";
+import {
+  decodeUriComponentOrNull,
+  hasControlCharacter,
+  hasPathEscapeShape,
+} from "#shared/url-safety.ts";
 
 /** The name of the return target in a page address. */
 export const RETURN_URL_PARAM = "return_url";
@@ -20,23 +24,10 @@ export const RETURN_URL_PARAM = "return_url";
  *  of the admin area. */
 const ADMIN_PREFIX = "/admin/";
 
-/** The safe target a return value names, or null when the value is absent
- *  or unsafe. The check reads the decoded path, so an encoded attack shape
- *  cannot survive there. A query value keeps its encoded characters: the
- *  site's own invite page sends an encoded https URL in a query. The
- *  redirect target comes from the raw text. */
-export const adminReturnPath = (
-  raw: string | null | undefined,
+const validatedAdminReturnPath = (
+  raw: string,
+  decoded: string,
 ): string | null => {
-  if (!raw) return null;
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(raw);
-  } catch {
-    // A value with a malformed escape is never a real page address, so the
-    // documented outcome is the dashboard landing.
-    return null;
-  }
   // A control character anywhere is never parameter data: it is invisible in
   // a Location header, and an attacker can use it to inject a header.
   if (hasControlCharacter(decoded)) return null;
@@ -57,6 +48,21 @@ export const adminReturnPath = (
   // is nonsense.
   if (isRefusedLoginPage(decodedPathname)) return null;
   return `${target.pathname}${target.search}`;
+};
+
+/** The safe target a return value names, or null when the value is absent
+ *  or unsafe. The check reads the decoded path, so an encoded attack shape
+ *  cannot survive there. A query value keeps its encoded characters: the
+ *  site's own invite page sends an encoded https URL in a query. The
+ *  redirect target comes from the raw text. */
+export const adminReturnPath = (
+  raw: string | null | undefined,
+): string | null => {
+  if (!raw) return null;
+  // A value with a malformed escape is never a real page address, so the
+  // documented outcome is the dashboard landing.
+  const decoded = decodeUriComponentOrNull(raw);
+  return decoded === null ? null : validatedAdminReturnPath(raw, decoded);
 };
 
 /** The login and logout paths the login flow refuses to return to, with any

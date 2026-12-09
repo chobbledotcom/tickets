@@ -28,6 +28,7 @@ import type {
   MergeBookingChoice,
 } from "#shared/merge/attendee-merge-types.ts";
 import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Attendee answer map keyed by question ID. */
 export type AnswerMap = Map<number, { answerId: number; answerText: string }>;
@@ -98,7 +99,13 @@ export const nonConflictAnswerLabel = (
   if (item.targetAnswerText !== null) {
     return { answer: item.targetAnswerText, from: "target" };
   }
-  return { answer: item.sourceAnswerText!, from: "source" };
+  return {
+    answer: requireValue(
+      item.sourceAnswerText,
+      "non-conflicting answer missing source text",
+    ),
+    from: "source",
+  };
 };
 
 const joinMapped =
@@ -181,7 +188,7 @@ export const classifyBooking = (
 /** The recognised sale amount discarded by the chosen booking decision. */
 const discardedSaleAmount = (
   item: AttendeeMergeDiffBookingItem,
-  bookingChoice: MergeBookingChoice,
+  bookingChoice: MergeBookingChoice | undefined,
 ): number => {
   if (bookingChoice === "take_source") return item.targetSaleAmount;
   return item.sourceSaleAmount;
@@ -296,7 +303,7 @@ export const moneyReversalLegs = (
   const paidConflicts = conflictBookingEntries(diff).flatMap(
     ({ item, key }) => {
       // Every conflict carries a booking choice after validation.
-      const amount = discardedSaleAmount(item, decision.bookings[key]!);
+      const amount = discardedSaleAmount(item, decision.bookings[key]);
       return amount > 0
         ? [{ amount, credit: decision.money[key] === "credit", item, key }]
         : [];

@@ -29,6 +29,8 @@ import type {
   WebhookEvent,
   WebhookVerifyResult,
 } from "#shared/payments.ts";
+import { parseJsonResult } from "#shared/read-json.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 import type { ContactInfo, PaymentProviderType } from "#types";
 
@@ -208,11 +210,14 @@ const orderRecord = async (
 const sealedOrderMetadata = async (
   record: Record<string, string>,
   intent: CheckoutIntent,
-): Promise<Record<string, string>> => ({
-  _origin: record._origin!,
-  bundle: await sealCheckoutBundle(record),
-  listing: String(intent.items[0]!.listingId),
-});
+): Promise<Record<string, string>> => {
+  const [firstItem] = firstOf(intent.items, "Checkout intent has no items");
+  return {
+    _origin: requireValue(record._origin, "Order record missing origin"),
+    bundle: await sealCheckoutBundle(record),
+    listing: String(firstItem.listingId),
+  };
+};
 
 /**
  * Build a checkout's signed metadata for the given provider. When a provider
@@ -314,14 +319,12 @@ export const parseWebhookPayload = (
   errorCode: ErrorCodeType,
   toEvent: (body: unknown) => WebhookEvent | null,
 ): WebhookVerifyResult => {
-  let body: unknown;
-  try {
-    body = JSON.parse(payload);
-  } catch (err) {
-    logError({ code: errorCode, detail: `invalid JSON: ${err}` });
+  const parsed = parseJsonResult(payload);
+  if (!parsed.ok) {
+    logError({ code: errorCode, detail: `invalid JSON: ${parsed.error}` });
     return UNREADABLE_WEBHOOK;
   }
-  const listing = toEvent(body);
+  const listing = toEvent(parsed.value);
   if (listing === null) {
     logError({ code: errorCode, detail: "JSON payload is not an event" });
     return UNREADABLE_WEBHOOK;

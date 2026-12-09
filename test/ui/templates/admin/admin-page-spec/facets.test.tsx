@@ -455,7 +455,7 @@ describe("pages built on the spec", () => {
   });
 
   /** The single-form shape: the page binds its body to the viewer and its
-   *  notices come back from the route (seeds, catalog import). */
+   *  notices come back from the route (settings, catalog import). */
   const formPage = (
     session: AdminSession,
     error?: string,
@@ -466,7 +466,7 @@ describe("pages built on the spec", () => {
       flash: { error, success },
       route: "settings",
       session,
-      title: t("admin.seeds.title"),
+      title: t("settings.title"),
     });
 
   it("hands the body the viewer and titles itself from the catalog", () => {
@@ -474,7 +474,7 @@ describe("pages built on the spec", () => {
 
     expectIncludesAll(html, [
       "<p>owner</p>",
-      `<title>${t("admin.seeds.title")}</title>`,
+      `<title>${t("settings.title")}</title>`,
     ]);
   });
 

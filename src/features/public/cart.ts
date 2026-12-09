@@ -39,11 +39,31 @@ const cartPackagesBySlug = async (
   );
   const packages = await loadCartPackagesBySlugs(packageSlugs);
   return new Map(
-    packages.flatMap((pkg, index) =>
-      pkg === null ? [] : [[packageSlugs[index]!, pkg] as const],
-    ),
+    packageSlugs.flatMap((slug, index) => {
+      const pkg = packages[index];
+      return pkg ? [[slug, pkg] as const] : [];
+    }),
   );
 };
+
+/** One resolved cart item for a slug, or null when unbookable or missing. */
+const cartItemFor = (
+  listing: ListingWithCount | null,
+  pkg: GroupWithListings | undefined,
+): CartItem | null => {
+  if (listing !== null) {
+    return listing.active ? { kind: "listing", listing } : null;
+  }
+  return pkg === undefined
+    ? null
+    : { group: pkg.group, kind: "package", members: pkg.listings };
+};
+
+/** Stable deduplication key that keeps standalone and package paths separate. */
+const cartItemKey = (item: CartItem): string =>
+  item.kind === "listing"
+    ? `listing:${item.listing.id}`
+    : `package:${item.group.id}`;
 
 /** Resolve a cart's slugs to items, or null when no slug names a package.
  * The plain multi-listing path owns that case with its stricter 404 rules. */
@@ -52,27 +72,14 @@ const resolveCartSlugs = async (
 ): Promise<CartItem[] | null> => {
   const listings = await getListingsBySlugs(slugs);
   const packagesBySlug = await cartPackagesBySlug(slugs, listings);
-  const items: CartItem[] = [];
-  const standaloneIds = new Set<number>();
-  const packageGroupIds = new Set<number>();
-  let anyPackage = false;
-  for (const [index, slug] of slugs.entries()) {
-    const listing = listings[index] ?? null;
-    if (listing !== null) {
-      // Drop only an exact repeat of the same standalone listing. A listing
-      // that also arrives inside a package keeps both paths.
-      if (!listing.active || standaloneIds.has(listing.id)) continue;
-      standaloneIds.add(listing.id);
-      items.push({ kind: "listing", listing });
-      continue;
-    }
-    const pkg = packagesBySlug.get(slug);
-    if (pkg === undefined || packageGroupIds.has(pkg.group.id)) continue;
-    packageGroupIds.add(pkg.group.id);
-    items.push({ group: pkg.group, kind: "package", members: pkg.listings });
-    anyPackage = true;
-  }
-  return anyPackage ? items : null;
+  const resolved = slugs.flatMap((slug, index) => {
+    const item = cartItemFor(listings[index] ?? null, packagesBySlug.get(slug));
+    return item === null ? [] : [item];
+  });
+  // Drop only an exact repeat of the same standalone listing or package. A
+  // listing that also arrives inside a package keeps both paths.
+  const items = uniqueBy(cartItemKey)(resolved);
+  return items.some((item) => item.kind === "package") ? items : null;
 };
 
 /** The cart's listings in item order, with packages expanded to their members.

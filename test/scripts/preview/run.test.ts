@@ -1,11 +1,21 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  PREVIEW_ATTENDEES,
+  PREVIEW_CATEGORIES,
+  PREVIEW_REVIEW,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/fixtures.ts";
+import {
   PREVIEW_USAGE,
   type PreviewIo,
   runPreview,
 } from "#scripts/preview/run.ts";
+import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeBunny } from "./fake-bunny.ts";
+import { fakeSeedSite } from "./fake-seed-site.ts";
 import { fakeSite } from "./fake-site.ts";
 import { fakeStripe } from "./fake-stripe.ts";
 
@@ -30,7 +40,7 @@ const ENV: Record<string, string> = {
 /** The fake accounts and sites that one run talks to. */
 type Services = {
   bunny?: ReturnType<typeof fakeBunny>;
-  site?: ReturnType<typeof fakeSite>;
+  site?: { send: (request: Request) => Promise<Response> };
   stripe?: ReturnType<typeof fakeStripe>;
 };
 
@@ -84,6 +94,8 @@ describe("runPreview", () => {
       ["remove with a bundle file", ["remove", "branch", "b.ts"]],
       ["configure with no address", ["configure"]],
       ["configure with an extra argument", ["configure", "https://s.x", "y"]],
+      ["seed with no address", ["seed"]],
+      ["seed with an extra argument", ["seed", "https://s.x", "y"]],
     ];
 
     for (const [label, args] of bad) {
@@ -282,6 +294,49 @@ describe("runPreview", () => {
       expect(err).toEqual([
         "The site gave no answer after 18 tries (status 503).",
       ]);
+    });
+  });
+
+  describe("seed", () => {
+    it("needs the owner login", async () => {
+      const { err, io, sent } = harness(["seed", "https://site-1.bunny.run"], {
+        ...ENV,
+        PREVIEW_OWNER_PASSWORD: undefined,
+      });
+
+      expect(await runPreview(io)).toBe(1);
+      expect(err).toEqual([
+        "Set these secrets for the preview: PREVIEW_OWNER_PASSWORD.",
+      ]);
+      expect(sent).toEqual([]);
+    });
+
+    it("adds the example records and prints what it did", async () => {
+      const site = fakeSeedSite();
+      const { err, io } = harness(["seed", "https://site-1.bunny.run"], ENV, {
+        site,
+      });
+
+      expect(await runPreview(io)).toBe(0);
+      expect(err).toHaveLength(1);
+      expect(err[0]).toContain(
+        `Category ${PREVIEW_CATEGORIES[0].name} created.`,
+      );
+      expect(err[0]).toContain("Listings page set.");
+      expect(err[0]).toContain("About page created.");
+      expect(err[0]).toContain(
+        `Customer ${PREVIEW_ATTENDEES[0].name} created.`,
+      );
+      expect(err[0]).toContain(
+        `Review ${PREVIEW_REVIEW.name} created with both links.`,
+      );
+      expect(err[0]).toContain(
+        `Location ${PREVIEW_STOCK_LOCATIONS[0].path} created.`,
+      );
+      const firstItem = PREVIEW_STOCK_ITEMS[0];
+      expect(err[0]).toContain(
+        `Stock item ${firstItem.body.sku} created and set to ${planStatusTrail(STOCK_SYSTEM.machines.item, firstItem.events).status}.`,
+      );
     });
   });
 

@@ -7,7 +7,7 @@
  * than completed.
  */
 
-import { sumOf } from "#fp";
+import { sumByKey, sumOf } from "#fp";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -23,11 +23,12 @@ import {
   checkoutItem,
   type ModifierSpec,
 } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import type { ListingWithCount } from "#types";
 
 /** Check if the amount charged matches the current listing price (including booking fee).
- * For pay-more listings, the amount must be >= the expected minimum price and <= the max cap.
+ * Pay-more amounts must sit between the expected minimum price and the max cap.
  * `quantity` scales maxPrice so purchases are validated against the correct total cap. */
 const hasPriceMismatch = (
   amountTotal: number,
@@ -86,14 +87,11 @@ export const orderLineTotal = (order: PricedOrder): number =>
 
 /** Each intent item's charged total, keyed by the item OBJECT (a listing
  * booked through two paths is two items, each with its own amount). */
-export const paidByItem = (order: PricedOrder): Map<CheckoutItem, number> => {
-  const paid = new Map<CheckoutItem, number>();
-  for (const line of order.lines) {
-    const current = paid.get(line.item) ?? 0;
-    paid.set(line.item, current + line.chargedUnitAmount * line.quantity);
-  }
-  return paid;
-};
+export const paidByItem = (order: PricedOrder): Map<CheckoutItem, number> =>
+  sumByKey(
+    (line: PricedOrder["lines"][number]) => line.item,
+    (line) => line.chargedUnitAmount * line.quantity,
+  )(order.lines);
 
 /**
  * Computed WITHOUT refunding, so the booking is stored first and the refund
@@ -130,9 +128,13 @@ export const paidPricingRefund = (
   // A genuinely free line (signed 0, still 0) costs nothing here: it never
   // mismatches. expectedPrice is non-null by the fail-closed loop above.
   for (const { item, listing, expectedPrice } of validatedItems) {
-    if (hasPriceMismatch(item.p, expectedPrice!, listing, 0, item.q)) {
+    const expected = requireValue(
+      expectedPrice,
+      `Missing expected price for listing ${listing.id}`,
+    );
+    if (hasPriceMismatch(item.p, expected, listing, 0, item.q)) {
       return placeholderRefund("price_changed")(
-        `Per-item price mismatch for listing ${listing.id}: metadata p=${item.p} but expected ${expectedPrice} (can_pay_more=${listing.canPayMore})`,
+        `Per-item price mismatch for listing ${listing.id}: metadata p=${item.p} but expected ${expected} (can_pay_more=${listing.canPayMore})`,
       );
     }
   }

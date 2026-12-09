@@ -14,6 +14,7 @@
 
 import * as v from "valibot";
 import { sort } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
 import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
@@ -175,6 +176,22 @@ const expectedMovesLoader =
       movesModule,
     );
 
+/** Loads a status machine whose events and moves live on one exported
+ *  machine object. */
+const statusMachineLoader =
+  (machineId: string, machineKey: string, specifier: string): MachineLoader =>
+  async () => {
+    const module = (await import(specifier)) as Record<
+      string,
+      { events: MachineEvents; moves: unknown }
+    >;
+    const { events, moves } = requireValue(
+      module[machineKey],
+      `The machine module exports no ${machineKey}`,
+    );
+    return machineContract(machineId, events, () => moves);
+  };
+
 /* jscpd:ignore-start -- static machine-loader registry, not code */
 const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
   refund: ownMachineLoader(
@@ -201,10 +218,14 @@ const MACHINE_LOADERS: Readonly<Record<string, MachineLoader>> = {
     "LINK_END_MOVES",
     "#payment/square-link-end-machine-spec.ts",
   ),
-  stock_locations: ownMachineLoader(
+  stock_items: statusMachineLoader(
+    "stock_items",
+    "STOCK_ITEM_MACHINE",
+    "#shared/stock/machines.ts",
+  ),
+  stock_locations: statusMachineLoader(
     "stock_locations",
-    "STOCK_LOCATION_EVENTS",
-    "STOCK_LOCATION_MOVES",
+    "STOCK_LOCATION_MACHINE",
     "#shared/stock/machines.ts",
   ),
   sumup_recovery: ownMachineLoader(

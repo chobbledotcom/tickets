@@ -25,7 +25,7 @@ describe("running deno test with the compact reporter", () => {
    * zero-match check as the same value. */
   const runOver = async (
     body: string,
-    options: { nameFilter?: string } = {},
+    options: { env?: Record<string, string>; nameFilter?: string } = {},
   ): Promise<{ code: number; logs: string[] }> => {
     const dir: TempPath = tempDir();
     try {
@@ -44,7 +44,7 @@ describe("running deno test with the compact reporter", () => {
           ],
           {
             cwd: dir.path,
-            env: { CI: "1" },
+            env: options.env ?? { CI: "1" },
             ...(options.nameFilter === undefined
               ? {}
               : { nameFilter: options.nameFilter }),
@@ -206,5 +206,21 @@ describe("running deno test with the compact reporter", () => {
 
     expect(code).toBe(0);
     assert(!logs.join("\n").includes("No test matched"));
+  });
+
+  it("hides progress under GITHUB_ACTIONS and shows it without CI variables", async () => {
+    const actionsRun = await runOver('Deno.test("works", () => {});', {
+      env: { GITHUB_ACTIONS: "true" },
+    });
+    expect(actionsRun.code).toBe(0);
+    assertArrayIncludes(actionsRun.logs, ["ok   works"]);
+
+    const localRun = await runOver('Deno.test("works", () => {});', {
+      env: {},
+    });
+    expect(localRun.code).toBe(0);
+    assertArrayIncludes(localRun.logs, [
+      "ok   [########################] 1/1 works",
+    ]);
   });
 });

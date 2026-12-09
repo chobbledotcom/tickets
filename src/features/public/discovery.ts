@@ -28,6 +28,7 @@ import {
   mapNotNullish,
   requiredMapValue,
   unique,
+  uniqueBy,
 } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
@@ -99,9 +100,8 @@ export const classifyForDiscovery = async (
   const childIds = listingIdsWithLinks(parentIdsByChild);
   const listingById = mapById(identity<ListingWithCount>)(listings);
   const everyChild = [...childrenByParent.values()].flat();
-  // Displayed children whose add-on label we are deciding (keys of parentsByChild
-  // are among the displayed `ids`, so they are in `listingById`). Their own group-remaining
-  // is fetched for the combined-demand check below and unioned into the child map.
+  // Displayed children whose add-on label we decide (`parentsByChild` keys are
+  // in `listingById`). Fetch their own group-remaining for the combined check.
   const displayedChildren = mapNotNullish((id: number) => listingById.get(id))([
     ...parentsByChild.keys(),
   ]);
@@ -133,19 +133,28 @@ export const classifyForDiscovery = async (
   // turns the note into a dead end, for example in a shared 1-spot capped
   // group. Evaluations run once per parent for both gates and walk every
   // offered pair.
-  const evaluationsByParentId = new Map<number, ParentPairEvaluation[]>();
-  const evaluationsFor = (parent: ListingWithCount): ParentPairEvaluation[] => {
-    const known = evaluationsByParentId.get(parent.id);
-    if (known !== undefined) return known;
-    const evaluations = evaluateParentPairs({
-      caps,
-      children: childrenByParent.get(parent.id) ?? [],
-      holidays,
-      parent,
-    });
-    evaluationsByParentId.set(parent.id, evaluations);
-    return evaluations;
-  };
+  const bookableParentsForNonStandalone = [...parentsByChild]
+    .filter(([childId]) => nonStandaloneChildIds.has(childId))
+    .flatMap(([, parents]) =>
+      parents.filter((p) => parentBookable(p, parentGroupRemaining.get(p.id))),
+    );
+  const evaluatedParents = uniqueBy((parent: ListingWithCount) => parent.id)([
+    ...bookableParentsForNonStandalone,
+    ...mapNotNullish((id: number) => listingById.get(id))([
+      ...childrenByParent.keys(),
+    ]),
+  ]);
+  const evaluationsByParentId = new Map<number, ParentPairEvaluation[]>(
+    evaluatedParents.map((parent) => [
+      parent.id,
+      evaluateParentPairs({
+        caps,
+        children: childrenByParent.get(parent.id) ?? [],
+        holidays,
+        parent,
+      }),
+    ]),
+  );
   const addOnChildIds = childIdsMatching(parentsByChild, (parents, childId) => {
     // A `bookable_alone` child gets its own Book CTA, so it stays out of this
     // set. Otherwise `childCardState` short-circuits to "addon" instead of a
@@ -156,22 +165,32 @@ export const classifyForDiscovery = async (
     return parents.some(
       (p) =>
         parentBookable(p, parentGroupRemaining.get(p.id)) &&
-        childJoinsMinimumBooking(p, child, caps, holidays, evaluationsFor(p)),
+        childJoinsMinimumBooking(
+          p,
+          child,
+          caps,
+          holidays,
+          requiredMapValue(evaluationsByParentId, p.id),
+        ),
     );
   });
-  const soldOutParentIds = new Set<number>();
-  for (const [parentId] of childrenByParent) {
-    const parent = listingById.get(parentId);
-    // The parent must also reach its own minimum: children that together serve
-    // fewer parent tickets than that minimum sell the parent nothing.
-    const anyBookable =
-      parent !== undefined &&
-      Math.max(
-        0,
-        ...evaluationsFor(parent).map((evaluation) => evaluation.combined),
-      ) >= parent.minQuantity;
-    if (!anyBookable) soldOutParentIds.add(parentId);
-  }
+  // The parent must also reach its own minimum: children that together serve
+  // fewer parent tickets than that minimum sell the parent nothing.
+  const parentReachesMinimum = (
+    parent: ListingWithCount | undefined,
+  ): boolean =>
+    parent !== undefined &&
+    Math.max(
+      0,
+      ...requiredMapValue(evaluationsByParentId, parent.id).map(
+        (evaluation) => evaluation.combined,
+      ),
+    ) >= parent.minQuantity;
+  const soldOutParentIds = new Set(
+    [...childrenByParent.keys()].filter(
+      (parentId) => !parentReachesMinimum(listingById.get(parentId)),
+    ),
+  );
   return { addOnChildIds, childIds, nonStandaloneChildIds, soldOutParentIds };
 };
 

@@ -9,6 +9,7 @@
 
 import * as v from "valibot";
 import { range } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 import { validatorFor } from "#shared/validation/parse.ts";
 
 const DIGITS = "0123456789";
@@ -17,7 +18,7 @@ const ALPHABET = DIGITS + LETTERS;
 
 /** Pick a random character from a string */
 const randomChar = (chars: string): string =>
-  chars[Math.floor(Math.random() * chars.length)]!;
+  chars.charAt(Math.floor(Math.random() * chars.length));
 
 /**
  * Generate a random slug with at least 2 digits and 2 letters.
@@ -36,7 +37,10 @@ export const generateSlug = (): string => {
   // Fisher-Yates shuffle
   for (const i of range(1, chars.length).toReversed()) {
     const j = Math.floor(Math.random() * (i + 1));
-    [chars[i], chars[j]] = [chars[j]!, chars[i]!];
+    [chars[i], chars[j]] = [
+      requireValue(chars[j], "Shuffle index out of range"),
+      requireValue(chars[i], "Shuffle index out of range"),
+    ];
   }
 
   return chars.join("");

@@ -20,6 +20,7 @@ import { queryAll, queryBatch, resultRows } from "#db/client.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { flatMap, sortStrings, unique } from "#fp";
 import { coveredDays } from "#shared/dates.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { decryptListingWithCount } from "./records.ts";
 import { type ListingRecordRow, listingReader } from "./select.ts";
@@ -63,12 +64,12 @@ const queryListingAttendeeBatch = (
 export const getListingWithAttendeesRaw = async (
   id: number,
 ): Promise<ListingWithAttendees | null> => {
-  const results = await queryListingAttendeeBatch(id, {
+  const [listingResult, attendeesResult] = await queryListingAttendeeBatch(id, {
     order: "created_desc",
     where: { listingIds: [id] },
   });
-  const attendeesRaw = resultRows<Attendee>(results[1]!);
-  return withBatchListing(results[0]!, (listing) => ({
+  const attendeesRaw = resultRows<Attendee>(attendeesResult);
+  return withBatchListing(listingResult, (listing) => ({
     attendeesRaw,
     listing,
   }));
@@ -223,10 +224,18 @@ export const getAttendeesPageByListingIds = async (
   ]);
   // An empty line table has no mark, and no line can join under zero.
   const captured =
-    lineMark ?? resultRows<{ mark: number | null }>(markResult!)[0]!.mark ?? 0;
-  const ids = resultRows<{ id: number }>(idResult!).map((row) => row.id);
+    lineMark ??
+    firstOf(
+      resultRows<{ mark: number | null }>(markResult),
+      "Max line id query returned no row",
+    )[0].mark ??
+    0;
+  const ids = resultRows<{ id: number }>(idResult).map((row) => row.id);
   const pageIds = ids.slice(0, pageSize);
-  const total = resultRows<{ total: number }>(totalResult!)[0]!.total;
+  const [{ total }] = firstOf(
+    resultRows<{ total: number }>(totalResult),
+    "Distinct attendee count query returned no row",
+  );
   const attendees =
     pageIds.length === 0
       ? []
@@ -237,7 +246,10 @@ export const getAttendeesPageByListingIds = async (
   return {
     attendees,
     lineMark: captured,
-    nextAfter: ids.length > pageSize ? pageIds.at(-1)! : null,
+    nextAfter:
+      ids.length > pageSize
+        ? requireValue(pageIds.at(-1), "Full page had no last attendee id")
+        : null,
     people: pageIds.length,
     total,
   };
@@ -260,12 +272,15 @@ export const getListingWithAttendeeRaw = async (
   listingId: number,
   attendeeId: number,
 ): Promise<ListingWithAttendeeRaw | null> => {
-  const results = await queryListingAttendeeBatch(listingId, {
-    join: "left",
-    where: { attendeeIds: [attendeeId], listingIds: [listingId] },
-  });
-  return withBatchListing(results[0]!, (listing) => ({
-    attendeeRows: resultRows<Attendee>(results[1]!),
+  const [listingResult, attendeesResult] = await queryListingAttendeeBatch(
+    listingId,
+    {
+      join: "left",
+      where: { attendeeIds: [attendeeId], listingIds: [listingId] },
+    },
+  );
+  return withBatchListing(listingResult, (listing) => ({
+    attendeeRows: resultRows<Attendee>(attendeesResult),
     listing,
   }));
 };

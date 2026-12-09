@@ -9,11 +9,12 @@
 import { sortStrings, sum } from "#fp";
 import { formatFinding } from "#scripts/check-report.ts";
 import type { Counts } from "#scripts/check-runner.ts";
+import type { MarkerProblem } from "#scripts/ignore-markers.ts";
 import {
   REGISTRIES,
   updateCommand,
 } from "#scripts/registry-ratchet/registries.ts";
-import { type MarkerProblem, MUTATIONS, type Site } from "./rules.ts";
+import { MUTATIONS, type Site } from "./rules.ts";
 
 const NAME = "single-assignment";
 

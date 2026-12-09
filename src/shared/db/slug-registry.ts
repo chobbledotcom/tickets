@@ -25,7 +25,11 @@ import {
 } from "#db/slugged-content-input.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { range } from "#fp";
-import { generateSlug, type SlugWithIndex } from "#shared/slug.ts";
+import {
+  generateSlug,
+  generateUniqueSlug,
+  type SlugWithIndex,
+} from "#shared/slug.ts";
 import type { SitePageItemType } from "#types";
 
 /** The slug-owning tables (plural form, one per {@link SitePageItemType}). */
@@ -42,6 +46,11 @@ const SLUG_TABLE_BY_TYPE: Record<SitePageItemType, SlugTable> = {
 };
 
 const SLUG_TABLES: readonly SlugTable[] = Object.values(SLUG_TABLE_BY_TYPE);
+
+/** A unique random slug for an entity whose slugs share this blind index. */
+export const generateUniqueEntitySlug = (
+  isTaken: (slug: string) => Promise<boolean>,
+): Promise<SlugWithIndex<BlindIndex>> => generateUniqueSlug(hmacHash, isTaken);
 
 /** The one row that keeps its own slug: the entity being edited. */
 type SlugExclusion = { table: SlugTable; id: number };
@@ -132,10 +141,13 @@ export const freshSlugs = async (
 ): Promise<SlugWithIndex<BlindIndex>[]> => {
   if (count === 0) return [];
   for (const _attempt of range(0, 10)) {
-    const slugs = Array.from({ length: count }, candidate);
-    const indexes = slugs.map(hmacHashSync);
+    const slugs = Array.from({ length: count }, () => {
+      const slug = candidate();
+      return { slug, slugIndex: hmacHashSync(slug) };
+    });
+    const indexes = slugs.map(({ slugIndex }) => slugIndex);
     if (new Set(indexes).size === count && !(await anySlugHeld(indexes))) {
-      return slugs.map((slug, index) => ({ slug, slugIndex: indexes[index]! }));
+      return slugs;
     }
   }
   throw new Error("Failed to generate unique slugs after 10 attempts");

@@ -13,6 +13,7 @@
 
 import { errorMessage } from "#shared/error-message.ts";
 import { delay } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   isNotActivatedPage,
   NOT_ACTIVATED_SKIP_MESSAGE,
@@ -418,7 +419,11 @@ export const waitForBeginPropagation = async (
         ` The last page check failed: ${lastError}`,
       ),
     // giveUp ends the loop at segments.length, so the index stays in range.
-    gap: (checked) => segments[checked - 1]!,
+    gap: (checked) =>
+      requireValue(
+        segments[checked - 1],
+        "Begin wait segment index out of range",
+      ),
     giveUp: async (checked, poll) => {
       // One line per check, naming the elapsed segment: a long propagation
       // window stays visible without noise.

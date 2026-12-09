@@ -41,6 +41,7 @@ import { update } from "#db/write.ts";
 import { compact, mapParallel, sumOf } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /**
  * The event group a balance settlement's payment leg posts under, keyed on the
@@ -153,7 +154,7 @@ export const getAttendeeOrderSummary = async (
     attendeeOrderMoneyStatement(attendeeId),
   ]);
   // The scalar SELECT has no FROM clause, so SQLite always returns one row.
-  const money = paidRow!;
+  const money = requireValue(paidRow, "Order money query returned no row");
   const depositPaid = Number(money.amount_paid);
 
   // The LEFT JOIN keeps dangling booking rows visible so we can preserve the
@@ -215,7 +216,7 @@ export const settleAttendeeBalance = async (
       ...also.map((test) => test(attendee)),
       equal(owed, expectedAmount),
     ];
-  const results = await executeBatchWithResults([
+  const [verdict] = await executeBatchWithResults([
     // Verdict (first statement): a harmless self-update while they still owe
     // the expected amount. A mismatched or already-settled balance matches 0
     // rows.
@@ -260,7 +261,7 @@ export const settleAttendeeBalance = async (
   // The self-update is the verdict. Zero rows means a concurrent or stale
   // callback changed the balance between our read and this write, or the amount
   // differs.
-  if (results[0]!.rowsAffected === 0) {
+  if (verdict.rowsAffected === 0) {
     return { reason: "amount_mismatch", settled: false };
   }
 

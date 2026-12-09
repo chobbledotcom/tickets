@@ -13,6 +13,7 @@ import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import type { BookedListingMeta } from "#db/attendees/page-read.ts";
 import { mapNotNullish } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 
 /**
@@ -88,16 +89,18 @@ export const bookingsFromExisting = (
 export const resolveSharedDates = (
   bookings: ListingAttendeeRow[],
 ): SharedDates => {
-  const dated = bookings
-    .filter((b) => b.start_at && b.end_at)
-    .map((b) => ({
-      duration: bookingDurationDays(b),
-      startDate: b.start_at!.slice(0, 10),
-    }));
-  if (dated.length === 0) {
+  const dated = mapNotNullish((b: ListingAttendeeRow) =>
+    b.start_at && b.end_at
+      ? {
+          duration: bookingDurationDays(b),
+          startDate: b.start_at.slice(0, 10),
+        }
+      : null,
+  )(bookings);
+  const [first] = dated;
+  if (first === undefined) {
     return { dayCount: 1, hasMixedTimings: false, startDate: "" };
   }
-  const first = dated[0]!;
   const allSame = dated.every(
     (d) => d.startDate === first.startDate && d.duration === first.duration,
   );
@@ -111,6 +114,9 @@ export const resolveSharedDates = (
   return {
     dayCount: Math.max(...dated.map((d) => d.duration)),
     hasMixedTimings: true,
-    startDate: [...dated.map((d) => d.startDate)].sort()[0]!,
+    startDate: requireValue(
+      dated.map((d) => d.startDate).toSorted()[0],
+      "Dated bookings are non-empty",
+    ),
   };
 };

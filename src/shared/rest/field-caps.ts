@@ -3,7 +3,7 @@
  * The length cap of each declared field, and the one check that refuses a
  * write past it. A name, a sealed text, and a web address take the input
  * limit from their kind. A field can declare its own `max` in place of the
- * cap of its kind. Both doors of a record run the check, and the form box reads the same cap.
+ * kind cap. Both doors of a record run the check, and the form box uses it too.
  */
 
 import { t } from "#i18n";

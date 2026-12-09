@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
-import { documented } from "./helpers.ts";
+import { documented, PUBLIC_API_ENDPOINTS } from "./helpers.ts";
 
 /** The routes the public API documents, as they read on the page — a change
  *  to any method, path, or route description updates what operators integrate
@@ -48,6 +47,18 @@ describe("documented public endpoints", () => {
           "Book whole package bundles (optional: date for dated bundles, dayCount for customisable ones, children choosing each parent member's add-ons). The name is always required. The package's contact fields setting decides which of email, phone, address and special_instructions are required too.",
         method: "POST",
         path: "/api/packages/:slug/book",
+      },
+      {
+        description:
+          "List all categories in tree order (requires Categories feature)",
+        method: "GET",
+        path: "/api/categories",
+      },
+      {
+        description:
+          "Get a single category by slug with its child categories and public listings (requires Categories feature)",
+        method: "GET",
+        path: "/api/categories/:slug",
       },
     ]);
   });

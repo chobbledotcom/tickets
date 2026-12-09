@@ -1,0 +1,339 @@
+/**
+ * Stock items on the admin pages: the owner adds stock to a location, links
+ * it to a listing, changes it, and deletes it.
+ */
+
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { t } from "#i18n";
+import { createApp, type Fields, inProcess } from "#test/blackbox/driver.ts";
+import {
+  errorOn,
+  fieldsetsOf,
+  listRows,
+  recordForms,
+} from "#test/blackbox/record-pages.ts";
+import {
+  activityLog,
+  boxText,
+  followed,
+  sendLoggedOut,
+  sendWithWrongToken,
+} from "#test/blackbox/settings.ts";
+import {
+  addItem,
+  addRetiredItem,
+  changeItem,
+  itemBody,
+  LIST,
+  listedItems,
+  type StockRoom,
+  stockRoom,
+} from "#test/blackbox/stock-items.ts";
+import {
+  inTurn,
+  moveLocation,
+  warehouseOwner,
+} from "#test/blackbox/stock-locations.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestManagerSession } from "#test-utils/session.ts";
+
+const ADD = { action: LIST, field: "sku", page: `${LIST}/new` };
+
+/** The owner sends the add form, the Edit tab, or the delete form. */
+const { add, remove, save } = recordForms(LIST);
+
+/** The fields that the owner types for a main item of the listing. */
+const typed = ({ bin, listing }: StockRoom, more: Fields = {}): Fields => ({
+  listingId: String(listing.id),
+  locationId: String(bin.id),
+  name: "Tent one",
+  sku: "tent-01",
+  ...more,
+});
+
+/* jscpd:ignore-start -- static data, not code */
+const FIELDSETS = [
+  ["Details", ["sku", "name", "itemKind", "listingId", "description"]],
+  ["Where and how many", ["locationId", "trackingMode", "quantity"]],
+  ["Weight and size", ["weightG", "lengthMm", "widthMm", "heightMm"]],
+];
+
+/** An add that the form refuses: the fields, and the message. The room
+ *  already holds the item TENT-01. */
+const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
+  [
+    { sku: "TENT-01" },
+    "Another stock item already has this SKU. Choose a different SKU.",
+  ],
+  [
+    { quantity: "3" },
+    "A single item has a quantity of 1. Set the quantity to 1, or count this item as a batch.",
+  ],
+  [
+    { locationId: "999" },
+    "That location does not exist. Choose a location from the list.",
+  ],
+  [{ locationId: "" }, "Location is required"],
+  [{ quantity: "" }, "Quantity is required"],
+  [{ sku: "" }, "SKU is required"],
+  [{ weightG: "-1" }, "Weight (grams) must be 0 or greater"],
+  [{ lengthMm: "1.5" }, "Length (mm) must be a whole number"],
+];
+/* jscpd:ignore-end */
+
+/** The value and the words of each choice of one list of a page. */
+const choicesOf = (html: string, name: string): string[][] => {
+  const list = html.match(
+    new RegExp(`<select[^>]* name="${name}"[^>]*>(.*?)</select>`, "s"),
+  );
+  return [...list![1]!.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map(
+    ([, value, words]) => [value!, words!],
+  );
+};
+
+describeWithEnv("stock items", { db: true }, () => {
+  describe("the warehouse menu", () => {
+    it("opens on the stock, and the empty list says what a stock item is", async () => {
+      const app = await warehouseOwner();
+      const home = (await app.get("/admin")).html;
+      const list = (await app.get(LIST)).html;
+      expect(home).toContain(`<a href="${LIST}"`);
+      const said = [
+        "stock.item.none",
+        "stock.item.intro",
+        "nav.warehouse.locations",
+      ].filter((key) => list.includes(t(key)));
+      expect(said).toHaveLength(3);
+    });
+
+    it("the guide says how to add stock", async () => {
+      const app = await warehouseOwner();
+      expect((await app.get("/admin/guide")).html).toContain(
+        t("guide.q.warehouse_add_stock"),
+      );
+    });
+  });
+
+  describe("the owner adds stock", () => {
+    it("the form offers each listing and each location, and holds its boxes in three fieldsets", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const pages = await inTurn(
+        [`${LIST}/new`, `${LIST}/${tent.id}`],
+        (page) => room.app.get(page),
+      );
+      expect(pages.map(fieldsetsOf)).toEqual([FIELDSETS, FIELDSETS]);
+      expect(choicesOf(pages[0]!.html, "listingId")).toEqual([
+        ["", "No listing"],
+        [String(room.listing.id), "Tent"],
+      ]);
+      expect(choicesOf(pages[0]!.html, "locationId")).toEqual([
+        ["", "Choose a location"],
+        [String(room.bin.id), "B1"],
+      ]);
+    });
+
+    it("a save lands on the page of the new item, and the list shows it", async () => {
+      const room = await stockRoom();
+      const sent = await add(room.app, typed(room, { weightG: "9000" }));
+      await add(room.app, {
+        listingId: "",
+        locationId: String(room.bin.id),
+        name: "Pegs",
+        quantity: "40",
+        sku: "peg",
+        trackingMode: "bulk",
+      });
+      const [tent] = await listedItems(room.api);
+      expect(sent.location).toMatch(
+        new RegExp(`^${LIST}/${tent!.id}\\?flash=`),
+      );
+      expect(await listRows(room.app, LIST)).toEqual([
+        ["TENT-01", "Tent one", "Main item", "1", "Available", "B1", "Tent"],
+        ["PEG", "Pegs", "Main item", "40", "Available", "B1", "—"],
+      ]);
+      const { html } = await room.app.get(`${LIST}/${tent!.id}`);
+      expect(
+        ["sku", "name", "quantity", "weightG", "lengthMm"].map((box) =>
+          boxText(html, box),
+        ),
+      ).toEqual(["TENT-01", "Tent one", "1", "9000", ""]);
+      expect(await activityLog(room.app)).toContain(
+        "Stock item 'Tent one' created",
+      );
+    });
+
+    it("each refusal says why, and adds nothing", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const said = await inTurn(REFUSED_ADDS, async ([fields]) =>
+        errorOn(
+          await followed(
+            room.app,
+            await add(room.app, typed(room, { sku: "TENT-02", ...fields })),
+          ),
+        ),
+      );
+      expect(said).toEqual(REFUSED_ADDS.map(([, message]) => message));
+      expect(await listedItems(room.api)).toEqual([tent]);
+    });
+
+    it("a wrong token and a visitor who is not logged in both add nothing", async () => {
+      const room = await stockRoom();
+      const guards = [
+        (await sendWithWrongToken(room.app, ADD, "X")).status,
+        (await sendLoggedOut(ADD, "X")).headers.get("location"),
+        (await listedItems(room.api)).length,
+      ];
+      expect(guards).toEqual([403, "/admin", 0]);
+    });
+  });
+
+  describe("the owner changes stock", () => {
+    it("a save writes the new values and logs the change", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const landed = await followed(
+        room.app,
+        await save(room.app, tent.id, { name: "Tent A", weightG: "8500" }),
+      );
+      expect(landed.html).toContain("Stock item updated");
+      expect(await listedItems(room.api)).toEqual([
+        { ...tent, name: "Tent A", revision: 2, weight_g: 8500 },
+      ]);
+      expect(await activityLog(room.app)).toContain(
+        "Stock item 'Tent A' updated",
+      );
+    });
+
+    it("a save from a page that is out of date says so, keeps what the owner typed, and writes nothing", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      await changeItem(room.api, tent.id, { name: "First", revision: 1 });
+      const page = await save(room.app, tent.id, {
+        name: "Late",
+        revision: "1",
+      });
+      expect([page.status, errorOn(page), boxText(page.html, "name")]).toEqual([
+        400,
+        "This stock item changed after you opened it. Open it again, then make your changes.",
+        "Late",
+      ]);
+      const retried = await room.app.submitPage(
+        page,
+        `${LIST}/${tent.id}/edit`,
+      );
+      expect([retried.status, errorOn(retried)]).toEqual([
+        400,
+        "This stock item changed after you opened it. Open it again, then make your changes.",
+      ]);
+      expect((await listedItems(room.api)).map((row) => row.name)).toEqual([
+        "First",
+      ]);
+    });
+
+    it("keeps the old revision when an old edit first fails field validation", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      const path = `${LIST}/${tent.id}`;
+      const page = await room.app.get(path);
+      await changeItem(room.api, tent.id, { revision: 1, weight_g: 500 });
+      const error = await room.app.submitPage(page, `${path}/edit`, {
+        lengthMm: "1.5",
+      });
+      expect(errorOn(error)).toBe("Length (mm) must be a whole number");
+      const corrected = await room.app.submitPage(error, `${path}/edit`, {
+        lengthMm: "500",
+      });
+      expect(corrected.status).toBe(400);
+      expect(await listedItems(room.api)).toEqual([
+        { ...tent, revision: 2, weight_g: 500 },
+      ]);
+    });
+
+    it("refuses a blank Quantity without changing a batch", async () => {
+      const room = await stockRoom();
+      const batch = await addItem(
+        room.api,
+        itemBody(room, {
+          quantity: 40,
+          tracking_mode: "bulk",
+        }),
+      );
+      const rejected = await save(room.app, batch.id, { quantity: "" });
+      expect([rejected.status, errorOn(rejected)]).toEqual([
+        400,
+        "Quantity is required",
+      ]);
+      expect(await listedItems(room.api)).toEqual([batch]);
+    });
+
+    it("an item cannot move to a location that takes no new stock", async () => {
+      const room = await stockRoom();
+      const tent = await addItem(room.api, itemBody(room));
+      await moveLocation(room.api, room.bin.id, "mark_full", 1);
+      const page = await add(
+        room.app,
+        typed(room, { name: "Tent two", sku: "TENT-02" }),
+      );
+      expect(errorOn(await followed(room.app, page))).toBe(
+        "That location does not take this stock item now. Choose a location that is in use.",
+      );
+      expect(await listedItems(room.api)).toEqual([tent]);
+    });
+  });
+
+  describe("the owner deletes stock", () => {
+    it("a wrong name deletes nothing, and the right name deletes the item", async () => {
+      const room = await stockRoom();
+      const tent = await addRetiredItem(room.api, itemBody(room));
+      const wrong = await followed(
+        room.app,
+        await remove(room.app, tent.id, "Tent two"),
+      );
+      const kept = (await listedItems(room.api)).length;
+      const sent = await remove(room.app, tent.id, "Tent one");
+      expect([errorOn(wrong), kept, await listedItems(room.api)]).toEqual([
+        "Stock item name does not match. Please type the exact stock item name to confirm deletion.",
+        1,
+        [],
+      ]);
+      expect(sent.location).toMatch(new RegExp(`^${LIST}\\?flash=`));
+    });
+
+    it("the delete page of a listing says that stock still belongs to it", async () => {
+      const room = await stockRoom();
+      await addItem(room.api, itemBody(room));
+      const page = await room.app.get(
+        `/admin/listing/${room.listing.id}/delete`,
+      );
+      expect(page.html).toContain(t("error.listing_has_stock"));
+    });
+  });
+
+  describe("a manager", () => {
+    it("adds and changes stock, but cannot delete it", async () => {
+      const room = await stockRoom();
+      const tent = await addRetiredItem(room.api, itemBody(room));
+      const manager = createApp(inProcess, await createTestManagerSession());
+      const page = `${LIST}/${tent.id}`;
+      await save(manager, tent.id, { name: "Renamed" });
+      await add(manager, typed(room, { name: "Tent two", sku: "TENT-02" }));
+      const names = (await listedItems(room.api)).map((row) => row.name);
+      const deletePage = await manager.get(`${page}/delete`);
+      expect([names, deletePage.status]).toEqual([
+        ["Renamed", "Tent two"],
+        403,
+      ]);
+      const actions = `${page}/actions`;
+      const [ownerView, managerView] = await Promise.all([
+        room.app.get(actions),
+        manager.get(actions),
+      ]);
+      expect([ownerView.status, managerView.status]).toEqual([200, 200]);
+      expect(ownerView.html).toContain(`href="${page}/delete"`);
+      expect(managerView.html).not.toContain(`href="${page}/delete"`);
+    });
+  });
+});

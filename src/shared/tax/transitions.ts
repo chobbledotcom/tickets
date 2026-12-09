@@ -1,4 +1,5 @@
 // effects: pure
+import { sameOrder } from "#fp";
 import { assessTax } from "#shared/tax/assessment.ts";
 import type { TaxAssessment, TaxPolicy } from "#shared/tax/types.ts";
 
@@ -64,8 +65,10 @@ const sameCharges = (
   left: TaxAssessment["basis"]["charges"],
   right: readonly { gross: number }[],
 ): boolean =>
-  left.length === right.length &&
-  left.every((charge, index) => charge.gross === right[index]!.gross);
+  sameOrder(
+    left.map((charge) => charge.gross),
+    right.map((charge) => charge.gross),
+  );
 
 /** An operator changes the booking's taxed charges: one charge to a new
  * amount, or one more charge at the end. The booking keeps its own policy, so

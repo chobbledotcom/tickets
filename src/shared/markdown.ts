@@ -215,10 +215,15 @@ const rewriteChildren = (
   rewrites: TokenRewrites,
   flattenMissing = true,
 ): string => {
-  const parts = locateSourceParts(raw, children, (child) => child.raw);
-  if (flattenMissing && parts.some(({ index }) => index < 0)) {
-    return rewriteChildren(raw, children.flatMap(leafTokens), rewrites, false);
-  }
+  const initialParts = locateSourceParts(raw, children, (child) => child.raw);
+  const parts =
+    flattenMissing && initialParts.some(({ index }) => index < 0)
+      ? locateSourceParts(
+          raw,
+          children.flatMap(leafTokens),
+          (child) => child.raw,
+        )
+      : initialParts;
   return rewriteSourceParts(
     raw,
     parts.filter(({ index }) => index >= 0),

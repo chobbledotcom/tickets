@@ -7,6 +7,7 @@
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import { groupToMap, sumOf } from "#fp";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** One listing's share of one admission: the rows the scan admits there, and
  * how many tickets it admits on them. The count is never more than those
@@ -84,7 +85,10 @@ export const scanAdmits = <Row>(
   widened: boolean,
   checkInEveryListing: boolean,
   owed: readonly Row[][],
-): Row[][] => (checkInEveryListing && !widened ? [...owed] : [owed[0]!]);
+): Row[][] =>
+  checkInEveryListing && !widened
+    ? [...owed]
+    : [requireValue(owed[0], "Owed listings are non-empty")];
 
 /** The tickets one listing's rows still owe the door. */
 const owedTickets = sumOf((row: TokenEntry) => remainingTickets(row.attendee));
@@ -124,16 +128,23 @@ export const decideScan = (
   if (!idVerified && rows.some((entry) => entry.listing.nonTransferable)) {
     return { kind: "verify_id", rows };
   }
-  const perListing = admitted.map(owedTickets);
+  const admittedWithOwed = admitted.map((unitRows) => ({
+    owed: owedTickets(unitRows),
+    rows: unitRows,
+  }));
   const wantsChoice =
-    count === undefined && perListing.some((tickets) => tickets > 1);
+    count === undefined && admittedWithOwed.some(({ owed }) => owed > 1);
   if (wantsChoice) {
-    return { kind: "select_quantity", max: Math.max(...perListing), rows };
+    return {
+      kind: "select_quantity",
+      max: Math.max(...admittedWithOwed.map(({ owed }) => owed)),
+      rows,
+    };
   }
   const share = count ?? 1;
-  const units = admitted.map((unitRows, index) => ({
+  const units = admittedWithOwed.map(({ owed, rows: unitRows }) => ({
     rows: unitRows,
-    tickets: Math.min(share, perListing[index]!),
+    tickets: Math.min(share, owed),
   }));
   return {
     kind: "admit",
@@ -154,12 +165,16 @@ export const quantityAdmission = (
   quantity: number,
 ): Extract<ScanDecision, { kind: "admit" }> => {
   const planned: ScanUnit[] = [];
-  decision.units.reduce((remaining: number, unit) => {
-    if (remaining <= 0) return remaining;
+  // single-assignment-ignore: tracks remaining admission budget across units
+  let remaining = quantity;
+  for (const unit of decision.units) {
+    if (remaining <= 0) break;
     const take = Math.min(unit.tickets, remaining);
+    // single-assignment-ignore: appends admitted units linearly in O(1)
     planned.push({ rows: unit.rows, tickets: take });
-    return remaining - take;
-  }, quantity);
+    // single-assignment-ignore: subtracts admitted tickets from remaining budget
+    remaining -= take;
+  }
   return {
     ...decision,
     remaining:

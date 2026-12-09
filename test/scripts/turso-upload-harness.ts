@@ -52,6 +52,7 @@ export const withUploadServer = async (
         return new Response(null, { status: 500 });
       },
       onListen: () => {},
+      port: 0,
       signal: forceClose.signal,
     },
     handler,

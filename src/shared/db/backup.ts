@@ -64,7 +64,7 @@ export class PostResetError extends namedError("PostResetError") {}
 
 /** Metadata stored in manifest.json inside the backup zip. */
 const BackupManifestSchema = v.object({
-  /** @unread-fields persisted-format: Backup manifest.json stores and validates this field. */
+  /** @unread-fields persisted-format: Backup manifest.json stores this field. */
   latestUpdate: v.string(),
   schemaHash: v.string(),
   tables: v.record(v.string(), integerAtLeast(0)),

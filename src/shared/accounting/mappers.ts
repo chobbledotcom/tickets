@@ -43,7 +43,7 @@ const eventGroupFor =
 /**
  * The shared event group for a booking's legs, derived from its stable event
  * id. That id is the payment session id on the paid path, the attendee id on
- * the free/owed path. The single place the booking event key is built, so a ledger preflight
+ * the free/owed path. Only place that builds the booking event key, so preflight
  * resolves exactly the group {@link mapBooking} posts under.
  */
 export const bookingEventGroup = eventGroupFor(BOOKING);
@@ -353,8 +353,9 @@ export const mapRefund = async (
   facts: RefundFacts,
 ): Promise<TransferInput[]> => {
   const legs = facts.orderLegs;
-  if (legs.length === 0) throw new Error("mapRefund: no order legs to refund");
-  const bookingGroup = legs[0]!.eventGroup;
+  const [firstLeg] = legs;
+  if (!firstLeg) throw new Error("mapRefund: no order legs to refund");
+  const bookingGroup = firstLeg.eventGroup;
   if (legs.some((leg) => leg.eventGroup !== bookingGroup)) {
     throw new Error("mapRefund: order legs span more than one event group");
   }

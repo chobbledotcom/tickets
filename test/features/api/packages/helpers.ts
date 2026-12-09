@@ -131,7 +131,7 @@ export const withAddonGetPackage = async (
   memberId: number,
   childId: number,
   slug: string,
-): Promise<any> => {
+): Promise<{ maxPurchasable: number } & Record<string, unknown>> => {
   await listingChildren.setIds(memberId, [childId]);
   return (await (await apiGet(`/api/packages/${slug}`)).json()).package;
 };

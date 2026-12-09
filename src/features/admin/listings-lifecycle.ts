@@ -43,13 +43,13 @@ const listingToggleHandlers = (opts: {
     session: AdminSession,
     error?: string,
   ) => string;
-}) =>
-  createConfirmedHandlers<ListingWithCount>({
+}) => {
+  const { guardError } = opts;
+  return createConfirmedHandlers<ListingWithCount>({
     ...listingConfirmBase,
     actionLabel: `${opts.action}ion`,
-    ...(opts.guardError && {
-      guardError: async (_listing: ListingWithCount, id: number) =>
-        await opts.guardError!(id),
+    ...(guardError && {
+      guardError: (_listing: ListingWithCount, id: number) => guardError(id),
     }),
     // The authoritative guards (the stored state and the orphaned-add-on
     // reachability) run inside the write's transaction (see onConfirm). The
@@ -81,6 +81,7 @@ const listingToggleHandlers = (opts: {
     successMessage: `Listing ${opts.action}d`,
     successRedirect: (_, id) => `/admin/listing/${id}`,
   });
+};
 
 /** The error for a deactivation that orphans a child-scoped opt-in add-on.
  * The add-on then stays reachable only through its suppressed child. Null

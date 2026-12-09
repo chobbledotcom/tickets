@@ -196,6 +196,8 @@ export const AdminListingSchema = v.strictObject({
    * response. */
   attribute_option_ids: v.array(v.number()),
   bookable_days: v.array(v.string()),
+  /** The categories the listing belongs to, added when Categories is on. */
+  category_ids: v.array(v.number()),
   closes_at: v.nullable(v.string()),
   day_prices: v.record(v.string(), v.number()),
   /** The groups the listing is in, added to every admin response. */
@@ -390,3 +392,27 @@ export const AdminGroupSchema = v.union([
     ),
   }),
 ]);
+
+const publicCategoryBaseEntries = {
+  description: v.string(),
+  name: NonEmpty,
+  slug: Slug,
+  url: v.pipe(v.string(), v.startsWith("/category/")),
+};
+
+const PublicCategoryBaseSchema = v.strictObject(publicCategoryBaseEntries);
+
+/** One category in `GET /api/categories` — tree order, no internal IDs. */
+export const PublicCategorySummarySchema = v.strictObject({
+  ...publicCategoryBaseEntries,
+  depth: Price,
+  parentSlug: v.nullable(Slug),
+});
+
+/** One category in `GET /api/categories/:slug` with children and listings. */
+export const PublicCategoryDetailSchema = v.strictObject({
+  ...publicCategoryBaseEntries,
+  children: v.array(PublicCategoryBaseSchema),
+  listings: v.array(PublicListingSchema),
+  parentSlug: v.nullable(Slug),
+});

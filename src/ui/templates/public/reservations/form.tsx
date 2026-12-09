@@ -214,8 +214,9 @@ export const TicketPageForm = ({
   addOns: AddOnOption[] | undefined;
   promoCodesEnabled: boolean | undefined;
 }): JSX.Element => {
-  const fieldValues: Record<string, string> = {};
-  if (prefill?.name) fieldValues.name = prefill.name;
+  const fieldValues: Record<string, string> = prefill?.name
+    ? { name: prefill.name }
+    : {};
   return (
     <CsrfForm action={actionUrl ?? `/ticket/${slugs.join("+")}`}>
       {cartConflicts?.map((conflict) => (

@@ -77,6 +77,7 @@ describe("contract dump", () => {
       "review",
       "row",
       "square_link_ends",
+      "stock_items",
       "stock_locations",
       "sumup_recovery",
       "vat",
@@ -177,6 +178,10 @@ describe("contract dump", () => {
     expect(declared("square_link_ends")?.pending).toEqual({
       claim_due: "ending",
       payment_completed: "gone",
+    });
+    expect(declared("stock_items")?.missing).toEqual({
+      check_in: "available",
+      retire: "retired",
     });
     expect(declared("stock_locations")?.full).toEqual({
       quarantine: "quarantine",

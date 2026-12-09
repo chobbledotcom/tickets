@@ -17,7 +17,10 @@ import {
   FixedPageBodySchema,
   type FixedPageMethod,
   fixedPageRouteTable,
+  ListingsPageBodySchema,
+  ListingsPageWithoutCategoriesBodySchema,
 } from "#shared/admin-api-site-pages.ts";
+import type { EnabledFeatures } from "#shared/admin-features.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
@@ -58,8 +61,22 @@ const SITE_PAGE_DELETE_BODY: DeleteBody = {
 const FIXED_PAGE_CONTENT = "Welcome to the hut. The hill is open all year.";
 
 /** The page that a fixed-page read and update answer with. */
-const fixedPageAnswer = (page: FixedPage) => ({
-  page: { content: FIXED_PAGE_CONTENT, name: page.name },
+const fixedPageAnswer = (
+  page: FixedPage,
+  categoriesEnabled: boolean,
+  updated = false,
+) => ({
+  page:
+    page.name === "listings"
+      ? {
+          content: FIXED_PAGE_CONTENT,
+          listing_mode: updated ? "image" : "text",
+          name: page.name,
+          ...(categoriesEnabled
+            ? { public_listings_mode: updated ? "submenu" : "default" }
+            : {}),
+        }
+      : { content: FIXED_PAGE_CONTENT, name: page.name },
 });
 
 /** The words of one documented fixed-page route. */
@@ -82,52 +99,72 @@ const refusalDoc = (
 /** The words that each verb gives one fixed page. */
 const FIXED_PAGE_DOCS: Record<
   FixedPageMethod,
-  (page: FixedPage) => FixedPageDocParts
+  (page: FixedPage, categoriesEnabled: boolean) => FixedPageDocParts
 > = {
   DELETE: () => refusalDoc("DELETE", "deleted"),
-  GET: (page) => ({
+  GET: (page, categoriesEnabled) => ({
     description: `Read the ${page.name} page (owners and editors)`,
-    response: fixedPageAnswer(page),
+    response: fixedPageAnswer(page, categoriesEnabled),
   }),
   POST: () => refusalDoc("POST", "created"),
-  PUT: (page) => ({
-    description: `Update the ${page.name} page's content (owners and editors)`,
-    request: { content: FIXED_PAGE_CONTENT },
-    response: fixedPageAnswer(page),
+  PUT: (page, categoriesEnabled) => ({
+    description:
+      page.name === "listings"
+        ? "Update the listings page intro, listing mode, and category menu links in one request (owners and editors)"
+        : `Update the ${page.name} page's content (owners and editors)`,
+    request:
+      page.name === "listings"
+        ? {
+            content: FIXED_PAGE_CONTENT,
+            listing_mode: "image",
+            ...(categoriesEnabled ? { public_listings_mode: "submenu" } : {}),
+          }
+        : { content: FIXED_PAGE_CONTENT },
+    response: fixedPageAnswer(page, categoriesEnabled, true),
   }),
 };
 
 /** One documented fixed-page route. */
-const fixedPageDoc = (
-  page: FixedPage,
-  method: FixedPageMethod,
-): EndpointDoc => {
-  const { description, request, response } = FIXED_PAGE_DOCS[method](page);
-  return {
-    description,
-    method,
-    path: `/api/admin/site-pages/${page.name}`,
-    ...(request === undefined
-      ? {}
-      : { fields: schemaRows(FixedPageBodySchema), request: json(request) }),
-    response: json(response),
+const fixedPageDoc =
+  (categoriesEnabled: boolean) =>
+  (page: FixedPage, method: FixedPageMethod): EndpointDoc => {
+    const { description, request, response } = FIXED_PAGE_DOCS[method](
+      page,
+      categoriesEnabled,
+    );
+    const bodySchema =
+      page.name === "listings"
+        ? categoriesEnabled
+          ? ListingsPageBodySchema
+          : ListingsPageWithoutCategoriesBodySchema
+        : FixedPageBodySchema;
+    return {
+      description,
+      method,
+      path: `/api/admin/site-pages/${page.name}`,
+      ...(request === undefined
+        ? {}
+        : { fields: schemaRows(bodySchema), request: json(request) }),
+      response: json(response),
+    };
   };
-};
 
-export const SITE_PAGE_ENDPOINTS: EndpointDoc[] = [
-  ...crudDocs({
-    createBody: CREATE_SITE_PAGE_BODY,
-    deleteBody: SITE_PAGE_DELETE_BODY,
-    desc: [
-      "List all site pages with their parent page (owners and editors)",
-      "Get a single site page by ID (owners and editors)",
-      "Create a site page. The new page is a top-level page (owners and editors)",
-      "Update a site page (all fields optional; parent takes a page id, or null to move the page to the top level)",
-      "Delete a site page (owners and editors, requires name confirmation)",
-    ],
-    entry: ADMIN_API_RESOURCES["site-pages"],
-    example: ADMIN_API_EXAMPLE_SITE_PAGE,
-    updateBody: UPDATE_SITE_PAGE_BODY,
-  }),
-  ...Object.values(fixedPageRouteTable(fixedPageDoc)),
+const CONTENT_PAGE_ENDPOINTS: EndpointDoc[] = crudDocs({
+  createBody: CREATE_SITE_PAGE_BODY,
+  deleteBody: SITE_PAGE_DELETE_BODY,
+  desc: [
+    "List all site pages with their parent page (owners and editors)",
+    "Get a single site page by ID (owners and editors)",
+    "Create a site page. The new page is a top-level page (owners and editors)",
+    "Update a site page (all fields optional; parent takes a page id, or null to move the page to the top level)",
+    "Delete a site page (owners and editors, requires name confirmation)",
+  ],
+  entry: ADMIN_API_RESOURCES["site-pages"],
+  example: ADMIN_API_EXAMPLE_SITE_PAGE,
+  updateBody: UPDATE_SITE_PAGE_BODY,
+});
+
+export const sitePageEndpoints = (features: EnabledFeatures): EndpointDoc[] => [
+  ...CONTENT_PAGE_ENDPOINTS,
+  ...Object.values(fixedPageRouteTable(fixedPageDoc(features.categories))),
 ];

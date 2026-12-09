@@ -313,7 +313,7 @@ const perDayClauses = (
  * For multi-day daily bookings, emits one clause per day AND'd together so
  * the atomic SQL guard matches the per-day accuracy of the JS preflight.
  *
- * @param excludeAttendeeId - If set, excludes this attendee's rows from the count (for updates)
+ * @param excludeAttendeeId - Excludes this attendee's rows from the count (updates).
  * @param scope - `{ groupCaps: false }` judges the listing's own cap alone.
  */
 export const buildCapacityCondition = (

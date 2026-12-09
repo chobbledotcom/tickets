@@ -29,6 +29,7 @@ import {
   squareLinkEndMoveTo,
 } from "#payment/square-link-end-machine-spec.ts";
 import { isoAfter, nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   SQUARE_LINK_EXPIRY_BATCH,
   SQUARE_LINK_LEASE_MS,
@@ -168,7 +169,10 @@ export const applySquareLinkEndEvent = async (
       handleDelete(row.sessionIndex, row.state, row.claimedAt),
       stagedLinkEndStatement(row.sessionIndex),
     ]);
-    return removed!.rowsAffected > 0;
+    return (
+      requireValue(removed, "Square link delete result missing").rowsAffected >
+      0
+    );
   }
   return moveRowAsRead(row, to, nextAttemptFor(event));
 };

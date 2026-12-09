@@ -28,6 +28,7 @@ const SECTION_ORDER = [
   "home",
   "doors",
   "listings",
+  "categories",
   "calendar",
   "servicing",
   "attendees",
@@ -38,7 +39,7 @@ const SECTION_ORDER = [
   "images",
   "modifiers",
   "ledger",
-  "stockLocations",
+  "stockItems",
   "site",
   "builtSites",
   "settings",
@@ -85,14 +86,19 @@ describe("the admin sections table", () => {
   it("links to each route from one section only", () => {
     const seen = new Set<string>();
     const twice: string[] = [];
-    for (const entry of navEntries) {
-      // The Site sub-nav has a Homepage link to the same page as Site.
-      const key =
-        entry.id === "site" && entry.labelKey === "site.sub_nav.homepage"
-          ? entry.labelKey
-          : entry.id;
-      if (seen.has(key)) twice.push(key);
-      seen.add(key);
+    for (const section of ADMIN_SECTIONS) {
+      const [landing, ...children] = section.children;
+      const entries = [
+        section,
+        ...(landing === undefined || landing.id === section.id
+          ? []
+          : entriesOf(landing)),
+        ...children.flatMap(entriesOf),
+      ];
+      for (const { id } of entries) {
+        if (seen.has(id)) twice.push(id);
+        seen.add(id);
+      }
     }
     expect(twice).toEqual([]);
   });

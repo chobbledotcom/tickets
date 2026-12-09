@@ -11,6 +11,7 @@ import { insertStatement } from "#accounting/rows.ts";
 import { signedLegParts } from "#accounting/signed-leg.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type StoredTaxAssessment,
   taxRevisionGroup,
@@ -43,7 +44,11 @@ export const taxCorrectionLegs = async (
   ) =>
     afterItems.map((item, index) => ({
       account: accountOf(idOf(item)),
-      delta: amountOf(item) - amountOf(beforeItems[index]!),
+      delta:
+        amountOf(item) -
+        amountOf(
+          requireValue(beforeItems[index], `Missing before item at ${index}`),
+        ),
       key: String(idOf(item)),
       kind,
     }));
@@ -58,7 +63,10 @@ export const taxCorrectionLegs = async (
     ),
     ...after.charges.map((charge, index) => ({
       account: WRITEOFF,
-      delta: charge.gross - before.charges[index]!.gross,
+      delta:
+        charge.gross -
+        requireValue(before.charges[index], `Missing before charge at ${index}`)
+          .gross,
       key: `charge-${index}`,
       kind: KIND.adjustment,
     })),

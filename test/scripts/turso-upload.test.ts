@@ -232,4 +232,20 @@ describe("Turso upload lifecycle", () => {
       await withinDeadline(cancelledBody, "Response cancellation");
     });
   });
+
+  it("binds an ephemeral port so two upload servers run at the same time", async () => {
+    await withUploadServer(
+      () => new Response("first"),
+      async (firstUrl) => {
+        await withUploadServer(
+          () => new Response("second"),
+          async (secondUrl, fetcher) => {
+            expect(secondUrl).not.toBe(firstUrl);
+            const response = await fetcher(secondUrl);
+            expect(await response.text()).toBe("second");
+          },
+        );
+      },
+    );
+  });
 });

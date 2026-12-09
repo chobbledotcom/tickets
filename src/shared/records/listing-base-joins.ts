@@ -1,13 +1,14 @@
 /** The listing joins that every write path shares: attribute options, group
- *  membership, and per-day prices. The admin form, the JSON API, and the
- *  example-data seeder all run this code inside the row's transaction. */
+ *  membership, and per-day prices. The admin form and the JSON API both run
+ *  this code inside the row's transaction. */
 
 import { listingAttributeOptions, splitOptionIds } from "#db/attributes.ts";
+import { setListingCategoriesTx } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroupsTx } from "#db/groups.ts";
 import { writeListingDayCounts } from "#db/listing-prices.ts";
-import { refuseTheWriteOn } from "#db/transaction.ts";
+import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import type { DayPrices } from "#types";
 
@@ -15,6 +16,7 @@ import type { DayPrices } from "#types";
  *  in the same transaction. */
 export type PreparedListingBaseJoins = {
   attributeOptionIds: number[] | undefined;
+  categoryIds?: readonly number[] | undefined;
   dayPrices: DayPrices | undefined;
   groupIds: number[] | undefined;
 };
@@ -31,6 +33,7 @@ export const prepareListingBaseJoins = (
   input: ListingInput,
 ): PreparedListingBaseJoins => ({
   attributeOptionIds: input.attributeOptionIds,
+  categoryIds: input.categoryIds,
   dayPrices: input.dayPrices,
   groupIds: input.groupIds,
 });
@@ -60,6 +63,19 @@ export const persistListingBaseJoins = async (
       listingId,
       value.attributeOptionIds,
     );
+  }
+  if (value.categoryIds !== undefined) {
+    const missing = await missingIdsInTableTx(
+      tx,
+      "categories",
+      value.categoryIds,
+    );
+    refuseTheWriteOn(
+      missing.length === 0
+        ? null
+        : "category_ids must name existing categories",
+    );
+    await setListingCategoriesTx(tx, listingId, value.categoryIds);
   }
   // The group set this write makes effective: the submitted set, or the links
   // this transaction already holds when the body omitted group_ids. An omitted

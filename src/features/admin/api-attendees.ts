@@ -42,6 +42,7 @@ import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { withoutHiddenKeys } from "#shared/records/write-access.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -154,23 +155,46 @@ const linkCreationWork =
     );
   };
 
+/** Attempt the atomic create, answering with the winning attendee on a retry race. */
+const createOrRetry = async (
+  parsed: ParsedApiCreate,
+  remainingBalance: number,
+  creationWork: AttendeeCreationWork,
+): Promise<CreateAttendeeResult | Response> => {
+  const { bookings, created, lines, notifications, statusId, ticketToken } =
+    parsed;
+  try {
+    return await attendeesApi.createAttendeeAtomic(
+      {
+        ...pickContactInfo(parsed),
+        allowOverbook: true,
+        bookings,
+        emailPending: notifications
+          ? emailPendingFor(lines)
+          : PENDING_NOTIFICATION.none,
+        orderParentsAnnotated: true,
+        remainingBalance,
+        source: "admin",
+        statusId,
+        ...(ticketToken === undefined ? {} : { ticketToken }),
+        ...(created === undefined ? {} : { created }),
+      },
+      creationWork,
+    );
+  } catch (error) {
+    const retried = await retriedAttendeeResponse(parsed);
+    if (retried !== null) return retried;
+    throw error;
+  }
+};
+
 /** Run the atomic create for a validated body and answer with the attendee.
  *  A concurrent create under the same caller token or external id can win
  *  between the fresh-key check and the insert. The unique token index or the
  *  guarded link insert then refuses the loser, whose idempotent answer is the
  *  booking the winner stored. Any other failure is re-raised. */
 const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
-  const {
-    adjustments,
-    bookings,
-    created,
-    lines,
-    notifications,
-    payments,
-    statusId,
-    ticketToken,
-  } = parsed;
-  const { externalLink } = parsed;
+  const { adjustments, externalLink, lines, notifications, payments } = parsed;
   const order = toLedgerOrder(lines, adjustments);
   const receipts = { adjustments, payments };
   // Admin manual add can deliberately overbook (a warning shows, the system
@@ -193,34 +217,15 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     apiCreateLedgerPoster(order, receipts),
     answerWork,
   );
-  let result: CreateAttendeeResult;
-  try {
-    result = await attendeesApi.createAttendeeAtomic(
-      {
-        ...pickContactInfo(parsed),
-        allowOverbook: true,
-        bookings,
-        emailPending: notifications
-          ? emailPendingFor(lines)
-          : PENDING_NOTIFICATION.none,
-        orderParentsAnnotated: true,
-        remainingBalance,
-        source: "admin",
-        statusId,
-        ...(ticketToken === undefined ? {} : { ticketToken }),
-        ...(created === undefined ? {} : { created }),
-      },
-      creationWork,
-    );
-  } catch (error) {
-    const retried = await retriedAttendeeResponse(parsed);
-    if (retried !== null) return retried;
-    throw error;
-  }
+  const result = await createOrRetry(parsed, remainingBalance, creationWork);
+  if (result instanceof Response) return result;
   if (!result.success) {
     return apiErrorResponse("The order could not be created");
   }
-  const attendee = result.attendees[0]!;
+  const attendee = requireValue(
+    result.attendees[0],
+    "Attendee create returned no rows",
+  );
   const listingsById = byId(lines.map((line) => line.listing));
   // Notification behaviour matches a manual admin add: the buyer email waits
   // for the admin page's Re-send action, and the listings' webhooks fire. An
@@ -233,7 +238,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   }
   await logActivity(
     `Customer '${parsed.name}' added via API`,
-    lines[0]!.listing.id,
+    requireValue(lines[0], "API booking has no lines").listing.id,
     attendee.id,
   );
   if (externalLink !== undefined) {

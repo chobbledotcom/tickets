@@ -276,3 +276,18 @@ Deno.test("compact TAP reporter counts skipped results apart from passes", () =>
   expect(summary.passed).toBe(2);
   expect(summary.skipped).toBe(1);
 });
+
+Deno.test("compact TAP reporter caps dropped stdout lines to the trailing 50", () => {
+  const reporter = new CompactTapReporter({
+    cwd: Deno.cwd(),
+    stdout: () => {},
+  });
+
+  const lines = Array.from({ length: 55 }, (_, index) => `noise ${index + 1}`);
+  consume(reporter, lines);
+
+  const summary = reporter.finish();
+  expect(summary.droppedLines.length).toBe(50);
+  expect(summary.droppedLines[0]).toBe("noise 6");
+  expect(summary.droppedLines[49]).toBe("noise 55");
+});

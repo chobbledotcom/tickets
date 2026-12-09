@@ -1,15 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  resolveTabSlug,
+  resolveTabsOrNull,
   splitActions,
-  type TabState,
-  tabLinks,
   tabPath,
   wrapAroundNeighbours,
 } from "#shared/entity-pages/core.ts";
 
-const tab = (slug: string, visible = true): TabState => ({
+const tab = (slug: string, visible = true) => ({
   labelKey: `entity.tab.${slug || "overview"}`,
   slug,
   visible,
@@ -27,42 +25,50 @@ describe("tabPath", () => {
   });
 });
 
-describe("resolveTabSlug", () => {
-  const tabs = [tab(""), tab("edit"), tab("ledger", false), tab("activity")];
+describe("resolveTabsOrNull", () => {
+  const tabs = [
+    tab("", false),
+    tab("edit"),
+    tab("ledger", false),
+    tab("activity"),
+  ];
+  const resolve = (slug: string, entries = tabs) =>
+    resolveTabsOrNull(
+      entries,
+      (entry) => entry.visible,
+      slug,
+      "/admin/attendees/5",
+    );
 
   it("a bare request lands on the first VISIBLE tab", () => {
-    expect(resolveTabSlug(tabs, "")).toBe("");
-    // Role-aware default: when the first tab is hidden, the bare URL lands
-    // on the next visible one instead of 404ing or leaking the hidden tab.
-    expect(resolveTabSlug([tab("", false), tab("edit")], "")).toBe("edit");
+    expect(resolve("")?.active).toEqual(tab("edit"));
+    expect(resolve("", [tab(""), tab("edit")])?.active).toEqual(tab(""));
   });
 
   it("a named visible tab resolves to itself", () => {
-    expect(resolveTabSlug(tabs, "edit")).toBe("edit");
-    expect(resolveTabSlug(tabs, "activity")).toBe("activity");
+    expect(resolve("edit")?.active).toEqual(tab("edit"));
+    expect(resolve("activity")?.active).toEqual(tab("activity"));
   });
 
   it("a hidden tab 404s even when named directly — visibility IS authorization", () => {
-    expect(resolveTabSlug(tabs, "ledger")).toBeNull();
+    expect(resolve("ledger")).toBeNull();
   });
 
   it("an unknown slug resolves to null (404)", () => {
-    expect(resolveTabSlug(tabs, "nonsense")).toBeNull();
+    expect(resolve("nonsense")).toBeNull();
   });
 
   it("no visible tabs at all resolves to null", () => {
-    expect(resolveTabSlug([tab("", false)], "")).toBeNull();
+    expect(resolve("", [tab("", false)])).toBeNull();
   });
-});
 
-describe("tabLinks", () => {
   it("hidden tabs are absent from the strip entirely, and only the active tab is marked", () => {
-    const links = tabLinks(
-      [tab(""), tab("edit"), tab("ledger", false)],
-      "/admin/attendees/5",
-      "edit",
-    );
-    expect(links).toEqual([
+    const result = resolve("edit", [
+      tab(""),
+      tab("edit"),
+      tab("ledger", false),
+    ]);
+    expect(result?.links).toEqual([
       {
         active: false,
         href: "/admin/attendees/5",

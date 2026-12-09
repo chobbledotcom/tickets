@@ -20,13 +20,16 @@ export type FakeSiteOptions = {
   setupRefused?: boolean;
 };
 
-const FORM_TOKEN = '<input type="hidden" name="csrfToken" value="t1">';
+export const FORM_TOKEN = '<input type="hidden" name="csrfToken" value="t1">';
 
-const page = (html: string, status = 200): Response =>
+export const htmlPage = (html: string, status = 200): Response =>
   new Response(html, { headers: { "content-type": "text/html" }, status });
 
-const redirect = (location: string): Response =>
+export const redirect = (location: string): Response =>
   new Response("", { headers: { location }, status: 302 });
+
+export const loginPage = (): Response =>
+  htmlPage(`<form method="post" action="/admin/login">${FORM_TOKEN}</form>`);
 
 const NOTICES: Record<string, string> = {
   save: '<div class="error" role="alert">Key rejected.</div>',
@@ -49,8 +52,8 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
     const status = answers[Math.min(setupRequests, answers.length - 1)];
     setupRequests += 1;
     if (setupDone || status === 302) return redirect("/");
-    if (status !== 200) return page("not ready", status);
-    return page(
+    if (status !== 200) return htmlPage("not ready", status);
+    return htmlPage(
       `<form method="post" action="/setup/">${FORM_TOKEN}<input type="text" name="adminUsername"></form>`,
     );
   };
@@ -65,7 +68,7 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
               ? `<button id="${active}-test-btn">Test</button>`
               : ""
           }`;
-    return page(
+    return htmlPage(
       `${notice}<form method="post" action="/admin/settings/payment-provider">${FORM_TOKEN}<input type="radio" name="paymentProvider" value="none"${active === "none" ? " checked" : ""}></form>${credentials}`,
     );
   };
@@ -79,7 +82,8 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
   };
 
   const save = (id: string): Response => {
-    if (id === options.invalidSave) return page(NOTICES.save as string, 400);
+    if (id === options.invalidSave)
+      return htmlPage(NOTICES.save as string, 400);
     if (id === options.refuseSave)
       return redirect("/admin/settings?flash=save");
     if (id !== options.silentSave) configured.add(id);
@@ -102,13 +106,10 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
 
   const logIn = (): Response =>
     options.loginRefusedWithPage
-      ? page("wrong login")
+      ? htmlPage("wrong login")
       : redirect(
           options.loginRefused ? "/admin/login?flash=x" : "/admin?flash=y",
         );
-
-  const loginPage = (): Response =>
-    page(`<form method="post" action="/admin/login">${FORM_TOKEN}</form>`);
 
   type Route = [
     key: string,

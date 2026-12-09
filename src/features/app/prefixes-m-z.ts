@@ -7,6 +7,7 @@
 import { CONFIG_KEYS } from "#db/settings.ts";
 import {
   PAYMENT_CALLBACK_MESSAGE_GROUPS,
+  PUBLIC_LISTINGS_MESSAGE_GROUPS,
   publicMessageGroups,
 } from "#locales/groups.ts";
 import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
@@ -26,6 +27,7 @@ import {
   EMBEDDABLE_BOOKING_SETTINGS,
   GOOGLE_WALLET_SETTINGS,
   PAYMENT_SETTINGS,
+  PUBLIC_LISTINGS_SETTINGS,
   PUBLIC_NAV_SETTINGS,
 } from "./prefix-setting-keys.ts";
 
@@ -33,17 +35,8 @@ import {
 export const PREFIXES_M_Z = {
   listings: {
     ...publicPageRoute("listings", (pages) => pages.handlePublicListings),
-    messageGroups: publicMessageGroups(
-      "attributes",
-      "availability",
-      "public-site",
-      "tickets",
-    ),
-    settings: [
-      ...PUBLIC_NAV_SETTINGS,
-      CONFIG_KEYS.COUNTRY,
-      CONFIG_KEYS.LISTING_MODE,
-    ],
+    messageGroups: PUBLIC_LISTINGS_MESSAGE_GROUPS,
+    settings: [...PUBLIC_LISTINGS_SETTINGS, CONFIG_KEYS.LISTINGS_INTRO_TEXT],
   },
   // Public news list + post pages. The full public nav renders, and the
   // published-date display reads the country for its timezone.

@@ -164,7 +164,6 @@ const getAdvancedSettingsPageState = async (
       settingsRead.googleWallet.hostConfig?.issuerId,
     ),
     listingColumnOrder: settingsRead.listingColumnOrder,
-    listingMode: settingsRead.listingMode,
     logisticsEnabled: settingsRead.features.logistics,
     logisticsRunSheetBody: settingsRead.logisticsRunSheetBody,
     logisticsRunSheetHeading: settingsRead.logisticsRunSheetHeading,

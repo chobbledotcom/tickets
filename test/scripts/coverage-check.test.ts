@@ -3,6 +3,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
+import { COVERAGE_EXCLUSIONS } from "#scripts/check-coverage-exclusions/exclusions.ts";
 import {
   type CoverageFailure,
   findCoverageFailures,
@@ -96,9 +97,7 @@ describe("findCoverageFailures", () => {
   });
 
   it("drops files that the gate excludes by name", () => {
-    const excluded = failingRecord(
-      `${projectRoot}/scripts/compact-test-reporter.ts`,
-    );
+    const excluded = failingRecord(`${projectRoot}/${COVERAGE_EXCLUSIONS[0]}`);
 
     expect(findCoverageFailures(excluded + cleanRecord("src/ok.ts"))).toEqual(
       [],

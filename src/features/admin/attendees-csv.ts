@@ -183,10 +183,11 @@ const questionColumns = (
   const questions = data?.questions ?? [];
   const answerMap = data?.attendeeAnswerMap ?? new Map<number, number[]>();
   const textMap = data?.textAnswerMap;
-  const answerText = new Map<number, string>();
-  for (const q of questions) {
-    for (const a of q.answers) answerText.set(a.id, a.text);
-  }
+  const answerText = new Map(
+    questions.flatMap((q) =>
+      q.answers.map((a): [number, string] => [a.id, a.text]),
+    ),
+  );
   const lineAnswers = questions.some(asksEachLine)
     ? indexLineAnswers(attendees, data?.lineAnswerMap)
     : undefined;
@@ -239,16 +240,18 @@ const attendeeColumns = ({
         },
       ]
     : []),
-  ...listingInfoColumns<Attendee>(
-    {
-      show: Boolean(listingInfo?.listingDate),
-      value: () => formatDatetimeShortInTz(listingInfo!.listingDate, tz),
-    },
-    {
-      show: Boolean(listingInfo?.listingLocation),
-      value: () => listingInfo!.listingLocation,
-    },
-  ),
+  ...(listingInfo
+    ? listingInfoColumns<Attendee>(
+        {
+          show: Boolean(listingInfo.listingDate),
+          value: () => formatDatetimeShortInTz(listingInfo.listingDate, tz),
+        },
+        {
+          show: Boolean(listingInfo.listingLocation),
+          value: () => listingInfo.listingLocation,
+        },
+      )
+    : []),
   ...standardAttendeeColumns(domain),
   ...questionColumns(attendees, questionData),
 ];

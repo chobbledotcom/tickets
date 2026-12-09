@@ -11,7 +11,7 @@
 import { getEnv } from "#shared/env.ts";
 import { DAY_MS, parseDateMs } from "#shared/time-constants.ts";
 
-/** Parse a string into a positive integer for warning days. Returns defaultVal on bad input. */
+/** Parse positive integer warning days, or return defaultVal on bad input. */
 export const parseWarnDays = (
   raw: string | undefined,
   defaultVal = 14,

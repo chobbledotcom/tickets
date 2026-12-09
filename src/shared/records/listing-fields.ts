@@ -105,6 +105,7 @@ export const LISTING_LINK_KEYS = [
     key: "attributeOptionIds",
     lockedFor: ["nonOwner"],
   },
+  { feature: "categories", key: "categoryIds" },
   { key: "childListingIds" },
   { key: "groupIds" },
 ] as const satisfies readonly KeyAccess[];
@@ -118,8 +119,8 @@ export const LISTING_WRITE_KEYS: readonly KeyAccess[] = [
 /**
  * Listing input fields for create/update (camelCase).
  *
- * @unread-fields schema-driven: table.insert and table.update read each LISTING_FIELDS input
- * field by camelCase key at run time.
+ * @unread-fields schema-driven: table.insert and table.update read each
+ * LISTING_FIELDS input field by camelCase key at run time.
  */
 export interface ListingInput
   extends CatalogInput,
@@ -129,6 +130,9 @@ export interface ListingInput
   attachmentUrl?: string | undefined;
   /** The options that a write selects for a listing. */
   attributeOptionIds?: number[] | undefined;
+  /** Category ids the page form submits. An absent set leaves the stored
+   * links untouched. */
+  categoryIds?: readonly number[] | undefined;
   /** Transient group membership that the write submits. The group_listings table
    * stores it. An absent set leaves the stored links untouched. */
   groupIds?: number[] | undefined;

@@ -6,6 +6,7 @@
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { firstOf } from "#shared/required-value.ts";
 import type { Review } from "#shared/reviews/types.ts";
 
 /** The words a review card needs, supplied by the page shell. */
@@ -19,20 +20,22 @@ export type ReviewsLabels = {
 /** The initials in a reviewer's avatar. The reviews schema guarantees a
  *  non-empty trimmed name, so there is always at least one word. */
 export const reviewerInitials = (name: string): string => {
-  const words = name.split(/\s+/);
+  const [first, ...rest] = firstOf(
+    name.split(/\s+/),
+    "Reviewer name has no words",
+  );
+  const last = rest.at(-1);
   return (
-    words.length === 1
-      ? words[0]!.slice(0, 2)
-      : words[0]!.charAt(0) + words.at(-1)!.charAt(0)
+    last === undefined ? first.slice(0, 2) : first.charAt(0) + last.charAt(0)
   ).toUpperCase();
 };
 
 /** One of the six avatar colours, chosen from the name so it never changes. */
 export const reviewerTone = (name: string): number => {
-  let hash = 0;
-  for (const character of name) {
-    hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  }
+  const hash = [...name].reduce(
+    (acc, character) => (acc * 31 + character.charCodeAt(0)) >>> 0,
+    0,
+  );
   return (hash % 6) + 1;
 };
 

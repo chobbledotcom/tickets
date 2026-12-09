@@ -6,24 +6,33 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
-import type { NavModel, NavNode } from "#shared/site-pages/types.ts";
+import type { NavLevel, NavModel, NavNode } from "#shared/site-pages/types.ts";
 import {
   LabelledAmount,
   type LabelledAmountProps,
 } from "#templates/components/labelled-amount.tsx";
 import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { Group, Image, ItemImageColumns } from "#types";
+import type { Group, Image, ItemImageColumns, LabeledLink } from "#types";
+
+/** How the public navigation shows Listings and category links. The four
+ *  modes are mutually exclusive, so impossible combinations cannot compile. */
+export type PublicListingsNav =
+  | { readonly kind: "default" }
+  | { readonly kind: "hidden" }
+  | { readonly kind: "submenu"; readonly links: readonly LabeledLink[] }
+  | { readonly kind: "categories"; readonly links: readonly LabeledLink[] };
 
 /** Everything {@link PublicNav} renders: the settings-driven page flags, the
- * news and reviews flags, plus the site-pages tree (built per request by
- * `publicNavProps`, site-nav.ts). */
+ *  news and reviews flags, the Listings/category nav state, and the site-pages
+ *  tree (built per request by `publicNavProps`, site-nav.ts). */
 export type PublicNavProps = {
   hasTerms: boolean;
   hasContact: boolean;
   hasNews: boolean;
   hasOrder: boolean;
   hasReviews: boolean;
+  listingsNav: PublicListingsNav;
   pages: NavModel;
 };
 
@@ -44,6 +53,37 @@ const optionalNavItem = (
       ]
     : [];
 
+const labeledLinkLis = (links: readonly LabeledLink[]): JSX.Element[] =>
+  links.map((link) => (
+    <li>
+      <a href={link.href}>{link.label}</a>
+    </li>
+  ));
+
+const listingsRootItems = (
+  listingsNav: PublicListingsNav,
+  desktop: boolean,
+): JSX.Element[] => {
+  if (listingsNav.kind === "hidden") return [];
+  if (listingsNav.kind === "categories") {
+    return labeledLinkLis(listingsNav.links);
+  }
+  const subnav =
+    listingsNav.kind === "submenu" &&
+    desktop &&
+    listingsNav.links.length > 0 ? (
+      <ul class="admin-subnav listing-category-subnav">
+        {labeledLinkLis(listingsNav.links)}
+      </ul>
+    ) : null;
+  return [
+    <li>
+      <a href="/listings">{t("terms.listings")}</a>
+      {subnav}
+    </li>,
+  ];
+};
+
 /** The fixed root links, with the root page nodes spliced between Listings and
  * the Order/News/Terms/Contact group ("between listings and contact"). Each
  * page `<li>` can carry extra children. The desktop nesting supplies them. */
@@ -54,16 +94,16 @@ const rootItems = (
     hasNews,
     hasOrder,
     hasReviews,
+    listingsNav,
     pages,
   }: PublicNavProps,
   nested: (node: NavNode) => JSX.Element | null,
+  desktop: boolean,
 ): JSX.Element[] => [
   <li>
     <a href="/">{t("nav.public.home")}</a>
   </li>,
-  <li>
-    <a href="/listings">{t("terms.listings")}</a>
-  </li>,
+  ...listingsRootItems(listingsNav, desktop),
   ...nodeLis(pages.rootPageNodes, nested),
   ...optionalNavItem(hasOrder, "/order", t("nav.public.order")),
   ...optionalNavItem(hasNews, "/news", t("nav.public.news")),
@@ -71,6 +111,24 @@ const rootItems = (
   ...optionalNavItem(hasTerms, "/terms", <Raw html={t("nav.public.terms")} />),
   ...optionalNavItem(hasContact, "/contact", t("nav.public.contact")),
 ];
+
+/** The mobile bar for the categories under the Listings link. */
+const categoryMobileLevels = (
+  listingsNav: PublicListingsNav,
+): readonly NavLevel[] =>
+  listingsNav.kind !== "submenu" || listingsNav.links.length === 0
+    ? []
+    : [
+        {
+          label: t("public.categories"),
+          nodes: listingsNav.links.map((link) => ({
+            active: false,
+            href: link.href,
+            label: link.label,
+            live: true,
+          })),
+        },
+      ];
 
 /**
  * Public site navigation: fixed links (Home, Listings, Order/Terms/Contact
@@ -84,7 +142,8 @@ export const PublicNav = (props: PublicNavProps): JSX.Element =>
   leveledNav({
     label: t("nav.public.main"),
     levels: props.pages.submenuLevels,
-    rootLis: (nested) => rootItems(props, nested),
+    mobileLevels: categoryMobileLevels(props.listingsNav),
+    rootLis: (nested, desktop) => rootItems(props, nested, desktop),
   });
 
 export const navFlags = () => ({

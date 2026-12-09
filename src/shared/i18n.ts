@@ -18,6 +18,7 @@ import { getEnv } from "#shared/env.ts";
 import { buildReplacer, needsIcu, type Replacer } from "#shared/rebrand.ts";
 import { getLocale } from "#shared/request-context.ts";
 import { createScopedValue } from "#shared/request-scoped.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 const LOCALE_LOADERS = { en: ENGLISH_MESSAGE_LOADERS };
 
@@ -47,14 +48,15 @@ const [getI18nState, setI18nState] = lazyRef(createI18nState);
 type Resolved = string | IntlMessageFormat;
 
 /** ICU parsing is non-trivial, so cache the resolved message by locale + key. */
-const formatCache: Record<string, Resolved | undefined> = {};
+const formatCache = new Map<string, Map<string, Resolved>>();
 
 /** Get the list of registered locale codes */
 export const getRegisteredLocales = (): string[] => Object.keys(LOCALE_LOADERS);
 
 /** Drop every compiled formatter so the next lookups recompile. */
 const clearFormatCache = (): void => {
-  for (const key of Object.keys(formatCache)) delete formatCache[key];
+  // single-assignment-ignore: test hook clears compiled format cache
+  formatCache.clear();
 };
 
 /** Add one catalog to message and ownership maps, rejecting invalid overlap. */
@@ -148,8 +150,8 @@ export const resetI18nForTest = (resetMessages = false): void => {
 };
 
 const resolveMessage = (locale: string, key: string): Resolved | null => {
-  const cacheKey = `${locale}\0${key}`;
-  if (cacheKey in formatCache) return formatCache[cacheKey]!;
+  const cached = formatCache.get(locale)?.get(key);
+  if (cached !== undefined) return cached;
 
   const raw = getI18nState().messages.get(key);
   if (raw === undefined) return null;
@@ -166,7 +168,11 @@ const resolveMessage = (locale: string, key: string): Resolved | null => {
     typeof msg !== "string" || needsIcu(msg)
       ? new IntlMessageFormat(msg, locale, undefined, { ignoreTag: true })
       : msg;
-  formatCache[cacheKey] = resolved;
+  const byLocale = formatCache.get(locale) ?? new Map<string, Resolved>();
+  // single-assignment-ignore: caches compiled message formats per locale
+  formatCache.set(locale, byLocale);
+  // single-assignment-ignore: caches compiled message format by key
+  byLocale.set(key, resolved);
   return resolved;
 };
 
@@ -239,7 +245,7 @@ export const parseAcceptLanguage = (
 
   for (const { lang } of entries) {
     if (registered.includes(lang)) return lang;
-    const base = lang.split("-")[0]!;
+    const base = requireValue(lang.split("-")[0], "Language tag has no base");
     if (registered.includes(base)) return base;
   }
 

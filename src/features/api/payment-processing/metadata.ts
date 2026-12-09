@@ -21,6 +21,7 @@ import type {
   SessionMetadata,
   ValidatedPaymentSession,
 } from "#shared/payments.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   extractSessionMetadata,
@@ -54,14 +55,8 @@ export const businessTime = (session: ValidatedPaymentSession): string =>
  * field going quietly missing. */
 const jsonMetaField =
   (fallback: unknown) =>
-  (json: string | undefined): unknown => {
-    if (!json) return fallback;
-    try {
-      return JSON.parse(json);
-    } catch {
-      return null;
-    }
-  };
+  (json: string | undefined): unknown =>
+    json ? parseJsonOrNull(json) : fallback;
 
 /** Answers, free-text answers, and child tickets are all absent when the
  * checkout sent none. Modifiers are an empty list. */

@@ -29,6 +29,7 @@ import {
   type RegistrationPackageFacts,
   waitForRegistrationDeliveries,
 } from "#shared/registration-package-facts.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   generateSvgTicket,
   type SvgTicketData,
@@ -89,10 +90,14 @@ const collapsedSvgTicketData = (
   entries: EmailEntry[],
   packageName: string,
 ): SvgTicketData => {
+  const [firstEntry] = firstOf(
+    entries,
+    "collapsedSvgTicketData: empty entries",
+  );
   const summary = collapsedPackageSummary(entries);
   return {
     attendeeDate: summary.widestDated?.attendee.date ?? null,
-    checkinUrl: buildCheckinUrl(entries[0]!.attendee.ticket_token),
+    checkinUrl: buildCheckinUrl(firstEntry.attendee.ticket_token),
     listingDate: "",
     listingLocation: "",
     listingName: packageName,
@@ -123,7 +128,9 @@ const buildTickets = async (
 ): Promise<Ticket[]> => {
   const ticketDataList = groups.map((group) =>
     group.hiddenPackageName === undefined
-      ? buildSvgTicketData(group.entries[0]!)
+      ? buildSvgTicketData(
+          firstOf(group.entries, "buildTickets: empty group")[0],
+        )
       : collapsedSvgTicketData(group.entries, group.hiddenPackageName),
   );
   return await Promise.all(
@@ -244,15 +251,19 @@ export const sendRegistrationEmails = async (
     buyerCopy: message.buyerCopy,
     promise: deliverRegistrationEmail(config, message),
   }));
-  const settled = await Promise.allSettled(attempts.map((one) => one.promise));
+  const outcomes = await Promise.all(
+    attempts.map(async (one) => {
+      try {
+        const value = await one.promise;
+        return { buyerCopy: one.buyerCopy, failed: !value.delivered };
+      } catch {
+        // A rejected send counts as a failed delivery for this side.
+        return { buyerCopy: one.buyerCopy, failed: true };
+      }
+    }),
+  );
   const sideFailed = (buyerCopy: boolean): boolean =>
-    settled
-      .filter((_, index) => attempts[index]!.buyerCopy === buyerCopy)
-      .some(
-        (one) =>
-          one.status === "rejected" ||
-          (one.status === "fulfilled" && !one.value.delivered),
-      );
+    outcomes.some((one) => one.buyerCopy === buyerCopy && one.failed);
   const buyerFailed = sideFailed(true);
   const ownerFailed = sideFailed(false);
   return {

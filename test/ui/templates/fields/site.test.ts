@@ -24,13 +24,15 @@ describe("site editor forms", () => {
     ]);
   });
 
-  it("the contact, order, and reviews forms each offer their one markdown text box", () => {
-    const { contact, order, reviews } = SITE_PAGE_FORMS;
+  it("the contact, listings, order, and reviews forms each offer their one markdown text box", () => {
+    const { contact, listings, order, reviews } = SITE_PAGE_FORMS;
     expect(fieldNames(contact.text.form)).toEqual(["contactPageText"]);
+    expect(fieldNames(listings.text.form)).toEqual(["listingsIntroText"]);
     expect(fieldNames(order.text.form)).toEqual(["orderIntroText"]);
     expect(fieldNames(reviews.text.form)).toEqual(["reviewsIntroText"]);
     for (const form of [
       contact.text.form,
+      listings.text.form,
       order.text.form,
       reviews.text.form,
     ]) {

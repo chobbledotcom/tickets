@@ -8,14 +8,20 @@ const LISTING_AGGREGATE_TRIGGER_NAMES = [
   "trg_listing_attendees_aggregates_update",
 ] as const;
 
+const columns: Record<string, string[]> = { attendees: ["kind"] };
+Object.defineProperty(columns, "kind", {
+  enumerable: false,
+  value: ["attendees.kind"],
+});
+
 const requires: SchemaRequirement = {
-  columns: { attendees: ["kind"] },
+  columns,
   indexes: ["idx_attendees_kind"],
   triggers: [...LISTING_AGGREGATE_TRIGGER_NAMES],
 };
 
 export default function attendeesKindMigration(context: MigrationContext) {
-  const migration = context.additive({
+  return context.additive({
     description:
       "Add attendees.kind to distinguish customer attendees from servicing capacity holds; index it for filtered readers and rebuild listing aggregate triggers so tickets_count counts only customer attendee rows.",
     id: "2026-06-24_attendees_kind",
@@ -37,9 +43,4 @@ export default function attendeesKindMigration(context: MigrationContext) {
       await context.backfillListingAggregates();
     },
   });
-  Object.defineProperty(migration.requires!.columns!, "kind", {
-    enumerable: false,
-    value: ["attendees.kind"],
-  });
-  return migration;
 }

@@ -36,7 +36,11 @@ import { FormParams } from "#shared/form-data.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { generateQrSvg, listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
-import { validatePrice } from "#shared/validation/money.ts";
+import { requireValue } from "#shared/required-value.ts";
+import {
+  parseOptionalMinorUnits,
+  validatePrice,
+} from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   type AdminListingQrResult,
@@ -229,24 +233,15 @@ type ParsedValues = {
 };
 
 /** Parse validated string values into the typed shape needed for token signing */
-const parsedFromValues = (
-  values: AdminListingQrValues,
-  listing: ListingWithCount,
-): ParsedValues => {
-  const quantity = parsePositiveInt(values.quantity)!;
-  let valueMinor: number | undefined;
-  if (values.value) {
-    const { minPrice, maxPrice } = getPriceBounds(listing);
-    const result = validatePrice(values.value, minPrice, maxPrice);
-    if (result.ok) valueMinor = result.price;
-  }
-  return {
-    date: values.date || undefined,
-    name: values.customerName || undefined,
-    quantity,
-    value: valueMinor,
-  };
-};
+const parsedFromValues = (values: AdminListingQrValues): ParsedValues => ({
+  date: values.date || undefined,
+  name: values.customerName || undefined,
+  quantity: requireValue(
+    parsePositiveInt(values.quantity),
+    "Validated QR quantity missing",
+  ),
+  value: parseOptionalMinorUnits(values.value) ?? undefined,
+});
 
 /** Build the absolute URL the QR encodes */
 const buildQrUrl = (slug: string, token: string): string => {
@@ -283,10 +278,7 @@ const generateAndRender = (
   values: AdminListingQrValues,
 ): Promise<Response> =>
   unlessChild(listing, async () => {
-    const result = await signAndRenderQr(
-      listing,
-      parsedFromValues(values, listing),
-    );
+    const result = await signAndRenderQr(listing, parsedFromValues(values));
     return renderPage(id, session, values, { result });
   });
 
@@ -330,7 +322,7 @@ const handleJsonGet: TypedRouteHandler<"GET /admin/listing/:id/qr.json"> = (
         }
         const qrResult = await signAndRenderQr(
           listing,
-          parsedFromValues(result.values, listing),
+          parsedFromValues(result.values),
         );
         return jsonResponse({ ok: true, ...qrResult });
       }),

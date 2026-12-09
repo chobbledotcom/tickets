@@ -47,7 +47,6 @@ export const SETTINGS_ENDPOINTS = {
   headerImageDelete: { page: "main", slug: "header-image/delete" },
   hostSubdomain: { page: "advanced", slug: "host-subdomain" },
   listingColumnOrder: { page: "advanced", slug: "listing-column-order" },
-  listingMode: { page: "advanced", slug: "listing-mode" },
   logisticsRunSheet: { page: "advanced", slug: "logistics-run-sheet" },
   paymentProvider: { page: "main", slug: "payment-provider" },
   paymentProviderRecovery: { page: "main", slug: "payment-provider-recovery" },

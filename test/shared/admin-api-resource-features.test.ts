@@ -17,6 +17,7 @@ describe("resource features", () => {
       "attendee-statuses": undefined,
       attendees: undefined,
       attributes: "attributes",
+      categories: "categories",
       "external-sources": "externalSources",
       groups: undefined,
       holidays: undefined,
@@ -25,6 +26,7 @@ describe("resource features", () => {
       questions: "questions",
       redirects: undefined,
       "site-pages": "site",
+      "stock-items": "warehouse",
       "stock-locations": "warehouse",
     });
   });

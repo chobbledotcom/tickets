@@ -20,6 +20,7 @@ import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { pairKey } from "#shared/keys.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
@@ -131,7 +132,7 @@ export const singleDailyParent = (
   childrenByParentId: ChildrenByParentId,
 ): { children: TicketListing[]; fixedDays: number | null } | null => {
   if (listings.length !== 1) return null;
-  const parent = listings[0]!;
+  const parent = requireValue(listings[0], "Single daily parent missing");
   if (parent.listing.listingType !== "daily") return null;
   const children = childrenByParentId.get(parent.listing.id) ?? null;
   if (!children) return null;
@@ -179,26 +180,31 @@ const childDatesForParentDayCounts = (
   );
 };
 
+/** Daily-child start dates for one parent, keyed by parent and child. */
+const dailyChildDateEntries = (
+  parent: ListingWithCount,
+  children: readonly TicketListing[],
+  holidays: Holiday[],
+): [string, ChildDatesByDayCount][] =>
+  children
+    .filter((child) => child.listing.listingType === "daily")
+    .map((child) => [
+      pairKey(parent.id, child.listing.id),
+      childDatesForParentDayCounts(child, parent, holidays),
+    ]);
+
 /** Daily-child start dates, keyed by parent and child together. */
 export const buildChildDatesById = (
   activeListings: TicketListing[],
   childrenByParentId: ChildrenByParentId,
   holidays: Holiday[],
-): Map<string, ChildDatesByDayCount> => {
-  const result = new Map<string, ChildDatesByDayCount>();
-  for (const { listing: parent } of activeListings) {
-    const children = childrenByParentId.get(parent.id);
-    if (!children) continue;
-    for (const child of children) {
-      if (child.listing.listingType !== "daily") continue;
-      result.set(
-        pairKey(parent.id, child.listing.id),
-        childDatesForParentDayCounts(child, parent, holidays),
-      );
-    }
-  }
-  return result;
-};
+): Map<string, ChildDatesByDayCount> =>
+  new Map(
+    activeListings.flatMap(({ listing: parent }) => {
+      const children = childrenByParentId.get(parent.id);
+      return children ? dailyChildDateEntries(parent, children, holidays) : [];
+    }),
+  );
 
 /** Keeps daily parent dates where at least one required child can be booked. */
 export const keepParentDailyDatesChildrenCanServe = async (

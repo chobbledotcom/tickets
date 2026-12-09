@@ -15,19 +15,26 @@ import { ErrorNote } from "#templates/components/error.tsx";
 import {
   SITE_PAGE_FORMS,
   type SitePageName,
+  type SiteTogglePageName,
   siteHomeForm,
 } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
 
-const siteDataPage = <A, B>(
+export const siteDataPage = <A, B>(
   titleKey: string,
   route: AdminDestinationId,
   renderBody: (a: A, b: B) => Child,
+  headingKey?: string,
 ) => {
   const page = dataPageRenderer(
     route,
     titleKey,
-    ([a, b]: readonly [A, B]) => renderBody(a, b),
+    ([a, b]: readonly [A, B]) => (
+      <>
+        {headingKey !== undefined && <h2>{t(headingKey)}</h2>}
+        {renderBody(a, b)}
+      </>
+    ),
     true,
   );
   return (
@@ -58,7 +65,7 @@ export const sitePageTextForm = (
 
 /** One Site editor page's public-page switch. `intro` sits above the box. */
 export const sitePageToggle = (
-  name: SitePageName,
+  name: SiteTogglePageName,
   enabled: boolean,
   intro?: Child,
 ): JSX.Element => {
@@ -142,8 +149,6 @@ export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
   "siteContact",
   (contactPageText, contactForm) => (
     <>
-      <h2>{t("site.contact.heading")}</h2>
-
       {sitePageTextForm("contact", contactPageText)}
 
       {sitePageToggle(
@@ -153,6 +158,7 @@ export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
       )}
     </>
   ),
+  "site.contact.heading",
 );
 
 /** State of the optional public order page feature */

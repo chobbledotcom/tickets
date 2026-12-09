@@ -8,6 +8,10 @@
  */
 
 import { handleBook } from "#routes/api/booking.ts";
+import {
+  handleGetCategory,
+  handleListCategories,
+} from "#routes/api/categories.ts";
 import { handleOptions } from "#routes/api/cors.ts";
 import {
   handleCheckAvailability,
@@ -19,6 +23,8 @@ import { createRouter, defineRoutes } from "#routes/router.ts";
 
 /** The handlers each public API path serves. */
 const endpoints = {
+  "GET /api/categories": handleListCategories,
+  "GET /api/categories/:slug": handleGetCategory,
   "GET /api/listings": handleListListings,
   "GET /api/listings/:slug": handleGetListing,
   "GET /api/listings/:slug/availability": handleCheckAvailability,

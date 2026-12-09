@@ -1,12 +1,26 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
+import { t } from "#i18n";
+import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
-  configureSite,
-  type Pace,
-  type SitePlan,
-} from "#scripts/preview/configure.ts";
+  PREVIEW_CATEGORIES,
+  PREVIEW_HOME,
+  PREVIEW_LISTING,
+  PREVIEW_LISTINGS_PAGE,
+  PREVIEW_PAGE,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/fixtures.ts";
+import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import type { Pace } from "#scripts/preview/steps.ts";
+import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
+import { seedLines } from "#test/scripts/preview/seed-lines.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 
 const ORIGIN = "http://localhost";
@@ -45,7 +59,7 @@ const configure = () =>
 
 describeWithEnv(
   "preview setup against the app",
-  { encryptionKey: true },
+  { encryptionKey: true, storage: "local" },
   () => {
     beforeEach(createTestDb);
     afterEach(resetDb);
@@ -60,6 +74,109 @@ describeWithEnv(
       await owner.logIn(PLAN.owner.username, PLAN.owner.password);
       const settings = (await owner.get("/admin/settings")).html;
       expect(settings).toContain('id="square-test-btn"');
+    });
+
+    it("adds the example records to a set-up site and keeps them on a second pass", async () => {
+      await configure();
+
+      expect(
+        await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
+      ).toEqual({ ok: true, value: seedLines("created") });
+
+      const visitor = createApp(inProcess);
+      const about = (await visitor.get(`/page/${PREVIEW_PAGE.slug}`)).html;
+      expectIncludesAll(about, [PREVIEW_PAGE.content, 'href="/ticket/']);
+      const home = (await visitor.get("/")).html;
+      expectIncludesAll(home, [
+        PREVIEW_HOME.content,
+        ...PREVIEW_CATEGORIES.map((category) => category.name),
+      ]);
+      const listings = (await visitor.get("/listings")).html;
+      expectIncludesAll(listings, [
+        PREVIEW_LISTINGS_PAGE.content,
+        PREVIEW_LISTING.name,
+      ]);
+      const categoryHref = (name: string): string => {
+        const match = home.match(
+          new RegExp(`href="(/category/[^"]+)"[^>]*>(?:— )?${name}</a>`),
+        );
+        if (match?.[1] === undefined) {
+          throw new Error(`Missing category nav link for ${name}`);
+        }
+        return match[1];
+      };
+      const liveMusic = (
+        await visitor.get(categoryHref(PREVIEW_CATEGORIES[0].name))
+      ).html;
+      expectIncludesAll(liveMusic, [
+        PREVIEW_CATEGORIES[0].description,
+        PREVIEW_CATEGORIES[2].name,
+        PREVIEW_LISTING.name,
+      ]);
+      const clubNights = (
+        await visitor.get(categoryHref(PREVIEW_CATEGORIES[2].name))
+      ).html;
+      expectIncludesAll(clubNights, [
+        PREVIEW_CATEGORIES[2].description,
+        PREVIEW_LISTING.name,
+      ]);
+      const workshops = (
+        await visitor.get(categoryHref(PREVIEW_CATEGORIES[1].name))
+      ).html;
+      expectIncludesAll(workshops, [PREVIEW_CATEGORIES[1].description]);
+
+      const owner = createApp(inProcess);
+      await owner.logIn(PLAN.owner.username, PLAN.owner.password);
+      const locations = await listRows(owner, "/admin/stock/locations");
+      expect(locations.map(([label, , , status]) => [label, status])).toEqual(
+        inTreeOrder(PREVIEW_STOCK_LOCATIONS).map(({ events, path }) => [
+          `${"— ".repeat(depthOf(path))}${codeOf(path)}`,
+          t(
+            `stock.location_status.${planStatusTrail(STOCK_SYSTEM.machines.location, events).status}`,
+          ),
+        ]),
+      );
+      const items = await listRows(owner, "/admin/stock/items");
+      expect(
+        items.map(([sku, , , qty, status, location]) => [
+          sku,
+          qty,
+          status,
+          location,
+        ]),
+      ).toEqual(
+        PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => [
+          body.sku,
+          String(body.quantity ?? 1),
+          t(
+            `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
+          ),
+          locationPath,
+        ]),
+      );
+      const firstItemHistory = (
+        await listRows(owner, "/admin/stock/items/1")
+      ).map(([, ...rest]) => rest);
+      const expectedStatusMoves = planStatusTrail(
+        STOCK_SYSTEM.machines.item,
+        PREVIEW_STOCK_ITEMS[0].events,
+      )
+        .trail.toReversed()
+        .map(([from, to]) => [
+          t("stock.movement.kind.status_change"),
+          t(`stock.item_status.${from}`),
+          t(`stock.item_status.${to}`),
+        ]);
+      expect(firstItemHistory.slice(0, expectedStatusMoves.length)).toEqual(
+        expectedStatusMoves,
+      );
+      expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual(
+        [t("stock.movement.kind.receive"), "—"],
+      );
+
+      expect(
+        await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
+      ).toEqual({ ok: true, value: seedLines("kept") });
     });
 
     it("leaves a site that a person already set up as it is", async () => {

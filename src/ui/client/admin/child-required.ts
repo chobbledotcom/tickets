@@ -10,6 +10,7 @@
  * a positive `childQty*` carry `required`. A per-parent hint shows how many
  * add-ons are chosen out of the parent's quantity. A zero-quantity parent relaxes
  * all of its child controls so it can never block a buyer booking another listing. */
+import { requiredAttribute } from "#src/ui/client/dom.ts";
 import {
   childQtyTotal,
   chosenChildIds,
@@ -52,9 +53,9 @@ const updateParent = (parentId: string): void => {
   for (const price of document.querySelectorAll<HTMLInputElement>(
     `[name^="childPrice${parentId}_"]`,
   )) {
-    const childId = price
-      .getAttribute("name")!
-      .slice(`childPrice${parentId}_`.length);
+    const childId = requiredAttribute(price, "name").slice(
+      `childPrice${parentId}_`.length,
+    );
     price.required = inCart && required.has(childId);
   }
   updateHint(parentId, inCart ? childQtyTotal(parentId) : 0);

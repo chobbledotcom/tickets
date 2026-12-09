@@ -22,6 +22,7 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { requiredMapValue, unique } from "#fp";
 import { MAX_FORM_LINES } from "#shared/limits.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { ListingCapacityRow } from "./types.ts";
 
 type LineListingFacts = {
@@ -106,7 +107,7 @@ const batchProbePrefixes = (
  * them. */
 const buildFactsStatements = (
   listingIds: readonly number[],
-): SqlStatement[] => [
+): [SqlStatement, SqlStatement] => [
   records.listings.byId(listingIds).pick("id", "listingType"),
   from(tables.group_listings)
     .where({ listingId: listingIds })
@@ -184,17 +185,30 @@ const askWhetherPrefixesFit = async (
   ]);
   const fresh = readFacts(
     listingIds,
-    results[probes.length]!,
-    results[probes.length + 1]!,
+    requireValue(
+      results[probes.length],
+      "Probe batch missing listing facts result",
+    ),
+    requireValue(
+      results[probes.length + 1],
+      "Probe batch missing group membership result",
+    ),
   );
   const fits =
     fresh.vanished || listingFactsChanged(listingIds, factsById, fresh.facts)
       ? null
       : new Map(
-          probes.map((prefix, index) => [
-            prefix,
-            resultRows<{ fits: number }>(results[index]!)[0]!.fits === 1,
-          ]),
+          probes.map((prefix, index) => {
+            const result = requireValue(
+              results[index],
+              "Probe batch missing prefix result",
+            );
+            const [row] = firstOf(
+              resultRows<{ fits: number }>(result),
+              "Prefix capacity probe returned no row",
+            );
+            return [prefix, row.fits === 1];
+          }),
         );
   return {
     factsById: fresh.vanished ? factsById : fresh.facts,
@@ -244,7 +258,10 @@ const firstUnfitLineIndex = async (
     // When above zero, the smallest probe is the carried fitting bound. A
     // booking that outran it makes it the first unfit prefix. The bracket then
     // falls back to (0, bound] so the next batch re-metres from the start.
-    const firstUnfit = probes.find((prefix) => !fits.get(prefix))!;
+    const firstUnfit = requireValue(
+      probes.find((prefix) => !fits.get(prefix)),
+      "Unfit order probe batch had no unfit prefix",
+    );
     const fittingBefore = probes[probes.indexOf(firstUnfit) - 1] ?? 0;
     if (firstUnfit - fittingBefore <= 1) return firstUnfit - 1;
     longestFit = fittingBefore;
@@ -273,13 +290,17 @@ export const refusedOrderUnfitListingIds = async (
   );
   const { facts: factsById, vanished } = readFacts(
     listingIds,
-    listingResult!,
-    memberResult!,
+    listingResult,
+    memberResult,
   );
   // A vanished listing cannot carry the refusal cause, and a request that
   // names a listing without facts must not guess at its demand.
   if (vanished) return [];
 
   const firstUnfit = await firstUnfitLineIndex(lines, factsById, listingIds);
-  return firstUnfit === null ? [] : [lines[firstUnfit]!.listingId];
+  if (firstUnfit === null) return [];
+  return [
+    requireValue(lines[firstUnfit], "Refusal diagnosis index out of bounds")
+      .listingId,
+  ];
 };

@@ -8,6 +8,7 @@
  * quantity. Active listings come from `quantity<id> > 0` and positive
  * `childQty*` controls under in-cart parents. These helpers compute that set
  * so visibility and required scripts share one definition. */
+import { requiredAttribute } from "#src/ui/client/dom.ts";
 
 /** The numeric value of a quantity-style control (`quantity<id>`,
  * `childQty*`), or 0 when absent/blank/invalid. A disabled control counts as 0
@@ -41,7 +42,7 @@ export const quantityValue = (id: string): number =>
 const listingIdOfQuantity = (
   control: HTMLSelectElement | HTMLInputElement,
 ): string | null =>
-  /^quantity(\d+)$/.exec(control.getAttribute("name")!)?.[1] ?? null;
+  /^quantity(\d+)$/.exec(requiredAttribute(control, "name"))?.[1] ?? null;
 
 /** Every `childQty<parentId>_<childId>` control of a parent. */
 export const childQtyControls = (
@@ -56,7 +57,8 @@ export const childQtyControls = (
 export const childIdOf = (
   parentId: string,
   control: HTMLSelectElement | HTMLInputElement,
-): string => control.getAttribute("name")!.slice(`childQty${parentId}_`.length);
+): string =>
+  requiredAttribute(control, "name").slice(`childQty${parentId}_`.length);
 
 /** The total per-unit quantity chosen across a parent's child controls. */
 export const childQtyTotal = (parentId: string): number =>
@@ -88,7 +90,7 @@ export const childSelectorParentIds = (): string[] => {
   for (const fieldset of document.querySelectorAll<HTMLElement>(
     "fieldset.child-selector[data-parent-id]",
   )) {
-    ids.push(fieldset.dataset.parentId!);
+    ids.push(requiredAttribute(fieldset, "data-parent-id"));
   }
   return ids;
 };

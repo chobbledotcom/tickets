@@ -198,6 +198,8 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-07_attribute_option_links",
     () => import("./2026-12-07_attribute_option_links.ts"),
   ),
+  // Categories and their ordered listing links.
+  entry("2026-12-07_categories", () => import("./2026-12-07_categories.ts")),
   // The places that hold warehouse stock, one inside another.
   entry(
     "2026-12-08_stock_locations",
@@ -206,6 +208,22 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   entry(
     "2026-12-08_subscribed_booking_index",
     () => import("./2026-12-08_subscribed_booking_index.ts"),
+  ),
+  // The things that the warehouse holds.
+  entry("2026-12-09_stock_items", () => import("./2026-12-09_stock_items.ts")),
+  entry(
+    "2026-12-10_optional_stock_listing",
+    () => import("./2026-12-10_optional_stock_listing.ts"),
+  ),
+  // The status of a stock item, and the history of its changes.
+  entry(
+    "2026-12-11_stock_item_status",
+    () => import("./2026-12-11_stock_item_status.ts"),
+  ),
+  // The two locations of each move of a stock item.
+  entry(
+    "2026-12-12_stock_movement_locations",
+    () => import("./2026-12-12_stock_movement_locations.ts"),
   ),
 ];
 /* jscpd:ignore-end */

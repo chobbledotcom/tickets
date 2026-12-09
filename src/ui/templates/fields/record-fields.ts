@@ -10,12 +10,13 @@ import type {
   InputField,
   TextareaField,
 } from "#shared/forms/field.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
 import { largestCount } from "#shared/rest/field-kinds.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
 import {
+  getSlugField,
   validateDate,
   wholeNumberFieldShape,
 } from "#templates/fields/validators.ts";
@@ -115,8 +116,12 @@ const switchBox = (field: FormField): ChoiceField<"checkbox-group", "1"> => ({
 const selectBox = (
   field: FormField & { kind: "select" },
 ): ChoiceField<"select"> => {
+  const choices = requireValue(
+    field.choices,
+    `The select field ${field.key} declares no choices`,
+  );
   const options = firstOf(
-    field.choices!.map(({ label, value }) => ({
+    choices.map(({ label, value }) => ({
       label: t(label),
       value,
     })),
@@ -199,6 +204,7 @@ const wholeNumberFacts = (
 const countBox = (field: FormField & { kind: "count" }): TextBox<string> => ({
   ...wholeNumberFacts(field),
   min: field.min ?? 0,
+  required: field.required ?? true,
   ...whenDefined("parse", field.parse),
   ...whenDefined("validate", field.validate),
 });
@@ -263,3 +269,13 @@ export const fieldsFormFrom = <const Fields extends readonly Field[]>(
 export const fieldsForm = <const Fields extends readonly FormField[]>(
   fields: Fields,
 ) => defineFieldsForm(() => fieldsToBoxes(fields));
+
+/** An edit form's boxes: the create form's first box (the name), then the
+ *  slug box, then the remaining boxes. */
+export const withSlugAfterName = <const Fields extends readonly Field[]>(
+  fields: Fields,
+  missingNameMessage: string,
+): readonly [Fields[number], InputField<"slug">, ...Fields[number][]] => {
+  const [name, ...remaining] = firstOf(fields, missingNameMessage);
+  return [name, getSlugField(), ...remaining];
+};

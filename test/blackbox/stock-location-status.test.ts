@@ -9,7 +9,6 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockLocationTransition } from "#shared/stock/commands.ts";
-import type { App, Fields } from "#test/blackbox/driver.ts";
 import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
 import {
   addLocation,
@@ -21,10 +20,12 @@ import {
   moveLocation,
   NO_REVISION,
   PATH,
+  press,
   refusal,
   refusalOf,
   removeLocation,
   savedRow,
+  shownAfterEach,
   type Wanted,
   warehouseWith,
 } from "#test/blackbox/stock-locations.ts";
@@ -96,26 +97,6 @@ const BUTTONS: readonly (readonly [
   ["retire", "Retired", []],
 ];
 /* jscpd:ignore-end */
-
-/** The status that the page of one location shows, and its buttons. */
-const statusShown = async (
-  app: App,
-  id: number,
-): Promise<[string, string[]]> => {
-  const { html } = await app.get(`${LIST}/${id}`);
-  const [, status = ""] = html.match(/<h2>Status<\/h2><p>([^<]*)<\/p>/) ?? [];
-  const [, form = ""] = html.split(`action="${LIST}/${id}/status"`);
-  const buttons = form
-    .split("</form>")[0]!
-    .matchAll(/<button[^>]*name="event"[^>]*>(?:<[^>]*>)*\s*([^<]+)/g);
-  return [status, [...buttons].map(([, label]) => label!.trim())];
-};
-
-/** The operator presses the button of one event on the page of a location. */
-const press = (app: App, id: number, event: string, fields?: Fields) => {
-  const path = `${LIST}/${id}`;
-  return app.submit(path, { event, ...fields }, `${path}/status`);
-};
 
 const quarantinedAfterFull = async () => {
   const shop = await warehouseWith(BIN);
@@ -256,14 +237,13 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
     it("shows the status and one button for each event that it takes", async () => {
       const { api, app, rows } = await warehouseWith(BIN);
       const { id } = rows[0]!;
-      const cases = BUTTONS.map(
-        ([event], revision) => [event, revision] as const,
+      const shown = await shownAfterEach(
+        app,
+        LIST,
+        id,
+        BUTTONS,
+        (event, revision) => moveLocation(api, id, event, revision),
       );
-      const shown = await inTurn(cases, async ([event, revision]) => {
-        const moved =
-          event === "" ? null : await moveLocation(api, id, event, revision);
-        return [event, ...(await statusShown(app, id)), moved?.status ?? 200];
-      });
       expect(shown).toEqual(BUTTONS.map((row) => [...row, 200]));
     });
 
@@ -275,7 +255,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       );
       const landed = await followed(
         app,
-        await press(app, full.id, "quarantine"),
+        await press(app, LIST, full.id, "quarantine"),
       );
       expect(landed.html).toContain(t("stock.location.success.moved"));
       expect(await listed(api)).toEqual([
@@ -286,7 +266,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
 
     it("shows a reload message when the status form sends its old revision", async () => {
       const { api, app, full, held } = await quarantinedAfterFull();
-      const sent = await press(app, full.id, "reopen", {
+      const sent = await press(app, LIST, full.id, "reopen", {
         revision: String(full.revision),
       });
       expect((await followed(app, sent)).html).toContain(
@@ -324,7 +304,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
 
     it("refuses a revision in exponent notation without changing the location", async () => {
       const { api, app, rows } = await warehouseWith(BIN);
-      const sent = await press(app, rows[0]!.id, "mark_full", {
+      const sent = await press(app, LIST, rows[0]!.id, "mark_full", {
         revision: "1e0",
       });
       expect((await followed(app, sent)).html).toContain(
@@ -338,7 +318,8 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       const pressed = await inTurn(
         ["retire", "reopen", "close"],
         async (event) =>
-          (await followed(app, await press(app, rows[0]!.id, event))).html,
+          (await followed(app, await press(app, LIST, rows[0]!.id, event)))
+            .html,
       );
       const said = [
         "stock.location.error.not_empty",

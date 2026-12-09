@@ -2,6 +2,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { stringEntries } from "#shared/string-entries.ts";
+import { requiredAttribute } from "#src/ui/client/dom.ts";
 
 /** Live availability for the public order gallery.
  *
@@ -74,7 +75,7 @@ export const initOrderGallery = (): void => {
   ): void => {
     for (const card of cards) {
       // Cards are selected BY [data-order-key], so the key always exists.
-      const info = states[card.dataset.orderKey!];
+      const info = states[requiredAttribute(card, "data-order-key")];
       const box = card.querySelector<HTMLInputElement>("input.order-select");
       if (!info || !box) continue;
       const label = card.querySelector<HTMLElement>("[data-order-state-label]");

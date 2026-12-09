@@ -19,9 +19,11 @@ import {
   type AttendeeFormLine,
   isBookedLine,
   isNoQuantityLine,
+  type ResolvedFormLine,
 } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { boxNameOfKind } from "#shared/forms/prefixed-name.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { Attendee, LogisticsAgent } from "#types";
 
@@ -108,14 +110,16 @@ export type AttendeeLogisticsData = {
  * excluded even when it has an existing booking row. The atomic edit clears
  * its agents, times, and done flags. The form and the save therefore never
  * touch an assignment on that line. */
-const deliveredBookedLines = (lines: AttendeeFormLine[]): AttendeeFormLine[] =>
-  uniqueBy((line: AttendeeFormLine) => line.listingId)(
-    lines.filter(
-      (line) =>
-        !isNoQuantityLine(line) &&
-        (isBookedLine(line) || Boolean(line.existingBooking)) &&
-        Boolean(line.listing?.usesLogistics),
-    ),
+const isDeliveredBookedLine = (
+  line: AttendeeFormLine,
+): line is ResolvedFormLine =>
+  !isNoQuantityLine(line) &&
+  (isBookedLine(line) || Boolean(line.existingBooking)) &&
+  Boolean(line.listing?.usesLogistics);
+
+const deliveredBookedLines = (lines: AttendeeFormLine[]): ResolvedFormLine[] =>
+  uniqueBy((line: ResolvedFormLine) => line.listingId)(
+    lines.filter(isDeliveredBookedLine),
   );
 
 /** The submitted logistics plan: split flag plus a per-listing assignment for
@@ -131,17 +135,21 @@ export const parseLogisticsPlan = (
     const n = parsePositiveInt(raw);
     return n !== null && agentIds.has(n) ? n : null;
   };
-  const perListing = new Map<number, LogisticsAssignment>();
-  for (const line of deliveredBookedLines(lines)) {
-    const id = line.listingId;
-    const ids = split ? [id] : [];
-    perListing.set(id, {
-      endAgentId: valid(form.getString(endAgentField(...ids))),
-      endTime: form.getString(endTimeField(...ids)),
-      startAgentId: valid(form.getString(startAgentField(...ids))),
-      startTime: form.getString(startTimeField(...ids)),
-    });
-  }
+  const perListing = new Map(
+    deliveredBookedLines(lines).map((line): [number, LogisticsAssignment] => {
+      const id = line.listingId;
+      const ids = split ? [id] : [];
+      return [
+        id,
+        {
+          endAgentId: valid(form.getString(endAgentField(...ids))),
+          endTime: form.getString(endTimeField(...ids)),
+          startAgentId: valid(form.getString(startAgentField(...ids))),
+          startTime: form.getString(startTimeField(...ids)),
+        },
+      ];
+    }),
+  );
   return { perListing, split };
 };
 
@@ -165,7 +173,12 @@ export const withSubmittedPlan = (
     // render, so every rendered line has a submitted assignment.
     assignment: requiredMapValue(plan.perListing, line.listingId),
   }));
-  return { ...data, lines, single: lines[0]!.assignment, split: plan.split };
+  return {
+    ...data,
+    lines,
+    single: requireValue(lines[0], "Logistics data has no lines").assignment,
+    split: plan.split,
+  };
 };
 
 /**
@@ -190,12 +203,13 @@ export const buildAttendeeLogisticsData = async (
   const logisticsLines: LogisticsLine[] = delivered.map((line) => ({
     assignment: existing.get(line.listingId) ?? EMPTY_ASSIGNMENT,
     listingId: line.listingId,
-    name: line.listing!.name,
+    name: line.listing.name,
   }));
   return {
     agents,
     lines: logisticsLines,
-    single: logisticsLines[0]!.assignment,
+    single: requireValue(logisticsLines[0], "Logistics lines are non-empty")
+      .assignment,
     split: attendee?.split_logistics_agents ?? false,
   };
 };

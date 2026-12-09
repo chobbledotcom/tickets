@@ -42,12 +42,18 @@ import {
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
 import {
+  StockItemRowSchema,
   StockLocationRowSchema,
+  stockItemApi,
   stockLocationApi,
 } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
+import {
+  CategoryRowSchema,
+  categoryApi,
+} from "#shared/records/category-body.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import {
   CreateGroupBodySchema,
@@ -159,16 +165,18 @@ const fieldBodies = <const Fields extends FieldSpecs>(fields: Fields) => ({
 export const HolidayRowSchema = idRow(
   fieldViews(apiFieldsOf(HOLIDAY_FIELDS), "create"),
 );
-/** @unread-fields external-output: jsonResponse serialises the complete holiday row. */
 export type AdminApiHoliday = v.InferOutput<typeof HolidayRowSchema>;
 
 const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
+
+const OptionalIdList = v.optional(v.array(v.number()));
 
 /** One listing as the admin API answers with it: the fields the client's
  *  callers read. The server owns the rest of the stored row. */
 export const ListingRowSchema = v.looseObject({
   ...IdNameRow,
-  group_ids: v.optional(v.array(v.number())),
+  category_ids: OptionalIdList,
+  group_ids: OptionalIdList,
   slug: v.string(),
 });
 
@@ -180,7 +188,6 @@ export const AttendeeStatusRowSchema = attendeeStatusApi.row;
 export type AdminApiCreateAttendeeStatusBody = ApiBody<
   typeof attendeeStatusApi.bodies.create
 >;
-/** @unread-fields external-output: jsonResponse serialises the complete attendee-status row. */
 export type AdminApiAttendeeStatus = v.InferOutput<
   typeof AttendeeStatusRowSchema
 >;
@@ -231,12 +238,12 @@ export type AdminApiCreateExternalSourceBody = ApiBody<
 export const DeleteBodySchema = v.object({
   confirm_identifier: v.string(),
 });
-/** @unread-fields dynamic-read: Delete routes read confirm_identifier by key off the JSON body. */
+/** @unread-fields dynamic-read: Delete routes read confirm_identifier off JSON body. */
 export type AdminApiDeleteBody = v.InferOutput<typeof DeleteBodySchema>;
 
 /** The answer every confirmed delete carries. */
 export const DeleteAnswerSchema = v.looseObject({ status: v.string() });
-/** @unread-fields external-output: jsonResponse serialises the delete response body for callers. */
+/** @unread-fields external-output: jsonResponse serialises the delete response body. */
 export type AdminApiDeleteAnswer = v.InferOutput<typeof DeleteAnswerSchema>;
 
 /* ===========================================================================
@@ -283,7 +290,7 @@ export type AdminApiCustomRoute = {
  *  the routes it answers. The route table, the CLI, and the docs then never
  *  offer a path the server 404s.
  *
- *  @unread-fields schema-driven: adminApiServes and CLI read entry.serves[verb] by key. */
+ *  @unread-fields schema-driven: adminApiServes and CLI read entry.serves[verb]. */
 export type AdminApiServes = {
   create?: boolean;
   delete?: boolean;
@@ -359,6 +366,10 @@ export const ADMIN_API_RESOURCES = {
     feature: "attributes",
     ...attributeTableRow,
     ...fieldBodies(ATTRIBUTE_FIELDS),
+  },
+  categories: {
+    ...categoryApi,
+    ...resourceTableRow("Category", "categories", CategoryRowSchema),
   },
   "external-sources": {
     children: {
@@ -471,6 +482,10 @@ export const ADMIN_API_RESOURCES = {
     feature: "site",
     ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
     updateBodySchema: UpdateSitePageBodySchema,
+  },
+  "stock-items": {
+    ...stockItemApi,
+    ...resourceTableRow("Item", "stock-items", StockItemRowSchema),
   },
   "stock-locations": {
     ...stockLocationApi,
