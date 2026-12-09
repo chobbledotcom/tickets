@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import {
+  categoryAncestorIds,
   categoryDescendantIds,
   categoryTree,
   wouldCycle,
@@ -57,5 +58,18 @@ describe("the category tree cycle guards", () => {
         { id: 1, parentId: 2 },
       ),
     ).toBe(true);
+  });
+
+  it("collects the ancestor path and stops on a cycle", () => {
+    const all = [
+      category(1, "Root", null, 0),
+      category(2, "Child", 1, 0),
+      category(3, "Grandchild", 2, 0),
+    ];
+    expect([...categoryAncestorIds(all, 3)]).toEqual([3, 2, 1]);
+    expect([...categoryAncestorIds(all, 1)]).toEqual([1]);
+
+    const cyclic = [category(1, "One", 2, 0), category(2, "Two", 1, 0)];
+    expect([...categoryAncestorIds(cyclic, 1)].toSorted()).toEqual([1, 2]);
   });
 });

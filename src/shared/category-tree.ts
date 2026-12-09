@@ -74,11 +74,31 @@ export const categoryTree = (
   );
 };
 
-/** Every category id below `id`, at any depth. */
-export const categoryDescendantIds = (
+/** One direction of category ids from a stored category set. */
+type CategoryIdLookup = (
   all: readonly Category[],
   id: number,
-): ReadonlySet<number> => {
+) => ReadonlySet<number>;
+
+/** Every category id above `id`, including `id`. A cyclic parent chain stops
+ *  at the first repeated id. */
+export const categoryAncestorIds: CategoryIdLookup = (all, id) => {
+  const parentById = new Map(
+    all.map((category) => [category.id, category.parentCategoryId]),
+  );
+  const seen = new Set<number>();
+  return iterateUntil<number | null, ReadonlySet<number>>(id, (current) => {
+    if (current === null || !parentById.has(current) || seen.has(current)) {
+      return { done: true, value: seen };
+    }
+    // single-assignment-ignore: records visited ancestor ids in O(1)
+    seen.add(current);
+    return { done: false, next: parentById.get(current) ?? null };
+  });
+};
+
+/** Every category id below `id`, at any depth. */
+export const categoryDescendantIds: CategoryIdLookup = (all, id) => {
   const byParent = categoriesByParent(all);
   return reachableFrom(id, (parentId) =>
     (byParent.get(parentId) ?? []).map((child) => child.id),

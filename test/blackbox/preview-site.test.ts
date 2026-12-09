@@ -9,6 +9,7 @@ import {
   PREVIEW_LISTING,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
+  PREVIEW_ROOT_CATEGORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
@@ -90,15 +91,15 @@ describeWithEnv(
       const home = (await visitor.get("/")).html;
       expectIncludesAll(home, [
         PREVIEW_HOME.content,
-        ...PREVIEW_CATEGORIES.map((category) => category.name),
+        ...PREVIEW_ROOT_CATEGORIES.map((category) => category.name),
       ]);
       const listings = (await visitor.get("/listings")).html;
       expectIncludesAll(listings, [
         PREVIEW_LISTINGS_PAGE.content,
         PREVIEW_LISTING.name,
       ]);
-      const categoryHref = (name: string): string => {
-        const match = home.match(
+      const categoryHrefIn = (html: string, name: string): string => {
+        const match = html.match(
           new RegExp(`href="(/category/[^"]+)"[^>]*>(?:— )?${name}</a>`),
         );
         if (match?.[1] === undefined) {
@@ -107,7 +108,7 @@ describeWithEnv(
         return match[1];
       };
       const liveMusic = (
-        await visitor.get(categoryHref(PREVIEW_CATEGORIES[0].name))
+        await visitor.get(categoryHrefIn(home, PREVIEW_CATEGORIES[0].name))
       ).html;
       expectIncludesAll(liveMusic, [
         PREVIEW_CATEGORIES[0].description,
@@ -116,14 +117,14 @@ describeWithEnv(
         PREVIEW_LISTING.name,
       ]);
       const clubNights = (
-        await visitor.get(categoryHref(PREVIEW_CATEGORIES[2].name))
+        await visitor.get(categoryHrefIn(liveMusic, PREVIEW_CATEGORIES[2].name))
       ).html;
       expectIncludesAll(clubNights, [
         PREVIEW_CATEGORIES[2].description,
         PREVIEW_LISTING.name,
       ]);
       const workshops = (
-        await visitor.get(categoryHref(PREVIEW_CATEGORIES[1].name))
+        await visitor.get(categoryHrefIn(home, PREVIEW_CATEGORIES[1].name))
       ).html;
       expectIncludesAll(workshops, [PREVIEW_CATEGORIES[1].description]);
 
