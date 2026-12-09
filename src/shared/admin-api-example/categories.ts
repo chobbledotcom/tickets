@@ -16,6 +16,7 @@ export const CATEGORY_DOCS = {
   deleteBody: { confirm_identifier: "Workshops" } satisfies DeleteBody,
   example: {
     description: "Hands-on classes and studio sessions.",
+    group_ids: [],
     id: 4,
     listing_ids: [],
     name: "Workshops",

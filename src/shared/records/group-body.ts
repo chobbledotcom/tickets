@@ -14,6 +14,7 @@ import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
+  idListField,
   UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -90,23 +91,29 @@ const packageMembersField = v.optional(
   v.array(PackageMemberSchema, "package_members must be an array"),
 );
 
-const groupBodies = apiBodyPair(apiFieldsOf(GROUP_FIELDS), {
-  createOnly: { package_members: packageMembersField },
-  updateOnly: {
-    package_members: packageMembersField,
-    ...UPDATE_SLUG_FIELD,
+const groupBodies = apiBodyPair(
+  {
+    ...apiFieldsOf(GROUP_FIELDS),
+    category_ids: idListField("category_ids"),
   },
-});
+  {
+    createOnly: { package_members: packageMembersField },
+    updateOnly: {
+      package_members: packageMembersField,
+      ...UPDATE_SLUG_FIELD,
+    },
+  },
+);
 
-/** The body a group create accepts. */
-export const CreateGroupBodySchema = groupBodies.create;
+/** The write bodies of the groups resource. */
+export const groupApi = {
+  createBodySchema: groupBodies.create,
+  updateBodySchema: groupBodies.update,
+} as const;
 
-/** The body a group update accepts. */
-export const UpdateGroupBodySchema = groupBodies.update;
-
-export type CreateGroupBody = ApiBody<typeof CreateGroupBodySchema>;
+export type CreateGroupBody = ApiBody<typeof groupBodies.create>;
 /**
  * @unread-fields dynamic-read: toGroupInput reads slug by key off the raw JSON
  * body record.
  */
-export type UpdateGroupBody = ApiBody<typeof UpdateGroupBodySchema>;
+export type UpdateGroupBody = ApiBody<typeof groupBodies.update>;

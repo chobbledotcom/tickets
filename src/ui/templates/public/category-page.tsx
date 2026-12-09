@@ -8,7 +8,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { ItemList } from "#templates/components/item-list.tsx";
-import type { Category } from "#types";
+import type { Category, Group, ItemImageColumns } from "#types";
 import { homepagePage } from "./homepage.tsx";
 import type { ChildCardState, DailyDateFilter } from "./listing-cards.tsx";
 import type { PublicNavProps } from "./shared.tsx";
@@ -46,6 +46,7 @@ export const categoryPage = ({
   childStateOf,
   dateFilter,
   galleryView,
+  groupView,
   listings,
   nav,
   requestedDate,
@@ -57,6 +58,11 @@ export const categoryPage = ({
   childStateOf: (id: number) => ChildCardState;
   dateFilter: DailyDateFilter | null;
   galleryView: boolean;
+  groupView: {
+    groups: Group[];
+    images?: ReadonlyMap<number, ItemImageColumns> | undefined;
+    soldOutPackageIds: ReadonlySet<number>;
+  };
   listings: TicketListing[];
   nav: PublicNavProps;
   requestedDate: string | null;
@@ -65,11 +71,11 @@ export const categoryPage = ({
   homepagePage(
     listings,
     websiteTitle,
-    [],
+    groupView.groups,
     childStateOf,
     dateFilter,
     nav,
-    new Set<number>(),
+    groupView.soldOutPackageIds,
     requestedDate,
     attributesByListing,
     galleryView,
@@ -78,6 +84,7 @@ export const categoryPage = ({
         <CategoryIntro category={category} childCategories={childCategories} />
       ),
       dateFilterPath: `/category/${category.slug}`,
+      groupImages: groupView.images,
       hideListingsHeading: true,
       hideWebsiteHeading: true,
       title: category.name,

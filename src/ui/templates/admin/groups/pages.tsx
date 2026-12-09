@@ -11,7 +11,7 @@ import {
   defineRecordPages,
 } from "#templates/admin/resource-pages.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { Group } from "#types";
+import type { AdminSession, Category, Group } from "#types";
 
 const groupLink = (group: Group): JSX.Element => (
   <a href={entityReturnPath(adminPattern("groups"), group.id)}>{group.name}</a>
@@ -31,3 +31,14 @@ export const groupPages = defineRecordPages(groupRecord, {
   },
   renderFields: groupCreateFields,
 });
+
+/** Render the group create page with optional category checkboxes. */
+export const adminGroupNewPage = (
+  session: AdminSession,
+  error?: string,
+  categories?: readonly Category[],
+): string =>
+  defineRecordPages(groupRecord, {
+    fieldLayout: "sections",
+    renderFields: () => groupCreateFields(categories),
+  }).newPage(session, error);

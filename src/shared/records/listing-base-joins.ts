@@ -3,7 +3,7 @@
  *  this code inside the row's transaction. */
 
 import { listingAttributeOptions, splitOptionIds } from "#db/attributes.ts";
-import { setListingCategoriesTx } from "#db/categories.ts";
+import { categoryListingLinks } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroupsTx } from "#db/groups.ts";
@@ -38,45 +38,46 @@ export const prepareListingBaseJoins = (
   groupIds: input.groupIds,
 });
 
+const writeCheckedLinksTx = async (
+  tx: TxScope,
+  listingId: number,
+  ids: readonly number[] | undefined,
+  findInvalid: (submitted: readonly number[]) => Promise<readonly number[]>,
+  errorMessage: string,
+  write: (tx: TxScope, id: number, ids: readonly number[]) => Promise<void>,
+): Promise<void> => {
+  if (ids === undefined) return;
+  const invalid = await findInvalid(ids);
+  refuseTheWriteOn(invalid.length === 0 ? null : errorMessage);
+  await write(tx, listingId, ids);
+};
+
 export const persistListingBaseJoins = async (
   tx: TxScope,
   listingId: number,
   value: PreparedListingBaseJoins,
   options: ListingJoinOptions = {},
 ): Promise<void> => {
-  if (value.attributeOptionIds !== undefined) {
-    // The check shares the transaction of the link write. An option deleted
-    // between the request parse and this read cannot leave an orphan id
-    // behind. The query is bounded to the submitted ids.
-    const { unselectable } = await splitOptionIds(
-      tx,
-      "listing",
-      value.attributeOptionIds,
-    );
-    refuseTheWriteOn(
-      unselectable.length === 0
-        ? null
-        : "attribute_option_ids must name options that a listing can select",
-    );
-    await listingAttributeOptions.setIdsTx(
-      tx,
-      listingId,
-      value.attributeOptionIds,
-    );
-  }
-  if (value.categoryIds !== undefined) {
-    const missing = await missingIdsInTableTx(
-      tx,
-      "categories",
-      value.categoryIds,
-    );
-    refuseTheWriteOn(
-      missing.length === 0
-        ? null
-        : "category_ids must name existing categories",
-    );
-    await setListingCategoriesTx(tx, listingId, value.categoryIds);
-  }
+  // The check shares the transaction of the link write. An option or category
+  // deleted between the request parse and this read cannot leave an orphan id
+  // behind. Each query is bounded to the submitted ids.
+  await writeCheckedLinksTx(
+    tx,
+    listingId,
+    value.attributeOptionIds,
+    async (ids) => (await splitOptionIds(tx, "listing", ids)).unselectable,
+    "attribute_option_ids must name options that a listing can select",
+    (innerTx, id, ids) => listingAttributeOptions.setIdsTx(innerTx, id, ids),
+  );
+  await writeCheckedLinksTx(
+    tx,
+    listingId,
+    value.categoryIds,
+    (ids) => missingIdsInTableTx(tx, "categories", ids),
+    "category_ids must name existing categories",
+    (innerTx, id, ids) =>
+      categoryListingLinks.setItemCategoriesTx(innerTx, id, ids),
+  );
   // The group set this write makes effective: the submitted set, or the links
   // this transaction already holds when the body omitted group_ids. An omitted
   // set writes nothing, because the diff against the same links is empty. The

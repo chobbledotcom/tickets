@@ -68,6 +68,7 @@ export const seedRowBuilders = (
   },
   category: (id, body) => ({
     description: body.description as string,
+    group_ids: (body.group_ids as number[] | undefined) ?? [],
     id,
     listing_ids: body.listing_ids as number[],
     name: body.name as string,

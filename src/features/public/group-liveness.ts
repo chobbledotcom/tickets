@@ -292,7 +292,7 @@ export const loadBookableGroupIds = async (
 
 /** Filter candidate groups down to non-hidden groups kept by `gate`, with
  *  their buyer-visible members loaded in one shared batch. */
-const decidePublicGroups = async (
+export const decidePublicGroups = async (
   candidates: readonly Group[],
   gate: GroupGate,
 ): Promise<GroupWithMembers[]> => {

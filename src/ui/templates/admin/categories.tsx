@@ -20,6 +20,9 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
 import {
+  GroupCheckboxes,
+  type LinkedItemOption,
+  type LinkedItemsGridLabels,
   ListingCheckboxes,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
@@ -30,7 +33,7 @@ import {
   getCategoryCreateForm,
   getCategoryForm,
 } from "#templates/fields/category.ts";
-import type { AdminSession, Category, ListingWithCount } from "#types";
+import type { AdminSession, Category, Group, ListingWithCount } from "#types";
 
 /** One parent option the page offers, already filtered to legal parents. */
 export type CategoryParentOption = Pick<Category, "id" | "name"> & {
@@ -76,20 +79,24 @@ export const CategoryCreateFields = ({
   </fieldset>
 );
 
-/** The entity page's Edit tab: the category fields and the listing links. */
+/** The entity page's Edit tab: the category fields and linked listings/groups. */
 export const CategoryEditPanel = ({
   category,
   error,
+  groups,
   listings,
   parentOptions,
+  selectedGroupIds,
   selectedListingIds,
   selectedParentValue,
   values,
 }: {
   category: Category;
   error?: string;
+  groups: readonly Group[];
   listings: readonly ListingWithCount[];
   parentOptions: readonly CategoryParentOption[];
+  selectedGroupIds: ReadonlySet<number>;
   selectedListingIds: ReadonlySet<number>;
   selectedParentValue: string;
   values?: FormRenderValuesFor<ReturnType<typeof getCategoryForm>["fields"]>;
@@ -116,52 +123,85 @@ export const CategoryEditPanel = ({
           selectedParentValue={selectedParentValue}
         />
       </fieldset>
-      <CategoryListingsFields
-        listings={listings}
-        selectedListingIds={selectedListingIds}
+      <CategoryLinkFields
+        Checkboxes={ListingCheckboxes}
+        countKey="categories.listings.count"
+        emptyKey="categories.listings.empty"
+        headingKey="categories.listings.heading"
+        noteKey="categories.listings.save_note"
+        options={toLinkedItemOptions(listings, selectedListingIds)}
+      />
+      <CategoryLinkFields
+        Checkboxes={GroupCheckboxes}
+        countKey="categories.groups.count"
+        emptyKey="categories.groups.empty"
+        headingKey="categories.groups.heading"
+        noteKey="categories.groups.save_note"
+        options={toLinkedItemOptions(
+          groups.map((group) => ({
+            active: true,
+            id: group.id,
+            name: group.name,
+          })),
+          selectedGroupIds,
+        )}
       />
     </SaveForm>
   </>
 );
 
-/** The listing links the category edit form sets. A save replaces the whole
- *  set: unchecked listings leave the category and their rows stay. */
-export const CategoryListingsFields = ({
-  listings,
-  selectedListingIds,
+/** One linked-item checkbox section on the category edit form. */
+const CategoryLinkFields = ({
+  Checkboxes,
+  countKey,
+  emptyKey,
+  headingKey,
+  noteKey,
+  options,
 }: {
-  listings: readonly ListingWithCount[];
-  selectedListingIds: ReadonlySet<number>;
+  Checkboxes: (props: {
+    labels: LinkedItemsGridLabels;
+    options: readonly LinkedItemOption[];
+  }) => JSX.Element;
+  countKey: string;
+  emptyKey: string;
+  headingKey: string;
+  noteKey: string;
+  options: readonly LinkedItemOption[];
 }): JSX.Element =>
-  listings.length === 0 ? (
+  options.length === 0 ? (
     <>
-      <h2>{t("categories.listings.heading")}</h2>
+      <h2>{t(headingKey)}</h2>
       <p>
-        <em>{t("categories.listings.empty")}</em>
+        <em>{t(emptyKey)}</em>
       </p>
     </>
   ) : (
     <>
-      <ListingCheckboxes
-        labels={itemLinkGridLabels(
-          "categories.listings.heading",
-          "categories.listings.count",
-        )}
-        options={toLinkedItemOptions(listings, selectedListingIds)}
+      <Checkboxes
+        labels={itemLinkGridLabels(headingKey, countKey)}
+        options={options}
       />
-      <p class="muted">{t("categories.listings.save_note")}</p>
+      <p class="muted">{t(noteKey)}</p>
     </>
   );
 
+/** Linked listing and group counts per category id. */
+type CategoryCounts = {
+  readonly groups: ReadonlyMap<number, number>;
+  readonly listings: ReadonlyMap<number, number>;
+};
+
 /** The list columns. The name always links to the read-only Overview tab. */
-const categoryColumns = (
-  listingCounts: ReadonlyMap<number, number>,
-): TableColumn<Category>[] => [
+const categoryColumns = (counts: CategoryCounts): TableColumn<Category>[] => [
   translatedTableColumn<Category>("common.name", (category) => (
     <a href={adminPath("category", { id: category.id })}>{category.name}</a>
   )),
   translatedTableColumn<Category>("categories.list.listings", (category) =>
-    String(listingCounts.get(category.id) ?? 0),
+    String(counts.listings.get(category.id) ?? 0),
+  ),
+  translatedTableColumn<Category>("categories.list.groups", (category) =>
+    String(counts.groups.get(category.id) ?? 0),
   ),
   deleteLinkColumn((category) =>
     adminPath("categoryDelete", { id: category.id }),
@@ -172,9 +212,9 @@ const categoryColumns = (
  *  reorderable table for each parent category that has subcategories. */
 const categoryTables = (
   rows: readonly Category[],
-  listingCounts: ReadonlyMap<number, number>,
+  counts: CategoryCounts,
 ): JSX.Element => {
-  const table = defineTable(categoryColumns(listingCounts));
+  const table = defineTable(categoryColumns(counts));
   const reorder = ORDERED_LISTS.category.column();
   const roots = categoryChildren(rows, null);
   const childGroups = rows
@@ -198,13 +238,13 @@ const categoryTables = (
   );
 };
 
-/** The list page, with drag-and-drop sibling tables and listing counts. */
-export const categoryListPage = (listingCounts: ReadonlyMap<number, number>) =>
+/** The list page, with drag-and-drop sibling tables and item counts. */
+export const categoryListPage = (counts: CategoryCounts) =>
   defineRecordPages(categoryRecord, {
     list: {
       empty: catalogParagraph("categories.no_categories"),
       guide: true,
-      render: (rows) => categoryTables(rows, listingCounts),
+      render: (rows) => categoryTables(rows, counts),
     },
   }).listPage;
 

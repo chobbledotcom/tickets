@@ -6,6 +6,7 @@
 import type { CatalogInput } from "#shared/records/catalog-input.ts";
 import type {
   FieldSpecs,
+  KeyAccess,
   OptionalFieldsInput,
 } from "#shared/rest/field-specs.ts";
 import type { DayPrices } from "#types";
@@ -32,6 +33,16 @@ export const GROUP_FIELDS = [
 ] as const satisfies FieldSpecs;
 /* jscpd:ignore-end */
 
+const GROUP_LINK_KEYS = [
+  { feature: "categories", key: "categoryIds" },
+] as const satisfies readonly KeyAccess[];
+
+/** Every key of a group write that carries an access rule. */
+export const GROUP_WRITE_KEYS: readonly KeyAccess[] = [
+  ...GROUP_FIELDS,
+  ...GROUP_LINK_KEYS,
+];
+
 /** A package member's price, quantity, and per-day overrides. */
 export interface PackageMemberInput {
   dayPrices?: DayPrices | undefined;
@@ -47,6 +58,8 @@ export interface PackageMemberInput {
 export interface GroupInput
   extends CatalogInput,
     Omit<OptionalFieldsInput<typeof GROUP_FIELDS>, "name"> {
+  /** Absent leaves existing category links untouched. An empty array clears them. */
+  categoryIds?: readonly number[] | undefined;
   /** Absent leaves existing package rows untouched. An empty array clears them. */
   packageMembers?: PackageMemberInput[] | undefined;
 }

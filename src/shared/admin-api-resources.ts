@@ -55,10 +55,7 @@ import {
   categoryApi,
 } from "#shared/records/category-body.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
-import {
-  CreateGroupBodySchema,
-  UpdateGroupBodySchema,
-} from "#shared/records/group-body.ts";
+import { groupApi } from "#shared/records/group-body.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import {
   CreateListingBodySchema,
@@ -396,9 +393,8 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Source", "external-sources", ExternalSourceRowSchema),
   },
   groups: {
-    createBodySchema: CreateGroupBodySchema,
+    ...groupApi,
     ...resourceTableRow("Group", "groups", GroupRowSchema),
-    updateBodySchema: UpdateGroupBodySchema,
   },
   holidays: {
     ...fieldBodies(HOLIDAY_FIELDS),

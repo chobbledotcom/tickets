@@ -3,11 +3,12 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
+import { categoryGroupLinks } from "#db/categories.ts";
 import {
   generateUniqueGroupSlug,
   loadPackageMemberPricingByGroupIds,
 } from "#db/groups.ts";
-import { requiredMapValue } from "#fp";
+import { mapById, requiredMapValue } from "#fp";
 import { packageGroups } from "#shared/package-membership.ts";
 import type {
   CreateGroupBody,
@@ -16,11 +17,20 @@ import type {
 } from "#shared/records/group-body.ts";
 import {
   GROUP_FIELDS,
+  GROUP_WRITE_KEYS,
   type GroupInput,
   type PackageMemberInput,
 } from "#shared/records/group-fields.ts";
 import { groupRecord } from "#shared/records/groups.ts";
+import {
+  closedFieldsFor,
+  withoutHiddenKeys,
+} from "#shared/records/write-access.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
+import {
+  apiClosedFields,
+  closedFieldErrorOrNull,
+} from "#shared/rest/field-specs.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Group, GroupListing } from "#types";
@@ -67,27 +77,27 @@ const toMember = (
 });
 
 export const groupApiRoutes = recordApi(groupRecord, {
-  // Only package groups appear in the map. Non-package groups hydrate to no
-  // extra fields. Single-row responses use this same batch path with one row.
   hydrate: async (rows) => {
     const pkgGroups = packageGroups(rows);
-    const pricingByGroup = await loadPackageMemberPricingByGroupIds(
-      pkgGroups.map((row) => row.id),
-    );
-    return new Map(
-      pkgGroups.map((row) => {
-        const pricing = requiredMapValue(pricingByGroup, row.id);
-        return [
-          row.id,
-          {
-            package_members: pricing.rows.map((member) =>
-              toMember(member, pricing.dayPrices.get(member.listingId)),
-            ),
-          },
-        ];
-      }),
-    );
+    const [pricingByGroup, categoryIdsByGroup] = await Promise.all([
+      loadPackageMemberPricingByGroupIds(pkgGroups.map((row) => row.id)),
+      categoryGroupLinks.categoryIdsByItems(rows.map((row) => row.id)),
+    ]);
+    return mapById((row: Group) => {
+      const pricing = pricingByGroup.get(row.id);
+      return {
+        category_ids: requiredMapValue(categoryIdsByGroup, row.id),
+        ...(pricing === undefined
+          ? {}
+          : {
+              package_members: pricing.rows.map((member) =>
+                toMember(member, pricing.dayPrices.get(member.listingId)),
+              ),
+            }),
+      };
+    })(rows);
   },
+  projectResponse: (full) => withoutHiddenKeys(GROUP_WRITE_KEYS, full),
   ...sluggedBodyMappers(
     GROUP_FIELDS,
     generateUniqueGroupSlug,
@@ -96,6 +106,13 @@ export const groupApiRoutes = recordApi(groupRecord, {
       body: CreateGroupBody | UpdateGroupBody,
       existing: Group | null,
     ): Promise<Result<GroupInput>> => {
+      if (body.category_ids !== undefined) {
+        const closed = closedFieldErrorOrNull(
+          apiClosedFields(closedFieldsFor(GROUP_WRITE_KEYS, undefined)),
+          ["category_ids"],
+        );
+        if (closed !== null) return errorResult(closed);
+      }
       // The body schema checked every member, and an absent list leaves the
       // stored overrides alone. An empty list clears them.
       const members = body.package_members?.map(toPackageMemberInput);
@@ -106,6 +123,9 @@ export const groupApiRoutes = recordApi(groupRecord, {
       }
       return okResult({
         ...values,
+        ...(body.category_ids === undefined
+          ? {}
+          : { categoryIds: body.category_ids }),
         packageMembers: members,
         slugIndex: await hmacHash(values.slug),
       });

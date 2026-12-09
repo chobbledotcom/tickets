@@ -380,6 +380,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     ).toEqual({
       children: [],
       description: "Evening Q&A.",
+      groups: [],
       listings: [],
       name: "Q&A",
       parentSlug: "talks",

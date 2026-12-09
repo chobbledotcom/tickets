@@ -170,20 +170,30 @@ export const LinkedItemsGrid = ({
   </div>
 );
 
+const singleKindCheckboxes =
+  (termKey: string, name: string) =>
+  ({
+    labels,
+    options,
+  }: {
+    labels: LinkedItemsGridLabels;
+    options: readonly LinkedItemOption[];
+  }): JSX.Element => (
+    <LinkedItemsGrid
+      groups={[{ label: t(termKey), options }]}
+      labels={labels}
+      name={name}
+    />
+  );
+
 /** The listing checkbox grid that a page saves as its whole member set. */
-export const ListingCheckboxes = ({
-  labels,
-  options,
-}: {
-  labels: LinkedItemsGridLabels;
-  options: readonly LinkedItemOption[];
-}): JSX.Element => (
-  <LinkedItemsGrid
-    groups={[{ label: t("terms.listings"), options }]}
-    labels={labels}
-    name="listingIds"
-  />
+export const ListingCheckboxes = singleKindCheckboxes(
+  "terms.listings",
+  "listingIds",
 );
+
+/** The group checkbox grid that a page saves as its whole member set. */
+export const GroupCheckboxes = singleKindCheckboxes("terms.groups", "groupIds");
 
 export const LinkedItemsCheckboxes = ({
   groups,

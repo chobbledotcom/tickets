@@ -5,7 +5,7 @@
  */
 
 import {
-  getCategoryListingIdsByCategories,
+  getCategoryLinksByCategories,
   isCategorySlugTaken,
 } from "#db/categories.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
@@ -24,15 +24,18 @@ import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 
+const hydrateCategoryLinks = async (rows: readonly Category[]) => {
+  const { groupIds, listingIds } = await getCategoryLinksByCategories(
+    rows.map((row) => row.id),
+  );
+  return mapById((row: Category) => ({
+    group_ids: requiredMapValue(groupIds, row.id),
+    listing_ids: requiredMapValue(listingIds, row.id),
+  }))(rows);
+};
+
 export const categoryApiRoutes = recordApi(categoryRecord, {
-  hydrate: async (rows) => {
-    const listingIdsByCategory = await getCategoryListingIdsByCategories(
-      rows.map((row) => row.id),
-    );
-    return mapById((row: Category) => ({
-      listing_ids: requiredMapValue(listingIdsByCategory, row.id),
-    }))(rows);
-  },
+  hydrate: hydrateCategoryLinks,
   ...sluggedBodyMappers(
     CATEGORY_FIELDS,
     () => generateUniqueEntitySlug(isCategorySlugTaken),
@@ -43,13 +46,12 @@ export const categoryApiRoutes = recordApi(categoryRecord, {
     ): Result<CategoryInput> =>
       okResult({
         ...values,
-        ...(body.listing_ids === undefined
-          ? {}
-          : { listingIds: body.listing_ids }),
+        groupIds: body.group_ids,
+        listingIds: body.listing_ids,
         parentCategoryId:
-          body.parent_category_id !== undefined
-            ? body.parent_category_id
-            : (existing?.parentCategoryId ?? null),
+          body.parent_category_id === undefined
+            ? (existing?.parentCategoryId ?? null)
+            : body.parent_category_id,
       }),
   ),
   stripKeys: ["slug_index", "sort_order"],

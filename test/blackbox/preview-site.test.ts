@@ -4,6 +4,7 @@ import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_CATEGORIES,
+  PREVIEW_GROUP,
   PREVIEW_HOME,
   PREVIEW_LISTING,
   PREVIEW_LISTINGS_PAGE,
@@ -111,6 +112,7 @@ describeWithEnv(
       expectIncludesAll(liveMusic, [
         PREVIEW_CATEGORIES[0].description,
         PREVIEW_CATEGORIES[2].name,
+        PREVIEW_GROUP.name,
         PREVIEW_LISTING.name,
       ]);
       const clubNights = (

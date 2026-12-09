@@ -93,6 +93,14 @@ export const getGroupsByIds = async (
         ),
       );
 
+/** Read groups by id, preserving the caller's id order. */
+export const getGroupsInOrder = async (
+  ids: readonly number[],
+): Promise<Group[]> => {
+  const byId = await getGroupsByIds(ids);
+  return mapNotNullish((id: number) => byId.get(id))(ids);
+};
+
 /** Read one stored group by id, or null when missing. */
 export const getGroupById = async (id: number): Promise<Group | null> =>
   (await getGroupsByIds([id])).get(id) ?? null;

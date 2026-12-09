@@ -225,5 +225,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-12_stock_movement_locations",
     () => import("./2026-12-12_stock_movement_locations.ts"),
   ),
+  // Ordered links between categories and groups.
+  entry(
+    "2026-12-13_category_groups",
+    () => import("./2026-12-13_category_groups.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

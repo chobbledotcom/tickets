@@ -27,7 +27,9 @@ export const CATEGORY_FIELDS = [
 
 /** Category create and update input (camelCase). */
 export interface CategoryInput extends FieldsInput<typeof CATEGORY_FIELDS> {
-  /** The listing links an edit submits. An absent set leaves the links alone. */
+  /** The group links a write submits. An absent set leaves the links alone. */
+  groupIds?: readonly number[] | undefined;
+  /** The listing links a write submits. An absent set leaves the links alone. */
   listingIds?: readonly number[] | undefined;
   /** `null` places the category at the top level. */
   parentCategoryId: number | null;
