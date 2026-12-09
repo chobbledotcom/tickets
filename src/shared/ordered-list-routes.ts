@@ -20,7 +20,12 @@ import type {
   ParentOf,
   RowParams,
 } from "#shared/ordered-list.ts";
-import { type MovePlace, moveKey } from "#shared/reorder.ts";
+import {
+  type ChangeOrder,
+  type MoveOutcome,
+  type MovePlace,
+  moveKey,
+} from "#shared/reorder.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 
 /** The order of a list whose rows go by their id. A list under a parent
@@ -45,11 +50,12 @@ type Storage<RowPath extends string, Row> = Row extends IdRow
   : { readonly arrange: Arrange<RowPath, Row> };
 
 /** How one list reads and stores its order. */
-export type OrderedListStore<RowPath extends string, Row> = {
+export type OrderedListStore<RowPath extends string, Row, Key = unknown> = {
   /** The rows under one parent, in their stored order. Null when the parent
    *  is gone. */
   readonly rows: (
     parent: ParentOf<RowPath>,
+    target: Key,
   ) => readonly Row[] | null | Promise<readonly Row[] | null>;
 } & Storage<RowPath, Row>;
 
@@ -85,37 +91,71 @@ type MovedList<RowPath extends string, Row, Key> = Pick<
   "keyOf" | "listPathFor" | "moved" | "paramsOf" | "parentOf" | "rowPath"
 >;
 
+type WithOrder<RowPath extends string, Key> = (
+  target: Key,
+  change: ChangeOrder<Key>,
+  parent: ParentOf<RowPath>,
+) => Promise<MoveOutcome>;
+
+type MoveStore<RowPath extends string, Row, Key> =
+  | OrderedListStore<RowPath, Row, Key>
+  | { withOrder: WithOrder<RowPath, Key> };
+
+/** Move rows for stores that expose separate read and arrange operations. */
+const moveStoredRows = <RowPath extends string, Row, Key>(
+  spec: Pick<MovedList<RowPath, Row, Key>, "keyOf" | "paramsOf">,
+  store: OrderedListStore<RowPath, Row, Key>,
+): WithOrder<RowPath, Key> => {
+  const arrange = arrangeStep<RowPath, Row>(store);
+  return async (target, change, parent) => {
+    const rows = (await store.rows(parent, target)) ?? [];
+    const rowByKey = new Map(
+      rows.map((row) => [spec.keyOf(spec.paramsOf(row, parent)), row]),
+    );
+    return change([...rowByKey.keys()], (keys) =>
+      arrange(
+        keys.map((key) => requiredMapValue(rowByKey, key)),
+        parent,
+      ),
+    );
+  };
+};
+
+const changeOrder =
+  <Key>(target: Key, place: MovePlace, anchorText: string): ChangeOrder<Key> =>
+  async (keys, arrange) => {
+    const anchor = keys.find((key) => String(key) === anchorText);
+    const order =
+      anchor === undefined ? null : moveKey(keys, target, place, anchor);
+    if (order === null) return keys.includes(target) ? "stale" : "missing";
+    await arrange(order);
+    return "moved";
+  };
+
 export const orderedListRoutes = <RowPath extends string, Row, Key>(
   spec: MovedList<RowPath, Row, Key>,
-  store: OrderedListStore<RowPath, Row>,
+  store: MoveStore<RowPath, Row, Key>,
 ): OrderedListRoutes<RowPath> => {
   const auth = formPolicyFor(adminDestinationAt(`${spec.rowPath}/move-before`));
-  const arrange = arrangeStep<RowPath, Row>(store);
+  const withOrder =
+    "withOrder" in store ? store.withOrder : moveStoredRows(spec, store);
   const move = (place: MovePlace): ParamsRoute<RowParams<RowPath>> =>
     authedHandlerWithStep<RowParams<RowPath>, undefined>(
       { auth },
       async ({ form, params }) => {
         const parent = spec.parentOf(params);
-        const rows = (await store.rows(parent)) ?? [];
         const target = spec.keyOf(params);
-        const rowByKey = new Map(
-          rows.map((row) => [spec.keyOf(spec.paramsOf(row, parent)), row]),
-        );
-        if (!rowByKey.has(target)) return notFoundResponse();
-        const keys = [...rowByKey.keys()];
-        const anchorText = form.getString("anchor");
-        const anchor = keys.find((key) => String(key) === anchorText);
-        const order =
-          anchor === undefined ? null : moveKey(keys, target, place, anchor);
-        const back = { form };
-        const listPath = spec.listPathFor(params);
-        if (order === null) {
-          return redirect(listPath, t("common.reorder_stale"), false, back);
-        }
-        await arrange(
-          order.map((key) => requiredMapValue(rowByKey, key)),
+        const outcome = await withOrder(
+          target,
+          changeOrder(target, place, form.getString("anchor")),
           parent,
         );
+        if (outcome === "missing") return notFoundResponse();
+        const back = { form };
+        const listPath = spec.listPathFor(params);
+        if (outcome === "stale") {
+          return redirect(listPath, t("common.reorder_stale"), false, back);
+        }
         return redirect(listPath, t(spec.moved), true, back);
       },
     );

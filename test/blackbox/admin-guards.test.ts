@@ -141,6 +141,6 @@ describeWithEnv("the admin guards", { db: true }, () => {
       answers.set(kind, [...(answers.get(kind) ?? []), destination.pattern]);
     }
     expect([...answers.keys()].sort()).toEqual(["absent", "refused"]);
-    expect(answers.get("refused")).toHaveLength(220);
+    expect(answers.get("refused")).toHaveLength(222);
   });
 });

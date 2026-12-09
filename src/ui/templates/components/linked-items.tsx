@@ -6,7 +6,7 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
-import type { LinkableItem } from "#types";
+import type { LinkableItem, NamedRecord } from "#types";
 
 export type LinkedItemOption = {
   /** The refusal that blocks this item from joining, or null/absent when it
@@ -42,12 +42,12 @@ export type LinkedItemsGridLabels = {
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
  * options — the shared shape every simple (id-valued) caller feeds the list. */
 export const toLinkedItemOptions = (
-  options: readonly LinkableItem[],
+  options: readonly (LinkableItem | NamedRecord)[],
   selectedIds: Iterable<number>,
 ): LinkedItemOption[] => {
   const selected = new Set(selectedIds);
   return options.map((option) => ({
-    active: option.active,
+    active: "active" in option ? option.active : true,
     checked: selected.has(option.id),
     label: option.name,
     value: String(option.id),
@@ -170,20 +170,30 @@ export const LinkedItemsGrid = ({
   </div>
 );
 
+const singleKindCheckboxes =
+  (termKey: string, name: string) =>
+  ({
+    labels,
+    options,
+  }: {
+    labels: LinkedItemsGridLabels;
+    options: readonly LinkedItemOption[];
+  }): JSX.Element => (
+    <LinkedItemsGrid
+      groups={[{ label: t(termKey), options }]}
+      labels={labels}
+      name={name}
+    />
+  );
+
 /** The listing checkbox grid that a page saves as its whole member set. */
-export const ListingCheckboxes = ({
-  labels,
-  options,
-}: {
-  labels: LinkedItemsGridLabels;
-  options: readonly LinkedItemOption[];
-}): JSX.Element => (
-  <LinkedItemsGrid
-    groups={[{ label: t("terms.listings"), options }]}
-    labels={labels}
-    name="listingIds"
-  />
+export const ListingCheckboxes = singleKindCheckboxes(
+  "terms.listings",
+  "listingIds",
 );
+
+/** The group checkbox grid that a page saves as its whole member set. */
+export const GroupCheckboxes = singleKindCheckboxes("terms.groups", "groupIds");
 
 export const LinkedItemsCheckboxes = ({
   groups,

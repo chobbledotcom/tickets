@@ -36,6 +36,11 @@ const ID_LISTS = {
     moved: "attributes.option_moved",
     rowPath: "/admin/attributes/:id/options/:optionId",
   },
+  category: {
+    listPath: "/admin/categories",
+    moved: "categories.moved",
+    rowPath: "/admin/categories/:id",
+  },
   groupImage: {
     listPath: "/admin/groups/:id/images",
     moved: "images.item.moved",

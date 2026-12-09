@@ -48,27 +48,27 @@ export const PREVIEW_HOME = {
 
 export type PreviewCategory = {
   readonly description: string;
+  readonly linkedToGroup: boolean;
   readonly linkedToListing: boolean;
   readonly name: string;
   readonly parent: string | null;
-  readonly sortOrder: number;
 };
 
 /** The top-level categories that the preview creates. */
 export const PREVIEW_ROOT_CATEGORIES = [
   {
     description: "Concerts, gigs, and late-night sessions at the Lantern Hall.",
+    linkedToGroup: true,
     linkedToListing: true,
     name: "Live Music",
     parent: null,
-    sortOrder: 1,
   },
   {
     description: "Small-group talks and hands-on sessions.",
+    linkedToGroup: false,
     linkedToListing: false,
     name: "Workshops",
     parent: null,
-    sortOrder: 2,
   },
 ] as const satisfies readonly PreviewCategory[];
 
@@ -76,10 +76,10 @@ export const PREVIEW_ROOT_CATEGORIES = [
 export const PREVIEW_CHILD_CATEGORIES = [
   {
     description: "Late-night DJs and live sets in Bristol.",
+    linkedToGroup: false,
     linkedToListing: true,
     name: "Club Nights",
     parent: "Live Music",
-    sortOrder: 1,
   },
 ] as const satisfies readonly (PreviewCategory & { readonly parent: string })[];
 
@@ -89,10 +89,11 @@ export const PREVIEW_CATEGORIES = [
   ...PREVIEW_CHILD_CATEGORIES,
 ] as const;
 
-/** The listings page intro and category menu mode that the preview sets. */
+/** Show image cards on the listings page and categories in its menu. */
 export const PREVIEW_LISTINGS_PAGE = {
   content:
     "Browse upcoming shows, club nights, and workshops at the Lantern Hall.",
+  listing_mode: "image",
   public_listings_mode: "submenu",
 } as const;
 
@@ -133,10 +134,10 @@ const PREVIEW_ABOUT_IMAGE =
 
 export type PreviewImage = {
   readonly body: v.InferOutput<typeof CreateImageBodySchema>;
-  readonly itemTypes: readonly ("listing" | "page")[];
+  readonly itemTypes: readonly ("group" | "listing" | "page")[];
 };
 
-/** The images that the preview shows on the listing and about page. */
+/** The images that the preview shows on the listing, group, and about page. */
 export const PREVIEW_IMAGES = [
   {
     body: {
@@ -154,7 +155,7 @@ export const PREVIEW_IMAGES = [
       file: PREVIEW_ABOUT_IMAGE,
       name: "About Us photo",
     },
-    itemTypes: ["listing", "page"],
+    itemTypes: ["group", "listing", "page"],
   },
 ] as const satisfies readonly PreviewImage[];
 

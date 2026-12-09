@@ -42,6 +42,7 @@ describe("declared write fields", () => {
 
   it("a group names each package member by the keys of one member", () => {
     expect(DECLARED_FIELDS.groups?.extras).toEqual({
+      category_ids: { value: ID_LIST },
       package_members: {
         value: {
           form: "list_of",

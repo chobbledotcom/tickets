@@ -24,6 +24,19 @@ const category = (
 });
 
 describe("the category tree cycle guards", () => {
+  it("orders siblings by sortOrder, then name, then id", () => {
+    const all = [
+      category(3, "Beta", null, 0),
+      category(1, "Alpha", null, 2),
+      category(2, "Beta", null, 0),
+      category(4, "Alpha", null, 0),
+    ];
+
+    expect(categoryTree(all).map(({ category: one }) => one.id)).toEqual([
+      4, 2, 3, 1,
+    ]);
+  });
+
   it("stops on cyclic parent data in tree, descendants, and cycle checks", () => {
     const all = [
       category(1, "Root", null, 1),

@@ -7,9 +7,9 @@ import {
   type CategoryFailure,
   categoryWrites,
   deleteCategory,
-  getAllCategories,
-  getCategoryById,
+  getAdminCategories,
 } from "#db/categories.ts";
+import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
@@ -28,6 +28,7 @@ import type { Category } from "#types";
 
 /* jscpd:ignore-start -- static data, not code */
 const CATEGORY_ERROR_KEYS: Record<CategoryFailure, string> = {
+  groups_bad_choice: "categories.groups_bad_choice",
   has_children: "error.category_has_children",
   listings_bad_choice: "categories.listings_bad_choice",
   notFound: "error.category_parent_missing",
@@ -49,8 +50,8 @@ export const categoryRecord = defineNamedRowRecord<
   activityName: "Category",
   api: ADMIN_API_RESOURCES.categories,
   fields: CATEGORY_FIELDS,
-  getAll: getAllCategories,
-  load: getCategoryById,
+  getAll: getAdminCategories,
+  load: records.categories.findPrimary,
   nameLabel: "categories.name_label",
   rule: ruleFromValidator<CategoryInput, Category>((input) =>
     Promise.resolve(validateSlug(input.slug)),

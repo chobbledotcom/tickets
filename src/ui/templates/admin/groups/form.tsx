@@ -5,6 +5,7 @@ import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineTable } from "#shared/tables/definition.ts";
+import { ListingCategorySelect } from "#templates/admin/listings/category-select.tsx";
 import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
@@ -13,6 +14,7 @@ import { translatedTableColumn } from "#templates/components/translated-table-co
 import { getGroupCreateForm, getGroupForm } from "#templates/fields/group.ts";
 import {
   availableDayCounts,
+  type Category,
   dayPriceFor,
   type Group,
   type ListingWithCount,
@@ -47,8 +49,27 @@ const groupSections = (group?: Group): JSX.Element => {
   );
 };
 
+const groupCategories = (
+  categories?: readonly Category[],
+  selectedIds: readonly number[] = [],
+): JSX.Element | null =>
+  categories === undefined ? null : (
+    <ListingCategorySelect
+      categories={categories}
+      hintKey="groups.category_hint"
+      selectedIds={selectedIds}
+    />
+  );
+
 /** The fields of the group create page. */
-export const groupCreateFields = (): JSX.Element => groupSections();
+export const groupCreateFields = (
+  categories?: readonly Category[],
+): JSX.Element => (
+  <>
+    {groupSections()}
+    {groupCategories(categories)}
+  </>
+);
 
 /** A package member's saved price and quantity values, keyed by listing id. */
 export type PackageMemberValues = ReadonlyMap<
@@ -159,16 +180,23 @@ const PackageMembersTable = ({
 
 /** The Edit tab's group fields and per-listing package values. */
 export const GroupEditPanel = ({
+  categories,
   group,
   listings,
   members,
-}: PackageMembersProps & { group: Group }): JSX.Element => (
+  selectedCategoryIds,
+}: PackageMembersProps & {
+  categories?: readonly Category[] | undefined;
+  group: Group;
+  selectedCategoryIds?: readonly number[] | undefined;
+}): JSX.Element => (
   <AdminSaveForm
     action={`/admin/groups/${group.id}/edit`}
     layout="sections"
     submitLabel={t("common.save_changes")}
   >
     {groupSections(group)}
+    {groupCategories(categories, selectedCategoryIds)}
     <PackageMembersTable listings={listings} members={members} />
   </AdminSaveForm>
 );

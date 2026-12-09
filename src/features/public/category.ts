@@ -5,10 +5,10 @@
 import {
   getAllCategories,
   getCategoryBySlug,
-  getCategoryListingIds,
+  getCategoryLinkIds,
 } from "#db/categories.ts";
+import { getGroupsInOrder } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
-import { addPageImageUrls } from "#db/image-urls.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
@@ -18,22 +18,24 @@ import { categoryChildren } from "#shared/category-tree.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
-import { childCardState } from "#templates/public/homepage.tsx";
-import type { ListingWithCount } from "#types";
-import { classifyForDiscovery } from "./discovery.ts";
-import {
-  buildPublicListingCards,
-  loadPublicDateFilter,
-} from "./public-listing-cards.ts";
+import { decidePublicGroups } from "./group-liveness.ts";
+import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
-/** Active, non-hidden listings of one category, in the category's stored order. */
-export const loadPublicCategoryListings = async (
-  categoryId: number,
-): Promise<ListingWithCount[]> =>
-  compact(
-    await getListingsWithCountsByIds(await getCategoryListingIds(categoryId)),
-  ).filter(isPublicListing);
+/** Load the category tree, public listings, and bookable groups of one category. */
+export const loadPublicCategoryContents = async (categoryId: number) => {
+  const { groupIds, listingIds } = await getCategoryLinkIds(categoryId);
+  const [allCategories, listingRows, groupRows] = await Promise.all([
+    getAllCategories(),
+    getListingsWithCountsByIds(listingIds),
+    getGroupsInOrder(groupIds),
+  ]);
+  return {
+    allCategories,
+    groups: await decidePublicGroups(groupRows, "bookable"),
+    listings: compact(listingRows).filter(isPublicListing),
+  };
+};
 
 export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
   request,
@@ -43,38 +45,24 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
-    const [allCategories, rows, nav] = await Promise.all([
-      getAllCategories(),
-      loadPublicCategoryListings(category.id),
-      publicNavProps(null),
-    ]);
-    const [classification, { dateFilter, requestedDate }] = await Promise.all([
-      classifyForDiscovery(rows),
-      loadPublicDateFilter(request, rows, getActiveHolidays),
-    ]);
-    const { attributesByListing, listings } = await buildPublicListingCards(
+    const [{ allCategories, groups: publicGroups, listings: rows }, nav] =
+      await Promise.all([
+        loadPublicCategoryContents(category.id),
+        publicNavProps(null, category.id),
+      ]);
+    const cards = await loadCatalogPageCards(
+      request,
       rows,
-      classification,
-    );
-    await addPageImageUrls([
+      publicGroups,
+      getActiveHolidays,
       category.description,
-      ...rows.map((listing) => listing.description),
-      settingsRead.siteFooter,
-    ]);
+    );
     return htmlResponse(
       categoryPage({
-        attributesByListing,
+        ...cards,
         category,
         childCategories: categoryChildren(allCategories, category.id),
-        childStateOf: childCardState(
-          classification.nonStandaloneChildIds,
-          classification.addOnChildIds,
-        ),
-        dateFilter,
-        galleryView: settingsRead.listingMode === "image",
-        listings,
         nav,
-        requestedDate,
         websiteTitle: settingsRead.websiteTitle,
       }),
     );

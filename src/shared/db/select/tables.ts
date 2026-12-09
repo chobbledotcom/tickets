@@ -171,6 +171,7 @@ const SINGULAR: Record<TableName, string> = {
   booking_tax_assessments: "assessment",
   built_sites: "builtSite",
   categories: "category",
+  category_groups: "categoryGroup",
   category_listings: "categoryListing",
   checkout_bundles: "checkoutBundle",
   checkout_pending_answers: "pendingAnswer",

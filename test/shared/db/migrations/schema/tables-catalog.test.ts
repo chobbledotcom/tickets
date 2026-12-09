@@ -10,7 +10,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 it("keeps the complete catalog schema exact", async () => {
   await expectSchemaDeclarationExact(
     catalogTables,
-    "4964297683ca601410344f7e452d7c66ebbcf435af7f4264b10b09e42a806b7f",
+    "17bbe712a0f7699bc8bcfba453fc1c945e54b499a890df41cba59167bfa9f6fc",
   );
 });
 

@@ -39,6 +39,7 @@ import { loadPageForest } from "#shared/site-pages/load.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type {
   NavModel,
+  NavNode,
   ResolvedTarget,
   TargetKey,
   TargetMap,
@@ -178,28 +179,42 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
+const categoryNavNode = (
+  category: { id: number; slug: string },
+  label: string,
+  activeCategoryId: number | undefined,
+): NavNode => ({
+  active: category.id === activeCategoryId,
+  href: `/category/${category.slug}`,
+  label,
+  live: true,
+});
+
 /** The nav links for the active listings mode. Only the links that the mode
- *  renders are built. */
+ *  renders are built. Only the current category itself is marked active. */
 const loadPublicListingsNav = async (
   mode: PublicListingsMode,
+  activeCategoryId?: number,
 ): Promise<PublicListingsNav> => {
   if (mode === "default" || mode === "hidden") return { kind: mode };
   const all = await getAllCategories();
   if (mode === "categories") {
     return {
       kind: "categories",
-      links: categoryChildren(all, null).map((category) => ({
-        href: `/category/${category.slug}`,
-        label: category.name,
-      })),
+      nodes: categoryChildren(all, null).map((category) =>
+        categoryNavNode(category, category.name, activeCategoryId),
+      ),
     };
   }
   return {
     kind: "submenu",
-    links: categoryTree(all).map(({ category, depth }) => ({
-      href: `/category/${category.slug}`,
-      label: categoryLabel(depth, category.name),
-    })),
+    nodes: categoryTree(all).map(({ category, depth }) =>
+      categoryNavNode(
+        category,
+        categoryLabel(depth, category.name),
+        activeCategoryId,
+      ),
+    ),
   };
 };
 
@@ -208,6 +223,7 @@ const loadPublicListingsNav = async (
  * site-pages tree. Each public handler builds it once per request. */
 export const publicNavProps = async (
   current: TargetKey | null,
+  activeCategoryId?: number,
 ): Promise<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
     settingsRead.features.categories,
@@ -215,7 +231,7 @@ export const publicNavProps = async (
   );
   const [, listingsNav] = await Promise.all([
     fillNavReads(),
-    loadPublicListingsNav(mode),
+    loadPublicListingsNav(mode, activeCategoryId),
   ]);
   return {
     ...navFlags(),

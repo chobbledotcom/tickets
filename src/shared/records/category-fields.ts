@@ -22,21 +22,14 @@ export const CATEGORY_FIELDS = [
     markdown: true,
     required: false,
   },
-  {
-    default: 0,
-    header: "categories.form.order",
-    hint: "categories.form.order_hint",
-    key: "sortOrder",
-    kind: "count",
-    label: "categories.form.order",
-    min: 0,
-  },
 ] as const satisfies readonly FormField[];
 /* jscpd:ignore-end */
 
 /** Category create and update input (camelCase). */
 export interface CategoryInput extends FieldsInput<typeof CATEGORY_FIELDS> {
-  /** The listing links an edit submits. An absent set leaves the links alone. */
+  /** The group links a write submits. An absent set leaves the links alone. */
+  groupIds?: readonly number[] | undefined;
+  /** The listing links a write submits. An absent set leaves the links alone. */
   listingIds?: readonly number[] | undefined;
   /** `null` places the category at the top level. */
   parentCategoryId: number | null;
