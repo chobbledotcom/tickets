@@ -113,7 +113,7 @@
             "ignoreNull": false
           }
         },
-        "noExplicitAny": "off",
+        "noExplicitAny": "error",
         "noFocusedTests": "error",
         "noImplicitAnyLet": "error",
         "noSkippedTests": "error",

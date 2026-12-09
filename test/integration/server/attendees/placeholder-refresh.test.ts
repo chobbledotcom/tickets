@@ -34,8 +34,8 @@ const submitRefreshPayment = async (
   attendee: Attendee,
   refundedPredicate: (reference: string) => Promise<boolean>,
   // The expected flash message varies: "refunded" on first post, "up to date"
-  // on retry. Accept any because expect.stringContaining returns a matcher.
-  expectedFlash: any = expect.stringContaining("refunded"),
+  // on retry. Accept unknown because expect.stringContaining returns a matcher.
+  expectedFlash: unknown = expect.stringContaining("refunded"),
 ): Promise<void> => {
   await withRefreshPaymentProbe(
     (reference: string) => refundedPredicate(reference),

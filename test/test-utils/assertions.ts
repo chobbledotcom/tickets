@@ -107,7 +107,13 @@ export const fetchListingExportCsv = async (
 };
 
 export const expectJsonResponse =
-  <T = any>(status: number, assertions?: (body: T) => void) =>
+  <
+    // biome-ignore lint/suspicious/noExplicitAny: untyped JSON response helper default across existing tests
+    T = any,
+  >(
+    status: number,
+    assertions?: (body: T) => void,
+  ) =>
   async (response: Response): Promise<T> => {
     expect(response.status).toBe(status);
     const body = (await response.json()) as T;
@@ -115,7 +121,10 @@ export const expectJsonResponse =
     return body;
   };
 
-export const assertJson = async <T = any>(
+export const assertJson = async <
+  // biome-ignore lint/suspicious/noExplicitAny: untyped JSON response helper default across existing tests
+  T = any,
+>(
   request: Promise<Response>,
   status: number,
   assertions?: (body: T) => void,

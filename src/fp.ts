@@ -235,7 +235,7 @@ export const notCoveredBy =
     return all.filter((key) => !carried.has(key));
   };
 
-/** Run producers lazily in order and return the first defined value (null counts as a match). */
+/** Run producers lazily and return the first defined value (null matches). */
 export const firstMatch = async <T>(
   producers: ReadonlyArray<() => T | undefined | Promise<T | undefined>>,
 ): Promise<T | undefined> => {
@@ -482,9 +482,9 @@ export const ttlCache = <K, V>(
       return entry.value;
     },
     set: (key: K, value: V): void => {
-      // Deleting first re-inserts a refreshed key at the newest position, so
-      // the Map's first key is always the oldest-stored entry.
-      cache.delete(key); // single-assignment-ignore: moves refreshed key to newest position
+      // Deleting first keeps the Map's first key as the oldest entry.
+      // single-assignment-ignore: moves refreshed key to newest position
+      cache.delete(key);
       if (maxEntries !== undefined && cache.size >= maxEntries) {
         const oldest = cache.keys().next();
         // single-assignment-ignore: removes oldest entry at cap

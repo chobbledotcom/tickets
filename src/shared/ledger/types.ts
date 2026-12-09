@@ -84,8 +84,8 @@ export type Transfer = Omit<TransferInput, "amount"> & {
 export type LedgerError =
   | {
       /**
-       * @unread-fields dynamic-read: assertValidTransfer passes LedgerError[] to requireSuccess,
-       * where objectErrorMessage reads error.code dynamically.
+       * @unread-fields dynamic-read: assertValidTransfer passes LedgerError[] to
+       * requireSuccess, where objectErrorMessage reads error.code dynamically.
        */
       readonly code: "non_positive_amount";
     }

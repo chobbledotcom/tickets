@@ -43,7 +43,7 @@ const eventGroupFor =
 /**
  * The shared event group for a booking's legs, derived from its stable event
  * id. That id is the payment session id on the paid path, the attendee id on
- * the free/owed path. The single place the booking event key is built, so a ledger preflight
+ * the free/owed path. Only place that builds the booking event key, so preflight
  * resolves exactly the group {@link mapBooking} posts under.
  */
 export const bookingEventGroup = eventGroupFor(BOOKING);

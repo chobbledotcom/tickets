@@ -96,7 +96,7 @@ export const parseFlashCookie = (response: Response): Flash => {
 
 export const expectFlash = (
   response: Response,
-  message: string | any,
+  message: unknown,
   succeeded = true,
 ): Response => {
   const parsed = parseFlashCookie(response);
@@ -126,7 +126,7 @@ export const expectErrorFlash = (response: Response, text: string): void => {
 };
 
 export const expectRedirectWithFlash =
-  (location: string, message?: string | any, succeeded = true) =>
+  (location: string, message?: unknown, succeeded = true) =>
   (response: Response): Response => {
     const actualLocation = expectRedirect(response);
     const url = new URL(actualLocation, "http://localhost");
@@ -184,12 +184,7 @@ const sessionCookieFromResponse = (response: Response): string | null => {
  * an auth-mutating redirect renders the page the real user would land on.
  */
 export const expectFlashRedirect =
-  (
-    location: string,
-    message: string | any,
-    succeeded = true,
-    cookie?: string,
-  ) =>
+  (location: string, message: unknown, succeeded = true, cookie?: string) =>
   async (response: Response): Promise<Response> => {
     expectRedirectWithFlash(location, message, succeeded)(response);
 

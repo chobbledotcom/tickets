@@ -6,8 +6,8 @@
  * The balance queries add up signed amounts in SQL rather than loading every
  * transfer into memory. Each transfer adds its amount to the destination
  * account and subtracts it from the source account. An account's balance is
- * therefore the sum of those signed rows. The ledger only ever holds one currency (the write path
- * enforces it), so adding amounts up is always safe.
+ * therefore the sum of those signed rows. The ledger holds one currency (enforced
+ * on writes), so adding amounts up is always safe.
  */
 
 import {

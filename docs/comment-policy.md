@@ -5,7 +5,7 @@ prompted the question, priced every cap we can set, and now records the
 decision taken and what is left to do.
 
 **Decided and shipped.** A comment can run at most **12 lines**, and one of its
-lines at most **100 columns**. `deno task check:comments` enforces both in
+lines at most **90 columns**. `deno task check:comments` enforces both in
 `precommit`. The numbers live in `scripts/check-comments/run.ts` and are meant
 to come down. See [Where we are](#where-we-are) for the remaining steps.
 
@@ -291,7 +291,7 @@ Biome has no rule for any of this, so enforcement is a script. `skipComment` in
 ## Where we are
 
 The checker is in `scripts/check-comments/`, wired into `precommit`, and the
-tree is green at **12 lines and 100 columns**. Both numbers ratchet: lower one
+tree is green at **12 lines and 90 columns**. Both numbers ratchet: lower one
 in `run.ts`, bring the tree to it, repeat. Directives, the `deno doc` barrels,
 and shipped dated migrations are exempt — the last because they are append-only
 history the repo already declines to edit, the same reason `cfg/jscpd.json`
@@ -332,18 +332,14 @@ figures below are a fresh count of the tree as it stands today:
 | ≤ 2  | 1,029               | 471           | 3,641      |
 
 Width ratchets on the same tree, counted as comments with at least one
-over-width line:
+over-width line (90 is now shipped):
 
 | Next | Comments to rewrite | Files touched | Cumulative |
 | ---- | ------------------- | ------------- | ---------- |
-| ≤ 95 | 12                  | 12            | 12         |
-| ≤ 90 | 30                  | 29            | 42         |
-| ≤ 85 | 95                  | 78            | 137        |
-| ≤ 80 | 986                 | 431           | 1,123      |
+| ≤ 85 | 95                  | 78            | 95         |
+| ≤ 80 | 986                 | 431           | 1,081      |
 
 The last width step is the single biggest piece of work left in this plan.
-
-Take 100 → 90 in one or two cheap steps first.
 
 ## How to bring a comment under the cap
 

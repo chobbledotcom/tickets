@@ -28,7 +28,7 @@ import { NO_TAX } from "#shared/tax/types.ts";
 import type { ListingWithCount } from "#types";
 
 /** Check if the amount charged matches the current listing price (including booking fee).
- * For pay-more listings, the amount must be >= the expected minimum price and <= the max cap.
+ * Pay-more amounts must sit between the expected minimum price and the max cap.
  * `quantity` scales maxPrice so purchases are validated against the correct total cap. */
 const hasPriceMismatch = (
   amountTotal: number,

@@ -11,7 +11,7 @@ export const formFrom = (data: Record<string, string>): FormParams =>
   new FormParams(new URLSearchParams(data));
 
 /** A null AuthSession for handlers that never read the session. */
-export const nullSession = null as any as AuthSession;
+export const nullSession: AuthSession = null as never;
 
 /** The most recent activity-log message, or "" when the log is empty. */
 export const lastLogMessage = async (): Promise<string> => {

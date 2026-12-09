@@ -367,8 +367,8 @@ export const performListingDelete = async (
 /**
  * Build an `ListingInput` from an existing listing, with optional overrides.
  *
- * Carries every declared field across under its input name. A fresh unique slug is generated so
- * the returned input is safe to insert. Attachment URLs are cleared because
+ * Carries each declared field under its input name. A fresh unique slug keeps
+ * the returned input safe to insert. Attachment URLs are cleared because
  * they reference files owned by the source listing.
  * Callers can override any field (for example, `name`, `date`, `groupId`) via
  * `overrides`.
