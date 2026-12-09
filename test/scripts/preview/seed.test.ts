@@ -8,6 +8,7 @@ import {
   PREVIEW_HOME,
   PREVIEW_IMAGES,
   PREVIEW_LISTING,
+  PREVIEW_LISTINGS,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
@@ -178,18 +179,23 @@ describe("seedSite", () => {
       ]),
     );
     const skuByItemId = new Map(site.items.map((item) => [item.id, item.sku]));
+    const nameByListingId = new Map(
+      site.listings.map((row) => [row.id, row.name]),
+    );
     expect(
       site.listingLinks.map((link) => [
         skuByItemId.get(link.stock_item_id),
-        link.listing_id,
+        nameByListingId.get(link.listing_id),
         link.quantity_required,
       ]),
     ).toEqual(
-      PREVIEW_STOCK_LISTINGS.map(({ itemSku, quantityRequired }) => [
-        itemSku,
-        listing?.id,
-        quantityRequired,
-      ]),
+      PREVIEW_STOCK_LISTINGS.map(
+        ({ itemSku, listingName, quantityRequired }) => [
+          itemSku,
+          listingName,
+          quantityRequired,
+        ],
+      ),
     );
     expect(site.transitions.map(({ event, kind }) => [kind, event])).toEqual([
       ...PREVIEW_STOCK_ITEMS.flatMap(({ events }) =>
@@ -225,7 +231,7 @@ describe("seedSite", () => {
       secondRunCalls.filter((call) => call.includes("/transition")),
     ).toEqual([]);
     expect(site.groups).toHaveLength(1);
-    expect(site.listings).toHaveLength(1);
+    expect(site.listings).toHaveLength(PREVIEW_LISTINGS.length);
     expect(site.categories).toHaveLength(PREVIEW_CATEGORIES.length);
     expect(site.pages).toHaveLength(1);
     expect(site.pageItems).toHaveLength(1);
@@ -267,7 +273,11 @@ describe("seedSite", () => {
           `Image ${PREVIEW_IMAGES[1].body.name} linked.`,
         ],
         listingsPage: "Listings page set.",
-        listingText: "Listing text set.",
+        listingTexts: PREVIEW_LISTINGS.map((row, index) =>
+          index === 0
+            ? `Listing ${row.name} text set.`
+            : `Listing ${row.name} text kept.`,
+        ),
         pageText: "About page text set.",
       }),
     });
@@ -456,7 +466,7 @@ describe("seedSite", () => {
     const firstListingLink = PREVIEW_STOCK_LISTINGS[0];
     const refusedListingLink = await run({ refuseAttachListing: true });
     expect(refusedListingLink.result).toEqual({
-      error: `listing:${firstListingLink.itemSku}: listing link refused (status 409)`,
+      error: `${firstListingLink.itemSku} -> ${firstListingLink.listingName}: listing link refused (status 409)`,
       ok: false,
     });
   });

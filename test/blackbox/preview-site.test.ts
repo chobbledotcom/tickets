@@ -7,10 +7,12 @@ import {
   PREVIEW_GROUP,
   PREVIEW_HOME,
   PREVIEW_LISTING,
+  PREVIEW_LISTINGS,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_ROOT_CATEGORIES,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
@@ -96,7 +98,7 @@ describeWithEnv(
       const listings = (await visitor.get("/listings")).html;
       expectIncludesAll(listings, [
         PREVIEW_LISTINGS_PAGE.content,
-        PREVIEW_LISTING.name,
+        ...PREVIEW_LISTINGS.map((listing) => listing.name),
       ]);
       const categoryHrefIn = (html: string, name: string): string => {
         const match = html.match(
@@ -140,22 +142,33 @@ describeWithEnv(
         ]),
       );
       const items = await listRows(owner, "/admin/stock/items");
+      const listingsBySku = Map.groupBy(
+        PREVIEW_STOCK_LISTINGS,
+        (link): string => link.itemSku,
+      );
       expect(
-        items.map(([sku, , , qty, status, location]) => [
+        items.map(([sku, , , qty, status, location, linked]) => [
           sku,
           qty,
           status,
           location,
+          linked,
         ]),
       ).toEqual(
-        PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => [
-          body.sku,
-          String(body.quantity ?? 1),
-          t(
-            `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
-          ),
-          locationPath,
-        ]),
+        PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => {
+          const names = (listingsBySku.get(body.sku) ?? []).map(
+            (link) => link.listingName,
+          );
+          return [
+            body.sku,
+            String(body.quantity ?? 1),
+            t(
+              `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
+            ),
+            locationPath,
+            names.length === 0 ? "—" : names.join(", "),
+          ];
+        }),
       );
       const firstItemPage = await owner.get("/admin/stock/items/1");
       const firstItemHistory = (await listRows(owner, "/admin/stock/items/1"))
@@ -177,20 +190,41 @@ describeWithEnv(
       expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual(
         [t("stock.movement.kind.receive"), "—"],
       );
-      expect(firstItemPage.html).toContain(t("stock.listings.heading"));
-      expect(firstItemPage.html).toContain(PREVIEW_LISTING.name);
-      expect(firstItemPage.html).toContain(t("stock.kit.accessories_heading"));
-      expect(firstItemPage.html).toContain("CBL-XLR");
-      expect(firstItemPage.html).toContain("STND-01");
+      expectIncludesAll(firstItemPage.html, [
+        t("stock.listings.heading"),
+        PREVIEW_LISTINGS[0].name,
+        PREVIEW_LISTINGS[1].name,
+        PREVIEW_LISTINGS[2].name,
+        PREVIEW_LISTINGS[3].name,
+        t("stock.listings.attach"),
+        t("stock.kit.accessories_heading"),
+        "CBL-XLR",
+        "STND-01",
+      ]);
 
       const cablesHref = (await owner.get("/admin/stock/items")).html.match(
         /href="(\/admin\/stock\/items\/\d+)">XLR Cable Pack/,
       )?.[1];
       expect(cablesHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
       const cablesPage = await owner.get(cablesHref ?? "");
-      expect(cablesPage.html).toContain(t("stock.kit.parents_heading"));
-      expect(cablesPage.html).toContain("PA-01");
-      expect(cablesPage.html).toContain("AMP-01");
+      expectIncludesAll(cablesPage.html, [
+        PREVIEW_LISTINGS[0].name,
+        PREVIEW_LISTINGS[1].name,
+        t("stock.listings.attach"),
+        t("stock.kit.parents_heading"),
+        "PA-01",
+        "AMP-01",
+      ]);
+
+      const ampHref = (await owner.get("/admin/stock/items")).html.match(
+        /href="(\/admin\/stock\/items\/\d+)">Backup Amplifier/,
+      )?.[1];
+      expect(ampHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
+      const ampPage = await owner.get(ampHref ?? "");
+      expectIncludesAll(ampPage.html, [
+        t("stock.listings.none"),
+        t("stock.listings.attach"),
+      ]);
 
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),

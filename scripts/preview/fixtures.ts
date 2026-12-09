@@ -30,7 +30,42 @@ export const PREVIEW_LISTING = {
   location: "The Lantern Hall, Bristol",
   max_attendees: 5,
   name: "Big Show",
-} satisfies CreateListingBody;
+} as const satisfies CreateListingBody;
+
+/* jscpd:ignore-start -- static data, not code */
+/** Example listings seeded on the preview. The first is the primary listing
+ *  linked to the group, categories, images, customers, and reviews. The second
+ *  shares warehouse stock with it; the last two stay unlinked to stock. */
+export const PREVIEW_LISTINGS = [
+  PREVIEW_LISTING,
+  {
+    description:
+      "Stripped-back live sets using the house sound rig in the Lantern Hall.",
+    listing_type: "standard",
+    location: "The Lantern Hall, Bristol",
+    max_attendees: 4,
+    name: "Acoustic Night",
+  },
+  {
+    description:
+      "Drop-in songwriting and stagecraft session with no gear hire needed.",
+    listing_type: "standard",
+    location: "The Lantern Hall, Bristol",
+    max_attendees: 8,
+    name: "Open Mic Workshop",
+  },
+  {
+    description:
+      "Acoustic spoken-word evening in the Lantern Hall reading room.",
+    listing_type: "standard",
+    location: "The Lantern Hall, Bristol",
+    max_attendees: 10,
+    name: "Storytelling Circle",
+  },
+] as const satisfies readonly CreateListingBody[];
+/* jscpd:ignore-end */
+
+export type PreviewListingName = (typeof PREVIEW_LISTINGS)[number]["name"];
 
 /** The about page that the preview puts in the public site. */
 export const PREVIEW_PAGE = {
@@ -330,14 +365,19 @@ export type PreviewItemSku =
 
 export type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;
+  readonly listingName: PreviewListingName;
   readonly quantityRequired: number;
 };
 
-/** Listing links seeded on the preview against the example listing. */
+/** Listing links seeded on the preview. PA-01 and CBL-XLR each serve two
+ *  listings (CBL-XLR with different needed quantities); AMP-01, STND-01,
+ *  Open Mic Workshop, and Storytelling Circle stay unlinked. */
 export const PREVIEW_STOCK_LISTINGS = [
-  { itemSku: "PA-01", quantityRequired: 1 },
-  { itemSku: "MIC-01", quantityRequired: 1 },
-  { itemSku: "CBL-XLR", quantityRequired: 2 },
+  { itemSku: "PA-01", listingName: "Big Show", quantityRequired: 1 },
+  { itemSku: "PA-01", listingName: "Acoustic Night", quantityRequired: 1 },
+  { itemSku: "MIC-01", listingName: "Big Show", quantityRequired: 1 },
+  { itemSku: "CBL-XLR", listingName: "Big Show", quantityRequired: 2 },
+  { itemSku: "CBL-XLR", listingName: "Acoustic Night", quantityRequired: 4 },
 ] as const satisfies readonly PreviewStockListing[];
 
 export type PreviewStockAccessory = {

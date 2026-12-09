@@ -167,90 +167,96 @@ const stockKindFor =
       }),
   });
 
-/** The report line for one seeded kit accessory link. */
-export const kitLinkLine = (
-  parentSku: string,
-  accessorySku: string,
+/** The report line for one seeded stock-item link (kit accessory or listing). */
+export const stockLinkLine = (
+  noun: "Kit link" | "Listing link",
+  source: string,
+  target: string,
   attached: boolean,
 ): string =>
-  `Kit link ${parentSku} -> ${accessorySku} ${attached ? "attached" : "kept"}.`;
+  `${noun} ${source} -> ${target} ${attached ? "attached" : "kept"}.`;
 
-const ItemAccessoriesListSchema = v.looseObject({
-  accessories: v.array(StockItemAccessoryRowSchema),
-});
+/** Parse one item child-link list response and extract the linked target ids. */
+const linkIdsReader =
+  <Row extends Record<IdField, number>, IdField extends keyof Row & string>(
+    key: "accessories" | "listings",
+    rowSchema: v.GenericSchema<Row>,
+    idField: IdField,
+  ) =>
+  (raw: unknown): number[] =>
+    v
+      .parse(
+        v.array(rowSchema),
+        v.parse(v.record(v.string(), v.unknown()), raw)[key],
+      )
+      .map((link) => link[idField]);
 
-/** The preview kit links grouped by parent SKU in seed execution order. */
-export const previewKitLinksByParent = () =>
-  Map.groupBy(PREVIEW_STOCK_ACCESSORIES, (link) => link.parentSku);
+const ITEM_LINK_KINDS = {
+  accessories: {
+    noun: "Kit link",
+    readIds: linkIdsReader(
+      "accessories",
+      StockItemAccessoryRowSchema,
+      "accessory_item_id",
+    ),
+  },
+  listings: {
+    noun: "Listing link",
+    readIds: linkIdsReader("listings", StockItemListingRowSchema, "listing_id"),
+  },
+} as const;
 
-/** Attach every preview kit accessory link that is not already present. */
-const ensureKitLinks = async (
+/** Group preview stock links by their source SKU in seed execution order. */
+export const groupLinksBySku = <
+  Key extends string,
+  Link extends Readonly<Record<Key, string>>,
+>(
+  links: readonly Link[],
+  skuKey: Key,
+): Map<string, Link[]> => Map.groupBy(links, (link) => link[skuKey]);
+
+/** Attach every grouped item child link that is not already present. */
+const ensureItemLinks = async <
+  Link,
+  Route extends keyof typeof ITEM_LINK_KINDS,
+>(
   transport: AdminApiTransport,
   itemIdBySku: ReadonlyMap<string, number>,
+  route: Route,
+  grouped: ReadonlyMap<string, readonly Link[]>,
+  targetIdByKey: ReadonlyMap<string, number>,
+  targetKeyOf: (link: Link) => string,
+  bodyOf: (link: Link, targetId: number) => Record<string, unknown>,
 ): Promise<string[]> => {
-  const byParent = previewKitLinksByParent();
+  const { noun, readIds } = ITEM_LINK_KINDS[route];
   const groups = await mapInOrder(
-    [...byParent.entries()],
+    [...grouped.entries()],
     async ([sku, links]) => {
-      const parentId = requiredMapValue(itemIdBySku, sku);
-      const { accessories } = v.parse(
-        ItemAccessoriesListSchema,
-        await adminApiCustomRoute(transport, ITEMS, "accessories", parentId),
-      );
+      const itemId = requiredMapValue(itemIdBySku, sku);
       const existingIds = new Set(
-        accessories.map((link) => link.accessory_item_id),
+        readIds(await adminApiCustomRoute(transport, ITEMS, route, itemId)),
       );
       return mapInOrder(links, async (link) => {
-        const accessoryId = requiredMapValue(itemIdBySku, link.accessorySku);
-        if (existingIds.has(accessoryId)) {
-          return kitLinkLine(link.parentSku, link.accessorySku, false);
+        const targetKey = targetKeyOf(link);
+        const targetId = requiredMapValue(targetIdByKey, targetKey);
+        if (existingIds.has(targetId)) {
+          return stockLinkLine(noun, sku, targetKey, false);
         }
-        await namedStep(`${link.parentSku} -> ${link.accessorySku}`, () =>
-          adminApiChildCreate(transport, ITEMS, "accessories", parentId, {
-            accessory_item_id: accessoryId,
-            packed_inside_parent: link.packedInsideParent,
-            quantity_required: link.quantityRequired,
-            required_in_kit: link.requiredInKit,
-          }),
+        await namedStep(`${sku} -> ${targetKey}`, () =>
+          adminApiChildCreate(
+            transport,
+            ITEMS,
+            route,
+            itemId,
+            bodyOf(link, targetId),
+          ),
         );
-        return kitLinkLine(link.parentSku, link.accessorySku, true);
+        return stockLinkLine(noun, sku, targetKey, true);
       });
     },
   );
   return groups.flat();
 };
-
-/** The report line for one seeded listing link. */
-export const listingLinkLine = (itemSku: string, attached: boolean): string =>
-  `Listing link ${itemSku} ${attached ? "attached" : "kept"}.`;
-
-const ItemListingsListSchema = v.looseObject({
-  listings: v.array(StockItemListingRowSchema),
-});
-
-/** Attach every preview stock-item listing link that is not already present. */
-const ensureListingLinks = (
-  transport: AdminApiTransport,
-  listingId: number,
-  itemIdBySku: ReadonlyMap<string, number>,
-): Promise<string[]> =>
-  mapInOrder(PREVIEW_STOCK_LISTINGS, async (link) => {
-    const itemId = requiredMapValue(itemIdBySku, link.itemSku);
-    const { listings } = v.parse(
-      ItemListingsListSchema,
-      await adminApiCustomRoute(transport, ITEMS, "listings", itemId),
-    );
-    if (listings.some((row) => row.listing_id === listingId)) {
-      return listingLinkLine(link.itemSku, false);
-    }
-    await namedStep(`listing:${link.itemSku}`, () =>
-      adminApiChildCreate(transport, ITEMS, "listings", itemId, {
-        listing_id: listingId,
-        quantity_required: link.quantityRequired,
-      }),
-    );
-    return listingLinkLine(link.itemSku, true);
-  });
 
 const idByKey = (
   records: readonly {
@@ -264,11 +270,11 @@ const idByKey = (
  *  links, and status moves. Items are placed while newly created locations
  *  are still In use, then locations move to their target statuses. */
 export const ensureWarehouse = async ({
-  listingId,
+  listingIdByName,
   seed,
   transport,
 }: {
-  listingId: number;
+  listingIdByName: ReadonlyMap<string, number>;
   seed: RootSeeder;
   transport: AdminApiTransport;
 }): Promise<string[]> => {
@@ -302,12 +308,32 @@ export const ensureWarehouse = async ({
     }),
   );
   const itemIdBySku = idByKey(items);
-  const listingLinkLines = await ensureListingLinks(
+  const listingLinkLines = await ensureItemLinks(
     transport,
-    listingId,
     itemIdBySku,
+    "listings",
+    groupLinksBySku(PREVIEW_STOCK_LISTINGS, "itemSku"),
+    listingIdByName,
+    (link) => link.listingName,
+    (link, listingId) => ({
+      listing_id: listingId,
+      quantity_required: link.quantityRequired,
+    }),
   );
-  const linkLines = await ensureKitLinks(transport, itemIdBySku);
+  const linkLines = await ensureItemLinks(
+    transport,
+    itemIdBySku,
+    "accessories",
+    groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku"),
+    itemIdBySku,
+    (link) => link.accessorySku,
+    (link, accessoryId) => ({
+      accessory_item_id: accessoryId,
+      packed_inside_parent: link.packedInsideParent,
+      quantity_required: link.quantityRequired,
+      required_in_kit: link.requiredInKit,
+    }),
+  );
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
   return [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines];
