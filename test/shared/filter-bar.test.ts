@@ -63,23 +63,19 @@ describe("renderFilterBar", () => {
     expect(html).toBe('<div class="table-actions">Showing: </div>');
   });
 
-  it("uses the supplied label verbatim in the heading", () => {
-    const html = renderFilterBar("Filter by status", [
-      option("Open", "/s/open", true),
-    ]);
+  it("renders the heading and the active option as plain text", () => {
+    const html = renderFilterBar("A & B", [option("Easy <Hard>", "/", true)]);
     expect(html).toBe(
-      '<div class="table-actions">Filter by status: <strong><u>Open</u></strong></div>',
+      '<div class="table-actions">A &amp; B: <strong><u>Easy &lt;Hard&gt;</u></strong></div>',
     );
   });
 
-  it("emits labels verbatim — callers pre-escape user-supplied text", () => {
-    // The contract (see module header) is that labels are not escaped here, so
-    // an already-escaped agent name round-trips unchanged rather than being
-    // double-escaped.
-    const escaped = "Tom &amp; Jerry&#39;s Van";
-    const html = renderFilterBar("Agent", [option(escaped, "/a/1", false)]);
+  it("escapes the link label and its URL once", () => {
+    const html = renderFilterBar(null, [
+      option("Tom & Jerry", '/list?group=1&name="Van"', false),
+    ]);
     expect(html).toBe(
-      `<div class="table-actions">Agent: <a href="/a/1">${escaped}</a></div>`,
+      '<div class="table-actions"><a href="/list?group=1&amp;name=&quot;Van&quot;">Tom &amp; Jerry</a></div>',
     );
   });
 

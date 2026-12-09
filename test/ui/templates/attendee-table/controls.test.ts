@@ -81,7 +81,7 @@ describe("the shared attendee-list controls", () => {
     );
     assertStringIncludes(
       html,
-      'href="/admin/listing/5/attendees?sort=newest&filter=in&date=2026-08-03"',
+      'href="/admin/listing/5/attendees?sort=newest&amp;filter=in&amp;date=2026-08-03"',
     );
   });
 

@@ -2,7 +2,6 @@
 import type { ListingAttributesById } from "#db/attributes.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   type AttributeFilterGroup,
   attributeFilterParam,
@@ -93,7 +92,7 @@ export const renderAttributeFilterBars = (
 ): string =>
   filters
     .map((filterGroup) =>
-      renderFilterBar(escapeHtml(filterGroup.name), [
+      renderFilterBar(filterGroup.name, [
         {
           active: !activeFilters.has(filterGroup.id),
           href: hrefFor(filterGroup.id, null),
@@ -102,7 +101,7 @@ export const renderAttributeFilterBars = (
         ...filterGroup.options.map((option) => ({
           active: activeFilters.get(filterGroup.id) === option.id,
           href: hrefFor(filterGroup.id, option.id),
-          label: escapeHtml(option.text),
+          label: option.text,
         })),
       ]),
     )
