@@ -183,11 +183,9 @@ const runBatch = async (
 };
 
 /** Write a batch without firing cache invalidation. */
-export const executeBatchWithoutCacheInvalidation = async (
+export const executeBatchWithoutCacheInvalidation = (
   statements: SqlStatement[],
-): Promise<void> => {
-  await runBatch(statements, "write", false, false);
-};
+): Promise<ResultSet[]> => runBatch(statements, "write", false, false);
 
 /** The result of each statement of a batch, in its place. */
 export type ResultsOf<Statements extends readonly SqlStatement[]> = {

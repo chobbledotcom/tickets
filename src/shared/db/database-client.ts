@@ -7,7 +7,7 @@ import {
   type Transaction,
   type TransactionMode,
 } from "@libsql/client";
-import { expandConfig } from "@libsql/core/config";
+import { expandConfig, isInMemoryConfig } from "@libsql/core/config";
 import { encodeBaseUrl } from "@libsql/core/uri";
 import { ResultSetImpl } from "@libsql/core/util";
 import {
@@ -19,6 +19,7 @@ import {
   Stmt,
 } from "@libsql/hrana-client";
 import promiseLimit from "promise-limit";
+import { classifyDatabaseError } from "#db/errors.ts";
 import { wrapExecute, wrapTransactionOperations } from "#db/libsql-call.ts";
 import { isReadSql, sqlOf } from "#db/sql-text.ts";
 import { bracket, iterateUntil } from "#fp";
@@ -188,6 +189,27 @@ export const PROXY_ENV_NAMES = [
   "https_proxy",
 ];
 
+/**
+ * Reconnect a local file client after write-lock contention. libsql leaves a
+ * failed RETURNING statement open on that connection. Later inserts then do not
+ * auto-commit, and the next batch rolls them back.
+ */
+const wrapFileClient = (client: Client): Client => {
+  const runWithReset = async <T>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (classifyDatabaseError(error) === "locked") await client.reconnect();
+      throw error;
+    }
+  };
+  return proxyMembers(client, {
+    batch: (statements: BatchStatement[], mode?: TransactionMode) =>
+      runWithReset(() => client.batch(statements, mode)),
+    execute: wrapExecute(client, (_statement, run) => runWithReset(run)),
+  });
+};
+
 export const createDatabaseClient = (callerConfig: Config): Client => {
   const usesProxy = PROXY_ENV_NAMES.some(
     (name) => process.env[name] !== undefined,
@@ -232,8 +254,11 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
   const { fetch: callerFetch = pooledFetch, ...rest } = callerConfig;
   const config: Config = { ...rest, fetch: callerFetch };
   const client = createClient(config);
-  if (client.protocol !== "http") return client;
   const expanded = expandConfig(config, true);
+  if (client.protocol === "file" && !isInMemoryConfig(expanded)) {
+    return wrapFileClient(client);
+  }
+  if (client.protocol !== "http") return client;
   const limit: <T>(work: () => Promise<T>) => Promise<T> = promiseLimit(
     expanded.concurrency,
   );

@@ -130,4 +130,35 @@ describe("test database client", () => {
     ).rejects.toThrow(/no such table/i);
     expect(gc.calls()).toBe(0);
   });
+
+  it("recovers from a locked RETURNING write so later inserts commit", async () => {
+    using opened = await openClient();
+    const { client } = opened;
+    await client.execute(
+      sql`CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)`,
+    );
+    const held = await client.transaction("write");
+    try {
+      await expect(
+        client.execute(
+          sql`INSERT INTO items (name) VALUES (${"first"}) RETURNING id`,
+        ),
+      ).rejects.toThrow(/locked|BUSY/i);
+    } finally {
+      await held.commit();
+    }
+    const inserted = await client.execute(
+      sql`INSERT INTO items (name) VALUES (${"second"}) RETURNING id`,
+    );
+    const id = Number(inserted.rows[0]?.id);
+    const [found] = await client.batch(
+      [sql`SELECT id, name FROM items WHERE id = ${id}`],
+      "write",
+    );
+    expect(found?.rows.map((row) => row.name)).toEqual(["second"]);
+    expect(await speedSettings(client)).toEqual({
+      journalMode: "memory",
+      synchronous: 0,
+    });
+  });
 });
