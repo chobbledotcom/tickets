@@ -26,13 +26,13 @@ describe("publish guide videos", () => {
       "push:",
       "branches: [main]",
       "matrix:",
-      "environment: [staging, production]",
+      `environment: ${githubValue("fromJSON(github.event_name == 'push' && '[\"staging\", \"production\"]' || format('[\"{0}\"]', inputs.environment))")}`,
       `environment: ${githubValue("matrix.environment")}`,
       "uses: $/.github/actions/publish-guide-videos",
       "secrets.BUNNY_ACCESS_KEY",
       "secrets.CDN_URL",
     ]);
-    expect(workflow).toContain(
+    expect(workflow).not.toContain(
       `if: ${githubValue("github.event_name == 'push' || matrix.environment == inputs.environment")}`,
     );
   });
