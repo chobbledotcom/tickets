@@ -53,28 +53,14 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect(publicPage.html).not.toContain("<h1>Shows</h1>");
   });
 
-  it("renders a category in gallery mode and shows child category links in dragged order", async () => {
+  it("renders a category in gallery mode without a child category list", async () => {
     const {
       app,
       category: parent,
       listing,
     } = await shopWithListing("Gallery Ticket");
     await assignListing(app, listing.id, parent.id);
-    const late = await childOf(app, parent.id, "Late shows");
-    const evening = await childOf(app, parent.id, "Evening");
-    const afternoon = await childOf(app, parent.id, "Afternoon");
-
-    // Drag Afternoon before Late shows and Evening before Late shows.
-    await app.submit(
-      "/admin/categories",
-      { anchor: String(late.id) },
-      `/admin/categories/${afternoon.id}/move-before`,
-    );
-    await app.submit(
-      "/admin/categories",
-      { anchor: String(late.id) },
-      `/admin/categories/${evening.id}/move-before`,
-    );
+    await childOf(app, parent.id, "Evening");
 
     await app.submit("/admin/site/listings", { listingMode: "image" });
 
@@ -82,12 +68,7 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect(page.status).toBe(200);
     expect(page.html).toContain("card-grid");
     expect(page.html).toContain("Gallery Ticket");
-    const aAt = page.html.indexOf(`href="/category/${afternoon.slug}"`);
-    const bAt = page.html.indexOf(`href="/category/${evening.slug}"`);
-    const lateAt = page.html.indexOf(`href="/category/${late.slug}"`);
-    expect(aAt).toBeGreaterThan(-1);
-    expect(aAt).toBeLessThan(bAt);
-    expect(bAt).toBeLessThan(lateAt);
+    expect(page.html).not.toContain("Categories in this category");
   });
 
   it("filters daily listings on a category page by ?date=", async () => {
@@ -129,10 +110,11 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect(listings.status).toBe(200);
   });
 
-  it("shows tree-ordered category links under Listings and in a mobile bar in submenu mode", async () => {
+  it("hides child categories outside their parent page in submenu mode", async () => {
     const app = await shopInMode("submenu");
     const parent = await topLevel(app, "Shows");
     const child = await childOf(app, parent.id, "Evening shows");
+    const grandchild = await childOf(app, child.id, "Late shows");
 
     const listingsPage = await app.get("/listings");
     expect(listingsPage.status).toBe(200);
@@ -141,8 +123,10 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     );
     expect(listingsPage.html).toContain('aria-label="Categories"');
     expect(listingsPage.html).toContain(`href="/category/${parent.slug}"`);
-    expect(listingsPage.html).toContain(`href="/category/${child.slug}"`);
-    expect(listingsPage.html).toContain("— Evening shows");
+    expect(listingsPage.html).not.toContain(`href="/category/${child.slug}"`);
+    expect(listingsPage.html).not.toContain(
+      `href="/category/${grandchild.slug}"`,
+    );
     expect(
       (
         listingsPage.html.match(
@@ -150,9 +134,32 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
         ) ?? []
       ).length,
     ).toBe(2);
+
+    const parentPage = await app.get(`/category/${parent.slug}`);
+    expect(parentPage.html).toContain(`href="/category/${parent.slug}"`);
+    expect(parentPage.html).toContain(`href="/category/${child.slug}"`);
+    expect(parentPage.html).not.toContain(
+      `href="/category/${grandchild.slug}"`,
+    );
+    expect(parentPage.html).toContain("Evening shows");
+    expect(parentPage.html).toContain(
+      `class="nav-indent-1" href="/category/${child.slug}"`,
+    );
     expect(
-      listingsPage.html.indexOf(`href="/category/${parent.slug}"`),
-    ).toBeLessThan(listingsPage.html.indexOf(`href="/category/${child.slug}"`));
+      parentPage.html.indexOf(`href="/category/${parent.slug}"`),
+    ).toBeLessThan(parentPage.html.indexOf(`href="/category/${child.slug}"`));
+
+    const childPage = await app.get(`/category/${child.slug}`);
+    expect(childPage.html).toContain(`href="/category/${parent.slug}"`);
+    expect(childPage.html).toContain(`href="/category/${child.slug}"`);
+    expect(childPage.html).toContain(`href="/category/${grandchild.slug}"`);
+    expect(childPage.html).toContain("Late shows");
+    expect(childPage.html).toContain(
+      `class="nav-indent-2" href="/category/${grandchild.slug}"`,
+    );
+    expect(childPage.html).toContain(
+      `<a class="active nav-indent-1" href="/category/${child.slug}">`,
+    );
   });
 
   it("replaces the Listings link with top level categories and returns 404 for /listings", async () => {

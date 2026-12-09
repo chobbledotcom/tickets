@@ -12,11 +12,22 @@
 
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 
+/** The class one nav link carries: its active state and its flat-list indent. */
+const nodeClassName = (node: NavNode): string | undefined => {
+  const classes = [
+    ...(node.active ? ["active"] : []),
+    ...(node.indent === undefined || node.indent <= 0
+      ? []
+      : [`nav-indent-${Math.min(node.indent, 3)}`]),
+  ];
+  return classes.length === 0 ? undefined : classes.join(" ");
+};
+
 /** A node as a link — or plain text when its target is not reachable by the
- * viewer (never render a dead or forbidden link). */
+ *  viewer (never render a dead or forbidden link). */
 export const NodeLink = ({ node }: { node: NavNode }): JSX.Element =>
   node.live ? (
-    <a class={node.active ? "active" : undefined} href={node.href}>
+    <a class={nodeClassName(node)} href={node.href}>
       {node.label}
     </a>
   ) : (

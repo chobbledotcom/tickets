@@ -45,6 +45,8 @@ export interface NavNode {
   /** Highlighted. On desktop the next submenu level nests beneath it. */
   active: boolean;
   href: string;
+  /** The extra indent level for a flat list, such as categories. */
+  indent?: number;
   label: string;
   /** false ⇒ render as text, not a link (never a dead link). */
   live: boolean;
