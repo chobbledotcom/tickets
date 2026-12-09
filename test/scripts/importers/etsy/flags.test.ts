@@ -30,11 +30,12 @@ const REFUSALS: readonly (readonly [readonly string[], string])[] = [
   [["import", "--snapshot"], "needs a value"],
   [["import", "--link", "1=2", "--link", "1=3"], "more than once"],
   [["import", "--link", "1"], "<etsy-id>"],
+  [["import", "--link", "1=0"], "1 or more"],
   [["import", "--link", " =2"], "non-empty Etsy id"],
   [["import", "--min-score", "2"], "0 to 1"],
   [["import", "--images=-1"], "whole number"],
   [["import", "--images=9007199254740992"], "safe whole number"],
-  [["scrape", "--shop", "shop", "--max-items", "0"], "1 or more"],
+  [["scrape", "--shop", "shop", "--max-items", "abc"], "whole number"],
   [["import", "--currency", "EURO"], "three-letter"],
   [["scrape", "--shop", "shop", "--country", "USA"], "two-letter"],
   [["prices", "--country", "USA"], "two-letter"],
@@ -109,6 +110,15 @@ describe("Etsy import flags", () => {
       out: "out.json",
       shop: "https://www.etsy.com/shop/example",
       tokenFile: "token.txt",
+    });
+    expect(
+      parseEtsyOptions([
+        "scrape",
+        "--shop",
+        "https://www.etsy.com/shop/example",
+      ]),
+    ).toMatchObject({
+      maxItems: 0,
     });
   });
 

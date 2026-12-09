@@ -51,6 +51,69 @@ export type ImageRow = {
   url: string;
 };
 
+export type CategoryRow = {
+  description: string;
+  group_ids: number[];
+  id: number;
+  listing_ids: number[];
+  name: string;
+  parent_category_id: number | null;
+  slug: string;
+  sort_order: number;
+};
+
+export const categoryRow = (
+  id: number,
+  name: string,
+  parentCategoryId: number | null = null,
+): CategoryRow => ({
+  description: "",
+  group_ids: [],
+  id,
+  listing_ids: [],
+  name,
+  parent_category_id: parentCategoryId,
+  slug: `category-${id}`,
+  sort_order: 0,
+});
+
+/** One category as the importer's site lookup answers with it. */
+export const siteCategory = (
+  id: number,
+  name: string,
+  parentId: number | null = null,
+) => ({ id, name, parentId });
+
+/** The bodies of the category creates in one run. */
+export const categoryCreateBodies = (calls: readonly ApiCall[]): unknown[] =>
+  calls
+    .filter(
+      (call) => call.method === "POST" && call.path === "/api/admin/categories",
+    )
+    .map((call) => call.body);
+
+/** Routes that create one category row per POST, with growing ids. */
+export const categoryCreateRoutes = (startId = 100): Routes => {
+  // single-assignment-ignore: The fake gives each created row an id.
+  let nextId = startId;
+  return {
+    "POST /api/admin/categories": (body) => {
+      const input = body as {
+        name: string;
+        parent_category_id: number | null;
+      };
+      const category = categoryRow(
+        nextId,
+        input.name,
+        input.parent_category_id,
+      );
+      // single-assignment-ignore: The fake gives each created row an id.
+      nextId += 1;
+      return { category };
+    },
+  };
+};
+
 export const sourceRow = (id = 2): SourceRow => ({
   created: "2026-01-01T00:00:00.000Z",
   id,
@@ -93,6 +156,7 @@ export const imageRow = (
 });
 
 export type SiteState = {
+  readonly categories: readonly CategoryRow[];
   readonly currency: string | null;
   readonly images: readonly ImageRow[];
   readonly links: readonly LinkRow[];
@@ -101,6 +165,7 @@ export type SiteState = {
 };
 
 export const stateOf = (overrides: Partial<SiteState> = {}): SiteState => ({
+  categories: [],
   currency: "GBP",
   images: [],
   links: [],
@@ -133,6 +198,7 @@ export const optionsOf = (
 export const rowOf = (
   overrides: Partial<EtsySnapshotRow> = {},
 ): EtsySnapshotRow => ({
+  categoryPath: [],
   description: "A calm box",
   id: "111",
   images: [],
@@ -140,6 +206,7 @@ export const rowOf = (
   price: { amount: 12.5, currency: "GBP" },
   reviewCount: 0,
   salePrice: null,
+  shopSections: [],
   title: "Organic Face Cream | Handmade",
   url: null,
   ...overrides,
@@ -152,6 +219,7 @@ export const noFetch = (() => {
 }) as typeof fetch;
 
 export const siteRoutes = (site: SiteState): Routes => ({
+  "GET /api/admin/categories": () => ({ categories: site.categories }),
   "GET /api/admin/external-sources": () => ({
     "external-sources": site.sources,
   }),
