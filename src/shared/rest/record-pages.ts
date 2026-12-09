@@ -31,19 +31,18 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import {
-  type AdminRecord,
-  type DeleteVerdict,
-  deleteDestinationFor,
-  type FullRowOf,
-  type InputOf,
-  type ListRowOf,
-  type LoadCommand,
-  type RecordShape,
-  type RecordSurface,
-  type StateOf,
-  type WritePlan,
-  type WriteVerdict,
+import type {
+  AdminRecord,
+  DeleteVerdict,
+  FullRowOf,
+  InputOf,
+  ListRowOf,
+  LoadCommand,
+  RecordShape,
+  RecordSurface,
+  StateOf,
+  WritePlan,
+  WriteVerdict,
 } from "#shared/rest/record.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -246,7 +245,7 @@ const resolvePagePaths = (
   const newPath = `${listPath}/new`;
   return {
     createErrorPath: newPath,
-    deletePath: adminDestination(deleteDestinationFor(record)).pattern,
+    deletePath: adminDestination(record.deleteDestination).pattern,
     editPath: declaredPathOrNull(`${listPath}/:id/edit`),
     listPath,
     newPath: declaredPathOrNull(newPath),

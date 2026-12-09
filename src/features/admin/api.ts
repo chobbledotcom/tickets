@@ -56,7 +56,7 @@ import type {
   SideEffectCall,
 } from "#shared/rest/crud-api-types.ts";
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
-import { recordApi, recordJsonDeletePolicy } from "#shared/rest/record-api.ts";
+import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
@@ -78,13 +78,15 @@ import { ADMIN_API_MOUNT } from "./api-mount.ts";
 // Custom routes (activate/deactivate, attendees)
 // =============================================================================
 
+const listingStaffPolicy = recordJsonPolicy(listingRecord.deleteDestination);
+
 // The listing deactivate and reactivate routes are staff-only, the same
 // audience the dashboard's lifecycle controls declare
 // (areas-a-l.ts "listings": listingDelete, deactivate, reactivate).
 const listingGate = apiEntityGate(
   getListingWithCount,
   "Listing",
-  recordJsonDeletePolicy(listingRecord),
+  listingStaffPolicy,
 );
 
 /** Toggle listing active/inactive state */
@@ -167,7 +169,7 @@ const handleListingAttendees: RouteHandlerFn = (request, { listingId }) =>
           )
         ).map(toApiAttendee),
       }),
-    recordJsonDeletePolicy(listingRecord),
+    listingStaffPolicy,
   );
 
 /** The JSON write's join validation: the base joins come from the input. The
