@@ -80,6 +80,23 @@ same name. A later deploy therefore does not add a second copy.
 The seed code lives in `scripts/preview/`. No seed page or seed code lives in
 `src/`.
 
+### Seed new features
+
+When a pull request adds a feature with `has-preview`, update `scripts/preview/`
+so the preview shows that feature. A reviewer can then open the preview and see
+the feature with real records and states.
+
+Keep one set of example data across the repository. Share the same fixtures and
+schemas across:
+
+- the preview seed in `scripts/preview/fixtures.ts`
+- the unit and black-box tests in `test/`
+- the Cucumber specs in `specs/`
+- the admin API examples in `src/shared/admin-api-example/`
+
+The preview seed writes through the public admin API. That path also forces
+each new feature to expose its records and edits through the admin API.
+
 ## Names
 
 One branch has one preview. The script name is
