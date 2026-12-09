@@ -93,7 +93,7 @@ const equalityOf = (
 ): SqlStatement =>
   sqlJoin(
     columns.map(
-      (column, index) => sql`${sqlName(column)} = ${values[index] as InValue}`,
+      (column, index) => sql`${sqlName(column)} IS ${values[index] as InValue}`,
     ),
     sql` AND `,
   );
@@ -162,7 +162,7 @@ export const defineOrderedCollection = <
     const anotherKey = sqlJoin(
       keyColumns.map(
         (column, index) =>
-          sql`${sqlName(`orderedSibling.${column}`)} != ${keyed[index] as InValue}`,
+          sql`${sqlName(`orderedSibling.${column}`)} IS NOT ${keyed[index] as InValue}`,
       ),
       sql` OR `,
     );

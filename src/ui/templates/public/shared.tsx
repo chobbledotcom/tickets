@@ -13,20 +13,16 @@ import {
 } from "#templates/components/labelled-amount.tsx";
 import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { Group, Image, ItemImageColumns, LabeledLink } from "#types";
-
-/** One category link in the public navigation, with its active-page flag. */
-export type PublicCategoryLink = LabeledLink & { readonly active?: boolean };
+import type { Group, Image, ItemImageColumns } from "#types";
 
 /** How the public navigation shows Listings and category links. The four
  *  modes are mutually exclusive, so impossible combinations cannot compile. */
 export type PublicListingsNav =
   | { readonly kind: "default" }
   | { readonly kind: "hidden" }
-  | { readonly kind: "submenu"; readonly links: readonly PublicCategoryLink[] }
   | {
-      readonly kind: "categories";
-      readonly links: readonly PublicCategoryLink[];
+      readonly kind: "submenu" | "categories";
+      readonly nodes: readonly NavNode[];
     };
 
 /** Everything {@link PublicNav} renders: the settings-driven page flags, the
@@ -59,29 +55,20 @@ const optionalNavItem = (
       ]
     : [];
 
-const labeledLinkLis = (links: readonly PublicCategoryLink[]): JSX.Element[] =>
-  links.map((link) => (
-    <li>
-      <a class={link.active ? "active" : undefined} href={link.href}>
-        {link.label}
-      </a>
-    </li>
-  ));
-
 const listingsRootItems = (
   listingsNav: PublicListingsNav,
   desktop: boolean,
 ): JSX.Element[] => {
   if (listingsNav.kind === "hidden") return [];
   if (listingsNav.kind === "categories") {
-    return labeledLinkLis(listingsNav.links);
+    return nodeLis(listingsNav.nodes);
   }
   const subnav =
     listingsNav.kind === "submenu" &&
     desktop &&
-    listingsNav.links.length > 0 ? (
+    listingsNav.nodes.length > 0 ? (
       <ul class="admin-subnav listing-category-subnav">
-        {labeledLinkLis(listingsNav.links)}
+        {nodeLis(listingsNav.nodes)}
       </ul>
     ) : null;
   return [
@@ -124,19 +111,9 @@ const rootItems = (
 const categoryMobileLevels = (
   listingsNav: PublicListingsNav,
 ): readonly NavLevel[] =>
-  listingsNav.kind !== "submenu" || listingsNav.links.length === 0
+  listingsNav.kind !== "submenu" || listingsNav.nodes.length === 0
     ? []
-    : [
-        {
-          label: t("public.categories"),
-          nodes: listingsNav.links.map((link) => ({
-            active: link.active === true,
-            href: link.href,
-            label: link.label,
-            live: true,
-          })),
-        },
-      ];
+    : [{ label: t("public.categories"), nodes: listingsNav.nodes }];
 
 /**
  * Public site navigation: fixed links (Home, Listings, Order/Terms/Contact

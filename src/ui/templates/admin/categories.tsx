@@ -4,7 +4,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { categoryChildren, categoryLabel } from "#shared/category-tree.ts";
+import { categoriesByParent, categoryLabel } from "#shared/category-tree.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
@@ -176,24 +176,21 @@ const categoryTables = (
 ): JSX.Element => {
   const table = defineTable(categoryColumns(listingCounts));
   const reorder = ORDERED_LISTS.category.column();
-  const roots = categoryChildren(rows, null);
-  const childGroups = rows
-    .map((parent) => ({
-      children: categoryChildren(rows, parent.id),
-      parent,
-    }))
-    .filter(({ children }) => children.length > 0);
+  const byParent = categoriesByParent(rows);
   return (
     <>
-      {renderTable(table, roots, { reorder })}
-      {childGroups.map(({ children, parent }) => (
-        <>
-          <h2>
-            {t("categories.list.subcategories_of", { name: parent.name })}
-          </h2>
-          {renderTable(table, children, { reorder })}
-        </>
-      ))}
+      {renderTable(table, byParent.get(null) ?? [], { reorder })}
+      {rows.map((parent) => {
+        const children = byParent.get(parent.id);
+        return children === undefined ? null : (
+          <>
+            <h2>
+              {t("categories.list.subcategories_of", { name: parent.name })}
+            </h2>
+            {renderTable(table, children, { reorder })}
+          </>
+        );
+      })}
     </>
   );
 };
