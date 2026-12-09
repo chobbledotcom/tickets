@@ -27,7 +27,7 @@ import {
   sqlRows,
 } from "#db/sql.ts";
 import { type ColumnName, columnSql, deleteFrom } from "#db/write.ts";
-import { reduce, requiredMapValue, unique } from "#fp";
+import { reduce, requiredMapValue } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { requestBatchCache } from "#shared/request-cache.ts";
 
@@ -59,6 +59,10 @@ export type LinkTableSide = {
   /** Like {@link LinkTableSide.setIds} but run on an existing write
    * transaction, so the links commit atomically with the caller's row write. */
   setIdsTx: TxIdsWrite;
+  setIdsByKeysTx: (
+    tx: TxScope,
+    idsByKey: ReadonlyMap<number, readonly number[]>,
+  ) => Promise<void>;
 };
 
 /** The columns that hold one word on every row of a side, by field name. A
@@ -211,39 +215,30 @@ export const linkTableSide: OverLinkTable<
     options.readIdsByKeys ??
     oneDirectionReader(table, keyColumn, valueColumn, pinned);
 
-  const clearStatement = (keyId: number): SqlStatement =>
+  const clearStatement = (ids: readonly number[]): SqlStatement =>
     deleteFrom(handle).where(() =>
-      withPinnedTests(sql`${key} = ${keyId}`, pinned).map(wholeCondition),
+      withPinnedTests(sql`${key} IN (${sqlList(ids)})`, pinned).map(
+        wholeCondition,
+      ),
     );
 
-  // One multi-row INSERT regardless of id count, so a replace is always two
-  // statements and a transactional caller stays clear of the round-trip guard.
-  const insertStatement = (
-    keyId: number,
-    ids: readonly number[],
-  ): SqlStatement =>
-    sql`INSERT INTO ${linkTable} (${columns}) VALUES ${sqlRows(
-      ids.map((id) => [...pinnedWords, keyId, id]),
-    )}`;
-
-  // Every link table carries a unique (key, value) index, so repeated ids in a
-  // submitted list must collapse to one row each before inserting.
-  const dedupe = (ids: readonly number[]): number[] => unique([...ids]);
-
   const replaceStatements = (
-    keyId: number,
-    ids: readonly number[],
+    entries: [number, readonly number[]][],
   ): SqlStatement[] => {
-    const deduped = dedupe(ids);
+    const rows = entries.flatMap(([keyId, ids]) =>
+      Array.from(new Set(ids), (id) => [...pinnedWords, keyId, id]),
+    );
     return [
-      clearStatement(keyId),
-      ...(deduped.length > 0 ? [insertStatement(keyId, deduped)] : []),
+      clearStatement(entries.map(([keyId]) => keyId)),
+      ...(rows.length
+        ? [sql`INSERT INTO ${linkTable} (${columns}) VALUES ${sqlRows(rows)}`]
+        : []),
     ];
   };
 
   const linkSide: LinkTableSide = {
     clear: async (keyId) => {
-      await execute(clearStatement(keyId));
+      await execute(clearStatement([keyId]));
     },
     copyLinksStatement: (sourceKeyId, newKeyId) =>
       sql`INSERT INTO ${linkTable} (${columns})
@@ -266,9 +261,12 @@ export const linkTableSide: OverLinkTable<
         ),
       );
     },
-    setIds: (keyId, ids) => executeBatch(replaceStatements(keyId, ids)),
+    setIds: (keyId, ids) => executeBatch(replaceStatements([[keyId, ids]])),
+    setIdsByKeysTx: async (tx, idsByKey) => {
+      if (idsByKey.size) await tx.batch(replaceStatements([...idsByKey]));
+    },
     setIdsTx: async (tx, keyId, ids) => {
-      await tx.batch(replaceStatements(keyId, ids));
+      await tx.batch(replaceStatements([[keyId, ids]]));
     },
   };
   return linkSide;
@@ -285,6 +283,10 @@ export type SelfLinkTableSides = {
   pointsAt: LinkTableSide;
   /** Keyed by the `valueColumn` record: the `keyColumn` ids pointing at it. */
   pointedAtBy: LinkTableSide;
+  readBoth: (
+    ids: readonly number[],
+    tx?: TxScope,
+  ) => Promise<Map<number, BothDirections>>;
 };
 
 const emptyBothDirections = (
@@ -307,19 +309,21 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
 ) => {
   const table = handle.name;
   const fetchBothDirections = async (
-    ids: number[],
+    ids: readonly number[],
+    tx?: TxScope,
   ): Promise<Map<number, BothDirections>> => {
     const linksById = emptyBothDirections(ids);
     if (ids.length === 0) return linksById;
     const boundIds = sqlList(ids);
-    const rows = await queryAll<LinkRow>(
-      linkRowsStatement(
-        table,
-        keyColumn,
-        valueColumn,
-        sql`${columnSql(keyColumn)} IN (${boundIds}) OR ${columnSql(valueColumn)} IN (${boundIds})`,
-      ),
+    const statement = linkRowsStatement(
+      table,
+      keyColumn,
+      valueColumn,
+      sql`${columnSql(keyColumn)} IN (${boundIds}) OR ${columnSql(valueColumn)} IN (${boundIds})`,
     );
+    const rows = tx
+      ? resultRows<LinkRow>(await tx.execute(statement))
+      : await queryAll<LinkRow>(statement);
     for (const { key_id, value_id } of rows) {
       // A row matched on either column, so only one of its two records has to
       // be one the caller asked about.
@@ -349,5 +353,7 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     pointsAt: linkTableSide(handle, keyColumn, valueColumn, {
       readIdsByKeys: directionReader("pointsAt"),
     }),
+    readBoth: (ids, tx) =>
+      tx ? fetchBothDirections(ids, tx) : linksById.getMany(ids),
   };
 };

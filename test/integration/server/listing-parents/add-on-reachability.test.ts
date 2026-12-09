@@ -87,7 +87,10 @@ describeWithEnv(
       const parent = await createTestListing({ name: "Base unit" });
       const child = await createTestListing({ name: "Add-on" });
       await optInAddOnForListings("Child-only extra", [child.id]);
-      await postChildren(parent.id, [child.id]);
+      const response = await postChildren(parent.id, [child.id]);
+      expect(response.headers.get("location")?.split("?")[0]).toBe(
+        `/admin/listing/${parent.id}/edit`,
+      );
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 

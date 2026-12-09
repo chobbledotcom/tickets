@@ -388,17 +388,6 @@ export const getOptionalAddOns = async (
     }));
 };
 
-/** First active opt-in add-on that dead-ends through `childId`, or null. */
-export const childOnlyAddOnName = async (
-  childId: number,
-  parentPageListingIds: readonly number[],
-): Promise<string | null> =>
-  childOnlyAddOnNameWithScopes(
-    await optionalAddOnsWithScopes(),
-    childId,
-    parentPageListingIds,
-  );
-
 /** Shared reachability check for live and candidate add-on scopes. */
 export const childOnlyAddOnNameWithScopes = (
   { optional, scopes }: OptionalAddOns,

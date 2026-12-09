@@ -167,7 +167,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect(clone.date).not.toBe(source.date);
     });
 
-    for (const size of [1, 40]) {
+    for (const size of [0, 1, 40]) {
       it(`copies ${size} listings within the same request budget`, async () => {
         const group = await createTestGroup({ name: "Programme" });
         const names = Array.from({ length: size }, (_, i) => `Morning ${i}`);
