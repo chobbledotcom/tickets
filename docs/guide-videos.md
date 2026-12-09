@@ -145,6 +145,12 @@ A publish run without the Bunny storage secrets does not render or upload
 anything: there is no origin for the edge script to name. The workflow
 returns an empty map instead, and every guide link stays hidden.
 
+The create form chooses its video from the template it shows. The Physical
+product template uses `create-a-physical-product`. Every other template and
+Custom use `create-a-listing`. If the template's own video is missing, the
+page falls back to the general guide. If both are missing, the page shows no
+link.
+
 The parent page needs `media-src` for the CDN origin. The security header adds
 it when the map names a video.
 

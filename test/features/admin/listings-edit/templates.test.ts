@@ -14,6 +14,7 @@ import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import {
   featureSetting,
   setupStripe,
@@ -23,6 +24,14 @@ import { carriedTemplate, pageAt, rejectedCreate } from "./fixtures.ts";
 
 const PICKER_HEADING = "Choose a listing type";
 const FORM_HEADING = "<h1>Add Listing</h1>";
+
+/** The build's map, from guide slug to video URL. */
+const guideVideoMap = (videos: Record<string, string>): string =>
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(videos).map(([slug, video]) => [slug, { video }]),
+    ),
+  );
 
 /** The page is the type picker, not a form. */
 const expectPicker = (html: string): void => {
@@ -60,29 +69,67 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
 
   it("links the guide video when the build published one", async () => {
     const video = "https://assets.example.com/static/guides/x-abc.mp4";
-    const previous = Deno.env.get("GUIDE_VIDEOS");
-    Deno.env.set(
-      "GUIDE_VIDEOS",
-      JSON.stringify({ "create-a-listing": { video } }),
-    );
-    try {
-      const html = await pageAt("/admin/listing/new?template=custom");
-      expectIncludesAll(html, ["data-guide-video", `href="${video}"`]);
-    } finally {
-      if (previous === undefined) Deno.env.delete("GUIDE_VIDEOS");
-      else Deno.env.set("GUIDE_VIDEOS", previous);
-    }
+    using _env = withEnv({
+      GUIDE_VIDEOS: guideVideoMap({ "create-a-listing": video }),
+    });
+
+    const html = await pageAt("/admin/listing/new?template=custom");
+
+    expectIncludesAll(html, ["data-guide-video", `href="${video}"`]);
+  });
+
+  it("links the physical product guide on the physical product form", async () => {
+    const general = "https://assets.example.com/guides/general.mp4";
+    const physical = "https://assets.example.com/guides/physical.mp4";
+    using _env = withEnv({
+      GUIDE_VIDEOS: guideVideoMap({
+        "create-a-listing": general,
+        "create-a-physical-product": physical,
+      }),
+    });
+
+    const html = await pageAt("/admin/listing/new?template=physical-product");
+
+    expectIncludesAll(html, [
+      `href="${physical}"`,
+      'data-guide-title="Create a listing"',
+    ]);
+    assert(!html.includes(`href="${general}"`));
+  });
+
+  it("falls back to the general guide when the physical video is missing", async () => {
+    const general = "https://assets.example.com/guides/general.mp4";
+    using _env = withEnv({
+      GUIDE_VIDEOS: guideVideoMap({ "create-a-listing": general }),
+    });
+
+    const html = await pageAt("/admin/listing/new?template=physical-product");
+
+    expectIncludesAll(html, [
+      `href="${general}"`,
+      'data-guide-title="Create a listing"',
+    ]);
   });
 
   it("hides the guide link when the build published no video", async () => {
-    const previous = Deno.env.get("GUIDE_VIDEOS");
-    Deno.env.delete("GUIDE_VIDEOS");
-    try {
-      const html = await pageAt("/admin/listing/new?template=custom");
-      assert(!html.includes("data-guide-video"));
-    } finally {
-      if (previous !== undefined) Deno.env.set("GUIDE_VIDEOS", previous);
-    }
+    using _env = withEnv({ GUIDE_VIDEOS: undefined });
+
+    const html = await pageAt("/admin/listing/new?template=custom");
+
+    assert(!html.includes("data-guide-video"));
+  });
+
+  it("hides the general guide when only the physical video exists", async () => {
+    using _env = withEnv({
+      GUIDE_VIDEOS: guideVideoMap({
+        "create-a-physical-product":
+          "https://assets.example.com/guides/physical.mp4",
+      }),
+    });
+
+    const html = await pageAt("/admin/listing/new?template=custom");
+
+    assert(!html.includes("data-guide-video"));
   });
 
   it("sends a logistics template back to the picker while the feature is off", async () => {

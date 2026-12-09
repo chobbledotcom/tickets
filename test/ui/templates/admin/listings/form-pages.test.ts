@@ -79,6 +79,17 @@ describe("adminListingNewPage", () => {
     );
   });
 
+  it("keeps the general guide title on the physical product video", () => {
+    const html = adminListingNewPage([], OWNER_SESSION, {
+      guideVideoUrl: "https://assets.example.com/guides/physical.mp4",
+    });
+
+    expectIncludesAll(html, [
+      'data-guide-title="Create a listing"',
+      'href="https://assets.example.com/guides/physical.mp4"',
+    ]);
+  });
+
   it("draws each count box at the value its column takes by default", () => {
     const html = adminListingNewPage([], OWNER_SESSION);
     for (const [name, value] of [
