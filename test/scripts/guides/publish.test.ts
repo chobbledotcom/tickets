@@ -27,14 +27,9 @@ import { CONFIG } from "#test/scripts/static-cdn-fixtures.ts";
 
 const SLUG = "create-a-listing";
 const MP4 = new TextEncoder().encode("fake-mp4-bytes");
-const ANCHORS_FOR_GUIDE = {
-  "capture-one": "a".repeat(60),
-  "capture-two": "b".repeat(60),
+const ANCHORS = {
+  [SLUG]: { "capture-one": "a".repeat(60), "capture-two": "b".repeat(60) },
 };
-const ANCHORS = { [SLUG]: ANCHORS_FOR_GUIDE };
-const ALL_ANCHORS = Object.fromEntries(
-  GUIDE_SLUGS.map((slug) => [slug, ANCHORS_FOR_GUIDE]),
-);
 const OTHER_ANCHORS = {
   [SLUG]: { "capture-one": "c".repeat(60), "capture-two": "b".repeat(60) },
 };
@@ -281,7 +276,7 @@ describe("publishVideos", () => {
     const { fetcher } = fakeCdn();
 
     const published = await publishVideos(CONFIG, {
-      anchors: ALL_ANCHORS,
+      anchors: ANCHORS,
       fetcher,
       render: () => Promise.resolve(MP4),
     });

@@ -8,7 +8,6 @@
 
 import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
-import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import {
   EDITOR,
@@ -17,7 +16,6 @@ import {
   savesServedForm,
   withAdminPage,
 } from "#test/specs/support/browser.ts";
-import { sessionCookie } from "#test/specs/support/evidence.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import {
   listingIdNamed,
@@ -37,7 +35,6 @@ import {
 } from "#test/specs/support/world.ts";
 import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { ListingWithCount } from "#types";
 
@@ -114,16 +111,8 @@ export const somethingSoldAndPaidFor: ActOnOneThing = async (world, name) => {
 export const ownersListingsPage = (world: TicketsWorld): Promise<string> =>
   withAdminPage(world, "/admin/listings", async (browser) => browser.pageText);
 
-/** What the site sells under this name, or nothing when it sells no such
- * thing. */
-export const listingSoldAsOrNull = async (
-  name: string,
-): Promise<ListingWithCount | null> =>
-  (await getAllListings()).find((listing) => listing.name === name) ?? null;
-
-/** The editor starts a new listing, picks the physical product kind from the
- * kinds the site offers, fills the form in and saves it. The guide video for
- * that form uses the pages this journey leaves behind. */
+/** The editor starts a new listing, picks what kind it is from the kinds the
+ * site offers, fills the form in and saves it. */
 export const editorAddsListing: ActOnOneThing = async (world, name) => {
   const typed = {
     maxAttendees: "10",
@@ -131,22 +120,18 @@ export const editorAddsListing: ActOnOneThing = async (world, name) => {
     name,
     unitPrice: "0",
   };
-  await enablePublicSite();
   const browser = await openAsEditor(world, "/admin/listing/new");
-  await browser.clickLink(t("listings_table.template_physical_product"));
+  await browser.clickLink(t("listings_table.listing_type_picker_custom"));
   expectCanReallySend(browser.currentHtml, typed);
   await browser.submitForm(typed, t("listings_table.create_listing"));
-  const made = await listingSoldAsOrNull(name);
-  if (made === null)
-    throw new Error(`The site sells no listing called ${name}`);
-  leaveEvidencePage(
-    world,
-    ["physical-product-form"],
-    `/admin/listing/${made.id}/edit`,
-    sessionCookie(browser),
-  );
-  leaveEvidencePage(world, ["physical-product-page"], `/ticket/${made.slug}`);
 };
+
+/** What the site sells under this name, or nothing when it sells no such
+ * thing. */
+export const listingSoldAsOrNull = async (
+  name: string,
+): Promise<ListingWithCount | null> =>
+  (await getAllListings()).find((listing) => listing.name === name) ?? null;
 
 /** Where a listing forwards its bookings now, or nothing when it forwards them
  * nowhere. */
