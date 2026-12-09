@@ -1,24 +1,12 @@
 // effects: pure
 /**
  * Entity pages — the pure core of the tabbed admin "edit X" framework.
- * The impure shell (`#routes/admin/entity-pages.ts`) evaluates each tab's
- * visibility predicate once and passes the plain {@link TabState} list here.
- * Tab resolution and strip building stay pure data-in/data-out functions with
- * no entity type, session, or IO.
+ * The page supplies its visibility rule. Only visible tabs can serve a
+ * request or appear in the tab strip.
  */
 
-import { filter, map, pipe } from "#fp";
+import { filter } from "#fp";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
-
-export interface TabState {
-  labelKey: string;
-  /** URL segment under the entity's base path. "" is the default tab. */
-  slug: string;
-  /** Whether the current viewer can see this tab. A hidden tab is absent
-   * from the strip AND 404s when named directly — visibility here is
-   * authorization, not decoration. */
-  visible: boolean;
-}
 
 /** One rendered tab-strip link. */
 export interface TabLink {
@@ -30,8 +18,6 @@ export interface TabLink {
 /** The canonical URL of a tab — the one place tab URLs are minted. */
 export const tabPath = (basePath: string, slug: string): string =>
   slug === "" ? basePath : `${basePath}/${slug}`;
-
-const visibleOnly = filter((tab: TabState) => tab.visible);
 
 /** Optional controls flanking a page's title: one before the `<h1>`, one
  * after it (a record page's previous/next pager, say). They render as the
@@ -80,36 +66,31 @@ export const wrapAroundNeighbours = <Item>(
   };
 };
 
-/**
- * Resolve which tab a request lands on. A bare entity URL (requested "") lands
- * on the viewer's FIRST visible tab. Because it is role-aware, a viewer whose
- * role hides the default tab still lands somewhere legal. A named slug must
- * match a visible tab exactly. Anything else (unknown slug, hidden tab, or no
- * visible tabs) resolves to null, which the shell turns into a 404.
- */
-export const resolveTabSlug = (
-  tabs: readonly TabState[],
+/** A bare URL opens the first visible tab. A named URL must match a visible
+ * tab. If neither rule selects a tab, the page returns 404. */
+export const resolveTabsOrNull = <
+  Tab extends { labelKey: string; slug: string },
+>(
+  tabs: readonly Tab[],
+  isVisible: (tab: Tab) => boolean,
   requested: string,
-): string | null => {
-  const visible = visibleOnly([...tabs]);
-  if (requested === "") return visible[0]?.slug ?? null;
-  return visible.find((tab) => tab.slug === requested)?.slug ?? null;
-};
-
-/** The strip links for a viewer: visible tabs only, active one marked. */
-export const tabLinks = (
-  tabs: readonly TabState[],
   basePath: string,
-  activeSlug: string,
-): TabLink[] =>
-  pipe(
-    visibleOnly,
-    map((tab: TabState) => ({
-      active: tab.slug === activeSlug,
+): { active: Tab; links: TabLink[] } | null => {
+  const visible = tabs.filter(isVisible);
+  const active =
+    requested === ""
+      ? visible[0]
+      : visible.find((tab) => tab.slug === requested);
+  if (active === undefined) return null;
+  return {
+    active,
+    links: visible.map((tab) => ({
+      active: tab === active,
       href: tabPath(basePath, tab.slug),
       labelKey: tab.labelKey,
     })),
-  )([...tabs]);
+  };
+};
 
 /** Any action that can opt into the visually separated danger zone. */
 export interface DangerTagged {
