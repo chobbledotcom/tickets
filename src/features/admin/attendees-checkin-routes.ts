@@ -18,7 +18,7 @@ import {
   attendeeBookingFormAction,
   withAttendeeBooking,
 } from "./attendees-route-helpers.ts";
-/** Return a redirect response when the attendee has no active booking line, or null otherwise. */
+/** Redirect when the attendee has no active booking line, else null. */
 export const redirectIfNoActiveBookingLine = async (
   attendeeId: number,
   listingId: number,

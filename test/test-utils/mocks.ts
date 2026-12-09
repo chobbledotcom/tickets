@@ -101,7 +101,9 @@ export const mockMultipartRequest = (
   const formData = new FormData();
   appendTestFormValues(formData, data);
   if (file) {
-    const blob = new Blob([file.data as any], { type: file.contentType });
+    const blob = new Blob([new Uint8Array(file.data)], {
+      type: file.contentType,
+    });
     formData.append(file.fieldName, blob, file.name);
   }
   const headers: HeadersInit = { host: "localhost" };
@@ -198,11 +200,8 @@ export const withMockBunnyCdnApi = async (
   overrides: Partial<typeof bunnyCdnApi>,
   fn: () => Promise<void>,
 ): Promise<void> => {
-  const originals: Partial<typeof bunnyCdnApi> = {};
-  for (const key of Object.keys(overrides) as (keyof typeof bunnyCdnApi)[]) {
-    originals[key] = bunnyCdnApi[key] as any;
-    bunnyCdnApi[key] = overrides[key] as any;
-  }
+  const originals = { ...bunnyCdnApi };
+  Object.assign(bunnyCdnApi, overrides);
   try {
     await fn();
   } finally {

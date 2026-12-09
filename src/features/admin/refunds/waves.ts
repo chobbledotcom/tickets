@@ -25,7 +25,7 @@ export const packByReferenceCount =
         // single-assignment-ignore: packs candidates into waves linearly in one pass
         waves.push({ count: refs, items: [candidate] });
       } else {
-        // single-assignment-ignore: appends candidate to current wave without quadratic copies
+        // single-assignment-ignore: appends to current wave in O(1)
         last.items.push(candidate);
         // single-assignment-ignore: updates current wave reference count in place
         last.count += refs;

@@ -170,7 +170,7 @@ export const quantityAdmission = (
   for (const unit of decision.units) {
     if (remaining <= 0) break;
     const take = Math.min(unit.tickets, remaining);
-    // single-assignment-ignore: accumulates admitted units linearly without quadratic copies
+    // single-assignment-ignore: appends admitted units linearly in O(1)
     planned.push({ rows: unit.rows, tickets: take });
     // single-assignment-ignore: subtracts admitted tickets from remaining budget
     remaining -= take;

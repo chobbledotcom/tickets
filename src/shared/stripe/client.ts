@@ -59,7 +59,7 @@ interface StripePriceDataParams
   unit_amount: NonNullable<StripePriceData["unit_amount"]>;
 }
 
-/** @unread-fields provider-input: createStripeRequest serialises the complete Stripe request. */
+/** @unread-fields provider-input: createStripeRequest serialises this request. */
 export interface StripeCheckoutLineItemParams
   extends Readonly<Record<string, StripeFormValue>> {
   price_data: StripePriceDataParams;

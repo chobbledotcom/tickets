@@ -96,7 +96,8 @@
   "stock.item.error.sku_taken": "Another stock item already has this SKU. Choose a different SKU.",
   "stock.item.error.listing_missing": "That listing does not exist. Choose a listing from the list.",
   "stock.item.error.location_missing": "That location does not exist. Choose a location from the list.",
-  "stock.item.error.location_closed": "That location does not take new stock now. Choose a location that is in use.",
+  "stock.item.error.location_closed": "That location does not take this stock item now. Choose a location that is in use.",
+  "stock.item.error.not_movable": "You cannot move a stock item with this status. Change its status first, then move it.",
   "stock.item.error.quantity_unit": "A single item has a quantity of 1. Set the quantity to 1, or count this item as a batch.",
   "stock.item.error.stale": "This stock item changed after you opened it. Open it again, then make your changes.",
   "stock.item.error.refused": "This stock item cannot change to that status now.",
@@ -128,5 +129,7 @@
   "stock.movement.from": "From",
   "stock.movement.to": "To",
   "stock.movement.kind.receive": "Added",
-  "stock.movement.kind.status_change": "Status changed"
+  "stock.movement.kind.status_change": "Status changed",
+  "stock.movement.kind.move": "Moved",
+  "stock.movement.deleted_location": "Deleted location"
 }

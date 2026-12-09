@@ -159,7 +159,7 @@ export const buildAnswerSummaryRows = (
 // Shared detail rows builder
 // ---------------------------------------------------------------------------
 
-/** Input for building the shared detail rows shown on group, listing, and calendar pages */
+/** Input for shared detail rows on group, listing, and calendar pages. */
 export type SharedDetailInput = {
   attendees: Attendee[];
   attendeeCount: number;

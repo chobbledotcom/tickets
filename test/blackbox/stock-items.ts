@@ -13,12 +13,15 @@ import {
   type StockItemTransition,
 } from "#shared/stock/items.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
+import type { App } from "#test/blackbox/driver.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import {
   addLocation,
   listedRows,
   openWarehouse,
 } from "#test/blackbox/stock-locations.ts";
+import { withStockMovementFault } from "#test-utils/db-fault.ts";
 
 export const PATH = "/api/admin/stock-items";
 export const LIST = "/admin/stock/items";
@@ -119,4 +122,24 @@ export const addRetiredItem = async (
 ): Promise<Row> => {
   const item = await addItem(api, body);
   return savedItem(await moveItem(api, item.id, "retire", item.revision));
+};
+
+/** The History table of one item, with the newest row first: what
+ *  happened, and the value before and after. */
+export const historyOf = async (app: App, id: number): Promise<string[][]> =>
+  (await listRows(app, `${LIST}/${id}`)).map(([, ...row]) => row);
+
+/** Send one write while the history refuses each new row of `kind`. The
+ *  write must fail, and the new item of the first bin must stay as it was. */
+export const expectKeptWithoutHistory = async (
+  { api, app }: Pick<StockRoom, "api" | "app">,
+  item: Row,
+  kind: Parameters<typeof withStockMovementFault>[0],
+  write: () => Promise<Answer>,
+): Promise<void> => {
+  await expect(withStockMovementFault(kind)(write)).rejects.toThrow(
+    "stock movement write refused",
+  );
+  expect(await listedItems(api)).toEqual([item]);
+  expect(await historyOf(app, item.id)).toEqual([["Added", "—", "B1"]]);
 };

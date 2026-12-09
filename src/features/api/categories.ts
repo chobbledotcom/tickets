@@ -30,7 +30,7 @@ type PublicCategoryBase = {
 /** One category in the tree list: its base fields, its parent's slug (or null
  *  at the top level), and its nesting depth.
  *
- *  @unread-fields external-output: apiResponse serialises the complete public category. */
+ *  @unread-fields external-output: apiResponse serialises the public category. */
 export type PublicCategorySummary = PublicCategoryBase & {
   depth: number;
   parentSlug: string | null;
@@ -39,7 +39,7 @@ export type PublicCategorySummary = PublicCategoryBase & {
 /** One category in detail: its base fields, its parent's slug, its direct
  *  child categories in display order, and its public listings in display order.
  *
- *  @unread-fields external-output: apiResponse serialises the complete public category detail. */
+ *  @unread-fields external-output: apiResponse serialises the category detail. */
 export type PublicCategoryDetail = PublicCategoryBase & {
   children: PublicCategoryBase[];
   listings: PublicListing[];

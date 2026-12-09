@@ -270,7 +270,7 @@ export const deployRelease = async (
   requireSuccess(result);
 };
 
-/** Fetch, download, and deploy the latest release via `deploy`, throwing on any failure. */
+/** Fetch, download, and deploy the latest release via `deploy`, or throw. */
 const deployLatest = async (
   deploy: (code: string) => Promise<Result<unknown>>,
 ): Promise<ReleaseInfo> => {

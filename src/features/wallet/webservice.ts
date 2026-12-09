@@ -19,7 +19,7 @@ import type { ResponseHandler } from "#shared/response-steps.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
-/** Verify passType matches config, then run handler. Returns failure status on mismatch. */
+/** Check passType against config, then run handler or return a failure. */
 const withVerifiedPass =
   (failStatus: number) =>
   (
