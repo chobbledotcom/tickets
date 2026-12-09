@@ -9,13 +9,14 @@ import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { CARD_GRID_CLASS } from "#templates/components/card.tsx";
-import type { Group } from "#types";
+import type { Group, ItemImageColumns } from "#types";
 import {
   type ChildCardState,
   type DailyDateFilter,
   type RenderedCard,
   renderGalleryCard,
   renderGroupCard,
+  renderGroupGalleryCard,
   renderListingCard,
 } from "./listing-cards.tsx";
 import {
@@ -49,6 +50,7 @@ const renderDateFilter = (
 export type HomepageView = {
   beforeListings?: Child;
   dateFilterPath?: string;
+  groupImages?: ReadonlyMap<number, ItemImageColumns> | undefined;
   hideListingsHeading?: boolean;
   hideWebsiteHeading?: boolean;
   introText?: string;
@@ -119,7 +121,15 @@ export const homepagePage = (
   const siteText = settingsRead.listingDefaults.bookNowText ?? "";
   const renderGroupCards = (gs: Group[]): string =>
     joinStrings(
-      gs.map((g) => renderGroupCard(g, soldOutPackageIds.has(g.id), siteText)),
+      gs.map((g) =>
+        galleryView
+          ? renderGroupGalleryCard(
+              g,
+              soldOutPackageIds.has(g.id),
+              view.groupImages?.get(g.id),
+            )
+          : renderGroupCard(g, soldOutPackageIds.has(g.id), siteText),
+      ),
     );
   const packageGroups = groups
     .filter((g) => g.isPackage)
@@ -170,18 +180,22 @@ export const homepagePage = (
         />
       )}
       <PackagesSection groups={availablePackages}>
-        <Raw html={renderGroupCards(availablePackages)} />
+        {cardList(renderGroupCards(availablePackages), galleryView)}
       </PackagesSection>
       {showListingsHeading(view) && (
         <h2>{t("public.all_bookable_listings")}</h2>
       )}
-      <Raw html={renderGroupCards(regularGroups)} />
-      {cardList(cardsHtml(availableCards), galleryView)}
+      {cardList(
+        `${renderGroupCards(regularGroups)}${cardsHtml(availableCards)}`,
+        galleryView,
+      )}
       {hasUnavailableSection && (
         <>
           <h2>{t("public.date_filter.unavailable_heading")}</h2>
-          <Raw html={renderGroupCards(unavailablePackages)} />
-          {cardList(cardsHtml(unavailableCards), galleryView)}
+          {cardList(
+            `${renderGroupCards(unavailablePackages)}${cardsHtml(unavailableCards)}`,
+            galleryView,
+          )}
         </>
       )}
     </>,

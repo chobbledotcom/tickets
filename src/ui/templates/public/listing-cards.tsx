@@ -12,7 +12,7 @@ import { renderMarkdown } from "#shared/markdown.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { Badge } from "#templates/components/badge.tsx";
 import { cardInner } from "#templates/components/card.tsx";
-import type { Group } from "#types";
+import type { Group, ItemImageColumns } from "#types";
 import { listingAttributesHtml } from "./listing-attributes.ts";
 import { listingPriceHtml } from "./listing-price.ts";
 import { renderListingImage } from "./shared.tsx";
@@ -259,11 +259,13 @@ const galleryDetailHtml = (listing: TicketListing["listing"]): string =>
   listingPriceHtml(listing) +
   cardDetailLinesHtml(listing, (content) => `<span>${content}</span>`);
 
-/** A gallery card's picture. A listing with no picture shows the site's header
+/** A gallery card's picture. An item with no picture shows the site's header
  *  image (usually the logo) as a faded watermark, when one is set. */
-const galleryCardImageHtml = (listing: TicketListing["listing"]): string =>
-  listing.imageUrl
-    ? renderListingImage(listing, "card-image", { thumb: true })
+const galleryCardImageHtml = (
+  image?: Pick<ItemImageColumns, "imageAltText" | "imageThumbUrl" | "imageUrl">,
+): string =>
+  image?.imageUrl
+    ? renderListingImage(image, "card-image", { thumb: true })
     : renderListingImage(
         { imageThumbUrl: "", imageUrl: settingsRead.headerImageUrl },
         "card-image card-image-placeholder",
@@ -329,4 +331,26 @@ export const renderGroupCard = (
   return `<div class="prose"><h2>${escapeHtml(
     group.name,
   )}</h2>${descriptionHtml}</div>${linkHtml}`;
+};
+
+/** Render one group as a gallery card in card display mode. Bookable groups
+ *  link the whole card to `/ticket/<slug>`. Sold-out packages and read-only
+ *  sites show their status note inside the card instead. */
+export const renderGroupGalleryCard = (
+  group: Group,
+  soldOut: boolean,
+  image?: ItemImageColumns,
+): string => {
+  const body = cardInner({
+    detailHtml: "",
+    imageHtml: galleryCardImageHtml(image),
+    name: group.name,
+  });
+  if (soldOut) {
+    return `<div class="card">${body}${statusBadgeParagraph(t("public.sold_out"))}</div>`;
+  }
+  if (isReadOnly()) {
+    return `<div class="card">${body}<p><strong>${t("public.registration_closed")}</strong></p></div>`;
+  }
+  return `<a class="card" href="/ticket/${escapeHtml(group.slug)}">${body}</a>`;
 };

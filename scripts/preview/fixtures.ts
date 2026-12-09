@@ -129,10 +129,10 @@ const PREVIEW_ABOUT_IMAGE =
 
 export type PreviewImage = {
   readonly body: v.InferOutput<typeof CreateImageBodySchema>;
-  readonly itemTypes: readonly ("listing" | "page")[];
+  readonly itemTypes: readonly ("group" | "listing" | "page")[];
 };
 
-/** The images that the preview shows on the listing and about page. */
+/** The images that the preview shows on the listing, group, and about page. */
 export const PREVIEW_IMAGES = [
   {
     body: {
@@ -150,7 +150,7 @@ export const PREVIEW_IMAGES = [
       file: PREVIEW_ABOUT_IMAGE,
       name: "About Us photo",
     },
-    itemTypes: ["listing", "page"],
+    itemTypes: ["group", "listing", "page"],
   },
 ] as const satisfies readonly PreviewImage[];
 

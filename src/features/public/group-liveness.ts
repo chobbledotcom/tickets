@@ -18,10 +18,18 @@ import {
   getListingsByGroupIds,
   groups,
 } from "#db/groups.ts";
+import { addPageImageUrls } from "#db/image-urls.ts";
+import { getFirstImagesForItems } from "#db/images.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
-import type { Group, GroupWithMembers, ListingWithCount } from "#types";
+import type {
+  Group,
+  GroupWithMembers,
+  ItemImageColumns,
+  ListingWithCount,
+} from "#types";
 import { mappedChildrenByParentId } from "./child-listings.ts";
 import { classifyForDiscovery } from "./discovery.ts";
 
@@ -36,6 +44,39 @@ export const publicGroupSummary = ({
   name: group.name,
   slug: group.slug,
 });
+
+/** Public JSON summary for one listed group or package, with its booking URL. */
+export const publicGroupListItem = (
+  loaded: GroupWithMembers,
+): PublicGroupSummary & { url: string } => ({
+  ...publicGroupSummary(loaded),
+  url: `/ticket/${loaded.group.slug}`,
+});
+
+/** Batch-load first images for public group cards when card display mode is on. */
+export const loadGroupCardImages = (
+  galleryView: boolean,
+  groupList: readonly Group[],
+): Promise<Map<number, ItemImageColumns> | undefined> =>
+  galleryView && groupList.length > 0
+    ? getFirstImagesForItems(
+        "group",
+        groupList.map((group) => group.id),
+      )
+    : Promise.resolve(undefined);
+
+/** Resolve embedded image shortcodes across a catalog page's intro, items, and footer. */
+export const addCatalogPageImageUrls = (
+  listings: readonly { description: string }[],
+  groupList: readonly Group[],
+  intro: string | null,
+): Promise<void> =>
+  addPageImageUrls([
+    intro,
+    ...listings.map((item) => item.description),
+    ...groupList.map((group) => group.description),
+    settingsRead.siteFooter,
+  ]);
 
 type LoadGroupMembers = (
   groupList: readonly Group[],
@@ -249,14 +290,14 @@ export const loadBookableGroupIds = async (
   return decideGroupIds(groupList, membersByGroup, "bookable");
 };
 
-/** Load non-hidden groups one member rule keeps: one buyer-visible member
- *  read backs the decision and the returned members. */
-export const loadDecidedGroups = async (
+/** Filter candidate groups down to non-hidden groups kept by `gate`, with
+ *  their buyer-visible members loaded in one shared batch. */
+const decidePublicGroups = async (
+  candidates: readonly Group[],
   gate: GroupGate,
 ): Promise<GroupWithMembers[]> => {
-  const visibleGroups = (await groups.getAll()).filter(
-    (group) => !group.hidden,
-  );
+  const visibleGroups = candidates.filter((group) => !group.hidden);
+  if (visibleGroups.length === 0) return [];
   const membersByGroup = await publicMembersByGroup(visibleGroups);
   const ids = await decideGroupIds(visibleGroups, membersByGroup, gate);
   return visibleGroups
@@ -267,6 +308,32 @@ export const loadDecidedGroups = async (
     }));
 };
 
+/** Load non-hidden groups one member rule keeps: one buyer-visible member
+ *  read backs the decision and the returned members. */
+export const loadDecidedGroups = async (
+  gate: GroupGate,
+): Promise<GroupWithMembers[]> =>
+  decidePublicGroups(await groups.getAll(), gate);
+
 /** Packages a public surface can advertise as first-class products. */
 export const loadBookablePackages = async (): Promise<GroupWithMembers[]> =>
   (await loadDecidedGroups("bookable")).filter(({ group }) => group.isPackage);
+
+/** A package is bought as one whole bundle, so one member unavailable on the
+ *  chosen date makes the whole bundle sold out for that date. */
+export const soldOutPackageIds = (
+  groupList: readonly GroupWithMembers[],
+  unavailableIds: ReadonlySet<number>,
+): ReadonlySet<number> =>
+  new Set(
+    groupList
+      .filter(
+        ({ group, members }) =>
+          group.isPackage &&
+          members.some(
+            (member) =>
+              member.listingType === "daily" && unavailableIds.has(member.id),
+          ),
+      )
+      .map(({ group }) => group.id),
+  );

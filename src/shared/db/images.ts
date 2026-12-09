@@ -19,6 +19,7 @@ import { readOneRow, readRows } from "#db/read.ts";
 
 import { allRowsNewestFirst, records, rowValuesOf } from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
+import { readForIds } from "#db/rows-for-ids.ts";
 import {
   among,
   and,
@@ -180,6 +181,43 @@ export const getImagesForItem = (
     })),
   );
 
+/** The first linked image of each requested item, keyed by item id. One query
+ *  covers the whole batch. Items with no image are absent from the map. */
+export const getFirstImagesForItems = async (
+  itemType: ItemLinkType,
+  itemIds: readonly number[],
+): Promise<Map<number, ItemImageColumns>> => {
+  const uniqueIds = unique([...itemIds]);
+  const rows = await readForIds(uniqueIds, () =>
+    readRows(
+      from(tables.image_uses, { image: {} })
+        .where((use) => [
+          equal(use.itemType, itemType),
+          among(use.itemId, uniqueIds),
+        ])
+        .orderBy((use) => [use.itemId, use.sortOrder, use.imageId])
+        .select((use) => ({
+          itemId: use.itemId,
+          ...imageFileColumns(use.image),
+        })),
+    ),
+  );
+  const byItem = Map.groupBy(rows, (row) => row.itemId);
+  return new Map(
+    [...byItem].map(([itemId, group]) => {
+      const first = requireValue(group[0], "Grouped image row missing");
+      return [
+        itemId,
+        {
+          imageAltText: first.altText,
+          imageThumbUrl: first.filenameThumb,
+          imageUrl: first.filename,
+        },
+      ];
+    }),
+  );
+};
+
 /** The columns of one link between an image and a record. */
 const imageUseColumns = columnsNamed([
   "imageId",
@@ -194,12 +232,13 @@ const imageUseColumns = columnsNamed([
 export const getImageUsesForImages = async (
   imageIds: readonly number[],
 ): Promise<Map<number, ImageUse[]>> => {
-  if (imageIds.length === 0) return new Map();
-  const rows = await readRows(
-    from(tables.image_uses)
-      .where((use) => among(use.imageId, imageIds))
-      .orderBy((use) => [use.imageId, use.itemType, use.itemId])
-      .select(imageUseColumns),
+  const rows = await readForIds(imageIds, () =>
+    readRows(
+      from(tables.image_uses)
+        .where((use) => among(use.imageId, imageIds))
+        .orderBy((use) => [use.imageId, use.itemType, use.itemId])
+        .select(imageUseColumns),
+    ),
   );
   return groupToMap(
     (use: ImageUse) => use.imageId,
