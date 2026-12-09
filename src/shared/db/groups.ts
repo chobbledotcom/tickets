@@ -8,8 +8,6 @@ import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
 import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
 import {
   clearMembersStatement,
-  copyPackageOverridesStatement,
-  copyPackagePricesStatement,
   groupFlatPriceSubquery,
   listingGroupDiffStatements,
   memberQuantityStatement,
@@ -307,18 +305,6 @@ export const getGroupPackagePricesByGroupIds = async (
         ),
         (row) => row.groupId,
       );
-
-/** Copy package quantities and price overrides onto a duplicated listing. */
-export const copyPackageMemberOverridesTx = async (
-  tx: TxScope,
-  sourceListingId: number,
-  newListingId: number,
-): Promise<void> => {
-  await tx.execute(
-    copyPackageOverridesStatement(sourceListingId, newListingId),
-  );
-  await tx.execute(copyPackagePricesStatement(sourceListingId, newListingId));
-};
 
 const applyPackageMembers = async (
   groupId: number,

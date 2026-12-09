@@ -12,7 +12,29 @@ import { CatalogExportError } from "#routes/admin/catalog-transfer/export.ts";
 import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
 import type { ImportedEntity } from "#routes/admin/catalog-transfer/import-listing.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
+import { adminMultipartPost } from "#test-utils/session.ts";
 import type { AdminLevel, ListingWithCount } from "#types";
+
+/** Send the catalog import form with the selected file, or with no file. */
+export const importFile = async (file?: {
+  data: string;
+  name: string;
+}): Promise<Response> => {
+  const { response } = await adminMultipartPost(
+    "/admin/catalog/import",
+    {},
+    file && {
+      contentType: "application/json",
+      data: new TextEncoder().encode(file.data),
+      fieldName: "catalogFile",
+      name: file.name,
+    },
+  );
+  return response;
+};
+
+export const importUpload = (blob: unknown): Promise<Response> =>
+  importFile({ data: JSON.stringify(blob), name: "catalog.json" });
 
 /** Unwrap a successful export, failing if it returned null or an
  * (unexpected-in-these-tests) {@link CatalogExportError}. */

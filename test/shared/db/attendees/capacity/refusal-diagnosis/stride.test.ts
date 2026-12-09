@@ -3,16 +3,24 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { refusedOrderUnfitListingIds } from "#db/attendees/capacity/refusal-diagnosis.ts";
-import { execute, executeBatch, getDb } from "#db/client.ts";
+import {
+  execute,
+  executeBatchWithResults,
+  getDb,
+  insertedRowId,
+} from "#db/client.ts";
 import { cloneGroupMembershipStatement } from "#db/groups/statements.ts";
-import { getListingsByGroupId } from "#db/groups.ts";
 import { newListingValues } from "#db/listings/records.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { records } from "#db/record-table.ts";
+import { freshSlugs } from "#db/slug-registry.ts";
 import { sql } from "#db/sql.ts";
 import { buildDuplicateListingInput } from "#shared/listings-actions.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { createApi } from "#test/blackbox/api.ts";
+import { inProcess } from "#test/blackbox/driver.ts";
+import { createdId } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestGroup,
@@ -20,6 +28,7 @@ import {
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { createTestApiKeyToken } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import { line } from "./helpers.ts";
 
@@ -39,23 +48,30 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
       maxAttendees: 10,
       name: "Strided member 1",
     });
-    const clones = [];
-    for (let index = 2; index <= 17; index++) {
-      const clone = await buildDuplicateListingInput(first, {
-        name: `Strided member ${index}`,
-      });
-      clones.push(
-        await records.listings.insertStatement(newListingValues(clone)),
+    const slugs = await freshSlugs(16);
+    const clones = await Promise.all(
+      slugs.map((slug, index) => {
+        const clone = buildDuplicateListingInput(first, {
+          ...slug,
+          name: `Strided member ${index + 2}`,
+        });
+        return records.listings.insertStatement(newListingValues(clone));
+      }),
+    );
+    const results = await executeBatchWithResults([
+      ...clones,
+      ...slugs.map(({ slugIndex }) =>
         cloneGroupMembershipStatement({
           groupSlugIndex: shared.slugIndex,
-          listingSlugIndex: clone.slugIndex,
+          listingSlugIndex: slugIndex,
           quantity: 1,
         }),
-      );
-    }
-    await executeBatch(clones);
-    const members = await getListingsByGroupId(shared.id);
-    return members.map((listing) => line(listing.id));
+      ),
+    ]);
+    return [
+      line(first.id),
+      ...slugs.map((_slug, index) => line(insertedRowId(results[index]!))),
+    ];
   };
 
   /** Run the diagnosis under a database-call budget and return what it named.
@@ -184,16 +200,11 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     // batch resolves; the next batch re-validates its facts inside its own
     // snapshot, voids the stale-sided one, and names the second line.
     const { a, b, lines } = await longOrderOnGroup(65);
-    await createTestGroup({ maxAttendees: 1, name: "Spare full group" });
-    // The group-create helper returns the last cached row, which is
-    // ambiguous once two groups exist; take the spare by its own name, and
-    // fail loudly when the cache does not hold it.
-    const { groups } = await import("#db/groups.ts");
-    const fullGroup = requireValue(
-      (await groups.getAll()).find(
-        (group) => group.name === "Spare full group",
-      ),
-      "Spare full group was not found",
+    const fullGroupId = await createdId(
+      createApi(inProcess, await createTestApiKeyToken()),
+      "/api/admin/groups",
+      "group",
+      { max_attendees: 1, name: "Spare full group" },
     );
 
     using _batchGate = gateDiagnosisBatches(async (call) => {
@@ -202,7 +213,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
       // stale-sided fits.
       if (call === 1) {
         await execute(
-          sql`INSERT INTO group_listings (group_id, listing_id) VALUES (${fullGroup.id}, ${a.id}), (${fullGroup.id}, ${b.id})`,
+          sql`INSERT INTO group_listings (group_id, listing_id) VALUES (${fullGroupId}, ${a.id}), (${fullGroupId}, ${b.id})`,
         );
       }
     });
