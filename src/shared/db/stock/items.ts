@@ -14,6 +14,13 @@ import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
+  allKitLinksQuery,
+  hasKitLinks,
+  hasMultiUnitAccessoryLink,
+  kitItemChoicesQuery,
+  kitMembersOf,
+} from "#db/stock/accessories.ts";
+import {
   deleteStoredRow,
   firstRowOn,
   type KeyedWrite,
@@ -28,6 +35,7 @@ import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, type Result } from "#shared/result.ts";
+import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
@@ -37,6 +45,7 @@ import {
   type StockItemFacts,
   type StockItemSaveFailure,
   type StockItemTransition,
+  type StockItemTransitionFailure,
   savedMovementOrNull,
   statusChangeOf,
   stockItemRefusalOrNull,
@@ -51,7 +60,6 @@ import {
   type StockMovementKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
-import type { StatusTransitionFailure } from "#shared/stock/status-machine.ts";
 
 const table = tables.stock_items;
 
@@ -143,6 +151,7 @@ type SavedValues = ReturnType<typeof stockItemValues>;
 /** The facts that the rules of a save read, from the write transaction. */
 const savedFacts = async (
   tx: TxScope,
+  id: number | null,
   locationId: number,
   values: SavedValues,
   stored: StoredItem | undefined,
@@ -152,6 +161,8 @@ const savedFacts = async (
     from(tables.stock_locations).where({ id: locationId }).pick("id", "status"),
   );
   return {
+    hasMultiUnitAccessoryLink:
+      id === null ? false : await hasMultiUnitAccessoryLink(tx, id),
     listing: await listingFact(tx, values.listingId),
     location: location ?? null,
     quantity: values.quantity,
@@ -254,14 +265,20 @@ const shownMovement = ({
     : { ...shown, fromStatus, kind };
 };
 
-/** Read the choices and the history of one item in a single primary batch. */
+/** Read choices, kit links, and history of one item in one primary batch. */
 export const stockItemEditData = async (id: number) => {
-  const [listings, locations, movements] = await readBatchPrimary([
-    listingChoicesQuery(),
-    locationChoicesQuery(),
-    itemMovementsQuery(id),
-  ]);
+  const [listings, locations, movements, items, links] = await readBatchPrimary(
+    [
+      listingChoicesQuery(),
+      locationChoicesQuery(),
+      itemMovementsQuery(id),
+      kitItemChoicesQuery(),
+      allKitLinksQuery(),
+    ],
+  );
   return {
+    ...kitMembersOf(links, items, locations, id),
+    attachableChoices: attachableAccessoryChoices(id, items, links),
     choices: orderChoices(listings, locations),
     movements: movements.map(shownMovement),
   };
@@ -307,7 +324,7 @@ export const stockItemWrites = revisionWrites({
   ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
     const refusal = stockItemRefusalOrNull(
-      await savedFacts(tx, input.locationId, values, stored),
+      await savedFacts(tx, id, input.locationId, values, stored),
     );
     if (refusal !== null) return errorResult(refusal);
     const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
@@ -319,12 +336,16 @@ export const stockItemWrites = revisionWrites({
 });
 
 /** Move one item to another status. The change and its row of history
- *  commit together. */
+ *  commit together. Retiring an item that still holds kit links is refused. */
 export const transitionStockItem: (
   id: number,
   command: StockItemTransition,
-) => Promise<Result<StockItem, StatusTransitionFailure>> = statusCommand({
+) => Promise<Result<StockItem, StockItemTransitionFailure>> = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
+  check: async (tx, id, next) =>
+    STOCK_ITEM_MACHINE.deletable(next) && (await hasKitLinks(tx, id))
+      ? "has_kit_links"
+      : null,
   machine: STOCK_ITEM_MACHINE,
   rows: recordsOf(table),
   written: (tx, item, stored) =>

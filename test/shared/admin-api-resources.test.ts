@@ -131,7 +131,11 @@ describe("admin api resource table", () => {
         custom: FIXED_PAGE_ROUTES,
       }),
       "stock-items": declared("Item", "stock-items", {
+        children: {
+          accessories: { idParam: "accessoryId", path: "accessories" },
+        },
         custom: {
+          accessories: route("GET", ":itemId/accessories"),
           transition: { method: "POST", subpath: ":itemId/transition" },
         },
       }),

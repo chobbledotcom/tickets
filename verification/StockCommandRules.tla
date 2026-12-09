@@ -110,4 +110,11 @@ ApplyRow(status, safeSoFar, fact, safe) ==
   /\ fact.beforeStatus = status
   /\ status' := fact.afterStatus
   /\ safeSoFar' := (safeSoFar /\ safe)
+
+\* Apply one extra state value alongside the row. The fact must match the
+\* current value before the step, and the state takes the value after it.
+\* @type: (a, a, a) => Bool;
+StepValue(current, before, after) ==
+  /\ before = current
+  /\ current' := after
 =================================================================================

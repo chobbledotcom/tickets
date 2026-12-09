@@ -33,12 +33,15 @@ const STATUSES = [
 
 /** The count of facts for each outcome. Each outcome must have a fact. */
 const OUTCOMES = {
+  accessory_already_attached: 4,
+  has_kit_links: 4,
   not_movable: 4,
   not_retired: 7,
-  notFound: 14,
+  notFound: 15,
+  parent_retired: 1,
   refused: 61,
   stale: 104,
-  written: 40,
+  written: 51,
 };
 
 /** Each negative control, with the fact that it changes. */
@@ -115,6 +118,25 @@ const CONTROLS = [
       afterRows: 1,
     },
   ],
+  [
+    {
+      action: "retire",
+      beforeLinked: true,
+      beforeStatus: "available",
+      outcome: "has_kit_links",
+    },
+    {
+      afterNewestFrom: "available",
+      afterNewestFromLocation: "none",
+      afterNewestKind: "status_change",
+      afterNewestTo: "retired",
+      afterNewestToLocation: "none",
+      afterRevision: 2,
+      afterRows: 2,
+      afterStatus: "retired",
+      outcome: "written",
+    },
+  ],
   [{ action: "delete", beforeStatus: "absent" }, { outcome: "failed" }],
 ] as const;
 /* jscpd:ignore-end */
@@ -123,6 +145,7 @@ const CONTROLS = [
 const caseOf = (fact: CommandFact): string =>
   [
     fact.beforeStatus,
+    fact.beforeLinked === true ? "linked" : "free",
     fact.action,
     fact.requestRevision === fact.beforeRevision ||
     fact.requestRevision === 0 ||
@@ -135,12 +158,18 @@ const caseOf = (fact: CommandFact): string =>
 const WANTED = [
   ...STATUSES.flatMap((status) => [
     ...[...EVENTS, "save", "move"].flatMap((action) =>
-      ["current", "old"].map((age) => `${status} ${action} ${age}`),
+      ["current", "old"].map((age) => `${status} free ${action} ${age}`),
     ),
-    `${status} delete current`,
+    `${status} free delete current`,
+    `${status} free attach current`,
   ]),
-  ...[...EVENTS, "save", "move", "delete"].map(
-    (action) => `absent ${action} current`,
+  ...["available", "maintenance", "damaged", "missing"].flatMap((status) =>
+    ["retire", "attach", "detach"].map(
+      (action) => `${status} linked ${action} current`,
+    ),
+  ),
+  ...[...EVENTS, "save", "move", "delete", "attach"].map(
+    (action) => `absent free ${action} current`,
   ),
 ];
 
@@ -153,6 +182,7 @@ describeCommandEvidence(
       expect(clean().filter((fact) => holds(fact, CONTROLS[0][0]))).toEqual([
         {
           action: "check_in",
+          afterLinked: false,
           afterLocation: "S169",
           afterNewestFrom: "available",
           afterNewestFromLocation: "none",
@@ -162,6 +192,7 @@ describeCommandEvidence(
           afterRevision: 3,
           afterRows: 2,
           afterStatus: "missing",
+          beforeLinked: false,
           beforeLocation: "S169",
           beforeNewestFrom: "available",
           beforeNewestFromLocation: "none",

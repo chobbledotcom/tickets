@@ -29,6 +29,7 @@ import {
   wholeNumber,
   wholeNumberStartingAtNull,
   wholeNumberStartingAtOne,
+  wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
 import { declaredTables, plainIndex, uniqueIndex } from "./types.ts";
 
@@ -173,6 +174,51 @@ export const stockTables = declaredTables([
         ],
       ],
       indexes: [plainIndex("idx_stock_movements_item", "stock_item_id")],
+    },
+  ],
+  [
+    // One link in the kit graph: `accessory_item_id` is an accessory of
+    // `parent_item_id`. One item can link to many parents, and kits can nest
+    // without cycles. `quantity_required` is how many units the parent needs.
+    // At most one link per accessory holds `packed_inside_parent = 1`.
+    "stock_item_accessories",
+    {
+      columns: [
+        ["parent_item_id", wholeNumber],
+        [
+          "accessory_item_id",
+          checked(sql`accessory_item_id <> parent_item_id`)(wholeNumber),
+        ],
+        [
+          "quantity_required",
+          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
+        ],
+        [
+          "packed_inside_parent",
+          checked(sql`packed_inside_parent IN (0, 1)`)(
+            wholeNumberStartingAtZero,
+          ),
+        ],
+        [
+          "required_in_kit",
+          checked(sql`required_in_kit IN (0, 1)`)(wholeNumberStartingAtZero),
+        ],
+      ],
+      indexes: [
+        uniqueIndex(
+          "idx_stock_item_accessories_pair",
+          "parent_item_id",
+          "accessory_item_id",
+        ),
+        plainIndex("idx_stock_item_accessories_accessory", "accessory_item_id"),
+        {
+          ...uniqueIndex(
+            "idx_stock_item_accessories_packed",
+            "accessory_item_id",
+          ),
+          where: sql`packed_inside_parent = 1`,
+        },
+      ],
     },
   ],
 ]);

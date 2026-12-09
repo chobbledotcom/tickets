@@ -4,6 +4,7 @@
  *  order. */
 
 import { iterateUntil } from "#fp";
+import { reachableFrom } from "#shared/graph.ts";
 import { compareByName } from "#shared/name-order.ts";
 import type { Category } from "#types";
 
@@ -79,27 +80,8 @@ export const categoryDescendantIds = (
   id: number,
 ): ReadonlySet<number> => {
   const byParent = categoriesByParent(all);
-  const seen = new Set<number>([id]);
-  const found = new Set<number>();
-  const collectChild = (child: Category): number => {
-    // single-assignment-ignore: records visited category ids in O(1)
-    seen.add(child.id);
-    // single-assignment-ignore: collects descendant ids in O(n)
-    found.add(child.id);
-    return child.id;
-  };
-  return iterateUntil<readonly number[], ReadonlySet<number>>(
-    [id],
-    (frontier) => {
-      const next = frontier.flatMap((parentId) =>
-        (byParent.get(parentId) ?? [])
-          .filter((child) => !seen.has(child.id))
-          .map(collectChild),
-      );
-      return next.length === 0
-        ? { done: true, value: found }
-        : { done: false, next };
-    },
+  return reachableFrom(id, (parentId) =>
+    (byParent.get(parentId) ?? []).map((child) => child.id),
   );
 };
 

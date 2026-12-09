@@ -124,3 +124,56 @@ Then(
     ]);
   },
 );
+
+When(
+  "the owner attaches {string} to {string}",
+  async function (
+    this: TicketsWorld,
+    accessoryName: string,
+    parentName: string,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(parentName);
+    const choice = requireValue(
+      choicesOffered(browser.currentHtml, "accessoryItemId").find(({ label }) =>
+        label.endsWith(`— ${accessoryName}`),
+      ),
+      `The form does not offer ${accessoryName}`,
+    );
+    await browser.submitForm(
+      { accessoryItemId: choice.value, quantityRequired: "1" },
+      "Attach accessory",
+    );
+  },
+);
+
+Then(
+  "{string} lists both {string} and {string} as parent items",
+  async function (
+    this: TicketsWorld,
+    accessoryName: string,
+    firstParent: string,
+    secondParent: string,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(accessoryName);
+    expectIncludesAll(browser.currentHtml, [
+      "Used as an accessory for",
+      firstParent,
+      secondParent,
+    ]);
+  },
+);
+
+Then(
+  "the item cannot retire while kit links remain",
+  function (this: TicketsWorld) {
+    const browser = scenarioBrowser(this);
+    expect(browser.currentHtml).toContain("<h2>Status</h2><p>Available</p>");
+    expect(browser.pageText).toContain(
+      "This item is still linked to another item in a kit.",
+    );
+  },
+);

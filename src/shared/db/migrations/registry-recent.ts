@@ -230,5 +230,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-13_category_groups",
     () => import("./2026-12-13_category_groups.ts"),
   ),
+  // Many-to-many kit accessory links between stock items.
+  entry(
+    "2026-12-13_stock_item_accessories",
+    () => import("./2026-12-13_stock_item_accessories.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

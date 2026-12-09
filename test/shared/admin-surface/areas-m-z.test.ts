@@ -168,6 +168,9 @@ const PATHS = {
   statusMoveBefore: "/admin/settings/statuses/:id/move-before",
   statusNew: "/admin/settings/statuses/new",
   stockItem: "/admin/stock/items/:id",
+  stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
+  stockItemAccessoryDetach:
+    "/admin/stock/items/:id/accessories/:accessoryId/detach",
   stockItemDelete: "/admin/stock/items/:id/delete",
   stockItemEdit: "/admin/stock/items/:id/edit",
   stockItemNew: "/admin/stock/items/new",

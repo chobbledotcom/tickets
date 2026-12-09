@@ -11,6 +11,7 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
+  PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
@@ -434,6 +435,13 @@ describe("seedSite", () => {
     const refusedLocationMove = await run({ refuseTransition: "location" });
     expect(refusedLocationMove.result).toEqual({
       error: `${firstMovedLocation?.path}: location transition refused (status 409)`,
+      ok: false,
+    });
+
+    const firstLink = PREVIEW_STOCK_ACCESSORIES[0];
+    const refusedKitLink = await run({ refuseAttachAccessory: true });
+    expect(refusedKitLink.result).toEqual({
+      error: `${firstLink.parentSku} -> ${firstLink.accessorySku}: kit link refused (status 409)`,
       ok: false,
     });
   });
