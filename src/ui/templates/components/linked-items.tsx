@@ -6,7 +6,7 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
-import type { NamedRecord } from "#types";
+import type { LinkableItem, NamedRecord } from "#types";
 
 export type LinkedItemOption = {
   /** The refusal that blocks this item from joining, or null/absent when it
@@ -42,12 +42,12 @@ export type LinkedItemsGridLabels = {
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
  * options — the shared shape every simple (id-valued) caller feeds the list. */
 export const toLinkedItemOptions = (
-  options: readonly (NamedRecord & { active?: boolean })[],
+  options: readonly (LinkableItem | NamedRecord)[],
   selectedIds: Iterable<number>,
 ): LinkedItemOption[] => {
   const selected = new Set(selectedIds);
   return options.map((option) => ({
-    active: option.active ?? true,
+    active: "active" in option ? option.active : true,
     checked: selected.has(option.id),
     label: option.name,
     value: String(option.id),
