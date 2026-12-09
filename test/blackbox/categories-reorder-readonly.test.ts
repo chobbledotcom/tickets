@@ -236,7 +236,7 @@ describeWithEnv(
       const childPage = await app.get(`/category/${child.slug}`);
       expect(childPage.status).toBe(200);
       expect(childPage.html).toContain(
-        `<a class="active" href="/category/${child.slug}">`,
+        `<a class="active nav-indent-1" href="/category/${child.slug}">`,
       );
       expect(childPage.html).not.toContain(
         `<a class="active" href="/category/${parent.slug}">`,
@@ -249,7 +249,7 @@ describeWithEnv(
         (
           childPage.html.match(
             new RegExp(
-              `<a class="active" href="/category/${child.slug}">`,
+              `<a class="active nav-indent-1" href="/category/${child.slug}">`,
               "g",
             ),
           ) ?? []

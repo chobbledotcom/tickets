@@ -160,7 +160,10 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect(parentPage.html).not.toContain(
       `href="/category/${grandchild.slug}"`,
     );
-    expect(parentPage.html).toContain("— Evening shows");
+    expect(parentPage.html).toContain("Evening shows");
+    expect(parentPage.html).toContain(
+      `class="nav-indent-1" href="/category/${child.slug}"`,
+    );
     expect(
       parentPage.html.indexOf(`href="/category/${parent.slug}"`),
     ).toBeLessThan(parentPage.html.indexOf(`href="/category/${child.slug}"`));
@@ -169,9 +172,12 @@ describeWithEnv("public categories and navigation", { db: true }, () => {
     expect(childPage.html).toContain(`href="/category/${parent.slug}"`);
     expect(childPage.html).toContain(`href="/category/${child.slug}"`);
     expect(childPage.html).toContain(`href="/category/${grandchild.slug}"`);
-    expect(childPage.html).toContain("— — Late shows");
+    expect(childPage.html).toContain("Late shows");
     expect(childPage.html).toContain(
-      `<a class="active" href="/category/${child.slug}">`,
+      `class="nav-indent-2" href="/category/${grandchild.slug}"`,
+    );
+    expect(childPage.html).toContain(
+      `<a class="active nav-indent-1" href="/category/${child.slug}">`,
     );
   });
 

@@ -47,6 +47,19 @@ nav ul li {
   text-align: left;
 }
 
+/* Flat category lists show depth with space, not dash prefixes. */
+nav .nav-indent-1 {
+  padding-left: 1em;
+}
+
+nav .nav-indent-2 {
+  padding-left: 2em;
+}
+
+nav .nav-indent-3 {
+  padding-left: 3em;
+}
+
 /* Nav for Mobile */
 @media (max-width: 768px) {
   nav {

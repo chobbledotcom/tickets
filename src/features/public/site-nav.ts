@@ -22,7 +22,6 @@ import { compact, filter, map, pipe, unique } from "#fp";
 import {
   categoryAncestorIds,
   categoryChildren,
-  categoryLabel,
   categoryTree,
 } from "#shared/category-tree.ts";
 import {
@@ -183,10 +182,12 @@ export const bookingNavKey = (
 const categoryNavNode = (
   category: { id: number; slug: string },
   label: string,
+  indent: number,
   activeCategoryId: number | undefined,
 ): NavNode => ({
   active: category.id === activeCategoryId,
   href: `/category/${category.slug}`,
+  indent,
   label,
   live: true,
 });
@@ -218,7 +219,7 @@ const loadPublicListingsNav = async (
     return {
       kind: "categories",
       nodes: categoryChildren(all, null).map((category) =>
-        categoryNavNode(category, category.name, activeCategoryId),
+        categoryNavNode(category, category.name, 0, activeCategoryId),
       ),
     };
   }
@@ -228,11 +229,7 @@ const loadPublicListingsNav = async (
     nodes: categoryTree(all)
       .filter(({ category }) => visible.has(category.id))
       .map(({ category, depth }) =>
-        categoryNavNode(
-          category,
-          categoryLabel(depth, category.name),
-          activeCategoryId,
-        ),
+        categoryNavNode(category, category.name, depth, activeCategoryId),
       ),
   };
 };
