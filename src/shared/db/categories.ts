@@ -23,7 +23,7 @@ import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { readExists, readRows } from "#db/read.ts";
 import { allRowsById, existsOn, rowValuesOf } from "#db/record-table.ts";
-import { among, equal } from "#db/select/expression.ts";
+import { among, equal, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql, sqlList, sqlName } from "#db/sql.ts";
@@ -31,9 +31,13 @@ import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
 import { missingIdsInTableTx } from "#db/transaction.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import { mapById, requiredMapValue } from "#fp";
-import { categoryParentError, categoryTree } from "#shared/category-tree.ts";
+import {
+  categoryParentError,
+  categoryTree,
+  compareCategories,
+} from "#shared/category-tree.ts";
 import type { CategoryInput } from "#shared/records/category-fields.ts";
-import { requireValue } from "#shared/required-value.ts";
+import type { ChangeOrder, MoveOutcome } from "#shared/reorder.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 
@@ -43,11 +47,41 @@ const categories = sluggedRowCache(tables.categories, () =>
 );
 
 /** The place an operator drags each category to among its siblings. */
-export const categoryOrder = defineOrderedCollection({
+const categoryOrder = defineOrderedCollection({
   key: "id",
+  scope: "parent_category_id",
   start: 1,
   table: "categories",
 });
+
+const siblingsOf = (id: number) =>
+  from(tables.categories)
+    .join("target", tables.categories, (category) =>
+      wholeCondition(
+        sql`${category.parentCategoryId} IS ${category.target.parentCategoryId}`,
+      ),
+    )
+    .where((category) => equal(category.target.id, id))
+    .pick("id", "name", "sortOrder", "parentCategoryId");
+
+/** Read and change one sibling order under the same write lock. */
+export const withCategoryOrder = (
+  id: number,
+  change: ChangeOrder<number>,
+): Promise<MoveOutcome> =>
+  withTransaction(async (transaction) => {
+    const siblings = resultRows(await transaction.execute(siblingsOf(id)));
+    const [first] = siblings;
+    if (first === undefined) return "missing";
+    const keys = siblings.toSorted(compareCategories).map((row) => row.id);
+    return change(keys, (order) =>
+      categoryOrder.arrange({
+        keys: order,
+        scope: first.parentCategoryId,
+        transaction,
+      }),
+    );
+  });
 
 /** Every category, in tree order (cached for public reads). */
 export const getAllCategories = async (): Promise<Category[]> =>
@@ -314,28 +348,6 @@ const validateCategorySaveTx = async (
   return null;
 };
 
-/** The next sort order for a new sibling under `parentCategoryId` on `tx`. */
-const nextSiblingOrderTx = async (
-  tx: TxScope,
-  parentCategoryId: number | null,
-): Promise<number> => {
-  const where =
-    parentCategoryId === null
-      ? sql`${sqlName("parent_category_id")} IS NULL`
-      : sql`${sqlName("parent_category_id")} = ${parentCategoryId}`;
-  const result = await tx.execute(
-    sql`SELECT COALESCE(MAX(${sqlName("sort_order")}) + 1, 1) AS next_order
-          FROM ${sqlName("categories")}
-         WHERE ${where}`,
-  );
-  return Number(
-    requireValue(
-      resultRows<{ next_order: number }>(result)[0],
-      "Next category sibling order missing",
-    ).next_order,
-  );
-};
-
 /** Save a new category (`id` null) or update a stored one in one transaction. */
 export const categoryWrites = saveWritePair<
   CategoryInput,
@@ -348,11 +360,11 @@ export const categoryWrites = saveWritePair<
     id === null
       ? await indexed.create(
           input,
-          async (innerTx) => ({
-            sortOrder: await nextSiblingOrderTx(
-              innerTx,
-              input.parentCategoryId,
-            ),
+          async (transaction) => ({
+            sortOrder: await categoryOrder.next({
+              scope: input.parentCategoryId,
+              transaction,
+            }),
           }),
           tx,
         )

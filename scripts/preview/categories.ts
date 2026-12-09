@@ -1,7 +1,7 @@
 /**
  * The preview's category tree: top-level categories, a nested child category,
  * and their links to the example listing. A later run keeps matching rows and
- * updates any category whose copy, parent, order, or listing links drifted.
+ * updates the description, parent, and listing links. It preserves sibling order.
  */
 
 import { identity, mapBy, requiredMapValue, sameOrder } from "#fp";

@@ -6,19 +6,17 @@
 
 import {
   categoryHasChildren,
-  categoryOrder,
   getAdminCategories,
   getCategoryListingCounts,
   getCategoryListingIds,
   isCategorySlugTaken,
+  withCategoryOrder,
 } from "#db/categories.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import {
-  getAllListings,
-  getListingsWithCountsByIds,
-} from "#db/listings/records.ts";
+import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
-import { compact } from "#fp";
 import { t } from "#i18n";
 import {
   customSection,
@@ -147,6 +145,9 @@ const toEditInput = (
     form.getNumberArray("listingIds"),
   );
 
+const adminListingIds = (categoryId: number) =>
+  runWithPrimaryReads(() => getCategoryListingIds(categoryId));
+
 /** The Edit tab's panel, with the parents the loaded categories allow and the
  *  listings the category can link. */
 const loadEditPanel = async (
@@ -156,7 +157,7 @@ const loadEditPanel = async (
   const [all, allListings, listingIds] = await Promise.all([
     getAdminCategories(),
     getAllListings(),
-    getCategoryListingIds(category.id),
+    adminListingIds(category.id),
   ]);
   const storedParent =
     category.parentCategoryId === null ? "" : String(category.parentCategoryId);
@@ -202,9 +203,13 @@ const linkedSummaryRow = (
 const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
   const [all, listingIds] = await Promise.all([
     getAdminCategories(),
-    getCategoryListingIds(category.id),
+    adminListingIds(category.id),
   ]);
-  const listings = compact(await getListingsWithCountsByIds(listingIds));
+  const names = await runWithPrimaryReads(() => listingNamesByIds(listingIds));
+  const listings = listingIds.flatMap((id) => {
+    const name = names.get(id);
+    return name === undefined ? [] : [{ id, name }];
+  });
   const parent =
     category.parentCategoryId === null
       ? undefined
@@ -215,7 +220,9 @@ const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
     { labelKey: "common.name", value: category.name },
     { labelKey: "common.slug", value: category.slug },
     {
-      href: publicPath,
+      ...(settingsRead.features.site && settingsRead.features.categories
+        ? { href: publicPath }
+        : {}),
       labelKey: "categories.overview.public_url",
       value: publicPath,
     },
@@ -273,14 +280,7 @@ export const categoryPage = defineEntityPage<Category>({
 
 /** Reorder a category within its sibling group (same parentCategoryId). */
 const categoryOrderRoutes = orderedListRoutes(ORDERED_LISTS.category, {
-  order: categoryOrder,
-  rows: async (_parent, targetId) => {
-    const all = await getAdminCategories();
-    const target = all.find((category) => category.id === targetId);
-    return target === undefined
-      ? []
-      : categoryChildren(all, target.parentCategoryId);
-  },
+  withOrder: withCategoryOrder,
 });
 
 const pages = recordPages(categoryRecord, {

@@ -7,6 +7,11 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
+import {
+  childOf,
+  shopWithCategory,
+  topLevel,
+} from "#test/blackbox/categories-support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const statuses = defineOrderedCollection({
@@ -110,6 +115,35 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
       sql`SELECT sort_order FROM answers WHERE question_id = ${10} ORDER BY sort_order`,
     );
     expect(rows.map((row) => row.sort_order)).toEqual([2, 3]);
+  });
+
+  it("allocates and arranges root rows without changing a child", async () => {
+    const categories = defineOrderedCollection({
+      key: "id",
+      scope: "parent_category_id",
+      start: 1,
+      table: "categories",
+    });
+    const { app, category: first } = await shopWithCategory("Shows");
+    const second = await topLevel(app, "Classes");
+    const child = await childOf(app, first.id, "Evening");
+
+    expect(
+      await categories.nextMany({
+        items: [{ scope: null }, { scope: first.id }],
+      }),
+    ).toEqual([3, 2]);
+    await categories.arrange({
+      keys: [second.id, child.id, first.id],
+      scope: null,
+    });
+    expect(
+      await queryAll(sql`SELECT id, sort_order FROM categories ORDER BY id`),
+    ).toEqual([
+      { id: first.id, sort_order: 3 },
+      { id: second.id, sort_order: 1 },
+      { id: child.id, sort_order: 1 },
+    ]);
   });
 
   for (const [title, collection, start] of [

@@ -32,7 +32,7 @@ const slugOf = (html: string): string => {
 export const makeCategory = async (
   app: App,
   fields: Fields,
-): Promise<{ id: number; page: Page; slug: string }> => {
+): Promise<{ id: number; slug: string }> => {
   const made = await app.submit(NEW_CATEGORY, fields, CATEGORIES);
   expect(made.status).toBe(302);
   const location = requireValue(
@@ -44,11 +44,8 @@ export const makeCategory = async (
     `Unexpected category redirect: ${location}`,
   );
   const id = Number(match[1]);
-  const [page, editPage] = await Promise.all([
-    app.get(`${CATEGORIES}/${id}`),
-    app.get(`${CATEGORIES}/${id}/edit`),
-  ]);
-  return { id, page, slug: slugOf(editPage.html) };
+  const edit = await app.get(`${CATEGORIES}/${id}/edit`);
+  return { id, slug: slugOf(edit.html) };
 };
 
 /** The category edit form on one category page. */

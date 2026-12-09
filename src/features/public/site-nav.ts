@@ -39,6 +39,7 @@ import { loadPageForest } from "#shared/site-pages/load.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type {
   NavModel,
+  NavNode,
   ResolvedTarget,
   TargetKey,
   TargetMap,
@@ -178,14 +179,15 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
-const categoryNavLink = (
+const categoryNavNode = (
   category: { id: number; slug: string },
   label: string,
   activeCategoryId: number | undefined,
-) => ({
+): NavNode => ({
   active: category.id === activeCategoryId,
   href: `/category/${category.slug}`,
   label,
+  live: true,
 });
 
 /** The nav links for the active listings mode. Only the links that the mode
@@ -199,15 +201,15 @@ const loadPublicListingsNav = async (
   if (mode === "categories") {
     return {
       kind: "categories",
-      links: categoryChildren(all, null).map((category) =>
-        categoryNavLink(category, category.name, activeCategoryId),
+      nodes: categoryChildren(all, null).map((category) =>
+        categoryNavNode(category, category.name, activeCategoryId),
       ),
     };
   }
   return {
     kind: "submenu",
-    links: categoryTree(all).map(({ category, depth }) =>
-      categoryNavLink(
+    nodes: categoryTree(all).map(({ category, depth }) =>
+      categoryNavNode(
         category,
         categoryLabel(depth, category.name),
         activeCategoryId,
