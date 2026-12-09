@@ -54,7 +54,11 @@ import { requireValue } from "#shared/required-value.ts";
 import { parseUpdateSlug } from "#shared/rest/crud-parsers.ts";
 import { optionalFieldsSchema } from "#shared/rest/field-kinds.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
-import { generateUniqueSlug, normalizeSlug } from "#shared/slug.ts";
+import {
+  generateUniqueSlug,
+  normalizeSlug,
+  type SlugWithIndex,
+} from "#shared/slug.ts";
 import { deleteListingAttachmentFile } from "#shared/storage-cleanup.ts";
 import { recurringPlanError } from "#shared/subscriptions/listing-rules.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
@@ -364,30 +368,21 @@ export const performListingDelete = async (
   return null;
 };
 
-/**
- * Build an `ListingInput` from an existing listing, with optional overrides.
- *
- * Carries each declared field under its input name. A fresh unique slug keeps
- * the returned input safe to insert. Attachment URLs are cleared because
- * they reference files owned by the source listing.
- * Callers can override any field (for example, `name`, `date`, `groupId`) via
- * `overrides`.
- */
-export const buildDuplicateListingInput = async (
+/** The copy keeps the stored fields but does not own the source attachment. */
+export const buildDuplicateListingInput = (
   source: Listing,
-  overrides: Partial<ListingInput> = {},
-): Promise<ListingInput> => ({
+  overrides: Partial<ListingInput> & SlugWithIndex<BlindIndex>,
+): ListingInput => ({
   // The declared fields of a stored listing are the fields of its input.
   ...(transferValues(LISTING_FIELDS, source) as Partial<ListingInput>),
+  attachmentName: "",
+  attachmentUrl: "",
   // An empty day-price map is left out of the transfer values, so the source's
   // day prices pass through here. An override can still replace them.
   dayPrices: source.dayPrices,
   maxAttendees: source.maxAttendees,
   maxPrice: source.maxPrice,
   name: source.name,
-  ...(await generateUniqueListingSlug()),
-  attachmentName: "",
-  attachmentUrl: "",
   ...overrides,
 });
 

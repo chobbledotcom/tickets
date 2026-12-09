@@ -134,7 +134,7 @@ const transitionRoute = <
   },
 ): RouteHandlerFn => {
   const param = adminApiIdParam(record.api.label);
-  const policy = recordJsonPolicy(record);
+  const policy = recordJsonPolicy(record.list);
   const responseKey = record.api.label.toLowerCase();
   return (request, params) =>
     withAuth(request, policy, async (_session, body) => {

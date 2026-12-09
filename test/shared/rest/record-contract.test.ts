@@ -6,7 +6,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
-import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestination } from "#shared/admin-surface.ts";
 import { attributeRecord } from "#shared/records/attributes.ts";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
@@ -18,18 +17,14 @@ import { questionRecord } from "#shared/records/questions.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { statusRecord } from "#shared/records/statuses.ts";
 import {
-  deleteAudienceFor,
   jsonAudienceFor,
+  type RecordSurface,
   recordPageIds,
   recordSurfaceOf,
 } from "#shared/rest/record-contract.ts";
 import type { AdminLevel } from "#types";
 
-type DeclaredRecord = {
-  api?: AdminApiResource;
-  deleteDestination?: AdminDestinationId;
-  list: AdminDestinationId;
-};
+type DeclaredRecord = RecordSurface & { api?: AdminApiResource };
 
 const OWNER: readonly AdminLevel[] = ["owner"];
 const ALL_ROLES: readonly AdminLevel[] = ["owner", "manager", "editor"];
@@ -58,7 +53,11 @@ describe("the record surface law", () => {
   it("every JSON record derives its audiences from its page routes", () => {
     const audiences = API_RECORD_AUDIENCES.map(([name, record]) => {
       if (!record.api) throw new Error(`${record.list} declares no JSON entry`);
-      return [name, jsonAudienceFor(record.list), deleteAudienceFor(record)];
+      return [
+        name,
+        jsonAudienceFor(record.list),
+        jsonAudienceFor(record.deleteDestination),
+      ];
     });
 
     expect(audiences).toEqual(
@@ -88,23 +87,6 @@ describe("the record surface law", () => {
     expect(() => recordPageIds(imageRecord)).toThrow(
       "The record for images declares no record page",
     );
-    expect(() =>
-      recordPageIds({ deleteDestination: "statusDelete", list: "statuses" }),
-    ).toThrow("The record for statuses declares no record page");
-    expect(() => recordPageIds({ detail: "status", list: "statuses" })).toThrow(
-      "The record for statuses declares no record page",
-    );
-  });
-
-  it("a record with no delete route takes the collection's delete audience", () => {
-    expect(deleteAudienceFor({ list: "images" })).toEqual(ALL_ROLES);
-    expect(deleteAudienceFor({ list: "groups" })).toEqual(OWNER_MANAGER);
-  });
-
-  it("a declared delete route wins over the collection's delete path", () => {
-    expect(
-      deleteAudienceFor({ deleteDestination: "statusDelete", list: "images" }),
-    ).toEqual(OWNER);
   });
 
   it("every record names a page route the surface declares", () => {

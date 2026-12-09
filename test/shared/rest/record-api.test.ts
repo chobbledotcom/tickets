@@ -8,11 +8,7 @@ import {
   type RecordShapeOf,
   recordSurfaceOf,
 } from "#shared/rest/record.ts";
-import {
-  recordApi,
-  recordJsonDeletePolicy,
-  recordJsonPolicy,
-} from "#shared/rest/record-api.ts";
+import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { unused, widgetRoutes } from "#test-utils/record-api.ts";
 
@@ -59,7 +55,7 @@ it("recordApi takes a record that names its display-name column", () => {
 });
 
 it("the record JSON policy admits an API key and the list roles", () => {
-  expect(recordJsonPolicy(recordSurfaceOf("groups"))).toEqual({
+  expect(recordJsonPolicy(recordSurfaceOf("groups").list)).toEqual({
     allowApiKey: true,
     body: "json",
     roles: ["owner", "manager", "editor"],
@@ -67,7 +63,8 @@ it("the record JSON policy admits an API key and the list roles", () => {
 });
 
 it("the record delete policy admits the delete page roles", () => {
-  expect(recordJsonDeletePolicy(recordSurfaceOf("groups"))).toEqual({
+  const { deleteDestination } = recordSurfaceOf("groups");
+  expect(recordJsonPolicy(deleteDestination)).toEqual({
     allowApiKey: true,
     body: "json",
     roles: ["owner", "manager"],

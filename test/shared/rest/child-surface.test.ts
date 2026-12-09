@@ -47,7 +47,7 @@ const surface = () =>
     lookup,
     parentIdParam: "attributeId",
     parentLabel: "Attribute",
-    policy: recordJsonPolicy(recordSurfaceOf("groups")),
+    policy: recordJsonPolicy(recordSurfaceOf("groups").list),
   });
 
 /** Call one route with the test API key and a JSON body. */

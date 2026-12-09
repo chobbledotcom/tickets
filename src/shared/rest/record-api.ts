@@ -19,6 +19,7 @@ import {
   adminApiIdParam,
   adminApiServes,
 } from "#shared/admin-api-resources.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
@@ -38,7 +39,6 @@ import {
 } from "#shared/rest/crud-parsers.ts";
 import {
   type AdminRecord,
-  deleteAudienceFor,
   type FullRowOf,
   type GetAllCommand,
   type InputOf,
@@ -46,7 +46,6 @@ import {
   type RecordAnswers,
   type RecordShape,
   type RecordShapeSource,
-  type RecordSurface,
   type StateOf,
   type WritePlan,
   type WriteVerdict,
@@ -54,7 +53,7 @@ import {
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
-import type { AdminLevel, AdminSession } from "#types";
+import type { AdminSession } from "#types";
 
 type RecordSideEffectCall<
   Entry extends AdminApiResource,
@@ -104,24 +103,14 @@ export type RecordApiConfig<
   ) => Record<string, unknown>;
 };
 
-/** A JSON policy from one surface audience: an API key or a cookie session,
- * and exactly the roles the page declares. */
-const jsonPolicy = (audience: readonly AdminLevel[]): AuthPolicy<"json"> => ({
+/** The JSON API admits API keys and sessions with the destination's roles. */
+export const recordJsonPolicy = (
+  destination: AdminDestinationId,
+): AuthPolicy<"json"> => ({
   allowApiKey: true,
   body: "json",
-  roles: audience,
+  roles: jsonAudienceFor(destination),
 });
-
-/** The JSON policy a record's page route declares. A child surface reads it
- * so a nested read or write answers the roles its parent page admits. */
-export const recordJsonPolicy = (record: RecordSurface): AuthPolicy<"json"> =>
-  jsonPolicy(jsonAudienceFor(record.list));
-
-/** The JSON policy of a record's delete page, for a custom delete route that
- * names its own audience. */
-export const recordJsonDeletePolicy = (
-  record: RecordSurface,
-): AuthPolicy<"json"> => jsonPolicy(deleteAudienceFor(record));
 
 /** The row as the JSON API sends it: under its column names, without the
  *  keys that the resource keeps private. */
@@ -205,8 +194,8 @@ export const recordApi = <
   const name = entry.path;
   const singular = entry.label;
   const responseKey = singular.toLowerCase();
-  const readPolicy = jsonPolicy(jsonAudienceFor(record.list));
-  const deletePolicy = jsonPolicy(deleteAudienceFor(record));
+  const readPolicy = recordJsonPolicy(record.list);
+  const deletePolicy = recordJsonPolicy(record.deleteDestination);
   const nameField = record.nameField;
   const lookup = (id: number, session: AuthSession) =>
     record.load(id, { session });
