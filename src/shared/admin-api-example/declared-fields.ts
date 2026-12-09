@@ -14,7 +14,10 @@ import type {
   PackageMemberBody,
   UpdateGroupBody,
 } from "#shared/records/group-body.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
+import {
+  GROUP_FIELDS,
+  GROUP_WRITE_KEYS,
+} from "#shared/records/group-fields.ts";
 import type { UpdateListingBody } from "#shared/records/listing-body.ts";
 import {
   LISTING_FIELDS,
@@ -58,6 +61,7 @@ const PACKAGE_MEMBERS: ValueForm = listOfObjects(
 );
 
 const CATEGORY_EXTRA_FIELDS = {
+  group_ids: ID_LIST,
   listing_ids: ID_LIST,
   parent_category_id: {
     value: { form: "or_null", of: { form: "whole_number", min: 1 } },
@@ -74,6 +78,7 @@ const LISTING_EXTRA_FIELDS = {
 } satisfies ExtraFields<UpdateListingBody, typeof LISTING_FIELDS>;
 
 const GROUP_EXTRA_FIELDS = {
+  category_ids: ID_LIST,
   package_members: { value: PACKAGE_MEMBERS },
   slug: UPDATE_SLUG,
 } satisfies ExtraFields<UpdateGroupBody, typeof GROUP_FIELDS>;
@@ -118,7 +123,7 @@ export const DECLARED_FIELDS: Readonly<Record<string, DeclaredFields>> = {
     fields: CATEGORY_FIELDS,
   },
   groups: {
-    access: GROUP_FIELDS,
+    access: GROUP_WRITE_KEYS,
     extras: GROUP_EXTRA_FIELDS,
     fields: GROUP_FIELDS,
   },

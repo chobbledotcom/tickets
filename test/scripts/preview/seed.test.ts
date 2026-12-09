@@ -89,16 +89,19 @@ describe("seedSite", () => {
     expect(site.categories).toMatchObject([
       {
         description: PREVIEW_CATEGORIES[0].description,
+        group_ids: [group?.id],
         listing_ids: [listing?.id],
         parent_category_id: null,
       },
       {
         description: PREVIEW_CATEGORIES[1].description,
+        group_ids: [],
         listing_ids: [],
         parent_category_id: null,
       },
       {
         description: PREVIEW_CATEGORIES[2].description,
+        group_ids: [],
         listing_ids: [listing?.id],
         parent_category_id: liveMusic?.id,
       },

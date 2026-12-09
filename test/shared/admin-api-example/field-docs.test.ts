@@ -234,10 +234,10 @@ describe("documented request fields", () => {
     const groupCreate = rowsOf("POST", "/api/admin/groups");
 
     expect(keysOf(groupCreate)).toEqual(
-      sorted([...keysOf(create), "package_members"]),
+      sorted([...keysOf(create), "category_ids", "package_members"]),
     );
     expect(keysOf(rowsOf("PUT", "/api/admin/groups/:groupId"))).toEqual(
-      sorted([...keysOf(update), "package_members", "slug"]),
+      sorted([...keysOf(update), "category_ids", "package_members", "slug"]),
     );
     expect(rowOf(groupCreate, "package_members").value).toEqual({
       form: "list_of",

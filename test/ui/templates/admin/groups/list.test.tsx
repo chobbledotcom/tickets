@@ -1,7 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { groupPages } from "#templates/admin/groups/pages.tsx";
+import {
+  adminGroupNewPage,
+  groupPages,
+} from "#templates/admin/groups/pages.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
@@ -64,7 +67,7 @@ describe("admin groups pages", () => {
   });
 
   it("renders the create form with empty group fields and no editable slug", () => {
-    const html = groupPages.newPage(OWNER_SESSION, "Fix the group.");
+    const html = adminGroupNewPage(OWNER_SESSION, "Fix the group.");
 
     expectIncludesAll(html, [
       "Fix the group.",

@@ -3,12 +3,12 @@
  *  this code inside the row's transaction. */
 
 import { listingAttributeOptions, splitOptionIds } from "#db/attributes.ts";
-import { setListingCategoriesTx } from "#db/categories.ts";
+import { categoryListingLinks } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroupsTx } from "#db/groups.ts";
 import { writeListingDayCounts } from "#db/listing-prices.ts";
-import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
+import { refuseTheWriteOn } from "#db/transaction.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import type { DayPrices } from "#types";
 
@@ -64,19 +64,11 @@ export const persistListingBaseJoins = async (
       value.attributeOptionIds,
     );
   }
-  if (value.categoryIds !== undefined) {
-    const missing = await missingIdsInTableTx(
-      tx,
-      "categories",
-      value.categoryIds,
-    );
-    refuseTheWriteOn(
-      missing.length === 0
-        ? null
-        : "category_ids must name existing categories",
-    );
-    await setListingCategoriesTx(tx, listingId, value.categoryIds);
-  }
+  await categoryListingLinks.setItemCategoriesTx(
+    tx,
+    listingId,
+    value.categoryIds,
+  );
   // The group set this write makes effective: the submitted set, or the links
   // this transaction already holds when the body omitted group_ids. An omitted
   // set writes nothing, because the diff against the same links is empty. The

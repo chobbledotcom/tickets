@@ -85,6 +85,25 @@ export const catalogTables = declaredTables([
   ],
 
   [
+    // Many-to-many membership between categories and groups: one row means
+    // group_id sits in category_id at `sort_order`. A group can sit in
+    // several categories. Category and group delete paths remove its rows.
+    "category_groups",
+    {
+      columns: [
+        ["category_id", wholeNumber],
+        ["group_id", wholeNumber],
+        sortOrderColumn,
+      ],
+      indexes: [
+        uniqueIndex("idx_category_groups_pair", "category_id", "group_id"),
+        plainIndex("idx_category_groups_group", "group_id"),
+        plainIndex("idx_category_groups_order", "category_id", "sort_order"),
+      ],
+    },
+  ],
+
+  [
     // Many-to-many membership between groups and listings: one row means
     // listing_id belongs to group_id. A listing can sit in several groups at
     // once. No FKs (house style). The app keeps it consistent and delete paths

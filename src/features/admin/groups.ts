@@ -6,7 +6,10 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
+import { getAdminCategories } from "#db/categories.ts";
 import { generateUniqueGroupSlug, getGroupById } from "#db/groups.ts";
+import { settingsRead } from "#db/settings/read.ts";
+import { t } from "#i18n";
 import {
   handleAddListingsToGroup,
   handleRemoveListingsGet,
@@ -25,7 +28,10 @@ import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { adminGroupDeletePage } from "#templates/admin/groups/delete.tsx";
-import { groupPages } from "#templates/admin/groups/pages.tsx";
+import {
+  adminGroupNewPage,
+  groupPages,
+} from "#templates/admin/groups/pages.tsx";
 import {
   type GroupCreateFormValues,
   type GroupFormValues,
@@ -50,11 +56,38 @@ const shownGroupFields = (): ReadonlySet<string> =>
 const sharedGroupFields = (values: GroupCreateFormValues) =>
   formFieldsInput(GROUP_FIELDS, values, shownGroupFields());
 
+const categoryIdsFromForm = (
+  form: FormParams,
+): { categoryIds?: readonly number[] } =>
+  settingsRead.features.categories
+    ? { categoryIds: form.getNumberArray("categoryIds") }
+    : {};
+
+const validateGroupForm = (form: FormParams): string | null => {
+  const packageError = validatePackageMemberForm(form);
+  if (packageError !== null) return packageError;
+  if (!form.getPositiveIdArray("categoryIds").ok) {
+    return t("fields.validation.pick_from_list", {
+      label: t("terms.categories"),
+    });
+  }
+  return !settingsRead.features.categories &&
+    form.getAll("categoryIds").length > 0
+    ? t("fields.validation.unshown_field")
+    : null;
+};
+
 const extractGroupCreateInput = async (
   values: GroupCreateFormValues,
+  form: FormParams,
 ): Promise<GroupInput> => {
   const { slug, slugIndex } = await generateUniqueGroupSlug();
-  return { ...sharedGroupFields(values), slug, slugIndex };
+  return {
+    ...sharedGroupFields(values),
+    ...categoryIdsFromForm(form),
+    slug,
+    slugIndex,
+  };
 };
 
 /** The edit input carries the submitted slug and the package members read from
@@ -67,6 +100,7 @@ const extractGroupEditInput = async (
   const fields = sharedGroupFields(values);
   return {
     ...fields,
+    ...categoryIdsFromForm(form),
     packageMembers: fields.isPackage ? parsePackageMembers(form) : [],
     slug,
     slugIndex: await hmacHash(slug),
@@ -80,10 +114,15 @@ const pages = recordPages(groupRecord, {
   preprocessForm: (form) => applyDemoOverrides(form, GROUP_DEMO_FIELDS),
   renderDelete: adminGroupDeletePage,
   renderList: groupPages.listPage,
-  renderNew: groupPages.newPage,
+  renderNew: async (session, error) =>
+    adminGroupNewPage(
+      session,
+      error,
+      settingsRead.features.categories ? await getAdminCategories() : undefined,
+    ),
   toEditInput: extractGroupEditInput,
   toInput: extractGroupCreateInput,
-  validateForm: validatePackageMemberForm,
+  validateForm: validateGroupForm,
 });
 
 export const withGroup = withEntityLoader((id: number) => getGroupById(id));

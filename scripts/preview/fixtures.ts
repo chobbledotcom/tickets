@@ -48,6 +48,7 @@ export const PREVIEW_HOME = {
 
 export type PreviewCategory = {
   readonly description: string;
+  readonly linkedToGroup: boolean;
   readonly linkedToListing: boolean;
   readonly name: string;
   readonly parent: string | null;
@@ -57,12 +58,14 @@ export type PreviewCategory = {
 export const PREVIEW_ROOT_CATEGORIES = [
   {
     description: "Concerts, gigs, and late-night sessions at the Lantern Hall.",
+    linkedToGroup: true,
     linkedToListing: true,
     name: "Live Music",
     parent: null,
   },
   {
     description: "Small-group talks and hands-on sessions.",
+    linkedToGroup: false,
     linkedToListing: false,
     name: "Workshops",
     parent: null,
@@ -73,6 +76,7 @@ export const PREVIEW_ROOT_CATEGORIES = [
 export const PREVIEW_CHILD_CATEGORIES = [
   {
     description: "Late-night DJs and live sets in Bristol.",
+    linkedToGroup: false,
     linkedToListing: true,
     name: "Club Nights",
     parent: "Live Music",

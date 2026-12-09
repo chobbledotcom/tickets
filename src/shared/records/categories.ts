@@ -28,6 +28,7 @@ import type { Category } from "#types";
 
 /* jscpd:ignore-start -- static data, not code */
 const CATEGORY_ERROR_KEYS: Record<CategoryFailure, string> = {
+  groups_bad_choice: "categories.groups_bad_choice",
   has_children: "error.category_has_children",
   listings_bad_choice: "categories.listings_bad_choice",
   notFound: "error.category_parent_missing",

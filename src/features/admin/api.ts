@@ -9,7 +9,7 @@
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
-import { getCategoryIdsByListings } from "#db/categories.ts";
+import { categoryListingLinks } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -122,7 +122,7 @@ const hydrateListingJoins = async (
     await Promise.all([
       listingGroups.getIdsByKeys(ids),
       listingAttributeOptions.getIdsByKeys(ids),
-      getCategoryIdsByListings(ids),
+      categoryListingLinks.categoryIdsByItems(ids),
     ]);
   /* jscpd:ignore-end */
   return mapById((row: (typeof rows)[number]) => ({

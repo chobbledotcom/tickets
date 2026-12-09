@@ -25,28 +25,38 @@ type EnsuredCategory = {
   name: string;
 };
 
+/** The example item ids a preview category can link to. */
+export type CategorySeedLinks = {
+  readonly groupId: number;
+  readonly listingId: number;
+};
+
 const matchesCategory = (
   existing: AdminApiCategory,
   spec: PreviewCategory,
   parentId: number | null,
   listingIds: readonly number[],
+  groupIds: readonly number[],
 ): boolean =>
   existing.description === spec.description &&
   existing.parent_category_id === parentId &&
-  sameOrder(existing.listing_ids, listingIds);
+  sameOrder(existing.listing_ids, listingIds) &&
+  sameOrder(existing.group_ids, groupIds);
 
 /** Ensure one category exists with its expected parent, description, and
- * listing links. */
+ * listing and group links. */
 const ensureOneCategory = (
   transport: AdminApiTransport,
   byName: ReadonlyMap<string, AdminApiCategory>,
   spec: PreviewCategory,
   parentId: number | null,
-  listingId: number,
+  links: CategorySeedLinks,
 ): Promise<EnsuredCategory> => {
-  const listingIds = spec.linkedToListing ? [listingId] : [];
+  const listingIds = spec.linkedToListing ? [links.listingId] : [];
+  const groupIds = spec.linkedToGroup ? [links.groupId] : [];
   const body = {
     description: spec.description,
+    group_ids: groupIds,
     listing_ids: listingIds,
     parent_category_id: parentId,
   };
@@ -66,7 +76,7 @@ const ensureOneCategory = (
         name: spec.name,
       };
     }
-    if (matchesCategory(existing, spec, parentId, listingIds)) {
+    if (matchesCategory(existing, spec, parentId, listingIds, groupIds)) {
       return {
         id: existing.id,
         line: `Category ${spec.name} kept.`,
@@ -88,24 +98,18 @@ const ensureOneCategory = (
   });
 };
 
-/** One seed step that depends on the example listing id. */
-export type ListingSeedStep = (
+/** Ensure every preview category exists, with parent-child, listing, and group links. */
+export const ensureCategories = async (
   transport: AdminApiTransport,
-  listingId: number,
-) => Promise<string[]>;
-
-/** Ensure every preview category exists, with parent-child and listing links. */
-export const ensureCategories: ListingSeedStep = async (
-  transport,
-  listingId,
-) => {
+  links: CategorySeedLinks,
+): Promise<string[]> => {
   const { categories } = await adminApiList(
     transport,
     ADMIN_API_RESOURCES.categories,
   );
   const byName = mapBy("name", identity<AdminApiCategory>)(categories);
   const roots = await mapInOrder(PREVIEW_ROOT_CATEGORIES, (spec) =>
-    ensureOneCategory(transport, byName, spec, null, listingId),
+    ensureOneCategory(transport, byName, spec, null, links),
   );
   const rootIds = new Map(roots.map((root) => [root.name, root.id]));
   const children = await mapInOrder(PREVIEW_CHILD_CATEGORIES, (spec) =>
@@ -114,7 +118,7 @@ export const ensureCategories: ListingSeedStep = async (
       byName,
       spec,
       requiredMapValue(rootIds, spec.parent),
-      listingId,
+      links,
     ),
   );
   return [...roots, ...children].map((entry) => entry.line);

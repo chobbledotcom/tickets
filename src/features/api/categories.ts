@@ -12,7 +12,8 @@ import {
   type PublicListing,
   toPublicDiscoveryListings,
 } from "#routes/api/public-listing.ts";
-import { loadPublicCategoryListings } from "#routes/public/category.ts";
+import { loadPublicCategoryContents } from "#routes/public/category.ts";
+import { publicGroupListItem } from "#routes/public/group-liveness.ts";
 import { categoryChildren, categoryTree } from "#shared/category-tree.ts";
 import type { Category } from "#types";
 
@@ -37,11 +38,12 @@ export type PublicCategorySummary = PublicCategoryBase & {
 };
 
 /** One category in detail: its base fields, its parent's slug, its direct
- *  child categories in display order, and its public listings in display order.
+ *  child categories in display order, and its public listings and groups.
  *
  *  @unread-fields external-output: apiResponse serialises the category detail. */
 export type PublicCategoryDetail = PublicCategoryBase & {
   children: PublicCategoryBase[];
+  groups: PublicCategoryBase[];
   listings: PublicListing[];
   parentSlug: string | null;
 };
@@ -96,14 +98,16 @@ export const handleListCategories = async (): Promise<Response> => {
  *  and public listings in stored order. */
 export const handleGetCategory = withPublicCategory(
   async (_request, category) => {
-    const [allCategories, visibleListings] = await Promise.all([
-      getAllCategories(),
-      loadPublicCategoryListings(category.id),
-    ]);
+    const {
+      allCategories,
+      groups: visibleGroups,
+      listings: visibleListings,
+    } = await loadPublicCategoryContents(category.id);
     const listings = await toPublicDiscoveryListings(visibleListings);
     const detail: PublicCategoryDetail = {
       ...categoryBase(category),
       children: categoryChildren(allCategories, category.id).map(categoryBase),
+      groups: visibleGroups.map(publicGroupListItem),
       listings,
       parentSlug: parentSlugOf(
         slugsById(allCategories),

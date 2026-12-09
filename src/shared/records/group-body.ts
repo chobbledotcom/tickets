@@ -1,8 +1,8 @@
 // effects: pure
 /** The group admin API write bodies. They sit beside the group fields, so
  *  the server's field read and the CLI's body check read one shape. The field
- *  views come from {@link GROUP_FIELDS}. A package member and the update slug
- *  are the two keys outside that list. */
+ *  views come from {@link GROUP_FIELDS}. The body also accepts category ids,
+ *  package members, and an update slug. */
 
 import * as v from "valibot";
 import {
@@ -14,6 +14,8 @@ import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
+  idListField,
+  sameViews,
   UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -90,23 +92,24 @@ const packageMembersField = v.optional(
   v.array(PackageMemberSchema, "package_members must be an array"),
 );
 
-const groupBodies = apiBodyPair(apiFieldsOf(GROUP_FIELDS), {
-  createOnly: { package_members: packageMembersField },
-  updateOnly: {
-    package_members: packageMembersField,
-    ...UPDATE_SLUG_FIELD,
+const groupBodies = apiBodyPair(
+  {
+    ...apiFieldsOf(GROUP_FIELDS),
+    category_ids: idListField("category_ids"),
+    package_members: sameViews(packageMembersField),
   },
-});
+  { updateOnly: UPDATE_SLUG_FIELD },
+);
 
-/** The body a group create accepts. */
-export const CreateGroupBodySchema = groupBodies.create;
+/** The write bodies of the groups resource. */
+export const groupApi = {
+  createBodySchema: groupBodies.create,
+  updateBodySchema: groupBodies.update,
+} as const;
 
-/** The body a group update accepts. */
-export const UpdateGroupBodySchema = groupBodies.update;
-
-export type CreateGroupBody = ApiBody<typeof CreateGroupBodySchema>;
+export type CreateGroupBody = ApiBody<typeof groupBodies.create>;
 /**
  * @unread-fields dynamic-read: toGroupInput reads slug by key off the raw JSON
  * body record.
  */
-export type UpdateGroupBody = ApiBody<typeof UpdateGroupBodySchema>;
+export type UpdateGroupBody = ApiBody<typeof groupBodies.update>;

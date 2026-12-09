@@ -409,10 +409,18 @@ export const PublicCategorySummarySchema = v.strictObject({
   parentSlug: v.nullable(Slug),
 });
 
-/** One category in `GET /api/categories/:slug` with children and listings. */
+const PublicCategoryGroupSchema = v.strictObject({
+  description: v.string(),
+  name: NonEmpty,
+  slug: Slug,
+  url: v.pipe(v.string(), v.startsWith("/ticket/")),
+});
+
+/** One category in `GET /api/categories/:slug` with children, groups, and listings. */
 export const PublicCategoryDetailSchema = v.strictObject({
   ...publicCategoryBaseEntries,
   children: v.array(PublicCategoryBaseSchema),
+  groups: v.array(PublicCategoryGroupSchema),
   listings: v.array(PublicListingSchema),
   parentSlug: v.nullable(Slug),
 });

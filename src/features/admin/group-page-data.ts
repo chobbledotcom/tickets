@@ -13,6 +13,7 @@ import { emptyRange } from "#accounting/range.ts";
 import { linePair } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
+import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
 import { getListingsNotInGroup } from "#db/groups/candidates.ts";
 import {
   type GroupSaleState,
@@ -197,11 +198,17 @@ export const loadGroupAttendeesPanel = rosterTab(async (group, roster) =>
 export const loadGroupEditPanel = async (
   group: Group,
 ): Promise<JSX.Element> => {
-  const [listings, rows, dayPrices] = await Promise.all([
-    getListingsByGroupId(group.id),
-    getGroupPackagePrices(group.id),
-    getGroupDayPrices(group.id),
-  ]);
+  const categoriesEnabled = settingsRead.features.categories;
+  const [listings, rows, dayPrices, categories, selectedCategoryIds] =
+    await Promise.all([
+      getListingsByGroupId(group.id),
+      getGroupPackagePrices(group.id),
+      getGroupDayPrices(group.id),
+      categoriesEnabled ? getAdminCategories() : Promise.resolve(undefined),
+      categoriesEnabled
+        ? categoryGroupLinks.categoryIdsForItem(group.id)
+        : Promise.resolve(undefined),
+    ]);
   const members: PackageMemberValues = new Map(
     rows.map((row) => [
       row.listingId,
@@ -212,7 +219,13 @@ export const loadGroupEditPanel = async (
       },
     ]),
   );
-  return GroupEditPanel({ group, listings, members });
+  return GroupEditPanel({
+    categories,
+    group,
+    listings,
+    members,
+    selectedCategoryIds,
+  });
 };
 
 /** Build the Images tab: current linked images plus upload/existing selection. */

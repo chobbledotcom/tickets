@@ -5,12 +5,13 @@
  */
 
 import {
-  getCategoryListingIdsByCategories,
+  getCategoryLinksByCategories,
   isCategorySlugTaken,
 } from "#db/categories.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
 import { mapById, requiredMapValue } from "#fp";
+import { snakeCaseKeys } from "#shared/column-names.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
 import type {
   CreateCategoryBody,
@@ -25,15 +26,17 @@ import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 
+const hydrateCategoryLinks = async (rows: readonly Category[]) => {
+  const links = await runWithPrimaryReads(() =>
+    getCategoryLinksByCategories(rows.map((row) => row.id)),
+  );
+  return mapById((row: Category) =>
+    snakeCaseKeys(requiredMapValue(links, row.id)),
+  )(rows);
+};
+
 export const categoryApiRoutes = recordApi(categoryRecord, {
-  hydrate: async (rows) => {
-    const listingIdsByCategory = await runWithPrimaryReads(() =>
-      getCategoryListingIdsByCategories(rows.map((row) => row.id)),
-    );
-    return mapById((row: Category) => ({
-      listing_ids: requiredMapValue(listingIdsByCategory, row.id),
-    }))(rows);
-  },
+  hydrate: hydrateCategoryLinks,
   ...sluggedBodyMappers(
     CATEGORY_FIELDS,
     () => generateUniqueEntitySlug(isCategorySlugTaken),
@@ -44,13 +47,12 @@ export const categoryApiRoutes = recordApi(categoryRecord, {
     ): Result<CategoryInput> =>
       okResult({
         ...values,
-        ...(body.listing_ids === undefined
-          ? {}
-          : { listingIds: body.listing_ids }),
+        groupIds: body.group_ids,
+        listingIds: body.listing_ids,
         parentCategoryId:
-          body.parent_category_id !== undefined
-            ? body.parent_category_id
-            : (existing?.parentCategoryId ?? null),
+          body.parent_category_id === undefined
+            ? (existing?.parentCategoryId ?? null)
+            : body.parent_category_id,
       }),
   ),
   stripKeys: ["slug_index", "sort_order"],

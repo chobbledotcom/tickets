@@ -44,6 +44,10 @@ export const REFERENCES = {
     assigned_listing_id: "listings",
   },
   categories: { parent_category_id: "categories" },
+  category_groups: {
+    category_id: "categories",
+    group_id: "groups",
+  },
   category_listings: {
     category_id: "categories",
     listing_id: "listings",
