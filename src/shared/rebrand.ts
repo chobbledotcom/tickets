@@ -137,7 +137,7 @@ const stepTag = (copy: string, i: number, state: ScanState): ScanStep =>
     },
   )(copy, i, state);
 
-/** In prose: rebrand up to the next tag, then emit that tag (or note it is unfinished). */
+/** Rebrand prose up to the next tag, then emit it (or mark it unfinished). */
 const stepProse = (
   copy: string,
   i: number,

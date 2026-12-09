@@ -132,7 +132,7 @@ const checkedText = (
   return { ok: true, text };
 };
 
-/** Validate composed form values into a draft (subject + body required, length-capped). */
+/** Validate form values into a draft (subject and body required, length-capped). */
 export const validateDraftInput = (input: {
   subject: string;
   body: string;

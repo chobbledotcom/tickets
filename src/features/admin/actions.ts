@@ -48,7 +48,7 @@ const dateQuery =
 /** Extract and validate ?date= query parameter. Returns null if absent or invalid. */
 export const getDateFilter = dateQuery("date", isIsoDate);
 
-/** Extract and validate ?cal= month parameter (YYYY-MM). Returns null if absent or invalid. */
+/** Extract and validate `?cal=` month (`YYYY-MM`), or return null. */
 export const getMonthFilter = dateQuery("cal", isIsoMonth);
 
 /** Build a CSV file download response */

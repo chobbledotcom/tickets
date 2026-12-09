@@ -41,7 +41,7 @@ const allCardsPurchaseOnly = (cards: readonly TicketCard[]): boolean =>
 /** Pluralize ticket count */
 const ticketCount = (count: number): string => t("tickets.count", { count });
 
-/** Render a wallet link: `<a href="/prefix/${token}[suffix]" class="wallet-link">label</a>` */
+/** Render a wallet `<a class="wallet-link">` for `/prefix/${token}[suffix]`. */
 const walletLink =
   (
     prefix: string,

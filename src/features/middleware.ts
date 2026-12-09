@@ -167,7 +167,7 @@ const isTrackingParam = (key: string): boolean => TRACKING_PARAMS.includes(key);
 
 /**
  * Get clean URL path with tracking parameters stripped.
- * Returns the clean path (preserving non-tracking query params) or null if no stripping needed.
+ * Returns the clean path (keeping other query params), or null if unchanged.
  */
 export const getCleanUrl = (url: URL): string | null => {
   if (!url.searchParams.keys().some(isTrackingParam)) return null;

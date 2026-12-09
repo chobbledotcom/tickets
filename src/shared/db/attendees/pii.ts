@@ -79,7 +79,7 @@ export const buildPiiBlob = (info: AttendeePii): string =>
     "attendees.pii_blob",
   );
 
-/** Parse a PII blob JSON back into contact fields (defaults v to 1 for pre-versioned blobs) */
+/** Parse a PII blob JSON into contact fields (defaults v to 1 when unversioned). */
 export const parsePiiBlob = (json: string): PiiBlob =>
   piiBlobJson.read(json, "attendees.pii_blob");
 

@@ -12,7 +12,7 @@ export const isRemoteDatabase = (): boolean =>
 
 /**
  * Extract a short database name from DB_URL for use in backup filenames.
- * For example, "libsql://01KFXB...-tickets-spencer.lite.bunnydb.net/" → "tickets-spencer".
+ * Example: "libsql://01KFXB...-tickets-spencer.lite.bunnydb.net/" → "tickets-spencer".
  * Only Bunny DB hostnames carry a UUID prefix to drop. Every other remote host
  * keeps its full first hostname segment (for Turso that is "{db-name}-{org}.turso.io").
  * Local and unparseable URLs are filed under "local", so backups never land in

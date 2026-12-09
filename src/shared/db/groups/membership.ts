@@ -239,7 +239,7 @@ export const submittedMembersCapErrorTx = async (
   return null;
 };
 
-/** Rechecks every selected group after the listing row write, before membership changes. */
+/** Rechecks selected groups after the listing write, before membership changes. */
 export type ListingGroupMembershipValidation =
   | { listingMissing: true }
   | { error: string | null; listingMissing: false };

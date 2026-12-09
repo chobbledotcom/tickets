@@ -47,7 +47,7 @@ type TemplateEntry = {
     quantity: number;
     price_paid: string;
     date: string | null;
-    /** Human-readable booking date (or range for multi-day). Empty string when no date. */
+    /** Human-readable booking date or multi-day range. Empty string when absent. */
     date_range_label: string;
   };
   listing: {
@@ -60,7 +60,7 @@ type TemplateEntry = {
 /**
  * Data object passed to Liquid templates
  *
- * @unread-fields dynamic-read: Liquid reads each TemplateData field and nested entry field by
+ * @unread-fields dynamic-read: Liquid reads TemplateData and entry fields by
  * template name.
  */
 export type TemplateData = {
@@ -311,7 +311,7 @@ const renderTemplate = async (
   return result.trim();
 };
 
-/** Render all 3 parts (subject, html, text) using custom templates with fallback to defaults */
+/** Render subject, html, and text using custom templates with default fallback. */
 export interface RenderedEmailContent extends EmailContent {
   errors: readonly unknown[];
 }

@@ -143,7 +143,7 @@ export const stubReleaseFetch = (
   });
 
 export const useFetchStub = () => {
-  type FetchStubRef = { current: any };
+  type FetchStubRef = { current: ReturnType<typeof stubFetch> | null };
   const ref: FetchStubRef = { current: null };
 
   beforeEach(() => {
@@ -151,18 +151,20 @@ export const useFetchStub = () => {
   });
 
   afterEach(() => {
-    ref.current.restore();
+    ref.current!.restore();
   });
 
   const restubFetch = (impl: FetchResponder): void => {
-    ref.current.restore();
+    ref.current!.restore();
     ref.current = stubFetch(impl);
   };
 
-  const callCount = (): number => ref.current.calls.length;
+  const active = () => ref.current!;
+
+  const callCount = (): number => active().calls.length;
 
   const getFetchArgs = (index = 0): [string, RequestInit] =>
-    ref.current.calls[index].args as [string, RequestInit];
+    active().calls[index]!.args as [string, RequestInit];
 
   const getFetchJsonBody = (index = 0) =>
     JSON.parse(getFetchArgs(index)[1].body as string);
@@ -174,17 +176,17 @@ export const useFetchStub = () => {
     getFetchArgs(index)[1].headers as Record<string, string>;
 
   const findCallBodyByRecipient = (recipient: string) => {
-    const call = ref.current.calls.find((c: { args: unknown[] }) => {
+    const call = active().calls.find((c: { args: unknown[] }) => {
       const body = JSON.parse(
         (c.args as [string, RequestInit])[1].body as string,
       );
       return body.to?.[0] === recipient;
     });
-    return JSON.parse((call.args as [string, RequestInit])[1].body as string);
+    return JSON.parse((call!.args as [string, RequestInit])[1].body as string);
   };
 
   const allRecipients = (): string[][] =>
-    ref.current.calls.map(
+    active().calls.map(
       (c: { args: unknown[] }) =>
         JSON.parse((c.args as [string, RequestInit])[1].body as string).to,
     );

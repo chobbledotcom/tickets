@@ -23,7 +23,7 @@ import { resolveHostingProvider } from "#shared/site-hosting.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 import { tokenUrl } from "#shared/token-url.ts";
 
-/** Parse a site's stored read-only deadline as milliseconds, or null when empty/invalid. */
+/** Parse a stored read-only deadline as milliseconds, or null if invalid. */
 export const parseReadOnlyFromMs = (
   site: Pick<BuiltSite, "readOnlyFrom">,
 ): number | null => (site.readOnlyFrom ? parseDateMs(site.readOnlyFrom) : null);

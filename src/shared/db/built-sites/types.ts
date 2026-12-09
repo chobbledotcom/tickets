@@ -30,7 +30,7 @@ export const providerOrBunny = <
 export interface BuiltSite {
   assignable: boolean;
   assignedAttendeeId: number | null;
-  /** @unread-fields dynamic-read: Built-site column definitions read this field by key. */
+  /** @unread-fields dynamic-read: Built-site column definitions read this by key. */
   assignedListingId: number | null;
   created: string;
   /** Epoch milliseconds for a waiting rotation. Negative means a provider
