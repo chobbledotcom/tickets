@@ -1,13 +1,15 @@
 /**
  * The preview's public text: the listing description and location, the about
- * page body, and the fixed home page body. A later run updates any text that
- * drifted and skips text that already matches.
+ * page body, the fixed home page body, and the fixed listings page intro and
+ * category menu mode. A later run updates any text that drifted and skips text
+ * that already matches.
  */
 
 import * as v from "valibot";
 import {
   PREVIEW_HOME,
   PREVIEW_LISTING,
+  PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
 } from "#scripts/preview/fixtures.ts";
 import {
@@ -19,9 +21,14 @@ import {
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
 
-const HomePageAnswerSchema = v.object({
-  page: v.looseObject({ content: v.string() }),
+const FixedPageAnswerSchema = v.object({
+  page: v.looseObject({
+    content: v.string(),
+    public_listings_mode: v.optional(v.string()),
+  }),
 });
+
+type FixedPageAnswer = v.InferOutput<typeof FixedPageAnswerSchema>["page"];
 
 /** Update a record's text when an existing row drifted; skip fresh or matching rows. */
 const ensureRecordText = async <Entry extends AdminApiResource>(
@@ -84,24 +91,54 @@ export const ensurePageText = (
     "About page",
   );
 
-/** Set the fixed home page's text, or keep the same text. */
-export const setHomePage = async (
+/** Read one fixed site page and update it only when it drifted. */
+const ensureFixedPage = async (
   transport: AdminApiTransport,
+  config: {
+    body: Record<string, string>;
+    label: string;
+    matches: (page: FixedPageAnswer) => boolean;
+    name: "home" | "listings";
+    readError: string;
+    writeError: string;
+  },
 ): Promise<string> => {
-  const path = "/api/admin/site-pages/home";
+  const path = `/api/admin/site-pages/${config.name}`;
   const current = await transport({ method: "GET", path });
   if (current.status !== 200) {
-    throw new Error(`Reading the home page answered ${current.status}.`);
+    throw new Error(`${config.readError} answered ${current.status}.`);
   }
-  const { content } = v.parse(HomePageAnswerSchema, current.data).page;
-  if (content === PREVIEW_HOME.content) return "Home page text kept.";
-  const sent = await transport({
-    body: { content: PREVIEW_HOME.content },
-    method: "PUT",
-    path,
-  });
+  const { page } = v.parse(FixedPageAnswerSchema, current.data);
+  if (config.matches(page)) return `${config.label} kept.`;
+  const sent = await transport({ body: config.body, method: "PUT", path });
   if (sent.status !== 200) {
-    throw new Error(`Setting the home page text answered ${sent.status}.`);
+    throw new Error(`${config.writeError} answered ${sent.status}.`);
   }
-  return "Home page text set.";
+  return `${config.label} set.`;
 };
+
+/** Set the fixed home page's text, or keep the same text. */
+export const setHomePage = (transport: AdminApiTransport): Promise<string> =>
+  ensureFixedPage(transport, {
+    body: { content: PREVIEW_HOME.content },
+    label: "Home page text",
+    matches: (page) => page.content === PREVIEW_HOME.content,
+    name: "home",
+    readError: "Reading the home page",
+    writeError: "Setting the home page text",
+  });
+
+/** Set the fixed listings page's intro and category menu mode, or keep them. */
+export const setListingsPage = (
+  transport: AdminApiTransport,
+): Promise<string> =>
+  ensureFixedPage(transport, {
+    body: PREVIEW_LISTINGS_PAGE,
+    label: "Listings page",
+    matches: (page) =>
+      page.content === PREVIEW_LISTINGS_PAGE.content &&
+      page.public_listings_mode === PREVIEW_LISTINGS_PAGE.public_listings_mode,
+    name: "listings",
+    readError: "Reading the listings page",
+    writeError: "Setting the listings page",
+  });

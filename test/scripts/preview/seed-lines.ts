@@ -1,5 +1,6 @@
 import {
   PREVIEW_ATTENDEES,
+  PREVIEW_CATEGORIES,
   PREVIEW_IMAGES,
   PREVIEW_REVIEWS,
   PREVIEW_STOCK_ITEMS,
@@ -16,7 +17,9 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 export const seedLines = (
   mode: "created" | "kept",
   overrides: Partial<{
+    categories: readonly string[];
     images: readonly string[];
+    listingsPage: string;
     listingText: string;
     pageText: string;
   }> = {},
@@ -28,6 +31,12 @@ export const seedLines = (
     created ? "Listing created in the group." : "Listing kept.",
     overrides.listingText ??
       (created ? "Listing text set." : "Listing text kept."),
+    ...(overrides.categories ??
+      PREVIEW_CATEGORIES.map(
+        (category) => `Category ${category.name} ${mode}.`,
+      )),
+    overrides.listingsPage ??
+      (created ? "Listings page set." : "Listings page kept."),
     created ? "About page created." : "About page kept.",
     overrides.pageText ??
       (created ? "About page text set." : "About page text kept."),
