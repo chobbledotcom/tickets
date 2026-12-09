@@ -125,6 +125,10 @@ See [Branch previews](docs/preview-deploys.md). A new secret for the workflow
 must go in that environment and in the secret list of
 `test/scripts/preview-workflow.test.ts`.
 
+When a new feature carries the `has-preview` label, also update
+`scripts/preview/` so the preview shows it. See
+[Seed new features](docs/preview-deploys.md#seed-new-features).
+
 ## Dependency Install Policy
 
 CI and the container image install dependencies with one command,
@@ -302,6 +306,11 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   guide is data in `src/ui/templates/admin/guide/`. Add or edit the section the
   operator reads, and write its words in
   [Simple Language](#simple-language--how-we-talk-to-users).
+- **Keep the preview seed up to date**: When a new feature carries
+  `has-preview`, update `scripts/preview/` so the preview shows it. Reuse one
+  set of fixtures across the seed and every test or example surface. Write
+  records through the admin API so every new feature stays editable over the
+  API. See [Seed new features](docs/preview-deploys.md#seed-new-features).
 - **Unify systems — the answer is yes**: When two systems do almost the same
   job, find the single abstraction that does both.
 - **Copy the shared shape, not the nearest one**: When a helper already does
