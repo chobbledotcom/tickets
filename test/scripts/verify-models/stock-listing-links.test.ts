@@ -2,6 +2,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { once } from "#fp";
+import {
+  linkDeleteResult,
+  linkItemState,
+} from "#scripts/verify-models/stock-listing-facts.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
@@ -210,6 +214,20 @@ const examples = [
 /* jscpd:ignore-end */
 
 describe("stock listing link evidence", () => {
+  it("rejects a reserved item instead of treating it as an available unit", () => {
+    expect(() =>
+      linkItemState({ status: "reserved", trackingMode: "unit" }),
+    ).toThrow("Unexpected item status in the link model: reserved");
+  });
+
+  it("does not credit the stock guard for a live subscription refusal", () => {
+    const refusal =
+      "This order has a subscription that still charges. Cancel the subscription first.";
+    expect(() => linkDeleteResult(refusal)).toThrow(
+      `Unexpected listing delete refusal: ${refusal}`,
+    );
+  });
+
   it("connects every sampled command to the stated initial graph", async () => {
     const facts = await clean();
     expect(facts.map((fact) => state(fact, "before"))).toEqual([

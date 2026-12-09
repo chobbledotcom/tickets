@@ -14,13 +14,11 @@ import {
 } from "#db/stock/item-listings.ts";
 import {
   deleteStockItem,
-  type StockItem,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
 import { update } from "#db/write.ts";
 import { lazyRef, mapSequential } from "#fp";
-import { t } from "#i18n";
 import {
   addItem,
   addLocation,
@@ -28,9 +26,13 @@ import {
   itemForm,
   withStockDb,
 } from "#scripts/verify-models/stock-fixtures.ts";
+import {
+  linkDeleteResult,
+  linkItemState,
+} from "#scripts/verify-models/stock-listing-facts.ts";
 import { performListingDelete } from "#shared/listings-actions.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { errorResult, okResult, requireSuccess } from "#shared/result.ts";
+import { okResult, requireSuccess } from "#shared/result.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 
 type Id = 1 | 2;
@@ -73,15 +75,6 @@ const prepare = async (): Promise<Fixture> => {
   };
 };
 
-const itemState = (row?: Pick<StockItem, "status" | "trackingMode">) => {
-  if (!row) return "absent";
-  if (row.status === "retired") return "retired";
-  if (row.status !== "available") {
-    throw new Error(`Unexpected item status in the link model: ${row.status}`);
-  }
-  return row.trackingMode;
-};
-
 /** Read all four possible pairs from the link table itself. A join to a live
  * endpoint would hide an orphan. Only an absent pair has a quantity of zero. */
 const stored = async (fixture: Fixture) => {
@@ -106,10 +99,10 @@ const stored = async (fixture: Fixture) => {
   return {
     revision: (id: Id) => item(id)?.revision ?? 0,
     state: {
-      A: itemState(item(1)),
+      A: linkItemState(item(1)),
       AX: quantity(1, 1),
       AY: quantity(1, 2),
-      B: itemState(item(2)),
+      B: linkItemState(item(2)),
       BX: quantity(2, 1),
       BY: quantity(2, 2),
       X: listing(1),
@@ -118,17 +111,12 @@ const stored = async (fixture: Fixture) => {
   };
 };
 
-/** Only the stock refusal has the model outcome `has_stock`. A different
- * guard cannot supply evidence for that outcome. */
 const removeListing = async (id: number) => {
   const listing = requireValue(
     await getListingWithCountPrimary(id),
     `Missing listing ${id} before its delete`,
   );
-  const refusal = await performListingDelete(listing);
-  if (refusal === null) return okResult(null);
-  if (refusal === t("error.listing_has_stock")) return errorResult("has_stock");
-  throw new Error(`Unexpected listing delete refusal: ${refusal}`);
+  return linkDeleteResult(await performListingDelete(listing));
 };
 
 export type LinkFault = "wrongPair" | "detachBoth" | "retiredLinked";
