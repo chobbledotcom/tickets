@@ -189,7 +189,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     expect(detached.location).toContain(stockTabUrl);
     const afterDetach = await room.app.get(detached.location ?? "");
     expectIncludesAll(afterDetach.html, [
-      t("stock.item.success.listing_detached"),
+      t("stock.listing_stock.detached"),
       `action="${stockTabUrl}"`,
       "CBL-01 — Stage Cables",
     ]);

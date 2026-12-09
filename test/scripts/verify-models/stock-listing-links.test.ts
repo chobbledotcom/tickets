@@ -80,6 +80,17 @@ const controls = [
     },
     { afterA: "retired", outcome: "written" },
   ],
+  [
+    {
+      action: "attach",
+      beforeAX: 0,
+      item: 1,
+      listing: 1,
+      outcome: "written",
+      quantity: 1,
+    },
+    { beforeAX: 3 },
+  ],
 ] as const;
 
 const blockedDeleteX = {

@@ -7,7 +7,7 @@
  * write.
  */
 
-import type { TxScope } from "#db/client.ts";
+import { queryAllPrimary, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatch, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
@@ -127,10 +127,9 @@ const locationChoicesQuery = () =>
   from(tables.stock_locations).pick("id", "path");
 
 /** Read just the location paths on the primary, not a cache of the catalogue. */
-export const stockItemChoices = async () => {
-  const [locations] = await readBatchPrimary([locationChoicesQuery()]);
-  return { locations: inTreeOrder(locations) };
-};
+export const stockItemChoices = async () => ({
+  locations: inTreeOrder(await queryAllPrimary(locationChoicesQuery())),
+});
 
 /** One item by id, or null when it is gone. */
 export const getStockItem = (id: number): Promise<StockItem | null> =>

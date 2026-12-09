@@ -103,6 +103,9 @@ const itemLinkHandlers = <
       form: Parameters<typeof readAttachAccessoryForm>[0],
       childId: number,
     ) => string;
+    readonly detachSuccessKey?: (
+      form: Parameters<typeof readAttachAccessoryForm>[0],
+    ) => string;
     readonly read: (
       form: Parameters<typeof readAttachAccessoryForm>[0],
     ) => Result<Input, LinkFormError>;
@@ -134,7 +137,8 @@ const itemLinkHandlers = <
         return itemLinkActionResponse(
           spec.refusals,
           spec.detachReturnPath(item, form, childId),
-          `stock.item.success.${kind}_detached`,
+          spec.detachSuccessKey?.(form) ??
+            `stock.item.success.${kind}_detached`,
           await spec.detach(item.id, childId),
         );
       },
@@ -163,6 +167,10 @@ const listingHandlers = itemLinkHandlers("listing", {
     form.getString("from") === "listing"
       ? adminPath("listingStock", { id: listingId })
       : adminPath("stockItem", { id: item.id }),
+  detachSuccessKey: (form) =>
+    form.getString("from") === "listing"
+      ? "stock.listing_stock.detached"
+      : "stock.item.success.listing_detached",
   read: readListingLinkForm,
   refusals: stockItemListingRefusals,
 });

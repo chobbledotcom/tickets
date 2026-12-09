@@ -20,6 +20,7 @@ const model = {
     ["a quantity update on the wrong pair", "step", "wrongPairData"],
     ["a detach that removes a second pair", "step", "detachBothData"],
     ["a retirement with a listing link", "step", "retiredLinkedData"],
+    ["a start outside the link domain", "initial", "invalidBeforeData"],
   ],
   data: "stockListingData",
   module: "StockListingLinks",

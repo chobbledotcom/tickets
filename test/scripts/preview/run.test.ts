@@ -376,6 +376,25 @@ describe("runPreview", () => {
         { event: "reserve", id: speaker.id, kind: "item" },
       ]);
       expect(speaker).toMatchObject({ revision: 2, status: "reserved" });
+
+      // A retired record cannot open again, so the warning names the delete.
+      const bench = site.locations.find(({ code }) => code === "Q01")!;
+      const retired = await createSiteClient(url, site.send).json(
+        "POST",
+        `/api/admin/stock-locations/${bench.id}/transition`,
+        { event: "retire", revision: 1 },
+      );
+      expect(retired.status).toBe(200);
+      expect(await runPreview(io)).toBe(0);
+      expect(
+        err[2]!.split("\n").filter((line) => line.startsWith("Warning:")),
+      ).toContain(
+        "Warning: Location WH1/Q01 is retired. Delete the record in the warehouse. The next deploy creates it again.",
+      );
+      expect(site.transitions).toEqual([
+        { event: "reserve", id: speaker.id, kind: "item" },
+        { event: "retire", id: bench.id, kind: "location" },
+      ]);
     });
   });
 

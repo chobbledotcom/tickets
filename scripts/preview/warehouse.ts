@@ -88,6 +88,18 @@ export const warehouseRecordLine = (
     : `${noun} ${key} created and set to ${movedTo}.`;
 };
 
+/** The warning for a kept record whose status differs from the example. */
+export const keptStatusLine = (
+  noun: string,
+  key: string,
+  actual: string,
+  expected: string,
+): string =>
+  // Retired is final, so no status control can restore the example.
+  actual === "retired"
+    ? `Warning: ${noun} ${key} is retired. Delete the record in the warehouse. The next deploy creates it again.`
+    : `Warning: ${noun} ${key} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`;
+
 const pendingLines = (noun: string, key: string) => ({
   created: warehouseRecordLine(noun, key, true, null),
   kept: warehouseRecordLine(noun, key, false, null),
@@ -155,7 +167,7 @@ const stockKindFor =
           return Promise.resolve(
             actual === expected
               ? ensured.line
-              : `Warning: ${noun} ${key} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`,
+              : keptStatusLine(noun, key, actual, expected),
           );
         }
         if (events.length === 0) return Promise.resolve(ensured.line);

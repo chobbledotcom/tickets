@@ -149,6 +149,7 @@
   "stock.listing_stock.attach": "Link stock",
   "stock.listing_stock.item_missing": "That stock item does not exist. Choose a stock item from the list.",
   "stock.listing_stock.attached": "Stock item linked.",
+  "stock.listing_stock.detached": "Stock item detached.",
   "stock.kit.accessories_heading": "Accessories in this kit",
   "stock.kit.parents_heading": "Used as an accessory for",
   "stock.kit.none": "No accessories attached yet.",

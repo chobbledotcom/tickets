@@ -107,3 +107,11 @@ const control = (fault: LinkFault) => async () => {
 export const wrongPairData = control("wrongPair");
 export const detachBothData = control("detachBoth");
 export const retiredLinkedData = control("retiredLinked");
+
+/** Corrupt the start of the first fact: three units on one pair, which no
+ * valid link state allows. The initial check must reject the trail itself. */
+export const invalidBeforeData = async () => {
+  const facts = await clean();
+  const first = requireValue(facts[0], "No first link fact");
+  return render(facts.with(0, { ...first, beforeAX: 3 }));
+};
