@@ -286,12 +286,12 @@ describeWithEnv("the record page wiring", { db: true }, () => {
 
   it("the note link slot offers the add-note link to staff and nothing to an editor", async () => {
     const group = await createTestGroup({ name: "Prose record" });
-    const slots = groupNoteFeature.page.slotsFor(
+    const noteLink = groupNoteFeature.page.noteLinkFor(
       (loaded: { record: typeof group }) => loaded.record,
     );
 
     const staff = await withTestSession(() =>
-      slots.proseExtra(
+      noteLink(
         { record: group },
         ctxFor({ ...SESSION, adminLevel: "manager" }),
       ),
@@ -301,11 +301,10 @@ describeWithEnv("the record page wiring", { db: true }, () => {
       `/admin/groups/${group.id}/note?return_url=%2Fadmin%2Fgroups%2F${group.id}`,
     );
 
-    const editor = await slots.proseExtra(
+    const editor = await noteLink(
       { record: group },
       ctxFor({ ...SESSION, adminLevel: "editor" }),
     );
     expect(editor).toBeNull();
-    expect(slots.recordId({ record: group })).toBe(group.id);
   });
 });
