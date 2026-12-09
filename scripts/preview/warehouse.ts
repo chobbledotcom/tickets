@@ -35,6 +35,7 @@ import type {
   StatusPlanner,
   StoredStatus,
 } from "#shared/stock/status-machine.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const LOCATIONS = ADMIN_API_RESOURCES["stock-locations"];
 const ITEMS = ADMIN_API_RESOURCES["stock-items"];
@@ -92,6 +93,11 @@ const pendingLines = (noun: string, key: string) => ({
   kept: warehouseRecordLine(noun, key, false, null),
 });
 
+const field =
+  <Key extends string>(key: Key) =>
+  <Value>(row: Readonly<Record<Key, Value>>): Value =>
+    row[key];
+
 /** Build the ensure + transition operations for one stock resource kind. */
 const stockKindFor =
   (transport: AdminApiTransport, seed: RootSeeder) =>
@@ -99,16 +105,19 @@ const stockKindFor =
     Entry extends StockResource,
     const Key extends string,
     Row extends KeyedRow<Key> & RevisionRow,
+    Status extends string,
+    Event extends string,
   >(
     entry: Entry,
     keyField: Key,
     noun: string,
+    machine: StatusPlanner<Status, Event>,
     list: (
       answer: Awaited<ReturnType<typeof adminApiList<Entry>>>,
     ) => readonly Row[],
     unwrap: (answer: v.InferOutput<Entry["singleSchema"]>) => Row,
   ) => ({
-    ensure: async <Item extends { readonly events: readonly string[] }>(
+    ensure: async <Item extends { readonly events: readonly Event[] }>(
       specs: readonly Item[],
       keyOf: (item: Item) => string,
       bodyOf: (item: Item) => RootItem<Entry>["body"],
@@ -135,14 +144,21 @@ const stockKindFor =
     transition: (
       records: readonly {
         readonly ensured: Ensured<Row>;
-        readonly events: readonly string[];
+        readonly events: readonly Event[];
         readonly key: string;
       }[],
     ): Promise<string[]> =>
       mapInOrder(records, ({ ensured, events, key }) => {
-        if (!ensured.created || events.length === 0) {
-          return Promise.resolve(ensured.line);
+        if (!ensured.created) {
+          const actual = ensured.row.status;
+          const expected = planStatusTrail(machine, events).status;
+          return Promise.resolve(
+            actual === expected
+              ? ensured.line
+              : `Warning: ${noun} ${key} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`,
+          );
         }
+        if (events.length === 0) return Promise.resolve(ensured.line);
         return namedStep(key, async () => {
           const finalRow = await foldInOrder(
             events,
@@ -283,15 +299,17 @@ export const ensureWarehouse = async ({
     LOCATIONS,
     "path",
     "Location",
-    (answer) => answer["stock-locations"],
-    ({ location }) => location,
+    STOCK_SYSTEM.machines.location,
+    field("stock-locations"),
+    field("location"),
   );
   const itemApi = stockKind(
     ITEMS,
     "sku",
     "Stock item",
-    (answer) => answer["stock-items"],
-    ({ item }) => item,
+    STOCK_SYSTEM.machines.item,
+    field("stock-items"),
+    field("item"),
   );
   const locations = await locationApi.ensure(
     PREVIEW_STOCK_LOCATIONS,

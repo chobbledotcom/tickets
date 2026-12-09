@@ -5,12 +5,28 @@ import {
   addBulkItem,
   addRetiredItem,
   itemBody,
+  LIST,
   PATH,
   stockRoomWithListing,
 } from "#test/blackbox/stock-items.ts";
+import { addLocation } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
-describeWithEnv("blackbox > listing Stock tab reads", { db: true }, () => {
+describeWithEnv("blackbox > stock page reads", { db: true }, () => {
+  it("opens only the paths that the warehouse item list displays", async () => {
+    const room = await stockRoomWithListing("Weekend hire");
+    const unused = await addLocation(room.api, ["bin", "EMPTY"]);
+    const item = await addBulkItem(room);
+    using decoded = spy(TextDecoder.prototype, "decode");
+    const page = await room.app.get(LIST);
+    expect(page.status).toBe(200);
+    expect(page.html).toContain(item.sku);
+    expect(page.html).toContain(room.bin.path);
+    const opened = decoded.calls.map((call) => call.returned);
+    expect(opened).toContain(room.bin.path);
+    expect(opened).not.toContain(unused.path);
+  });
+
   it("opens the choice labels, but not retired items, descriptions, or unlinked locations", async () => {
     const room = await stockRoomWithListing("Weekend hire");
     const retired = await addRetiredItem(room.api, itemBody(room));

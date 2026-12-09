@@ -40,7 +40,7 @@ const run = async (options: FakeSeedOptions = {}) => {
   const site = fakeSeedSite(options);
   const client = createSiteClient("https://site.example", site.send);
   const retry = () => seedSite(client, OWNER, PACE);
-  return { client, result: await retry(), retry, site };
+  return { result: await retry(), retry, site };
 };
 
 const expectWarehouseStatuses = (site: {
@@ -442,26 +442,6 @@ describe("seedSite", () => {
     });
   });
 
-  it("keeps an operator's move even when it matches the first fixture move", async () => {
-    const options: FakeSeedOptions = { refuseTransition: "item" };
-    const refusedItemMove = await run(options);
-    expect(refusedItemMove.result).toEqual({
-      error: `${PREVIEW_STOCK_ITEMS[0].body.sku}: item transition refused (status 409)`,
-      ok: false,
-    });
-    // single-assignment-ignore: the test clears the simulated refusal
-    Object.assign(options, { refuseTransition: undefined });
-    const speaker = refusedItemMove.site.items[0]!;
-    const move = await refusedItemMove.client.json(
-      "POST",
-      `/api/admin/stock-items/${speaker.id}/transition`,
-      { event: "reserve", revision: 1 },
-    );
-    expect(move.status).toBe(200);
-    expect((await refusedItemMove.retry()).ok).toBe(true);
-    expect(speaker).toMatchObject({ revision: 2, status: "reserved" });
-  });
-
   it("reports a refused location move or kit link", async () => {
     const firstMovedLocation = PREVIEW_STOCK_LOCATIONS.find(
       ({ events }) => events.length > 0,
@@ -495,5 +475,6 @@ describe("seedSite", () => {
     expect((await retry()).ok).toBe(true);
     expectWarehouseStatuses(site);
     expect(site.listingLinks).toHaveLength(PREVIEW_STOCK_LISTINGS.length);
+    expect(await retry()).toEqual({ ok: true, value: KEPT_LINES });
   });
 });

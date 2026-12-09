@@ -101,7 +101,7 @@ export type StockChoiceItem = StatusState<StockItemStatus> & {
 };
 
 /** Index location rows by id to their slash-delimited path. */
-export const locationPathsById = (
+const locationPathsById = (
   locations: readonly LocationPathRow[],
 ): ReadonlyMap<number, string> =>
   new Map(locations.map((location) => [location.id, location.path]));

@@ -8,6 +8,7 @@
  */
 
 import type { TxScope } from "#db/client.ts";
+import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatch, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { desc } from "#db/select/expression.ts";
@@ -26,7 +27,6 @@ import {
   hasMultiUnitListingLink,
   itemListingsQuery,
 } from "#db/stock/item-listings.ts";
-import { locationPathsById } from "#db/stock/link-writes.ts";
 import {
   deleteStoredRow,
   firstRowOn,
@@ -39,7 +39,6 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
-import { requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, type Result } from "#shared/result.ts";
@@ -91,32 +90,33 @@ export type StockItemListRow = Pick<
   readonly locationPath: string;
 };
 
+const stockListColumns = columnsNamed([
+  "id",
+  "itemKind",
+  "name",
+  "quantity",
+  "sku",
+  "status",
+]);
+
 /** The stock list reads each item, its location path, and its linked listing
  *  names in one batch. */
 export const getStockItemList = async (): Promise<StockItemListRow[]> => {
-  const [items, locations, links] = await readBatch([
-    from(table)
+  const [items, links] = await readBatch([
+    from(table, { location: {} })
       .sortedBy("id")
-      .pick(
-        "id",
-        "itemKind",
-        "locationId",
-        "name",
-        "quantity",
-        "sku",
-        "status",
-      ),
-    locationChoicesQuery(),
+      .select((item) => ({
+        ...stockListColumns(item),
+        locationPath: item.location.path,
+      })),
     allItemListingLinksQuery(),
   ]);
-  const pathById = locationPathsById(locations);
   const linksByItem = Map.groupBy(links, (link) => link.stockItemId);
-  return items.map(({ locationId, ...item }) => ({
+  return items.map((item) => ({
     ...item,
     listingNames: (linksByItem.get(item.id) ?? []).map(
       (link) => link.listingName,
     ),
-    locationPath: requiredMapValue(pathById, locationId),
   }));
 };
 
@@ -215,6 +215,16 @@ export type StockMovement = Pick<MovementRow, "created" | "id" | "toStatus"> & {
       }
   );
 
+const movementColumns = columnsNamed([
+  "created",
+  "fromLocationId",
+  "fromStatus",
+  "id",
+  "kind",
+  "toLocationId",
+  "toStatus",
+]);
+
 /** The history of one item, newest first. Each row reads the path of each
  *  location that it names in the same statement. */
 const itemMovementsQuery = (id: number) =>
@@ -222,15 +232,9 @@ const itemMovementsQuery = (id: number) =>
     .where({ stockItemId: id })
     .orderBy((movement) => [desc(movement.id)])
     .select((movement) => ({
-      created: movement.created,
-      fromLocationId: movement.fromLocationId,
+      ...movementColumns(movement),
       fromPath: movement.fromLocation.path,
-      fromStatus: movement.fromStatus,
-      id: movement.id,
-      kind: movement.kind,
-      toLocationId: movement.toLocationId,
       toPath: movement.toLocation.path,
-      toStatus: movement.toStatus,
     }));
 
 /** One stored row of history as the page shows it. Each location becomes
