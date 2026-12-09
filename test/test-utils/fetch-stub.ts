@@ -151,18 +151,15 @@ export const useFetchStub = () => {
   });
 
   afterEach(() => {
-    ref.current?.restore();
+    ref.current!.restore();
   });
 
   const restubFetch = (impl: FetchResponder): void => {
-    ref.current?.restore();
+    ref.current!.restore();
     ref.current = stubFetch(impl);
   };
 
-  const active = () => {
-    if (!ref.current) throw new Error("fetch stub not initialised");
-    return ref.current;
-  };
+  const active = () => ref.current!;
 
   const callCount = (): number => active().calls.length;
 
