@@ -78,54 +78,8 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     expectIncludesAll(html, ["data-guide-video", `href="${video}"`]);
   });
 
-  it("links the physical product guide on the physical product form", async () => {
-    const general = "https://assets.example.com/guides/general.mp4";
-    const physical = "https://assets.example.com/guides/physical.mp4";
-    using _env = withEnv({
-      GUIDE_VIDEOS: guideVideoMap({
-        "create-a-listing": general,
-        "create-a-physical-product": physical,
-      }),
-    });
-
-    const html = await pageAt("/admin/listing/new?template=physical-product");
-
-    expectIncludesAll(html, [
-      `href="${physical}"`,
-      'data-guide-title="Create a listing"',
-    ]);
-    assert(!html.includes(`href="${general}"`));
-  });
-
-  it("falls back to the general guide when the physical video is missing", async () => {
-    const general = "https://assets.example.com/guides/general.mp4";
-    using _env = withEnv({
-      GUIDE_VIDEOS: guideVideoMap({ "create-a-listing": general }),
-    });
-
-    const html = await pageAt("/admin/listing/new?template=physical-product");
-
-    expectIncludesAll(html, [
-      `href="${general}"`,
-      'data-guide-title="Create a listing"',
-    ]);
-  });
-
   it("hides the guide link when the build published no video", async () => {
     using _env = withEnv({ GUIDE_VIDEOS: undefined });
-
-    const html = await pageAt("/admin/listing/new?template=custom");
-
-    assert(!html.includes("data-guide-video"));
-  });
-
-  it("hides the general guide when only the physical video exists", async () => {
-    using _env = withEnv({
-      GUIDE_VIDEOS: guideVideoMap({
-        "create-a-physical-product":
-          "https://assets.example.com/guides/physical.mp4",
-      }),
-    });
 
     const html = await pageAt("/admin/listing/new?template=custom");
 

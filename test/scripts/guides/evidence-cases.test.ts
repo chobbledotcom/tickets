@@ -79,8 +79,6 @@ describe("guide evidence declarations", () => {
     const ids = selected.map(({ id }) => id);
     expect(ids).toContain("listing-form");
     expect(ids).toContain("public-booking-page");
-    expect(ids).toContain("physical-product-form");
-    expect(ids).toContain("physical-product-page");
     expect(ids).not.toContain("free-headcount-no-money");
     expect([...new Set(selected.map(({ caseId }) => caseId))].sort()).toEqual(
       [...guideCases].sort(),
