@@ -3,7 +3,7 @@ import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import {
-  executeBatchWithResults,
+  executeBatchWithoutCacheInvalidation,
   queryOne,
   queryOnePrimary,
   requireOnePrimary,
@@ -197,7 +197,7 @@ const saveLogisticsDisable = async (
 ): Promise<void> => {
   const { featureResultIndex, statements } =
     logisticsDisableStatements(prepared);
-  const results = await executeBatchWithResults(statements);
+  const results = await executeBatchWithoutCacheInvalidation(statements);
   const row = v.parse(
     StoredValueSchema,
     resultRows<unknown>(

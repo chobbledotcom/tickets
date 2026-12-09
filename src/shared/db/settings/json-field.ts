@@ -55,24 +55,27 @@ export const booleanJsonField = (
   ): Promise<string | null> => {
     // jscpd:ignore-start — the shared shape is withTransaction's own
     // invocation shell. The bodies are two different compare-and-swap paths.
-    const stored = await withTransaction(async (tx) => {
-      const result = await tx.execute(statement(when));
-      // jscpd:ignore-end
-      const [returned] = resultRows<unknown>(result);
-      if (returned === undefined) {
-        const currentResult = await tx.execute(sql`SELECT value FROM settings
+    const stored = await withTransaction(
+      async (tx) => {
+        const result = await tx.execute(statement(when));
+        // jscpd:ignore-end
+        const [returned] = resultRows<unknown>(result);
+        if (returned === undefined) {
+          const currentResult = await tx.execute(sql`SELECT value FROM settings
                 WHERE key = ${key} AND json_type(value, ${path}) = ${jsonType}`);
-        const [current] = resultRows<unknown>(currentResult);
-        if (current === undefined) return null;
-        const unchanged = parseStoredJson(current);
-        validate(unchanged);
-        return unchanged;
-      }
-      const next = parseStoredJson(returned);
-      validate(next);
-      await tx.execute(settingsVersionIncrement());
-      return next;
-    });
+          const [current] = resultRows<unknown>(currentResult);
+          if (current === undefined) return null;
+          const unchanged = parseStoredJson(current);
+          validate(unchanged);
+          return unchanged;
+        }
+        const next = parseStoredJson(returned);
+        validate(next);
+        await tx.execute(settingsVersionIncrement());
+        return next;
+      },
+      { invalidateCaches: false },
+    );
     if (stored === null) return null;
     publishStoredSetting(key, stored);
     return stored;

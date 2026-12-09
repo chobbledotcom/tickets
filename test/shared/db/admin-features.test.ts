@@ -419,4 +419,14 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
       featuresBefore,
     );
   });
+
+  it("keeps unrelated snapshot settings intact when disabling Logistics", async () => {
+    await setAdminFeatureEnabled("logistics", true);
+    const publicKeyBefore = settings.publicKey;
+    expect(publicKeyBefore).not.toBe("");
+
+    expect(await setAdminFeatureEnabled("logistics", false)).toBe(true);
+
+    expect(settings.publicKey).toBe(publicKeyBefore);
+  });
 });

@@ -116,4 +116,13 @@ describeWithEnv("db > settings JSON fields", { db: true }, () => {
     );
     expect(parseEnabledFeatures(stored!.value).money).toBe(false);
   });
+
+  it("keeps unrelated snapshot settings intact when writing a JSON field", async () => {
+    const publicKeyBefore = settings.publicKey;
+    expect(publicKeyBefore).not.toBe("");
+
+    await writeFeatureBoolean(enabledMoneyFeatures, "$.money", true, sql`TRUE`);
+
+    expect(settings.publicKey).toBe(publicKeyBefore);
+  });
 });
