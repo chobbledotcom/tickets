@@ -68,6 +68,5 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
     guide: true,
     load: def.load,
     navRoute: def.navRoute,
-    recordId: (entity) => entity.id,
   });
 };

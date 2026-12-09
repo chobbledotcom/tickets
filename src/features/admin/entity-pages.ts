@@ -179,9 +179,6 @@ export interface EntityPageDef<E, Id extends EntityId = number> {
   /** Extra content rendered inside the prose block beside the page `<h1>`
    *  (for example, the attendee page's "Add a note" link). */
   proseExtra?: SlotLoader<E>;
-  /** The record's id, for deriving an action's address from its destination.
-   * Required only when a tab carries actions. */
-  recordId?: RecordIdOf<E>;
   tabs: readonly TabDef<E>[];
   /** Flanking controls around the `<h1>`, for example a built-site pager whose
    * arrows keep the viewer on the same tab. */
@@ -189,18 +186,12 @@ export interface EntityPageDef<E, Id extends EntityId = number> {
   titleOf: (entity: E) => string;
 }
 
-/** The record's id, for deriving an action's address from its destination. */
-type RecordIdOf<E> = (entity: E) => string | number;
-
-/** The record id, absent on a page with no Actions tab. */
-type MaybeRecordIdOf<E> = RecordIdOf<E> | undefined;
-
 /** The per-record view arguments the page parts share: the entity the part
  *  renders against, the page context, and the record id the page serves. */
 type RecordView<E> = {
   ctx: PageCtx;
   entity: E;
-  recordId: MaybeRecordIdOf<E>;
+  recordId: EntityId;
 };
 
 const resolveActions = <E>(
@@ -218,17 +209,9 @@ const resolveActions = <E>(
     )
     .map((action) => ({
       descriptionKey: action.descriptionKey,
-      // `recordId` is set whenever a page carries actions: `defineEntityPage`
-      // refuses an Actions tab without one, so this call always lands.
       href: action.href
         ? action.href(entity, ctx)
-        : adminRecordPath(
-            action.destination,
-            requireValue(
-              recordId,
-              "Entity page Actions tab requires recordId",
-            )(entity),
-          ),
+        : adminRecordPath(action.destination, recordId),
       icon: action.icon,
       labelKey: action.labelKey,
     }));
@@ -337,32 +320,20 @@ const resolvePageTab = <E>(
 
 const loadPageSections = async <E>(
   active: TabDef<E>,
-  entity: E,
-  ctx: PageCtx,
+  view: RecordView<E>,
   panel: SlotLoader<E> | undefined,
-  recordId: MaybeRecordIdOf<E>,
 ): Promise<LoadedSection[]> => {
-  if (panel) return [{ html: await panel(entity, ctx), kind: "custom" }];
+  if (panel) {
+    return [{ html: await panel(view.entity, view.ctx), kind: "custom" }];
+  }
   return Promise.all(
-    active.sections.map((section) =>
-      loadSection(section, { ctx, entity, recordId }),
-    ),
+    active.sections.map((section) => loadSection(section, view)),
   );
 };
 
 export const defineEntityPage = <E, Id extends EntityId = number>(
   def: EntityPageDef<E, Id>,
 ): EntityPage<E, Id> => {
-  // An action's address derives from the record id, so a page with an Actions
-  // tab must name how to read it. A page without one never needs it.
-  const hasActionTab = def.tabs.some((tab) =>
-    tab.sections.some((section) => section.kind === "actions"),
-  );
-  if (hasActionTab && def.recordId === undefined) {
-    throw new Error(
-      `Entity page "${def.destination}" has an Actions tab but no recordId`,
-    );
-  }
   const basePath = (id: Id): string => adminRecordPath(def.destination, id);
   const route = adminDestination(def.destination);
   const guard = recordPageGuardFor(route, def.audience);
@@ -387,7 +358,7 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       tabHref: (slug) => path(id, slug),
     };
     const [sections, banner, proseExtra, titleNav] = await Promise.all([
-      loadPageSections(tab.active, entity, ctx, opts.panel, def.recordId),
+      loadPageSections(tab.active, { ctx, entity, recordId: id }, opts.panel),
       resolveSlot(def.banner, entity, ctx),
       resolveSlot(def.proseExtra, entity, ctx),
       def.titleNav?.(entity, ctx) ?? null,

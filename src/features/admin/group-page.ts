@@ -109,8 +109,8 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
     audience: CONTENT_ADMIN_LEVELS,
     banner: groupNoteFeature.page.banner,
     destination: "group",
-    load: (id) => loadGroupForPage(id),
-    ...groupNoteFeature.page.slotsFor((group: LoadedGroup) => group),
+    load: loadGroupForPage,
+    proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
     tabs: [
       panelTab<LoadedGroup>(
         "",
