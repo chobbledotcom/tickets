@@ -12,6 +12,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
+import { LISTING_GUIDE_SLUGS } from "#shared/listing-guide-video.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -31,6 +32,15 @@ const guideVideoMap = (videos: Record<string, string>): string =>
     Object.fromEntries(
       Object.entries(videos).map(([slug, video]) => [slug, { video }]),
     ),
+  );
+
+/** One video per named template, keyed by the guide slug. */
+const specificGuideVideos = (): Record<string, string> =>
+  Object.fromEntries(
+    Object.values(LISTING_GUIDE_SLUGS).map((slug) => [
+      slug,
+      `https://assets.example.com/guides/${slug}.mp4`,
+    ]),
   );
 
 /** The page is the type picker, not a form. */
@@ -78,8 +88,53 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     expectIncludesAll(html, ["data-guide-video", `href="${video}"`]);
   });
 
+  it("links each template's guide video", async () => {
+    const videos = specificGuideVideos();
+    using _env = withEnv({ GUIDE_VIDEOS: guideVideoMap(videos) });
+    await setupStripe();
+
+    await withSetting(
+      featureSetting("logistics", "subscriptions"),
+      async () => {
+        for (const [templateId, slug] of Object.entries(LISTING_GUIDE_SLUGS)) {
+          const html = await pageAt(
+            `/admin/listing/new?template=${templateId}`,
+          );
+
+          expectIncludesAll(html, [
+            `href="${videos[slug]}"`,
+            'data-guide-title="Create a listing"',
+          ]);
+        }
+      },
+    );
+  });
+
+  it("falls back to the general guide when a template's video is missing", async () => {
+    const general = "https://assets.example.com/guides/general.mp4";
+    using _env = withEnv({
+      GUIDE_VIDEOS: guideVideoMap({ "create-a-listing": general }),
+    });
+
+    const html = await pageAt("/admin/listing/new?template=physical-product");
+
+    expectIncludesAll(html, [
+      `href="${general}"`,
+      'data-guide-title="Create a listing"',
+    ]);
+  });
+
   it("hides the guide link when the build published no video", async () => {
     using _env = withEnv({ GUIDE_VIDEOS: undefined });
+
+    const html = await pageAt("/admin/listing/new?template=custom");
+
+    assert(!html.includes("data-guide-video"));
+  });
+
+  it("hides the general guide when only specific videos exist", async () => {
+    const videos = specificGuideVideos();
+    using _env = withEnv({ GUIDE_VIDEOS: guideVideoMap(videos) });
 
     const html = await pageAt("/admin/listing/new?template=custom");
 

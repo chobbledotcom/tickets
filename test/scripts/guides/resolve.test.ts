@@ -73,13 +73,17 @@ const fakeCdn =
 
 const resolveWith = (
   objects: Readonly<Record<string, StoredObject>>,
-  slug?: string,
+  slug: string | undefined = SLUG,
 ) =>
   resolveGuideVideos({
     fetcher: fakeCdn(objects),
     location: LOCATION,
     slug,
   });
+
+/** Resolve every guide, which is how a deploy reads the whole map. */
+const resolveAll = (objects: Readonly<Record<string, StoredObject>>) =>
+  resolveGuideVideos({ fetcher: fakeCdn(objects), location: LOCATION });
 
 describe("resolveGuideVideos", () => {
   it("uses the current video when its storyboard still matches", async () => {
@@ -108,7 +112,7 @@ describe("resolveGuideVideos", () => {
   });
 
   it("reports a guide with no current pointer", async () => {
-    const resolved = await resolveWith({});
+    const resolved = await resolveAll({});
 
     expect(resolved).toEqual({ missing: GUIDE_SLUGS, videos: {} });
   });

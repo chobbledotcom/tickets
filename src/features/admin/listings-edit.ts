@@ -35,9 +35,9 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { guideVideoFor } from "#shared/guide-video.ts";
 import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { type ChosenImage, imageChoicesOf } from "#shared/images/picker.ts";
+import { listingGuideVideoUrl } from "#shared/listing-guide-video.ts";
 import { listingImagesEnabled } from "#shared/listing-image-field.ts";
 import { unmetRequirementOrNull } from "#shared/listing-template-access.ts";
 import {
@@ -125,12 +125,15 @@ const renderNewListingPage = async (
     groups.getAll(),
     getAdminCategories(),
   ]);
-  const video = guideVideoFor(currentGuideVideos(), "create-a-listing");
+  const guideVideoUrl = listingGuideVideoUrl(
+    currentGuideVideos(),
+    opts.templateId,
+  );
   return htmlResponse(
     adminListingNewPage(allGroups, session, {
       ...opts,
       categories: allCategories,
-      ...(video === null ? {} : { guideVideoUrl: video.video }),
+      ...(guideVideoUrl === null ? {} : { guideVideoUrl }),
     }),
     status,
   );
