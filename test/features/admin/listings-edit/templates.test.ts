@@ -92,7 +92,7 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
 
     expectIncludesAll(html, [
       `href="${physical}"`,
-      'data-guide-title="Create a physical product"',
+      'data-guide-title="Create a listing"',
     ]);
     assert(!html.includes(`href="${general}"`));
   });

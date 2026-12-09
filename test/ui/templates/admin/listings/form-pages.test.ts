@@ -61,7 +61,7 @@ describe("adminListingNewPage", () => {
     const href =
       "https://assets.example.com/static/guides/abc/create-a-listing/index.html";
     const html = adminListingNewPage([], OWNER_SESSION, {
-      guideVideo: { title: "Create a listing", url: href },
+      guideVideoUrl: href,
     });
 
     expectIncludesAll(html, [
@@ -79,16 +79,13 @@ describe("adminListingNewPage", () => {
     );
   });
 
-  it("names the physical product video when the page shows it", () => {
+  it("keeps the general guide title on the physical product video", () => {
     const html = adminListingNewPage([], OWNER_SESSION, {
-      guideVideo: {
-        title: "Create a physical product",
-        url: "https://assets.example.com/guides/physical.mp4",
-      },
+      guideVideoUrl: "https://assets.example.com/guides/physical.mp4",
     });
 
     expectIncludesAll(html, [
-      'data-guide-title="Create a physical product"',
+      'data-guide-title="Create a listing"',
       'href="https://assets.example.com/guides/physical.mp4"',
     ]);
   });
