@@ -62,6 +62,18 @@ export type StoredStatus<Status extends string> = StatusState<Status> & {
   readonly revision: number;
 };
 
+/** The planning surface shared by every status machine: its start status
+ *  and its `plan` function. */
+export type StatusPlanner<Status extends string, Event extends string> = Pick<
+  ReturnType<
+    typeof statusMachine<
+      readonly [Status, ...Status[]],
+      readonly [Event, ...Event[]]
+    >
+  >,
+  "plan" | "start"
+>;
+
 /** The failure codes that every status-driven stock delete answers. */
 export type StatusDeleteFailure = "notFound" | "not_retired";
 

@@ -14,7 +14,9 @@ import {
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import { seedLines } from "./seed-lines.ts";
 
@@ -125,36 +127,32 @@ describe("seedSite", () => {
     expect(
       site.calls.filter((call) => call === "GET /api/admin/stock-items"),
     ).toHaveLength(1);
-    expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual([
-      ["WH1", "active"],
-      ["WH1/A", "active"],
-      ["WH1/A/S01", "active"],
-      ["WH1/A/B01", "full"],
-      ["WH1/Q01", "quarantine"],
-      ["VAN1", "active"],
-    ]);
+    expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
+      PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
+        path,
+        planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
+      ]),
+    );
     expect(
       site.items.map((item) => [
         item.sku,
         item.status,
         item.listing_id === listing?.id,
       ]),
-    ).toEqual([
-      ["PA-01", "checked_out", true],
-      ["MIC-01", "reserved", true],
-      ["AMP-01", "maintenance", false],
-      ["CBL-XLR", "available", true],
-      ["STND-01", "in_transit", false],
-    ]);
+    ).toEqual(
+      PREVIEW_STOCK_ITEMS.map(({ body, events, linkListing }) => [
+        body.sku,
+        planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
+        linkListing,
+      ]),
+    );
     expect(site.transitions.map(({ event, kind }) => [kind, event])).toEqual([
-      ["item", "reserve"],
-      ["item", "check_out"],
-      ["item", "reserve"],
-      ["item", "report_damaged"],
-      ["item", "start_maintenance"],
-      ["item", "dispatch_transfer"],
-      ["location", "mark_full"],
-      ["location", "quarantine"],
+      ...PREVIEW_STOCK_ITEMS.flatMap(({ events }) =>
+        events.map((event) => ["item", event]),
+      ),
+      ...PREVIEW_STOCK_LOCATIONS.flatMap(({ events }) =>
+        events.map((event) => ["location", event]),
+      ),
     ]);
   });
 
@@ -360,9 +358,12 @@ describe("seedSite", () => {
       ok: false,
     });
 
+    const firstMovedLocation = PREVIEW_STOCK_LOCATIONS.find(
+      ({ events }) => events.length > 0,
+    );
     const refusedLocationMove = await run({ refuseTransition: "location" });
     expect(refusedLocationMove.result).toEqual({
-      error: "WH1/A/B01: location transition refused (status 409)",
+      error: `${firstMovedLocation?.path}: location transition refused (status 409)`,
       ok: false,
     });
   });

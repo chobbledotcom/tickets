@@ -11,14 +11,25 @@ import {
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
+import type {
+  Ensured,
+  KeyedRow,
+  RootItem,
+  RootSeeder,
+} from "#scripts/preview/records.ts";
 import { foldInOrder, mapInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
   type AdminApiTransport,
   adminApiCustomRoute,
-  adminApiList,
-  adminApiWrite,
+  type adminApiList,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { requireSuccess } from "#shared/result.ts";
+import type {
+  StatusPlanner,
+  StoredStatus,
+} from "#shared/stock/status-machine.ts";
 
 const LOCATIONS = ADMIN_API_RESOURCES["stock-locations"];
 const ITEMS = ADMIN_API_RESOURCES["stock-items"];
@@ -29,11 +40,33 @@ type RevisionRow = {
   readonly revision: number;
   readonly status: string;
 };
-type EnsuredStock<Spec, Row extends RevisionRow> = {
-  readonly created: boolean;
-  readonly key: string;
-  readonly row: Row;
-  readonly spec: Spec;
+
+/** Run `events` from `machine.start`, returning the landing status and each
+ *  `[from, to]` status change in order. Throws when any event is refused. */
+export const planStatusTrail = <Status extends string, Event extends string>(
+  machine: StatusPlanner<Status, Event>,
+  events: readonly NoInfer<Event>[],
+): {
+  readonly status: Status;
+  readonly trail: readonly [Status, Status][];
+} => {
+  const end = events.reduce<{
+    readonly current: StoredStatus<Status>;
+    readonly trail: readonly [Status, Status][];
+  }>(
+    ({ current, trail }, event) => {
+      const next = requireSuccess(
+        machine.plan(current, { event, revision: current.revision }),
+        `Preview event ${event} refused from ${current.status}`,
+      );
+      return {
+        current: next,
+        trail: [...trail, [current.status, next.status]],
+      };
+    },
+    { current: { revision: 1, status: machine.start }, trail: [] },
+  );
+  return { status: end.current.status, trail: end.trail };
 };
 
 /** The report line for one seeded warehouse record. */
@@ -49,127 +82,131 @@ export const warehouseRecordLine = (
     : `${noun} ${key} created and set to ${movedTo}.`;
 };
 
-/** Ensure every stock record in one collection, keyed by a unique field
- *  (`path` for locations, `sku` for items). */
-const ensureStockCollection = async <Spec, Row extends RevisionRow>(
-  list: () => Promise<readonly Row[]>,
-  keyOfRow: (row: Row) => string,
-  specs: readonly Spec[],
-  keyOfSpec: (spec: Spec) => string,
-  create: (spec: Spec) => Promise<Row>,
-): Promise<EnsuredStock<Spec, Row>[]> => {
-  const existing = new Map((await list()).map((row) => [keyOfRow(row), row]));
-  return mapInOrder(specs, (spec) => {
-    const key = keyOfSpec(spec);
-    return namedStep(key, async () => {
-      const found = existing.get(key);
-      if (found !== undefined) {
-        return { created: false, key, row: found, spec };
-      }
-      return { created: true, key, row: await create(spec), spec };
-    });
-  });
-};
+const pendingLines = (noun: string, key: string) => ({
+  created: warehouseRecordLine(noun, key, true, null),
+  kept: warehouseRecordLine(noun, key, false, null),
+});
 
-/** Apply status moves to each newly created stock record and build its report
- *  line. Existing records are kept without writes. */
-const transitionEnsured = <
-  Entry extends StockResource,
-  Row extends RevisionRow,
-  Spec extends { readonly events: readonly string[] },
->(
-  transport: AdminApiTransport,
-  entry: Entry,
-  unwrap: (answer: v.InferOutput<Entry["singleSchema"]>) => Row,
-  noun: string,
-  ensured: readonly EnsuredStock<Spec, Row>[],
-): Promise<string[]> =>
-  mapInOrder(ensured, ({ created, key, row, spec }) =>
-    namedStep(key, async () => {
-      if (!created) return warehouseRecordLine(noun, key, false, null);
-      const finalRow = await foldInOrder(
-        spec.events,
-        row,
-        async (current, event) =>
-          unwrap(
-            v.parse(
-              entry.singleSchema,
-              await adminApiCustomRoute(
-                transport,
-                entry,
-                "transition",
-                current.id,
-                {},
-                { event, revision: current.revision },
+/** Build the ensure + transition operations for one stock resource kind. */
+const stockKindFor =
+  (transport: AdminApiTransport, seed: RootSeeder) =>
+  <
+    Entry extends StockResource,
+    const Key extends string,
+    Row extends KeyedRow<Key> & RevisionRow,
+  >(
+    entry: Entry,
+    keyField: Key,
+    noun: string,
+    list: (
+      answer: Awaited<ReturnType<typeof adminApiList<Entry>>>,
+    ) => readonly Row[],
+    unwrap: (answer: v.InferOutput<Entry["singleSchema"]>) => Row,
+  ) => ({
+    ensure: async <Item extends { readonly events: readonly string[] }>(
+      specs: readonly Item[],
+      keyOf: (item: Item) => string,
+      bodyOf: (item: Item) => RootItem<Entry>["body"],
+    ) => {
+      const ensured = await seed(entry, keyField, list, unwrap).many(
+        specs.map((item) => {
+          const key = keyOf(item);
+          return {
+            body: bodyOf(item),
+            key,
+            lines: pendingLines(noun, key),
+          };
+        }),
+      );
+      return specs.map((item, index) => ({
+        ensured: requireValue(
+          ensured[index],
+          `Missing ensured ${noun} ${keyOf(item)}`,
+        ),
+        events: item.events,
+        key: keyOf(item),
+      }));
+    },
+    transition: (
+      records: readonly {
+        readonly ensured: Ensured<Row>;
+        readonly events: readonly string[];
+        readonly key: string;
+      }[],
+    ): Promise<string[]> =>
+      mapInOrder(records, ({ ensured, events, key }) => {
+        if (!ensured.created || events.length === 0) {
+          return Promise.resolve(ensured.line);
+        }
+        return namedStep(key, async () => {
+          const finalRow = await foldInOrder(
+            events,
+            ensured.row,
+            async (current, event) =>
+              unwrap(
+                v.parse(
+                  entry.singleSchema,
+                  await adminApiCustomRoute(
+                    transport,
+                    entry,
+                    "transition",
+                    current.id,
+                    {},
+                    { event, revision: current.revision },
+                  ),
+                ),
               ),
-            ),
-          ),
-      );
-      return warehouseRecordLine(
-        noun,
-        key,
-        true,
-        spec.events.length === 0 ? null : finalRow.status,
-      );
-    }),
-  );
+          );
+          return warehouseRecordLine(noun, key, true, finalRow.status);
+        });
+      }),
+  });
 
 /** Ensure the preview's warehouse locations, stock items, and status moves.
  *  Items are placed while newly created locations are still In use, then
  *  locations move to their target statuses. */
 export const ensureWarehouse = async ({
   listingId,
+  seed,
   transport,
 }: {
   listingId: number;
+  seed: RootSeeder;
   transport: AdminApiTransport;
 }): Promise<string[]> => {
-  const locations = await ensureStockCollection(
-    async () => (await adminApiList(transport, LOCATIONS))["stock-locations"],
-    (row) => v.parse(v.string(), row.path),
+  const stockKind = stockKindFor(transport, seed);
+  const locationApi = stockKind(
+    LOCATIONS,
+    "path",
+    "Location",
+    (answer) => answer["stock-locations"],
+    ({ location }) => location,
+  );
+  const itemApi = stockKind(
+    ITEMS,
+    "sku",
+    "Stock item",
+    (answer) => answer["stock-items"],
+    ({ item }) => item,
+  );
+  const locations = await locationApi.ensure(
     PREVIEW_STOCK_LOCATIONS,
-    (spec) => spec.path,
-    async (spec) =>
-      (
-        await adminApiWrite(
-          transport,
-          LOCATIONS,
-          "create",
-          undefined,
-          spec.body,
-        )
-      ).location,
+    ({ path }) => path,
+    ({ body }) => body,
   );
   const locationIdByPath = new Map(
-    locations.map(({ key, row }) => [key, row.id]),
+    locations.map(({ ensured, key }) => [key, ensured.id]),
   );
-  const items = await ensureStockCollection(
-    async () => (await adminApiList(transport, ITEMS))["stock-items"],
-    (row) => row.sku,
+  const items = await itemApi.ensure(
     PREVIEW_STOCK_ITEMS,
-    (spec) => spec.body.sku,
-    async (spec) =>
-      (
-        await adminApiWrite(transport, ITEMS, "create", undefined, {
-          ...spec.body,
-          listing_id: spec.linkListing ? listingId : null,
-          location_id: requiredMapValue(locationIdByPath, spec.locationPath),
-        })
-      ).item,
+    ({ body }) => body.sku,
+    ({ body, linkListing, locationPath }) => ({
+      ...body,
+      listing_id: linkListing ? listingId : null,
+      location_id: requiredMapValue(locationIdByPath, locationPath),
+    }),
   );
-  const itemLines = await transitionEnsured(
-    transport,
-    ITEMS,
-    ({ item }) => item,
-    "Stock item",
-    items,
-  );
-  const locationLines = await transitionEnsured(
-    transport,
-    LOCATIONS,
-    ({ location }) => location,
-    "Location",
-    locations,
-  );
+  const itemLines = await itemApi.transition(items);
+  const locationLines = await locationApi.transition(locations);
   return [...locationLines, ...itemLines];
 };

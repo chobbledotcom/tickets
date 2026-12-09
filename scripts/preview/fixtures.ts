@@ -108,80 +108,92 @@ export const PREVIEW_IMAGES = [
   },
 ] as const satisfies readonly PreviewImage[];
 
-export type PreviewStockLocation = {
-  readonly body: v.InferOutput<typeof stockLocationApi.createBodySchema>;
-  readonly events: readonly StockLocationEvent[];
-  readonly path: string;
-};
+type LocationCreateBody = v.InferOutput<
+  typeof stockLocationApi.createBodySchema
+>;
+
+/** The full slash-delimited path of a location from its code and parent. */
+type LocationPath<
+  Code extends string,
+  Parent extends string | undefined,
+> = Parent extends `${infer Prefix}`
+  ? Prefix extends ""
+    ? Code
+    : `${Prefix}/${Code}`
+  : Code;
+
+/** Build one location fixture with its `path` derived from `code` and
+ *  `parent_path`, so the path literal and body cannot drift. */
+const stockLocation = <
+  const Code extends string,
+  const Parent extends string | undefined = undefined,
+>(
+  body: LocationCreateBody & {
+    readonly code: Code;
+    readonly parent_path?: Parent;
+  },
+  events: readonly StockLocationEvent[] = [],
+) => ({
+  body,
+  events,
+  path: (body.parent_path
+    ? `${body.parent_path}/${body.code}`
+    : body.code) as LocationPath<Code, Parent>,
+});
 
 /* jscpd:ignore-start -- static data, not code */
 /** The warehouse locations that the preview creates, parent before child.
  *  Locations that move out of In use transition after items are placed. */
 export const PREVIEW_STOCK_LOCATIONS = [
-  {
-    body: {
-      code: "WH1",
-      kind: "site",
-      name: "Main Warehouse",
-      notes: "Lantern Hall storage unit.",
-    },
-    events: [],
-    path: "WH1",
-  },
-  {
-    body: {
-      code: "A",
-      kind: "zone",
-      name: "Stage Gear",
-      parent_path: "WH1",
-    },
-    events: [],
-    path: "WH1/A",
-  },
-  {
-    body: {
-      code: "S01",
-      kind: "shelf",
-      max_weight_g: 100_000,
-      name: "Audio Shelf",
-      parent_path: "WH1/A",
-    },
-    events: [],
-    path: "WH1/A/S01",
-  },
-  {
-    body: {
+  stockLocation({
+    code: "WH1",
+    kind: "site",
+    name: "Main Warehouse",
+    notes: "Lantern Hall storage unit.",
+  }),
+  stockLocation({
+    code: "A",
+    kind: "zone",
+    name: "Stage Gear",
+    parent_path: "WH1",
+  }),
+  stockLocation({
+    code: "S01",
+    kind: "shelf",
+    max_weight_g: 100_000,
+    name: "Audio Shelf",
+    parent_path: "WH1/A",
+  }),
+  stockLocation(
+    {
       code: "B01",
       kind: "bin",
       max_weight_g: 25_000,
       name: "Cables Bin",
       parent_path: "WH1/A",
     },
-    events: ["mark_full"],
-    path: "WH1/A/B01",
-  },
-  {
-    body: {
+    ["mark_full"],
+  ),
+  stockLocation(
+    {
       code: "Q01",
       kind: "bin",
       name: "Repair Bench",
       notes: "Hold broken kit until repaired.",
       parent_path: "WH1",
     },
-    events: ["quarantine"],
-    path: "WH1/Q01",
-  },
-  {
-    body: {
-      code: "VAN1",
-      kind: "vehicle",
-      name: "Tour Van",
-      notes: "Transit van for shows.",
-    },
-    events: [],
-    path: "VAN1",
-  },
-] as const satisfies readonly PreviewStockLocation[];
+    ["quarantine"],
+  ),
+  stockLocation({
+    code: "VAN1",
+    kind: "vehicle",
+    name: "Tour Van",
+    notes: "Transit van for shows.",
+  }),
+] as const;
+
+export type PreviewLocationPath =
+  (typeof PREVIEW_STOCK_LOCATIONS)[number]["path"];
 
 export type PreviewStockItem = {
   readonly body: Omit<
@@ -190,7 +202,7 @@ export type PreviewStockItem = {
   >;
   readonly events: readonly StockItemEvent[];
   readonly linkListing: boolean;
-  readonly locationPath: string;
+  readonly locationPath: PreviewLocationPath;
 };
 
 /** The stock items that the preview creates, with status moves that build

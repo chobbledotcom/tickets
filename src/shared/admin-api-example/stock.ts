@@ -8,8 +8,8 @@ import type * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
-import { type Result, requireSuccess } from "#shared/result.ts";
-import type { StoredStatus } from "#shared/stock/status-machine.ts";
+import { requireSuccess } from "#shared/result.ts";
+import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   type DocsView,
@@ -28,12 +28,7 @@ import { schemaRows } from "./field-docs.ts";
 const stockDocs =
   <Status extends string, Event extends string>(
     path: "stock-items" | "stock-locations",
-    machine: {
-      readonly plan: (
-        stored: StoredStatus<Status>,
-        command: { event: Event; revision: number },
-      ) => Result<StoredStatus<Status>, string>;
-      readonly start: Status;
+    machine: StatusPlanner<Status, Event> & {
       readonly TransitionSchema: v.GenericSchema;
     },
     one: string,

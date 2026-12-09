@@ -161,6 +161,7 @@ const fieldBodies = <const Fields extends FieldSpecs>(fields: Fields) => ({
 export const HolidayRowSchema = idRow(
   fieldViews(apiFieldsOf(HOLIDAY_FIELDS), "create"),
 );
+/** @unread-fields external-output: jsonResponse serialises the complete holiday row. */
 export type AdminApiHoliday = v.InferOutput<typeof HolidayRowSchema>;
 
 const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
@@ -181,6 +182,7 @@ export const AttendeeStatusRowSchema = attendeeStatusApi.row;
 export type AdminApiCreateAttendeeStatusBody = ApiBody<
   typeof attendeeStatusApi.bodies.create
 >;
+/** @unread-fields external-output: jsonResponse serialises the complete attendee-status row. */
 export type AdminApiAttendeeStatus = v.InferOutput<
   typeof AttendeeStatusRowSchema
 >;

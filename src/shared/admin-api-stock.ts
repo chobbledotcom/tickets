@@ -37,6 +37,7 @@ const stockResource = <
   status: Status;
 }) => {
   const bodies = apiBodyPair(spec.fields, UPDATE_READS_REVISION);
+  const extra = (spec.extraRow ?? {}) as Extra;
   return {
     api: {
       createBodySchema: bodies.create,
@@ -51,7 +52,7 @@ const stockResource = <
     } as const,
     row: idRow({
       ...fieldViews(spec.fields, "create"),
-      ...spec.extraRow,
+      ...extra,
       revision: v.number(),
       status: spec.status,
     }),

@@ -5,38 +5,12 @@ import {
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
-import { warehouseRecordLine } from "#scripts/preview/warehouse.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import {
-  STOCK_ITEM_MACHINE,
-  STOCK_LOCATION_MACHINE,
-} from "#shared/stock/machines.ts";
-
-type StockMachine = typeof STOCK_LOCATION_MACHINE | typeof STOCK_ITEM_MACHINE;
-
-/** The status a stock record lands on after applying `events` from its start. */
-const finalStatusOf = (
-  machine: StockMachine,
-  events: readonly string[],
-): string | null => {
-  if (events.length === 0) return null;
-  const end = events.reduce(
-    (current, event) => {
-      const planned = machine.plan(current as never, {
-        event: event as never,
-        revision: current.revision,
-      });
-      if (!planned.ok) {
-        throw new Error(
-          `Invalid preview event ${event} from ${current.status}`,
-        );
-      }
-      return planned.value;
-    },
-    { revision: 1, status: machine.start },
-  );
-  return end.status;
-};
+  planStatusTrail,
+  warehouseRecordLine,
+} from "#scripts/preview/warehouse.ts";
+import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 /** Build the expected seed report lines for a fresh or repeat run. */
 export const seedLines = (
@@ -71,20 +45,24 @@ export const seedLines = (
         ? `Review ${review.name} created with both links.`
         : `Review ${review.name} kept.`,
     ),
-    ...PREVIEW_STOCK_LOCATIONS.map((loc) =>
+    ...PREVIEW_STOCK_LOCATIONS.map(({ events, path }) =>
       warehouseRecordLine(
         "Location",
-        loc.path,
+        path,
         created,
-        finalStatusOf(STOCK_LOCATION_MACHINE, loc.events),
+        events.length === 0
+          ? null
+          : planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
       ),
     ),
-    ...PREVIEW_STOCK_ITEMS.map((item) =>
+    ...PREVIEW_STOCK_ITEMS.map(({ body, events }) =>
       warehouseRecordLine(
         "Stock item",
-        item.body.sku,
+        body.sku,
         created,
-        finalStatusOf(STOCK_ITEM_MACHINE, item.events),
+        events.length === 0
+          ? null
+          : planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
       ),
     ),
   ];

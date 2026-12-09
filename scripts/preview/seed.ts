@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { compact, identity, map, mapBy, sameOrder } from "#fp";
+import { compact, map, sameOrder } from "#fp";
 import {
   loginWhenReady,
   type OwnerSiteStep,
@@ -20,6 +20,11 @@ import {
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
+import {
+  ensureRecords,
+  type RootSeeder,
+  rootSeeder,
+} from "#scripts/preview/records.ts";
 import {
   csrfTokenOrNull,
   formEntriesOrNull,
@@ -44,46 +49,17 @@ import {
   type AdminApiRequest,
   type AdminApiTransport,
   adminApiCustomRoute,
-  adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import {
   ADMIN_API_RESOURCES,
-  type AdminApiResource,
   AttendeeRowSchema,
 } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
-type Named = { id: number; name: string };
-type SeedLines = { created: string; kept: string };
-type Ensured<Row extends Named> = {
-  created: boolean;
-  id: number;
-  line: string;
-  row: Row;
-};
-type RecordSpec<Row extends Named> = {
-  create: () => Promise<Row>;
-  lines: SeedLines;
-  name: string;
-};
-type ListableResource = AdminApiResource & {
-  readonly listSchema: v.GenericSchema;
-};
-type ListAnswer<Entry extends ListableResource> = Awaited<
-  ReturnType<typeof adminApiList<Entry>>
->;
-type CreateAnswer<Entry extends AdminApiResource> = Awaited<
-  ReturnType<typeof adminApiWrite<Entry, "create">>
->;
-type RootItem<Entry extends AdminApiResource> = {
-  body: Parameters<typeof adminApiWrite<Entry, "create">>[4];
-  lines: SeedLines;
-  name: string;
-};
 
 const FORM_ACCEPTED = 302;
 const UPDATE_STATUS = 503;
@@ -173,61 +149,6 @@ const enableFeatures = (
       : errorResult(updateRefusal(feature.slug, sent));
   });
 
-/** Ensure every named record in one collection: list once, keep each row that
- * already exists by name, and create the rest in order. */
-const ensureRecords = async <Row extends Named>(
-  list: () => Promise<readonly Row[]>,
-  specs: readonly RecordSpec<Row>[],
-): Promise<Ensured<Row>[]> => {
-  const byName = mapBy("name", identity<Row>)(await list());
-  return mapInOrder(specs, ({ create, lines, name }) =>
-    namedStep(name, async () => {
-      const existing = byName.get(name);
-      if (existing !== undefined) {
-        return {
-          created: false,
-          id: existing.id,
-          line: lines.kept,
-          row: existing,
-        };
-      }
-      const row = await create();
-      return { created: true, id: row.id, line: lines.created, row };
-    }),
-  );
-};
-
-/** Ensure one or many named records on a root admin API resource. */
-const rootSeeder =
-  (transport: AdminApiTransport) =>
-  <Entry extends ListableResource, Row extends Named>(
-    entry: Entry,
-    listRows: (answer: ListAnswer<Entry>) => readonly Row[],
-    createdRow: (answer: CreateAnswer<Entry>) => Row,
-  ) => {
-    const many = (
-      items: readonly RootItem<Entry>[],
-      verify?: (row: Row) => void,
-    ): Promise<Ensured<Row>[]> =>
-      ensureRecords(
-        async () => listRows(await adminApiList(transport, entry)),
-        items.map(({ body, lines, name }) => ({
-          create: async () => {
-            const row = createdRow(
-              await adminApiWrite(transport, entry, "create", undefined, body),
-            );
-            verify?.(row);
-            return row;
-          },
-          lines,
-          name,
-        })),
-      );
-    const one = async (item: RootItem<Entry>): Promise<Ensured<Row>> =>
-      (await many([item]))[0]!;
-    return { many, one };
-  };
-
 /** The report line of each ensured record. */
 const linesOf = map((found: { line: string }) => found.line);
 
@@ -237,21 +158,22 @@ const itemLinkKey = (item: ItemRef): string =>
 /** Ensure every preview image exists and links to its target records. */
 const ensureImages = async (
   transport: AdminApiTransport,
-  seed: ReturnType<typeof rootSeeder>,
+  seed: RootSeeder,
   itemIds: { listing: number; page: number },
 ): Promise<string[]> => {
   const ensured = await seed(
     ADMIN_API_RESOURCES.images,
+    "name",
     ({ images }) => images,
     ({ image }) => image,
   ).many(
     PREVIEW_IMAGES.map(({ body }) => ({
       body,
+      key: body.name,
       lines: {
         created: `Image ${body.name} created.`,
         kept: `Image ${body.name} kept.`,
       },
-      name: body.name,
     })),
   );
   return mapInOrder(
@@ -316,6 +238,7 @@ const ensureAttendees = async (
 ): Promise<string[]> =>
   linesOf(
     await ensureRecords(
+      "name",
       async () =>
         v.parse(
           ListingAttendeesSchema,
@@ -341,18 +264,18 @@ const ensureAttendees = async (
               },
             )
           ).attendee,
+        key: person.name,
         lines: {
           created: `Customer ${person.name} created.`,
           kept: `Customer ${person.name} kept.`,
         },
-        name: person.name,
       })),
     ),
   );
 
 /** Ensure every preview review exists and links to both listing and group. */
 const ensureReviews = async (
-  seed: ReturnType<typeof rootSeeder>,
+  seed: RootSeeder,
   listingId: number,
   groupId: number,
 ): Promise<string[]> => {
@@ -364,16 +287,17 @@ const ensureReviews = async (
   return linesOf(
     await seed(
       ADMIN_API_RESOURCES.reviews,
+      "name",
       ({ reviews }) => reviews,
       ({ review }) => review,
     ).many(
       PREVIEW_REVIEWS.map((review) => ({
         body: { ...review, items },
+        key: review.name,
         lines: {
           created: `Review ${review.name} created with both links.`,
           kept: `Review ${review.name} kept.`,
         },
-        name: review.name,
       })),
       (created) => {
         const found = created.items.map(itemLinkKey);
@@ -397,35 +321,38 @@ const seedSignedIn = async (
   const seed = rootSeeder(transport);
   const group = await seed(
     ADMIN_API_RESOURCES.groups,
+    "name",
     ({ groups }) => groups,
     ({ group: created }) => created,
   ).one({
     body: PREVIEW_GROUP,
+    key: PREVIEW_GROUP.name,
     lines: { created: "Group created.", kept: "Group kept." },
-    name: PREVIEW_GROUP.name,
   });
   const listing = await seed(
     ADMIN_API_RESOURCES.listings,
+    "name",
     ({ listings }) => listings,
     ({ listing: created }) => created,
   ).one({
     body: { ...PREVIEW_LISTING, group_ids: [group.id] },
+    key: PREVIEW_LISTING.name,
     lines: {
       created: "Listing created in the group.",
       kept: "Listing kept.",
     },
-    name: PREVIEW_LISTING.name,
   });
   const listingText = await ensureListingText(transport, listing);
   const page = await seed(
     ADMIN_API_RESOURCES["site-pages"],
+    "name",
     (answer) =>
       answer["site-pages"].map((row) => v.parse(ContentPageRowSchema, row)),
     ({ page: created }) => v.parse(ContentPageRowSchema, created),
   ).one({
     body: PREVIEW_PAGE,
+    key: PREVIEW_PAGE.name,
     lines: { created: "About page created.", kept: "About page kept." },
-    name: PREVIEW_PAGE.name,
   });
   const pageText = await ensurePageText(transport, page);
   const homeLine = await setHomePage(transport);
@@ -436,7 +363,11 @@ const seedSignedIn = async (
   });
   const customers = await ensureAttendees(transport, listing.id);
   const reviews = await ensureReviews(seed, listing.id, group.id);
-  const warehouse = await ensureWarehouse({ listingId: listing.id, transport });
+  const warehouse = await ensureWarehouse({
+    listingId: listing.id,
+    seed,
+    transport,
+  });
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,

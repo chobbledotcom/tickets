@@ -1,10 +1,44 @@
+import * as v from "valibot";
 import { requiredMapValue } from "#fp";
 import type { Send } from "#scripts/preview/site-client.ts";
-import {
-  STOCK_ITEM_MACHINE,
-  STOCK_LOCATION_MACHINE,
-} from "#shared/stock/machines.ts";
+import type {
+  StatusPlanner,
+  StoredStatus,
+} from "#shared/stock/status-machine.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
+
+/** Plan one stock transition against `row` using `machine`'s own schemas. */
+const planStockTransition = <Status extends string, Event extends string>(
+  machine: StatusPlanner<Status, Event> & {
+    readonly StatusSchema: v.GenericSchema<unknown, Status>;
+    readonly TransitionSchema: v.GenericSchema<
+      unknown,
+      Parameters<StatusPlanner<Status, Event>["plan"]>[1]
+    >;
+  },
+  row: Record<string, unknown>,
+  rawBody: unknown,
+):
+  | {
+      readonly event: Event;
+      readonly ok: true;
+      readonly value: StoredStatus<Status>;
+    }
+  | { readonly error: string; readonly ok: false } => {
+  const parsed = v.safeParse(machine.TransitionSchema, rawBody);
+  if (!parsed.success) return { error: "invalid transition", ok: false };
+  const planned = machine.plan(
+    {
+      revision: v.parse(v.number(), row.revision),
+      status: v.parse(machine.StatusSchema, row.status),
+    },
+    parsed.output,
+  );
+  return planned.ok
+    ? { event: parsed.output.event, ok: true, value: planned.value }
+    : planned;
+};
 
 export type ResourceKind =
   | "attendee"
@@ -126,7 +160,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         quantity: (body.quantity as number | undefined) ?? 1,
         revision: 1,
         sku: body.sku as string,
-        status: STOCK_ITEM_MACHINE.start,
+        status: STOCK_SYSTEM.machines.item.start,
         tracking_mode: (body.tracking_mode as string | undefined) ?? "unit",
         weight_g: (body.weight_g as number | null | undefined) ?? null,
         width_mm: (body.width_mm as number | null | undefined) ?? null,
@@ -161,7 +195,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
           parent_path: parent,
           path: parent === "" ? code : `${parent}/${code}`,
           revision: 1,
-          status: STOCK_LOCATION_MACHINE.start,
+          status: STOCK_SYSTEM.machines.location.start,
         };
       },
       page: (id, body) => ({
@@ -335,17 +369,15 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       new Map(rows[kind].map((entry) => [entry.id, entry])),
       id,
     );
-    const body = (await request.json()) as { event: string; revision: number };
-    const machine =
-      kind === "item" ? STOCK_ITEM_MACHINE : STOCK_LOCATION_MACHINE;
-    const planned = machine.plan(
-      { revision: row.revision as number, status: row.status as never },
-      body as never,
-    );
+    const rawBody = await request.json();
+    const planned =
+      kind === "item"
+        ? planStockTransition(STOCK_SYSTEM.machines.item, row, rawBody)
+        : planStockTransition(STOCK_SYSTEM.machines.location, row, rawBody);
     if (!planned.ok) return json({ error: planned.error }, 409);
     Object.assign(row, planned.value);
     // single-assignment-ignore: test fake logs applied stock transitions
-    transitions.push({ event: body.event, id, kind });
+    transitions.push({ event: planned.event, id, kind });
     return json({ [kind]: row });
   };
 

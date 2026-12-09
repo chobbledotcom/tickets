@@ -1,10 +1,19 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
+import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
-import { PREVIEW_HOME, PREVIEW_PAGE } from "#scripts/preview/fixtures.ts";
+import {
+  PREVIEW_HOME,
+  PREVIEW_PAGE,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
+import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
@@ -79,14 +88,14 @@ describeWithEnv(
       const owner = createApp(inProcess);
       await owner.logIn(PLAN.owner.username, PLAN.owner.password);
       const locations = await listRows(owner, "/admin/stock/locations");
-      expect(locations.map(([path, , , status]) => [path, status])).toEqual([
-        ["VAN1", "In use"],
-        ["WH1", "In use"],
-        ["— A", "In use"],
-        ["— — B01", "Full"],
-        ["— — S01", "In use"],
-        ["— Q01", "In quarantine"],
-      ]);
+      expect(locations.map(([label, , , status]) => [label, status])).toEqual(
+        inTreeOrder(PREVIEW_STOCK_LOCATIONS).map(({ events, path }) => [
+          `${"— ".repeat(depthOf(path))}${codeOf(path)}`,
+          t(
+            `stock.location_status.${planStatusTrail(STOCK_SYSTEM.machines.location, events).status}`,
+          ),
+        ]),
+      );
       const items = await listRows(owner, "/admin/stock/items");
       expect(
         items.map(([sku, , , qty, status, location]) => [
@@ -95,21 +104,35 @@ describeWithEnv(
           status,
           location,
         ]),
-      ).toEqual([
-        ["PA-01", "1", "Checked out", "WH1/A/S01"],
-        ["MIC-01", "1", "Reserved", "WH1/A/S01"],
-        ["AMP-01", "1", "Under maintenance", "WH1/A/S01"],
-        ["CBL-XLR", "12", "Available", "WH1/A/B01"],
-        ["STND-01", "1", "In transit", "VAN1"],
-      ]);
-      const paHistory = (await listRows(owner, "/admin/stock/items/1")).map(
-        ([, ...rest]) => rest,
+      ).toEqual(
+        PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => [
+          body.sku,
+          String(body.quantity ?? 1),
+          t(
+            `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
+          ),
+          locationPath,
+        ]),
       );
-      expect(paHistory.slice(0, 2)).toEqual([
-        ["Status changed", "Reserved", "Checked out"],
-        ["Status changed", "Available", "Reserved"],
-      ]);
-      expect(paHistory[2]?.slice(0, 2)).toEqual(["Added", "—"]);
+      const firstItemHistory = (
+        await listRows(owner, "/admin/stock/items/1")
+      ).map(([, ...rest]) => rest);
+      const expectedStatusMoves = planStatusTrail(
+        STOCK_SYSTEM.machines.item,
+        PREVIEW_STOCK_ITEMS[0].events,
+      )
+        .trail.toReversed()
+        .map(([from, to]) => [
+          t("stock.movement.kind.status_change"),
+          t(`stock.item_status.${from}`),
+          t(`stock.item_status.${to}`),
+        ]);
+      expect(firstItemHistory.slice(0, expectedStatusMoves.length)).toEqual(
+        expectedStatusMoves,
+      );
+      expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual(
+        [t("stock.movement.kind.receive"), "—"],
+      );
 
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
