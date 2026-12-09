@@ -19,6 +19,11 @@ import {
   expectTextChildCreateRefusals,
 } from "#test-utils/admin-api-transport.ts";
 import {
+  editorSession,
+  postJson,
+  requestAs,
+} from "#test-utils/api/admin-json.ts";
+import {
   createTestAttribute,
   createTestAttributeOption,
 } from "#test-utils/db-helpers/attributes.ts";
@@ -75,6 +80,19 @@ const expectRefusal = async (
 
 describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
   describe("POST /api/admin/attributes/:attributeId/options", () => {
+    it("only adds an option for the owner, not an editor", async () => {
+      const attribute = await createTestAttribute("Colour");
+      const path = `/api/admin/attributes/${attribute.id}/options`;
+      const refused = await requestAs(await editorSession(), path, {
+        body: { text: "Red" },
+        method: "POST",
+      });
+      expect(refused.status).toBe(403);
+      expect((await postJson(path, { text: "Blue" })).status).toBe(201);
+      const stored = await getAttributeWithOptions(attribute.id);
+      expect(stored?.options.map((option) => option.text)).toEqual(["Blue"]);
+    });
+
     it("appends an option and returns the attribute with it", async () => {
       const attribute = await createTestAttribute("Game Length");
       await createTestAttributeOption(attribute.id, "15-20 minutes", 0);
