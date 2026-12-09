@@ -182,6 +182,7 @@ export const AREAS_M_Z = {
     view: {
       site: "/admin/site",
       siteContact: "/admin/site/contact",
+      siteListings: "/admin/site/listings",
       siteOrder: "/admin/site/order",
     },
     write: {

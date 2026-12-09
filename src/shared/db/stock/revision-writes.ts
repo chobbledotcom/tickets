@@ -67,10 +67,7 @@ export const keyedSave = <
     },
     table,
   });
-  return (id: number | null, write: KeyedWrite<Name, Field>, tx: TxScope) =>
-    id === null
-      ? indexed.create(write, undefined, tx)
-      : indexed.update(id, write, tx);
+  return indexed.save;
 };
 
 /** The revision that the page of an update read. A create names none. */

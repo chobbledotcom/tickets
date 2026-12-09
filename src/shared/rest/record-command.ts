@@ -136,7 +136,7 @@ export type RefusalWords<Error extends string> = {
   /** The operator-facing message for one code. */
   readonly message: (error: Error) => string;
   /** The one code that means the row is not there. */
-  readonly notFound?: Error;
+  readonly notFound?: NoInfer<Error>;
   /** The HTTP status of one code at the JSON API, in place of 400. */
   readonly status?: (error: Error) => number | undefined;
 };
@@ -424,3 +424,25 @@ export const indexedResultWrites = <
     transaction: words.transaction,
     update: writes.update,
   });
+
+/** The shared-transaction create, update, and refusable delete of a record
+ *  whose writes answer domain failure codes from one refusal vocabulary. */
+export const sharedResultWrites =
+  <Failure extends string>(words: RefusalWords<Failure>) =>
+  <Row extends { id: number }, Input>(
+    writes: {
+      readonly create: ResultWrite<Row, [input: Input], Failure>;
+      readonly update: ResultWrite<Row, [id: number, input: Input], Failure>;
+    },
+    destroyById: (id: number) => Promise<Result<unknown, Failure>>,
+  ) =>
+    resultWrites<Row, Input, Failure, DeleteVerdict>({
+      ...words,
+      create: writes.create,
+      remove: removeRowOrRefuse<Row, Failure>({
+        ...words,
+        destroy: (row) => destroyById(row.id),
+      }),
+      transaction: "shared",
+      update: writes.update,
+    });

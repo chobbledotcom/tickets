@@ -25,6 +25,7 @@ const disabled = (feature: string): string =>
 const FEATURE_KEYS = [
   "assign_built_site",
   "attribute_option_ids",
+  "category_ids",
   "initial_site_months",
   "months_per_unit",
   "recurring_interval",
@@ -203,6 +204,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       expect(listed.features).toEqual({
         attributes: false,
         builder: false,
+        categories: false,
         logistics: true,
         subscriptions: false,
       });
@@ -211,7 +213,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
     it("holds the keys of each feature that is on", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const listing = await createTestListing();
-      setFeatures("attributes", "logistics", "subscriptions");
+      setFeatures("attributes", "categories", "logistics", "subscriptions");
 
       const read = await assertJson(
         apiRequest(`/api/admin/listings/${listing.id}`),
@@ -276,10 +278,13 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
   describe("the documentation page", () => {
     const FEATURE_WORDS = [
       "/api/admin/attributes",
+      "/api/admin/categories",
+      "/api/categories",
       "/api/admin/questions",
       "/api/admin/site-pages",
       "/api/admin/external-sources",
       "attribute_option_ids",
+      "category_ids",
       "assign_built_site",
       "initial_site_months",
       "months_per_unit",
@@ -305,6 +310,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       setFeatures(
         "apiKeys",
         "attributes",
+        "categories",
         "externalSources",
         "logistics",
         "questions",

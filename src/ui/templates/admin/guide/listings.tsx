@@ -120,6 +120,10 @@ export const listingsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("public-site"),
   },
+  {
+    entries: ["what_are_categories", "set_the_listings_link"],
+    ...sectionHeading("categories"),
+  },
   /* jscpd:ignore-end */
   textFormattingSection,
 ];

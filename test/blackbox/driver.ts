@@ -29,8 +29,9 @@ export interface Page {
 }
 
 /** The fields to send, by name. They replace what the form holds. A null
- * leaves the field out, as a browser does for a box that is not ticked. */
-export type Fields = Record<string, string | null>;
+ * leaves the field out, as a browser does for a box that is not ticked. An
+ * array sends one entry per value, as a browser does for multiple checkboxes. */
+export type Fields = Record<string, string | readonly string[] | null>;
 
 export interface App {
   /** The `cookie` header value that the visitor now sends. */
@@ -141,20 +142,35 @@ const bodyFor = (
   };
 };
 
+/** Expand one field override into the entries a browser sends for it. */
+const fieldEntries = (
+  name: string,
+  value: string | readonly string[] | null,
+): [string, string][] =>
+  value === null
+    ? []
+    : Array.isArray(value)
+      ? value.map((item): [string, string] => [name, item])
+      : [[name, value as string]];
+
 /** The entries of a form with each named field replaced, in browser order. */
 const withFields = (
   entries: [string, string][],
   fields: Fields,
 ): [string, string][] => {
-  const replaced = entries.map(([name, value]): [string, string | null] => {
-    const field = fields[name];
-    return [name, field === undefined ? value : field];
-  });
   const known = new Set(entries.map(([name]) => name));
-  const added = Object.entries(fields).filter(([name]) => !known.has(name));
-  return [...replaced, ...added].filter(
-    (entry): entry is [string, string] => entry[1] !== null,
+  const replaced = entries.flatMap(
+    ([name, value], index): [string, string][] => {
+      const field = fields[name];
+      if (field === undefined) return [[name, value]];
+      const firstAt = entries.findIndex(([entryName]) => entryName === name);
+      return firstAt === index ? fieldEntries(name, field) : [];
+    },
   );
+  const added = Object.entries(fields).flatMap(([name, value]) =>
+    known.has(name) ? [] : fieldEntries(name, value),
+  );
+  return [...replaced, ...added];
 };
 
 /** A visitor with no cookies, or with the cookie header `cookie`. */

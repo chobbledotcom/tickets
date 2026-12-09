@@ -37,6 +37,7 @@ export const loadListingEditPanel = async (
   error?: string,
   selectedGroupIds?: number[],
   assignUndatedDay?: AssignPageContext,
+  selectedCategoryIds?: readonly number[],
 ): Promise<JSX.Element> => {
   // The framework resolved (and 404'd) the listing before this tab loads, so
   // the stored re-fetch the edit form needs always finds the row.
@@ -48,12 +49,14 @@ export const loadListingEditPanel = async (
   return ListingEditPanel({
     aggregateRecalculation: ctxData.aggregateRecalculation,
     assignUndatedDay,
+    categories: ctxData.categories,
     error,
     groups: ctxData.groups,
     listing: ctxData.listing,
     parents,
     // On a rejected save re-render the checkboxes the operator submitted, not
     // the stored set, so their group changes are not silently dropped.
+    selectedCategoryIds: selectedCategoryIds ?? ctxData.selectedCategoryIds,
     selectedGroupIds: selectedGroupIds ?? ctxData.selectedGroupIds,
     session: ctx.session,
   });

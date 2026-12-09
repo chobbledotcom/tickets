@@ -105,6 +105,7 @@ export const LISTING_LINK_KEYS = [
     key: "attributeOptionIds",
     lockedFor: ["nonOwner"],
   },
+  { feature: "categories", key: "categoryIds" },
   { key: "childListingIds" },
   { key: "groupIds" },
 ] as const satisfies readonly KeyAccess[];
@@ -129,6 +130,9 @@ export interface ListingInput
   attachmentUrl?: string | undefined;
   /** The options that a write selects for a listing. */
   attributeOptionIds?: number[] | undefined;
+  /** Category ids the page form submits. An absent set leaves the stored
+   * links untouched. */
+  categoryIds?: readonly number[] | undefined;
   /** Transient group membership that the write submits. The group_listings table
    * stores it. An absent set leaves the stored links untouched. */
   groupIds?: number[] | undefined;

@@ -1,4 +1,3 @@
-import { getGroupRemainingByListingId } from "#db/attendees/capacity/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { filter, pipe } from "#fp";
@@ -7,12 +6,11 @@ import { withGuardedListing } from "#routes/api/guards.ts";
 import {
   buildChildPublicListings,
   mapParentChildren,
-  toPublicListing,
+  toPublicDiscoveryListings,
   toResolvedPublicListing,
 } from "#routes/api/public-listing.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
-import { classifyForDiscovery } from "#routes/public/discovery.ts";
 import {
   loadBookablePackages,
   publicGroupSummary,
@@ -32,30 +30,7 @@ export const handleListListings = async (): Promise<Response> => {
     filter<ListingWithCount>(isPublicListing),
     (active) => sortListings(active, holidays),
   )(allListings);
-  // A child is never standalone-bookable, so omit children from
-  // the discovery list — a client must not find one here and then hit the
-  // booking 400. A parent with no
-  // bookable child is sold out: its own row capacity ignores its
-  // children. The list must project it to sold-out / not-bookable to stay
-  // consistent with the detail/availability endpoints. Otherwise a
-  // client lists it as bookable, then hits the parent-sold-out outcome at detail.
-  const { nonStandaloneChildIds, soldOutParentIds } =
-    await classifyForDiscovery(visibleListings);
-  const bookableListings = visibleListings.filter(
-    (e) => !nonStandaloneChildIds.has(e.id),
-  );
-  const groupRemaining = await getGroupRemainingByListingId(bookableListings);
-  const listings = bookableListings.map((e) => {
-    const publicListing = toPublicListing(
-      e,
-      isRegistrationClosed(e),
-      undefined,
-      groupRemaining.get(e.id),
-    );
-    return soldOutParentIds.has(e.id)
-      ? { ...publicListing, isSoldOut: true, maxPurchasable: 0 }
-      : publicListing;
-  });
+  const listings = await toPublicDiscoveryListings(visibleListings);
   // Packages are first-class products: a bookable package bundle is listed by
   // name/slug and is booked whole at /ticket/<group-slug>.
   const packages = (await loadBookablePackages()).map((loaded) => ({

@@ -18,6 +18,7 @@ import { featureSetting } from "#test-utils/settings.ts";
 const NONE = {
   attributes: false,
   builder: false,
+  categories: false,
   logistics: false,
   subscriptions: false,
 };
@@ -26,6 +27,7 @@ const NONE = {
 const ROW = {
   assign_built_site: false,
   attribute_option_ids: [1],
+  category_ids: [3],
   group_ids: [2],
   initial_site_months: 0,
   months_per_unit: 0,
@@ -43,13 +45,14 @@ describeWithEnv("write access", { db: true }, () => {
   it("a site with every field feature on closes no feature", () => {
     using _env = withEnv({ CAN_BUILD_SITES: "true" });
     settings.setForTest(
-      featureSetting("attributes", "logistics", "subscriptions"),
+      featureSetting("attributes", "categories", "logistics", "subscriptions"),
     );
 
     expect(writeAccessFor("owner")).toEqual({
       features: {
         attributes: true,
         builder: true,
+        categories: true,
         logistics: true,
         subscriptions: true,
       },
@@ -62,7 +65,7 @@ describeWithEnv("write access", { db: true }, () => {
   it("each field feature follows its own switch", () => {
     using _env = withEnv({ CAN_BUILD_SITES: undefined });
     const featuresWith = (
-      ...on: ("attributes" | "logistics" | "subscriptions")[]
+      ...on: ("attributes" | "categories" | "logistics" | "subscriptions")[]
     ) => {
       settings.setForTest(featureSetting(...on));
       return writeAccessFor("owner").features;
@@ -71,11 +74,13 @@ describeWithEnv("write access", { db: true }, () => {
     expect([
       featuresWith(),
       featuresWith("attributes"),
+      featuresWith("categories"),
       featuresWith("logistics"),
       featuresWith("subscriptions"),
     ]).toEqual([
       { ...NONE },
       { ...NONE, attributes: true },
+      { ...NONE, categories: true },
       { ...NONE, logistics: true },
       { ...NONE, subscriptions: true },
     ]);
@@ -129,6 +134,7 @@ describeWithEnv("write access", { db: true }, () => {
       ["recurringPrice", "subscriptions"],
       ["usesLogistics", "logistics"],
       ["attributeOptionIds", "nonOwner"],
+      ["categoryIds", "categories"],
     ]);
   });
 });

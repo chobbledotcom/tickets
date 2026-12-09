@@ -15,6 +15,7 @@ export const MESSAGE_GROUPS = [
   "calendar",
   "capacity",
   "catalog-transfer",
+  "categories",
   "check-in",
   "common",
   "contact",

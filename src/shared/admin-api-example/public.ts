@@ -4,16 +4,22 @@
  */
 
 import * as v from "valibot";
+import type {
+  PublicCategoryDetail,
+  PublicCategorySummary,
+} from "#routes/api/categories.ts";
 import type { PublicListing } from "#routes/api/public-listing.ts";
 import {
   LISTING_BOOKING_FIELDS,
   PACKAGE_BOOKING_FIELDS,
   PackageChildrenSchema,
 } from "#routes/api/request-schemas.ts";
+import type { EnabledFeatures } from "#shared/admin-features.ts";
 import {
   API_AVAILABILITY_EXAMPLE_JSON,
   API_BOOK_PAID_EXAMPLE_JSON,
   API_EXAMPLE_PACKAGE,
+  API_EXAMPLE_PUBLIC_LISTING,
   API_LIST_EXAMPLE_JSON,
   API_SINGLE_EXAMPLE_JSON,
 } from "#shared/api-example.ts";
@@ -56,8 +62,60 @@ const PACKAGE_BOOK_CHILDREN_EXAMPLE = v.parse(PackageChildrenSchema, [
 const bookingFields = (fields: Record<string, ExtraField>) =>
   extraFieldDocs(fields, new Set()).create;
 
+const PUBLIC_CATEGORY_CHILD = {
+  description: "Watercolour and sketching sessions.",
+  name: "Painting",
+  slug: "painting",
+  url: "/category/painting",
+};
+
+const PUBLIC_CATEGORY_EXAMPLE: PublicCategorySummary = {
+  depth: 0,
+  description: "Hands-on classes and studio sessions.",
+  name: "Workshops",
+  parentSlug: null,
+  slug: "workshops",
+  url: "/category/workshops",
+};
+
+const PUBLIC_CATEGORY_DETAIL_EXAMPLE: PublicCategoryDetail = {
+  children: [PUBLIC_CATEGORY_CHILD],
+  description: PUBLIC_CATEGORY_EXAMPLE.description,
+  listings: [API_EXAMPLE_PUBLIC_LISTING],
+  name: PUBLIC_CATEGORY_EXAMPLE.name,
+  parentSlug: null,
+  slug: PUBLIC_CATEGORY_EXAMPLE.slug,
+  url: PUBLIC_CATEGORY_EXAMPLE.url,
+};
+
+const PUBLIC_CATEGORY_ENDPOINTS: EndpointDoc[] = [
+  {
+    description:
+      "List all categories in tree order (requires Categories feature)",
+    method: "GET",
+    path: "/api/categories",
+    response: json({
+      categories: [
+        PUBLIC_CATEGORY_EXAMPLE,
+        {
+          ...PUBLIC_CATEGORY_CHILD,
+          depth: 1,
+          parentSlug: PUBLIC_CATEGORY_EXAMPLE.slug,
+        },
+      ],
+    }),
+  },
+  {
+    description:
+      "Get a single category by slug with its child categories and public listings (requires Categories feature)",
+    method: "GET",
+    path: "/api/categories/:slug",
+    response: json({ category: PUBLIC_CATEGORY_DETAIL_EXAMPLE }),
+  },
+];
+
 /* jscpd:ignore-start -- static public API documentation examples */
-export const PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
+const CORE_PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
   {
     description: "List all active, non-hidden listings",
     method: "GET",
@@ -134,4 +192,12 @@ export const PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
     // The bundle costs money, so booking it answers with somewhere to pay.
     response: API_BOOK_PAID_EXAMPLE_JSON,
   },
+];
+
+/** The public API endpoints shown for one site's enabled features. */
+export const publicApiEndpoints = (
+  features: Pick<EnabledFeatures, "categories">,
+): EndpointDoc[] => [
+  ...CORE_PUBLIC_API_ENDPOINTS,
+  ...(features.categories ? PUBLIC_CATEGORY_ENDPOINTS : []),
 ];

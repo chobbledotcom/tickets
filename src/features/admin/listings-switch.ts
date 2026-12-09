@@ -260,6 +260,7 @@ export const renderListingSwitchAssignPage = async (
         error,
         form.getNumberArray("groupIds"),
         page,
+        form.getNumberArray("categoryIds"),
       ),
     status,
   });

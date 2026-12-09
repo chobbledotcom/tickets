@@ -43,6 +43,11 @@ export const REFERENCES = {
     assigned_attendee_id: "attendees",
     assigned_listing_id: "listings",
   },
+  categories: { parent_category_id: "categories" },
+  category_listings: {
+    category_id: "categories",
+    listing_id: "listings",
+  },
   checkout_stages: { attendee_id: "attendees" },
   external_source_links: { source_id: "external_sources" },
   group_listings: { group_id: "groups", listing_id: "listings" },

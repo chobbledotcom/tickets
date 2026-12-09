@@ -81,6 +81,7 @@ describe("documented request fields", () => {
       sorted([
         ...wireKeys(LISTING_FIELDS),
         "attribute_option_ids",
+        "category_ids",
         "child_listing_ids",
         "group_ids",
       ]),

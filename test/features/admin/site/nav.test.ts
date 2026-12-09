@@ -17,9 +17,11 @@ describeWithEnv("server (admin site nav)", { db: true }, () => {
       const html = await response.text();
       expectIncludesAll(html, [
         'href="/admin/site"',
+        'href="/admin/site/listings"',
         'href="/admin/site/contact"',
         'href="/admin/site/order"',
         "Homepage",
+        "Listings",
         "Contact",
         "Order",
       ]);

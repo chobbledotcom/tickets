@@ -14,6 +14,7 @@ const descriptionsUnder = (path: string): string[] =>
 const ID_PARAMS: Record<string, string> = {
   "/api/admin/attendee-statuses": "statusId",
   "/api/admin/attributes": "attributeId",
+  "/api/admin/categories": "categoryId",
   "/api/admin/groups": "groupId",
   "/api/admin/holidays": "holidayId",
 };
@@ -39,6 +40,13 @@ const EXPECTED: Record<string, string[]> = {
     "Create an attribute (owner only)",
     "Update an attribute (owner only, all fields optional)",
     "Delete an attribute (owner only, requires name confirmation)",
+  ],
+  "/api/admin/categories": [
+    "List all categories",
+    "Get a category by ID",
+    "Create a category",
+    "Update a category (all fields optional)",
+    "Delete a category (requires name confirmation)",
   ],
   "/api/admin/groups": [
     "List all groups",

@@ -1,0 +1,70 @@
+/**
+ * The listing cards and daily date filter for public discovery pages.
+ * Each card carries group capacity, sold-out projection, and selected
+ * attributes. Both /listings and category pages read this shape.
+ */
+
+import type { TicketListing } from "#booking/model.ts";
+import {
+  getSelectedAttributesForListings,
+  type ListingAttributesById,
+} from "#db/attributes.ts";
+import type { Holiday } from "#db/holidays.ts";
+import { parseIsoDateParam } from "#shared/dates.ts";
+import type { DailyDateFilter } from "#templates/public/homepage.tsx";
+import type { ListingWithCount } from "#types";
+import {
+  applyParentSoldOut,
+  type DiscoveryClassification,
+} from "./discovery.ts";
+import { loadDailyDateAvailability } from "./listing-date-availability.ts";
+import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
+
+export const buildPublicListingCards = async (
+  listings: ListingWithCount[],
+  classification: DiscoveryClassification,
+): Promise<{
+  attributesByListing: ListingAttributesById;
+  listings: TicketListing[];
+}> => {
+  const [ticketListings, attributesByListing] = await Promise.all([
+    buildTicketListingsWithGroupCapacity(listings),
+    getSelectedAttributesForListings(listings.map((listing) => listing.id)),
+  ]);
+  return {
+    attributesByListing,
+    listings: applyParentSoldOut(ticketListings, classification),
+  };
+};
+
+/** Resolve the `?date=` availability snapshot for a public discovery page.
+ *  Present whenever daily cards are on the page so the form renders and
+ *  invites a date. */
+export const loadPublicDateFilter = async (
+  request: Request,
+  listings: readonly ListingWithCount[],
+  loadHolidays: () => Promise<readonly Holiday[]> | readonly Holiday[],
+  extraDailyMembers: readonly ListingWithCount[] = [],
+): Promise<{
+  dateFilter: DailyDateFilter | null;
+  requestedDate: string | null;
+  unavailableOnDate: ReadonlySet<number>;
+}> => {
+  const requestedDate = parseIsoDateParam(
+    new URL(request.url).searchParams.get("date"),
+  );
+  const dailyListings = listings.filter((e) => e.listingType === "daily");
+  const unavailableOnDate =
+    requestedDate === null
+      ? new Set<number>()
+      : await loadDailyDateAvailability(
+          [...dailyListings, ...extraDailyMembers],
+          requestedDate,
+          await loadHolidays(),
+        );
+  const dateFilter =
+    dailyListings.length > 0
+      ? { date: requestedDate, unavailableIds: unavailableOnDate }
+      : null;
+  return { dateFilter, requestedDate, unavailableOnDate };
+};

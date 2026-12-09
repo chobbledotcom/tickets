@@ -99,6 +99,9 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     [addLink("listingNew"), navLink("catalogImport", "nav.sub.import")],
     { detail: "listing" },
   ),
+  featureSection("categories", "terms.categories", "categories", [
+    addLink("categoryNew"),
+  ]),
   section(
     "calendar",
     "nav.calendar",
@@ -145,6 +148,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     "site",
     navLinks([
       ["site", "site.sub_nav.homepage"],
+      ["siteListings", "site.sub_nav.listings"],
       ["siteContact", "site.sub_nav.contact"],
       ["siteOrder", "site.sub_nav.order"],
       ["sitePages", "nav.site.pages"],

@@ -28,8 +28,7 @@ import { DetailTable } from "#templates/components/detail-table.tsx";
 import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
 import {
-  type LinkedItemOption,
-  LinkedItemsGrid,
+  ListingCheckboxes,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
@@ -100,24 +99,8 @@ const GroupAttendeesRow = ({
   </LabelledRow>
 );
 
-/** The one checkbox list that sets the group's member listings. */
-const ListingPickCheckboxes = ({
-  options,
-}: {
-  options: LinkedItemOption[];
-}): JSX.Element => (
-  <LinkedItemsGrid
-    groups={[{ label: t("terms.listings"), options }]}
-    labels={itemLinkGridLabels(
-      "groups.linked_items.heading",
-      "groups.linked_items.count",
-    )}
-    name="listingIds"
-  />
-);
-
 /** The Public URL rows for this group: its live rows, or the note that says
- * why its public route does not work. */
+ *  why its public route does not work. */
 const publicUrlRowsProps = (
   group: Group,
   shareable: boolean,
@@ -224,7 +207,11 @@ export const GroupOverviewPanel = ({
           layout="sections"
           submitLabel={t("common.save")}
         >
-          <ListingPickCheckboxes
+          <ListingCheckboxes
+            labels={itemLinkGridLabels(
+              "groups.linked_items.heading",
+              "groups.linked_items.count",
+            )}
             options={toLinkedItemOptions(allListings, memberIds)}
           />
           <p class="muted">{t("groups.detail.listings_save_note")}</p>

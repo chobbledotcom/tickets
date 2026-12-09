@@ -9,22 +9,12 @@ import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
+  idListField,
   sameViews,
   textField,
+  UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
-import { positiveIntegerSchema } from "#shared/validation/number.ts";
-
-/** An optional list of positive integer ids. A non-array answers the label's
- *  own message. A bad entry fails closed rather than being dropped. */
-const idList = (
-  label: string,
-  arrayMessage = `${label} must be an array`,
-  entryMessage = `${label} must contain only positive integer ids`,
-) =>
-  sameViews(
-    v.optional(v.array(positiveIntegerSchema(entryMessage), arrayMessage)),
-  );
 
 /** A listing date: a UTC instant text, or null to clear it. The field read
  *  checks the instant itself, so both surfaces keep one date rule. */
@@ -44,18 +34,20 @@ const listingNameViews = textField(
 );
 
 const joinIdFields = {
-  attribute_option_ids: idList("attribute_option_ids"),
-  group_ids: idList("group_ids"),
+  attribute_option_ids: idListField("attribute_option_ids"),
+  category_ids: idListField("category_ids"),
+  group_ids: idListField("group_ids"),
 };
 
-/** The two listing join-id arrays checked on both create and update. */
+/** The listing join-id arrays checked on both create and update. */
 export const ListingJoinIdsSchema = apiBodyPair(joinIdFields).create;
 
 const listingBodies = apiBodyPair(
   {
     ...apiFieldsOf(LISTING_FIELDS),
     attribute_option_ids: joinIdFields.attribute_option_ids,
-    child_listing_ids: idList(
+    category_ids: joinIdFields.category_ids,
+    child_listing_ids: idListField(
       "child_listing_ids",
       "child_listing_ids must be an array of listing ids",
       "child_listing_ids must contain only positive integer listing ids",
@@ -64,7 +56,7 @@ const listingBodies = apiBodyPair(
     group_ids: joinIdFields.group_ids,
     name: listingNameViews,
   },
-  { updateOnly: { slug: v.string("slug must be a string") } },
+  { updateOnly: UPDATE_SLUG_FIELD },
 );
 
 /** The body a listing create accepts. */

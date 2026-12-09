@@ -91,6 +91,8 @@ export const renderListingEditError: EditErrorRenderer = editErrorRenderer(
       ctx,
       rejected.error,
       rejected.form.getNumberArray("groupIds"),
+      undefined,
+      rejected.form.getNumberArray("categoryIds"),
     ),
 );
 

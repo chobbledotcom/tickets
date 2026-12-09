@@ -9,6 +9,7 @@
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
+import { getCategoryIdsByListings } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -16,6 +17,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { attendeeStatusApiRoutes } from "#routes/admin/api-attendee-statuses.ts";
 import { attributeApiRoutes } from "#routes/admin/api-attributes.ts";
+import { categoryApiRoutes } from "#routes/admin/api-categories.ts";
 import { externalSourceApiRoutes } from "#routes/admin/api-external-sources.ts";
 import { groupApiRoutes } from "#routes/admin/api-groups.ts";
 import { holidayApiRoutes } from "#routes/admin/api-holidays.ts";
@@ -114,13 +116,16 @@ const hydrateListingJoins = async (
   rows: { id: number }[],
 ): Promise<HydratedRows> => {
   const ids = rows.map((row) => row.id);
-  const [groupIdsByListing, optionIdsByListing] = await Promise.all([
-    listingGroups.getIdsByKeys(ids),
-    listingAttributeOptions.getIdsByKeys(ids),
-  ]);
+  const [groupIdsByListing, optionIdsByListing, categoryIdsByListing] =
+    await Promise.all([
+      listingGroups.getIdsByKeys(ids),
+      listingAttributeOptions.getIdsByKeys(ids),
+      getCategoryIdsByListings(ids),
+    ]);
   /* jscpd:ignore-end */
   return mapById((row: (typeof rows)[number]) => ({
     attribute_option_ids: requiredMapValue(optionIdsByListing, row.id),
+    category_ids: requiredMapValue(categoryIdsByListing, row.id),
     group_ids: listingGroups.idsFor(groupIdsByListing, row.id),
   }))(rows);
 };
@@ -244,6 +249,7 @@ export const adminApiRoutes = {
   "POST /api/admin/attendees": handleCreateAttendee,
   "PUT /api/admin/attendees/:attendeeId": handleUpdateAttendee,
   ...attributeApiRoutes,
+  ...categoryApiRoutes,
   ...externalSourceApiRoutes,
   ...holidayApiRoutes,
   ...groupApiRoutes,

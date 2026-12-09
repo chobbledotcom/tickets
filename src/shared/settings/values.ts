@@ -65,12 +65,15 @@ const CHOICE_VALUES = Object.fromEntries<readonly string[]>(
   ]),
 ) as { [Key in ChoiceSettingKey]: readonly SettingChoice<Key>[] };
 
+/** The declared option values of one choice setting, in order. */
+export const choiceValues = <Key extends ChoiceSettingKey>(
+  key: Key,
+): readonly SettingChoice<Key>[] => CHOICE_VALUES[key];
+
 /** A choice setting's options for a radio group or a dropdown: its values in
  *  the declared order, each with the label key that `labelKeys` gives it. */
 export const choiceSettingOptions = <Key extends ChoiceSettingKey>(
   key: Key,
   labelKeys: Record<SettingChoice<Key>, string>,
-): readonly ChoiceOption<SettingChoice<Key>>[] => {
-  const values: readonly SettingChoice<Key>[] = CHOICE_VALUES[key];
-  return values.map((value) => ({ labelKey: labelKeys[value], value }));
-};
+): readonly ChoiceOption<SettingChoice<Key>>[] =>
+  choiceValues(key).map((value) => ({ labelKey: labelKeys[value], value }));

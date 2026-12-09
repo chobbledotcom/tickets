@@ -26,7 +26,7 @@ import {
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { AdminSession, Category, Group, ListingWithCount } from "#types";
 import {
   advancedSectionHasValues,
   listingFormState,
@@ -260,28 +260,40 @@ export const adminListingNewPage = (
   groups: Group[],
   session: AdminSession,
   opts?: {
+    categories?: readonly Category[];
     customiseOpen?: boolean;
     error?: string;
     guideVideoUrl?: string;
     images?: readonly ChosenImage[];
     templateId?: string | null;
     values?: FieldValues;
+    selectedCategoryIds?: readonly number[];
     selectedGroupIds?: number[];
   },
 ): string => {
   const {
+    categories = [],
     error,
     guideVideoUrl,
     templateId,
     customiseOpen = false,
     images: submittedImages,
     values: submitted,
+    selectedCategoryIds = [],
     selectedGroupIds = [],
   } = opts ?? {};
   const template =
     LISTING_TEMPLATES.find((tmpl) => tmpl.id === templateId) ?? null;
   const seeds = templateId ? (TEMPLATE_SEEDS[templateId] ?? {}) : {};
-  const form = listingFormState(session, groups, selectedGroupIds, template);
+  const form = listingFormState(
+    session,
+    groups,
+    selectedGroupIds,
+    template,
+    {},
+    categories,
+    selectedCategoryIds,
+  );
   const useDefaultsChecked = submitted
     ? submitted.useDefaults === "1"
     : form.showUseDefaults && !template;
@@ -328,13 +340,21 @@ export const adminDuplicateListingPage = (
   groups: Group[],
   session: AdminSession,
   selectedGroupIds: number[] = [],
+  selectedCategoryIds: readonly number[] = [],
+  categories: readonly Category[] = [],
 ): string => {
   const values = { ...listingToFieldValues(listing), name: "" };
   const builderEnabled = isBuilderEnabled();
   const template = inferTemplate(listing);
-  const form = listingFormState(session, groups, selectedGroupIds, template, {
-    nameAutofocus: true,
-  });
+  const form = listingFormState(
+    session,
+    groups,
+    selectedGroupIds,
+    template,
+    { nameAutofocus: true },
+    categories,
+    selectedCategoryIds,
+  );
   return createListingPageFromForm(
     form,
     session,

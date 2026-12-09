@@ -9,8 +9,9 @@ import * as v from "valibot";
 import { adminApiRoutes } from "#routes/admin/api.ts";
 import { apiRoutes } from "#routes/api/index.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import {
+  PublicCategoryDetailSchema,
+  PublicCategorySummarySchema,
   PublicListingDetailSchema,
   PublicListingSchema,
 } from "#test-utils/api-schemas.ts";
@@ -19,6 +20,7 @@ import {
   documented,
   isBlank,
   jsonLeaves,
+  PUBLIC_API_ENDPOINTS,
 } from "./helpers.ts";
 
 describe("every documented endpoint", () => {
@@ -47,6 +49,25 @@ describe("every documented endpoint", () => {
     const parsed = JSON.parse(listEndpoint.response);
     expect(() =>
       v.parse(PublicListingSchema, parsed.listings[0]),
+    ).not.toThrow();
+  });
+
+  it("public category list and detail responses match their strict schemas", () => {
+    const list = JSON.parse(
+      documented(PUBLIC_API_ENDPOINTS, "GET", "/api/categories").response,
+    );
+    expect(() =>
+      v.parse(
+        v.strictObject({ categories: v.array(PublicCategorySummarySchema) }),
+        list,
+      ),
+    ).not.toThrow();
+
+    const detail = JSON.parse(
+      documented(PUBLIC_API_ENDPOINTS, "GET", "/api/categories/:slug").response,
+    );
+    expect(() =>
+      v.parse(v.strictObject({ category: PublicCategoryDetailSchema }), detail),
     ).not.toThrow();
   });
 

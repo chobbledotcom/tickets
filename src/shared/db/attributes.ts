@@ -264,8 +264,8 @@ export const splitOptionIds = async (
 };
 
 /** Whether a record selected an option of the attribute, and the scope does
- * not offer the attribute to that kind of record. The read goes through the
- * open transaction that will write the scope. */
+ *  not offer the attribute to that kind of record. The read goes through the
+ *  open transaction that will write the scope. */
 export const scopeLeavesLinksBehind = async (
   tx: TxScope,
   attributeId: number,

@@ -402,6 +402,8 @@
   "listings_table.switch_daily_undated_given_suffix": " — {count, plural, one {1 booking was given {date}.} other {# bookings were given {date}.}}",
   "listings_table.switch_daily_undated_guard": "This listing has {count, plural, one {1 booking with no day} other {# bookings with no day}}. Give each booking a day before switching to Daily.",
   "listings_table.moved": "Listing moved",
+  "listings_table.category_hint": "Tick each category this listing belongs to.",
+  "listings_table.category_none": "No categories yet. Add one from the Categories page.",
   "listings_table.watch_guide_video": "Watch guide video",
   "listings_table.create_listing_guide": "Create a listing",
   "fields.listing.thank_you_url_placeholder": "https://example.com/thank-you",

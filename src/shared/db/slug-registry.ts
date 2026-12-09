@@ -24,6 +24,7 @@ import {
   type SluggedContentInput,
 } from "#db/slugged-content-input.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
+import { generateUniqueSlug, type SlugWithIndex } from "#shared/slug.ts";
 import type { SitePageItemType } from "#types";
 
 /** The slug-owning tables (plural form, one per {@link SitePageItemType}). */
@@ -40,6 +41,11 @@ const SLUG_TABLE_BY_TYPE: Record<SitePageItemType, SlugTable> = {
 };
 
 const SLUG_TABLES: readonly SlugTable[] = Object.values(SLUG_TABLE_BY_TYPE);
+
+/** A unique random slug for an entity whose slugs share this blind index. */
+export const generateUniqueEntitySlug = (
+  isTaken: (slug: string) => Promise<boolean>,
+): Promise<SlugWithIndex<BlindIndex>> => generateUniqueSlug(hmacHash, isTaken);
 
 /** The one row that keeps its own slug: the entity being edited. */
 type SlugExclusion = { table: SlugTable; id: number };

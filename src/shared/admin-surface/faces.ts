@@ -53,6 +53,7 @@ export const AREA_FACE = {
   bulkEmail: { guide: "bulk-email", section: "settings" },
   calendar: { guide: "calendar", section: "calendar" },
   catalogTransfer: { guide: "import-export", section: "listings" },
+  categories: { guide: "categories", section: "categories" },
   contactHistory: { guide: null, section: "attendees" },
   dashboard: { guide: null, section: null },
   debug: { guide: "settings", section: "settings" },

@@ -17,6 +17,7 @@ describe("resource features", () => {
       "attendee-statuses": undefined,
       attendees: undefined,
       attributes: "attributes",
+      categories: "categories",
       "external-sources": "externalSources",
       groups: undefined,
       holidays: undefined,

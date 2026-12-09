@@ -3,11 +3,9 @@
 import type { TxScope } from "#db/client.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { DeleteVerdict } from "#shared/rest/record.ts";
 import {
   type RefusalWords,
-  removeRowOrRefuse,
-  resultWrites,
+  sharedResultWrites,
 } from "#shared/rest/record-command.ts";
 import type { Result } from "#shared/result.ts";
 import {
@@ -94,16 +92,7 @@ export const stockRecordSpec = <
     load,
     nameLabel: meta.nameLabel,
     surface,
-    write: resultWrites<Row, Input, Failure, DeleteVerdict>({
-      ...words,
-      create: writes.create,
-      remove: removeRowOrRefuse({
-        ...words,
-        destroy: (row: Row) => destroy(row.id),
-      }),
-      transaction: "shared",
-      update: writes.update,
-    }),
+    write: sharedResultWrites<Failure>(words)(writes, destroy),
   };
 };
 

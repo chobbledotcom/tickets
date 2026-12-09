@@ -50,6 +50,10 @@ import {
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
+import {
+  CategoryRowSchema,
+  categoryApi,
+} from "#shared/records/category-body.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import {
   CreateGroupBodySchema,
@@ -166,11 +170,14 @@ export type AdminApiHoliday = v.InferOutput<typeof HolidayRowSchema>;
 
 const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
 
+const OptionalIdList = v.optional(v.array(v.number()));
+
 /** One listing as the admin API answers with it: the fields the client's
  *  callers read. The server owns the rest of the stored row. */
 export const ListingRowSchema = v.looseObject({
   ...IdNameRow,
-  group_ids: v.optional(v.array(v.number())),
+  category_ids: OptionalIdList,
+  group_ids: OptionalIdList,
   slug: v.string(),
 });
 
@@ -361,6 +368,10 @@ export const ADMIN_API_RESOURCES = {
     feature: "attributes",
     ...attributeTableRow,
     ...fieldBodies(ATTRIBUTE_FIELDS),
+  },
+  categories: {
+    ...categoryApi,
+    ...resourceTableRow("Category", "categories", CategoryRowSchema),
   },
   "external-sources": {
     children: {

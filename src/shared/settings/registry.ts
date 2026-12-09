@@ -146,6 +146,11 @@ export const SETTING_DEFINITIONS = [
   ),
   choiceSetting(CONFIG_KEYS.DASHBOARD_TYPE, ["listings", "groups"], "listings"),
   choiceSetting(CONFIG_KEYS.LISTING_MODE, ["text", "image"], "text"),
+  choiceSetting(
+    CONFIG_KEYS.PUBLIC_LISTINGS_MODE,
+    ["default", "submenu", "categories", "hidden"],
+    "default",
+  ),
   choiceSetting(CONFIG_KEYS.THEME, ["light", "dark"], "light"),
   accessorSetting("plaintext", "terms", CONFIG_KEYS.TERMS_AND_CONDITIONS),
   accessorSetting("plaintext", "bulkEmailDraft", CONFIG_KEYS.BULK_EMAIL_DRAFT),
@@ -236,6 +241,11 @@ export const SETTING_DEFINITIONS = [
     "encrypted",
     "contactPageText",
     CONFIG_KEYS.CONTACT_PAGE_TEXT,
+  ),
+  accessorSetting(
+    "encrypted",
+    "listingsIntroText",
+    CONFIG_KEYS.LISTINGS_INTRO_TEXT,
   ),
   accessorSetting("encrypted", "orderIntroText", CONFIG_KEYS.ORDER_INTRO_TEXT),
   accessorSetting(

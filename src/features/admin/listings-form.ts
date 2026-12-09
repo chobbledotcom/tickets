@@ -203,6 +203,18 @@ const readListingForm = <Values extends ListingFormValues>(
       t("fields.validation.pick_from_list", { label: t("terms.groups") }),
     );
   }
+  const categoryIds = submitted.getPositiveIdArray("categoryIds");
+  if (!categoryIds.ok) {
+    return errorResult(
+      t("fields.validation.pick_from_list", { label: t("terms.categories") }),
+    );
+  }
+  if (
+    !settingsRead.features.categories &&
+    submitted.getAll("categoryIds").length > 0
+  ) {
+    return errorResult(t("fields.validation.unshown_field"));
+  }
   const fields = formFieldsInput(
     LISTING_FIELDS,
     { ...values, useDefaults: submitted.getString("useDefaults") },
@@ -216,6 +228,9 @@ const readListingForm = <Values extends ListingFormValues>(
         fields.listingType,
         mode,
       ),
+      categoryIds: settingsRead.features.categories
+        ? categoryIds.value
+        : undefined,
       dayPrices: parseDayPricesFromForm(submitted, checkedDurationDays(values)),
       groupIds: groupIds.value,
     },

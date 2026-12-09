@@ -9,6 +9,7 @@
  * item keeps its link. Page targets are always live.
  */
 
+import { getAllCategories } from "#db/categories.ts";
 import { fillTogether } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
@@ -18,6 +19,15 @@ import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
 import { compact, filter, map, pipe, unique } from "#fp";
+import {
+  categoryChildren,
+  categoryLabel,
+  categoryTree,
+} from "#shared/category-tree.ts";
+import {
+  effectivePublicListingsMode,
+  type PublicListingsMode,
+} from "#shared/public-listings-mode.ts";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import {
@@ -33,7 +43,11 @@ import type {
   TargetKey,
   TargetMap,
 } from "#shared/site-pages/types.ts";
-import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
+import {
+  navFlags,
+  type PublicListingsNav,
+  type PublicNavProps,
+} from "#templates/public/shared.tsx";
 import type { SitePageItem, SitePageItemType } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import { loadBookableGroupIds } from "./group-liveness.ts";
@@ -164,18 +178,51 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
+/** The nav links for the active listings mode. Only the links that the mode
+ *  renders are built. */
+const loadPublicListingsNav = async (
+  mode: PublicListingsMode,
+): Promise<PublicListingsNav> => {
+  if (mode === "default" || mode === "hidden") return { kind: mode };
+  const all = await getAllCategories();
+  if (mode === "categories") {
+    return {
+      kind: "categories",
+      links: categoryChildren(all, null).map((category) => ({
+        href: `/category/${category.slug}`,
+        label: category.name,
+      })),
+    };
+  }
+  return {
+    kind: "submenu",
+    links: categoryTree(all).map(({ category, depth }) => ({
+      href: `/category/${category.slug}`,
+      label: categoryLabel(depth, category.name),
+    })),
+  };
+};
+
 /** The full prop set {@link PublicNav} renders: the settings-driven page
- * flags, the news flag (see {@link hasNewsPosts}), and the site-pages tree —
- * built once per request by each public handler. */
+ * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
+ * site-pages tree. Each public handler builds it once per request. */
 export const publicNavProps = async (
   current: TargetKey | null,
 ): Promise<PublicNavProps> => {
-  await fillNavReads();
+  const mode = effectivePublicListingsMode(
+    settingsRead.features.categories,
+    settingsRead.publicListingsMode,
+  );
+  const [, listingsNav] = await Promise.all([
+    fillNavReads(),
+    loadPublicListingsNav(mode),
+  ]);
   return {
     ...navFlags(),
     hasNews: await hasNewsPosts(),
     hasReviews:
       settingsRead.reviewsEnabled && !getIframeMode() && (await hasReviews()),
+    listingsNav,
     pages: await publicNavModel(current),
   };
 };

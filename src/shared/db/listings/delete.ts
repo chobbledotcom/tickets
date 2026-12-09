@@ -29,6 +29,7 @@ export const deleteListing = async (
         equal(link.childListingId, listingId),
       ),
     ),
+    deleteFrom(tables.category_listings).where(ofListing),
     deleteFrom(tables.group_listings).where(ofListing),
     ...clearItemReferencesStatements("listing", listingId),
     deleteFrom(tables.activity_log).where(ofListing),

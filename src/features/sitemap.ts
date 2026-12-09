@@ -10,6 +10,7 @@
  *  request's settings load, so the handler reads its own keys, exactly like
  *  /robots.txt. */
 
+import { getEnabledCategories } from "#db/categories.ts";
 import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { isMissingSettingsTableError } from "#db/migrations/errors.ts";
@@ -23,6 +24,7 @@ import {
   publicCacheResponse,
 } from "#routes/public-origin.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
+import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { SLUG_PARAM_SERVES } from "#shared/route-pattern.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { escapeXml } from "#shared/xml.ts";
@@ -40,6 +42,7 @@ const SITEMAP_SETTINGS_KEYS = [
   CONFIG_KEYS.CONTACT_PAGE_TEXT,
   CONFIG_KEYS.LISTING_DEFAULTS,
   CONFIG_KEYS.ORDER_ENABLED,
+  CONFIG_KEYS.PUBLIC_LISTINGS_MODE,
   CONFIG_KEYS.REVIEWS_ENABLED,
   CONFIG_KEYS.TERMS_AND_CONDITIONS,
 ];
@@ -58,10 +61,11 @@ const fixedPublicPaths = (
   },
   hasNews: boolean,
   hasReviews: boolean,
+  listingsServes: boolean,
 ): string[] => {
   const served: [string, boolean][] = [
     ["/", true],
-    ["/listings", true],
+    ["/listings", listingsServes],
     ["/terms", flags.hasTerms],
     ["/contact", flags.hasContact],
     ["/order", flags.hasOrder],
@@ -87,11 +91,12 @@ const urlEntry = (path: string, domain: string): string => {
  *  public route's own slug pattern, so a slug the router rejects — the
  *  empty slug with it — stays out. */
 const publicPaths = async (): Promise<string[]> => {
-  const [listings, posts, pages, groups] = await Promise.all([
+  const [listings, posts, pages, groups, categories] = await Promise.all([
     getAllListings(),
     getNewsPostSummaries(),
     sitePages.getAll(),
     loadDecidedGroups("served"),
+    getEnabledCategories(settings.features.categories),
   ]);
   const nonStandaloneChildIds = await getNonStandaloneChildIds(
     listings.map((listing) => listing.id),
@@ -105,7 +110,14 @@ const publicPaths = async (): Promise<string[]> => {
       navFlags(),
       posts.length > 0,
       settings.reviewsEnabled && (await hasReviews()),
+      publicListingsPageServes(
+        settings.features.categories,
+        settings.publicListingsMode,
+      ),
     ),
+    ...categories
+      .filter((category) => SLUG_PARAM_SERVES.test(category.slug))
+      .map((category) => `/category/${category.slug}`),
     ...pages
       .filter((page) => !page.hidden && SLUG_PARAM_SERVES.test(page.slug))
       .map((page) => `/page/${page.slug}`),

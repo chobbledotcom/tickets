@@ -136,10 +136,6 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     settings.update.listingColumnOrder,
     "settings.column_order.listing_updated",
   ),
-  listingMode: {
-    log: ({ listingMode }) => `Listing mode set to ${listingMode}`,
-    save: ({ listingMode }) => settings.update.listingMode(listingMode),
-  },
   promoteChobbleTickets: {
     save: settings.update.promoteChobbleTickets,
     taskName: "promote-chobble-tickets",

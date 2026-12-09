@@ -72,6 +72,7 @@ describe("CLI describe body fields", () => {
       ["uses_logistics", "boolean", false],
       ["webhook_url", "string", false],
       ["attribute_option_ids", "array", false, "number"],
+      ["category_ids", "array", false, "number"],
       ["child_listing_ids", "array", false, "number"],
       ["group_ids", "array", false, "number"],
     ] as const;

@@ -68,6 +68,12 @@ const EXPECTED_FEATURES = [
     "EXISTS (SELECT 1 FROM listings AS listing WHERE listing.recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees AS listingAttendee WHERE listingAttendee.subscription_status IN (?1, ?2, ?3, ?4, ?5, ?6))",
   ],
   [
+    "categories",
+    "categories",
+    "categories",
+    "EXISTS (SELECT 1 FROM categories AS category)",
+  ],
+  [
     "warehouse",
     "warehouse",
     "warehouse",

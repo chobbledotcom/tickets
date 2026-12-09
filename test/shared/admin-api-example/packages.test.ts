@@ -8,7 +8,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ApiQuantitySchema } from "#routes/api/request-schemas.ts";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { parseNonNegativeMinorUnits } from "#shared/validation/money.ts";
 import { tryValidateTicketFields } from "#templates/fields/ticket.ts";
@@ -16,7 +15,7 @@ import {
   PackageBookRequestSchema,
   PackageResponseSchema,
 } from "#test-utils/api-schemas.ts";
-import { documented } from "./helpers.ts";
+import { documented, PUBLIC_API_ENDPOINTS } from "./helpers.ts";
 
 describe("documented package endpoints", () => {
   /** One add-on a member publishes. A member may publish one that cannot be

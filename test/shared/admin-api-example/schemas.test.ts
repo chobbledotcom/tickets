@@ -7,7 +7,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import {
   AdminGroupSchema,
   PackageBookRequestSchema,
@@ -15,7 +14,7 @@ import {
   PublicListingDetailSchema,
   PublicListingSchema,
 } from "#test-utils/api-schemas.ts";
-import { documented } from "./helpers.ts";
+import { documented, PUBLIC_API_ENDPOINTS } from "./helpers.ts";
 
 const listing = () =>
   JSON.parse(documented(PUBLIC_API_ENDPOINTS, "GET", "/api/listings").response)
