@@ -29,7 +29,6 @@ import {
   tabPath,
 } from "#shared/entity-pages/core.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { requireValue } from "#shared/required-value.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
