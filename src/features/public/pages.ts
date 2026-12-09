@@ -31,18 +31,8 @@ import {
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { childCardState } from "#templates/public/listing-cards.tsx";
-import { classifyForDiscovery } from "./discovery.ts";
-import {
-  addCatalogPageImageUrls,
-  loadDecidedGroups,
-  loadGroupCardImages,
-  soldOutPackageIds,
-} from "./group-liveness.ts";
-import {
-  buildPublicListingCards,
-  loadPublicDateFilter,
-} from "./public-listing-cards.ts";
+import { loadDecidedGroups } from "./group-liveness.ts";
+import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
 /** Render a public site page with website title and content */
@@ -88,46 +78,27 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
       loadSortedListings(isPublicListing),
       publicNavProps(null),
     ]);
-    // Parents with no bookable child read as sold out. A visible child keeps
-    // its card but loses its standalone Book CTA (invariants I3/I6).
-    const classification = await classifyForDiscovery(listings);
-    // One capacity snapshot answers both the dated cards and the package
-    // sold-out badges: daily cards and package members share the read.
-    const { dateFilter, requestedDate, unavailableOnDate } =
-      await loadPublicDateFilter(
-        request,
-        listings,
-        () => holidays,
-        publicGroups.flatMap(({ members }) => members),
-      );
-    const groups = publicGroups.map(({ group }) => group);
-    const { attributesByListing, listings: homeListings } =
-      await buildPublicListingCards(listings, classification);
-    const soldOutPackages = soldOutPackageIds(publicGroups, unavailableOnDate);
-    await addCatalogPageImageUrls(
-      homeListings.map((entry) => entry.listing),
-      groups,
+    const cards = await loadCatalogPageCards(
+      request,
+      listings,
+      publicGroups,
+      () => holidays,
       settingsRead.listingsIntroText,
     );
-    const galleryView = settingsRead.listingMode === "image";
-    const groupImages = await loadGroupCardImages(galleryView, groups);
     return htmlResponse(
       homepagePage(
-        homeListings,
+        cards.listings,
         settingsRead.websiteTitle,
-        groups,
-        childCardState(
-          classification.nonStandaloneChildIds,
-          classification.addOnChildIds,
-        ),
-        dateFilter,
+        cards.groupView.groups,
+        cards.childStateOf,
+        cards.dateFilter,
         nav,
-        soldOutPackages,
-        requestedDate,
-        attributesByListing,
-        galleryView,
+        cards.groupView.soldOutPackageIds,
+        cards.requestedDate,
+        cards.attributesByListing,
+        cards.galleryView,
         {
-          ...(groupImages === undefined ? {} : { groupImages }),
+          groupImages: cards.groupView.images,
           ...(settingsRead.listingsIntroText
             ? { introText: settingsRead.listingsIntroText }
             : {}),

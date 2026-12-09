@@ -4,7 +4,7 @@
  */
 
 import type { InValue } from "@libsql/client";
-import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
+import { categoryGroupLinks } from "#db/categories.ts";
 import { executeBatch } from "#db/client.ts";
 import {
   type PackageFlags,
@@ -91,14 +91,6 @@ export const validateGroupWithPackage: GroupValidator = async (input, id) => {
   if (nameTaken) return t("error.name_in_use");
   const slugError = await validateGroupSlug(input, id);
   if (slugError) return slugError;
-  if (input.categoryIds !== undefined && input.categoryIds.length > 0) {
-    const existingIds = new Set(
-      (await getAdminCategories()).map((category) => category.id),
-    );
-    if (input.categoryIds.some((categoryId) => !existingIds.has(categoryId))) {
-      return "category_ids must name existing categories";
-    }
-  }
   if (id === undefined) return null;
   if (!input.isPackage) {
     const hiddenError = await soldHiddenPackageError(Number(id));
@@ -138,9 +130,7 @@ export const groupRecord = defineNamedRowRecord<
       input,
       input.isPackage === false ? [] : input.packageMembers,
     );
-    if (input.categoryIds !== undefined) {
-      await categoryGroupLinks.setItemCategoriesTx(tx, id, input.categoryIds);
-    }
+    await categoryGroupLinks.setItemCategoriesTx(tx, id, input.categoryIds);
   },
   api: ADMIN_API_RESOURCES.groups,
   deleteRefusal: soldHiddenPackageError,

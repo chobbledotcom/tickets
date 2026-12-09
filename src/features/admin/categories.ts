@@ -10,9 +10,10 @@ import {
   categoryListingLinks,
   categoryOrder,
   getAdminCategories,
+  getCategoryLinkIds,
   isCategorySlugTaken,
 } from "#db/categories.ts";
-import { getGroupsInOrder, groups } from "#db/groups.ts";
+import { getGroupChoices, getGroupsInOrder } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   getAllListings,
@@ -127,7 +128,7 @@ const categoryInput = (
   links?: { groupIds: readonly number[]; listingIds: readonly number[] },
 ): CategoryInput => ({
   ...formFieldsInput(CATEGORY_FIELDS, values, shownCategoryFields()),
-  ...(links === undefined ? {} : links),
+  ...links,
   parentCategoryId: parentIdOf(form),
   slug,
 });
@@ -149,16 +150,6 @@ const toEditInput = (
     listingIds: form.getNumberArray("listingIds"),
   });
 
-/** The Edit tab's panel, with the parents the loaded categories allow and the
- *  listings and groups the category can link. */
-const loadCategoryLinkIds = async (categoryId: number) => {
-  const [listingIds, groupIds] = await Promise.all([
-    categoryListingLinks.itemIdsForCategory(categoryId),
-    categoryGroupLinks.itemIdsForCategory(categoryId),
-  ]);
-  return { groupIds, listingIds };
-};
-
 const loadEditPanel = async (
   category: Category,
   rejected?: RejectedEdit,
@@ -167,8 +158,8 @@ const loadEditPanel = async (
     await Promise.all([
       getAdminCategories(),
       getAllListings(),
-      groups.getAll(),
-      loadCategoryLinkIds(category.id),
+      getGroupChoices(),
+      getCategoryLinkIds(category.id),
     ]);
   const storedParent =
     category.parentCategoryId === null ? "" : String(category.parentCategoryId);
@@ -178,14 +169,9 @@ const loadEditPanel = async (
     groups: allGroups,
     listings: allListings,
     parentOptions: parentOptionsFor(all, category.id),
-    selectedGroupIds:
-      rejected === undefined
-        ? new Set(groupIds)
-        : new Set(rejected.form.getNumberArray("groupIds")),
+    selectedGroupIds: rejected?.form.getNumberArray("groupIds") ?? groupIds,
     selectedListingIds:
-      rejected === undefined
-        ? new Set(listingIds)
-        : new Set(rejected.form.getNumberArray("listingIds")),
+      rejected?.form.getNumberArray("listingIds") ?? listingIds,
     selectedParentValue:
       rejected === undefined
         ? storedParent
@@ -219,7 +205,7 @@ const linkedSummaryRow = (
 const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
   const [all, { groupIds, listingIds }] = await Promise.all([
     getAdminCategories(),
-    loadCategoryLinkIds(category.id),
+    getCategoryLinkIds(category.id),
   ]);
   const [listingsRaw, linkedGroups] = await Promise.all([
     getListingsWithCountsByIds(listingIds),

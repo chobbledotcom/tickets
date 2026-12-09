@@ -22,7 +22,6 @@ import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.t
 import {
   GroupCheckboxes,
   type LinkedItemOption,
-  type LinkedItemsGridLabels,
   ListingCheckboxes,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
@@ -33,7 +32,7 @@ import {
   getCategoryCreateForm,
   getCategoryForm,
 } from "#templates/fields/category.ts";
-import type { AdminSession, Category, Group, ListingWithCount } from "#types";
+import type { AdminSession, Category, LinkableItem, NamedRecord } from "#types";
 
 /** One parent option the page offers, already filtered to legal parents. */
 export type CategoryParentOption = Pick<Category, "id" | "name"> & {
@@ -93,11 +92,11 @@ export const CategoryEditPanel = ({
 }: {
   category: Category;
   error?: string;
-  groups: readonly Group[];
-  listings: readonly ListingWithCount[];
+  groups: readonly NamedRecord[];
+  listings: readonly LinkableItem[];
   parentOptions: readonly CategoryParentOption[];
-  selectedGroupIds: ReadonlySet<number>;
-  selectedListingIds: ReadonlySet<number>;
+  selectedGroupIds: readonly number[];
+  selectedListingIds: readonly number[];
   selectedParentValue: string;
   values?: FormRenderValuesFor<ReturnType<typeof getCategoryForm>["fields"]>;
 }): JSX.Element => (
@@ -124,27 +123,12 @@ export const CategoryEditPanel = ({
         />
       </fieldset>
       <CategoryLinkFields
-        Checkboxes={ListingCheckboxes}
-        countKey="categories.listings.count"
-        emptyKey="categories.listings.empty"
-        headingKey="categories.listings.heading"
-        noteKey="categories.listings.save_note"
+        kind="listings"
         options={toLinkedItemOptions(listings, selectedListingIds)}
       />
       <CategoryLinkFields
-        Checkboxes={GroupCheckboxes}
-        countKey="categories.groups.count"
-        emptyKey="categories.groups.empty"
-        headingKey="categories.groups.heading"
-        noteKey="categories.groups.save_note"
-        options={toLinkedItemOptions(
-          groups.map((group) => ({
-            active: true,
-            id: group.id,
-            name: group.name,
-          })),
-          selectedGroupIds,
-        )}
+        kind="groups"
+        options={toLinkedItemOptions(groups, selectedGroupIds)}
       />
     </SaveForm>
   </>
@@ -152,39 +136,32 @@ export const CategoryEditPanel = ({
 
 /** One linked-item checkbox section on the category edit form. */
 const CategoryLinkFields = ({
-  Checkboxes,
-  countKey,
-  emptyKey,
-  headingKey,
-  noteKey,
+  kind,
   options,
 }: {
-  Checkboxes: (props: {
-    labels: LinkedItemsGridLabels;
-    options: readonly LinkedItemOption[];
-  }) => JSX.Element;
-  countKey: string;
-  emptyKey: string;
-  headingKey: string;
-  noteKey: string;
+  kind: "groups" | "listings";
   options: readonly LinkedItemOption[];
-}): JSX.Element =>
-  options.length === 0 ? (
+}): JSX.Element => {
+  const prefix = `categories.${kind}`;
+  const heading = `${prefix}.heading`;
+  const Checkboxes = kind === "groups" ? GroupCheckboxes : ListingCheckboxes;
+  return options.length === 0 ? (
     <>
-      <h2>{t(headingKey)}</h2>
+      <h2>{t(heading)}</h2>
       <p>
-        <em>{t(emptyKey)}</em>
+        <em>{t(`${prefix}.empty`)}</em>
       </p>
     </>
   ) : (
     <>
       <Checkboxes
-        labels={itemLinkGridLabels(headingKey, countKey)}
+        labels={itemLinkGridLabels(heading, `${prefix}.count`)}
         options={options}
       />
-      <p class="muted">{t(noteKey)}</p>
+      <p class="muted">{t(`${prefix}.save_note`)}</p>
     </>
   );
+};
 
 /** Linked listing and group counts per category id. */
 type CategoryCounts = {

@@ -123,9 +123,7 @@ export const groupApiRoutes = recordApi(groupRecord, {
       }
       return okResult({
         ...values,
-        ...(body.category_ids === undefined
-          ? {}
-          : { categoryIds: body.category_ids }),
+        categoryIds: body.category_ids,
         packageMembers: members,
         slugIndex: await hmacHash(values.slug),
       });

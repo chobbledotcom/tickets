@@ -3,10 +3,9 @@
  */
 
 import {
-  categoryGroupLinks,
-  categoryListingLinks,
   getAllCategories,
   getCategoryBySlug,
+  getCategoryLinkIds,
 } from "#db/categories.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
@@ -19,56 +18,23 @@ import { categoryChildren } from "#shared/category-tree.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
-import { childCardState } from "#templates/public/listing-cards.tsx";
-import type { Category, GroupWithMembers, ListingWithCount } from "#types";
-import { classifyForDiscovery } from "./discovery.ts";
-import {
-  addCatalogPageImageUrls,
-  decidePublicGroups,
-  loadGroupCardImages,
-  soldOutPackageIds,
-} from "./group-liveness.ts";
-import {
-  buildPublicListingCards,
-  loadPublicDateFilter,
-} from "./public-listing-cards.ts";
+import { decidePublicGroups } from "./group-liveness.ts";
+import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
-/** Active, non-hidden listings of one category, in the category's stored order. */
-const loadPublicCategoryListings = async (
-  categoryId: number,
-): Promise<ListingWithCount[]> =>
-  compact(
-    await getListingsWithCountsByIds(
-      await categoryListingLinks.itemIdsForCategory(categoryId),
-    ),
-  ).filter(isPublicListing);
-
-/** Non-hidden, bookable groups of one category, in the category's stored order. */
-const loadPublicCategoryGroups = async (
-  categoryId: number,
-): Promise<GroupWithMembers[]> =>
-  decidePublicGroups(
-    await getGroupsInOrder(
-      await categoryGroupLinks.itemIdsForCategory(categoryId),
-    ),
-    "bookable",
-  );
-
 /** Load the category tree, public listings, and bookable groups of one category. */
-export const loadPublicCategoryContents = async (
-  categoryId: number,
-): Promise<{
-  allCategories: Category[];
-  groups: GroupWithMembers[];
-  listings: ListingWithCount[];
-}> => {
-  const [allCategories, listings, groups] = await Promise.all([
+export const loadPublicCategoryContents = async (categoryId: number) => {
+  const { groupIds, listingIds } = await getCategoryLinkIds(categoryId);
+  const [allCategories, listingRows, groupRows] = await Promise.all([
     getAllCategories(),
-    loadPublicCategoryListings(categoryId),
-    loadPublicCategoryGroups(categoryId),
+    getListingsWithCountsByIds(listingIds),
+    getGroupsInOrder(groupIds),
   ]);
-  return { allCategories, groups, listings };
+  return {
+    allCategories,
+    groups: await decidePublicGroups(groupRows, "bookable"),
+    listings: compact(listingRows).filter(isPublicListing),
+  };
 };
 
 export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
@@ -84,43 +50,19 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
         loadPublicCategoryContents(category.id),
         publicNavProps(null, category.id),
       ]);
-    const [classification, { dateFilter, requestedDate, unavailableOnDate }] =
-      await Promise.all([
-        classifyForDiscovery(rows),
-        loadPublicDateFilter(
-          request,
-          rows,
-          getActiveHolidays,
-          publicGroups.flatMap(({ members }) => members),
-        ),
-      ]);
-    const groups = publicGroups.map(({ group }) => group);
-    const soldOutPackages = soldOutPackageIds(publicGroups, unavailableOnDate);
-    const galleryView = settingsRead.listingMode === "image";
-    const [{ attributesByListing, listings }, groupImages] = await Promise.all([
-      buildPublicListingCards(rows, classification),
-      loadGroupCardImages(galleryView, groups),
-    ]);
-    await addCatalogPageImageUrls(rows, groups, category.description);
+    const cards = await loadCatalogPageCards(
+      request,
+      rows,
+      publicGroups,
+      getActiveHolidays,
+      category.description,
+    );
     return htmlResponse(
       categoryPage({
-        attributesByListing,
+        ...cards,
         category,
         childCategories: categoryChildren(allCategories, category.id),
-        childStateOf: childCardState(
-          classification.nonStandaloneChildIds,
-          classification.addOnChildIds,
-        ),
-        dateFilter,
-        galleryView,
-        groupView: {
-          groups,
-          images: groupImages,
-          soldOutPackageIds: soldOutPackages,
-        },
-        listings,
         nav,
-        requestedDate,
         websiteTitle: settingsRead.websiteTitle,
       }),
     );

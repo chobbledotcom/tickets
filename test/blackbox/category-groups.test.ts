@@ -179,7 +179,8 @@ describeWithEnv(
         { showPublicApi: "true" },
         "/admin/settings/show-public-api",
       );
-      const { group } = await createGroupWithListing(api, {
+      const { group, listingId } = await createGroupWithListing(api, {
+        isPackage: true,
         listingName: "Stage Ticket",
         name: "Stage Pass",
       });
@@ -206,18 +207,30 @@ describeWithEnv(
         ).status,
       ).toBe(400);
 
-      // Group API hydrates and updates category_ids.
-      const groupGet = await api.get(`/api/admin/groups/${group.id}`);
-      expect(groupGet.status).toBe(200);
-      expect(
-        (groupGet.body as { group: { category_ids: number[] } }).group
-          .category_ids,
-      ).toEqual([cat.id]);
+      const groupPath = `/api/admin/groups/${group.id}`;
+      const updated = await api.put(groupPath, {
+        package_members: [{ listing_id: listingId, price: 100 }],
+      });
+      expect(updated.status).toBe(200);
+      const before = await api.get(groupPath);
+      expect(before.body).toMatchObject({
+        group: {
+          category_ids: [cat.id],
+          name: "Stage Pass",
+          package_members: [{ listing_id: listingId, price: 100, quantity: 1 }],
+        },
+      });
 
-      const badCatOnGroup = await api.put(`/api/admin/groups/${group.id}`, {
+      const badCatOnGroup = await api.put(groupPath, {
         category_ids: [999999],
+        name: "Rejected Name",
+        package_members: [{ listing_id: listingId, price: 200 }],
       });
       expect(badCatOnGroup.status).toBe(400);
+      expect(badCatOnGroup.body).toEqual({
+        error: "category_ids must name existing categories",
+      });
+      expect((await api.get(groupPath)).body).toEqual(before.body);
 
       // Public category API returns linked bookable groups.
       const pubRes = await inProcess(

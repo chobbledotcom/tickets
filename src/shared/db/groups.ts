@@ -71,12 +71,14 @@ export const newGroupValues: (input: GroupInput) => NewRecord<"groups"> =
 export const getGroupsById = async (): Promise<Map<number, Group>> =>
   mapById(identity<Group>)(await groups.getAll());
 
+/** The id and name that an admin form needs for each group. */
+export const getGroupChoices = () =>
+  readRows(from(tables.groups).sortedBy("id").pick("id", "name"));
+
 /** Narrow id to name map for every group without loading the full cache. */
 export const getAllGroupNames = async (): Promise<Map<number, string>> =>
-  new Map(
-    (await readRows(from(tables.groups).sortedBy("id").pick("id", "name"))).map(
-      (group) => [group.id, group.name],
-    ),
+  mapById((group: Pick<Group, "id" | "name">) => group.name)(
+    await getGroupChoices(),
   );
 
 /** Read groups by id straight from the table. */

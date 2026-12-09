@@ -10,6 +10,7 @@ import {
 } from "#db/categories.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
 import { mapById, requiredMapValue } from "#fp";
+import { snakeCaseKeys } from "#shared/column-names.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
 import type {
   CreateCategoryBody,
@@ -25,13 +26,10 @@ import { okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 
 const hydrateCategoryLinks = async (rows: readonly Category[]) => {
-  const { groupIds, listingIds } = await getCategoryLinksByCategories(
-    rows.map((row) => row.id),
-  );
-  return mapById((row: Category) => ({
-    group_ids: requiredMapValue(groupIds, row.id),
-    listing_ids: requiredMapValue(listingIds, row.id),
-  }))(rows);
+  const links = await getCategoryLinksByCategories(rows.map((row) => row.id));
+  return mapById((row: Category) =>
+    snakeCaseKeys(requiredMapValue(links, row.id)),
+  )(rows);
 };
 
 export const categoryApiRoutes = recordApi(categoryRecord, {

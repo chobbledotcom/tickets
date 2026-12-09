@@ -23,13 +23,11 @@ const groupColumns: readonly TableColumn<Group>[] = [
 ];
 
 export const groupPages = defineRecordPages(groupRecord, {
-  fieldLayout: "sections",
   list: {
     columns: groupColumns,
     empty: catalogParagraph("groups.no_groups"),
     guide: true,
   },
-  renderFields: groupCreateFields,
 });
 
 /** Render the group create page with optional category checkboxes. */

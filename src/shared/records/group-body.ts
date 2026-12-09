@@ -1,8 +1,8 @@
 // effects: pure
 /** The group admin API write bodies. They sit beside the group fields, so
  *  the server's field read and the CLI's body check read one shape. The field
- *  views come from {@link GROUP_FIELDS}. A package member and the update slug
- *  are the two keys outside that list. */
+ *  views come from {@link GROUP_FIELDS}. The body also accepts category ids,
+ *  package members, and an update slug. */
 
 import * as v from "valibot";
 import {
@@ -15,6 +15,7 @@ import {
   type ApiBody,
   apiBodyPair,
   idListField,
+  sameViews,
   UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -95,14 +96,9 @@ const groupBodies = apiBodyPair(
   {
     ...apiFieldsOf(GROUP_FIELDS),
     category_ids: idListField("category_ids"),
+    package_members: sameViews(packageMembersField),
   },
-  {
-    createOnly: { package_members: packageMembersField },
-    updateOnly: {
-      package_members: packageMembersField,
-      ...UPDATE_SLUG_FIELD,
-    },
-  },
+  { updateOnly: UPDATE_SLUG_FIELD },
 );
 
 /** The write bodies of the groups resource. */

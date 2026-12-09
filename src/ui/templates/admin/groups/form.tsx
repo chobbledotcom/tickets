@@ -49,18 +49,15 @@ const groupSections = (group?: Group): JSX.Element => {
   );
 };
 
-const GroupCategorySection = ({
-  categories,
-  selectedCategoryIds = [],
-}: {
-  categories?: readonly Category[] | undefined;
-  selectedCategoryIds?: readonly number[] | undefined;
-}): JSX.Element | null =>
+const groupCategories = (
+  categories?: readonly Category[],
+  selectedIds: readonly number[] = [],
+): JSX.Element | null =>
   categories === undefined ? null : (
     <ListingCategorySelect
       categories={categories}
       hintKey="groups.category_hint"
-      selectedIds={selectedCategoryIds}
+      selectedIds={selectedIds}
     />
   );
 
@@ -70,7 +67,7 @@ export const groupCreateFields = (
 ): JSX.Element => (
   <>
     {groupSections()}
-    <GroupCategorySection categories={categories} />
+    {groupCategories(categories)}
   </>
 );
 
@@ -199,10 +196,7 @@ export const GroupEditPanel = ({
     submitLabel={t("common.save_changes")}
   >
     {groupSections(group)}
-    <GroupCategorySection
-      categories={categories}
-      selectedCategoryIds={selectedCategoryIds}
-    />
+    {groupCategories(categories, selectedCategoryIds)}
     <PackageMembersTable listings={listings} members={members} />
   </AdminSaveForm>
 );

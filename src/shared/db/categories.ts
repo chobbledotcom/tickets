@@ -2,8 +2,7 @@
  * Categories table operations.
  *
  * A category has a sealed slug, name, and description, a nullable parent, and
- * an order among its siblings. The category_listings table links listings to
- * categories in a per-category order.
+ * an order among its siblings. Each category holds ordered listings and groups.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -14,6 +13,7 @@ import {
 } from "#db/blind-index-writes.ts";
 import {
   queryAll,
+  queryBatch,
   resultRows,
   type TxScope,
   withTransaction,
@@ -28,7 +28,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql, sqlList, sqlName, sqlRows } from "#db/sql.ts";
 import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
-import { missingIdsInTableTx } from "#db/transaction.ts";
+import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { categoryParentError, categoryTree } from "#shared/category-tree.ts";
@@ -135,6 +135,26 @@ const numericPairs = (
 ): Map<number, number> =>
   new Map(rows.map((row) => [Number(row.category_id), Number(row[valueKey])]));
 
+const requireLinkedCategoriesTx = async (
+  tx: TxScope,
+  ids: readonly number[],
+): Promise<void> => {
+  const missing = await missingIdsInTableTx(tx, "categories", ids);
+  refuseTheWriteOn(
+    missing.length === 0 ? null : "category_ids must name existing categories",
+  );
+};
+
+const groupedLinkIds = (
+  rows: readonly CategoryItemLinkRow[],
+  key: LinkSide,
+  value: LinkSide,
+) => {
+  const grouped = Map.groupBy(rows, (row) => Number(row[key]));
+  return (id: number) =>
+    (grouped.get(id) ?? []).map((row) => Number(row[value]));
+};
+
 /** Ordered many-to-many link operations shared by `category_listings` and
  *  `category_groups`: batched reads, counts, and transactional sync from either
  *  the category side or the item side. */
@@ -155,25 +175,13 @@ const defineCategoryLinkTable = (
          WHERE ${sideSql(side)} IN (${sqlList(ids)})
          ORDER BY ${orderSql} ASC, ${categorySql} ASC, ${itemSql} ASC`;
 
-  const byKeys =
-    (key: LinkSide, value: LinkSide) =>
-    async (ids: readonly number[]): Promise<Map<number, number[]>> => {
-      const rows = await readForIds(ids, () =>
-        queryAll<CategoryItemLinkRow>(selectByIds(key, ids)),
-      );
-      const grouped = Map.groupBy(rows, (row) => Number(row[key]));
-      return new Map(
-        ids.map((id) => [
-          id,
-          (grouped.get(id) ?? []).map((row) => Number(row[value])),
-        ]),
-      );
-    };
-
-  const single =
-    (reader: (ids: readonly number[]) => Promise<Map<number, number[]>>) =>
-    async (id: number): Promise<number[]> =>
-      requiredMapValue(await reader([id]), id);
+  const categoryIdsByItems = async (ids: readonly number[]) => {
+    const rows = await readForIds(ids, () =>
+      queryAll<CategoryItemLinkRow>(selectByIds("itemId", ids)),
+    );
+    const categoriesOf = groupedLinkIds(rows, "itemId", "categoryId");
+    return new Map(ids.map((id) => [id, categoriesOf(id)]));
+  };
 
   const counts = async (): Promise<Map<number, number>> =>
     numericPairs(
@@ -210,12 +218,15 @@ const defineCategoryLinkTable = (
         added: number[],
         current: readonly CategoryItemLinkRow[],
       ) => Promise<readonly [number, number, number][]>,
+      validate?: typeof requireLinkedCategoriesTx,
     ) =>
     async (
       tx: TxScope,
       keyId: number,
-      nextIds: readonly number[],
+      nextIds: readonly number[] | undefined,
     ): Promise<void> => {
+      if (nextIds === undefined) return;
+      await validate?.(tx, nextIds);
       const current = resultRows<CategoryItemLinkRow>(
         await tx.execute(selectByIds(keySide, [keyId])),
       );
@@ -242,15 +253,12 @@ const defineCategoryLinkTable = (
       ]);
     };
 
-  const categoryIdsByItems = byKeys("itemId", "categoryId");
-  const itemIdsByCategories = byKeys("categoryId", "itemId");
-
   return {
     categoryIdsByItems,
-    categoryIdsForItem: single(categoryIdsByItems),
+    categoryIdsForItem: async (id: number) =>
+      requiredMapValue(await categoryIdsByItems([id]), id),
     counts,
-    itemIdsByCategories,
-    itemIdsForCategory: single(itemIdsByCategories),
+    itemsQuery: (ids: readonly number[]) => selectByIds("categoryId", ids),
     setCategoryItemsTx: sync(
       "categoryId",
       "itemId",
@@ -277,6 +285,7 @@ const defineCategoryLinkTable = (
             [catId, itemId, (maxByCategory.get(catId) ?? -1) + 1] as const,
         );
       },
+      requireLinkedCategoriesTx,
     ),
   };
 };
@@ -292,16 +301,35 @@ export const categoryGroupLinks = defineCategoryLinkTable(
   "group_id",
 );
 
+type CategoryLinks = { groupIds: number[]; listingIds: number[] };
+
 /** Linked listing and group ids for each listed category, keyed by category id. */
 export const getCategoryLinksByCategories = async (
   categoryIds: readonly number[],
-): Promise<{
-  groupIds: Map<number, number[]>;
-  listingIds: Map<number, number[]>;
-}> => ({
-  groupIds: await categoryGroupLinks.itemIdsByCategories(categoryIds),
-  listingIds: await categoryListingLinks.itemIdsByCategories(categoryIds),
-});
+): Promise<Map<number, CategoryLinks>> => {
+  if (categoryIds.length === 0) return new Map();
+  const [groups, listings] = await queryBatch([
+    categoryGroupLinks.itemsQuery(categoryIds),
+    categoryListingLinks.itemsQuery(categoryIds),
+  ]);
+  const itemsOf = (result: typeof groups) =>
+    groupedLinkIds(
+      resultRows<CategoryItemLinkRow>(result),
+      "categoryId",
+      "itemId",
+    );
+  const groupsOf = itemsOf(groups);
+  const listingsOf = itemsOf(listings);
+  return new Map(
+    categoryIds.map((id) => [
+      id,
+      { groupIds: groupsOf(id), listingIds: listingsOf(id) },
+    ]),
+  );
+};
+
+export const getCategoryLinkIds = async (id: number): Promise<CategoryLinks> =>
+  requiredMapValue(await getCategoryLinksByCategories([id]), id);
 
 /** Check parent placement and submitted listing/group ids before writing. */
 const validateCategorySaveTx = async (
@@ -372,20 +400,13 @@ export const categoryWrites = saveWritePair<
         )
       : await indexed.update(id, input, tx);
   if (!saved.ok) return saved;
-  if (input.listingIds !== undefined) {
-    await categoryListingLinks.setCategoryItemsTx(
-      tx,
-      saved.value.id,
-      input.listingIds,
-    );
-  }
-  if (input.groupIds !== undefined) {
-    await categoryGroupLinks.setCategoryItemsTx(
-      tx,
-      saved.value.id,
-      input.groupIds,
-    );
-  }
+  const { id: categoryId } = saved.value;
+  await categoryListingLinks.setCategoryItemsTx(
+    tx,
+    categoryId,
+    input.listingIds,
+  );
+  await categoryGroupLinks.setCategoryItemsTx(tx, categoryId, input.groupIds);
   return saved;
 });
 
