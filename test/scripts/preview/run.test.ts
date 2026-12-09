@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   PREVIEW_ATTENDEES,
+  PREVIEW_CATEGORIES,
   PREVIEW_REVIEW,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
@@ -318,6 +319,10 @@ describe("runPreview", () => {
 
       expect(await runPreview(io)).toBe(0);
       expect(err).toHaveLength(1);
+      expect(err[0]).toContain(
+        `Category ${PREVIEW_CATEGORIES[0].name} created.`,
+      );
+      expect(err[0]).toContain("Listings page set.");
       expect(err[0]).toContain("About page created.");
       expect(err[0]).toContain(
         `Customer ${PREVIEW_ATTENDEES[0].name} created.`,

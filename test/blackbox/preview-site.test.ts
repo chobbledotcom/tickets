@@ -3,7 +3,10 @@ import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
+  PREVIEW_CATEGORIES,
   PREVIEW_HOME,
+  PREVIEW_LISTING,
+  PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LOCATIONS,
@@ -83,7 +86,44 @@ describeWithEnv(
       const visitor = createApp(inProcess);
       const about = (await visitor.get(`/page/${PREVIEW_PAGE.slug}`)).html;
       expectIncludesAll(about, [PREVIEW_PAGE.content, 'href="/ticket/']);
-      expect((await visitor.get("/")).html).toContain(PREVIEW_HOME.content);
+      const home = (await visitor.get("/")).html;
+      expectIncludesAll(home, [
+        PREVIEW_HOME.content,
+        ...PREVIEW_CATEGORIES.map((category) => category.name),
+      ]);
+      const listings = (await visitor.get("/listings")).html;
+      expectIncludesAll(listings, [
+        PREVIEW_LISTINGS_PAGE.content,
+        PREVIEW_LISTING.name,
+      ]);
+      const categoryHref = (name: string): string => {
+        const match = home.match(
+          new RegExp(`href="(/category/[^"]+)"[^>]*>(?:— )?${name}</a>`),
+        );
+        if (match?.[1] === undefined) {
+          throw new Error(`Missing category nav link for ${name}`);
+        }
+        return match[1];
+      };
+      const liveMusic = (
+        await visitor.get(categoryHref(PREVIEW_CATEGORIES[0].name))
+      ).html;
+      expectIncludesAll(liveMusic, [
+        PREVIEW_CATEGORIES[0].description,
+        PREVIEW_CATEGORIES[2].name,
+        PREVIEW_LISTING.name,
+      ]);
+      const clubNights = (
+        await visitor.get(categoryHref(PREVIEW_CATEGORIES[2].name))
+      ).html;
+      expectIncludesAll(clubNights, [
+        PREVIEW_CATEGORIES[2].description,
+        PREVIEW_LISTING.name,
+      ]);
+      const workshops = (
+        await visitor.get(categoryHref(PREVIEW_CATEGORIES[1].name))
+      ).html;
+      expectIncludesAll(workshops, [PREVIEW_CATEGORIES[1].description]);
 
       const owner = createApp(inProcess);
       await owner.logIn(PLAN.owner.username, PLAN.owner.password);
