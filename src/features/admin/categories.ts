@@ -17,6 +17,7 @@ import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   customSection,
@@ -206,10 +207,10 @@ const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
     adminListingIds(category.id),
   ]);
   const names = await runWithPrimaryReads(() => listingNamesByIds(listingIds));
-  const listings = listingIds.flatMap((id) => {
-    const name = names.get(id);
-    return name === undefined ? [] : [{ id, name }];
-  });
+  const listings = listingIds.map((id) => ({
+    id,
+    name: requiredMapValue(names, id),
+  }));
   const parent =
     category.parentCategoryId === null
       ? undefined
