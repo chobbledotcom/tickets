@@ -1,54 +1,50 @@
+import * as v from "valibot";
 import { requiredMapValue } from "#fp";
-import {
-  PREVIEW_ATTENDEES,
-  PREVIEW_IMAGES,
-  PREVIEW_REVIEWS,
-} from "#scripts/preview/fixtures.ts";
 import type { Send } from "#scripts/preview/site-client.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { requireSuccess } from "#shared/result.ts";
+import type {
+  StatusPlanner,
+  StoredStatus,
+} from "#shared/stock/status-machine.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
 
-/** Build the expected seed report lines for a fresh or repeat run. */
-export const seedLines = (
-  mode: "created" | "kept",
-  overrides: Partial<{
-    images: readonly string[];
-    listingText: string;
-    pageText: string;
-  }> = {},
-): string[] => {
-  const created = mode === "created";
-  return [
-    `Enabled all ${ADMIN_FEATURES.length} features.`,
-    created ? "Group created." : "Group kept.",
-    created ? "Listing created in the group." : "Listing kept.",
-    overrides.listingText ??
-      (created ? "Listing text set." : "Listing text kept."),
-    created ? "About page created." : "About page kept.",
-    overrides.pageText ??
-      (created ? "About page text set." : "About page text kept."),
-    created ? "Home page text set." : "Home page text kept.",
-    created
-      ? "Listing linked to the about page."
-      : "Listing already linked to the about page.",
-    ...(overrides.images ??
-      PREVIEW_IMAGES.map(({ body }) =>
-        created ? `Image ${body.name} linked.` : `Image ${body.name} kept.`,
-      )),
-    ...PREVIEW_ATTENDEES.map((person) => `Customer ${person.name} ${mode}.`),
-    ...PREVIEW_REVIEWS.map((review) =>
-      created
-        ? `Review ${review.name} created with both links.`
-        : `Review ${review.name} kept.`,
+/** Plan one stock transition against `row` using `machine`'s own schemas. */
+const planStockTransition = <Status extends string, Event extends string>(
+  machine: StatusPlanner<Status, Event> & {
+    readonly StatusSchema: v.GenericSchema<unknown, Status>;
+    readonly TransitionSchema: v.GenericSchema<
+      unknown,
+      Parameters<StatusPlanner<Status, Event>["plan"]>[1]
+    >;
+  },
+  row: Record<string, unknown>,
+  rawBody: unknown,
+): {
+  readonly event: Event;
+  readonly value: StoredStatus<Status>;
+} => {
+  const command = v.parse(machine.TransitionSchema, rawBody);
+  const value = requireSuccess(
+    machine.plan(
+      {
+        revision: v.parse(v.number(), row.revision),
+        status: v.parse(machine.StatusSchema, row.status),
+      },
+      command,
     ),
-  ];
+    `Unexpected transition refusal for ${command.event}`,
+  );
+  return { event: command.event, value };
 };
 
 export type ResourceKind =
   | "attendee"
   | "group"
   | "image"
+  | "item"
   | "listing"
+  | "location"
   | "page"
   | "review";
 
@@ -66,6 +62,8 @@ export type FakeSeedOptions = {
   inUseFeature?: string;
   /** Refuse the create call for this resource. */
   refuseCreate?: ResourceKind;
+  /** Refuse the transition call for this stock resource. */
+  refuseTransition?: "item" | "location";
   /** Refuse the update call for this resource. */
   refuseUpdate?: "image" | "listing" | "page";
   /** Answer a review create without the group link. */
@@ -96,10 +94,17 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     attendee: [],
     group: [],
     image: [],
+    item: [],
     listing: [],
+    location: [],
     page: [],
     review: [],
   };
+  const transitions: {
+    event: string;
+    id: number;
+    kind: "item" | "location";
+  }[] = [];
   const pageItems: { listingId: number; pageId: number }[] = [];
   const state = {
     homeContent: "",
@@ -141,6 +146,16 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         thumb_url: "https://images.example/thumb.png",
         url: "https://images.example/image.png",
       }),
+      item: (id, body) => ({
+        height_mm: null,
+        length_mm: null,
+        width_mm: null,
+        ...body,
+        id,
+        name: body.name as string,
+        revision: 1,
+        status: STOCK_SYSTEM.machines.item.start,
+      }),
       listing: (id, body) => ({
         description: body.description as string,
         group_ids: body.group_ids as number[],
@@ -149,6 +164,25 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         name: body.name as string,
         slug: `preview-${id}`,
       }),
+      location: (id, body) => {
+        const parent = (body.parent_path as string | undefined) ?? "";
+        const code = body.code as string;
+        return {
+          inner_height_mm: null,
+          inner_length_mm: null,
+          inner_width_mm: null,
+          max_volume_cm3: null,
+          max_weight_g: null,
+          notes: "",
+          ...body,
+          id,
+          name: body.name as string,
+          parent_path: parent,
+          path: parent === "" ? code : `${parent}/${code}`,
+          revision: 1,
+          status: STOCK_SYSTEM.machines.location.start,
+        };
+      },
       page: (id, body) => ({
         content: body.content as string,
         id,
@@ -194,6 +228,14 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     "/api/admin/site-pages": {
       kind: "page",
       list: () => ({ "site-pages": rows.page }),
+    },
+    "/api/admin/stock-items": {
+      kind: "item",
+      list: () => ({ "stock-items": rows.item }),
+    },
+    "/api/admin/stock-locations": {
+      kind: "location",
+      list: () => ({ "stock-locations": rows.location }),
     },
   };
 
@@ -295,6 +337,34 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return json({ [kind]: row });
   };
 
+  const transitionRoute = async (
+    request: Request,
+    pathname: string,
+  ): Promise<Response | null> => {
+    const match = pathname.match(
+      /^\/api\/admin\/stock-(items|locations)\/(\d+)\/transition$/,
+    );
+    if (request.method !== "POST" || match === null) return null;
+    const kind = match[1] === "items" ? "item" : "location";
+    if (options.refuseTransition === kind) {
+      return json({ error: `${kind} transition refused` }, 409);
+    }
+    const id = Number(match[2]);
+    const row = requiredMapValue(
+      new Map(rows[kind].map((entry) => [entry.id, entry])),
+      id,
+    );
+    const rawBody = await request.json();
+    const planned =
+      kind === "item"
+        ? planStockTransition(STOCK_SYSTEM.machines.item, row, rawBody)
+        : planStockTransition(STOCK_SYSTEM.machines.location, row, rawBody);
+    Object.assign(row, planned.value);
+    // single-assignment-ignore: test fake logs applied stock transitions
+    transitions.push({ event: planned.event, id, kind });
+    return json({ [kind]: row });
+  };
+
   const apiRoute = async (
     request: Request,
     pathname: string,
@@ -304,6 +374,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     }
     const updated = await updateRowRoute(request, pathname);
     if (updated !== null) return updated;
+    const transitioned = await transitionRoute(request, pathname);
+    if (transitioned !== null) return transitioned;
     const roster = pathname.match(/^\/api\/admin\/listings\/(\d+)\/attendees$/);
     if (roster !== null) {
       return json({
@@ -372,10 +444,13 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       return state.homeContent;
     },
     images: rows.image,
+    items: rows.item,
     listings: rows.listing,
+    locations: rows.location,
     pageItems,
     pages: rows.page,
     reviews: rows.review,
     send,
+    transitions,
   };
 };

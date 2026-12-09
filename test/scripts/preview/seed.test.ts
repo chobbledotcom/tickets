@@ -9,15 +9,16 @@ import {
   PREVIEW_LISTING,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
-import {
-  type FakeSeedOptions,
-  fakeSeedSite,
-  seedLines,
-} from "./fake-seed-site.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
+import { seedLines } from "./seed-lines.ts";
 
 const OWNER: Owner = { password: "pw", username: "owner" };
 const PACE = {
@@ -120,6 +121,39 @@ describe("seedSite", () => {
         (call) => call === `GET /api/admin/listings/${listing?.id}/attendees`,
       ),
     ).toHaveLength(1);
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/stock-locations"),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/stock-items"),
+    ).toHaveLength(1);
+    expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
+      PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
+        path,
+        planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
+      ]),
+    );
+    expect(
+      site.items.map((item) => [
+        item.sku,
+        item.status,
+        item.listing_id === listing?.id,
+      ]),
+    ).toEqual(
+      PREVIEW_STOCK_ITEMS.map(({ body, events, linkListing }) => [
+        body.sku,
+        planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
+        linkListing,
+      ]),
+    );
+    expect(site.transitions.map(({ event, kind }) => [kind, event])).toEqual([
+      ...PREVIEW_STOCK_ITEMS.flatMap(({ events }) =>
+        events.map((event) => ["item", event]),
+      ),
+      ...PREVIEW_STOCK_LOCATIONS.flatMap(({ events }) =>
+        events.map((event) => ["location", event]),
+      ),
+    ]);
   });
 
   it("keeps unchanged records on a later run without repeating writes", async () => {
@@ -142,12 +176,17 @@ describe("seedSite", () => {
     expect(secondRunCalls.filter((call) => call.startsWith("PUT "))).toEqual(
       [],
     );
+    expect(
+      secondRunCalls.filter((call) => call.includes("/transition")),
+    ).toEqual([]);
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(1);
     expect(site.pages).toHaveLength(1);
     expect(site.pageItems).toHaveLength(1);
     expect(site.attendees).toHaveLength(PREVIEW_ATTENDEES.length);
     expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
+    expect(site.locations).toHaveLength(PREVIEW_STOCK_LOCATIONS.length);
+    expect(site.items).toHaveLength(PREVIEW_STOCK_ITEMS.length);
   });
 
   it("updates existing listing text, page text, and image links when they drifted", async () => {
@@ -302,6 +341,29 @@ describe("seedSite", () => {
 
     expect(result).toEqual({
       error: `${PREVIEW_REVIEWS[0].name}: The review answer did not keep both links.`,
+      ok: false,
+    });
+  });
+
+  it("reports a refused warehouse create or status move with its path or SKU", async () => {
+    const refusedLocation = await run({ refuseCreate: "location" });
+    expect(refusedLocation.result).toEqual({
+      error: `${PREVIEW_STOCK_LOCATIONS[0].path}: location refused (status 500)`,
+      ok: false,
+    });
+
+    const refusedItemMove = await run({ refuseTransition: "item" });
+    expect(refusedItemMove.result).toEqual({
+      error: `${PREVIEW_STOCK_ITEMS[0].body.sku}: item transition refused (status 409)`,
+      ok: false,
+    });
+
+    const firstMovedLocation = PREVIEW_STOCK_LOCATIONS.find(
+      ({ events }) => events.length > 0,
+    );
+    const refusedLocationMove = await run({ refuseTransition: "location" });
+    expect(refusedLocationMove.result).toEqual({
+      error: `${firstMovedLocation?.path}: location transition refused (status 409)`,
       ok: false,
     });
   });

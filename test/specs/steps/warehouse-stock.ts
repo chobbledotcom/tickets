@@ -92,3 +92,35 @@ Then(
     );
   },
 );
+
+When(
+  "the owner changes the status of {string} with {string}",
+  async function (this: TicketsWorld, name: string, button: string) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(name);
+    await browser.submitForm({}, button);
+  },
+);
+
+Then(
+  "{string} has status {string} and its history records {string} to {string} then {string} to {string}",
+  async function (
+    this: TicketsWorld,
+    name: string,
+    status: string,
+    firstFrom: string,
+    firstTo: string,
+    secondFrom: string,
+    secondTo: string,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(name);
+    expect(browser.currentHtml).toContain(`<h2>Status</h2><p>${status}</p>`);
+    expectIncludesAll(browser.currentHtml, [
+      `<td>Status changed</td><td>${secondFrom}</td><td>${secondTo}</td>`,
+      `<td>Status changed</td><td>${firstFrom}</td><td>${firstTo}</td>`,
+    ]);
+  },
+);

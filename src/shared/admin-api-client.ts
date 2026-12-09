@@ -309,17 +309,18 @@ export const adminApiChildCreate = async <
     body,
   ) as Promise<v.InferOutput<E["children"][K]["responseSchema"]>>;
 
-/** One server-side custom route: the table's method and subpath, the id
- *  substituted for the resource's id param, and the query parameters a filter
- *  route reads (`external_id`, `link_type`). A route whose subpath has no id
- *  param takes no id. The table declares no response schema for a custom
- *  route, so the answer passes through unvalidated. */
+/** One server-side custom route: the table's method, subpath, and id param.
+ *  A filter route can send query parameters (`external_id`, `link_type`). A
+ *  write route can send a JSON body. A route whose subpath has no id param
+ *  takes no id. The table declares no response schema for a custom route, so
+ *  the answer passes through unvalidated. */
 export const adminApiCustomRoute = async <E extends AdminApiResource>(
   transport: AdminApiTransport,
   entry: E,
   routeKey: string,
   id: number | undefined,
   query: Readonly<Record<string, string>> = {},
+  body?: unknown,
 ): Promise<unknown> => {
   const route = entry.custom?.[routeKey];
   if (!route) {
@@ -338,6 +339,7 @@ export const adminApiCustomRoute = async <E extends AdminApiResource>(
     String(id),
   );
   return request(transport, entry.path, v.unknown(), {
+    body,
     method: route.method,
     path: `/api/admin/${entry.path}/${subpath}${
       queryString === "" ? "" : `?${queryString}`

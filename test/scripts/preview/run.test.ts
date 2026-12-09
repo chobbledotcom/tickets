@@ -3,12 +3,16 @@ import { describe, it } from "@std/testing/bdd";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_REVIEW,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
   PREVIEW_USAGE,
   type PreviewIo,
   runPreview,
 } from "#scripts/preview/run.ts";
+import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeBunny } from "./fake-bunny.ts";
 import { fakeSeedSite } from "./fake-seed-site.ts";
 import { fakeSite } from "./fake-site.ts";
@@ -320,6 +324,13 @@ describe("runPreview", () => {
       );
       expect(err[0]).toContain(
         `Review ${PREVIEW_REVIEW.name} created with both links.`,
+      );
+      expect(err[0]).toContain(
+        `Location ${PREVIEW_STOCK_LOCATIONS[0].path} created.`,
+      );
+      const firstItem = PREVIEW_STOCK_ITEMS[0];
+      expect(err[0]).toContain(
+        `Stock item ${firstItem.body.sku} created and set to ${planStatusTrail(STOCK_SYSTEM.machines.item, firstItem.events).status}.`,
       );
     });
   });

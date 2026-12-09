@@ -30,3 +30,16 @@ Feature: The owner keeps stock in the warehouse
       Given the owner adds stock named "Spare tent" with SKU "tent-01" to "B1"
       When the owner tries to retire the location "B1"
       Then the location is still In use and the page says why it cannot retire
+
+  @rule:warehouse.item-status-history
+  @surface:admin
+  Rule: Each status change of a stock item adds a row to its history
+    The owner changes an item's status from its page and sees every change
+    listed in the History table.
+
+    @case:warehouse.status-moves-record-history
+    Scenario: The owner reserves and checks out a stock item
+      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      When the owner changes the status of "PA Speaker" with "Reserve"
+      And the owner changes the status of "PA Speaker" with "Check out"
+      Then "PA Speaker" has status "Checked out" and its history records "Available" to "Reserved" then "Reserved" to "Checked out"

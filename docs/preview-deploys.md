@@ -73,9 +73,11 @@ The command turns on every admin feature. It then adds the example records:
 - two images linked to the listing and the about page
 - two customers on the listing
 - two reviews linked to the listing and the group
+- warehouse locations in a tree, with some moved to Full and In quarantine
+- stock items, with status moves that add rows to their history
 
 The command runs on every deploy and keeps each record that already has the
-same name. A later deploy therefore does not add a second copy.
+same name, path, or SKU. A later deploy therefore does not add a second copy.
 
 The seed code lives in `scripts/preview/`. No seed page or seed code lives in
 `src/`.
