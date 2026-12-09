@@ -56,7 +56,11 @@ Feature: The owner keeps stock in the warehouse
       And the owner adds stock named "Backup Amp" with SKU "AMP-01" to "B1"
       And the owner adds stock named "XLR Cable" with SKU "CBL-01" to "B1"
       When the owner attaches "XLR Cable" to "PA Speaker"
-      And the owner attaches "XLR Cable" to "Backup Amp"
-      Then "XLR Cable" lists both "PA Speaker" and "Backup Amp" as parent items
+      Then "XLR Cable" lists these parent items:
+        | PA Speaker |
+      When the owner attaches "XLR Cable" to "Backup Amp"
+      Then "XLR Cable" lists these parent items:
+        | PA Speaker |
+        | Backup Amp |
       When the owner changes the status of "PA Speaker" with "Retire"
       Then the item cannot retire while kit links remain

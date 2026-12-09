@@ -8,15 +8,18 @@ import {
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
 
+const partBodySchema = v.object({ label: v.string() });
+
 /** A resource the production table does not carry, so CLI tests can prove
  *  describe and the parser read the table they are handed. */
 export const gadgetEntry: AdminApiResource = {
   children: {
     parts: {
-      bodySchema: v.object({ label: v.string() }),
+      createBodySchema: partBodySchema,
       idParam: "partId",
       path: "parts",
       responseSchema: v.looseObject({ gadget: v.unknown() }),
+      updateBodySchema: partBodySchema,
     },
   },
   createBodySchema: v.object({

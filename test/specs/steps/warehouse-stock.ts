@@ -1,4 +1,4 @@
-import { Given, Then, When } from "@cucumber/cucumber";
+import { type DataTable, Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
@@ -149,21 +149,23 @@ When(
 );
 
 Then(
-  "{string} lists both {string} and {string} as parent items",
+  "{string} lists these parent items:",
   async function (
     this: TicketsWorld,
     accessoryName: string,
-    firstParent: string,
-    secondParent: string,
+    expected: DataTable,
   ) {
     const browser = await adminBrowser(this);
     await browser.clickLink("Warehouse");
     await browser.clickLink(accessoryName);
-    expectIncludesAll(browser.currentHtml, [
-      "Used as an accessory for",
-      firstParent,
-      secondParent,
-    ]);
+    const table = requireValue(
+      /<h2>Used as an accessory for<\/h2>([\s\S]*?)<\/table>/.exec(
+        browser.currentHtml,
+      )?.[1],
+      "The item page does not show its parent table",
+    );
+    const parents = rowsOnList(table, /^\/admin\/stock\/items\/(\d+)$/);
+    expect(parents.map(({ name }) => name)).toEqual(expected.raw().flat());
   },
 );
 

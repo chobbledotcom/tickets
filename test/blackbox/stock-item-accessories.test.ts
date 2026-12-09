@@ -173,10 +173,21 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     expect(errorOf(bulkToUnit)).toEqual(itemRefusal("accessory_quantity_unit"));
 
     // Detaching frees both sides.
-    const detachLink = (parentId: number, accessoryId: number) =>
+    const linkPath = `${PATH}/${amp.id}/accessories/${cables.id}`;
+    const detachLink = (body: Record<string, unknown>) =>
       // single-assignment-ignore: the API client sends a DELETE request
-      room.api.delete(`${PATH}/${parentId}/accessories/${accessoryId}`, {});
-    const detached = await detachLink(amp.id, cables.id);
+      room.api.delete(linkPath, body);
+    const confirmed = { confirm_identifier: cables.name };
+    for (const body of [{}, { confirm_identifier: amp.name }]) {
+      expect((await detachLink(body)).status).toBe(400);
+    }
+    expect(
+      (await room.api.get(`${PATH}/${amp.id}/accessories`)).body,
+    ).toMatchObject({
+      accessories: [{ accessory_item_id: cables.id, parent_item_id: amp.id }],
+      parents: [],
+    });
+    const detached = await detachLink(confirmed);
     expect(detached.status).toBe(200);
     expect(detached.body).toEqual({ status: "ok" });
 
@@ -191,7 +202,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       "Stock item 'PA Speaker' attached accessory 'XLR Cables'",
     ]);
 
-    const detachedAgain = await detachLink(amp.id, cables.id);
+    const detachedAgain = await detachLink(confirmed);
     expect(detachedAgain.status).toBe(404);
   });
 
@@ -337,7 +348,9 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     ).toEqual(itemRefusal("has_kit_links"));
 
     // single-assignment-ignore: the API client sends a DELETE request
-    await room.api.delete(`${PATH}/${bag.id}/accessories/${mic.id}`, {});
+    await room.api.delete(`${PATH}/${bag.id}/accessories/${mic.id}`, {
+      confirm_identifier: mic.name,
+    });
     expect(
       (await moveItem(room.api, mic.id, "retire", mic.revision)).status,
     ).toBe(200);

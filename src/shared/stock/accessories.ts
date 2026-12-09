@@ -17,10 +17,10 @@ import {
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
-import { parseSignedInt } from "#shared/validation/number.ts";
+import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 
 /** One stored edge in the kit graph, as its two item ids. */
-export type KitEdge = {
+type KitEdge = {
   readonly accessoryItemId: number;
   readonly parentItemId: number;
 };
@@ -63,7 +63,7 @@ export const STOCK_ACCESSORY_FAILURE_STATUS = {
 } as const satisfies Record<StockAccessoryFailure, number>;
 /* jscpd:ignore-end */
 
-const PositiveWholeNumber = v.pipe(v.number(), v.integer(), v.minValue(1));
+const PositiveWholeNumber = integerAtLeast(1);
 
 /** One kit link as the admin API answers with it. */
 export const StockItemAccessoryRowSchema = v.object({
@@ -116,7 +116,7 @@ export const readAttachAccessoryForm = (
   KitLinkOptions & { readonly accessoryItemId: number },
   "accessory_missing" | "quantity_invalid"
 > => {
-  const rawId = parseSignedInt(form.getString("accessoryItemId").trim());
+  const rawId = parseSignedInt(form.getString("accessoryItemId"));
   const rawQty = form.getString("quantityRequired").trim();
   const parsedQty = rawQty === "" ? UNIT_QUANTITY : parseSignedInt(rawQty);
   const parsed = v.safeParse(AttachAccessoryBodySchema, {
@@ -154,7 +154,7 @@ const parentsByAccessory = (
 
 /** Every item id at or above `startId` in the kit graph (including `startId`).
  *  Uses iterative BFS so cycles in corrupted data cannot blow the stack. */
-export const ancestorsOf = (
+const ancestorsOf = (
   edges: readonly KitEdge[],
   startId: number,
 ): ReadonlySet<number> => {
@@ -192,25 +192,16 @@ const linkOptionsRefusalOrNull = (
 
 /** Why attaching `accessory` to `parent` is refused, or null when permitted. */
 export const attachAccessoryRefusalOrNull = (facts: {
-  readonly accessory: KitItemSummary | null;
-  readonly edges: readonly KitEdge[];
+  readonly accessory: KitItemSummary;
+  readonly alreadyAttached: boolean;
   readonly options: KitLinkOptions;
   readonly packedParentId: number | null;
-  readonly parent: KitItemSummary | null;
+  readonly parent: KitItemSummary;
+  readonly wouldCreateCycle: boolean;
 }): StockAccessoryFailure | null => {
-  const { accessory, edges, options, packedParentId, parent } = facts;
-  if (parent === null) return "notFound";
-  if (accessory === null) return "accessory_missing";
-  if (ancestorsOf(edges, parent.id).has(accessory.id)) return "kit_cycle";
-  if (
-    edges.some(
-      (edge) =>
-        edge.parentItemId === parent.id &&
-        edge.accessoryItemId === accessory.id,
-    )
-  ) {
-    return "accessory_already_attached";
-  }
+  const { accessory, options, packedParentId, parent } = facts;
+  if (facts.wouldCreateCycle) return "kit_cycle";
+  if (facts.alreadyAttached) return "accessory_already_attached";
   if (STOCK_ITEM_MACHINE.deletable(parent)) return "parent_retired";
   if (STOCK_ITEM_MACHINE.deletable(accessory)) return "accessory_retired";
   return linkOptionsRefusalOrNull(
@@ -223,7 +214,7 @@ export const attachAccessoryRefusalOrNull = (facts: {
 
 /** Why updating an existing link is refused, or null when permitted. */
 export const updateAccessoryRefusalOrNull = (facts: {
-  readonly accessory: KitItemSummary;
+  readonly accessory: Pick<KitItemSummary, "trackingMode">;
   readonly options: KitLinkOptions;
   readonly packedParentId: number | null;
   readonly parentId: number;

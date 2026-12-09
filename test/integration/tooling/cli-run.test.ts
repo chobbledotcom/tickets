@@ -309,6 +309,39 @@ describe("CLI run", () => {
     ]);
   });
 
+  it("sends accessory defaults on create and only the named options on update", async () => {
+    const attached = {
+      accessory_item_id: 9,
+      packed_inside_parent: false,
+      quantity_required: 1,
+      required_in_kit: false,
+    };
+    const { requests, transport } = recordingTransport({
+      accessory: { ...attached, parent_item_id: 3 },
+    });
+    const deps = runDeps(testTable, transport);
+    const collection = "3/accessories";
+    const row = `${collection}/9`;
+    for (const [verb, address, body] of [
+      ["create", collection, { accessory_item_id: 9 }],
+      ["update", row, { quantity_required: 2 }],
+      ["update", row, { required_in_kit: false }],
+    ] as const) {
+      const result = await runApi(
+        [verb, "stock-items", address, JSON.stringify(body)],
+        deps,
+      );
+      expect(result.code).toBe(0);
+    }
+    const base = `/api/admin/stock-items/${collection}`;
+    const path = `${base}/9`;
+    expect(requests).toEqual([
+      { body: attached, method: "POST", path: base },
+      { body: { quantity_required: 2 }, method: "PUT", path },
+      { body: { required_in_kit: false }, method: "PUT", path },
+    ]);
+  });
+
   it("rejects a child update without the child id before any request", async () => {
     await expectUsageRejection(
       ["update", "gadgets", "1/parts", '{"label":"changed"}'],

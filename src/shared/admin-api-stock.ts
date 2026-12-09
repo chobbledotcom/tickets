@@ -14,6 +14,7 @@ import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
   AttachAccessoryBodySchema,
   StockItemAccessoryRowSchema,
+  UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
 import {
   StockItemStatusSchema,
@@ -89,10 +90,11 @@ export const stockItemApi = {
   ...itemResource.api,
   children: {
     accessories: {
-      bodySchema: AttachAccessoryBodySchema,
+      createBodySchema: AttachAccessoryBodySchema,
       idParam: "accessoryId",
       path: "accessories",
       responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
+      updateBodySchema: UpdateAccessoryBodySchema,
     },
   },
   custom: {

@@ -6,15 +6,14 @@ import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
 import {
   AttachAccessoryBodySchema,
-  ancestorsOf,
   attachAccessoryRefusalOrNull,
   attachableAccessoryChoices,
-  type KitEdge,
   type KitItemSummary,
   type KitLinkOptions,
   kitOptionsFromWire,
   readAttachAccessoryForm,
   STOCK_ACCESSORY_FAILURE_STATUS,
+  UpdateAccessoryBodySchema,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
 
@@ -37,137 +36,76 @@ const DEFAULT_OPTIONS: KitLinkOptions = {
 };
 
 describe("stock item kit accessory rules", () => {
-  describe("ancestorsOf", () => {
-    it("walks multi-hop and diamond DAGs without duplicating nodes", () => {
-      const edges: KitEdge[] = [
-        { accessoryItemId: 2, parentItemId: 1 },
-        { accessoryItemId: 3, parentItemId: 1 },
-        { accessoryItemId: 4, parentItemId: 2 },
-        { accessoryItemId: 4, parentItemId: 3 },
-      ];
-      expect([...ancestorsOf(edges, 4)].toSorted((a, b) => a - b)).toEqual([
-        1, 2, 3, 4,
-      ]);
-      expect([...ancestorsOf(edges, 1)]).toEqual([1]);
-    });
-
-    it("terminates even if corrupted data already contains a cycle", () => {
-      const edges: KitEdge[] = [
-        { accessoryItemId: 2, parentItemId: 1 },
-        { accessoryItemId: 1, parentItemId: 2 },
-      ];
-      expect([...ancestorsOf(edges, 1)].toSorted((a, b) => a - b)).toEqual([
-        1, 2,
-      ]);
-    });
-  });
-
   describe("attachAccessoryRefusalOrNull", () => {
-    it("permits a valid link and multi-parent sharing", () => {
-      const edges: KitEdge[] = [{ accessoryItemId: 2, parentItemId: 9 }];
+    const valid = {
+      accessory: BULK,
+      alreadyAttached: false,
+      options: DEFAULT_OPTIONS,
+      packedParentId: null,
+      parent: UNIT,
+      wouldCreateCycle: false,
+    };
+
+    it("allows a shared accessory that stays outside this parent", () => {
       expect(
         attachAccessoryRefusalOrNull({
-          accessory: BULK,
-          edges,
-          options: {
-            packedInsideParent: false,
-            quantityRequired: 3,
-            requiredInKit: true,
-          },
+          ...valid,
+          options: { ...DEFAULT_OPTIONS, quantityRequired: 3 },
           packedParentId: 9,
-          parent: UNIT,
         }),
       ).toBeNull();
     });
 
-    it("refuses missing parent, missing accessory, self-link, cycle, and duplicate", () => {
+    it("refuses cycles before duplicates and duplicates before retired items", () => {
+      const duplicate = {
+        ...valid,
+        alreadyAttached: true,
+        parent: { ...UNIT, status: "retired" as const },
+      };
       expect(
-        attachAccessoryRefusalOrNull({
-          accessory: BULK,
-          edges: [],
-          options: DEFAULT_OPTIONS,
-          packedParentId: null,
-          parent: null,
-        }),
-      ).toBe("notFound");
-      expect(
-        attachAccessoryRefusalOrNull({
-          accessory: null,
-          edges: [],
-          options: DEFAULT_OPTIONS,
-          packedParentId: null,
-          parent: UNIT,
-        }),
-      ).toBe("accessory_missing");
-      expect(
-        attachAccessoryRefusalOrNull({
-          accessory: UNIT,
-          edges: [],
-          options: DEFAULT_OPTIONS,
-          packedParentId: null,
-          parent: UNIT,
-        }),
+        attachAccessoryRefusalOrNull({ ...duplicate, wouldCreateCycle: true }),
       ).toBe("kit_cycle");
-      expect(
-        attachAccessoryRefusalOrNull({
-          accessory: UNIT,
-          edges: [
-            { accessoryItemId: 3, parentItemId: 1 },
-            { accessoryItemId: 2, parentItemId: 3 },
-          ],
-          options: DEFAULT_OPTIONS,
-          packedParentId: null,
-          parent: BULK,
-        }),
-      ).toBe("kit_cycle");
-      expect(
-        attachAccessoryRefusalOrNull({
-          accessory: BULK,
-          edges: [{ accessoryItemId: 2, parentItemId: 1 }],
-          options: DEFAULT_OPTIONS,
-          packedParentId: null,
-          parent: UNIT,
-        }),
-      ).toBe("accessory_already_attached");
+      expect(attachAccessoryRefusalOrNull(duplicate)).toBe(
+        "accessory_already_attached",
+      );
     });
 
-    it("refuses retired endpoints, unit quantity > 1, and second packed parent", () => {
+    it("checks the parent before the accessory and the status before the options", () => {
+      const retiredAccessory = {
+        ...valid,
+        accessory: { ...BULK, status: "retired" as const },
+        options: { ...DEFAULT_OPTIONS, packedInsideParent: true },
+        packedParentId: 9,
+      };
       expect(
         attachAccessoryRefusalOrNull({
-          accessory: BULK,
-          edges: [],
-          options: DEFAULT_OPTIONS,
-          packedParentId: null,
+          ...retiredAccessory,
           parent: { ...UNIT, status: "retired" },
         }),
       ).toBe("parent_retired");
+      expect(attachAccessoryRefusalOrNull(retiredAccessory)).toBe(
+        "accessory_retired",
+      );
+    });
+
+    it("checks unit quantity before a second packed parent", () => {
+      const packed = {
+        ...valid,
+        options: {
+          ...DEFAULT_OPTIONS,
+          packedInsideParent: true,
+          quantityRequired: 2,
+        },
+        packedParentId: 9,
+      };
       expect(
         attachAccessoryRefusalOrNull({
-          accessory: { ...BULK, status: "retired" },
-          edges: [],
-          options: DEFAULT_OPTIONS,
-          packedParentId: null,
-          parent: UNIT,
-        }),
-      ).toBe("accessory_retired");
-      expect(
-        attachAccessoryRefusalOrNull({
-          accessory: { ...UNIT, id: 5 },
-          edges: [],
-          options: { ...DEFAULT_OPTIONS, quantityRequired: 2 },
-          packedParentId: null,
-          parent: UNIT,
+          ...packed,
+          accessory: UNIT,
+          parent: BULK,
         }),
       ).toBe("accessory_quantity_unit");
-      expect(
-        attachAccessoryRefusalOrNull({
-          accessory: BULK,
-          edges: [],
-          options: { ...DEFAULT_OPTIONS, packedInsideParent: true },
-          packedParentId: 9,
-          parent: UNIT,
-        }),
-      ).toBe("already_packed");
+      expect(attachAccessoryRefusalOrNull(packed)).toBe("already_packed");
     });
   });
 
@@ -205,25 +143,43 @@ describe("stock item kit accessory rules", () => {
   });
 
   describe("attachableAccessoryChoices", () => {
-    it("excludes self, ancestors, existing direct children, and retired items", () => {
-      const items = [
-        { id: 1, status: "available" as const },
-        { id: 2, status: "available" as const },
-        { id: 3, status: "available" as const },
-        { id: 4, status: "available" as const },
-        { id: 5, status: "retired" as const },
-      ];
-      const edges: KitEdge[] = [
+    const items = [
+      { id: 1, status: "available" as const },
+      { id: 2, status: "available" as const },
+      { id: 3, status: "available" as const },
+      { id: 4, status: "available" as const },
+      { id: 5, status: "retired" as const },
+      { id: 6, status: "available" as const },
+    ];
+
+    it("excludes self, diamond ancestors, existing direct children, and retired items", () => {
+      const edges = [
         { accessoryItemId: 2, parentItemId: 1 },
-        { accessoryItemId: 3, parentItemId: 2 },
+        { accessoryItemId: 3, parentItemId: 1 },
+        { accessoryItemId: 4, parentItemId: 2 },
+        { accessoryItemId: 4, parentItemId: 3 },
+        { accessoryItemId: 6, parentItemId: 4 },
       ];
       expect(
+        attachableAccessoryChoices(4, items, edges).map((item) => item.id),
+      ).toEqual([]);
+      expect(
         attachableAccessoryChoices(2, items, edges).map((item) => item.id),
-      ).toEqual([4]);
+      ).toEqual([3, 6]);
+    });
+
+    it("terminates even if corrupted data already contains a cycle", () => {
+      const edges = [
+        { accessoryItemId: 2, parentItemId: 1 },
+        { accessoryItemId: 1, parentItemId: 2 },
+      ];
+      expect(
+        attachableAccessoryChoices(1, items, edges).map((item) => item.id),
+      ).toEqual([3, 4, 6]);
     });
   });
 
-  it("applies default link options and rejects non-positive whole numbers", () => {
+  it("applies default link options", () => {
     expect(
       v.parse(AttachAccessoryBodySchema, { accessory_item_id: 1 }),
     ).toEqual({
@@ -232,9 +188,33 @@ describe("stock item kit accessory rules", () => {
       quantity_required: 1,
       required_in_kit: false,
     });
+  });
+
+  it("accepts positive safe ids and quantities through the largest safe integer", () => {
+    const maximum = Number.MAX_SAFE_INTEGER;
     expect(
-      v.safeParse(AttachAccessoryBodySchema, { accessory_item_id: 0 }).success,
-    ).toBe(false);
+      v.parse(AttachAccessoryBodySchema, {
+        accessory_item_id: maximum,
+        quantity_required: maximum,
+      }),
+    ).toMatchObject({ accessory_item_id: maximum, quantity_required: maximum });
+    expect(
+      v.parse(UpdateAccessoryBodySchema, { quantity_required: maximum }),
+    ).toEqual({ quantity_required: maximum });
+    for (const invalid of [-1, 0, 1.5, maximum + 1]) {
+      expect(
+        v.is(AttachAccessoryBodySchema, { accessory_item_id: invalid }),
+      ).toBe(false);
+      expect(
+        v.is(AttachAccessoryBodySchema, {
+          accessory_item_id: 1,
+          quantity_required: invalid,
+        }),
+      ).toBe(false);
+      expect(
+        v.is(UpdateAccessoryBodySchema, { quantity_required: invalid }),
+      ).toBe(false);
+    }
   });
 
   it("reads the HTML attach form through the API body schema", () => {

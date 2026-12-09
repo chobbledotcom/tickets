@@ -4,12 +4,12 @@
  * The body reads come from the fields of each record.
  */
 
-import type * as v from "valibot";
+import * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   attachStockItemAccessory,
-  detachStockItemAccessory,
+  detachStockItemAccessoryConfirmed,
   getStockItemKitLinks,
   type StockItemAccessory,
   updateStockItemAccessory,
@@ -31,11 +31,16 @@ import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
+import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { adminApiIdParam } from "#shared/admin-api-resources.ts";
+import {
+  adminApiIdParam,
+  DeleteBodySchema,
+} from "#shared/admin-api-resources.ts";
+import { stockItemApi } from "#shared/admin-api-stock.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemRecord,
@@ -68,10 +73,8 @@ import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import {
-  AttachAccessoryBodySchema,
   kitOptionsFromWire,
   type StockAccessoryFailure,
-  UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -304,7 +307,7 @@ const handleAccessoryList = itemRoute(async (itemId) => {
 });
 
 const handleAccessoryCreate = withAccessoryBody(
-  AttachAccessoryBodySchema,
+  stockItemApi.children.accessories.createBodySchema,
   async (itemId, _accessoryId, parsed) =>
     accessoryAnswer(
       await attachStockItemAccessory(itemId, {
@@ -316,7 +319,7 @@ const handleAccessoryCreate = withAccessoryBody(
 );
 
 const handleAccessoryUpdate = withAccessoryBody(
-  UpdateAccessoryBodySchema,
+  stockItemApi.children.accessories.updateBodySchema,
   async (itemId, accessoryId, parsed) =>
     accessoryAnswer(
       await updateStockItemAccessory(
@@ -327,10 +330,16 @@ const handleAccessoryUpdate = withAccessoryBody(
     ),
 );
 
-const handleAccessoryDelete = itemRoute(async (itemId, accessoryId) => {
-  const detached = await detachStockItemAccessory(itemId, accessoryId);
-  return detached.ok
-    ? jsonResponse({ status: "ok" })
+const handleAccessoryDelete = itemRoute(async (itemId, accessoryId, body) => {
+  const parsed = v.safeParse(DeleteBodySchema, body);
+  const detached = await detachStockItemAccessoryConfirmed(
+    itemId,
+    accessoryId,
+    parsed.success ? parsed.output.confirm_identifier : null,
+  );
+  if (detached.ok) return jsonResponse({ status: "ok" });
+  return detached.error === "confirmation_mismatch"
+    ? apiErrorResponse(identifierMismatchMessage("Accessory name"))
     : accessoryFailure(detached.error);
 });
 

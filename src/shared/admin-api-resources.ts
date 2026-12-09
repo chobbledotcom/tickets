@@ -235,7 +235,6 @@ export type AdminApiCreateExternalSourceBody = ApiBody<
 export const DeleteBodySchema = v.object({
   confirm_identifier: v.string(),
 });
-/** @unread-fields dynamic-read: Delete routes read confirm_identifier off JSON body. */
 export type AdminApiDeleteBody = v.InferOutput<typeof DeleteBodySchema>;
 
 /** The answer every confirmed delete carries. */
@@ -247,18 +246,16 @@ export type AdminApiDeleteAnswer = v.InferOutput<typeof DeleteAnswerSchema>;
  * The resource table.
  * =========================================================================== */
 
-/** One nested CRUD surface under its parent resource, such as an attribute's
- *  options. The parent envelope (`responseSchema`) is what the child's write
- *  answers with — an option write answers with the whole attribute. */
+/** One nested CRUD surface and the response schema for its writes. */
 export type AdminApiChild = {
-  /** The child's write body. The server parses the same shape for the
-   *  child's create and its update. Absent: the server is the validator. */
-  bodySchema?: v.GenericSchema;
+  /** An absent body schema leaves validation to the server for that verb. */
+  createBodySchema?: v.GenericSchema;
   /** The child's own id param in its update and delete routes: "optionId". */
   idParam: string;
   /** The child's URL segment under the parent's id segment: "options". */
   path: string;
   responseSchema: v.GenericSchema;
+  updateBodySchema?: v.GenericSchema;
 };
 
 /** The id param a resource's routes use: the label lowercased plus "Id"
@@ -354,10 +351,11 @@ export const ADMIN_API_RESOURCES = {
   attributes: {
     children: {
       options: {
-        bodySchema: OptionBodySchema,
+        createBodySchema: OptionBodySchema,
         idParam: "optionId",
         path: "options",
         responseSchema: attributeTableRow.singleSchema,
+        updateBodySchema: OptionBodySchema,
       },
     },
     feature: "attributes",
@@ -371,12 +369,13 @@ export const ADMIN_API_RESOURCES = {
   "external-sources": {
     children: {
       links: {
-        bodySchema: CreateExternalLinkBodySchema,
+        createBodySchema: CreateExternalLinkBodySchema,
         idParam: "linkId",
         path: "links",
         responseSchema: v.looseObject({
           link: ExternalSourceLinkRowSchema,
         }),
+        updateBodySchema: CreateExternalLinkBodySchema,
       },
     },
     // The read of one source's links, which a filter narrows by external id
@@ -445,10 +444,11 @@ export const ADMIN_API_RESOURCES = {
   questions: {
     children: {
       answers: {
-        bodySchema: OptionBodySchema,
+        createBodySchema: OptionBodySchema,
         idParam: "answerId",
         path: "answers",
         responseSchema: v.looseObject({ question: QuestionRowSchema }),
+        updateBodySchema: OptionBodySchema,
       },
     },
     custom: {

@@ -112,12 +112,25 @@ const writeDocs = (
 ];
 
 /** A child surface whose write body the resource table declares. */
-type ChildWithBody = AdminApiChild & { bodySchema: v.GenericSchema };
+type ChildWithBody = AdminApiChild & {
+  createBodySchema: v.GenericSchema;
+  updateBodySchema: v.GenericSchema;
+};
 
-/** The three write entries of one child surface: add, change, delete. The
- *  paths and the body fields come from the resource table. One body schema
- *  serves the add and the change. `created` and `updated` are the whole
- *  answers. `desc` is [create, update, delete]. */
+const schemaFieldDocs = (
+  createSchema: v.GenericSchema,
+  updateSchema: v.GenericSchema,
+): FieldDocs => {
+  const create = schemaRows(createSchema);
+  return {
+    create,
+    update: createSchema === updateSchema ? create : schemaRows(updateSchema),
+  };
+};
+
+/** The three write entries of one child surface: add, change, delete.
+ *  The resource table supplies the paths and fields for each verb.
+ *  `desc` is [create, update, delete]. */
 export const childWriteDocs = <Children extends Record<string, ChildWithBody>>(
   [entry, childKey]: ChildRef<Children>,
   c: {
@@ -132,11 +145,10 @@ export const childWriteDocs = <Children extends Record<string, ChildWithBody>>(
   const child = entry.children[childKey];
   const base = childDocBase(entry, childKey);
   const byId = `${base}/:${child.idParam}`;
-  const fields = schemaRows(child.bodySchema);
   return writeDocs(
     [base, byId],
     c.desc,
-    { create: fields, update: fields },
+    schemaFieldDocs(child.createBodySchema, child.updateBodySchema),
     [c.createBody, c.updateBody, c.deleteBody],
     [json(c.created), json(c.updated)],
   );
@@ -224,10 +236,7 @@ const resourceFieldDocs = (
       `${entry.label} has no declared field list and no body schemas`,
     );
   }
-  return {
-    create: schemaRows(createBodySchema),
-    update: schemaRows(updateBodySchema),
-  };
+  return schemaFieldDocs(createBodySchema, updateBodySchema);
 };
 
 /** The five standard admin-CRUD doc entries for a resource. The paths, the
