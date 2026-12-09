@@ -9,11 +9,8 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { ItemList } from "#templates/components/item-list.tsx";
 import type { Category } from "#types";
-import {
-  type ChildCardState,
-  type DailyDateFilter,
-  homepagePage,
-} from "./homepage.tsx";
+import { homepagePage } from "./homepage.tsx";
+import type { ChildCardState, DailyDateFilter } from "./listing-cards.tsx";
 import type { PublicNavProps } from "./shared.tsx";
 
 const CategoryIntro = ({
@@ -22,25 +19,25 @@ const CategoryIntro = ({
 }: {
   category: Category;
   childCategories: readonly Category[];
-}): JSX.Element => (
-  <div class="prose">
-    <h1>{category.name}</h1>
-    {category.description !== "" && (
-      <Raw html={renderMarkdown(category.description)} />
-    )}
-    {childCategories.length > 0 && (
-      <>
-        <h2>{t("public.category.subcategories")}</h2>
-        <ItemList
-          items={childCategories}
-          render={(child) => (
-            <a href={`/category/${child.slug}`}>{child.name}</a>
-          )}
-        />
-      </>
-    )}
-  </div>
-);
+}): JSX.Element | null =>
+  category.description === "" && childCategories.length === 0 ? null : (
+    <div class="prose">
+      {category.description !== "" && (
+        <Raw html={renderMarkdown(category.description)} />
+      )}
+      {childCategories.length > 0 && (
+        <>
+          <h2>{t("public.category.subcategories")}</h2>
+          <ItemList
+            items={childCategories}
+            render={(child) => (
+              <a href={`/category/${child.slug}`}>{child.name}</a>
+            )}
+          />
+        </>
+      )}
+    </div>
+  );
 
 export const categoryPage = ({
   attributesByListing,
@@ -82,6 +79,7 @@ export const categoryPage = ({
       ),
       dateFilterPath: `/category/${category.slug}`,
       hideListingsHeading: true,
+      hideWebsiteHeading: true,
       title: category.name,
     },
   );

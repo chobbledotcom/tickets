@@ -30,7 +30,8 @@ import {
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
-import { childCardState, homepagePage } from "#templates/public/homepage.tsx";
+import { homepagePage } from "#templates/public/homepage.tsx";
+import { childCardState } from "#templates/public/listing-cards.tsx";
 import type { GroupWithMembers } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import { loadDecidedGroups } from "./group-liveness.ts";

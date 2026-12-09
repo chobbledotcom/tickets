@@ -51,7 +51,6 @@ export type PreviewCategory = {
   readonly linkedToListing: boolean;
   readonly name: string;
   readonly parent: string | null;
-  readonly sortOrder: number;
 };
 
 /** The top-level categories that the preview creates. */
@@ -61,14 +60,12 @@ export const PREVIEW_ROOT_CATEGORIES = [
     linkedToListing: true,
     name: "Live Music",
     parent: null,
-    sortOrder: 1,
   },
   {
     description: "Small-group talks and hands-on sessions.",
     linkedToListing: false,
     name: "Workshops",
     parent: null,
-    sortOrder: 2,
   },
 ] as const satisfies readonly PreviewCategory[];
 
@@ -79,7 +76,6 @@ export const PREVIEW_CHILD_CATEGORIES = [
     linkedToListing: true,
     name: "Club Nights",
     parent: "Live Music",
-    sortOrder: 1,
   },
 ] as const satisfies readonly (PreviewCategory & { readonly parent: string })[];
 

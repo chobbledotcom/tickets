@@ -45,11 +45,12 @@ type Storage<RowPath extends string, Row> = Row extends IdRow
   : { readonly arrange: Arrange<RowPath, Row> };
 
 /** How one list reads and stores its order. */
-export type OrderedListStore<RowPath extends string, Row> = {
+export type OrderedListStore<RowPath extends string, Row, Key = unknown> = {
   /** The rows under one parent, in their stored order. Null when the parent
    *  is gone. */
   readonly rows: (
     parent: ParentOf<RowPath>,
+    target: Key,
   ) => readonly Row[] | null | Promise<readonly Row[] | null>;
 } & Storage<RowPath, Row>;
 
@@ -87,7 +88,7 @@ type MovedList<RowPath extends string, Row, Key> = Pick<
 
 export const orderedListRoutes = <RowPath extends string, Row, Key>(
   spec: MovedList<RowPath, Row, Key>,
-  store: OrderedListStore<RowPath, Row>,
+  store: OrderedListStore<RowPath, Row, Key>,
 ): OrderedListRoutes<RowPath> => {
   const auth = formPolicyFor(adminDestinationAt(`${spec.rowPath}/move-before`));
   const arrange = arrangeStep<RowPath, Row>(store);
@@ -96,8 +97,8 @@ export const orderedListRoutes = <RowPath extends string, Row, Key>(
       { auth },
       async ({ form, params }) => {
         const parent = spec.parentOf(params);
-        const rows = (await store.rows(parent)) ?? [];
         const target = spec.keyOf(params);
+        const rows = (await store.rows(parent, target)) ?? [];
         const rowByKey = new Map(
           rows.map((row) => [spec.keyOf(spec.paramsOf(row, parent)), row]),
         );

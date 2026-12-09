@@ -52,4 +52,5 @@ export const categoryApiRoutes = recordApi(categoryRecord, {
             : (existing?.parentCategoryId ?? null),
       }),
   ),
+  stripKeys: ["slug_index", "sort_order"],
 });

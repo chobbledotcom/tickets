@@ -178,28 +178,41 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
+const categoryNavLink = (
+  category: { id: number; slug: string },
+  label: string,
+  activeCategoryId: number | undefined,
+) => ({
+  active: category.id === activeCategoryId,
+  href: `/category/${category.slug}`,
+  label,
+});
+
 /** The nav links for the active listings mode. Only the links that the mode
- *  renders are built. */
+ *  renders are built. Only the current category itself is marked active. */
 const loadPublicListingsNav = async (
   mode: PublicListingsMode,
+  activeCategoryId?: number,
 ): Promise<PublicListingsNav> => {
   if (mode === "default" || mode === "hidden") return { kind: mode };
   const all = await getAllCategories();
   if (mode === "categories") {
     return {
       kind: "categories",
-      links: categoryChildren(all, null).map((category) => ({
-        href: `/category/${category.slug}`,
-        label: category.name,
-      })),
+      links: categoryChildren(all, null).map((category) =>
+        categoryNavLink(category, category.name, activeCategoryId),
+      ),
     };
   }
   return {
     kind: "submenu",
-    links: categoryTree(all).map(({ category, depth }) => ({
-      href: `/category/${category.slug}`,
-      label: categoryLabel(depth, category.name),
-    })),
+    links: categoryTree(all).map(({ category, depth }) =>
+      categoryNavLink(
+        category,
+        categoryLabel(depth, category.name),
+        activeCategoryId,
+      ),
+    ),
   };
 };
 
@@ -208,6 +221,7 @@ const loadPublicListingsNav = async (
  * site-pages tree. Each public handler builds it once per request. */
 export const publicNavProps = async (
   current: TargetKey | null,
+  activeCategoryId?: number,
 ): Promise<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
     settingsRead.features.categories,
@@ -215,7 +229,7 @@ export const publicNavProps = async (
   );
   const [, listingsNav] = await Promise.all([
     fillNavReads(),
-    loadPublicListingsNav(mode),
+    loadPublicListingsNav(mode, activeCategoryId),
   ]);
   return {
     ...navFlags(),

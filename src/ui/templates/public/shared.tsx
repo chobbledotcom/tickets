@@ -15,13 +15,19 @@ import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
 import type { Group, Image, ItemImageColumns, LabeledLink } from "#types";
 
+/** One category link in the public navigation, with its active-page flag. */
+export type PublicCategoryLink = LabeledLink & { readonly active?: boolean };
+
 /** How the public navigation shows Listings and category links. The four
  *  modes are mutually exclusive, so impossible combinations cannot compile. */
 export type PublicListingsNav =
   | { readonly kind: "default" }
   | { readonly kind: "hidden" }
-  | { readonly kind: "submenu"; readonly links: readonly LabeledLink[] }
-  | { readonly kind: "categories"; readonly links: readonly LabeledLink[] };
+  | { readonly kind: "submenu"; readonly links: readonly PublicCategoryLink[] }
+  | {
+      readonly kind: "categories";
+      readonly links: readonly PublicCategoryLink[];
+    };
 
 /** Everything {@link PublicNav} renders: the settings-driven page flags, the
  *  news and reviews flags, the Listings/category nav state, and the site-pages
@@ -53,10 +59,12 @@ const optionalNavItem = (
       ]
     : [];
 
-const labeledLinkLis = (links: readonly LabeledLink[]): JSX.Element[] =>
+const labeledLinkLis = (links: readonly PublicCategoryLink[]): JSX.Element[] =>
   links.map((link) => (
     <li>
-      <a href={link.href}>{link.label}</a>
+      <a class={link.active ? "active" : undefined} href={link.href}>
+        {link.label}
+      </a>
     </li>
   ));
 
@@ -122,7 +130,7 @@ const categoryMobileLevels = (
         {
           label: t("public.categories"),
           nodes: listingsNav.links.map((link) => ({
-            active: false,
+            active: link.active === true,
             href: link.href,
             label: link.label,
             live: true,
@@ -379,13 +387,14 @@ export const publicPage =
     nav: PublicNavProps,
     showLoginFooter = false,
     headExtra: string = feedDiscoveryTags(nav.hasNews),
+    showWebsiteTitle = true,
   ) =>
   (body: Child): string =>
     String(
       <PublicLayout
         beforeContent={
           <>
-            {websiteTitle && <h1>{websiteTitle}</h1>}
+            {showWebsiteTitle && websiteTitle && <h1>{websiteTitle}</h1>}
             <PublicNav {...nav} />
           </>
         }

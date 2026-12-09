@@ -91,19 +91,16 @@ describe("seedSite", () => {
         description: PREVIEW_CATEGORIES[0].description,
         listing_ids: [listing?.id],
         parent_category_id: null,
-        sort_order: 1,
       },
       {
         description: PREVIEW_CATEGORIES[1].description,
         listing_ids: [],
         parent_category_id: null,
-        sort_order: 2,
       },
       {
         description: PREVIEW_CATEGORIES[2].description,
         listing_ids: [listing?.id],
         parent_category_id: liveMusic?.id,
-        sort_order: 1,
       },
     ]);
     expect(site.listingsContent).toBe(PREVIEW_LISTINGS_PAGE.content);

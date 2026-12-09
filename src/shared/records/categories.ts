@@ -7,9 +7,9 @@ import {
   type CategoryFailure,
   categoryWrites,
   deleteCategory,
-  getAllCategories,
-  getCategoryById,
+  getAdminCategories,
 } from "#db/categories.ts";
+import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
@@ -49,8 +49,8 @@ export const categoryRecord = defineNamedRowRecord<
   activityName: "Category",
   api: ADMIN_API_RESOURCES.categories,
   fields: CATEGORY_FIELDS,
-  getAll: getAllCategories,
-  load: getCategoryById,
+  getAll: getAdminCategories,
+  load: records.categories.findPrimary,
   nameLabel: "categories.name_label",
   rule: ruleFromValidator<CategoryInput, Category>((input) =>
     Promise.resolve(validateSlug(input.slug)),

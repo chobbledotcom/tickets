@@ -39,7 +39,6 @@ export const CategoryRowSchema = idRow({
   ...v.entriesFromList(["description", "name", "slug"], v.string()),
   listing_ids: v.array(v.number()),
   parent_category_id: v.nullable(v.number()),
-  sort_order: v.number(),
 });
 
 /** The write bodies and the feature of the categories resource. */

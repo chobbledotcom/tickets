@@ -4,10 +4,12 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { categoryLabel } from "#shared/category-tree.ts";
+import { categoryChildren, categoryLabel } from "#shared/category-tree.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
+import { defineTable } from "#shared/tables/definition.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
@@ -15,7 +17,6 @@ import {
   catalogParagraph,
   defineRecordPages,
   deleteLinkColumn,
-  editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
 import {
@@ -23,6 +24,7 @@ import {
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
+import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import {
   getCategoryCreateForm,
@@ -106,7 +108,6 @@ export const CategoryEditPanel = ({
               description: category.description,
               name: category.name,
               slug: category.slug,
-              sortOrder: String(category.sortOrder),
             },
           )}
         />
@@ -152,29 +153,58 @@ export const CategoryListingsFields = ({
     </>
   );
 
-/** The list columns. */
+/** The list columns. The name always links to the read-only Overview tab. */
 const categoryColumns = (
   listingCounts: ReadonlyMap<number, number>,
 ): TableColumn<Category>[] => [
-  editNameColumn<"category", Category>("category"),
+  translatedTableColumn<Category>("common.name", (category) => (
+    <a href={adminPath("category", { id: category.id })}>{category.name}</a>
+  )),
   translatedTableColumn<Category>("categories.list.listings", (category) =>
     String(listingCounts.get(category.id) ?? 0),
-  ),
-  translatedTableColumn<Category>("categories.form.order", (category) =>
-    String(category.sortOrder),
   ),
   deleteLinkColumn((category) =>
     adminPath("categoryDelete", { id: category.id }),
   ),
 ];
 
-/** The list page, with the listing count each category holds. */
+/** Top-level categories in one reorderable table, followed by a separate
+ *  reorderable table for each parent category that has subcategories. */
+const categoryTables = (
+  rows: readonly Category[],
+  listingCounts: ReadonlyMap<number, number>,
+): JSX.Element => {
+  const table = defineTable(categoryColumns(listingCounts));
+  const reorder = ORDERED_LISTS.category.column();
+  const roots = categoryChildren(rows, null);
+  const childGroups = rows
+    .map((parent) => ({
+      children: categoryChildren(rows, parent.id),
+      parent,
+    }))
+    .filter(({ children }) => children.length > 0);
+  return (
+    <>
+      {renderTable(table, roots, { reorder })}
+      {childGroups.map(({ children, parent }) => (
+        <>
+          <h2>
+            {t("categories.list.subcategories_of", { name: parent.name })}
+          </h2>
+          {renderTable(table, children, { reorder })}
+        </>
+      ))}
+    </>
+  );
+};
+
+/** The list page, with drag-and-drop sibling tables and listing counts. */
 export const categoryListPage = (listingCounts: ReadonlyMap<number, number>) =>
   defineRecordPages(categoryRecord, {
     list: {
-      columns: categoryColumns(listingCounts),
       empty: catalogParagraph("categories.no_categories"),
       guide: true,
+      render: (rows) => categoryTables(rows, listingCounts),
     },
   }).listPage;
 
