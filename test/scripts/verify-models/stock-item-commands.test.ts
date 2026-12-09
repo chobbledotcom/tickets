@@ -33,11 +33,12 @@ const STATUSES = [
 
 /** The count of facts for each outcome. Each outcome must have a fact. */
 const OUTCOMES = {
+  not_movable: 4,
   not_retired: 7,
-  notFound: 13,
+  notFound: 14,
   refused: 61,
-  stale: 96,
-  written: 36,
+  stale: 104,
+  written: 40,
 };
 
 /** Each negative control, with the fact that it changes. */
@@ -46,7 +47,10 @@ const CONTROLS = [
     { action: "check_in", beforeStatus: "missing", outcome: "stale" },
     {
       afterNewestFrom: "missing",
+      afterNewestFromLocation: "none",
+      afterNewestKind: "status_change",
       afterNewestTo: "available",
+      afterNewestToLocation: "none",
       afterRevision: 4,
       afterRows: 3,
       afterStatus: "available",
@@ -57,7 +61,10 @@ const CONTROLS = [
     { action: "release", beforeStatus: "retired", outcome: "refused" },
     {
       afterNewestFrom: "retired",
+      afterNewestFromLocation: "none",
+      afterNewestKind: "status_change",
       afterNewestTo: "available",
+      afterNewestToLocation: "none",
       afterRevision: 3,
       afterRows: 3,
       afterStatus: "available",
@@ -67,8 +74,12 @@ const CONTROLS = [
   [
     { action: "delete", beforeStatus: "available" },
     {
+      afterLocation: "none",
       afterNewestFrom: "none",
+      afterNewestFromLocation: "none",
+      afterNewestKind: "none",
       afterNewestTo: "none",
+      afterNewestToLocation: "none",
       afterRevision: 0,
       afterRows: 0,
       afterStatus: "absent",
@@ -78,6 +89,31 @@ const CONTROLS = [
   [
     { action: "check_out", beforeStatus: "available", outcome: "written" },
     { afterNewestFrom: "none", afterRows: 1 },
+  ],
+  [
+    { action: "move", beforeStatus: "checked_out", outcome: "not_movable" },
+    {
+      afterLocation: "elsewhere",
+      afterNewestFrom: "checked_out",
+      afterNewestFromLocation: "S78",
+      afterNewestKind: "move",
+      afterNewestTo: "checked_out",
+      afterNewestToLocation: "elsewhere",
+      afterRevision: 3,
+      afterRows: 3,
+      outcome: "written",
+    },
+  ],
+  [
+    { action: "move", beforeStatus: "available", outcome: "written" },
+    {
+      afterNewestFrom: "none",
+      afterNewestFromLocation: "none",
+      afterNewestKind: "receive",
+      afterNewestTo: "available",
+      afterNewestToLocation: "S24",
+      afterRows: 1,
+    },
   ],
   [{ action: "delete", beforeStatus: "absent" }, { outcome: "failed" }],
 ] as const;
@@ -98,12 +134,14 @@ const caseOf = (fact: CommandFact): string =>
 /** Each case that the facts must hold. */
 const WANTED = [
   ...STATUSES.flatMap((status) => [
-    ...[...EVENTS, "save"].flatMap((action) =>
+    ...[...EVENTS, "save", "move"].flatMap((action) =>
       ["current", "old"].map((age) => `${status} ${action} ${age}`),
     ),
     `${status} delete current`,
   ]),
-  ...[...EVENTS, "save", "delete"].map((action) => `absent ${action} current`),
+  ...[...EVENTS, "save", "move", "delete"].map(
+    (action) => `absent ${action} current`,
+  ),
 ];
 
 describeCommandEvidence(
@@ -115,13 +153,21 @@ describeCommandEvidence(
       expect(clean().filter((fact) => holds(fact, CONTROLS[0][0]))).toEqual([
         {
           action: "check_in",
+          afterLocation: "S169",
           afterNewestFrom: "available",
+          afterNewestFromLocation: "none",
+          afterNewestKind: "status_change",
           afterNewestTo: "missing",
+          afterNewestToLocation: "none",
           afterRevision: 3,
           afterRows: 2,
           afterStatus: "missing",
+          beforeLocation: "S169",
           beforeNewestFrom: "available",
+          beforeNewestFromLocation: "none",
+          beforeNewestKind: "status_change",
           beforeNewestTo: "missing",
+          beforeNewestToLocation: "none",
           beforeRevision: 3,
           beforeRows: 2,
           beforeStatus: "missing",

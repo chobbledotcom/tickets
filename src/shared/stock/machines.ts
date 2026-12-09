@@ -13,7 +13,8 @@ import {
 /* jscpd:ignore-start -- static data, not code */
 /** The machine of a stock location. `retired` takes no event: a retired
  *  location is deleted, not opened again. `acceptsPutaway` says that new
- *  stock can go in. `requiresEmpty` says that a location must hold nothing
+ *  stock can go in. `holdsOutOfUse` says that stock that is out of use can
+ *  go in. `requiresEmpty` says that a location must hold nothing
  *  before it enters the status. `deletable` says that an operator can delete
  *  the location. */
 export const STOCK_LOCATION_MACHINE = statusMachine({
@@ -25,7 +26,12 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
     "start_maintenance",
     "retire",
   ],
-  facts: { acceptsPutaway: false, deletable: false, requiresEmpty: false },
+  facts: {
+    acceptsPutaway: false,
+    deletable: false,
+    holdsOutOfUse: false,
+    requiresEmpty: false,
+  },
   moves: {
     active: {
       mark_full: "full",
@@ -52,7 +58,8 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
   },
   start: "active",
   statusFacts: {
-    active: { acceptsPutaway: true },
+    active: { acceptsPutaway: true, holdsOutOfUse: true },
+    quarantine: { holdsOutOfUse: true },
     retired: { deletable: true, requiresEmpty: true },
   },
   statusIds: ["active", "full", "quarantine", "maintenance", "retired"],
@@ -61,7 +68,9 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
 
 /** The machine of a stock item. `retired` takes no event: a retired item is
  *  deleted, not used again. `deletable` says that an operator can delete the
- *  item. */
+ *  item. `movable` says that the item is in the warehouse, so an operator
+ *  can move it to another location. `outOfUse` says that nobody can use the
+ *  item until its repair ends. */
 export const STOCK_ITEM_MACHINE = statusMachine({
   atlasId: "stock_items",
   eventIds: [
@@ -77,7 +86,7 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     "report_missing",
     "retire",
   ],
-  facts: { deletable: false },
+  facts: { deletable: false, movable: false, outOfUse: false },
   moves: {
     available: {
       check_out: "checked_out",
@@ -118,6 +127,10 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   },
   start: "available",
   statusFacts: {
+    available: { movable: true },
+    damaged: { movable: true, outOfUse: true },
+    maintenance: { movable: true, outOfUse: true },
+    reserved: { movable: true },
     retired: { deletable: true },
   },
   statusIds: [

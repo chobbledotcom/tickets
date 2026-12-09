@@ -218,5 +218,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-11_stock_item_status",
     () => import("./2026-12-11_stock_item_status.ts"),
   ),
+  // The two locations of each move of a stock item.
+  entry(
+    "2026-12-12_stock_movement_locations",
+    () => import("./2026-12-12_stock_movement_locations.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

@@ -5,13 +5,16 @@
 
 import * as v from "valibot";
 import {
-  type STOCK_ITEM_MACHINE,
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
+  type StockItemStatus,
   type StockLocationState,
   stockLocationAcceptsPutaway,
 } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_DEFAULTS,
   StockItemKindSchema,
+  type StockMovementKind,
   type TrackingMode,
   TrackingModeSchema,
   UNIT_QUANTITY,
@@ -28,6 +31,7 @@ export type StockItemRuleFailure =
   | "listing_missing"
   | "location_closed"
   | "location_missing"
+  | "not_movable"
   | "quantity_unit";
 
 /** Why a save writes nothing. */
@@ -56,6 +60,7 @@ export const STOCK_ITEM_FAILURE_STATUS = {
   listing_missing: 400,
   location_closed: 409,
   location_missing: 400,
+  not_movable: 409,
   quantity_unit: 400,
   sku_taken: 400,
 } as const satisfies Record<StockItemFailure, number>;
@@ -65,26 +70,46 @@ export const STOCK_ITEM_FAILURE_STATUS = {
  *  inside its transaction. `listing` is null when the save names no
  *  listing, and `location` is null when no location has the id.
  *  `storedLocationId` is the location of the row before the save, or null
- *  for a new item. */
+ *  for a new item. `status` is the status of the row before the save. A new
+ *  item has the start status. */
 export type StockItemFacts = {
   readonly listing: "found" | "missing" | null;
   readonly location: (StockLocationState & { readonly id: number }) | null;
   readonly quantity: number;
+  readonly status: StockItemStatus;
   readonly storedLocationId: number | null;
   readonly trackingMode: TrackingMode;
 };
 
+const itemIsMovable = STOCK_ITEM_MACHINE.where((node) => node.movable);
+const itemIsOutOfUse = STOCK_ITEM_MACHINE.where((node) => node.outOfUse);
+const locationHoldsOutOfUse = STOCK_LOCATION_MACHINE.where(
+  (node) => node.holdsOutOfUse,
+);
+
+/** Whether a location takes an item that arrives. An item that is out of
+ *  use can also go into a location in quarantine. */
+const locationTakes = (
+  location: StockLocationState,
+  status: StockItemStatus,
+): boolean =>
+  itemIsOutOfUse({ status })
+    ? locationHoldsOutOfUse(location)
+    : stockLocationAcceptsPutaway(location);
+
 /** Why the location refuses the item, or null. An item that stays where it
- *  is passes, whatever the status of its location. */
-const locationRefusalOrNull = ({
-  location,
-  storedLocationId,
-}: StockItemFacts): StockItemRuleFailure | null => {
+ *  is passes, whatever its status and the status of its location. Only an
+ *  item in the warehouse can move. */
+const locationRefusalOrNull = (
+  facts: StockItemFacts,
+): StockItemRuleFailure | null => {
+  const { location, status, storedLocationId } = facts;
   if (location === null) return "location_missing";
-  return location.id === storedLocationId ||
-    stockLocationAcceptsPutaway(location)
-    ? null
-    : "location_closed";
+  if (location.id === storedLocationId) return null;
+  if (storedLocationId !== null && !itemIsMovable({ status })) {
+    return "not_movable";
+  }
+  return locationTakes(location, status) ? null : "location_closed";
 };
 
 /** Why the rules refuse a save, or null when the save can write. A row that
@@ -125,3 +150,63 @@ export const stockItemValues = (input: StockItemDefaulted) => ({
     input.trackingMode ?? STOCK_ITEM_DEFAULTS.trackingMode,
   ),
 });
+
+/** A location as a row of history names it. `none` means that the row holds
+ *  no location. `deleted` means that the location is gone. */
+export type MovementPlace = "deleted" | "none" | { readonly path: string };
+
+/** The place of one location of a row of history. `path` is null when no
+ *  location has the id. */
+export const movementPlace = (
+  locationId: number | null,
+  path: string | null,
+): MovementPlace => {
+  if (locationId === null) return "none";
+  return path === null ? "deleted" : { path };
+};
+
+/** What a row of history records beside its item and the status after the
+ *  write. */
+export type SavedMovement = {
+  readonly fromLocationId: number | null;
+  readonly fromStatus: StockItemStatus | null;
+  readonly kind: StockMovementKind;
+  readonly toLocationId: number | null;
+};
+
+/** The row of history of one status change. It holds no location. */
+export const statusChangeOf = (stored: {
+  readonly status: StockItemStatus;
+}): SavedMovement => ({
+  fromLocationId: null,
+  fromStatus: stored.status,
+  kind: "status_change",
+  toLocationId: null,
+});
+
+/** The row of history of one save. `stored` is the row before the save, or
+ *  undefined for a new item. Null when the save kept the item where it was:
+ *  such a save adds no row. */
+export const savedMovementOrNull = (
+  stored:
+    | { readonly locationId: number; readonly status: StockItemStatus }
+    | undefined,
+  saved: { readonly locationId: number },
+): SavedMovement | null => {
+  if (stored === undefined) {
+    return {
+      fromLocationId: null,
+      fromStatus: null,
+      kind: "receive",
+      toLocationId: saved.locationId,
+    };
+  }
+  return stored.locationId === saved.locationId
+    ? null
+    : {
+        fromLocationId: stored.locationId,
+        fromStatus: stored.status,
+        kind: "move",
+        toLocationId: saved.locationId,
+      };
+};

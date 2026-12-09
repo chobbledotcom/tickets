@@ -16,6 +16,7 @@ import {
   movedTo,
   sendInOrder,
 } from "#scripts/verify-models/stock-fixtures.ts";
+import type { MovementPlace } from "#shared/stock/items.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemEvent,
@@ -26,13 +27,21 @@ import {
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
   action: "Str",
+  afterLocation: "Str",
   afterNewestFrom: "Str",
+  afterNewestFromLocation: "Str",
+  afterNewestKind: "Str",
   afterNewestTo: "Str",
+  afterNewestToLocation: "Str",
   afterRevision: "Int",
   afterRows: "Int",
   afterStatus: "Str",
+  beforeLocation: "Str",
   beforeNewestFrom: "Str",
+  beforeNewestFromLocation: "Str",
+  beforeNewestKind: "Str",
   beforeNewestTo: "Str",
+  beforeNewestToLocation: "Str",
   beforeRevision: "Int",
   beforeRows: "Int",
   beforeStatus: "Str",
@@ -56,10 +65,12 @@ const ROUTES: Record<StockItemStatus, readonly StockItemEvent[]> = {
 
 type Fact = TlaFact<typeof fields>;
 
-/** The commands that carry the revision of the page. */
+/** The commands that carry the revision of the page. A `save` keeps the
+ *  location of the item. A `move` is a save that names another location. */
 const REVISION_ACTIONS = [
   ...STOCK_ITEM_MACHINE.EventSchema.options,
   "save",
+  "move",
 ] as const;
 
 const ACTIONS = [...REVISION_ACTIONS, "delete"] as const;
@@ -85,31 +96,47 @@ const CASES: readonly Case[] = [
   ...atCurrentAge(ACTIONS, { status: "absent" as const }),
 ];
 
+/** The path of a location as a fact names it. */
+const placeName = (place: MovementPlace): string =>
+  typeof place === "string" ? place : place.path;
+
 /** What the database holds for one item. Zero denotes no revision, and
- *  `none` denotes no row of history. */
+ *  `none` denotes no row of history, no status, or no location. A location
+ *  is its path. */
 const stored = async (id: number) => {
   const row = await getStockItem(id);
-  const { movements: rows } = await stockItemEditData(id);
+  const { choices, movements: rows } = await stockItemEditData(id);
   return {
+    location:
+      choices.locations.find((location) => location.id === row?.locationId)
+        ?.path ?? "none",
     newestFrom: rows[0]?.fromStatus ?? "none",
+    newestFromLocation: placeName(rows[0]?.fromPlace ?? "none"),
+    newestKind: rows[0]?.kind ?? "none",
     newestTo: rows[0]?.toStatus ?? "none",
+    newestToLocation: placeName(rows[0]?.toPlace ?? "none"),
     revision: row?.revision ?? 0,
     rows: rows.length,
     status: row?.status ?? ("absent" as const),
   };
 };
 
+/** The location of an item, and the location that a move names. */
+type Places = { readonly home: number; readonly other: number };
+
 /** Send one command. `revision` is the revision that the page read. */
 const send = (
   action: Action,
   id: number,
   sku: string,
-  locationId: number,
+  places: Places,
   revision: number,
 ) => {
   switch (action) {
     case "save":
-      return stockItemWrites.update(id, itemForm(sku, locationId, revision));
+      return stockItemWrites.update(id, itemForm(sku, places.home, revision));
+    case "move":
+      return stockItemWrites.update(id, itemForm(sku, places.other, revision));
     case "delete":
       return deleteStockItem(id);
     default:
@@ -117,11 +144,13 @@ const send = (
   }
 };
 
-/** Add one item at a new location, and move it to the status of the case. */
+/** Add one item at a new location, and bring it to the status of the case.
+ *  A second new location waits for a move. */
 const prepare = async (at: number, kase: Case) => {
   const sku = `T${at}`;
-  const location = await addLocation(`S${at}`, "");
-  const { id } = await addItem(sku, location.id);
+  const home = await addLocation(`S${at}`, "");
+  const other = await addLocation(`M${at}`, "");
+  const { id } = await addItem(sku, home.id);
   await sendInOrder(
     ROUTES[kase.status === "absent" ? "retired" : kase.status],
     sku,
@@ -132,7 +161,7 @@ const prepare = async (at: number, kase: Case) => {
     id,
     name: sku,
     send: (action: Action, page: number) =>
-      send(action, id, sku, location.id, page),
+      send(action, id, sku, { home: home.id, other: other.id }, page),
   };
 };
 
@@ -150,7 +179,10 @@ const moved =
   (fact: Fact): Partial<Fact> => ({
     ...movedTo(afterStatus)(fact),
     afterNewestFrom: fact.beforeStatus,
+    afterNewestFromLocation: "none",
+    afterNewestKind: "status_change",
     afterNewestTo: afterStatus,
+    afterNewestToLocation: "none",
     afterRows: fact.beforeRows + 1,
   });
 
@@ -173,8 +205,12 @@ export const releasedRetiredData = commands.control(
 export const deletedInUseData = commands.control(
   { action: "delete", beforeStatus: "available" },
   () => ({
+    afterLocation: "none",
     afterNewestFrom: "none",
+    afterNewestFromLocation: "none",
+    afterNewestKind: "none",
     afterNewestTo: "none",
+    afterNewestToLocation: "none",
     afterRevision: 0,
     afterRows: 0,
     afterStatus: "absent",
@@ -186,6 +222,35 @@ export const deletedInUseData = commands.control(
 export const moveWithoutHistoryData = commands.control(
   { action: "check_out", beforeStatus: "available", outcome: "written" },
   (fact) => ({ afterNewestFrom: "none", afterRows: fact.beforeRows }),
+);
+
+/** An item that is checked out moves to another location. */
+export const checkedOutMoveData = commands.control(
+  { action: "move", beforeStatus: "checked_out", outcome: "not_movable" },
+  (fact) => ({
+    afterLocation: "elsewhere",
+    afterNewestFrom: "checked_out",
+    afterNewestFromLocation: fact.beforeLocation,
+    afterNewestKind: "move",
+    afterNewestTo: "checked_out",
+    afterNewestToLocation: "elsewhere",
+    afterRevision: fact.beforeRevision + 1,
+    afterRows: fact.beforeRows + 1,
+    outcome: "written",
+  }),
+);
+
+/** An item moves, and the history gets no row. */
+export const locationMoveWithoutHistoryData = commands.control(
+  { action: "move", beforeStatus: "available", outcome: "written" },
+  (fact) => ({
+    afterNewestFrom: fact.beforeNewestFrom,
+    afterNewestFromLocation: fact.beforeNewestFromLocation,
+    afterNewestKind: fact.beforeNewestKind,
+    afterNewestTo: fact.beforeNewestTo,
+    afterNewestToLocation: fact.beforeNewestToLocation,
+    afterRows: fact.beforeRows,
+  }),
 );
 
 /** The second delete fails with a server error instead of not found. */

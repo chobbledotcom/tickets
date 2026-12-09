@@ -25,9 +25,10 @@ EXTENDS Apalache, Integers
 MovePermitted(moves, from, event) ==
   \E move \in moves: move[1] = from /\ move[2] = event
 
-\* The commands that carry the revision of the page: each event, and a save.
+\* The commands that carry the revision of the page: each event, a save, and
+\* a move. A move is a save of an item that names another location.
 \* @type: (Set(Str)) => Set(Str);
-RevisionCommands(events) == events \union {"save"}
+RevisionCommands(events) == events \union {"save", "move"}
 
 \* The refusal that each record gives before its own rules, or none. The
 \* order is the order of the production checks. A missing row comes first,
@@ -50,7 +51,7 @@ SharedRefusal(moves, events, fact) ==
   ELSE "none"
 
 \* What a written command must leave in the status and the revision of its
-\* row. An event or a save adds one to the revision. An event moves the
+\* row. An event, a save, or a move adds one to the revision. An event moves the
 \* status as the table says. A delete removes the row. Each other command
 \* keeps the status.
 \* @type: (Set(<<Str, Str, Str>>), Set(Str), { action: Str, beforeStatus: Str, afterStatus: Str, beforeRevision: Int, afterRevision: Int, a }) => Bool;
