@@ -1,6 +1,7 @@
 /** Category admin pages: the list, the create form, the edit panel, and the
  *  delete page. The parent select sits outside the shared form. */
 
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -179,7 +180,7 @@ const categoryTables = (
   const byParent = categoriesByParent(rows);
   return (
     <>
-      {renderTable(table, byParent.get(null) ?? [], { reorder })}
+      {renderTable(table, requiredMapValue(byParent, null), { reorder })}
       {rows.map((parent) => {
         const children = byParent.get(parent.id);
         return children === undefined ? null : (

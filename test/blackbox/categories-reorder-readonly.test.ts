@@ -93,6 +93,10 @@ describeWithEnv(
       );
       for (const link of writeTabs) expect(writable.html).toContain(link);
 
+      const actions = await app.get(`${detailPath}/actions`);
+      expect(actions.status).toBe(200);
+      expect(actions.html).toContain(`${detailPath}/delete`);
+
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
 
       const list = await app.get(CATEGORIES);
