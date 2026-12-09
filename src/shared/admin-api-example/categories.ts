@@ -12,7 +12,6 @@ export const CATEGORY_DOCS = {
   createBody: {
     description: "Hands-on classes and studio sessions.",
     name: "Workshops",
-    sort_order: 1,
   } satisfies CreateCategoryBody,
   deleteBody: { confirm_identifier: "Workshops" } satisfies DeleteBody,
   example: {
@@ -22,11 +21,9 @@ export const CATEGORY_DOCS = {
     name: "Workshops",
     parent_category_id: null,
     slug: "workshops",
-    sort_order: 1,
   } satisfies AdminApiCategory,
   updateBody: {
     name: "Workshops (Updated)",
-    sort_order: 2,
   } satisfies UpdateCategoryBody,
 };
 /* jscpd:ignore-end */

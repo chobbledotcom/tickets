@@ -1,7 +1,7 @@
 // effects: pure
 import { t } from "#i18n";
 import { getSettingsNagItems } from "#shared/settings/nags.ts";
-import { ItemList } from "#templates/components/item-list.tsx";
+import { LinkList } from "#templates/components/item-list.tsx";
 import type { LabeledLink } from "#types";
 
 export const SettingsNagBanner = ({
@@ -17,10 +17,7 @@ export const SettingsNagBanner = ({
       <p>
         <strong>{t("settings.nag_banner_heading")}</strong>
       </p>
-      <ItemList
-        items={items}
-        render={(item) => <a href={item.href}>{item.label}</a>}
-      />
+      <LinkList items={items} />
     </output>
   );
 };

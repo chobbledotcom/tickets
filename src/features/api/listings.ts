@@ -13,7 +13,7 @@ import { isRegistrationClosed } from "#routes/format.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
 import {
   loadBookablePackages,
-  publicGroupSummary,
+  publicGroupListItem,
 } from "#routes/public/group-liveness.ts";
 import { listingHasSpots } from "#shared/booking.ts";
 import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
@@ -33,10 +33,7 @@ export const handleListListings = async (): Promise<Response> => {
   const listings = await toPublicDiscoveryListings(visibleListings);
   // Packages are first-class products: a bookable package bundle is listed by
   // name/slug and is booked whole at /ticket/<group-slug>.
-  const packages = (await loadBookablePackages()).map((loaded) => ({
-    ...publicGroupSummary(loaded),
-    url: `/ticket/${loaded.group.slug}`,
-  }));
+  const packages = (await loadBookablePackages()).map(publicGroupListItem);
   return apiResponse({ listings, packages });
 };
 

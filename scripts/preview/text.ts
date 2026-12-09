@@ -24,6 +24,7 @@ import {
 const FixedPageAnswerSchema = v.object({
   page: v.looseObject({
     content: v.string(),
+    listing_mode: v.optional(v.string()),
     public_listings_mode: v.optional(v.string()),
   }),
 });
@@ -128,7 +129,7 @@ export const setHomePage = (transport: AdminApiTransport): Promise<string> =>
     writeError: "Setting the home page text",
   });
 
-/** Set the fixed listings page's intro and category menu mode, or keep them. */
+/** Set the public listings page if its text, cards, or menu differ. */
 export const setListingsPage = (
   transport: AdminApiTransport,
 ): Promise<string> =>
@@ -137,6 +138,7 @@ export const setListingsPage = (
     label: "Listings page",
     matches: (page) =>
       page.content === PREVIEW_LISTINGS_PAGE.content &&
+      page.listing_mode === PREVIEW_LISTINGS_PAGE.listing_mode &&
       page.public_listings_mode === PREVIEW_LISTINGS_PAGE.public_listings_mode,
     name: "listings",
     readError: "Reading the listings page",

@@ -4,6 +4,14 @@
 /** Where a moved item lands beside its anchor. */
 export type MovePlace = "before" | "after";
 
+export type MoveOutcome = "missing" | "stale" | "moved";
+
+/** Apply a move to the current keys and store the new order on success. */
+export type ChangeOrder<Key> = (
+  keys: readonly Key[],
+  arrange: (keys: readonly Key[]) => Promise<void>,
+) => Promise<MoveOutcome>;
+
 /**
  * The new order after `target` moves to just before or just after `anchor`.
  * Null when either key is not in the list, or when the anchor is the target.

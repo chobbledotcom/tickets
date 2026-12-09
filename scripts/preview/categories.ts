@@ -1,7 +1,7 @@
 /**
  * The preview's category tree: top-level categories, a nested child category,
  * and their links to the example listing. A later run keeps matching rows and
- * updates any category whose copy, parent, order, or listing links drifted.
+ * updates the description, parent, and listing links. It preserves sibling order.
  */
 
 import { identity, mapBy, requiredMapValue, sameOrder } from "#fp";
@@ -33,11 +33,10 @@ const matchesCategory = (
 ): boolean =>
   existing.description === spec.description &&
   existing.parent_category_id === parentId &&
-  existing.sort_order === spec.sortOrder &&
   sameOrder(existing.listing_ids, listingIds);
 
-/** Ensure one category exists with its expected parent, order, description,
- * and listing links. */
+/** Ensure one category exists with its expected parent, description, and
+ * listing links. */
 const ensureOneCategory = (
   transport: AdminApiTransport,
   byName: ReadonlyMap<string, AdminApiCategory>,
@@ -50,7 +49,6 @@ const ensureOneCategory = (
     description: spec.description,
     listing_ids: listingIds,
     parent_category_id: parentId,
-    sort_order: spec.sortOrder,
   };
   return namedStep(spec.name, async () => {
     const existing = byName.get(spec.name);

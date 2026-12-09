@@ -3,6 +3,8 @@
  * List rendering helpers: bare mapped lists and the `<li>` bullet flavor.
  */
 
+import type { LabeledLink } from "#types";
+
 /** Every item rendered through `render`, as a bare list with no wrapper
  * element — the shape a caller spreads inside its own fieldset or page. */
 export const mappedItems = <T,>(
@@ -24,4 +26,16 @@ export const ItemList = <T,>({
       <li>{render(item)}</li>
     ))}
   </ul>
+);
+
+/** A plain bullet list of labeled links. */
+export const LinkList = ({
+  items,
+}: {
+  items: readonly LabeledLink[];
+}): JSX.Element => (
+  <ItemList
+    items={items}
+    render={(item) => <a href={item.href}>{item.label}</a>}
+  />
 );

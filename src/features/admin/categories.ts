@@ -6,21 +6,41 @@
 
 import {
   categoryHasChildren,
-  getAllCategories,
+  getAdminCategories,
   getCategoryListingCounts,
   getCategoryListingIds,
   isCategorySlugTaken,
+  withCategoryOrder,
 } from "#db/categories.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import { addPageImageUrls } from "#db/image-urls.ts";
+import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
+import {
+  customSection,
+  defineEntityPage,
+  deleteActionTab,
+  overviewTab,
+  summarySection,
+} from "#routes/admin/entity-pages.ts";
 import {
   editErrorRenderer,
   type RejectedEdit,
+  writeFormTab,
 } from "#routes/admin/entity-write-tab.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { categoryDescendantIds, categoryTree } from "#shared/category-tree.ts";
+import { adminPath } from "#shared/admin-surface.ts";
+import {
+  categoryChildren,
+  categoryDescendantIds,
+  categoryTree,
+} from "#shared/category-tree.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { categoryRecord } from "#shared/records/categories.ts";
 import {
   CATEGORY_FIELDS,
@@ -28,7 +48,8 @@ import {
 } from "#shared/records/category-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
-import { recordPages } from "#shared/rest/record-pages.ts";
+import { recordPageIds } from "#shared/rest/record.ts";
+import { loadWithSession, recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
@@ -38,14 +59,16 @@ import {
   categoryListPage,
   categoryNewPage,
 } from "#templates/admin/categories.tsx";
+import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
+import { LinkList } from "#templates/components/item-list.tsx";
 import {
   type CategoryCreateFormValues,
   type CategoryFormValues,
   getCategoryCreateForm,
   getCategoryForm,
 } from "#templates/fields/category.ts";
+import { MarkdownProse } from "#templates/public/shared.tsx";
 import type { Category } from "#types";
-import { recordEditPage } from "./record-edit-page.ts";
 
 /** The legal parents for a category: every category except itself and its
  *  descendants, in tree order. */
@@ -123,6 +146,9 @@ const toEditInput = (
     form.getNumberArray("listingIds"),
   );
 
+const adminListingIds = (categoryId: number) =>
+  runWithPrimaryReads(() => getCategoryListingIds(categoryId));
+
 /** The Edit tab's panel, with the parents the loaded categories allow and the
  *  listings the category can link. */
 const loadEditPanel = async (
@@ -130,9 +156,9 @@ const loadEditPanel = async (
   rejected?: RejectedEdit,
 ): Promise<JSX.Element> => {
   const [all, allListings, listingIds] = await Promise.all([
-    getAllCategories(),
+    getAdminCategories(),
     getAllListings(),
-    getCategoryListingIds(category.id),
+    adminListingIds(category.id),
   ]);
   const storedParent =
     category.parentCategoryId === null ? "" : String(category.parentCategoryId);
@@ -155,8 +181,106 @@ const loadEditPanel = async (
   });
 };
 
-export const categoryPage = recordEditPage(categoryRecord, {
-  edit: (category, _ctx, rejected) => loadEditPanel(category, rejected),
+/** One overview summary row showing linked records, or an empty fallback. */
+const linkedSummaryRow = (
+  labelKey: string,
+  items: readonly { id: number; name: string }[],
+  destination: "category" | "listing",
+  emptyKey: string,
+): SummaryRow => ({
+  labelKey,
+  value:
+    items.length > 0
+      ? LinkList({
+          items: items.map((item) => ({
+            href: adminPath(destination, { id: item.id }),
+            label: item.name,
+          })),
+        })
+      : t(emptyKey),
+});
+
+/** The read-only Overview summary rows for one category. */
+const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
+  const [all, listingIds] = await Promise.all([
+    getAdminCategories(),
+    adminListingIds(category.id),
+  ]);
+  const names = await runWithPrimaryReads(() => listingNamesByIds(listingIds));
+  const listings = listingIds.map((id) => ({
+    id,
+    name: requiredMapValue(names, id),
+  }));
+  const parent =
+    category.parentCategoryId === null
+      ? undefined
+      : all.find((entry) => entry.id === category.parentCategoryId);
+  const children = categoryChildren(all, category.id);
+  const publicPath = `/category/${category.slug}`;
+  return [
+    { labelKey: "common.name", value: category.name },
+    { labelKey: "common.slug", value: category.slug },
+    {
+      ...(settingsRead.features.site && settingsRead.features.categories
+        ? { href: publicPath }
+        : {}),
+      labelKey: "categories.overview.public_url",
+      value: publicPath,
+    },
+    parent === undefined
+      ? {
+          labelKey: "categories.form.parent",
+          value: t("categories.form.parent_none"),
+        }
+      : {
+          href: adminPath("category", { id: parent.id }),
+          labelKey: "categories.form.parent",
+          value: parent.name,
+        },
+    linkedSummaryRow(
+      "categories.overview.subcategories",
+      children,
+      "category",
+      "common.none",
+    ),
+    linkedSummaryRow(
+      "categories.listings.heading",
+      listings,
+      "listing",
+      "categories.listings.empty",
+    ),
+  ];
+};
+
+const loadOverviewDescription = async (
+  category: Category,
+): Promise<JSX.Element | null> => {
+  if (category.description === "") return null;
+  await addPageImageUrls([category.description]);
+  return MarkdownProse({ markdown: category.description });
+};
+
+export const categoryPage = defineEntityPage<Category>({
+  destination: recordPageIds(categoryRecord).destination,
+  guide: true,
+  load: loadWithSession(categoryRecord.load),
+  navRoute: categoryRecord.list,
+  tabs: [
+    overviewTab([
+      summarySection(loadOverviewRows),
+      customSection(loadOverviewDescription),
+    ]),
+    writeFormTab<Category>("edit", "entity.tab.edit", (category) =>
+      loadEditPanel(category),
+    ),
+    deleteActionTab("categories.delete.submit", "categoryDelete"),
+  ],
+  titleOf: (category) => category.name,
+});
+
+/** Reorder a category within its sibling group (same parentCategoryId). */
+const categoryOrderRoutes = orderedListRoutes(ORDERED_LISTS.category, {
+  withOrder: withCategoryOrder,
 });
 
 const pages = recordPages(categoryRecord, {
@@ -181,7 +305,7 @@ const pages = recordPages(categoryRecord, {
       undefined,
     ),
   renderNew: async (session, error) => {
-    const all = await getAllCategories();
+    const all = await getAdminCategories();
     return categoryNewPage({
       ...(error === undefined ? {} : { error }),
       parentOptions: parentOptionsFor(all),
@@ -195,4 +319,5 @@ const pages = recordPages(categoryRecord, {
 
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(categoryRecord, pages, categoryPage),
+  ...categoryOrderRoutes,
 });

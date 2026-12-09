@@ -22,15 +22,6 @@ export const CATEGORY_FIELDS = [
     markdown: true,
     required: false,
   },
-  {
-    default: 0,
-    header: "categories.form.order",
-    hint: "categories.form.order_hint",
-    key: "sortOrder",
-    kind: "count",
-    label: "categories.form.order",
-    min: 0,
-  },
 ] as const satisfies readonly FormField[];
 /* jscpd:ignore-end */
 

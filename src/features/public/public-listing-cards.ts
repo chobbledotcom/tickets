@@ -11,7 +11,7 @@ import {
 } from "#db/attributes.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { parseIsoDateParam } from "#shared/dates.ts";
-import type { DailyDateFilter } from "#templates/public/homepage.tsx";
+import type { DailyDateFilter } from "#templates/public/listing-cards.tsx";
 import type { ListingWithCount } from "#types";
 import {
   applyParentSoldOut,

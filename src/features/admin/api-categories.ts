@@ -8,6 +8,7 @@ import {
   getCategoryListingIdsByCategories,
   isCategorySlugTaken,
 } from "#db/categories.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { categoryRecord } from "#shared/records/categories.ts";
@@ -26,8 +27,8 @@ import type { Category } from "#types";
 
 export const categoryApiRoutes = recordApi(categoryRecord, {
   hydrate: async (rows) => {
-    const listingIdsByCategory = await getCategoryListingIdsByCategories(
-      rows.map((row) => row.id),
+    const listingIdsByCategory = await runWithPrimaryReads(() =>
+      getCategoryListingIdsByCategories(rows.map((row) => row.id)),
     );
     return mapById((row: Category) => ({
       listing_ids: requiredMapValue(listingIdsByCategory, row.id),
@@ -52,4 +53,5 @@ export const categoryApiRoutes = recordApi(categoryRecord, {
             : (existing?.parentCategoryId ?? null),
       }),
   ),
+  stripKeys: ["slug_index", "sort_order"],
 });

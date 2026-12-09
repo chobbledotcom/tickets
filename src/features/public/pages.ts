@@ -30,10 +30,15 @@ import {
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
-import { childCardState, homepagePage } from "#templates/public/homepage.tsx";
-import type { GroupWithMembers } from "#types";
+import { homepagePage } from "#templates/public/homepage.tsx";
+import { childCardState } from "#templates/public/listing-cards.tsx";
 import { classifyForDiscovery } from "./discovery.ts";
-import { loadDecidedGroups } from "./group-liveness.ts";
+import {
+  addCatalogPageImageUrls,
+  loadDecidedGroups,
+  loadGroupCardImages,
+  soldOutPackageIds,
+} from "./group-liveness.ts";
 import {
   buildPublicListingCards,
   loadPublicDateFilter,
@@ -60,27 +65,6 @@ const renderPublicPage: ResponseHandler<
 /** Handle GET / (home page) - redirect to admin or show public site */
 export const handleHome: ResponseHandler = () =>
   renderPublicPage("home", () => settingsRead.homepageText);
-
-/** A package is bought as one whole bundle, so one member that cannot be booked
- * on the chosen date makes the whole bundle unbookable. The date availability
- * itself is resolved once for the whole page in
- * {@link loadDailyDateAvailability}. This is the projection of that result. */
-const soldOutPackageIds = (
-  groups: readonly GroupWithMembers[],
-  unavailableIds: ReadonlySet<number>,
-): ReadonlySet<number> =>
-  new Set(
-    groups
-      .filter(
-        ({ group, members }) =>
-          group.isPackage &&
-          members.some(
-            (member) =>
-              member.listingType === "daily" && unavailableIds.has(member.id),
-          ),
-      )
-      .map(({ group }) => group.id),
-  );
 
 /** Handle GET /listings - public listings listing. Shows every active, visible
  * listing alongside the non-hidden groups. (Type filtering lives on the admin
@@ -120,13 +104,15 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     const { attributesByListing, listings: homeListings } =
       await buildPublicListingCards(listings, classification);
     const soldOutPackages = soldOutPackageIds(publicGroups, unavailableOnDate);
-    await addPageImageUrls([
-      ...homeListings.map((entry) => entry.listing.description),
-      ...groups.map((group) => group.description),
-      settingsRead.listingsIntroText,
-      settingsRead.siteFooter,
-    ]);
     const galleryView = settingsRead.listingMode === "image";
+    const [groupImages] = await Promise.all([
+      loadGroupCardImages(galleryView, groups),
+      addCatalogPageImageUrls(
+        homeListings.map((entry) => entry.listing),
+        groups,
+        settingsRead.listingsIntroText,
+      ),
+    ]);
     return htmlResponse(
       homepagePage(
         homeListings,
@@ -142,9 +128,12 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         requestedDate,
         attributesByListing,
         galleryView,
-        settingsRead.listingsIntroText
-          ? { introText: settingsRead.listingsIntroText }
-          : undefined,
+        {
+          groupImages,
+          ...(settingsRead.listingsIntroText
+            ? { introText: settingsRead.listingsIntroText }
+            : {}),
+        },
       ),
     );
   });

@@ -18,7 +18,7 @@ import { categoryChildren } from "#shared/category-tree.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
-import { childCardState } from "#templates/public/homepage.tsx";
+import { childCardState } from "#templates/public/listing-cards.tsx";
 import type { ListingWithCount } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import {
@@ -46,7 +46,7 @@ export const handlePublicCategory: TypedRouteHandler<"GET /category/:slug"> = (
     const [allCategories, rows, nav] = await Promise.all([
       getAllCategories(),
       loadPublicCategoryListings(category.id),
-      publicNavProps(null),
+      publicNavProps(null, category.id),
     ]);
     const [classification, { dateFilter, requestedDate }] = await Promise.all([
       classifyForDiscovery(rows),

@@ -70,11 +70,14 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     kind: "item" | "location";
   }[] = [];
   const pageItems: { listingId: number; pageId: number }[] = [];
+  const listingsPage = {
+    content: "",
+    listing_mode: "text",
+    public_listings_mode: "default",
+  };
   const state = {
     homeContent: "",
-    listingsContent: "",
     nextId: 1,
-    publicListingsMode: "default",
     setupRequests: 0,
     updateMode: options.updateModeFirst ?? 0,
     updateText: options.updateTextFirst ?? 0,
@@ -199,20 +202,11 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       },
     },
     listings: {
-      read: () => ({
-        content: state.listingsContent,
-        listing_mode: "text",
-        name: "listings",
-        public_listings_mode: state.publicListingsMode,
-      }),
+      read: () => ({ ...listingsPage, name: "listings" }),
       refusedRead: options.refuseListingsRead === true,
       refusedWrite: options.refuseListingsWrite === true,
-      write: (body: { content: string; public_listings_mode?: string }) => {
-        // single-assignment-ignore: test fake stores listings intro text
-        state.listingsContent = body.content;
-        // single-assignment-ignore: test fake stores public listings mode
-        state.publicListingsMode = body.public_listings_mode as string;
-      },
+      write: (body: Partial<typeof listingsPage>) =>
+        Object.assign(listingsPage, body),
     },
   };
 
@@ -224,12 +218,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     if (spec.refusedRead) return json({ error: `${name} refused` }, 500);
     if (request.method === "PUT") {
       if (spec.refusedWrite) return json({ error: `${name} refused` }, 500);
-      spec.write(
-        (await request.json()) as {
-          content: string;
-          public_listings_mode?: string;
-        },
-      );
+      const body: { content: string } = await request.json();
+      spec.write(body);
     }
     return json({ page: spec.read() });
   };
@@ -370,15 +360,10 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     images: rows.image,
     items: rows.item,
     listings: rows.listing,
-    get listingsContent(): string {
-      return state.listingsContent;
-    },
+    listingsPage,
     locations: rows.location,
     pageItems,
     pages: rows.page,
-    get publicListingsMode(): string {
-      return state.publicListingsMode;
-    },
     reviews: rows.review,
     send,
     transitions,

@@ -127,7 +127,7 @@ describeWithEnv("Site > Listings", { db: true }, () => {
 
   it("hides the public Listings menu in Hidden mode and gates the Public URL link", async () => {
     const { app } = await openShop();
-    const shows = await topLevel(app, "Shows", 1);
+    const shows = await topLevel(app, "Shows");
 
     // Hidden mode removes Listings and category links from public nav while /listings still works.
     await app.submit(SITE_LISTINGS, { publicListingsMode: "hidden" });
