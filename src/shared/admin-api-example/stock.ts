@@ -193,7 +193,6 @@ const ACCESSORY_ENDPOINTS: EndpointDoc[] = [
     description: "Detach an accessory from a stock item",
     method: "DELETE",
     path: "/api/admin/stock-items/:itemId/accessories/:accessoryId",
-    request: json({}),
     response: json({ status: "ok" }),
   },
 ];
