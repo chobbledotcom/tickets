@@ -12,6 +12,13 @@ export type CountryData = {
   readonly phonePrefix: string;
 };
 
+const DEFAULT_COUNTRY_DATA: CountryData = {
+  currency: "GBP",
+  name: "United Kingdom",
+  phonePrefix: "44",
+  timezone: "Europe/London",
+};
+
 /* jscpd:ignore-start -- static ISO country metadata table, not code */
 export const COUNTRIES: Record<string, CountryData> = {
   AT: {
@@ -74,12 +81,7 @@ export const COUNTRIES: Record<string, CountryData> = {
     phonePrefix: "33",
     timezone: "Europe/Paris",
   },
-  GB: {
-    currency: "GBP",
-    name: "United Kingdom",
-    phonePrefix: "44",
-    timezone: "Europe/London",
-  },
+  GB: DEFAULT_COUNTRY_DATA,
   IE: {
     currency: "EUR",
     name: "Ireland",
@@ -159,7 +161,7 @@ export const DEFAULT_COUNTRY = "GB";
 
 /** Get country data, falling back to the default country (GB). */
 export const getCountry = (code: string): CountryData =>
-  COUNTRIES[code] ?? COUNTRIES[DEFAULT_COUNTRY]!;
+  COUNTRIES[code] ?? DEFAULT_COUNTRY_DATA;
 
 /** Check if a country code is valid (exists in the list). */
 export const isValidCountry = (code: string): boolean => code in COUNTRIES;

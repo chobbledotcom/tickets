@@ -104,14 +104,14 @@ const READ_ONLY_RULES: readonly ReadOnlyRule[] = [
     decide: constant("api"),
     matches: ({ path, updating }) => updating && isRetryingWebhook(path),
   },
-  {
-    // In update mode no public write stays safe: the migration must see a
-    // still database.
-    decide: ({ path, updating }) =>
-      !updating && isSafePath(path) ? null : "page",
-    matches: () => true,
-  },
 ];
+
+/** Default public-write rule: in update mode no public write stays safe. */
+const defaultPublicWriteDecision = ({
+  path,
+  updating,
+}: ReadOnlyRequest): ReadOnlyDecision =>
+  !updating && isSafePath(path) ? null : "page";
 
 /**
  * Decide whether read-only mode blocks one request. `updating` is true while
@@ -130,7 +130,6 @@ export const readOnlyBlock = (
     path,
     updating,
   };
-  // The final rule always matches, so every request has a decision.
-  const rule = READ_ONLY_RULES.find((candidate) => candidate.matches(request))!;
-  return rule.decide(request);
+  const rule = READ_ONLY_RULES.find((candidate) => candidate.matches(request));
+  return rule ? rule.decide(request) : defaultPublicWriteDecision(request);
 };

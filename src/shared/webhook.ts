@@ -20,6 +20,7 @@ import { nowIso } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   addMonthsToRenewalDeadline,
   syncReadOnlyFrom,
@@ -155,7 +156,10 @@ export const buildWebhookPayload = (
   source: WebhookBookingSource,
   pricingByGroup: PackagePricingByGroup = new Map(),
 ): WebhookPayload => {
-  const first = entries[0]!;
+  const [first] = firstOf(
+    entries,
+    "Webhook payload requires at least one entry",
+  );
   const totalPricePaid = sumOf((e: RegistrationEntry) =>
     Number.parseInt(e.attendee.price_paid, 10),
   )(entries);
@@ -247,9 +251,13 @@ export const applyRenewalsForEntries = async (
     addMonthsToRenewalDeadline(site, totalMonths),
   );
   if (result.ok) {
+    const [firstRenewal] = firstOf(
+      renewalEntries,
+      "Renewal requires at least one qualifying entry",
+    );
     await logActivity(
       `Renewal of '${site.name}' for ${totalMonths} month(s)`,
-      renewalEntries[0]!.entry.listing.id,
+      firstRenewal.entry.listing.id,
     );
   } else {
     logError({

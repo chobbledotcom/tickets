@@ -26,6 +26,7 @@ import type { StatementClient } from "#db/statement-client.ts";
 import { trackedTxBatch, trackedTxExecute } from "#db/tracked-transaction.ts";
 import { lazyRef } from "#fp";
 import { getEnv } from "#shared/env.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { withSubrequestReserve } from "#shared/subrequest-budget.ts";
 
 const [dbGetter, dbSetter] = lazyRef(createDbClient);
@@ -86,14 +87,14 @@ export const executeWithoutCacheInvalidation: StatementRunner<ResultSet> =
 
 /** The first row of a result set, or null when it returned none. */
 const firstRowOrNull = <T>(result: ResultSet): T | null => {
-  const rows = resultRows<T>(result);
-  return rows.length === 0 ? null : rows[0]!;
+  const [first] = resultRows<T>(result);
+  return first === undefined ? null : first;
 };
 
 /** Query all rows from the primary so callers read their own writes. */
 export const queryAllPrimary = async <T>(statement: Read<T>): Promise<T[]> => {
   const [result] = await queryBatchPrimary([statement]);
-  return resultRows<T>(result!);
+  return resultRows<T>(requireValue(result, "Primary batch result missing"));
 };
 
 /** Query all rows as a typed array, pinning to the primary when required. */

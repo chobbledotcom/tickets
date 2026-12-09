@@ -1,12 +1,13 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
-import {
-  configureSite,
-  type Pace,
-  type SitePlan,
-} from "#scripts/preview/configure.ts";
+import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
+import { PREVIEW_HOME, PREVIEW_PAGE } from "#scripts/preview/fixtures.ts";
+import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import type { Pace } from "#scripts/preview/steps.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { seedLines } from "#test/scripts/preview/fake-seed-site.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 
 const ORIGIN = "http://localhost";
@@ -45,7 +46,7 @@ const configure = () =>
 
 describeWithEnv(
   "preview setup against the app",
-  { encryptionKey: true },
+  { encryptionKey: true, storage: "local" },
   () => {
     beforeEach(createTestDb);
     afterEach(resetDb);
@@ -60,6 +61,23 @@ describeWithEnv(
       await owner.logIn(PLAN.owner.username, PLAN.owner.password);
       const settings = (await owner.get("/admin/settings")).html;
       expect(settings).toContain('id="square-test-btn"');
+    });
+
+    it("adds the example records to a set-up site and keeps them on a second pass", async () => {
+      await configure();
+
+      expect(
+        await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
+      ).toEqual({ ok: true, value: seedLines("created") });
+
+      const visitor = createApp(inProcess);
+      const about = (await visitor.get(`/page/${PREVIEW_PAGE.slug}`)).html;
+      expectIncludesAll(about, [PREVIEW_PAGE.content, 'href="/ticket/']);
+      expect((await visitor.get("/")).html).toContain(PREVIEW_HOME.content);
+
+      expect(
+        await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
+      ).toEqual({ ok: true, value: seedLines("kept") });
     });
 
     it("leaves a site that a person already set up as it is", async () => {

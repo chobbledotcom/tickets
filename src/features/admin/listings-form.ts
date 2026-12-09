@@ -47,6 +47,7 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   formFieldsInput,
   shownFieldKeys,
@@ -308,7 +309,13 @@ const writeCreateListingJoins: (
     // The override copy can raise the pick count above the fresh-join
     // default of one the membership check judged. Revalidate it as persisted.
     requireMembershipValidation(
-      await validateListingGroupMembershipsTx(tx)([id], input.groupIds!),
+      await validateListingGroupMembershipsTx(tx)(
+        [id],
+        requireValue(
+          input.groupIds,
+          "Create listing form always supplies groupIds",
+        ),
+      ),
     );
   }
   // The pictures chosen on the new listing form attach in the same write.

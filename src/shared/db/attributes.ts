@@ -46,6 +46,7 @@ import {
   unique,
   uniqueBy,
 } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 
 export type Attribute = DecodedRowOf<"attributes">;
 
@@ -115,10 +116,16 @@ const rowOption = (row: JoinedAttributeRow): AttributeOption | null =>
   row.option_id === null
     ? null
     : {
-        attributeId: row.option_attribute_id!,
+        attributeId: requireValue(
+          row.option_attribute_id,
+          "Attribute option parent missing",
+        ),
         id: row.option_id,
-        sortOrder: row.option_sort_order!,
-        text: row.option_text!,
+        sortOrder: requireValue(
+          row.option_sort_order,
+          "Attribute option sort order missing",
+        ),
+        text: requireValue(row.option_text, "Attribute option text missing"),
       };
 
 const collectUniqueAttributes = (

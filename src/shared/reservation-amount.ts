@@ -14,6 +14,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { sumOf } from "#fp";
 import { getDecimalPlaces, toMinorUnits } from "#shared/currency.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
+import { itemAt, requireValue } from "#shared/required-value.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
 
 export { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
@@ -46,7 +47,9 @@ export const parseReservationAmount = (
   const match = RESERVATION_AMOUNT_RE.exec(raw.trim());
   if (!match) return null;
   // match[1] is `\d+(\.\d+)?`, so this always parses to a finite number.
-  const value = Number.parseFloat(match[1]!);
+  const value = Number.parseFloat(
+    requireValue(match[1], "Reservation amount number missing"),
+  );
   if (match[2] === "%") return { kind: "percent", value };
   if (match[2] === "x") return { kind: "perItem", value };
   return { kind: "flat", value };
@@ -163,7 +166,7 @@ export const allocateReservationDeposit = (
     { itemIndex: number; chargedUnitAmount: number; quantity: number }
   >();
   for (const [index, amount] of allocations.entries()) {
-    const unit = units[index]!;
+    const unit = itemAt(units, index, "Missing allocation unit");
     const key = lineKey(unit.itemIndex, amount);
     const existing = grouped.get(key);
     if (existing) {
@@ -192,7 +195,9 @@ const allocateProportionally = (
     units.map((unit) => unit.capacity),
     total,
     {
-      canReceive: (index, floor) => floor < units[index]!.capacity,
-      tieBreaker: (index) => units[index]!.originalIndex,
+      canReceive: (index, floor) =>
+        floor < itemAt(units, index, "Missing allocation unit").capacity,
+      tieBreaker: (index) =>
+        itemAt(units, index, "Missing allocation unit").originalIndex,
     },
   );

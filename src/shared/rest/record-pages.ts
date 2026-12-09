@@ -388,12 +388,11 @@ export const recordPages = <
     config.renderListRequest,
   );
 
+  const { renderNew } = config;
   const newGet =
-    auth.new === null || config.renderNew === undefined
+    auth.new === null || renderNew === undefined
       ? null
-      : authPage(auth.new)((session) =>
-          config.renderNew!(session, getFlash().error),
-        );
+      : authPage(auth.new)((session) => renderNew(session, getFlash().error));
 
   /** Parse one submitted form, then run the handler or answer its error. */
   const runParsedForm = async (
@@ -454,11 +453,12 @@ export const recordPages = <
     );
   };
 
+  const editAuth = auth.edit;
   const editPost: IdRouteHandler | null =
-    editPath === null || auth.edit === null
+    editPath === null || editAuth === null
       ? null
       : (request, { id }) =>
-          auth.edit!(request, (session, form) =>
+          editAuth(request, (session, form) =>
             runParsedForm(
               form,
               true,

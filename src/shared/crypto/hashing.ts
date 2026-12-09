@@ -40,7 +40,7 @@ export const constantTimeEqualBytes = (
   // The fold reads every byte whatever the data holds, so timing never leaks
   // the position of the first mismatch.
   const mismatch = a.reduce(
-    (flags, byte, i) => flags | (byte ^ b[i]!),
+    (flags, byte, i) => flags | (byte ^ (b[i] ?? 0)),
     a.length ^ b.length,
   );
   return mismatch === 0;

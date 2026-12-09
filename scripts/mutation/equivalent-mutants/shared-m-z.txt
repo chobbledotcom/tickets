@@ -252,7 +252,7 @@ src/shared/payment/resource-id.ts::ResourceIdSchema~1pmki6u  Resource id must be
 # discard valibot issue text on purpose (a stored value could carry private
 # data), so no caller, page, or log can ever see this string — no input
 # distinguishes it from "".
-src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~1d17kt9  Refund claim attendee ids must be sorted and unique → "" audited:1nuct90 # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
+src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~17dw9jt  Refund claim attendee ids must be sorted and unique → "" audited:1cb18pf # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
 
 # types.ts: every write path validates day-count keys as whole numbers of
 # 1 or more before they are stored (the DayPriceKeySchema regex [1-9]\d*,
@@ -260,10 +260,6 @@ src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~1d17kt9  Refund claim a
 # input carries a day count below 1. The schema's own minimum check agrees
 # with the regex on every string that reaches it.
 src/shared/types.ts::DayPriceKeySchema~0yvxbbw 1 → 0 audited:0vghtr7 # the regex already admits only keys >= 1, so >= 1 and >= 0 agree on every string that reaches the check
-
-# seeds.ts — two thresholds no seeded value can fall between.
-src/shared/seeds.ts::prepareAttendee.paymentId~01ncynu  0 → 1 audited:0oov4uv # a seeded listing's unit price is 0 or one of the demo prices (500 and up), so no listing sits between the two thresholds
-src/shared/seeds.ts::createSeeds~0ghuowu  0 → 1 audited:0oov4uv # the customisable listing always yields a delete plus one multi-row insert, so the list holds 0 or 2 statements, never 1
 
 # superuser.ts — the cache generation's starting number. Only a CHANGE in the
 # generation matters: a lookup snapshots it before its await and compares that

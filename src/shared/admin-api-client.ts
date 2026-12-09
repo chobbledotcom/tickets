@@ -22,6 +22,7 @@ import {
   DeleteAnswerSchema,
 } from "#shared/admin-api-resources.ts";
 import { namedError } from "#shared/named-error.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** What the server answered: the parsed body, and the status when the
  *  transport can see it (the curl bridge cannot — it throws on failure). */
@@ -145,7 +146,10 @@ const rootCall = async <T>(
   const path =
     verb === "list" || verb === "create"
       ? `/api/admin/${entry.path}`
-      : rootPath(entry, id!);
+      : rootPath(
+          entry,
+          requireValue(id, `admin api ${entry.path} ${verb} needs id`),
+        );
   return request(transport, entry.path, schema, {
     body,
     method: ROOT_METHODS[verb],

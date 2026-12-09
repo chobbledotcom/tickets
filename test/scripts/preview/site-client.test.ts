@@ -1,6 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createSiteClient, type Send } from "#scripts/preview/site-client.ts";
+import {
+  createSiteClient,
+  csrfTokenOrNull,
+  formEntriesOrNull,
+  type Send,
+} from "#scripts/preview/site-client.ts";
 
 const FORM = `<form method="post" action="/save">
   <input type="hidden" name="csrfToken" value="t&amp;1">
@@ -235,5 +240,89 @@ describe("createSiteClient", () => {
       "a=1; b=2",
       "b=2",
     ]);
+  });
+});
+
+describe("createSiteClient JSON and CSRF", () => {
+  it("reads the CSRF token from a form and decodes it", async () => {
+    const { send } = site();
+
+    expect(
+      await createSiteClient("https://s.example", send).csrfToken("/page"),
+    ).toBe("t&1");
+  });
+
+  it("refuses a page that carries no CSRF token", async () => {
+    const send: Send = () => Promise.resolve(new Response("<p>none</p>"));
+
+    await expect(
+      createSiteClient("https://s.example", send).csrfToken("/page"),
+    ).rejects.toThrow("The page /page offers no CSRF token.");
+  });
+
+  it("sends JSON with the cookie and CSRF token, and reads the answer", async () => {
+    const requests: Request[] = [];
+    const send: Send = (request) => {
+      // single-assignment-ignore: test log collects requests
+      requests.push(request.clone());
+      return Promise.resolve(
+        new URL(request.url).pathname === "/set"
+          ? new Response("", { headers: { "set-cookie": "a=1; Path=/" } })
+          : new Response(JSON.stringify({ ok: true }), { status: 201 }),
+      );
+    };
+    const client = createSiteClient("https://s.example", send);
+
+    await client.get("/set");
+    const answer = await client.json("POST", "/api", { name: "x" }, "t1");
+
+    expect(answer).toEqual({ body: { ok: true }, status: 201 });
+    const sent = requests[1];
+    expect([sent?.method, sent?.headers.get("content-type")]).toEqual([
+      "POST",
+      "application/json",
+    ]);
+    expect(sent?.headers.get("x-csrf-token")).toBe("t1");
+    expect(sent?.headers.get("cookie")).toBe("a=1");
+    expect(await sent?.json()).toEqual({ name: "x" });
+  });
+
+  it("sends a JSON read with no body and no CSRF token", async () => {
+    const requests: Request[] = [];
+    const send: Send = (request) => {
+      // single-assignment-ignore: test log collects requests
+      requests.push(request.clone());
+      return Promise.resolve(new Response(null, { status: 204 }));
+    };
+    const client = createSiteClient("https://s.example", send);
+
+    expect(await client.json("GET", "/api")).toEqual({
+      body: null,
+      status: 204,
+    });
+    expect([requests[0]?.method, requests[0]?.body]).toEqual(["GET", null]);
+    expect(requests[0]?.headers.get("x-csrf-token")).toBeNull();
+    expect(requests[0]?.headers.get("content-type")).toBeNull();
+  });
+
+  it("submits an already-fetched form without a second GET", async () => {
+    const { requests, send } = site();
+
+    await createSiteClient("https://s.example", send).submitHtml(
+      FORM,
+      { choice: "b" },
+      "/save",
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.method).toBe("POST");
+    expect(await bodyOf(requests[0])).toContain("choice=b");
+  });
+
+  it("inspects form entries and CSRF tokens directly from HTML", () => {
+    expect(csrfTokenOrNull(FORM)).toBe("t&1");
+    expect(csrfTokenOrNull("<p>none</p>")).toBeNull();
+    expect(formEntriesOrNull(FORM, "/other")).toEqual([["o", "1"]]);
+    expect(formEntriesOrNull(FORM, "/missing")).toBeNull();
   });
 });

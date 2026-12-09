@@ -39,7 +39,9 @@ import {
   sqlName,
   sqlRows,
 } from "#db/sql.ts";
+import { requiredMapValue } from "#fp";
 import { columnName } from "#shared/column-names.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** The name of a field of a table: a column as the code names it. */
 export type ColumnName<Name extends TableName> = keyof RowOf<Name> & string;
@@ -139,6 +141,12 @@ const writing = <Name extends TableName>(
       ),
   }) as Write<Name>;
 
+const nodeColumn = (node: object, column: string): SqlStatement =>
+  requireValue(
+    (node as Record<string, SqlStatement>)[column],
+    `Unknown column ${column}`,
+  );
+
 /** The `ON CONFLICT …` tail of an insert. */
 const conflictTail = <Name extends TableName>(
   table: TableHandle<Name>,
@@ -154,8 +162,7 @@ const conflictTail = <Name extends TableName>(
   const row = nodeOfWrite(table);
   const excluded = tableNode(table, "excluded");
   const taken = (conflict.take ?? []).map(
-    (column) =>
-      sql`${columnSql(column)} = ${(excluded as Record<string, SqlStatement>)[column]!}`,
+    (column) => sql`${columnSql(column)} = ${nodeColumn(excluded, column)}`,
   );
   const changes = [
     ...taken,
@@ -187,9 +194,10 @@ const refuseSharedColumn = (name: string, fields: readonly string[]): void => {
 /** The column names of the rows, which every row must give alike. */
 const columnsOfRows = (
   name: string,
+  first: object,
   rows: readonly object[],
 ): readonly string[] => {
-  const columns = given(rows[0]!).map(([column]) => column);
+  const columns = given(first).map(([column]) => column);
   const shape = columns.toSorted().join();
   for (const row of rows) {
     const own = given(row)
@@ -213,15 +221,15 @@ export const insertInto = <Name extends TableName>(
   options: InsertOptions<Name> = {},
 ): Write<Name> => {
   const list: readonly object[] = Array.isArray(rows) ? rows : [rows];
-  if (list.length === 0) {
+  const [firstRow] = list;
+  if (firstRow === undefined) {
     throw new Error(`An insert into ${table.name} has no row.`);
   }
-  const columns = columnsOfRows(table.name, list);
-  const values = list.map((row) =>
-    columns.map(
-      (column) => (row as Record<string, InValue | SqlStatement>)[column]!,
-    ),
-  );
+  const columns = columnsOfRows(table.name, firstRow, list);
+  const values = list.map((row) => {
+    const entries = new Map(given(row) as [string, InValue | SqlStatement][]);
+    return columns.map((column) => requiredMapValue(entries, column));
+  });
   const or = options.or === undefined ? sql`` : sql` OR ${sqlName(options.or)}`;
   const source = sourceOf(values, options.when);
   const conflict =
@@ -254,7 +262,11 @@ const sourceOf = (
   if (values.length > 1) {
     throw new Error("A guarded insert adds one row.");
   }
-  const row = sqlCommas(values[0]!.map((value) => sql`${value}`));
+  const row = sqlCommas(
+    requireValue(values[0], "Insert row values missing").map(
+      (value) => sql`${value}`,
+    ),
+  );
   return sql`SELECT ${row} WHERE ${and(when)}`;
 };
 
@@ -283,10 +295,9 @@ const conditionsOf = <Name extends TableName>(
 ): readonly Condition[] => {
   const row = nodeOfWrite(table);
   if (typeof where === "function") return [where(row)].flat();
-  const conditions = matching(
-    (column) => valued((row as Record<string, SqlStatement>)[column]!),
-    { ...where },
-  );
+  const conditions = matching((column) => valued(nodeColumn(row, column)), {
+    ...where,
+  });
   if (conditions.length === 0) {
     throw new Error(
       `A write to ${table.name} matches every row. Say everyRow() for that.`,

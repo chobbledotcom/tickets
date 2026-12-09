@@ -24,6 +24,7 @@ import { t } from "#i18n";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { dayPriceFieldsFromInput } from "#shared/listing-edge.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { firstOf } from "#shared/required-value.ts";
 import type { ListingType } from "#types";
 
 /** The move a confirmed save performs: give every undated booking this day. */
@@ -57,10 +58,14 @@ const storedTypeTx = async (
   tx: TxScope,
   listingId: number,
 ): Promise<string> => {
-  const results = await tx.batch([
+  const [result] = await tx.batch([
     records.listings.byId(listingId).pick("listingType"),
   ]);
-  return resultRows<{ listingType: string }>(results[0]!)[0]!.listingType;
+  const [row] = firstOf(
+    resultRows<{ listingType: string }>(result),
+    `Listing not found: ${listingId}`,
+  );
+  return row.listingType;
 };
 
 /** The rows that block a switch: a booking whose day nobody set and whose
@@ -102,8 +107,11 @@ export const refuseUndatedSwitchTx = async (
 ): Promise<string | null> => {
   if (wouldBeType !== "daily") return null;
   if ((await storedTypeTx(tx, listingId)) === "daily") return null;
-  const results = await tx.batch([undatedCountSql(listingId)]);
-  const { undated } = resultRows<{ undated: number }>(results[0]!)[0]!;
+  const [result] = await tx.batch([undatedCountSql(listingId)]);
+  const [{ undated }] = firstOf(
+    resultRows<{ undated: number }>(result),
+    "Undated booking count query returned no row",
+  );
   return undated === 0
     ? null
     : t("listings_table.switch_daily_undated_guard", { count: undated });
@@ -153,8 +161,8 @@ export const moveUndatedBookingsToDayTx = async (
   date: string,
   durationDays: number,
 ): Promise<number> => {
-  const results = await tx.batch([undatedRowsSql(listingId)]);
-  const rows = resultRows<UndatedBooking>(results[0]!);
+  const [result] = await tx.batch([undatedRowsSql(listingId)]);
+  const rows = resultRows<UndatedBooking>(result);
   if (rows.length === 0) return 0;
   const statements = rows.flatMap((row) => [
     moveStatement(row, listingId, date, durationDays),

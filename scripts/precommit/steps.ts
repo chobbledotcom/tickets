@@ -110,6 +110,30 @@ const STEPS = [
     cmd: ["task", "check:groupby-callback"],
     name: "check:groupby-callback",
   },
+  // Fail every JSON.parse wrapped in try/catch outside #shared/read-json.ts
+  // (see "Use #shared/read-json.ts for JSON parsing" in AGENTS.md).
+  {
+    cmd: ["task", "check:raw-json-parse"],
+    name: "check:raw-json-parse",
+  },
+  // Fail hidden O(n^2) collection copies inside reduce callbacks and lazyRef
+  // setters (see "Avoid quadratic collection copies" in AGENTS.md).
+  {
+    cmd: ["task", "check:quadratic-accumulation"],
+    name: "check:quadratic-accumulation",
+  },
+  // Fail unmarked self-recursive calls in src/ (see "No unmarked
+  // self-recursion" in AGENTS.md).
+  {
+    cmd: ["task", "check:unbounded-recursion"],
+    name: "check:unbounded-recursion",
+  },
+  // Fail every TypeScript non-null assertion (!) in src/ (see "No non-null
+  // assertions" in AGENTS.md).
+  {
+    cmd: ["task", "check:non-null-assertions"],
+    name: "check:non-null-assertions",
+  },
   // The coverage exclusion list only shrinks: fail on an entry the branch
   // adds against the merge base on origin/main (see "Never add a coverage
   // exclusion" in AGENTS.md).

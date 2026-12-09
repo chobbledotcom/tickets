@@ -7,6 +7,7 @@ import { isRegistrationClosed } from "#routes/format.ts";
 import { classifyForDiscovery } from "#routes/public/discovery.ts";
 import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
 import { getAvailableDates } from "#shared/dates.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
 
 /** The plain listing fields shared by the public API shape and the syndication
@@ -100,7 +101,10 @@ export const resolvedToPublicListing = (
           dayPrices: Object.fromEntries(
             availableDayCounts(listing).map((n) => [
               n,
-              dayPriceFor(listing, n)!,
+              requireValue(
+                dayPriceFor(listing, n),
+                `Missing day price for listing ${listing.id} (${n} days)`,
+              ),
             ]),
           ),
         }
@@ -143,8 +147,11 @@ export const toResolvedPublicListing = async (
   listing: ListingWithCount,
   availableDates: string[] | undefined,
 ): Promise<PublicListing> => {
-  const [resolved] = await buildTicketListingsWithGroupCapacity([listing]);
-  return resolvedToPublicListing(resolved!, availableDates);
+  const resolved = await buildTicketListingsWithGroupCapacity([listing]);
+  return resolvedToPublicListing(
+    requireValue(resolved[0], `Missing resolved listing for ${listing.id}`),
+    availableDates,
+  );
 };
 
 /** Map a parent's required children to a per-child result. Returns null when

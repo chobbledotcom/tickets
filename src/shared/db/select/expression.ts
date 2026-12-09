@@ -18,6 +18,7 @@ import {
   sqlName,
   typedSql,
 } from "#db/sql.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 declare const VALUE: unique symbol;
 
@@ -92,10 +93,15 @@ const bracketed = (condition: Expr<boolean>): SqlStatement =>
 const joinedBy = (
   conditions: readonly Expr<boolean>[],
   operator: SqlStatement,
-): Expr<boolean> =>
-  conditions.length === 1
-    ? conditions[0]!
+): Expr<boolean> => {
+  const [first, ...rest] = firstOf(
+    conditions,
+    "joined condition list is empty",
+  );
+  return rest.length === 0
+    ? first
     : valued(sqlJoin(conditions.map(bracketed), operator));
+};
 
 /** One condition out of several. */
 type Joiner = (...conditions: readonly Condition[]) => Expr<boolean>;

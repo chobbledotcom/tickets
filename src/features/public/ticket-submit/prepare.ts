@@ -46,6 +46,7 @@ import {
   standInNameFor,
 } from "#shared/package-privacy.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { validateSiteAssignmentConfig } from "#shared/site-assignment.ts";
 import {
   applyQrTokenOverride,
@@ -278,13 +279,15 @@ export const prepareOrder = async (
 export const singleListingThankYouUrl = (
   ctx: TicketCtx,
   items: readonly CheckoutItem[],
-): string | null =>
-  ctx.listings.length === 1 &&
-  hasNamedBookingPath(
+): string | null => {
+  if (ctx.listings.length !== 1) return null;
+  const sole = requireValue(ctx.listings[0], "Single page listing missing");
+  return hasNamedBookingPath(
     new Map(ctx.packages.map((pkg) => [pkg.groupId, pkg])),
     items
-      .filter((item) => item.listingId === ctx.listings[0]!.listing.id)
+      .filter((item) => item.listingId === sole.listing.id)
       .map((item) => item.packageGroupId ?? 0),
   )
-    ? ctx.listings[0]!.listing.thankYouUrl
+    ? sole.listing.thankYouUrl
     : null;
+};

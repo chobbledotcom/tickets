@@ -1,6 +1,6 @@
 /** The listing joins that every write path shares: attribute options, group
- *  membership, and per-day prices. The admin form, the JSON API, and the
- *  example-data seeder all run this code inside the row's transaction. */
+ *  membership, and per-day prices. The admin form and the JSON API both run
+ *  this code inside the row's transaction. */
 
 import { listingAttributeOptions, splitOptionIds } from "#db/attributes.ts";
 import { setListingCategoriesTx } from "#db/categories.ts";

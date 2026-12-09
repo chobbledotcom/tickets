@@ -282,13 +282,12 @@ export const buildNavModel = (
     nodes: levelOf(pageId, i),
   }));
 
+  const deepestLevel = rawLevels.at(-1);
   return {
     // A page current's own items are the deepest level's nodes (N7). A leaf
     // current's deepest level lists its siblings, which are not children.
     currentChildren:
-      currentIsLeaf || rawLevels.length === 0
-        ? []
-        : rawLevels[rawLevels.length - 1]!.nodes,
+      currentIsLeaf || deepestLevel === undefined ? [] : deepestLevel.nodes,
     rootPageNodes: forest.rootIds
       .map((id) => pageNode(id, id === activeRootId))
       .filter((n): n is NavNode => n !== null),

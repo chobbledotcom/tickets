@@ -319,7 +319,10 @@ export const setItemsForImage = (
         clearStaleItemLinkTargetsStatement(id, uniqueTargets),
         ...uniqueTargets.map((target, index) =>
           imageLinks.linkStatement(id, target, {
-            sortOrder: sortOrders[index]!,
+            sortOrder: requireValue(
+              sortOrders[index],
+              "Image link sort order missing",
+            ),
           }),
         ),
       ];

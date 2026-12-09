@@ -7,7 +7,7 @@
  * so concurrent checkouts never oversell the last unit.
  */
 
-import { queryOnePrimary } from "#db/client.ts";
+import { requireOnePrimary } from "#db/client.ts";
 import { readRows } from "#db/read.ts";
 import { orZero, sum, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -103,7 +103,7 @@ export const anyModifierSoldOut = async (
   usages: ModifierUsage[],
 ): Promise<boolean> => {
   if (usages.length === 0) return false;
-  const row = await queryOnePrimary<{ sold_out: number }>(
+  const row = await requireOnePrimary<{ sold_out: number }>(
     sql`SELECT EXISTS (
        SELECT 1
        FROM json_each(${JSON.stringify(usages)}) AS requestedUsage
@@ -117,5 +117,5 @@ export const anyModifierSoldOut = async (
          ), 0) < CAST(json_extract(requestedUsage.value, '$.quantity') AS INTEGER)
      ) AS sold_out`,
   );
-  return Number(row!.sold_out) === 1;
+  return Number(row.sold_out) === 1;
 };

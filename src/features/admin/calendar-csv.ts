@@ -121,32 +121,29 @@ const calendarColumns = ({
   domain: string;
   tz: string;
   logistics?: CalendarLogisticsCsv | undefined;
-}): Column<CalendarAttendee>[] => {
-  const showLogistics = Boolean(
-    logistics && attendees.some((a) => logistics.listingIds.has(a.listing_id)),
-  );
-  return [
-    { header: t("terms.listing"), value: (a) => a.listingName },
-    { header: "Type", value: typeLabel },
-    ...listingInfoColumns<CalendarAttendee>(
-      {
-        show: attendees.some((a) => a.listingDate !== ""),
-        value: (a) =>
-          a.listingDate ? formatDatetimeShortInTz(a.listingDate, tz) : "",
-      },
-      {
-        show: attendees.some((a) => a.listingLocation !== ""),
-        value: (a) => a.listingLocation,
-      },
-    ),
+}): Column<CalendarAttendee>[] => [
+  { header: t("terms.listing"), value: (a) => a.listingName },
+  { header: "Type", value: typeLabel },
+  ...listingInfoColumns<CalendarAttendee>(
     {
-      header: t("common.date"),
-      value: (a) => csvDateRange(a.date, a.end_date),
+      show: attendees.some((a) => a.listingDate !== ""),
+      value: (a) =>
+        a.listingDate ? formatDatetimeShortInTz(a.listingDate, tz) : "",
     },
-    ...standardAttendeeColumns(domain),
-    ...(showLogistics ? logisticsColumns(logistics!) : []),
-  ];
-};
+    {
+      show: attendees.some((a) => a.listingLocation !== ""),
+      value: (a) => a.listingLocation,
+    },
+  ),
+  {
+    header: t("common.date"),
+    value: (a) => csvDateRange(a.date, a.end_date),
+  },
+  ...standardAttendeeColumns(domain),
+  ...(logistics && attendees.some((a) => logistics.listingIds.has(a.listing_id))
+    ? logisticsColumns(logistics)
+    : []),
+];
 
 /**
  * CSV content for the calendar view. The logistics columns appear when a

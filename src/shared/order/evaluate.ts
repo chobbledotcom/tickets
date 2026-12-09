@@ -5,6 +5,7 @@ import type {
   OrderOptionState,
   OrderPools,
 } from "#shared/order/options.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { clampDurationDays } from "#types";
 
 /**
@@ -182,19 +183,21 @@ const judgeOption = (
   // a fresh ledger does the option never fit today at all. Every judged option
   // carries at least one alternative.
   const fresh = openLedger(pools);
-  let chosen = 0;
-  while (
-    chosen < bookings.length &&
-    firstShortPool(fresh, bookings[chosen]!) !== null
-  ) {
-    chosen++;
-  }
-  if (chosen === bookings.length) return { kind: "unavailable" };
-  const short = firstShortPool(ledger, bookings[chosen]!)!;
-  const blocker = committed.find((selected) => {
-    const held = demandOf(selected, pools);
-    return (held.get(short.pool)?.get(short.day) ?? 0) > 0;
-  })!;
+  const chosenBooking = bookings.find(
+    (booking) => firstShortPool(fresh, booking) === null,
+  );
+  if (chosenBooking === undefined) return { kind: "unavailable" };
+  const short = requireValue(
+    firstShortPool(ledger, chosenBooking),
+    "judgeOption: blocked booking has no short pool",
+  );
+  const blocker = requireValue(
+    committed.find((selected) => {
+      const held = demandOf(selected, pools);
+      return (held.get(short.pool)?.get(short.day) ?? 0) > 0;
+    }),
+    "judgeOption: no committed selection holds short pool",
+  );
   return { byName: blocker.name, kind: "blocked" };
 };
 

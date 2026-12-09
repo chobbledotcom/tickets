@@ -13,6 +13,7 @@
  * takes that ticket. A hidden one is disabled, so the form never posts an
  * answer for a ticket that the order does not take. */
 import { range } from "#fp";
+import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
 import {
   namedControlQty,
   onSelectionChange,
@@ -66,7 +67,7 @@ const showQuestion = (
   active: Set<string>,
   lineControls: ReadonlySet<Element>,
 ) => {
-  const listingIds = field.dataset.listingIds!.split(" ");
+  const listingIds = requiredAttribute(field, "data-listing-ids").split(" ");
   const hasSelected = listingIds.some((id) => active.has(id));
   field.hidden = !hasSelected;
   // Drop `required` while the question is hidden so a collapsed control
@@ -78,7 +79,9 @@ const showQuestion = (
 
 /** Show a ticket field while its line takes the ticket. */
 const showLine = (field: HTMLElement) => {
-  const taken = sourceQty(field.dataset.source!) > Number(field.dataset.unit);
+  const taken =
+    sourceQty(requiredAttribute(field, "data-source")) >
+    Number(field.dataset.unit);
   // single-assignment-ignore: the page element holds this state
   field.hidden = !taken;
   for (const control of controlsOf(field)) {
@@ -92,8 +95,11 @@ const showLine = (field: HTMLElement) => {
 /** A blank field for one ticket of a group's line, copied from its template.
  * The group's label keeps the `{number}` and `{line}` holes open. The line
  * name goes in last, so a name that holds a hole stays as it is. */
-const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
-  const template = group.querySelector("template")!;
+const newTicketField = (
+  group: HTMLElement,
+  template: HTMLTemplateElement,
+  unit: number,
+): HTMLElement => {
   const field = document.importNode(
     template.content.firstElementChild as HTMLElement,
     true,
@@ -101,10 +107,13 @@ const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
   // single-assignment-ignore: the new page element holds this state
   field.dataset.unit = String(unit);
   // single-assignment-ignore: the new page element holds this state
-  field.querySelector("[data-ticket-label]")!.textContent = group.dataset
-    .label!.replace("{number}", String(unit + 1))
-    .replace("{line}", () => group.dataset.lineLabel!);
-  const input = field.querySelector("input")!;
+  requiredChild(field, "[data-ticket-label]").textContent = requiredAttribute(
+    group,
+    "data-label",
+  )
+    .replace("{number}", String(unit + 1))
+    .replace("{line}", () => requiredAttribute(group, "data-line-label"));
+  const input = requiredChild<HTMLInputElement>(field, "input");
   // single-assignment-ignore: the new form control holds this state
   input.name = input.name.replace(/\d+$/u, String(unit));
   return field;
@@ -117,11 +126,11 @@ const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
  * answer, because a date change can set a count to zero for a moment.
  * {@link showLine} hides and disables the extra fields. */
 const matchTickets = (group: HTMLElement) => {
-  const wanted = sourceQty(group.dataset.source!);
+  const wanted = sourceQty(requiredAttribute(group, "data-source"));
   const fields = group.querySelectorAll(LINE_FIELDS);
-  const template = group.querySelector("template")!;
+  const template = requiredChild<HTMLTemplateElement>(group, "template");
   for (const unit of range(fields.length, wanted)) {
-    template.before(newTicketField(group, unit));
+    template.before(newTicketField(group, template, unit));
   }
 };
 

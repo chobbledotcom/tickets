@@ -27,6 +27,7 @@ import type { AuthSession } from "#routes/auth.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { ASSIGN_UNDATED_FIELD } from "#templates/admin/listings/assign-day-card.tsx";
 import type { ListingFormView } from "#templates/fields/listing.ts";
 import type { ListingWithCount } from "#types";
@@ -138,7 +139,14 @@ export const probeAssignDates = async (
       const results = await tx.batch([
         dateVerdictsStatement(stored.id, quantity, dates, durationDays),
       ]);
-      const row = resultRows<Record<string, number>>(results[0]!)[0]!;
+      const result = requireValue(
+        results[0],
+        "Assign probe batch returned no result",
+      );
+      const row = requireValue(
+        resultRows<Record<string, number>>(result)[0],
+        "Assign probe returned no row",
+      );
       throw new AssignProbe(dates.map((_, index) => row[`ok${index}`] === 1));
     });
   } catch (error) {

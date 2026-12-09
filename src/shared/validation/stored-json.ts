@@ -1,5 +1,6 @@
 // effects: pure
 import * as v from "valibot";
+import { parseJsonWith } from "#shared/read-json.ts";
 import { parseOrThrow } from "./parse.ts";
 
 export interface StoredJson<TSchema extends v.GenericSchema> {
@@ -21,12 +22,14 @@ export const defineStoredJson = <TSchema extends v.GenericSchema>(
   schema: TSchema,
 ): StoredJson<TSchema> => ({
   read: (value, context) => {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(v.parse(v.string(), value));
-    } catch (error) {
+    const textResult = v.safeParse(v.string(), value);
+    if (!textResult.success) {
+      const error = new v.ValiError(textResult.issues);
       throw invalidStoredJson(context, String(error), error);
     }
+    const parsed = parseJsonWith((error) => {
+      throw invalidStoredJson(context, String(error), error);
+    })(textResult.output);
     return parseOrThrow(schema, parsed, () =>
       invalidStoredJson(context, INVALID_SCHEMA_DETAIL),
     );

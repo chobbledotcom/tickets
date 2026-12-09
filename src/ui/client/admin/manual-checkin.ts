@@ -7,6 +7,7 @@
  * the page, so the camera keeps running. */
 
 import { requiredMapValue } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 import { SEARCH_MIN_LENGTH } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import {
@@ -135,7 +136,10 @@ export const initManualCheckin = ({
     const idx = active ? options.indexOf(active) : -1;
     active?.classList.remove("combobox-active");
     const step = direction === "down" ? 1 : -1;
-    const next = options[(idx + step + options.length) % options.length]!;
+    const next = requireValue(
+      options[(idx + step + options.length) % options.length],
+      "Option index out of bounds",
+    );
     next.classList.add("combobox-active");
     next.scrollIntoView({ block: "nearest" });
   };

@@ -61,6 +61,7 @@ import type {
 } from "#routes/api/webhook-types.ts";
 import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
 import { logDebug } from "#shared/logger.ts";
+import { firstOf } from "#shared/required-value.ts";
 import type { BookingLedgerDisposition } from "#shared/session-ledger.ts";
 
 /** The shared shape of the two-phase session processors: reserve/process a paid
@@ -298,7 +299,10 @@ const processNewBookingSession = async (
   // together with its answers and activity lines. Only the external sends
   // ride after the batch.
   const createdEntries = honoured.entries;
-  const firstAttendee = createdEntries[0]!;
+  const [firstAttendee] = firstOf(
+    createdEntries,
+    "Honoured booking created no entries",
+  );
   return completePaidBooking(
     createdEntries,
     intent,

@@ -10,6 +10,7 @@ import {
 import { isPaymentOnlyAccount } from "#shared/refund-ledger/plan.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import type { RefundLedgerResult } from "#shared/refund-ledger/result.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type AuthorityBearingReference,
   recordedRefundAuthorities,
@@ -237,7 +238,13 @@ const refreshReadyCandidate = async (
       ),
   );
   const returned = observed.flatMap((result, offset) =>
-    returnedReference(result, candidate.references[offset]!.reference),
+    returnedReference(
+      result,
+      requireValue(
+        candidate.references[offset],
+        "Observed refund reference missing",
+      ).reference,
+    ),
   );
   const hasUnreturned = returned.length !== candidate.references.length;
   const attendeeId = candidate.attendee.id;

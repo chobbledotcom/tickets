@@ -3,26 +3,35 @@
 /// <reference lib="dom.iterable" />
 /** Stripe checkout popup: opens Stripe in a new window when embedded in an iframe.
  * No-JS fallback: the Pay Now link has target="_blank" and works as a plain link. */
+import { requireValue } from "#shared/required-value.ts";
+import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
+
 export const initCheckoutPopup = (): void => {
   const checkoutPopup = document.querySelector<HTMLElement>(
     "[data-checkout-popup]",
   );
   if (!checkoutPopup) return;
 
-  const checkoutUrl = checkoutPopup.dataset.checkoutPopup!;
+  const checkoutUrl = requiredAttribute(checkoutPopup, "data-checkout-popup");
   // Rendered by checkoutPopupPage with the iframe param already applied.
-  const successHref = checkoutPopup.dataset.successHref!;
-  const waitingEl = checkoutPopup.querySelector<HTMLElement>(
+  const successHref = requiredAttribute(checkoutPopup, "data-success-href");
+  const waitingEl = requiredChild<HTMLElement>(
+    checkoutPopup,
     "[data-checkout-waiting]",
-  )!;
-  const openLink = checkoutPopup.querySelector<HTMLAnchorElement>(
+  );
+  const openLink = requiredChild<HTMLAnchorElement>(
+    checkoutPopup,
     "[data-open-checkout]",
-  )!;
+  );
+  const openLinkParent = requireValue(
+    openLink.parentElement,
+    "Checkout link has no parent element",
+  );
   let popup: Window | null = null;
 
   const showPayButton = () => {
     waitingEl.hidden = true;
-    openLink.parentElement!.hidden = false;
+    openLinkParent.hidden = false;
   };
 
   // Listen for postMessage from the popup success/cancel page
@@ -51,7 +60,7 @@ export const initCheckoutPopup = (): void => {
     if (w) {
       e.preventDefault();
       popup = w;
-      openLink.parentElement!.hidden = true;
+      openLinkParent.hidden = true;
       waitingEl.hidden = false;
       pollPopup();
     }

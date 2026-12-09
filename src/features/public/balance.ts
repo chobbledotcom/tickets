@@ -32,6 +32,7 @@ import {
 type Outstanding = {
   attendeeId: number;
   amount: number;
+  firstListingId: number;
   summary: OrderSummary;
 };
 
@@ -55,10 +56,16 @@ const withOutstanding = async (
   // checkbox save and merge writers already clear such a balance. This guards
   // stale links and is why the order summary excludes quantity-0 lines. Say so
   // honestly rather than claiming the link is invalid.
-  if (summary.lines.length === 0) {
+  const [firstLine] = summary.lines;
+  if (!firstLine) {
     return publicPageResponse(balanceNoItemsPage);
   }
-  return fn({ amount: state.remainingBalance, attendeeId: payload.a, summary });
+  return fn({
+    amount: state.remainingBalance,
+    attendeeId: payload.a,
+    firstListingId: firstLine.listingId,
+    summary,
+  });
 };
 
 /** GET /pay/:token — render the recap + pay button. */
@@ -88,7 +95,7 @@ const handleBalancePost = (
     request,
     () => publicPageResponse(balanceInvalidPage),
     () =>
-      withOutstanding(token, ({ amount, attendeeId, summary }) => {
+      withOutstanding(token, ({ amount, attendeeId, firstListingId }) => {
         const intent: CheckoutIntent = {
           address: "",
           balanceAttendeeId: attendeeId,
@@ -97,9 +104,7 @@ const handleBalancePost = (
           feeSubtotal: 0,
           items: [
             {
-              // withOutstanding refuses an attendee with no real line, so the
-              // order summary always has at least one (real) line here.
-              listingId: summary.lines[0]!.listingId,
+              listingId: firstListingId,
               name: "Remaining balance",
               // A balance payment settles money already owed. It buys no plan
               // months, whatever the referenced listing sells.

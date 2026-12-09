@@ -24,6 +24,7 @@ import {
   PARENT_CHILD_GROUP_UNITS,
   sharedGroupRemaining,
 } from "#shared/group-capacity.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** Spots still free in each capacity group, keyed by group id. */
 type GroupRemaining = ReadonlyMap<number, number>;
@@ -296,11 +297,14 @@ const groupsEveryChildUses = (
   ctx: GroupCapacityInfo,
   bookable: readonly TicketListing[],
 ): number[] => {
-  const [firstChildIds, ...restChildIds] = bookable.map(
-    (child) =>
-      new Set(limitedGroupsFor(ctx, child).map(({ groupId }) => groupId)),
+  const [firstChildIds, ...restChildIds] = firstOf(
+    bookable.map(
+      (child) =>
+        new Set(limitedGroupsFor(ctx, child).map(({ groupId }) => groupId)),
+    ),
+    "groupsEveryChildUses: no bookable children",
   );
-  return [...firstChildIds!].filter((groupId) =>
+  return [...firstChildIds].filter((groupId) =>
     restChildIds.every((ids) => ids.has(groupId)),
   );
 };
@@ -322,9 +326,10 @@ const oneChildNeed = ({
   children,
   packageQty,
 }: ChildrenToBook): OneChildNeed[] => {
-  const sole = children.length === 1 ? children[0]! : null;
+  if (children.length !== 1) return [];
+  const [sole] = firstOf(children, "oneChildNeed: missing sole child");
   // Only a dateLessCap child has a date-less own limit to count against.
-  return sole && hasDateLessCap(sole.listing)
+  return hasDateLessCap(sole.listing)
     ? [
         {
           childId: sole.listing.id,

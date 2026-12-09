@@ -147,15 +147,16 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
 const ONE_YEAR = 365 * 24 * 60 * 60;
 
 /** Handle GET /t/:token/svg — serve QR code SVG for CDN caching */
-const handleTicketSvg = withResolvedEntries(async (_entries, tokens) => {
-  const svg = await generateQrSvg(buildCheckinUrl(tokens[0]!));
-  return new Response(svg, {
-    headers: {
-      "cache-control": `public, max-age=${ONE_YEAR}, immutable`,
-      "content-type": "image/svg+xml",
-    },
+const handleTicketSvg = (token: string): Promise<Response> =>
+  withResolvedTokenEntries([token], async () => {
+    const svg = await generateQrSvg(buildCheckinUrl(token));
+    return new Response(svg, {
+      headers: {
+        "cache-control": `public, max-age=${ONE_YEAR}, immutable`,
+        "content-type": "image/svg+xml",
+      },
+    });
   });
-});
 
 /** Match /t/:token/svg path, returning the token if matched */
 const matchSvgPath = (path: string): string | null => {
@@ -171,9 +172,7 @@ export const routeTicketView: PathMethodRoute = (request, path, method) => {
   if (method === "GET") {
     const svgToken = matchSvgPath(path);
     if (svgToken) {
-      return withTokenRateLimit([svgToken], () =>
-        handleTicketSvg(request, [svgToken]),
-      );
+      return withTokenRateLimit([svgToken], () => handleTicketSvg(svgToken));
     }
   }
   return tokenRoute(request, path, method);

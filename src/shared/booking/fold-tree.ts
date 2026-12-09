@@ -178,7 +178,8 @@ export const resolveChildSelections = (
   form: FormParams,
   name = parent.listing.name,
 ): ChildSelection[] | { error: string } => {
-  if (bookable.length === 0) {
+  const [soleChild] = bookable;
+  if (!soleChild) {
     return { error: t("public.ticket.child_sold_out", { name }) };
   }
   const parentId = parent.listing.id;
@@ -201,7 +202,7 @@ export const resolveChildSelections = (
   // Auto-select: nothing submitted for a sole bookable child fills the whole
   // parent quantity.
   if (total === 0 && bookable.length === 1) {
-    return [{ child: bookable[0]!, qty: parentQty }];
+    return [{ child: soleChild, qty: parentQty }];
   }
   if (total < parentQty) {
     return {

@@ -5,13 +5,13 @@
 export const remembered = <In, Out>(
   answer: (input: In) => Out,
 ): ((input: In) => Out) => {
-  const answers = new Map<In, Out>();
+  const answers = new Map<In, { readonly value: Out }>();
   return (input) => {
     const known = answers.get(input);
     // A stored `undefined` is a real answer. Only an absent key recomputes.
-    if (answers.has(input)) return known!;
+    if (known !== undefined) return known.value;
     const fresh = answer(input);
-    answers.set(input, fresh);
+    answers.set(input, { value: fresh });
     return fresh;
   };
 };

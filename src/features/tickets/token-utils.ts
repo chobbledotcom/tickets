@@ -24,6 +24,7 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { listingDetails } from "#shared/listing-details.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { splitParts } from "#shared/split.ts";
 import { buildCheckinUrl } from "#shared/ticket-url.ts";
@@ -228,7 +229,10 @@ export const decryptTokenEntries = async (
     entries.map((e) => e.attendee),
     privateKey,
   );
-  return entries.map((e, i) => ({ ...e, attendee: decrypted[i]! }));
+  return entries.map((e, i) => ({
+    ...e,
+    attendee: requireValue(decrypted[i], "Missing decrypted attendee entry"),
+  }));
 };
 
 /** Result of looking up attendees by tokens - either valid data or a 404 response */

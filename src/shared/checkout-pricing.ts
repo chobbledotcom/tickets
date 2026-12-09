@@ -23,6 +23,7 @@ import {
   modifierCoversListing,
   modifierDelta,
 } from "#shared/price-modifier.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   allocateReservationDeposit,
   computeReservationDeposit,
@@ -191,7 +192,10 @@ export const allocateDiscount = (units: number[], amount: number): number[] => {
   const discount = Math.min(Math.max(amount, 0), total);
   if (discount === 0) return units;
   const allocations = allocateByLargestRemainder(units, discount);
-  return units.map((unit, index) => unit - allocations[index]!);
+  return units.map(
+    (unit, index) =>
+      unit - requireValue(allocations[index], "Missing discount allocation"),
+  );
 };
 
 /** Allocate an amount across positive-weight units by largest remainder.
@@ -240,12 +244,13 @@ const toLines = (units: WorkUnit[]): PricedLine[] => {
   );
   return lineIdxs.flatMap((lineIdx) => {
     const group = units.filter((u) => u.lineIdx === lineIdx);
+    const { item } = requireValue(group[0], "Grouped line has no units");
     const prices = [...new Set(group.map((u) => u.price))].sort(
       (a, b) => b - a,
     );
     return prices.map((price) => ({
       chargedUnitAmount: price,
-      item: group[0]!.item,
+      item,
       quantity: group.filter((u) => u.price === price).length,
     }));
   });
@@ -270,7 +275,12 @@ const reservationLines = (
     units.map((u) => u.price),
     deposit,
   );
-  return toLines(units.map((u, i) => ({ ...u, price: allocations[i]! })));
+  return toLines(
+    units.map((u, i) => ({
+      ...u,
+      price: requireValue(allocations[i], "Missing deposit allocation"),
+    })),
+  );
 };
 
 const unmodifiedReservationLines = (
@@ -283,7 +293,10 @@ const unmodifiedReservationLines = (
   );
   return allocation.lines.map((line) => ({
     chargedUnitAmount: line.chargedUnitAmount,
-    item: intent.items[line.itemIndex]!,
+    item: requireValue(
+      intent.items[line.itemIndex],
+      "Missing checkout item for reservation line",
+    ),
     quantity: line.quantity,
   }));
 };
@@ -351,7 +364,10 @@ const applyOne = (pass: ModifierPass, spec: ModifierSpec): ModifierPass => {
   let next = 0;
   const units = pass.units.map((u) =>
     modifierCoversListing(spec.listingIds, u.item.listingId)
-      ? { ...u, price: reduced[next++]! }
+      ? {
+          ...u,
+          price: requireValue(reduced[next++], "Missing discounted unit price"),
+        }
       : u,
   );
   const applied = sum(scoped.map((u) => u.price)) - sum(reduced);

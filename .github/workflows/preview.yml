@@ -28,7 +28,8 @@ name: Branch preview
 # run of the pull request for the branch makes the new preview.
 #
 # The deploy job publishes the branch guide videos to the staging CDN before
-# the build. The build bakes their URLs into the create-listing page.
+# the build. The build bakes their URLs into the create-listing page. After the
+# setup, the deploy adds the example records with all admin features on.
 
 on:
   pull_request:
@@ -199,6 +200,22 @@ jobs:
             --allow-sys \
             --allow-ffi \
             scripts/preview.ts configure "$SITE_URL"
+
+      - name: Add the preview example records
+        shell: devenv --profile ci shell bash -- -e {0}
+        env:
+          SITE_URL: ${{ steps.preview.outputs.site_url }}
+          PREVIEW_OWNER_USERNAME: ${{ secrets.PREVIEW_OWNER_USERNAME }}
+          PREVIEW_OWNER_PASSWORD: ${{ secrets.PREVIEW_OWNER_PASSWORD }}
+        run: |
+          site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"
+          deno run \
+            --allow-env \
+            --allow-read \
+            --allow-net="$site_hosts" \
+            --allow-sys \
+            --allow-ffi \
+            scripts/preview.ts seed "$SITE_URL"
 
       - name: Show the preview address
         env:

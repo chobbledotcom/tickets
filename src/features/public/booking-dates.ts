@@ -20,6 +20,7 @@ import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { pairKey } from "#shared/keys.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
@@ -131,7 +132,7 @@ export const singleDailyParent = (
   childrenByParentId: ChildrenByParentId,
 ): { children: TicketListing[]; fixedDays: number | null } | null => {
   if (listings.length !== 1) return null;
-  const parent = listings[0]!;
+  const parent = requireValue(listings[0], "Single daily parent missing");
   if (parent.listing.listingType !== "daily") return null;
   const children = childrenByParentId.get(parent.listing.id) ?? null;
   if (!children) return null;

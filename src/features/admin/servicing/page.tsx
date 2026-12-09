@@ -20,6 +20,7 @@ import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
   AdminPage,
@@ -105,7 +106,10 @@ const listingFormQuantities = (
     ...quantities,
     ...map(
       (booking: ServicingEvent["bookings"][number]) =>
-        [booking.listingId, booking.quantity!] as const,
+        [
+          booking.listingId,
+          requireValue(booking.quantity, "Servicing booking has a quantity"),
+        ] as const,
     )(event?.bookings ?? []),
   ]);
 

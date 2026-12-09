@@ -9,6 +9,7 @@ import {
   transportError,
 } from "#payment/transport-error.ts";
 import type { FetchResult } from "#shared/fetch.ts";
+import { parseJsonOrNull, parseJsonWith } from "#shared/read-json.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 import { encodeStripeForm, type StripeFormValue } from "./form.ts";
 import { StripeErrorBodySchema, type StripeErrorFields } from "./schemas.ts";
@@ -83,14 +84,11 @@ const shouldRetry = (answer: FetchResult): boolean => {
  */
 const isLockTimeout = ({ status, text }: FetchResult): boolean => {
   if (status !== 429) return false;
-  let body: { error?: { code?: unknown; type?: unknown } };
-  try {
-    body = JSON.parse(text);
-  } catch {
-    // A 429 we cannot read is a rate limit, and Stripe marks the rate limits
-    // it wants another attempt for with `stripe-should-retry`.
-    return false;
-  }
+  // A 429 we cannot read is a rate limit, and Stripe marks the rate limits
+  // it wants another attempt for with `stripe-should-retry`.
+  const body = parseJsonOrNull(text) as {
+    error?: { code?: unknown; type?: unknown };
+  } | null;
   return (
     body?.error?.code === "lock_timeout" || body?.error?.type === "lock_timeout"
   );
@@ -154,12 +152,9 @@ const refuseAnswer = (answer: FetchResult): never => {
 
 const readAnswer = <T>(answer: FetchResult, schema: ResponseSchema<T>): T => {
   if (!answer.ok) refuseAnswer(answer);
-  let body: unknown;
-  try {
-    body = JSON.parse(answer.text);
-  } catch {
+  const body = parseJsonWith(() => {
     throw unusableAnswer(undefined, "json");
-  }
+  })(answer.text);
   try {
     return v.parse(schema, body);
   } catch {

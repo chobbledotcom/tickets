@@ -11,7 +11,7 @@ import { legReference, type RefPart } from "#accounting/refs.ts";
 import { insertStatement } from "#accounting/rows.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { reassessmentStatements } from "#shared/tax/corrections.ts";
 import {
   readTaxAssessments,
@@ -60,7 +60,14 @@ export const taxedChargeOrNull = async (
   const position = references.indexOf(transfer.reference);
   return position < 0
     ? null
-    : { gross: charges[position]!.gross, position, record };
+    : {
+        gross: requireValue(
+          charges[position],
+          `Missing tax charge at ${position}`,
+        ).gross,
+        position,
+        record,
+      };
 };
 
 /** The guard that aborts a batch unless the order's newest revision is
@@ -131,10 +138,17 @@ export const taxedOrders = async (
     (record) => record.bookingGroup,
   );
   return [...byOrder.values()].flatMap((revisions) => {
-    const record = revisions[revisions.length - 1]!;
+    const [firstRevision] = firstOf(
+      revisions,
+      "taxedOrders: empty revision group",
+    );
+    const record = requireValue(
+      revisions.at(-1),
+      "taxedOrders: empty revision group",
+    );
     return record.state.kind === "active" &&
       record.state.assessment.policy.mode !== "none"
-      ? [{ openedAt: revisions[0]!.occurredAt, record }]
+      ? [{ openedAt: firstRevision.occurredAt, record }]
       : [];
   });
 };
@@ -156,7 +170,10 @@ export const addedTaxedChargeStatements = async (
     { gross },
   ]);
   const position = record.state.assessment.basis.charges.length;
-  const charged = transition.after.assessment.charges[position]!.gross;
+  const charged = requireValue(
+    transition.after.assessment.charges[position],
+    `Missing added tax charge at ${position}`,
+  ).gross;
   const before = transition.before.assessment;
   return [
     revisionFence(record, record.state.revision),

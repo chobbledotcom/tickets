@@ -68,6 +68,7 @@ import {
   getEmailConfig,
 } from "#shared/email.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -176,7 +177,10 @@ const partitionRecipients = async (
   if (!marketing) return { sendable: recipients, skipped: 0 };
   const unsubscribed = await getUnsubscribedHashSet();
   const hashes = await hashAll(recipients);
-  const sendable = recipients.filter((_, i) => !unsubscribed.has(hashes[i]!));
+  const sendable = recipients.filter(
+    (_, i) =>
+      !unsubscribed.has(requireValue(hashes[i], "Recipient hash missing")),
+  );
   return { sendable, skipped: recipients.length - sendable.length };
 };
 

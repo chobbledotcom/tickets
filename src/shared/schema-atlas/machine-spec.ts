@@ -10,6 +10,7 @@
 
 import * as v from "valibot";
 import { compact } from "#fp";
+import { firstOf } from "#shared/required-value.ts";
 import {
   type AtlasMachine,
   type AtlasState,
@@ -238,7 +239,13 @@ export const factsAndStart = <State>(
   factsOf: (state: State) => AtlasFacts,
   startId: string,
 ): ((node: MachineNode<State, string>) => AtlasStateExtras) =>
-  factsFromNode((node) => factsOf(node.reps[0]!.state), startId);
+  factsFromNode(
+    (node) =>
+      factsOf(
+        firstOf(node.reps, `Node ${node.id} has no representative`)[0].state,
+      ),
+    startId,
+  );
 
 /** Where each of a machine's nodes sits on its map. */
 export type MachineLayouts<NodeId extends string> = Readonly<

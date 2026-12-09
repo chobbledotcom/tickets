@@ -28,6 +28,7 @@ import {
 import { insertInto } from "#db/write.ts";
 import { identity, map, mapById, requiredMapValue, unique } from "#fp";
 import { capacityDateFor } from "#shared/capacity-rules.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { subscriptionPlanColumns } from "#shared/subscriptions/stored-plan-columns.ts";
 import { dateToStartEnd } from "./range.ts";
 import type { ListingCapacityRow } from "./types.ts";
@@ -126,7 +127,7 @@ export const unfitListingIds: LinesCheck<number[]> = async (
 ) => {
   const fits = await checkLinesCapacity(bookings, excludeAttendeeId);
   return unique(
-    bookings.filter((_, index) => !fits[index]!).map((line) => line.listingId),
+    bookings.filter((_, index) => !fits[index]).map((line) => line.listingId),
   );
 };
 
@@ -140,11 +141,10 @@ export const checkListingAvailability = async (
   const listing = await getListingWithCount(listingId);
   if (!listing) throw new Error(`Listing not found: ${listingId}`);
   const checkDate = capacityDateFor(listing.listingType, date);
-  return (
-    await checkLinesCapacity([
-      { date: checkDate, durationDays, listingId, quantity },
-    ])
-  )[0]!;
+  const [available] = await checkLinesCapacity([
+    { date: checkDate, durationDays, listingId, quantity },
+  ]);
+  return requireValue(available, "Availability check returned no result");
 };
 
 interface BatchAvailabilityContext {

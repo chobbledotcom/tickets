@@ -222,6 +222,27 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   `src/`.
 - **Keep `try/catch` narrow**: Wrap only the throwing boundary call (such as
   `decodeURIComponent` or `JSON.parse`), never the downstream validation logic.
+- **Use `#shared/read-json.ts` for JSON parsing**: Never wrap `JSON.parse` in a
+  local `try/catch` in `src/`. Use `readJson`, `parseJsonOrNull`, or
+  `parseJsonWith` from `#shared/read-json.ts` instead.
+  `deno task check:raw-json-parse` fails every raw `try/catch` around
+  `JSON.parse` outside `src/shared/read-json.ts`.
+- **Avoid quadratic collection copies**: Never rebuild an array, `Map`, or `Set`
+  on every step of a `.reduce()` callback (via `[...acc.prop, ...]`,
+  `new Map([...acc, ...])`, `new Set([...acc, ...])`, or `acc.concat(...)`) or
+  inside a `lazyRef` setter. Use `Map.groupBy`, `flatMap`, `mapSequential`, or a
+  local O(n) builder instead. `deno task check:quadratic-accumulation` enforces
+  this across `src/`.
+- **No unmarked self-recursion**: Never write self-recursive functions over
+  variable-length inputs in `src/`. Use `iterateUntil`, `iterateUntilAsync`, or
+  `collectPages` from `#fp` instead. When recursion is bounded by a fixed tree
+  or schema depth, put `// recursion-ignore: <reason of three words or more>` on
+  the call line or the line above. `deno task check:unbounded-recursion`
+  enforces this across `src/`.
+- **No non-null assertions**: Never use the TypeScript postfix `!` operator in
+  `src/`. Narrow the value, destructure, or call `requireValue`, `firstOf`, or
+  `requiredMapValue` instead. `deno task check:non-null-assertions` enforces
+  this across `src/` with no exceptions.
 - **Re-anchor moved equivalent mutants**: When a refactor moves an expression
   that `scripts/mutation/equivalent-mutants/*.txt` lists, update its anchor and
   stamp instead of deleting the entry while the mutant still exists.
@@ -781,6 +802,13 @@ automatic.
 - `deno task check:groupby-callback` — fail every bare function reference passed
   directly to `Map.groupBy` in `src/`. Wrap the callback as `(item) => fn(item)`.
   Nothing is accepted
+- `deno task check:raw-json-parse` — fail every `JSON.parse` wrapped in
+  `try/catch` outside `src/shared/read-json.ts`. Use `readJson`,
+  `parseJsonOrNull`, or `parseJsonWith` from `#shared/read-json.ts` instead.
+  Nothing is accepted
+- `deno task check:quadratic-accumulation` — fail hidden O(n^2) collection
+  copies inside `.reduce()` callbacks and `lazyRef` setters in `src/`. Nothing
+  is accepted
 - `deno task check:single-assignment` — hold the unmarked mutation sites of
   every source tree to the count that
   `scripts/check-single-assignment/counts.json` records for it, and hold the

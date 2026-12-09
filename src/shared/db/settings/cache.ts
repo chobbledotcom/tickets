@@ -23,6 +23,7 @@ import { insertInto, type Write } from "#db/write.ts";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { requestCache } from "#shared/request-cache.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** Keep the version and its setting values on the same primary-backed view. */
@@ -56,7 +57,7 @@ const versionProbe = requestCache<number>(async () => [
 ]);
 
 export const currentVersion = async (): Promise<number> =>
-  (await versionProbe.getAll())[0]!;
+  firstOf(await versionProbe.getAll(), "settings version probe is empty")[0];
 
 /** Clear the request memo so a settings write reloads its version and values from primary. */
 export const invalidateVersionProbe = (

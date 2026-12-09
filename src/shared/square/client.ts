@@ -61,13 +61,13 @@ const createSquareClient = (accessToken: string, sandbox: boolean) => {
 
   /** GET one resource by its id path, read through `read`. */
   const getById =
-    <Output>(
+    <Field extends string, Output>(
       resource: string,
-      idField: string,
+      idField: Field,
       read: (body: unknown) => Output,
     ) =>
-    async (input: Record<string, string>): Promise<Output> =>
-      read(await get(`/v2/${resource}/${encodeURIComponent(input[idField]!)}`));
+    async (input: Record<Field, string>): Promise<Output> =>
+      read(await get(`/v2/${resource}/${encodeURIComponent(input[idField])}`));
 
   return {
     checkout: {

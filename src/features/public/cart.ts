@@ -39,9 +39,10 @@ const cartPackagesBySlug = async (
   );
   const packages = await loadCartPackagesBySlugs(packageSlugs);
   return new Map(
-    packages.flatMap((pkg, index) =>
-      pkg === null ? [] : [[packageSlugs[index]!, pkg] as const],
-    ),
+    packageSlugs.flatMap((slug, index) => {
+      const pkg = packages[index];
+      return pkg ? [[slug, pkg] as const] : [];
+    }),
   );
 };
 

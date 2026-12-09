@@ -5,6 +5,8 @@
  * siteBaseUrl. A future deployment host is one new table row.
  */
 
+import { requireValue } from "#shared/required-value.ts";
+
 /** A raw host suffix that some visitors cannot reach, and the stable host
  * suffix for the same site. A host with one address (Deno Deploy) has no row. */
 const STABLE_HOST_SUFFIXES: readonly (readonly [
@@ -37,8 +39,16 @@ export const visitSiteUrl = (siteUrl: string): string | undefined => {
   // a scheme that no visit link can carry.
   const scheme = /^([a-z][a-z0-9+.-]*):([^/]*)(\/.*)?$/i.exec(siteUrl);
   // Both groups always take part in a match, so a match always holds them.
-  const bare = scheme === null || /^\d+$/.test(scheme[2]!);
-  if (scheme !== null && !bare && !/^https?$/i.test(scheme[1]!)) return;
+  const bare =
+    scheme === null ||
+    /^\d+$/.test(requireValue(scheme[2], "URL scheme tail missing"));
+  if (
+    scheme !== null &&
+    !bare &&
+    !/^https?$/i.test(requireValue(scheme[1], "URL scheme name missing"))
+  ) {
+    return;
+  }
   const withScheme = bare ? `https://${siteUrl}` : siteUrl;
   if (!URL.canParse(withScheme)) return;
   const url = new URL(withScheme);

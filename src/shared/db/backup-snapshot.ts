@@ -11,6 +11,7 @@ import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { chunk, sumOf } from "#fp";
 import { readLimit } from "#shared/limits.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** A single table's backup: table name, the SQL to repopulate it, and row count */
 export type TableBackup = {
@@ -111,9 +112,10 @@ export const exportTable = async (
     const rows =
       suppliedPage ?? (await read(tablePageStatement(table, cursor, pageSize)));
     suppliedPage = undefined;
-    if (rows.length === 0) break;
+    const [firstRow] = rows;
+    if (!firstRow) break;
     if (rowCount === 0) {
-      cols = Object.keys(rows[0]!).filter((c) => c !== ROWID_ALIAS);
+      cols = Object.keys(firstRow).filter((c) => c !== ROWID_ALIAS);
       colList = cols.map(quoteId).join(", ");
     }
     for (const group of chunk(ROWS_PER_INSERT)(rows)) {
@@ -124,7 +126,9 @@ export const exportTable = async (
       );
     }
     rowCount += rows.length;
-    cursor = Number(rows[rows.length - 1]![ROWID_ALIAS]);
+    cursor = Number(
+      requireValue(rows.at(-1), "Backup page row missing")[ROWID_ALIAS],
+    );
     if (rows.length < pageSize) break;
   }
   return { rowCount, sql: statements.join("\n") };
@@ -139,7 +143,11 @@ export const countSchemaTableRows = async (): Promise<number[]> => {
   );
   // count(*) always returns exactly one row per statement.
   return results.map(
-    (result) => resultRows<{ rowCount: number }>(result)[0]!.rowCount,
+    (result) =>
+      requireValue(
+        resultRows<{ rowCount: number }>(result)[0],
+        "Schema table count row missing",
+      ).rowCount,
   );
 };
 
@@ -174,7 +182,9 @@ export const createBackup = async (): Promise<TableBackup[]> =>
           table,
           read,
           pageSize,
-          resultRows<BackupRow>(firstPages[index]!),
+          resultRows<BackupRow>(
+            requireValue(firstPages[index], "Backup first page result missing"),
+          ),
         )),
       });
     }

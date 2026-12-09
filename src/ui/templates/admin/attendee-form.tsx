@@ -20,6 +20,7 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { START_DATE_BOX, START_DATE_FIELD } from "#shared/order-select.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { EditLineAnswers } from "#templates/admin/attendee-form/line-answers.tsx";
@@ -294,7 +295,7 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
   const formAction =
     data.mode === "create"
       ? "/admin/attendees/new"
-      : `/admin/attendees/${data.attendee!.id}`;
+      : `/admin/attendees/${requireValue(data.attendee, "Edit attendee form requires an attendee").id}`;
   return (
     <AdminPostForm action={formAction} id={ATTENDEE_FORM_ID} layout="sections">
       {data.returnUrl && (

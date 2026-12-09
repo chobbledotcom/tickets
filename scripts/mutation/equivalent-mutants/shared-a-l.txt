@@ -188,7 +188,7 @@ src/shared/db/listings/attendees.ts::listingAttendeeFilter.kindScope~0taxexu  ??
 # db/client.ts — fallbacks whose left side can never be a falsy-but-present
 # value, and a label no code ever reads.
 src/shared/db/update-columns.ts::extractUpdateColumns.stopWhenClosed~0e4p3h6 false→true audited:1ef7jqw # the scan runs over the SET clause alone, cut before WHERE; a base-level closer needs an opener outside the fragment, which valid SQL cannot place there, and an invalid UPDATE never executes so its narrowed column set is never read
-src/shared/db/database-client.ts::errorCode~04fxp8b ??→|| audited:0i7tygx # Every declared error code is non-empty. An unknown name returns undefined.
+src/shared/db/database-client.ts::errorCode.value~0etsgtm ??→|| audited:1nr6w6k # Every declared error code is non-empty. An unknown name returns undefined.
 src/shared/db/round-trip-guard.ts::GUARDED_CLIENT~1cajdnv  guarded-db-client → "" audited:1ef7jqw # a symbol's description only names it in a debugger; the guard compares symbol identity, which the description cannot change
 src/shared/db/client.ts::firstRowOn~1n9iccg  ?? → || audited:0zb9q9g # a result row is always an object, so the only falsy first element is the missing one the fallback is there for
 
@@ -205,9 +205,8 @@ src/shared/email.ts::getEmailConfig.fromAddress~0agyu29  → "mutated" audited:1
 src/shared/email.ts::getHostEmailConfigFromEnv.fromAddress~1alw5li  → "mutated" audited:1c15j2l # only reached when the env var is unset, and parseEmail("mutated") === parseEmail("") === null
 src/shared/email-renderer.ts::buildTemplateData.displays~00l98s9  ?? → || audited:0klsbdc # packageDisplays: ReadonlyMap|undefined — a Map is truthy even when empty
 src/shared/email-renderer.ts::collapsedPackageEntry.attendee.date~1xxdsvp  ?? → || audited:0klsbdc # date is nullish or a stored YYYY-MM-DD string; only the nullish values reach the null fallback
-src/shared/bulk-email.ts::buildMailtoLink.to~0u9lgeh  = → += audited:1wzffcj # to is still the empty string here, so assigning the address and appending it give the same to
-src/shared/bulk-email.ts::buildMailtoLink~1gzgdij  1 → 0 audited:1wzffcj # the branch above already took every one-address call, so this else-if can only see two or more either way
-src/shared/bulk-email.ts::buildMailtoLink.to~1lrzg1h  = → += audited:1wzffcj # to is still the empty string here, so assigning the business email and appending it give the same to
+src/shared/bulk-email.ts::buildMailtoLink.to~03a6zkd  = → += audited:1nb0cml # to is still the empty string here, so assigning the address and appending it give the same to
+src/shared/bulk-email.ts::buildMailtoLink.to~1lrzg1h  = → += audited:1nb0cml # to is still the empty string here, so assigning the business email and appending it give the same to
 
 # local-host.ts — the only bracketed host with its first colon at index 1 is
 # "[::1]", which the caller answers before this helper runs. For any other
@@ -228,7 +227,6 @@ src/shared/accounting/mappers.ts::asOrderLegs.id~1ozfuby  0 → 1 audited:0gtxsc
 # The historical backfill's leg choice is invisible: every backfilled
 # attendee's order posts a sale and a payment leg sharing one event group, so
 # legs[1] carries the same group as legs[0].
-src/shared/accounting/backfill.ts::attendeeStatements~0lgaj8m  0 → 1 audited:0bwco6g # every backfilled attendee's order posts a sale and a payment leg sharing one event group, so legs[1] carries the same group as legs[0]
 
 src/shared/booking/order-lines.ts::buildOrderLines~03e3vj5  0 → 1 audited:0upeppu # the emitted map only feeds child-line subtraction, and a listing with emitted lines is never a child, so its folded total equals its emission and its child line skips on 0 or −1 alike; a child listing gets no emission at all, so the fallback is never read for it
 src/shared/listing-parents-rules.ts::describedDayCounts.sorted~1uom1op  - → / audited:0dddsgg # day counts are positive integers, so a / b is positive for every distinct pair; V8's toSorted with an always-positive comparator returns the input order unchanged (probed on ascending and non-ascending inputs), so the sorted sequence is identical

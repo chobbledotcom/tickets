@@ -302,7 +302,11 @@ export const ticketGalleryTarget = (
 ): TicketSharedContext["galleryTarget"] => {
   if (group) return { id: group.id, type: "group" };
   if (activeListings.length === 1) {
-    return { id: activeListings[0]!.listing.id, type: "listing" };
+    const sole = requireValue(
+      activeListings[0],
+      "Single gallery listing missing",
+    );
+    return { id: sole.listing.id, type: "listing" };
   }
   return null;
 };
@@ -318,6 +322,12 @@ const pageHiddenFor = (
   roots === undefined
     ? ticketPageHidden(activeListings, group)
     : roots.some((root) => root.hidden);
+
+const loadGroupFields = async (group: Group) => ({
+  groupDescription: group.description,
+  groupImage: await getImageFilenamesForItem("group", group.id),
+  groupName: group.name,
+});
 
 export const getTicketContext = async (
   activeListings: TicketListing[],
@@ -343,14 +353,14 @@ export const getTicketContext = async (
     questionsResult,
     promoCodesEnabled,
     addOns,
-    groupImage,
+    groupFields,
   ] = await Promise.all([
     dailyDateItems(activeListings),
     Promise.resolve(settingsRead.terms),
     getQuestionsWithListingIds(questionListingIds),
     hasPromoCodeModifiers(),
     getOptionalAddOns(listingIds),
-    group ? getImageFilenamesForItem("group", group.id) : undefined,
+    group ? loadGroupFields(group) : undefined,
   ]);
   // Keep only the header reference here. The render path reads images lazily in
   // renderCtx, so submit, quote, and API pay nothing.
@@ -415,10 +425,6 @@ export const getTicketContext = async (
     promoCodesEnabled,
     terms,
     ...questionsResult,
-    ...(group && {
-      groupDescription: group.description,
-      groupImage: groupImage!,
-      groupName: group.name,
-    }),
+    ...groupFields,
   };
 };

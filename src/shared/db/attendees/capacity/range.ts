@@ -4,6 +4,7 @@ import { greaterThan, lessThan, valued } from "#db/select/expression.ts";
 import type { Node, Query, Valued } from "#db/select/shape.ts";
 import { filter, map, pipe, sumOf } from "#fp";
 import { addDays } from "#shared/dates.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
 
@@ -30,9 +31,14 @@ export const expandDailyRange = (
 /** Half-open span covering a non-empty set of YYYY-MM-DD days. */
 const daySpan = (days: string[]): { startAt: string; endAt: string } => {
   const sorted = days.toSorted();
+  const first = requireValue(sorted[0], "Day span requires at least one day");
+  const last = requireValue(
+    sorted.at(-1),
+    "Day span requires at least one day",
+  );
   return {
-    endAt: dateToRange(sorted.at(-1)!).endAt,
-    startAt: `${sorted[0]!}T00:00:00Z`,
+    endAt: dateToRange(last).endAt,
+    startAt: `${first}T00:00:00Z`,
   };
 };
 

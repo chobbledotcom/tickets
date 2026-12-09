@@ -18,6 +18,7 @@ import {
   type PackageChildEdgeBlock,
   packageChildEdgeConflict,
 } from "#shared/package-membership.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** How the guard surfaces a package conflict: the children writer returns it,
  *  the parent writer throws it (after this module reports it). */
@@ -120,28 +121,31 @@ export const guardEdgeWriteTx = async (
   const childSlots = sqlList(uniqueChildIds);
   const parentSlots = sqlList(uniqueParentIds);
 
-  const [state] = resultRows<EdgeState>(
-    await tx.execute(
-      sql`SELECT
+  const state = requireValue(
+    resultRows<EdgeState>(
+      await tx.execute(
+        sql`SELECT
           ${packageMembershipExists(childSlots, false)} AS child_is_package_member,
           ${packageMembershipExists(parentSlots, true)} AS parent_is_hidden_package_member,
           ${listingCount(childSlots)} AS child_count,
           ${listingCount(parentSlots)} AS parent_count,
           ${edgeExists("childListingId", parentSlots)} AS parent_has_parent,
           ${edgeExists("parentListingId", childSlots)} AS child_has_children`,
-    ),
+      ),
+    )[0],
+    "Edge state query returned no row",
   );
 
   // Existence: both the parent side and the child side must still exist. On
   // the children path the parent is fixed, while on the parents path it is the
   // submitted set. The parents path's child is always a just-created listing.
   requireExists(
-    state!.parent_count,
+    state.parent_count,
     parentSet.size,
     contract === "children" ? t("error.listing_deleted") : missingParentError,
   );
   requireExists(
-    state!.child_count,
+    state.child_count,
     childSet.size,
     t("error.child_listing_deleted"),
   );
@@ -152,8 +156,8 @@ export const guardEdgeWriteTx = async (
   // nested state can always be cleared.
   const nesting = nestingError(
     contract,
-    state!.parent_has_parent,
-    state!.child_has_children,
+    state.parent_has_parent,
+    state.child_has_children,
     childIds.length > 0,
   );
   if (nesting) throw new TransactionValidationError(nesting);
@@ -161,7 +165,7 @@ export const guardEdgeWriteTx = async (
   // parent set's having edges, mirroring each writer's original call.
   return packageChildEdgeConflict(
     contract === "children" ? uniqueChildIds : uniqueParentIds,
-    () => state!.parent_is_hidden_package_member === 1,
-    () => state!.child_is_package_member === 1,
+    () => state.parent_is_hidden_package_member === 1,
+    () => state.child_is_package_member === 1,
   );
 };

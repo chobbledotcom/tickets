@@ -264,7 +264,10 @@ export const storeRefundedBooking = async (
   publicStatusId: number,
 ): Promise<PaymentFailureResult> => {
   if (spec.alert) addPendingWork(sendNtfyError(REFUND_ALERT_CODES[spec.alert]));
-  const listingId = bookings[0]!.listingId;
+  const { listingId } = requireValue(
+    bookings[0],
+    "Refund placeholder has no bookings",
+  );
   const paymentReference = paidPaymentReferenceOf(session);
   const [sessionFailure, refundAuthority] = await Promise.all([
     prepareSessionFailure(session.id, storedPlaceholderOutcome(spec, false)),

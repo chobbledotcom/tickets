@@ -67,7 +67,6 @@ export const MESSAGE_GROUPS = [
   "renewal",
   "reviews",
   "schema-atlas",
-  "seed-data",
   "servicing",
   "settings",
   "setup",
