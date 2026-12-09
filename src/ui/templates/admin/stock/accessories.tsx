@@ -9,6 +9,7 @@ import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { defineTable } from "#shared/tables/definition.ts";
+import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import { wordColumn } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -24,9 +25,12 @@ const yesNoText = (flag: boolean): string =>
 const kitMemberTable = (fromSide: "accessory" | "parent") =>
   defineTable<StockItemKitMember>([
     translatedTableColumn("stock.item.sku", (row) => row.sku),
-    translatedTableColumn("common.name", (row) => (
-      <a href={adminPath("stockItem", { id: row.itemId })}>{row.name}</a>
-    )),
+    recordLinkColumn(
+      "common.name",
+      "stockItem",
+      (row) => row.itemId,
+      (row) => row.name,
+    ),
     wordColumn("stock.item.status", "stock.item_status", "status"),
     translatedTableColumn("stock.item.location", (row) => row.locationPath),
     translatedTableColumn("stock.kit.quantity_required", (row) =>
