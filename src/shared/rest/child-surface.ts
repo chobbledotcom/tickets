@@ -242,7 +242,7 @@ export const recordChildSurface = <
     lookup: record.loadAfterWrite,
     parentIdParam: adminApiIdParam(record.api.label, record.api.idParam),
     parentLabel: record.api.label,
-    policy: recordJsonPolicy(record),
+    policy: recordJsonPolicy(record.list),
   });
 
 /** Build a text-named child's JSON API handlers directly from its parent

@@ -70,7 +70,6 @@ const overview: TabDef<QuestionWithAnswers> = overviewTab([
 export const questionPage: EntityPage<QuestionWithAnswers> = defineEntityPage({
   destination: "question",
   load: (id) => getQuestionWithAnswers(id),
-  recordId: (question) => question.id,
   tabs: [
     overview,
     deleteActionTab("questions.delete.submit", "questionDelete"),

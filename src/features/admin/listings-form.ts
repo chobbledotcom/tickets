@@ -13,7 +13,10 @@ import {
   requireMembershipValidation,
   validateListingGroupMembershipsTx,
 } from "#db/groups/membership.ts";
-import { copyPackageMemberOverridesTx } from "#db/groups.ts";
+import {
+  copyPackageOverridesStatement,
+  copyPackagePricesStatement,
+} from "#db/groups/statements.ts";
 import { setImagesForItem } from "#db/images.ts";
 import {
   type AssignPlan,
@@ -304,8 +307,11 @@ const writeCreateListingJoins: (
   await writeListingJoins(tx, id, input);
   const sourceId = form.getOptionalInt("duplicatedFrom");
   if (sourceId !== null) {
-    await copyPackageMemberOverridesTx(tx, sourceId, id);
-    await tx.execute(listingAttributeOptions.copyLinksStatement(sourceId, id));
+    await tx.batch([
+      copyPackageOverridesStatement(sourceId, id),
+      copyPackagePricesStatement(sourceId, id),
+      listingAttributeOptions.copyLinksStatement(sourceId, id),
+    ]);
     // The override copy can raise the pick count above the fresh-join
     // default of one the membership check judged. Revalidate it as persisted.
     requireMembershipValidation(

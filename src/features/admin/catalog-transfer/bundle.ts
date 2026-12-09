@@ -12,9 +12,13 @@
  */
 
 import type { ResultSet } from "@libsql/client";
-import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import {
+  insertedRowId,
+  resultRows,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
 import {
   requireMembershipValidation,
   validateMembershipPairsTx,
@@ -28,7 +32,7 @@ import { requireCurrentRelationshipRules } from "#db/listing-relationship-valida
 import { newListingValues } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { takenSlugIndexes } from "#db/slug-registry.ts";
+import { freshSlugs } from "#db/slug-registry.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { insertingAll } from "#db/write.ts";
@@ -37,7 +41,7 @@ import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { generateSlug } from "#shared/slug.ts";
+import type { SlugWithIndex } from "#shared/slug.ts";
 import type { AdminLevel } from "#types";
 import {
   type BundleFailure,
@@ -50,33 +54,6 @@ import { siteIdsOfRefs } from "./bundle-refs.ts";
 import { type BundleValidation, validateBundle } from "./bundle-validate.ts";
 import { groupDataToInput, type ImportedEntity } from "./import-listing.ts";
 import { type ImportedMembership, membershipStatements } from "./membership.ts";
-
-/** Fresh random slugs for `count` new rows, checked in one batched read.
- * Random collisions (within the batch or with the site) are near-impossible.
- * The retry mirrors the single-import generator's ten attempts. The taken
- * check is a parameter, so the exhaustion path is testable. */
-export const freshSlugs = async (
-  count: number,
-  takenCheck: (
-    slugIndexes: readonly string[],
-  ) => Promise<Set<string>> = takenSlugIndexes,
-): Promise<{ slug: string; slugIndex: BlindIndex }[]> => {
-  for (const _attempt of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
-    const slugs = Array.from({ length: count }, () => generateSlug());
-    const slugIndexes = await Promise.all(slugs.map((slug) => hmacHash(slug)));
-    const taken = await takenCheck(slugIndexes);
-    if (taken.size === 0 && new Set(slugIndexes).size === slugIndexes.length) {
-      return slugs.map((slug, index) => ({
-        slug,
-        slugIndex: requireValue(
-          slugIndexes[index],
-          "Generated slug index missing",
-        ),
-      }));
-    }
-  }
-  throw new Error("Failed to generate unique slugs for the bundle import");
-};
 
 /** Refuse when a row this import links to no longer exists at write time.
  * The link tables carry no foreign key, so a vanished row can become a silent
@@ -126,16 +103,7 @@ const insertedIds = (
   results: readonly ResultSet[],
   from: number,
   to: number,
-): number[] =>
-  results
-    .slice(from, to)
-    .map(
-      (result) =>
-        requireValue(
-          resultRows<{ id: number }>(result)[0],
-          "Insert returned no id",
-        ).id,
-    );
+): number[] => results.slice(from, to).map((result) => insertedRowId(result));
 
 /** Each planned row's new id, keyed by the row's normalised name. */
 const plannedIdsOf = <Plan>(
@@ -154,7 +122,7 @@ const plannedIdsOf = <Plan>(
  *  planned row, in plan order. */
 const writeBundle = async (
   plan: BundlePlan,
-  slugs: readonly { slug: string; slugIndex: BlindIndex }[],
+  slugs: readonly SlugWithIndex<BlindIndex>[],
 ): Promise<ImportedEntity[]> => {
   const { edges, groupPlans, listingPlans, pairs } = plan;
   const listingCount = listingPlans.length;

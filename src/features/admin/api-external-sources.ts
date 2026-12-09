@@ -180,12 +180,14 @@ const toLinkResponse = (
     url: externalLinkUrl(pattern, link.externalId),
   });
 
+const sourcePolicy = recordJsonPolicy(externalSourceRecord.list);
+
 /** The parent gate every link route runs. The read pins to the primary, so a
  *  link created right after its source can always see the source. */
 const sourceGate = apiEntityGate(
   records.external_sources.findPrimary,
   "Source",
-  recordJsonPolicy(externalSourceRecord),
+  sourcePolicy,
 );
 
 /** Everything one link route receives: its request, the route parameters, the
@@ -236,7 +238,7 @@ const handleLinkList = underSource(async ({ request, source }) => {
 const ownerRead =
   (run: (params: URLSearchParams) => Promise<Response>): RouteHandlerFn =>
   (request) =>
-    withAuth(request, recordJsonPolicy(externalSourceRecord), async () =>
+    withAuth(request, sourcePolicy, async () =>
       run(new URL(request.url).searchParams),
     );
 

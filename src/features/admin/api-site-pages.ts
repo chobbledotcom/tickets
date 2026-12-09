@@ -50,7 +50,7 @@ const allPages = (): Promise<SitePage[]> =>
 
 /** The page-write audience: the roles the Site → Pages page declares, with
  *  API-key auth. The surface table is the one place the roles are written. */
-const SITE_API = recordJsonPolicy(sitePageRecord);
+const SITE_API = recordJsonPolicy(sitePageRecord.list);
 
 /** The tx step a planned parent move runs inside the update's transaction:
  *  false is the lost race a concurrent move leaves behind. */

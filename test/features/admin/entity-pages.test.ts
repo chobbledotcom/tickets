@@ -76,7 +76,6 @@ const def: EntityPageDef<Fixture> = {
   load: (id) =>
     Promise.resolve(id === 404 ? null : { id, name: "Widget", paid: false }),
   navRoute: "attendees",
-  recordId: (entity) => entity.id,
   tabs: [
     {
       labelKey: "entity.tab.overview",
@@ -302,31 +301,6 @@ describe("defineEntityPage", () => {
     assert(!html.includes("entity.tab."));
   });
 
-  it("refuses an Actions tab without a recordId", () => {
-    expect(() =>
-      defineEntityPage({
-        destination: "holiday",
-        load: def.load,
-        tabs: [
-          {
-            labelKey: "entity.tab.actions",
-            sections: [
-              {
-                actions: [
-                  { danger: true, destination: "holidayDelete", labelKey: "x" },
-                ],
-                kind: "actions",
-                titleKey: "entity.tab.actions",
-              },
-            ],
-            slug: "actions",
-          },
-        ],
-        titleOf: def.titleOf,
-      }),
-    ).toThrow('Entity page "holiday" has an Actions tab but no recordId');
-  });
-
   it("deleteActionTab renders one write-only danger action", async () => {
     const deletePage = defineEntityPage({
       ...def,
@@ -359,7 +333,6 @@ describe("defineEntityPage", () => {
         ),
       editSlug: "",
       load: def.load,
-      recordId: (entity) => entity.id,
     });
     const response = await editPage.renderEditError(
       7,

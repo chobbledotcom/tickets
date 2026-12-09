@@ -211,7 +211,6 @@ const userActionsTab: TabDef<DisplayUser> = {
 const userPage: EntityPage<DisplayUser> = defineEntityPage({
   destination: "user",
   load: (id) => loadDisplayUser(id),
-  recordId: (user) => user.id,
   tabs: [
     userOverviewTab,
     {

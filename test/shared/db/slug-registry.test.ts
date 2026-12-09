@@ -1,9 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { returnsNext, spy } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { records } from "#db/record-table.ts";
 import { createSitePage, updateSitePage } from "#db/site-pages.ts";
-import { isSlugTakenAnywhere, takenSlugIndexes } from "#db/slug-registry.ts";
+import { freshSlugs, isSlugTakenAnywhere } from "#db/slug-registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -73,12 +74,35 @@ describeWithEnv("db > slug-registry", { db: true }, () => {
     }
   });
 
-  it("the batched taken check answers empty input and held slugs", async () => {
-    expect(await takenSlugIndexes([])).toEqual(new Set());
+  it("gives each row a distinct slug outside the shared namespace", async () => {
+    expect(await freshSlugs(0)).toEqual([]);
     const listing = await createTestListing({ name: "Batched" });
-    const free = await hmacHash("never-registered");
-    const held = await takenSlugIndexes([listing.slugIndex, free]);
-    expect(held.has(listing.slugIndex)).toBe(true);
-    expect(held.has(free)).toBe(false);
+    const group = await createTestGroup({ name: "Group" });
+    await makePage("page");
+    const candidates = returnsNext([
+      listing.slug,
+      "free",
+      "free",
+      group.slug,
+      "page",
+      "free",
+      "local",
+      "local",
+      "first",
+      "second",
+    ]);
+    expect(await freshSlugs(2, candidates)).toEqual([
+      { slug: "first", slugIndex: await hmacHash("first") },
+      { slug: "second", slugIndex: await hmacHash("second") },
+    ]);
+  });
+
+  it("stops after ten attempts when the site holds every candidate", async () => {
+    await makePage("taken");
+    const candidate = spy(() => "taken");
+    await expect(freshSlugs(1, candidate)).rejects.toThrow(
+      "Failed to generate unique slugs",
+    );
+    expect(candidate.calls).toHaveLength(10);
   });
 });

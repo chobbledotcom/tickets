@@ -278,7 +278,6 @@ export const categoryPage = defineEntityPage<Category>({
   guide: true,
   load: loadWithSession(categoryRecord.load),
   navRoute: categoryRecord.list,
-  recordId: (category) => category.id,
   tabs: [
     overviewTab([
       summarySection(loadOverviewRows),
