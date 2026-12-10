@@ -471,13 +471,10 @@ export const ticketPaymentBreakdown = (
   intent: CheckoutIntent,
 ): TicketPaymentBreakdown => {
   const paid = priceCheckout(intent);
-  const paidByItem = new Map<CheckoutItem, number>();
-  for (const line of paid.lines) {
-    paidByItem.set(
-      line.item,
-      (paidByItem.get(line.item) ?? 0) + lineCharge(line),
-    );
-  }
+  const paidByItem = sumByKey(
+    (line: PricedLine) => line.item,
+    lineCharge,
+  )(paid.lines);
   if (!intent.reservationAmount) {
     return { paidByItem, remainingBalance: 0 };
   }
