@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { CONFIG_KEY_NAMES, CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 describe("settings keys", () => {
   it("maps every key name to its lowercase stored value", () => {
     expect(Object.values(CONFIG_KEYS)).toEqual(
-      CONFIG_KEY_NAMES.map((name) => name.toLowerCase()),
+      Object.keys(CONFIG_KEYS).map((name) => name.toLowerCase()),
     );
   });
 
