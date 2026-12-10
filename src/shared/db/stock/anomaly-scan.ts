@@ -8,8 +8,8 @@ import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
 } from "#shared/schema-atlas/types.ts";
+import type { KitEdge } from "#shared/stock/accessories.ts";
 import {
-  type AccessoryGraphEdge,
   invalidStockLocationParentIds,
   type LocationTreeCheckRow,
   stockAccessoryCycleRecords,
@@ -101,7 +101,7 @@ const scanRetiredItemsWithLinks = (limit: number): Promise<SchemaAnomaly[]> =>
   );
 
 const scanAccessoryCycles = async (limit: number): Promise<SchemaAnomaly[]> => {
-  const edges = await queryAllPrimary<AccessoryGraphEdge>(
+  const edges = await queryAllPrimary<KitEdge>(
     sql`SELECT parent_item_id AS parentItemId,
                accessory_item_id AS accessoryItemId
           FROM stock_item_accessories

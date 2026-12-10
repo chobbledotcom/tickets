@@ -17,7 +17,13 @@ describe("what a note is about", () => {
   it("lists the kinds of record a note can be about", () => {
     // The database CHECK is built from this list, so it is also what a stored
     // note is allowed to say.
-    expect([...NOTE_ENTITIES]).toEqual(["attendee", "group", "listing"]);
+    expect([...NOTE_ENTITIES]).toEqual([
+      "attendee",
+      "group",
+      "listing",
+      "stock_item",
+      "stock_location",
+    ]);
   });
 
   it("asks for a note's record by the columns notes store it in", () => {

@@ -2,17 +2,12 @@
 /** Pure graph and tree checks for warehouse schema anomaly scans. */
 
 import { reachableFrom } from "#shared/graph.ts";
+import type { KitEdge } from "#shared/stock/accessories.ts";
 import { parentPathOf, type TreeLocation } from "#shared/stock/hierarchy.ts";
 import { STOCK_LOCATION_RANK } from "#shared/stock/primitives.ts";
 
 /** The stored location fields that tree integrity checks read. */
 export type LocationTreeCheckRow = Omit<TreeLocation, "status">;
-
-/** One directed kit edge from `stock_item_accessories`. */
-export type AccessoryGraphEdge = {
-  readonly accessoryItemId: number;
-  readonly parentItemId: number;
-};
 
 /** Location ids whose `parent_id` is missing, cycles, breaks rank order, or
  *  disagrees with the stored `path`. */
@@ -40,7 +35,7 @@ export const invalidStockLocationParentIds = (
 
 /** Kit edges `parent->accessory` that lie on a directed cycle. */
 export const stockAccessoryCycleRecords = (
-  edges: readonly AccessoryGraphEdge[],
+  edges: readonly KitEdge[],
 ): string[] => {
   const childrenByParent = Map.groupBy(edges, (edge) => edge.parentItemId);
   const childrenOf = (id: number): readonly number[] =>

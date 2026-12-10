@@ -23,7 +23,7 @@ import type { StatusState } from "#shared/stock/status-machine.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 
 /** One stored edge in the kit graph, as its two item ids. */
-type KitEdge = {
+export type KitEdge = {
   readonly accessoryItemId: number;
   readonly parentItemId: number;
 };
