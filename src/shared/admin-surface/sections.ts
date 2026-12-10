@@ -77,11 +77,11 @@ const collectionLink = (
   id: AdminDestinationId,
   labelKey: string,
   add: AdminDestinationId,
-  feature?: AdminFeatureKey,
+  feature: AdminFeatureKey,
 ): AdminNavEntry =>
   navLink(id, labelKey, {
     children: [addLink(add)],
-    ...(feature === undefined ? {} : { visible: featureVisible(feature) }),
+    visible: featureVisible(feature),
   });
 
 const featureLink = (
