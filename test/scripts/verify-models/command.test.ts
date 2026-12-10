@@ -115,7 +115,7 @@ describe("model child commands", () => {
       using time = new FakeTime();
       const signals: (Deno.Signal | undefined)[] = [];
       const child = stubChildProcess({
-        kill: (signal) => {
+        kill: (signal?: Deno.Signal) => {
           signals.push(signal);
         },
         output: () => Promise.resolve(result(success)),

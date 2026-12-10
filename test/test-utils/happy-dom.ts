@@ -82,6 +82,14 @@ export const createDomInstaller = (
           disableIframePageLoading: true,
           disableJavaScriptEvaluation: true,
           disableJavaScriptFileLoading: true,
+          navigation: {
+            // A link click must not navigate the main frame: the navigation
+            // starts a real fetch and leaves a timer that Deno's leak check
+            // reports. The URL fallback is off too, so a refused navigation
+            // leaves the location untouched.
+            disableFallbackToSetURL: true,
+            disableMainFrameNavigation: true,
+          },
         },
         url: "https://admin.test/",
       });

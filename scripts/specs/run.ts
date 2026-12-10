@@ -1,9 +1,5 @@
 import { join } from "node:path";
-import {
-  type IRunConfiguration,
-  loadConfiguration,
-  runCucumber,
-} from "@cucumber/cucumber/api";
+import type { IRunConfiguration } from "@cucumber/cucumber/api";
 import type { Envelope } from "@cucumber/messages";
 import {
   environmentTasks,
@@ -75,6 +71,11 @@ const cucumberConfiguration = async (
   options: CompleteRunSpecsOptions,
   environment: SpecRunEnvironment,
 ): Promise<IRunConfiguration> => {
+  // A static import cannot work: it loads the Cucumber CommonJS chain while
+  // this module's graph still plans the ESM packages that chain requires
+  // (@cucumber/gherkin, through ./catalog.ts), and Deno refuses to require a
+  // planned but unevaluated ES module. First use, after the graph is loaded.
+  const { loadConfiguration } = await import("@cucumber/cucumber/api");
   const { runConfiguration } = await loadConfiguration(
     {
       file: false,
@@ -143,12 +144,16 @@ export const runSpecs = async (
   const messages: Envelope[] = [];
   const result = await withProcessEnvironment(
     runEnvironment(environment, controls),
-    async () =>
-      runCucumber(
+    async () => {
+      // The comment in cucumberConfiguration names why this import is
+      // deferred.
+      const { runCucumber } = await import("@cucumber/cucumber/api");
+      return runCucumber(
         await cucumberConfiguration(complete, environment),
         { cwd: projectRoot },
         (message) => messages.push(message),
-      ),
+      );
+    },
   );
   const issues = messageIssues(messages, complete.enforceUnused);
   for (const issue of issues) console.error(issue);

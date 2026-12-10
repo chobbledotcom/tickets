@@ -5,8 +5,8 @@
 # test/scripts/ci/setup-model-tools.test.ts enforces that pin.
 set -euo pipefail
 
-DENO_VERSION="2.5.6"
-DENO_SHA256="fd4f6abc1b6a134fa9a4dba56519f1631f44c88e04e4e3e9a8ff5975dfa66e1a"
+DENO_VERSION="2.6.6"
+DENO_SHA256="73a4662b078dd5fab5b461cc960ea635be26f3b8bdb84c689793b418e180ffa2"
 
 if [ "$(uname -s)-$(uname -m)" != "Linux-x86_64" ]; then
   echo "Deno CI setup supports only Linux x86_64." >&2

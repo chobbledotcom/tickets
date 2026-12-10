@@ -254,6 +254,48 @@ deviations at or below 2.7 ms cold and 0.5 ms warm. The cold medians sit a
 few ms above the recorded run at the same latency. That gap is run-to-run
 timing, not a query change.
 
+## Re-measured under a Deno 2.7 shell, 9 December 2026
+
+The runtime pin moved from Deno 2.5.6 to 2.6.6. Bunny's runtime is 2.7.14, and
+every Deno from 2.6.8 to 2.7.14 crashes the test runner at isolate teardown.
+The numbers below were measured on a 2.7.14 shell.
+
+### Single-file bundle load
+
+The bundle grew since the July numbers above: main gained the category and
+stock features, and the full bundle now measures 5.60 MB against 5.51 MB. The
+table below therefore records a larger bundle on a newer runtime. It is not a
+controlled comparison of V8 alone.
+
+Request mode is off for now: app boot opens a database on every request, and
+the bundled web-standard client takes no local URL. See issue #3381. The
+benchmark measures import mode only.
+
+```text
+variant               size      import
+hello               0.00MB       1.8ms
+full                5.60MB     171.8ms
+lazy-entry          5.60MB     116.1ms
+no-wasm             4.12MB     161.7ms
+no-big-strings      3.14MB     156.8ms
+```
+
+The median paired differences put the app-core load 169.9 ms above the import
+floor. Of that, 56.0 ms is eager top-level evaluation, 9.6 ms is the inlined
+WASM literals, and 6.0 ms is the other big strings.
+
+### First request
+
+Both scenarios match the October re-run on round trips: 23 cold and 14 warm
+for `/listings`, and 20 cold and 15 warm for booking-nav. The runtime bump
+does not change the request path.
+
+- `/listings`: cold medians 71 / 131 / 193 / 318 ms at 0 / 5 / 10 / 20 ms.
+  Warm medians were 9 / 44 / 75 / 137 ms. The slope is ~12.4 cold and ~6.3
+  warm.
+- booking-nav: cold medians 97 / 167 / 228 / 349 ms. Warm medians were
+  5 / 60 / 106 / 197 ms.
+
 ## What the request benchmark excludes
 
 The request child statically imports `serve-app.ts` before its request clock. It

@@ -95,13 +95,15 @@ const DECODERS: Record<
 const encodeWebpPixels = webpEncode.default as PixelEncoder;
 
 /** The PNG encoder types its input as DOM `ImageData`, which adds only the
- * colour space tag to the pixels `RawImage` carries. The array buffer is a
- * plain `ArrayBuffer` here, as every decoded image is. */
+ * colour space tag and the 8-bit pixel format to the pixels `RawImage`
+ * carries. The array buffer is a plain `ArrayBuffer` here, as every decoded
+ * image is. */
 const encodePngPixels: PixelEncoder = (image) =>
   pngEncode.default({
     colorSpace: "srgb",
     data: image.data as Uint8ClampedArray<ArrayBuffer>,
     height: image.height,
+    pixelFormat: "rgba-unorm8",
     width: image.width,
   });
 

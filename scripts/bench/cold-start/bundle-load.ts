@@ -279,10 +279,13 @@ const main = async (): Promise<void> => {
   if (!Deno.args.includes("--skip-build")) await buildVariants();
 
   /* jscpd:ignore-start -- static benchmark variant list, not code */
+  // Import mode only: request mode needs a reachable database, because app
+  // boot loads settings on every request and the bundled web-standard client
+  // cannot take a local URL.
   const { reports, samples } = await measureVariants([
-    { bundle: HELLO, mode: "request", name: "hello" },
-    { bundle: FULL, mode: "request", name: "full" },
-    { bundle: LAZY, mode: "request", name: "lazy-entry" },
+    { bundle: HELLO, mode: "import", name: "hello" },
+    { bundle: FULL, mode: "import", name: "full" },
+    { bundle: LAZY, mode: "import", name: "lazy-entry" },
     { bundle: NO_WASM, mode: "import", name: "no-wasm" },
     { bundle: NO_BIG_STRINGS, mode: "import", name: "no-big-strings" },
   ]);

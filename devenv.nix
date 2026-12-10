@@ -52,7 +52,7 @@ let
   shellSetup = pkgs.replaceVars ./scripts/devenv/shell.sh {
     inherit runtimeSetup;
     deno = "${deno}/bin/deno";
-    denoVersion = "2.5.6";
+    denoVersion = "2.6.6";
     chromium = lib.optionalString browserTools "${pkgs.chromium}/bin/chromium";
   };
 in

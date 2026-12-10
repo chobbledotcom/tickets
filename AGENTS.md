@@ -61,9 +61,11 @@ Code must work in both environments.
 
 ## Deno Version
 
-This repo pins Deno 2.5.6, the lowest Bunny Edge Scripting runtime version this
-project runs on. `enterShell` in `devenv.nix` refuses to enter when the pinned
-nixpkgs provides anything else:
+This repo pins Deno 2.6.6. Bunny's Edge Scripting runtime is 2.7.14. Every Deno
+from 2.6.8 to 2.7.14 panics at isolate teardown in `deno test --parallel`, so
+2.6.6 is the newest release below Bunny's runtime without the crash.
+`enterShell` in `devenv.nix` refuses to enter when the pinned nixpkgs provides
+anything else:
 
 ```bash
 devenv shell -- deno --version
