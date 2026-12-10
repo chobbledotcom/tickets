@@ -35,7 +35,7 @@ const THEME: Choice = {
   field: "theme",
   formId: "settings-theme",
   other: "dark",
-  page: "/admin/settings",
+  page: "/admin/settings?theme=look",
   questionKey: "settings.theme",
   savedName: "Theme",
   start: "light",
@@ -47,7 +47,7 @@ const DASHBOARD_TYPE: Choice = {
   field: "dashboardType",
   formId: "settings-dashboard-type",
   other: "groups",
-  page: "/admin/settings",
+  page: "/admin/settings?theme=admin",
   questionKey: "settings.dashboard_type",
   savedName: "Dashboard type",
   start: "listings",
@@ -60,7 +60,7 @@ const CHOICES: Choice[] = [
     field: "externalOrderEnabled",
     formId: "settings-external-order",
     other: "true",
-    page: "/admin/settings-advanced",
+    page: "/admin/settings?theme=address",
     questionKey: "settings.advanced.external_order",
     savedName: "External order buttons",
     start: "false",
@@ -71,7 +71,7 @@ const CHOICES: Choice[] = [
     field: "showPublicApi",
     formId: "settings-show-public-api",
     other: "true",
-    page: "/admin/settings-advanced",
+    page: "/admin/settings?theme=address",
     questionKey: "settings.advanced.public_api",
     savedName: "Public API",
     start: "false",
@@ -122,7 +122,11 @@ for (const choice of CHOICES) {
       const app = await loggedIn();
       const sent = await pick(app, choice, choice.other);
       const to = new URL(redirectOf(sent), "http://localhost");
-      expect(to.pathname).toBe(choice.page);
+      const expected = new URL(choice.page, "http://localhost");
+      expect(to.pathname).toBe(expected.pathname);
+      expect(to.searchParams.get("theme")).toBe(
+        expected.searchParams.get("theme"),
+      );
       expect(to.searchParams.get("form")).toBe(choice.formId);
       expect((await followed(app, sent)).html).toContain(
         savedMessage(choice, choice.other),

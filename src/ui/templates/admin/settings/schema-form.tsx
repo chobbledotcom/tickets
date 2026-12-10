@@ -409,3 +409,17 @@ export const settingsForm = <
   }
   /* jscpd:ignore-end */
 };
+
+/** Several settings forms in one block. */
+export const settingsForms = <
+  const Definitions extends readonly SettingsFormConfig[],
+  State extends object,
+>(
+  definitions: Definitions & {
+    [Index in keyof Definitions]: Definitions[Index] &
+      FitsState<Definitions[Index], State>;
+  },
+  state: State,
+): JSX.Element => (
+  <>{definitions.map((definition) => settingsForm(definition, state))}</>
+);

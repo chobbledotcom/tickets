@@ -8,7 +8,21 @@
 
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { ProseTitle } from "#templates/components/prose-titled.tsx";
 import type { AdminSession, Theme } from "#types";
+
+/** The heading and intro that open a settings-family page. */
+export const SettingsPageIntro = ({
+  intro,
+  title,
+}: {
+  intro: string;
+  title: string;
+}): JSX.Element => (
+  <ProseTitle as="div" level={1} title={title}>
+    <p>{intro}</p>
+  </ProseTitle>
+);
 
 /** Open a settings page. Pass the title and the route that the nav marks. Then
  * pass the session and the saved theme of the site, then the page body. The

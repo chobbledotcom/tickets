@@ -286,7 +286,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     expect(
       (
         await app.submit(
-          "/admin/settings-advanced",
+          "/admin/settings?theme=address",
           { showPublicApi: "true" },
           "/admin/settings/show-public-api",
         )

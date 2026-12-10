@@ -126,10 +126,10 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
   });
 
   describe("redirect targets", () => {
-    it("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
+    it("redirects to the care theme for an advanced endpoint", async () => {
       const { handler } = makeCreate({ endpoint: "resetDatabase" });
       const res = await runHandler(handler, { value: "x" }, mockErrorPage);
-      expectRedirect(res, "/admin/settings-advanced");
+      expectRedirect(res, "/admin/settings?theme=care");
     });
 
     it("redirects to the main settings page without an endpoint or a path", async () => {

@@ -17,7 +17,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 
 const PATH = "/admin/settings/sms-gateway";
 const FLASH_TARGET =
-  "/admin/settings-advanced?form=settings-sms-gateway#settings-sms-gateway";
+  "/admin/settings?theme=messages&form=settings-sms-gateway#settings-sms-gateway";
 
 /** One row per single-line setting: its form field and the label a refusal
  *  names it by. */

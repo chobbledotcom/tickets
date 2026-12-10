@@ -7,7 +7,7 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { getUserById, verifyUserPassword } from "#db/users.ts";
 import { t } from "#i18n";
-import { settingsRoute } from "#routes/admin/settings-helpers.ts";
+import { settingsThemeRoute } from "#routes/admin/settings-helpers.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -52,7 +52,7 @@ const validateChangePasswordForm = (
 /**
  * Handle POST /admin/settings - change password (owner only)
  */
-export const handleAdminSettingsPost = settingsRoute(
+export const handleAdminSettingsPost = settingsThemeRoute("care")(
   async (form, errorPage, session) => {
     const validation = validateChangePasswordForm(form);
     if (!validation.valid) {

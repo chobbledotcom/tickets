@@ -7,6 +7,7 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import { settingsGroupTabsForRoute } from "#shared/admin-pages.ts";
 import {
   guideOf,
   type NavActive,
@@ -26,9 +27,10 @@ import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
-import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
+import { AdminNav, navCtx, StaffAdminNav } from "#templates/admin/nav.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
+import { SettingsTabs } from "#templates/components/settings-tabs.tsx";
 import {
   renderListPartTable,
   type TableContextOptions,
@@ -288,6 +290,10 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       </Layout>,
     );
   }
+  const settingsTabs = settingsGroupTabsForRoute(spec.route)(
+    navCtx(spec.session.adminLevel),
+    t,
+  );
   const body =
     spec.form !== undefined ? (
       <>
@@ -322,6 +328,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
     >
       {/* jscpd:ignore-end */}
+      {settingsTabs === null ? null : <SettingsTabs tabs={settingsTabs} />}
       {body}
       {pageGuideFooter(spec)}
     </AdminPage>,

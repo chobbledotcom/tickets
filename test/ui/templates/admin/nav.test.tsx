@@ -297,20 +297,15 @@ describeWithEnv("AdminNav", {}, () => {
     expect(start).toBeGreaterThan(-1);
     const sub = html.slice(start, html.indexOf("</ul>", start));
     expectIncludesAll(sub, [
-      '<li class="admin-nav-heading">What your site offers</li>',
-      '<li class="admin-nav-heading">Messages and tickets</li>',
-      '<li class="admin-nav-heading">Bookings and logistics</li>',
-      '<li class="admin-nav-heading">Account and site care</li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=offerings">What your site offers</a></li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=money">Money and checkout</a></li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=messages">Messages and tickets</a></li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=bookings">Bookings and logistics</a></li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=look">Look and brand</a></li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=address">Web address and reach</a></li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=admin">Admin tools</a></li>',
+      '<li class="admin-nav-heading"><a href="/admin/settings?theme=care">Account and site care</a></li>',
     ]);
-    // A group with no page link leaves no heading behind.
-    for (const empty of [
-      "Money and checkout",
-      "Look and brand",
-      "Web address and reach",
-      "Admin tools",
-    ]) {
-      assert(!sub.includes(empty), empty);
-    }
   });
 
   it("the desktop sub-nav nests only under the one active section link", () => {

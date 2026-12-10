@@ -12,12 +12,12 @@ import {
   demoResetForm,
 } from "#routes/admin/database-reset.ts";
 import {
-  advancedSettingsRoute,
   formTask,
   settingsHandler,
-  settingsRoute,
+  settingsThemeRoute,
 } from "#routes/admin/settings-helpers.ts";
 import { redirect } from "#routes/response.ts";
+import { settingsThemeHref } from "#shared/admin-surface/settings-groups.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import {
@@ -27,6 +27,8 @@ import {
 import { ok } from "#shared/response.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import { isPaymentProvider, type PaymentProviderType } from "#types";
+
+const MONEY_PATH = settingsThemeHref("money");
 
 /**
  * Handle POST /admin/settings/payment-provider - owner only
@@ -55,8 +57,8 @@ export const handlePaymentProviderPost = settingsHandler({
 });
 
 /** Record the provider for old payments without turning new sales on. */
-export const handlePaymentProviderRecoveryPost: RequestRoute = settingsRoute(
-  async (form, errorPage) => {
+export const handlePaymentProviderRecoveryPost: RequestRoute =
+  settingsThemeRoute("money")(async (form, errorPage) => {
     const formId = "settings-payment-provider-recovery";
     const provider = form.getString("existingPaymentProvider");
     if (settings.paymentProvider) {
@@ -77,17 +79,16 @@ export const handlePaymentProviderRecoveryPost: RequestRoute = settingsRoute(
         provider: PAYMENT_PROVIDERS[provider].label,
       });
       await logActivity(message);
-      return redirect("/admin/settings", message, true, { formId });
+      return redirect(MONEY_PATH, message, true, { formId });
     });
     if (!task.ok) return errorPage(task.error, formId);
     return task.value;
-  },
-);
+  });
 
 /**
  * Handle POST /admin/settings/reset-database - owner only
  */
-export const handleResetDatabasePost = advancedSettingsRoute(
+export const handleResetDatabasePost = settingsThemeRoute("care")(
   async (form, errorPage) => {
     const phraseResult = demoResetForm.validate(form);
     if (!phraseResult.valid) {

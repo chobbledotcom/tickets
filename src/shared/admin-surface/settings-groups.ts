@@ -31,3 +31,7 @@ const LABEL_KEY_BY_GROUP = new Map<SettingsGroupKey, string>(
 /** The catalog key for one group's label. */
 export const settingsGroupLabelKey = (group: SettingsGroupKey): string =>
   requiredMapValue(LABEL_KEY_BY_GROUP, group);
+
+/** The page that holds one theme's settings. */
+export const settingsThemeHref = (group: SettingsGroupKey): string =>
+  `/admin/settings?theme=${group}`;

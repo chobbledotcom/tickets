@@ -150,8 +150,6 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/servicing > /admin/servicing/new | sub-nav | -",
   "/admin/sessions": "/admin/users > /admin/sessions | sub-nav | login",
   "/admin/settings": "/admin/settings | sub-nav | settings",
-  "/admin/settings-advanced":
-    "/admin/settings > /admin/settings-advanced | sub-nav | settings",
   "/admin/settings/statuses":
     "/admin/settings > /admin/settings/statuses | sub-nav | attendee-statuses",
   "/admin/settings/statuses/new":

@@ -17,7 +17,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const BOOKING_FEE: SettingsForm = {
   action: "/admin/settings/booking-fee",
   field: "bookingFee",
-  page: "/admin/settings",
+  page: "/admin/settings?theme=money",
 };
 
 /** The owner who chose Stripe. The page shows the form only then. */
@@ -25,7 +25,7 @@ const withProvider = async (): Promise<App> => {
   const app = await loggedIn();
   redirectOf(
     await app.submit(
-      "/admin/settings",
+      "/admin/settings?theme=money",
       { paymentProvider: "stripe" },
       "/admin/settings/payment-provider",
     ),

@@ -89,6 +89,19 @@ article > * {
   margin-block: 0;
 }
 
+.settings-theme-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  list-style: none;
+  padding: 0;
+}
+
+.settings-theme-links a {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
 .prose > :first-child {
   margin-top: 0;
 }

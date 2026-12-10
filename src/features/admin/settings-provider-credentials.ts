@@ -8,18 +8,20 @@ import { settings } from "#db/settings.ts";
 import {
   formTask,
   processSecretField,
-  SETTINGS_PATH,
   type SecretFieldResult,
-  settingsRoute,
+  settingsThemeRoute,
   testRoute,
   withSettingsFields,
 } from "#routes/admin/settings-helpers.ts";
 import { redirect } from "#routes/response.ts";
+import { settingsThemeHref } from "#shared/admin-surface/settings-groups.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { settingsFormId } from "#shared/settings/endpoints.ts";
 import type { PaymentProviderType } from "#types";
+
+const MONEY_PATH = settingsThemeHref("money");
 
 /**
  * Config for a payment provider's credential-save route. It collapses the
@@ -93,7 +95,7 @@ export const defineProviderCredentialsRoute = <T>(
   test: (request: Request) => Promise<Response>;
 } => {
   const formId = settingsFormId(cfg.provider);
-  const save = settingsRoute(
+  const save = settingsThemeRoute("money")(
     withSettingsFields(cfg.provider, async (form, errorPage) => {
       const activateFromMissing = !paymentProviderHasCredentials(cfg.provider);
       const secret = processSecretField(
@@ -105,7 +107,7 @@ export const defineProviderCredentialsRoute = <T>(
       const fields = cfg.extraFields ? cfg.extraFields(form) : (undefined as T);
 
       const settingsFlash = (message: string): Response =>
-        redirect(SETTINGS_PATH, message, true, { formId });
+        redirect(MONEY_PATH, message, true, { formId });
 
       // Provider validation + the "secret required unless already stored" guard.
       const invalid = await cfg.validate(fields, secret);

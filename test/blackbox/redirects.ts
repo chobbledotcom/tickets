@@ -69,7 +69,7 @@ export const listedRedirects = async (
 
 /** The number that the advanced settings page says. */
 export const countShown = async (app: App): Promise<string> => {
-  const html = (await app.get("/admin/settings-advanced")).html;
+  const html = (await app.get("/admin/settings?theme=address")).html;
   const said = html.match(/You have ([^<]*) set up\./);
   expect(said).not.toBeNull();
   return said![1]!;

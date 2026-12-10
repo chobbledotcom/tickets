@@ -1,17 +1,20 @@
 /**
  * Admin domain settings routes - custom domain and host subdomain management
- * Owner-only access enforced via advancedSettingsRoute
+ * Owner-only access enforced via settingsThemeRoute
  */
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
-  advancedSettingsRoute,
   type ErrorPageFn,
   formTask,
+  settingsThemeOk,
+  settingsThemeResultOk,
+  settingsThemeRoute,
   withSettingsFields,
 } from "#routes/admin/settings-helpers.ts";
+import { settingsThemeHref } from "#shared/admin-surface/settings-groups.ts";
 import {
   checkSubdomainAvailable,
   registerBunnySubdomain,
@@ -21,7 +24,9 @@ import { isBunnyCdnEnabled, isBunnyDnsEnabled } from "#shared/config.ts";
 import { DOMAIN_PATTERN } from "#shared/embed-hosts.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { fail, ok } from "#shared/response.ts";
+import { fail } from "#shared/response.ts";
+
+const ADDRESS_PATH = settingsThemeHref("address");
 
 const orErrorPage = <S extends { ok: true }, R>(
   result: S | { ok: false; error: string },
@@ -75,7 +80,7 @@ const runBunnyDomainTask = <T extends { ok: true }>(
   );
 
 /** Handle POST /admin/settings/custom-domain - save custom domain */
-export const handleCustomDomainPost = advancedSettingsRoute(
+export const handleCustomDomainPost = settingsThemeRoute("address")(
   withSettingsFields("customDomain", async (form, errorPage) => {
     const cdnError = requireBunnyCdn(errorPage, "settings-custom-domain");
     if (cdnError) return cdnError;
@@ -97,10 +102,10 @@ export const handleCustomDomainPost = advancedSettingsRoute(
         if (raw === "") {
           await settings.update.customDomain("");
           await logActivity("Custom domain cleared");
-          return ok(
-            "/admin/settings-advanced",
+          return settingsThemeOk(
+            "address",
             t("success.custom_domain_cleared"),
-            { formId: "settings-custom-domain" },
+            "settings-custom-domain",
           );
         }
         await settings.update.customDomain(raw);
@@ -111,17 +116,15 @@ export const handleCustomDomainPost = advancedSettingsRoute(
         if (result.ok) {
           await settings.update.customDomainLastValidated();
           await logActivity(`Custom domain validated: ${raw}`);
-          return ok(
-            "/admin/settings-advanced",
+          return settingsThemeOk(
+            "address",
             t("success.custom_domain_saved_validated"),
-            {
-              formId: "settings-custom-domain",
-            },
+            "settings-custom-domain",
           );
         }
 
         return fail(
-          "/admin/settings-advanced",
+          ADDRESS_PATH,
           t("settings.advanced.custom_domain_saved_unvalidated", {
             error: result.error,
           }),
@@ -133,7 +136,7 @@ export const handleCustomDomainPost = advancedSettingsRoute(
 );
 
 /** Handle POST /admin/settings/custom-domain/validate - validate with Bunny CDN */
-export const handleCustomDomainValidatePost = advancedSettingsRoute(
+export const handleCustomDomainValidatePost = settingsThemeRoute("address")(
   (form, errorPage) => {
     const cdnError = requireBunnyCdn(
       errorPage,
@@ -158,12 +161,10 @@ export const handleCustomDomainValidatePost = advancedSettingsRoute(
       async () => {
         await settings.update.customDomainLastValidated();
         await logActivity(`Custom domain validated: ${customDomain}`);
-        return ok(
-          "/admin/settings-advanced",
+        return settingsThemeOk(
+          "address",
           t("success.custom_domain_validated"),
-          {
-            formId: "settings-custom-domain-validate",
-          },
+          "settings-custom-domain-validate",
         );
       },
     );
@@ -176,7 +177,7 @@ const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const FORM_ID_HOST_SUBDOMAIN = "settings-host-subdomain";
 
 /** Handle POST /admin/settings/host-subdomain - preview or register subdomain */
-export const handleHostSubdomainPost = advancedSettingsRoute(
+export const handleHostSubdomainPost = settingsThemeRoute("address")(
   withSettingsFields("hostSubdomain", async (form, errorPage) => {
     if (!isBunnyDnsEnabled()) {
       return errorPage(
@@ -213,13 +214,11 @@ export const handleHostSubdomainPost = advancedSettingsRoute(
           FORM_ID_HOST_SUBDOMAIN,
         );
       }
-      return ok(
-        "/admin/settings-advanced",
+      return settingsThemeResultOk(
+        "address",
         t("settings.subdomain.flash.available", { domain: check.fullDomain }),
-        {
-          formId: FORM_ID_HOST_SUBDOMAIN,
-          result: `${raw}\n${check.fullDomain}`,
-        },
+        FORM_ID_HOST_SUBDOMAIN,
+        `${raw}\n${check.fullDomain}`,
       );
     }
 
@@ -232,14 +231,12 @@ export const handleHostSubdomainPost = advancedSettingsRoute(
       async (ok_) => {
         await settings.update.bunnySubdomain(ok_.fullDomain);
         await logActivity(`Host subdomain set to ${ok_.fullDomain}`);
-        return ok(
-          "/admin/settings-advanced",
+        return settingsThemeOk(
+          "address",
           t("settings.subdomain.flash.registered", {
             domain: ok_.fullDomain,
           }),
-          {
-            formId: FORM_ID_HOST_SUBDOMAIN,
-          },
+          FORM_ID_HOST_SUBDOMAIN,
         );
       },
     );

@@ -1,16 +1,15 @@
 // effects: pure
 /**
  * Every settings endpoint, declared once. An entry names the address below
- * `/admin/settings/` that the endpoint answers, and the settings page that
- * shows its form and gets its replies. The admin surface, the route table,
- * the form ids, and the form actions all come from this table.
+ * `/admin/settings/` that the endpoint answers, and the theme page that shows
+ * its form and gets the replies of its POST. The admin surface, the route
+ * table, the form ids, and the form actions all come from this table.
  */
 
-/** The settings page that shows a form and gets the replies of its POST. */
-export type SettingsPage = "main" | "advanced";
+import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
 
 type SettingsEndpointSpec = {
-  readonly page: SettingsPage;
+  readonly theme: SettingsGroupKey;
   readonly slug: string;
   /** Set only where the page uses an id that the slug cannot give. */
   readonly formId?: string;
@@ -18,54 +17,57 @@ type SettingsEndpointSpec = {
 
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_ENDPOINTS = {
-  addressLookup: { page: "advanced", slug: "address-lookup" },
-  appleWallet: { page: "advanced", slug: "apple-wallet" },
-  attendeeColumnOrder: { page: "advanced", slug: "attendee-column-order" },
-  bookingFee: { page: "main", slug: "booking-fee" },
-  businessEmail: { page: "main", slug: "business-email" },
-  calendarFeeds: { page: "main", slug: "calendar-feeds" },
-  customCss: { page: "advanced", slug: "custom-css" },
-  customDomain: { page: "advanced", slug: "custom-domain" },
-  customDomainValidate: { page: "advanced", slug: "custom-domain/validate" },
-  dashboardType: { page: "main", slug: "dashboard-type" },
-  email: { page: "advanced", slug: "email" },
+  addressLookup: { slug: "address-lookup", theme: "money" },
+  appleWallet: { slug: "apple-wallet", theme: "messages" },
+  attendeeColumnOrder: { slug: "attendee-column-order", theme: "admin" },
+  bookingFee: { slug: "booking-fee", theme: "money" },
+  businessEmail: { slug: "business-email", theme: "messages" },
+  calendarFeeds: { slug: "calendar-feeds", theme: "admin" },
+  customCss: { slug: "custom-css", theme: "look" },
+  customDomain: { slug: "custom-domain", theme: "address" },
+  customDomainValidate: { slug: "custom-domain/validate", theme: "address" },
+  dashboardType: { slug: "dashboard-type", theme: "admin" },
+  email: { slug: "email", theme: "messages" },
   emailTemplatesAdmin: {
     formId: "settings-email-tpl-admin",
-    page: "advanced",
     slug: "email-templates/admin",
+    theme: "messages",
   },
   emailTemplatesConfirmation: {
     formId: "settings-email-tpl-confirmation",
-    page: "advanced",
     slug: "email-templates/confirmation",
+    theme: "messages",
   },
-  emailTest: { page: "advanced", slug: "email/test" },
-  embedHosts: { page: "main", slug: "embed-hosts" },
-  externalOrder: { page: "advanced", slug: "external-order" },
-  googleWallet: { page: "advanced", slug: "google-wallet" },
-  headerImage: { page: "main", slug: "header-image" },
-  headerImageDelete: { page: "main", slug: "header-image/delete" },
-  hostSubdomain: { page: "advanced", slug: "host-subdomain" },
-  listingColumnOrder: { page: "advanced", slug: "listing-column-order" },
-  logisticsRunSheet: { page: "advanced", slug: "logistics-run-sheet" },
-  paymentProvider: { page: "main", slug: "payment-provider" },
-  paymentProviderRecovery: { page: "main", slug: "payment-provider-recovery" },
-  promoteChobbleTickets: { page: "main", slug: "promote-chobble-tickets" },
-  resetDatabase: { page: "advanced", slug: "reset-database" },
-  showPublicApi: { page: "advanced", slug: "show-public-api" },
-  siteFooter: { page: "main", slug: "site-footer" },
-  smsGateway: { page: "advanced", slug: "sms-gateway" },
-  square: { page: "main", slug: "square" },
-  squareTest: { page: "main", slug: "square/test" },
-  squareWebhook: { page: "main", slug: "square-webhook" },
-  stripe: { page: "main", slug: "stripe" },
-  stripeTest: { page: "main", slug: "stripe/test" },
-  sumup: { page: "main", slug: "sumup" },
-  sumupTest: { page: "main", slug: "sumup/test" },
-  superuser: { page: "main", slug: "superuser" },
-  tax: { page: "main", slug: "tax" },
-  terms: { page: "main", slug: "terms" },
-  theme: { page: "main", slug: "theme" },
+  emailTest: { slug: "email/test", theme: "messages" },
+  embedHosts: { slug: "embed-hosts", theme: "address" },
+  externalOrder: { slug: "external-order", theme: "address" },
+  googleWallet: { slug: "google-wallet", theme: "messages" },
+  headerImage: { slug: "header-image", theme: "look" },
+  headerImageDelete: { slug: "header-image/delete", theme: "look" },
+  hostSubdomain: { slug: "host-subdomain", theme: "address" },
+  listingColumnOrder: { slug: "listing-column-order", theme: "admin" },
+  logisticsRunSheet: { slug: "logistics-run-sheet", theme: "bookings" },
+  paymentProvider: { slug: "payment-provider", theme: "money" },
+  paymentProviderRecovery: {
+    slug: "payment-provider-recovery",
+    theme: "money",
+  },
+  promoteChobbleTickets: { slug: "promote-chobble-tickets", theme: "look" },
+  resetDatabase: { slug: "reset-database", theme: "care" },
+  showPublicApi: { slug: "show-public-api", theme: "address" },
+  siteFooter: { slug: "site-footer", theme: "look" },
+  smsGateway: { slug: "sms-gateway", theme: "messages" },
+  square: { slug: "square", theme: "money" },
+  squareTest: { slug: "square/test", theme: "money" },
+  squareWebhook: { slug: "square-webhook", theme: "money" },
+  stripe: { slug: "stripe", theme: "money" },
+  stripeTest: { slug: "stripe/test", theme: "money" },
+  sumup: { slug: "sumup", theme: "money" },
+  sumupTest: { slug: "sumup/test", theme: "money" },
+  superuser: { slug: "superuser", theme: "care" },
+  tax: { slug: "tax", theme: "money" },
+  terms: { slug: "terms", theme: "money" },
+  theme: { slug: "theme", theme: "look" },
 } as const satisfies Record<string, SettingsEndpointSpec>;
 /* jscpd:ignore-end */
 
@@ -89,6 +91,17 @@ export const settingsEndpointPath = <Name extends SettingsEndpointName>(
 export const settingsFormId = (name: SettingsEndpointName): string => {
   const spec: SettingsEndpointSpec = SETTINGS_ENDPOINTS[name];
   return spec.formId ?? `settings-${spec.slug.replaceAll("/", "-")}`;
+};
+
+/** The theme page that holds one form, or null for a form id that no endpoint
+ *  owns. */
+export const settingsFormThemeOrNull = (
+  formId: string,
+): SettingsGroupKey | null => {
+  const name = SETTINGS_ENDPOINT_NAMES.find(
+    (candidate) => settingsFormId(candidate) === formId,
+  );
+  return name === undefined ? null : SETTINGS_ENDPOINTS[name].theme;
 };
 
 /** The `action` and `id` of the form that posts to an endpoint. */

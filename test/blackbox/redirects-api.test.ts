@@ -154,7 +154,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       ).toBe(200);
       expect(await listed(api)).toEqual([]);
       expect((await sentFrom("/old"))[0]).toBe(404);
-      expect((await app.get("/admin/settings-advanced")).html).toContain(
+      expect((await app.get("/admin/settings?theme=address")).html).toContain(
         "You have 0 redirects set up.",
       );
       expect(

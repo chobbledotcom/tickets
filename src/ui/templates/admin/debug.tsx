@@ -10,7 +10,10 @@ import type {
   DebugPageState,
   WalletDebugConfig,
 } from "#templates/admin/debug-state.ts";
-import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
+import {
+  SettingsPageIntro,
+  settingsPage,
+} from "#templates/admin/settings/page-shell.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge, statusBadge } from "#templates/components/badge.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
@@ -388,6 +391,26 @@ const LimitsSection = ({
     ),
   );
 
+const debugBody = (s: DebugPageState): JSX.Element => (
+  <>
+    <SettingsPageIntro
+      intro={t("debug.description")}
+      title={t("debug.heading")}
+    />
+
+    {DEBUG_SECTIONS.map((section) => (
+      <ProseArticle heading={<h2>{t(section.titleKey)}</h2>}>
+        <div class="table-scroll">
+          <table>
+            <tbody>{renderRows(section.rows(s))}</tbody>
+          </table>
+        </div>
+      </ProseArticle>
+    ))}
+    <LimitsSection limits={s.limits} />
+  </>
+);
+
 /**
  * Admin debug page
  */
@@ -395,22 +418,4 @@ export const adminDebugPage = (
   session: AdminSession,
   s: DebugPageState,
 ): string =>
-  settingsPage(t("debug.title"), "debug")(session, s.theme)(
-    <>
-      <div class="prose">
-        <h1>{t("debug.heading")}</h1>
-        <p>{t("debug.description")}</p>
-      </div>
-
-      {DEBUG_SECTIONS.map((section) => (
-        <ProseArticle heading={<h2>{t(section.titleKey)}</h2>}>
-          <div class="table-scroll">
-            <table>
-              <tbody>{renderRows(section.rows(s))}</tbody>
-            </table>
-          </div>
-        </ProseArticle>
-      ))}
-      <LimitsSection limits={s.limits} />
-    </>,
-  );
+  settingsPage(t("debug.title"), "debug")(session, s.theme)(debugBody(s));

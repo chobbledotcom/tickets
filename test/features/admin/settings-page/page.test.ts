@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
 import type { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { buildFlashCookie } from "#shared/cookies.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
@@ -18,6 +19,9 @@ import { awaitTestRequest, withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { secureAdminCookie, secureAdminGet } from "#test-utils/secure-admin.ts";
 import { adminGet, testCookie } from "#test-utils/session.ts";
 
+const themePath = (theme: SettingsGroupKey): string =>
+  `/admin/settings?theme=${theme}`;
+
 describeWithEnv("server (admin settings)", { db: true }, () => {
   afterEach(() => {
     setDemoModeForTest(false);
@@ -29,8 +33,9 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     flashMessage: string,
     opts: { contains?: string[]; notContains?: string[] } = {},
   ): Promise<string> => {
+    const separator = path.includes("?") ? "&" : "?";
     const response = await awaitTestRequest(
-      `${path}?form=${formId}&flash=${FLASH_TEST_ID}`,
+      `${path}${separator}form=${formId}&flash=${FLASH_TEST_ID}`,
       {
         cookie: `${await testCookie()}; ${flashCookieHeader(flashMessage)}`,
       },
@@ -46,7 +51,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       result,
     ).split(";")[0]!;
     const response = await awaitTestRequest(
-      `/admin/settings-advanced?flash=${FLASH_TEST_ID}`,
+      `${themePath("address")}&flash=${FLASH_TEST_ID}`,
       { cookie: `${await testCookie()}; ${flashCookie}` },
     );
     expect(response.status).toBe(200);
@@ -68,13 +73,40 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   };
 
   describe("GET /admin/settings", () => {
-    it("shows settings page when authenticated", async () => {
+    it("shows the settings index when authenticated", async () => {
       const response = await adminGet("/admin/settings");
-      await expectHtmlResponse(response, 200, "Settings", "Change Password");
+      await expectHtmlResponse(
+        response,
+        200,
+        "Settings",
+        "Choose a group to change its settings.",
+      );
     });
 
+    it("shows settings theme links", async () => {
+      const response = await adminGet("/admin/settings");
+      const html = await response.text();
+      expectIncludesAll(html, [
+        'href="/admin/settings?theme=offerings"',
+        'href="/admin/settings?theme=money"',
+        'href="/admin/backup"',
+        'href="/admin/debug"',
+      ]);
+    });
+
+    it("does not render the country form (locale is write-once, set at /setup)", async () => {
+      const response = await adminGet("/admin/settings");
+      const html = await response.text();
+      // Country/locale can only be set during setup, then changed by an admin
+      // editing the database — there is no editor on the settings page.
+      assert(!html.includes('id="settings-country"'));
+      assert(!html.includes("/admin/settings/country"));
+    });
+  });
+
+  describe("GET /admin/settings?theme=...", () => {
     it("selects the exact empty payment state", async () => {
-      const html = await (await adminGet("/admin/settings")).text();
+      const html = await (await adminGet(themePath("money"))).text();
       expect(html).toMatch(
         /<input checked name="paymentProvider" type="radio" value="none">/,
       );
@@ -85,7 +117,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       await settings.update.paymentProvider("square");
       await settings.update.square.accessToken("square-token");
 
-      const html = await (await adminGet("/admin/settings")).text();
+      const html = await (await adminGet(themePath("money"))).text();
 
       assertStringIncludes(
         html,
@@ -114,7 +146,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("displays success message on the matching form when form param is provided", async () => {
       const html = await expectSettingsFormFlash(
-        "/admin/settings",
+        themePath("messages"),
         "settings-business-email",
         "Business email updated",
         {
@@ -132,7 +164,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       const flashMessage = "Business email updated";
       const targetFormId = "settings-business-email";
       const html = await expectSettingsFormFlash(
-        "/admin/settings",
+        themePath("messages"),
         targetFormId,
         flashMessage,
       );
@@ -157,53 +189,41 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(html.split(flashMessage).length - 1).toBe(1);
     });
 
-    it("does not render the country form (locale is write-once, set at /setup)", async () => {
-      const response = await adminGet("/admin/settings");
-      const html = await response.text();
-      // Country/locale can only be set during setup, then changed by an admin
-      // editing the database — there is no editor on the settings page.
-      assert(!html.includes('id="settings-country"'));
-      assert(!html.includes("/admin/settings/country"));
-    });
-
     it("each settings form has an id attribute", async () => {
-      const response = await adminGet("/admin/settings");
-      const html = await response.text();
-      expectIncludesAll(html, [
-        'id="settings-business-email"',
-        'id="settings-payment-provider"',
-        'id="settings-embed-hosts"',
-        'id="settings-terms"',
-        'id="settings-password"',
-        'id="settings-theme"',
-      ]);
-      assert(!html.includes("/admin/settings/show-public-site"));
-    });
-
-    it("shows settings sub-navigation", async () => {
-      const response = await adminGet("/admin/settings");
-      const html = await response.text();
-      expectIncludesAll(html, [
-        'href="/admin/settings-advanced"',
-        'href="/admin/backup"',
-        'href="/admin/debug"',
-      ]);
+      const cases: readonly (readonly [SettingsGroupKey, string])[] = [
+        ["messages", 'id="settings-business-email"'],
+        ["money", 'id="settings-payment-provider"'],
+        ["address", 'id="settings-embed-hosts"'],
+        ["money", 'id="settings-terms"'],
+        ["care", 'id="settings-password"'],
+        ["look", 'id="settings-theme"'],
+      ];
+      for (const [theme, id] of cases) {
+        const html = await (await adminGet(themePath(theme))).text();
+        assertStringIncludes(html, id, theme);
+      }
     });
   });
 
   describe("GET /admin/settings-advanced", () => {
-    it("shows advanced settings page when authenticated", async () => {
+    it("redirects the old advanced page to the settings index", async () => {
       const response = await adminGet("/admin/settings-advanced");
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/admin/settings");
+    });
+
+    it("shows the address theme when authenticated", async () => {
+      const response = await adminGet(themePath("address"));
       await expectHtmlResponse(
         response,
         200,
-        "Advanced Settings",
+        "Web address and reach",
         "Public API",
       );
     });
 
     it("the email variable table describes every variable", async () => {
-      const html = await (await adminGet("/admin/settings-advanced")).text();
+      const html = await (await adminGet(themePath("messages"))).text();
 
       // Rendering the page reads every row, and a missing key throws there, so
       // a 200 with this wording is proof the whole table resolved.
@@ -226,12 +246,14 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       settings.appleWallet.setHostConfigForTest(null);
       settings.googleWallet.setHostConfigForTest(null);
       try {
-        const html = await (await adminGet("/admin/settings-advanced")).text();
-        expectIncludesAll(html, [
-          ">None (disabled)</option>",
+        const messages = await (await adminGet(themePath("messages"))).text();
+        expectIncludesAll(messages, [">None (disabled)</option>"]);
+        assert(!messages.includes("Currently using:"));
+
+        const care = await (await adminGet(themePath("care"))).text();
+        expectIncludesAll(care, [
           "No scheduled maintenance key is set on this site.",
         ]);
-        assert(!html.includes("Currently using:"));
       } finally {
         settings.appleWallet.resetHostConfig();
         settings.googleWallet.resetHostConfig();
@@ -252,7 +274,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         serviceAccountKey: "key-data",
       });
       try {
-        const html = await (await adminGet("/admin/settings-advanced")).text();
+        const html = await (await adminGet(themePath("messages"))).text();
         expectIncludesAll(html, [
           "Currently using: Host env (pass.com.host.tickets).",
           "Currently using: Host env (3388000000012345678).",
@@ -271,7 +293,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         BUNNY_SCRIPT_ID: undefined,
       });
 
-      const html = await (await adminGet("/admin/settings-advanced")).text();
+      const html = await (await adminGet(themePath("address"))).text();
 
       assertStringIncludes(html, '<span class="muted">.tickets.test</span>');
       // No pending preview: the hidden subdomain input only appears after a
@@ -316,7 +338,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       withCdnHostname({ error: "unavailable", ok: false }, async () => {
         await settings.update.customDomain("tickets.example.com");
 
-        const html = await (await adminGet("/admin/settings-advanced")).text();
+        const html = await (await adminGet(themePath("address"))).text();
 
         expectIncludesAll(html, [
           "Your custom domain is not yet validated.",
@@ -333,7 +355,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         const validatedAt = settings.customDomainLastValidated;
 
         const response = await secureAdminGet(
-          "/admin/settings-advanced",
+          themePath("address"),
           "tickets.example.com",
           cookie,
         );
@@ -349,41 +371,44 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("keeps an empty custom domain empty when Bunny CDN is configured", () =>
       withCdnHostname({ hostname: "site.b-cdn.net", ok: true }, async () => {
-        const html = await (await adminGet("/admin/settings-advanced")).text();
+        const html = await (await adminGet(themePath("address"))).text();
 
         assert(!html.includes("Your custom domain is not yet validated."));
         assert(!html.includes("Last validated:"));
       }));
 
     it("shows warning about careful changes", async () => {
-      const response = await adminGet("/admin/settings-advanced");
+      const response = await adminGet(themePath("money"));
       const html = await response.text();
       assertStringIncludes(html, "Be careful changing settings on this page");
     });
 
-    it("renders with a payment provider configured", async () => {
+    it("renders the money theme with a payment provider configured", async () => {
       await settings.update.paymentProvider("square");
-      const response = await adminGet("/admin/settings-advanced");
-      await expectHtmlResponse(response, 200, "Advanced Settings");
+      const response = await adminGet(themePath("money"));
+      await expectHtmlResponse(response, 200, "Money and checkout");
     });
 
-    it("shows breadcrumb back to settings", async () => {
-      const response = await adminGet("/admin/settings-advanced");
+    it("shows the settings link", async () => {
+      const response = await adminGet(themePath("money"));
       const html = await response.text();
       expectIncludesAll(html, ['href="/admin/settings"', "Settings"]);
     });
 
     it("each advanced settings form has an id attribute", async () => {
-      const response = await adminGet("/admin/settings-advanced");
-      const html = await response.text();
-      expectIncludesAll(html, [
-        'id="settings-show-public-api"',
+      const address = await (await adminGet(themePath("address"))).text();
+      expectIncludesAll(address, ['id="settings-show-public-api"']);
+
+      const messages = await (await adminGet(themePath("messages"))).text();
+      expectIncludesAll(messages, [
         'id="settings-apple-wallet"',
         'id="settings-email-tpl-confirmation"',
         'id="settings-email-tpl-admin"',
         'id="settings-email"',
-        'id="settings-reset-database"',
       ]);
+
+      const care = await (await adminGet(themePath("care"))).text();
+      expectIncludesAll(care, ['id="settings-reset-database"']);
     });
 
     it("shows host email label when host email is configured", async () => {
@@ -392,7 +417,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         HOST_EMAIL_FROM_ADDRESS: "noreply@example.com",
         HOST_EMAIL_PROVIDER: "resend",
       });
-      const response = await adminGet("/admin/settings-advanced");
+      const response = await adminGet(themePath("messages"));
       const html = await response.text();
       assertStringIncludes(html, "Host Resend (noreply@example.com)");
       assert(!html.includes("None (disabled)"));
@@ -400,7 +425,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("displays success message on the matching form when form param is provided", async () => {
       await expectSettingsFormFlash(
-        "/admin/settings-advanced",
+        themePath("address"),
         "settings-show-public-api",
         "API enabled",
         {

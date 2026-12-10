@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
-  advancedPageHtml,
+  addressPageHtml,
   describeCustomDomain,
 } from "#test/features/admin/settings-domains/support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -14,12 +14,12 @@ import { testCookie } from "#test-utils/session.ts";
 
 describeCustomDomain("custom domain settings page", (enable) => {
   it("hides the custom domain form when Bunny CDN is not configured", async () => {
-    assert(!(await advancedPageHtml()).includes('id="settings-custom-domain"'));
+    assert(!(await addressPageHtml()).includes('id="settings-custom-domain"'));
   });
 
   it("shows the custom domain form when Bunny CDN is configured", async () => {
     enable();
-    const html = await advancedPageHtml();
+    const html = await addressPageHtml();
     expectIncludesAll(html, ['id="settings-custom-domain"', "Custom domain"]);
   });
 
@@ -29,7 +29,7 @@ describeCustomDomain("custom domain settings page", (enable) => {
       BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets.test",
       BUNNY_DNS_ZONE_ID: "zone-id",
     });
-    const html = await advancedPageHtml();
+    const html = await addressPageHtml();
     assertStringIncludes(html, 'id="settings-host-subdomain"');
     expect(html.indexOf('id="settings-host-subdomain"')).toBeLessThan(
       html.indexOf('id="settings-custom-domain"'),
@@ -39,7 +39,7 @@ describeCustomDomain("custom domain settings page", (enable) => {
   it("hides validation when no custom domain is saved", async () => {
     enable();
     assert(
-      !(await advancedPageHtml()).includes(
+      !(await addressPageHtml()).includes(
         'id="settings-custom-domain-validate"',
       ),
     );
@@ -48,7 +48,7 @@ describeCustomDomain("custom domain settings page", (enable) => {
   it("shows validation instructions for a saved domain", async () => {
     enable();
     await settings.update.customDomain("tickets.example.com");
-    const html = await advancedPageHtml();
+    const html = await addressPageHtml();
     expectIncludesAll(html, [
       'id="settings-custom-domain-validate"',
       "Make one CNAME record like this:",
@@ -68,9 +68,13 @@ describeCustomDomain("custom domain settings page", (enable) => {
     await settings.update.customDomain("tickets.example.com");
     await settings.update.customDomainLastValidated();
     const response = await handleRequest(
-      mockRequestWithHost("/admin/settings-advanced", "tickets.example.com", {
-        headers: { cookie: `__Host-session=${token}` },
-      }),
+      mockRequestWithHost(
+        "/admin/settings?theme=address",
+        "tickets.example.com",
+        {
+          headers: { cookie: `__Host-session=${token}` },
+        },
+      ),
     );
     const html = await response.text();
     assertStringIncludes(html, "Last validated:");

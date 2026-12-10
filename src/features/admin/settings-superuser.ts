@@ -2,7 +2,7 @@
  * Admin superuser settings route - POST /admin/settings/superuser.
  * Lets the owner decline recovery (self-managed) or enable a recovery
  * superuser, generating credentials and emailing them. Owner-only access
- * enforced via settingsRoute.
+ * enforced via settingsThemeRoute.
  */
 
 import { unwrapSessionDataKey } from "#crypto/keys.ts";
@@ -12,12 +12,12 @@ import { deleteUser } from "#db/users.ts";
 import { t } from "#i18n";
 import {
   type ErrorPageFn,
-  settingsRoute,
+  settingsThemeOk,
+  settingsThemeRoute,
 } from "#routes/admin/settings-helpers.ts";
 import { getActiveEmailConfig } from "#shared/email.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
-import { ok } from "#shared/response.ts";
 import {
   createActivatedSuperuser,
   generateSuperuserPassword,
@@ -48,7 +48,7 @@ const rollbackSuperuser = async (
 /**
  * Handle POST /admin/settings/superuser - owner only
  */
-export const handleSuperuserPost = settingsRoute(
+export const handleSuperuserPost = settingsThemeRoute("care")(
   async (form, errorPage, session) => {
     const superuser = await getSuperuserState();
     if (!superuser.available) {
@@ -71,9 +71,11 @@ export const handleSuperuserPost = settingsRoute(
     if (choice === "self-managed") {
       await settings.update.superuserChoice("self-managed");
       await logActivity("Superuser recovery declined");
-      return ok("/admin/settings", t("success.superuser_declined"), {
-        formId: "settings-superuser",
-      });
+      return settingsThemeOk(
+        "care",
+        t("success.superuser_declined"),
+        "settings-superuser",
+      );
     }
 
     // Confirm email config
@@ -112,8 +114,10 @@ export const handleSuperuserPost = settingsRoute(
 
     await settings.update.superuserChoice("enabled");
     await logActivity(`Superuser '${superuser.username}' enabled`);
-    return ok("/admin/settings", t("success.superuser_enabled"), {
-      formId: "settings-superuser",
-    });
+    return settingsThemeOk(
+      "care",
+      t("success.superuser_enabled"),
+      "settings-superuser",
+    );
   },
 );

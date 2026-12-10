@@ -66,9 +66,9 @@ describeWithEnv("toggleHandler", { db: true }, () => {
     expect(saveFn).toHaveBeenCalledWith(false);
   });
 
-  it("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
+  it("redirects to the care theme for an advanced endpoint", async () => {
     const { handler } = makeToggle({ endpoint: "resetDatabase" });
     const res = await runHandler(handler, { my_toggle: "true" }, mockErrorPage);
-    expectRedirect(res, "/admin/settings-advanced");
+    expectRedirect(res, "/admin/settings?theme=care");
   });
 });

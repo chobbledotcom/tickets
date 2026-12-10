@@ -172,7 +172,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
       // Where a save lands is a URL contract a story cannot see, because the
       // browser follows the redirect before the scenario reads the page.
       expectRedirectWithFlash(
-        `/admin/settings-advanced?form=${formId}#${formId}`,
+        `/admin/settings?theme=messages&form=${formId}#${formId}`,
         said,
       )(await postTemplateFormTo(path, NOTHING_KEPT));
     });

@@ -7,6 +7,7 @@
   "settings.advanced.scheduled_intro": "Use this key in the monitor for this site.",
   "settings.advanced.scheduled_unset": "No scheduled maintenance key is set on this site.",
   "settings.title": "Settings",
+  "settings.index_intro": "Choose a group to change its settings.",
   "settings.tax": "Tax",
   "settings.tax_hint": "Choose how tax applies to listed prices. The rate uses up to two decimal places (0.01%); 0% is valid. This affects new orders and orders when you explicitly save a customer. Changing this setting does not change existing money automatically. A customer save explains any tax or total change before you accept it and does not charge or refund a payment provider.",
   "settings.tax_none": "No tax",

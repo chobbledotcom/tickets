@@ -14,8 +14,8 @@ describeWithEnv(
   "scheduled key owner settings",
   { db: true, env: SCHEDULED_OWNER_ENV },
   () => {
-    it("shows the local active key on the owner advanced page", async () => {
-      const response = await adminGet("/admin/settings-advanced");
+    it("shows the local active key on the owner care page", async () => {
+      const response = await adminGet("/admin/settings?theme=care");
 
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -25,7 +25,7 @@ describeWithEnv(
     it("does not show the local key to a manager", async () => {
       const managerCookie = await createTestManagerSession();
       const response = await handleRequest(
-        mockRequest("/admin/settings-advanced", {
+        mockRequest("/admin/settings?theme=care", {
           headers: { cookie: managerCookie },
         }),
       );

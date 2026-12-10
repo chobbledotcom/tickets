@@ -18,12 +18,21 @@ import type {
   AdminDestinationId,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
+import {
+  type SettingsGroupKey,
+  settingsGroupLabelKey,
+  settingsThemeHref,
+} from "#shared/admin-surface/settings-groups.ts";
 import type { AdminLevel } from "#types";
 
 export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];
   readonly group?: SettingsGroupKey;
+  /** A heading link starts a block of settings links. */
+  readonly heading?: true;
+  /** A link to a page outside the declared destinations, such as a theme
+   *  page that uses a query parameter. */
+  readonly href?: string;
   readonly id: AdminDestinationId;
   readonly labelKey: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
@@ -43,7 +52,9 @@ export interface AdminSectionDef extends AdminNavEntry {
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<Pick<AdminNavEntry, "children" | "group" | "visible">> = {},
+  options: Partial<
+    Pick<AdminNavEntry, "children" | "group" | "heading" | "href" | "visible">
+  > = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
@@ -75,6 +86,13 @@ const groupedLinks = (
   group: SettingsGroupKey,
   entries: readonly AdminNavEntry[],
 ): AdminNavEntry[] => entries.map((entry) => ({ ...entry, group }));
+
+/** The heading that opens one theme's page. */
+const themeLink = (group: SettingsGroupKey): AdminNavEntry =>
+  navLink("settings", settingsGroupLabelKey(group), {
+    heading: true,
+    href: settingsThemeHref(group),
+  });
 
 const section = (
   id: AdminDestinationId,
@@ -169,6 +187,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     visible: (ctx) => ctx.builder,
   }),
   section("settings", "nav.settings", [
+    themeLink("offerings"),
     ...groupedLinks("offerings", [
       navLink("listingDefaults", "nav.sub.listing_defaults"),
       collectionLink("statuses", "nav.sub.statuses", "statusNew"),
@@ -185,7 +204,10 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
         "questions",
       ),
     ]),
+    themeLink("money"),
+    themeLink("messages"),
     ...groupedLinks("messages", [navLink("emails", "nav.emails")]),
+    themeLink("bookings"),
     ...groupedLinks("bookings", [
       collectionLink(
         "logistics",
@@ -195,6 +217,10 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       ),
       collectionLink("holidays", "terms.holidays", "holidayNew"),
     ]),
+    themeLink("look"),
+    themeLink("address"),
+    themeLink("admin"),
+    themeLink("care"),
     ...groupedLinks("care", [
       navLink("privacy", "nav.sub.privacy"),
       featureLink(
@@ -206,8 +232,6 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
         ["backup", "nav.sub.backups"],
         ["debug", "nav.sub.debug"],
         ["schemaAtlas", "nav.sub.schema"],
-        // Advanced is one container until its forms move to their themes.
-        ["settingsAdvanced", "nav.sub.advanced"],
       ]),
     ]),
   ]),

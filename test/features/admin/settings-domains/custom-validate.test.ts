@@ -17,7 +17,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 
 const PATH = "/admin/settings/custom-domain/validate";
 const REDIRECT =
-  "/admin/settings-advanced?form=settings-custom-domain-validate#settings-custom-domain-validate";
+  "/admin/settings?theme=address&form=settings-custom-domain-validate#settings-custom-domain-validate";
 
 describeCustomDomain("custom domain validation", (enable) => {
   describe("POST /admin/settings/custom-domain/validate", () => {
@@ -126,7 +126,7 @@ describeCustomDomain("custom domain validation", (enable) => {
           { customDomain: "tickets.example.com" },
         );
         await expectFlashRedirect(
-          "/admin/settings-advanced?form=settings-custom-domain#settings-custom-domain",
+          "/admin/settings?theme=address&form=settings-custom-domain#settings-custom-domain",
           expect.stringContaining("Another task is already in progress"),
           false,
         )(response);

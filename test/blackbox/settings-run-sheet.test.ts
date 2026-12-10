@@ -16,7 +16,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const RUN_SHEET: SettingsForm = {
   action: "/admin/settings/logistics-run-sheet",
   field: "heading",
-  page: "/admin/settings-advanced",
+  page: "/admin/settings?theme=bookings",
 };
 
 interface Templates {
@@ -68,7 +68,7 @@ describeWithEnv(
         heading: ` ${written.heading}  `,
       });
       expect(redirectOf(sent).replace(/flash=[^&]*&/, "")).toBe(
-        "/admin/settings-advanced?form=settings-logistics-run-sheet#settings-logistics-run-sheet",
+        "/admin/settings?theme=bookings&form=settings-logistics-run-sheet#settings-logistics-run-sheet",
       );
       expect((await followed(app, sent)).html).toContain(
         "Logistics run sheet template updated",

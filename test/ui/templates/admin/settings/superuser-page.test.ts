@@ -1,15 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import {
-  adminSettingsPage,
-  type SettingsPageState,
-} from "#templates/admin/settings.tsx";
+import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import { settingsThemeForms } from "#templates/admin/settings-theme-forms.tsx";
 import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
-import {
-  OWNER_SESSION,
-  setupAdminPageTest,
-} from "#test-utils/admin-page-test.ts";
+import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { validEmail } from "#test-utils/email.ts";
@@ -32,7 +27,7 @@ const availableSuperuser = (
 });
 
 const renderSuperuser = (superuser: SettingsPageState["superuser"]): string =>
-  adminSettingsPage(OWNER_SESSION, { ...defaultSettingsState(), superuser });
+  String(settingsThemeForms("care", { ...defaultSettingsState(), superuser }));
 
 const superuserFormHtml = (html: string): string => {
   const start = html.indexOf('id="settings-superuser"');

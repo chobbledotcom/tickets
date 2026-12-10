@@ -30,7 +30,7 @@ const BUSINESS_EMAIL: TextSetting = {
   cleared: "Business email cleared",
   field: "businessEmail",
   label: t("settings.business_email"),
-  page: "/admin/settings",
+  page: "/admin/settings?theme=messages",
   saved: "Business email updated",
   value: "contact@example.com",
 };
@@ -40,7 +40,7 @@ const CUSTOM_CSS: TextSetting = {
   cleared: "Custom CSS removed",
   field: "customCss",
   label: t("settings.advanced.custom_css"),
-  page: "/admin/settings-advanced",
+  page: "/admin/settings?theme=look",
   saved: "Custom CSS updated",
   value: "body { color: red; }",
 };
@@ -50,7 +50,7 @@ const SITE_FOOTER: TextSetting = {
   cleared: t("success.site_footer_removed"),
   field: "siteFooter",
   label: t("settings.site_footer"),
-  page: "/admin/settings",
+  page: "/admin/settings?theme=look",
   saved: t("success.site_footer_updated"),
   value: "Thank you for supporting our event!",
 };
@@ -60,7 +60,7 @@ const TERMS: TextSetting = {
   cleared: t("success.terms_removed"),
   field: "termsAndConditions",
   label: t("settings.terms"),
-  page: "/admin/settings",
+  page: "/admin/settings?theme=money",
   saved: t("success.terms_updated"),
   value: "By registering you agree to our listing policy.",
 };
@@ -153,9 +153,12 @@ describeWithEnv(
 
     it("the site footer and terms show their formatting help", async () => {
       const app = await loggedIn();
-      const page = await app.get("/admin/settings");
+      const look = await app.get("/admin/settings?theme=look");
+      const money = await app.get("/admin/settings?theme=money");
       const help = t("common.formatting_help");
-      expect(page.html.split(help).length - 1).toBeGreaterThanOrEqual(2);
+      expect(
+        (look.html + money.html).split(help).length - 1,
+      ).toBeGreaterThanOrEqual(2);
     });
 
     describe("the policy for Bunny's fonts follows the saved CSS", () => {

@@ -9,7 +9,7 @@ import { describeAdminSettings } from "#test-utils/settings.ts";
 
 /** The demo sample texts that the settings page shows. */
 const samplesShown = async (): Promise<string[]> => {
-  const page = await (await adminGet("/admin/settings")).text();
+  const page = await (await adminGet("/admin/settings?theme=look")).text();
   return DEMO_PAGE_TEXT.filter((sample) => page.includes(sample));
 };
 
@@ -23,7 +23,7 @@ describeAdminSettings(() => {
     expect(response.status).toBe(302);
 
     setDemoModeForTest(false);
-    const page = await (await adminGet("/admin/settings")).text();
+    const page = await (await adminGet("/admin/settings?theme=look")).text();
     expect(page).not.toContain("Call Dana on 555-0139");
     expect(await samplesShown()).toHaveLength(1);
   });

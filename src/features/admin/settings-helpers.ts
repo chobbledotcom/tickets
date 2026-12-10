@@ -6,7 +6,7 @@
  * The convenience functions (settingsHandler, settingsToggle, etc.)
  * return complete route handlers with auth wrapping baked in.
  * The lower-level composable functions (createSettingsHandler, etc.)
- * return SettingsFormHandler for use with settingsRoute/advancedSettingsRoute.
+ * return SettingsFormHandler for use with settingsThemeRoute.
  */
 
 import { logActivity } from "#db/activity-log.ts";
@@ -21,15 +21,19 @@ import {
   withAuth,
 } from "#routes/auth.ts";
 import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
+import {
+  type SettingsGroupKey,
+  settingsThemeHref,
+} from "#shared/admin-surface/settings-groups.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
 import { mapValidationError } from "#shared/optional-validate.ts";
+import { ok } from "#shared/response.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   SETTINGS_ENDPOINTS,
   type SettingsEndpointName,
-  type SettingsPage,
   settingsFormId,
 } from "#shared/settings/endpoints.ts";
 import { settingsFormFields } from "#shared/settings/forms.ts";
@@ -64,13 +68,8 @@ type RedirectOpts = {
 
 const SETTINGS_PATH = adminPattern("settings");
 
-const PAGE_PATHS: Record<SettingsPage, string> = {
-  advanced: adminPattern("settingsAdvanced"),
-  main: SETTINGS_PATH,
-};
-
 const endpointPagePath = (endpoint: SettingsEndpointName): string =>
-  PAGE_PATHS[SETTINGS_ENDPOINTS[endpoint].page];
+  settingsThemeHref(SETTINGS_ENDPOINTS[endpoint].theme);
 
 const pathFor = (opts: RedirectOpts): string => {
   if (typeof opts.redirectTo === "string") return opts.redirectTo;
@@ -97,8 +96,24 @@ const wrapRoute = (path: string, auth: AuthPolicy<"form"> = OWNER_FORM) => {
       );
 };
 
-/** Owner auth form route — errors redirect to /admin/settings */
-const settingsRoute = wrapRoute(SETTINGS_PATH);
+/** Owner auth form route for one theme page — errors land on that page. */
+export const settingsThemeRoute = (theme: SettingsGroupKey) =>
+  wrapRoute(settingsThemeHref(theme));
+
+/** A success message beside one form on a theme page. */
+export const settingsThemeOk = (
+  theme: SettingsGroupKey,
+  message: string,
+  formId: string,
+): Response => ok(settingsThemeHref(theme), message, { formId });
+
+/** A success message that carries a result for the form on a theme page. */
+export const settingsThemeResultOk = (
+  theme: SettingsGroupKey,
+  message: string,
+  formId: string,
+  result: string,
+): Response => ok(settingsThemeHref(theme), message, { formId, result });
 
 export const withSettingsFields =
   (
@@ -112,9 +127,6 @@ export const withSettingsFields =
       ? errorPage(error, formIdOf(endpoint))
       : handler(form, errorPage, session);
   };
-
-/** Owner auth form route — errors redirect to /admin/settings-advanced */
-const advancedSettingsRoute = wrapRoute(PAGE_PATHS.advanced);
 
 /** Owner auth POST that runs a "test connection" function and returns its
  * result as JSON. Shared by the Stripe/Square/SumUp settings test buttons. */
@@ -381,16 +393,13 @@ export type {
 /** The lower-level factories are exported as the unit seams for the
  *  settings-handler tests. Production routes use the wrapped forms below. */
 export {
-  advancedSettingsRoute,
   createSettingsHandler,
   formTask,
   isTicked,
   processSecretField,
-  SETTINGS_PATH,
   saveSecret,
   secretFieldHandler,
   settingsHandler,
-  settingsRoute,
   settingsSecret,
   settingsToggle,
   testRoute,

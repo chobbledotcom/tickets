@@ -34,7 +34,7 @@ describeWithEnv("redirects", { db: true }, () => {
   describe("the advanced settings page", () => {
     it("says how many redirects exist, and links to the full page", async () => {
       const app = await shopWith();
-      const page = (await app.get("/admin/settings-advanced")).html;
+      const page = (await app.get("/admin/settings?theme=address")).html;
       expect(page).toContain("You have 0 redirects set up.");
       expect(page).toContain('<a href="/admin/redirects">Manage redirects</a>');
     });

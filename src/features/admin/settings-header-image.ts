@@ -1,14 +1,15 @@
 /**
  * Admin header image settings routes - upload and delete the public-site
- * header image. Owner-only access enforced via settingsRoute / OWNER_MULTIPART.
+ * header image. Owner-only access enforced via settingsThemeRoute / OWNER_MULTIPART.
  */
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { settingsRoute } from "#routes/admin/settings-helpers.ts";
+import { settingsThemeRoute } from "#routes/admin/settings-helpers.ts";
 import { OWNER_MULTIPART, withAuth } from "#routes/auth.ts";
 import { errorRedirect } from "#routes/response.ts";
+import { settingsThemeHref } from "#shared/admin-surface/settings-groups.ts";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { fail, ok } from "#shared/response.ts";
@@ -20,6 +21,8 @@ import {
   validateImage,
 } from "#shared/storage.ts";
 import { tryDeleteFile } from "#shared/storage-cleanup.ts";
+
+const LOOK_PATH = settingsThemeHref("look");
 
 /** Run a storage mutation for the header image and redirect with a flash. */
 const applyHeaderImageChange = async <T>(
@@ -38,13 +41,13 @@ const applyHeaderImageChange = async <T>(
   if (result.status === "fulfilled") {
     await settings.update.headerImageUrl(opts.nextUrl(result.value));
     await logActivity(opts.activity);
-    return ok("/admin/settings", opts.okMessage, { formId: opts.formId });
+    return ok(LOOK_PATH, opts.okMessage, { formId: opts.formId });
   }
   logError({
     code: opts.errorCode,
     detail: `${opts.failLogPrefix}: ${String(result.reason)}`,
   });
-  return fail("/admin/settings", opts.failMessage, { formId: opts.formId });
+  return fail(LOOK_PATH, opts.failMessage, { formId: opts.formId });
 };
 
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
@@ -52,7 +55,7 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
   withAuth(request, OWNER_MULTIPART, async (_session, formData) => {
     if (!isStorageEnabled()) {
       return errorRedirect(
-        "/admin/settings",
+        LOOK_PATH,
         t("error.image_storage_not_configured"),
         "settings-header-image",
       );
@@ -61,7 +64,7 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
     const entry = formData.get("headerImage");
     if (!(entry instanceof File) || entry.size === 0) {
       return errorRedirect(
-        "/admin/settings",
+        LOOK_PATH,
         t("error.no_image_provided"),
         "settings-header-image",
       );
@@ -71,7 +74,7 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
     const validation = validateImage(data, entry.type);
     if (!validation.valid) {
       return errorRedirect(
-        "/admin/settings",
+        LOOK_PATH,
         IMAGE_ERROR_MESSAGES[validation.error],
         "settings-header-image",
       );
@@ -104,11 +107,11 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
   });
 
 /** Handle POST /admin/settings/header-image/delete - owner only */
-export const handleHeaderImageDeletePost = settingsRoute(
+export const handleHeaderImageDeletePost = settingsThemeRoute("look")(
   async (_form, _errorPage) => {
     if (!settings.headerImageUrl) {
       return errorRedirect(
-        "/admin/settings",
+        LOOK_PATH,
         t("error.no_header_image"),
         "settings-header-image",
       );

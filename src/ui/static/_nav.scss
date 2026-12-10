@@ -86,6 +86,10 @@ nav ul li {
   width: 100%;
 }
 
+.admin-nav-heading a {
+  color: inherit;
+}
+
 /* Nav for Desktop: pin the admin menu to the left as a sticky sidebar, with the
    page content flowing to its right. The sidebar is a plain vertical list of
    links — no boxes or borders — with each section's sub-nav nested and indented

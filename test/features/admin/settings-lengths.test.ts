@@ -37,9 +37,15 @@ describeWithEnv("settings length refusals", { db: true }, () => {
   ] as const;
 
   it("renders each POST limit on its browser control", async () => {
-    const main = await adminGet("/admin/settings");
-    const advanced = await adminGet("/admin/settings-advanced");
-    const html = (await main.text()) + (await advanced.text());
+    const messages = await (
+      await adminGet("/admin/settings?theme=messages")
+    ).text();
+    const money = await (await adminGet("/admin/settings?theme=money")).text();
+    const look = await (await adminGet("/admin/settings?theme=look")).text();
+    const address = await (
+      await adminGet("/admin/settings?theme=address")
+    ).text();
+    const html = messages + money + look + address;
     for (const [, name, limit] of cases) {
       const control = html.match(
         new RegExp(`<(?:input|textarea)\\b[^>]*name="${name}"[^>]*>`),
@@ -131,7 +137,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
       emailProvider: "resend",
     });
     expectRedirectWithFlash(
-      "/admin/settings-advanced?form=settings-email#settings-email",
+      "/admin/settings?theme=messages&form=settings-email#settings-email",
       expect.stringContaining("250"),
       false,
     )(response);

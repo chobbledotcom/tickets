@@ -73,7 +73,7 @@ const renderReadOnlyBanner = (
 /** Evaluate all feature flags once per nav render, producing the pure context
  * the schema folds consume. This is the thin IO shell around
  * `admin-pages.ts` — the schema knows nothing about settings, env, or storage. */
-const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
+export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
   adminLevel,
   builder: isBuilderEnabled(),
   enabledFeatures: settingsRead.features,

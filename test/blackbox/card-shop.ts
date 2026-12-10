@@ -40,12 +40,12 @@ export const openCardShop = async (): Promise<CardShop> => {
   const owner = createApp(inProcess);
   await owner.logIn();
   await owner.submit(
-    "/admin/settings",
+    "/admin/settings?theme=money",
     { paymentProvider: "stripe" },
     "/admin/settings/payment-provider",
   );
   const saved = await owner.submit(
-    "/admin/settings",
+    "/admin/settings?theme=money",
     { stripeSecretKey: "sk_test_blackbox" },
     "/admin/settings/stripe",
   );

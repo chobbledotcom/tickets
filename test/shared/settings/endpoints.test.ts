@@ -41,9 +41,11 @@ describe("settings endpoints", () => {
     );
   });
 
-  it("names the page that each endpoint replies to", () => {
-    expect(SETTINGS_ENDPOINTS.superuser.page).toBe("main");
-    expect(SETTINGS_ENDPOINTS.resetDatabase.page).toBe("advanced");
+  it("names the theme that each endpoint replies to", () => {
+    expect(SETTINGS_ENDPOINTS.superuser.theme).toBe("care");
+    expect(SETTINGS_ENDPOINTS.resetDatabase.theme).toBe("care");
+    expect(SETTINGS_ENDPOINTS.businessEmail.theme).toBe("messages");
+    expect(SETTINGS_ENDPOINTS.customDomain.theme).toBe("address");
   });
 
   it("names each admin destination after its endpoint", () => {

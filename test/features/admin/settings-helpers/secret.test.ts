@@ -179,7 +179,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
           { api_key: value },
           mockErrorPage,
         );
-        expectRedirect(res, "/admin/settings-advanced");
+        expectRedirect(res, "/admin/settings?theme=care");
       });
     }
   });
