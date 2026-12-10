@@ -17,7 +17,9 @@
   display: inline-flex;
   line-height: 1;
   opacity: 0.55;
+  position: relative;
   text-decoration: none;
+  top: 0.125em;
 }
 
 .guide-video-link:hover,

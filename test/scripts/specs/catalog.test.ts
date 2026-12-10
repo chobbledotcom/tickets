@@ -17,6 +17,7 @@ const EVERY_STORY_ID = [
   "access.setting-a-site-up",
   "access.what-a-scanner-can-do",
   "access.what-an-editor-can-do",
+  "attendees.adding-a-customer",
   "attendees.applying-tax-to-a-booking",
   "attendees.asking-to-be-left-alone",
   "attendees.checking-in-from-the-attendee-list",

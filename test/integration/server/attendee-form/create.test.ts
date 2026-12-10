@@ -22,6 +22,7 @@ import {
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { adminFormPost, setupListingAndLogin } from "#test-utils/session.ts";
 
 /** Post a new two-place booking with the money fields and answer what the
@@ -156,6 +157,34 @@ describeWithEnv(
         expectIncludesAll(html, ["Name is required", "preserve@example.com"]);
         // No attendee was created
         await expectAttendeeLineCount(event.id, 0);
+      });
+
+      it("keeps the guide camera link when the form fails validation", async () => {
+        using _env = withEnv({
+          GUIDE_VIDEOS: JSON.stringify({
+            "add-a-customer": {
+              video: "https://assets.example.com/guides/add-a-customer.mp4",
+            },
+          }),
+        });
+        const event = await createTestListing({
+          maxAttendees: 100,
+          maxQuantity: 5,
+        });
+        const { response } = await adminFormPost(
+          "/admin/attendees/new",
+          oneLineAttendeeForm({
+            email: "guide@example.com",
+            eventId: event.id,
+            name: "",
+          }),
+        );
+        expect(response.status).toBe(200);
+        expectIncludesAll(await response.text(), [
+          "Name is required",
+          "data-guide-video",
+          'href="https://assets.example.com/guides/add-a-customer.mp4"',
+        ]);
       });
 
       it("create books the open listing and overbooks the full one", async () => {
