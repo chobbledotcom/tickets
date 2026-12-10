@@ -160,6 +160,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       expect([site, bin]).toEqual([
         {
           ...Object.fromEntries(Object.keys(limits).map((key) => [key, null])),
+          attribute_option_ids: [],
           code: "WH1",
           id: site.id,
           kind: "site",
@@ -174,6 +175,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
         {
           ...limits,
           ...words,
+          attribute_option_ids: [],
           code: "B1",
           id: bin.id,
           kind: "bin",

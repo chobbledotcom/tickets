@@ -2,13 +2,12 @@
  *  membership, and per-day prices. The admin form and the JSON API both run
  *  this code inside the row's transaction. */
 
-import { listingAttributeOptions, splitOptionIds } from "#db/attributes.ts";
+import { saveEntityAttributeOptionsTx } from "#db/attributes.ts";
 import { categoryListingLinks } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroupsTx } from "#db/groups.ts";
 import { writeListingDayCounts } from "#db/listing-prices.ts";
-import { refuseTheWriteOn } from "#db/transaction.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import type { DayPrices } from "#types";
 
@@ -48,20 +47,12 @@ export const persistListingBaseJoins = async (
     // The check shares the transaction of the link write. An option deleted
     // between the request parse and this read cannot leave an orphan id
     // behind. The query is bounded to the submitted ids.
-    const { unselectable } = await splitOptionIds(
+    await saveEntityAttributeOptionsTx(
       tx,
       "listing",
-      value.attributeOptionIds,
-    );
-    refuseTheWriteOn(
-      unselectable.length === 0
-        ? null
-        : "attribute_option_ids must name options that a listing can select",
-    );
-    await listingAttributeOptions.setIdsTx(
-      tx,
       listingId,
       value.attributeOptionIds,
+      "attribute_option_ids must name options that a listing can select",
     );
   }
   await categoryListingLinks.setItemCategoriesTx(

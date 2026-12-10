@@ -5,6 +5,7 @@ import {
   PREVIEW_LISTINGS,
   PREVIEW_REVIEWS,
   PREVIEW_STOCK_ACCESSORIES,
+  PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
@@ -63,6 +64,7 @@ export const seedLines = (
         ? `Review ${review.name} created with both links.`
         : `Review ${review.name} kept.`,
     ),
+    `Attribute ${PREVIEW_STOCK_ATTRIBUTE.name} ${mode}.`,
     ...PREVIEW_STOCK_LOCATIONS.map(({ events, path }) =>
       warehouseRecordLine(
         "Location",

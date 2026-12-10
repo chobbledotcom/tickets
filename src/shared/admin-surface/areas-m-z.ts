@@ -25,9 +25,9 @@ import {
   STAFF_ADMIN_LEVELS,
 } from "#types";
 
-/** The area of one stock record. Staff manage the record, its images, notes,
- *  and status. Only an owner deletes it. `segment` is the last part of the
- *  path of its list. */
+/** The area of one stock record. Staff manage the record, its attributes,
+ *  images, notes, and status. Only an owner deletes it. `segment` is the last
+ *  part of the path of its list. */
 const stockArea = <
   const Name extends string,
   const Singular extends "stockItem" | "stockLocation",
@@ -46,13 +46,15 @@ const stockArea = <
     deleteAudience: OWNER_AUDIENCE,
     // The computed keys hold the literal names that the cast states.
     extraWrites: {
+      [`${singular}Attributes`]: `${itemPath}/attributes`,
       [`${singular}Note`]: `${itemPath}/note`,
       [`${singular}NoteDelete`]: `${itemPath}/note/:noteId/delete`,
       [`${singular}Status`]: `${itemPath}/status`,
       ...imageWrites(singular, itemPath),
       ...ORDERED_LISTS[`${singular}Image`].writes,
       ...((extra ?? {}) as Extra),
-    } as Record<`${Singular}Note`, `${typeof itemPath}/note`> &
+    } as Record<`${Singular}Attributes`, `${typeof itemPath}/attributes`> &
+      Record<`${Singular}Note`, `${typeof itemPath}/note`> &
       Record<
         `${Singular}NoteDelete`,
         `${typeof itemPath}/note/:noteId/delete`

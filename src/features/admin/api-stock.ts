@@ -5,6 +5,7 @@
  */
 
 import type * as v from "valibot";
+import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -24,6 +25,7 @@ import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
+import { requiredMapValue } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -90,22 +92,37 @@ const revisionMappers = <
   const { toCreateInput } = bodyMappers(spec.fields);
   const log = logNameActivity(spec.activityName);
   return {
-    toCreateInput: (body: Record<string, unknown>) => {
+    toCreateInput: (
+      body: Record<string, unknown> & {
+        attribute_option_ids?: number[] | undefined;
+      },
+    ) => {
       const read = toCreateInput(body);
       return read.ok
-        ? okResult({ ...read.value, expectedRevision: null })
+        ? okResult({
+            ...read.value,
+            attributeOptionIds: body.attribute_option_ids,
+            expectedRevision: null,
+          })
         : read;
     },
     updateFromBody: (
       id: number,
-      body: Record<string, unknown> & { revision?: number | undefined },
+      body: Record<string, unknown> & {
+        attribute_option_ids?: number[] | undefined;
+        revision?: number | undefined;
+      },
     ) => {
       const revision = body.revision ?? null;
       const input = async (tx: TxScope) => {
         const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
         if (!read.ok) throw new TransactionValidationError(read.error);
         refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
-        return { ...read.value, expectedRevision: revision };
+        return {
+          ...read.value,
+          attributeOptionIds: body.attribute_option_ids,
+          expectedRevision: revision,
+        };
       };
       return writeLogged<Row, Failure>({
         log: (row, tx) => log(row.name, "updated", tx),
@@ -129,6 +146,7 @@ const transitionRoute = <
   spec: {
     exists: (id: number) => Promise<boolean>;
     move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
+    optionIds: (id: number) => Promise<number[]>;
     refusals: RefusalWords<NoInfer<Failure>>;
     schema: Schema;
     stripKeys: readonly string[];
@@ -149,7 +167,10 @@ const transitionRoute = <
       const moved = await spec.move(id, parsed.value);
       return moved.ok
         ? jsonResponse({
-            [responseKey]: recordWireRow(moved.value, spec.stripKeys),
+            [responseKey]: {
+              ...recordWireRow(moved.value, spec.stripKeys),
+              attribute_option_ids: await spec.optionIds(moved.value.id),
+            },
           })
         : apiFailureResponse(
             record.api.label,
@@ -160,8 +181,13 @@ const transitionRoute = <
 
 /* jscpd:ignore-start -- static stock API table metadata */
 const STOCK_API_META = {
-  item: { stripKeys: ["sku_index"] as const, table: tables.stock_items },
+  item: {
+    attributeKind: "stock_item" as const,
+    stripKeys: ["sku_index"] as const,
+    table: tables.stock_items,
+  },
   location: {
+    attributeKind: "stock_location" as const,
     stripKeys: ["path_index"] as const,
     table: tables.stock_locations,
   },
@@ -196,15 +222,28 @@ const stockApiOptions = <
 ) => {
   const meta = STOCK_API_META[kind];
   const stripKeys: (typeof STOCK_API_META)[Kind]["stripKeys"] = meta.stripKeys;
+  const optionLinks = ATTRIBUTE_OPTION_LINKS[meta.attributeKind];
   return {
     customHandlers: {
       transition: transitionRoute(record, {
         exists: stockRowExistsPrimary(meta.table),
         move: status.move,
+        optionIds: (id) => optionLinks.getIds(id),
         refusals: status.refusals,
         schema: status.machine.TransitionSchema,
         stripKeys,
       }),
+    },
+    hydrate: async (rows: readonly Row[]) => {
+      const optionIdsByRow = await optionLinks.getIdsByKeys(
+        rows.map((row) => row.id),
+      );
+      return new Map(
+        rows.map((row) => [
+          row.id,
+          { attribute_option_ids: requiredMapValue(optionIdsByRow, row.id) },
+        ]),
+      );
     },
     stripKeys,
     ...revisionMappers({

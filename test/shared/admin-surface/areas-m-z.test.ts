@@ -171,6 +171,7 @@ const PATHS = {
   stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
   stockItemAccessoryDetach:
     "/admin/stock/items/:id/accessories/:accessoryId/detach",
+  stockItemAttributes: "/admin/stock/items/:id/attributes",
   stockItemDelete: "/admin/stock/items/:id/delete",
   stockItemEdit: "/admin/stock/items/:id/edit",
   stockItemImageMoveAfter: "/admin/stock/items/:id/images/:imageId/move-after",
@@ -186,6 +187,7 @@ const PATHS = {
   stockItemStatus: "/admin/stock/items/:id/status",
   stockItems: "/admin/stock/items",
   stockLocation: "/admin/stock/locations/:id",
+  stockLocationAttributes: "/admin/stock/locations/:id/attributes",
   stockLocationDelete: "/admin/stock/locations/:id/delete",
   stockLocationEdit: "/admin/stock/locations/:id/edit",
   stockLocationImageMoveAfter:

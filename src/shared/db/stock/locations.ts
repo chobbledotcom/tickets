@@ -20,6 +20,7 @@ import {
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
+  saveStockAttributesOn,
   statusCommand,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
@@ -171,6 +172,12 @@ export const stockLocationWrites = revisionWrites({
       tx,
     );
     if (!saved.ok) return saved;
+    await saveStockAttributesOn(
+      tx,
+      "stock_location",
+      saved.value.id,
+      input.attributeOptionIds,
+    );
     await writeMovedPaths(tx, placed.value.moved);
     return okResult(withPathParts(saved.value));
   },
@@ -203,7 +210,7 @@ export const transitionStockLocation = async (
   return moved.ok ? okResult(withPathParts(moved.value)) : moved;
 };
 
-/** Delete one location and its notes and image uses. */
+/** Delete one location and its attributes, notes, and image uses. */
 export const deleteStockLocation = deleteStoredRow({
   before: (id) => clearStockRecordLinks("stock_location", id),
   machine: STOCK_LOCATION_MACHINE,

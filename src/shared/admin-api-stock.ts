@@ -8,6 +8,7 @@ import * as v from "valibot";
 import {
   apiBodyPair,
   fieldViews,
+  idListField,
   idRow,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -46,7 +47,13 @@ const stockResource = <
   param: Param;
   status: Status;
 }) => {
-  const bodies = apiBodyPair(spec.fields, UPDATE_READS_REVISION);
+  const bodies = apiBodyPair(
+    {
+      ...spec.fields,
+      attribute_option_ids: idListField("attribute_option_ids"),
+    },
+    UPDATE_READS_REVISION,
+  );
   const extra = (spec.extraRow ?? {}) as Extra;
   return {
     api: {
@@ -63,6 +70,7 @@ const stockResource = <
     row: idRow({
       ...fieldViews(spec.fields, "create"),
       ...extra,
+      attribute_option_ids: v.array(v.number()),
       revision: v.number(),
       status: spec.status,
     }),

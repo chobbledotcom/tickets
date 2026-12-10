@@ -25,7 +25,6 @@ import {
   type TxScope,
 } from "#db/client.ts";
 import { linkTableSide } from "#db/link-table.ts";
-import type { ListingOption } from "#db/listings/catalog.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
@@ -34,18 +33,9 @@ import { among } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
-import { txIdSet } from "#db/transaction.ts";
+import { refuseTheWriteOn, txIdSet } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
-import {
-  filter,
-  groupToMap,
-  map,
-  reduce,
-  requiredMapValue,
-  sort,
-  unique,
-  uniqueBy,
-} from "#fp";
+import { filter, groupToMap, map, reduce, requiredMapValue, unique } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 export type Attribute = DecodedRowOf<"attributes">;
@@ -61,13 +51,27 @@ export type ListingAttributesById = Map<number, AttributeWithOptions[]>;
 export const { children: attributeOptionsOrder, list: attributesOrder } =
   listWithChildOrders("attributes", "attribute_options", "attribute_id");
 
+const attributeOptionsFor = (entityType: AttributeTargetKind) =>
+  linkTableSide(tables.attribute_option_links, "entityId", "optionId", {
+    pinned: { entityType },
+  });
+
 /** The options that listings selected. */
-export const listingAttributeOptions = linkTableSide(
-  tables.attribute_option_links,
-  "entityId",
-  "optionId",
-  { pinned: { entityType: "listing" } },
-);
+export const listingAttributeOptions = attributeOptionsFor("listing");
+
+/** The options that stock items selected. */
+export const stockItemAttributeOptions = attributeOptionsFor("stock_item");
+
+/** The options that stock locations selected. */
+export const stockLocationAttributeOptions =
+  attributeOptionsFor("stock_location");
+
+/** The link-table side of every attribute target kind. */
+export const ATTRIBUTE_OPTION_LINKS = {
+  listing: listingAttributeOptions,
+  stock_item: stockItemAttributeOptions,
+  stock_location: stockLocationAttributeOptions,
+} as const;
 
 /** The delete of every option link of one record. The delete of the record
  * runs it in the same batch. */
@@ -263,6 +267,20 @@ export const splitOptionIds = async (
   };
 };
 
+/** Validate and replace the selected options of one record inside an open
+ *  transaction. Refuses when any submitted id is missing or out of scope. */
+export const saveEntityAttributeOptionsTx = async (
+  tx: TxScope,
+  kind: AttributeTargetKind,
+  entityId: number,
+  optionIds: readonly number[],
+  refusalMessage: string,
+): Promise<void> => {
+  const { unselectable } = await splitOptionIds(tx, kind, optionIds);
+  refuseTheWriteOn(unselectable.length === 0 ? null : refusalMessage);
+  await ATTRIBUTE_OPTION_LINKS[kind].setIdsTx(tx, entityId, optionIds);
+};
+
 /** Whether a record selected an option of the attribute, and the scope does
  *  not offer the attribute to that kind of record. The read goes through the
  *  open transaction that will write the scope. */
@@ -280,64 +298,6 @@ export const scopeLeavesLinksBehind = async (
          LIMIT 1`,
   );
   return result.rows.length > 0;
-};
-
-const LISTING: AttributeTargetKind = "listing";
-const USED_BY = tableNode(tables.listings, "listing");
-
-/** One listing that selected one option. The client decodes the name. */
-const OPTION_LISTING_COLUMNS = pickedColumns({
-  active: USED_BY.active,
-  id: USED_BY.id,
-  name: USED_BY.name,
-  option_id: tableNode(tables.attribute_option_links, "attributeOptionLink")
-    .optionId,
-});
-
-type OptionListingRow = ListingOption & { option_id: number };
-
-export type AttributeListingUse = {
-  /** The ids of the listings that selected each option, keyed by option id.
-   * Options no listing uses are absent from the map. */
-  listingIdsByOption: Map<number, number[]>;
-  /** The distinct listings behind those ids in id order. */
-  listings: ListingOption[];
-};
-
-/** Which listings selected each of an attribute's options, in one read: the
- * per-option listing ids plus each used listing's id, name, and active flag.
- * Only the names of listings that actually use the attribute are read. */
-export const getAttributeListingUse = async (
-  attributeId: number,
-): Promise<AttributeListingUse> => {
-  const rows = await queryAll<OptionListingRow>(
-    OPTION_LISTING_COLUMNS.decoded(
-      sql`SELECT ${OPTION_LISTING_COLUMNS.list}
-           FROM attribute_option_links AS attributeOptionLink
-           JOIN attribute_options AS attributeOption
-             ON attributeOption.id = attributeOptionLink.option_id
-           JOIN listings AS listing
-             ON listing.id = attributeOptionLink.entity_id
-          WHERE attributeOptionLink.entity_type = ${LISTING}
-            AND attributeOption.attribute_id = ${attributeId}
-          ORDER BY attributeOptionLink.option_id,
-                   attributeOptionLink.entity_id`,
-    ),
-  );
-  const usedListings = sort(
-    (a: OptionListingRow, b: OptionListingRow) => a.id - b.id,
-  )(uniqueBy((row: OptionListingRow) => row.id)(rows));
-  return {
-    listingIdsByOption: groupToMap(
-      (row: OptionListingRow) => row.option_id,
-      (row) => row.id,
-    )(rows),
-    listings: usedListings.map(({ active, id, name }) => ({
-      active,
-      id,
-      name,
-    })),
-  };
 };
 
 /** The deletes that remove attribute options with their links. */
@@ -358,9 +318,10 @@ export const deleteAttribute = (attributeId: number): Promise<void> =>
   ]);
 
 const selectedOptionRows = (
-  listingIds: number[],
+  kind: AttributeTargetKind,
+  entityIds: number[],
 ): Promise<SelectedAttributeRow[]> =>
-  rowsForIds<SelectedAttributeRow>(listingIds, (idSlots) =>
+  rowsForIds<SelectedAttributeRow>(entityIds, (idSlots) =>
     ATTRIBUTE_COLUMNS.decoded(
       sql`SELECT attributeOptionLink.entity_id AS listing_id,
                 ${ATTRIBUTE_COLUMNS.list}
@@ -369,7 +330,7 @@ const selectedOptionRows = (
              ON attributeOption.id = attributeOptionLink.option_id
            JOIN attributes AS attribute
              ON attribute.id = attributeOption.attribute_id
-          WHERE attributeOptionLink.entity_type = ${LISTING}
+          WHERE attributeOptionLink.entity_type = ${kind}
             AND attributeOptionLink.entity_id IN (${idSlots})
           ORDER BY attributeOptionLink.entity_id,
                    attribute.sort_order, attribute.id,
@@ -377,7 +338,7 @@ const selectedOptionRows = (
     ),
   );
 
-const selectedRowsForListing = groupToMap<
+const selectedRowsForEntity = groupToMap<
   SelectedAttributeRow,
   number,
   JoinedAttributeRow
@@ -386,15 +347,22 @@ const selectedRowsForListing = groupToMap<
   (row) => row,
 );
 
-export const getSelectedAttributesForListings = async (
-  listingIds: number[],
+/** Selected attributes grouped by record id for one kind of target. */
+export const getSelectedAttributesForTargets = async (
+  kind: AttributeTargetKind,
+  entityIds: number[],
 ): Promise<ListingAttributesById> => {
-  const rows = await selectedOptionRows(unique(listingIds));
+  const rows = await selectedOptionRows(kind, unique(entityIds));
   const collected = collectAttributeRows(rows);
   return new Map(
     map(
-      ([listingId, listingRows]: [number, JoinedAttributeRow[]]) =>
-        [listingId, buildAttributeGroups(listingRows, collected)] as const,
-    )([...selectedRowsForListing(rows)]),
+      ([entityId, entityRows]: [number, JoinedAttributeRow[]]) =>
+        [entityId, buildAttributeGroups(entityRows, collected)] as const,
+    )([...selectedRowsForEntity(rows)]),
   );
 };
+
+export const getSelectedAttributesForListings = (
+  listingIds: number[],
+): Promise<ListingAttributesById> =>
+  getSelectedAttributesForTargets("listing", listingIds);

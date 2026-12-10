@@ -6,6 +6,10 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
+import {
+  clearAttributeLinksStatement,
+  saveEntityAttributeOptionsTx,
+} from "#db/attributes.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   queryOnePrimary,
@@ -73,19 +77,47 @@ export const keyedSave = <
   return indexed.save;
 };
 
-/** The revision that the page of an update read. A create names none. */
+/** The revision that the page of an update read. A create names none.
+ *  Optional attribute option ids ride the same write transaction when sent. */
 export type RevisionChecked = {
+  readonly attributeOptionIds?: readonly number[] | undefined;
   readonly expectedRevision: number | null;
 };
 
-/** One stock record kind that carries shared notes and images. */
+/** One stock record kind that carries shared attributes, notes, and images. */
 type StockRecordKind = "stock_item" | "stock_location";
 
-/** Delete every note and image use owned by one stock record. */
+const STOCK_ATTRIBUTE_REFUSAL: Record<StockRecordKind, string> = {
+  stock_item:
+    "attribute_option_ids must name options that a stock item can select",
+  stock_location:
+    "attribute_option_ids must name options that a stock location can select",
+};
+
+/** Validate and write selected attribute options for a stock record when
+ *  present in the save input. Runs on the save's open transaction. */
+export const saveStockAttributesOn = async (
+  tx: TxScope,
+  kind: StockRecordKind,
+  id: number,
+  optionIds: readonly number[] | undefined,
+): Promise<void> => {
+  if (optionIds === undefined) return;
+  await saveEntityAttributeOptionsTx(
+    tx,
+    kind,
+    id,
+    optionIds,
+    STOCK_ATTRIBUTE_REFUSAL[kind],
+  );
+};
+
+/** Delete every attribute link, note, and image use owned by one stock record. */
 export const clearStockRecordLinks = (
   kind: StockRecordKind,
   id: number,
 ): SqlStatement[] => [
+  clearAttributeLinksStatement({ id, kind }),
   noteDeleteStatement(kind, sql`${id}`),
   imageLinks.clearForItemStatement(itemLinkTargets.of(kind)(id)),
 ];

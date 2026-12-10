@@ -282,10 +282,19 @@ export const PREVIEW_STOCK_LOCATIONS = [
 export type PreviewLocationPath =
   (typeof PREVIEW_STOCK_LOCATIONS)[number]["path"];
 
+/** The stock-scoped attribute and options that the preview assigns to stock
+ *  items via the admin API. */
+export const PREVIEW_STOCK_ATTRIBUTE = {
+  name: "Power",
+  options: ["Mains", "Battery"],
+  scope: "stock",
+} as const;
+
 export type PreviewStockItem = {
+  readonly attributeOptions?: readonly (typeof PREVIEW_STOCK_ATTRIBUTE.options)[number][];
   readonly body: Omit<
     v.InferOutput<typeof stockItemApi.createBodySchema>,
-    "location_id"
+    "attribute_option_ids" | "location_id"
   >;
   readonly events: readonly StockItemEvent[];
   readonly locationPath: PreviewLocationPath;
@@ -295,6 +304,7 @@ export type PreviewStockItem = {
  *  each item's history. */
 export const PREVIEW_STOCK_ITEMS = [
   {
+    attributeOptions: ["Mains"],
     body: {
       description: "Powered 12-inch speaker for the main stage.",
       item_kind: "primary",
@@ -321,6 +331,7 @@ export const PREVIEW_STOCK_ITEMS = [
     locationPath: "WH1/A/S01",
   },
   {
+    attributeOptions: ["Mains"],
     body: {
       description: "Spare power amplifier awaiting repair.",
       item_kind: "primary",

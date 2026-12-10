@@ -29,6 +29,7 @@ export const LIST = "/admin/stock/items";
 const Measure = v.nullable(v.number());
 
 export const Row = v.strictObject({
+  attribute_option_ids: v.array(v.number()),
   description: v.string(),
   height_mm: Measure,
   id: v.number(),

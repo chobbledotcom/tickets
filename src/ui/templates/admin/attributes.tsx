@@ -1,8 +1,16 @@
 // effects: pure
+
+import type {
+  AttributeScope,
+  AttributeTargetKind,
+} from "#db/attributes/target.ts";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { AttributeListingRow } from "#routes/admin/attribute-page-data.ts";
+import type {
+  AttributeUsageGroup,
+  AttributeUseRow,
+} from "#routes/admin/attribute-page-data.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
@@ -45,26 +53,77 @@ import { WritableDangerLink, WritableOnly } from "./writable-only.tsx";
 const attributeName: (attribute: AttributeWithOptions) => string =
   flatField("name");
 
-/** A listing an attribute belongs to. A listing nobody can book is dimmed. */
-const attributeListingLink = linkCell(
-  (listing: AttributeListingRow) => adminPath("listing", { id: listing.id }),
-  (listing) => listing.name,
-  (listing) => (listing.active ? undefined : "muted"),
-);
+/* jscpd:ignore-start -- static attribute usage display table */
+const ATTRIBUTE_USAGE_META: Readonly<
+  Record<
+    AttributeTargetKind,
+    {
+      readonly columnKey: string;
+      readonly destination: "listing" | "stockItem" | "stockLocation";
+      readonly headingKey: string;
+      readonly noneKey: string;
+      readonly optionCountKey: string;
+      readonly optionHeadingKey: string;
+      readonly optionNoneKey: string;
+    }
+  >
+> = {
+  listing: {
+    columnKey: "terms.listing",
+    destination: "listing",
+    headingKey: "attributes.listings.heading",
+    noneKey: "attributes.listings.none",
+    optionCountKey: "attributes.edit_option.listings_count",
+    optionHeadingKey: "attributes.edit_option.listings_heading",
+    optionNoneKey: "attributes.edit_option.listings_none",
+  },
+  stock_item: {
+    columnKey: "attributes.stock_item_column",
+    destination: "stockItem",
+    headingKey: "attributes.stock_items.heading",
+    noneKey: "attributes.stock_items.none",
+    optionCountKey: "attributes.edit_option.stock_items_count",
+    optionHeadingKey: "attributes.edit_option.stock_items_heading",
+    optionNoneKey: "attributes.edit_option.stock_items_none",
+  },
+  stock_location: {
+    columnKey: "attributes.stock_location_column",
+    destination: "stockLocation",
+    headingKey: "attributes.stock_locations.heading",
+    noneKey: "attributes.stock_locations.none",
+    optionCountKey: "attributes.edit_option.stock_locations_count",
+    optionHeadingKey: "attributes.edit_option.stock_locations_heading",
+    optionNoneKey: "attributes.edit_option.stock_locations_none",
+  },
+};
 
-const attributeListingColumn: TableColumn<AttributeListingRow> =
-  translatedTableColumn("terms.listing", attributeListingLink);
+const SCOPE_COUNT_HEADER: Readonly<Record<AttributeScope, string>> = {
+  all: "attributes.records_column",
+  listing: "attributes.listings_column",
+  location: "attributes.stock_locations_column",
+  stock: "attributes.stock_items_column",
+};
+/* jscpd:ignore-end */
 
-const attributeOptionColumn: TableColumn<AttributeListingRow> =
-  translatedTableColumn("attributes.options_column", (listing) =>
-    listing.optionTexts.join(", "),
+const attributeOptionColumn: TableColumn<AttributeUseRow> =
+  translatedTableColumn("attributes.options_column", (row) =>
+    row.optionTexts.join(", "),
   );
 
-const attributeListingsOnlyTable = defineTable([attributeListingColumn]);
-const attributeListingsWithOptionsTable = defineTable([
-  attributeListingColumn,
-  attributeOptionColumn,
-]);
+const usageTable = (kind: AttributeTargetKind, showOptions: boolean) => {
+  const { columnKey, destination } = ATTRIBUTE_USAGE_META[kind];
+  const recordColumn: TableColumn<AttributeUseRow> = translatedTableColumn(
+    columnKey,
+    linkCell(
+      (row: AttributeUseRow) => adminPath(destination, { id: row.id }),
+      (row) => row.name,
+      (row) => (row.active ? undefined : "muted"),
+    ),
+  );
+  return defineTable(
+    showOptions ? [recordColumn, attributeOptionColumn] : [recordColumn],
+  );
+};
 
 export const adminAttributesPage = (
   attributes: AttributeWithOptions[],
@@ -90,33 +149,62 @@ export const adminAttributesPage = (
   });
 /* jscpd:ignore-end */
 
-/** The listings that use an attribute (or one of its options), each linking to
- * the listing's admin page. Deactivated listings render muted, like the item
- * pickers. The options column (which of the attribute's options each listing
- * selected) only makes sense at attribute level, so it is opt-in. */
-const AttributeListingsTable = ({
-  listings,
+/** Render one usage table (listings, stock items, or stock locations). */
+const AttributeUsageTable = ({
   emptyText,
+  kind,
+  rows,
   showOptions,
 }: {
-  listings: AttributeListingRow[];
   emptyText: string;
+  kind: AttributeTargetKind;
+  rows: AttributeUseRow[];
   showOptions: boolean;
 }): JSX.Element =>
-  itemsOrEmptyNote(listings, <em>{emptyText}</em>, (rows) =>
-    renderTable(
-      showOptions
-        ? attributeListingsWithOptionsTable
-        : attributeListingsOnlyTable,
-      rows,
-    ),
+  itemsOrEmptyNote(rows, <em>{emptyText}</em>, (items) =>
+    renderTable(usageTable(kind, showOptions), items),
   );
 
+/** Render every usage section for an attribute detail or option edit page. */
+const AttributeUsageSections = ({
+  showOptions,
+  usageGroups,
+}: {
+  showOptions: boolean;
+  usageGroups: AttributeUsageGroup[];
+}): JSX.Element => (
+  <>
+    {usageGroups.map(({ kind, rows }) => {
+      const meta = ATTRIBUTE_USAGE_META[kind];
+      return (
+        <>
+          {showOptions ? (
+            <h2>{t(meta.headingKey)}</h2>
+          ) : (
+            <div class="prose">
+              <h2>{t(meta.optionHeadingKey)}</h2>
+              <p>
+                <small>{t(meta.optionCountKey, { count: rows.length })}</small>
+              </p>
+            </div>
+          )}
+          <AttributeUsageTable
+            emptyText={t(showOptions ? meta.noneKey : meta.optionNoneKey)}
+            kind={kind}
+            rows={rows}
+            showOptions={showOptions}
+          />
+        </>
+      );
+    })}
+  </>
+);
+
 /** The data the attribute detail page shows beyond the attribute itself: how
- * many listings use each option, and which listings use the attribute. */
+ * many records use each option, and which records use the attribute. */
 export type AttributePageData = {
-  listingCounts: Map<number, number>;
-  listings: AttributeListingRow[];
+  counts: Map<number, number>;
+  usageGroups: AttributeUsageGroup[];
 };
 
 export const adminAttributePage = (
@@ -151,8 +239,8 @@ export const adminAttributePage = (
           addFormHtml: attributeOptionForm.render(),
           addFormId: "new-attribute-option",
           addLabel: t("attributes.add_option"),
-          countHeader: t("attributes.listings_column"),
-          counts: data.listingCounts,
+          countHeader: t(SCOPE_COUNT_HEADER[attribute.scope]),
+          counts: data.counts,
           emptyText: t("attributes.no_options"),
           heading: t("attributes.options_heading"),
           items: attribute.options,
@@ -161,11 +249,9 @@ export const adminAttributePage = (
         })}
         {/* jscpd:ignore-end */}
 
-        <h2>{t("attributes.listings.heading")}</h2>
-        <AttributeListingsTable
-          emptyText={t("attributes.listings.none")}
-          listings={data.listings}
+        <AttributeUsageSections
           showOptions={true}
+          usageGroups={data.usageGroups}
         />
 
         <WritableDangerLink
@@ -197,7 +283,7 @@ const renderOptionEditPage = childEditPage({
 });
 /* jscpd:ignore-end */
 
-/** Option edit page: the editable option text, the listings that have this
+/** Option edit page: the editable option text, the records that have this
  * option set, and the delete action. Ordering still lives on the attribute
  * page. */
 export const adminAttributeOptionEditPage = (
@@ -205,27 +291,11 @@ export const adminAttributeOptionEditPage = (
   option: AttributeOption,
   session: AdminSession,
   error: string | undefined,
-  listings: AttributeListingRow[],
+  usageGroups: AttributeUsageGroup[],
 ): string =>
   renderOptionEditPage(attribute, option, session, error, {
     after: (
-      <>
-        <div class="prose">
-          <h2>{t("attributes.edit_option.listings_heading")}</h2>
-          <p>
-            <small>
-              {t("attributes.edit_option.listings_count", {
-                count: listings.length,
-              })}
-            </small>
-          </p>
-        </div>
-        <AttributeListingsTable
-          emptyText={t("attributes.edit_option.listings_none")}
-          listings={listings}
-          showOptions={false}
-        />
-      </>
+      <AttributeUsageSections showOptions={false} usageGroups={usageGroups} />
     ),
   });
 
@@ -239,36 +309,49 @@ export const adminAttributeOptionDeletePage = rowDeletePage(
   attributeName,
 );
 
-type ListingAttributesPanelProps = ListingPanelProps & {
+type RecordAttributesPanelProps = {
+  action: string;
   attributes: AttributeWithOptions[];
+  canManageAttributes: boolean;
+  recordName: string;
   selectedOptionIds: Set<number>;
 };
 
-export const ListingAttributesPanel = (
-  props: ListingAttributesPanelProps,
-): JSX.Element => {
-  const { attributes, listing, selectedOptionIds } = props;
-  return listingChoicePanel(
-    t("attributes.listing.heading", { listing: listing.name }),
-    <p>
-      <BackButton href={adminPattern("attributes")}>
-        {t("attributes.listing.manage")}
-      </BackButton>
-    </p>,
+export const RecordAttributesPanel = ({
+  action,
+  attributes,
+  canManageAttributes,
+  recordName,
+  selectedOptionIds,
+}: RecordAttributesPanelProps): JSX.Element =>
+  listingChoicePanel(
+    t("attributes.listing.heading", { listing: recordName }),
+    canManageAttributes ? (
+      <p>
+        <BackButton href={adminPattern("attributes")}>
+          {t("attributes.listing.manage")}
+        </BackButton>
+      </p>
+    ) : null,
     attributes,
     () => (
       /* jscpd:ignore-end */
       <p>
-        {t("attributes.listing.none")}{" "}
-        <a href={adminPattern("attributes")}>
-          {t("attributes.listing.create_first")}
-        </a>
-        .
+        {t("attributes.listing.none")}
+        {canManageAttributes && (
+          <>
+            {" "}
+            <a href={adminPattern("attributes")}>
+              {t("attributes.listing.create_first")}
+            </a>
+            .
+          </>
+        )}
       </p>
     ),
     (availableAttributes) => (
       <AdminSaveForm
-        action={`/admin/listing/${listing.id}/attributes`}
+        action={action}
         layout="sections"
         submitLabel={t("common.save")}
       >
@@ -299,4 +382,22 @@ export const ListingAttributesPanel = (
       </AdminSaveForm>
     ),
   );
+
+type ListingAttributesPanelProps = ListingPanelProps & {
+  attributes: AttributeWithOptions[];
+  selectedOptionIds: Set<number>;
 };
+
+export const ListingAttributesPanel = ({
+  attributes,
+  listing,
+  selectedOptionIds,
+}: ListingAttributesPanelProps): JSX.Element => (
+  <RecordAttributesPanel
+    action={`/admin/listing/${listing.id}/attributes`}
+    attributes={attributes}
+    canManageAttributes={true}
+    recordName={listing.name}
+    selectedOptionIds={selectedOptionIds}
+  />
+);
