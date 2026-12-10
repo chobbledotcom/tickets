@@ -24,6 +24,7 @@ import {
 } from "#scripts/model-guides/guides/records.ts";
 import { modelRules } from "#scripts/model-guides/guides/rules.ts";
 import { sealedOrder } from "#scripts/model-guides/guides/sealed-order.ts";
+import { stockRecordExtras } from "#scripts/model-guides/guides/stock-extras.ts";
 import {
   stockCommandRules,
   stockItemCommands,
@@ -66,6 +67,7 @@ const GUIDE_BY_MODULE = {
   StockItemCommands: stockItemCommands,
   StockListingLinks: stockListingLinks,
   StockLocationCommands: stockLocationCommands,
+  StockRecordExtras: stockRecordExtras,
   SubscriptionCancellation: subscriptionCancellation,
   SubscriptionCheckout: subscriptionCheckout,
   SubscriptionLifecycle: subscriptionLifecycle,

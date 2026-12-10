@@ -81,3 +81,22 @@ Feature: The owner keeps stock in the warehouse
       And the owner links "XLR Cables" to listing "Festival Hire" with needed quantity "4"
       Then the stock list shows "XLR Cables" linked to "Weekend Camp, Festival Hire"
       And "Weekend Camp" cannot be deleted while stock is linked to it
+
+  @rule:warehouse.notes-match-api
+  @surface:admin
+  Rule: The warehouse and the admin API share private notes
+    A note added from either place appears in both places.
+
+    Scenario Outline: The owner and another system read the same notes
+      Given the owner adds stock named "Spare tent" with SKU "tent-01" to "B1"
+      And the owner makes a key called Warehouse
+      When the owner opens "<record>" from the warehouse "<list>" list
+      And the owner adds a warehouse note "Counted on Monday."
+      Then Warehouse reads "Counted on Monday." on the same warehouse record
+      When Warehouse adds a note "Ready for collection." to the same warehouse record
+      Then the owner's warehouse record shows "Ready for collection."
+
+      Examples:
+        | case_id                         | record     | list      |
+        | warehouse.item-notes-match-api  | Spare tent | items     |
+        | warehouse.place-notes-match-api | B1         | locations |

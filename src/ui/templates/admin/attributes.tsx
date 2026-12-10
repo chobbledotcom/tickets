@@ -15,6 +15,7 @@ import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -314,6 +315,7 @@ type RecordAttributesPanelProps = {
   attributes: AttributeWithOptions[];
   canManageAttributes: boolean;
   recordName: string;
+  revision?: number;
   selectedOptionIds: Set<number>;
 };
 
@@ -322,6 +324,7 @@ export const RecordAttributesPanel = ({
   attributes,
   canManageAttributes,
   recordName,
+  revision,
   selectedOptionIds,
 }: RecordAttributesPanelProps): JSX.Element =>
   listingChoicePanel(
@@ -355,6 +358,9 @@ export const RecordAttributesPanel = ({
         layout="sections"
         submitLabel={t("common.save")}
       >
+        {revision === undefined ? null : (
+          <input name={REVISION_FIELD} type="hidden" value={String(revision)} />
+        )}
         <FormSections
           sections={availableAttributes.map((attribute) => ({
             children:

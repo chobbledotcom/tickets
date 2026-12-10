@@ -21,6 +21,7 @@ import {
   kitItemChoicesQuery,
   kitMembersOf,
 } from "#db/stock/accessories.ts";
+import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
   allItemListingLinksQuery,
   hasListingLinks,
@@ -43,7 +44,7 @@ import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { errorResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
@@ -351,7 +352,7 @@ export const stockItemWrites = revisionWrites({
     );
     const movement = savedMovementOrNull(stored, saved.value);
     if (movement !== null) await recordMovement(tx, saved.value, movement);
-    return saved;
+    return okResult(await stockSnapshotOn(tx, "stock_item", saved.value));
   },
 });
 
@@ -370,6 +371,7 @@ export const transitionStockItem: (
   },
   machine: STOCK_ITEM_MACHINE,
   rows: recordsOf(table),
+  target: "stock_item",
   written: (tx, item, stored) =>
     recordMovement(tx, item, statusChangeOf(stored)),
 });

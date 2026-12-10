@@ -5,6 +5,8 @@
  *  them from here. */
 
 import * as v from "valibot";
+import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
+import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import {
   apiBodyPair,
   fieldViews,
@@ -28,8 +30,65 @@ import {
 } from "#shared/stock/machines.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { positiveIntegerSchema } from "#shared/validation/number.ts";
 
-/** An update names the revision that its caller read. */
+const stockAttachmentRoute = <
+  const Method extends "DELETE" | "GET" | "POST" | "PUT",
+  const Suffix extends string,
+  const Section extends "Note" | "NoteDelete" | "Images" | "ImagesUpload",
+  Schema extends v.GenericSchema,
+>(
+  method: Method,
+  subpath: Suffix,
+  section: Section,
+  bodySchema: Schema,
+) => ({ bodySchema, method, section, subpath });
+
+/** Paths, authorisation, and request bodies for both stock records. */
+export const stockAttachmentRoutes = <const Param extends string>(
+  id: Param,
+) => {
+  const images = `:${id}/images` as const;
+  const notes = `:${id}/notes` as const;
+  const noFields = v.object({});
+  return {
+    deleteNote: stockAttachmentRoute(
+      "DELETE",
+      notes,
+      "NoteDelete",
+      v.object({
+        note_id: positiveIntegerSchema("note_id must be a positive note ID"),
+      }),
+    ),
+    images: stockAttachmentRoute("GET", images, "Images", noFields),
+    notes: stockAttachmentRoute("GET", notes, "Note", noFields),
+    saveImages: stockAttachmentRoute(
+      "PUT",
+      images,
+      "Images",
+      v.object({
+        image_ids: v.array(
+          positiveIntegerSchema("image_ids must contain positive image IDs"),
+        ),
+      }),
+    ),
+    saveNote: stockAttachmentRoute(
+      "POST",
+      notes,
+      "Note",
+      v.object({
+        note: v.string("note must be text"),
+      }),
+    ),
+    uploadImage: stockAttachmentRoute(
+      "POST",
+      images,
+      "ImagesUpload",
+      CreateImageBodySchema,
+    ),
+  };
+};
+
 const UPDATE_READS_REVISION = {
   updateOnly: { [REVISION_FIELD]: RevisionSchema },
 };
@@ -59,6 +118,7 @@ const stockResource = <
     api: {
       createBodySchema: bodies.create,
       custom: {
+        ...stockAttachmentRoutes(spec.param),
         transition: {
           method: "POST",
           subpath: `:${spec.param}/transition`,
@@ -80,7 +140,7 @@ const stockResource = <
 const locationResource = stockResource({
   extraRow: { path: v.string() },
   fields: apiFieldsOf(STOCK_SYSTEM.fields.location),
-  param: "locationId",
+  param: STOCK_SYSTEM.targets.stock_location.idParam,
   status: StockLocationStatusSchema,
 });
 
@@ -92,7 +152,7 @@ export const stockLocationApi = locationResource.api;
 
 const itemResource = stockResource({
   fields: apiFieldsOf(STOCK_SYSTEM.fields.item),
-  param: "itemId",
+  param: STOCK_SYSTEM.targets.stock_item.idParam,
   status: StockItemStatusSchema,
 });
 
@@ -132,8 +192,34 @@ export const stockItemApi = {
   createBodySchema: itemWriteBody(itemResource.api.createBodySchema),
   custom: {
     ...itemResource.api.custom,
-    accessories: { method: "GET", subpath: ":itemId/accessories" },
-    listings: { method: "GET", subpath: ":itemId/listings" },
+    accessories: {
+      method: "GET",
+      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/accessories`,
+    },
+    listings: {
+      method: "GET",
+      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/listings`,
+    },
   },
   updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
+} as const;
+
+/** The stock resources share their machine, path, and request declarations. */
+export const stockApiResources = {
+  [STOCK_SYSTEM.targets.stock_item.apiPath]: {
+    ...stockItemApi,
+    ...resourceTableRow(
+      "Item",
+      STOCK_SYSTEM.targets.stock_item.apiPath,
+      StockItemRowSchema,
+    ),
+  },
+  [STOCK_SYSTEM.targets.stock_location.apiPath]: {
+    ...stockLocationApi,
+    ...resourceTableRow(
+      "Location",
+      STOCK_SYSTEM.targets.stock_location.apiPath,
+      StockLocationRowSchema,
+    ),
+  },
 } as const;

@@ -3,54 +3,38 @@
  * and stock locations. One factory wires both records identically.
  */
 
-import {
-  ATTRIBUTE_OPTION_LINKS,
-  selectableAttributes,
-  splitOptionIds,
-} from "#db/attributes.ts";
-import { tables } from "#db/select/tables.ts";
+import { selectableAttributes } from "#db/attributes.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { readStockSnapshots } from "#db/stock/attribute-snapshot.ts";
 import { t } from "#i18n";
 import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
-import type { EntityLoader } from "#routes/entity.ts";
+import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
+import { notFoundResponse, redirect } from "#routes/response.ts";
+import { formGuardAt } from "#routes/route-gates.ts";
+import { pageFailureResponse } from "#shared/rest/record-failure.ts";
+import { formRevisionOrNull } from "#shared/stock/revision.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { RecordAttributesPanel } from "#templates/admin/attributes.tsx";
 import { isOwnerRole } from "#types";
 import { imagePanelRoutes, loadItemImagesPanel } from "./item-images.ts";
-import { createRecordChoicePost } from "./listing-choice-post.ts";
 import { bindNoteRoutes, recordNoteFeature } from "./record-notes.ts";
 
-/* jscpd:ignore-start -- static stock record metadata */
-const STOCK_EXTRAS_META = {
-  stock_item: {
-    attributesDestination: "stockItemAttributes",
-    basePath: "/admin/stock/items",
-    noteDestination: "stockItemNote",
-    table: tables.stock_items,
-  },
-  stock_location: {
-    attributesDestination: "stockLocationAttributes",
-    basePath: "/admin/stock/locations",
-    noteDestination: "stockLocationNote",
-    table: tables.stock_locations,
-  },
-} as const;
-/* jscpd:ignore-end */
-
-type StockExtrasKind = keyof typeof STOCK_EXTRAS_META;
+import { STOCK_EDITS } from "./stock-edit.ts";
 
 /** Build the Notes banner/routes, Images tab/routes, and Attributes tab/POST
  *  for one stock record kind (`stock_item` or `stock_location`). */
 export const stockRecordExtras = <
   Row extends { readonly id: number; readonly name: string },
 >(
-  kind: StockExtrasKind,
+  kind: StockTargetKind,
   load: EntityLoader<Row>,
 ) => {
-  const meta = STOCK_EXTRAS_META[kind];
-  const optionLinks = ATTRIBUTE_OPTION_LINKS[kind];
+  const meta = STOCK_SYSTEM.targets[kind];
+  const attributeDestination = `${meta.singular}Attributes` as const;
   const loadSelectable = selectableAttributes(kind);
 
   const notes = recordNoteFeature({
@@ -60,7 +44,7 @@ export const stockRecordExtras = <
     noteBasePath: (id) => `${meta.basePath}/${id}/note`,
     notePattern: `${meta.basePath}/:id/note`,
     recordPagePath: (id) => `${meta.basePath}/${id}`,
-    route: meta.noteDestination,
+    route: `${meta.singular}Note`,
   });
 
   const imagesTab = writeFormTab<Row>(
@@ -74,34 +58,38 @@ export const stockRecordExtras = <
     "attributes",
     "entity.tab.attributes",
     async (row, ctx) => {
-      const [attributes, selectedIds] = await Promise.all([
+      const [attributes, [snapshot]] = await Promise.all([
         loadSelectable(),
-        optionLinks.getIds(row.id),
+        readStockSnapshots(kind, row.id),
       ]);
+      if (snapshot === undefined) return null;
       return RecordAttributesPanel({
         action: `${meta.basePath}/${row.id}/attributes`,
         attributes,
         canManageAttributes: isOwnerRole(ctx.session.adminLevel),
         recordName: row.name,
-        selectedOptionIds: new Set(selectedIds),
+        revision: snapshot.revision,
+        selectedOptionIds: new Set(snapshot.attributeOptionIds),
       });
     },
     () => settingsRead.features.attributes,
   );
 
-  const attributesPost = createRecordChoicePost({
-    feature: "attributes",
-    fieldName: "optionIds",
-    label: "Attributes",
-    load,
-    noun: "option",
-    pattern: meta.attributesDestination,
-    redirectTo: (id) => `${meta.basePath}/${id}/attributes`,
-    saveIds: optionLinks.setIdsTx,
-    selectIds: async (tx, ids) =>
-      (await splitOptionIds(tx, kind, ids)).selectable,
-    successMessage: () => t("attributes.record.saved"),
-    table: meta.table,
+  const attributesPost = createIdEntityHandler(load)(
+    formGuardAt(attributeDestination),
+  )(async (row, _session, form) => {
+    if (!settingsRead.features.attributes) return notFoundResponse();
+    const path = `${meta.basePath}/${row.id}/attributes`;
+    const submitted = form.getPositiveIdArray("optionIds");
+    if (!submitted.ok)
+      return redirect(path, t("attributes.record.invalid_choice"), false);
+    const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
+      attribute_option_ids: submitted.value,
+      revision: formRevisionOrNull(form),
+    });
+    return verdict.kind === "written"
+      ? redirect(path, t("attributes.record.saved"), true)
+      : pageFailureResponse(verdict, path);
   });
 
   const routes = {
@@ -113,7 +101,7 @@ export const stockRecordExtras = <
       nameOf: (row: Row) => row.name,
     }),
     ...destinationRoutes({
-      [meta.attributesDestination]: { post: attributesPost },
+      [attributeDestination]: { post: attributesPost },
     }),
   };
 

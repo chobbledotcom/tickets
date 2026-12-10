@@ -18,6 +18,7 @@ import {
 } from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
+import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import {
   CONTENT_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
@@ -31,24 +32,27 @@ import {
 const stockArea = <
   const Name extends string,
   const Singular extends "stockItem" | "stockLocation",
-  const Segment extends string,
+  const BasePath extends `/admin/stock/${string}`,
   const Extra extends Record<string, string> = Record<never, never>,
 >(
   name: Name,
   singular: Singular,
-  segment: Segment,
+  basePath: BasePath,
   extra?: Extra,
 ) => {
-  const itemPath = `/admin/stock/${segment}/:id` as const;
+  const itemPath = `${basePath}/:id` as const;
   return recordArea({
     audience: STAFF_ADMIN_LEVELS,
-    basePath: `/admin/stock/${segment}`,
+    basePath,
     deleteAudience: OWNER_AUDIENCE,
     // The computed keys hold the literal names that the cast states.
     extraWrites: {
       [`${singular}Attributes`]: `${itemPath}/attributes`,
       [`${singular}Note`]: `${itemPath}/note`,
-      [`${singular}NoteDelete`]: `${itemPath}/note/:noteId/delete`,
+      [`${singular}NoteDelete`]: {
+        audience: OWNER_AUDIENCE,
+        pattern: `${itemPath}/note/:noteId/delete`,
+      },
       [`${singular}Status`]: `${itemPath}/status`,
       ...imageWrites(singular, itemPath),
       ...ORDERED_LISTS[`${singular}Image`].writes,
@@ -57,7 +61,10 @@ const stockArea = <
       Record<`${Singular}Note`, `${typeof itemPath}/note`> &
       Record<
         `${Singular}NoteDelete`,
-        `${typeof itemPath}/note/:noteId/delete`
+        {
+          audience: typeof OWNER_AUDIENCE;
+          pattern: `${typeof itemPath}/note/:noteId/delete`;
+        }
       > &
       Record<`${Singular}Status`, `${typeof itemPath}/status`> &
       ReturnType<typeof imageWrites<Singular, typeof itemPath>> &
@@ -238,15 +245,23 @@ export const AREAS_M_Z = {
   }),
   // Staff manage the stock that the warehouse holds. Only an owner deletes
   // an item.
-  stockItems: stockArea("stockItems", "stockItem", "items", {
-    stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
-    stockItemAccessoryDetach:
-      "/admin/stock/items/:id/accessories/:accessoryId/detach",
-    stockItemListingAttach: "/admin/stock/items/:id/listings",
-    stockItemListingDetach: "/admin/stock/items/:id/listings/:listingId/detach",
-  }),
+  stockItems: stockArea(
+    "stockItems",
+    STOCK_TARGETS.stock_item.singular,
+    STOCK_TARGETS.stock_item.basePath,
+    {
+      stockItemAccessoryAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories`,
+      stockItemAccessoryDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories/:accessoryId/detach`,
+      stockItemListingAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings`,
+      stockItemListingDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings/:listingId/detach`,
+    },
+  ),
   // Staff manage the places that hold stock. Only an owner deletes one.
-  stockLocations: stockArea("stockLocations", "stockLocation", "locations"),
+  stockLocations: stockArea(
+    "stockLocations",
+    STOCK_TARGETS.stock_location.singular,
+    STOCK_TARGETS.stock_location.basePath,
+  ),
   support: {
     audience: OWNER_AUDIENCE,
     view: {

@@ -13,6 +13,10 @@ import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
+  readStockSnapshots,
+  stockSnapshotOn,
+} from "#db/stock/attribute-snapshot.ts";
+import {
   clearStockRecordLinks,
   deleteStoredRow,
   type KeyedWrite,
@@ -62,9 +66,9 @@ export type StockLocation = DecodedRowOf<"stock_locations"> & {
  *  A create names none. */
 export type StockLocationInput = StockLocationFieldsInput & RevisionChecked;
 
-const withPathParts = (
-  row: DecodedRowOf<"stock_locations">,
-): StockLocation => ({
+const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
+  row: Row,
+) => ({
   ...row,
   code: codeOf(row.path),
   parentPath: parentPathOf(row.path),
@@ -75,6 +79,12 @@ const allRows = requestCachedTable(table, "id");
 /** Every location in tree order, for the list page and the JSON list. */
 export const getAllStockLocations = async (): Promise<StockLocation[]> =>
   inTreeOrder((await allRows.getAll()).map(withPathParts));
+
+/** The JSON list includes the choices stored with each location revision. */
+export const getStockLocationSnapshots = async (id?: number) =>
+  inTreeOrder(
+    (await readStockSnapshots("stock_location", id)).map(withPathParts),
+  );
 
 /** One location by id, or null when it is gone. */
 export const getStockLocation = async (
@@ -179,7 +189,9 @@ export const stockLocationWrites = revisionWrites({
       input.attributeOptionIds,
     );
     await writeMovedPaths(tx, placed.value.moved);
-    return okResult(withPathParts(saved.value));
+    return okResult(
+      await stockSnapshotOn(tx, "stock_location", withPathParts(saved.value)),
+    );
   },
 });
 
@@ -198,6 +210,7 @@ const moveStockLocation = statusCommand({
       : null,
   machine: STOCK_LOCATION_MACHINE,
   rows: recordsOf(table),
+  target: "stock_location",
 });
 
 /** Move one location to another status. The answer holds the two parts of

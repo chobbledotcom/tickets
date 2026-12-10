@@ -5,27 +5,10 @@
  */
 
 import type * as v from "valibot";
-import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
-import type { TxScope } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  getAllStockItems,
-  readStockItemOn,
-  stockItemWrites,
-} from "#db/stock/items.ts";
-import {
-  readStockLocationOn,
-  stockLocationWrites,
-} from "#db/stock/locations.ts";
-import {
-  type RevisionChecked,
-  stockRowExistsPrimary,
-} from "#db/stock/revision-writes.ts";
-import {
-  refuseTheWriteOn,
-  TransactionValidationError,
-} from "#db/transaction-error.ts";
-import { requiredMapValue } from "#fp";
+import { readStockSnapshots } from "#db/stock/attribute-snapshot.ts";
+import { getStockLocationSnapshots } from "#db/stock/locations.ts";
+import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -40,14 +23,6 @@ import {
   stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
-import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
-import {
-  bodyMappers,
-  type OpenField,
-  readOpenBody,
-} from "#shared/rest/field-reads.ts";
-import type { FieldsInput } from "#shared/rest/field-specs.ts";
-import { logNameActivity } from "#shared/rest/record.ts";
 import {
   recordApi,
   recordJsonPolicy,
@@ -56,82 +31,15 @@ import {
 import {
   type RefusalWords,
   refusalVerdict,
-  writeLogged,
 } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
-import { okResult, type Result } from "#shared/result.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type { StockTargetKind } from "#shared/stock/targets.ts";
+import { stockAttachmentApi } from "./api-stock-attachments.ts";
 import { stockItemLinkApi } from "./api-stock-links.ts";
-
-/** One revision-checked sparse update on an open transaction. */
-type RevisionUpdater<
-  Fields extends readonly OpenField[],
-  Row,
-  Failure extends string,
-> = (
-  id: number,
-  revision: number | null,
-  input: (tx: TxScope) => Promise<FieldsInput<Fields> & RevisionChecked>,
-  tx?: TxScope,
-) => Promise<Result<Row, Failure>>;
-
-/** A sparse change keeps the fields of the row whose revision it names. */
-const revisionMappers = <
-  const Fields extends readonly OpenField[],
-  Row extends { name: string },
-  Failure extends string,
->(spec: {
-  activityName: string;
-  fields: Fields;
-  load: (tx: TxScope, id: number) => Promise<Row>;
-  update: RevisionUpdater<Fields, Row, Failure>;
-  words: RefusalWords<Failure>;
-}) => {
-  const { toCreateInput } = bodyMappers(spec.fields);
-  const log = logNameActivity(spec.activityName);
-  return {
-    toCreateInput: (
-      body: Record<string, unknown> & {
-        attribute_option_ids?: number[] | undefined;
-      },
-    ) => {
-      const read = toCreateInput(body);
-      return read.ok
-        ? okResult({
-            ...read.value,
-            attributeOptionIds: body.attribute_option_ids,
-            expectedRevision: null,
-          })
-        : read;
-    },
-    updateFromBody: (
-      id: number,
-      body: Record<string, unknown> & {
-        attribute_option_ids?: number[] | undefined;
-        revision?: number | undefined;
-      },
-    ) => {
-      const revision = body.revision ?? null;
-      const input = async (tx: TxScope) => {
-        const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
-        if (!read.ok) throw new TransactionValidationError(read.error);
-        refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
-        return {
-          ...read.value,
-          attributeOptionIds: body.attribute_option_ids,
-          expectedRevision: revision,
-        };
-      };
-      return writeLogged<Row, Failure>({
-        log: (row, tx) => log(row.name, "updated", tx),
-        words: { ...spec.words, transaction: "shared" },
-        write: (tx) => spec.update(id, revision, input, tx),
-      });
-    },
-  };
-};
+import { STOCK_EDITS } from "./stock-edit.ts";
 
 /** The route that moves one row to the status that the event of the body
  *  names. The write reads the row on the primary inside its transaction, so
@@ -146,7 +54,6 @@ const transitionRoute = <
   spec: {
     exists: (id: number) => Promise<boolean>;
     move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
-    optionIds: (id: number) => Promise<number[]>;
     refusals: RefusalWords<NoInfer<Failure>>;
     schema: Schema;
     stripKeys: readonly string[];
@@ -167,10 +74,7 @@ const transitionRoute = <
       const moved = await spec.move(id, parsed.value);
       return moved.ok
         ? jsonResponse({
-            [responseKey]: {
-              ...recordWireRow(moved.value, spec.stripKeys),
-              attribute_option_ids: await spec.optionIds(moved.value.id),
-            },
+            [responseKey]: recordWireRow(moved.value, spec.stripKeys),
           })
         : apiFailureResponse(
             record.api.label,
@@ -179,22 +83,10 @@ const transitionRoute = <
     });
 };
 
-/* jscpd:ignore-start -- static stock API table metadata */
-const STOCK_API_META = {
-  item: {
-    attributeKind: "stock_item" as const,
-    stripKeys: ["sku_index"] as const,
-    table: tables.stock_items,
-  },
-  location: {
-    attributeKind: "stock_location" as const,
-    stripKeys: ["path_index"] as const,
-    table: tables.stock_locations,
-  },
+const STOCK_PRIVATE_KEYS = {
+  stock_item: ["sku_index"],
+  stock_location: ["path_index"],
 } as const;
-/* jscpd:ignore-end */
-
-type StockKind = keyof typeof STOCK_API_META;
 
 /** The options of the JSON API of one stock record: the status route, the
  *  private keys to leave out, and the revision-checked body reads. `kind`
@@ -202,83 +94,69 @@ type StockKind = keyof typeof STOCK_API_META;
  *  `status` gives the schema of the body, so its `move` must take the
  *  command of that machine. */
 const stockApiOptions = <
-  Kind extends StockKind,
+  Kind extends StockTargetKind,
   Row extends { readonly id: number; name: string },
   Schema extends v.GenericSchema,
   Failure extends string,
 >(
   kind: Kind,
   record: RecordSurface & {
-    readonly activityName: string;
     readonly api: { readonly label: string };
   },
-  load: (tx: TxScope, id: number) => Promise<Row>,
-  update: RevisionUpdater<(typeof STOCK_SYSTEM.fields)[Kind], Row, Failure>,
   status: {
     readonly machine: { readonly TransitionSchema: Schema };
     readonly move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
     readonly refusals: RefusalWords<NoInfer<Failure>>;
   },
 ) => {
-  const meta = STOCK_API_META[kind];
-  const stripKeys: (typeof STOCK_API_META)[Kind]["stripKeys"] = meta.stripKeys;
-  const optionLinks = ATTRIBUTE_OPTION_LINKS[meta.attributeKind];
+  const meta = STOCK_SYSTEM.targets[kind];
+  const stripKeys = STOCK_PRIVATE_KEYS[kind];
   return {
     customHandlers: {
+      ...stockAttachmentApi(kind),
       transition: transitionRoute(record, {
-        exists: stockRowExistsPrimary(meta.table),
+        exists: stockRowExistsPrimary(tables[meta.table]),
         move: status.move,
-        optionIds: (id) => optionLinks.getIds(id),
         refusals: status.refusals,
         schema: status.machine.TransitionSchema,
         stripKeys,
       }),
     },
-    hydrate: async (rows: readonly Row[]) => {
-      const optionIdsByRow = await optionLinks.getIdsByKeys(
-        rows.map((row) => row.id),
-      );
-      return new Map(
-        rows.map((row) => [
-          row.id,
-          { attribute_option_ids: requiredMapValue(optionIdsByRow, row.id) },
-        ]),
-      );
-    },
     stripKeys,
-    ...revisionMappers({
-      activityName: record.activityName,
-      fields: STOCK_SYSTEM.fields[kind],
-      load,
-      update,
-      words: status.refusals,
-    }),
   };
 };
 
 export const stockLocationApiRoutes = recordApi(
-  stockLocationRecord,
-  stockApiOptions(
-    "location",
-    stockLocationRecord,
-    readStockLocationOn,
-    stockLocationWrites.updateFrom,
-    stockLocationStatus,
-  ),
+  {
+    ...stockLocationRecord,
+    getAll: () => getStockLocationSnapshots(),
+    load: async (id) => (await getStockLocationSnapshots(id))[0] ?? null,
+  },
+  {
+    ...STOCK_EDITS.stock_location,
+    ...stockApiOptions(
+      "stock_location",
+      stockLocationRecord,
+      stockLocationStatus,
+    ),
+  },
 );
 
 const itemOptions = stockApiOptions(
-  "item",
+  "stock_item",
   stockItemRecord,
-  readStockItemOn,
-  stockItemWrites.updateFrom,
   stockItemStatus,
 );
 
 export const stockItemApiRoutes = recordApi(
-  { ...stockItemRecord, getAll: getAllStockItems },
+  {
+    ...stockItemRecord,
+    getAll: () => readStockSnapshots("stock_item"),
+    load: async (id) => (await readStockSnapshots("stock_item", id))[0] ?? null,
+  },
   {
     ...itemOptions,
+    ...STOCK_EDITS.stock_item,
     childHandlers: stockItemLinkApi.childHandlers,
     customHandlers: {
       ...itemOptions.customHandlers,

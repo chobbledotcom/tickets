@@ -199,7 +199,7 @@ describeWithEnv(
 
         const preserved = await room.api.put(
           `/api/admin/stock-items/${tent.id}`,
-          { name: "Tent renamed", revision: tent.revision },
+          { name: "Tent renamed", revision: tent.revision + 1 },
         );
         expect(preserved.status).toBe(200);
         expect(
@@ -211,7 +211,7 @@ describeWithEnv(
           `/api/admin/stock-items/${tent.id}`,
           {
             attribute_option_ids: [listingAttr.optionId],
-            revision: tent.revision + 1,
+            revision: tent.revision + 2,
           },
         );
         expect(outOfScopeItem.status).toBe(400);
@@ -269,7 +269,7 @@ describeWithEnv(
         // Retiring item keeps attribute_option_ids on transition response and mutes row on attribute page.
         const retired = await room.api.post(
           `/api/admin/stock-items/${tent.id}/transition`,
-          { event: "retire", revision: tent.revision + 1 },
+          { event: "retire", revision: tent.revision + 2 },
         );
         expect(retired.status).toBe(200);
         expect(

@@ -38,6 +38,7 @@
   "attributes.edit_option.stock_locations_count": "Set on {count} {count, plural, one {location} other {locations}}.",
   "attributes.edit_option.stock_locations_none": "No locations have this option set yet.",
   "attributes.record.saved": "Attributes updated",
+  "attributes.record.invalid_choice": "A choice is not available. Open the page again, then choose from the options shown.",
   "attributes.delete.link": "Delete attribute",
   "attributes.delete.heading": "Delete attribute",
   "attributes.delete.warning": "This will permanently delete the attribute, all its options, and those selections from listings.",

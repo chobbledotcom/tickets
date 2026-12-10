@@ -10,13 +10,13 @@
 
 import * as v from "valibot";
 import { defineRecordTarget, type RecordTargets } from "#db/record-target.ts";
+import { STOCK_TARGETS, StockTargetKindSchema } from "#shared/stock/targets.ts";
 
 /** The kinds of record that can select an attribute option. The stored values
  *  are checked against this list. */
 export const ATTRIBUTE_TARGET_KINDS = [
   "listing",
-  "stock_item",
-  "stock_location",
+  ...StockTargetKindSchema.options,
 ] as const;
 
 export type AttributeTargetKind = (typeof ATTRIBUTE_TARGET_KINDS)[number];
@@ -24,8 +24,9 @@ export type AttributeTargetKind = (typeof ATTRIBUTE_TARGET_KINDS)[number];
 /** Where an attribute is offered: one kind of record, or every kind. */
 export const ATTRIBUTE_SCOPES = [
   "listing",
-  "stock",
-  "location",
+  ...StockTargetKindSchema.options.map(
+    (kind) => STOCK_TARGETS[kind].attributeScope,
+  ),
   "all",
 ] as const;
 
@@ -44,19 +45,16 @@ export const attributeTargets: RecordTargets<AttributeTargetKind> =
   });
 
 /** The scope that offers an attribute to one kind of record only. */
-const OWN_SCOPE: Readonly<Record<AttributeTargetKind, AttributeScope>> = {
-  listing: "listing",
-  stock_item: "stock",
-  stock_location: "location",
-};
+const scopeOf = (kind: AttributeTargetKind): AttributeScope =>
+  kind === "listing" ? kind : STOCK_TARGETS[kind].attributeScope;
 
 /** The scopes that offer an attribute to one kind of record. */
 export const scopesOffering = (
   kind: AttributeTargetKind,
-): readonly AttributeScope[] => [OWN_SCOPE[kind], "all"];
+): readonly AttributeScope[] => [scopeOf(kind), "all"];
 
 /** The kinds of record a scope offers an attribute to. */
 export const kindsOfferedBy = (scope: string): AttributeTargetKind[] =>
   ATTRIBUTE_TARGET_KINDS.filter(
-    (kind) => scope === "all" || scope === OWN_SCOPE[kind],
+    (kind) => scope === "all" || scope === scopeOf(kind),
   );

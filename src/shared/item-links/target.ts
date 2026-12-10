@@ -17,6 +17,10 @@ import {
   type RecordTargets,
 } from "#db/record-target.ts";
 import type { TableWithId } from "#db/select/tables.ts";
+import {
+  STOCK_TARGET_TABLES,
+  StockTargetKindSchema,
+} from "#shared/stock/targets.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
 /** The kinds of record a public customer review can point at. */
@@ -36,8 +40,7 @@ export const isReviewItemLinkType = guardFor(ReviewItemLinkTypeSchema);
  *  Public reviews accept only {@link ReviewItemLinkTypeSchema}. */
 export const ItemLinkTypeSchema = v.picklist([
   ...ReviewItemLinkTypeSchema.options,
-  "stock_item",
-  "stock_location",
+  ...StockTargetKindSchema.options,
 ]);
 
 export type ItemLinkType = v.InferOutput<typeof ItemLinkTypeSchema>;
@@ -52,8 +55,7 @@ export const itemLinkTables: Readonly<Record<ItemLinkType, TableWithId>> = {
   listing: "listings",
   news: "news_posts",
   page: "site_pages",
-  stock_item: "stock_items",
-  stock_location: "stock_locations",
+  ...STOCK_TARGET_TABLES,
 };
 
 /** One record a link points at: its kind, and which one of that kind. */
@@ -85,7 +87,4 @@ export const isSiteContentItemLinkType = isLinkKindIn(["news", "page"]);
 
 /** The link kinds that belong to the internal warehouse: stock items and
  *  locations. Staff-only and gated by the warehouse feature. */
-export const isWarehouseItemLinkType = isLinkKindIn([
-  "stock_item",
-  "stock_location",
-]);
+export const isWarehouseItemLinkType = guardFor(StockTargetKindSchema);

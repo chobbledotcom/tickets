@@ -228,7 +228,9 @@ export const recordNoteFeature = <Record extends { id: number }>(
             400,
           );
         }
-        await createOwnerNote(targetOf(record.id), note);
+        if (!(await createOwnerNote(targetOf(record.id), note))) {
+          return notFoundResponse();
+        }
         return redirect(
           recordReturn(record.id, returnUrl),
           t("notes.added"),
@@ -246,9 +248,13 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const noteEntityHandler = createEntityHandler<NoteRouteParams, SystemNote>(
     loadNote,
   );
+  const deleteAuth = resolveAuth<AuthSession>(
+    undefined,
+    `${config.notePattern}/:noteId/delete`,
+  );
   const noteHandlers = {
-    get: noteEntityHandler(requireSession),
-    post: noteEntityHandler(withForm),
+    get: noteEntityHandler(deleteAuth.requireSession),
+    post: noteEntityHandler(deleteAuth.withForm),
   };
 
   const deleteGet: RecordNoteHandlers["deleteGet"] = (request, id, noteId) =>
@@ -269,7 +275,9 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   const deletePost: RecordNoteHandlers["deletePost"] = (request, id, noteId) =>
     noteHandlers.post(async (note, _session, form) => {
-      await deleteNotes(targetOf(note.entityId), [note.id]);
+      if (!(await deleteNotes(targetOf(note.entityId), [note.id]))) {
+        return notFoundResponse();
+      }
       return redirect(
         recordReturn(note.entityId, form.getString("returnUrl")),
         t("notes.deleted"),

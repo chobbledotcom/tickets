@@ -1,0 +1,103 @@
+import type { TxScope } from "#db/client.ts";
+import { readStockItemOn, stockItemWrites } from "#db/stock/items.ts";
+import {
+  readStockLocationOn,
+  stockLocationWrites,
+} from "#db/stock/locations.ts";
+import type { RevisionChecked } from "#db/stock/revision-writes.ts";
+import {
+  refuseTheWriteOn,
+  TransactionValidationError,
+} from "#db/transaction-error.ts";
+import {
+  stockItemRecord,
+  stockItemStatus,
+} from "#shared/records/stock-items.ts";
+import {
+  stockLocationRecord,
+  stockLocationStatus,
+} from "#shared/records/stock-locations.ts";
+import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
+import {
+  bodyMappers,
+  type OpenField,
+  readOpenBody,
+} from "#shared/rest/field-reads.ts";
+import type { FieldsInput } from "#shared/rest/field-specs.ts";
+import { logNameActivity } from "#shared/rest/record.ts";
+import { type RefusalWords, writeLogged } from "#shared/rest/record-command.ts";
+import { okResult, type Result } from "#shared/result.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+
+type StockBody = Record<string, unknown> & {
+  attribute_option_ids?: number[] | undefined;
+  revision?: number | null | undefined;
+};
+
+const stockEditsFor = <
+  const Fields extends readonly OpenField[],
+  Row extends { name: string },
+  Failure extends string,
+>(spec: {
+  activityName: string;
+  fields: Fields;
+  load: (tx: TxScope, id: number) => Promise<Row>;
+  update: (
+    id: number,
+    revision: number | null,
+    input: (tx: TxScope) => Promise<FieldsInput<Fields> & RevisionChecked>,
+    tx?: TxScope,
+  ) => Promise<Result<Row, Failure>>;
+  words: RefusalWords<Failure>;
+}) => {
+  const { toCreateInput } = bodyMappers(spec.fields);
+  const log = logNameActivity(spec.activityName);
+  return {
+    toCreateInput: (body: StockBody) => {
+      const read = toCreateInput(body);
+      return read.ok
+        ? okResult({
+            ...read.value,
+            attributeOptionIds: body.attribute_option_ids,
+            expectedRevision: null,
+          })
+        : read;
+    },
+    updateFromBody: (id: number, body: StockBody) => {
+      const revision = body.revision ?? null;
+      const input = async (tx: TxScope) => {
+        const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
+        if (!read.ok) throw new TransactionValidationError(read.error);
+        refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
+        return {
+          ...read.value,
+          attributeOptionIds: body.attribute_option_ids,
+          expectedRevision: revision,
+        };
+      };
+      return writeLogged<Row, Failure>({
+        log: (row, tx) => log(row.name, "updated", tx),
+        words: { ...spec.words, transaction: "shared" },
+        write: (tx) => spec.update(id, revision, input, tx),
+      });
+    },
+  };
+};
+
+/** Both stock editors send their sparse changes here. */
+export const STOCK_EDITS = {
+  stock_item: stockEditsFor({
+    activityName: stockItemRecord.activityName,
+    fields: STOCK_SYSTEM.fields.item,
+    load: readStockItemOn,
+    update: stockItemWrites.updateFrom,
+    words: stockItemStatus.refusals,
+  }),
+  stock_location: stockEditsFor({
+    activityName: stockLocationRecord.activityName,
+    fields: STOCK_SYSTEM.fields.location,
+    load: readStockLocationOn,
+    update: stockLocationWrites.updateFrom,
+    words: stockLocationStatus.refusals,
+  }),
+};

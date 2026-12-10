@@ -14,6 +14,10 @@ import {
   type RecordTarget,
   type RecordTargets,
 } from "#db/record-target.ts";
+import {
+  STOCK_TARGET_TABLES,
+  StockTargetKindSchema,
+} from "#shared/stock/targets.ts";
 
 /** The kinds of record a note can be about. Adding one here lets a page
  *  carry notes. Stored values are checked against this list. */
@@ -21,8 +25,7 @@ export const NoteEntitySchema = v.picklist([
   "attendee",
   "group",
   "listing",
-  "stock_item",
-  "stock_location",
+  ...StockTargetKindSchema.options,
 ]);
 
 export type NoteEntity = v.InferOutput<typeof NoteEntitySchema>;
@@ -36,6 +39,12 @@ export type NoteTarget = RecordTarget<NoteEntity>;
 export const noteTargets: RecordTargets<NoteEntity> = defineRecordTarget({
   columns: { id: "entity_id", kind: "entity_type" },
   kinds: NOTE_ENTITIES,
+  tables: {
+    attendee: "attendees",
+    group: "groups",
+    listing: "listings",
+    ...STOCK_TARGET_TABLES,
+  },
 });
 
 /** Notes about one attendee. */
