@@ -27,8 +27,8 @@ import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import type { AdminSession } from "#types";
 
-/** Deep link to the Email Notifications form on the advanced settings page. */
-const EMAIL_SETTINGS_LINK = "/admin/settings-advanced#settings-email";
+/** Deep link to the Email Notifications form on the Messages theme page. */
+const EMAIL_SETTINGS_LINK = "/admin/settings?theme=messages#settings-email";
 
 const bulkEmailPage = (
   session: AdminSession,

@@ -41,12 +41,25 @@ const apiRecord =
   async (shop: Shop): Promise<Pages> =>
     under(base, await createdId(shop.api, api, key, body));
 
+/** A record that the shop adds through the API, with no create page. */
+const apiRecordWithoutNew =
+  (base: string, api: string, key: string, body: unknown) =>
+  async (shop: Shop): Promise<Pages> =>
+    underWithoutNew(base, await createdId(shop.api, api, key, body));
+
 /** The pages of a record with a create page and an Actions tab. */
 const under = (base: string, id: number): Pages => ({
   actions: `${base}/${id}/actions`,
   delete: `${base}/${id}/delete`,
   list: base,
   new: `${base}/new`,
+});
+
+/** The pages of a record with no create page and an Actions tab. */
+const underWithoutNew = (base: string, id: number): Pages => ({
+  actions: `${base}/${id}/actions`,
+  delete: `${base}/${id}/delete`,
+  list: base,
 });
 
 const makeAttribute = (api: Api): Promise<number> =>
@@ -108,11 +121,16 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
   },
   group: async ({ api }) =>
     under("/admin/groups", await addGroup(api, PREVIEW_GROUP.name)),
-  holiday: apiRecord("/admin/holidays", "/api/admin/holidays", "holiday", {
-    end_date: "2030-12-26",
-    name: "Winter Break",
-    start_date: "2030-12-25",
-  }),
+  holiday: apiRecordWithoutNew(
+    "/admin/holidays",
+    "/api/admin/holidays",
+    "holiday",
+    {
+      end_date: "2030-12-26",
+      name: "Winter Break",
+      start_date: "2030-12-25",
+    },
+  ),
   image: async ({ api }) => {
     const listing = await addListing(api, {
       max_attendees: 5,
@@ -134,7 +152,29 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
       list: "/admin/listings",
     };
   },
-  logisticsAgent: formRecord("/admin/logistics", { name: "Van Dan" }),
+  logisticsAgent: async ({ app }) => {
+    const page = "/admin/settings?theme=bookings";
+    const linkedIds = async (): Promise<Set<number>> => {
+      const html = (await app.get(page)).html;
+      return new Set(
+        [...html.matchAll(/href="\/admin\/logistics\/(\d+)[/"]/g)].map(
+          (found) => Number(found[1]),
+        ),
+      );
+    };
+    const before = await linkedIds();
+    await app.submit(page, { name: "Van Dan" }, "/admin/logistics");
+    const added = [...(await linkedIds())].filter((id) => !before.has(id));
+    if (added.length !== 1) {
+      throw new Error("The Logistics page shows no one new agent.");
+    }
+    const id = added[0]!;
+    return {
+      actions: `/admin/logistics/${id}/actions`,
+      delete: `/admin/logistics/${id}/delete`,
+      list: page,
+    };
+  },
   modifier: formRecord("/admin/modifiers", {
     calcValue: "10",
     name: "Early bird",
@@ -164,7 +204,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     name: PREVIEW_PAGE.name,
     slug: PREVIEW_PAGE.slug,
   }),
-  status: apiRecord(
+  status: apiRecordWithoutNew(
     "/admin/settings/statuses",
     "/api/admin/attendee-statuses",
     "status",

@@ -20,7 +20,7 @@ import type {
 } from "#shared/admin-surface/ids.ts";
 import {
   type SettingsGroupKey,
-  settingsGroupLabelKey,
+  settingsGroupMenuLabelKey,
   settingsThemeHref,
 } from "#shared/admin-surface/settings-groups.ts";
 import type { AdminLevel } from "#types";
@@ -33,6 +33,8 @@ export type AdminNavEntry = {
   /** A link to a page outside the declared destinations, such as a theme
    *  page that uses a query parameter. */
   readonly href?: string;
+  /** A page that shows as a settings tab but not as a sidebar link. */
+  readonly hidden?: true;
   readonly id: AdminDestinationId;
   readonly labelKey: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
@@ -53,7 +55,10 @@ const navLink = (
   id: AdminDestinationId,
   labelKey: string,
   options: Partial<
-    Pick<AdminNavEntry, "children" | "group" | "heading" | "href" | "visible">
+    Pick<
+      AdminNavEntry,
+      "children" | "group" | "heading" | "hidden" | "href" | "visible"
+    >
   > = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
@@ -63,6 +68,10 @@ const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
 
 const addLink = (id: AdminDestinationId): AdminNavEntry =>
   navLink(id, "nav.sub.add");
+
+/** A settings page that shows as a tab, never as a sidebar link. */
+const tabLink = (id: AdminDestinationId, labelKey: string): AdminNavEntry =>
+  navLink(id, labelKey, { hidden: true });
 
 const collectionLink = (
   id: AdminDestinationId,
@@ -89,7 +98,7 @@ const groupedLinks = (
 
 /** The heading that opens one theme's page. */
 const themeLink = (group: SettingsGroupKey): AdminNavEntry =>
-  navLink("settings", settingsGroupLabelKey(group), {
+  navLink("settings", settingsGroupMenuLabelKey(group), {
     heading: true,
     href: settingsThemeHref(group),
   });
@@ -189,50 +198,40 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
   section("settings", "nav.settings", [
     themeLink("offerings"),
     ...groupedLinks("offerings", [
-      navLink("listingDefaults", "nav.sub.listing_defaults"),
-      collectionLink("statuses", "nav.sub.statuses", "statusNew"),
+      tabLink("listingDefaults", "nav.sub.listing_defaults"),
+      tabLink("statuses", "nav.sub.statuses"),
       collectionLink(
         "attributes",
-        "terms.attributes",
+        "nav.sub.attributes",
         "attributeNew",
         "attributes",
       ),
       collectionLink(
         "questions",
-        "terms.questions",
+        "nav.sub.questions",
         "questionNew",
         "questions",
       ),
     ]),
     themeLink("money"),
     themeLink("messages"),
-    ...groupedLinks("messages", [navLink("emails", "nav.emails")]),
+    ...groupedLinks("messages", [tabLink("emails", "nav.sub.bulk_email")]),
     themeLink("bookings"),
-    ...groupedLinks("bookings", [
-      collectionLink(
-        "logistics",
-        "terms.logistics",
-        "logisticsNew",
-        "logistics",
-      ),
-      collectionLink("holidays", "terms.holidays", "holidayNew"),
-    ]),
+    ...groupedLinks("bookings", [tabLink("holidays", "nav.sub.holidays")]),
     themeLink("look"),
     themeLink("address"),
     themeLink("admin"),
     themeLink("care"),
     ...groupedLinks("care", [
-      navLink("privacy", "nav.sub.privacy"),
+      tabLink("privacy", "nav.sub.privacy"),
       featureLink(
         "externalSources",
         "nav.sub.external_sources",
         "externalSources",
       ),
-      ...navLinks([
-        ["backup", "nav.sub.backups"],
-        ["debug", "nav.sub.debug"],
-        ["schemaAtlas", "nav.sub.schema"],
-      ]),
+      tabLink("backup", "nav.sub.backups"),
+      tabLink("debug", "nav.sub.debug"),
+      tabLink("schemaAtlas", "nav.sub.schema"),
     ]),
   ]),
   section("guide", "nav.guide", [

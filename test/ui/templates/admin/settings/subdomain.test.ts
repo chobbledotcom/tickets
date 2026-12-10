@@ -85,7 +85,7 @@ describe("HostSubdomainForm", () => {
       "Register subdomain",
       "btn secondary",
       "Cancel",
-      'href="/admin/settings-advanced#settings-host-subdomain"',
+      'href="/admin/settings?theme=address#settings-host-subdomain"',
     ]);
     assertStringIncludes(form[0] ?? "", 'id="settings-host-subdomain"');
   });

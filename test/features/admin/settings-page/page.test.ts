@@ -89,9 +89,26 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectIncludesAll(html, [
         'href="/admin/settings?theme=offerings"',
         'href="/admin/settings?theme=money"',
-        'href="/admin/backup"',
-        'href="/admin/debug"',
+        'href="/admin/settings?theme=messages"',
+        'href="/admin/settings?theme=bookings"',
+        'href="/admin/settings?theme=look"',
+        'href="/admin/settings?theme=address"',
+        'href="/admin/settings?theme=admin"',
+        'href="/admin/settings?theme=care"',
       ]);
+      assertStringIncludes(
+        html,
+        '<a href="/admin/settings?theme=offerings">Site Configuration</a>',
+      );
+      for (const href of [
+        "/admin/privacy",
+        "/admin/backup",
+        "/admin/debug",
+        "/admin/listing-defaults",
+        "/admin/settings/statuses",
+      ]) {
+        assert(!html.includes(`href="${href}"`), href);
+      }
     });
 
     it("does not render the country form (locale is write-once, set at /setup)", async () => {
@@ -217,7 +234,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       await expectHtmlResponse(
         response,
         200,
-        "Web address and reach",
+        "Web Address and Reach",
         "Public API",
       );
     });
@@ -386,7 +403,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     it("renders the money theme with a payment provider configured", async () => {
       await settings.update.paymentProvider("square");
       const response = await adminGet(themePath("money"));
-      await expectHtmlResponse(response, 200, "Money and checkout");
+      await expectHtmlResponse(response, 200, "Money and Checkout");
     });
 
     it("shows the settings link", async () => {

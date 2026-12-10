@@ -49,8 +49,9 @@ const expectFlashPage = async (
   path: string,
   route: "listGet" | "newGet",
   config: Parameters<typeof pagesFor>[0],
+  pages = pagesFor(config),
 ): Promise<void> => {
-  const response = await withFlash(path, pagesFor(config));
+  const response = await withFlash(path, pages);
 
   expect([response.status, await response.text()]).toEqual([200, route]);
 };
@@ -93,14 +94,14 @@ describeWithEnv("the record page answers", { db: true }, () => {
   });
 
   testLandings(refusedCreate, {
-    "a form refusal returns to the new page": [
+    "a form refusal returns to the list page": [
       { validateForm: () => "Fill it in" },
-      "/admin/holidays/new",
+      "/admin/holidays",
       "Fill it in",
     ],
-    "a refused create returns to the new page with its refusal": [
+    "a refused create returns to the list page with its refusal": [
       {},
-      "/admin/holidays/new",
+      "/admin/holidays",
       "Nope",
     ],
   });
@@ -149,12 +150,16 @@ describeWithEnv("the record page answers", { db: true }, () => {
 
   it("the new page renders the error flash", async () => {
     const seen: unknown[] = [];
-    await expectFlashPage("/admin/holidays/new", "newGet", {
-      renderNew: (session, error) => {
-        seen.push([session.adminLevel, error]);
-        return "newGet";
+    const pages = pagesForRecord(
+      { surface: "questions" },
+      {
+        renderNew: (session, error) => {
+          seen.push([session.adminLevel, error]);
+          return "newGet";
+        },
       },
-    });
+    );
+    await expectFlashPage("/admin/questions/new", "newGet", {}, pages);
 
     expect(seen).toEqual([["owner", "Bad"]]);
   });

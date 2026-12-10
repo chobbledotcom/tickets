@@ -51,7 +51,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletPassTypeId: "",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining("Pass Type ID is required"),
       false,
     )(response);
@@ -62,7 +62,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletTeamId: "",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining("Team ID is required"),
       false,
     )(response);
@@ -76,7 +76,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletTeamId: "TEAM123456",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       "Pass Type ID must be 250 characters or fewer",
       false,
     )(response);
@@ -91,7 +91,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletTeamId: "TEAM123456",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       "Signing Certificate (PEM) must be 10240 characters or fewer",
       false,
     )(response);
@@ -106,7 +106,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: "",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining("Pass Type ID is required"),
       false,
     )(response);
@@ -121,7 +121,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: "",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       "Apple Wallet settings updated",
     )(response);
     expect(settings.appleWallet.hasConfig).toBe(true);
@@ -132,7 +132,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletSigningCert: "",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining("Signing certificate is required"),
       false,
     )(response);
@@ -143,7 +143,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletSigningKey: "",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining("Signing private key is required"),
       false,
     )(response);
@@ -154,7 +154,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: "",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining("WWDR certificate is required"),
       false,
     )(response);
@@ -165,7 +165,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletSigningCert: "not a valid cert",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining(
         "Signing certificate is not a valid PEM certificate",
       ),
@@ -178,7 +178,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletSigningKey: "not a valid key",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining(
         "Signing private key is not a valid PEM private key",
       ),
@@ -191,7 +191,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletSigningKey: unusableRsaKey,
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining(
         "Signing private key is not a valid PEM private key",
       ),
@@ -208,7 +208,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: MASK_SENTINEL,
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining(
         "Signing private key is not a valid PEM private key",
       ),
@@ -222,7 +222,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: "not a valid cert",
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining(
         "WWDR certificate is not a valid PEM certificate",
       ),
@@ -236,7 +236,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: wwdrCert,
     });
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       "Apple Wallet settings updated",
     )(response);
     expect(settings.appleWallet.wwdrCert).toBe(wwdrCert.trim());
@@ -252,7 +252,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining(
         "Signing certificate and private key do not match",
       ),
@@ -276,7 +276,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       expect.stringContaining(
         "Signing certificate and private key do not match",
       ),
@@ -292,7 +292,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       "Apple Wallet settings updated",
     )(response);
 
@@ -314,7 +314,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/settings-advanced?form=settings-apple-wallet#settings-apple-wallet",
+      "/admin/settings?theme=messages&form=settings-apple-wallet#settings-apple-wallet",
       "Apple Wallet configuration cleared",
     )(response);
     expect(settings.appleWallet.hasConfig).toBe(false);
@@ -327,7 +327,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
 
   it("shows Apple Wallet section with masked values when configured", async () => {
     await configureAppleWallet();
-    const response = await adminGet("/admin/settings-advanced");
+    const response = await adminGet("/admin/settings?theme=messages");
     const body = await response.text();
     // Section exists
     assertStringIncludes(body, "Apple Wallet");
@@ -423,7 +423,7 @@ describeWithEnv(
 
     it("settings page shows host Apple Wallet label when env vars configured", async () => {
       using _env = setWalletEnvVars();
-      const response = await adminGet("/admin/settings-advanced");
+      const response = await adminGet("/admin/settings?theme=messages");
       const body = await response.text();
       assertStringIncludes(body, "Host env (pass.com.env.tickets)");
       assertStringIncludes(body, "Currently using");
@@ -432,7 +432,7 @@ describeWithEnv(
     it("settings page shows overriding label when both DB and env configured", async () => {
       using _env = setWalletEnvVars();
       await configureAppleWallet();
-      const response = await adminGet("/admin/settings-advanced");
+      const response = await adminGet("/admin/settings?theme=messages");
       const body = await response.text();
       assertStringIncludes(body, "Host env (pass.com.env.tickets)");
       assertStringIncludes(body, "Overriding");

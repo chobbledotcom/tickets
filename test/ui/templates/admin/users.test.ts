@@ -279,7 +279,7 @@ describe("UserAgentsPanel", () => {
     expectIncludesAll(html, [
       "<h2>Assigned agents for driver</h2>",
       "<em>No logistics agents exist yet. Add some under " +
-        '<a href="/admin/logistics">Logistics</a>.</em>',
+        '<a href="/admin/settings?theme=bookings">Logistics</a>.</em>',
     ]);
     assert(!html.includes("Save Agents"));
     assert(!html.includes('name="agentIds"'));

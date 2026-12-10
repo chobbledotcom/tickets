@@ -1,5 +1,5 @@
 /**
- * The state shapes that the advanced settings forms read.
+ * The state shapes that the theme settings forms read.
  */
 
 import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";

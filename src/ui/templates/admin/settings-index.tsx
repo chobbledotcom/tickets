@@ -1,7 +1,7 @@
 import { t } from "#i18n";
 import {
   SETTINGS_GROUPS,
-  settingsGroupLabelKey,
+  settingsGroupMenuLabelKey,
   settingsThemeHref,
 } from "#shared/admin-surface/settings-groups.ts";
 import {
@@ -21,7 +21,7 @@ const SettingsIndexBody = (): JSX.Element => (
       <LinkItems
         links={SETTINGS_GROUPS.map(({ key }) => ({
           href: settingsThemeHref(key),
-          label: t(settingsGroupLabelKey(key)),
+          label: t(settingsGroupMenuLabelKey(key)),
         }))}
       />
     </ul>

@@ -13,24 +13,25 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { getFlash, getFlashFormId } from "#shared/flash-context.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
+import { flashNotice } from "#shared/forms/flash.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
-import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
-import {
-  catalogParagraph,
-  defineRecordPages,
-  formFields,
-} from "#templates/admin/resource-pages.tsx";
+import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
 } from "#templates/components/aggregate-sections.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
+import { renderListPartTable } from "#templates/components/table.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, LogisticsAgent } from "#types";
 
@@ -92,17 +93,55 @@ const AgentUsersSelector = ({
   </CheckboxFieldset>
 );
 
-export const logisticsAgentPages = defineRecordPages(logisticsAgentRecord, {
-  list: {
-    columns: fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
-      adminPath("logisticsAgent", { id: agent.id }),
-    ),
-    empty: catalogParagraph("logistics.no_agents_yet"),
-    frame: agentsArticle,
-    guide: true,
-  },
-  renderFields: formFields(getLogisticsAgentForm),
-});
+export type LogisticsAgentCreateError = {
+  error: string;
+  values: FormParams;
+};
+
+/** The logistics settings content: the agent list and its create form. */
+export const LogisticsAgentsPanel = ({
+  agents,
+  createError,
+}: {
+  agents: LogisticsAgent[];
+  createError?: LogisticsAgentCreateError | undefined;
+}): JSX.Element => {
+  const writable = !isReadOnly();
+  const pageFlash = getFlashFormId() === null ? flashNotice(getFlash()) : null;
+  return agentsArticle(
+    <>
+      {pageFlash}
+      {createError === undefined ? null : (
+        <p class="error">{createError.error}</p>
+      )}
+      {writable ? (
+        <AdminSaveForm
+          action="/admin/logistics"
+          id="logistics-agent-create"
+          legend={t("logistics.add.heading")}
+          submitIcon="plus"
+          submitLabel={t("logistics.add.submit")}
+        >
+          <Raw
+            html={getLogisticsAgentForm().render(
+              createError?.values.toRenderValues(),
+            )}
+          />
+        </AdminSaveForm>
+      ) : null}
+      {agents.length === 0
+        ? catalogParagraph("logistics.no_agents_yet")
+        : renderListPartTable(
+            fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
+              adminPath("logisticsAgent", { id: agent.id }),
+            ),
+            agents,
+            undefined,
+            undefined,
+          )}
+    </>,
+  );
+};
 
 export const logisticsAgentDeletePage = recordDeletePage<LogisticsAgent>(
   "logisticsDelete",

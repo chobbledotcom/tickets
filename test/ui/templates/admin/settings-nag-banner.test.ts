@@ -25,7 +25,7 @@ describeWithEnv(
             "Finish setting up your site",
             'href="/admin/settings#settings-payment-provider"',
             'href="/admin/settings#settings-business-email"',
-            'href="/admin/settings-advanced#settings-custom-domain"',
+            'href="/admin/settings?theme=address#settings-custom-domain"',
           ]);
           assert(!html.includes("superuser"));
         },
@@ -80,7 +80,7 @@ describeWithEnv(
           expectIncludesAll(html, [
             'href="/admin/settings#settings-payment-provider"',
             'href="/admin/settings#settings-business-email"',
-            'href="/admin/settings-advanced#settings-custom-domain"',
+            'href="/admin/settings?theme=address#settings-custom-domain"',
             'href="/admin/settings#settings-superuser"',
           ]);
         },

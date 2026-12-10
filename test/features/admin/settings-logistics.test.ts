@@ -17,16 +17,18 @@ import { racedBy } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("settings-logistics", { db: true }, () => {
-  it("creates a logistics agent and shows it on the list page", async () => {
+  it("creates a logistics agent and shows it on the Logistics page", async () => {
     const { response } = await adminFormPost("/admin/logistics", {
       name: "Mirror Van",
     });
 
     await expectFlashRedirect(
-      "/admin/logistics",
+      "/admin/settings?theme=bookings",
       "Logistics agent created",
     )(response);
-    const html = await (await adminGet("/admin/logistics")).text();
+    const html = await (
+      await adminGet("/admin/settings?theme=bookings")
+    ).text();
     assertStringIncludes(html, "Mirror Van");
   });
 
@@ -38,7 +40,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/logistics",
+      `/admin/logistics/${id}`,
       "Logistics agent updated",
     )(response);
     expect((await records.logistics_agents.find(id))!.name).toBe("Renamed");
@@ -49,7 +51,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
       await createAgentAssignedToFirstUser("Assigned Van");
 
     await expectFlashRedirect(
-      "/admin/logistics",
+      `/admin/logistics/${id}`,
       "Logistics agent updated",
     )(response);
     expect(await agentUsers.getIds(id)).toEqual([userId]);
@@ -63,7 +65,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
       userIds: "99999",
     });
     await expectFlashRedirect(
-      "/admin/logistics",
+      `/admin/logistics/${id}`,
       "Logistics agent updated",
     )(response);
 
@@ -108,7 +110,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/logistics",
+      "/admin/settings?theme=bookings",
       "Logistics agent deleted",
     )(response);
     expect(await records.logistics_agents.find(id)).toBeNull();

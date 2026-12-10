@@ -186,11 +186,7 @@ export const adminPrivacyPage = dataPageRenderer(
   "privacy.title",
   (data: PrivacyPageData) => (
     <>
-      <ProseHtml html={t("privacy.intro_html")} />
-
       <Flash {...data} />
-
-      <ProviderRefundCaseQueue page={data.providerRefundCases} />
 
       <OrphansForm
         autoPurgeOrphans={data.autoPurgeOrphans}
@@ -200,6 +196,10 @@ export const adminPrivacyPage = dataPageRenderer(
       />
 
       <EraseForm />
+
+      <ProseHtml html={t("privacy.intro_html")} />
+
+      <ProviderRefundCaseQueue page={data.providerRefundCases} />
     </>
   ),
   true,

@@ -7,6 +7,7 @@ import {
   statusDeleteProspects,
 } from "#db/attendee-statuses.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
+import { htmlResponse } from "#routes/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -53,6 +54,17 @@ const reassignChoice = async (
 const pages = recordPages(statusRecord, {
   deleteInput: (form) => form.getOptionalInt("reassignStatusId") ?? undefined,
   form: getStatusForm(),
+  renderCreateError: async (session, form, error) =>
+    htmlResponse(
+      statusPages.listPage(
+        await statusRecord.getAll(),
+        session,
+        undefined,
+        error,
+        form,
+      ),
+      400,
+    ),
   renderDelete: async (status, session, error) => {
     const prospects = await statusDeleteProspects(status.id);
     const retire = prospects.blocker
@@ -63,7 +75,6 @@ const pages = recordPages(statusRecord, {
   renderEditError: attendeeStatusPage.renderEditError,
   renderList: (statuses, session, success) =>
     statusPages.listPage(statuses, session, success, getFlash().error),
-  renderNew: statusPages.newPage,
   singular: "Status",
   toInput: statusInput,
   updateSavePath: (id) => `/admin/settings/statuses/${id}`,

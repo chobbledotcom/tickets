@@ -2,9 +2,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { Holiday } from "#db/holidays.ts";
 import {
-  getHolidayPages,
   HolidayEditPanel,
   holidayDeletePage,
+  holidayPages,
 } from "#templates/admin/holidays.tsx";
 import {
   OWNER_SESSION,
@@ -23,19 +23,23 @@ const holiday: Holiday = {
 describe("holiday templates", () => {
   beforeAll(setupAdminPageTest);
 
-  describe("holidayPages.listPage (resource factory list page)", () => {
-    it("links to Add and the guide without an action button", () => {
-      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
+  describe("holidayPages.listPage (inline create form)", () => {
+    it("opens with the create form and guide, with no Add link", () => {
+      const html = holidayPages.listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
-        'href="/admin/holidays/new"',
-        ">Add</a>",
+        'action="/admin/holidays"',
+        "Add holiday",
+        "Create holiday",
+        'name="name"',
+        'name="startDate"',
+        'name="endDate"',
         'href="/admin/guide#holidays"',
       ]);
-      assert(!html.includes('class="btn" href="/admin/holidays/new"'));
+      assert(!html.includes('href="/admin/holidays/new"'));
     });
 
-    it("renders the table with name links and start/end columns", () => {
-      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
+    it("renders the table below the create form", () => {
+      const html = holidayPages.listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         '<a class="active" href="/admin/holidays">Holidays</a>',
         'href="/admin/holidays/42"',
@@ -43,48 +47,37 @@ describe("holiday templates", () => {
         "2026-12-25",
         "2026-12-26",
       ]);
+      assert(
+        html.indexOf('action="/admin/holidays"') <
+          html.indexOf('href="/admin/holidays/42"'),
+      );
     });
 
-    it("renders the empty state when there are no holidays", () => {
-      const html = getHolidayPages().listPage([], OWNER_SESSION);
+    it("renders the empty state below the form when there are no holidays", () => {
+      const html = holidayPages.listPage([], OWNER_SESSION);
       assertStringIncludes(html, "No holidays configured");
       assert(!html.includes('href="/admin/holidays/42"'));
     });
 
     it("renders the success flash when a success message is passed", () => {
-      const html = getHolidayPages().listPage(
-        [],
-        OWNER_SESSION,
-        "Holiday deleted",
-      );
+      const html = holidayPages.listPage([], OWNER_SESSION, "Holiday deleted");
       assertStringIncludes(html, "Holiday deleted");
     });
 
-    it("shows holiday data without write links in read-only mode", () => {
+    it("shows holiday data without write controls in read-only mode", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
+      const html = holidayPages.listPage([holiday], OWNER_SESSION);
       assertStringIncludes(html, "Christmas");
       assert(!html.includes('href="/admin/holidays/new"'));
       assert(!html.includes('href="/admin/holidays/42"'));
-    });
-  });
-
-  describe("holidayPages.newPage (resource factory new page)", () => {
-    it("renders the create form posting to the base path with the add fields", () => {
-      const html = getHolidayPages().newPage(OWNER_SESSION);
-      expectIncludesAll(html, [
-        'action="/admin/holidays"',
-        'name="name"',
-        'name="startDate"',
-        'name="endDate"',
-        // Submit button uses the create label and plus icon.
-        "Create holiday",
-      ]);
+      assert(!html.includes('action="/admin/holidays"'));
     });
 
     it("renders the error flash when an error is passed", () => {
-      const html = getHolidayPages().newPage(
+      const html = holidayPages.listPage(
+        [],
         OWNER_SESSION,
+        undefined,
         "Start date is required",
       );
       assertStringIncludes(html, "Start date is required");

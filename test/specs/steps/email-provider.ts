@@ -9,7 +9,7 @@ import {
   offersATestSend,
   ownerConnects,
   ownerHasABusinessEmail,
-  ownerOpensAdvancedSettings,
+  ownerOpensMessagesSettings,
   ownerSendsATestEmail,
   providerTheBoxShows,
   providerWillAnswer,
@@ -79,9 +79,9 @@ Given("the provider never answers", function (this: TicketsWorld): void {
 });
 
 When(
-  "the owner opens their advanced settings",
+  "the owner opens their message settings",
   function (this: TicketsWorld): Promise<void> {
-    return ownerOpensAdvancedSettings(this);
+    return ownerOpensMessagesSettings(this);
   },
 );
 

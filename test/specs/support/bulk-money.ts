@@ -8,6 +8,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { t } from "#i18n";
 import type { ChargeMoney } from "#payment/resources.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import {
@@ -244,8 +245,9 @@ export const leaveFirstRefundCaseForOwner: ActOnTheStory = async (world) => {
     refundCompletes,
   );
   expect(requiredWorldValue(world.refundCalls, "first refund calls")()).toBe(0);
-  await browser.clickLink("Settings");
-  await browser.clickLink("Privacy");
+  await browser.clickLink(t("nav.settings"));
+  await browser.clickLink(t("nav.settings_group.care"));
+  await browser.clickLink(t("nav.sub.privacy"));
   expect(browser.containsText("Refunds needing attention")).toBe(true);
   await openListedRefundCase(browser);
   assertStringIncludes(browser.pageText, "Check the provider again");

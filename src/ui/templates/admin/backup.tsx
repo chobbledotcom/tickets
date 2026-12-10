@@ -97,8 +97,40 @@ const RetentionNote = ({
   );
 };
 
+const CreateBackupSection = ({
+  state,
+}: {
+  state: BackupPageState;
+}): JSX.Element | null =>
+  state.storageEnabled ? (
+    <ProseSection
+      bare
+      footer={
+        !state.createBlocked && (
+          <AdminSaveForm
+            action="/admin/backup/create"
+            class="no-bg"
+            id="backup-create"
+            layout="inline"
+            submitIcon="plus"
+            submitLabel={t("backup.create_button")}
+          />
+        )
+      }
+      title={t("backup.create_backup_heading")}
+    >
+      {state.createBlocked ? (
+        <Raw html={t("backup.create_too_large", state.createBlocked)} />
+      ) : (
+        <p>{t("backup.create_backup_description")}</p>
+      )}
+    </ProseSection>
+  ) : null;
+
 const renderBody = (state: BackupPageState): JSX.Element => (
   <>
+    <CreateBackupSection state={state} />
+
     {!state.isRemote && (
       <p>
         <em>{t("backup.local_database_warning")}</em>
@@ -124,63 +156,36 @@ const renderBody = (state: BackupPageState): JSX.Element => (
     </ProseSection>
 
     {state.storageEnabled && (
-      <>
-        <ProseSection
-          bare
-          footer={
-            !state.createBlocked && (
-              <AdminSaveForm
-                action="/admin/backup/create"
-                class="no-bg"
-                id="backup-create"
-                layout="inline"
-                submitIcon="plus"
-                submitLabel={t("backup.create_button")}
-              />
-            )
-          }
-          title={t("backup.create_backup_heading")}
-        >
-          {state.createBlocked ? (
-            <Raw html={t("backup.create_too_large", state.createBlocked)} />
-          ) : (
-            <p>{t("backup.create_backup_description")}</p>
-          )}
-        </ProseSection>
-
-        <section>
-          <div class="prose">
-            <h2>{t("backup.existing_backups_heading")}</h2>
-            <p>
-              {state.storageZone
-                ? t("backup.stored_in_zone", {
-                    folder: state.backupFolder,
-                    zone: state.storageZone,
-                  })
-                : t("backup.stored_in_folder", { folder: state.backupFolder })}
-            </p>
-          </div>
-          {state.listingError ? (
-            <p>
-              <em>
-                {t("backup.listing_error", { error: state.listingError })}
-              </em>
-            </p>
-          ) : state.backups.length === 0 ? (
-            <p>
-              <em>{t("backup.no_backups_found")}</em>
-            </p>
-          ) : (
-            <>
-              <RetentionNote
-                backups={state.backups}
-                maxBackups={state.maxBackups}
-              />
-              {renderTable(backupsTable, state.backups)}
-            </>
-          )}
-        </section>
-      </>
+      <section>
+        <div class="prose">
+          <h2>{t("backup.existing_backups_heading")}</h2>
+          <p>
+            {state.storageZone
+              ? t("backup.stored_in_zone", {
+                  folder: state.backupFolder,
+                  zone: state.storageZone,
+                })
+              : t("backup.stored_in_folder", { folder: state.backupFolder })}
+          </p>
+        </div>
+        {state.listingError ? (
+          <p>
+            <em>{t("backup.listing_error", { error: state.listingError })}</em>
+          </p>
+        ) : state.backups.length === 0 ? (
+          <p>
+            <em>{t("backup.no_backups_found")}</em>
+          </p>
+        ) : (
+          <>
+            <RetentionNote
+              backups={state.backups}
+              maxBackups={state.maxBackups}
+            />
+            {renderTable(backupsTable, state.backups)}
+          </>
+        )}
+      </section>
     )}
     <ProseSection bare title={t("backup.restore_heading")}>
       <Raw html={t("backup.restore_console_description")} />

@@ -1,6 +1,6 @@
 // effects: pure
 /**
- * Custom Domain form for advanced settings
+ * Custom Domain form for the Address theme
  */
 
 import { t } from "#i18n";

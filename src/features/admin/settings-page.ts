@@ -34,6 +34,7 @@ import {
   paymentProviderMode,
 } from "#shared/payment-provider-status.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
+import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
 import { SCHEDULED_TASK_KEY_ENV } from "#shared/scheduled-keys.ts";
 import { settingsFormThemeOrNull } from "#shared/settings/endpoints.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
@@ -70,7 +71,7 @@ const shownPaymentProvider = (
  * All calls are independent, so we fetch them concurrently with Promise.all
  * to reduce sequential await overhead (especially for calls that decrypt).
  */
-const getSettingsPageState = async () => {
+export const getSettingsPageState = async () => {
   const [superuser, featureUsage] = await Promise.all([
     getSuperuserState(),
     getAdminFeatureUsage(),
@@ -137,16 +138,20 @@ const renderSettingsPage = async (
     : [];
   const theme = themeFromRequest(request);
   if (theme !== null) {
-    const [settingsState, advancedState] = await Promise.all([
+    const [settingsState, advancedState, logisticsAgents] = await Promise.all([
       getSettingsPageState(),
       getAdvancedSettingsPageState(
         subdomainPreview,
         subdomainPreviewFullDomain,
       ),
+      theme === "bookings"
+        ? logisticsAgentRecord.getAll()
+        : Promise.resolve([]),
     ]);
     return htmlResponse(
       adminSettingsThemePage(session, theme, {
         advanced: advancedState,
+        logisticsAgents,
         settings: settingsState,
       }),
     );
@@ -162,7 +167,7 @@ const renderSettingsPage = async (
 };
 
 /** Gather state for the advanced settings page */
-const getAdvancedSettingsPageState = async (
+export const getAdvancedSettingsPageState = async (
   subdomainPreview: string,
   subdomainPreviewFullDomain: string,
 ) => {

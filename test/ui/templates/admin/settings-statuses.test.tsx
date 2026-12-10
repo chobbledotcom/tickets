@@ -49,11 +49,13 @@ describe("attendee status templates", () => {
 
     expectIncludesAll(html, [
       "<title>Customer statuses</title>",
-      'href="/admin/settings/statuses/new"',
+      'class="settings-status-columns"',
       'href="/admin/settings/statuses/7"',
       '<span class="badge">Public default</span><span class="badge">Paid</span><span class="badge">Reservation: 25%</span>',
+      'action="/admin/settings/statuses"',
+      "Add customer status",
+      "Create status",
     ]);
-    assert(!html.includes('class="btn" href="/admin/settings/statuses/new"'));
     assert(!html.includes("Reservation: 0"));
     assertStringIncludes(
       html,
@@ -72,14 +74,18 @@ describe("attendee status templates", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = statusPages.listPage([RESERVED_STATUS], OWNER_SESSION);
 
-    expectIncludesAll(html, ["Reserved", "Reservation: 25%"]);
-    assert(!html.includes('href="/admin/settings/statuses/new"'));
+    expectIncludesAll(html, [
+      "Reserved",
+      "Reservation: 25%",
+      "settings-status-columns--single",
+    ]);
     assert(!html.includes('href="/admin/settings/statuses/7"'));
     assert(!html.includes("/move-"));
+    assert(!html.includes('action="/admin/settings/statuses"'));
   });
 
   it("renders blank create fields with the reservation default", () => {
-    const html = statusPages.newPage(OWNER_SESSION);
+    const html = statusPages.listPage([], OWNER_SESSION);
 
     assertStringIncludes(html, 'action="/admin/settings/statuses"');
     expect(inputNamed(html, "name")).not.toContain("value=");
@@ -91,8 +97,8 @@ describe("attendee status templates", () => {
     expect(inputNamed(html, "isPaidDefault")).not.toContain("checked");
     expect(html).toMatch(/name="reservationAmount"[^>]*value="0"/);
     expectIncludesAll(html, [
-      "<h1>Add customer status</h1>",
-      "<title>Add customer status</title>",
+      "<title>Customer statuses</title>",
+      "Add customer status",
       "Create status",
     ]);
   });
@@ -130,7 +136,7 @@ describe("attendee status templates", () => {
   });
 
   it("gives every field the shape the browser needs", () => {
-    const html = statusPages.newPage(OWNER_SESSION);
+    const html = statusPages.listPage([], OWNER_SESSION);
 
     expectIncludesAll(html, [
       '<input maxlength="250" name="name" required type="text"',
@@ -143,7 +149,7 @@ describe("attendee status templates", () => {
   it("pairs the paid-default and reservation checkboxes so only one can hold", () => {
     // Checking either one disables the other and shows why; the server
     // refusal stays the authority for a stale or tampered submit.
-    const html = statusPages.newPage(OWNER_SESSION);
+    const html = statusPages.listPage([], OWNER_SESSION);
 
     expect(html).toMatch(
       /name="isPaidDefault"[^>]*data-exclusive-with="isReservation"/,

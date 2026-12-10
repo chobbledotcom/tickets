@@ -31,7 +31,7 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
     needsSite: true,
   },
   {
-    href: "/admin/settings-advanced",
+    href: "/admin/settings?theme=address",
     labelKey: "admin.dashboard.welcome.step_address",
   },
 ];

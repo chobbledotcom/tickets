@@ -96,7 +96,7 @@ describe("guide integrations section", () => {
       '<a href="https://sms-gate.app">',
       '<a href="https://mobilizon.org/">',
       '<a href="https://import.mobilizon.fr/">',
-      '<a href="/admin/settings-advanced#settings-sms-gateway">',
+      '<a href="/admin/settings?theme=messages#settings-sms-gateway">',
       '<a href="/admin/log">',
       // The anchor ids the guide's own footer deep-links use.
       '<h3 id="sms">',

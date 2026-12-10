@@ -21,6 +21,19 @@ const entriesOf = (entry: AdminNavEntry): AdminNavEntry[] => [
   ...entry.children.flatMap(entriesOf),
 ];
 
+/** Every route a section owns. Theme headings are virtual links to the same
+ * settings route, so they do not own one. */
+const routeEntriesOf = (section: AdminNavEntry): AdminNavEntry[] => {
+  const [landing, ...children] = section.children;
+  const landingEntries =
+    landing === undefined || landing.id === section.id
+      ? []
+      : entriesOf(landing);
+  return [section, ...landingEntries, ...children.flatMap(entriesOf)].filter(
+    (entry) => entry.href === undefined,
+  );
+};
+
 const navEntries = ADMIN_SECTIONS.flatMap(entriesOf);
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -87,15 +100,7 @@ describe("the admin sections table", () => {
     const seen = new Set<string>();
     const twice: string[] = [];
     for (const section of ADMIN_SECTIONS) {
-      const [landing, ...children] = section.children;
-      const entries = [
-        section,
-        ...(landing === undefined || landing.id === section.id
-          ? []
-          : entriesOf(landing)),
-        ...children.flatMap(entriesOf),
-      ];
-      for (const { id } of entries) {
+      for (const { id } of routeEntriesOf(section)) {
         if (seen.has(id)) twice.push(id);
         seen.add(id);
       }

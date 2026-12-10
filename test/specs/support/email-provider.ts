@@ -17,10 +17,10 @@ import type { ActOnTheStory, TicketsWorld } from "#test/specs/support/world.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 
-const ADVANCED_PATH = "/admin/settings-advanced";
+const MESSAGES_PATH = "/admin/settings?theme=messages";
 
-/** Where the connection form and the test button really post. The advanced
- * page carries a dozen forms whose buttons all say Save, so each is reached by
+/** Where the connection form and the test button really post. The Messages
+ * page carries several forms whose buttons all say Save, so each is reached by
  * where it posts rather than by what its button says. */
 const CONNECT_PATH = "/admin/settings/email";
 const TEST_PATH = "/admin/settings/email/test";
@@ -41,8 +41,8 @@ const BUSINESS_EMAIL = "owner@example.com";
  * so the step that reads it back cannot drift from the one that stored it. */
 export const KEY_ALREADY_GIVEN = "re_key_from_earlier";
 
-/** The owner opens their advanced settings and keeps what the page said. */
-export const ownerOpensAdvancedSettings = organiserReads(ADVANCED_PATH);
+/** The owner opens the Messages settings and keeps what the page said. */
+export const ownerOpensMessagesSettings = organiserReads(MESSAGES_PATH);
 
 /** What the site is set to send with right now, read out of the store rather
  * than off the page, because a saved key is never rendered back. */
@@ -89,7 +89,7 @@ export const ownerConnects = (
   world: TicketsWorld,
   typed: { from?: string; key?: string; provider: string },
 ): Promise<void> =>
-  organiserSendsTheFormAt(world, ADVANCED_PATH, CONNECT_PATH, {
+  organiserSendsTheFormAt(world, MESSAGES_PATH, CONNECT_PATH, {
     [PROVIDER_FIELD]: typed.provider,
     ...(typed.from === undefined ? {} : { [FROM_FIELD]: typed.from }),
     ...(typed.key === undefined ? {} : { [KEY_FIELD]: typed.key }),
@@ -109,7 +109,7 @@ export const providerWillAnswer = (
  * account they really have. */
 export const ownerSendsATestEmail: ActOnTheStory = async (world) => {
   using _provider = stubFetch(world.providerReply ?? new Response());
-  await organiserSendsTheFormAt(world, ADVANCED_PATH, TEST_PATH);
+  await organiserSendsTheFormAt(world, MESSAGES_PATH, TEST_PATH);
 };
 
 /** What the page puts back in one box of the connection form, read as the
@@ -119,7 +119,7 @@ export const ownerSendsATestEmail: ActOnTheStory = async (world) => {
 const boxOnTheConnectionForm =
   (field: string) =>
   async (world: TicketsWorld): Promise<string | null> =>
-    (await openAdminPage(world, ADVANCED_PATH)).wouldSendAt(
+    (await openAdminPage(world, MESSAGES_PATH)).wouldSendAt(
       CONNECT_PATH,
       field,
     );
@@ -136,4 +136,4 @@ export const fromAddressTheBoxShows = boxOnTheConnectionForm(FROM_FIELD);
  * switched off, on a form that posts to the test address. A heading that says
  * "Send Test Email" beside no such button offers nobody anything. */
 export const offersATestSend = async (world: TicketsWorld): Promise<boolean> =>
-  (await openAdminPage(world, ADVANCED_PATH)).offersAWayToPost(TEST_PATH);
+  (await openAdminPage(world, MESSAGES_PATH)).offersAWayToPost(TEST_PATH);

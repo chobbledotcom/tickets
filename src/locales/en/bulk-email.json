@@ -3,7 +3,7 @@
   "bulk_email.recipients_label": "Recipients",
   "bulk_email.heads_up": "Heads up",
   "bulk_email.compose_preview_fallback": "You can still compose and preview, then use the BCC email-app option on the preview page.",
-  "bulk_email.setup_email_provider": "Set up your email provider in advanced settings",
+  "bulk_email.setup_email_provider": "Set up your email provider in Settings",
   "bulk_email.subject_label": "Subject",
   "bulk_email.message_label": "Message (Markdown)",
   "bulk_email.marketing_checkbox": "This is a marketing email (adds an unsubscribe footer and skips unsubscribed people)",

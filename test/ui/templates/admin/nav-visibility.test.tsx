@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { t } from "#i18n";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -164,7 +165,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
       );
       assertStringIncludes(html, 'href="/admin/images/new"');
       const sub = subNav(html);
-      expectIncludesAll(sub, ['href="/admin/images/new"', "Add"]);
+      expectIncludesAll(sub, ['href="/admin/images/new"', t("nav.sub.add")]);
     }));
 
   it("editors see the Images Add sub-nav link too when storage is enabled", () =>

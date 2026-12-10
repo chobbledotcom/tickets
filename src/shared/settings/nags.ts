@@ -29,9 +29,9 @@ export const getSettingsNagItems = (): LabeledLink[] =>
     settingsRead.bunnySubdomain === "" &&
     (isBunnyCdnEnabled() || isBunnyDnsEnabled())
       ? {
-          href: "/admin/settings-advanced#settings-custom-domain",
+          href: "/admin/settings?theme=address#settings-custom-domain",
           label:
-            "Set either a custom domain or a host subdomain in advanced settings.",
+            "Set either a custom domain or a host subdomain in Web Address and Reach settings.",
         }
       : null,
   ]);

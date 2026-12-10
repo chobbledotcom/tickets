@@ -42,6 +42,7 @@ export type AdminPageProps = {
   title: string;
   session: AdminSession;
   active: NavActive;
+  activeHref?: string | undefined;
   bodyClass?: string;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
   contentClassName?: string;
@@ -69,6 +70,7 @@ export const AdminPage = ({
   title,
   session,
   active,
+  activeHref,
   bodyClass,
   contentClassName = "admin-page",
   theme,
@@ -78,7 +80,9 @@ export const AdminPage = ({
   children,
 }: AdminPageProps): JSX.Element => (
   <Layout
-    beforeContent={<AdminNav active={active} session={session} />}
+    beforeContent={
+      <AdminNav active={active} activeHref={activeHref} session={session} />
+    }
     {...(bodyClass !== undefined ? { bodyClass } : {})}
     contentClassName={contentClassName}
     family="admin"
@@ -170,6 +174,9 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
    *  as the list of its record, names that route. */
   route: AdminDestinationId;
   session: AdminSession;
+  /** The page's own href, when the nav links it by a query parameter instead
+   *  of the route alone. */
+  activeHref?: string | undefined;
   /** Preview the site's saved theme (settings/debug) rather than the
    *  viewer's. */
   theme?: Theme;
@@ -316,6 +323,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
   return String(
     <AdminPage
       active={navActiveOf(spec.route)}
+      activeHref={spec.activeHref}
       session={spec.session}
       title={spec.title}
       {...(spec.theme !== undefined ? { theme: spec.theme } : {})}

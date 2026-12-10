@@ -62,15 +62,18 @@ export const adminNavigation = (
   active: NavActive,
   ctx: AdminSurfaceContext,
   labelFor: (key: string) => string,
+  activeHref?: string,
 ): AdminNavigation => {
   const nodesFor = (
     entries: readonly AdminNavEntry[],
     selected: AdminNavEntry | undefined,
   ): NavNode[] =>
     mapNotNullish((entry: AdminNavEntry) => {
-      if (!canFollow(entry, ctx)) return null;
+      if (entry.hidden === true || !canFollow(entry, ctx)) return null;
       return {
-        active: entry === selected,
+        active:
+          entry === selected ||
+          (activeHref !== undefined && hrefOf(entry) === activeHref),
         href: hrefOf(entry),
         label: labelOf(entry, labelFor),
         live: true,
@@ -117,14 +120,14 @@ type TabsOf = (
   labelFor: (key: string) => string,
 ) => SettingsTab[] | null;
 
-/** The tabs of one theme, or null when the theme has two or fewer pages. The
+/** The tabs of one theme, or null when the theme has no linked pages. The
  * theme page is the first tab. */
 export const settingsGroupTabs: (
   group: SettingsGroupKey,
   activeHref: string,
 ) => TabsOf = (group, activeHref) => (ctx, labelFor) => {
   const members = settingsGroupMembers(group, ctx, labelFor);
-  if (members.length <= 2) return null;
+  if (members.length === 0) return null;
   return [
     {
       active: activeHref === settingsThemeHref(group),
@@ -139,7 +142,7 @@ export const settingsGroupTabs: (
 };
 
 /** The tabs for the theme that holds one settings page. Null when the page is
- * not a theme member, or when the theme has too few pages for tabs. */
+ * not a theme member. */
 export const settingsGroupTabsForRoute: (route: AdminDestinationId) => TabsOf =
   (route) => (ctx, labelFor) => {
     const entry = navPathOrNull(route)?.at(-1);

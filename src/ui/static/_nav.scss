@@ -75,19 +75,11 @@ nav ul li {
   display: none;
 }
 
-/* A group heading starts a themed block in the admin sub-nav. */
+/* A group heading starts a themed block in the admin sub-nav. It keeps the
+   normal menu-link face, and only adds separation from the group above. */
 .admin-nav-heading {
-  color: var(--color-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
   margin-top: var(--space-s);
-  text-transform: uppercase;
   width: 100%;
-}
-
-.admin-nav-heading a {
-  color: inherit;
 }
 
 /* Nav for Desktop: pin the admin menu to the left as a sticky sidebar, with the

@@ -1,9 +1,9 @@
 // effects: pure
 /**
- * Shared opener for the settings-family pages (settings, advanced settings,
- * debug). Each one is a themed admin page that always closes with the settings
- * guide footer. This shell owns that shape, so each page only declares its
- * title, route, and body.
+ * Shared opener for the settings-family pages (settings and debug). Each one
+ * is a themed admin page that always closes with the settings guide footer.
+ * This shell owns that shape, so each page only declares its title, route, and
+ * body.
  */
 
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
@@ -28,10 +28,11 @@ export const SettingsPageIntro = ({
  * pass the session and the saved theme of the site, then the page body. The
  * settings guide footer always follows the body. */
 export const settingsPage =
-  (title: string, route: AdminDestinationId) =>
+  (title: string, route: AdminDestinationId, activeHref?: string) =>
   (session: AdminSession, theme: Theme) =>
   (body: JSX.Element): string =>
     renderAdminPageSpec({
+      activeHref,
       body,
       guide: true,
       route,

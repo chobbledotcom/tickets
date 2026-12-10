@@ -1,6 +1,6 @@
 // effects: pure
 /**
- * The run sheet's Liquid template boxes in advanced settings.
+ * The run sheet's Liquid template boxes in the Bookings theme.
  *
  * Shown only while logistics is on, because the run sheet itself is the only
  * place these templates are rendered.

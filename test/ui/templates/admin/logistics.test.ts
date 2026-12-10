@@ -5,8 +5,8 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import {
   type AgentUserOption,
   LogisticsAgentEditPanel,
+  LogisticsAgentsPanel,
   logisticsAgentDeletePage,
-  logisticsAgentPages,
 } from "#templates/admin/logistics.tsx";
 import {
   OWNER_SESSION,
@@ -14,7 +14,6 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { enableFeature } from "#test-utils/settings.ts";
 import type { LogisticsAgent } from "#types";
 
 const agent: LogisticsAgent = { id: 7, name: "Van 1" };
@@ -114,7 +113,7 @@ describe("logistics agent delete and new pages", () => {
   });
 
   it("renders the add-agent form posting to the logistics base path", () => {
-    const html = logisticsAgentPages.newPage(OWNER_SESSION);
+    const html = String(LogisticsAgentsPanel({ agents: [] }));
     expectIncludesAll(html, [
       "Add logistics agent",
       "Create agent",
@@ -122,51 +121,37 @@ describe("logistics agent delete and new pages", () => {
       'name="name"',
       'placeholder="Van 1"',
     ]);
-    // A direct URL stays usable while the feature is hidden, without restoring
-    // its navigation link.
-    assert(!html.includes('<a class="active" href="/admin/logistics">'));
   });
 });
 
 describeWithEnv(
-  "logisticsAgentPages list page",
+  "the logistics agents panel",
   { db: true, encryptionKey: true },
   () => {
     beforeEach(async () => {
       await signCsrfToken();
     });
 
-    it("renders agent management and the guide without the old toggle", () => {
-      const html = logisticsAgentPages.listPage([agent], OWNER_SESSION);
+    it("renders agent management with the table and create form", () => {
+      const html = String(LogisticsAgentsPanel({ agents: [agent] }));
 
       assert(!html.includes('action="/admin/logistics/has-logistics"'));
       assert(!html.includes('name="hasLogistics"'));
-      expectIncludesAll(html, [
-        'href="/admin/guide#logistics"',
-        "Logistics &amp; deliveries guide",
-        "Logistics agents",
-        'href="/admin/logistics/7"',
-      ]);
-    });
-
-    it("renders a row per agent and marks enabled logistics active", async () => {
-      await enableFeature("logistics");
-      const html = logisticsAgentPages.listPage([agent], OWNER_SESSION);
-
       expectIncludesAll(html, [
         "Logistics agents",
         "Agents (e.g. vans, drivers, or crew)",
         'href="/admin/logistics/7"',
         "Van 1",
-        '<a class="active" href="/admin/logistics">',
+        "Add logistics agent",
+        "Create agent",
+        'action="/admin/logistics"',
       ]);
-      assert(!html.includes('<form action="/admin/logistics"'));
       // A populated list shows the table, not the empty-state placeholder.
       assert(!html.includes("No logistics agents yet."));
     });
 
     it("shows the empty-state placeholder with no agents", () => {
-      const html = logisticsAgentPages.listPage([], OWNER_SESSION);
+      const html = String(LogisticsAgentsPanel({ agents: [] }));
 
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
       // No agent rows are rendered.

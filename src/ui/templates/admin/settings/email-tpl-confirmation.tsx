@@ -1,6 +1,6 @@
 // effects: pure
 /**
- * Confirmation Email Template form for advanced settings
+ * Confirmation Email Template form for the Messages theme
  */
 
 import { t } from "#i18n";

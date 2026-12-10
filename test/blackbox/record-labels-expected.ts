@@ -53,7 +53,7 @@ export const EXPECTED: Record<string, string[]> = {
   ],
   holiday: [
     "list: Holidays |  | ",
-    "new: Add holiday | Add holiday | Create holiday",
+    "new: no page",
     "actions: Delete holiday",
     "delete: Delete holiday | Delete holiday | Holiday name | Delete holiday",
     "refusal: Holiday name does not match. Please type the exact holiday name to confirm deletion.",
@@ -74,7 +74,7 @@ export const EXPECTED: Record<string, string[]> = {
   ],
   logisticsAgent: [
     "list: Logistics |  | ",
-    "new: Add logistics agent | Add logistics agent | Create agent",
+    "new: no page",
     "actions: Delete agent",
     "delete: Delete logistics agent | Delete logistics agent | Agent name | Delete agent",
     "refusal: Logistics agent name does not match. Please type the exact logistics agent name to confirm deletion.",
@@ -123,7 +123,7 @@ export const EXPECTED: Record<string, string[]> = {
   ],
   status: [
     "list: Customer statuses |  | ",
-    "new: Add customer status | Add customer status | Create status",
+    "new: no page",
     "actions: Delete status",
     "delete: Delete customer status | Delete customer status | Name | Delete status",
     "refusal: Name does not match. Please type the exact name to confirm deletion.",

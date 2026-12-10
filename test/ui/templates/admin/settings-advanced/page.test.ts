@@ -95,29 +95,43 @@ describe("adminSettingsThemePage", () => {
 
   it("names the theme that the page shows", () => {
     const html = render("messages");
-    assertStringIncludes(html, ">Messages and tickets</h1>");
+    assertStringIncludes(html, ">Messages and Tickets</h1>");
   });
 
-  it("shows a tab strip for a theme with more than two pages", () => {
+  it("shows a tab strip for a theme with linked pages", () => {
     const html = render("care");
     expectIncludesAll(html, [
       'class="entity-tabs"',
-      "Account and site care",
+      "Account and Site Care",
       'href="/admin/privacy"',
       'href="/admin/backup"',
       'href="/admin/debug"',
     ]);
   });
 
-  it("shows links, not tabs, for a theme with two pages", async () => {
+  it("shows a tab strip for a theme with two linked pages", async () => {
     await withSetting(featureSetting(), () => {
       const html = render("offerings");
       expectIncludesAll(html, [
+        'class="entity-tabs"',
         'href="/admin/listing-defaults"',
         'href="/admin/settings/statuses"',
       ]);
-      assert(!html.includes('class="entity-tabs"'));
     });
+  });
+
+  it("keeps the Offerings page heading and tab label", () => {
+    const html = render("offerings");
+    expectIncludesAll(html, ["<h1>Site Features</h1>", "Site Features"]);
+  });
+
+  it("names the Bulk Email tab on the Messages theme", () => {
+    const html = render("messages");
+    expectIncludesAll(html, [
+      'class="entity-tabs"',
+      'href="/admin/emails"',
+      "Bulk Email",
+    ]);
   });
 
   it("hides the run sheet while logistics is off", () => {

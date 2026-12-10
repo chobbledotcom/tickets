@@ -1,6 +1,6 @@
 // effects: pure
 /**
- * Host Subdomain form for advanced settings
+ * Host Subdomain form for the Address theme
  */
 
 import { t } from "#i18n";
@@ -57,7 +57,7 @@ const SubdomainFormContent = (s: AdvancedSettingsPageState): SafeHtml => {
           </SubmitButton>
           <a
             class="btn secondary"
-            href="/admin/settings-advanced#settings-host-subdomain"
+            href="/admin/settings?theme=address#settings-host-subdomain"
           >
             {t("common.cancel")}
           </a>

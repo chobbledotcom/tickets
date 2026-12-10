@@ -3,6 +3,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
+import { t } from "#i18n";
 import {
   type ProviderRefundDependencies,
   type ProviderRefundTarget,
@@ -179,8 +180,9 @@ When(
   "the owner opens Privacy",
   async function (this: TicketsWorld): Promise<void> {
     const browser = await adminBrowser(this);
-    await browser.clickLink("Settings");
-    await browser.clickLink("Privacy");
+    await browser.clickLink(t("nav.settings"));
+    await browser.clickLink(t("nav.settings_group.care"));
+    await browser.clickLink(t("nav.sub.privacy"));
   },
 );
 

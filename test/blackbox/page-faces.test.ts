@@ -96,7 +96,7 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/settings > /admin/attributes | sub-nav | listings",
   "/admin/attributes/new":
     "/admin/settings > /admin/attributes > /admin/attributes/new | sub-nav | -",
-  "/admin/backup": "/admin/settings > /admin/backup | sub-nav | backups",
+  "/admin/backup": "/admin/settings | sub-nav | backups",
   "/admin/calendar": "/admin/calendar | sub-nav | calendar",
   // The import page marks its own Import link. It marked only Listings before.
   "/admin/catalog/import":
@@ -104,39 +104,32 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/categories": "/admin/categories | sub-nav | categories",
   "/admin/categories/new":
     "/admin/categories > /admin/categories/new | sub-nav | -",
-  "/admin/debug": "/admin/settings > /admin/debug | sub-nav | settings",
+  "/admin/debug": "/admin/settings | sub-nav | settings",
   "/admin/deliveries":
     "/admin/calendar > /admin/deliveries | sub-nav | logistics",
-  "/admin/emails": "/admin/settings > /admin/emails | sub-nav | bulk-email",
+  "/admin/emails": "/admin/settings | sub-nav | bulk-email",
   "/admin/external-sources":
     "/admin/settings > /admin/external-sources | sub-nav | external-sources",
   "/admin/formatting": "- | no sub-nav | -",
   "/admin/groups": "/admin/groups | sub-nav | packages",
   "/admin/groups/new": "/admin/groups > /admin/groups/new | sub-nav | -",
   "/admin/guide": "/admin/guide | no sub-nav | -",
-  "/admin/holidays": "/admin/settings > /admin/holidays | sub-nav | holidays",
-  "/admin/holidays/new":
-    "/admin/settings > /admin/holidays > /admin/holidays/new | sub-nav | -",
+  "/admin/holidays": "/admin/settings | sub-nav | holidays",
   "/admin/images": "- | no sub-nav | images",
   "/admin/invoices": "/admin/invoices | no sub-nav | -",
   // The new invoice page marks Invoices. It marked nothing before.
   "/admin/invoices/new": "/admin/invoices | no sub-nav | -",
   "/admin/ledger": "/admin/ledger | no sub-nav | ledger",
-  "/admin/listing-defaults":
-    "/admin/settings > /admin/listing-defaults | sub-nav | listings",
+  "/admin/listing-defaults": "/admin/settings | sub-nav | listings",
   "/admin/listing/new": "/admin/listings > /admin/listing/new | sub-nav | -",
   "/admin/listings": "/admin/listings | sub-nav | listings",
   "/admin/log": "- | no sub-nav | activity-log",
-  "/admin/logistics":
-    "/admin/settings > /admin/logistics | sub-nav | logistics",
-  "/admin/logistics/new":
-    "/admin/settings > /admin/logistics > /admin/logistics/new | sub-nav | -",
   "/admin/logout": "- | no sub-nav | -",
   "/admin/migrate/rebuild-payment-references": "- | no sub-nav | -",
   "/admin/modifiers": "/admin/modifiers | sub-nav | modifiers",
   "/admin/modifiers/new":
     "/admin/modifiers > /admin/modifiers/new | sub-nav | -",
-  "/admin/privacy": "/admin/settings > /admin/privacy | sub-nav | data-privacy",
+  "/admin/privacy": "/admin/settings | sub-nav | data-privacy",
   "/admin/questions":
     "/admin/settings > /admin/questions | sub-nav | questions",
   "/admin/questions/new":
@@ -144,16 +137,13 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/redirects": "- | no sub-nav | settings",
   "/admin/redirects/new": "- | no sub-nav | -",
   "/admin/scanner": "/admin/ | no sub-nav | -",
-  "/admin/schema": "/admin/settings > /admin/schema | sub-nav | settings",
+  "/admin/schema": "/admin/settings | sub-nav | settings",
   "/admin/servicing": "/admin/servicing | sub-nav | servicing",
   "/admin/servicing/new":
     "/admin/servicing > /admin/servicing/new | sub-nav | -",
   "/admin/sessions": "/admin/users > /admin/sessions | sub-nav | login",
   "/admin/settings": "/admin/settings | sub-nav | settings",
-  "/admin/settings/statuses":
-    "/admin/settings > /admin/settings/statuses | sub-nav | attendee-statuses",
-  "/admin/settings/statuses/new":
-    "/admin/settings > /admin/settings/statuses > /admin/settings/statuses/new | sub-nav | -",
+  "/admin/settings/statuses": "/admin/settings | sub-nav | attendee-statuses",
   "/admin/site": "/admin/site | sub-nav | public-site",
   "/admin/site/contact":
     "/admin/site > /admin/site/contact | sub-nav | public-site",

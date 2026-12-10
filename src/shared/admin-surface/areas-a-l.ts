@@ -287,6 +287,7 @@ export const AREAS_A_L = {
   holidays: recordArea({
     audience: OWNER_AUDIENCE,
     name: "holidays",
+    newPage: false,
     saveToRecord: true,
     singular: "holiday",
   }),

@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { holidays } from "#db/holidays.ts";
 import { t } from "#i18n";
-import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 import {
@@ -45,13 +45,12 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
       name: "Backwards Page Holiday",
       startDate: "2027-01-02",
     });
-    // A failed page create redirects back to the new page with the error in
-    // the flash; it does not write the row.
-    expectRedirectWithFlash(
-      "/admin/holidays/new",
-      t("error.end_date_before_start"),
-      false,
-    )(response);
+    // A failed page create returns to the list with the error and keeps the
+    // submitted values; it does not write the row.
+    expect(response.status).toBe(400);
+    const html = await response.text();
+    expect(html).toContain(t("error.end_date_before_start"));
+    expect(html).toContain("Backwards Page Holiday");
     const all = await holidays.getAll();
     expect(all.map((h) => h.name)).not.toContain("Backwards Page Holiday");
   });

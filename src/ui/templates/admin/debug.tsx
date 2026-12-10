@@ -36,25 +36,25 @@ const statusRow = (label: string, ok: boolean): RowSpec => ({
 
 export const SENTRY_TEST_FORM_ID = "debug-sentry-test";
 
-/** Sentry status plus the test action, which only exists when it can send. */
-const sentryStatus = (configured: boolean): JSX.Element => (
-  <>
-    {statusBadge(
-      configured,
-      t("common.configured"),
-      t("common.not_configured"),
-    )}
-    {configured ? (
-      <AdminPostForm
-        action="/admin/debug/sentry"
-        id={SENTRY_TEST_FORM_ID}
-        layout="inline"
-      >
-        <button type="submit">{t("debug.test_sentry")}</button>
-      </AdminPostForm>
-    ) : null}
-  </>
-);
+/** Sentry's configured state in the notifications table. */
+const sentryStatus = (configured: boolean): JSX.Element =>
+  statusBadge(configured, t("common.configured"), t("common.not_configured"));
+
+/** The Sentry test action, which only exists when it can send. */
+const SentryTestForm = ({
+  configured,
+}: {
+  configured: boolean;
+}): JSX.Element | null =>
+  configured ? (
+    <AdminPostForm
+      action="/admin/debug/sentry"
+      id={SENTRY_TEST_FORM_ID}
+      layout="inline"
+    >
+      <button type="submit">{t("debug.test_sentry")}</button>
+    </AdminPostForm>
+  ) : null;
 
 /** A debug section that opens with a prose intro (h2 + paragraph) before the
  *  table-scroll/table. Curried: specialise the prose side, then pass the table
@@ -397,6 +397,8 @@ const debugBody = (s: DebugPageState): JSX.Element => (
       intro={t("debug.description")}
       title={t("debug.heading")}
     />
+
+    <SentryTestForm configured={s.notifications.sentryConfigured} />
 
     {DEBUG_SECTIONS.map((section) => (
       <ProseArticle heading={<h2>{t(section.titleKey)}</h2>}>

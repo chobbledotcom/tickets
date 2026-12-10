@@ -162,6 +162,7 @@ export const AREAS_M_Z = {
   settingsLogistics: recordArea({
     audience: OWNER_AUDIENCE,
     name: "logistics",
+    newPage: false,
     prefix: "logistics",
     singular: "logisticsAgent",
   }),
@@ -173,6 +174,7 @@ export const AREAS_M_Z = {
     },
     listAfterSave: false,
     name: "statuses",
+    newPage: false,
     prefix: "status",
     saveToRecord: true,
     singular: "status",

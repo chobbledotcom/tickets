@@ -153,7 +153,7 @@ describe("agentDeliveriesPage", () => {
       [day()],
       {
         editTemplateHref:
-          "/admin/settings-advanced#settings-logistics-run-sheet",
+          "/admin/settings?theme=bookings#settings-logistics-run-sheet",
         noAgents: false,
       },
       agentSession,
@@ -161,7 +161,7 @@ describe("agentDeliveriesPage", () => {
     );
 
     expectIncludesAll(html, [
-      'href="/admin/settings-advanced#settings-logistics-run-sheet"',
+      'href="/admin/settings?theme=bookings#settings-logistics-run-sheet"',
       "Edit template",
     ]);
   });

@@ -1,5 +1,5 @@
 /**
- * Email Notifications form for advanced settings
+ * Email Notifications form for the Messages theme
  */
 
 import { t } from "#i18n";
