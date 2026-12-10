@@ -19,6 +19,7 @@ import { positiveIntegerSchema } from "#shared/validation/number.ts";
 const categoryBodies = apiBodyPair(
   {
     ...apiFieldsOf(CATEGORY_FIELDS),
+    group_ids: idListField("group_ids"),
     listing_ids: idListField("listing_ids"),
     parent_category_id: sameViews(
       v.optional(
@@ -33,13 +34,13 @@ const categoryBodies = apiBodyPair(
   { updateOnly: UPDATE_SLUG_FIELD },
 );
 
-/** One category as the admin API answers with it: the stored row fields
- *  (without the blind slug index) plus its ordered linked listing ids. */
+/** One category as the admin API answers with it. Holds the stored fields
+ *  without the blind slug index, plus its ordered linked listing and group ids. */
 export const CategoryRowSchema = idRow({
   ...v.entriesFromList(["description", "name", "slug"], v.string()),
+  group_ids: v.array(v.number()),
   listing_ids: v.array(v.number()),
   parent_category_id: v.nullable(v.number()),
-  sort_order: v.number(),
 });
 
 /** The write bodies and the feature of the categories resource. */

@@ -200,6 +200,9 @@ export const AREAS_A_L = {
   },
   categories: recordArea({
     audience: CONTENT_ADMIN_LEVELS,
+    extraWrites: {
+      ...ORDERED_LISTS.category.writes,
+    },
     name: "categories",
     saveToRecord: true,
     singular: "category",
@@ -367,6 +370,7 @@ export const AREAS_A_L = {
       },
       listingReactivate: "/admin/listing/:id/reactivate",
       listingRecalculate: "/admin/listings/recalculate/:listingId",
+      listingStock: "/admin/listing/:id/stock",
     },
   },
   ...onePageAreas(OWNER_AUDIENCE, {

@@ -1,108 +1,17 @@
 // effects: pure
-/* jscpd:ignore-start -- a list of strings, not code */
-export const CONFIG_KEY_NAMES = [
-  "ADDRESS_LOOKUP_API_KEY",
-  "ADDRESS_LOOKUP_PROVIDER",
-  "APPLE_WALLET_PASS_TYPE_ID",
-  "APPLE_WALLET_SIGNING_CERT",
-  "APPLE_WALLET_SIGNING_KEY",
-  "APPLE_WALLET_TEAM_ID",
-  "APPLE_WALLET_WWDR_CERT",
-  "ATTENDEE_COLUMN_ORDER",
-  "AUTO_PURGE_ORPHANS",
-  "BOOKING_FEE",
-  "BULK_EMAIL_DRAFT",
-  "BUNNY_SUBDOMAIN",
-  "BUSINESS_EMAIL",
-  "CALENDAR_FEEDS_ENABLED",
-  "CALENDAR_FEEDS_GROUP_BY",
-  "CHOBBLE_CREDIT_IN_EMAILS",
-  "CHOBBLE_CREDIT_ON_SITE",
-  "CONTACT_FORM_ENABLED",
-  "CONTACT_PAGE_TEXT",
-  "COUNTRY",
-  "CURRENT_TASK",
-  "CUSTOM_CSS",
-  "CUSTOM_CSS_BUNNY_FONTS",
-  "CUSTOM_DOMAIN",
-  "CUSTOM_DOMAIN_LAST_VALIDATED",
-  "DASHBOARD_TYPE",
-  "EMAIL_API_KEY",
-  "EMAIL_FROM_ADDRESS",
-  "EMAIL_PROVIDER",
-  "EMAIL_TPL_ADMIN_HTML",
-  "EMAIL_TPL_ADMIN_SUBJECT",
-  "EMAIL_TPL_ADMIN_TEXT",
-  "EMAIL_TPL_CONFIRMATION_HTML",
-  "EMAIL_TPL_CONFIRMATION_SUBJECT",
-  "EMAIL_TPL_CONFIRMATION_TEXT",
-  "EMBED_HOSTS",
-  "ENABLED_FEATURES",
-  "EXTERNAL_ORDER_ENABLED",
-  "GOOGLE_WALLET_ISSUER_ID",
-  "GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL",
-  "GOOGLE_WALLET_SERVICE_ACCOUNT_KEY",
-  "HEADER_IMAGE_URL",
-  "HOMEPAGE_TEXT",
-  "INVOICE_BODY_TEMPLATE",
-  "LAST_ACTIVE_PAYMENT_PROVIDER",
-  "LATEST_SCRIPT_VERSION",
-  "LATEST_SCRIPT_VERSION_NAME",
-  "LISTING_COLUMN_ORDER",
-  "LISTING_DEFAULTS",
-  "LISTING_MODE",
-  "LISTINGS_INTRO_TEXT",
-  "LOGISTICS_RUN_SHEET_BODY",
-  "LOGISTICS_RUN_SHEET_HEADING",
-  "ORDER_ENABLED",
-  "ORDER_INTRO_TEXT",
-  "ORPHAN_PURGE_RETENTION",
-  "PAYMENT_PROVIDER",
-  "PUBLIC_KEY",
-  "PUBLIC_LISTINGS_MODE",
-  "REDIRECT_COUNT",
-  "REVIEWS_ENABLED",
-  "REVIEWS_INTRO_TEXT",
-  "SETTINGS_VERSION",
-  "SETUP_COMPLETE",
-  "SHOW_PUBLIC_API",
-  "SITE_FOOTER",
-  "SMS_GATEWAY_BASE_URL",
-  "SMS_GATEWAY_PASSPHRASE",
-  "SMS_GATEWAY_PASSWORD",
-  "SMS_GATEWAY_USERNAME",
-  "SMS_GATEWAY_WEBHOOK_SECRET",
-  "SQUARE_ACCESS_TOKEN",
-  "SQUARE_LOCATION_ID",
-  "SQUARE_SANDBOX",
-  "SQUARE_WEBHOOK_SIGNATURE_KEY",
-  "STRIPE_SECRET_KEY",
-  "STRIPE_WEBHOOK_ENDPOINT_ID",
-  "STRIPE_WEBHOOK_SECRET",
-  "SUMUP_API_KEY",
-  "SUMUP_MERCHANT_CODE",
-  "SUPERUSER_CHOICE",
-  "SUPPORT_FORM_LAST_SUBMITTED",
-  "TAX",
-  "TERMS_AND_CONDITIONS",
-  "THEME",
-  "UNDERLINE_LINKS",
-  "WEBSITE_TITLE",
-  "WELCOME_ENABLED",
-  "WRAPPED_PRIVATE_KEY",
-] as const;
-/* jscpd:ignore-end */
+import {
+  type CatalogueEntry,
+  SETTING_CATALOGUE,
+} from "#shared/settings/catalogue.ts";
 
-type ConfigKeyName = (typeof CONFIG_KEY_NAMES)[number];
-type ConfigKeyMap = {
-  readonly [Name in ConfigKeyName]: Lowercase<Name>;
-};
+export type ConfigKey = CatalogueEntry["key"];
 
-const storedKey = <Name extends ConfigKeyName>(name: Name): Lowercase<Name> =>
-  name.toLowerCase() as Lowercase<Name>;
-
+/** Each stored key under the plain name that code reads it by. The mapped type
+ *  keeps one literal value per key, so a reader sees the stored key. */
 export const CONFIG_KEYS = Object.fromEntries(
-  CONFIG_KEY_NAMES.map((name) => [name, storedKey(name)]),
-) as ConfigKeyMap;
-
-export type ConfigKey = ConfigKeyMap[ConfigKeyName];
+  SETTING_CATALOGUE.map(({ key }) => key)
+    .toSorted((left, right) => left.localeCompare(right))
+    .map((key) => [key.toUpperCase(), key]),
+) as {
+  readonly [Entry in CatalogueEntry as Uppercase<Entry["key"]>]: Entry["key"];
+};

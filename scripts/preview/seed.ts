@@ -8,10 +8,7 @@
 
 import * as v from "valibot";
 import { compact, map, sameOrder } from "#fp";
-import {
-  ensureCategories,
-  type ListingSeedStep,
-} from "#scripts/preview/categories.ts";
+import { ensureCategories } from "#scripts/preview/categories.ts";
 import {
   loginWhenReady,
   type OwnerSiteStep,
@@ -20,7 +17,7 @@ import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_IMAGES,
-  PREVIEW_LISTING,
+  PREVIEW_LISTINGS,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
@@ -62,6 +59,7 @@ import {
   AttendeeRowSchema,
 } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
@@ -164,7 +162,7 @@ const itemLinkKey = (item: ItemRef): string =>
 const ensureImages = async (
   transport: AdminApiTransport,
   seed: RootSeeder,
-  itemIds: { listing: number; page: number },
+  itemIds: { group: number; listing: number; page: number },
 ): Promise<string[]> => {
   const ensured = await seed(
     ADMIN_API_RESOURCES.images,
@@ -237,7 +235,10 @@ const linkListingToPage = async (
 };
 
 /** Ensure every preview customer is booked on the listing. */
-const ensureAttendees: ListingSeedStep = async (transport, listingId) =>
+const ensureAttendees = async (
+  transport: AdminApiTransport,
+  listingId: number,
+): Promise<string[]> =>
   linesOf(
     await ensureRecords(
       "name",
@@ -331,21 +332,42 @@ const seedSignedIn = async (
     key: PREVIEW_GROUP.name,
     lines: { created: "Group created.", kept: "Group kept." },
   });
-  const listing = await seed(
+  const ensuredListings = await seed(
     ADMIN_API_RESOURCES.listings,
     "name",
     ({ listings }) => listings,
     ({ listing: created }) => created,
-  ).one({
-    body: { ...PREVIEW_LISTING, group_ids: [group.id] },
-    key: PREVIEW_LISTING.name,
-    lines: {
-      created: "Listing created in the group.",
-      kept: "Listing kept.",
-    },
+  ).many(
+    PREVIEW_LISTINGS.map((spec, index) => ({
+      body: index === 0 ? { ...spec, group_ids: [group.id] } : spec,
+      key: spec.name,
+      lines: {
+        created: `Listing ${spec.name} created.`,
+        kept: `Listing ${spec.name} kept.`,
+      },
+    })),
+  );
+  const seededListings = PREVIEW_LISTINGS.map((spec, index) => ({
+    ensured: requireValue(
+      ensuredListings[index],
+      `Missing ensured listing ${spec.name}`,
+    ),
+    spec,
+  }));
+  const listing = requireValue(
+    seededListings[0],
+    "Missing primary preview listing",
+  ).ensured;
+  const listingIdByName = new Map(
+    seededListings.map(({ ensured, spec }) => [spec.name, ensured.id]),
+  );
+  const listingTexts = await mapInOrder(seededListings, ({ ensured, spec }) =>
+    ensureListingText(transport, ensured, spec),
+  );
+  const categories = await ensureCategories(transport, {
+    groupId: group.id,
+    listingId: listing.id,
   });
-  const listingText = await ensureListingText(transport, listing);
-  const categories = await ensureCategories(transport, listing.id);
   const listingsPageLine = await setListingsPage(transport);
   const page = await seed(
     ADMIN_API_RESOURCES["site-pages"],
@@ -362,21 +384,22 @@ const seedSignedIn = async (
   const homeLine = await setHomePage(transport);
   const linked = await linkListingToPage(client, page.id, listing.id);
   const images = await ensureImages(transport, seed, {
+    group: group.id,
     listing: listing.id,
     page: page.id,
   });
   const customers = await ensureAttendees(transport, listing.id);
   const reviews = await ensureReviews(seed, listing.id, group.id);
   const warehouse = await ensureWarehouse({
-    listingId: listing.id,
+    listingIdByName,
     seed,
     transport,
   });
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,
-    listing.line,
-    listingText,
+    ...linesOf(ensuredListings),
+    ...listingTexts,
     ...categories,
     listingsPageLine,
     page.line,

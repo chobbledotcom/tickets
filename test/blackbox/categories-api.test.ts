@@ -73,38 +73,36 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       description: "Live performances.",
       listing_ids: [second.id, first.id],
       name: "Shows",
-      sort_order: 2,
     });
     expect(parent).toMatchObject({
       description: "Live performances.",
       listing_ids: [second.id, first.id],
       name: "Shows",
       parent_category_id: null,
-      sort_order: 2,
     });
     expect("slug_index" in parent).toBe(false);
+    expect("sort_order" in parent).toBe(false);
 
-    await addCategory(api, { name: "Classes", sort_order: 1 });
+    await addCategory(api, { name: "Classes" });
     const child = await addCategory(api, {
       name: "Drama",
       parent_category_id: parent.id,
-      sort_order: 0,
     });
 
     const listed = await api.get(ADMIN_CATEGORIES);
     expect(listed.status).toBe(200);
     const rows = v.parse(CategoryListAnswer, listed.body).categories;
     expect(rows.map((row) => [row.name, row.parent_category_id])).toEqual([
-      ["Classes", null],
       ["Shows", null],
       ["Drama", parent.id],
+      ["Classes", null],
     ]);
 
     const fetched = await api.get(`${ADMIN_CATEGORIES}/${parent.id}`);
     expect(fetched.status).toBe(200);
     expect(v.parse(CategoryAnswer, fetched.body).category).toEqual(parent);
 
-    // Partial update keeps omitted description, parent, sort_order, slug, and listing_ids.
+    // Partial update keeps omitted description, parent, slug, and listing_ids.
     const renamed = await api.put(`${ADMIN_CATEGORIES}/${parent.id}`, {
       name: "Live Shows",
     });
@@ -114,12 +112,11 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       name: "Live Shows",
     });
 
-    // Update slug, parent, sort_order, and listing_ids.
+    // Update slug, parent, and listing_ids.
     const moved = await api.put(`${ADMIN_CATEGORIES}/${child.id}`, {
       listing_ids: [first.id],
       parent_category_id: null,
       slug: "Drama Club",
-      sort_order: 5,
     });
     expect(moved.status).toBe(200);
     expect(v.parse(CategoryAnswer, moved.body).category).toMatchObject({
@@ -127,7 +124,6 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       name: "Drama",
       parent_category_id: null,
       slug: "drama-club",
-      sort_order: 5,
     });
 
     // Wrong confirmation name refuses delete; matching name removes the category and keeps its listings.
@@ -157,11 +153,6 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     });
     expect(badEmptyName.status).toBe(400);
     expect(badEmptyName.body).toEqual({ error: "name cannot be empty" });
-
-    const badSortOrder = await api.put(`${ADMIN_CATEGORIES}/${root.id}`, {
-      sort_order: -1,
-    });
-    expect(badSortOrder.status).toBe(400);
 
     const badParent = await api.post(ADMIN_CATEGORIES, {
       name: "Bad Parent",
@@ -310,7 +301,6 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       description: "Main programme.",
       listing_ids: [second.id, hiddenId, deactivated.id, first.id],
       name: "Talks",
-      sort_order: 1,
     });
     await api.put(`${ADMIN_CATEGORIES}/${root.id}`, { slug: "talks" });
 
@@ -318,7 +308,6 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       description: "Evening Q&A.",
       name: "Q&A",
       parent_category_id: root.id,
-      sort_order: 1,
     });
     await api.put(`${ADMIN_CATEGORIES}/${child.id}`, { slug: "qa" });
 
@@ -391,6 +380,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     ).toEqual({
       children: [],
       description: "Evening Q&A.",
+      groups: [],
       listings: [],
       name: "Q&A",
       parentSlug: "talks",

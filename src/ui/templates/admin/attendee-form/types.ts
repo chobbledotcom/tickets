@@ -18,6 +18,8 @@ export interface AttendeeFormTemplateData extends SelectedQuestionAnswers {
   currency: string;
   dateError: string | null;
   formError: string | null;
+  /** The guide video for the standalone create form. Edit has no link. */
+  guideVideoUrl?: string | undefined;
   hasDailyListings: boolean;
   hasMixedTimings: boolean;
   /** True when a booking row of the attendee holds a listing answer. */

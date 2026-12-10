@@ -9,13 +9,13 @@ import { describe, it } from "@std/testing/bdd";
 import { resetI18nForTest, t } from "#i18n";
 import {
   verifiedDelete,
-  verifyIdentifier,
   verifyIdentifierOrJsonError,
   verifyOrRedirect,
 } from "#routes/admin/confirmation.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AuthedHandlerArgs } from "#shared/app-forms.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

@@ -126,6 +126,22 @@ describe("every documented endpoint", () => {
     expect(stateAfter("reactivate")).toBe(true);
   });
 
+  it("documents a bulk item for a link that needs more than one unit", () => {
+    const path = "/api/admin/stock-items";
+    const add = documented(ADMIN_API_ENDPOINTS, "POST", path);
+    const link = documented(
+      ADMIN_API_ENDPOINTS,
+      "PUT",
+      `${path}/:itemId/listings/:listingId`,
+    );
+    const quantity = JSON.parse(link.request!).quantity_required;
+    const item = JSON.parse(add.request!);
+    expect(quantity).toBeGreaterThan(1);
+    expect(item.tracking_mode).toBe("bulk");
+    expect(item.quantity).toBeGreaterThanOrEqual(quantity);
+    expect(JSON.parse(add.response).item).toMatchObject(item);
+  });
+
   it("the documented create answer echoes the body created instant", () => {
     // The answer example is the booking the body example creates, so a caller
     // copying both reads one business time, not two.

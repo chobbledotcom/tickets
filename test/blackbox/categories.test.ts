@@ -40,7 +40,7 @@ const createRefused = async (
 };
 
 describeWithEnv("admin categories", { db: true }, () => {
-  it("appears after Listings and creates a category with a parent and order", async () => {
+  it("appears after Listings and creates a category with a parent", async () => {
     const { app } = await openShop();
     const settings = await app.get("/admin/settings");
     const listingAt = settings.html.indexOf('href="/admin/listings"');
@@ -49,8 +49,8 @@ describeWithEnv("admin categories", { db: true }, () => {
     expect(listingAt).toBeGreaterThan(-1);
     expect(categoriesAt).toBeGreaterThan(listingAt);
 
-    const parent = await topLevel(app, "Shows", 1);
-    const child = await childOf(app, parent.id, "Evening shows", 2);
+    const parent = await topLevel(app, "Shows");
+    const child = await childOf(app, parent.id, "Evening shows");
 
     const list = await app.get(CATEGORIES);
     expect(list.html).toContain("Shows");
@@ -61,11 +61,11 @@ describeWithEnv("admin categories", { db: true }, () => {
 
   it("edits a category and prevents self and multi-level cycles", async () => {
     const { app } = await openShop();
-    const root = await topLevel(app, "Old name", 0);
-    const child = await childOf(app, root.id, "Child", 1);
-    const grandchild = await childOf(app, child.id, "Grandchild", 1);
+    const root = await topLevel(app, "Old name");
+    const child = await childOf(app, root.id, "Child");
+    const grandchild = await childOf(app, child.id, "Grandchild");
 
-    const rootEditPage = await app.get(`${CATEGORIES}/${root.id}`);
+    const rootEditPage = await app.get(`${CATEGORIES}/${root.id}/edit`);
     expect(rootEditPage.html).not.toContain(`value="${child.id}"`);
     expect(rootEditPage.html).not.toContain(`value="${grandchild.id}"`);
 
@@ -74,7 +74,6 @@ describeWithEnv("admin categories", { db: true }, () => {
       name: "New name",
       parentCategoryId: "",
       slug: root.slug,
-      sortOrder: "7",
     };
     const saved = await app.submit(`${CATEGORIES}/${root.id}/edit`, fields);
     expect(saved.status).toBe(302);
@@ -96,26 +95,24 @@ describeWithEnv("admin categories", { db: true }, () => {
     const page = await app.get(`${CATEGORIES}/${root.id}`);
     expect(page.html).toContain("New name");
     expect(page.html).toContain("New words.");
-    expect(page.html).toMatch(/name="sortOrder"[^>]*value="7"/);
   });
 
-  it("preserves submitted parent and order when an edit is refused", async () => {
+  it("preserves submitted parent and description when an edit is refused", async () => {
     const { app } = await openShop();
-    const first = await topLevel(app, "First", 1);
-    const second = await topLevel(app, "Second", 2);
+    const first = await topLevel(app, "First");
+    const second = await topLevel(app, "Second");
 
     const refused = await app.submit(`${CATEGORIES}/${first.id}/edit`, {
       description: "Draft description",
       name: "First edited",
       parentCategoryId: String(second.id),
       slug: second.slug,
-      sortOrder: "42",
     });
     expect(refused.status).toBe(400);
     expect(refused.html).toContain(
       "That slug is already in use by a category.",
     );
-    expect(refused.html).toMatch(/name="sortOrder"[^>]*value="42"/);
+    expect(refused.html).toContain("Draft description");
     expect(refused.html).toMatch(
       new RegExp(`<option[^>]*selected[^>]*value="${second.id}"`),
     );
@@ -241,7 +238,7 @@ describeWithEnv("admin categories", { db: true }, () => {
 
   it("shows no listing links while the shop has no listings", async () => {
     const { app, category } = await shopWithCategory("Shows");
-    const page = await app.get(`${CATEGORIES}/${category.id}`);
+    const page = await app.get(`${CATEGORIES}/${category.id}/edit`);
     expect(page.html).toContain("No listings yet.");
     expect(page.html).not.toContain(
       `/admin/categories/${category.id}/set-listings`,
@@ -268,7 +265,7 @@ describeWithEnv("admin categories", { db: true }, () => {
 
   it("warns on GET and refuses POST when deleting a category that has children", async () => {
     const { app, category: parent } = await shopWithCategory("Shows");
-    await childOf(app, parent.id, "Evening shows", 2);
+    await childOf(app, parent.id, "Evening shows");
 
     const deletePage = await app.get(`${CATEGORIES}/${parent.id}/delete`);
     expect(deletePage.status).toBe(200);
@@ -305,7 +302,7 @@ describeWithEnv("admin categories", { db: true }, () => {
       "First Ticket",
       "Second Ticket",
     );
-    const other = await topLevel(app, "Music", 2);
+    const other = await topLevel(app, "Music");
 
     await assignListing(app, first.id, category.id);
     await assignListing(app, second.id, [category.id, other.id]);
@@ -328,29 +325,21 @@ describeWithEnv("admin categories", { db: true }, () => {
     );
   });
 
-  it("refuses parent and order values the create form cannot accept", async () => {
+  it("refuses parent values the create form cannot accept", async () => {
     const { app } = await openShop();
     /* jscpd:ignore-start -- static data, not code */
     const refused: readonly [Fields, string][] = [
       [
-        { name: "Bad parent", parentCategoryId: "abc", sortOrder: "0" },
+        { name: "Bad parent", parentCategoryId: "abc" },
         "The parent category does not exist.",
       ],
       [
-        { name: "Missing parent", parentCategoryId: "999999", sortOrder: "0" },
+        { name: "Missing parent", parentCategoryId: "999999" },
         "The parent category does not exist.",
-      ],
-      [
-        { name: "Bad order", parentCategoryId: "", sortOrder: "-1" },
-        "Order must be 0 or greater",
-      ],
-      [
-        { name: "Word order", parentCategoryId: "", sortOrder: "abc" },
-        "Order must be a whole number",
       ],
     ];
     /* jscpd:ignore-end */
-    expect(refused).toHaveLength(4);
+    expect(refused).toHaveLength(2);
     for (const [fields, message] of refused) {
       await createRefused(app, fields, message);
     }
@@ -364,9 +353,7 @@ describeWithEnv("admin categories", { db: true }, () => {
     expect((await app.submit(edit, { categoryIds: "999999" })).status).toBe(
       400,
     );
-    expect(
-      (await makeCategory(app, { name: "Extra", sortOrder: "0" })).id,
-    ).toBeGreaterThan(0);
+    expect((await makeCategory(app, { name: "Extra" })).id).toBeGreaterThan(0);
   });
 
   it("hides admin category nav and blocks listing category writes while the feature is off", async () => {

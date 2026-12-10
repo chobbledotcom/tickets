@@ -25,11 +25,12 @@ jobs:
     runs-on: ubicloud-standard-4
     strategy:
       fail-fast: false
+      # GitHub expands a matrix after it evaluates a job-level `if`. Choose the
+      # matrix from the event instead, so `matrix` stays out of that `if`.
       matrix:
-        environment: [staging, production]
+        environment: ${{ fromJSON(github.event_name == 'push' && '["staging", "production"]' || format('["{0}"]', inputs.environment)) }}
     # A manual run publishes the one environment a person chooses. A push
     # publishes both CDNs, so both sites find the newest footage.
-    if: ${{ github.event_name == 'push' || matrix.environment == inputs.environment }}
     environment: ${{ matrix.environment }}
     steps:
       - name: Checkout repository

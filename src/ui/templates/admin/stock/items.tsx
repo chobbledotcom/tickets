@@ -3,6 +3,8 @@
  * with its status buttons and history, and the delete page.
  */
 
+import type { StockItemKitMember } from "#db/stock/accessories.ts";
+import type { StockItemListingMember } from "#db/stock/item-listings.ts";
 import type {
   StockItem,
   StockItemListRow,
@@ -25,6 +27,12 @@ import {
   defineRecordPages,
   editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
+import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
+import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
+import type {
+  LinkOptionChoice,
+  StockItemChoice,
+} from "#templates/admin/stock/link-section.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
@@ -43,52 +51,20 @@ import { fieldsForm } from "#templates/fields/record-fields.ts";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
 
-/** The records that an item names by id: each listing by its name, and each
- *  location by its path. */
+/** The locations that an item names by id, shown by path. */
 export type StockItemChoices = Awaited<ReturnType<typeof stockItemChoices>>;
 
-type ReferenceField = Extract<
-  (typeof STOCK_SYSTEM.fields.item)[number]["key"],
-  `${string}Id`
->;
-
-type ReferenceBox = {
-  readonly blank: string;
-  readonly choices: (choices: StockItemChoices) => readonly {
-    label: string;
-    value: string;
-  }[];
-};
-/* jscpd:ignore-start -- static data, not code */
-/** The boxes that hold the id of another record. Each one draws a list of
- *  names. `blank` is the catalog key of the choice that names no record. */
-const ID_BOXES: Readonly<Partial<Record<string, ReferenceBox>>> = {
-  listingId: {
-    blank: "stock.item.no_listing",
-    choices: ({ listings }) => idOptions(listings, (listing) => listing.name),
-  },
-  locationId: {
-    blank: "stock.item.choose_location",
-    choices: ({ locations }) =>
-      idOptions(locations, (location) => location.path),
-  },
-} satisfies Record<ReferenceField, ReferenceBox>;
-/* jscpd:ignore-end */
-
-/** The box of one field. A box that holds the id of another record becomes
- *  a list of the names of those records. */
+/** The box of one field. `locationId` becomes a list of location paths. */
 const boxWithChoices =
-  (choices: StockItemChoices) =>
+  ({ locations }: StockItemChoices) =>
   (field: Field): Field => {
-    const idBox = ID_BOXES[field.name];
-    if (idBox === undefined) return field;
+    if (field.name !== "locationId") return field;
     const list: ChoiceField<"select"> = {
-      ...(field.hint === undefined ? {} : { hint: field.hint }),
       label: field.label,
       name: field.name,
       options: [
-        { label: t(idBox.blank), value: "" },
-        ...idBox.choices(choices),
+        { label: t("stock.item.choose_location"), value: "" },
+        ...idOptions(locations, (location) => location.path),
       ],
       required: field.required === true,
       section: sectionOf(field),
@@ -113,7 +89,7 @@ export const stockItemDeletePage = recordDeletePage<StockItem>(
 );
 
 /** The columns of the list. A row names its location by the path, and its
- *  listing by the name. */
+ *  linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
   translatedTableColumn("stock.item.sku", (item) => item.sku),
   editNameColumn("stockItem"),
@@ -121,9 +97,8 @@ const itemColumns: TableColumn<StockItemListRow>[] = [
   translatedTableColumn("stock.item.quantity", (item) => item.quantity),
   wordColumn("stock.item.status", "stock.item_status", "status"),
   translatedTableColumn("stock.item.location", (item) => item.locationPath),
-  translatedTableColumn(
-    "stock.item.listing",
-    (item) => item.listingName ?? "—",
+  translatedTableColumn("stock.item.listings", (item) =>
+    item.listingNames.length === 0 ? "—" : item.listingNames.join(", "),
   ),
 ];
 
@@ -168,18 +143,28 @@ const movementTable = defineTable<StockMovement>([
   translatedTableColumn("stock.movement.to", movementEnd(1)),
 ]);
 
-/** The Edit tab of the page of an item, with the status, its buttons, and
- *  the history below the form. */
+/** The Edit tab of the page of an item, with the status, its linked listings,
+ *  its kit links, and the history below the form. */
 export const StockItemEditPanel = ({
+  accessories,
+  attachableChoices,
+  attachableListings,
   choices,
   item,
+  linkedListings,
   movements,
+  parents,
   error,
   values,
 }: {
+  accessories: readonly StockItemKitMember[];
+  attachableChoices: readonly StockItemChoice[];
+  attachableListings: readonly LinkOptionChoice[];
   choices: StockItemChoices;
   item: StockItem;
+  linkedListings: readonly StockItemListingMember[];
   movements: readonly StockMovement[];
+  parents: readonly StockItemKitMember[];
 } & SubmittedValueProps): JSX.Element => (
   <>
     {revisionEditPanel("stockItemEdit")(
@@ -192,6 +177,17 @@ export const StockItemEditPanel = ({
       ),
     )}
     <StatusPanel kind="item" row={item} />
+    <StockItemListingsPanel
+      attachableListings={attachableListings}
+      item={item}
+      linkedListings={linkedListings}
+    />
+    <StockItemKitPanel
+      accessories={accessories}
+      attachableChoices={attachableChoices}
+      item={item}
+      parents={parents}
+    />
     <h2>{t("stock.movement.heading")}</h2>
     {renderTable(movementTable, movements)}
   </>

@@ -6,6 +6,7 @@ import {
   etsySourceMatches,
   oneEtsySource,
   resolveCurrency,
+  siteCategories,
   siteLinks,
   siteListings,
 } from "#scripts/importers/etsy/site.ts";
@@ -140,6 +141,52 @@ describe("Etsy site lookups", () => {
     });
     await expect(siteListings(transport)).rejects.toThrow(
       /response failed validation/,
+    );
+  });
+
+  it("reads categories and refuses a disabled feature", async () => {
+    const { transport } = scriptedTransport({
+      "GET /api/admin/categories": () => ({
+        categories: [
+          {
+            id: 3,
+            name: "Bath & Beauty",
+            parent_category_id: null,
+          },
+        ],
+      }),
+    });
+    expect(await siteCategories(transport)).toEqual([
+      { id: 3, name: "Bath & Beauty", parentId: null },
+    ]);
+
+    const disabled = scriptedTransport({
+      "GET /api/admin/categories": () => ({
+        data: { error: "The categories feature is disabled." },
+        status: 403,
+      }),
+    });
+    await expect(siteCategories(disabled.transport)).rejects.toThrow(
+      "The Categories feature is off",
+    );
+
+    const failed = scriptedTransport({
+      "GET /api/admin/categories": () => ({
+        data: { error: "The site is updating." },
+        status: 503,
+      }),
+    });
+    await expect(siteCategories(failed.transport)).rejects.toThrow(
+      "status 503",
+    );
+
+    const broken = scriptedTransport({
+      "GET /api/admin/categories": () => ({
+        categories: [{ id: "three" }],
+      }),
+    });
+    await expect(siteCategories(broken.transport)).rejects.toThrow(
+      "response failed validation",
     );
   });
 });

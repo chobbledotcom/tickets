@@ -20,8 +20,8 @@ import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
 import { compact, filter, map, pipe, unique } from "#fp";
 import {
+  categoryAncestorIds,
   categoryChildren,
-  categoryLabel,
   categoryTree,
 } from "#shared/category-tree.ts";
 import {
@@ -39,6 +39,7 @@ import { loadPageForest } from "#shared/site-pages/load.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type {
   NavModel,
+  NavNode,
   ResolvedTarget,
   TargetKey,
   TargetMap,
@@ -48,7 +49,7 @@ import {
   type PublicListingsNav,
   type PublicNavProps,
 } from "#templates/public/shared.tsx";
-import type { SitePageItem, SitePageItemType } from "#types";
+import type { Category, SitePageItem, SitePageItemType } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import { loadBookableGroupIds } from "./group-liveness.ts";
 
@@ -178,28 +179,58 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
+const categoryNavNode = (
+  category: { id: number; slug: string },
+  label: string,
+  indent: number,
+  activeCategoryId: number | undefined,
+): NavNode => ({
+  active: category.id === activeCategoryId,
+  href: `/category/${category.slug}`,
+  indent,
+  label,
+  live: true,
+});
+
+/** The category ids the menu shows: every top-level category, and, on a
+ *  category page, that category's path and its direct children. */
+const visibleCategoryIds = (
+  all: readonly Category[],
+  activeCategoryId: number | undefined,
+): ReadonlySet<number> => {
+  const roots = categoryChildren(all, null).map((category) => category.id);
+  if (activeCategoryId === undefined) return new Set(roots);
+  return new Set([
+    ...roots,
+    ...categoryAncestorIds(all, activeCategoryId),
+    ...categoryChildren(all, activeCategoryId).map((category) => category.id),
+  ]);
+};
+
 /** The nav links for the active listings mode. Only the links that the mode
- *  renders are built. */
+ *  renders are built. Only the current category itself is marked active. */
 const loadPublicListingsNav = async (
   mode: PublicListingsMode,
+  activeCategoryId?: number,
 ): Promise<PublicListingsNav> => {
   if (mode === "default" || mode === "hidden") return { kind: mode };
   const all = await getAllCategories();
   if (mode === "categories") {
     return {
       kind: "categories",
-      links: categoryChildren(all, null).map((category) => ({
-        href: `/category/${category.slug}`,
-        label: category.name,
-      })),
+      nodes: categoryChildren(all, null).map((category) =>
+        categoryNavNode(category, category.name, 0, activeCategoryId),
+      ),
     };
   }
+  const visible = visibleCategoryIds(all, activeCategoryId);
   return {
     kind: "submenu",
-    links: categoryTree(all).map(({ category, depth }) => ({
-      href: `/category/${category.slug}`,
-      label: categoryLabel(depth, category.name),
-    })),
+    nodes: categoryTree(all)
+      .filter(({ category }) => visible.has(category.id))
+      .map(({ category, depth }) =>
+        categoryNavNode(category, category.name, depth, activeCategoryId),
+      ),
   };
 };
 
@@ -208,6 +239,7 @@ const loadPublicListingsNav = async (
  * site-pages tree. Each public handler builds it once per request. */
 export const publicNavProps = async (
   current: TargetKey | null,
+  activeCategoryId?: number,
 ): Promise<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
     settingsRead.features.categories,
@@ -215,7 +247,7 @@ export const publicNavProps = async (
   );
   const [, listingsNav] = await Promise.all([
     fillNavReads(),
-    loadPublicListingsNav(mode),
+    loadPublicListingsNav(mode, activeCategoryId),
   ]);
   return {
     ...navFlags(),

@@ -43,6 +43,7 @@ import {
   loadListingImagesPanel,
   loadListingQrPanel,
   loadListingQuestionsPanel,
+  loadListingStockPanel,
 } from "./listing-page-management-panels.ts";
 
 /** Tab visibility for staff-only surfaces such as roster and money. Content
@@ -206,6 +207,12 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
       "questions",
       "entity.tab.questions",
       loadListingQuestionsPanel,
+    ),
+    writeFormTab(
+      "stock",
+      "entity.tab.stock",
+      loadListingStockPanel,
+      staffAnd(() => settingsRead.features.warehouse),
     ),
     // Staff-only, and only while the listing's public page serves. A child
     // has no standalone page at all, and an inactive listing's page is off.

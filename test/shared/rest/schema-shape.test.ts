@@ -4,13 +4,19 @@ import * as v from "valibot";
 import { schemaShape } from "#shared/rest/schema-shape.ts";
 
 describe("schema shape", () => {
-  it("reads the entries of an object in declaration order", () => {
+  it("lists accepted object fields in declaration order", () => {
     expect(
-      schemaShape(v.object({ name: v.string(), seats: v.number() })),
+      schemaShape(
+        v.object({
+          name: v.string(),
+          removed: v.optional(v.never()),
+          seats: v.optional(v.number()),
+        }),
+      ),
     ).toEqual({
       entries: {
         name: { kind: "string" },
-        seats: { kind: "number" },
+        seats: { kind: "optional", of: { kind: "number" } },
       },
       kind: "object",
     });

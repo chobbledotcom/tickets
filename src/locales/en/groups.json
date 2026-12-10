@@ -3,6 +3,7 @@
   "groups.add.title": "Add Group",
   "groups.add.heading": "Add Group",
   "groups.add.submit": "Create Group",
+  "groups.category_hint": "Tick each category this group belongs to.",
   "groups.package_prices.heading": "Package prices",
   "groups.package_prices.hint": "Set the price for each listing when booked as part of this package. Leave blank to use the listing's own price.",
   "groups.package_prices.no_listings": "Add listings to this group to set their package prices.",

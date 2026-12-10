@@ -24,6 +24,8 @@
 \* - An item moves and the history gets no row, or the row names other
 \*   locations.
 \* - A delete removes an item that is not retired, or leaves its history.
+\* - An item retires while it still has kit links, or a retired item accepts a
+\*   kit link.
 \* - A command for a deleted item writes, or gives a server error.
 \*
 \* verification/StockCommandRules.tla holds the rules that this model shares
@@ -54,6 +56,9 @@ VARIABLES
   \* The stored status of the item, or absent after a delete.
   \* @type: Str;
   status,
+  \* Whether the item holds a kit link.
+  \* @type: Bool;
+  linked,
   \* Model evidence, not stored data. It stays FALSE after one unsafe fact.
   \* @type: Bool;
   safeSoFar
@@ -72,6 +77,7 @@ Events == {
 
 TypeOK ==
   /\ status \in Statuses \union {"absent"}
+  /\ linked \in BOOLEAN
   /\ safeSoFar \in BOOLEAN
 
 \* Each permitted move of an item. This table is the expectation of the
@@ -113,10 +119,9 @@ Moves == {
 \* @type: Set(Str);
 Movable == {"available", "reserved", "maintenance", "damaged"}
 
-\* A command that wrote nothing leaves the item where it was, and the history
-\* as it was. The newest row still holds the same values.
+\* A command that leaves the location and the history as they were.
 \* @type: ($commandFactsFact) => Bool;
-KeptHistory(fact) ==
+UnchangedHistory(fact) ==
   /\ fact.afterLocation = fact.beforeLocation
   /\ fact.afterRows = fact.beforeRows
   /\ fact.afterNewestKind = fact.beforeNewestKind
@@ -125,11 +130,17 @@ KeptHistory(fact) ==
   /\ fact.afterNewestFrom = fact.beforeNewestFrom
   /\ fact.afterNewestTo = fact.beforeNewestTo
 
-\* What a written command must leave in the history. A status event adds one
-\* row that names the status on each side of the move, and no location. A
-\* move adds one row that names the location on each side, and the status
-\* that the item keeps. A save changes neither the location nor the history.
-\* A delete removes each row. Only a move changes the location of an item.
+\* A command that wrote nothing leaves the item, its kit links, and its history
+\* as they were.
+\* @type: ($commandFactsFact) => Bool;
+KeptHistory(fact) ==
+  /\ UnchangedHistory(fact)
+  /\ fact.afterLinked = fact.beforeLinked
+
+\* What a written command must leave in the history and kit links. A status
+\* event adds one status row. A move adds one move row. A save changes neither.
+\* Attach and detach toggle the kit link and keep the revision and history.
+\* A delete removes each history row and leaves no kit link.
 \* @type: ($commandFactsFact) => Bool;
 WrittenHistory(fact) ==
   /\ (fact.action \in Events =>
@@ -147,19 +158,32 @@ WrittenHistory(fact) ==
       /\ fact.afterNewestTo = fact.beforeStatus
       /\ fact.afterNewestFromLocation = fact.beforeLocation
       /\ fact.afterNewestToLocation = fact.afterLocation)
-  /\ (fact.action = "save" => KeptHistory(fact))
+  /\ (fact.action \in {"save", "attach", "detach"} => UnchangedHistory(fact))
+  /\ (fact.action \in {"attach", "detach"} =>
+      fact.afterRevision = fact.beforeRevision)
   /\ (fact.action = "delete" =>
       /\ fact.afterRows = 0
       /\ fact.afterLocation = "none")
   /\ (fact.action \notin {"move", "delete"} =>
       fact.afterLocation = fact.beforeLocation)
+  /\ fact.afterLinked =
+       CASE fact.action = "attach" -> TRUE
+         [] fact.action \in {"detach", "delete"} -> FALSE
+         [] OTHER -> fact.beforeLinked
 
 \* The verdict of the rules of an item. A move of an item that is not in the
-\* warehouse is refused. Each other command writes.
+\* warehouse is refused. Retiring a linked item is refused. Attaching to a
+\* retired item or duplicating a link is refused.
 \* @type: ($commandFactsFact) => Str;
 OwnVerdict(fact) ==
   IF fact.action = "move" /\ fact.beforeStatus \notin Movable
   THEN "not_movable"
+  ELSE IF fact.action = "retire" /\ fact.beforeLinked
+  THEN "has_kit_links"
+  ELSE IF fact.action = "attach" /\ fact.beforeStatus = "retired"
+  THEN "parent_retired"
+  ELSE IF fact.action = "attach" /\ fact.beforeLinked
+  THEN "accessory_already_attached"
   ELSE "written"
 
 \* One fact is safe when the item got the expected verdict, and the row and
@@ -173,18 +197,21 @@ SafeCommand(fact) ==
     WrittenHistory(fact),
     KeptHistory(fact))
 
-\* The model starts at a new item, which is Available.
-Init == StartRow(status, safeSoFar, "available")
+\* The model starts at a new item, which is Available and has no kit link.
+Init ==
+  /\ linked := FALSE
+  /\ StartRow(status, safeSoFar, "available")
 
 \* An operator sends one command. The step can select each observed fact
-\* whose status before the command is the current status. A fact with an old
+\* whose status and link state match the current state. A fact with an old
 \* request revision is one of the choices, so an old page can send at any
 \* time. The step applies the fact, safe or not, and remembers an unsafe one.
-\* A prime names the value after the step.
 ApplyCommand ==
   \E index \in CommandFactsIndices:
     LET fact == CommandFactsAt(index) IN
-    ApplyRow(status, safeSoFar, fact, SafeCommand(fact))
+    ApplyFlaggedRow(
+      status, linked, safeSoFar, fact,
+      fact.beforeLinked, fact.afterLinked, SafeCommand(fact))
 
 \* The claim: no order of the observed commands reaches an unsafe fact. The
 \* checker checks Init first. Then it takes one step from each state that
@@ -193,6 +220,6 @@ Safety == TypeOK /\ safeSoFar
 
 \* An item can also stay as it is. The model does not say when an operator
 \* sends a command.
-Next == ApplyCommand \/ UNCHANGED <<status, safeSoFar>>
+Next == ApplyCommand \/ UNCHANGED <<status, linked, safeSoFar>>
 
 =================================================================================

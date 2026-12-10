@@ -32,7 +32,7 @@ import type {
   AttendeeFormTemplateData,
 } from "#templates/admin/attendee-form/types.ts";
 import { EditQuestions } from "#templates/admin/attendees.tsx";
-import { SaveActions } from "#templates/components/actions.tsx";
+import { GuideVideoLink, SaveActions } from "#templates/components/actions.tsx";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
@@ -305,7 +305,18 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
       {/* Create renders its own title inside the form because the standalone
           page has no heading above it. Edit gets its heading from the entity
           page shell. */}
-      {!isEdit && <h1>{t("attendee_form.title_create")}</h1>}
+      {!isEdit && (
+        <div class="guide-video-heading">
+          <h1>{t("attendee_form.title_create")}</h1>
+          {data.guideVideoUrl !== undefined && (
+            <GuideVideoLink
+              href={data.guideVideoUrl}
+              label={t("listings_table.watch_guide_video")}
+              title={t("attendee_form.guide_title")}
+            />
+          )}
+        </div>
+      )}
 
       <FormSections sections={editFormSections(data)} />
 

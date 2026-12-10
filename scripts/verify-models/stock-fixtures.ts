@@ -56,7 +56,6 @@ export const itemForm = (
   expectedRevision,
   heightMm: null,
   lengthMm: null,
-  listingId: null,
   locationId,
   name: sku,
   sku,
@@ -71,6 +70,14 @@ export const addItem = async (sku: string, locationId: number) =>
   );
 
 const ownerKeyPair = once(generateKeyPair);
+
+/** Run stock writes on an isolated production schema with an owner key. */
+export const withStockDb: typeof withSubscriptionDb = (work) =>
+  withSubscriptionDb(async () => {
+    const { publicKey } = await ownerKeyPair();
+    await installPublicKey(publicKey);
+    return work();
+  });
 
 /** Send each event in turn to the row that the model calls `name`. */
 export const sendInOrder = <Event extends string>(
@@ -105,6 +112,15 @@ const sideOf = (side: "after" | "before", state: object) =>
     `${side}${key.charAt(0).toUpperCase()}${key.slice(1)}`,
     value,
   ]);
+
+export const commandSides = <State extends object>(
+  before: State,
+  after: State,
+): Sides<State> =>
+  Object.fromEntries([
+    ...sideOf("after", after),
+    ...sideOf("before", before),
+  ]) as Sides<State>;
 
 /** The read of the stored values of one row, and its delete. */
 type RowAccess<State> = {
@@ -154,11 +170,7 @@ const observeCommand = async <
     action: spec.action,
     outcome: verdict.ok ? "written" : verdict.error,
     requestRevision: spec.carriesRevision ? page : 0,
-    // The computed keys are the names that the type states.
-    ...(Object.fromEntries([
-      ...sideOf("after", after),
-      ...sideOf("before", before),
-    ]) as Sides<State>),
+    ...commandSides(before, after),
   };
 };
 
@@ -224,11 +236,7 @@ export const commandModel = <
     );
   const proofFacts = once(
     (): Promise<Fact[]> =>
-      withSubscriptionDb(async () => {
-        const { publicKey } = await ownerKeyPair();
-        await installPublicKey(publicKey);
-        return observeInOrder([...cases.entries()], observe);
-      }),
+      withStockDb(() => observeInOrder([...cases.entries()], observe)),
   );
   const commandData =
     (change?: (facts: readonly Fact[]) => readonly Fact[]): ModelDataSource =>

@@ -38,17 +38,21 @@ export const emptyImageReport = (): RowImageReport => ({
 
 export type RowReport = {
   readonly action: RowAction;
+  readonly categories: readonly string[];
   readonly errors: readonly string[];
   readonly etsyId: string;
   readonly images: RowImageReport;
   readonly listingId: number | null;
   readonly price: "pending" | "updated";
   readonly score: number | null;
+  readonly shopSections: readonly string[];
   readonly title: string;
   readonly via: "create" | "exact" | "fuzzy" | "link" | "manual" | null;
 };
 
+/* jscpd:ignore-start -- static count shape, not code */
 export type ImportSummary = {
+  readonly categoriesCreated: number;
   readonly created: number;
   readonly errors: number;
   readonly imageFailures: number;
@@ -58,6 +62,7 @@ export type ImportSummary = {
   readonly updated: number;
   readonly wouldCreate: number;
 };
+/* jscpd:ignore-end */
 
 export type ImportReport = {
   readonly imageError: string | null;
@@ -70,8 +75,13 @@ export type ImportReport = {
 const countAction = (rows: readonly RowReport[], action: RowAction): number =>
   rows.filter((row) => row.action === action).length;
 
-/** The report's counts, from its rows alone. */
-export const summarize = (rows: readonly RowReport[]): ImportSummary => ({
+/** The report's counts, from its rows alone, plus the categories the run
+ *  created. A plan creates none. */
+export const summarize = (
+  rows: readonly RowReport[],
+  categoriesCreated = 0,
+): ImportSummary => ({
+  categoriesCreated,
   created: countAction(rows, "created"),
   errors: rows.filter((row) => row.errors.length > 0).length,
   imageFailures: sumOf((row: RowReport) => row.images.failed)(rows),

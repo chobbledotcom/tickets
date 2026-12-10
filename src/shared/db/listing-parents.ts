@@ -190,12 +190,14 @@ export const hydrateListingLinks = async (
 
 /** The child ids by parent and the parent ids by child of these listings, as
  *  named maps, so a caller cannot swap them. The two sides share one read. */
-export const linkIdsOf = async (keyIds: readonly number[]) => {
-  const [childIdsByParent, parentIdsByChild] = await Promise.all([
-    listingChildren.getIdsByKeys(keyIds),
-    listingParents.getIdsByKeys(keyIds),
-  ]);
-  return { childIdsByParent, parentIdsByChild };
+export const linkIdsOf = async (keyIds: readonly number[], tx?: TxScope) => {
+  const links = [...(await listingEdges.readBoth(keyIds, tx))];
+  return {
+    childIdsByParent: new Map(links.map(([id, sides]) => [id, sides.pointsAt])),
+    parentIdsByChild: new Map(
+      links.map(([id, sides]) => [id, sides.pointedAtBy]),
+    ),
+  };
 };
 
 /** Load both directions and return named maps, so a caller cannot swap parent

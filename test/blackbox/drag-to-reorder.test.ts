@@ -1,11 +1,16 @@
 /**
- * Drag to reorder, on a real admin page: the statuses list as the app serves
- * it. A drag runs in the page, and the drop is sent to the app the way the
- * browser sends the form, so the stored order proves the whole path.
+ * A drop on a served admin page submits the same form as the arrow buttons.
+ * Read the page again to check the stored order.
  */
 
 import { expect } from "@std/expect";
 import { afterEach, it } from "@std/testing/bdd";
+import {
+  CATEGORIES,
+  childOf,
+  shopWithCategory,
+  topLevel,
+} from "#test/blackbox/categories-support.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { fieldsOf, openSortablePage } from "#test/blackbox/sortable-page.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -49,6 +54,25 @@ const inBrowser = (
 describeWithEnv("drag to reorder", { db: true }, () => {
   const dom = createDomInstaller();
   afterEach(() => dom.cleanup());
+
+  it("moves a child inside its own table without changing the roots", async () => {
+    const { app, category } = await shopWithCategory("Shows");
+    const other = await topLevel(app, "Classes");
+    const first = await childOf(app, category.id, "Day");
+    const last = await childOf(app, category.id, "Night");
+    const page = inBrowser(dom, (await app.get(CATEGORIES)).html);
+    expect(page.ids()).toEqual(
+      [category.id, other.id, first.id, last.id].map(String),
+    );
+    page.drag({ item: 3, steps: [["pointermove", 45], ["pointerup"]] });
+    const [drop] = page.sent;
+    expect(drop?.action).toBe(`${CATEGORIES}/${last.id}/move-before`);
+    expect(drop?.fields.anchor).toBe(String(first.id));
+    await app.submit(CATEGORIES, drop!.fields, drop!.action);
+    expect(shownIds((await app.get(CATEGORIES)).html)).toEqual(
+      [category.id, other.id, last.id, first.id].map(String),
+    );
+  });
 
   for (const [title, drag, order] of [
     [

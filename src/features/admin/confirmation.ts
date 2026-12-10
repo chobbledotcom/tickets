@@ -29,13 +29,10 @@ import {
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
 /** Form guard: require auth + CSRF, call handler with session and form */
 export type FormGuard<TSession> = Guard<[TSession, FormParams]>;
-
-/** Verify identifier matches for confirmation (case-insensitive, trimmed) */
-export const verifyIdentifier = (expected: string, provided: string): boolean =>
-  expected.trim().toLowerCase() === provided.trim().toLowerCase();
 
 /** The configured label, calling a getter at request time so module scope
  * never needs the message catalog. */
@@ -64,6 +61,10 @@ export const verifyOrRedirect = (
   return null;
 };
 
+/** Tell an API caller which name must match. */
+export const identifierMismatchMessage = (label: string): string =>
+  `${label} does not match. Please provide the exact ${label.toLowerCase()} in confirm_identifier.`;
+
 /** The JSON counterpart: the error message, or null when it matches. */
 export const verifyIdentifierOrJsonError = (
   expected: string,
@@ -71,7 +72,7 @@ export const verifyIdentifierOrJsonError = (
   label = "Name",
 ): string | null => {
   if (!verifyIdentifier(expected, asString(provided))) {
-    return `${label} does not match. Please provide the exact ${label.toLowerCase()} in confirm_identifier.`;
+    return identifierMismatchMessage(label);
   }
   return null;
 };

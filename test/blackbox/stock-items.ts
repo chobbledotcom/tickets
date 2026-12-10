@@ -34,7 +34,6 @@ export const Row = v.strictObject({
   id: v.number(),
   item_kind: v.string(),
   length_mm: Measure,
-  listing_id: v.nullable(v.number()),
   location_id: v.number(),
   name: v.string(),
   quantity: v.number(),
@@ -62,12 +61,11 @@ export const stockRoom = async () => {
 };
 export type StockRoom = Awaited<ReturnType<typeof stockRoom>>;
 
-/** The body of a main item of the listing, in the bin. */
+/** The body of a main item in the bin. */
 export const itemBody = (
-  { bin, listing }: Pick<StockRoom, "bin" | "listing">,
+  { bin }: Pick<StockRoom, "bin">,
   more: Record<string, unknown> = {},
 ): Record<string, unknown> => ({
-  listing_id: listing.id,
   location_id: bin.id,
   name: "Tent one",
   sku: "TENT-01",
@@ -87,6 +85,36 @@ export const addItem = async (
   expect([answer.status, answer.body]).toEqual([201, answer.body]);
   return savedItem(answer);
 };
+
+/** The status and error field of an API answer. */
+export const errorOf = (answer: Answer): [number, unknown] => [
+  answer.status,
+  (answer.body as { error?: unknown }).error,
+];
+
+/** A stock room with a second listing alongside Tent. */
+export const stockRoomWithListing = async (name: string) => {
+  const room = await stockRoom();
+  const secondListing = await addListing(room.api, { max_attendees: 5, name });
+  return { ...room, secondListing };
+};
+
+/** Add a bulk stock item in the room's bin. */
+export const addBulkItem = (
+  room: Pick<StockRoom, "api" | "bin">,
+  more: Record<string, unknown> = {},
+): Promise<Row> =>
+  addItem(
+    room.api,
+    itemBody(room, {
+      item_kind: "accessory",
+      name: "XLR Cables",
+      quantity: 12,
+      sku: "CBL-XLR",
+      tracking_mode: "bulk",
+      ...more,
+    }),
+  );
 
 /** Every item that the list route answers, in its order. */
 export const listedItems = listedRows(PATH, "stock-items", Row);

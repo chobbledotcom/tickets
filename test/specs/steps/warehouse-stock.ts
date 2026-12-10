@@ -1,5 +1,6 @@
-import { Given, Then, When } from "@cucumber/cucumber";
+import { type DataTable, Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
+import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
@@ -23,27 +24,30 @@ Given(
   },
 );
 
+const addStockInWarehouse = async (
+  world: TicketsWorld,
+  location: string,
+  fields: Record<string, string>,
+) => {
+  const browser = await adminBrowser(world);
+  await browser.clickLink("Warehouse");
+  await browser.clickLink("Add stock");
+  const choice = requireValue(
+    choicesOffered(browser.currentHtml, "locationId").find(
+      ({ label }) => label === location,
+    ),
+    `The form does not offer ${location}`,
+  );
+  await browser.submitForm(
+    { locationId: choice.value, ...fields },
+    "Create stock item",
+  );
+};
+
 When(
   "the owner adds stock named {string} with SKU {string} to {string}",
-  async function (
-    this: TicketsWorld,
-    name: string,
-    sku: string,
-    location: string,
-  ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink("Add stock");
-    const choice = requireValue(
-      choicesOffered(browser.currentHtml, "locationId").find(
-        ({ label }) => label === location,
-      ),
-      `The form does not offer ${location}`,
-    );
-    await browser.submitForm(
-      { locationId: choice.value, name, sku },
-      "Create stock item",
-    );
+  function (this: TicketsWorld, name: string, sku: string, location: string) {
+    return addStockInWarehouse(this, location, { name, sku });
   },
 );
 
@@ -122,5 +126,144 @@ Then(
       `<td>Status changed</td><td>${secondFrom}</td><td>${secondTo}</td>`,
       `<td>Status changed</td><td>${firstFrom}</td><td>${firstTo}</td>`,
     ]);
+  },
+);
+
+When(
+  "the owner attaches {string} to {string}",
+  async function (
+    this: TicketsWorld,
+    accessoryName: string,
+    parentName: string,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(parentName);
+    const choice = requireValue(
+      choicesOffered(browser.currentHtml, "accessoryItemId").find(({ label }) =>
+        label.endsWith(`— ${accessoryName}`),
+      ),
+      `The form does not offer ${accessoryName}`,
+    );
+    await browser.submitForm(
+      { accessoryItemId: choice.value, quantityRequired: "1" },
+      "Attach accessory",
+    );
+  },
+);
+
+Then(
+  "{string} lists these parent items:",
+  async function (
+    this: TicketsWorld,
+    accessoryName: string,
+    expected: DataTable,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(accessoryName);
+    const table = requireValue(
+      /<h2>Used as an accessory for<\/h2>([\s\S]*?)<\/table>/.exec(
+        browser.currentHtml,
+      )?.[1],
+      "The item page does not show its parent table",
+    );
+    const parents = rowsOnList(table, /^\/admin\/stock\/items\/(\d+)$/);
+    expect(parents.map(({ name }) => name)).toEqual(expected.raw().flat());
+  },
+);
+
+Then(
+  "the item cannot retire while kit links remain",
+  function (this: TicketsWorld) {
+    const browser = scenarioBrowser(this);
+    expect(browser.currentHtml).toContain("<h2>Status</h2><p>Available</p>");
+    expect(browser.pageText).toContain(
+      "This item is still linked to another item in a kit.",
+    );
+  },
+);
+
+Given(
+  "the owner adds a listing named {string}",
+  async function (this: TicketsWorld, name: string) {
+    const browser = await adminBrowser(this);
+    await browser.visit("/admin/listing/new");
+    await browser.clickLink(t("listings_table.listing_type_picker_custom"));
+    await browser.submitForm(
+      { maxAttendees: "10", maxQuantity: "1", name, unitPrice: "0" },
+      t("listings_table.create_listing"),
+    );
+  },
+);
+
+Given(
+  "the owner adds bulk stock named {string} with SKU {string} and quantity {string} to {string}",
+  function (
+    this: TicketsWorld,
+    name: string,
+    sku: string,
+    quantity: string,
+    location: string,
+  ) {
+    return addStockInWarehouse(this, location, {
+      name,
+      quantity,
+      sku,
+      trackingMode: "bulk",
+    });
+  },
+);
+
+When(
+  "the owner links {string} to listing {string} with needed quantity {string}",
+  async function (
+    this: TicketsWorld,
+    itemName: string,
+    listingName: string,
+    quantityRequired: string,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink(itemName);
+    const choice = requireValue(
+      choicesOffered(browser.currentHtml, "listingId").find(
+        ({ label }) => label === listingName,
+      ),
+      `The form does not offer listing ${listingName}`,
+    );
+    await browser.submitForm(
+      { listingId: choice.value, quantityRequired },
+      "Link listing",
+    );
+  },
+);
+
+Then(
+  "the stock list shows {string} linked to {string}",
+  async function (this: TicketsWorld, itemName: string, listingsText: string) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    const row = requireValue(
+      rowsOnList(browser.currentHtml, /\/admin\/stock\/items\/(\d+)/).find(
+        (entry) => entry.name === itemName,
+      ),
+      `The stock list does not show ${itemName}`,
+    );
+    expect(row.row).toContain(`<td>${listingsText}</td>`);
+  },
+);
+
+Then(
+  "{string} cannot be deleted while stock is linked to it",
+  async function (this: TicketsWorld, listingName: string) {
+    const browser = await adminBrowser(this);
+    await browser.visit("/admin");
+    await browser.clickLink(listingName);
+    await browser.clickLink("Actions");
+    await browser.clickLink("Delete");
+    expect(browser.pageText).toContain(
+      "Stock items are still linked to this listing.",
+    );
   },
 );

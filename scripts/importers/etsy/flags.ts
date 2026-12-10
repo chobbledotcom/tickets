@@ -51,7 +51,7 @@ export const ETSY_USAGE: Readonly<Record<EtsyOptions["command"], string>> = {
   prices:
     "Usage: deno task etsy:prices [--plan] [--currency <code>] [--country <code>] [--token-file <file>]",
   scrape:
-    "Usage: deno task etsy:scrape --shop <url> [--out <file>] [--max-items <count>] [--country <code>] [--token-file <file>]",
+    "Usage: deno task etsy:scrape --shop <url> [--out <file>] [--max-items <count, 0 = all>] [--country <code>] [--token-file <file>]",
 };
 
 /** Read the operand of a flag that needs one. A flag with no operand after it
@@ -226,14 +226,14 @@ const readImport = (args: readonly string[]): ImportOptions => {
 
 const readScrape = (args: readonly string[]): ScrapeOptions => {
   const parsed = parseArgs(args, {
-    default: { country: "GB", "max-items": "40", out: DEFAULT_SNAPSHOT },
+    default: { country: "GB", "max-items": "0", out: DEFAULT_SNAPSHOT },
     string: ["country", "max-items", "out", "shop", "token-file"] as const,
     unknown: reject,
   });
   return {
     command: "scrape",
     country: code(parsed.country, "--country", 2, "two-letter country code"),
-    maxItems: countAtLeast(parsed["max-items"], "--max-items", 1),
+    maxItems: countAtLeast(parsed["max-items"], "--max-items", 0),
     out: requiredValue(parsed.out, "--out"),
     shop: shop(parsed.shop),
     tokenFile: tokenFile(parsed["token-file"]),

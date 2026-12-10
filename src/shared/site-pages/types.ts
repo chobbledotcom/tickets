@@ -47,6 +47,8 @@ export interface NavNode {
   /** A heading link starts a block of related links. */
   heading?: boolean;
   href: string;
+  /** The extra indent level for a flat list, such as categories. */
+  indent?: number;
   label: string;
   /** false ⇒ render as text, not a link (never a dead link). */
   live: boolean;

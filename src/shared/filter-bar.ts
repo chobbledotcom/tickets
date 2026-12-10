@@ -5,19 +5,25 @@
  * All / None / Van 1". The active option is bold and underlined. The rest are
  * links. Shared by the listing-type and logistics-agent filters so both render
  * identical markup.
- *
- * Labels are emitted verbatim, so callers must pre-escape any that can contain
- * user input (agent names) — fixed UI labels need no escaping.
  */
+
+import { escapeHtml } from "#jsx/escape-html.ts";
 
 /** One option in a filter bar. */
 export type FilterBarOption = {
   /** Whether this is the active option (bold + underlined rather than a link). */
   active: boolean;
-  /** Display label — pre-escaped by the caller when it can contain user input. */
+  /** Plain text, including names that an operator supplies. */
   label: string;
   /** Target href for the inactive link. */
   href: string;
+};
+
+const renderOption = (option: FilterBarOption): string => {
+  const text = escapeHtml(option.label);
+  return option.active
+    ? `<strong><u>${text}</u></strong>`
+    : `<a href="${escapeHtml(option.href)}">${text}</a>`;
 };
 
 /**
@@ -29,12 +35,7 @@ export const renderFilterBar = (
   label: string | null,
   options: readonly FilterBarOption[],
 ): string => {
-  const links = options
-    .map((o) =>
-      o.active
-        ? `<strong><u>${o.label}</u></strong>`
-        : `<a href="${o.href}">${o.label}</a>`,
-    )
-    .join(" / ");
-  return `<div class="table-actions">${label === null ? "" : `${label}: `}${links}</div>`;
+  const heading = label === null ? "" : `${escapeHtml(label)}: `;
+  const links = options.map(renderOption).join(" / ");
+  return `<div class="table-actions">${heading}${links}</div>`;
 };

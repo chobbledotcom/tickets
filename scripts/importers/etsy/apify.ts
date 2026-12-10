@@ -1,35 +1,9 @@
-import { type ApifyRunOptions, apifyRun } from "#scripts/importers/apify.ts";
+import {
+  type ApifyRunOptions,
+  apifyRunSync,
+} from "#scripts/importers/apify.ts";
 
-const ETSY_ACTOR_ID = "unfenced-group~etsy-scraper";
-
-/** The marketplace codes the actor accepts. The actor names the United
- *  Kingdom as `uk`, not `gb`. */
-/* jscpd:ignore-start -- static data, not code */
-const MARKETPLACE_BY_COUNTRY: Readonly<Record<string, string>> = {
-  AT: "at",
-  AU: "au",
-  BE: "be",
-  CA: "ca",
-  CH: "ch",
-  DE: "de",
-  DK: "dk",
-  ES: "es",
-  FI: "fi",
-  FR: "fr",
-  GB: "uk",
-  IE: "ie",
-  IN: "in",
-  IT: "it",
-  NL: "nl",
-  NO: "no",
-  NZ: "nz",
-  PL: "pl",
-  PT: "pt",
-  SE: "se",
-  SG: "sg",
-  US: "us",
-};
-/* jscpd:ignore-end */
+const ETSY_ACTOR_ID = "epicscrapers~etsy-shop-scraper";
 
 type ScrapeOptions = ApifyRunOptions & {
   readonly country: string;
@@ -37,11 +11,22 @@ type ScrapeOptions = ApifyRunOptions & {
   readonly shop: string;
 };
 
-/** Run the Etsy actor for one shop and return its raw rows. */
+/** Run the Etsy shop actor for one shop and return its raw rows. The actor
+ *  reads the shop's first page and every later page, so the run returns the
+ *  whole catalog. Each row carries the shop section and the Etsy category
+ *  path when details are on. */
 export const scrapeEtsyShop = (options: ScrapeOptions): Promise<unknown[]> =>
-  apifyRun(options, ETSY_ACTOR_ID, {
-    fetchDetails: true,
-    marketplace: MARKETPLACE_BY_COUNTRY[options.country.trim().toUpperCase()],
-    maxItems: options.maxItems,
-    startUrls: [{ url: options.shop.trim() }],
-  });
+  apifyRunSync(
+    options,
+    ETSY_ACTOR_ID,
+    {
+      includeListingDetails: true,
+      maxResultsPerShop: options.maxItems,
+      mode: "listings",
+      proxyConfiguration: {
+        countryCode: options.country.trim().toUpperCase(),
+      },
+      shops: [options.shop.trim()],
+    },
+    "The Etsy shop actor did not return a list of listings.",
+  );

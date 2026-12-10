@@ -11,25 +11,17 @@ import { openRecord, recordFor } from "#test/specs/support/contact-records.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
 import {
   requiredWorldValue,
+  type StoryJourney,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
-/** A story step that keeps a private note about someone, with a picture
- * named in it. */
-type KeepsANoteWithPicture = (
-  world: TicketsWorld,
-  who: string,
-  name: string,
-) => Promise<void>;
-
 /** The site keeps a private note about someone, with a picture named in it,
  * and that someone is booked with the email the record is filed under. */
-export const recordNoteWithPicture: KeepsANoteWithPicture = async (
-  world,
-  who,
-  name,
-) => {
+export const recordNoteWithPicture: StoryJourney<
+  [who: string, name: string],
+  void
+> = async (world, who, name) => {
   const { picture, typed } = await typedNoteWithPicture(
     world,
     who,

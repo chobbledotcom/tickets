@@ -38,6 +38,9 @@ const readsItem = (statement: string): boolean =>
   statement.includes("stock_items") &&
   statement.includes("sku_index");
 
+const LISTING_FIELD_ERROR =
+  "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";
+
 /* jscpd:ignore-start -- static data, not code */
 /** An add that a rule refuses: what the body changes, and the rule. The
  *  room already holds the item TENT-01. */
@@ -46,8 +49,6 @@ const REFUSED_ADDS: readonly (readonly [
   ItemRefusalKey,
 ])[] = [
   [{ sku: " tent-01 " }, "sku_taken"],
-  [{ listing_id: 999 }, "listing_missing"],
-  [{ item_kind: "accessory", listing_id: 999 }, "listing_missing"],
   [{ location_id: 999 }, "location_missing"],
   [{ quantity: 2 }, "quantity_unit"],
   [{ quantity: 0 }, "quantity_unit"],
@@ -58,6 +59,7 @@ const BAD_ADDS: readonly (readonly [Record<string, unknown>, string])[] = [
   [{ sku: undefined }, "sku is required"],
   [{ name: undefined }, "name is required"],
   [{ location_id: undefined }, "location_id is required"],
+  [{ listing_id: 3 }, LISTING_FIELD_ERROR],
   [{ sku: "  " }, "sku is required"],
   [{ item_kind: "spare" }, "item_kind has an invalid value"],
   [{ tracking_mode: "pallet" }, "tracking_mode has an invalid value"],
@@ -79,6 +81,7 @@ const BAD_CHANGES: readonly (readonly [
   string,
 ])[] = [
   [{ revision: 1, sku: "  " }, 400, "sku cannot be empty"],
+  [{ listing_id: null, revision: 1 }, 400, LISTING_FIELD_ERROR],
   [{ name: "Late", revision: 0 }, 400, NO_REVISION],
   [{ name: "Late", revision: 1.5 }, 400, NO_REVISION],
   [{ name: "Late" }, 409, STALE],
@@ -117,7 +120,6 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
           id: tent.id,
           item_kind: "primary",
           length_mm: null,
-          listing_id: room.listing.id,
           location_id: room.bin.id,
           name: "Tent one",
           quantity: 1,
@@ -133,7 +135,6 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
           description: "Steel pegs",
           id: pegs.id,
           item_kind: "accessory",
-          listing_id: null,
           location_id: room.bin.id,
           name: "Pegs",
           quantity: 40,
@@ -276,25 +277,16 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       ]);
     });
 
-    it("a main item can lose its listing, and a new one needs none", async () => {
+    it("a new main item needs no listing", async () => {
       const room = await stockRoom();
-      const tent = await addItem(room.api, itemBody(room));
-      await changeItem(room.api, tent.id, { listing_id: null, revision: 1 });
       const spare = await addItem(room.api, {
         location_id: room.bin.id,
         name: "Spare tent",
         sku: "TENT-02",
       });
       expect(
-        (await listedItems(room.api)).map((row) => [
-          row.sku,
-          row.item_kind,
-          row.listing_id,
-        ]),
-      ).toEqual([
-        ["TENT-01", "primary", null],
-        ["TENT-02", "primary", null],
-      ]);
+        (await listedItems(room.api)).map((row) => [row.sku, row.item_kind]),
+      ).toEqual([["TENT-02", "primary"]]);
       expect(spare.revision).toBe(1);
     });
 
@@ -429,23 +421,26 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       ).toEqual(["Stock item 'Tent one' deleted"]);
     });
 
-    it("a listing cannot be deleted while a stock item belongs to it", async () => {
+    it("a listing cannot be deleted while a stock item is linked to it", async () => {
       const room = await stockRoom();
-      const tent = await addRetiredItem(room.api, itemBody(room));
+      const tent = await addItem(room.api, itemBody(room));
+      await room.api.post(`${PATH}/${tent.id}/listings`, {
+        listing_id: room.listing.id,
+      });
       const listing = `/api/admin/listings/${room.listing.id}`;
       const body = { confirm_identifier: "Tent" };
       // single-assignment-ignore: an API DELETE request, not a Map
       const held = await room.api.delete(listing, body);
       // single-assignment-ignore: an API DELETE request, not a Map
-      await room.api.delete(`${PATH}/${tent.id}`, {
-        confirm_identifier: "Tent one",
+      await room.api.delete(`${PATH}/${tent.id}/listings/${room.listing.id}`, {
+        confirm_identifier: "Tent",
       });
       // single-assignment-ignore: an API DELETE request, not a Map
       const free = await room.api.delete(listing, body);
       expect([refusalOf(held), free.status]).toEqual([
         [
           400,
-          "Stock items still belong to this listing. Choose No listing or another listing for each item. You can also delete the items.",
+          "Stock items are still linked to this listing. Detach this listing from each stock item first.",
         ],
         200,
       ]);

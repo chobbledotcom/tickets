@@ -59,6 +59,13 @@ const SAMPLES: Record<keyof typeof ORDERED_LISTS, Sample> = {
     path: "/admin/attributes/2/options/5",
     row: { id: 5 },
   },
+  category: {
+    anchor: "5",
+    listPath: "/admin/categories",
+    moved: "Category order updated",
+    path: "/admin/categories/5",
+    row: { id: 5 },
+  },
   groupImage: {
     anchor: "5",
     listPath: "/admin/groups/2/images",

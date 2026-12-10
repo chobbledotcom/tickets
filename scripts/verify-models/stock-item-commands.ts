@@ -1,3 +1,4 @@
+import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
 import {
   deleteStockItem,
   getStockItem,
@@ -16,6 +17,7 @@ import {
   movedTo,
   sendInOrder,
 } from "#scripts/verify-models/stock-fixtures.ts";
+import { requireSuccess } from "#shared/result.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
 import {
   STOCK_ITEM_MACHINE,
@@ -27,6 +29,7 @@ import {
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
   action: "Str",
+  afterLinked: "Bool",
   afterLocation: "Str",
   afterNewestFrom: "Str",
   afterNewestFromLocation: "Str",
@@ -36,6 +39,7 @@ const fields = {
   afterRevision: "Int",
   afterRows: "Int",
   afterStatus: "Str",
+  beforeLinked: "Bool",
   beforeLocation: "Str",
   beforeNewestFrom: "Str",
   beforeNewestFromLocation: "Str",
@@ -73,7 +77,7 @@ const REVISION_ACTIONS = [
   "move",
 ] as const;
 
-const ACTIONS = [...REVISION_ACTIONS, "delete"] as const;
+const ACTIONS = [...REVISION_ACTIONS, "delete", "attach", "detach"] as const;
 
 type Action = (typeof ACTIONS)[number];
 
@@ -81,19 +85,33 @@ type Action = (typeof ACTIONS)[number];
  *  operator saved the item after the page read its revision. */
 type Case = {
   readonly action: Action;
+  readonly linked?: boolean;
   readonly stale: boolean;
   readonly status: StockItemStatus | "absent";
 };
 
 /** Each command against each status, with the current revision and with an
- *  old one, and each command against a deleted item. A delete carries no
- *  revision. */
+ *  old one, kit-link cases for attach/detach/retire, and each command against
+ *  a deleted item. Delete, attach, and detach carry no revision. */
 const CASES: readonly Case[] = [
   ...StockItemStatusSchema.options.flatMap((status) => [
     ...atBothAges(REVISION_ACTIONS, { status }),
     ...atCurrentAge(["delete"] as const, { status }),
   ]),
-  ...atCurrentAge(ACTIONS, { status: "absent" as const }),
+  ...atCurrentAge([...REVISION_ACTIONS, "delete"] as const, {
+    status: "absent" as const,
+  }),
+  ...StockItemStatusSchema.options.flatMap((status) =>
+    atCurrentAge(["attach"] as const, { status }),
+  ),
+  ...(["available", "maintenance", "damaged", "missing"] as const).flatMap(
+    (status) =>
+      atCurrentAge(["retire", "attach", "detach"] as const, {
+        linked: true,
+        status,
+      }),
+  ),
+  ...atCurrentAge(["attach"] as const, { status: "absent" as const }),
 ];
 
 /** The path of a location as a fact names it. */
@@ -105,8 +123,14 @@ const placeName = (place: MovementPlace): string =>
  *  is its path. */
 const stored = async (id: number) => {
   const row = await getStockItem(id);
-  const { choices, movements: rows } = await stockItemEditData(id);
+  const {
+    accessories,
+    choices,
+    movements: rows,
+    parents,
+  } = await stockItemEditData(id);
   return {
+    linked: accessories.length > 0 || parents.length > 0,
     location:
       choices.locations.find((location) => location.id === row?.locationId)
         ?.path ?? "none",
@@ -121,8 +145,12 @@ const stored = async (id: number) => {
   };
 };
 
-/** The location of an item, and the location that a move names. */
-type Places = { readonly home: number; readonly other: number };
+/** The locations and companion accessory item used by commands for one case. */
+type Places = {
+  readonly accessoryId: number;
+  readonly home: number;
+  readonly other: number;
+};
 
 /** Send one command. `revision` is the revision that the page read. */
 const send = (
@@ -139,34 +167,63 @@ const send = (
       return stockItemWrites.update(id, itemForm(sku, places.other, revision));
     case "delete":
       return deleteStockItem(id);
+    case "attach":
+      return attachStockItemAccessory(id, {
+        accessoryItemId: places.accessoryId,
+        packedInsideParent: false,
+        quantityRequired: 1,
+        requiredInKit: true,
+      });
+    case "detach":
+      return kitLinkOps.detach(id, places.accessoryId);
     default:
       return transitionStockItem(id, { event: action, revision });
   }
 };
 
 /** Add one item at a new location, and bring it to the status of the case.
- *  A second new location waits for a move. */
+ *  A second new location waits for a move, and a companion item serves kit
+ *  links. */
 const prepare = async (at: number, kase: Case) => {
   const sku = `T${at}`;
   const home = await addLocation(`S${at}`, "");
   const other = await addLocation(`M${at}`, "");
   const { id } = await addItem(sku, home.id);
+  const accessory = await addItem(`A${at}`, home.id);
   await sendInOrder(
     ROUTES[kase.status === "absent" ? "retired" : kase.status],
     sku,
     async (event) =>
       transitionStockItem(id, { event, revision: (await stored(id)).revision }),
   );
+  if (kase.linked === true) {
+    requireSuccess(
+      await attachStockItemAccessory(id, {
+        accessoryItemId: accessory.id,
+        packedInsideParent: false,
+        quantityRequired: 1,
+        requiredInKit: true,
+      }),
+      `Setup link for ${sku}`,
+    );
+  }
   return {
     id,
     name: sku,
     send: (action: Action, page: number) =>
-      send(action, id, sku, { home: home.id, other: other.id }, page),
+      send(
+        action,
+        id,
+        sku,
+        { accessoryId: accessory.id, home: home.id, other: other.id },
+        page,
+      ),
   };
 };
 
 const commands = commandModel("StockItemCommands", fields, CASES, {
-  carriesRevision: (action) => action !== "delete",
+  carriesRevision: (action) =>
+    action !== "delete" && action !== "attach" && action !== "detach",
   fact: (observed) => observed,
   prepare,
   read: stored,
@@ -251,6 +308,17 @@ export const locationMoveWithoutHistoryData = commands.control(
     afterNewestToLocation: fact.beforeNewestToLocation,
     afterRows: fact.beforeRows,
   }),
+);
+
+/** A linked item retires without detaching its kit links first. */
+export const retireLinkedData = commands.control(
+  {
+    action: "retire",
+    beforeLinked: true,
+    beforeStatus: "available",
+    outcome: "has_kit_links",
+  },
+  moved("retired"),
 );
 
 /** The second delete fails with a server error instead of not found. */

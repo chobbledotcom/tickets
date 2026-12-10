@@ -30,7 +30,42 @@ export const PREVIEW_LISTING = {
   location: "The Lantern Hall, Bristol",
   max_attendees: 5,
   name: "Big Show",
-} satisfies CreateListingBody;
+} as const satisfies CreateListingBody;
+
+/* jscpd:ignore-start -- static data, not code */
+/** Example listings seeded on the preview. The first is the primary listing
+ *  linked to the group, categories, images, customers, and reviews. The second
+ *  shares warehouse stock with it; the last two stay unlinked to stock. */
+export const PREVIEW_LISTINGS = [
+  PREVIEW_LISTING,
+  {
+    description:
+      "Stripped-back live sets using the house sound rig in the Lantern Hall.",
+    listing_type: "standard",
+    location: "The Lantern Hall, Bristol",
+    max_attendees: 4,
+    name: "Acoustic Night",
+  },
+  {
+    description:
+      "Drop-in songwriting and stagecraft session with no gear hire needed.",
+    listing_type: "standard",
+    location: "The Lantern Hall, Bristol",
+    max_attendees: 8,
+    name: "Open Mic Workshop",
+  },
+  {
+    description:
+      "Acoustic spoken-word evening in the Lantern Hall reading room.",
+    listing_type: "standard",
+    location: "The Lantern Hall, Bristol",
+    max_attendees: 10,
+    name: "Storytelling Circle",
+  },
+] as const satisfies readonly CreateListingBody[];
+/* jscpd:ignore-end */
+
+export type PreviewListingName = (typeof PREVIEW_LISTINGS)[number]["name"];
 
 /** The about page that the preview puts in the public site. */
 export const PREVIEW_PAGE = {
@@ -48,27 +83,27 @@ export const PREVIEW_HOME = {
 
 export type PreviewCategory = {
   readonly description: string;
+  readonly linkedToGroup: boolean;
   readonly linkedToListing: boolean;
   readonly name: string;
   readonly parent: string | null;
-  readonly sortOrder: number;
 };
 
 /** The top-level categories that the preview creates. */
 export const PREVIEW_ROOT_CATEGORIES = [
   {
     description: "Concerts, gigs, and late-night sessions at the Lantern Hall.",
+    linkedToGroup: true,
     linkedToListing: true,
     name: "Live Music",
     parent: null,
-    sortOrder: 1,
   },
   {
     description: "Small-group talks and hands-on sessions.",
+    linkedToGroup: false,
     linkedToListing: false,
     name: "Workshops",
     parent: null,
-    sortOrder: 2,
   },
 ] as const satisfies readonly PreviewCategory[];
 
@@ -76,10 +111,10 @@ export const PREVIEW_ROOT_CATEGORIES = [
 export const PREVIEW_CHILD_CATEGORIES = [
   {
     description: "Late-night DJs and live sets in Bristol.",
+    linkedToGroup: false,
     linkedToListing: true,
     name: "Club Nights",
     parent: "Live Music",
-    sortOrder: 1,
   },
 ] as const satisfies readonly (PreviewCategory & { readonly parent: string })[];
 
@@ -89,10 +124,11 @@ export const PREVIEW_CATEGORIES = [
   ...PREVIEW_CHILD_CATEGORIES,
 ] as const;
 
-/** The listings page intro and category menu mode that the preview sets. */
+/** Show image cards on the listings page and categories in its menu. */
 export const PREVIEW_LISTINGS_PAGE = {
   content:
     "Browse upcoming shows, club nights, and workshops at the Lantern Hall.",
+  listing_mode: "image",
   public_listings_mode: "submenu",
 } as const;
 
@@ -133,10 +169,10 @@ const PREVIEW_ABOUT_IMAGE =
 
 export type PreviewImage = {
   readonly body: v.InferOutput<typeof CreateImageBodySchema>;
-  readonly itemTypes: readonly ("listing" | "page")[];
+  readonly itemTypes: readonly ("group" | "listing" | "page")[];
 };
 
-/** The images that the preview shows on the listing and about page. */
+/** The images that the preview shows on the listing, group, and about page. */
 export const PREVIEW_IMAGES = [
   {
     body: {
@@ -154,7 +190,7 @@ export const PREVIEW_IMAGES = [
       file: PREVIEW_ABOUT_IMAGE,
       name: "About Us photo",
     },
-    itemTypes: ["listing", "page"],
+    itemTypes: ["group", "listing", "page"],
   },
 ] as const satisfies readonly PreviewImage[];
 
@@ -248,10 +284,9 @@ export type PreviewLocationPath =
 export type PreviewStockItem = {
   readonly body: Omit<
     v.InferOutput<typeof stockItemApi.createBodySchema>,
-    "listing_id" | "location_id"
+    "location_id"
   >;
   readonly events: readonly StockItemEvent[];
-  readonly linkListing: boolean;
   readonly locationPath: PreviewLocationPath;
 };
 
@@ -269,7 +304,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 18_500,
     },
     events: ["reserve", "check_out"],
-    linkListing: true,
     locationPath: "WH1/A/S01",
   },
   {
@@ -283,7 +317,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 320,
     },
     events: ["reserve"],
-    linkListing: true,
     locationPath: "WH1/A/S01",
   },
   {
@@ -297,7 +330,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 9_200,
     },
     events: ["report_damaged", "start_maintenance"],
-    linkListing: false,
     locationPath: "WH1/A/S01",
   },
   {
@@ -311,7 +343,6 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 4_800,
     },
     events: [],
-    linkListing: true,
     locationPath: "WH1/A/B01",
   },
   {
@@ -325,8 +356,61 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 4_100,
     },
     events: ["dispatch_transfer"],
-    linkListing: false,
     locationPath: "VAN1",
   },
 ] as const satisfies readonly PreviewStockItem[];
+
+export type PreviewItemSku =
+  (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
+
+export type PreviewStockListing = {
+  readonly itemSku: PreviewItemSku;
+  readonly listingName: PreviewListingName;
+  readonly quantityRequired: number;
+};
+
+/** Listing links seeded on the preview. PA-01 and CBL-XLR each serve two
+ *  listings (CBL-XLR with different needed quantities); AMP-01, STND-01,
+ *  Open Mic Workshop, and Storytelling Circle stay unlinked. */
+export const PREVIEW_STOCK_LISTINGS = [
+  { itemSku: "PA-01", listingName: "Big Show", quantityRequired: 1 },
+  { itemSku: "PA-01", listingName: "Acoustic Night", quantityRequired: 1 },
+  { itemSku: "MIC-01", listingName: "Big Show", quantityRequired: 1 },
+  { itemSku: "CBL-XLR", listingName: "Big Show", quantityRequired: 2 },
+  { itemSku: "CBL-XLR", listingName: "Acoustic Night", quantityRequired: 4 },
+] as const satisfies readonly PreviewStockListing[];
+
+export type PreviewStockAccessory = {
+  readonly accessorySku: PreviewItemSku;
+  readonly packedInsideParent: boolean;
+  readonly parentSku: PreviewItemSku;
+  readonly quantityRequired: number;
+  readonly requiredInKit: boolean;
+};
+
+/** Kit accessory links seeded on the preview. CBL-XLR is shared across two
+ *  parents with different needed quantities and packed inside PA-01 only. */
+export const PREVIEW_STOCK_ACCESSORIES = [
+  {
+    accessorySku: "CBL-XLR",
+    packedInsideParent: true,
+    parentSku: "PA-01",
+    quantityRequired: 2,
+    requiredInKit: true,
+  },
+  {
+    accessorySku: "STND-01",
+    packedInsideParent: false,
+    parentSku: "PA-01",
+    quantityRequired: 1,
+    requiredInKit: false,
+  },
+  {
+    accessorySku: "CBL-XLR",
+    packedInsideParent: false,
+    parentSku: "AMP-01",
+    quantityRequired: 1,
+    requiredInKit: true,
+  },
+] as const satisfies readonly PreviewStockAccessory[];
 /* jscpd:ignore-end */

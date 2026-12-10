@@ -133,9 +133,9 @@ export const describeResource = (entry: AdminApiResource): ResourceDoc => {
           idParam: child.idParam,
           path: child.path,
           verbs: {
-            create: { body: bodyDoc(child.bodySchema) },
+            create: { body: bodyDoc(child.createBodySchema) },
             delete: { body: bodyDoc(DeleteBodySchema) },
-            update: { body: bodyDoc(child.bodySchema) },
+            update: { body: bodyDoc(child.updateBodySchema) },
           },
         },
       ]),

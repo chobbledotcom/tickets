@@ -21,6 +21,8 @@ describe("db > migrations > schema version", () => {
   it("labels the newest update with its stored sentence", () => {
     // The sentence is what an upgrading site reads as its last applied
     // update, so the label is the migration's identity, not a comment.
-    expect(LATEST_UPDATE).toBe("Record each move of a stock item.");
+    expect(LATEST_UPDATE).toBe(
+      "Link stock items to multiple listings with quantities.",
+    );
   });
 });

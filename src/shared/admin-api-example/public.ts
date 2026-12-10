@@ -81,6 +81,14 @@ const PUBLIC_CATEGORY_EXAMPLE: PublicCategorySummary = {
 const PUBLIC_CATEGORY_DETAIL_EXAMPLE: PublicCategoryDetail = {
   children: [PUBLIC_CATEGORY_CHILD],
   description: PUBLIC_CATEGORY_EXAMPLE.description,
+  groups: [
+    {
+      description: "Weekend workshop bundle.",
+      name: "Studio Weekend",
+      slug: "studio-weekend",
+      url: "/ticket/studio-weekend",
+    },
+  ],
   listings: [API_EXAMPLE_PUBLIC_LISTING],
   name: PUBLIC_CATEGORY_EXAMPLE.name,
   parentSlug: null,

@@ -14,6 +14,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv(
@@ -66,6 +67,38 @@ describeWithEnv(
         // no error alert claims it.
         assertStringIncludes(html, `autocomplete="off" autofocus id="name"`);
         assert(!html.includes("autofocus class="));
+      });
+
+      it("shows the guide camera link when the build published one", async () => {
+        using _env = withEnv({
+          GUIDE_VIDEOS: JSON.stringify({
+            "add-a-customer": {
+              video: "https://assets.example.com/guides/add-a-customer.mp4",
+            },
+          }),
+        });
+        await createTestListing({ maxAttendees: 100, name: "Pick Me" });
+        const html = await expectHtmlResponse(
+          await adminGet("/admin/attendees/new"),
+          200,
+        );
+
+        expectIncludesAll(html, [
+          "data-guide-video",
+          'href="https://assets.example.com/guides/add-a-customer.mp4"',
+          'data-guide-title="Add a customer"',
+        ]);
+      });
+
+      it("hides the guide camera link when the build published none", async () => {
+        using _env = withEnv({ GUIDE_VIDEOS: undefined });
+        await createTestListing({ maxAttendees: 100, name: "Pick Me" });
+        const html = await expectHtmlResponse(
+          await adminGet("/admin/attendees/new"),
+          200,
+        );
+
+        assert(!html.includes("data-guide-video"));
       });
 
       it("hides the date fields when there are no daily listings", async () => {

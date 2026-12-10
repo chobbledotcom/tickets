@@ -12,6 +12,16 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
+  AttachAccessoryBodySchema,
+  StockItemAccessoryRowSchema,
+  UpdateAccessoryBodySchema,
+} from "#shared/stock/accessories.ts";
+import {
+  AttachItemListingBodySchema,
+  StockItemListingRowSchema,
+  UpdateItemListingBodySchema,
+} from "#shared/stock/item-listings.ts";
+import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -78,7 +88,44 @@ const itemResource = stockResource({
   status: StockItemStatusSchema,
 });
 
+const itemWriteBody = <Entries extends v.ObjectEntries>(
+  schema: v.ObjectSchema<Entries, undefined>,
+) =>
+  v.object({
+    ...schema.entries,
+    listing_id: v.optional(
+      v.never(
+        "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.",
+      ),
+    ),
+  });
+
 /** One stock item as the admin API answers with it. An update sends the
  *  `revision` that it read. */
 export const StockItemRowSchema = itemResource.row;
-export const stockItemApi = itemResource.api;
+export const stockItemApi = {
+  ...itemResource.api,
+  children: {
+    accessories: {
+      createBodySchema: AttachAccessoryBodySchema,
+      idParam: "accessoryId",
+      path: "accessories",
+      responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
+      updateBodySchema: UpdateAccessoryBodySchema,
+    },
+    listings: {
+      createBodySchema: AttachItemListingBodySchema,
+      idParam: "listingId",
+      path: "listings",
+      responseSchema: v.looseObject({ listing: StockItemListingRowSchema }),
+      updateBodySchema: UpdateItemListingBodySchema,
+    },
+  },
+  createBodySchema: itemWriteBody(itemResource.api.createBodySchema),
+  custom: {
+    ...itemResource.api.custom,
+    accessories: { method: "GET", subpath: ":itemId/accessories" },
+    listings: { method: "GET", subpath: ":itemId/listings" },
+  },
+  updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
+} as const;

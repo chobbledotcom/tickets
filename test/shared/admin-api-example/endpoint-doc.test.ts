@@ -23,10 +23,11 @@ import { everyFeature, OPEN_ACCESS } from "./helpers.ts";
 const TOUR = {
   children: {
     stops: {
-      bodySchema: v.object({ text: v.string() }),
+      createBodySchema: v.object({ text: v.string() }),
       idParam: "stopId",
       path: "stops",
       responseSchema: v.unknown(),
+      updateBodySchema: v.object({ text: v.optional(v.string()) }),
     },
   },
   createBodySchema: v.object({
@@ -77,7 +78,7 @@ const stopWrites = (
   confirmed: string,
 ): EndpointDoc[] => [
   doc(["POST", STOPS, add], ...added, [textRow("text")]),
-  doc(["PUT", ONE_STOP, change], ...changed, [textRow("text")]),
+  doc(["PUT", ONE_STOP, change], ...changed, [textRow("text", false)]),
   doc(
     ["DELETE", ONE_STOP, remove],
     { status: "ok" },

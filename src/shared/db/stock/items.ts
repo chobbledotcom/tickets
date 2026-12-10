@@ -2,17 +2,31 @@
  * Stock items table operations.
  *
  * An item keeps its SKU as sealed text and as a blind index, so no two items
- * share a SKU. A save reads the listing and the location that it names
- * inside its transaction. A parallel write cannot remove either between the
- * check and the write.
+ * share a SKU. A save reads the location that it names inside its
+ * transaction. A parallel write cannot remove it between the check and the
+ * write.
  */
 
-import type { TxScope } from "#db/client.ts";
-import { readBatchPrimary, readRows } from "#db/read.ts";
-import { existsOn, recordsOf } from "#db/record-table.ts";
+import { queryAllPrimary, type TxScope } from "#db/client.ts";
+import { columnsNamed } from "#db/picked-columns.ts";
+import { readBatch, readBatchPrimary } from "#db/read.ts";
+import { recordsOf } from "#db/record-table.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import {
+  allKitLinksQuery,
+  hasKitLinks,
+  hasMultiUnitAccessoryLink,
+  kitItemChoicesQuery,
+  kitMembersOf,
+} from "#db/stock/accessories.ts";
+import {
+  allItemListingLinksQuery,
+  hasListingLinks,
+  hasMultiUnitListingLink,
+  itemListingsQuery,
+} from "#db/stock/item-listings.ts";
 import {
   deleteStoredRow,
   firstRowOn,
@@ -28,8 +42,10 @@ import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, type Result } from "#shared/result.ts";
+import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
+import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 import {
   type MovementPlace,
   movementPlace,
@@ -37,6 +53,7 @@ import {
   type StockItemFacts,
   type StockItemSaveFailure,
   type StockItemTransition,
+  type StockItemTransitionFailure,
   savedMovementOrNull,
   statusChangeOf,
   stockItemRefusalOrNull,
@@ -51,7 +68,6 @@ import {
   type StockMovementKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
-import type { StatusTransitionFailure } from "#shared/stock/status-machine.ts";
 
 const table = tables.stock_items;
 
@@ -70,26 +86,39 @@ export type StockItemListRow = Pick<
   StockItem,
   "id" | "itemKind" | "name" | "quantity" | "sku" | "status"
 > & {
-  readonly listingName: string | null;
+  readonly listingNames: readonly string[];
   readonly locationPath: string;
 };
 
-/** The stock list reads each item and its labels in the same statement. */
-export const getStockItemList = (): Promise<StockItemListRow[]> =>
-  readRows(
-    from(table, { listing: {}, location: {} })
+const stockListColumns = columnsNamed([
+  "id",
+  "itemKind",
+  "name",
+  "quantity",
+  "sku",
+  "status",
+]);
+
+/** The stock list reads each item, its location path, and its linked listing
+ *  names in one batch. */
+export const getStockItemList = async (): Promise<StockItemListRow[]> => {
+  const [items, links] = await readBatch([
+    from(table, { location: {} })
       .sortedBy("id")
       .select((item) => ({
-        id: item.id,
-        itemKind: item.itemKind,
-        listingName: item.listing.name,
+        ...stockListColumns(item),
         locationPath: item.location.path,
-        name: item.name,
-        quantity: item.quantity,
-        sku: item.sku,
-        status: item.status,
       })),
-  );
+    allItemListingLinksQuery(),
+  ]);
+  const linksByItem = Map.groupBy(links, (link) => link.stockItemId);
+  return items.map((item) => ({
+    ...item,
+    listingNames: (linksByItem.get(item.id) ?? []).map(
+      (link) => link.listingName,
+    ),
+  }));
+};
 
 const listingChoicesQuery = () =>
   from(tables.listings).sortedBy("id").pick("id", "name");
@@ -97,19 +126,10 @@ const listingChoicesQuery = () =>
 const locationChoicesQuery = () =>
   from(tables.stock_locations).pick("id", "path");
 
-const orderChoices = <Listing, Location extends { readonly path: string }>(
-  listings: readonly Listing[],
-  locations: readonly Location[],
-) => ({ listings: listings.toReversed(), locations: inTreeOrder(locations) });
-
-/** Read just the labels on the primary, not a cache of the catalogue. */
-export const stockItemChoices = async () => {
-  const [listings, locations] = await readBatchPrimary([
-    listingChoicesQuery(),
-    locationChoicesQuery(),
-  ]);
-  return orderChoices(listings, locations);
-};
+/** Read just the location paths on the primary, not a cache of the catalogue. */
+export const stockItemChoices = async () => ({
+  locations: inTreeOrder(await queryAllPrimary(locationChoicesQuery())),
+});
 
 /** One item by id, or null when it is gone. */
 export const getStockItem = (id: number): Promise<StockItem | null> =>
@@ -124,25 +144,13 @@ const saveBySku = keyedSave(table, "skuIndex", "sku_taken");
 /** The location, the revision, and the status of an item before its save. */
 type StoredItem = Pick<StockItem, "locationId" | "revision" | "status">;
 
-/** Whether the listing that a save names exists. Null when it names none. */
-const listingFact = async (
-  tx: TxScope,
-  listingId: number | null,
-): Promise<StockItemFacts["listing"]> => {
-  if (listingId === null) return null;
-  const found = await existsOn(
-    tx,
-    from(tables.listings).where({ id: listingId }),
-  );
-  return found ? "found" : "missing";
-};
-
 /** The values of a save with a default for each one that it left out. */
 type SavedValues = ReturnType<typeof stockItemValues>;
 
 /** The facts that the rules of a save read, from the write transaction. */
 const savedFacts = async (
   tx: TxScope,
+  id: number | null,
   locationId: number,
   values: SavedValues,
   stored: StoredItem | undefined,
@@ -152,7 +160,10 @@ const savedFacts = async (
     from(tables.stock_locations).where({ id: locationId }).pick("id", "status"),
   );
   return {
-    listing: await listingFact(tx, values.listingId),
+    hasMultiUnitAccessoryLink:
+      id === null ? false : await hasMultiUnitAccessoryLink(tx, id),
+    hasMultiUnitListingLink:
+      id === null ? false : await hasMultiUnitListingLink(tx, id),
     location: location ?? null,
     quantity: values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
@@ -203,6 +214,16 @@ export type StockMovement = Pick<MovementRow, "created" | "id" | "toStatus"> & {
       }
   );
 
+const movementColumns = columnsNamed([
+  "created",
+  "fromLocationId",
+  "fromStatus",
+  "id",
+  "kind",
+  "toLocationId",
+  "toStatus",
+]);
+
 /** The history of one item, newest first. Each row reads the path of each
  *  location that it names in the same statement. */
 const itemMovementsQuery = (id: number) =>
@@ -210,15 +231,9 @@ const itemMovementsQuery = (id: number) =>
     .where({ stockItemId: id })
     .orderBy((movement) => [desc(movement.id)])
     .select((movement) => ({
-      created: movement.created,
-      fromLocationId: movement.fromLocationId,
+      ...movementColumns(movement),
       fromPath: movement.fromLocation.path,
-      fromStatus: movement.fromStatus,
-      id: movement.id,
-      kind: movement.kind,
-      toLocationId: movement.toLocationId,
       toPath: movement.toLocation.path,
-      toStatus: movement.toStatus,
     }));
 
 /** One stored row of history as the page shows it. Each location becomes
@@ -254,15 +269,29 @@ const shownMovement = ({
     : { ...shown, fromStatus, kind };
 };
 
-/** Read the choices and the history of one item in a single primary batch. */
+/** Read choices, kit links, listing links, and history in one primary batch. */
 export const stockItemEditData = async (id: number) => {
-  const [listings, locations, movements] = await readBatchPrimary([
-    listingChoicesQuery(),
-    locationChoicesQuery(),
-    itemMovementsQuery(id),
-  ]);
+  const [listings, locations, movements, items, links, linkedListings] =
+    await readBatchPrimary([
+      listingChoicesQuery(),
+      locationChoicesQuery(),
+      itemMovementsQuery(id),
+      kitItemChoicesQuery(),
+      allKitLinksQuery(),
+      itemListingsQuery(id),
+    ]);
+  const linkedListingIds = new Set(
+    linkedListings.map((link) => link.listingId),
+  );
   return {
-    choices: orderChoices(listings, locations),
+    ...kitMembersOf(links, items, locations, id),
+    attachableChoices: attachableAccessoryChoices(id, items, links),
+    attachableListings: attachableListingChoices(
+      listings.toReversed(),
+      linkedListingIds,
+    ),
+    choices: { locations: inTreeOrder(locations) },
+    linkedListings,
     movements: movements.map(shownMovement),
   };
 };
@@ -307,7 +336,7 @@ export const stockItemWrites = revisionWrites({
   ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
     const refusal = stockItemRefusalOrNull(
-      await savedFacts(tx, input.locationId, values, stored),
+      await savedFacts(tx, id, input.locationId, values, stored),
     );
     if (refusal !== null) return errorResult(refusal);
     const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
@@ -319,12 +348,18 @@ export const stockItemWrites = revisionWrites({
 });
 
 /** Move one item to another status. The change and its row of history
- *  commit together. */
+ *  commit together. Retiring an item that still holds kit or listing links
+ *  is refused. */
 export const transitionStockItem: (
   id: number,
   command: StockItemTransition,
-) => Promise<Result<StockItem, StatusTransitionFailure>> = statusCommand({
+) => Promise<Result<StockItem, StockItemTransitionFailure>> = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
+  check: async (tx, id, next) => {
+    if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
+    if (await hasKitLinks(tx, id)) return "has_kit_links";
+    return (await hasListingLinks(tx, id)) ? "has_listing_links" : null;
+  },
   machine: STOCK_ITEM_MACHINE,
   rows: recordsOf(table),
   written: (tx, item, stored) =>

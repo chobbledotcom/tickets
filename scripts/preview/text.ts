@@ -8,7 +8,6 @@
 import * as v from "valibot";
 import {
   PREVIEW_HOME,
-  PREVIEW_LISTING,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
 } from "#scripts/preview/fixtures.ts";
@@ -24,6 +23,7 @@ import {
 const FixedPageAnswerSchema = v.object({
   page: v.looseObject({
     content: v.string(),
+    listing_mode: v.optional(v.string()),
     public_listings_mode: v.optional(v.string()),
   }),
 });
@@ -44,13 +44,18 @@ const ensureRecordText = async <Entry extends AdminApiResource>(
   return `${label} text set.`;
 };
 
-/** Ensure the listing holds the current public description and location. */
+/** Ensure one seeded listing holds its current public description and location. */
 export const ensureListingText = (
   transport: AdminApiTransport,
   listing: {
     created: boolean;
     id: number;
     row: Record<string, unknown>;
+  },
+  spec: {
+    readonly description: string;
+    readonly location: string;
+    readonly name: string;
   },
 ): Promise<string> =>
   ensureRecordText(
@@ -60,14 +65,14 @@ export const ensureListingText = (
       created: listing.created,
       id: listing.id,
       matches:
-        listing.row.description === PREVIEW_LISTING.description &&
-        listing.row.location === PREVIEW_LISTING.location,
+        listing.row.description === spec.description &&
+        listing.row.location === spec.location,
     },
     {
-      description: PREVIEW_LISTING.description,
-      location: PREVIEW_LISTING.location,
+      description: spec.description,
+      location: spec.location,
     },
-    "Listing",
+    `Listing ${spec.name}`,
   );
 
 /** Ensure the about page holds the current public body. */
@@ -128,7 +133,7 @@ export const setHomePage = (transport: AdminApiTransport): Promise<string> =>
     writeError: "Setting the home page text",
   });
 
-/** Set the fixed listings page's intro and category menu mode, or keep them. */
+/** Set the public listings page if its text, cards, or menu differ. */
 export const setListingsPage = (
   transport: AdminApiTransport,
 ): Promise<string> =>
@@ -137,6 +142,7 @@ export const setListingsPage = (
     label: "Listings page",
     matches: (page) =>
       page.content === PREVIEW_LISTINGS_PAGE.content &&
+      page.listing_mode === PREVIEW_LISTINGS_PAGE.listing_mode &&
       page.public_listings_mode === PREVIEW_LISTINGS_PAGE.public_listings_mode,
     name: "listings",
     readError: "Reading the listings page",

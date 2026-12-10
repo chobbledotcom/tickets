@@ -43,3 +43,41 @@ Feature: The owner keeps stock in the warehouse
       When the owner changes the status of "PA Speaker" with "Reserve"
       And the owner changes the status of "PA Speaker" with "Check out"
       Then "PA Speaker" has status "Checked out" and its history records "Available" to "Reserved" then "Reserved" to "Checked out"
+
+  @rule:warehouse.item-kit-accessories
+  @surface:admin
+  Rule: One accessory can belong to more than one kit without loops
+    The owner attaches an accessory to multiple items, sees both sides on each
+    item's page, and cannot retire an item while kit links remain.
+
+    @case:warehouse.shared-accessory-across-kits
+    Scenario: The owner shares an accessory between two items and cannot retire either while linked
+      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      And the owner adds stock named "Backup Amp" with SKU "AMP-01" to "B1"
+      And the owner adds stock named "XLR Cable" with SKU "CBL-01" to "B1"
+      When the owner attaches "XLR Cable" to "PA Speaker"
+      Then "XLR Cable" lists these parent items:
+        | PA Speaker |
+      When the owner attaches "XLR Cable" to "Backup Amp"
+      Then "XLR Cable" lists these parent items:
+        | PA Speaker |
+        | Backup Amp |
+      When the owner changes the status of "PA Speaker" with "Retire"
+      Then the item cannot retire while kit links remain
+
+  @rule:warehouse.item-listing-links
+  @surface:admin
+  Rule: One stock item can link to more than one listing with its own quantity
+    The owner links a stock item to multiple listings with different needed
+    quantities, sees those listings on the stock list, and cannot delete a
+    listing while stock is linked to it.
+
+    @case:warehouse.shared-stock-across-listings
+    Scenario: The owner links one bulk stock item to two listings with different quantities
+      Given the owner adds a listing named "Weekend Camp"
+      And the owner adds a listing named "Festival Hire"
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "12" to "B1"
+      When the owner links "XLR Cables" to listing "Weekend Camp" with needed quantity "2"
+      And the owner links "XLR Cables" to listing "Festival Hire" with needed quantity "4"
+      Then the stock list shows "XLR Cables" linked to "Weekend Camp, Festival Hire"
+      And "Weekend Camp" cannot be deleted while stock is linked to it
