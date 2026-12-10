@@ -6,14 +6,18 @@
 
 import { t } from "#i18n";
 import { formDataToParams } from "#routes/csrf.ts";
-import { redirect } from "#routes/response.ts";
+import { notFoundResponse, redirect } from "#routes/response.ts";
+import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import {
+  type ImageFile,
   type ImageMetadata,
   imageMetadata,
   uploadAndCreateImage,
 } from "#shared/records/images.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Image } from "#types";
 
@@ -21,6 +25,27 @@ export const imageMetadataFromForm = (
   form: FormParams,
 ): Result<ImageMetadata> =>
   imageMetadata(form.getString("name"), form.getString("altText"));
+
+const base64Bytes = (text: string): Result<Uint8Array> => {
+  try {
+    return okResult(Uint8Array.fromBase64(text));
+  } catch {
+    return errorResult("file must be base64 text");
+  }
+};
+
+export const imageUploadFromJson = (
+  body: ApiBody<typeof CreateImageBodySchema>,
+): Result<{ metadata: ImageMetadata; file: ImageFile }> => {
+  const metadata = imageMetadata(body.name, body.alt_text ?? "");
+  if (!metadata.ok) return metadata;
+  const bytes = base64Bytes(body.file);
+  if (!bytes.ok) return bytes;
+  return okResult({
+    file: { bytes: bytes.value, contentType: body.content_type },
+    metadata: metadata.value,
+  });
+};
 
 const imageFileFromForm = (formData: FormData): Result<File> => {
   const entry = formData.get("image");
@@ -31,15 +56,20 @@ const imageFileFromForm = (formData: FormData): Result<File> => {
 
 export const createImageFromUpload = async (
   formData: FormData,
+  target?: ItemLinkTarget,
 ): Promise<Result<Image>> => {
   const metadata = imageMetadataFromForm(formDataToParams(formData));
   if (!metadata.ok) return metadata;
   const file = imageFileFromForm(formData);
   if (!file.ok) return file;
-  return uploadAndCreateImage(metadata.value, {
-    bytes: new Uint8Array(await file.value.arrayBuffer()),
-    contentType: file.value.type,
-  });
+  return uploadAndCreateImage(
+    metadata.value,
+    {
+      bytes: new Uint8Array(await file.value.arrayBuffer()),
+      contentType: file.value.type,
+    },
+    target,
+  );
 };
 
 /* jscpd:ignore-start -- small result-branch delegation coincidence */
@@ -47,10 +77,11 @@ export const withUploadedImage = async (
   formData: FormData,
   failurePath: string,
   useImage: ResponseHandler<[value: Image]>,
+  target?: ItemLinkTarget,
 ): Promise<Response> => {
-  const result = await createImageFromUpload(formData);
-  return result.ok
-    ? useImage(result.value)
-    : redirect(failurePath, result.error, false);
+  const result = await createImageFromUpload(formData, target);
+  if (result.ok) return useImage(result.value);
+  if (result.error === "notFound") return notFoundResponse();
+  return redirect(failurePath, result.error, false);
 };
 /* jscpd:ignore-end */

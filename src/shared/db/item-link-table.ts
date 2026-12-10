@@ -82,11 +82,11 @@ export type ItemLinkTable = {
 export const defineItemLinkTable = (
   table: TableHandle,
   ownerTable: TableHandle<TableWithId>,
+  ownerAvailable: (ownerId: number) => Condition = (ownerId) =>
+    recordsOf(ownerTable).byId(ownerId).exists(),
 ): ItemLinkTable => {
   const ownerColumn = `${ownerTable.singular}_id`;
   const ownerField = `${ownerTable.singular}Id`;
-  const ownerExists = (ownerId: number): Condition =>
-    recordsOf(ownerTable).byId(ownerId).exists();
 
   const clearStatement = (ownerId: number): SqlStatement =>
     deleteFrom(table).where(() =>
@@ -109,7 +109,7 @@ export const defineItemLinkTable = (
       {
         or: "IGNORE",
         when: and(
-          ownerExists(ownerId),
+          ownerAvailable(ownerId),
           wholeCondition(itemLinkTargets.existsSql(target.kind, target.id)),
         ),
       },

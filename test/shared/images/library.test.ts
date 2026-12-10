@@ -20,6 +20,7 @@ import type { Image } from "#types";
 
 const libraryImage = (id: number, name: string): Image => ({
   altText: "",
+  deletePending: false,
   filename: nonEmptyString(`${id}.webp`, "test image filename"),
   filenameThumb: nonEmptyString(`${id}-thumb.webp`, "test thumb filename"),
   id,

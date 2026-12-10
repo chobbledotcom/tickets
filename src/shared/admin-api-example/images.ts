@@ -25,6 +25,7 @@ const EXAMPLE_FILE_BASE64 =
  *  it. */
 const ADMIN_API_EXAMPLE_IMAGE = {
   alt_text: "A watercolour of the village hall",
+  delete_pending: false,
   id: 12,
   items: [{ item_id: 4, item_type: "listing" }],
   name: "Summer workshop poster",
