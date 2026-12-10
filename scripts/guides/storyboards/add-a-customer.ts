@@ -18,7 +18,11 @@ export const addCustomerGuide: GuideStoryboard = {
     { kind: "blur" },
     { kind: "focus", selector: 'label:has(input[name="email"])' },
     { kind: "wait", ms: 900 },
-    { kind: "type", selector: 'input[name="email"]', text: "alice@example.com" },
+    {
+      kind: "type",
+      selector: 'input[name="email"]',
+      text: "alice@example.com",
+    },
     { kind: "blur" },
     {
       kind: "fill",
