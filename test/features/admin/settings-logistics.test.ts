@@ -9,14 +9,46 @@ import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlashRedirect,
+  FLASH_TEST_ID,
+  flashCookieHeader,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createAgentAssignedToFirstUser } from "#test-utils/db-helpers/logistics-agent-users.ts";
 import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts";
+import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { racedBy } from "#test-utils/record-queries.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("settings-logistics", { db: true }, () => {
+  it("shows a page flash that no form owns", async () => {
+    const response = await awaitTestRequest(
+      `/admin/settings?theme=bookings&flash=${FLASH_TEST_ID}`,
+      {
+        cookie: `${await testCookie()}; ${flashCookieHeader(
+          "Page-wide logistics warning",
+        )}`,
+      },
+    );
+    const html = await response.text();
+    assertStringIncludes(html, "Page-wide logistics warning");
+    assertStringIncludes(html, "Add logistics agent");
+  });
+
+  it("leaves a form-owned flash to its form", async () => {
+    const response = await awaitTestRequest(
+      `/admin/settings?theme=bookings&form=logistics-agent-create&flash=${FLASH_TEST_ID}`,
+      {
+        cookie: `${await testCookie()}; ${flashCookieHeader(
+          "Form-owned logistics warning",
+        )}`,
+      },
+    );
+    const html = await response.text();
+    expect(html.split("Form-owned logistics warning").length - 1).toBe(1);
+  });
+
   it("creates a logistics agent and shows it on the Logistics page", async () => {
     const { response } = await adminFormPost("/admin/logistics", {
       name: "Mirror Van",

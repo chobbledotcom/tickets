@@ -7,6 +7,7 @@ import {
   settingsEndpointPath,
   settingsFormId,
   settingsFormTarget,
+  settingsFormThemeOrNull,
 } from "#shared/settings/endpoints.ts";
 
 describe("settings endpoints", () => {
@@ -46,6 +47,14 @@ describe("settings endpoints", () => {
     expect(SETTINGS_ENDPOINTS.resetDatabase.theme).toBe("care");
     expect(SETTINGS_ENDPOINTS.businessEmail.theme).toBe("messages");
     expect(SETTINGS_ENDPOINTS.customDomain.theme).toBe("address");
+  });
+
+  it("finds the theme by form id and answers null for an unowned form", () => {
+    expect(settingsFormThemeOrNull("settings-tax")).toBe("money");
+    expect(settingsFormThemeOrNull("settings-email-tpl-admin")).toBe(
+      "messages",
+    );
+    expect(settingsFormThemeOrNull("settings-password")).toBeNull();
   });
 
   it("names each admin destination after its endpoint", () => {

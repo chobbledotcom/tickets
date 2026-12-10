@@ -107,7 +107,8 @@ export const LogisticsAgentsPanel = ({
   createError?: LogisticsAgentCreateError | undefined;
 }): JSX.Element => {
   const writable = !isReadOnly();
-  const pageFlash = getFlashFormId() === null ? flashNotice(getFlash()) : null;
+  const pageFlash =
+    getFlashFormId() === undefined ? flashNotice(getFlash()) : null;
   return agentsArticle(
     <>
       {pageFlash}

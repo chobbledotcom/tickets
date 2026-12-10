@@ -25,6 +25,7 @@ import {
   adminPath,
 } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 import type { AdminLevel } from "#types";
 
@@ -106,8 +107,10 @@ export const settingsGroupMembers = (
   ctx: AdminSurfaceContext,
   labelFor: (key: string) => string,
 ): SettingsLink[] => {
-  const section = ADMIN_SURFACE.sections.find(({ id }) => id === "settings");
-  if (section === undefined) return [];
+  const section = requireValue(
+    ADMIN_SURFACE.sections.find(({ id }) => id === "settings"),
+    "The admin surface has no settings section",
+  );
   return mapNotNullish((entry: AdminNavEntry) => {
     if (entry.group !== group || !canFollow(entry, ctx)) return null;
     return {

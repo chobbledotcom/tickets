@@ -14,6 +14,7 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import type { LogisticsAgent } from "#types";
 
 const agent: LogisticsAgent = { id: 7, name: "Van 1" };
@@ -156,6 +157,14 @@ describeWithEnv(
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
       // No agent rows are rendered.
       assert(!html.includes('href="/admin/logistics/7"'));
+    });
+
+    it("shows no create form in read-only mode", () => {
+      using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+      const html = String(LogisticsAgentsPanel({ agents: [] }));
+
+      expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
+      assert(!html.includes('action="/admin/logistics"'));
     });
   },
 );

@@ -111,6 +111,30 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
+    it("moves an endpoint form reply to its theme page", async () => {
+      const response = await adminGet("/admin/settings?form=settings-stripe");
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(
+        "/admin/settings?theme=money&form=settings-stripe",
+      );
+    });
+
+    it("moves the password reply to the care page", async () => {
+      const response = await adminGet("/admin/settings?form=settings-password");
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(
+        "/admin/settings?theme=care&form=settings-password",
+      );
+    });
+
+    it("shows the settings index for an unknown form reply", async () => {
+      const response = await adminGet("/admin/settings?form=unknown");
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain(
+        "Choose a group to change its settings.",
+      );
+    });
+
     it("does not render the country form (locale is write-once, set at /setup)", async () => {
       const response = await adminGet("/admin/settings");
       const html = await response.text();
@@ -225,6 +249,22 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   describe("GET /admin/settings-advanced", () => {
     it("redirects the old advanced page to the settings index", async () => {
       const response = await adminGet("/admin/settings-advanced");
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/admin/settings");
+    });
+
+    it("moves an old advanced form reply to its theme page", async () => {
+      const response = await adminGet(
+        "/admin/settings-advanced?form=settings-theme",
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(
+        "/admin/settings?theme=look&form=settings-theme",
+      );
+    });
+
+    it("sends an unknown old form reply to the settings index", async () => {
+      const response = await adminGet("/admin/settings-advanced?form=unknown");
       expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe("/admin/settings");
     });

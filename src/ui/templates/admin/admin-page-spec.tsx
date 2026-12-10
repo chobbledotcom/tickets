@@ -138,9 +138,6 @@ type AdminPageListFields<TItem, TContext> = TableContextOptions<TContext> & {
   /** Replaces the list-or-empty section when set: the listing's source is
    *  unavailable (the images page: file storage not configured). */
   unavailable?: Child;
-  /** Wraps the list-or-empty section, when the page frames its list (the
-   *  logistics agents article). */
-  frame?: (section: Child) => Child;
   /** Optional move controls, hidden with their column in read-only mode. */
   reorder?: ReorderColumnOptions<TItem> | undefined;
 };
@@ -221,7 +218,7 @@ const listBody = <TItem, TContext>(
   return (
     <>
       {list.intro}
-      {list.frame !== undefined ? list.frame(section) : section}
+      {section}
     </>
   );
 };

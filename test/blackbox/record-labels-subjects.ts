@@ -3,6 +3,7 @@
  * pages are.
  */
 
+import { assert } from "@std/assert";
 import {
   PREVIEW_GROUP,
   PREVIEW_LISTING,
@@ -165,9 +166,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     const before = await linkedIds();
     await app.submit(page, { name: "Van Dan" }, "/admin/logistics");
     const added = [...(await linkedIds())].filter((id) => !before.has(id));
-    if (added.length !== 1) {
-      throw new Error("The Logistics page shows no one new agent.");
-    }
+    assert(added.length === 1, "The Logistics page shows no one new agent.");
     const id = added[0]!;
     return {
       actions: `/admin/logistics/${id}/actions`,
