@@ -71,7 +71,7 @@ export const seedRowBuilders = (
     id,
     name: body.name as string,
     options: [],
-    scope: (body.scope as string | undefined) ?? "listing",
+    scope: body.scope as string,
   }),
   category: (id, body) => ({
     description: body.description as string,
