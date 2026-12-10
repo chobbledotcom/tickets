@@ -291,9 +291,6 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return json({ [kind]: row });
   };
 
-  const isRetiredItem = (id: number): boolean =>
-    rows.item.some((item) => item.id === id && item.status === "retired");
-
   const accessoryRoute = async (
     request: Request,
     pathname: string,
@@ -320,9 +317,6 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       quantity_required: number;
       required_in_kit: boolean;
     };
-    if (isRetiredItem(parentId) || isRetiredItem(body.accessory_item_id)) {
-      return json({ error: "item retired" }, 409);
-    }
     const link = { ...body, parent_item_id: parentId };
     // single-assignment-ignore: test fake records attached kit link
     kitLinks.push(link);
@@ -374,7 +368,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         listings: listingLinks.filter((link) => link.stock_item_id === itemId),
       });
     }
-    if (options.refuseAttachListing === true || isRetiredItem(itemId)) {
+    if (options.refuseAttachListing === true) {
       return json({ error: "listing link refused" }, 409);
     }
     const body = (await request.json()) as {
