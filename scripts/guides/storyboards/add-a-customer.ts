@@ -49,6 +49,7 @@ export const addCustomerGuide: GuideStoryboard = {
   ],
   fps: 30,
   setup: [
+    { kind: "open", path: "/admin/" },
     { kind: "click", selector: 'a[href="/admin/listing/new"]' },
     { kind: "wait", ms: 2500 },
     {
