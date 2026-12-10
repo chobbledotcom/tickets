@@ -8,11 +8,7 @@ import {
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock-items.ts";
-import {
-  PATH as LOCATION_API,
-  LIST as LOCATIONS,
-  listed,
-} from "#test/blackbox/stock-locations.ts";
+import * as stockLocations from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("stock attribute revisions", { db: true }, () => {
@@ -48,8 +44,8 @@ describeWithEnv("stock attribute revisions", { db: true }, () => {
     await app.submit("/admin/features/attributes", { enabled: "true" });
     const cold = await addAttribute(api, "Temperature", "Cold", "location");
     const wrong = await addAttribute(api, "Power", "Mains", "stock");
-    const apiPath = `${LOCATION_API}/${bin.id}`;
-    const tab = `${LOCATIONS}/${bin.id}/attributes`;
+    const apiPath = `${stockLocations.PATH}/${bin.id}`;
+    const tab = `${stockLocations.LIST}/${bin.id}/attributes`;
     const old = await app.get(tab);
     const change = await api.put(apiPath, {
       attribute_option_ids: [cold.optionId],
@@ -80,7 +76,9 @@ describeWithEnv("stock attribute revisions", { db: true }, () => {
         revision: bin.revision + 1,
       }),
     ).toBe(200);
-    expect((await listed(api)).find(({ id }) => id === bin.id)).toMatchObject({
+    expect(
+      (await stockLocations.listed(api)).find(({ id }) => id === bin.id),
+    ).toMatchObject({
       attribute_option_ids: [cold.optionId],
       name: "Renamed",
       revision: bin.revision + 2,
@@ -91,7 +89,9 @@ describeWithEnv("stock attribute revisions", { db: true }, () => {
         revision: bin.revision + 2,
       }),
     ).toBe(200);
-    expect((await listed(api)).find(({ id }) => id === bin.id)).toMatchObject({
+    expect(
+      (await stockLocations.listed(api)).find(({ id }) => id === bin.id),
+    ).toMatchObject({
       attribute_option_ids: [],
       revision: bin.revision + 3,
     });
