@@ -162,7 +162,7 @@ const itemLinkKey = (item: ItemRef): string =>
 const ensureImages = async (
   transport: AdminApiTransport,
   seed: RootSeeder,
-  itemIds: { group: number; listing: number; page: number },
+  itemIds: { group: number; listing: number; page: number; stock_item: number },
 ): Promise<string[]> => {
   const ensured = await seed(
     ADMIN_API_RESOURCES.images,
@@ -282,9 +282,9 @@ const ensureReviews = async (
   listingId: number,
   groupId: number,
 ): Promise<string[]> => {
-  const items: ItemRef[] = [
-    { item_id: listingId, item_type: "listing" },
-    { item_id: groupId, item_type: "group" },
+  const items = [
+    { item_id: listingId, item_type: "listing" as const },
+    { item_id: groupId, item_type: "group" as const },
   ];
   const wanted = items.map(itemLinkKey);
   return linesOf(
@@ -383,18 +383,19 @@ const seedSignedIn = async (
   const pageText = await ensurePageText(transport, page);
   const homeLine = await setHomePage(transport);
   const linked = await linkListingToPage(client, page.id, listing.id);
-  const images = await ensureImages(transport, seed, {
-    group: group.id,
-    listing: listing.id,
-    page: page.id,
-  });
-  const customers = await ensureAttendees(transport, listing.id);
-  const reviews = await ensureReviews(seed, listing.id, group.id);
   const warehouse = await ensureWarehouse({
     listingIdByName,
     seed,
     transport,
   });
+  const images = await ensureImages(transport, seed, {
+    group: group.id,
+    listing: listing.id,
+    page: page.id,
+    stock_item: warehouse.firstItemId,
+  });
+  const customers = await ensureAttendees(transport, listing.id);
+  const reviews = await ensureReviews(seed, listing.id, group.id);
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,
@@ -409,7 +410,7 @@ const seedSignedIn = async (
     ...images,
     ...customers,
     ...reviews,
-    ...warehouse,
+    ...warehouse.lines,
   ]);
 };
 

@@ -28,6 +28,7 @@ import {
   itemListingsQuery,
 } from "#db/stock/item-listings.ts";
 import {
+  clearStockRecordLinks,
   deleteStoredRow,
   firstRowOn,
   type KeyedWrite,
@@ -366,10 +367,11 @@ export const transitionStockItem: (
     recordMovement(tx, item, statusChangeOf(stored)),
 });
 
-/** Delete one item and its history. */
+/** Delete one item, its history, and its notes and image uses. */
 export const deleteStockItem = deleteStoredRow({
   before: (id) => [
     deleteFrom(tables.stock_movements).where({ stockItemId: id }),
+    ...clearStockRecordLinks("stock_item", id),
   ],
   machine: STOCK_ITEM_MACHINE,
   remove: deleteFrom(table),

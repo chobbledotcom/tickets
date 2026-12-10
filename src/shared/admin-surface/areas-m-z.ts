@@ -13,6 +13,7 @@ import {
 import {
   childWrites,
   contentWrites,
+  imageWrites,
   recordArea,
 } from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -24,12 +25,12 @@ import {
   STAFF_ADMIN_LEVELS,
 } from "#types";
 
-/** The area of one stock record. Staff manage the record and change its
- *  status. Only an owner deletes it. `segment` is the last part of the
+/** The area of one stock record. Staff manage the record, its images, notes,
+ *  and status. Only an owner deletes it. `segment` is the last part of the
  *  path of its list. */
 const stockArea = <
   const Name extends string,
-  const Singular extends string,
+  const Singular extends "stockItem" | "stockLocation",
   const Segment extends string,
   const Extra extends Record<string, string> = Record<never, never>,
 >(
@@ -37,21 +38,34 @@ const stockArea = <
   singular: Singular,
   segment: Segment,
   extra?: Extra,
-) =>
-  recordArea({
+) => {
+  const itemPath = `/admin/stock/${segment}/:id` as const;
+  return recordArea({
     audience: STAFF_ADMIN_LEVELS,
     basePath: `/admin/stock/${segment}`,
     deleteAudience: OWNER_AUDIENCE,
-    // The computed key holds the literal name that the cast states.
+    // The computed keys hold the literal names that the cast states.
     extraWrites: {
-      [`${singular}Status`]: `/admin/stock/${segment}/:id/status`,
+      [`${singular}Note`]: `${itemPath}/note`,
+      [`${singular}NoteDelete`]: `${itemPath}/note/:noteId/delete`,
+      [`${singular}Status`]: `${itemPath}/status`,
+      ...imageWrites(singular, itemPath),
+      ...ORDERED_LISTS[`${singular}Image`].writes,
       ...((extra ?? {}) as Extra),
-    } as Record<`${Singular}Status`, `/admin/stock/${Segment}/:id/status`> &
+    } as Record<`${Singular}Note`, `${typeof itemPath}/note`> &
+      Record<
+        `${Singular}NoteDelete`,
+        `${typeof itemPath}/note/:noteId/delete`
+      > &
+      Record<`${Singular}Status`, `${typeof itemPath}/status`> &
+      ReturnType<typeof imageWrites<Singular, typeof itemPath>> &
+      (typeof ORDERED_LISTS)[`${Singular}Image`]["writes"] &
       Extra,
     name,
     saveToRecord: true,
     singular,
   });
+};
 
 /** The admin areas from `markdownPreview` through `users`. */
 export const AREAS_M_Z = {

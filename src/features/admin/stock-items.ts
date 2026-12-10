@@ -48,9 +48,13 @@ import {
   type LinkFormError,
   runLinkAttachForm,
 } from "./stock-link-actions.ts";
+import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
 
+const itemExtras = stockRecordExtras("stock_item", stockItemRecord.load);
+
 const stockItemPage = recordEditPage(stockItemRecord, {
+  ...itemExtras.pageConfig,
   edit: async (item, _ctx, rejected) =>
     StockItemEditPanel({
       ...(await stockItemEditData(item.id)),
@@ -182,6 +186,7 @@ export const adminHandlers = defineAdminRoutes({
     status: stockItemStatus,
     tabs: stockItemPage,
   }),
+  ...itemExtras.routes,
   ...destinationRoutes({
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },

@@ -19,12 +19,25 @@ import {
 import type { TableWithId } from "#db/select/tables.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
-/** The kinds of record a reusable link can point at. */
-export const ItemLinkTypeSchema = v.picklist([
+/** The kinds of record a public customer review can point at. */
+export const ReviewItemLinkTypeSchema = v.picklist([
   "listing",
   "group",
   "news",
   "page",
+]);
+
+export type ReviewItemLinkType = v.InferOutput<typeof ReviewItemLinkTypeSchema>;
+
+/** Type guard: is this link kind allowed on a public customer review? */
+export const isReviewItemLinkType = guardFor(ReviewItemLinkTypeSchema);
+
+/** The kinds of record a reusable link can point at. Images accept all six.
+ *  Public reviews accept only {@link ReviewItemLinkTypeSchema}. */
+export const ItemLinkTypeSchema = v.picklist([
+  ...ReviewItemLinkTypeSchema.options,
+  "stock_item",
+  "stock_location",
 ]);
 
 export type ItemLinkType = v.InferOutput<typeof ItemLinkTypeSchema>;
@@ -39,6 +52,8 @@ export const itemLinkTables: Readonly<Record<ItemLinkType, TableWithId>> = {
   listing: "listings",
   news: "news_posts",
   page: "site_pages",
+  stock_item: "stock_items",
+  stock_location: "stock_locations",
 };
 
 /** One record a link points at: its kind, and which one of that kind. */
@@ -60,6 +75,17 @@ export type ItemLinkOption = {
   type: ItemLinkType;
 };
 
+const isLinkKindIn =
+  (kinds: readonly ItemLinkType[]) =>
+  (type: ItemLinkType): boolean =>
+    kinds.includes(type);
+
 /** The link kinds that are public Site content: news posts and pages. */
-export const isSiteContentItemLinkType = (type: ItemLinkType): boolean =>
-  type === "news" || type === "page";
+export const isSiteContentItemLinkType = isLinkKindIn(["news", "page"]);
+
+/** The link kinds that belong to the internal warehouse: stock items and
+ *  locations. Staff-only and gated by the warehouse feature. */
+export const isWarehouseItemLinkType = isLinkKindIn([
+  "stock_item",
+  "stock_location",
+]);

@@ -81,6 +81,16 @@ const ID_LISTS = {
     moved: "statuses.moved",
     rowPath: "/admin/settings/statuses/:id",
   },
+  stockItemImage: {
+    listPath: "/admin/stock/items/:id/images",
+    moved: "images.item.moved",
+    rowPath: "/admin/stock/items/:id/images/:imageId",
+  },
+  stockLocationImage: {
+    listPath: "/admin/stock/locations/:id/images",
+    moved: "images.item.moved",
+    rowPath: "/admin/stock/locations/:id/images/:imageId",
+  },
 } as const satisfies Record<string, IdListPaths>;
 /* jscpd:ignore-end */
 
@@ -126,4 +136,6 @@ export const IMAGE_ORDERS = {
   listing: ORDERED_LISTS.listingImage,
   news: ORDERED_LISTS.newsImage,
   page: ORDERED_LISTS.sitePageImage,
+  stock_item: ORDERED_LISTS.stockItemImage,
+  stock_location: ORDERED_LISTS.stockLocationImage,
 } as const satisfies Record<ItemLinkType, object>;

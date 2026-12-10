@@ -13,6 +13,7 @@ import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
+  clearStockRecordLinks,
   deleteStoredRow,
   type KeyedWrite,
   keyedSave,
@@ -202,8 +203,9 @@ export const transitionStockLocation = async (
   return moved.ok ? okResult(withPathParts(moved.value)) : moved;
 };
 
-/** Delete one location. A location that can go holds no other location. */
+/** Delete one location and its notes and image uses. */
 export const deleteStockLocation = deleteStoredRow({
+  before: (id) => clearStockRecordLinks("stock_location", id),
   machine: STOCK_LOCATION_MACHINE,
   remove: deleteFrom(table),
   rows: recordsOf(table),

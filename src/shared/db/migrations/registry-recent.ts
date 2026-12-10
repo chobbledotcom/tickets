@@ -236,5 +236,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-14_stock_item_listings",
     () => import("./2026-12-14_stock_item_listings.ts"),
   ),
+  // system_notes CHECK is built from NOTE_ENTITIES, so include stock records.
+  entry(
+    "2026-12-15_note_entities_stock",
+    () => import("./2026-12-15_note_entities_stock.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

@@ -5,6 +5,7 @@
 
 import type { StockLocation } from "#db/stock/locations.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   stockLocationRecord,
   stockLocationStatus,
@@ -20,11 +21,18 @@ import {
 } from "#templates/admin/stock/locations.tsx";
 import { recordPanelPage } from "./record-edit-page.ts";
 import { revisionForm } from "./stock-form-input.ts";
+import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
+
+const locationExtras = stockRecordExtras(
+  "stock_location",
+  stockLocationRecord.load,
+);
 
 const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
   stockLocationRecord,
   (location, submitted) => StockLocationEditPanel({ location, ...submitted }),
+  locationExtras.pageConfig,
 );
 
 const pages = recordPages(stockLocationRecord, {
@@ -34,9 +42,12 @@ const pages = recordPages(stockLocationRecord, {
   ...pageRenders(getStockLocationPages),
 });
 
-export const adminHandlers = stockRecordRoutes({
-  pages,
-  record: stockLocationRecord,
-  status: stockLocationStatus,
-  tabs: stockLocationPage,
+export const adminHandlers = defineAdminRoutes({
+  ...stockRecordRoutes({
+    pages,
+    record: stockLocationRecord,
+    status: stockLocationStatus,
+    tabs: stockLocationPage,
+  }),
+  ...locationExtras.routes,
 });

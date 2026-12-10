@@ -3,7 +3,10 @@
  *  bodies. The resource table and the review routes read them from here. */
 
 import * as v from "valibot";
-import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api-item-links.ts";
+import {
+  ReviewItemRefSchema,
+  ReviewItemRefsRow,
+} from "#shared/admin-api-item-links.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { apiBodyPair, sameViews } from "#shared/rest/api-body-fields.ts";
@@ -21,12 +24,12 @@ import {
 export const ReviewRowSchema = v.looseObject({
   rating: v.nullable(v.number()),
   ...stringFields("date", "name", "text"),
-  ...ItemRefsRow,
+  ...ReviewItemRefsRow,
   url: NullableStringSchema,
 });
 
 const itemsField = sameViews(
-  v.optional(v.array(ItemRefSchema, "items must be an array")),
+  v.optional(v.array(ReviewItemRefSchema, "items must be an array")),
 );
 
 const reviewBodies = apiBodyPair(

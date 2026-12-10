@@ -355,11 +355,11 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   stockItems: area(
     () => import("#routes/admin/stock-items.ts"),
-    ["entity-pages", "stock", "validation"],
+    ["entity-pages", "images", "notes", "stock", "validation"],
   ),
   stockLocations: area(
     () => import("#routes/admin/stock-locations.ts"),
-    ["entity-pages", "stock", "validation"],
+    ["entity-pages", "images", "notes", "stock", "validation"],
   ),
   subscriptions: area(
     () => import("#routes/admin/subscriptions.ts"),

@@ -17,7 +17,13 @@ import {
 
 /** The kinds of record a note can be about. Adding one here lets a page
  *  carry notes. Stored values are checked against this list. */
-export const NoteEntitySchema = v.picklist(["attendee", "group", "listing"]);
+export const NoteEntitySchema = v.picklist([
+  "attendee",
+  "group",
+  "listing",
+  "stock_item",
+  "stock_location",
+]);
 
 export type NoteEntity = v.InferOutput<typeof NoteEntitySchema>;
 

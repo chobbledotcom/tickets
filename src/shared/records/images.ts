@@ -19,13 +19,15 @@ import {
 } from "#db/item-link-targets.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import {
   byNameThenUpload,
-  siteContentBlocksManager,
+  type ImageAccessBlock,
+  imageAccessBlock,
 } from "#shared/images/library.ts";
 import {
   FULL_IMAGE_TARGET,
@@ -33,7 +35,9 @@ import {
 } from "#shared/images/targets.ts";
 import {
   type ItemLinkTarget,
+  type ItemLinkType,
   isSiteContentItemLinkType,
+  isWarehouseItemLinkType,
 } from "#shared/item-links/target.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -66,7 +70,7 @@ import {
   type NonEmptyString,
   nonEmptyString,
 } from "#shared/validation/string.ts";
-import { type Image, isSiteRole } from "#types";
+import { type Image, isSiteRole, isStaffRole } from "#types";
 
 const logImage = logNameActivity("Image");
 
@@ -190,46 +194,67 @@ const imageRule = (input: ImageWriteInput): Result<ImageWriteInput> => {
 };
 
 /** Log and block a manager from changing or deleting a Site-content image. */
-const deniedBySiteContent = async (
-  image: Image,
-  actor: RecordActor | undefined,
-): Promise<boolean> => {
-  if (
-    actor === undefined ||
-    !(await siteContentBlocksManager(actor.session.adminLevel, image.id))
-  ) {
-    return false;
-  }
-  await logImage(image.name, "denied");
-  return true;
+const IMAGE_ACCESS_KEYS: Record<ImageAccessBlock, string> = {
+  site_content: "images.news_gated",
+  warehouse: "images.warehouse_gated",
 };
 
-const hasSiteContentLink = (
-  items: readonly ItemLinkTarget[] | null | undefined,
-): boolean =>
-  (items ?? []).some((item) => isSiteContentItemLinkType(item.kind));
+/** Refuse a role that cannot manage an image attached to a gated surface. */
+const deniedByGatedUse = async (
+  image: Image,
+  actor: RecordActor | undefined,
+): Promise<ImageAccessBlock | null> => {
+  if (actor === undefined) return null;
+  const block = await imageAccessBlock(actor.session.adminLevel, image.id);
+  if (block !== null) await logImage(image.name, "denied");
+  return block;
+};
 
-/** Block managers from editing Site-content images or adding Site links. */
+const hasLinkKind = (
+  items: readonly ItemLinkTarget[] | null | undefined,
+  matches: (kind: ItemLinkType) => boolean,
+): boolean => (items ?? []).some((item) => matches(item.kind));
+
+const targetRefusalKey = (
+  adminLevel: RecordActor["session"]["adminLevel"] | undefined,
+  items: readonly ItemLinkTarget[] | null | undefined,
+): string | null => {
+  if (
+    adminLevel !== undefined &&
+    !isSiteRole(adminLevel) &&
+    hasLinkKind(items, isSiteContentItemLinkType)
+  ) {
+    return "images.news_target_gated";
+  }
+  if (hasLinkKind(items, isWarehouseItemLinkType)) {
+    if (adminLevel !== undefined && !isStaffRole(adminLevel)) {
+      return "images.warehouse_target_gated";
+    }
+    if (!settingsRead.features.warehouse) {
+      return "images.warehouse_feature_off";
+    }
+  }
+  return null;
+};
+
+/** Block roles from editing gated images or attaching gated link targets. */
 const authorizeImageUpdate = async (
   stored: Image,
   input: ImageWriteInput,
   actor: RecordActor | undefined,
 ): Promise<Refused | null> => {
-  if (await deniedBySiteContent(stored, actor)) {
-    return { kind: "refused", message: t("images.news_gated"), status: 403 };
-  }
-  if (
-    actor !== undefined &&
-    !isSiteRole(actor.session.adminLevel) &&
-    hasSiteContentLink(input.items)
-  ) {
+  const block = await deniedByGatedUse(stored, actor);
+  if (block !== null) {
     return {
       kind: "refused",
-      message: t("images.news_target_gated"),
+      message: t(IMAGE_ACCESS_KEYS[block]),
       status: 403,
     };
   }
-  return null;
+  const refusalKey = targetRefusalKey(actor?.session.adminLevel, input.items);
+  return refusalKey === null
+    ? null
+    : { kind: "refused", message: t(refusalKey), status: 403 };
 };
 
 /** The row write and its links commit together. A link that names no stored
@@ -269,7 +294,7 @@ const updateImage = (
     errorResult(transactionValidationMessageOrRethrow(error)),
   );
 
-type ImageRemoveError = "site_content" | "storage_failed" | "storage_off";
+type ImageRemoveError = ImageAccessBlock | "storage_failed" | "storage_off";
 
 const IMAGE_REMOVE_ERRORS: Record<
   ImageRemoveError,
@@ -278,6 +303,7 @@ const IMAGE_REMOVE_ERRORS: Record<
   site_content: { key: "images.news_gated", status: 403 },
   storage_failed: { key: "images.delete.storage_failed", status: 500 },
   storage_off: { key: "images.storage_off", status: 400 },
+  warehouse: { key: "images.warehouse_gated", status: 403 },
 };
 
 /** Delete the stored files first, then remove the database record. Keeping the
@@ -287,9 +313,8 @@ const destroyImage = async (
   _input: unknown,
   actor?: RecordActor,
 ): Promise<Result<void, ImageRemoveError>> => {
-  if (await deniedBySiteContent(image, actor)) {
-    return errorResult("site_content");
-  }
+  const block = await deniedByGatedUse(image, actor);
+  if (block !== null) return errorResult(block);
   if (!isStorageEnabled()) return errorResult("storage_off");
   try {
     await deleteImageStorageFilesStrict(image);

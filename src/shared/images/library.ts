@@ -1,29 +1,45 @@
 /**
  * The rules both surfaces of the image library share: the order the library
- * lists its images in, and which links sit on public Site content.
+ * lists its images in, and which links restrict which admin roles.
  */
 
 import { getImageUsesForImage } from "#db/images.ts";
-import { isSiteContentItemLinkType } from "#shared/item-links/target.ts";
+import {
+  isSiteContentItemLinkType,
+  isWarehouseItemLinkType,
+} from "#shared/item-links/target.ts";
 import { compareByName } from "#shared/name-order.ts";
-import { type AdminLevel, type Image, isSiteRole } from "#types";
+import { type AdminLevel, type Image, isSiteRole, isStaffRole } from "#types";
 
 /** The image library's order: name ascending, then upload order. A row id
  * grows as records are created, so the lower id is the older upload. */
 export const byNameThenUpload = (first: Image, second: Image): number =>
   compareByName(first, second) || first.id - second.id;
 
-/** Does this image sit on any public Site content? Its name, its alt text,
- *  and its presence all render there. */
-const imageHasSiteContentUse = async (imageId: number): Promise<boolean> =>
-  (await getImageUsesForImage(imageId)).some((use) =>
-    isSiteContentItemLinkType(use.itemType),
-  );
+export type ImageAccessBlock = "site_content" | "warehouse";
 
-/** Somebody below a Site role cannot manage an image that public Site content
- *  shows. The surface answers the refusal its own way. */
-export const siteContentBlocksManager = async (
+/** Whether `adminLevel` is blocked from managing `imageId` on a restricted
+ *  surface. Public Site content blocks managers. Warehouse stock blocks
+ *  content-only editors. */
+export const imageAccessBlock = async (
   adminLevel: AdminLevel,
   imageId: number,
-): Promise<boolean> =>
-  !isSiteRole(adminLevel) && (await imageHasSiteContentUse(imageId));
+): Promise<ImageAccessBlock | null> => {
+  const checkSite = !isSiteRole(adminLevel);
+  const checkWarehouse = !isStaffRole(adminLevel);
+  if (!checkSite && !checkWarehouse) return null;
+  const uses = await getImageUsesForImage(imageId);
+  if (
+    checkSite &&
+    uses.some((use) => isSiteContentItemLinkType(use.itemType))
+  ) {
+    return "site_content";
+  }
+  if (
+    checkWarehouse &&
+    uses.some((use) => isWarehouseItemLinkType(use.itemType))
+  ) {
+    return "warehouse";
+  }
+  return null;
+};

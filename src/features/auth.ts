@@ -35,6 +35,7 @@ import {
   DOOR_ADMIN_LEVELS,
   isStaffRole,
   SITE_ADMIN_LEVELS,
+  STAFF_ADMIN_LEVELS,
 } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
@@ -98,6 +99,16 @@ export const SITE_FORM: AuthPolicy<"form"> = {
 export const SITE_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   roles: SITE_ADMIN_LEVELS,
+};
+/** Staff-only form gate (owner + manager, not editor). */
+export const STAFF_FORM: AuthPolicy<"form"> = {
+  body: "form",
+  roles: STAFF_ADMIN_LEVELS,
+};
+/** Staff-only multipart gate (warehouse image uploads). */
+export const STAFF_MULTIPART: AuthPolicy<"multipart"> = {
+  body: "multipart",
+  roles: STAFF_ADMIN_LEVELS,
 };
 /** Delivery run-sheet form gate: staff + agent, not editor. */
 export const DELIVERY_FORM: AuthPolicy<"form"> = {

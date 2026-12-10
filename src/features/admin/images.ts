@@ -4,6 +4,7 @@
 
 import { getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -33,6 +34,7 @@ import { itemLinkOptions } from "#shared/item-links/options.ts";
 import {
   type ItemLinkTarget,
   isSiteContentItemLinkType,
+  isWarehouseItemLinkType,
 } from "#shared/item-links/target.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
@@ -46,7 +48,7 @@ import {
   type ImageEditContent,
   imageEditBody,
 } from "#templates/admin/images.tsx";
-import { type AdminLevel, type Image, isSiteRole } from "#types";
+import { type AdminLevel, type Image, isSiteRole, isStaffRole } from "#types";
 import { withUploadedImage } from "./image-upload.ts";
 
 /** The search value that asks the edit route for the form body alone, the way
@@ -130,17 +132,22 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
     });
   });
 
-/** The link targets a save can apply. A non-Site session (manager) never
- * attaches a Site-content target — any submitted `news:<id>`/`page:<id>` is
- * dropped. Editing an image that already has such a use is refused by
- * `imageRecord.update`, so there are no existing Site links to preserve here. */
+/** The link targets a save can apply. Drops targets outside the session's
+ *  allowed surfaces: Site content for non-Site roles, and warehouse stock for
+ *  non-Staff roles or when the warehouse feature is off. */
 const allowedImageTargets = (
   adminLevel: AdminLevel,
   submitted: ItemLinkTarget[],
-): ItemLinkTarget[] =>
-  isSiteRole(adminLevel)
-    ? submitted
-    : submitted.filter((target) => !isSiteContentItemLinkType(target.kind));
+): ItemLinkTarget[] => {
+  const allowSite = isSiteRole(adminLevel);
+  const allowWarehouse =
+    isStaffRole(adminLevel) && settingsRead.features.warehouse;
+  return submitted.filter(
+    (target) =>
+      (allowSite || !isSiteContentItemLinkType(target.kind)) &&
+      (allowWarehouse || !isWarehouseItemLinkType(target.kind)),
+  );
+};
 
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
   imageHandlers.post(async (image, form, session) => {

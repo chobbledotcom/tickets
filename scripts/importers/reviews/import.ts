@@ -40,7 +40,7 @@ import {
   adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import { wireItemTargets } from "#shared/admin-api-item-links.ts";
+import { wireReviewItemTargets } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type ItemLinkTarget,
@@ -111,7 +111,7 @@ const create = async (
     undefined,
     {
       ...fields,
-      ...(items.length === 0 ? {} : { items: wireItemTargets(items) }),
+      ...(items.length === 0 ? {} : { items: wireReviewItemTargets(items) }),
       external_id: externalId,
       external_source_id: context.source.id,
     },
@@ -160,7 +160,7 @@ const update = async (
   }
   await adminApiWrite(context.transport, reviewsResource, "update", reviewId, {
     ...changes,
-    ...(itemsChanged ? { items: wireItemTargets(items) } : {}),
+    ...(itemsChanged ? { items: wireReviewItemTargets(items) } : {}),
   });
   return { reviewId, status: "updated" };
 };

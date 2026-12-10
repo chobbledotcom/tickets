@@ -5,14 +5,13 @@
  * enhancement. The same data, with resolved labels, is embedded once as JSON,
  * and `client/admin/schema-atlas.ts` turns it into an SVG map. */
 
-import type { SchemaAnomaly } from "#db/schema-anomaly-scan.ts";
 import type { UnansweredSumupMoney } from "#db/sumup-recovery.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { formatTimeAgo } from "#shared/dates.ts";
 import { nowMs } from "#shared/now.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
-import type { AtlasActor } from "#shared/schema-atlas/types.ts";
+import type { AtlasActor, SchemaAnomaly } from "#shared/schema-atlas/types.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import { JsonScript } from "#templates/components/json-script.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
@@ -148,12 +147,21 @@ const MachineSection = ({ machine }: { machine: ViewMachine }): JSX.Element => (
   </section>
 );
 
-const ANOMALY_MESSAGES: Record<SchemaAnomaly["key"], () => string> = {
-  sumup_check_time_mismatch: () => t("schema.check.sumup_check_time_mismatch"),
-  sumup_checkout_id_mismatch: () =>
-    t("schema.check.sumup_checkout_id_mismatch"),
-  sumup_unknown_state: () => t("schema.check.sumup_unknown_state"),
+/* jscpd:ignore-start -- static data, not code */
+const ANOMALY_MESSAGE_KEYS: Record<SchemaAnomaly["key"], string> = {
+  stock_accessory_cycle: "schema.check.stock_accessory_cycle",
+  stock_dangling_link: "schema.check.stock_dangling_link",
+  stock_item_missing_location: "schema.check.stock_item_missing_location",
+  stock_item_retired_with_links: "schema.check.stock_item_retired_with_links",
+  stock_location_invalid_parent: "schema.check.stock_location_invalid_parent",
+  stock_location_retired_non_empty:
+    "schema.check.stock_location_retired_non_empty",
+  stock_unit_link_quantity: "schema.check.stock_unit_link_quantity",
+  sumup_check_time_mismatch: "schema.check.sumup_check_time_mismatch",
+  sumup_checkout_id_mismatch: "schema.check.sumup_checkout_id_mismatch",
+  sumup_unknown_state: "schema.check.sumup_unknown_state",
 };
+/* jscpd:ignore-end */
 
 const AtlasReportSection = ({
   children,
@@ -197,7 +205,7 @@ const LiveCheckSection = ({
     <ul>
       {anomalies.map((anomaly) => (
         <li>
-          {ANOMALY_MESSAGES[anomaly.key]()} <code>{anomaly.recordId}</code>
+          {t(ANOMALY_MESSAGE_KEYS[anomaly.key])} <code>{anomaly.recordId}</code>
           {anomaly.state !== undefined && (
             <>
               {" "}

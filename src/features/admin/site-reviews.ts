@@ -10,7 +10,10 @@ import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
-import { itemLinkTargets } from "#shared/item-links/target.ts";
+import {
+  isWarehouseItemLinkType,
+  itemLinkTargets,
+} from "#shared/item-links/target.ts";
 import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
@@ -32,7 +35,7 @@ const linkContent = async (
   reviewId?: number,
 ): Promise<ItemLinks> => {
   const [options, targets] = await Promise.all([
-    itemLinkOptions(session.adminLevel),
+    itemLinkOptions(session.adminLevel, { includeWarehouse: false }),
     reviewId === undefined
       ? Promise.resolve([])
       : getItemTargetsForReview(reviewId),
@@ -59,7 +62,9 @@ const pages = recordPages(reviewRecord, {
     adminReviewNewPage(session, await linkContent(session), error),
   toInput: (values, form) => ({
     ...reviewInput(values),
-    items: parseItemLinkTargets(form, "reviewItems"),
+    items: parseItemLinkTargets(form, "reviewItems").filter(
+      (target) => !isWarehouseItemLinkType(target.kind),
+    ),
   }),
 });
 
