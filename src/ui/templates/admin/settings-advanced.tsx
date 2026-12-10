@@ -17,6 +17,7 @@ import { LogisticsRunSheetTemplateForm } from "#templates/admin/settings/logisti
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
 import { HostSubdomainForm } from "#templates/admin/settings/subdomain.tsx";
+import { SettingsGroups } from "#templates/components/settings-group.tsx";
 import type { EmailContent } from "#templates/email/shared.ts";
 import type { AdminSession, PaymentProviderType, Theme } from "#types";
 
@@ -107,44 +108,68 @@ export const adminAdvancedSettingsPage = (
         </aside>
       </article>
 
-      {EmailNotificationsForm(s)}
-      {HostSubdomainForm(s)}
-      {CustomDomainForm(s)}
-      {ConfirmationEmailTemplateForm(s)}
-      {AdminEmailTemplateForm(s)}
-      {settingsForm(SETTINGS_FORMS.listingColumnOrder, s)}
-      {settingsForm(SETTINGS_FORMS.attendeeColumnOrder, s)}
-      {s.logisticsEnabled && LogisticsRunSheetTemplateForm(s)}
-      {[
-        SETTINGS_FORMS.customCss,
-        SETTINGS_FORMS.showPublicApi,
-        SETTINGS_FORMS.externalOrder,
-        SETTINGS_FORMS.googleWallet,
-        SETTINGS_FORMS.appleWallet,
-        SETTINGS_FORMS.smsGateway,
-        SETTINGS_FORMS.addressLookup,
-      ].map((form) => settingsForm(form, s))}
-      <Note title={t("settings.advanced.redirects_title")}>
-        <p>{t("settings.advanced.redirects_intro")}</p>
-        <p>
-          {t("settings.advanced.redirects_count", { count: s.redirectCount })}
-        </p>
-        <p>
-          <a href={adminPattern("redirects")}>
-            {t("settings.advanced.redirects_link")}
-          </a>
-        </p>
-      </Note>
+      <SettingsGroups
+        groups={{
+          address: (
+            <>
+              {HostSubdomainForm(s)}
+              {CustomDomainForm(s)}
+              {[SETTINGS_FORMS.showPublicApi, SETTINGS_FORMS.externalOrder].map(
+                (form) => settingsForm(form, s),
+              )}
+              <Note title={t("settings.advanced.redirects_title")}>
+                <p>{t("settings.advanced.redirects_intro")}</p>
+                <p>
+                  {t("settings.advanced.redirects_count", {
+                    count: s.redirectCount,
+                  })}
+                </p>
+                <p>
+                  <a href={adminPattern("redirects")}>
+                    {t("settings.advanced.redirects_link")}
+                  </a>
+                </p>
+              </Note>
+            </>
+          ),
+          admin: (
+            <>
+              {settingsForm(SETTINGS_FORMS.listingColumnOrder, s)}
+              {settingsForm(SETTINGS_FORMS.attendeeColumnOrder, s)}
+            </>
+          ),
+          care: (
+            <>
+              <Note title={t("settings.advanced.scheduled_title")}>
+                <p>{t("settings.advanced.scheduled_intro")}</p>
+                {s.scheduledTaskKey ? (
+                  <code>{s.scheduledTaskKey}</code>
+                ) : (
+                  <p>{t("settings.advanced.scheduled_unset")}</p>
+                )}
+              </Note>
 
-      <Note title={t("settings.advanced.scheduled_title")}>
-        <p>{t("settings.advanced.scheduled_intro")}</p>
-        {s.scheduledTaskKey ? (
-          <code>{s.scheduledTaskKey}</code>
-        ) : (
-          <p>{t("settings.advanced.scheduled_unset")}</p>
-        )}
-      </Note>
-
-      <ResetDatabaseForm {...settingsFormTarget("resetDatabase")} />
+              <ResetDatabaseForm {...settingsFormTarget("resetDatabase")} />
+            </>
+          ),
+          look: settingsForm(SETTINGS_FORMS.customCss, s),
+          messages: (
+            <>
+              {EmailNotificationsForm(s)}
+              {ConfirmationEmailTemplateForm(s)}
+              {AdminEmailTemplateForm(s)}
+              {[
+                SETTINGS_FORMS.googleWallet,
+                SETTINGS_FORMS.appleWallet,
+                SETTINGS_FORMS.smsGateway,
+              ].map((form) => settingsForm(form, s))}
+            </>
+          ),
+          money: settingsForm(SETTINGS_FORMS.addressLookup, s),
+          ...(s.logisticsEnabled
+            ? { bookings: LogisticsRunSheetTemplateForm(s) }
+            : {}),
+        }}
+      />
     </>,
   );

@@ -18,10 +18,12 @@ import type {
   AdminDestinationId,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
+import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
 import type { AdminLevel } from "#types";
 
 export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];
+  readonly group?: SettingsGroupKey;
   readonly id: AdminDestinationId;
   readonly labelKey: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
@@ -41,7 +43,7 @@ export interface AdminSectionDef extends AdminNavEntry {
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
+  options: Partial<Pick<AdminNavEntry, "children" | "group" | "visible">> = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
@@ -67,6 +69,12 @@ const featureLink = (
   labelKey: string,
   feature: AdminFeatureKey,
 ): AdminNavEntry => navLink(id, labelKey, { visible: featureVisible(feature) });
+
+/** Each link takes the theme of its group. */
+const groupedLinks = (
+  group: SettingsGroupKey,
+  entries: readonly AdminNavEntry[],
+): AdminNavEntry[] => entries.map((entry) => ({ ...entry, group }));
 
 const section = (
   id: AdminDestinationId,
@@ -161,29 +169,46 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     visible: (ctx) => ctx.builder,
   }),
   section("settings", "nav.settings", [
-    navLink("listingDefaults", "nav.sub.listing_defaults"),
-    collectionLink("statuses", "nav.sub.statuses", "statusNew"),
-    navLink("privacy", "nav.sub.privacy"),
-    collectionLink(
-      "attributes",
-      "terms.attributes",
-      "attributeNew",
-      "attributes",
-    ),
-    collectionLink("questions", "terms.questions", "questionNew", "questions"),
-    featureLink(
-      "externalSources",
-      "nav.sub.external_sources",
-      "externalSources",
-    ),
-    collectionLink("logistics", "terms.logistics", "logisticsNew", "logistics"),
-    navLink("emails", "nav.emails"),
-    collectionLink("holidays", "terms.holidays", "holidayNew"),
-    ...navLinks([
-      ["settingsAdvanced", "nav.sub.advanced"],
-      ["backup", "nav.sub.backups"],
-      ["debug", "nav.sub.debug"],
-      ["schemaAtlas", "nav.sub.schema"],
+    ...groupedLinks("offerings", [
+      navLink("listingDefaults", "nav.sub.listing_defaults"),
+      collectionLink("statuses", "nav.sub.statuses", "statusNew"),
+      collectionLink(
+        "attributes",
+        "terms.attributes",
+        "attributeNew",
+        "attributes",
+      ),
+      collectionLink(
+        "questions",
+        "terms.questions",
+        "questionNew",
+        "questions",
+      ),
+    ]),
+    ...groupedLinks("messages", [navLink("emails", "nav.emails")]),
+    ...groupedLinks("bookings", [
+      collectionLink(
+        "logistics",
+        "terms.logistics",
+        "logisticsNew",
+        "logistics",
+      ),
+      collectionLink("holidays", "terms.holidays", "holidayNew"),
+    ]),
+    ...groupedLinks("care", [
+      navLink("privacy", "nav.sub.privacy"),
+      featureLink(
+        "externalSources",
+        "nav.sub.external_sources",
+        "externalSources",
+      ),
+      ...navLinks([
+        ["backup", "nav.sub.backups"],
+        ["debug", "nav.sub.debug"],
+        ["schemaAtlas", "nav.sub.schema"],
+        // Advanced is one container until its forms move to their themes.
+        ["settingsAdvanced", "nav.sub.advanced"],
+      ]),
     ]),
   ]),
   section("guide", "nav.guide", [

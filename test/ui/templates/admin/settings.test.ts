@@ -31,6 +31,19 @@ describe("adminSettingsPage", () => {
     assertStringIncludes(checkbox?.[0] ?? "", "checked");
   });
 
+  it("groups the settings forms by theme", () => {
+    const html = adminSettingsPage(OWNER_SESSION, defaultSettingsState());
+    expectIncludesAll(html, [
+      '<h2 id="settings-group-offerings">What your site offers</h2>',
+      '<h2 id="settings-group-money">Money and checkout</h2>',
+      '<h2 id="settings-group-messages">Messages and tickets</h2>',
+      '<h2 id="settings-group-look">Look and brand</h2>',
+      '<h2 id="settings-group-address">Web address and reach</h2>',
+      '<h2 id="settings-group-admin">Admin tools</h2>',
+      '<h2 id="settings-group-care">Account and site care</h2>',
+    ]);
+  });
+
   it("shows settings sub-navigation", () => {
     const html = adminSettingsPage(OWNER_SESSION, defaultSettingsState());
     expectIncludesAll(html, [

@@ -9,6 +9,7 @@ import {
   navPathAtOrNull,
 } from "#shared/admin-surface/faces.ts";
 import type { AdminNavEntry } from "#shared/admin-surface/sections.ts";
+import { settingsGroupLabelKey } from "#shared/admin-surface/settings-groups.ts";
 import {
   ADMIN_SURFACE,
   adminDestination,
@@ -45,6 +46,9 @@ export const adminNavigation = (
         href: adminDestination(entry.id).pattern,
         label: labelFor(entry.labelKey),
         live: true,
+        ...(entry.group === undefined
+          ? {}
+          : { group: labelFor(settingsGroupLabelKey(entry.group)) }),
       };
     })(entries);
 

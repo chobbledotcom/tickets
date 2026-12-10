@@ -76,6 +76,19 @@ article > * {
   margin-block: 0;
 }
 
+/* A settings group puts its heading and its forms one step apart. The page
+   gap keeps separate groups further apart. */
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  min-width: 0;
+}
+
+.settings-group > * {
+  margin-block: 0;
+}
+
 .prose > :first-child {
   margin-top: 0;
 }

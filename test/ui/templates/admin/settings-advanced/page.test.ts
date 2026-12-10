@@ -87,6 +87,27 @@ describe("adminAdvancedSettingsPage", () => {
     assertStringIncludes(html, "None (disabled)");
   });
 
+  it("groups the advanced settings forms by theme", () => {
+    const html = adminAdvancedSettingsPage(OWNER_SESSION, {
+      ...advancedDefaultState,
+      logisticsEnabled: true,
+    });
+    expectIncludesAll(html, [
+      '<h2 id="settings-group-messages">Messages and tickets</h2>',
+      '<h2 id="settings-group-money">Money and checkout</h2>',
+      '<h2 id="settings-group-bookings">Bookings and logistics</h2>',
+      '<h2 id="settings-group-look">Look and brand</h2>',
+      '<h2 id="settings-group-address">Web address and reach</h2>',
+      '<h2 id="settings-group-admin">Admin tools</h2>',
+      '<h2 id="settings-group-care">Account and site care</h2>',
+    ]);
+  });
+
+  it("hides the bookings group while logistics is off", () => {
+    const html = adminAdvancedSettingsPage(OWNER_SESSION, advancedDefaultState);
+    assert(!html.includes('id="settings-group-bookings"'));
+  });
+
   it("shows warning about careful changes", () => {
     const html = adminAdvancedSettingsPage(OWNER_SESSION, advancedDefaultState);
     assertStringIncludes(html, "Be careful changing settings on this page");

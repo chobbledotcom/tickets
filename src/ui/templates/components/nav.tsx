@@ -27,12 +27,21 @@ export const nodeLis = (
   nodes: readonly NavNode[],
   nested: (node: NavNode) => JSX.Element | null = () => null,
 ): JSX.Element[] =>
-  nodes.map((node) => (
-    <li>
-      <NodeLink node={node} />
-      {nested(node)}
-    </li>
-  ));
+  nodes.map((node, index) => {
+    const previousGroup = nodes[index - 1]?.group;
+    const group = node.group === previousGroup ? undefined : node.group;
+    return (
+      <>
+        {group === undefined ? null : (
+          <li class="admin-nav-heading">{group}</li>
+        )}
+        <li>
+          <NodeLink node={node} />
+          {nested(node)}
+        </li>
+      </>
+    );
+  });
 
 /** Desktop: submenu levels nested recursively. Level `depth` renders beneath
  * the active node of the level above, indenting one step per level. The model

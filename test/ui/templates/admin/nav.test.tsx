@@ -286,6 +286,33 @@ describeWithEnv("AdminNav", {}, () => {
     assertStringIncludes(html, 'class="active" href="/admin/ledger"');
   });
 
+  it("the Settings sub-nav groups its links by theme", () => {
+    const html = String(
+      AdminNav({
+        active: "/admin/settings",
+        session: { adminLevel: "owner" },
+      }),
+    );
+    const start = html.indexOf('class="admin-subnav"');
+    expect(start).toBeGreaterThan(-1);
+    const sub = html.slice(start, html.indexOf("</ul>", start));
+    expectIncludesAll(sub, [
+      '<li class="admin-nav-heading">What your site offers</li>',
+      '<li class="admin-nav-heading">Messages and tickets</li>',
+      '<li class="admin-nav-heading">Bookings and logistics</li>',
+      '<li class="admin-nav-heading">Account and site care</li>',
+    ]);
+    // A group with no page link leaves no heading behind.
+    for (const empty of [
+      "Money and checkout",
+      "Look and brand",
+      "Web address and reach",
+      "Admin tools",
+    ]) {
+      assert(!sub.includes(empty), empty);
+    }
+  });
+
   it("the desktop sub-nav nests only under the one active section link", () => {
     const html = String(
       AdminNav({

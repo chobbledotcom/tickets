@@ -44,6 +44,8 @@ export interface Forest {
 export interface NavNode {
   /** Highlighted. On desktop the next submenu level nests beneath it. */
   active: boolean;
+  /** The heading that starts above this node, when the nav groups it. */
+  group?: string;
   href: string;
   label: string;
   /** false ⇒ render as text, not a link (never a dead link). */

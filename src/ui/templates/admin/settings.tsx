@@ -22,6 +22,7 @@ import {
 import { ExistingPaymentProviderForm } from "#templates/admin/settings/payment-provider.tsx";
 import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
 import { SuperuserForm } from "#templates/admin/settings/superuser.tsx";
+import { SettingsGroups } from "#templates/components/settings-group.tsx";
 import type { AdminSession, PaymentProviderType, Theme } from "#types";
 
 /** The provider whose credentials form the page shows: the one taking new
@@ -78,26 +79,44 @@ export const adminSettingsPage = (
   s: SettingsPageState,
 ): string =>
   settingsPage(t("settings.title"), "settings")(session, s.theme)(
-    <>
-      {settingsForm(SETTINGS_FORMS.businessEmail, s)}
-      {HeaderImageForm(s)}
-      {settingsForm(SETTINGS_FORMS.theme, s)}
-      {settingsForm(SETTINGS_FORMS.dashboardType, s)}
-
-      {PaymentProviderForm(s)}
-      {ExistingPaymentProviderForm(s)}
-      {ProviderCredentialsForm(s)}
-      {SquareWebhookForm(s)}
-      {s.paymentProvider ? settingsForm(SETTINGS_FORMS.bookingFee, s) : null}
-      {settingsForm(SETTINGS_FORMS.tax, s)}
-
-      {settingsForm(SETTINGS_FORMS.terms, s)}
-      {settingsForm(SETTINGS_FORMS.siteFooter, s)}
-      {settingsForm(SETTINGS_FORMS.promoteChobbleTickets, s)}
-      {settingsForm(SETTINGS_FORMS.embedHosts, s)}
-      <SuperuserForm superuser={s.superuser} />
-      <ChangePasswordForm />
-      {settingsForm(SETTINGS_FORMS.calendarFeeds, s)}
-      <FeaturesTable enabledFeatures={s.enabledFeatures} />
-    </>,
+    <SettingsGroups
+      groups={{
+        address: settingsForm(SETTINGS_FORMS.embedHosts, s),
+        admin: (
+          <>
+            {settingsForm(SETTINGS_FORMS.dashboardType, s)}
+            {settingsForm(SETTINGS_FORMS.calendarFeeds, s)}
+          </>
+        ),
+        care: (
+          <>
+            <SuperuserForm superuser={s.superuser} />
+            <ChangePasswordForm />
+          </>
+        ),
+        look: (
+          <>
+            {HeaderImageForm(s)}
+            {settingsForm(SETTINGS_FORMS.theme, s)}
+            {settingsForm(SETTINGS_FORMS.siteFooter, s)}
+            {settingsForm(SETTINGS_FORMS.promoteChobbleTickets, s)}
+          </>
+        ),
+        messages: settingsForm(SETTINGS_FORMS.businessEmail, s),
+        money: (
+          <>
+            {PaymentProviderForm(s)}
+            {ExistingPaymentProviderForm(s)}
+            {ProviderCredentialsForm(s)}
+            {SquareWebhookForm(s)}
+            {s.paymentProvider
+              ? settingsForm(SETTINGS_FORMS.bookingFee, s)
+              : null}
+            {settingsForm(SETTINGS_FORMS.tax, s)}
+            {settingsForm(SETTINGS_FORMS.terms, s)}
+          </>
+        ),
+        offerings: <FeaturesTable enabledFeatures={s.enabledFeatures} />,
+      }}
+    />,
   );
