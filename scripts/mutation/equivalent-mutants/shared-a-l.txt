@@ -228,7 +228,6 @@ src/shared/accounting/mappers.ts::asOrderLegs.id~1ozfuby  0 → 1 audited:0gtxsc
 # attendee's order posts a sale and a payment leg sharing one event group, so
 # legs[1] carries the same group as legs[0].
 
-src/shared/booking/order-lines.ts::buildOrderLines~03e3vj5  0 → 1 audited:0upeppu # the emitted map only feeds child-line subtraction, and a listing with emitted lines is never a child, so its folded total equals its emission and its child line skips on 0 or −1 alike; a child listing gets no emission at all, so the fallback is never read for it
 src/shared/listing-parents-rules.ts::describedDayCounts.sorted~1uom1op  - → / audited:0dddsgg # day counts are positive integers, so a / b is positive for every distinct pair; V8's toSorted with an always-positive comparator returns the input order unchanged (probed on ascending and non-ascending inputs), so the sorted sequence is identical
 
 # firstMatch only yields undefined | null | a target object; null fails both
