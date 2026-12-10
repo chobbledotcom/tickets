@@ -28,6 +28,7 @@ import {
   DEFAULT_ORPHAN_RETENTION,
   isOrphanRetentionValue,
 } from "#shared/orphan-retention.ts";
+import type { CatalogueEntry } from "#shared/settings/catalogue.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   ENCRYPTED_KEYS,
@@ -97,8 +98,7 @@ const VALUE_APPLIERS: Record<string, Applier> = valueSettingTable(valueApplier);
  * PAYMENT_PROVIDER → provider + setting). `raw` is undefined when the key is
  * absent from the DB, in which case the default is applied.
  */
-const SNAPSHOT_APPLIERS: Record<string, Applier> = {
-  ...VALUE_APPLIERS,
+const CUSTOM_APPLIERS = {
   [CONFIG_KEYS.COUNTRY]: (raw) => {
     const country = raw || DEFAULT_COUNTRY;
     data.country = country;
@@ -118,6 +118,14 @@ const SNAPSHOT_APPLIERS: Record<string, Applier> = {
   [CONFIG_KEYS.BOOKING_FEE]: (raw) => {
     data.booking_fee = raw ?? "0";
   },
+} satisfies Record<
+  Extract<CatalogueEntry, { kind: "snapshot" }>["key"],
+  Applier
+>;
+
+const SNAPSHOT_APPLIERS: Record<string, Applier> = {
+  ...VALUE_APPLIERS,
+  ...CUSTOM_APPLIERS,
 };
 
 /** Every config key that maps to a snapshot field, in load order. */

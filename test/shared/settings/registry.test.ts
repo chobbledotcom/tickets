@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { CONFIG_KEY_NAMES } from "#shared/settings/keys.ts";
 import {
   CONFIG_KEYS,
   EMAIL_SETTINGS,
@@ -258,12 +257,12 @@ const expectedAccessors = () =>
 
 describe("settings registry", () => {
   it("declares exactly the expected config key names", () => {
-    expect(CONFIG_KEY_NAMES).toEqual(EXPECTED_CONFIG_KEY_NAMES);
+    expect(Object.keys(CONFIG_KEYS)).toEqual(EXPECTED_CONFIG_KEY_NAMES);
   });
 
   it("derives stored config keys from their exported names", () => {
-    for (const name of CONFIG_KEY_NAMES) {
-      expect(CONFIG_KEYS[name]).toBe(name.toLowerCase());
+    for (const [name, storedKey] of Object.entries(CONFIG_KEYS)) {
+      expect(storedKey).toBe(name.toLowerCase());
     }
   });
 
