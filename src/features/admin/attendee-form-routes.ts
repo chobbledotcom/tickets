@@ -79,7 +79,6 @@ import type { Attendee, ListingWithCount } from "#types";
 const withCreateGuideVideo = (
   data: AttendeeFormTemplateData,
 ): AttendeeFormTemplateData => {
-  if (data.attendee !== null) return data;
   const video = guideVideoFor(currentGuideVideos(), "add-a-customer");
   return video === null ? data : { ...data, guideVideoUrl: video.video };
 };
