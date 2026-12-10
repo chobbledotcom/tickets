@@ -4,29 +4,24 @@
  * One list gives the menu, the pages, and the headings the same words.
  */
 
-import { requiredMapValue } from "#fp";
-
 /* jscpd:ignore-start -- static data, not code */
-export const SETTINGS_GROUPS = [
-  { key: "offerings", labelKey: "nav.settings_group.offerings" },
-  { key: "money", labelKey: "nav.settings_group.money" },
-  { key: "messages", labelKey: "nav.settings_group.messages" },
-  { key: "bookings", labelKey: "nav.settings_group.bookings" },
-  { key: "look", labelKey: "nav.settings_group.look" },
-  { key: "address", labelKey: "nav.settings_group.address" },
-  { key: "admin", labelKey: "nav.settings_group.admin" },
-  { key: "care", labelKey: "nav.settings_group.care" },
-] as const;
+const SETTINGS_GROUP_LABELS = {
+  address: "nav.settings_group.address",
+  admin: "nav.settings_group.admin",
+  bookings: "nav.settings_group.bookings",
+  care: "nav.settings_group.care",
+  look: "nav.settings_group.look",
+  messages: "nav.settings_group.messages",
+  money: "nav.settings_group.money",
+  offerings: "nav.settings_group.offerings",
+} as const;
 /* jscpd:ignore-end */
 
-export type SettingsGroupKey = (typeof SETTINGS_GROUPS)[number]["key"];
+export type SettingsGroupKey = keyof typeof SETTINGS_GROUP_LABELS;
 
-const LABEL_KEY_BY_GROUP = new Map<SettingsGroupKey, string>(
-  SETTINGS_GROUPS.map(({ key, labelKey }): [SettingsGroupKey, string] => [
-    key,
-    labelKey,
-  ]),
-);
+export const SETTINGS_GROUPS = (
+  Object.keys(SETTINGS_GROUP_LABELS) as SettingsGroupKey[]
+).map((key) => ({ key, labelKey: SETTINGS_GROUP_LABELS[key] }));
 
 /** A menu label that differs from the theme page's own label. */
 const MENU_LABEL_KEY_BY_GROUP: Partial<Record<SettingsGroupKey, string>> = {
@@ -35,7 +30,7 @@ const MENU_LABEL_KEY_BY_GROUP: Partial<Record<SettingsGroupKey, string>> = {
 
 /** The catalog key for one group's label. */
 export const settingsGroupLabelKey = (group: SettingsGroupKey): string =>
-  requiredMapValue(LABEL_KEY_BY_GROUP, group);
+  SETTINGS_GROUP_LABELS[group];
 
 /** The catalog key for one group's menu link. */
 export const settingsGroupMenuLabelKey = (group: SettingsGroupKey): string =>

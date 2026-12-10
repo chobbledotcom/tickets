@@ -30,7 +30,7 @@ import {
 } from "#test/specs/support/world.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
-const SETTINGS_PATH = "/admin/settings";
+const SETTINGS_PATH = "/admin/settings?theme=offerings";
 
 /** What the site says about features, loaded before anything reads it. */
 const featureCopy = (): Promise<void> => copyLoaded("features");

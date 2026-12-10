@@ -30,7 +30,7 @@ describe("settingsPage", () => {
 
   it("marks the page's own nav link active when it names one", () => {
     expectIncludesAll(pageOf("Debug", "debug"), [
-      '<a class="active" href="/admin/debug">',
+      '<a aria-current="page" class="active" href="/admin/debug">',
     ]);
   });
 });

@@ -19,7 +19,7 @@ describeWithEnv("integration: theme settings", { db: true }, () => {
       theme: "dark",
     });
     await expectFlashRedirect(
-      "/admin/settings?form=settings-theme#settings-theme",
+      "/admin/settings?theme=look&form=settings-theme#settings-theme",
       "Theme set to dark",
     )(response);
   });

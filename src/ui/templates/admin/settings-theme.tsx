@@ -20,6 +20,8 @@ import type { AdminSession, LogisticsAgent } from "#types";
 export type SettingsThemeState = {
   advanced: AdvancedSettingsPageState;
   logisticsAgents?: LogisticsAgent[];
+  /** @unread-fields dynamic-read: LogisticsAgentsPanel renders the error and
+   *  the submitted form values. */
   logisticsCreateError?: { error: string; values: FormParams };
   settings: SettingsPageState;
 };

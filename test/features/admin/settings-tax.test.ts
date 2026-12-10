@@ -192,7 +192,9 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
       mode: "add_to_total",
       rateBasisPoints: 2000,
     });
-    const page = await awaitTestRequest("/admin/settings", { cookie });
+    const page = await awaitTestRequest("/admin/settings?theme=money", {
+      cookie,
+    });
     const html = await page.text();
     expect(hasCheckedInput(html, "taxMode", "add_to_total")).toBe(true);
     expect(inputTagWithValue(html, "20.00", "taxRate")).not.toBe("");
@@ -247,7 +249,9 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
   it("shows an empty rate box when the site collects no tax", async () => {
     await settings.update.tax({ mode: "none" });
     const { cookie } = await getTestSession();
-    const page = await awaitTestRequest("/admin/settings", { cookie });
+    const page = await awaitTestRequest("/admin/settings?theme=money", {
+      cookie,
+    });
     const html = await page.text();
     expect(hasCheckedInput(html, "taxMode", "none")).toBe(true);
     expect(inputTagWithValue(html, "", "taxRate")).not.toBe("");

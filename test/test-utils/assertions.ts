@@ -26,6 +26,15 @@ export const expectStatus =
     return response;
   };
 
+/** Assert a refused form answered with the given status and page message. */
+export const expectFormErrorPage = async (
+  response: Response,
+  message: string,
+): Promise<void> => {
+  expect(response.status).toBe(400);
+  expect(await response.text()).toContain(message);
+};
+
 export const expectActivityLogShows = async (
   name: string,
   verb: string,

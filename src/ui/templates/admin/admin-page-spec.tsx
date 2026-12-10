@@ -7,7 +7,10 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { settingsGroupTabsForRoute } from "#shared/admin-pages.ts";
+import {
+  settingsGroupHrefForRoute,
+  settingsGroupTabsForRoute,
+} from "#shared/admin-pages.ts";
 import {
   guideOf,
   type NavActive,
@@ -270,6 +273,14 @@ export const dataPageRenderer =
       title: t(titleKey),
     });
 
+/** The link the sidebar marks: the page's own choice, or the settings theme
+ *  that holds it. */
+const pageActiveHref = (
+  route: AdminDestinationId,
+  activeHref: string | undefined,
+): string | undefined =>
+  activeHref ?? settingsGroupHrefForRoute(route) ?? undefined;
+
 /** Open an admin page from its spec — the one render function every admin
  *  page goes through. */
 export const renderAdminPageSpec = <TItem, TContext = undefined>(
@@ -323,7 +334,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
   return String(
     <AdminPage
       active={navActiveOf(spec.route)}
-      activeHref={spec.activeHref}
+      activeHref={pageActiveHref(spec.route, spec.activeHref)}
       session={spec.session}
       title={spec.title}
       {...(spec.theme !== undefined ? { theme: spec.theme } : {})}

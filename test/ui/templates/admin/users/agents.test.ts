@@ -100,7 +100,7 @@ describe("UserAgentsPanel", () => {
     expectIncludesAll(html, [
       "No logistics agents exist yet",
       // The link and its leading space stay glued to the sentence that offers it.
-      'Add some under <a href="/admin/logistics">Logistics</a>.',
+      'Add some under <a href="/admin/settings?theme=bookings">Logistics</a>.',
     ]);
   });
 });

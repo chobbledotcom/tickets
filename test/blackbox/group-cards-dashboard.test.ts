@@ -17,7 +17,7 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 
-const SETTINGS = "/admin/settings";
+const SETTINGS = "/admin/settings?theme=admin";
 const DASHBOARD_TYPE = "/admin/settings/dashboard-type";
 const SHOW_TABLE = "Show listings table";
 const SHOW_CARDS = "Show group cards";

@@ -318,7 +318,7 @@ describeWithSitePages("Site page parity pins", { db: true }, () => {
     "termsAndConditions",
     "Terms and conditions updated",
     "/admin/settings/terms",
-    "/admin/settings?form=settings-terms#settings-terms",
+    "/admin/settings?theme=money&form=settings-terms#settings-terms",
   );
 
   it("both surfaces refuse fixed-page content past the textarea cap", async () => {

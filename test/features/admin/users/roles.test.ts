@@ -85,7 +85,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         newPasswordConfirm: "newpassword123",
       });
       await expectFlashRedirect(
-        "/admin/settings?form=settings-password#settings-password",
+        "/admin/settings?theme=care&form=settings-password#settings-password",
         expect.stringContaining("Failed to update password"),
         false,
       )(response);

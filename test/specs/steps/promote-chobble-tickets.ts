@@ -12,7 +12,7 @@ When(
   function (this: TicketsWorld): Promise<void> {
     return organiserSendsTheFormAt(
       this,
-      "/admin/settings",
+      "/admin/settings?theme=look",
       "/admin/settings/promote-chobble-tickets",
       { chobbleCreditOnSite: "true" },
     );

@@ -33,13 +33,15 @@ interface AdminNavigation {
   readonly root: readonly NavNode[];
 }
 
-/** One linked page of a settings theme. */
+/** One linked page of a settings theme.
+ *  @unread-fields dynamic-read: SettingsTabs and TabStrip render the label. */
 export type SettingsLink = {
   readonly href: string;
   readonly label: string;
 };
 
-/** One tab of a settings theme. The theme page itself is the first tab. */
+/** One tab of a settings theme. The theme page itself is the first tab.
+ *  @unread-fields dynamic-read: TabStrip reads active for the current tab. */
 export type SettingsTab = SettingsLink & {
   readonly active: boolean;
 };
@@ -139,6 +141,15 @@ export const settingsGroupTabs: (
       active: member.href === activeHref,
     })),
   ];
+};
+
+/** The theme page that holds one settings page, or null when the route is not
+ *  a theme member. */
+export const settingsGroupHrefForRoute = (
+  route: AdminDestinationId,
+): string | null => {
+  const entry = navPathOrNull(route)?.at(-1);
+  return entry?.group === undefined ? null : settingsThemeHref(entry.group);
 };
 
 /** The tabs for the theme that holds one settings page. Null when the page is

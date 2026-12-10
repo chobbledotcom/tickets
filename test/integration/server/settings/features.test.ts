@@ -45,11 +45,11 @@ const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
 describeAdminSettings(() => {
-  it("shows the feature table last on the settings page", async () => {
-    const html = await (await adminGet("/admin/settings")).text();
-    expect(html.indexOf("Features")).toBeGreaterThan(
-      html.indexOf("Calendar feeds"),
-    );
+  it("shows the feature table on the Site Features page", async () => {
+    const html = await (
+      await adminGet("/admin/settings?theme=offerings")
+    ).text();
+    expect(html).toContain('id="settings-features"');
   });
 
   it("treats an absent checkbox as disabled", async () => {

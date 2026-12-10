@@ -19,7 +19,7 @@ Given(
   "the owner chooses group cards as the dashboard type",
   async function (this: TicketsWorld): Promise<void> {
     await fillInAndSend(
-      await openAdminPage(this, "/admin/settings"),
+      await openAdminPage(this, "/admin/settings?theme=admin"),
       { dashboardType: "groups" },
       t("settings.save_dashboard_type"),
     );

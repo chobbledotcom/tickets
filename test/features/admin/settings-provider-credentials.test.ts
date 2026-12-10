@@ -93,7 +93,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     });
 
     expectRedirectWithFlash(
-      "/admin/settings?form=settings-stripe#settings-stripe",
+      "/admin/settings?theme=money&form=settings-stripe#settings-stripe",
       "Test provider credentials saved",
     )(response);
     expect(saveSecret).toHaveBeenCalledWith("new-secret", true);

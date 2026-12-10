@@ -146,7 +146,7 @@ When(
 /** The owner saves the terms through the settings form that renders the
  * field, so a broken form fails the story rather than a direct write. */
 const ownerWritesTerms = (world: TicketsWorld, words: string): Promise<void> =>
-  organiserPressesOnPage(world, "/admin/settings", "Save Terms", {
+  organiserPressesOnPage(world, "/admin/settings?theme=money", "Save Terms", {
     termsAndConditions: words,
   });
 
@@ -185,9 +185,14 @@ Given(
 When(
   "the owner saves a site footer with the picture in it",
   function (this: TicketsWorld): Promise<void> {
-    return organiserPressesOnPage(this, "/admin/settings", "Save site footer", {
-      siteFooter: textWithSitePicture(this),
-    });
+    return organiserPressesOnPage(
+      this,
+      "/admin/settings?theme=look",
+      "Save site footer",
+      {
+        siteFooter: textWithSitePicture(this),
+      },
+    );
   },
 );
 

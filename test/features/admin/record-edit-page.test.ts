@@ -73,14 +73,19 @@ describeWithEnv("a record edit page", { db: true }, () => {
   it("marks the record's list in the nav when no route is given", async () => {
     const { html } = await holidayPage("Easter", "");
 
-    assertStringIncludes(html, '<a class="active" href="/admin/holidays">');
+    assertStringIncludes(
+      html,
+      '<a aria-current="page" class="active" href="/admin/holidays">',
+    );
   });
 
   it("marks the given route in place of the record's list", async () => {
     const { html } = await holidayPage("Whitsun", "", "settings");
 
-    assertStringIncludes(html, '<a href="/admin/holidays">');
-    expect(html).not.toContain('<a class="active" href="/admin/holidays">');
+    assertStringIncludes(html, '<a class="active" href="/admin/settings">');
+    expect(html).not.toContain(
+      '<a aria-current="page" class="active" href="/admin/holidays">',
+    );
   });
 
   it("marks nothing when the given route is in no nav section", async () => {

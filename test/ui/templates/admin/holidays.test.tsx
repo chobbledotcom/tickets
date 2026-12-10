@@ -41,7 +41,8 @@ describe("holiday templates", () => {
     it("renders the table below the create form", () => {
       const html = holidayPages.listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
-        '<a class="active" href="/admin/holidays">Holidays</a>',
+        '<a class="active" href="/admin/settings?theme=bookings">Logistics</a>',
+        '<a aria-current="page" class="active" href="/admin/holidays">',
         'href="/admin/holidays/42"',
         "Christmas",
         "2026-12-25",

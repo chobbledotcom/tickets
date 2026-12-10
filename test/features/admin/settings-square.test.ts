@@ -113,7 +113,7 @@ describeAdminSettings(() => {
 
     it("settings page shows Square is not configured initially", async () => {
       await settings.update.paymentProvider("square");
-      const response = await adminGet("/admin/settings");
+      const response = await adminGet("/admin/settings?theme=money");
       const html = await response.text();
       expect(response.status).toBe(200);
       assertStringIncludes(html, "No Square credentials are saved");
@@ -128,7 +128,7 @@ describeAdminSettings(() => {
       });
 
       // Check the settings page shows it's configured
-      const response = await adminGet("/admin/settings");
+      const response = await adminGet("/admin/settings?theme=money");
       const html = await response.text();
       expectIncludesAll(html, [
         "Your Square credentials are saved",
@@ -263,7 +263,7 @@ describeAdminSettings(() => {
       await settings.update.square.accessToken("EAAAl_test_123");
 
       const response = await handleRequest(
-        new Request("http://localhost/admin/settings", {
+        new Request("http://localhost/admin/settings?theme=money", {
           headers: {
             cookie: await testCookie(),
             host: "localhost",
@@ -279,7 +279,7 @@ describeAdminSettings(() => {
       await settings.update.square.webhookSignatureKey("sig_key_test");
 
       const response = await handleRequest(
-        new Request("http://localhost/admin/settings", {
+        new Request("http://localhost/admin/settings?theme=money", {
           headers: {
             cookie: await testCookie(),
             host: "localhost",

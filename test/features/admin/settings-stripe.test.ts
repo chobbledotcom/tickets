@@ -102,7 +102,7 @@ describeAdminSettings(() => {
 
     it("settings page shows Stripe is not configured initially", async () => {
       await settings.update.paymentProvider("stripe");
-      await expectHtml(await adminGet("/admin/settings"), {
+      await expectHtml(await adminGet("/admin/settings?theme=money"), {
         contains: [
           "No Stripe credentials are saved",
           "Enter them below to take payments with Stripe",
@@ -115,7 +115,7 @@ describeAdminSettings(() => {
 
     it("settings page shows Stripe is configured after setting key", async () => {
       await stubWebhookAndPostStripe("sk_test_configured", async () => {
-        await expectHtml(await adminGet("/admin/settings"), {
+        await expectHtml(await adminGet("/admin/settings?theme=money"), {
           contains: [
             "Your Stripe credentials are saved",
             "stripe-test-btn",
@@ -127,13 +127,19 @@ describeAdminSettings(() => {
 
     it("settings page shows test mode badge for sk_test_ key", async () => {
       await stubWebhookAndPostStripe("sk_test_mode_check", async () => {
-        await expectStripeModeBadge(await adminGet("/admin/settings"), "test");
+        await expectStripeModeBadge(
+          await adminGet("/admin/settings?theme=money"),
+          "test",
+        );
       });
     });
 
     it("settings page shows live mode badge for sk_live_ key", async () => {
       await stubWebhookAndPostStripe("sk_live_mode_check", async () => {
-        await expectStripeModeBadge(await adminGet("/admin/settings"), "live");
+        await expectStripeModeBadge(
+          await adminGet("/admin/settings?theme=money"),
+          "live",
+        );
       });
     });
 
@@ -142,7 +148,10 @@ describeAdminSettings(() => {
       await settings.update.stripe.secretKey("sk_test_backfill");
       await settings.update.paymentProvider("stripe");
 
-      await expectStripeModeBadge(await adminGet("/admin/settings"), "test");
+      await expectStripeModeBadge(
+        await adminGet("/admin/settings?theme=money"),
+        "test",
+      );
     });
   });
 

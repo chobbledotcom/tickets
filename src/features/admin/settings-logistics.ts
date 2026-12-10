@@ -8,7 +8,8 @@
 
 import { agentUsers } from "#db/user-agents.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { htmlResponse, redirectResponse } from "#routes/response.ts";
+import { pageGuardRun } from "#routes/route-gates.ts";
 import { settingsThemeHref } from "#shared/admin-surface/settings-groups.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -65,7 +66,14 @@ const pages = recordPages(logisticsAgentRecord, {
   updateSavePath: (id) => adminPath("logisticsAgent", { id }),
 });
 
+/** The old agent list now lives on the Bookings settings page. */
+const logisticsListRedirect = (request: Request): Promise<Response> =>
+  pageGuardRun("/admin/logistics", request, () =>
+    Promise.resolve(redirectResponse(settingsThemeHref("bookings"))),
+  );
+
 /** Logistics settings + agent routes. */
-export const adminHandlers = defineAdminRoutes(
-  recordRoutes(logisticsAgentRecord, pages, logisticsAgentPage),
-);
+export const adminHandlers = defineAdminRoutes({
+  ...recordRoutes(logisticsAgentRecord, pages, logisticsAgentPage),
+  "GET /admin/logistics": logisticsListRedirect,
+});
