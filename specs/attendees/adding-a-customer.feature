@@ -17,5 +17,5 @@ Feature: The organiser adds a customer by hand
     @case:add-customer.form-and-record
     Scenario: The organiser adds a customer
       Given the site sells a Pottery
-      When the organiser adds "Jane Doe" as a customer for the Pottery
-      Then the Pottery attendee list shows "Jane Doe"
+      When the organiser adds "Alice Hart" as a customer for the Pottery
+      Then the Pottery attendee list shows "Alice Hart"

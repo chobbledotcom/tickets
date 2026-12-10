@@ -32,7 +32,7 @@ export const addCustomerByHand: StoryJourney<
     );
     await browser.submitForm(
       {
-        email: "jane@example.com",
+        email: "alice@example.com",
         name: customer,
         [`qty${index}`]: "1",
       },

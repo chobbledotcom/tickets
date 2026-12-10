@@ -14,11 +14,11 @@ export const addCustomerGuide: GuideStoryboard = {
     { kind: "wait", ms: 2500 },
     { kind: "focus", selector: 'label:has(input[name="name"])' },
     { kind: "wait", ms: 900 },
-    { kind: "type", selector: 'input[name="name"]', text: "Jane Doe" },
+    { kind: "type", selector: 'input[name="name"]', text: "Alice Hart" },
     { kind: "blur" },
     { kind: "focus", selector: 'label:has(input[name="email"])' },
     { kind: "wait", ms: 900 },
-    { kind: "type", selector: 'input[name="email"]', text: "jane@example.com" },
+    { kind: "type", selector: 'input[name="email"]', text: "alice@example.com" },
     { kind: "blur" },
     {
       kind: "fill",
