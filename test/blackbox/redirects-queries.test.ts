@@ -54,7 +54,7 @@ const touchingRedirects = async (
 ): Promise<string[]> =>
   (await statementsOf(run)).filter((text) => /\bredirects\b/.test(text));
 
-const ADVANCED = "/admin/settings?theme=address";
+const ADVANCED = "/admin/settings/advanced";
 
 describeWithEnv("the database requests of redirects", { db: true }, () => {
   describe("the advanced settings page", () => {

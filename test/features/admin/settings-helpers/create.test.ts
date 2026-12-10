@@ -7,7 +7,7 @@ import { t } from "#i18n";
 import {
   createSettingsHandler,
   type ErrorPageFn,
-} from "#routes/admin/settings-helpers.ts";
+} from "#routes/admin/settings/helpers.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -126,10 +126,10 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
   });
 
   describe("redirect targets", () => {
-    it("redirects to the care theme for an advanced endpoint", async () => {
+    it("redirects to the advanced page for an advanced endpoint", async () => {
       const { handler } = makeCreate({ endpoint: "resetDatabase" });
       const res = await runHandler(handler, { value: "x" }, mockErrorPage);
-      expectRedirect(res, "/admin/settings?theme=care");
+      expectRedirect(res, "/admin/settings/advanced");
     });
 
     it("redirects to the main settings page without an endpoint or a path", async () => {

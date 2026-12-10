@@ -15,7 +15,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const CALENDAR_FEEDS: SettingsForm = {
   action: "/admin/settings/calendar-feeds",
   field: "calendarFeedsEnabled",
-  page: "/admin/settings?theme=admin",
+  page: "/admin/settings/calendar-feeds",
 };
 
 /** What the form shows as saved: the box, and the chosen grouping. */

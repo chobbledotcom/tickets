@@ -156,7 +156,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     });
 
     it("advanced settings page shows reset database section", async () => {
-      const response = await adminGet("/admin/settings?theme=care");
+      const response = await adminGet("/admin/settings/advanced");
       const html = await expectHtmlResponse(response, 200, "Reset Database");
       expectIncludesAll(html, [
         "The site will be fully reset and all data will be lost.",

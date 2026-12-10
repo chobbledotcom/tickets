@@ -27,6 +27,7 @@ const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 const baseContext = {
   adminLevel: "owner" as const,
   builder: false,
+  domains: false,
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
   isReadOnly: false,
   storage: false,

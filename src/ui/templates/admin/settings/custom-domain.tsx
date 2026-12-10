@@ -1,14 +1,14 @@
 // effects: pure
 /**
- * Custom Domain form for the Address theme
+ * Custom Domain form for the Domains settings page.
  */
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
+import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   AdminPostForm,

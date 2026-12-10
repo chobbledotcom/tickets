@@ -152,8 +152,7 @@ describe("agentDeliveriesPage", () => {
     const html = agentDeliveriesPage(
       [day()],
       {
-        editTemplateHref:
-          "/admin/settings?theme=bookings#settings-logistics-run-sheet",
+        editTemplateHref: "/admin/logistics/run-sheet",
         noAgents: false,
       },
       agentSession,
@@ -161,7 +160,7 @@ describe("agentDeliveriesPage", () => {
     );
 
     expectIncludesAll(html, [
-      'href="/admin/settings?theme=bookings#settings-logistics-run-sheet"',
+      'href="/admin/logistics/run-sheet"',
       "Edit template",
     ]);
   });
@@ -169,7 +168,7 @@ describe("agentDeliveriesPage", () => {
   it("renders no template link when the viewer cannot edit it", () => {
     const html = renderDeliveries([day()]);
 
-    assert(!html.includes("/admin/settings-advanced"));
+    assert(!html.includes("/admin/logistics/run-sheet"));
     assert(!html.includes("Edit template"));
   });
 });

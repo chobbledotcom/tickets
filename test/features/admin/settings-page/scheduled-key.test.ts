@@ -1,37 +1,27 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   SCHEDULED_OWNER_ENV,
   TEST_SCHEDULED_KEY,
 } from "#test-utils/scheduled.ts";
-import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
+import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv(
   "scheduled key owner settings",
   { db: true, env: SCHEDULED_OWNER_ENV },
   () => {
-    it("shows the local active key on the owner care page", async () => {
-      const response = await adminGet("/admin/settings?theme=care");
-
-      expect(response.status).toBe(200);
-      expect(response.headers.get("cache-control")).toBe("private, no-store");
-      assertStringIncludes(await response.text(), TEST_SCHEDULED_KEY);
-    });
-
-    it("does not show the local key to a manager", async () => {
-      const managerCookie = await createTestManagerSession();
-      const response = await handleRequest(
-        mockRequest("/admin/settings?theme=care", {
-          headers: { cookie: managerCookie },
-        }),
-      );
-
-      expect(response.status).toBe(403);
-      assert(!(await response.text()).includes(TEST_SCHEDULED_KEY));
+    it("does not display the scheduled maintenance key on settings pages", async () => {
+      for (const path of [
+        "/admin/settings",
+        "/admin/settings/account",
+        "/admin/settings/advanced",
+      ]) {
+        const response = await adminGet(path);
+        expect(response.status, path).toBe(200);
+        assert(!(await response.text()).includes(TEST_SCHEDULED_KEY), path);
+      }
     });
   },
 );

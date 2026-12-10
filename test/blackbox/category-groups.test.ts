@@ -175,7 +175,7 @@ describeWithEnv(
     it("exposes group_ids on /api/admin/categories, category_ids on /api/admin/groups, and groups on /api/categories/:slug", async () => {
       const { api, app } = await openShop();
       await app.submit(
-        "/admin/settings?theme=address",
+        "/admin/settings/show-public-api",
         { showPublicApi: "true" },
         "/admin/settings/show-public-api",
       );

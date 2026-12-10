@@ -20,11 +20,29 @@ import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { racedBy } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("settings-logistics", { db: true }, () => {
+  it("returns 404 for logistics pages when the feature is off", async () => {
+    expect((await adminGet("/admin/logistics")).status).toBe(404);
+    expect((await adminGet("/admin/logistics/run-sheet")).status).toBe(404);
+  });
+
+  it("shows the run sheet template tab when the feature is on", async () => {
+    await enableFeature("logistics");
+    const response = await adminGet("/admin/logistics/run-sheet");
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    assertStringIncludes(html, 'class="entity-tabs"');
+    assertStringIncludes(html, 'href="/admin/logistics"');
+    assertStringIncludes(html, 'href="/admin/logistics/run-sheet"');
+    assertStringIncludes(html, 'id="settings-logistics-run-sheet"');
+  });
+
   it("shows a page flash that no form owns", async () => {
+    await enableFeature("logistics");
     const response = await awaitTestRequest(
-      `/admin/settings?theme=bookings&flash=${FLASH_TEST_ID}`,
+      `/admin/logistics?flash=${FLASH_TEST_ID}`,
       {
         cookie: `${await testCookie()}; ${flashCookieHeader(
           "Page-wide logistics warning",
@@ -37,8 +55,9 @@ describeWithEnv("settings-logistics", { db: true }, () => {
   });
 
   it("leaves a form-owned flash to its form", async () => {
+    await enableFeature("logistics");
     const response = await awaitTestRequest(
-      `/admin/settings?theme=bookings&form=logistics-agent-create&flash=${FLASH_TEST_ID}`,
+      `/admin/logistics?form=logistics-agent-create&flash=${FLASH_TEST_ID}`,
       {
         cookie: `${await testCookie()}; ${flashCookieHeader(
           "Form-owned logistics warning",
@@ -55,12 +74,10 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/settings?theme=bookings",
+      "/admin/logistics",
       "Logistics agent created",
     )(response);
-    const html = await (
-      await adminGet("/admin/settings?theme=bookings")
-    ).text();
+    const html = await (await adminGet("/admin/logistics")).text();
     assertStringIncludes(html, "Mirror Van");
   });
 
@@ -142,7 +159,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     });
 
     await expectFlashRedirect(
-      "/admin/settings?theme=bookings",
+      "/admin/logistics",
       "Logistics agent deleted",
     )(response);
     expect(await records.logistics_agents.find(id)).toBeNull();

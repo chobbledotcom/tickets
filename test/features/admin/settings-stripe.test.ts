@@ -102,7 +102,7 @@ describeAdminSettings(() => {
 
     it("settings page shows Stripe is not configured initially", async () => {
       await settings.update.paymentProvider("stripe");
-      await expectHtml(await adminGet("/admin/settings?theme=money"), {
+      await expectHtml(await adminGet("/admin/settings/payment"), {
         contains: [
           "No Stripe credentials are saved",
           "Enter them below to take payments with Stripe",
@@ -115,7 +115,7 @@ describeAdminSettings(() => {
 
     it("settings page shows Stripe is configured after setting key", async () => {
       await stubWebhookAndPostStripe("sk_test_configured", async () => {
-        await expectHtml(await adminGet("/admin/settings?theme=money"), {
+        await expectHtml(await adminGet("/admin/settings/payment"), {
           contains: [
             "Your Stripe credentials are saved",
             "stripe-test-btn",
@@ -128,7 +128,7 @@ describeAdminSettings(() => {
     it("settings page shows test mode badge for sk_test_ key", async () => {
       await stubWebhookAndPostStripe("sk_test_mode_check", async () => {
         await expectStripeModeBadge(
-          await adminGet("/admin/settings?theme=money"),
+          await adminGet("/admin/settings/payment"),
           "test",
         );
       });
@@ -137,7 +137,7 @@ describeAdminSettings(() => {
     it("settings page shows live mode badge for sk_live_ key", async () => {
       await stubWebhookAndPostStripe("sk_live_mode_check", async () => {
         await expectStripeModeBadge(
-          await adminGet("/admin/settings?theme=money"),
+          await adminGet("/admin/settings/payment"),
           "live",
         );
       });
@@ -149,7 +149,7 @@ describeAdminSettings(() => {
       await settings.update.paymentProvider("stripe");
 
       await expectStripeModeBadge(
-        await adminGet("/admin/settings?theme=money"),
+        await adminGet("/admin/settings/payment"),
         "test",
       );
     });

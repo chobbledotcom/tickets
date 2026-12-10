@@ -34,7 +34,7 @@ export type ProviderPlan = { fields: Fields; id: string };
 export type SitePlan = { owner: Owner; providers: readonly ProviderPlan[] };
 
 const SETUP_PATH = "/setup/";
-const SETTINGS_PAGE = "/admin/settings?theme=money";
+const SETTINGS_PAGE = "/admin/settings/payment";
 const SETTINGS_PATH = "/admin/settings";
 const COUNTRY = "GB";
 

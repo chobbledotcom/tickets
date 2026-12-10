@@ -9,7 +9,6 @@ import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   addRedirect,
-  countShown,
   deleteRedirect,
   expectNoRedirects,
   LIST,
@@ -31,23 +30,11 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const ADD = { action: LIST, field: "fromPath", page: `${LIST}/new` };
 
 describeWithEnv("redirects", { db: true }, () => {
-  describe("the advanced settings page", () => {
-    it("says how many redirects exist, and links to the full page", async () => {
+  describe("the settings index page", () => {
+    it("links straight to the redirects page", async () => {
       const app = await shopWith();
-      const page = (await app.get("/admin/settings?theme=address")).html;
-      expect(page).toContain("You have 0 redirects set up.");
-      expect(page).toContain('<a href="/admin/redirects">Manage redirects</a>');
-    });
-
-    it("counts the rows after every add and delete", async () => {
-      const app = await shopWith(["/one", "/a"]);
-      const counts = [await countShown(app)];
-      await addRedirect(app, "/two", "/b");
-      await addRedirect(app, "/three", "/c");
-      counts.push(await countShown(app));
-      await deleteRedirect(app, "/two");
-      counts.push(await countShown(app));
-      expect(counts).toEqual(["1 redirect", "3 redirects", "2 redirects"]);
+      const page = (await app.get("/admin/settings")).html;
+      expect(page).toContain('<a href="/admin/redirects">Redirects</a>');
     });
   });
 
@@ -118,7 +105,6 @@ describeWithEnv("redirects", { db: true }, () => {
         t("redirects.error.from_taken"),
       );
       expect(await listedRedirects(app)).toEqual([["/old", "/a"]]);
-      expect(await countShown(app)).toBe("1 redirect");
     });
 
     it("a redirect that would meet another redirect is refused, so no chain forms", async () => {

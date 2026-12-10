@@ -23,7 +23,11 @@ import { settingsAsStored } from "#test-utils/settings.ts";
 import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
 import type { EmailTemplateType } from "#types";
 
-const MESSAGES_PATH = "/admin/settings?theme=messages";
+/** The settings tab that edits one email template. */
+export const templatePagePath = (which: EmailTemplateType): string =>
+  which === "admin"
+    ? "/admin/settings/email-templates/admin"
+    : "/admin/settings/email-templates";
 
 /** Somewhere for a rendered email to point at. Nothing reads it back. */
 const A_TICKET_PAGE = "https://example.test/t/ABC";
@@ -45,9 +49,12 @@ export const ownerWrites = async (
   { throughTheForm = true }: WriteWordingOptions = {},
 ): Promise<void> => {
   if (throughTheForm) {
-    await organiserSendsTheFormAt(world, MESSAGES_PATH, savePathFor(which), {
-      ...wording,
-    });
+    await organiserSendsTheFormAt(
+      world,
+      templatePagePath(which),
+      savePathFor(which),
+      { ...wording },
+    );
     world.wordingWritten = wording;
     return;
   }
@@ -106,7 +113,7 @@ export const wordingTheBoxesWouldSend: ReadsTheEmailBoxes = async (
   world,
   which,
 ) => {
-  const page = await openAdminPage(world, MESSAGES_PATH);
+  const page = await openAdminPage(world, templatePagePath(which));
   return threeParts((part) => {
     const sent = page.wouldSendAt(savePathFor(which), part);
     // A missing box is not an empty one. Without this the caller compares
@@ -153,7 +160,7 @@ export const subjectShownBehindTheBox = async (
   world: TicketsWorld,
   which: EmailTemplateType,
 ): Promise<string | null> => {
-  const form = (await openAdminPage(world, MESSAGES_PATH)).formBodyAt(
+  const form = (await openAdminPage(world, templatePagePath(which))).formBodyAt(
     savePathFor(which),
   );
   const box = form.match(/<input\b[^>]*(?<=\s)name="subject"[^>]*>/i)?.[0];

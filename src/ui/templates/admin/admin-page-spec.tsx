@@ -8,10 +8,6 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import {
-  settingsGroupHrefForRoute,
-  settingsGroupTabsForRoute,
-} from "#shared/admin-pages.ts";
-import {
   guideOf,
   type NavActive,
   navActiveOf,
@@ -30,10 +26,9 @@ import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
-import { AdminNav, navCtx, StaffAdminNav } from "#templates/admin/nav.tsx";
+import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
-import { SettingsTabs } from "#templates/components/settings-tabs.tsx";
 import {
   renderListPartTable,
   type TableContextOptions,
@@ -45,7 +40,6 @@ export type AdminPageProps = {
   title: string;
   session: AdminSession;
   active: NavActive;
-  activeHref?: string | undefined;
   bodyClass?: string;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
   contentClassName?: string;
@@ -73,7 +67,6 @@ export const AdminPage = ({
   title,
   session,
   active,
-  activeHref,
   bodyClass,
   contentClassName = "admin-page",
   theme,
@@ -83,9 +76,7 @@ export const AdminPage = ({
   children,
 }: AdminPageProps): JSX.Element => (
   <Layout
-    beforeContent={
-      <AdminNav active={active} activeHref={activeHref} session={session} />
-    }
+    beforeContent={<AdminNav active={active} session={session} />}
     {...(bodyClass !== undefined ? { bodyClass } : {})}
     contentClassName={contentClassName}
     family="admin"
@@ -174,9 +165,6 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
    *  as the list of its record, names that route. */
   route: AdminDestinationId;
   session: AdminSession;
-  /** The page's own href, when the nav links it by a query parameter instead
-   *  of the route alone. */
-  activeHref?: string | undefined;
   /** Preview the site's saved theme (settings/debug) rather than the
    *  viewer's. */
   theme?: Theme;
@@ -270,14 +258,6 @@ export const dataPageRenderer =
       title: t(titleKey),
     });
 
-/** The link the sidebar marks: the page's own choice, or the settings theme
- *  that holds it. */
-const pageActiveHref = (
-  route: AdminDestinationId,
-  activeHref: string | undefined,
-): string | undefined =>
-  activeHref ?? settingsGroupHrefForRoute(route) ?? undefined;
-
 /** Open an admin page from its spec — the one render function every admin
  *  page goes through. */
 export const renderAdminPageSpec = <TItem, TContext = undefined>(
@@ -305,10 +285,6 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       </Layout>,
     );
   }
-  const settingsTabs = settingsGroupTabsForRoute(spec.route)(
-    navCtx(spec.session.adminLevel),
-    t,
-  );
   const body =
     spec.form !== undefined ? (
       <>
@@ -331,7 +307,6 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
   return String(
     <AdminPage
       active={navActiveOf(spec.route)}
-      activeHref={pageActiveHref(spec.route, spec.activeHref)}
       session={spec.session}
       title={spec.title}
       {...(spec.theme !== undefined ? { theme: spec.theme } : {})}
@@ -344,7 +319,6 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
     >
       {/* jscpd:ignore-end */}
-      {settingsTabs === null ? null : <SettingsTabs tabs={settingsTabs} />}
       {body}
       {pageGuideFooter(spec)}
     </AdminPage>,

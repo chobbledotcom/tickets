@@ -9,7 +9,7 @@ import {
   retireStatusDeletePage,
   type StatusRetire,
   statusPages,
-} from "#templates/admin/settings-statuses.tsx";
+} from "#templates/admin/settings/statuses.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

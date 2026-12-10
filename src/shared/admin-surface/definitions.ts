@@ -16,6 +16,7 @@ import type { AdminLevel } from "#types";
 export interface AdminSurfaceContext {
   readonly adminLevel: AdminLevel;
   readonly builder: boolean;
+  readonly domains: boolean;
   readonly enabledFeatures: EnabledFeatures;
   readonly isReadOnly: boolean;
   readonly storage: boolean;

@@ -26,7 +26,7 @@ import {
   createTestAgentSession,
   createTestEditorSession,
 } from "#test-utils/session.ts";
-import { storedFeatureEnabled } from "#test-utils/settings.ts";
+import { enableFeature, storedFeatureEnabled } from "#test-utils/settings.ts";
 
 /** Create a listing + attendee pair and assign logistics agents to the
  *  booking line. Delegates to the shared `createListingWithAttendeeAndLogistics`
@@ -50,9 +50,10 @@ const createBookingWithAgent = async (
   );
 
 describeWithEnv("server (admin logistics)", { db: true }, () => {
-  describe("GET /admin/settings?theme=bookings", () => {
-    it("shows the combined logistics agent page", async () => {
-      const response = await adminGet("/admin/settings?theme=bookings");
+  describe("GET /admin/logistics", () => {
+    it("shows the combined logistics agent page when enabled", async () => {
+      await enableFeature("logistics");
+      const response = await adminGet("/admin/logistics");
       assertStringIncludes(await response.clone().text(), "<h1>Logistics</h1>");
       await expectHtmlResponse(
         response,
@@ -64,12 +65,9 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       );
     });
 
-    it("redirects the old logistics list to the Bookings theme", async () => {
-      const response = await adminGet("/admin/logistics");
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe(
-        "/admin/settings?theme=bookings",
-      );
+    it("returns 404 when the logistics feature is off", async () => {
+      expectStatus(404)(await adminGet("/admin/logistics"));
+      expectStatus(404)(await adminGet("/admin/logistics/run-sheet"));
     });
   });
 
@@ -79,10 +77,10 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
         name: "Van 1",
       });
       await expectFlashRedirect(
-        "/admin/settings?theme=bookings",
+        "/admin/logistics",
         "Logistics agent created",
       )(response);
-      const list = await adminGet("/admin/settings?theme=bookings");
+      const list = await adminGet("/admin/logistics");
       await expectHtmlResponse(list, 200, "Van 1", "/admin/logistics/");
       expect(await storedFeatureEnabled("logistics")).toBe(true);
     });
@@ -229,7 +227,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
         },
       );
       await expectFlashRedirect(
-        "/admin/settings?theme=bookings",
+        "/admin/logistics",
         "Logistics agent deleted",
       )(response);
       expect(await records.logistics_agents.find(id)).toBeNull();

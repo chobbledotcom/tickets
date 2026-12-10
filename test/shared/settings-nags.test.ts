@@ -8,10 +8,12 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withSetting } from "#test-utils/settings.ts";
 
-const PAYMENT_PROVIDER_HREF = "/admin/settings#settings-payment-provider";
-const BUSINESS_EMAIL_HREF = "/admin/settings#settings-business-email";
-const DOMAIN_HREF = "/admin/settings?theme=address#settings-custom-domain";
-const SUPERUSER_HREF = "/admin/settings#settings-superuser";
+const PAYMENT_PROVIDER_HREF =
+  "/admin/settings/payment#settings-payment-provider";
+const BUSINESS_EMAIL_HREF =
+  "/admin/settings/business-email#settings-business-email";
+const DOMAIN_HREF = "/admin/settings/domains#settings-custom-domain";
+const SUPERUSER_HREF = "/admin/settings/account#settings-superuser";
 
 // ---------------------------------------------------------------------------
 // Backward-compatible sync base nags

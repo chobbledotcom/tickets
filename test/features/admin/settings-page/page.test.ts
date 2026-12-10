@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
 import type { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { buildFlashCookie } from "#shared/cookies.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
@@ -19,9 +18,6 @@ import { awaitTestRequest, withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { secureAdminCookie, secureAdminGet } from "#test-utils/secure-admin.ts";
 import { adminGet, testCookie } from "#test-utils/session.ts";
 
-const themePath = (theme: SettingsGroupKey): string =>
-  `/admin/settings?theme=${theme}`;
-
 describeWithEnv("server (admin settings)", { db: true }, () => {
   afterEach(() => {
     setDemoModeForTest(false);
@@ -33,9 +29,8 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     flashMessage: string,
     opts: { contains?: string[]; notContains?: string[] } = {},
   ): Promise<string> => {
-    const separator = path.includes("?") ? "&" : "?";
     const response = await awaitTestRequest(
-      `${path}${separator}form=${formId}&flash=${FLASH_TEST_ID}`,
+      `${path}?form=${formId}&flash=${FLASH_TEST_ID}`,
       {
         cookie: `${await testCookie()}; ${flashCookieHeader(flashMessage)}`,
       },
@@ -43,7 +38,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     return expectHtml(response, opts);
   };
 
-  const advancedPageWithResult = async (result: string): Promise<string> => {
+  const domainsPageWithResult = async (result: string): Promise<string> => {
     const flashCookie = buildFlashCookie(
       FLASH_TEST_ID,
       "Subdomain available",
@@ -51,7 +46,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       result,
     ).split(";")[0]!;
     const response = await awaitTestRequest(
-      `${themePath("address")}&flash=${FLASH_TEST_ID}`,
+      `/admin/settings/domains?flash=${FLASH_TEST_ID}`,
       { cookie: `${await testCookie()}; ${flashCookie}` },
     );
     expect(response.status).toBe(200);
@@ -73,81 +68,58 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   };
 
   describe("GET /admin/settings", () => {
-    it("shows the settings index when authenticated", async () => {
-      const response = await adminGet("/admin/settings");
-      await expectHtmlResponse(
-        response,
-        200,
-        "Settings",
-        "Choose a group to change its settings.",
-      );
-    });
-
-    it("shows settings theme links", async () => {
+    it("shows the settings summary index and diagnostic footer links", async () => {
       const response = await adminGet("/admin/settings");
       const html = await response.text();
-      expectIncludesAll(html, [
-        'href="/admin/settings?theme=offerings"',
-        'href="/admin/settings?theme=money"',
-        'href="/admin/settings?theme=messages"',
-        'href="/admin/settings?theme=bookings"',
-        'href="/admin/settings?theme=look"',
-        'href="/admin/settings?theme=address"',
-        'href="/admin/settings?theme=admin"',
-        'href="/admin/settings?theme=care"',
-      ]);
-      assertStringIncludes(
-        html,
-        '<a href="/admin/settings?theme=offerings">Site Configuration</a>',
-      );
-      for (const href of [
-        "/admin/privacy",
-        "/admin/backup",
-        "/admin/debug",
-        "/admin/listing-defaults",
-        "/admin/settings/statuses",
-      ]) {
-        assert(!html.includes(`href="${href}"`), href);
-      }
-    });
-
-    it("moves an endpoint form reply to its theme page", async () => {
-      const response = await adminGet("/admin/settings?form=settings-stripe");
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe(
-        "/admin/settings?theme=money&form=settings-stripe",
-      );
-    });
-
-    it("moves the password reply to the care page", async () => {
-      const response = await adminGet("/admin/settings?form=settings-password");
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe(
-        "/admin/settings?theme=care&form=settings-password",
-      );
-    });
-
-    it("shows the settings index for an unknown form reply", async () => {
-      const response = await adminGet("/admin/settings?form=unknown");
       expect(response.status).toBe(200);
-      expect(await response.text()).toContain(
-        "Choose a group to change its settings.",
-      );
+      expectIncludesAll(html, [
+        "Settings",
+        "Choose a setting to view or change it.",
+        'class="settings-index-links"',
+        '<a href="/admin/settings/account">Account</a>',
+        "Change your password and manage recovery access.",
+        '<a href="/admin/settings/appearance">Appearance</a>',
+        '<a href="/admin/backup">Backups</a>',
+        '<a href="/admin/emails">Bulk email</a>',
+        '<a href="/admin/settings/business-email">Business email</a>',
+        '<a href="/admin/settings/email-templates">Email templates</a>',
+        '<a href="/admin/settings/features">Features</a>',
+        '<a href="/admin/holidays">Holidays</a>',
+        '<a href="/admin/listing-defaults">Listing defaults</a>',
+        '<a href="/admin/settings/payment">Payment</a>',
+        '<a href="/admin/privacy">Privacy</a>',
+        '<a href="/admin/redirects">Redirects</a>',
+        '<a href="/admin/settings/statuses">Statuses</a>',
+        '<a href="/admin/settings/advanced">Advanced</a>',
+        'class="settings-index-footer"',
+        '<a href="/admin/debug">Debug</a>',
+        '<a href="/admin/schema">System map</a>',
+      ]);
+      // Feature-gated and host-gated settings stay hidden until enabled.
+      assert(!html.includes('href="/admin/settings/domains"'));
+      assert(!html.includes('href="/admin/logistics"'));
     });
 
     it("does not render the country form (locale is write-once, set at /setup)", async () => {
-      const response = await adminGet("/admin/settings");
-      const html = await response.text();
-      // Country/locale can only be set during setup, then changed by an admin
-      // editing the database — there is no editor on the settings page.
+      const html = await (await adminGet("/admin/settings")).text();
       assert(!html.includes('id="settings-country"'));
       assert(!html.includes("/admin/settings/country"));
     });
+
+    it("returns 404 for removed legacy /admin/settings-advanced path", async () => {
+      const response = await adminGet("/admin/settings-advanced");
+      expect(response.status).toBe(404);
+    });
+
+    it("returns 404 for /admin/settings/domains when Bunny DNS and CDN are off", async () => {
+      const response = await adminGet("/admin/settings/domains");
+      expect(response.status).toBe(404);
+    });
   });
 
-  describe("GET /admin/settings?theme=...", () => {
+  describe("flat settings pages", () => {
     it("selects the exact empty payment state", async () => {
-      const html = await (await adminGet(themePath("money"))).text();
+      const html = await (await adminGet("/admin/settings/payment")).text();
       expect(html).toMatch(
         /<input checked name="paymentProvider" type="radio" value="none">/,
       );
@@ -158,7 +130,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       await settings.update.paymentProvider("square");
       await settings.update.square.accessToken("square-token");
 
-      const html = await (await adminGet(themePath("money"))).text();
+      const html = await (await adminGet("/admin/settings/payment")).text();
 
       assertStringIncludes(
         html,
@@ -179,39 +151,32 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         },
       );
       const html = await response.text();
-      // With no ?form= target, no CsrfForm claims the flash, so the Layout
-      // backstop renders it — surfacing it rather than the old behavior of
-      // silently swallowing an unattributed flash.
       expectIncludesAll(html, ['class="success"', "Test success message"]);
     });
 
     it("displays success message on the matching form when form param is provided", async () => {
       const html = await expectSettingsFormFlash(
-        themePath("messages"),
+        "/admin/settings/business-email",
         "settings-business-email",
         "Business email updated",
         {
           contains: ['id="settings-business-email"', "Business email updated"],
         },
       );
-      // The success message should be inside the form, not as a global banner
       const formMatch = html.match(
         /id="settings-business-email"[\s\S]*?<\/form>/,
       );
       assertStringIncludes(formMatch![0], "Business email updated");
     });
 
-    it("does not show success on non-matching forms", async () => {
-      const flashMessage = "Business email updated";
-      const targetFormId = "settings-business-email";
+    it("does not show success on non-matching forms on a multi-form page", async () => {
+      const flashMessage = "Theme updated";
+      const targetFormId = "settings-theme";
       const html = await expectSettingsFormFlash(
-        themePath("messages"),
+        "/admin/settings/appearance",
         targetFormId,
         flashMessage,
       );
-      // The flash belongs to the form the ?form= parameter names. Every other
-      // form on the page must stay free of it, and it must render exactly
-      // once, so the page banner does not repeat it.
       const formIds = [...html.matchAll(/<form\b[^>]*\sid="([^"]+)"/g)].map(
         (tag) => tag[1],
       );
@@ -230,67 +195,45 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(html.split(flashMessage).length - 1).toBe(1);
     });
 
-    it("each settings form has an id attribute", async () => {
-      const cases: readonly (readonly [SettingsGroupKey, string])[] = [
-        ["messages", 'id="settings-business-email"'],
-        ["money", 'id="settings-payment-provider"'],
-        ["address", 'id="settings-embed-hosts"'],
-        ["money", 'id="settings-terms"'],
-        ["care", 'id="settings-password"'],
-        ["look", 'id="settings-theme"'],
+    it("each settings page renders its expected form ids", async () => {
+      const cases: readonly (readonly [string, string])[] = [
+        ["/admin/settings/business-email", 'id="settings-business-email"'],
+        ["/admin/settings/payment", 'id="settings-payment-provider"'],
+        ["/admin/settings/embeds", 'id="settings-embed-hosts"'],
+        ["/admin/settings/terms", 'id="settings-terms"'],
+        ["/admin/settings/account", 'id="settings-password"'],
+        ["/admin/settings/appearance", 'id="settings-theme"'],
+        ["/admin/settings/show-public-api", 'id="settings-show-public-api"'],
+        [
+          "/admin/settings/email-templates",
+          'id="settings-email-tpl-confirmation"',
+        ],
+        [
+          "/admin/settings/email-templates/admin",
+          'id="settings-email-tpl-admin"',
+        ],
+        ["/admin/settings/advanced", 'id="settings-email"'],
+        ["/admin/settings/advanced", 'id="settings-google-wallet"'],
+        ["/admin/settings/advanced", 'id="settings-apple-wallet"'],
+        ["/admin/settings/advanced", 'id="settings-reset-database"'],
       ];
-      for (const [theme, id] of cases) {
-        const html = await (await adminGet(themePath(theme))).text();
-        assertStringIncludes(html, id, theme);
+      for (const [path, id] of cases) {
+        const html = await (await adminGet(path)).text();
+        assertStringIncludes(html, id, path);
       }
-    });
-  });
-
-  describe("GET /admin/settings-advanced", () => {
-    it("redirects the old advanced page to the settings index", async () => {
-      const response = await adminGet("/admin/settings-advanced");
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe("/admin/settings");
-    });
-
-    it("moves an old advanced form reply to its theme page", async () => {
-      const response = await adminGet(
-        "/admin/settings-advanced?form=settings-theme",
-      );
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe(
-        "/admin/settings?theme=look&form=settings-theme",
-      );
-    });
-
-    it("sends an unknown old form reply to the settings index", async () => {
-      const response = await adminGet("/admin/settings-advanced?form=unknown");
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe("/admin/settings");
-    });
-
-    it("shows the address theme when authenticated", async () => {
-      const response = await adminGet(themePath("address"));
-      await expectHtmlResponse(
-        response,
-        200,
-        "Web Address and Reach",
-        "Public API",
-      );
     });
 
     it("the email variable table describes every variable", async () => {
-      const html = await (await adminGet(themePath("messages"))).text();
-
-      // Rendering the page reads every row, and a missing key throws there, so
-      // a 200 with this wording is proof the whole table resolved.
+      const html = await (
+        await adminGet("/admin/settings/email-templates")
+      ).text();
       expectIncludesAll(html, [
         "Link to view the order",
         "Picks the singular or plural word for a number",
       ]);
     });
 
-    it("shows exact empty host settings and scheduled-key state", async () => {
+    it("shows exact empty host settings and omits the scheduled maintenance key", async () => {
       using _env = withEnv({
         APPLE_WALLET_PASS_TYPE_ID: undefined,
         BUNNY_API_KEY: undefined,
@@ -303,21 +246,17 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       settings.appleWallet.setHostConfigForTest(null);
       settings.googleWallet.setHostConfigForTest(null);
       try {
-        const messages = await (await adminGet(themePath("messages"))).text();
-        expectIncludesAll(messages, [">None (disabled)</option>"]);
-        assert(!messages.includes("Currently using:"));
-
-        const care = await (await adminGet(themePath("care"))).text();
-        expectIncludesAll(care, [
-          "No scheduled maintenance key is set on this site.",
-        ]);
+        const html = await (await adminGet("/admin/settings/advanced")).text();
+        assertStringIncludes(html, ">None (disabled)</option>");
+        assert(!html.includes("Currently using:"));
+        assert(!html.includes("Scheduled maintenance"));
       } finally {
         settings.appleWallet.resetHostConfig();
         settings.googleWallet.resetHostConfig();
       }
     });
 
-    it("shows the exact configured wallet host labels", async () => {
+    it("shows the exact configured wallet host labels on Advanced", async () => {
       settings.appleWallet.setHostConfigForTest({
         passTypeId: "pass.com.host.tickets",
         signingCert: "cert-data",
@@ -331,7 +270,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         serviceAccountKey: "key-data",
       });
       try {
-        const html = await (await adminGet(themePath("messages"))).text();
+        const html = await (await adminGet("/admin/settings/advanced")).text();
         expectIncludesAll(html, [
           "Currently using: Host env (pass.com.host.tickets).",
           "Currently using: Host env (3388000000012345678).",
@@ -350,11 +289,9 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         BUNNY_SCRIPT_ID: undefined,
       });
 
-      const html = await (await adminGet(themePath("address"))).text();
+      const html = await (await adminGet("/admin/settings/domains")).text();
 
       assertStringIncludes(html, '<span class="muted">.tickets.test</span>');
-      // No pending preview: the hidden subdomain input only appears after a
-      // successful check.
       assert(!html.includes('<input name="subdomain" type="hidden"'));
     });
 
@@ -366,9 +303,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         BUNNY_SCRIPT_ID: undefined,
       });
 
-      const html = await advancedPageWithResult(
-        "my-site\nmy-site.tickets.test",
-      );
+      const html = await domainsPageWithResult("my-site\nmy-site.tickets.test");
 
       expectIncludesAll(html, [
         "<strong>my-site.tickets.test</strong>",
@@ -383,7 +318,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         BUNNY_SCRIPT_ID: undefined,
       });
 
-      const html = await advancedPageWithResult("my-site");
+      const html = await domainsPageWithResult("my-site");
 
       expectIncludesAll(html, [
         "<strong></strong>",
@@ -395,7 +330,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       withCdnHostname({ error: "unavailable", ok: false }, async () => {
         await settings.update.customDomain("tickets.example.com");
 
-        const html = await (await adminGet(themePath("address"))).text();
+        const html = await (await adminGet("/admin/settings/domains")).text();
 
         expectIncludesAll(html, [
           "Your custom domain is not yet validated.",
@@ -412,7 +347,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         const validatedAt = settings.customDomainLastValidated;
 
         const response = await secureAdminGet(
-          themePath("address"),
+          "/admin/settings/domains",
           "tickets.example.com",
           cookie,
         );
@@ -428,44 +363,43 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("keeps an empty custom domain empty when Bunny CDN is configured", () =>
       withCdnHostname({ hostname: "site.b-cdn.net", ok: true }, async () => {
-        const html = await (await adminGet(themePath("address"))).text();
+        const html = await (await adminGet("/admin/settings/domains")).text();
 
         assert(!html.includes("Your custom domain is not yet validated."));
         assert(!html.includes("Last validated:"));
       }));
 
-    it("shows warning about careful changes", async () => {
-      const response = await adminGet(themePath("money"));
-      const html = await response.text();
-      assertStringIncludes(html, "Be careful changing settings on this page");
+    it("shows the careful-changes warning only on Advanced", async () => {
+      const warning = "Be careful changing settings on this page";
+      assertStringIncludes(
+        await (await adminGet("/admin/settings/advanced")).text(),
+        warning,
+      );
+      assert(
+        !(await (await adminGet("/admin/settings/payment")).text()).includes(
+          warning,
+        ),
+      );
     });
 
-    it("renders the money theme with a payment provider configured", async () => {
+    it("renders the payment page and shows order fee only after choosing a provider", async () => {
+      const withoutProvider = await (
+        await adminGet("/admin/settings/payment")
+      ).text();
+      assert(!withoutProvider.includes('action="/admin/settings/booking-fee"'));
       await settings.update.paymentProvider("square");
-      const response = await adminGet(themePath("money"));
-      await expectHtmlResponse(response, 200, "Money and Checkout");
+      const response = await adminGet("/admin/settings/payment");
+      await expectHtmlResponse(
+        response,
+        200,
+        "Payment",
+        'action="/admin/settings/booking-fee"',
+      );
     });
 
     it("shows the settings link", async () => {
-      const response = await adminGet(themePath("money"));
-      const html = await response.text();
+      const html = await (await adminGet("/admin/settings/payment")).text();
       expectIncludesAll(html, ['href="/admin/settings"', "Settings"]);
-    });
-
-    it("each advanced settings form has an id attribute", async () => {
-      const address = await (await adminGet(themePath("address"))).text();
-      expectIncludesAll(address, ['id="settings-show-public-api"']);
-
-      const messages = await (await adminGet(themePath("messages"))).text();
-      expectIncludesAll(messages, [
-        'id="settings-apple-wallet"',
-        'id="settings-email-tpl-confirmation"',
-        'id="settings-email-tpl-admin"',
-        'id="settings-email"',
-      ]);
-
-      const care = await (await adminGet(themePath("care"))).text();
-      expectIncludesAll(care, ['id="settings-reset-database"']);
     });
 
     it("shows host email label when host email is configured", async () => {
@@ -474,15 +408,28 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         HOST_EMAIL_FROM_ADDRESS: "noreply@example.com",
         HOST_EMAIL_PROVIDER: "resend",
       });
-      const response = await adminGet(themePath("messages"));
-      const html = await response.text();
+      const html = await (await adminGet("/admin/settings/advanced")).text();
       assertStringIncludes(html, "Host Resend (noreply@example.com)");
       assert(!html.includes("None (disabled)"));
     });
 
-    it("displays success message on the matching form when form param is provided", async () => {
+    it("renders the Features page with toggle links", async () => {
+      const response = await adminGet("/admin/settings/features");
+      await expectHtmlResponse(response, 200, "Features");
+    });
+
+    it("renders Superuser Recovery before Change Password on Account when configured", async () => {
+      using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
+      const html = await (await adminGet("/admin/settings/account")).text();
+      expectIncludesAll(html, ["Superuser Recovery", "Change Password"]);
+      expect(html.indexOf("Superuser Recovery")).toBeLessThan(
+        html.indexOf("Change Password"),
+      );
+    });
+
+    it("displays success message on Public API when form param is provided", async () => {
       await expectSettingsFormFlash(
-        themePath("address"),
+        "/admin/settings/show-public-api",
         "settings-show-public-api",
         "API enabled",
         {

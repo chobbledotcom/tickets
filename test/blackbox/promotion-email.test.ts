@@ -27,9 +27,9 @@ import {
 } from "#test-utils/sumup.ts";
 
 const PROMOTION_URL = "https://tickets.chobble.com";
-const SETTINGS = "/admin/settings?theme=messages";
-const ADVANCED = "/admin/settings?theme=messages";
-const PROMOTION = "/admin/settings?theme=look";
+const SETTINGS = "/admin/settings/business-email";
+const ADVANCED = "/admin/settings/advanced";
+const PROMOTION = "/admin/settings/promote-chobble-tickets";
 const BUSINESS_EMAIL = "owner@example.com";
 const BUYER_EMAIL = "buyer@example.com";
 const TEST_SEND = "/admin/settings/email/test";
@@ -315,7 +315,7 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
       '<html lang="en"><head><title>Your ticket</title></head><body><p>Your custom message.</p>';
     expect(
       await owner.submit(
-        ADVANCED,
+        "/admin/settings/email-templates",
         {
           html: `<!DOCTYPE html>${opening}</BODY></html>`,
           subject: "Your pottery booking",

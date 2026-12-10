@@ -4,8 +4,8 @@ import type { Page } from "playwright";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 const desktop = { height: 180, width: 1024 };
-const DEEP_LINK = "Account and Site Care";
-const THEME_URL = /\/admin\/settings\?theme=care$/;
+const DEEP_LINK = "Advanced";
+const THEME_URL = /\/admin\/settings\/advanced$/;
 const sidebar = (page: Page) => page.locator(".admin-nav-group");
 const sidebarLink = (page: Page, name: string) =>
   page.locator("#main-nav").getByRole("link", { exact: true, name });

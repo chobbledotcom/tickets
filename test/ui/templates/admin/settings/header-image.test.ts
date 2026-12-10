@@ -31,9 +31,9 @@ import { makeTestPng } from "#test-utils/test-image.ts";
 const HEADER_IMAGE_POST = "/admin/settings/header-image";
 const HEADER_IMAGE_DELETE = "/admin/settings/header-image/delete";
 const HEADER_IMAGE_FORM_REDIRECT =
-  "/admin/settings?theme=look&form=settings-header-image#settings-header-image";
+  "/admin/settings/appearance?form=settings-header-image#settings-header-image";
 const HEADER_IMAGE_DELETE_FORM_REDIRECT =
-  "/admin/settings?theme=look&form=settings-header-image-delete#settings-header-image-delete";
+  "/admin/settings/appearance?form=settings-header-image-delete#settings-header-image-delete";
 const PROXY_URL = "/image/abc123-def4-5678-9abc-def012345678.jpg";
 
 /** Submit a file to the header-image upload endpoint */
@@ -93,14 +93,14 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
   describe("GET /admin/settings (header image section)", () => {
     it("shows header image section when storage is enabled", async () => {
       await withStorageEnabled(async () => {
-        const response = await adminGet("/admin/settings?theme=look");
+        const response = await adminGet("/admin/settings/appearance");
         await expectHtmlResponse(response, 200, "Header Image");
       });
     });
 
     it("hides header image section when storage is disabled", async () => {
       await withStorageDisabled(async () => {
-        const html = await assertAdminHtml("/admin/settings?theme=look");
+        const html = await assertAdminHtml("/admin/settings/appearance");
         assert(!html.includes("Header Image"));
       });
     });
@@ -108,7 +108,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
     it("shows remove button and proxy URL when header image is set", async () => {
       await withStorageEnabled(async () => {
         await settings.update.headerImageUrl("existing.jpg");
-        const response = await adminGet("/admin/settings?theme=look");
+        const response = await adminGet("/admin/settings/appearance");
         const html = await expectHtmlResponse(
           response,
           200,
@@ -125,7 +125,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
 
     it("shows upload button when no header image exists", async () => {
       await withStorageEnabled(async () => {
-        const response = await adminGet("/admin/settings?theme=look");
+        const response = await adminGet("/admin/settings/appearance");
         const html = await expectHtmlResponse(response, 200, "Upload Image");
         expectIncludesAll(html, [
           'action="/admin/settings/header-image"',
@@ -138,7 +138,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
 
     it("advertises only image formats the server accepts", async () => {
       await withStorageEnabled(async () => {
-        const html = await assertAdminHtml("/admin/settings?theme=look");
+        const html = await assertAdminHtml("/admin/settings/appearance");
         expectIncludesAll(html, [
           "JPEG, PNG, or WebP",
           'accept="image/jpeg,image/png,image/webp"',
@@ -149,7 +149,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
 
     it("renders the iframe hint as inline code, not escaped markup", async () => {
       await withStorageEnabled(async () => {
-        const html = await assertAdminHtml("/admin/settings?theme=look");
+        const html = await assertAdminHtml("/admin/settings/appearance");
         assertStringIncludes(html, "<code>?iframe=true</code>");
         assert(!html.includes("&lt;code&gt;"));
       });

@@ -30,7 +30,6 @@ import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
-import { HolidayTable } from "#templates/admin/holidays.tsx";
 import {
   attributeFilterHref,
   csvExportHref,
@@ -46,6 +45,7 @@ import {
   renderListingsTableSection,
 } from "#templates/admin/listing-table.tsx";
 import { upcomingServicingSection } from "#templates/admin/servicing-events.tsx";
+import { HolidayTable } from "#templates/admin/settings/holidays.tsx";
 import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { openSection } from "#templates/components/open-section.tsx";

@@ -12,7 +12,7 @@ import {
   ProviderCredentialsForm,
   SquareWebhookForm,
 } from "#templates/admin/settings/payment.tsx";
-import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

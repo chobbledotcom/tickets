@@ -79,7 +79,7 @@ Given("the provider never answers", function (this: TicketsWorld): void {
 });
 
 When(
-  "the owner opens their message settings",
+  "the owner opens their advanced settings",
   function (this: TicketsWorld): Promise<void> {
     return ownerOpensMessagesSettings(this);
   },

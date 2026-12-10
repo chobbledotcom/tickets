@@ -49,7 +49,7 @@ const missingPath = (pattern: string): string =>
 
 /** The token from a form that the owner's settings page offers. */
 const formToken = async (app: App): Promise<string> => {
-  const { html } = await app.get("/admin/settings?theme=money");
+  const { html } = await app.get("/admin/settings/payment");
   const token = html.match(/name="csrfToken" type="hidden" value="([^"]+)"/);
   if (token?.[1] === undefined) throw new Error("The page has no form token.");
   return token[1];

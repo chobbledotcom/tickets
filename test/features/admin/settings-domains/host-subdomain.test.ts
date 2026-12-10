@@ -33,7 +33,7 @@ import {
 
 const PATH = "/admin/settings/host-subdomain";
 const REDIRECT =
-  "/admin/settings?theme=address&form=settings-host-subdomain#settings-host-subdomain";
+  "/admin/settings/domains?form=settings-host-subdomain#settings-host-subdomain";
 
 describeWithEnv(
   "host subdomain settings",
@@ -79,7 +79,7 @@ describeWithEnv(
       await settings.update.bunnySubdomain("mylisting.tickets.example.com");
       const response = await handleRequest(
         mockRequestWithHost(
-          "/admin/settings?theme=address",
+          "/admin/settings/domains",
           "mylisting.tickets.example.com",
           {
             headers: { cookie: `__Host-session=${token}` },

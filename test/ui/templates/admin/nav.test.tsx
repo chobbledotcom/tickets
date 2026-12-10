@@ -282,7 +282,7 @@ describeWithEnv("AdminNav", {}, () => {
     assertStringIncludes(html, 'class="active" href="/admin/ledger"');
   });
 
-  it("the Settings sub-nav groups its links by theme", () => {
+  it("the Settings sub-nav lists flat pages alphabetically with Advanced last", () => {
     const html = String(
       AdminNav({
         active: "/admin/settings",
@@ -292,50 +292,45 @@ describeWithEnv("AdminNav", {}, () => {
     const start = html.indexOf('class="admin-subnav"');
     expect(start).toBeGreaterThan(-1);
     const sub = html.slice(start, html.indexOf("</ul>", start));
+    const labels = [
+      ...sub.matchAll(/<li><a href="[^"]+">([^<]+)<\/a><\/li>/g),
+    ].map((match) => match[1]!);
+    expect(labels.at(-1)).toBe("Advanced");
+    expect(labels.slice(0, -1)).toEqual(
+      [...labels.slice(0, -1)].sort((a, b) => a.localeCompare(b, "en")),
+    );
     expectIncludesAll(sub, [
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=offerings">Site Configuration</a></li>',
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=money">Money and Checkout</a></li>',
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=messages">Messages and Tickets</a></li>',
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=bookings">Logistics</a></li>',
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=look">Look and Brand</a></li>',
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=address">Web Address and Reach</a></li>',
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=admin">Admin Tools</a></li>',
-      '<li class="admin-nav-heading"><a href="/admin/settings?theme=care">Account and Site Care</a></li>',
+      '<li><a href="/admin/settings/account">Account</a></li>',
+      '<li><a href="/admin/settings/appearance">Appearance</a></li>',
+      '<li><a href="/admin/backup">Backups</a></li>',
+      '<li><a href="/admin/settings/payment">Payment</a></li>',
+      '<li><a href="/admin/redirects">Redirects</a></li>',
+      '<li><a href="/admin/settings/advanced">Advanced</a></li>',
     ]);
   });
 
-  it("marks the current settings theme link active", () => {
+  it("marks the current flat settings link active", () => {
     const html = String(
       AdminNav({
-        active: "/admin/settings",
-        activeHref: "/admin/settings?theme=offerings",
+        active: "/admin/settings/features",
         session: { adminLevel: "owner" },
       }),
     );
 
     assertStringIncludes(
       html,
-      '<li class="admin-nav-heading"><a class="active" href="/admin/settings?theme=offerings">Site Configuration</a></li>',
+      '<li><a class="active" href="/admin/settings/features">Features</a></li>',
     );
   });
 
-  it("keeps tab-only settings pages out of the sub-nav", () => {
+  it("keeps index-footer diagnostic pages out of the sub-nav", () => {
     const html = String(
       AdminNav({
         active: "/admin/settings",
         session: { adminLevel: "owner" },
       }),
     );
-    for (const href of [
-      "/admin/privacy",
-      "/admin/backup",
-      "/admin/debug",
-      "/admin/schema",
-      "/admin/emails",
-      "/admin/listing-defaults",
-      "/admin/settings/statuses",
-      "/admin/holidays",
-    ]) {
+    for (const href of ["/admin/debug", "/admin/schema"]) {
       assert(!html.includes(`href="${href}"`), href);
     }
   });

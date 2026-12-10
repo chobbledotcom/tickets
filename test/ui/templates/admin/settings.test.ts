@@ -1,25 +1,26 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
-import type { SettingsPageState } from "#templates/admin/settings.tsx";
-import { settingsThemeForms } from "#templates/admin/settings-theme-forms.tsx";
+import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
+import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { defaultSettingsState } from "./settings-state.ts";
 
-const renderTheme = (
-  theme: SettingsGroupKey,
-  settings: Partial<SettingsPageState> = {},
-): string =>
-  String(settingsThemeForms(theme, { ...defaultSettingsState(), ...settings }));
+const stateWith = (
+  updates: Partial<SettingsPageState> = {},
+): SettingsPageState => ({
+  ...defaultSettingsState(),
+  ...updates,
+});
 
-describe("adminSettingsThemePage", () => {
+describe("settings forms", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the underline-links checkbox, unchecked by default", () => {
-    const html = renderTheme("look");
+    const html = String(settingsForm(SETTINGS_FORMS.theme, stateWith()));
     assertStringIncludes(html, "Underline links");
     const checkbox =
       html.match(/<input[^>]*name="underlineLinks"[^>]*>/)?.[0] ?? "";
@@ -28,13 +29,17 @@ describe("adminSettingsThemePage", () => {
   });
 
   it("checks the underline-links checkbox when enabled", () => {
-    const html = renderTheme("look", { underlineLinks: true });
+    const html = String(
+      settingsForm(SETTINGS_FORMS.theme, stateWith({ underlineLinks: true })),
+    );
     const checkbox = html.match(/<input[^>]*name="underlineLinks"[^>]*>/);
     assertStringIncludes(checkbox?.[0] ?? "", "checked");
   });
 
   it("renders the calendar feeds form as markup, not escaped HTML", () => {
-    const html = renderTheme("admin");
+    const html = String(
+      settingsForm(SETTINGS_FORMS.calendarFeeds, stateWith()),
+    );
     expectIncludesAll(html, [
       'action="/admin/settings/calendar-feeds"',
       'name="calendarFeedsEnabled"',
@@ -44,20 +49,22 @@ describe("adminSettingsThemePage", () => {
   });
 
   it("checks the calendar feeds toggle when enabled", () => {
-    const html = renderTheme("admin", { calendarFeedsEnabled: true });
+    const html = String(
+      settingsForm(
+        SETTINGS_FORMS.calendarFeeds,
+        stateWith({ calendarFeedsEnabled: true }),
+      ),
+    );
     expect(hasCheckedInput(html, "calendarFeedsEnabled", "true")).toBe(true);
   });
 
-  it("hides the booking fee form until a payment provider is chosen", () => {
-    const html = renderTheme("money");
-    assert(!html.includes('action="/admin/settings/booking-fee"'));
-  });
-
   it("asks for a booking fee percentage between 0 and 10", () => {
-    const html = renderTheme("money", {
-      bookingFee: "2.5",
-      paymentProvider: "stripe",
-    });
+    const html = String(
+      settingsForm(
+        SETTINGS_FORMS.bookingFee,
+        stateWith({ bookingFee: "2.5", paymentProvider: "stripe" }),
+      ),
+    );
     expectIncludesAll(html, [
       'action="/admin/settings/booking-fee"',
       'id="settings-booking-fee"',

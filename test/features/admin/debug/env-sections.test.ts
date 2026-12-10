@@ -2,7 +2,7 @@ import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { SCHEMA_HASH } from "#db/migrations.ts";
 import { LIMIT_ENTRIES } from "#shared/limits.ts";
-import { adminDebugPage } from "#templates/admin/debug.tsx";
+import { adminDebugPage } from "#templates/admin/settings/debug.tsx";
 import { assertAdminHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   generateGoogleTestCreds,

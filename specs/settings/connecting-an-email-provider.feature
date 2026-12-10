@@ -20,8 +20,8 @@ Feature: The owner connects the site to an email provider
     told so, and the change is written to the activity log.
 
     @case:email.the-page-offers-the-connection
-    Scenario: The owner opens their message settings
-      When the owner opens their message settings
+    Scenario: The owner opens their advanced settings
+      When the owner opens their advanced settings
       Then the page offers to connect an email provider
 
     @case:email.connecting-a-provider
@@ -67,13 +67,13 @@ Feature: The owner connects the site to an email provider
 
     @case:email.no-test-button-before-a-provider-is-connected
     Scenario: The owner looks before connecting anything
-      When the owner opens their message settings
+      When the owner opens their advanced settings
       Then there is no way to send a test email
 
     @case:email.the-test-button-appears-once-connected
     Scenario: The owner looks after connecting a provider
       Given the site sends through "resend" from "from@example.com"
-      When the owner opens their message settings
+      When the owner opens their advanced settings
       Then the page says the site sends through "resend"
       And there is a way to send a test email
 

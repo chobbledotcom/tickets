@@ -19,8 +19,8 @@ Feature: The owner writes the emails the site sends
     page. Nothing is filled in until the owner fills it in.
 
     @case:email-templates.the-page-offers-both-templates
-    Scenario: The owner opens their message settings
-      When the owner opens their message settings
+    Scenario: The owner opens their email template settings
+      When the owner opens their email template settings
       Then both email templates are offered by name
       And the boxes say to leave them blank for the site's own wording
       And the site's own wording shows through the empty boxes

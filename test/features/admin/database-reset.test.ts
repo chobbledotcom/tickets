@@ -10,7 +10,7 @@ import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   RESET_DATABASE_PHRASE,
   RESET_PHRASE_MISMATCH_ERROR,
-} from "#templates/admin/database-reset.tsx";
+} from "#templates/admin/settings/database-reset.tsx";
 import {
   assertPublicHtml,
   expectDatabaseResetRedirect,
@@ -237,7 +237,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
 
   describe("shared form component", () => {
     it("admin settings page uses shared reset form", async () => {
-      const response = await adminGet("/admin/settings?theme=care");
+      const response = await adminGet("/admin/settings/advanced");
       const html = await expectHtmlResponse(response, 200, "Reset Database");
       expectIncludesAll(html, [RESET_DATABASE_PHRASE, "confirmPhrase"]);
     });

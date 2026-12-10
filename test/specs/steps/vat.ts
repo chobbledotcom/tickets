@@ -116,7 +116,7 @@ When(
   function (this: TicketsWorld, rate: string): Promise<unknown> {
     return submitRenderedAdminForm(
       this,
-      "/admin/settings?theme=money",
+      "/admin/settings/payment",
       "Save Tax",
       {
         taxMode: "add_to_total",
@@ -131,7 +131,7 @@ When(
   function (this: TicketsWorld, rate: string): Promise<unknown> {
     return submitRenderedAdminForm(
       this,
-      "/admin/settings?theme=money",
+      "/admin/settings/payment",
       "Save Tax",
       {
         taxMode: "calculate_from_total",
@@ -146,7 +146,7 @@ When(
   function (this: TicketsWorld): Promise<unknown> {
     return submitRenderedAdminForm(
       this,
-      "/admin/settings?theme=money",
+      "/admin/settings/payment",
       "Save Tax",
       {
         taxMode: "add_to_total",

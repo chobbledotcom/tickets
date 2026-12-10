@@ -5,7 +5,7 @@ import type { ListingOption } from "#db/listings/catalog.ts";
 import {
   attributeListingRows,
   optionListingCounts,
-} from "#routes/admin/attribute-page-data.ts";
+} from "#routes/admin/settings/attribute-page-data.ts";
 
 const option = (id: number, text: string): AttributeOption => ({
   attributeId: 1,

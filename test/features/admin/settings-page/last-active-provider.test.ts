@@ -21,15 +21,13 @@ describeWithEnv(
         BUNNY_DNS_ZONE_ID: "zone-id",
         BUNNY_SCRIPT_ID: undefined,
       });
-      const html = await (
-        await adminGet("/admin/settings?theme=address")
-      ).text();
+      const html = await (await adminGet("/admin/settings/domains")).text();
       expectIncludesAll(html, [
         "Changing your domain changes your payment webhook",
-        'href="/admin/settings#settings-stripe"',
+        'href="/admin/settings/payment#settings-stripe"',
       ]);
       const settingsHtml = await (
-        await adminGet("/admin/settings?theme=money")
+        await adminGet("/admin/settings/payment")
       ).text();
       assertStringIncludes(settingsHtml, 'id="settings-stripe"');
     });
@@ -42,7 +40,7 @@ describeWithEnv(
       settings.invalidateCache();
       await settings.loadKeys(ALL_SETTINGS_KEYS);
 
-      const html = await (await adminGet("/admin/settings?theme=money")).text();
+      const html = await (await adminGet("/admin/settings/payment")).text();
       const form = html.match(
         /<form[^>]*action="\/admin\/settings\/payment-provider-recovery"[^>]*>[\s\S]*?<\/form>/,
       );

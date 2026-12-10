@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { defineProviderCredentialsRoute } from "#routes/admin/settings-provider-credentials.ts";
+import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
@@ -93,7 +93,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
     });
 
     expectRedirectWithFlash(
-      "/admin/settings?theme=money&form=settings-stripe#settings-stripe",
+      "/admin/settings/payment?form=settings-stripe#settings-stripe",
       "Test provider credentials saved",
     )(response);
     expect(saveSecret).toHaveBeenCalledWith("new-secret", true);

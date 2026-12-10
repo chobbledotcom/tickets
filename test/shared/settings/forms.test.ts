@@ -1,8 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
 import {
-  SETTINGS_ENDPOINTS,
+  settingsEndpointReturnPath,
   settingsFormTarget,
 } from "#shared/settings/endpoints.ts";
 import {
@@ -27,7 +26,7 @@ type SettingsFormDefinition = (typeof SETTINGS_FORM_DEFINITIONS)[number];
 /** Expected identity of a form that edits one setting via one field. */
 const single = (
   name: FormName,
-  theme: SettingsGroupKey,
+  returnPath: string,
   kind: "boolean" | "text" | "textarea",
   action: string,
   formId: string,
@@ -40,15 +39,15 @@ const single = (
   formId,
   kind,
   name,
+  returnPath,
   routeLabel,
   stateField,
-  theme,
 });
 
 /** Expected identity of a form that saves several fields together. */
 const multi = (
   name: FormName,
-  theme: SettingsGroupKey,
+  returnPath: string,
   action: string,
   formId: string,
   fieldNames: readonly string[],
@@ -59,8 +58,8 @@ const multi = (
   formId,
   kind: "fields" as const,
   name,
+  returnPath,
   routeLabel,
-  theme,
 });
 
 /* jscpd:ignore-start -- static data, not code */
@@ -70,7 +69,7 @@ const EXPECTED_FORM_ROWS: readonly (
 )[] = [
   [
     "tax",
-    "money",
+    "/admin/settings/payment",
     "/admin/settings/tax",
     "settings-tax",
     ["taxMode", "taxRate", "expectedTax"],
@@ -78,7 +77,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "businessEmail",
-    "messages",
+    "/admin/settings/business-email",
     "text",
     "/admin/settings/business-email",
     "settings-business-email",
@@ -88,7 +87,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "theme",
-    "look",
+    "/admin/settings/appearance",
     "/admin/settings/theme",
     "settings-theme",
     ["theme", "underlineLinks"],
@@ -96,7 +95,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "dashboardType",
-    "admin",
+    "/admin/settings/dashboard-type",
     "/admin/settings/dashboard-type",
     "settings-dashboard-type",
     ["dashboardType"],
@@ -104,7 +103,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "calendarFeeds",
-    "admin",
+    "/admin/settings/calendar-feeds",
     "/admin/settings/calendar-feeds",
     "settings-calendar-feeds",
     ["calendarFeedsEnabled", "calendarFeedsGroupBy"],
@@ -112,7 +111,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "terms",
-    "money",
+    "/admin/settings/terms",
     "textarea",
     "/admin/settings/terms",
     "settings-terms",
@@ -122,7 +121,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "siteFooter",
-    "look",
+    "/admin/settings/appearance",
     "textarea",
     "/admin/settings/site-footer",
     "settings-site-footer",
@@ -132,7 +131,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "promoteChobbleTickets",
-    "look",
+    "/admin/settings/promote-chobble-tickets",
     "/admin/settings/promote-chobble-tickets",
     "settings-promote-chobble-tickets",
     ["chobbleCreditOnSite", "chobbleCreditInEmails"],
@@ -140,7 +139,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "embedHosts",
-    "address",
+    "/admin/settings/embeds",
     "text",
     "/admin/settings/embed-hosts",
     "settings-embed-hosts",
@@ -150,7 +149,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "bookingFee",
-    "money",
+    "/admin/settings/payment",
     "text",
     "/admin/settings/booking-fee",
     "settings-booking-fee",
@@ -160,7 +159,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "listingColumnOrder",
-    "admin",
+    "/admin/settings/table-columns",
     "text",
     "/admin/settings/listing-column-order",
     "settings-listing-column-order",
@@ -170,7 +169,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "attendeeColumnOrder",
-    "admin",
+    "/admin/settings/table-columns",
     "text",
     "/admin/settings/attendee-column-order",
     "settings-attendee-column-order",
@@ -180,7 +179,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "customCss",
-    "look",
+    "/admin/settings/appearance",
     "textarea",
     "/admin/settings/custom-css",
     "settings-custom-css",
@@ -190,7 +189,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "showPublicApi",
-    "address",
+    "/admin/settings/show-public-api",
     "boolean",
     "/admin/settings/show-public-api",
     "settings-show-public-api",
@@ -200,7 +199,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "addressLookup",
-    "money",
+    "/admin/settings/address-lookup",
     "/admin/settings/address-lookup",
     "settings-address-lookup",
     ["addressLookupProvider", "addressLookupApiKey"],
@@ -208,7 +207,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "externalOrder",
-    "address",
+    "/admin/settings/embeds",
     "boolean",
     "/admin/settings/external-order",
     "settings-external-order",
@@ -218,7 +217,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "googleWallet",
-    "messages",
+    "/admin/settings/advanced",
     "/admin/settings/google-wallet",
     "settings-google-wallet",
     [
@@ -230,7 +229,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "appleWallet",
-    "messages",
+    "/admin/settings/advanced",
     "/admin/settings/apple-wallet",
     "settings-apple-wallet",
     [
@@ -244,7 +243,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "smsGateway",
-    "messages",
+    "/admin/settings/sms-gateway",
     "/admin/settings/sms-gateway",
     "settings-sms-gateway",
     [
@@ -259,13 +258,13 @@ const EXPECTED_FORM_ROWS: readonly (
 ];
 /* jscpd:ignore-end */
 
-/** Where a definition posts, and the theme and form id its endpoint gives. */
+/** Where a definition posts, and the return path and form id its endpoint gives. */
 const endpointRow = (definition: SettingsFormDefinition) => {
   const { action, id } = settingsFormTarget(definition.name);
   return {
     action,
     formId: id,
-    theme: SETTINGS_ENDPOINTS[definition.name].theme,
+    returnPath: settingsEndpointReturnPath(definition.name),
   };
 };
 

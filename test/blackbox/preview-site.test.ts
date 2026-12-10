@@ -76,7 +76,7 @@ describeWithEnv(
 
       const owner = createApp(inProcess);
       await owner.logIn(PLAN.owner.username, PLAN.owner.password);
-      const settings = (await owner.get("/admin/settings?theme=money")).html;
+      const settings = (await owner.get("/admin/settings/payment")).html;
       expect(settings).toContain('id="square-test-btn"');
     });
 

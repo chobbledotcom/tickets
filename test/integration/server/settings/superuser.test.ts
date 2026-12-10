@@ -131,7 +131,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
     it("redirects to /admin/settings with success flash", async () => {
       const { response } = await postSelfManaged();
       await expectFlashRedirect(
-        "/admin/settings?theme=care&form=settings-superuser#settings-superuser",
+        "/admin/settings/account?form=settings-superuser#settings-superuser",
         "Superuser recovery declined",
       )(response);
     });
@@ -214,7 +214,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
     it("redirects to /admin/settings on success", () =>
       withEnableSuperuser((response) =>
         expectFlashRedirect(
-          "/admin/settings?theme=care&form=settings-superuser#settings-superuser",
+          "/admin/settings/account?form=settings-superuser#settings-superuser",
           "Superuser enabled and credentials sent",
         )(response),
       ));

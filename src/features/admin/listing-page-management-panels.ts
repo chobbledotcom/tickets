@@ -13,11 +13,11 @@ import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { ListingAttributesPanel } from "#templates/admin/attributes.tsx";
 import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
 import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx";
-import { ListingQuestionsPanel } from "#templates/admin/questions.tsx";
+import { ListingAttributesPanel } from "#templates/admin/settings/attributes.tsx";
+import { ListingQuestionsPanel } from "#templates/admin/settings/questions.tsx";
 import { ListingStockPanel } from "#templates/admin/stock/item-listings.tsx";
 import type { ListingWithCount } from "#types";
 import {

@@ -15,7 +15,7 @@ import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 const REDIRECT =
-  "/admin/settings?theme=address&form=settings-custom-domain#settings-custom-domain";
+  "/admin/settings/domains?form=settings-custom-domain#settings-custom-domain";
 
 describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
   const post = (customDomain?: string) =>

@@ -98,7 +98,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   describe("settings page (SumUp form)", () => {
     it("shows the not-configured message and hides the test button", async () => {
       await settings.update.paymentProvider("sumup");
-      const response = await adminGet("/admin/settings?theme=money");
+      const response = await adminGet("/admin/settings/payment");
       const html = await response.text();
       assertStringIncludes(html, "No SumUp credentials are saved");
       assert(!html.includes("sumup-test-btn"));
@@ -106,7 +106,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("disables browser autocomplete on the SumUp credential fields", async () => {
       await settings.update.paymentProvider("sumup");
-      const response = await adminGet("/admin/settings?theme=money");
+      const response = await adminGet("/admin/settings/payment");
       const html = await response.text();
       assertStringIncludes(
         inputNamed(html, "sumupApiKey"),
@@ -123,7 +123,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         sumupApiKey: "sk_test_configured",
         sumupMerchantCode: "MC_configured",
       });
-      const response = await adminGet("/admin/settings?theme=money");
+      const response = await adminGet("/admin/settings/payment");
       const html = await response.text();
       expectIncludesAll(html, [
         "Your SumUp credentials are saved",

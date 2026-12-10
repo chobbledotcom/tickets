@@ -8,16 +8,10 @@ import {
   type NavActive,
   navPathAtOrNull,
 } from "#shared/admin-surface/faces.ts";
-import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   type AdminNavEntry,
-  navPathOrNull,
+  SETTINGS_FOOTER_LINKS,
 } from "#shared/admin-surface/sections.ts";
-import {
-  type SettingsGroupKey,
-  settingsGroupLabelKey,
-  settingsThemeHref,
-} from "#shared/admin-surface/settings-groups.ts";
 import {
   ADMIN_SURFACE,
   adminDestination,
@@ -34,55 +28,47 @@ interface AdminNavigation {
   readonly root: readonly NavNode[];
 }
 
-/** One linked page of a settings theme.
- *  @unread-fields dynamic-read: SettingsTabs and TabStrip render the label. */
-export type SettingsLink = {
+/** One item on the Settings index page. */
+export type SettingsIndexItem = {
+  readonly href: string;
+  readonly label: string;
+  readonly summary: string;
+};
+
+/** One diagnostic link rendered at the foot of the Settings index page. */
+export type SettingsFooterLink = {
   readonly href: string;
   readonly label: string;
 };
 
-/** One tab of a settings theme. The theme page itself is the first tab.
- *  @unread-fields dynamic-read: TabStrip reads active for the current tab. */
-export type SettingsTab = SettingsLink & {
-  readonly active: boolean;
-};
-
 const hrefOf = (entry: AdminNavEntry): string =>
-  entry.href ?? adminDestination(entry.id).pattern;
-
-const labelOf = (
-  entry: AdminNavEntry,
-  labelFor: (key: string) => string,
-): string => labelFor(entry.labelKey);
+  adminDestination(entry.id).pattern;
 
 const canFollow = (entry: AdminNavEntry, ctx: AdminSurfaceContext): boolean =>
   adminDestinationAllowed(entry.id, ctx.adminLevel, ctx.isReadOnly) &&
   (entry.visible === undefined || entry.visible(ctx));
 
 /** Show the links on the active path and their siblings. A detail page marks
- * only its top link. A hidden link cuts off its entire branch. */
+ * only its top link. */
 export const adminNavigation = (
   active: NavActive,
   ctx: AdminSurfaceContext,
   labelFor: (key: string) => string,
-  activeHref?: string,
 ): AdminNavigation => {
   const nodesFor = (
     entries: readonly AdminNavEntry[],
     selected: AdminNavEntry | undefined,
   ): NavNode[] =>
-    mapNotNullish((entry: AdminNavEntry) => {
-      if (entry.hidden === true || !canFollow(entry, ctx)) return null;
-      return {
-        active:
-          entry === selected ||
-          (activeHref !== undefined && hrefOf(entry) === activeHref),
-        href: hrefOf(entry),
-        label: labelOf(entry, labelFor),
-        live: true,
-        ...(entry.heading === true ? { heading: true } : {}),
-      };
-    })(entries);
+    mapNotNullish((entry: AdminNavEntry) =>
+      canFollow(entry, ctx)
+        ? {
+            active: entry === selected,
+            href: hrefOf(entry),
+            label: labelFor(entry.labelKey),
+            live: true,
+          }
+        : null,
+    )(entries);
 
   const route = typeof active === "string" ? active : active.section;
   const found = navPathAtOrNull(route);
@@ -101,68 +87,39 @@ export const adminNavigation = (
   return { levels, root: nodesFor(ADMIN_SURFACE.sections, path[0]) };
 };
 
-/** The settings pages that belong to one theme and that this viewer can open. */
-export const settingsGroupMembers = (
-  group: SettingsGroupKey,
+/** The settings pages and footer links visible to the viewer on `/admin/settings`. */
+export const visibleSettingsIndex = (
   ctx: AdminSurfaceContext,
   labelFor: (key: string) => string,
-): SettingsLink[] => {
-  const section = requireValue(
+): {
+  readonly entries: readonly SettingsIndexItem[];
+  readonly footer: readonly SettingsFooterLink[];
+} => {
+  const settingsSection = requireValue(
     ADMIN_SURFACE.sections.find(({ id }) => id === "settings"),
     "The admin surface has no settings section",
   );
-  return mapNotNullish((entry: AdminNavEntry) => {
-    if (entry.group !== group || !canFollow(entry, ctx)) return null;
-    return {
-      href: hrefOf(entry),
-      label: labelOf(entry, labelFor),
-    };
-  })(section.children);
+  const visibleMapped = <T>(
+    items: readonly AdminNavEntry[],
+    build: (entry: AdminNavEntry, base: SettingsFooterLink) => T,
+  ): T[] =>
+    mapNotNullish((entry: AdminNavEntry) =>
+      canFollow(entry, ctx)
+        ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
+        : null,
+    )(items);
+  const entries = visibleMapped(settingsSection.children, (entry, base) => ({
+    ...base,
+    summary: labelFor(
+      requireValue(
+        entry.summaryKey,
+        `Settings nav entry "${entry.id}" lacks a summaryKey`,
+      ),
+    ),
+  }));
+  const footer = visibleMapped(SETTINGS_FOOTER_LINKS, (_entry, base) => base);
+  return { entries, footer };
 };
-
-type TabsOf = (
-  ctx: AdminSurfaceContext,
-  labelFor: (key: string) => string,
-) => SettingsTab[] | null;
-
-/** The tabs of one theme, or null when the theme has no linked pages. The
- * theme page is the first tab. */
-export const settingsGroupTabs: (
-  group: SettingsGroupKey,
-  activeHref: string,
-) => TabsOf = (group, activeHref) => (ctx, labelFor) => {
-  const members = settingsGroupMembers(group, ctx, labelFor);
-  if (members.length === 0) return null;
-  return [
-    {
-      active: activeHref === settingsThemeHref(group),
-      href: settingsThemeHref(group),
-      label: labelFor(settingsGroupLabelKey(group)),
-    },
-    ...members.map((member) => ({
-      ...member,
-      active: member.href === activeHref,
-    })),
-  ];
-};
-
-/** The theme page that holds one settings page, or null when the route is not
- *  a theme member. */
-export const settingsGroupHrefForRoute = (
-  route: AdminDestinationId,
-): string | null => {
-  const entry = navPathOrNull(route)?.at(-1);
-  return entry?.group === undefined ? null : settingsThemeHref(entry.group);
-};
-
-/** The tabs for the theme that holds one settings page. Null when the page is
- * not a theme member. */
-export const settingsGroupTabsForRoute: (route: AdminDestinationId) => TabsOf =
-  (route) => (ctx, labelFor) => {
-    const entry = navPathOrNull(route)?.at(-1);
-    if (entry?.group === undefined) return null;
-    return settingsGroupTabs(entry.group, hrefOf(entry))(ctx, labelFor);
-  };
 
 /** Where a role lands after signing in: the page its section names, or the
  * first section whose landing route admits the role. The declaration writes

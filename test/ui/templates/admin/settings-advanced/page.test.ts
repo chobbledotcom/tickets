@@ -1,33 +1,42 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
-import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
+import type {
+  EmailTemplateTab,
+  SettingsPageKey,
+} from "#shared/settings/pages.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
-import { adminSettingsThemePage } from "#templates/admin/settings-theme.tsx";
+import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
+import { LogisticsRunSheetTemplateForm } from "#templates/admin/settings/logistics-run-sheet.tsx";
+import { adminSettingsPage } from "#templates/admin/settings/pages.tsx";
 import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { featureSetting, withSetting } from "#test-utils/settings.ts";
 import { advancedDefaultState } from "./state.ts";
 
 const render = (
-  theme: SettingsGroupKey,
+  page: SettingsPageKey,
   updates: Partial<AdvancedSettingsPageState> = {},
+  emailTab: EmailTemplateTab = "confirmation",
 ): string =>
-  adminSettingsThemePage(OWNER_SESSION, theme, {
-    advanced: { ...advancedDefaultState, ...updates },
-    settings: defaultSettingsState(),
-  });
+  adminSettingsPage(
+    OWNER_SESSION,
+    page,
+    {
+      advanced: { ...advancedDefaultState, ...updates },
+      settings: defaultSettingsState(),
+    },
+    emailTab,
+  );
 
-describe("adminSettingsThemePage", () => {
+describe("adminSettingsPage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the SMS gateway card with current values", () => {
-    const html = render("messages", {
+    const html = render("smsGateway", {
       smsGatewayBaseUrl: "https://sms.example.com",
       smsGatewayUsername: "myuser",
     });
@@ -41,7 +50,7 @@ describe("adminSettingsThemePage", () => {
   });
 
   it("masks the SMS gateway secrets when configured", () => {
-    const html = render("messages", {
+    const html = render("smsGateway", {
       smsGatewayPassphraseConfigured: true,
       smsGatewayPasswordConfigured: true,
       smsGatewayWebhookConfigured: true,
@@ -55,7 +64,7 @@ describe("adminSettingsThemePage", () => {
   });
 
   it("shows email provider selection when configured", () => {
-    const html = render("messages", {
+    const html = render("advanced", {
       emailFromAddress: "from@test.com",
       emailProvider: "resend",
     });
@@ -67,91 +76,62 @@ describe("adminSettingsThemePage", () => {
   });
 
   it("hides test button when no email provider configured", () => {
-    const html = render("messages");
+    const html = render("advanced");
     assert(!html.includes("Send Test Email"));
   });
 
   it("uses business email as from address placeholder", () => {
-    const html = render("messages", { businessEmail: "biz@example.com" });
+    const html = render("advanced", { businessEmail: "biz@example.com" });
     assertStringIncludes(html, 'placeholder="biz@example.com"');
   });
 
   it("uses default placeholder when no business email", () => {
-    const html = render("messages");
+    const html = render("advanced");
     assertStringIncludes(html, 'placeholder="tickets@yourdomain.com"');
   });
 
   it("shows host email label when hostEmailLabel is set", () => {
-    const html = render("messages", {
+    const html = render("advanced", {
       hostEmailLabel: "Host Resend (noreply@example.com)",
     });
     assertStringIncludes(html, "Host Resend (noreply@example.com)");
   });
 
   it("shows None disabled when no hostEmailLabel set", () => {
-    const html = render("messages");
+    const html = render("advanced");
     assertStringIncludes(html, "None (disabled)");
   });
 
-  it("names the theme that the page shows", () => {
-    const html = render("messages");
-    assertStringIncludes(html, ">Messages and Tickets</h1>");
-  });
-
-  it("shows a tab strip for a theme with linked pages", () => {
-    const html = render("care");
-    expectIncludesAll(html, [
+  it("shows tabs for confirmation and admin email templates", () => {
+    const confirmation = render("emailTemplates");
+    expectIncludesAll(confirmation, [
+      "<h1>Email templates</h1>",
       'class="entity-tabs"',
-      "Account and Site Care",
-      'href="/admin/privacy"',
-      'href="/admin/backup"',
-      'href="/admin/debug"',
+      'href="/admin/settings/email-templates"',
+      'href="/admin/settings/email-templates/admin"',
+      'id="settings-email-tpl-confirmation"',
     ]);
+    assert(!confirmation.includes('id="settings-email-tpl-admin"'));
+
+    const admin = render("emailTemplates", {}, "admin");
+    assertStringIncludes(admin, 'id="settings-email-tpl-admin"');
+    assert(!admin.includes('id="settings-email-tpl-confirmation"'));
   });
 
-  it("shows a tab strip for a theme with two linked pages", async () => {
-    await withSetting(featureSetting(), () => {
-      const html = render("offerings");
-      expectIncludesAll(html, [
-        'class="entity-tabs"',
-        'href="/admin/listing-defaults"',
-        'href="/admin/settings/statuses"',
-      ]);
-    });
+  it("shows the careful-changes warning only on the Advanced page", () => {
+    const warning = "Be careful changing settings on this page";
+    assertStringIncludes(render("advanced"), warning);
+    assert(!render("payment").includes(warning));
+    assert(!render("appearance").includes(warning));
   });
 
-  it("keeps the Offerings page heading and tab label", () => {
-    const html = render("offerings");
-    expectIncludesAll(html, ["<h1>Site Features</h1>", "Site Features"]);
-  });
-
-  it("names the Bulk Email tab on the Messages theme", () => {
-    const html = render("messages");
-    expectIncludesAll(html, [
-      'class="entity-tabs"',
-      'href="/admin/emails"',
-      "Bulk Email",
-    ]);
-  });
-
-  it("hides the run sheet while logistics is off", () => {
-    const html = render("bookings");
-    assert(!html.includes("settings-logistics-run-sheet"));
-    assert(!html.includes("Logistics run sheet template"));
-  });
-
-  it("shows warning about careful changes", () => {
-    const html = render("money");
-    assertStringIncludes(html, "Be careful changing settings on this page");
-  });
-
-  it("shows breadcrumb back to settings", () => {
-    const html = render("money");
+  it("shows the link back to settings", () => {
+    const html = render("payment");
     assertStringIncludes(html, 'href="/admin/settings"');
   });
 
   it("shows subdomain preview confirmation when subdomainPreview is set", () => {
-    const html = render("address", {
+    const html = render("domains", {
       bunnyDnsEnabled: true,
       bunnyDnsSubdomainSuffix: ".tickets.example.com",
       subdomainPreview: "mylisting",
@@ -167,29 +147,29 @@ describe("adminSettingsThemePage", () => {
   });
 
   it("custom domain form warns Square users about the webhook URL", () => {
-    const html = render("address", {
+    const html = render("domains", {
       bunnyCdnEnabled: true,
       existingPaymentProvider: "square",
     });
     expectIncludesAll(html, [
       "Changing your domain changes your payment webhook",
-      'href="/admin/settings#settings-square-webhook"',
+      'href="/admin/settings/payment#settings-square-webhook"',
     ]);
   });
 
   it("subdomain form warns Stripe users about the webhook URL", () => {
-    const html = render("address", {
+    const html = render("domains", {
       bunnyDnsEnabled: true,
       existingPaymentProvider: "stripe",
     });
     expectIncludesAll(html, [
       "Changing your domain changes your payment webhook",
-      'href="/admin/settings#settings-stripe"',
+      'href="/admin/settings/payment#settings-stripe"',
     ]);
   });
 
   it("does not warn about webhooks for providers without webhooks", () => {
-    const html = render("address", {
+    const html = render("domains", {
       bunnyCdnEnabled: true,
       bunnyDnsEnabled: true,
       existingPaymentProvider: "sumup",
@@ -197,26 +177,31 @@ describe("adminSettingsThemePage", () => {
     assert(!html.includes("Changing your domain changes your payment webhook"));
   });
 
-  it("shows the run sheet template boxes only while logistics is on", () => {
-    const shown = render("bookings", { logisticsEnabled: true });
-    expectIncludesAll(shown, [
+  it("renders the run sheet template boxes", () => {
+    const html = String(
+      LogisticsRunSheetTemplateForm({
+        logisticsRunSheetBody: "",
+        logisticsRunSheetHeading: "",
+      }),
+    );
+    expectIncludesAll(html, [
       'id="settings-logistics-run-sheet"',
       "Logistics run sheet template",
       'name="heading"',
       'name="body"',
-      // The built-in template sits behind each box, ready to fill in.
       "Edit default template",
       'action="/admin/settings/logistics-run-sheet"',
     ]);
   });
 
   it("shows the saved run sheet templates in the boxes", () => {
-    const html = render("bookings", {
-      logisticsEnabled: true,
-      logisticsRunSheetBody:
-        "{% for booking in day.bookings %}{{ booking.name }}{% endfor %}",
-      logisticsRunSheetHeading: "{{ relative }}",
-    });
+    const html = String(
+      LogisticsRunSheetTemplateForm({
+        logisticsRunSheetBody:
+          "{% for booking in day.bookings %}{{ booking.name }}{% endfor %}",
+        logisticsRunSheetHeading: "{{ relative }}",
+      }),
+    );
 
     expectIncludesAll(html, [
       "{% for booking in day.bookings %}",

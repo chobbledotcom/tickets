@@ -116,7 +116,7 @@ describe("operations guide schema", () => {
     expectIncludesAll(html, [
       "A service event that uses an agent also shows on the sheet",
       "<strong>Edit template</strong> at the top of the sheet",
-      '<a href="/admin/settings?theme=bookings#settings-logistics-run-sheet">',
+      '<a href="/admin/logistics/run-sheet">',
       "The day heading and the day body take Liquid tags",
       "A blank box uses the built-in wording.",
     ]);

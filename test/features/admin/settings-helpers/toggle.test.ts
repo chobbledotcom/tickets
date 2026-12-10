@@ -4,7 +4,7 @@ import { beforeEach, it } from "@std/testing/bdd";
 import {
   type ErrorPageFn,
   toggleHandler,
-} from "#routes/admin/settings-helpers.ts";
+} from "#routes/admin/settings/helpers.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -66,9 +66,9 @@ describeWithEnv("toggleHandler", { db: true }, () => {
     expect(saveFn).toHaveBeenCalledWith(false);
   });
 
-  it("redirects to the care theme for an advanced endpoint", async () => {
+  it("redirects to the advanced page for an advanced endpoint", async () => {
     const { handler } = makeToggle({ endpoint: "resetDatabase" });
     const res = await runHandler(handler, { my_toggle: "true" }, mockErrorPage);
-    expectRedirect(res, "/admin/settings?theme=care");
+    expectRedirect(res, "/admin/settings/advanced");
   });
 });

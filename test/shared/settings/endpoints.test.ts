@@ -3,11 +3,10 @@ import { describe, it } from "@std/testing/bdd";
 import {
   SETTINGS_ENDPOINT_DESTINATIONS,
   SETTINGS_ENDPOINT_NAMES,
-  SETTINGS_ENDPOINTS,
   settingsEndpointPath,
+  settingsEndpointReturnPath,
   settingsFormId,
   settingsFormTarget,
-  settingsFormThemeOrNull,
 } from "#shared/settings/endpoints.ts";
 
 describe("settings endpoints", () => {
@@ -42,25 +41,29 @@ describe("settings endpoints", () => {
     );
   });
 
-  it("names the theme that each endpoint replies to", () => {
-    expect(SETTINGS_ENDPOINTS.superuser.theme).toBe("care");
-    expect(SETTINGS_ENDPOINTS.resetDatabase.theme).toBe("care");
-    expect(SETTINGS_ENDPOINTS.businessEmail.theme).toBe("messages");
-    expect(SETTINGS_ENDPOINTS.customDomain.theme).toBe("address");
+  it("names the return path for each endpoint", () => {
+    expect(settingsEndpointReturnPath("superuser")).toBe(
+      "/admin/settings/account",
+    );
+    expect(settingsEndpointReturnPath("resetDatabase")).toBe(
+      "/admin/settings/advanced",
+    );
+    expect(settingsEndpointReturnPath("businessEmail")).toBe(
+      "/admin/settings/business-email",
+    );
+    expect(settingsEndpointReturnPath("customDomain")).toBe(
+      "/admin/settings/domains",
+    );
+    expect(settingsEndpointReturnPath("emailTemplatesAdmin")).toBe(
+      "/admin/settings/email-templates/admin",
+    );
+    expect(settingsEndpointReturnPath("logisticsRunSheet")).toBe(
+      "/admin/logistics/run-sheet",
+    );
   });
 
-  it("finds the theme by form id and answers null for an unowned form", () => {
-    expect(settingsFormThemeOrNull("settings-tax")).toBe("money");
-    expect(settingsFormThemeOrNull("settings-email-tpl-admin")).toBe(
-      "messages",
-    );
-    expect(settingsFormThemeOrNull("settings-password")).toBeNull();
-  });
-
-  it("names each admin destination after its endpoint", () => {
-    expect(Object.keys(SETTINGS_ENDPOINT_DESTINATIONS)).toHaveLength(
-      SETTINGS_ENDPOINT_NAMES.length,
-    );
+  it("declares admin destinations for POST-only endpoints", () => {
+    expect(Object.keys(SETTINGS_ENDPOINT_DESTINATIONS)).toHaveLength(31);
     expect(SETTINGS_ENDPOINT_DESTINATIONS.settingsHeaderImageDelete).toBe(
       "/admin/settings/header-image/delete",
     );

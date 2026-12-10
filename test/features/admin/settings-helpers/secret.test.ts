@@ -7,7 +7,7 @@ import {
   processSecretField,
   saveSecret,
   secretFieldHandler,
-} from "#routes/admin/settings-helpers.ts";
+} from "#routes/admin/settings/helpers.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFn } from "#test-utils/mock-fn.ts";
@@ -179,7 +179,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
           { api_key: value },
           mockErrorPage,
         );
-        expectRedirect(res, "/admin/settings?theme=care");
+        expectRedirect(res, "/admin/settings/advanced");
       });
     }
   });

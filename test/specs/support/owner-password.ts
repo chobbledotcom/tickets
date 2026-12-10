@@ -21,7 +21,7 @@ import {
 } from "#test-utils/internal.ts";
 
 /** The settings page, where the password form lives. */
-const SETTINGS_PAGE = "/admin/settings?theme=care";
+const SETTINGS_PAGE = "/admin/settings/account";
 
 /** The window the owner's second, independent sign-in is kept under. */
 const OWNERS_SECOND_WINDOW = "the owner's second window";

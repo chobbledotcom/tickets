@@ -18,7 +18,7 @@ const COLLECTIONS = [
 describeWithEnv("Settings collection Add pages", { db: true }, () => {
   it("offers Add only in the menu, and a rejected create returns to the form", async () => {
     const app = await loggedInWithFeatures();
-    const settings = await app.get("/admin/settings?theme=offerings");
+    const settings = await app.get("/admin/settings");
     for (const [list, invalid, message] of COLLECTIONS) {
       const add = `${list}/new`;
       const addHref = `href="${add}"`;
@@ -28,7 +28,7 @@ describeWithEnv("Settings collection Add pages", { db: true }, () => {
 
       const page = await app.get(list);
       expect(page.status, list).toBe(200);
-      expect(page.html.split(addHref).length - 1, list).toBe(3);
+      expect(page.html.split(addHref).length - 1, list).toBe(2);
       expect(page.html, list).not.toContain(formAction);
 
       const { location, status } = await app.submit(add, invalid, list);

@@ -377,8 +377,8 @@ describe("pages built on the spec", () => {
     expectIncludesAll(html, [
       `<title>${t("backup.page_title")}</title>`,
       "<p>first, second</p>",
-      '<a class="active" href="/admin/settings?theme=care">',
-      '<a aria-current="page" class="active" href="/admin/backup">',
+      '<a class="active" href="/admin/settings">',
+      '<a class="active" href="/admin/backup">',
     ]);
   });
 

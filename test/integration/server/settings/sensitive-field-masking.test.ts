@@ -60,10 +60,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         await postSettings("/admin/settings/stripe", {
           stripeSecretKey: "sk_test_real_secret",
         });
-        await expectMaskedAt(
-          "/admin/settings?theme=money",
-          "sk_test_real_secret",
-        );
+        await expectMaskedAt("/admin/settings/payment", "sk_test_real_secret");
       });
     });
 
@@ -73,16 +70,13 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         squareAccessToken: "EAAAl_real_secret",
         squareLocationId: "L_test_loc",
       });
-      await expectMaskedAt("/admin/settings?theme=money", "EAAAl_real_secret");
+      await expectMaskedAt("/admin/settings/payment", "EAAAl_real_secret");
     });
 
     it("shows mask sentinel for configured email API key", async () => {
       await settings.update.email.provider("resend");
       await settings.update.email.apiKey("re_real_secret_key");
-      await expectMaskedAt(
-        "/admin/settings?theme=messages",
-        "re_real_secret_key",
-      );
+      await expectMaskedAt("/admin/settings/advanced", "re_real_secret_key");
     });
 
     it("submitting sentinel for Stripe key does not overwrite existing key", async () => {

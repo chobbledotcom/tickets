@@ -7,7 +7,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   type BulkEmailPreviewState,
   bulkEmailPreviewPage,
-} from "#templates/admin/bulk-email.tsx";
+} from "#templates/admin/settings/bulk-email.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
@@ -169,7 +169,7 @@ describe("bulkEmailPreviewPage", () => {
       "<strong>Sending is disabled.</strong> No bulk provider is configured.",
       '<span class="btn btn--disabled">',
       "Send to 2 recipients</span>",
-      "Set up your email provider in Settings",
+      "Set up your email provider in advanced settings",
     ]);
     assert(!html.includes('id="bulk-email-send"'));
   });

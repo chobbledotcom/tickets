@@ -13,7 +13,7 @@ import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminNavigation } from "#shared/admin-pages.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
-import { isBuilderEnabled } from "#shared/config.ts";
+import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
@@ -76,6 +76,7 @@ const renderReadOnlyBanner = (
 export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
   adminLevel,
   builder: isBuilderEnabled(),
+  domains: isDomainsEnabled(),
   enabledFeatures: settingsRead.features,
   isReadOnly: isReadOnly(),
   storage: isStorageEnabled(),
@@ -84,23 +85,18 @@ export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
 
 interface AdminNavProps {
   active: NavActive;
-  activeHref?: string | undefined;
   session: AdminSession;
 }
 
 /**
  * The admin navigation derives the menu from the route that the page names.
  */
-export const AdminNav = ({
-  active,
-  activeHref,
-  session,
-}: AdminNavProps): JSX.Element => {
+export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element => {
   // Flag this render as an admin page so the Layout emits the admin footer
   // (Chobble link, optional debug menu, and the logout button).
   markAdminFooter(session.adminLevel);
   const ctx = navCtx(session.adminLevel);
-  const { levels, root } = adminNavigation(active, ctx, t, activeHref);
+  const { levels, root } = adminNavigation(active, ctx, t);
   return (
     <>
       {renderReadOnlyBanner(

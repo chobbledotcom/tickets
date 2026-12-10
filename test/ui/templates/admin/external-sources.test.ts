@@ -7,7 +7,7 @@ import type {
 import {
   adminExternalSourcesPage,
   type ExternalSourceEntry,
-} from "#templates/admin/external-sources.tsx";
+} from "#templates/admin/settings/external-sources.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";

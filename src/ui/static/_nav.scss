@@ -88,13 +88,6 @@ nav .nav-indent-3 {
   display: none;
 }
 
-/* A group heading starts a themed block in the admin sub-nav. It keeps the
-   normal menu-link face, and only adds separation from the group above. */
-.admin-nav-heading {
-  margin-top: var(--space-s);
-  width: 100%;
-}
-
 /* Nav for Desktop: pin the admin menu to the left as a sticky sidebar, with the
    page content flowing to its right. The sidebar is a plain vertical list of
    links — no boxes or borders — with each section's sub-nav nested and indented

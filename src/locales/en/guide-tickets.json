@@ -30,7 +30,7 @@
   "guide.a.what_is_google_wallet_integration": "<p>Google Wallet is the app on Android phones that holds tickets and cards. When set up, customers see an <strong>Add to Google Wallet</strong> button on their ticket page. Tapping it saves the ticket to their Google Wallet. The pass shows the listing name, date, location, ticket quantity, price paid, and a QR code for check-in.</p>",
   "guide.q.setup_google_wallet": "How do I set up Google Wallet?",
   "guide.wallet_setup.host_configured": "<p>{wallet} is already set up by the company that runs your site, using {configuredLabel} <code>{configuredValue}</code>. The Add to {wallet} button should already appear on all ticket pages. You can use your own details instead — enter them in <a href=\"/admin/settings\">Settings</a>.</p>",
-  "guide.wallet_setup.steps_intro": "<p>Go to <a href=\"/admin/settings\">Settings</a>, open the <a href=\"/admin/settings?theme=messages\">Messages and Tickets</a> settings, and find the <strong>{wallet}</strong> section. You need {count} values from your {account} account:</p>",
+  "guide.wallet_setup.steps_intro": "<p>Go to <a href=\"/admin/settings\">Settings</a>, open <a href=\"/admin/settings/advanced\">Advanced</a> settings, and find the <strong>{wallet}</strong> section. You need {count} values from your {account} account:</p>",
   "guide.wallet_setup.required_note": "<p>All {count} fields are required. Once saved, the Add to {wallet} button appears automatically on all ticket pages. When none are set up, the button is hidden.</p>",
   "guide.wallet_setup.apple_account": "Apple Developer",
   "guide.wallet_setup.apple_configured_label": "pass type",

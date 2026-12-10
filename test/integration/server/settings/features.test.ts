@@ -46,9 +46,7 @@ const IN_USE_HELP =
 
 describeAdminSettings(() => {
   it("shows the feature table on the Site Features page", async () => {
-    const html = await (
-      await adminGet("/admin/settings?theme=offerings")
-    ).text();
+    const html = await (await adminGet("/admin/settings/features")).text();
     expect(html).toContain('id="settings-features"');
   });
 

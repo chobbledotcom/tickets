@@ -23,9 +23,9 @@ describeWithEnv(
           const html = String(SettingsNagBanner());
           expectIncludesAll(html, [
             "Finish setting up your site",
-            'href="/admin/settings#settings-payment-provider"',
-            'href="/admin/settings#settings-business-email"',
-            'href="/admin/settings?theme=address#settings-custom-domain"',
+            'href="/admin/settings/payment#settings-payment-provider"',
+            'href="/admin/settings/business-email#settings-business-email"',
+            'href="/admin/settings/domains#settings-custom-domain"',
           ]);
           assert(!html.includes("superuser"));
         },
@@ -44,14 +44,14 @@ describeWithEnv(
           const html = String(SettingsNagBanner({}));
           expectIncludesAll(html, [
             "Finish setting up your site",
-            'href="/admin/settings#settings-payment-provider"',
+            'href="/admin/settings/payment#settings-payment-provider"',
           ]);
         },
       );
     });
 
     const superuserItem = {
-      href: "/admin/settings#settings-superuser",
+      href: "/admin/settings/account#settings-superuser",
       id: "superuser" as const,
       label: "Choose whether to enable a superuser recovery account.",
     };
@@ -60,7 +60,7 @@ describeWithEnv(
       const items = [superuserItem];
       const html = String(SettingsNagBanner({ items }));
       expectIncludesAll(html, [
-        'href="/admin/settings#settings-superuser"',
+        'href="/admin/settings/account#settings-superuser"',
         "Choose whether to enable a superuser recovery account.",
       ]);
     });
@@ -78,10 +78,10 @@ describeWithEnv(
           const items = [...baseNags, superuserItem];
           const html = String(SettingsNagBanner({ items }));
           expectIncludesAll(html, [
-            'href="/admin/settings#settings-payment-provider"',
-            'href="/admin/settings#settings-business-email"',
-            'href="/admin/settings?theme=address#settings-custom-domain"',
-            'href="/admin/settings#settings-superuser"',
+            'href="/admin/settings/payment#settings-payment-provider"',
+            'href="/admin/settings/business-email#settings-business-email"',
+            'href="/admin/settings/domains#settings-custom-domain"',
+            'href="/admin/settings/account#settings-superuser"',
           ]);
         },
       );

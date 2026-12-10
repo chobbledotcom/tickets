@@ -7,7 +7,7 @@ import {
   LogisticsAgentEditPanel,
   LogisticsAgentsPanel,
   logisticsAgentDeletePage,
-} from "#templates/admin/logistics.tsx";
+} from "#templates/admin/settings/logistics.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

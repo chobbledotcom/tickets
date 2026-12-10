@@ -79,12 +79,12 @@ export const configureCardShopWithListing = async (
   const owner = createApp(inProcess);
   await owner.logIn();
   await owner.submit(
-    "/admin/settings?theme=money",
+    "/admin/settings/payment",
     { paymentProvider: "stripe" },
     "/admin/settings/payment-provider",
   );
   const saved = await owner.submit(
-    "/admin/settings?theme=money",
+    "/admin/settings/payment",
     { stripeSecretKey: "sk_test_blackbox" },
     "/admin/settings/stripe",
   );

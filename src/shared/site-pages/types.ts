@@ -44,8 +44,6 @@ export interface Forest {
 export interface NavNode {
   /** Highlighted. On desktop the next submenu level nests beneath it. */
   active: boolean;
-  /** A heading link starts a block of related links. */
-  heading?: boolean;
   href: string;
   /** The extra indent level for a flat list, such as categories. */
   indent?: number;

@@ -10,7 +10,7 @@ import { createTestManagerSession, testCookie } from "#test-utils/session.ts";
 // AdminSession.settingsNagItems population
 // ---------------------------------------------------------------------------
 
-const SUPERUSER_NAG_HREF = "/admin/settings#settings-superuser";
+const SUPERUSER_NAG_HREF = "/admin/settings/account#settings-superuser";
 
 const getOwnerSession = async () => {
   const cookie = await testCookie();

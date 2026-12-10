@@ -29,7 +29,7 @@ When(
   async function (this: TicketsWorld): Promise<void> {
     const browser = await submitRenderedAdminForm(
       this,
-      "/admin/settings?theme=money",
+      "/admin/settings/payment",
       "Save Payment Provider",
       { paymentProvider: "stripe" },
     );
@@ -109,14 +109,14 @@ Given(
 When(
   "the organiser opens the payment settings",
   async function (this: TicketsWorld): Promise<void> {
-    await openAdminPage(this, "/admin/settings?theme=money");
+    await openAdminPage(this, "/admin/settings/payment");
   },
 );
 
 When(
   "the organiser opens the domain settings",
   async function (this: TicketsWorld): Promise<void> {
-    await openAdminPage(this, "/admin/settings?theme=address");
+    await openAdminPage(this, "/admin/settings/domains");
   },
 );
 
@@ -125,7 +125,7 @@ When(
   async function (this: TicketsWorld): Promise<void> {
     const browser = await submitRenderedAdminForm(
       this,
-      "/admin/settings?theme=money",
+      "/admin/settings/payment",
       "Save existing payment provider",
       { existingPaymentProvider: "stripe" },
     );
@@ -148,7 +148,7 @@ When(
       async () => {
         await submitRenderedAdminForm(
           this,
-          "/admin/settings?theme=address",
+          "/admin/settings/domains",
           "Check if the name is free",
           { subdomain },
         );
@@ -237,7 +237,7 @@ Then(
 Then(
   "custom domain changes are available again",
   async function (this: TicketsWorld): Promise<void> {
-    const browser = await openAdminPage(this, "/admin/settings?theme=address");
+    const browser = await openAdminPage(this, "/admin/settings/domains");
     expectButtonDisabled(browser.currentHtml, "Save custom domain", false);
     assert(
       !browser.pageText.includes(

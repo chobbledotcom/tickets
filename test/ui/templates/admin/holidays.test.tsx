@@ -5,7 +5,7 @@ import {
   HolidayEditPanel,
   holidayDeletePage,
   holidayPages,
-} from "#templates/admin/holidays.tsx";
+} from "#templates/admin/settings/holidays.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
@@ -41,8 +41,8 @@ describe("holiday templates", () => {
     it("renders the table below the create form", () => {
       const html = holidayPages.listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
-        '<a class="active" href="/admin/settings?theme=bookings">Logistics</a>',
-        '<a aria-current="page" class="active" href="/admin/holidays">',
+        '<a class="active" href="/admin/settings">Settings</a>',
+        '<a class="active" href="/admin/holidays">Holidays</a>',
         'href="/admin/holidays/42"',
         "Christmas",
         "2026-12-25",

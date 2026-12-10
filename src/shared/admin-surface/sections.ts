@@ -18,25 +18,13 @@ import type {
   AdminDestinationId,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import {
-  type SettingsGroupKey,
-  settingsGroupMenuLabelKey,
-  settingsThemeHref,
-} from "#shared/admin-surface/settings-groups.ts";
 import type { AdminLevel } from "#types";
 
 export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];
-  readonly group?: SettingsGroupKey;
-  /** A heading link starts a block of settings links. */
-  readonly heading?: true;
-  /** A link to a page outside the declared destinations, such as a theme
-   *  page that uses a query parameter. */
-  readonly href?: string;
-  /** A page that shows as a settings tab but not as a sidebar link. */
-  readonly hidden?: true;
   readonly id: AdminDestinationId;
   readonly labelKey: string;
+  readonly summaryKey?: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
 };
 
@@ -55,10 +43,7 @@ const navLink = (
   id: AdminDestinationId,
   labelKey: string,
   options: Partial<
-    Pick<
-      AdminNavEntry,
-      "children" | "group" | "heading" | "hidden" | "href" | "visible"
-    >
+    Pick<AdminNavEntry, "children" | "summaryKey" | "visible">
   > = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
@@ -69,38 +54,29 @@ const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
 const addLink = (id: AdminDestinationId): AdminNavEntry =>
   navLink(id, "nav.sub.add");
 
-/** A settings page that shows as a tab, never as a sidebar link. */
-const tabLink = (id: AdminDestinationId, labelKey: string): AdminNavEntry =>
-  navLink(id, labelKey, { hidden: true });
-
-const collectionLink = (
-  id: AdminDestinationId,
-  labelKey: string,
-  add: AdminDestinationId,
-  feature: AdminFeatureKey,
-): AdminNavEntry =>
-  navLink(id, labelKey, {
-    children: [addLink(add)],
-    visible: featureVisible(feature),
-  });
-
 const featureLink = (
   id: AdminDestinationId,
   labelKey: string,
   feature: AdminFeatureKey,
 ): AdminNavEntry => navLink(id, labelKey, { visible: featureVisible(feature) });
 
-/** Each link takes the theme of its group. */
-const groupedLinks = (
-  group: SettingsGroupKey,
-  entries: readonly AdminNavEntry[],
-): AdminNavEntry[] => entries.map((entry) => ({ ...entry, group }));
+const settingsLink = (
+  id: AdminDestinationId,
+  labelKey: string,
+  summaryKey: string,
+  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
+): AdminNavEntry => navLink(id, labelKey, { ...options, summaryKey });
 
-/** The heading that opens one theme's page. */
-const themeLink = (group: SettingsGroupKey): AdminNavEntry =>
-  navLink("settings", settingsGroupMenuLabelKey(group), {
-    heading: true,
-    href: settingsThemeHref(group),
+const settingsFeatureLink = (
+  id: AdminDestinationId,
+  labelKey: string,
+  summaryKey: string,
+  feature: AdminFeatureKey,
+  add?: AdminDestinationId,
+): AdminNavEntry =>
+  settingsLink(id, labelKey, summaryKey, {
+    ...(add === undefined ? {} : { children: [addLink(add)] }),
+    visible: featureVisible(feature),
   });
 
 const section = (
@@ -120,6 +96,12 @@ const featureSection = (
   more: readonly AdminNavEntry[] = [],
 ): AdminSectionDef =>
   section(id, labelKey, more, { visible: featureVisible(feature) });
+
+/** Diagnostic pages linked at the foot of `/admin/settings`, outside the nav. */
+export const SETTINGS_FOOTER_LINKS: readonly AdminNavEntry[] = [
+  navLink("debug", "nav.sub.debug"),
+  navLink("schemaAtlas", "nav.sub.schema"),
+];
 
 export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
   section("home", "nav.public.home"),
@@ -195,45 +177,133 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     detail: "builtSite",
     visible: (ctx) => ctx.builder,
   }),
+  // Flat alphabetical list of settings pages, with Advanced pinned at the end.
+  /* jscpd:ignore-start -- declarative settings navigation list */
   section("settings", "nav.settings", [
-    themeLink("offerings"),
-    ...groupedLinks("offerings", [
-      tabLink("listingDefaults", "nav.sub.listing_defaults"),
-      tabLink("statuses", "nav.sub.statuses"),
-      collectionLink(
-        "attributes",
-        "nav.sub.attributes",
-        "attributeNew",
-        "attributes",
-      ),
-      collectionLink(
-        "questions",
-        "nav.sub.questions",
-        "questionNew",
-        "questions",
-      ),
-    ]),
-    themeLink("money"),
-    themeLink("messages"),
-    ...groupedLinks("messages", [tabLink("emails", "nav.sub.bulk_email")]),
-    themeLink("bookings"),
-    ...groupedLinks("bookings", [tabLink("holidays", "nav.sub.holidays")]),
-    themeLink("look"),
-    themeLink("address"),
-    themeLink("admin"),
-    themeLink("care"),
-    ...groupedLinks("care", [
-      tabLink("privacy", "nav.sub.privacy"),
-      featureLink(
-        "externalSources",
-        "nav.sub.external_sources",
-        "externalSources",
-      ),
-      tabLink("backup", "nav.sub.backups"),
-      tabLink("debug", "nav.sub.debug"),
-      tabLink("schemaAtlas", "nav.sub.schema"),
-    ]),
+    settingsLink(
+      "settingsAccount",
+      "nav.sub.account",
+      "settings.summary.account",
+    ),
+    settingsLink(
+      "settingsAddressLookup",
+      "nav.sub.address_lookup",
+      "settings.summary.address_lookup",
+    ),
+    settingsLink(
+      "settingsAppearance",
+      "nav.sub.appearance",
+      "settings.summary.appearance",
+    ),
+    settingsFeatureLink(
+      "attributes",
+      "nav.sub.attributes",
+      "settings.summary.attributes",
+      "attributes",
+      "attributeNew",
+    ),
+    settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
+    settingsLink("emails", "nav.sub.bulk_email", "settings.summary.bulk_email"),
+    settingsLink(
+      "settingsBusinessEmail",
+      "nav.sub.business_email",
+      "settings.summary.business_email",
+    ),
+    settingsLink(
+      "settingsCalendarFeeds",
+      "nav.sub.calendar_feeds",
+      "settings.summary.calendar_feeds",
+    ),
+    settingsLink(
+      "settingsDashboardType",
+      "nav.sub.dashboard_type",
+      "settings.summary.dashboard_type",
+    ),
+    settingsLink(
+      "settingsDomains",
+      "nav.sub.domains",
+      "settings.summary.domains",
+      { visible: (ctx) => ctx.domains },
+    ),
+    settingsLink(
+      "settingsEmailTemplates",
+      "nav.sub.email_templates",
+      "settings.summary.email_templates",
+    ),
+    settingsLink("settingsEmbeds", "nav.sub.embeds", "settings.summary.embeds"),
+    settingsFeatureLink(
+      "externalSources",
+      "nav.sub.external_sources",
+      "settings.summary.external_sources",
+      "externalSources",
+    ),
+    settingsLink(
+      "settingsFeatures",
+      "nav.sub.features",
+      "settings.summary.features",
+    ),
+    settingsLink("holidays", "nav.sub.holidays", "settings.summary.holidays"),
+    settingsLink(
+      "listingDefaults",
+      "nav.sub.listing_defaults",
+      "settings.summary.listing_defaults",
+    ),
+    settingsFeatureLink(
+      "logistics",
+      "terms.logistics",
+      "settings.summary.logistics",
+      "logistics",
+    ),
+    settingsLink(
+      "settingsPayment",
+      "nav.sub.payment",
+      "settings.summary.payment",
+    ),
+    settingsLink("privacy", "nav.sub.privacy", "settings.summary.privacy"),
+    settingsLink(
+      "settingsPromoteChobbleTickets",
+      "nav.sub.promote",
+      "settings.summary.promote",
+    ),
+    settingsLink(
+      "settingsShowPublicApi",
+      "nav.sub.public_api",
+      "settings.summary.public_api",
+    ),
+    settingsFeatureLink(
+      "questions",
+      "nav.sub.questions",
+      "settings.summary.questions",
+      "questions",
+      "questionNew",
+    ),
+    settingsLink(
+      "redirects",
+      "nav.sub.redirects",
+      "settings.summary.redirects",
+      {
+        children: [addLink("redirectNew")],
+      },
+    ),
+    settingsLink(
+      "settingsSmsGateway",
+      "nav.sub.sms_gateway",
+      "settings.summary.sms_gateway",
+    ),
+    settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
+    settingsLink(
+      "settingsTableColumns",
+      "nav.sub.table_columns",
+      "settings.summary.table_columns",
+    ),
+    settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
+    settingsLink(
+      "settingsAdvanced",
+      "nav.sub.advanced",
+      "settings.summary.advanced",
+    ),
   ]),
+  /* jscpd:ignore-end */
   section("guide", "nav.guide", [
     navLink("support", "nav.support", { visible: (ctx) => ctx.support }),
   ]),

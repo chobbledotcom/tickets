@@ -93,11 +93,10 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/attendees/new":
     "/admin/attendees > /admin/attendees/new | sub-nav | -",
   "/admin/attributes":
-    "/admin/settings > /admin/settings?theme=offerings > /admin/attributes | sub-nav | listings",
+    "/admin/settings > /admin/attributes | sub-nav | listings",
   "/admin/attributes/new":
     "/admin/settings > /admin/attributes > /admin/attributes/new | sub-nav | -",
-  "/admin/backup":
-    "/admin/settings > /admin/settings?theme=care | sub-nav | backups",
+  "/admin/backup": "/admin/settings > /admin/backup | sub-nav | backups",
   "/admin/calendar": "/admin/calendar | sub-nav | calendar",
   // The import page marks its own Import link. It marked only Listings before.
   "/admin/catalog/import":
@@ -105,53 +104,87 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/categories": "/admin/categories | sub-nav | categories",
   "/admin/categories/new":
     "/admin/categories > /admin/categories/new | sub-nav | -",
-  "/admin/debug":
-    "/admin/settings > /admin/settings?theme=care | sub-nav | settings",
+  "/admin/debug": "/admin/settings | no sub-nav | settings",
   "/admin/deliveries":
     "/admin/calendar > /admin/deliveries | sub-nav | logistics",
-  "/admin/emails":
-    "/admin/settings > /admin/settings?theme=messages | sub-nav | bulk-email",
+  "/admin/emails": "/admin/settings > /admin/emails | sub-nav | bulk-email",
   "/admin/external-sources":
-    "/admin/settings > /admin/settings?theme=care > /admin/external-sources | sub-nav | external-sources",
+    "/admin/settings > /admin/external-sources | sub-nav | external-sources",
   "/admin/formatting": "- | no sub-nav | -",
   "/admin/groups": "/admin/groups | sub-nav | packages",
   "/admin/groups/new": "/admin/groups > /admin/groups/new | sub-nav | -",
   "/admin/guide": "/admin/guide | no sub-nav | -",
-  "/admin/holidays":
-    "/admin/settings > /admin/settings?theme=bookings | sub-nav | holidays",
+  "/admin/holidays": "/admin/settings > /admin/holidays | sub-nav | holidays",
   "/admin/images": "- | no sub-nav | images",
   "/admin/invoices": "/admin/invoices | no sub-nav | -",
   // The new invoice page marks Invoices. It marked nothing before.
   "/admin/invoices/new": "/admin/invoices | no sub-nav | -",
   "/admin/ledger": "/admin/ledger | no sub-nav | ledger",
   "/admin/listing-defaults":
-    "/admin/settings > /admin/settings?theme=offerings | sub-nav | listings",
+    "/admin/settings > /admin/listing-defaults | sub-nav | listings",
   "/admin/listing/new": "/admin/listings > /admin/listing/new | sub-nav | -",
   "/admin/listings": "/admin/listings | sub-nav | listings",
   "/admin/log": "- | no sub-nav | activity-log",
+  "/admin/logistics":
+    "/admin/settings > /admin/logistics | sub-nav | logistics",
+  "/admin/logistics/run-sheet":
+    "/admin/settings > /admin/logistics | sub-nav | logistics",
   "/admin/logout": "- | no sub-nav | -",
   "/admin/migrate/rebuild-payment-references": "- | no sub-nav | -",
   "/admin/modifiers": "/admin/modifiers | sub-nav | modifiers",
   "/admin/modifiers/new":
     "/admin/modifiers > /admin/modifiers/new | sub-nav | -",
-  "/admin/privacy":
-    "/admin/settings > /admin/settings?theme=care | sub-nav | data-privacy",
+  "/admin/privacy": "/admin/settings > /admin/privacy | sub-nav | data-privacy",
   "/admin/questions":
-    "/admin/settings > /admin/settings?theme=offerings > /admin/questions | sub-nav | questions",
+    "/admin/settings > /admin/questions | sub-nav | questions",
   "/admin/questions/new":
     "/admin/settings > /admin/questions > /admin/questions/new | sub-nav | -",
-  "/admin/redirects": "- | no sub-nav | settings",
-  "/admin/redirects/new": "- | no sub-nav | -",
+  "/admin/redirects": "/admin/settings > /admin/redirects | sub-nav | settings",
+  "/admin/redirects/new":
+    "/admin/settings > /admin/redirects > /admin/redirects/new | sub-nav | -",
   "/admin/scanner": "/admin/ | no sub-nav | -",
-  "/admin/schema":
-    "/admin/settings > /admin/settings?theme=care | sub-nav | settings",
+  "/admin/schema": "/admin/settings | no sub-nav | settings",
   "/admin/servicing": "/admin/servicing | sub-nav | servicing",
   "/admin/servicing/new":
     "/admin/servicing > /admin/servicing/new | sub-nav | -",
   "/admin/sessions": "/admin/users > /admin/sessions | sub-nav | login",
   "/admin/settings": "/admin/settings | sub-nav | settings",
+  "/admin/settings/account":
+    "/admin/settings > /admin/settings/account | sub-nav | settings",
+  "/admin/settings/address-lookup":
+    "/admin/settings > /admin/settings/address-lookup | sub-nav | settings",
+  "/admin/settings/advanced":
+    "/admin/settings > /admin/settings/advanced | sub-nav | settings",
+  "/admin/settings/appearance":
+    "/admin/settings > /admin/settings/appearance | sub-nav | settings",
+  "/admin/settings/business-email":
+    "/admin/settings > /admin/settings/business-email | sub-nav | settings",
+  "/admin/settings/calendar-feeds":
+    "/admin/settings > /admin/settings/calendar-feeds | sub-nav | settings",
+  "/admin/settings/dashboard-type":
+    "/admin/settings > /admin/settings/dashboard-type | sub-nav | settings",
+  "/admin/settings/email-templates":
+    "/admin/settings > /admin/settings/email-templates | sub-nav | settings",
+  "/admin/settings/email-templates/admin":
+    "/admin/settings > /admin/settings/email-templates | sub-nav | settings",
+  "/admin/settings/embeds":
+    "/admin/settings > /admin/settings/embeds | sub-nav | settings",
+  "/admin/settings/features":
+    "/admin/settings > /admin/settings/features | sub-nav | settings",
+  "/admin/settings/payment":
+    "/admin/settings > /admin/settings/payment | sub-nav | settings",
+  "/admin/settings/promote-chobble-tickets":
+    "/admin/settings > /admin/settings/promote-chobble-tickets | sub-nav | settings",
+  "/admin/settings/show-public-api":
+    "/admin/settings > /admin/settings/show-public-api | sub-nav | settings",
+  "/admin/settings/sms-gateway":
+    "/admin/settings > /admin/settings/sms-gateway | sub-nav | settings",
   "/admin/settings/statuses":
-    "/admin/settings > /admin/settings?theme=offerings | sub-nav | attendee-statuses",
+    "/admin/settings > /admin/settings/statuses | sub-nav | attendee-statuses",
+  "/admin/settings/table-columns":
+    "/admin/settings > /admin/settings/table-columns | sub-nav | settings",
+  "/admin/settings/terms":
+    "/admin/settings > /admin/settings/terms | sub-nav | settings",
   "/admin/site": "/admin/site | sub-nav | public-site",
   "/admin/site/contact":
     "/admin/site > /admin/site/contact | sub-nav | public-site",

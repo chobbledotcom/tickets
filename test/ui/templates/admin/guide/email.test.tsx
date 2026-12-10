@@ -1,4 +1,4 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { renderGuideSections } from "#templates/admin/guide/components.tsx";
@@ -39,7 +39,7 @@ describe("guide > email sections", () => {
     const html = String(renderGuideSections(emailSections(hostWithEmail)));
     expectIncludesAll(html, [
       "using <strong>Host Mail</strong> and the address <code>host@example.com</code>. You can use your own company instead",
-      'enter it in <a href="/admin/settings?theme=messages#settings-email">Messages and Tickets</a>. Your own settings come first',
+      'enter it in <a href="/admin/settings/advanced#settings-email">Advanced settings</a>. Your own settings come first',
     ]);
     const withoutFrom = String(
       renderGuideSections(
@@ -55,7 +55,7 @@ describe("guide > email sections", () => {
   it("the setup steps and section anchors render exactly", () => {
     const html = renderEmailGuide();
     expectIncludesAll(html, [
-      'Go to <a href="/admin/settings?theme=messages#settings-email">Messages and Tickets</a> and find the <strong>Email</strong> section',
+      'Go to <a href="/admin/settings/advanced#settings-email">Advanced settings</a> and find the <strong>Email</strong> section',
       "Choose your email company from the dropdown",
       '<h3 id="email">',
       '<h3 id="email-templates">',
@@ -72,12 +72,11 @@ describe("guide > email sections", () => {
     ]);
   });
 
-  it("every settings link opens the Messages theme page", () => {
+  it("every settings link opens the Advanced settings page", () => {
     const html = renderEmailGuide();
-    assert(!html.includes("/admin/settings-advanced"));
     assertStringIncludes(
       html,
-      'href="/admin/settings?theme=messages#settings-email"',
+      'href="/admin/settings/advanced#settings-email"',
     );
   });
 });

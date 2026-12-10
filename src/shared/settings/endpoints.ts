@@ -1,73 +1,89 @@
 // effects: pure
 /**
  * Every settings endpoint, declared once. An entry names the address below
- * `/admin/settings/` that the endpoint answers, and the theme page that shows
- * its form and gets the replies of its POST. The admin surface, the route
- * table, the form ids, and the form actions all come from this table.
+ * `/admin/settings/` that the endpoint answers, and the settings page that gets
+ * the replies of its POST. The admin surface, the route table, the form ids,
+ * and the form actions all come from this table.
  */
 
-import type { SettingsGroupKey } from "#shared/admin-surface/settings-groups.ts";
+import {
+  EMAIL_TEMPLATES_ADMIN_PATH,
+  LOGISTICS_RUN_SHEET_PATH,
+  SETTINGS_PAGE_DESTINATIONS,
+  type SettingsDestinationKey,
+  type SettingsPageKey,
+  type SettingsPagePath,
+  type SettingsSubPath,
+  settingsDestinationMap,
+  settingsPagePath,
+  settingsSlugPath,
+} from "#shared/settings/pages.ts";
 
 type SettingsEndpointSpec = {
-  readonly theme: SettingsGroupKey;
-  readonly slug: string;
   /** Set only where the page uses an id that the slug cannot give. */
   readonly formId?: string;
-};
+  readonly slug: string;
+} & ({ readonly page: SettingsPageKey } | { readonly returnTo: string });
 
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_ENDPOINTS = {
-  addressLookup: { slug: "address-lookup", theme: "money" },
-  appleWallet: { slug: "apple-wallet", theme: "messages" },
-  attendeeColumnOrder: { slug: "attendee-column-order", theme: "admin" },
-  bookingFee: { slug: "booking-fee", theme: "money" },
-  businessEmail: { slug: "business-email", theme: "messages" },
-  calendarFeeds: { slug: "calendar-feeds", theme: "admin" },
-  customCss: { slug: "custom-css", theme: "look" },
-  customDomain: { slug: "custom-domain", theme: "address" },
-  customDomainValidate: { slug: "custom-domain/validate", theme: "address" },
-  dashboardType: { slug: "dashboard-type", theme: "admin" },
-  email: { slug: "email", theme: "messages" },
+  addressLookup: { page: "addressLookup", slug: "address-lookup" },
+  appleWallet: { page: "advanced", slug: "apple-wallet" },
+  attendeeColumnOrder: { page: "tableColumns", slug: "attendee-column-order" },
+  bookingFee: { page: "payment", slug: "booking-fee" },
+  businessEmail: { page: "businessEmail", slug: "business-email" },
+  calendarFeeds: { page: "calendarFeeds", slug: "calendar-feeds" },
+  customCss: { page: "appearance", slug: "custom-css" },
+  customDomain: { page: "domains", slug: "custom-domain" },
+  customDomainValidate: { page: "domains", slug: "custom-domain/validate" },
+  dashboardType: { page: "dashboardType", slug: "dashboard-type" },
+  email: { page: "advanced", slug: "email" },
   emailTemplatesAdmin: {
     formId: "settings-email-tpl-admin",
+    returnTo: EMAIL_TEMPLATES_ADMIN_PATH,
     slug: "email-templates/admin",
-    theme: "messages",
   },
   emailTemplatesConfirmation: {
     formId: "settings-email-tpl-confirmation",
+    page: "emailTemplates",
     slug: "email-templates/confirmation",
-    theme: "messages",
   },
-  emailTest: { slug: "email/test", theme: "messages" },
-  embedHosts: { slug: "embed-hosts", theme: "address" },
-  externalOrder: { slug: "external-order", theme: "address" },
-  googleWallet: { slug: "google-wallet", theme: "messages" },
-  headerImage: { slug: "header-image", theme: "look" },
-  headerImageDelete: { slug: "header-image/delete", theme: "look" },
-  hostSubdomain: { slug: "host-subdomain", theme: "address" },
-  listingColumnOrder: { slug: "listing-column-order", theme: "admin" },
-  logisticsRunSheet: { slug: "logistics-run-sheet", theme: "bookings" },
-  paymentProvider: { slug: "payment-provider", theme: "money" },
+  emailTest: { page: "advanced", slug: "email/test" },
+  embedHosts: { page: "embeds", slug: "embed-hosts" },
+  externalOrder: { page: "embeds", slug: "external-order" },
+  googleWallet: { page: "advanced", slug: "google-wallet" },
+  headerImage: { page: "appearance", slug: "header-image" },
+  headerImageDelete: { page: "appearance", slug: "header-image/delete" },
+  hostSubdomain: { page: "domains", slug: "host-subdomain" },
+  listingColumnOrder: { page: "tableColumns", slug: "listing-column-order" },
+  logisticsRunSheet: {
+    returnTo: LOGISTICS_RUN_SHEET_PATH,
+    slug: "logistics-run-sheet",
+  },
+  paymentProvider: { page: "payment", slug: "payment-provider" },
   paymentProviderRecovery: {
+    page: "payment",
     slug: "payment-provider-recovery",
-    theme: "money",
   },
-  promoteChobbleTickets: { slug: "promote-chobble-tickets", theme: "look" },
-  resetDatabase: { slug: "reset-database", theme: "care" },
-  showPublicApi: { slug: "show-public-api", theme: "address" },
-  siteFooter: { slug: "site-footer", theme: "look" },
-  smsGateway: { slug: "sms-gateway", theme: "messages" },
-  square: { slug: "square", theme: "money" },
-  squareTest: { slug: "square/test", theme: "money" },
-  squareWebhook: { slug: "square-webhook", theme: "money" },
-  stripe: { slug: "stripe", theme: "money" },
-  stripeTest: { slug: "stripe/test", theme: "money" },
-  sumup: { slug: "sumup", theme: "money" },
-  sumupTest: { slug: "sumup/test", theme: "money" },
-  superuser: { slug: "superuser", theme: "care" },
-  tax: { slug: "tax", theme: "money" },
-  terms: { slug: "terms", theme: "money" },
-  theme: { slug: "theme", theme: "look" },
+  promoteChobbleTickets: {
+    page: "promoteChobbleTickets",
+    slug: "promote-chobble-tickets",
+  },
+  resetDatabase: { page: "advanced", slug: "reset-database" },
+  showPublicApi: { page: "showPublicApi", slug: "show-public-api" },
+  siteFooter: { page: "appearance", slug: "site-footer" },
+  smsGateway: { page: "smsGateway", slug: "sms-gateway" },
+  square: { page: "payment", slug: "square" },
+  squareTest: { page: "payment", slug: "square/test" },
+  squareWebhook: { page: "payment", slug: "square-webhook" },
+  stripe: { page: "payment", slug: "stripe" },
+  stripeTest: { page: "payment", slug: "stripe/test" },
+  sumup: { page: "payment", slug: "sumup" },
+  sumupTest: { page: "payment", slug: "sumup/test" },
+  superuser: { page: "account", slug: "superuser" },
+  tax: { page: "payment", slug: "tax" },
+  terms: { page: "terms", slug: "terms" },
+  theme: { page: "appearance", slug: "theme" },
 } as const satisfies Record<string, SettingsEndpointSpec>;
 /* jscpd:ignore-end */
 
@@ -75,33 +91,27 @@ type SettingsEndpoints = typeof SETTINGS_ENDPOINTS;
 export type SettingsEndpointName = keyof SettingsEndpoints;
 
 export type SettingsEndpointPath<Name extends SettingsEndpointName> =
-  `/admin/settings/${SettingsEndpoints[Name]["slug"]}`;
+  SettingsSubPath<SettingsEndpoints[Name]["slug"]>;
 
 export const SETTINGS_ENDPOINT_NAMES = Object.keys(
   SETTINGS_ENDPOINTS,
 ) as SettingsEndpointName[];
 
-export const settingsEndpointPath = <Name extends SettingsEndpointName>(
-  name: Name,
-): SettingsEndpointPath<Name> =>
-  `/admin/settings/${SETTINGS_ENDPOINTS[name].slug}`;
+export const settingsEndpointPath = settingsSlugPath(SETTINGS_ENDPOINTS);
+
+/** The page path where one endpoint returns after POST. */
+export const settingsEndpointReturnPath = (
+  name: SettingsEndpointName,
+): string => {
+  const spec: SettingsEndpointSpec = SETTINGS_ENDPOINTS[name];
+  return "returnTo" in spec ? spec.returnTo : settingsPagePath(spec.page);
+};
 
 /** The id of the one form that posts to an endpoint, which is also its flash
  *  target and page anchor: `email/test` gives `settings-email-test`. */
 export const settingsFormId = (name: SettingsEndpointName): string => {
   const spec: SettingsEndpointSpec = SETTINGS_ENDPOINTS[name];
   return spec.formId ?? `settings-${spec.slug.replaceAll("/", "-")}`;
-};
-
-/** The theme page that holds one form, or null for a form id that no endpoint
- *  owns. */
-export const settingsFormThemeOrNull = (
-  formId: string,
-): SettingsGroupKey | null => {
-  const name = SETTINGS_ENDPOINT_NAMES.find(
-    (candidate) => settingsFormId(candidate) === formId,
-  );
-  return name === undefined ? null : SETTINGS_ENDPOINTS[name].theme;
 };
 
 /** The `action` and `id` of the form that posts to an endpoint. */
@@ -112,16 +122,29 @@ export const settingsFormTarget = (
   id: settingsFormId(name),
 });
 
-/** The admin destinations of the endpoints: `email` is `settingsEmail`. */
+const VIEW_PAGE_PATHS = new Set<string>([
+  ...Object.values(SETTINGS_PAGE_DESTINATIONS),
+  EMAIL_TEMPLATES_ADMIN_PATH,
+]);
+
+type SettingsViewPath =
+  | SettingsPagePath<SettingsPageKey>
+  | typeof EMAIL_TEMPLATES_ADMIN_PATH;
+
+type SettingsWriteEndpointName = {
+  [Name in SettingsEndpointName]: SettingsEndpointPath<Name> extends SettingsViewPath
+    ? never
+    : Name;
+}[SettingsEndpointName];
+
+/** The POST-only admin destinations of the endpoints that share no GET page. */
 type SettingsEndpointDestinations = {
-  readonly [Name in SettingsEndpointName as `settings${Capitalize<Name>}`]: SettingsEndpointPath<Name>;
+  readonly [Name in SettingsWriteEndpointName as SettingsDestinationKey<Name>]: SettingsEndpointPath<Name>;
 };
 
-const destinationEntry = (name: SettingsEndpointName): [string, string] => [
-  `settings${name.charAt(0).toUpperCase()}${name.slice(1)}`,
-  settingsEndpointPath(name),
-];
-
-export const SETTINGS_ENDPOINT_DESTINATIONS = Object.fromEntries(
-  SETTINGS_ENDPOINT_NAMES.map(destinationEntry),
+export const SETTINGS_ENDPOINT_DESTINATIONS = settingsDestinationMap(
+  SETTINGS_ENDPOINT_NAMES.filter(
+    (name) => !VIEW_PAGE_PATHS.has(settingsEndpointPath(name)),
+  ),
+  settingsEndpointPath,
 ) as SettingsEndpointDestinations;

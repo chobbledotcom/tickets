@@ -140,7 +140,7 @@ const buildGroups = (
  * cannot open advanced settings, so no forbidden link renders. */
 const editTemplateHref = (session: AuthSession): string | null =>
   session.adminLevel === "owner" && settingsRead.features.logistics
-    ? "/admin/settings?theme=bookings#settings-logistics-run-sheet"
+    ? "/admin/logistics/run-sheet"
     : null;
 
 const loadLegLookups = async (

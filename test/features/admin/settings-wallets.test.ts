@@ -76,7 +76,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
       );
 
       await expectFlashRedirect(
-        "/admin/settings?theme=messages&form=settings-google-wallet#settings-google-wallet",
+        "/admin/settings/advanced?form=settings-google-wallet#settings-google-wallet",
         expect.stringContaining(message),
         false,
       )(response);
@@ -95,7 +95,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
     );
 
     await expectFlashRedirect(
-      "/admin/settings?theme=messages&form=settings-google-wallet#settings-google-wallet",
+      "/admin/settings/advanced?form=settings-google-wallet#settings-google-wallet",
       "Google Wallet settings updated",
     )(response);
 
@@ -127,7 +127,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
     );
 
     await expectFlashRedirect(
-      "/admin/settings?theme=messages&form=settings-google-wallet#settings-google-wallet",
+      "/admin/settings/advanced?form=settings-google-wallet#settings-google-wallet",
       "Google Wallet configuration cleared",
     )(response);
     expect(settings.googleWallet.hasDbConfig).toBe(false);
@@ -139,7 +139,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
   it("shows Google Wallet section with values when configured", async () => {
     await configureGoogleWallet();
     const { cookie } = await loginAsAdmin();
-    const response = await awaitTestRequest("/admin/settings?theme=messages", {
+    const response = await awaitTestRequest("/admin/settings/advanced", {
       cookie,
     });
     const body = await response.text();
@@ -172,12 +172,9 @@ describeWithEnv(
     it("settings page shows host Google Wallet label when env vars configured", async () => {
       using _env = setGoogleWalletEnvVars();
       const { cookie } = await loginAsAdmin();
-      const response = await awaitTestRequest(
-        "/admin/settings?theme=messages",
-        {
-          cookie,
-        },
-      );
+      const response = await awaitTestRequest("/admin/settings/advanced", {
+        cookie,
+      });
       await expectHtml(response, {
         contains: ["Host env (9876543210)", "Currently using"],
       });
@@ -187,12 +184,9 @@ describeWithEnv(
       using _env = setGoogleWalletEnvVars();
       await configureGoogleWallet();
       const { cookie } = await loginAsAdmin();
-      const response = await awaitTestRequest(
-        "/admin/settings?theme=messages",
-        {
-          cookie,
-        },
-      );
+      const response = await awaitTestRequest("/admin/settings/advanced", {
+        cookie,
+      });
       await expectHtml(response, {
         contains: ["Host env (9876543210)", "Overriding"],
       });

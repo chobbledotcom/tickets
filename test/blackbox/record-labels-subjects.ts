@@ -154,7 +154,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
     };
   },
   logisticsAgent: async ({ app }) => {
-    const page = "/admin/settings?theme=bookings";
+    const page = "/admin/logistics";
     const linkedIds = async (): Promise<Set<number>> => {
       const html = (await app.get(page)).html;
       return new Set(

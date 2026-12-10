@@ -1,11 +1,11 @@
 // effects: pure
 /**
- * Admin Notification Email Template form for the Messages theme
+ * Admin Notification Email Template form for the Email templates page.
  */
 
 import { t } from "#i18n";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
-import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsSection } from "#templates/admin/settings/advanced-state.ts";
 import { emailTemplateFields } from "#templates/components/email-template-fields.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { defaultEmailTemplate } from "#templates/email/defaults.ts";

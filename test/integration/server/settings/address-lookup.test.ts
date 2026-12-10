@@ -112,9 +112,9 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
     });
   });
 
-  describe("GET /admin/settings?theme=money", () => {
+  describe("GET /admin/settings/address-lookup", () => {
     it("shows the address lookup section with the provider picklist", async () => {
-      const response = await adminGet("/admin/settings?theme=money");
+      const response = await adminGet("/admin/settings/address-lookup");
       const html = await response.text();
       expectIncludesAll(html, [
         "settings-address-lookup",
@@ -127,7 +127,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
 
     it("masks a stored API key instead of echoing it", async () => {
       await saveEasypostcodes();
-      const response = await adminGet("/admin/settings?theme=money");
+      const response = await adminGet("/admin/settings/address-lookup");
       const html = await response.text();
       assertStringIncludes(html, MASK_SENTINEL);
       assert(!html.includes("epc-key-1"));

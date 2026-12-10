@@ -17,7 +17,7 @@ import {
 } from "#shared/payment-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
-import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   AdminPostForm,

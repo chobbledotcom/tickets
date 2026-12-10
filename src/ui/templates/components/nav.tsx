@@ -39,7 +39,7 @@ export const nodeLis = (
   nested: (node: NavNode) => JSX.Element | null = () => null,
 ): JSX.Element[] =>
   nodes.map((node) => (
-    <li class={node.heading === true ? "admin-nav-heading" : undefined}>
+    <li>
       <NodeLink node={node} />
       {nested(node)}
     </li>
