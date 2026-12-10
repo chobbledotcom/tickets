@@ -109,6 +109,28 @@ const expectInside = (
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 0.5);
 };
 
+/** Waits for the open shells to re-clamp inside a viewport. The clamp runs
+ * on the window's resize event, which can land after the viewport change
+ * resolves. */
+const waitForShellInside = async (
+  page: Page,
+  viewport: { height: number; width: number },
+): Promise<void> => {
+  await page.waitForFunction(
+    (size) =>
+      [...document.querySelectorAll("dialog.admin-modal")].every((dialog) => {
+        const box = dialog.getBoundingClientRect();
+        return (
+          box.x >= 0 &&
+          box.x + box.width <= size.width + 0.5 &&
+          box.y >= 0 &&
+          box.y + box.height <= size.height + 0.5
+        );
+      }),
+    viewport,
+  );
+};
+
 /** Press on `locator`'s centre and move the pointer by a step. The button
  *  stays down, so the caller can look at the drag in progress. */
 const pressAndMove = async (
@@ -324,6 +346,7 @@ describeWithBrowser(
 
         const smaller = { height: 700, width: 900 };
         await page.setViewportSize(smaller);
+        await waitForShellInside(page, smaller);
         expectInside(await boxOf(dialog), smaller);
       });
     });
