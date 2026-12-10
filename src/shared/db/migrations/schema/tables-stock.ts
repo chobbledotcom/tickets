@@ -90,7 +90,6 @@ export const stockTables = declaredTables([
   ],
   [
     // One row of stock: one physical unit, or a batch of the same thing.
-    // The listing link is optional, so stock can stay apart from listings.
     // `sku` is sealed text, and `sku_index` is its blind index, so no two
     // items share a SKU. A unit has a quantity of 1. `status` says where the
     // item is in its life. `revision` grows with each write, so a write from
@@ -99,7 +98,6 @@ export const stockTables = declaredTables([
     {
       columns: [
         ["id", rowId],
-        ["listing_id", wholeNumberStartingAtNull],
         ["location_id", wholeNumber],
         [
           "item_kind",
@@ -139,7 +137,6 @@ export const stockTables = declaredTables([
         ["revision", wholeNumberStartingAtOne],
       ],
       indexes: [
-        plainIndex("idx_stock_items_listing", "listing_id"),
         plainIndex("idx_stock_items_location", "location_id"),
         uniqueIndex("idx_stock_items_sku", "sku_index"),
       ],
@@ -218,6 +215,30 @@ export const stockTables = declaredTables([
           ),
           where: sql`packed_inside_parent = 1`,
         },
+      ],
+    },
+  ],
+  [
+    // One link between a stock item and a listing that it fulfills. One item
+    // can fulfill many listings, and one listing can draw from many items.
+    // `quantity_required` is how many units one booking of the listing needs.
+    "stock_item_listings",
+    {
+      columns: [
+        ["stock_item_id", wholeNumber],
+        ["listing_id", wholeNumber],
+        [
+          "quantity_required",
+          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
+        ],
+      ],
+      indexes: [
+        uniqueIndex(
+          "idx_stock_item_listings_pair",
+          "stock_item_id",
+          "listing_id",
+        ),
+        plainIndex("idx_stock_item_listings_listing", "listing_id"),
       ],
     },
   ],

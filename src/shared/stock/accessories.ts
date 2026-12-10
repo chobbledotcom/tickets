@@ -6,18 +6,21 @@
 import * as v from "valibot";
 import type { FormParams } from "#shared/form-data.ts";
 import { reachableFrom } from "#shared/graph.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
 import {
+  PositiveWholeNumber,
+  parseAttachLinkBody,
+  quantityExceedsUnit,
+  readOptionalQuantityField,
   type TrackingMode,
   UNIT_QUANTITY,
-  UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
-import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
+import { parseSignedInt } from "#shared/validation/number.ts";
 
 /** One stored edge in the kit graph, as its two item ids. */
 type KitEdge = {
@@ -62,8 +65,6 @@ export const STOCK_ACCESSORY_FAILURE_STATUS = {
   parent_retired: 409,
 } as const satisfies Record<StockAccessoryFailure, number>;
 /* jscpd:ignore-end */
-
-const PositiveWholeNumber = integerAtLeast(1);
 
 /** One kit link as the admin API answers with it. */
 export const StockItemAccessoryRowSchema = v.object({
@@ -116,27 +117,22 @@ export const readAttachAccessoryForm = (
   KitLinkOptions & { readonly accessoryItemId: number },
   "accessory_missing" | "quantity_invalid"
 > => {
-  const rawId = parseSignedInt(form.getString("accessoryItemId"));
-  const rawQty = form.getString("quantityRequired").trim();
-  const parsedQty = rawQty === "" ? UNIT_QUANTITY : parseSignedInt(rawQty);
-  const parsed = v.safeParse(AttachAccessoryBodySchema, {
-    accessory_item_id: rawId,
-    packed_inside_parent: form.getString("packedInsideParent") === "true",
-    quantity_required: parsedQty,
-    required_in_kit: form.getString("requiredInKit") === "true",
-  });
-  if (!parsed.success) {
-    const firstKey = parsed.issues[0]?.path?.[0]?.key;
-    return errorResult(
-      firstKey === "quantity_required"
-        ? "quantity_invalid"
-        : "accessory_missing",
-    );
-  }
-  return okResult({
-    accessoryItemId: parsed.output.accessory_item_id,
-    ...kitOptionsFromWire(parsed.output),
-  });
+  const parsed = parseAttachLinkBody(
+    AttachAccessoryBodySchema,
+    {
+      accessory_item_id: parseSignedInt(form.getString("accessoryItemId")),
+      packed_inside_parent: form.getString("packedInsideParent") === "true",
+      quantity_required: readOptionalQuantityField(form),
+      required_in_kit: form.getString("requiredInKit") === "true",
+    },
+    "accessory_missing",
+  );
+  return parsed.ok
+    ? okResult({
+        accessoryItemId: parsed.value.accessory_item_id,
+        ...kitOptionsFromWire(parsed.value),
+      })
+    : parsed;
 };
 
 /** Adjacency list from each accessory id to all of its direct parent ids. */
@@ -174,10 +170,7 @@ const linkOptionsRefusalOrNull = (
   parentId: number,
   options: KitLinkOptions,
 ): StockAccessoryFailure | null => {
-  if (
-    accessory.trackingMode === UNIT_TRACKING_MODE &&
-    options.quantityRequired !== UNIT_QUANTITY
-  ) {
+  if (quantityExceedsUnit(accessory.trackingMode, options.quantityRequired)) {
     return "accessory_quantity_unit";
   }
   if (

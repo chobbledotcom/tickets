@@ -13,10 +13,10 @@ import {
 } from "#shared/stock/items.ts";
 import { stockKeyText } from "#shared/stock/primitives.ts";
 
-/** A single main item of a listing, new, in a location that is in use. */
+/** A single main item, new, in a location that is in use. */
 const GOOD: StockItemFacts = {
   hasMultiUnitAccessoryLink: false,
-  listing: "found",
+  hasMultiUnitListingLink: false,
   location: { id: 4, status: "active" },
   quantity: 1,
   status: "available",
@@ -31,7 +31,7 @@ const CASES: readonly (readonly [
   Partial<StockItemFacts>,
   ReturnType<typeof stockItemRefusalOrNull>,
 ])[] = [
-  ["a single main item of a listing", {}, null],
+  ["a single main item", {}, null],
   ["a single item with a quantity of 2", { quantity: 2 }, "quantity_unit"],
   ["a single item with a quantity of 0", { quantity: 0 }, "quantity_unit"],
   [
@@ -44,15 +44,18 @@ const CASES: readonly (readonly [
     { hasMultiUnitAccessoryLink: true, quantity: 4, trackingMode: "bulk" },
     null,
   ],
+  [
+    "a single item that a listing link needs more than 1 of",
+    { hasMultiUnitListingLink: true },
+    "listing_quantity_unit",
+  ],
+  [
+    "a batch that a listing link needs more than 1 of",
+    { hasMultiUnitListingLink: true, quantity: 4, trackingMode: "bulk" },
+    null,
+  ],
   ["a batch of 40", { quantity: 40, trackingMode: "bulk" }, null],
   ["an empty batch", { quantity: 0, trackingMode: "bulk" }, null],
-  ["a listing that does not exist", { listing: "missing" }, "listing_missing"],
-  ["an item with no listing", { listing: null }, null],
-  [
-    "an item with no listing in a location that does not exist",
-    { listing: null, location: null },
-    "location_missing",
-  ],
   ["a location that does not exist", { location: null }, "location_missing"],
   [
     "a new item in a full location",
@@ -147,14 +150,19 @@ const CASES: readonly (readonly [
     "location_missing",
   ],
   [
-    "a wrong quantity answers before a wrong listing",
-    { listing: "missing", quantity: 2 },
+    "a wrong quantity answers before a multi-unit link",
+    { hasMultiUnitListingLink: true, quantity: 2 },
     "quantity_unit",
   ],
   [
-    "a wrong listing answers before a wrong location",
-    { listing: "missing", location: null },
-    "listing_missing",
+    "a multi-unit accessory link answers before a multi-unit listing link",
+    { hasMultiUnitAccessoryLink: true, hasMultiUnitListingLink: true },
+    "accessory_quantity_unit",
+  ],
+  [
+    "a multi-unit listing link answers before a wrong location",
+    { hasMultiUnitListingLink: true, location: null },
+    "listing_quantity_unit",
   ],
 ];
 
@@ -162,7 +170,8 @@ const CASES: readonly (readonly [
 const STATUSES = {
   accessory_quantity_unit: 400,
   has_kit_links: 409,
-  listing_missing: 400,
+  has_listing_links: 409,
+  listing_quantity_unit: 400,
   location_closed: 409,
   location_missing: 400,
   not_movable: 409,
@@ -242,7 +251,6 @@ describe("stock item rules", () => {
   it("fills each value that a save leaves out", () => {
     expect(stockItemValues({})).toEqual({
       itemKind: "primary",
-      listingId: null,
       quantity: 1,
       trackingMode: "unit",
     });
@@ -251,7 +259,6 @@ describe("stock item rules", () => {
   it("keeps each value that a save names, also a zero", () => {
     const named = {
       itemKind: "accessory",
-      listingId: 0,
       quantity: 0,
       trackingMode: "bulk",
     };

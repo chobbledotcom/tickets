@@ -10,6 +10,7 @@ import { requiredMapValue } from "#fp";
 import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import type {
@@ -29,10 +30,12 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
+import { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import type {
   StatusPlanner,
   StoredStatus,
 } from "#shared/stock/status-machine.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const LOCATIONS = ADMIN_API_RESOURCES["stock-locations"];
 const ITEMS = ADMIN_API_RESOURCES["stock-items"];
@@ -85,10 +88,27 @@ export const warehouseRecordLine = (
     : `${noun} ${key} created and set to ${movedTo}.`;
 };
 
+/** The warning for a kept record whose status differs from the example. */
+export const keptStatusLine = (
+  noun: string,
+  key: string,
+  actual: string,
+  expected: string,
+): string =>
+  // Retired is final, so no status control can restore the example.
+  actual === "retired"
+    ? `Warning: ${noun} ${key} is retired. Delete the record in the warehouse. The next deploy creates it again.`
+    : `Warning: ${noun} ${key} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`;
+
 const pendingLines = (noun: string, key: string) => ({
   created: warehouseRecordLine(noun, key, true, null),
   kept: warehouseRecordLine(noun, key, false, null),
 });
+
+const field =
+  <Key extends string>(key: Key) =>
+  <Value>(row: Readonly<Record<Key, Value>>): Value =>
+    row[key];
 
 /** Build the ensure + transition operations for one stock resource kind. */
 const stockKindFor =
@@ -97,16 +117,19 @@ const stockKindFor =
     Entry extends StockResource,
     const Key extends string,
     Row extends KeyedRow<Key> & RevisionRow,
+    Status extends string,
+    Event extends string,
   >(
     entry: Entry,
     keyField: Key,
     noun: string,
+    machine: StatusPlanner<Status, Event>,
     list: (
       answer: Awaited<ReturnType<typeof adminApiList<Entry>>>,
     ) => readonly Row[],
     unwrap: (answer: v.InferOutput<Entry["singleSchema"]>) => Row,
   ) => ({
-    ensure: async <Item extends { readonly events: readonly string[] }>(
+    ensure: async <Item extends { readonly events: readonly Event[] }>(
       specs: readonly Item[],
       keyOf: (item: Item) => string,
       bodyOf: (item: Item) => RootItem<Entry>["body"],
@@ -133,14 +156,21 @@ const stockKindFor =
     transition: (
       records: readonly {
         readonly ensured: Ensured<Row>;
-        readonly events: readonly string[];
+        readonly events: readonly Event[];
         readonly key: string;
       }[],
     ): Promise<string[]> =>
       mapInOrder(records, ({ ensured, events, key }) => {
-        if (!ensured.created || events.length === 0) {
-          return Promise.resolve(ensured.line);
+        if (!ensured.created) {
+          const actual = ensured.row.status;
+          const expected = planStatusTrail(machine, events).status;
+          return Promise.resolve(
+            actual === expected
+              ? ensured.line
+              : keptStatusLine(noun, key, actual, expected),
+          );
         }
+        if (events.length === 0) return Promise.resolve(ensured.line);
         return namedStep(key, async () => {
           const finalRow = await foldInOrder(
             events,
@@ -165,53 +195,96 @@ const stockKindFor =
       }),
   });
 
-/** The report line for one seeded kit accessory link. */
-export const kitLinkLine = (
-  parentSku: string,
-  accessorySku: string,
+/** The report line for one seeded stock-item link (kit accessory or listing). */
+export const stockLinkLine = (
+  noun: "Kit link" | "Listing link",
+  source: string,
+  target: string,
   attached: boolean,
 ): string =>
-  `Kit link ${parentSku} -> ${accessorySku} ${attached ? "attached" : "kept"}.`;
+  `${noun} ${source} -> ${target} ${attached ? "attached" : "kept"}.`;
 
-const ItemAccessoriesListSchema = v.looseObject({
-  accessories: v.array(StockItemAccessoryRowSchema),
-});
+/** Parse one item child-link list response and extract the linked target ids. */
+const linkIdsReader =
+  <Row extends Record<IdField, number>, IdField extends keyof Row & string>(
+    key: "accessories" | "listings",
+    rowSchema: v.GenericSchema<Row>,
+    idField: IdField,
+  ) =>
+  (raw: unknown): number[] =>
+    v
+      .parse(
+        v.array(rowSchema),
+        v.parse(v.record(v.string(), v.unknown()), raw)[key],
+      )
+      .map((link) => link[idField]);
 
-/** The preview kit links grouped by parent SKU in seed execution order. */
-export const previewKitLinksByParent = () =>
-  Map.groupBy(PREVIEW_STOCK_ACCESSORIES, (link) => link.parentSku);
+const ITEM_LINK_KINDS = {
+  accessories: {
+    noun: "Kit link",
+    readIds: linkIdsReader(
+      "accessories",
+      StockItemAccessoryRowSchema,
+      "accessory_item_id",
+    ),
+  },
+  listings: {
+    noun: "Listing link",
+    readIds: linkIdsReader("listings", StockItemListingRowSchema, "listing_id"),
+  },
+} as const;
 
-/** Attach every preview kit accessory link that is not already present. */
-const ensureKitLinks = async (
+/** Group preview stock links by their source SKU in seed execution order. */
+export const groupLinksBySku = <
+  Key extends string,
+  Link extends Readonly<Record<Key, string>>,
+>(
+  links: readonly Link[],
+  skuKey: Key,
+): Map<string, Link[]> => Map.groupBy(links, (link) => link[skuKey]);
+
+/** Attach every grouped item child link that is not already present, skipping
+ *  links whose stock item is retired. */
+const ensureItemLinks = async <
+  Link,
+  Route extends keyof typeof ITEM_LINK_KINDS,
+>(
   transport: AdminApiTransport,
   itemIdBySku: ReadonlyMap<string, number>,
+  route: Route,
+  grouped: ReadonlyMap<string, readonly Link[]>,
+  targetIdByKey: ReadonlyMap<string, number>,
+  targetKeyOf: (link: Link) => string,
+  bodyOf: (link: Link, targetId: number) => Record<string, unknown>,
+  isRetired: (itemId: number, targetId: number) => boolean,
 ): Promise<string[]> => {
-  const byParent = previewKitLinksByParent();
+  const { noun, readIds } = ITEM_LINK_KINDS[route];
   const groups = await mapInOrder(
-    [...byParent.entries()],
+    [...grouped.entries()],
     async ([sku, links]) => {
-      const parentId = requiredMapValue(itemIdBySku, sku);
-      const { accessories } = v.parse(
-        ItemAccessoriesListSchema,
-        await adminApiCustomRoute(transport, ITEMS, "accessories", parentId),
-      );
+      const itemId = requiredMapValue(itemIdBySku, sku);
       const existingIds = new Set(
-        accessories.map((link) => link.accessory_item_id),
+        readIds(await adminApiCustomRoute(transport, ITEMS, route, itemId)),
       );
       return mapInOrder(links, async (link) => {
-        const accessoryId = requiredMapValue(itemIdBySku, link.accessorySku);
-        if (existingIds.has(accessoryId)) {
-          return kitLinkLine(link.parentSku, link.accessorySku, false);
+        const targetKey = targetKeyOf(link);
+        const targetId = requiredMapValue(targetIdByKey, targetKey);
+        if (existingIds.has(targetId)) {
+          return stockLinkLine(noun, sku, targetKey, false);
         }
-        await namedStep(`${link.parentSku} -> ${link.accessorySku}`, () =>
-          adminApiChildCreate(transport, ITEMS, "accessories", parentId, {
-            accessory_item_id: accessoryId,
-            packed_inside_parent: link.packedInsideParent,
-            quantity_required: link.quantityRequired,
-            required_in_kit: link.requiredInKit,
-          }),
+        if (isRetired(itemId, targetId)) {
+          return `Warning: ${noun} ${sku} -> ${targetKey} skipped while a stock item is retired.`;
+        }
+        await namedStep(`${sku} -> ${targetKey}`, () =>
+          adminApiChildCreate(
+            transport,
+            ITEMS,
+            route,
+            itemId,
+            bodyOf(link, targetId),
+          ),
         );
-        return kitLinkLine(link.parentSku, link.accessorySku, true);
+        return stockLinkLine(noun, sku, targetKey, true);
       });
     },
   );
@@ -226,15 +299,15 @@ const idByKey = (
 ): Map<string, number> =>
   new Map(records.map(({ ensured, key }) => [key, ensured.id]));
 
-/** Ensure the preview's warehouse locations, stock items, kit links, and
- *  status moves. Items are placed while newly created locations are still
- *  In use, then locations move to their target statuses. */
+/** Ensure the preview's warehouse locations, stock items, listing links, kit
+ *  links, and status moves. Items are placed while newly created locations
+ *  are still In use, then locations move to their target statuses. */
 export const ensureWarehouse = async ({
-  listingId,
+  listingIdByName,
   seed,
   transport,
 }: {
-  listingId: number;
+  listingIdByName: ReadonlyMap<string, number>;
   seed: RootSeeder;
   transport: AdminApiTransport;
 }): Promise<string[]> => {
@@ -243,15 +316,17 @@ export const ensureWarehouse = async ({
     LOCATIONS,
     "path",
     "Location",
-    (answer) => answer["stock-locations"],
-    ({ location }) => location,
+    STOCK_SYSTEM.machines.location,
+    field("stock-locations"),
+    field("location"),
   );
   const itemApi = stockKind(
     ITEMS,
     "sku",
     "Stock item",
-    (answer) => answer["stock-items"],
-    ({ item }) => item,
+    STOCK_SYSTEM.machines.item,
+    field("stock-items"),
+    field("item"),
   );
   const locations = await locationApi.ensure(
     PREVIEW_STOCK_LOCATIONS,
@@ -262,14 +337,48 @@ export const ensureWarehouse = async ({
   const items = await itemApi.ensure(
     PREVIEW_STOCK_ITEMS,
     ({ body }) => body.sku,
-    ({ body, linkListing, locationPath }) => ({
+    ({ body, locationPath }) => ({
       ...body,
-      listing_id: linkListing ? listingId : null,
       location_id: requiredMapValue(locationIdByPath, locationPath),
     }),
   );
-  const linkLines = await ensureKitLinks(transport, idByKey(items));
+  // A retry keeps existing statuses, so finish the moves before any link can fail.
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
-  return [...locationLines, ...itemLines, ...linkLines];
+  const itemIdBySku = idByKey(items);
+  const retiredItemIds = new Set(
+    items
+      .filter(({ ensured }) => ensured.row.status === "retired")
+      .map(({ ensured }) => ensured.id),
+  );
+  const listingLinkLines = await ensureItemLinks(
+    transport,
+    itemIdBySku,
+    "listings",
+    groupLinksBySku(PREVIEW_STOCK_LISTINGS, "itemSku"),
+    listingIdByName,
+    (link) => link.listingName,
+    (link, listingId) => ({
+      listing_id: listingId,
+      quantity_required: link.quantityRequired,
+    }),
+    (itemId) => retiredItemIds.has(itemId),
+  );
+  const linkLines = await ensureItemLinks(
+    transport,
+    itemIdBySku,
+    "accessories",
+    groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku"),
+    itemIdBySku,
+    (link) => link.accessorySku,
+    (link, accessoryId) => ({
+      accessory_item_id: accessoryId,
+      packed_inside_parent: link.packedInsideParent,
+      quantity_required: link.quantityRequired,
+      required_in_kit: link.requiredInKit,
+    }),
+    (itemId, accessoryId) =>
+      retiredItemIds.has(itemId) || retiredItemIds.has(accessoryId),
+  );
+  return [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines];
 };

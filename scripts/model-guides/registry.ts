@@ -28,6 +28,7 @@ import {
   stockCommandRules,
   stockItemCommands,
 } from "#scripts/model-guides/guides/stock-items.ts";
+import { stockListingLinks } from "#scripts/model-guides/guides/stock-listing-links.ts";
 import { stockLocationCommands } from "#scripts/model-guides/guides/stock-locations.ts";
 import { subscriptionCancellation } from "#scripts/model-guides/guides/subscriptions-cancellation.ts";
 import {
@@ -63,6 +64,7 @@ const GUIDE_BY_MODULE = {
   SquareLinkEnd: squareLinkEnd,
   StockCommandRules: stockCommandRules,
   StockItemCommands: stockItemCommands,
+  StockListingLinks: stockListingLinks,
   StockLocationCommands: stockLocationCommands,
   SubscriptionCancellation: subscriptionCancellation,
   SubscriptionCheckout: subscriptionCheckout,

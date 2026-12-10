@@ -2,14 +2,17 @@ import {
   PREVIEW_ATTENDEES,
   PREVIEW_CATEGORIES,
   PREVIEW_IMAGES,
+  PREVIEW_LISTINGS,
   PREVIEW_REVIEWS,
+  PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
-  kitLinkLine,
+  groupLinksBySku,
   planStatusTrail,
-  previewKitLinksByParent,
+  stockLinkLine,
   warehouseRecordLine,
 } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
@@ -22,7 +25,7 @@ export const seedLines = (
     categories: readonly string[];
     images: readonly string[];
     listingsPage: string;
-    listingText: string;
+    listingTexts: readonly string[];
     pageText: string;
   }> = {},
 ): string[] => {
@@ -30,9 +33,13 @@ export const seedLines = (
   return [
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     created ? "Group created." : "Group kept.",
-    created ? "Listing created in the group." : "Listing kept.",
-    overrides.listingText ??
-      (created ? "Listing text set." : "Listing text kept."),
+    ...PREVIEW_LISTINGS.map((listing) => `Listing ${listing.name} ${mode}.`),
+    ...(overrides.listingTexts ??
+      PREVIEW_LISTINGS.map((listing) =>
+        created
+          ? `Listing ${listing.name} text set.`
+          : `Listing ${listing.name} text kept.`,
+      )),
     ...(overrides.categories ??
       PREVIEW_CATEGORIES.map(
         (category) => `Category ${category.name} ${mode}.`,
@@ -76,10 +83,15 @@ export const seedLines = (
           : planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
       ),
     ),
-    ...[...previewKitLinksByParent().values()]
+    ...[...groupLinksBySku(PREVIEW_STOCK_LISTINGS, "itemSku").values()]
+      .flat()
+      .map(({ itemSku, listingName }) =>
+        stockLinkLine("Listing link", itemSku, listingName, created),
+      ),
+    ...[...groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku").values()]
       .flat()
       .map(({ accessorySku, parentSku }) =>
-        kitLinkLine(parentSku, accessorySku, created),
+        stockLinkLine("Kit link", parentSku, accessorySku, created),
       ),
   ];
 };

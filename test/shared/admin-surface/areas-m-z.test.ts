@@ -173,6 +173,8 @@ const PATHS = {
     "/admin/stock/items/:id/accessories/:accessoryId/detach",
   stockItemDelete: "/admin/stock/items/:id/delete",
   stockItemEdit: "/admin/stock/items/:id/edit",
+  stockItemListingAttach: "/admin/stock/items/:id/listings",
+  stockItemListingDetach: "/admin/stock/items/:id/listings/:listingId/detach",
   stockItemNew: "/admin/stock/items/new",
   stockItemStatus: "/admin/stock/items/:id/status",
   stockItems: "/admin/stock/items",

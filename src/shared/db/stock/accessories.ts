@@ -7,31 +7,33 @@
  * two parents.
  */
 
-import { type TxScope, withTransaction } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { and, equal, greaterThan, or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
+import {
+  commitLinkWrite,
+  itemSummaryQuery,
+  type LocationPathRow,
+  pairLinkOps,
+  requireAttachPair,
+  type StockChoiceItem,
+  type StockMemberSummary,
+  stockMemberResolver,
+} from "#db/stock/link-writes.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
-import { deleteFrom, insertInto, update } from "#db/write.ts";
-import { requiredMapValue } from "#fp";
-import { logNameActivity } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { insertInto } from "#db/write.ts";
+import type { Result } from "#shared/result.ts";
 import {
   attachAccessoryRefusalOrNull,
   type KitLinkOptions,
   type StockAccessoryFailure,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
-import {
-  STOCK_ITEM_ACTIVITY_NAME,
-  UNIT_QUANTITY,
-} from "#shared/stock/primitives.ts";
-import type { StatusState } from "#shared/stock/status-machine.ts";
-import { verifyIdentifier } from "#shared/validation/confirmation.ts";
+import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 
 const linksTable = tables.stock_item_accessories;
 const itemsTable = tables.stock_items;
@@ -39,17 +41,7 @@ const itemsTable = tables.stock_items;
 export type StockItemAccessory = DecodedRowOf<"stock_item_accessories">;
 
 /** One linked item shown in a kit table on a stock item's Edit tab. */
-export type StockItemKitMember = StatusState<StockItemStatus> & {
-  readonly accessoryItemId: number;
-  readonly itemId: number;
-  readonly locationPath: string;
-  readonly name: string;
-  readonly packedInsideParent: boolean;
-  readonly parentItemId: number;
-  readonly quantityRequired: number;
-  readonly requiredInKit: boolean;
-  readonly sku: string;
-};
+export type StockItemKitMember = StockItemAccessory & StockMemberSummary;
 
 const linkExists = (
   tx: TxScope,
@@ -85,40 +77,18 @@ export const kitItemChoicesQuery = () =>
 /** Every link for the kit panels and Attach accessory choices. */
 export const allKitLinksQuery = () => from(linksTable).everyColumn();
 
-type KitChoiceItem = StatusState<StockItemStatus> & {
-  readonly id: number;
-  readonly locationId: number;
-  readonly name: string;
-  readonly sku: string;
-};
-
 /** Assemble both kit tables of `itemId` from the loaded links, items, and
  *  location paths without extra joins. */
 export const kitMembersOf = (
   links: readonly StockItemAccessory[],
-  items: readonly KitChoiceItem[],
-  locations: readonly { readonly id: number; readonly path: string }[],
+  items: readonly StockChoiceItem[],
+  locations: readonly LocationPathRow[],
   itemId: number,
 ): {
   readonly accessories: StockItemKitMember[];
   readonly parents: StockItemKitMember[];
 } => {
-  const itemById = new Map(items.map((item) => [item.id, item]));
-  const pathById = new Map(locations.map((loc) => [loc.id, loc.path]));
-  const toMember = (
-    link: StockItemAccessory,
-    otherId: number,
-  ): StockItemKitMember => {
-    const other = requiredMapValue(itemById, otherId);
-    return {
-      ...link,
-      itemId: otherId,
-      locationPath: requiredMapValue(pathById, other.locationId),
-      name: other.name,
-      sku: other.sku,
-      status: other.status,
-    };
-  };
+  const toMember = stockMemberResolver(items, locations);
   const membersFor = (
     matchKey: "accessoryItemId" | "parentItemId",
     otherKey: "accessoryItemId" | "parentItemId",
@@ -155,9 +125,6 @@ export const getStockItemKitLinks = async (
   return exists.length === 0 ? null : { accessories, parents };
 };
 
-const itemSummaryQuery = (id: number) =>
-  from(itemsTable).where({ id }).pick("id", "name", "status", "trackingMode");
-
 const plannedLink = (
   parentName: string,
   accessoryName: string,
@@ -169,18 +136,6 @@ const plannedLink = (
   options,
   parentName,
 });
-
-const logKitActivity = (
-  tx: TxScope,
-  parentName: string,
-  verb: "attached" | "detached" | "updated",
-  accessoryName: string,
-): Promise<unknown> =>
-  logNameActivity(STOCK_ITEM_ACTIVITY_NAME)(
-    parentName,
-    `${verb} accessory '${accessoryName}'`,
-    tx,
-  );
 
 const readPackedParentIdOn = async (
   tx: TxScope,
@@ -221,17 +176,24 @@ const saveKitLink = (
   prepare: (tx: TxScope) => Promise<PlannedKitLink>,
   write: (encoded: EncodedLinkOptions) => Parameters<TxScope["execute"]>[0],
 ): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
-  withTransaction(async (tx) => {
-    const planned = await prepare(tx);
-    if ("refusal" in planned) return errorResult(planned.refusal);
-    const packedParentId = planned.options.packedInsideParent
-      ? await readPackedParentIdOn(tx, accessoryItemId)
-      : null;
-    const refusal = planned.check(packedParentId);
-    if (refusal !== null) return errorResult(refusal);
-    await tx.execute(write(encodedOptions(planned.options)));
-    await logKitActivity(tx, planned.parentName, verb, planned.accessoryName);
-    return okResult({ accessoryItemId, parentItemId, ...planned.options });
+  commitLinkWrite({
+    kind: "accessory",
+    run: async (tx) => {
+      const planned = await prepare(tx);
+      if ("refusal" in planned) return planned;
+      const packedParentId = planned.options.packedInsideParent
+        ? await readPackedParentIdOn(tx, accessoryItemId)
+        : null;
+      const refusal = planned.check(packedParentId);
+      if (refusal !== null) return { refusal };
+      return {
+        itemName: planned.parentName,
+        row: { accessoryItemId, parentItemId, ...planned.options },
+        targetName: planned.accessoryName,
+        write: write(encodedOptions(planned.options)),
+      };
+    },
+    verb,
   });
 
 /** Attach `input.accessoryItemId` to `parentId` inside a write transaction. */
@@ -264,10 +226,9 @@ export const attachStockItemAccessory = (
             .probe(),
         ],
       );
-      const [parent] = parents;
-      if (parent === undefined) return { refusal: "notFound" };
-      const [accessory] = accessories;
-      if (accessory === undefined) return { refusal: "accessory_missing" };
+      const pair = requireAttachPair(parents, accessories, "accessory_missing");
+      if ("refusal" in pair) return pair;
+      const { item: parent, target: accessory } = pair;
       const options: KitLinkOptions = {
         packedInsideParent: input.packedInsideParent,
         quantityRequired: input.quantityRequired,
@@ -303,24 +264,17 @@ export type KitLinkPatch = {
   readonly requiredInKit?: boolean | undefined;
 };
 
-const readKitLinkOn = (
-  tx: TxScope,
-  parentItemId: number,
-  accessoryItemId: number,
-) =>
-  firstRowOn(
-    tx,
-    from(linksTable, { accessoryItem: {}, parentItem: {} })
-      .where({ accessoryItemId, parentItemId })
-      .select((link) => ({
-        accessoryName: link.accessoryItem.name,
-        accessoryTrackingMode: link.accessoryItem.trackingMode,
-        packedInsideParent: link.packedInsideParent,
-        parentName: link.parentItem.name,
-        quantityRequired: link.quantityRequired,
-        requiredInKit: link.requiredInKit,
-      })),
-  );
+/** Transactional reader, updater, and detachers for `stock_item_accessories`. */
+export const kitLinkOps = pairLinkOps(linksTable, "accessory", (scoped) =>
+  scoped.select((link) => ({
+    accessoryTrackingMode: link.accessoryItem.trackingMode,
+    itemName: link.parentItem.name,
+    packedInsideParent: link.packedInsideParent,
+    quantityRequired: link.quantityRequired,
+    requiredInKit: link.requiredInKit,
+    targetName: link.accessoryItem.name,
+  })),
+);
 
 /** Update the options of an existing kit link inside a write transaction. */
 export const updateStockItemAccessory = (
@@ -333,7 +287,7 @@ export const updateStockItemAccessory = (
     accessoryId,
     "updated",
     async (tx) => {
-      const stored = await readKitLinkOn(tx, parentId, accessoryId);
+      const stored = await kitLinkOps.read(tx, parentId, accessoryId);
       if (stored === undefined) return { refusal: "notFound" };
       const options: KitLinkOptions = {
         packedInsideParent:
@@ -342,8 +296,8 @@ export const updateStockItemAccessory = (
         requiredInKit: patch.requiredInKit ?? stored.requiredInKit,
       };
       return plannedLink(
-        stored.parentName,
-        stored.accessoryName,
+        stored.itemName,
+        stored.targetName,
         options,
         (packedParentId) =>
           updateAccessoryRefusalOrNull({
@@ -354,50 +308,5 @@ export const updateStockItemAccessory = (
           }),
       );
     },
-    (encoded) =>
-      update(linksTable, encoded).where({
-        accessoryItemId: accessoryId,
-        parentItemId: parentId,
-      }),
-  );
-
-const detachKitLink = <Failure extends string>(
-  parentItemId: number,
-  accessoryItemId: number,
-  refusal: (accessoryName: string) => Failure | null,
-): Promise<Result<void, "notFound" | Failure>> =>
-  withTransaction(async (tx) => {
-    const stored = await readKitLinkOn(tx, parentItemId, accessoryItemId);
-    if (stored === undefined) return errorResult("notFound" as const);
-    const error = refusal(stored.accessoryName);
-    if (error !== null) return errorResult(error);
-    await tx.execute(
-      deleteFrom(linksTable).where({ accessoryItemId, parentItemId }),
-    );
-    await logKitActivity(
-      tx,
-      stored.parentName,
-      "detached",
-      stored.accessoryName,
-    );
-    return okResult(undefined);
-  });
-
-/** Detach one link from the kit. */
-export const detachStockItemAccessory = (
-  parentId: number,
-  accessoryId: number,
-): Promise<Result<void, "notFound">> =>
-  detachKitLink<never>(parentId, accessoryId, () => null);
-
-/** Detach one link only if the submitted name matches the linked accessory. */
-export const detachStockItemAccessoryConfirmed = (
-  parentId: number,
-  accessoryId: number,
-  confirmation: string | null,
-): Promise<Result<void, "notFound" | "confirmation_mismatch">> =>
-  detachKitLink(parentId, accessoryId, (name) =>
-    confirmation !== null && verifyIdentifier(name, confirmation)
-      ? null
-      : "confirmation_mismatch",
+    (encoded) => kitLinkOps.update(parentId, accessoryId, encoded),
   );

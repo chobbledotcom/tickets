@@ -252,6 +252,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
       "notes",
       "questions",
       "servicing",
+      "stock",
       "tickets",
       "validation",
     ],

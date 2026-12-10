@@ -17,7 +17,7 @@ import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_IMAGES,
-  PREVIEW_LISTING,
+  PREVIEW_LISTINGS,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
@@ -59,6 +59,7 @@ import {
   AttendeeRowSchema,
 } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
@@ -331,20 +332,38 @@ const seedSignedIn = async (
     key: PREVIEW_GROUP.name,
     lines: { created: "Group created.", kept: "Group kept." },
   });
-  const listing = await seed(
+  const ensuredListings = await seed(
     ADMIN_API_RESOURCES.listings,
     "name",
     ({ listings }) => listings,
     ({ listing: created }) => created,
-  ).one({
-    body: { ...PREVIEW_LISTING, group_ids: [group.id] },
-    key: PREVIEW_LISTING.name,
-    lines: {
-      created: "Listing created in the group.",
-      kept: "Listing kept.",
-    },
-  });
-  const listingText = await ensureListingText(transport, listing);
+  ).many(
+    PREVIEW_LISTINGS.map((spec, index) => ({
+      body: index === 0 ? { ...spec, group_ids: [group.id] } : spec,
+      key: spec.name,
+      lines: {
+        created: `Listing ${spec.name} created.`,
+        kept: `Listing ${spec.name} kept.`,
+      },
+    })),
+  );
+  const seededListings = PREVIEW_LISTINGS.map((spec, index) => ({
+    ensured: requireValue(
+      ensuredListings[index],
+      `Missing ensured listing ${spec.name}`,
+    ),
+    spec,
+  }));
+  const listing = requireValue(
+    seededListings[0],
+    "Missing primary preview listing",
+  ).ensured;
+  const listingIdByName = new Map(
+    seededListings.map(({ ensured, spec }) => [spec.name, ensured.id]),
+  );
+  const listingTexts = await mapInOrder(seededListings, ({ ensured, spec }) =>
+    ensureListingText(transport, ensured, spec),
+  );
   const categories = await ensureCategories(transport, {
     groupId: group.id,
     listingId: listing.id,
@@ -372,15 +391,15 @@ const seedSignedIn = async (
   const customers = await ensureAttendees(transport, listing.id);
   const reviews = await ensureReviews(seed, listing.id, group.id);
   const warehouse = await ensureWarehouse({
-    listingId: listing.id,
+    listingIdByName,
     seed,
     transport,
   });
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,
-    listing.line,
-    listingText,
+    ...linesOf(ensuredListings),
+    ...listingTexts,
     ...categories,
     listingsPageLine,
     page.line,

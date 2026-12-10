@@ -116,8 +116,8 @@ const ITEM_MEASURES = "stock.item.section.measures";
 const itemLength = lengthIn(ITEM_MEASURES);
 
 /* jscpd:ignore-start -- static data, not code */
-/** The fields of a stock item. `listingId` and `locationId` hold the id of
- *  another record, and the form draws each as a list of names. */
+/** The fields of a stock item. `locationId` holds the id of a location, and
+ *  the form draws it as a list of paths. */
 export const STOCK_ITEM_FIELDS = [
   {
     hint: "stock.item.sku_hint",
@@ -139,13 +139,6 @@ export const STOCK_ITEM_FIELDS = [
     key: "itemKind",
     kind: "select",
     label: "stock.item.kind",
-    section: ITEM_DETAILS,
-  },
-  {
-    hint: "stock.item.listing_hint",
-    key: "listingId",
-    kind: "optionalCount",
-    label: "stock.item.listing",
     section: ITEM_DETAILS,
   },
   {

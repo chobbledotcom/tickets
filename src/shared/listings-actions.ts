@@ -318,7 +318,8 @@ export const validateListingInput = async (
 const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
   liveListingRefusal,
   refusalWhileRows(
-    (listingId) => from(tables.stock_items).where({ listingId }).probe(),
+    (listingId) =>
+      from(tables.stock_item_listings).where({ listingId }).probe(),
     () => t("error.listing_has_stock"),
   ),
   (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
