@@ -99,6 +99,7 @@
   "attendees_list.page_number": "Page {number}",
   "attendees_list.next": "Next →",
   "attendee_form.title_create": "Add new customer",
+  "attendee_form.guide_title": "Add a customer",
   "attendee_form.status_none": "None",
   "attendee_form.details_heading": "Customer Details",
   "attendee_form.phone_title": "Phone number (digits, spaces, hyphens, parentheses, optional leading +)",

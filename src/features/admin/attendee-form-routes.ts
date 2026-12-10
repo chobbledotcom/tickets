@@ -61,6 +61,8 @@ import {
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
+import { guideVideoFor } from "#shared/guide-video.ts";
+import { currentGuideVideos } from "#shared/guide-videos.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
@@ -91,7 +93,13 @@ export const handleAttendeeNewGet: TypedRouteHandler<
     const data = await buildTemplateData("create", parsed, null, {
       returnUrl: getSearchParam(request, "return_url"),
     });
-    return htmlResponse(attendeeFormPage(data, session));
+    const video = guideVideoFor(currentGuideVideos(), "add-a-customer");
+    return htmlResponse(
+      attendeeFormPage(
+        video === null ? data : { ...data, guideVideoUrl: video.video },
+        session,
+      ),
+    );
   });
 
 // ---------------------------------------------------------------------------

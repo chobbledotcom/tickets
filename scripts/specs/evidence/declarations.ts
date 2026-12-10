@@ -279,6 +279,17 @@ export const EVIDENCE_CAPTURES = [
     "public-booking-page",
     ".page-regions.public-page",
   ),
+  canonicalDesktopCapture(
+    "add-customer.form-and-record",
+    "attendee-form",
+    "#attendee-form",
+    "/admin/attendees/new",
+  ),
+  canonicalDesktopCapture(
+    "add-customer.form-and-record",
+    "attendee-record",
+    ".page-regions.entity-page",
+  ),
 ];
 /* jscpd:ignore-end */
 
