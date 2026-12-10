@@ -75,6 +75,15 @@ import {
 } from "#templates/admin/attendee-form.tsx";
 import type { Attendee, ListingWithCount } from "#types";
 
+/** Add the guide video to a create form. Edit pages have no link. */
+const withCreateGuideVideo = (
+  data: AttendeeFormTemplateData,
+): AttendeeFormTemplateData => {
+  if (data.attendee !== null) return data;
+  const video = guideVideoFor(currentGuideVideos(), "add-a-customer");
+  return video === null ? data : { ...data, guideVideoUrl: video.video };
+};
+
 /** Handle GET /admin/attendees/new — render the create form, pre-filled from a
  * calendar deep link when present. */
 export const handleAttendeeNewGet: TypedRouteHandler<
@@ -93,13 +102,7 @@ export const handleAttendeeNewGet: TypedRouteHandler<
     const data = await buildTemplateData("create", parsed, null, {
       returnUrl: getSearchParam(request, "return_url"),
     });
-    const video = guideVideoFor(currentGuideVideos(), "add-a-customer");
-    return htmlResponse(
-      attendeeFormPage(
-        video === null ? data : { ...data, guideVideoUrl: video.video },
-        session,
-      ),
-    );
+    return htmlResponse(attendeeFormPage(withCreateGuideVideo(data), session));
   });
 
 // ---------------------------------------------------------------------------
@@ -143,7 +146,9 @@ const renderSubmittedForm = (
 ): Promise<Response> =>
   // A null attendee is exactly create mode — the standalone page.
   data.attendee === null
-    ? Promise.resolve(htmlResponse(attendeeFormPage(data, session)))
+    ? Promise.resolve(
+        htmlResponse(attendeeFormPage(withCreateGuideVideo(data), session)),
+      )
     : attendeePage.renderPage(session, data.attendee.id, "edit", {
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),
       });
