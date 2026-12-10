@@ -36,7 +36,7 @@ import {
 import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { HostSubdomainForm } from "#templates/admin/settings/subdomain.tsx";
 import { SuperuserForm } from "#templates/admin/settings/superuser.tsx";
-import { ProseTitle } from "#templates/components/prose-titled.tsx";
+import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SettingsFormsBlock } from "#templates/components/settings-forms-block.tsx";
 import type { AdminSession } from "#types";
 
@@ -187,7 +187,7 @@ export const adminSettingsPage = (
     state.settings.theme,
   )(
     <>
-      <ProseTitle as="div" level={1} title={label} />
+      <ProseHeading heading={label} />
       {PAGE_BODIES[page](state, emailTemplateTab)}
     </>,
   );

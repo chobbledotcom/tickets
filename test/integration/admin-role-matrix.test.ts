@@ -242,7 +242,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     // The scanner's ticket-cache and name-search reads are record routes
     // like their scanner pages: the gate runs before the record lookup, so
     // the matrix walks them.
-    expect(roleOnly.length).toBe(58);
+    expect(roleOnly.length).toBe(76);
     expect(recordPages.length).toBe(35);
   });
 
@@ -310,7 +310,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     // write's own form page, or a view page whose POST the walks ask too.
     // The refusal walk asks those GETs like the writes, so this pins their
     // number too.
-    expect(formPageRoutes().length).toBe(93);
+    expect(formPageRoutes().length).toBe(102);
   });
 });
 

@@ -21,7 +21,7 @@ import {
 import { normalizePath } from "#shared/path.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
-import type { AdminLevel } from "#types";
+import type { AdminLevel, LabeledLink } from "#types";
 
 interface AdminNavigation {
   readonly levels: readonly NavLevel[];
@@ -29,16 +29,8 @@ interface AdminNavigation {
 }
 
 /** One item on the Settings index page. */
-export type SettingsIndexItem = {
-  readonly href: string;
-  readonly label: string;
+export type SettingsIndexItem = LabeledLink & {
   readonly summary: string;
-};
-
-/** One diagnostic link rendered at the foot of the Settings index page. */
-export type SettingsFooterLink = {
-  readonly href: string;
-  readonly label: string;
 };
 
 const hrefOf = (entry: AdminNavEntry): string =>
@@ -93,7 +85,7 @@ export const visibleSettingsIndex = (
   labelFor: (key: string) => string,
 ): {
   readonly entries: readonly SettingsIndexItem[];
-  readonly footer: readonly SettingsFooterLink[];
+  readonly footer: readonly LabeledLink[];
 } => {
   const settingsSection = requireValue(
     ADMIN_SURFACE.sections.find(({ id }) => id === "settings"),
@@ -101,7 +93,7 @@ export const visibleSettingsIndex = (
   );
   const visibleMapped = <T>(
     items: readonly AdminNavEntry[],
-    build: (entry: AdminNavEntry, base: SettingsFooterLink) => T,
+    build: (entry: AdminNavEntry, base: LabeledLink) => T,
   ): T[] =>
     mapNotNullish((entry: AdminNavEntry) =>
       canFollow(entry, ctx)

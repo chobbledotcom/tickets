@@ -246,7 +246,6 @@ export const leaveFirstRefundCaseForOwner: ActOnTheStory = async (world) => {
   );
   expect(requiredWorldValue(world.refundCalls, "first refund calls")()).toBe(0);
   await browser.clickLink(t("nav.settings"));
-  await browser.clickLink(t("nav.settings_group.care"));
   await browser.clickLink(t("nav.sub.privacy"));
   expect(browser.containsText("Refunds needing attention")).toBe(true);
   await openListedRefundCase(browser);

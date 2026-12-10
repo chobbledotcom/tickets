@@ -1,6 +1,5 @@
 import { t } from "#i18n";
 import {
-  type SettingsFooterLink,
   type SettingsIndexItem,
   visibleSettingsIndex,
 } from "#shared/admin-pages.ts";
@@ -10,14 +9,14 @@ import {
   settingsPage,
 } from "#templates/admin/settings/page-shell.tsx";
 import { LinkItems } from "#templates/components/tab-strip.tsx";
-import type { AdminSession, Theme } from "#types";
+import type { AdminSession, LabeledLink, Theme } from "#types";
 
 const SettingsIndexBody = ({
   entries,
   footer,
 }: {
   entries: readonly SettingsIndexItem[];
-  footer: readonly SettingsFooterLink[];
+  footer: readonly LabeledLink[];
 }): JSX.Element => (
   <>
     <SettingsPageIntro

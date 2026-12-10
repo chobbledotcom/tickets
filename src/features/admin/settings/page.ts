@@ -69,14 +69,15 @@ const hostEmailLabel = (): string => {
   return `Host ${label} (${hostConfig.fromAddress})`;
 };
 
+const loadEnabledFeatures = async () =>
+  enabledFeaturesWithUsage(settingsRead.features, await getAdminFeatureUsage());
+
 /** Gather base settings state, querying async data only for the active page. */
 const getSettingsPageState = async (page: SettingsPageKey) => {
   const [superuser, enabledFeatures] = await Promise.all([
     page === "account" ? getSuperuserState() : Promise.resolve(NO_SUPERUSER),
     page === "features"
-      ? getAdminFeatureUsage().then((usage) =>
-          enabledFeaturesWithUsage(settingsRead.features, usage),
-        )
+      ? loadEnabledFeatures()
       : Promise.resolve(settingsRead.features),
   ]);
   const existingPaymentProvider = existingPaymentProviderState();

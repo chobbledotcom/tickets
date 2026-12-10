@@ -9,7 +9,7 @@
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { ProseTitle } from "#templates/components/prose-titled.tsx";
+import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
 import type { AdminSession, Theme } from "#types";
 
@@ -52,9 +52,9 @@ export const SettingsPageIntro = ({
   intro: string;
   title: string;
 }): JSX.Element => (
-  <ProseTitle as="div" level={1} title={title}>
+  <ProseHeading heading={title}>
     <p>{intro}</p>
-  </ProseTitle>
+  </ProseHeading>
 );
 
 /** Open a settings page. Pass the title and the route that the nav marks. Then

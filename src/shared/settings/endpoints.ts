@@ -122,10 +122,10 @@ export const settingsFormTarget = (
   id: settingsFormId(name),
 });
 
-const VIEW_PAGE_PATHS = new Set<string>([
+const VIEW_PAGE_PATHS: readonly string[] = [
   ...Object.values(SETTINGS_PAGE_DESTINATIONS),
   EMAIL_TEMPLATES_ADMIN_PATH,
-]);
+];
 
 type SettingsViewPath =
   | SettingsPagePath<SettingsPageKey>
@@ -144,7 +144,7 @@ type SettingsEndpointDestinations = {
 
 export const SETTINGS_ENDPOINT_DESTINATIONS = settingsDestinationMap(
   SETTINGS_ENDPOINT_NAMES.filter(
-    (name) => !VIEW_PAGE_PATHS.has(settingsEndpointPath(name)),
+    (name) => !VIEW_PAGE_PATHS.includes(settingsEndpointPath(name)),
   ),
   settingsEndpointPath,
 ) as SettingsEndpointDestinations;

@@ -181,7 +181,6 @@ When(
   async function (this: TicketsWorld): Promise<void> {
     const browser = await adminBrowser(this);
     await browser.clickLink(t("nav.settings"));
-    await browser.clickLink(t("nav.settings_group.care"));
     await browser.clickLink(t("nav.sub.privacy"));
   },
 );

@@ -33,7 +33,7 @@ When(
       "Save Payment Provider",
       { paymentProvider: "stripe" },
     );
-    expect(browser.currentUrl).toBe("/admin/settings");
+    expect(browser.currentUrl).toBe("/admin/settings/payment");
   },
 );
 
@@ -129,7 +129,7 @@ When(
       "Save existing payment provider",
       { existingPaymentProvider: "stripe" },
     );
-    expect(browser.currentUrl).toBe("/admin/settings");
+    expect(browser.currentUrl).toBe("/admin/settings/payment");
   },
 );
 

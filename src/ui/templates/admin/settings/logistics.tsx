@@ -44,7 +44,7 @@ import {
   CheckboxLabel,
 } from "#templates/components/aggregate-sections.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
-import { ProseTitle } from "#templates/components/prose-titled.tsx";
+import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { renderListPartTable } from "#templates/components/table.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, AdminSession, LogisticsAgent, Theme } from "#types";
@@ -170,7 +170,7 @@ const LOGISTICS_TABS: readonly (readonly [LogisticsTab, string, string])[] = [
 
 const logisticsTabBody = (tab: LogisticsTab, content: Child): JSX.Element => (
   <>
-    <ProseTitle as="div" level={1} title={t("terms.logistics")} />
+    <ProseHeading heading={t("terms.logistics")} />
     <SettingsTabStrip active={tab} tabs={LOGISTICS_TABS} />
     {content}
   </>

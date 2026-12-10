@@ -35,7 +35,7 @@ const NAV_ENTRIES = [
   ["/admin/users", "users"],
   ["/admin/attributes/new", "attributeNew"],
   ["/admin/questions/new", "questionNew"],
-  ["/admin/redirects/new", null],
+  ["/admin/redirects/new", "redirectNew"],
   ["/admin/questions/new/", null],
 ] as const;
 
