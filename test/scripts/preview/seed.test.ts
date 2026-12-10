@@ -8,11 +8,13 @@ import {
   PREVIEW_HOME,
   PREVIEW_IMAGES,
   PREVIEW_LISTING,
+  PREVIEW_LISTINGS,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
@@ -20,6 +22,7 @@ import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type { AnyRow } from "./fake-seed-rows.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import { seedLines } from "./seed-lines.ts";
 
@@ -35,12 +38,27 @@ const KEPT_LINES = seedLines("kept");
 
 const run = async (options: FakeSeedOptions = {}) => {
   const site = fakeSeedSite(options);
-  const result = await seedSite(
-    createSiteClient("https://site.example", site.send),
-    OWNER,
-    PACE,
+  const client = createSiteClient("https://site.example", site.send);
+  const retry = () => seedSite(client, OWNER, PACE);
+  return { result: await retry(), retry, site };
+};
+
+const expectWarehouseStatuses = (site: {
+  items: AnyRow[];
+  locations: AnyRow[];
+}) => {
+  expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
+    PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
+      path,
+      planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
+    ]),
   );
-  return { result, site };
+  expect(site.items.map((item) => [item.sku, item.status])).toEqual(
+    PREVIEW_STOCK_ITEMS.map(({ body, events }) => [
+      body.sku,
+      planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
+    ]),
+  );
 };
 
 /** Check that a wait for the update lock ends with growing quiet gaps, then
@@ -164,24 +182,25 @@ describe("seedSite", () => {
     expect(
       site.calls.filter((call) => call === "GET /api/admin/stock-items"),
     ).toHaveLength(1);
-    expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
-      PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
-        path,
-        planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
-      ]),
+    expectWarehouseStatuses(site);
+    const skuByItemId = new Map(site.items.map((item) => [item.id, item.sku]));
+    const nameByListingId = new Map(
+      site.listings.map((row) => [row.id, row.name]),
     );
     expect(
-      site.items.map((item) => [
-        item.sku,
-        item.status,
-        item.listing_id === listing?.id,
+      site.listingLinks.map((link) => [
+        skuByItemId.get(link.stock_item_id),
+        nameByListingId.get(link.listing_id),
+        link.quantity_required,
       ]),
     ).toEqual(
-      PREVIEW_STOCK_ITEMS.map(({ body, events, linkListing }) => [
-        body.sku,
-        planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
-        linkListing,
-      ]),
+      PREVIEW_STOCK_LISTINGS.map(
+        ({ itemSku, listingName, quantityRequired }) => [
+          itemSku,
+          listingName,
+          quantityRequired,
+        ],
+      ),
     );
     expect(site.transitions.map(({ event, kind }) => [kind, event])).toEqual([
       ...PREVIEW_STOCK_ITEMS.flatMap(({ events }) =>
@@ -194,15 +213,13 @@ describe("seedSite", () => {
   });
 
   it("keeps unchanged records on a later run without repeating writes", async () => {
-    const site = fakeSeedSite();
-    const client = createSiteClient("https://site.example", site.send);
-
-    expect(await seedSite(client, OWNER, PACE)).toEqual({
+    const { result, retry, site } = await run();
+    expect(result).toEqual({
       ok: true,
       value: CREATED_LINES,
     });
     const callsAfterFirst = site.calls.length;
-    expect(await seedSite(client, OWNER, PACE)).toEqual({
+    expect(await retry()).toEqual({
       ok: true,
       value: KEPT_LINES,
     });
@@ -217,7 +234,7 @@ describe("seedSite", () => {
       secondRunCalls.filter((call) => call.includes("/transition")),
     ).toEqual([]);
     expect(site.groups).toHaveLength(1);
-    expect(site.listings).toHaveLength(1);
+    expect(site.listings).toHaveLength(PREVIEW_LISTINGS.length);
     expect(site.categories).toHaveLength(PREVIEW_CATEGORIES.length);
     expect(site.pages).toHaveLength(1);
     expect(site.pageItems).toHaveLength(1);
@@ -228,10 +245,7 @@ describe("seedSite", () => {
   });
 
   it("updates existing listing text, categories, page text, and image links when they drifted", async () => {
-    const site = fakeSeedSite();
-    const client = createSiteClient("https://site.example", site.send);
-
-    await seedSite(client, OWNER, PACE);
+    const { retry, site } = await run();
     // Simulate an older preview whose copy, categories, and image links drifted.
     // single-assignment-ignore: test mutates fake state to simulate drift
     site.listings[0]!.description = "Old description";
@@ -246,7 +260,7 @@ describe("seedSite", () => {
     // single-assignment-ignore: test restores an older preview layout
     site.listingsPage.listing_mode = "text";
 
-    expect(await seedSite(client, OWNER, PACE)).toEqual({
+    expect(await retry()).toEqual({
       ok: true,
       value: seedLines("kept", {
         categories: [
@@ -259,7 +273,11 @@ describe("seedSite", () => {
           `Image ${PREVIEW_IMAGES[1].body.name} linked.`,
         ],
         listingsPage: "Listings page set.",
-        listingText: "Listing text set.",
+        listingTexts: PREVIEW_LISTINGS.map((row, index) =>
+          index === 0
+            ? `Listing ${row.name} text set.`
+            : `Listing ${row.name} text kept.`,
+        ),
         pageText: "About page text set.",
       }),
     });
@@ -416,19 +434,15 @@ describe("seedSite", () => {
     });
   });
 
-  it("reports a refused warehouse create or status move with its path or SKU", async () => {
+  it("reports a refused warehouse create with its path", async () => {
     const refusedLocation = await run({ refuseCreate: "location" });
     expect(refusedLocation.result).toEqual({
       error: `${PREVIEW_STOCK_LOCATIONS[0].path}: location refused (status 500)`,
       ok: false,
     });
+  });
 
-    const refusedItemMove = await run({ refuseTransition: "item" });
-    expect(refusedItemMove.result).toEqual({
-      error: `${PREVIEW_STOCK_ITEMS[0].body.sku}: item transition refused (status 409)`,
-      ok: false,
-    });
-
+  it("reports a refused location move or kit link", async () => {
     const firstMovedLocation = PREVIEW_STOCK_LOCATIONS.find(
       ({ events }) => events.length > 0,
     );
@@ -444,5 +458,23 @@ describe("seedSite", () => {
       error: `${firstLink.parentSku} -> ${firstLink.accessorySku}: kit link refused (status 409)`,
       ok: false,
     });
+  });
+
+  it("finishes status moves before a refused listing link and attaches it on retry", async () => {
+    const firstListingLink = PREVIEW_STOCK_LISTINGS[0];
+    const options = { refuseAttachListing: true };
+    const { result, retry, site } = await run(options);
+    expect(result).toEqual({
+      error: `${firstListingLink.itemSku} -> ${firstListingLink.listingName}: listing link refused (status 409)`,
+      ok: false,
+    });
+    expectWarehouseStatuses(site);
+    expect(site.listingLinks).toEqual([]);
+    // single-assignment-ignore: the test clears the simulated refusal
+    options.refuseAttachListing = false;
+    expect((await retry()).ok).toBe(true);
+    expectWarehouseStatuses(site);
+    expect(site.listingLinks).toHaveLength(PREVIEW_STOCK_LISTINGS.length);
+    expect(await retry()).toEqual({ ok: true, value: KEPT_LINES });
   });
 });

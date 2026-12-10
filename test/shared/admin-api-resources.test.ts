@@ -133,9 +133,11 @@ describe("admin api resource table", () => {
       "stock-items": declared("Item", "stock-items", {
         children: {
           accessories: { idParam: "accessoryId", path: "accessories" },
+          listings: { idParam: "listingId", path: "listings" },
         },
         custom: {
           accessories: route("GET", ":itemId/accessories"),
+          listings: route("GET", ":itemId/listings"),
           transition: { method: "POST", subpath: ":itemId/transition" },
         },
       }),

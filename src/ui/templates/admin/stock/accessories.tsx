@@ -7,53 +7,50 @@ import type { StockItemKitMember } from "#db/stock/accessories.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
-import { wordColumn } from "#templates/admin/stock/shared.tsx";
-import { SubmitButton } from "#templates/components/actions.tsx";
-import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import {
+  detachLinkColumn,
+  formatStockItemChoice,
+  type StockItemChoice,
+  StockItemLinkSection,
+  type StockItemLinkSectionLabels,
+  stockMemberColumns,
+} from "#templates/admin/stock/link-section.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-
-/** One item choice offered by the Attach accessory dropdown. */
-export type AttachableKitItem = Pick<StockItem, "id" | "name" | "sku">;
 
 const yesNoText = (flag: boolean): string =>
   flag ? t("common.yes") : t("common.no");
 
+/* jscpd:ignore-start -- static data, not code */
+const KIT_LINK_LABELS: StockItemLinkSectionLabels = {
+  attach: "stock.kit.attach",
+  attachDestination: "stockItemAccessoryAttach",
+  choiceFieldName: "accessoryItemId",
+  choiceLabel: "stock.kit.accessory",
+  choosePrompt: "stock.kit.choose_accessory",
+  emptyKey: "stock.kit.none",
+  heading: "stock.kit.accessories_heading",
+};
+/* jscpd:ignore-end */
+
 const kitMemberTable = (fromSide: "accessory" | "parent") =>
   defineTable<StockItemKitMember>([
-    translatedTableColumn("stock.item.sku", (row) => row.sku),
-    recordLinkColumn(
-      "common.name",
-      "stockItem",
-      (row) => row.itemId,
-      (row) => row.name,
-    ),
-    wordColumn("stock.item.status", "stock.item_status", "status"),
-    translatedTableColumn("stock.item.location", (row) => row.locationPath),
-    translatedTableColumn("stock.kit.quantity_required", (row) =>
-      String(row.quantityRequired),
-    ),
+    ...stockMemberColumns<StockItemKitMember>(),
     translatedTableColumn("stock.kit.required_in_kit", (row) =>
       yesNoText(row.requiredInKit),
     ),
     translatedTableColumn("stock.kit.packed_inside", (row) =>
       yesNoText(row.packedInsideParent),
     ),
-    translatedTableColumn("common.actions", (row) => (
-      <AdminPostForm
-        action={adminPath("stockItemAccessoryDetach", {
+    detachLinkColumn(
+      (row) =>
+        adminPath("stockItemAccessoryDetach", {
           accessoryId: row.accessoryItemId,
           id: row.parentItemId,
-        })}
-        layout="inline"
-      >
-        <input name="from" type="hidden" value={fromSide} />
-        <SubmitButton icon="trash-2">{t("stock.kit.detach")}</SubmitButton>
-      </AdminPostForm>
-    )),
+        }),
+      fromSide,
+    ),
   ]);
 
 const accessoriesTable = kitMemberTable("parent");
@@ -67,49 +64,31 @@ export const StockItemKitPanel = ({
   parents,
 }: {
   accessories: readonly StockItemKitMember[];
-  attachableChoices: readonly AttachableKitItem[];
+  attachableChoices: readonly StockItemChoice[];
   item: Pick<StockItem, "id" | "status">;
   parents: readonly StockItemKitMember[];
 }): JSX.Element => (
   <>
-    <h2>{t("stock.kit.accessories_heading")}</h2>
-    {accessories.length === 0 ? (
-      <p>{t("stock.kit.none")}</p>
-    ) : (
-      renderTable(accessoriesTable, accessories)
-    )}
-    {STOCK_ITEM_MACHINE.deletable(item) ||
-    attachableChoices.length === 0 ? null : (
-      <AdminPostForm
-        action={adminPath("stockItemAccessoryAttach", { id: item.id })}
-        layout="inline"
-      >
-        <label>
-          {t("stock.kit.accessory")}
-          <select name="accessoryItemId" required>
-            <option value="">{t("stock.kit.choose_accessory")}</option>
-            {attachableChoices.map((choice) => (
-              <option value={choice.id}>
-                {`${choice.sku} — ${choice.name}`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("stock.kit.quantity_required")}
-          <input min="1" name="quantityRequired" type="number" value="1" />
-        </label>
-        <label>
-          <input name="requiredInKit" type="checkbox" value="true" />
-          {t("stock.kit.required_in_kit")}
-        </label>
-        <label>
-          <input name="packedInsideParent" type="checkbox" value="true" />
-          {t("stock.kit.packed_inside")}
-        </label>
-        <SubmitButton icon="plus">{t("stock.kit.attach")}</SubmitButton>
-      </AdminPostForm>
-    )}
+    <StockItemLinkSection
+      choices={attachableChoices}
+      extraFields={
+        <>
+          <label>
+            <input name="requiredInKit" type="checkbox" value="true" />
+            {t("stock.kit.required_in_kit")}
+          </label>
+          <label>
+            <input name="packedInsideParent" type="checkbox" value="true" />
+            {t("stock.kit.packed_inside")}
+          </label>
+        </>
+      }
+      formatChoice={formatStockItemChoice}
+      item={item}
+      labels={KIT_LINK_LABELS}
+      rows={accessories}
+      table={accessoriesTable}
+    />
     {parents.length === 0 ? null : (
       <>
         <h2>{t("stock.kit.parents_heading")}</h2>

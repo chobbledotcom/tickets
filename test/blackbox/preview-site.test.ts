@@ -7,10 +7,12 @@ import {
   PREVIEW_GROUP,
   PREVIEW_HOME,
   PREVIEW_LISTING,
+  PREVIEW_LISTINGS,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_ROOT_CATEGORIES,
   PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
@@ -96,7 +98,7 @@ describeWithEnv(
       const listings = (await visitor.get("/listings")).html;
       expectIncludesAll(listings, [
         PREVIEW_LISTINGS_PAGE.content,
-        PREVIEW_LISTING.name,
+        ...PREVIEW_LISTINGS.map((listing) => listing.name),
       ]);
       const categoryHrefIn = (html: string, name: string): string => {
         const match = html.match(
@@ -140,22 +142,33 @@ describeWithEnv(
         ]),
       );
       const items = await listRows(owner, "/admin/stock/items");
+      const listingsBySku = Map.groupBy(
+        PREVIEW_STOCK_LISTINGS,
+        (link): string => link.itemSku,
+      );
       expect(
-        items.map(([sku, , , qty, status, location]) => [
+        items.map(([sku, , , qty, status, location, linked]) => [
           sku,
           qty,
           status,
           location,
+          linked,
         ]),
       ).toEqual(
-        PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => [
-          body.sku,
-          String(body.quantity ?? 1),
-          t(
-            `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
-          ),
-          locationPath,
-        ]),
+        PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => {
+          const names = (listingsBySku.get(body.sku) ?? []).map(
+            (link) => link.listingName,
+          );
+          return [
+            body.sku,
+            String(body.quantity ?? 1),
+            t(
+              `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
+            ),
+            locationPath,
+            names.length === 0 ? "—" : names.join(", "),
+          ];
+        }),
       );
       const firstItemPage = await owner.get("/admin/stock/items/1");
       const firstItemHistory = (await listRows(owner, "/admin/stock/items/1"))
@@ -177,22 +190,150 @@ describeWithEnv(
       expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual(
         [t("stock.movement.kind.receive"), "—"],
       );
-      expect(firstItemPage.html).toContain(t("stock.kit.accessories_heading"));
-      expect(firstItemPage.html).toContain("CBL-XLR");
-      expect(firstItemPage.html).toContain("STND-01");
+      expectIncludesAll(firstItemPage.html, [
+        t("stock.listings.heading"),
+        PREVIEW_LISTINGS[0].name,
+        PREVIEW_LISTINGS[1].name,
+        PREVIEW_LISTINGS[2].name,
+        PREVIEW_LISTINGS[3].name,
+        t("stock.listings.attach"),
+        t("stock.kit.accessories_heading"),
+        "CBL-XLR",
+        "STND-01",
+      ]);
 
       const cablesHref = (await owner.get("/admin/stock/items")).html.match(
         /href="(\/admin\/stock\/items\/\d+)">XLR Cable Pack/,
       )?.[1];
       expect(cablesHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
       const cablesPage = await owner.get(cablesHref ?? "");
-      expect(cablesPage.html).toContain(t("stock.kit.parents_heading"));
-      expect(cablesPage.html).toContain("PA-01");
-      expect(cablesPage.html).toContain("AMP-01");
+      expectIncludesAll(cablesPage.html, [
+        PREVIEW_LISTINGS[0].name,
+        PREVIEW_LISTINGS[1].name,
+        t("stock.listings.attach"),
+        t("stock.kit.parents_heading"),
+        "PA-01",
+        "AMP-01",
+      ]);
+
+      const ampHref = (await owner.get("/admin/stock/items")).html.match(
+        /href="(\/admin\/stock\/items\/\d+)">Backup Amplifier/,
+      )?.[1];
+      expect(ampHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
+      const ampPage = await owner.get(ampHref ?? "");
+      expectIncludesAll(ampPage.html, [
+        t("stock.listings.none"),
+        t("stock.listings.attach"),
+      ]);
+
+      const bigShowStock = await owner.get("/admin/listing/1/stock");
+      expectIncludesAll(bigShowStock.html, [
+        t("stock.listing_stock.heading"),
+        "PA-01",
+        "MIC-01",
+        "CBL-XLR",
+        "AMP-01 — Backup Amplifier",
+        t("stock.listing_stock.attach"),
+      ]);
+      const unlinkedListingStock = await owner.get("/admin/listing/3/stock");
+      expectIncludesAll(unlinkedListingStock.html, [
+        t("stock.listing_stock.none"),
+        t("stock.listing_stock.attach"),
+      ]);
 
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
+    });
+
+    it("skips links for retired stock items with warnings on a second pass", async () => {
+      await configure();
+      const firstRun = await seedSite(
+        createSiteClient(ORIGIN, inProcess),
+        PLAN.owner,
+        PACE,
+      );
+      expect(firstRun.ok).toBe(true);
+
+      const client = createSiteClient(ORIGIN, inProcess);
+      await client.submit("/admin/", PLAN.owner, "/admin/login");
+      const csrf = await client.csrfToken("/admin/stock/items");
+      const itemsBody = (await client.json("GET", "/api/admin/stock-items"))
+        .body as {
+        "stock-items": {
+          id: number;
+          name: string;
+          revision: number;
+          sku: string;
+        }[];
+      };
+      const listingsBody = (await client.json("GET", "/api/admin/listings"))
+        .body as { listings: { id: number; name: string }[] };
+      const itemBySku = new Map(
+        itemsBody["stock-items"].map((item) => [item.sku, item]),
+      );
+      const listingByName = new Map(
+        listingsBody.listings.map((listing) => [listing.name, listing.id]),
+      );
+      const pa = itemBySku.get("PA-01")!;
+      const amp = itemBySku.get("AMP-01")!;
+      const cables = itemBySku.get("CBL-XLR")!;
+      const bigShowId = listingByName.get("Big Show")!;
+      const acousticId = listingByName.get("Acoustic Night")!;
+
+      for (const [path, confirmIdentifier] of [
+        [
+          `/api/admin/stock-items/${cables.id}/listings/${bigShowId}`,
+          "Big Show",
+        ],
+        [
+          `/api/admin/stock-items/${cables.id}/listings/${acousticId}`,
+          "Acoustic Night",
+        ],
+        [
+          `/api/admin/stock-items/${pa.id}/accessories/${cables.id}`,
+          cables.name,
+        ],
+        [
+          `/api/admin/stock-items/${amp.id}/accessories/${cables.id}`,
+          cables.name,
+        ],
+      ] as const) {
+        const detached = await client.json(
+          "DELETE",
+          path,
+          { confirm_identifier: confirmIdentifier },
+          csrf,
+        );
+        expect(detached.status).toBe(200);
+      }
+      for (const item of [cables, amp]) {
+        const retired = await client.json(
+          "POST",
+          `/api/admin/stock-items/${item.id}/transition`,
+          { event: "retire", revision: item.revision },
+          csrf,
+        );
+        expect(retired.status).toBe(200);
+      }
+
+      const secondRun = await seedSite(
+        createSiteClient(ORIGIN, inProcess),
+        PLAN.owner,
+        PACE,
+      );
+      expect(secondRun.ok).toBe(true);
+      const warnings = (secondRun.ok ? secondRun.value : []).filter((line) =>
+        line.startsWith("Warning:"),
+      );
+      expect(warnings).toEqual([
+        "Warning: Stock item AMP-01 is retired. Delete the record in the warehouse. The next deploy creates it again.",
+        "Warning: Stock item CBL-XLR is retired. Delete the record in the warehouse. The next deploy creates it again.",
+        "Warning: Listing link CBL-XLR -> Big Show skipped while a stock item is retired.",
+        "Warning: Listing link CBL-XLR -> Acoustic Night skipped while a stock item is retired.",
+        "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
+        "Warning: Kit link AMP-01 -> CBL-XLR skipped while a stock item is retired.",
+      ]);
     });
 
     it("leaves a site that a person already set up as it is", async () => {

@@ -94,7 +94,11 @@ export const REFERENCES = {
     accessory_item_id: "stock_items",
     parent_item_id: "stock_items",
   },
-  stock_items: { listing_id: "listings", location_id: "stock_locations" },
+  stock_item_listings: {
+    listing_id: "listings",
+    stock_item_id: "stock_items",
+  },
+  stock_items: { location_id: "stock_locations" },
   stock_locations: { parent_id: "stock_locations" },
   stock_movements: {
     from_location_id: "stock_locations",

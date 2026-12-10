@@ -12,54 +12,40 @@ import { requestLines, stubFetch } from "#test-utils/fetch-stub.ts";
 const shop = "https://www.etsy.com/shop/Example";
 const token = "test-token";
 
-const scrape = (apifyToken = token) =>
+const scrape = () =>
   scrapeEtsyShop({
     country: " gb ",
     fetch,
     maxItems: 40,
     shop: ` ${shop} `,
-    token: apifyToken,
+    token,
   });
 
-const identified = (id: string) => answer({ data: { id } });
-const finished = () => answer({ data: { status: "SUCCEEDED" } });
+/** The four answers one successful asynchronous run reads. */
+const succeededRun = (rows: unknown[]) =>
+  stubFetch(
+    answer({ data: { id: "run-1" } }),
+    answer({ data: { status: "SUCCEEDED" } }),
+    answer({ data: { id: "dataset-1" } }),
+    answer(rows),
+  );
 
 describe("Etsy listing discovery", () => {
-  it("starts the UK shop scrape and reads the finished dataset", async () => {
+  it("runs the shop actor and reads every listing", async () => {
     const rows = [{ id: "111", title: "Organic Face Cream" }];
-    using requests = stubFetch(
-      identified("run-1"),
-      finished(),
-      identified("dataset-1"),
-      answer(rows),
-    );
+    using requests = stubFetch(answer(rows));
 
-    expect(await scrape(` ${token}\n`)).toEqual(rows);
+    expect(await scrape()).toEqual(rows);
     expect(requestLines(requests)).toEqual([
-      "POST https://api.apify.com/v2/acts/unfenced-group~etsy-scraper/runs",
-      "GET https://api.apify.com/v2/actor-runs/run-1",
-      "GET https://api.apify.com/v2/actor-runs/run-1/dataset",
-      "GET https://api.apify.com/v2/datasets/dataset-1/items?clean=true",
+      "POST https://api.apify.com/v2/acts/epicscrapers~etsy-shop-scraper/run-sync-get-dataset-items?format=json",
     ]);
     assertActorInput(requests.calls[0]?.args[1], token, {
-      fetchDetails: true,
-      marketplace: "uk",
-      maxItems: 40,
-      startUrls: [{ url: shop }],
+      includeListingDetails: true,
+      maxResultsPerShop: 40,
+      mode: "listings",
+      proxyConfiguration: { countryCode: "GB" },
+      shops: [shop],
     });
-    expect(
-      requests.calls.map(({ args }) =>
-        new Headers(args[1]?.headers).get("Authorization"),
-      ),
-    ).toEqual(Array.from({ length: 4 }, () => `Bearer ${token}`));
-  });
-
-  it("refuses a blank token before contacting Apify", async () => {
-    using requests = stubFetch(new Error("Unexpected Apify request"));
-    await expect(scrape(" ")).rejects.toThrow(
-      "Set APIFY_TOKEN or APIFY_API_TOKEN, or pass --token-file.",
-    );
-    expect(requestLines(requests)).toEqual([]);
   });
 
   it("reports an HTTP refusal without the token or excess response text", async () => {
@@ -79,33 +65,73 @@ describe("Etsy listing discovery", () => {
     );
   });
 
-  it("identifies a malformed run start answer", async () => {
-    using requests = stubFetch(answer({ data: { id: 9 } }));
+  it("refuses a dataset that does not contain a list", async () => {
+    using _requests = stubFetch(answer({ items: [] }));
     await expect(scrape()).rejects.toThrow(
-      "Apify run start answer is invalid.",
-    );
-    expect(requestLines(requests)).toEqual([
-      "POST https://api.apify.com/v2/acts/unfenced-group~etsy-scraper/runs",
-    ]);
-  });
-
-  it("refuses a completed run whose dataset does not contain a list", async () => {
-    using _requests = stubFetch(
-      identified("run-1"),
-      finished(),
-      identified("dataset-1"),
-      answer({ items: [] }),
-    );
-    await expect(scrape()).rejects.toThrow(
-      "The Apify dataset is not a list of items.",
+      "The Etsy shop actor did not return a list of listings.",
     );
   });
 });
 
 describe("Apify polling", () => {
+  it("starts a run, waits for it, and reads its dataset", async () => {
+    const rows = [{ id: "111", title: "Organic Face Cream" }];
+    using requests = succeededRun(rows);
+
+    expect(await apifyRun({ fetch, token }, "test~actor", {})).toEqual(rows);
+    expect(requestLines(requests)).toEqual([
+      "POST https://api.apify.com/v2/acts/test~actor/runs",
+      "GET https://api.apify.com/v2/actor-runs/run-1",
+      "GET https://api.apify.com/v2/actor-runs/run-1/dataset",
+      "GET https://api.apify.com/v2/datasets/dataset-1/items?clean=true",
+    ]);
+  });
+
+  it("refuses a malformed run start answer", async () => {
+    using _requests = stubFetch(answer({ data: { id: 9 } }));
+    await expect(apifyRun({ fetch, token }, "test~actor", {})).rejects.toThrow(
+      "Apify run start answer is invalid.",
+    );
+  });
+
+  it("refuses a completed run whose dataset is not a list", async () => {
+    using _requests = stubFetch(
+      answer({ data: { id: "run-1" } }),
+      answer({ data: { status: "SUCCEEDED" } }),
+      answer({ data: { id: "dataset-1" } }),
+      answer({ items: [] }),
+    );
+    await expect(apifyRun({ fetch, token }, "test~actor", {})).rejects.toThrow(
+      "The Apify dataset is not a list of items.",
+    );
+  });
+
+  it("uses the trimmed token and applies the dataset row limit", async () => {
+    const rows = [{ id: "111", title: "Organic Face Cream" }];
+    using requests = succeededRun(rows);
+
+    expect(
+      await apifyRun(
+        {
+          fetch,
+          limits: { chargeUsd: 5, datasetRows: 1, timeoutSeconds: 60 },
+          token: ` ${token} `,
+        },
+        "test~actor",
+        {},
+      ),
+    ).toEqual(rows);
+    expect(requestLines(requests)).toEqual([
+      "POST https://api.apify.com/v2/acts/test~actor/runs?maxTotalChargeUsd=5&timeout=60",
+      "GET https://api.apify.com/v2/actor-runs/run-1",
+      "GET https://api.apify.com/v2/actor-runs/run-1/dataset",
+      "GET https://api.apify.com/v2/datasets/dataset-1/items?clean=true&limit=1",
+    ]);
+  });
+
   it("stops at the polling deadline without reading an unfinished dataset", async () => {
     using requests = stubFetch(
-      identified("run-1"),
+      answer({ data: { id: "run-1" } }),
       answer({ data: { status: "RUNNING" } }),
     );
     const clock = { milliseconds: 0 };

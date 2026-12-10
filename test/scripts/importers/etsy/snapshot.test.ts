@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   currencyFromText,
-  htmlToText,
   normalizeActorRows,
   parsePrice,
   parseSnapshotText,
@@ -10,16 +9,19 @@ import {
 } from "#scripts/importers/etsy/snapshot.ts";
 
 const actorRow = (overrides: Record<string, unknown> = {}) => ({
-  currency: "GBP",
-  descriptionHtml: null,
-  descriptionMarkdown: "Soft skin\n\nCalm mind",
-  descriptionText: "Soft skin\n\nCalm mind",
+  category: "Spa Kits & Gifts",
+  categoryPath: "bath_and_beauty.spa_and_relaxation.spa_kits_and_gifts",
+  currency: "USD",
+  description: "Soft skin\n\nCalm mind",
   id: "4593816336",
   images: ["https://i.etsystatic.com/1.jpg"],
-  lastListedDate: "Nov 4, 2026",
-  originalPrice: 61.65,
+  listingReviewCount: 1171,
   price: 50,
-  reviewCount: 1171,
+  renewedAt: "2026-11-04T00:00:00.000Z",
+  salePrice: null,
+  sectionName: "Skin Care",
+  shopCurrency: "GBP",
+  shopPrice: 61.65,
   title: "Winter Calm Spa Box | Handmade Bath Salts",
   url: "https://www.etsy.com/listing/4593816336",
   ...overrides,
@@ -41,16 +43,18 @@ const refusesSnapshot = (text: string): string =>
   refusalOf(() => parseSnapshotText(text));
 
 describe("Etsy snapshot", () => {
-  it("normalises an actor row", () => {
+  it("normalises a shop actor row", () => {
     expect(normalizeActorRows([actorRow()])).toEqual([
       {
+        categoryPath: ["Bath & Beauty", "Spa & Relaxation", "Spa Kits & Gifts"],
         description: "Soft skin\n\nCalm mind",
         id: "4593816336",
         images: ["https://i.etsystatic.com/1.jpg"],
-        listedOn: "Nov 4, 2026",
+        listedOn: "2026-11-04T00:00:00.000Z",
         price: { amount: 61.65, currency: "GBP" },
         reviewCount: 1171,
-        salePrice: { amount: 50, currency: "GBP" },
+        salePrice: null,
+        shopSections: ["Skin Care"],
         title: "Winter Calm Spa Box | Handmade Bath Salts",
         url: "https://www.etsy.com/listing/4593816336",
       },
@@ -84,22 +88,107 @@ describe("Etsy snapshot", () => {
 
   it("reads a numeric id and drops a bad review count", () => {
     expect(
-      normalizeActorRows([actorRow({ id: 123, reviewCount: -1 })])[0],
+      normalizeActorRows([actorRow({ id: 123, listingReviewCount: -1 })])[0],
     ).toMatchObject({ id: "123", reviewCount: null });
     expect(
-      normalizeActorRows([actorRow({ reviewCount: "many" })])[0],
+      normalizeActorRows([actorRow({ listingReviewCount: "many" })])[0],
     ).toMatchObject({ reviewCount: null });
     expect(
-      normalizeActorRows([actorRow({ reviewCount: 1.5 })])[0],
+      normalizeActorRows([actorRow({ listingReviewCount: 1.5 })])[0],
     ).toMatchObject({ reviewCount: null });
+  });
+
+  it("reads the category path from the dotted slug and the leaf", () => {
+    expect(normalizeActorRows([actorRow()])[0]?.categoryPath).toEqual([
+      "Bath & Beauty",
+      "Spa & Relaxation",
+      "Spa Kits & Gifts",
+    ]);
+    expect(
+      normalizeActorRows([
+        actorRow({ categoryPath: ["Bath & Beauty", "Skincare"] }),
+      ])[0]?.categoryPath,
+    ).toEqual(["Bath & Beauty", "Skincare"]);
+    expect(
+      normalizeActorRows([
+        actorRow({ category: "Gifts", categoryPath: null }),
+      ])[0]?.categoryPath,
+    ).toEqual(["Gifts"]);
+    expect(
+      normalizeActorRows([
+        actorRow({ category: "Bath & Beauty < Gifts", categoryPath: null }),
+      ])[0]?.categoryPath,
+    ).toEqual(["Bath & Beauty", "Gifts"]);
+    expect(
+      normalizeActorRows([actorRow({ category: null, categoryPath: null })])[0]
+        ?.categoryPath,
+    ).toEqual([]);
+  });
+
+  it("reads the shop section and leaves a blank one out", () => {
+    expect(
+      normalizeActorRows([actorRow({ sectionName: "Christmas Gifts" })])[0]
+        ?.shopSections,
+    ).toEqual(["Christmas Gifts"]);
+    expect(
+      normalizeActorRows([actorRow({ sectionName: " " })])[0]?.shopSections,
+    ).toEqual([]);
+  });
+
+  it("uses the shop price before the buyer-facing price", () => {
+    expect(
+      normalizeActorRows([
+        actorRow({
+          currency: "USD",
+          price: 50,
+          shopCurrency: "GBP",
+          shopPrice: 61.65,
+        }),
+      ])[0]?.price,
+    ).toEqual({ amount: 61.65, currency: "GBP" });
+    expect(
+      normalizeActorRows([
+        actorRow({
+          currency: "EUR",
+          price: 50,
+          shopCurrency: null,
+          shopPrice: null,
+        }),
+      ])[0]?.price,
+    ).toEqual({ amount: 50, currency: "EUR" });
+  });
+
+  it("keeps a sale price only in the shop price's currency", () => {
+    expect(
+      normalizeActorRows([
+        actorRow({
+          currency: "GBP",
+          price: 50,
+          salePrice: 40,
+          shopCurrency: "GBP",
+          shopPrice: 61.65,
+        }),
+      ])[0]?.salePrice,
+    ).toEqual({ amount: 40, currency: "GBP" });
+    expect(
+      normalizeActorRows([
+        actorRow({
+          currency: "USD",
+          price: 50,
+          salePrice: 40,
+          shopCurrency: "GBP",
+          shopPrice: 61.65,
+        }),
+      ])[0]?.salePrice,
+    ).toBeNull();
   });
 
   it("uses plain description and defaults for missing fields", () => {
     expect(
       normalizeActorRows([
         {
-          currency: "GBP",
-          descriptionText: "Plain words",
+          description: "Plain words",
+          descriptionText: "Ignored",
           id: "1",
           price: 5,
         },
@@ -108,29 +197,14 @@ describe("Etsy snapshot", () => {
       description: "Plain words",
       images: [],
       listedOn: null,
-      price: { amount: 5, currency: "GBP" },
+      price: { amount: 5, currency: null },
+      shopSections: [],
       title: "",
       url: null,
     });
-  });
-
-  it("uses the actor's formatted description", () => {
     expect(
-      normalizeActorRows([
-        {
-          descriptionText: "First line\nSecond line\n\nThird line",
-          id: "1",
-        },
-      ])[0]?.description,
-    ).toBe("First line\n\nSecond line\n\nThird line");
-    expect(
-      normalizeActorRows([
-        {
-          descriptionHtml: "<p>Soft skin</p><p>Calm mind</p>",
-          id: "1",
-        },
-      ])[0]?.description,
-    ).toBe("Soft skin\n\nCalm mind");
+      normalizeActorRows([{ description: "", id: "1" }])[0]?.description,
+    ).toBe("");
   });
 
   it("reads a price and drops a bad one", () => {
@@ -145,13 +219,6 @@ describe("Etsy snapshot", () => {
     expect(parsePrice("9".repeat(400))).toBeNull();
   });
 
-  it("turns description HTML into text", () => {
-    expect(
-      htmlToText("<p>One &amp; two</p><ul><li>Three</li></ul><br>Four"),
-    ).toBe("One & two\n\n\u2022 Three\n\nFour");
-    expect(htmlToText("<p>&amp;lt;</p>")).toBe("&lt;");
-  });
-
   it("round-trips a snapshot", () => {
     const rows = normalizeActorRows([actorRow()]);
     expect(parseSnapshotText(snapshotText(rows))).toEqual(rows);
@@ -159,15 +226,15 @@ describe("Etsy snapshot", () => {
 
   it("refuses a malformed snapshot and a duplicate row", () => {
     expect(refusesSnapshot("not json")).toContain("valid JSON");
-    expect(refusesSnapshot('{"version":2,"rows":[]}')).toContain(
+    expect(refusesSnapshot('{"version":4,"rows":[]}')).toContain(
       "snapshot is invalid",
     );
-    expect(refusesSnapshot('{"version":1,"rows":[{"id":"1"}]}')).toContain(
+    expect(refusesSnapshot('{"version":3,"rows":[{"id":"1"}]}')).toContain(
       "snapshot is invalid",
     );
     const rows = normalizeActorRows([actorRow()]);
     expect(
-      refusesSnapshot(JSON.stringify({ rows: [rows[0], rows[0]], version: 1 })),
+      refusesSnapshot(JSON.stringify({ rows: [rows[0], rows[0]], version: 3 })),
     ).toContain("more than once");
   });
 });

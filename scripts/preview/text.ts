@@ -8,7 +8,6 @@
 import * as v from "valibot";
 import {
   PREVIEW_HOME,
-  PREVIEW_LISTING,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
 } from "#scripts/preview/fixtures.ts";
@@ -45,13 +44,18 @@ const ensureRecordText = async <Entry extends AdminApiResource>(
   return `${label} text set.`;
 };
 
-/** Ensure the listing holds the current public description and location. */
+/** Ensure one seeded listing holds its current public description and location. */
 export const ensureListingText = (
   transport: AdminApiTransport,
   listing: {
     created: boolean;
     id: number;
     row: Record<string, unknown>;
+  },
+  spec: {
+    readonly description: string;
+    readonly location: string;
+    readonly name: string;
   },
 ): Promise<string> =>
   ensureRecordText(
@@ -61,14 +65,14 @@ export const ensureListingText = (
       created: listing.created,
       id: listing.id,
       matches:
-        listing.row.description === PREVIEW_LISTING.description &&
-        listing.row.location === PREVIEW_LISTING.location,
+        listing.row.description === spec.description &&
+        listing.row.location === spec.location,
     },
     {
-      description: PREVIEW_LISTING.description,
-      location: PREVIEW_LISTING.location,
+      description: spec.description,
+      location: spec.location,
     },
-    "Listing",
+    `Listing ${spec.name}`,
   );
 
 /** Ensure the about page holds the current public body. */

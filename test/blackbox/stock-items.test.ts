@@ -43,9 +43,8 @@ const ADD = { action: LIST, field: "sku", page: `${LIST}/new` };
 /** The owner sends the add form, the Edit tab, or the delete form. */
 const { add, remove, save } = recordForms(LIST);
 
-/** The fields that the owner types for a main item of the listing. */
-const typed = ({ bin, listing }: StockRoom, more: Fields = {}): Fields => ({
-  listingId: String(listing.id),
+/** The fields that the owner types for a main item in the bin. */
+const typed = ({ bin }: StockRoom, more: Fields = {}): Fields => ({
   locationId: String(bin.id),
   name: "Tent one",
   sku: "tent-01",
@@ -54,7 +53,7 @@ const typed = ({ bin, listing }: StockRoom, more: Fields = {}): Fields => ({
 
 /* jscpd:ignore-start -- static data, not code */
 const FIELDSETS = [
-  ["Details", ["sku", "name", "itemKind", "listingId", "description"]],
+  ["Details", ["sku", "name", "itemKind", "description"]],
   ["Where and how many", ["locationId", "trackingMode", "quantity"]],
   ["Weight and size", ["weightG", "lengthMm", "widthMm", "heightMm"]],
 ];
@@ -116,7 +115,7 @@ describeWithEnv("stock items", { db: true }, () => {
   });
 
   describe("the owner adds stock", () => {
-    it("the form offers each listing and each location, and holds its boxes in three fieldsets", async () => {
+    it("the form offers each location, and holds its boxes in three fieldsets", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
       const pages = await inTurn(
@@ -124,13 +123,13 @@ describeWithEnv("stock items", { db: true }, () => {
         (page) => room.app.get(page),
       );
       expect(pages.map(fieldsetsOf)).toEqual([FIELDSETS, FIELDSETS]);
-      expect(choicesOf(pages[0]!.html, "listingId")).toEqual([
-        ["", "No listing"],
-        [String(room.listing.id), "Tent"],
-      ]);
       expect(choicesOf(pages[0]!.html, "locationId")).toEqual([
         ["", "Choose a location"],
         [String(room.bin.id), "B1"],
+      ]);
+      expect(choicesOf(pages[1]!.html, "listingId")).toEqual([
+        ["", "Choose a listing"],
+        [String(room.listing.id), "Tent"],
       ]);
     });
 
@@ -138,7 +137,6 @@ describeWithEnv("stock items", { db: true }, () => {
       const room = await stockRoom();
       const sent = await add(room.app, typed(room, { weightG: "9000" }));
       await add(room.app, {
-        listingId: "",
         locationId: String(room.bin.id),
         name: "Pegs",
         quantity: "40",
@@ -146,6 +144,9 @@ describeWithEnv("stock items", { db: true }, () => {
         trackingMode: "bulk",
       });
       const [tent] = await listedItems(room.api);
+      await room.api.post(`/api/admin/stock-items/${tent!.id}/listings`, {
+        listing_id: room.listing.id,
+      });
       expect(sent.location).toMatch(
         new RegExp(`^${LIST}/${tent!.id}\\?flash=`),
       );
@@ -302,9 +303,12 @@ describeWithEnv("stock items", { db: true }, () => {
       expect(sent.location).toMatch(new RegExp(`^${LIST}\\?flash=`));
     });
 
-    it("the delete page of a listing says that stock still belongs to it", async () => {
+    it("the delete page of a listing says that stock is still linked to it", async () => {
       const room = await stockRoom();
-      await addItem(room.api, itemBody(room));
+      const tent = await addItem(room.api, itemBody(room));
+      await room.api.post(`/api/admin/stock-items/${tent.id}/listings`, {
+        listing_id: room.listing.id,
+      });
       const page = await room.app.get(
         `/admin/listing/${room.listing.id}/delete`,
       );

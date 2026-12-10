@@ -1,7 +1,4 @@
-import {
-  attachStockItemAccessory,
-  detachStockItemAccessory,
-} from "#db/stock/accessories.ts";
+import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
 import {
   deleteStockItem,
   getStockItem,
@@ -178,7 +175,7 @@ const send = (
         requiredInKit: true,
       });
     case "detach":
-      return detachStockItemAccessory(id, places.accessoryId);
+      return kitLinkOps.detach(id, places.accessoryId);
     default:
       return transitionStockItem(id, { event: action, revision });
   }

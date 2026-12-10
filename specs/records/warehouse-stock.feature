@@ -64,3 +64,20 @@ Feature: The owner keeps stock in the warehouse
         | Backup Amp |
       When the owner changes the status of "PA Speaker" with "Retire"
       Then the item cannot retire while kit links remain
+
+  @rule:warehouse.item-listing-links
+  @surface:admin
+  Rule: One stock item can link to more than one listing with its own quantity
+    The owner links a stock item to multiple listings with different needed
+    quantities, sees those listings on the stock list, and cannot delete a
+    listing while stock is linked to it.
+
+    @case:warehouse.shared-stock-across-listings
+    Scenario: The owner links one bulk stock item to two listings with different quantities
+      Given the owner adds a listing named "Weekend Camp"
+      And the owner adds a listing named "Festival Hire"
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "12" to "B1"
+      When the owner links "XLR Cables" to listing "Weekend Camp" with needed quantity "2"
+      And the owner links "XLR Cables" to listing "Festival Hire" with needed quantity "4"
+      Then the stock list shows "XLR Cables" linked to "Weekend Camp, Festival Hire"
+      And "Weekend Camp" cannot be deleted while stock is linked to it

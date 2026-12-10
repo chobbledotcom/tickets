@@ -369,6 +369,7 @@ export const AREAS_A_L = {
       },
       listingReactivate: "/admin/listing/:id/reactivate",
       listingRecalculate: "/admin/listings/recalculate/:listingId",
+      listingStock: "/admin/listing/:id/stock",
     },
   },
   ...onePageAreas(OWNER_AUDIENCE, {

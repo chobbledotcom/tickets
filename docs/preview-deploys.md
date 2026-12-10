@@ -67,20 +67,36 @@ preview only accepts a Stripe test key. A key that does not start with
 After setup, the deploy runs `scripts/preview.ts seed` with the owner login.
 The command turns on every admin feature. It then adds the example records:
 
-- one group and one listing in that group
+- one group and four listings, with one listing in the group
 - three categories (two at the top level and one child) with the listing linked to a parent and its child
 - listings page intro copy and the category submenu navigation mode
 - an about page with the listing linked to it
-- copy for the home page, the about page, and the listing
+- copy for the home page, the about page, and every listing
 - two images linked to the listing and the about page
 - two customers on the listing
 - two reviews linked to the listing and the group
 - warehouse locations in a tree, with some moved to Full and In quarantine
 - stock items, with status moves that add rows to their history
+- stock-to-listing links, including one bulk item that serves two listings with different needed quantities
 - kit accessory links, including one shared accessory linked to two parent items
 
 The command runs on every deploy and keeps each record that already has the
 same name, path, or SKU. A later deploy therefore does not add a second copy.
+
+The seed moves warehouse statuses only for records that it creates in that run.
+If a status move fails, the job stops. A later run does not replay moves on
+existing records. It cannot tell an unfinished move from an operator change.
+When the run completes, the job log warns for each item or location whose status
+differs from the example. Each warning gives the record, its actual status, and
+the expected status. Keep an intentional change. To restore the example, use
+the status controls in the warehouse.
+
+A retired record has no status control. Delete the retired record in the
+warehouse, and the next deploy creates it again.
+
+A status difference alone does not fail the deploy. The seed still adds
+missing links. If the site refuses a link, the job fails. A later run
+retries the missing link without a second status move.
 
 The seed code lives in `scripts/preview/`. No seed page or seed code lives in
 `src/`.

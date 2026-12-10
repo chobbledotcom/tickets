@@ -9,6 +9,7 @@ import {
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
 import { stockItemVerification } from "#scripts/verify-models/stock-item-registration.ts";
+import { stockListingVerification } from "#scripts/verify-models/stock-listing-registration.ts";
 import { stockLocationVerification } from "#scripts/verify-models/stock-location-registration.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
@@ -474,6 +475,7 @@ export const VERIFICATION_MODULES = [
   }),
   { context: [], kind: "helper", module: "StockCommandRules" },
   stockItemVerification,
+  stockListingVerification,
   stockLocationVerification,
   ...SUBSCRIPTION_MODULES,
 ] as const satisfies readonly VerificationModule[];

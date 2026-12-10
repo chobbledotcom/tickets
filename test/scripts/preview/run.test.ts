@@ -12,10 +12,11 @@ import {
   type PreviewIo,
   runPreview,
 } from "#scripts/preview/run.ts";
+import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeBunny } from "./fake-bunny.ts";
-import { fakeSeedSite } from "./fake-seed-site.ts";
+import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import { fakeSite } from "./fake-site.ts";
 import { fakeStripe } from "./fake-stripe.ts";
 
@@ -337,6 +338,93 @@ describe("runPreview", () => {
       expect(err[0]).toContain(
         `Stock item ${firstItem.body.sku} created and set to ${planStatusTrail(STOCK_SYSTEM.machines.item, firstItem.events).status}.`,
       );
+    });
+
+    it("reports every incomplete stock example without repeating status moves", async () => {
+      const options: FakeSeedOptions = { refuseTransition: "item" };
+      const site = fakeSeedSite(options);
+      const url = "https://site-1.bunny.run";
+      const { err, io } = harness(["seed", url], ENV, { site });
+      expect(await runPreview(io)).toBe(1);
+      expect(err).toEqual(["PA-01: item transition refused (status 409)"]);
+
+      Object.assign(options, { refuseTransition: undefined });
+      const speaker = site.items[0]!;
+      const move = await createSiteClient(url, site.send).json(
+        "POST",
+        `/api/admin/stock-items/${speaker.id}/transition`,
+        { event: "reserve", revision: 1 },
+      );
+      expect(move.status).toBe(200);
+      expect(await runPreview(io)).toBe(0);
+      const differences = [
+        ["Location WH1/A/B01", "active", "full"],
+        ["Location WH1/Q01", "active", "quarantine"],
+        ["Stock item PA-01", "reserved", "checked_out"],
+        ["Stock item MIC-01", "available", "reserved"],
+        ["Stock item AMP-01", "available", "maintenance"],
+        ["Stock item STND-01", "available", "in_transit"],
+      ];
+      const lines = err[1]!.split("\n");
+      expect(lines.filter((line) => line.startsWith("Warning:"))).toEqual(
+        differences.map(
+          ([record, actual, expected]) =>
+            `Warning: ${record} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`,
+        ),
+      );
+      expect(site.transitions).toEqual([
+        { event: "reserve", id: speaker.id, kind: "item" },
+      ]);
+      expect(speaker).toMatchObject({ revision: 2, status: "reserved" });
+
+      // A retired record cannot open again, so the warning names the delete.
+      const bench = site.locations.find(({ code }) => code === "Q01")!;
+      const retired = await createSiteClient(url, site.send).json(
+        "POST",
+        `/api/admin/stock-locations/${bench.id}/transition`,
+        { event: "retire", revision: 1 },
+      );
+      expect(retired.status).toBe(200);
+      const cables = site.items.find(({ sku }) => sku === "CBL-XLR")!;
+      const retiredCables = await createSiteClient(url, site.send).json(
+        "POST",
+        `/api/admin/stock-items/${cables.id}/transition`,
+        { event: "retire", revision: 1 },
+      );
+      expect(retiredCables.status).toBe(200);
+      // single-assignment-ignore: test clears links to match a retired item
+      site.listingLinks.splice(
+        0,
+        site.listingLinks.length,
+        ...site.listingLinks.filter((link) => link.stock_item_id !== cables.id),
+      );
+      // single-assignment-ignore: test clears links to match a retired item
+      site.kitLinks.splice(
+        0,
+        site.kitLinks.length,
+        ...site.kitLinks.filter((link) => link.accessory_item_id !== cables.id),
+      );
+      expect(await runPreview(io)).toBe(0);
+      const retiredWarnings = err[2]!
+        .split("\n")
+        .filter((line) => line.startsWith("Warning:"));
+      expect(retiredWarnings).toContain(
+        "Warning: Location WH1/Q01 is retired. Delete the record in the warehouse. The next deploy creates it again.",
+      );
+      expect(retiredWarnings).toContain(
+        "Warning: Stock item CBL-XLR is retired. Delete the record in the warehouse. The next deploy creates it again.",
+      );
+      expect(retiredWarnings).toContain(
+        "Warning: Listing link CBL-XLR -> Big Show skipped while a stock item is retired.",
+      );
+      expect(retiredWarnings).toContain(
+        "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
+      );
+      expect(site.transitions).toEqual([
+        { event: "reserve", id: speaker.id, kind: "item" },
+        { event: "retire", id: bench.id, kind: "location" },
+        { event: "retire", id: cables.id, kind: "item" },
+      ]);
     });
   });
 

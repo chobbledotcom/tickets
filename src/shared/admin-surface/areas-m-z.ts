@@ -226,6 +226,8 @@ export const AREAS_M_Z = {
     stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
     stockItemAccessoryDetach:
       "/admin/stock/items/:id/accessories/:accessoryId/detach",
+    stockItemListingAttach: "/admin/stock/items/:id/listings",
+    stockItemListingDetach: "/admin/stock/items/:id/listings/:listingId/detach",
   }),
   // Staff manage the places that hold stock. Only an owner deletes one.
   stockLocations: stockArea("stockLocations", "stockLocation", "locations"),

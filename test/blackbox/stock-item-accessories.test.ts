@@ -11,11 +11,12 @@ import {
   STOCK_ACCESSORY_FAILURE_STATUS,
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
-import type { Answer } from "#test/blackbox/api.ts";
 import {
+  addBulkItem,
   addItem,
   addRetiredItem,
   changeItem,
+  errorOf,
   itemBody,
   itemRefusal,
   LIST,
@@ -33,11 +34,6 @@ const accessoryRefusal = (key: AccessoryRefusalKey): [number, string] => [
   t(`stock.item.error.${key}`),
 ];
 
-const errorOf = (answer: Answer): [number, unknown] => [
-  answer.status,
-  (answer.body as { error?: unknown }).error,
-];
-
 describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
   it("shares a bulk accessory across two parents with single-parent packing and updates in place", async () => {
     const room = await stockRoom();
@@ -49,16 +45,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       room.api,
       itemBody(room, { name: "Power Amp", sku: "AMP-01" }),
     );
-    const cables = await addItem(
-      room.api,
-      itemBody(room, {
-        item_kind: "accessory",
-        name: "XLR Cables",
-        quantity: 12,
-        sku: "CBL-XLR",
-        tracking_mode: "bulk",
-      }),
-    );
+    const cables = await addBulkItem(room);
 
     const first = await room.api.post(`${PATH}/${pa.id}/accessories`, {
       accessory_item_id: cables.id,
@@ -202,8 +189,10 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       "Stock item 'PA Speaker' attached accessory 'XLR Cables'",
     ]);
 
+    const update = await room.api.put(linkPath, { quantity_required: 1 });
+    expect(errorOf(update)).toEqual([404, "Link not found"]);
     const detachedAgain = await detachLink(confirmed);
-    expect(detachedAgain.status).toBe(404);
+    expect(errorOf(detachedAgain)).toEqual([404, "Link not found"]);
   });
 
   it("allows multi-level kit nesting and refuses self-links, cycles, retired links, and unit quantity > 1", async () => {
@@ -288,21 +277,14 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     ).toEqual(accessoryRefusal("accessory_retired"));
 
     // Missing parent/accessory/link and malformed bodies answer cleanly.
-    expect((await room.api.get(`${PATH}/999999/accessories`)).status).toBe(404);
-    expect(
-      (
-        await room.api.post(`${PATH}/999999/accessories`, {
-          accessory_item_id: mic.id,
-        })
-      ).status,
-    ).toBe(404);
-    expect(
-      (
-        await room.api.post(`${PATH}/999999/accessories`, {
-          accessory_item_id: "bad",
-        })
-      ).status,
-    ).toBe(404);
+    const missingParent = `${PATH}/999999/accessories`;
+    expect((await room.api.get(missingParent)).status).toBe(404);
+    for (const id of [mic.id, "bad"]) {
+      const attach = await room.api.post(missingParent, {
+        accessory_item_id: id,
+      });
+      expect(errorOf(attach)).toEqual([404, "Item not found"]);
+    }
     expect(
       (
         await room.api.post(`${PATH}/${rig.id}/accessories`, {
@@ -317,13 +299,18 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
         }),
       ),
     ).toEqual(accessoryRefusal("accessory_missing"));
-    expect(
-      (
-        await room.api.put(`${PATH}/999999/accessories/${mic.id}`, {
-          quantity_required: 0,
-        })
-      ).status,
-    ).toBe(404);
+    const missingParentLink = `${missingParent}/${mic.id}`;
+    for (const qty of [0, 1]) {
+      const update = await room.api.put(missingParentLink, {
+        quantity_required: qty,
+      });
+      expect(errorOf(update)).toEqual([404, "Item not found"]);
+    }
+    // single-assignment-ignore: the API client sends a DELETE request
+    const detach = await room.api.delete(missingParentLink, {
+      confirm_identifier: mic.name,
+    });
+    expect(errorOf(detach)).toEqual([404, "Item not found"]);
     expect(
       (
         await room.api.put(`${PATH}/${rig.id}/accessories/${mic.id}`, {
@@ -331,13 +318,11 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
         })
       ).status,
     ).toBe(400);
-    expect(
-      (
-        await room.api.put(`${PATH}/${rig.id}/accessories/999999`, {
-          required_in_kit: true,
-        })
-      ).status,
-    ).toBe(404);
+    const missingAccessory = await room.api.put(
+      `${PATH}/${rig.id}/accessories/999999`,
+      { required_in_kit: true },
+    );
+    expect(errorOf(missingAccessory)).toEqual([404, "Link not found"]);
 
     // Retiring either side while linked is refused; after detaching, retire succeeds.
     expect(

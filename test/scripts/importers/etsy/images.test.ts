@@ -14,6 +14,7 @@ import {
 } from "#test/scripts/importers/transport-support.ts";
 
 const rowOf = (images: string[]): EtsySnapshotRow => ({
+  categoryPath: [],
   description: "",
   id: "111",
   images,
@@ -21,6 +22,7 @@ const rowOf = (images: string[]): EtsySnapshotRow => ({
   price: null,
   reviewCount: null,
   salePrice: null,
+  shopSections: [],
   title: "Organic Face Cream",
   url: null,
 });
