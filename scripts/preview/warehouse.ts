@@ -243,7 +243,8 @@ export const groupLinksBySku = <
   skuKey: Key,
 ): Map<string, Link[]> => Map.groupBy(links, (link) => link[skuKey]);
 
-/** Attach every grouped item child link that is not already present. */
+/** Attach every grouped item child link that is not already present, skipping
+ *  links whose stock item is retired. */
 const ensureItemLinks = async <
   Link,
   Route extends keyof typeof ITEM_LINK_KINDS,
@@ -255,6 +256,7 @@ const ensureItemLinks = async <
   targetIdByKey: ReadonlyMap<string, number>,
   targetKeyOf: (link: Link) => string,
   bodyOf: (link: Link, targetId: number) => Record<string, unknown>,
+  isRetired: (itemId: number, targetId: number) => boolean,
 ): Promise<string[]> => {
   const { noun, readIds } = ITEM_LINK_KINDS[route];
   const groups = await mapInOrder(
@@ -269,6 +271,9 @@ const ensureItemLinks = async <
         const targetId = requiredMapValue(targetIdByKey, targetKey);
         if (existingIds.has(targetId)) {
           return stockLinkLine(noun, sku, targetKey, false);
+        }
+        if (isRetired(itemId, targetId)) {
+          return `Warning: ${noun} ${sku} -> ${targetKey} skipped while a stock item is retired.`;
         }
         await namedStep(`${sku} -> ${targetKey}`, () =>
           adminApiChildCreate(
@@ -341,6 +346,11 @@ export const ensureWarehouse = async ({
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
   const itemIdBySku = idByKey(items);
+  const retiredItemIds = new Set(
+    items
+      .filter(({ ensured }) => ensured.row.status === "retired")
+      .map(({ ensured }) => ensured.id),
+  );
   const listingLinkLines = await ensureItemLinks(
     transport,
     itemIdBySku,
@@ -352,6 +362,7 @@ export const ensureWarehouse = async ({
       listing_id: listingId,
       quantity_required: link.quantityRequired,
     }),
+    (itemId) => retiredItemIds.has(itemId),
   );
   const linkLines = await ensureItemLinks(
     transport,
@@ -366,6 +377,8 @@ export const ensureWarehouse = async ({
       quantity_required: link.quantityRequired,
       required_in_kit: link.requiredInKit,
     }),
+    (itemId, accessoryId) =>
+      retiredItemIds.has(itemId) || retiredItemIds.has(accessoryId),
   );
   return [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines];
 };

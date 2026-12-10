@@ -246,6 +246,96 @@ describeWithEnv(
       ).toEqual({ ok: true, value: seedLines("kept") });
     });
 
+    it("skips links for retired stock items with warnings on a second pass", async () => {
+      await configure();
+      const firstRun = await seedSite(
+        createSiteClient(ORIGIN, inProcess),
+        PLAN.owner,
+        PACE,
+      );
+      expect(firstRun.ok).toBe(true);
+
+      const client = createSiteClient(ORIGIN, inProcess);
+      await client.submit("/admin/", PLAN.owner, "/admin/login");
+      const csrf = await client.csrfToken("/admin/stock/items");
+      const itemsBody = (await client.json("GET", "/api/admin/stock-items"))
+        .body as {
+        "stock-items": {
+          id: number;
+          name: string;
+          revision: number;
+          sku: string;
+        }[];
+      };
+      const listingsBody = (await client.json("GET", "/api/admin/listings"))
+        .body as { listings: { id: number; name: string }[] };
+      const itemBySku = new Map(
+        itemsBody["stock-items"].map((item) => [item.sku, item]),
+      );
+      const listingByName = new Map(
+        listingsBody.listings.map((listing) => [listing.name, listing.id]),
+      );
+      const pa = itemBySku.get("PA-01")!;
+      const amp = itemBySku.get("AMP-01")!;
+      const cables = itemBySku.get("CBL-XLR")!;
+      const bigShowId = listingByName.get("Big Show")!;
+      const acousticId = listingByName.get("Acoustic Night")!;
+
+      for (const [path, confirmIdentifier] of [
+        [
+          `/api/admin/stock-items/${cables.id}/listings/${bigShowId}`,
+          "Big Show",
+        ],
+        [
+          `/api/admin/stock-items/${cables.id}/listings/${acousticId}`,
+          "Acoustic Night",
+        ],
+        [
+          `/api/admin/stock-items/${pa.id}/accessories/${cables.id}`,
+          cables.name,
+        ],
+        [
+          `/api/admin/stock-items/${amp.id}/accessories/${cables.id}`,
+          cables.name,
+        ],
+      ] as const) {
+        const detached = await client.json(
+          "DELETE",
+          path,
+          { confirm_identifier: confirmIdentifier },
+          csrf,
+        );
+        expect(detached.status).toBe(200);
+      }
+      for (const item of [cables, amp]) {
+        const retired = await client.json(
+          "POST",
+          `/api/admin/stock-items/${item.id}/transition`,
+          { event: "retire", revision: item.revision },
+          csrf,
+        );
+        expect(retired.status).toBe(200);
+      }
+
+      const secondRun = await seedSite(
+        createSiteClient(ORIGIN, inProcess),
+        PLAN.owner,
+        PACE,
+      );
+      expect(secondRun.ok).toBe(true);
+      const warnings = (secondRun.ok ? secondRun.value : []).filter((line) =>
+        line.startsWith("Warning:"),
+      );
+      expect(warnings).toEqual([
+        "Warning: Stock item AMP-01 is retired. Delete the record in the warehouse. The next deploy creates it again.",
+        "Warning: Stock item CBL-XLR is retired. Delete the record in the warehouse. The next deploy creates it again.",
+        "Warning: Listing link CBL-XLR -> Big Show skipped while a stock item is retired.",
+        "Warning: Listing link CBL-XLR -> Acoustic Night skipped while a stock item is retired.",
+        "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
+        "Warning: Kit link AMP-01 -> CBL-XLR skipped while a stock item is retired.",
+      ]);
+    });
+
     it("leaves a site that a person already set up as it is", async () => {
       const person = createApp(inProcess);
       await person.submit("/setup/", {

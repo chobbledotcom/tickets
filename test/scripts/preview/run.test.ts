@@ -385,15 +385,45 @@ describe("runPreview", () => {
         { event: "retire", revision: 1 },
       );
       expect(retired.status).toBe(200);
+      const cables = site.items.find(({ sku }) => sku === "CBL-XLR")!;
+      const retiredCables = await createSiteClient(url, site.send).json(
+        "POST",
+        `/api/admin/stock-items/${cables.id}/transition`,
+        { event: "retire", revision: 1 },
+      );
+      expect(retiredCables.status).toBe(200);
+      // single-assignment-ignore: test clears links to match a retired item
+      site.listingLinks.splice(
+        0,
+        site.listingLinks.length,
+        ...site.listingLinks.filter((link) => link.stock_item_id !== cables.id),
+      );
+      // single-assignment-ignore: test clears links to match a retired item
+      site.kitLinks.splice(
+        0,
+        site.kitLinks.length,
+        ...site.kitLinks.filter((link) => link.accessory_item_id !== cables.id),
+      );
       expect(await runPreview(io)).toBe(0);
-      expect(
-        err[2]!.split("\n").filter((line) => line.startsWith("Warning:")),
-      ).toContain(
+      const retiredWarnings = err[2]!
+        .split("\n")
+        .filter((line) => line.startsWith("Warning:"));
+      expect(retiredWarnings).toContain(
         "Warning: Location WH1/Q01 is retired. Delete the record in the warehouse. The next deploy creates it again.",
+      );
+      expect(retiredWarnings).toContain(
+        "Warning: Stock item CBL-XLR is retired. Delete the record in the warehouse. The next deploy creates it again.",
+      );
+      expect(retiredWarnings).toContain(
+        "Warning: Listing link CBL-XLR -> Big Show skipped while a stock item is retired.",
+      );
+      expect(retiredWarnings).toContain(
+        "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
       );
       expect(site.transitions).toEqual([
         { event: "reserve", id: speaker.id, kind: "item" },
         { event: "retire", id: bench.id, kind: "location" },
+        { event: "retire", id: cables.id, kind: "item" },
       ]);
     });
   });
