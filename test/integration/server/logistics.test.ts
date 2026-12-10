@@ -64,8 +64,12 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       );
     });
 
-    it("no longer serves the old logistics list", async () => {
-      expectStatus(404)(await adminGet("/admin/logistics"));
+    it("redirects the old logistics list to the Bookings theme", async () => {
+      const response = await adminGet("/admin/logistics");
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(
+        "/admin/settings?theme=bookings",
+      );
     });
   });
 

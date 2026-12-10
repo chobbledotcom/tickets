@@ -81,4 +81,4 @@ export const secondWindowStillSignedIn = async (
 /** Whether the owner can sign in with this password, proved by opening the
  * settings page only the signed-in owner may see. */
 export const ownerCanSignInWith = (password: string): Promise<boolean> =>
-  signsInAndCanOpen(TEST_ADMIN_USERNAME, password, SETTINGS_PAGE);
+  signsInAndCanOpen(TEST_ADMIN_USERNAME, password, "/admin/settings");
