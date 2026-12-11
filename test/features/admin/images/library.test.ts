@@ -181,45 +181,49 @@ describeWithEnv(
         await expectImageName(image.id, "Managed image");
       });
 
-      for (const { asOwner, name, newsLinkedNames } of [
-        {
-          asOwner: false,
-          name: "keeps a manager's listing link and drops the news link it smuggled",
-          newsLinkedNames: [],
-        },
-        {
-          asOwner: true,
-          name: "keeps every link an owner submits",
-          newsLinkedNames: ["Renamed"],
-        },
-      ]) {
-        it(name, async () => {
-          const post = await createTestNewsPost("Linked post");
-          const listing = await createTestListing({ name: "Linked listing" });
-          const image = await makeImage("Free image");
-          const cookie = asOwner
-            ? await testCookie()
-            : await createTestManagerSession();
+      const submitListingAndNewsEdit = async (cookie: string) => {
+        const post = await createTestNewsPost("Linked post");
+        const listing = await createTestListing({ name: "Linked listing" });
+        const image = await makeImage("Free image");
+        const response = await saveImageEdit(image.id, cookie, [
+          `listing:${listing.id}`,
+          `news:${post.id}`,
+        ]);
+        return { image, listing, post, response };
+      };
 
-          const response = await saveImageEdit(image.id, cookie, [
-            `listing:${listing.id}`,
-            `news:${post.id}`,
-          ]);
+      it("refuses a manager who smuggles a news link alongside a listing link", async () => {
+        const managerCookie = await createTestManagerSession();
+        const { image, listing, post, response } =
+          await submitListingAndNewsEdit(managerCookie);
 
-          await expectFlashRedirect(
-            "/admin/images",
-            "Image updated",
-            true,
-            cookie,
-          )(response);
-          expect(await imageNamesForItem("listing", listing.id)).toEqual([
-            "Renamed",
-          ]);
-          expect(await imageNamesForItem("news", post.id)).toEqual(
-            newsLinkedNames,
-          );
-        });
-      }
+        await expectFlashRedirect(
+          `/admin/images/${image.id}/edit`,
+          "Only an owner or editor can link an image to a news post or a page.",
+          false,
+          managerCookie,
+        )(response);
+        await expectImageName(image.id, "Free image");
+        expect(await imageNamesForItem("listing", listing.id)).toEqual([]);
+        expect(await imageNamesForItem("news", post.id)).toEqual([]);
+      });
+
+      it("keeps every link an owner submits", async () => {
+        const ownerCookie = await testCookie();
+        const { listing, post, response } =
+          await submitListingAndNewsEdit(ownerCookie);
+
+        await expectFlashRedirect(
+          "/admin/images",
+          "Image updated",
+          true,
+          ownerCookie,
+        )(response);
+        expect(await imageNamesForItem("listing", listing.id)).toEqual([
+          "Renamed",
+        ]);
+        expect(await imageNamesForItem("news", post.id)).toEqual(["Renamed"]);
+      });
     });
   },
 );
