@@ -17,6 +17,30 @@ const pinPath = "nix/desktop-deno.json";
 const githubExpr = (expression: string): string =>
   ["$", "{{ ", expression, " }}"].join("");
 
+const writeExecutable = async (path: string, source: string): Promise<void> => {
+  await Deno.writeTextFile(path, source);
+  await Deno.chmod(path, 0o755);
+};
+
+const runSetupScript = async (
+  binDir: string,
+  extraEnv: Record<string, string> = {},
+): Promise<{ code: number; stderr: string }> => {
+  const output = await new Deno.Command("bash", {
+    args: ["scripts/ci/setup-desktop-deno.sh"],
+    env: {
+      PATH: `${binDir}:${Deno.env.get("PATH") ?? ""}`,
+      ...extraEnv,
+    },
+    stderr: "piped",
+    stdout: "piped",
+  }).output();
+  return {
+    code: output.code,
+    stderr: new TextDecoder().decode(output.stderr),
+  };
+};
+
 describe("desktop artifact layout", () => {
   it("validates supported target triples and rejects unknown ones", () => {
     for (const target of Object.keys(DESKTOP_TARGETS)) {
@@ -155,17 +179,55 @@ describe("desktop release workflow and pins", () => {
   it("rejects unsupported platforms in setup-desktop-deno.sh", async () => {
     const temp = await Deno.makeTempDir();
     try {
-      await Deno.writeTextFile(`${temp}/uname`, "#!/bin/sh\necho Plan9\n");
-      await Deno.chmod(`${temp}/uname`, 0o755);
-      const output = await new Deno.Command("bash", {
-        args: ["scripts/ci/setup-desktop-deno.sh"],
-        env: { PATH: `${temp}:${Deno.env.get("PATH") ?? ""}` },
-        stderr: "piped",
-        stdout: "piped",
-      }).output();
+      await writeExecutable(`${temp}/uname`, "#!/bin/sh\necho Plan9\n");
+      const output = await runSetupScript(temp);
       expect(output.code).toBe(1);
-      expect(new TextDecoder().decode(output.stderr)).toContain(
+      expect(output.stderr).toContain(
         "Unsupported desktop runner platform: Plan9-Plan9",
+      );
+    } finally {
+      await Deno.remove(temp, { recursive: true });
+    }
+  });
+
+  it("verifies checksums when RUNNER_TEMP contains backslashes", async () => {
+    const temp = await Deno.makeTempDir();
+    try {
+      const payload = new TextEncoder().encode("fake-deno-archive");
+      const digest = new Uint8Array(
+        await crypto.subtle.digest("SHA-256", payload),
+      ).toHex();
+      const pinFile = `${temp}/pin.json`;
+      await Deno.writeTextFile(
+        pinFile,
+        JSON.stringify({
+          targets: { "x86_64-pc-windows-msvc": digest.toUpperCase() },
+          version: "2.9.9",
+        }),
+      );
+      await writeExecutable(
+        `${temp}/uname`,
+        '#!/bin/sh\nif [ "$1" = "-s" ]; then echo MINGW64_NT-10.0; else echo x86_64; fi\n',
+      );
+      await writeExecutable(
+        `${temp}/curl`,
+        '#!/bin/sh\nwhile [ "$1" != "--output" ]; do shift; done\nprintf "fake-deno-archive" > "$2"\n',
+      );
+      await writeExecutable(
+        `${temp}/unzip`,
+        '#!/bin/sh\nwhile [ "$1" != "-d" ]; do shift; done\nprintf "#!/bin/sh\\necho deno 2.9.9\\n" > "$2/deno.exe"\n',
+      );
+      const output = await runSetupScript(temp, {
+        DESKTOP_DENO_PIN_FILE: pinFile,
+        GITHUB_ENV: `${temp}/env`,
+        GITHUB_OUTPUT: `${temp}/out`,
+        GITHUB_PATH: `${temp}/path`,
+        HOME: temp,
+        RUNNER_TEMP: `${temp}/a\\b`,
+      });
+      expect(output).toEqual({ code: 0, stderr: "" });
+      expect(await Deno.readTextFile(`${temp}/out`)).toContain(
+        "target=x86_64-pc-windows-msvc\n",
       );
     } finally {
       await Deno.remove(temp, { recursive: true });
