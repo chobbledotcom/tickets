@@ -30,10 +30,11 @@ curl --fail --silent --show-error --location --retry 3 \
   --output "$archive" \
   "https://github.com/denoland/deno/releases/download/v${version}/deno-${target}.zip"
 
+# Read from stdin so GNU sha256sum does not prepend "\" for backslash paths.
 if command -v sha256sum >/dev/null 2>&1; then
-  actual="$(sha256sum "$archive" | awk '{print tolower($1)}')"
+  actual="$(sha256sum -b <"$archive" | awk '{print tolower($1)}')"
 else
-  actual="$(shasum -a 256 "$archive" | awk '{print tolower($1)}')"
+  actual="$(shasum -a 256 -b <"$archive" | awk '{print tolower($1)}')"
 fi
 
 if [ "$actual" != "$expected" ]; then
