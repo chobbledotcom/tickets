@@ -310,7 +310,10 @@ export const ensureWarehouse = async ({
   listingIdByName: ReadonlyMap<string, number>;
   seed: RootSeeder;
   transport: AdminApiTransport;
-}): Promise<string[]> => {
+}): Promise<{
+  readonly firstItemId: number;
+  readonly lines: string[];
+}> => {
   const stockKind = stockKindFor(transport, seed);
   const locationApi = stockKind(
     LOCATIONS,
@@ -380,5 +383,9 @@ export const ensureWarehouse = async ({
     (itemId, accessoryId) =>
       retiredItemIds.has(itemId) || retiredItemIds.has(accessoryId),
   );
-  return [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines];
+  return {
+    firstItemId: requireValue(items[0], "Missing first preview stock item")
+      .ensured.id,
+    lines: [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines],
+  };
 };

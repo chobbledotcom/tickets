@@ -3,13 +3,8 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import {
-  appendImageToItem,
-  arrangeItemImages,
-  getAllImages,
-  getImagesForItem,
-  setImagesForItem,
-} from "#db/images.ts";
+import { chooseItemImages } from "#db/image-selection.ts";
+import { getAllImages, getImagesForItem, moveItemImage } from "#db/images.ts";
 import { t } from "#i18n";
 import {
   declaredPathOrNull,
@@ -23,7 +18,7 @@ import {
   withAuth,
 } from "#routes/auth.ts";
 import { createEntityHandler, withEntity } from "#routes/entity.ts";
-import { redirect } from "#routes/response.ts";
+import { notFoundResponse, redirect } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -38,6 +33,7 @@ import {
   orderedListRoutes,
 } from "#shared/ordered-list-routes.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import type { ChangeOrder } from "#shared/reorder.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
@@ -77,15 +73,12 @@ export const loadItemImagesPanel = async (
   ]);
   return ItemImagesPanel({
     action: `${path}/images`,
-    allImages,
+    allImages: allImages.filter((image) => !image.deletePending),
     linkedImages,
     reorder: IMAGE_ORDERS[itemType].column(itemId),
     uploadAction: `${path}/images/upload`,
   });
 };
-
-const selectedImageIds = (form: FormParams): number[] =>
-  form.getNumberArray("imageIds");
 
 const storageDisabledResponse = <T>(
   config: ItemImageConfig<T>,
@@ -113,12 +106,8 @@ type ItemImageHandlers = {
 
 /** How one kind of record reads and stores the order of its images. */
 const imageOrderStore = (itemType: ItemLinkType) => ({
-  arrange: (images: readonly IdRow[], itemId: number): Promise<void> =>
-    arrangeItemImages(
-      itemLinkTargets.of(itemType)(itemId),
-      images.map((image) => image.id),
-    ),
-  rows: (itemId: number) => getImagesForItem(itemType, itemId),
+  withOrder: (_imageId: number, change: ChangeOrder<number>, itemId: number) =>
+    moveItemImage(itemLinkTargets.of(itemType)(itemId), change),
 });
 
 /** The row path of one kind of record's ordered images. */
@@ -152,11 +141,22 @@ const createItemImageHandlers = <T>(
       );
   const setItem = itemAction(
     async (form: FormParams, item: T, itemId: number) => {
-      await setImagesForItem({
-        imageIds: selectedImageIds(form),
-        itemId,
-        itemType: config.itemType,
-      });
+      const selected = form.getPositiveIdArray("imageIds");
+      if (!selected.ok)
+        return redirect(
+          config.path(itemId),
+          t("images.item.unavailable"),
+          false,
+        );
+      const saved = await chooseItemImages(
+        itemLinkTargets.of(config.itemType)(itemId),
+        selected.value,
+      );
+      if (!saved.ok) {
+        return saved.error === "notFound"
+          ? notFoundResponse()
+          : redirect(config.path(itemId), t("images.item.unavailable"), false);
+      }
       await logActivity(
         `Images updated for ${config.itemType} '${config.nameOf(item)}'`,
       );
@@ -166,18 +166,19 @@ const createItemImageHandlers = <T>(
   const uploadItem = itemAction(
     async (formData: FormData, item: T, itemId: number) => {
       const itemPath = config.path(itemId);
-      return withUploadedImage(formData, itemPath, async (image) => {
-        await appendImageToItem(
-          image.id,
-          itemLinkTargets.of(config.itemType)(itemId),
-        );
-        await logActivity(
-          `Image '${image.name}' uploaded for ${config.itemType} '${config.nameOf(
-            item,
-          )}'`,
-        );
-        return redirect(itemPath, t("images.item.uploaded"), true);
-      });
+      return withUploadedImage(
+        formData,
+        itemPath,
+        async (image) => {
+          await logActivity(
+            `Image '${image.name}' uploaded for ${config.itemType} '${config.nameOf(
+              item,
+            )}'`,
+          );
+          return redirect(itemPath, t("images.item.uploaded"), true);
+        },
+        itemLinkTargets.of(config.itemType)(itemId),
+      );
     },
   );
   const set = itemHandler(formGuard(config.auth?.form ?? CONTENT_FORM))(

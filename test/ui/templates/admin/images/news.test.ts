@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
+import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
@@ -150,12 +151,12 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
       ]);
     });
 
-    it("a manager can edit a news-free image, but a smuggled news target is dropped", async () => {
+    it("a manager can edit a news-free image, and a smuggled news target is refused", async () => {
       const post = await createTestNewsPost("Off-limits post");
       const image = await makeImage("Free image");
       const managerCookie = await createTestManagerSession();
 
-      const response = await handleRequest(
+      const refused = await handleRequest(
         formRequest(
           `/admin/images/${image.id}/edit`,
           [
@@ -167,18 +168,36 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
           managerCookie,
         ),
       );
-      // The edit succeeds (no news use to protect)…
+      await expectFlashRedirect(
+        `/admin/images/${image.id}/edit`,
+        t("images.news_target_gated"),
+        false,
+        managerCookie,
+      )(refused);
+      expect((await records.images.find(image.id))?.name).toBe("Free image");
+      expect(await imageNamesForItem("news", post.id)).toEqual([]);
+
+      // Without the news target, the edit succeeds.
+      const allowed = await handleRequest(
+        formRequest(
+          `/admin/images/${image.id}/edit`,
+          [
+            ["csrfToken", await signCsrfToken()],
+            ["name", "Renamed freely"],
+            ["altText", "new alt"],
+          ],
+          managerCookie,
+        ),
+      );
       await expectFlashRedirect(
         "/admin/images",
         "Image updated",
         true,
         managerCookie,
-      )(response);
+      )(allowed);
       expect((await records.images.find(image.id))?.name).toBe(
         "Renamed freely",
       );
-      // …but the smuggled news link was never applied.
-      expect(await imageNamesForItem("news", post.id)).toEqual([]);
     });
 
     it("a manager cannot delete an image that a news post uses", async () => {

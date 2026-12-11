@@ -23,6 +23,7 @@ import type { Image } from "#types";
 
 const image = (id: number, name: string): Image => ({
   altText: `Alt ${name}`,
+  deletePending: false,
   filename: nonEmptyString(`${name.toLowerCase()}.webp`),
   filenameThumb: nonEmptyString(`${name.toLowerCase()}-thumb.webp`),
   id,

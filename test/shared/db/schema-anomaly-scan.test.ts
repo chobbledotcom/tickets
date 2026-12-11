@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import {
-  type SchemaAnomalyKey,
-  scanSchemaAnomalies,
-} from "#db/schema-anomaly-scan.ts";
+import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
+import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
+import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
+import { addLocation } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
@@ -76,7 +76,10 @@ const scanCases: ScanCase[] = [
 
 describeWithEnv("schema anomaly scan", { db: true }, () => {
   it("finds nothing on a clean database", async () => {
-    expect(await scanSchemaAnomalies()).toEqual([]);
+    expect(await scanSchemaAnomalies()).toEqual({
+      anomalies: [],
+      incomplete: [],
+    });
   });
 
   for (const [title, brokenRule, row, checkoutIdCleared] of scanCases) {
@@ -88,11 +91,135 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         );
       }
 
-      expect(await scanSchemaAnomalies()).toEqual(
+      expect((await scanSchemaAnomalies()).anomalies).toEqual(
         brokenRule === null
           ? []
           : [{ key: brokenRule, recordId: `idx_${row[0]}`, state: row[1] }],
       );
     });
   }
+
+  it("reports every impossible warehouse state and passes clean warehouse rows", async () => {
+    const room = await stockRoom();
+    const site = await addLocation(room.api, ["site", "WH1"]);
+    const shelf = await addLocation(room.api, ["shelf", "S1", "WH1"]);
+    const pa = await addItem(
+      room.api,
+      itemBody(room, { location_id: shelf.id, sku: "PA-1" }),
+    );
+    const cables = await addItem(room.api, {
+      item_kind: "accessory",
+      location_id: shelf.id,
+      name: "Cables",
+      quantity: 10,
+      sku: "CBL-1",
+      tracking_mode: "bulk",
+    });
+    expect(
+      (
+        await room.api.post(`/api/admin/stock-items/${pa.id}/accessories`, {
+          accessory_item_id: cables.id,
+          quantity_required: 2,
+        })
+      ).status,
+    ).toBe(201);
+    expect(await scanSchemaAnomalies()).toEqual({
+      anomalies: [],
+      incomplete: [],
+    });
+
+    // Plant one corrupt state for each of the 7 stock anomaly rules.
+    const orphanLoc = await addLocation(room.api, ["bin", "ORPHAN"]);
+    const retiredSite = await addLocation(room.api, ["site", "RET"]);
+    const inRetired = await addItem(
+      room.api,
+      itemBody(room, { location_id: retiredSite.id, sku: "IN-RET" }),
+    );
+    const missingLocItem = await addItem(
+      room.api,
+      itemBody(room, { location_id: shelf.id, sku: "NO-LOC" }),
+    );
+    const retiredLinked = await addItem(
+      room.api,
+      itemBody(room, { location_id: shelf.id, sku: "RET-LINK" }),
+    );
+
+    await execute(
+      sql`UPDATE stock_locations SET parent_id = 999 WHERE id = ${orphanLoc.id}`,
+    );
+    await execute(
+      sql`UPDATE stock_locations SET status = 'retired' WHERE id = ${retiredSite.id}`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET location_id = 888 WHERE id = ${missingLocItem.id}`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET status = 'retired' WHERE id = ${retiredLinked.id}`,
+    );
+    await execute(
+      sql`INSERT INTO stock_item_accessories (parent_item_id, accessory_item_id, quantity_required)
+          VALUES (${cables.id}, ${pa.id}, 1),
+                 (${retiredLinked.id}, ${cables.id}, 1),
+                 (${cables.id}, ${inRetired.id}, 3),
+                 (777, ${cables.id}, 1)`,
+    );
+    await execute(
+      sql`INSERT INTO stock_item_listings (stock_item_id, listing_id, quantity_required)
+          VALUES (${retiredLinked.id}, 555, 1),
+                 (${pa.id}, 555, 2)`,
+    );
+
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([
+      {
+        key: "stock_location_invalid_parent",
+        recordId: `stock_location:${orphanLoc.id}`,
+      },
+      {
+        key: "stock_location_retired_non_empty",
+        recordId: `stock_location:${retiredSite.id}`,
+        state: "retired",
+      },
+      {
+        key: "stock_item_missing_location",
+        recordId: `stock_item:${missingLocItem.id}`,
+      },
+      {
+        key: "stock_item_retired_with_links",
+        recordId: `stock_item:${retiredLinked.id}`,
+        state: "retired",
+      },
+      {
+        key: "stock_accessory_cycle",
+        recordId: `stock_accessory:${pa.id}->${cables.id}`,
+      },
+      {
+        key: "stock_accessory_cycle",
+        recordId: `stock_accessory:${cables.id}->${pa.id}`,
+      },
+      { key: "stock_unit_link_quantity", recordId: `stock_item:${pa.id}` },
+      {
+        key: "stock_unit_link_quantity",
+        recordId: `stock_item:${inRetired.id}`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_accessory:777->${cables.id}`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_listing:${pa.id}->555`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_listing:${retiredLinked.id}->555`,
+      },
+    ]);
+    // Verify /admin/schema renders the live check messages cleanly.
+    const schemaHtml = (await room.app.get("/admin/schema")).html;
+    expect(schemaHtml).toContain(`stock_location:${orphanLoc.id}`);
+    expect(schemaHtml).toContain(`stock_accessory:${pa.id}-&gt;${cables.id}`);
+    expect(schemaHtml).toContain(`stock_item:${retiredLinked.id}`);
+    // Keep site referenced to avoid unused variable warning.
+    expect(site.id).toBeGreaterThan(0);
+  });
 });

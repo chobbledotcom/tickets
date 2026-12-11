@@ -25,6 +25,7 @@ const EXAMPLE_FILE_BASE64 =
  *  it. */
 const ADMIN_API_EXAMPLE_IMAGE = {
   alt_text: "A watercolour of the village hall",
+  delete_pending: false,
   id: 12,
   items: [{ item_id: 4, item_type: "listing" }],
   name: "Summer workshop poster",
@@ -73,7 +74,7 @@ export const IMAGE_ENDPOINTS: EndpointDoc[] = crudDocs({
     "List every image in the library, each with the records that show it. The list also says if the site can store files (storage_enabled). The list sorts by name, with the older upload first for images of the same name.",
     "Get one image by ID, with its two URLs and the records that show it.",
     "Upload an image (all content admins). The body carries the file's bytes as base64 text and the type the caller declares for them, and the server checks that type against the file's own bytes. The image shows nowhere until a record is linked to it.",
-    "Update an image's name, alt text, or the records that show it (all fields optional). The records in items replace the stored links. An image on a news post or a page belongs to the site editors, so a manager cannot change it.",
+    "Update an image's name, alt text, or the records that show it (all fields optional). The records in items replace the stored links. An image on a news post or a page belongs to the site editors, so a manager cannot change it. An image on a stock item or stock location belongs to staff, so a content-only editor cannot change it.",
     "Delete an image and its stored files (requires the image name as confirmation)",
   ],
   entry: ADMIN_API_RESOURCES.images,

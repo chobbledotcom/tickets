@@ -6,6 +6,7 @@ import {
   ImageRowSchema,
   UpdateImageBodySchema,
 } from "#shared/admin-api-images.ts";
+import { wireReviewItemTargets } from "#shared/admin-api-item-links.ts";
 
 /** The sentences that a refused input gives, in order. */
 const refusals = (schema: v.GenericSchema, input: unknown): string[] => {
@@ -15,6 +16,7 @@ const refusals = (schema: v.GenericSchema, input: unknown): string[] => {
 
 const ROW = {
   alt_text: "A cat",
+  delete_pending: false,
   id: 7,
   items: [{ item_id: 3, item_type: "listing" }],
   name: "cat.webp",
@@ -23,7 +25,7 @@ const ROW = {
 };
 
 const LINK_REFUSAL =
-  "Each link needs an item_type of listing, group, news, page, and a whole item_id";
+  "Each link needs an item_type of listing, group, news, page, stock_item, stock_location, and a whole item_id";
 
 describe("ImageRowSchema", () => {
   it("keeps an image row as it is, with the fields that the server adds", () => {
@@ -33,7 +35,13 @@ describe("ImageRowSchema", () => {
     });
   });
 
-  for (const field of ["alt_text", "name", "thumb_url", "url"] as const) {
+  for (const field of [
+    "alt_text",
+    "delete_pending",
+    "name",
+    "thumb_url",
+    "url",
+  ] as const) {
     it(`refuses a row with no ${field}`, () => {
       const { [field]: _left, ...row } = ROW;
 
@@ -45,11 +53,27 @@ describe("ImageRowSchema", () => {
     for (const items of [
       [{ item_id: 3, item_type: "other" }],
       [{ item_id: "3", item_type: "listing" }],
+      [{ item_id: 1.5, item_type: "listing" }],
+      [{ item_id: 0, item_type: "listing" }],
     ]) {
       expect(refusals(ImageRowSchema, { ...ROW, items })).toEqual([
         LINK_REFUSAL,
       ]);
     }
+  });
+
+  it("wireReviewItemTargets keeps public kinds and drops warehouse kinds", () => {
+    expect(
+      wireReviewItemTargets([
+        { id: 1, kind: "listing" },
+        { id: 2, kind: "stock_item" },
+        { id: 3, kind: "page" },
+        { id: 4, kind: "stock_location" },
+      ]),
+    ).toEqual([
+      { item_id: 1, item_type: "listing" },
+      { item_id: 3, item_type: "page" },
+    ]);
   });
 });
 

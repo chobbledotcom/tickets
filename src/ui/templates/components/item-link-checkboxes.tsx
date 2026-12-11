@@ -15,12 +15,16 @@ import {
   type LinkedItemsGridLabels,
 } from "#templates/components/linked-items.tsx";
 
+/* jscpd:ignore-start -- static data, not code */
 const linkKinds: Record<ItemLinkType, { label: string; gridOrder: number }> = {
   group: { gridOrder: 0, label: "terms.groups" },
   listing: { gridOrder: 2, label: "terms.listings" },
   news: { gridOrder: 3, label: "nav.site.news" },
   page: { gridOrder: 1, label: "nav.site.pages" },
+  stock_item: { gridOrder: 4, label: "nav.warehouse.stock" },
+  stock_location: { gridOrder: 5, label: "nav.warehouse.locations" },
 };
+/* jscpd:ignore-end */
 
 const gridOrder = ItemLinkTypeSchema.options.toSorted(
   (left, right) => linkKinds[left].gridOrder - linkKinds[right].gridOrder,

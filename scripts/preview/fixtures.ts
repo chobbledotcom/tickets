@@ -169,10 +169,11 @@ const PREVIEW_ABOUT_IMAGE =
 
 export type PreviewImage = {
   readonly body: v.InferOutput<typeof CreateImageBodySchema>;
-  readonly itemTypes: readonly ("group" | "listing" | "page")[];
+  readonly itemTypes: readonly ("group" | "listing" | "page" | "stock_item")[];
 };
 
-/** The images that the preview shows on the listing, group, and about page. */
+/** The images that the preview shows on the listing, group, about page, and
+ *  first stock item. */
 export const PREVIEW_IMAGES = [
   {
     body: {
@@ -181,7 +182,7 @@ export const PREVIEW_IMAGES = [
       file: PREVIEW_SHOW_IMAGE,
       name: "Big Show poster",
     },
-    itemTypes: ["listing"],
+    itemTypes: ["listing", "stock_item"],
   },
   {
     body: {

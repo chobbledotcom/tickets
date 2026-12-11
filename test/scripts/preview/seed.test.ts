@@ -143,6 +143,7 @@ describe("seedSite", () => {
     );
     expect(site.images[0]?.items).toEqual([
       { item_id: listing?.id, item_type: "listing" },
+      { item_id: site.items[0]?.id, item_type: "stock_item" },
     ]);
     expect(site.images[1]?.items).toEqual([
       { item_id: group?.id, item_type: "group" },

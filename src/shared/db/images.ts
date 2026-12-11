@@ -17,7 +17,12 @@ import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 
-import { allRowsNewestFirst, records, rowValuesOf } from "#db/record-table.ts";
+import {
+  allRowsNewestFirst,
+  existsOn,
+  records,
+  rowValuesOf,
+} from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
 import { type ReadByIds, readForIds } from "#db/rows-for-ids.ts";
 import {
@@ -42,6 +47,7 @@ import {
   type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
+import type { ChangeOrder } from "#shared/reorder.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
 import type { Image, ImageUse, ItemImageColumns } from "#types";
@@ -73,6 +79,7 @@ const firstImageValue = (
       JOIN images AS image ON image.id = imageUse.image_id
      WHERE imageUse.item_type = ${sqlLiteral(itemType)}
        AND imageUse.item_id = ${itemIdExpr}
+       AND image.delete_pending = 0
      ORDER BY imageUse.sort_order ASC, imageUse.image_id ASC
      LIMIT 1), '')`);
 
@@ -129,7 +136,10 @@ export const getImagesByIds = async (
   if (wanted.length === 0) return [];
   const rows = await queryAllPrimary(
     from(tables.images)
-      .where((image) => among(image.id, wanted))
+      .where((image) => [
+        among(image.id, wanted),
+        equal(image.deletePending, 0),
+      ])
       .select((image) => ({
         filenameThumb: image.filenameThumb,
         id: image.id,
@@ -148,9 +158,13 @@ export const getImagesByIds = async (
  * they open, so they say it once here. */
 const imagesOfItem = (itemType: ItemLinkType, itemId: number) =>
   from(tables.image_uses, { image: {} })
-    .where(() =>
-      itemLinkTargets.where(itemLinkTargets.of(itemType)(itemId), "imageUse"),
-    )
+    .where((use) => [
+      ...itemLinkTargets.where(
+        itemLinkTargets.of(itemType)(itemId),
+        "imageUse",
+      ),
+      equal(use.image.deletePending, 0),
+    ])
     .orderBy((use) => [use.sortOrder, use.imageId]);
 
 export const getImageFilenamesForItem = async (
@@ -170,16 +184,17 @@ export const getImageFilenamesForItem = async (
   };
 };
 
+const fullImagesOfItem = (itemType: ItemLinkType, itemId: number) =>
+  imagesOfItem(itemType, itemId).select((use) => ({
+    ...imageFileColumns(use.image),
+    deletePending: use.image.deletePending,
+    name: use.image.name,
+  }));
+
 export const getImagesForItem = (
   itemType: ItemLinkType,
   itemId: number,
-): Promise<Image[]> =>
-  readRows(
-    imagesOfItem(itemType, itemId).select((use) => ({
-      ...imageFileColumns(use.image),
-      name: use.image.name,
-    })),
-  );
+): Promise<Image[]> => readRows(fullImagesOfItem(itemType, itemId));
 
 const openGroupImage = async (row: SealedItemImages & { id: number }) =>
   [row.id, await openItemImages(row, `group ${row.id}`)] as const;
@@ -223,6 +238,17 @@ export const getImageUsesForImages = async (
   );
   return Map.groupBy(rows, (use) => use.imageId);
 };
+const imageUseQuery = (imageId: number) =>
+  itemLinksOfOwner(tables.image_uses, tables.images, imageId).select(
+    imageUseColumns,
+  );
+
+/** Read the uses that govern an image write on its open transaction. */
+export const getImageUsesForImageOn = async (
+  tx: TxScope,
+  imageId: number,
+): Promise<ImageUse[]> =>
+  resultRows(await tx.execute(imageUseQuery(imageId))) as ImageUse[];
 
 /** The links of one image. The primary version answers a write that just
  *  committed them, so a lagging replica cannot answer with the links that it
@@ -231,10 +257,7 @@ export const {
   onPrimary: getImageUsesForImageOnPrimary,
   onReplica: getImageUsesForImage,
 } = onReplicaAndPrimary(
-  (imageId: number) =>
-    itemLinksOfOwner(tables.image_uses, tables.images, imageId).select(
-      imageUseColumns,
-    ),
+  imageUseQuery,
   (uses): ImageUse[] => uses as ImageUse[],
 );
 
@@ -244,15 +267,33 @@ const imageUseOrder = defineOrderedCollection({
   table: "image_uses",
 });
 
-/** Store the order of one record's images. */
-export const arrangeItemImages = (
+/** Read the current selection and change its order in the same transaction. */
+export const moveItemImage = (
   target: ItemLinkTarget,
-  imageIds: readonly number[],
-): Promise<void> =>
-  imageUseOrder.arrange({ keys: imageIds, scope: [target.kind, target.id] });
+  change: ChangeOrder<number>,
+) =>
+  useTransaction(undefined, async (transaction) => {
+    const query = imagesOfItem(target.kind, target.id).select((use) => ({
+      id: use.imageId,
+    }));
+    const rows = resultRows(await transaction.execute(query));
+    return change(
+      rows.map((row) => row.id),
+      (keys) =>
+        imageUseOrder.arrange({
+          keys,
+          scope: [target.kind, target.id],
+          transaction,
+        }),
+    );
+  });
 
 /** The image link table's insert, clear, and replace steps. */
-export const imageLinks = defineItemLinkTable(tables.image_uses, tables.images);
+export const imageLinks = defineItemLinkTable(
+  tables.image_uses,
+  tables.images,
+  (id) => from(tables.images).where({ deletePending: 0, id }).exists(),
+);
 
 /** One record's full image selection, and the transaction to write it in. */
 export type ImageItemWrite = {
@@ -289,8 +330,9 @@ export const setImagesForItem = async ({
 export const appendImageToItem = (
   imageId: number,
   target: ItemLinkTarget,
+  tx?: TxScope,
 ): Promise<void> =>
-  useTransaction(undefined, async (transaction) => {
+  useTransaction(tx, async (transaction) => {
     const sortOrder = await imageUseOrder.next({
       scope: [target.kind, target.id],
       transaction,
@@ -378,32 +420,37 @@ const insertImage = async (
 
 /** Insert one image record. The insert is unconditional, so the written row
  * always comes back. */
-export const insertImageRecord = async (input: ImageInput): Promise<Image> =>
-  withImageVersionBump((transaction) => insertImage(transaction, input));
+export const insertImageRecord = (
+  input: ImageInput,
+  transaction?: TxScope,
+): Promise<Image> =>
+  withImageVersionBump((tx) => insertImage(tx, input), transaction);
 
-/** Update one image record's metadata. Returns null when the id names no
- * row. The update takes its SET clause from the provided columns alone. An
- * input with no defined value names no column to write: it throws here
- * instead of wiping a stored field or failing at the database. Pass an open
- * transaction so the row and its links commit together. */
+/** Update one image record's metadata. An input with no defined value names no
+ * column to write: it throws here instead of wiping a stored field or failing
+ * at the database. Pass an open transaction so the row and its links commit
+ * together. */
 export const updateImageRecord = async (
   id: number,
-  input: Partial<ImageInput>,
+  input: Partial<ImageInput> & { deletePending?: boolean },
   transaction?: TxScope,
-): Promise<Image | null> => {
+): Promise<Image> => {
   if (Object.values(input).every((value) => value === undefined)) {
     throw new Error(`Image ${id} update names no column to write`);
   }
   return withImageVersionBump(
     async (tx) =>
-      resultRows(
-        await tx.execute(
-          await records.images.updateStatement(
-            id,
-            rowValuesOf(tables.images, input),
+      requireValue(
+        resultRows(
+          await tx.execute(
+            await records.images.updateStatement(
+              id,
+              rowValuesOf(tables.images, input),
+            ),
           ),
-        ),
-      )[0] ?? null,
+        )[0],
+        `Image ${id} row missing on update`,
+      ),
     transaction,
   );
 };
@@ -412,11 +459,9 @@ const imageRemoval = removalWithChildren(tables.images, [
   [tables.image_uses, "image_id"],
 ]);
 
-export const deleteImageRecord = async (imageId: number): Promise<void> => {
-  await executeBatch([
-    ...imageRemoval(imageId),
-    // The shared version is the signal every isolate reads, so a deletion
-    // here drops the cached URLs the other isolates still hold.
-    settingsVersionIncrement(),
-  ]);
-};
+export const deleteImageRecord = (imageId: number): Promise<boolean> =>
+  useTransaction(undefined, async (tx) => {
+    if (!(await existsOn(tx, records.images.byId(imageId)))) return false;
+    await tx.batch([...imageRemoval(imageId), settingsVersionIncrement()]);
+    return true;
+  });

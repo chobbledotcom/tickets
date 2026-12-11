@@ -3,13 +3,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem } from "#db/images.ts";
-import {
-  byNameThenUpload,
-  siteContentBlocksManager,
-} from "#shared/images/library.ts";
+import { byNameThenUpload, imageAccessBlock } from "#shared/images/library.ts";
 import {
   type ItemLinkType,
   isSiteContentItemLinkType,
+  isWarehouseItemLinkType,
 } from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { imageOnListingAndGroup, makeImage } from "#test-utils/admin-images.ts";
@@ -22,6 +20,7 @@ import type { Image } from "#types";
 
 const libraryImage = (id: number, name: string): Image => ({
   altText: "",
+  deletePending: false,
   filename: nonEmptyString(`${id}.webp`, "test image filename"),
   filenameThumb: nonEmptyString(`${id}-thumb.webp`, "test thumb filename"),
   id,
@@ -46,9 +45,26 @@ describe("image library order", () => {
     ).toBe(-1);
   });
 
-  it("only news posts and pages are Site content", () => {
-    const types: ItemLinkType[] = ["listing", "group", "news", "page"];
+  it("only news posts and pages are Site content, and only stock records are warehouse", () => {
+    const types: ItemLinkType[] = [
+      "listing",
+      "group",
+      "news",
+      "page",
+      "stock_item",
+      "stock_location",
+    ];
     expect(types.map(isSiteContentItemLinkType)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(types.map(isWarehouseItemLinkType)).toEqual([
+      false,
+      false,
       false,
       false,
       true,
@@ -57,7 +73,7 @@ describe("image library order", () => {
   });
 });
 
-describeWithEnv("image library Site content", { db: true }, () => {
+describeWithEnv("image library access blocks", { db: true }, () => {
   it("an image on a news post or a page blocks a manager only", async () => {
     const onNews = await makeImage("on-news");
     const onPage = await makeImage("on-page");
@@ -66,10 +82,10 @@ describeWithEnv("image library Site content", { db: true }, () => {
     await appendImageToItem(onNews.id, { id: post.id, kind: "news" });
     await appendImageToItem(onPage.id, { id: page.id, kind: "page" });
 
-    expect(await siteContentBlocksManager("manager", onNews.id)).toBe(true);
-    expect(await siteContentBlocksManager("manager", onPage.id)).toBe(true);
-    expect(await siteContentBlocksManager("editor", onNews.id)).toBe(false);
-    expect(await siteContentBlocksManager("owner", onPage.id)).toBe(false);
+    expect(await imageAccessBlock("manager", onNews.id)).toBe("site_content");
+    expect(await imageAccessBlock("manager", onPage.id)).toBe("site_content");
+    expect(await imageAccessBlock("editor", onNews.id)).toBeNull();
+    expect(await imageAccessBlock("owner", onPage.id)).toBeNull();
   });
 
   it("an image only on listings and groups blocks nobody", async () => {
@@ -79,6 +95,7 @@ describeWithEnv("image library Site content", { db: true }, () => {
       "Linked group",
     );
 
-    expect(await siteContentBlocksManager("manager", onListing.id)).toBe(false);
+    expect(await imageAccessBlock("manager", onListing.id)).toBeNull();
+    expect(await imageAccessBlock("editor", onListing.id)).toBeNull();
   });
 });

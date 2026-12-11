@@ -8,6 +8,32 @@
 
 export type AtlasActor = "owner" | "provider" | "system";
 
+export type SchemaAnomalyKey =
+  | "stock_accessory_cycle"
+  | "stock_dangling_link"
+  | "stock_item_missing_location"
+  | "stock_item_retired_with_links"
+  | "stock_location_invalid_parent"
+  | "stock_location_retired_non_empty"
+  | "stock_unit_link_quantity"
+  | "sumup_checkout_id_mismatch"
+  | "sumup_check_time_mismatch"
+  | "sumup_unknown_state";
+
+/** One stored row that breaks a declared rule: the rule's key, the record,
+ *  and the stored state word beside it. The state word is included when the
+ *  rule judges that word. */
+export type SchemaAnomaly = {
+  readonly key: SchemaAnomalyKey;
+  readonly recordId: string;
+  readonly state?: string;
+};
+
+export type SchemaScanReport = {
+  readonly anomalies: readonly SchemaAnomaly[];
+  readonly incomplete: readonly ("locations" | "kits")[];
+};
+
 export type AtlasEdge = {
   readonly actor: AtlasActor;
   readonly labelKey: string;

@@ -6,9 +6,9 @@
  */
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { execute, executeBatch, type TxScope } from "#db/client.ts";
+import { execute, executeBatchWithResults, type TxScope } from "#db/client.ts";
 import { readOneRow, readRows } from "#db/read.ts";
-import type { Condition } from "#db/select/expression.ts";
+import { type Condition, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -20,6 +20,7 @@ import {
 } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { openNote, openNotes, sealNote } from "./sealing.ts";
 import { type NoteEntity, type NoteTarget, noteTargets } from "./target.ts";
 import type {
@@ -38,7 +39,7 @@ const writeNote = async (
   note: string,
   name: SystemNoteName | null,
   transaction?: TxScope,
-): Promise<boolean> => {
+): Promise<number | null> => {
   if (name?.key === "") throw new Error("A named system note needs a key");
   // A named note is unique by its name, so a replayed write is a no-op. A
   // resumable flow can re-run its note step without a second copy landing.
@@ -52,13 +53,24 @@ const writeNote = async (
       systemName: name === null ? null : storedSystemNoteName(name),
       type,
     },
-    name === null ? {} : { or: "IGNORE" },
+    type === "owner"
+      ? { when: wholeCondition(noteTargets.existsSql(target.kind, target.id)) }
+      : name === null
+        ? {}
+        : { or: "IGNORE" },
   );
   const result =
     transaction === undefined
       ? await execute(statement)
       : await transaction.execute(statement);
-  return result.rowsAffected === 1;
+  return result.rowsAffected === 1
+    ? Number(
+        requireValue(
+          result.lastInsertRowid,
+          "The note insert did not return an ID",
+        ),
+      )
+    : null;
 };
 
 /**
@@ -69,22 +81,21 @@ const writeNote = async (
  * and replays dropped without opening any text. The answer says whether this
  * call wrote the note, so a caller can do its own once-only work beside it.
  */
-export const createSystemNote = (
+export const createSystemNote = async (
   target: NoteTarget,
   note: string,
   name?: SystemNoteName,
   transaction?: TxScope,
 ): Promise<boolean> =>
-  writeNote("system", target, note, name ?? null, transaction);
+  (await writeNote("system", target, note, name ?? null, transaction)) !== null;
 
 /** Record an operator's note, sealed with the owner public key. */
-export const createOwnerNote = async (
+export const createOwnerNote = (
   target: NoteTarget,
   note: string,
   transaction?: TxScope,
-): Promise<void> => {
-  await writeNote("owner", target, note, null, transaction);
-};
+): Promise<number | null> =>
+  writeNote("owner", target, note, null, transaction);
 
 /** The notes, under the name of their table. The conditions of a note target
  *  name their columns bare. */
@@ -223,12 +234,13 @@ export const getNote = async (
 export const deleteNotes = async (
   target: NoteTarget,
   noteIds: number[],
-): Promise<void> => {
-  if (noteIds.length === 0) return;
+): Promise<boolean> => {
+  if (noteIds.length === 0) return false;
   const statements = noteIds.map((noteId) =>
     deleteFrom(tables.system_notes).where(() => noteOfTarget(target, noteId)),
   );
-  await executeBatch(statements);
+  const results = await executeBatchWithResults(statements);
+  return results.some((result) => result.rowsAffected > 0);
 };
 
 /** Delete the notes of records chosen by a subquery — for a delete path that

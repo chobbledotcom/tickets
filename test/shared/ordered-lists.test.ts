@@ -134,6 +134,22 @@ const SAMPLES: Record<keyof typeof ORDERED_LISTS, Sample> = {
     path: "/admin/settings/statuses/5",
     row: { id: 5 },
   },
+  stockItemImage: {
+    anchor: "5",
+    listPath: "/admin/stock/items/2/images",
+    moved: "Image moved",
+    parent: 2,
+    path: "/admin/stock/items/2/images/5",
+    row: { id: 5 },
+  },
+  stockLocationImage: {
+    anchor: "5",
+    listPath: "/admin/stock/locations/2/images",
+    moved: "Image moved",
+    parent: 2,
+    path: "/admin/stock/locations/2/images/5",
+    row: { id: 5 },
+  },
 };
 /* jscpd:ignore-end */
 

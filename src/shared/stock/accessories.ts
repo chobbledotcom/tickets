@@ -4,6 +4,7 @@
  *  accessory can be packed inside at most one parent at a time. */
 
 import * as v from "valibot";
+import { groupToMap } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { reachableFrom } from "#shared/graph.ts";
 import { okResult, type Result } from "#shared/result.ts";
@@ -23,7 +24,7 @@ import type { StatusState } from "#shared/stock/status-machine.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 
 /** One stored edge in the kit graph, as its two item ids. */
-type KitEdge = {
+export type KitEdge = {
   readonly accessoryItemId: number;
   readonly parentItemId: number;
 };
@@ -136,17 +137,10 @@ export const readAttachAccessoryForm = (
 };
 
 /** Adjacency list from each accessory id to all of its direct parent ids. */
-const parentsByAccessory = (
-  edges: readonly KitEdge[],
-): ReadonlyMap<number, readonly number[]> => {
-  const grouped = Map.groupBy(edges, (edge) => edge.accessoryItemId);
-  return new Map(
-    [...grouped.entries()].map(([accessoryId, links]) => [
-      accessoryId,
-      links.map((link) => link.parentItemId),
-    ]),
-  );
-};
+const parentsByAccessory = groupToMap<KitEdge, number, number>(
+  (edge) => edge.accessoryItemId,
+  (edge) => edge.parentItemId,
+);
 
 /** Every item id at or above `startId` in the kit graph (including `startId`).
  *  Uses iterative BFS so cycles in corrupted data cannot blow the stack. */

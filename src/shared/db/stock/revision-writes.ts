@@ -14,6 +14,8 @@ import {
   useTransaction,
   withTransaction,
 } from "#db/client.ts";
+import { imageLinks } from "#db/images.ts";
+import { noteDeleteStatement } from "#db/notes/queries.ts";
 import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import {
   among,
@@ -23,8 +25,9 @@ import {
   equal,
 } from "#db/select/expression.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import type { RowsStatement, SqlStatement } from "#db/sql.ts";
+import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import { columnName } from "#shared/column-names.ts";
+import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -74,6 +77,18 @@ export const keyedSave = <
 export type RevisionChecked = {
   readonly expectedRevision: number | null;
 };
+
+/** One stock record kind that carries shared notes and images. */
+type StockRecordKind = "stock_item" | "stock_location";
+
+/** Delete every note and image use owned by one stock record. */
+export const clearStockRecordLinks = (
+  kind: StockRecordKind,
+  id: number,
+): SqlStatement[] => [
+  noteDeleteStatement(kind, sql`${id}`),
+  imageLinks.clearForItemStatement(itemLinkTargets.of(kind)(id)),
+];
 
 /** What a save reads before it writes: the stored row, or undefined when
  *  the row is new or gone. */
@@ -239,7 +254,7 @@ const writtenRowOn = async <Row>(
  *  `remove` is its `deleteFrom`. `before` names the rows that leave first. */
 export const deleteStoredRow =
   <Status extends string>(spec: {
-    before?: (id: number) => readonly SqlStatement[];
+    before: (id: number) => readonly SqlStatement[];
     machine: {
       readonly deletable: (stored: StatusState<Status>) => boolean;
       readonly deletableStatuses: readonly Status[];
@@ -250,7 +265,7 @@ export const deleteStoredRow =
   (id: number): Promise<Result<null, StatusDeleteFailure>> =>
     onStoredStatus(spec.rows, id, async (tx, row) => {
       if (!spec.machine.deletable(row)) return errorResult("not_retired");
-      await tx.batch(spec.before?.(id) ?? []);
+      await tx.batch(spec.before(id));
       await writtenRowOn(
         tx,
         spec.remove

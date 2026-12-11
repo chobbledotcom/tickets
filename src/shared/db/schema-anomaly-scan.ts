@@ -3,27 +3,18 @@
 import * as v from "valibot";
 import { queryAllPrimary } from "#db/client.ts";
 import { sql, sqlList } from "#db/sql.ts";
+import { scanStockAnomalies } from "#db/stock/anomaly-scan.ts";
 import {
   RECOVERY_CHECKABLE_NODES,
   RECOVERY_STATE_WITHOUT_CHECKOUT_ID,
   recoveryCheckoutIdAgrees,
   SumupRecoveryStateSchema,
 } from "#payment/sumup-recovery-machine-spec.ts";
-
-export type SchemaAnomalyKey =
-  | "sumup_checkout_id_mismatch"
-  | "sumup_check_time_mismatch"
-  | "sumup_unknown_state";
-
-/** One stored row that breaks a declared rule: the rule's key, the record,
- * and the stored state word beside it. The state word is included when the
- * rule judges that word. A scan whose rule is carried by the record id alone
- * sends no word. */
-export type SchemaAnomaly = {
-  readonly key: SchemaAnomalyKey;
-  readonly recordId: string;
-  readonly state?: string;
-};
+import type {
+  SchemaAnomaly,
+  SchemaAnomalyKey,
+  SchemaScanReport,
+} from "#shared/schema-atlas/types.ts";
 
 /** Enough rows to show the problem without an unbounded read — a healthy
  * site returns none at all. Shared by every bounded operator listing on the
@@ -73,5 +64,13 @@ const SUMUP_SCAN = sql`SELECT reference_index AS record_id, recovery_state, sumu
          LIMIT ${SCAN_LIMIT}`;
 
 /** Scan the stored rows for every declared impossible state. */
-export const scanSchemaAnomalies = async (): Promise<SchemaAnomaly[]> =>
-  (await queryAllPrimary<SumupScanRow>(SUMUP_SCAN)).map(sumupAnomaly);
+export const scanSchemaAnomalies = async (): Promise<SchemaScanReport> => {
+  const [sumupRows, stock] = await Promise.all([
+    queryAllPrimary<SumupScanRow>(SUMUP_SCAN),
+    scanStockAnomalies(SCAN_LIMIT),
+  ]);
+  return {
+    anomalies: [...sumupRows.map(sumupAnomaly), ...stock.anomalies],
+    incomplete: stock.incomplete,
+  };
+};

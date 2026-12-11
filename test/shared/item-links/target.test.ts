@@ -9,6 +9,8 @@ describe("item link targets", () => {
       listing: "listings",
       news: "news_posts",
       page: "site_pages",
+      stock_item: "stock_items",
+      stock_location: "stock_locations",
     });
   });
 

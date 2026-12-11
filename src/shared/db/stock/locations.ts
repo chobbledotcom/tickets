@@ -9,10 +9,12 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
+import { readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
+  clearStockRecordLinks,
   deleteStoredRow,
   type KeyedWrite,
   keyedSave,
@@ -73,6 +75,16 @@ const allRows = requestCachedTable(table, "id");
 /** Every location in tree order, for the list page and the JSON list. */
 export const getAllStockLocations = async (): Promise<StockLocation[]> =>
   inTreeOrder((await allRows.getAll()).map(withPathParts));
+
+/** Narrow location fields in tree order, for image link pickers. */
+export const getStockLocationLinkOptions = async (): Promise<
+  Pick<StockLocation, "id" | "name" | "path" | "status">[]
+> =>
+  inTreeOrder(
+    await readRows(
+      from(table).sortedBy("id").pick("id", "name", "path", "status"),
+    ),
+  );
 
 /** One location by id, or null when it is gone. */
 export const getStockLocation = async (
@@ -202,8 +214,9 @@ export const transitionStockLocation = async (
   return moved.ok ? okResult(withPathParts(moved.value)) : moved;
 };
 
-/** Delete one location. A location that can go holds no other location. */
+/** Delete one location and its notes and image uses. */
 export const deleteStockLocation = deleteStoredRow({
+  before: (id) => clearStockRecordLinks("stock_location", id),
   machine: STOCK_LOCATION_MACHINE,
   remove: deleteFrom(table),
   rows: recordsOf(table),

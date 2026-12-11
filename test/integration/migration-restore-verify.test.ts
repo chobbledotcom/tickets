@@ -94,8 +94,9 @@ describeWithEnv(
       // migration removes listing_attribute_options, and it has its own
       // migration test. The stock movement locations migration recreates
       // stock_movements to widen its kind CHECK, and it has its own migration
-      // test.
-      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 32);
+      // test. The stock note-entities migration recreates system_notes to
+      // widen its entity_type CHECK, and it has its own migration test.
+      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 33);
     });
 
     it("restores triggers attached to a dropped table", async () => {

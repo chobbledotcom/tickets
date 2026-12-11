@@ -9,7 +9,7 @@
 
 import { queryAllPrimary, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatch, readBatchPrimary } from "#db/read.ts";
+import { readBatch, readBatchPrimary, readRows } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -28,6 +28,7 @@ import {
   itemListingsQuery,
 } from "#db/stock/item-listings.ts";
 import {
+  clearStockRecordLinks,
   deleteStoredRow,
   firstRowOn,
   type KeyedWrite,
@@ -81,6 +82,11 @@ const allRows = requestCachedTable(table, "id");
 
 /** Every item, for the JSON list. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
+
+/** Narrow item fields for image link pickers. */
+export const getStockItemLinkOptions = (): Promise<
+  Pick<StockItem, "id" | "name" | "sku" | "status">[]
+> => readRows(from(table).sortedBy("id").pick("id", "name", "sku", "status"));
 
 export type StockItemListRow = Pick<
   StockItem,
@@ -366,10 +372,11 @@ export const transitionStockItem: (
     recordMovement(tx, item, statusChangeOf(stored)),
 });
 
-/** Delete one item and its history. */
+/** Delete one item, its history, and its notes and image uses. */
 export const deleteStockItem = deleteStoredRow({
   before: (id) => [
     deleteFrom(tables.stock_movements).where({ stockItemId: id }),
+    ...clearStockRecordLinks("stock_item", id),
   ],
   machine: STOCK_ITEM_MACHINE,
   remove: deleteFrom(table),

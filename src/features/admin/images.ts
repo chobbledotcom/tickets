@@ -4,6 +4,7 @@
 
 import { getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -30,10 +31,6 @@ import type { FormParams } from "#shared/form-data.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
-import {
-  type ItemLinkTarget,
-  isSiteContentItemLinkType,
-} from "#shared/item-links/target.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
@@ -46,7 +43,7 @@ import {
   type ImageEditContent,
   imageEditBody,
 } from "#templates/admin/images.tsx";
-import { type AdminLevel, type Image, isSiteRole } from "#types";
+import type { AdminLevel, Image } from "#types";
 import { withUploadedImage } from "./image-upload.ts";
 
 /** The search value that asks the edit route for the form body alone, the way
@@ -116,6 +113,13 @@ const editContent = async (
 
 const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
   imageHandlers.get(async (image, session, request) => {
+    if (image.deletePending)
+      return adminRedirect(
+        "imageDelete",
+        { id: image.id },
+        t("images.delete.pending"),
+        false,
+      );
     // The modal shows the form alone. Its save answers the library page, so
     // the modal takes no flash of its own.
     const modal = getSearchParam(request, MODAL_VIEW) !== "";
@@ -130,18 +134,6 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
     });
   });
 
-/** The link targets a save can apply. A non-Site session (manager) never
- * attaches a Site-content target — any submitted `news:<id>`/`page:<id>` is
- * dropped. Editing an image that already has such a use is refused by
- * `imageRecord.update`, so there are no existing Site links to preserve here. */
-const allowedImageTargets = (
-  adminLevel: AdminLevel,
-  submitted: ItemLinkTarget[],
-): ItemLinkTarget[] =>
-  isSiteRole(adminLevel)
-    ? submitted
-    : submitted.filter((target) => !isSiteContentItemLinkType(target.kind));
-
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
   imageHandlers.post(async (image, form, session) => {
     const verdict = await imageRecord.update(
@@ -150,11 +142,9 @@ const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
         altText: form.getString("altText"),
         filename: image.filename,
         filenameThumb: image.filenameThumb,
-        items: allowedImageTargets(
-          session.adminLevel,
-          parseItemLinkTargets(form, "imageItems"),
-        ),
+        items: parseItemLinkTargets(form, "imageItems"),
         name: form.getString("name"),
+        preserveHiddenWarehouseLinks: !settingsRead.features.warehouse,
         skipMissingItems: true,
       },
       undefined,
@@ -211,7 +201,9 @@ const handleImageDeletePost: TypedRouteHandler<"POST /admin/images/:id/delete"> 
 const handleImageOptionsGet: TypedRouteHandler<"GET /admin/images/options"> =
   contentResponsePage(async () => {
     const images = isStorageEnabled() ? await imageRecord.getAll() : [];
-    return jsonResponse({ images: imageOptionsOf(images) });
+    return jsonResponse({
+      images: imageOptionsOf(images.filter((image) => !image.deletePending)),
+    });
   });
 
 /** Answer one image write: its success redirect, its refusal, or a 404. Each

@@ -5,8 +5,9 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { deleteImageRecord, getImagesForItem } from "#db/images.ts";
+import { getImagesForItem } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   imageMetadata,
   imageRecord,
@@ -31,6 +32,7 @@ import {
   withStorageDisabled,
   withStorageMock,
 } from "#test-utils/mocks.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 import {
   expectRecordDelete,
   expectRefused,
@@ -400,7 +402,9 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
 
   it("answers not-found when the image is deleted before the write", async () => {
     const image = await makeImage("Vanishing");
-    const restore = beforeNextTransaction(() => deleteImageRecord(image.id));
+    const restore = beforeNextTransaction(async () => {
+      await runWrite(sql`DELETE FROM images WHERE id = ${image.id}`);
+    });
     try {
       expect(
         await imageRecord.update(image.id, {

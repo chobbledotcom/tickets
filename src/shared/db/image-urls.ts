@@ -2,8 +2,11 @@
  * The id-to-URL lookup the markdown render resolves img#N references with.
  */
 
+import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { readRows } from "#db/read.ts";
-import { records } from "#db/record-table.ts";
+import { among } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { getCurrentSettingsVersion } from "#db/settings.ts";
 import { lazyRef, mapById } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
@@ -50,7 +53,10 @@ const [getCache, setCache] = lazyRef<{
   version: number;
 } | null>(() => null);
 
-registerTableInvalidation(["images"], () => {
+const imageUrlsRefill = createPrimaryCacheRefill();
+
+registerTableInvalidation(["images"], (cause) => {
+  imageUrlsRefill.afterInvalidation(cause === "write");
   setCache(null);
 });
 
@@ -77,7 +83,16 @@ export const imageUrlsFor = async (
   if (missing.length === 0) return table;
   const fetched = mapById((row: { id: number; filename: string }) =>
     getImageProxyUrl(row.filename),
-  )(await readRows(records.images.byId(missing).pick("id", "filename")));
+  )(
+    await imageUrlsRefill.fetch(() =>
+      readRows(
+        from(tables.images)
+          .where({ deletePending: 0 })
+          .where((image) => among(image.id, missing))
+          .pick("id", "filename"),
+      ),
+    ),
+  );
   for (const [id, url] of fetched) table.set(id, url);
   const warm = cached ?? new Map<number, string>();
   for (const [id, url] of fetched) warm.set(id, url);

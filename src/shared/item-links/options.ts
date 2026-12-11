@@ -1,19 +1,25 @@
-/** The link targets an admin can pick, and which ones belong to public Site
- *  content. The image library and the review form offer the same list. */
+/** The link targets an admin can pick. The image library offers all allowed
+ *  targets. The review form excludes warehouse targets. */
 
 import { getAllGroupNames } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getAllListingLinkOptions } from "#db/listings/catalog.ts";
 import { getNewsPostNames } from "#db/news-posts.ts";
 import { sitePages } from "#db/site-pages.ts";
+import { getStockItemLinkOptions } from "#db/stock/items.ts";
+import { getStockLocationLinkOptions } from "#db/stock/locations.ts";
 import { mapParallel } from "#fp";
+import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { type AdminLevel, isSiteRole } from "#types";
+import {
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
+} from "#shared/stock/machines.ts";
+import type { AdminLevel } from "#types";
 import {
   type ItemLinkOption,
   type ItemLinkType,
   ItemLinkTypeSchema,
-  isSiteContentItemLinkType,
 } from "./target.ts";
 
 const listingOptions = async (): Promise<ItemLinkOption[]> => {
@@ -42,6 +48,21 @@ const newestOptions = (
   return options.toSorted((left, right) => right.id - left.id);
 };
 
+const stockOptions = <
+  Row extends { readonly id: number; readonly name: string },
+>(
+  type: "stock_item" | "stock_location",
+  rows: readonly Row[],
+  code: (row: Row) => string,
+  deletable: (row: Row) => boolean,
+): ItemLinkOption[] =>
+  rows.map((row) => ({
+    active: !deletable(row),
+    id: row.id,
+    label: `${code(row)} — ${row.name}`,
+    type,
+  }));
+
 const loadOptions: Record<ItemLinkType, () => Promise<ItemLinkOption[]>> = {
   group: async () => newestOptions("group", await getAllGroupNames()),
   listing: listingOptions,
@@ -53,19 +74,33 @@ const loadOptions: Record<ItemLinkType, () => Promise<ItemLinkOption[]>> = {
       label: name,
       type: "page",
     })),
+  stock_item: async () =>
+    stockOptions(
+      "stock_item",
+      await getStockItemLinkOptions(),
+      (item) => item.sku,
+      STOCK_ITEM_MACHINE.deletable,
+    ),
+  stock_location: async () =>
+    stockOptions(
+      "stock_location",
+      await getStockLocationLinkOptions(),
+      (location) => location.path,
+      STOCK_LOCATION_MACHINE.deletable,
+    ),
 };
 
-/** The link targets this session can manage. News posts and pages are
- *  Site-gated (owner + editor): a manager never sees them here. */
+/** The link targets this session can manage. News posts and pages need a Site
+ *  role. Stock items and locations need a staff role and the warehouse feature. */
 export const itemLinkOptions = async (
   adminLevel: AdminLevel,
+  options: { readonly kinds?: readonly ItemLinkType[] } = {},
 ): Promise<ItemLinkOption[]> => {
-  const kinds = ItemLinkTypeSchema.options;
-  const allowed = isSiteRole(adminLevel)
-    ? kinds
-    : kinds.filter((kind) => !isSiteContentItemLinkType(kind));
-  const options = await mapParallel((type: ItemLinkType) =>
-    loadOptions[type](),
-  )(allowed);
-  return options.flat();
+  const allowed = (options.kinds ?? ItemLinkTypeSchema.options).filter(
+    (kind) => itemLinkKindRefusal(adminLevel, kind) === null,
+  );
+  const loaded = await mapParallel((type: ItemLinkType) => loadOptions[type]())(
+    allowed,
+  );
+  return loaded.flat();
 };

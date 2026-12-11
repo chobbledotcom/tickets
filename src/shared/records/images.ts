@@ -4,10 +4,18 @@
  * pages and the JSON API run their writes through this one module.
  */
 
-import { type TxScope, withTransaction } from "#db/client.ts";
 import {
+  resultRows,
+  type TxScope,
+  useTransaction,
+  withTransaction,
+} from "#db/client.ts";
+import { imageTargetExistsOn } from "#db/image-selection.ts";
+import {
+  appendImageToItem,
   deleteImageRecord,
   getAllImages,
+  getImageUsesForImageOn,
   type ImageInput,
   insertImageRecord,
   setItemsForImage,
@@ -25,7 +33,9 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import {
   byNameThenUpload,
-  siteContentBlocksManager,
+  type ImageAccessBlock,
+  imageAccessBlock,
+  itemLinkKindRefusal,
 } from "#shared/images/library.ts";
 import {
   FULL_IMAGE_TARGET,
@@ -33,7 +43,8 @@ import {
 } from "#shared/images/targets.ts";
 import {
   type ItemLinkTarget,
-  isSiteContentItemLinkType,
+  isWarehouseItemLinkType,
+  itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -44,7 +55,6 @@ import {
   logNameActivity,
   type RecordActor,
   type RecordShapeOf,
-  type Refused,
 } from "#shared/rest/record.ts";
 import {
   removeRowOrRefuse,
@@ -66,7 +76,7 @@ import {
   type NonEmptyString,
   nonEmptyString,
 } from "#shared/validation/string.ts";
-import { type Image, isSiteRole } from "#types";
+import type { Image } from "#types";
 
 const logImage = logNameActivity("Image");
 
@@ -138,36 +148,49 @@ export const uploadImageFiles = async (
   }
 };
 
-/** Insert one image whose files are already uploaded. A failed insert removes
- *  the files it names, so no upload is left without a library entry. */
-const insertUploadedImage = async (input: ImageInput): Promise<Image> => {
-  try {
-    return await insertImageRecord(input);
-  } catch (err) {
-    await tryDeleteFile(
-      input.filename,
-      undefined,
-      "failed image record cleanup",
-    );
-    await tryDeleteFile(
-      input.filenameThumb,
-      undefined,
-      "failed image thumbnail record cleanup",
-    );
-    throw err;
-  }
+const cleanUnrecordedUpload = async (input: ImageInput): Promise<void> => {
+  await tryDeleteFile(input.filename, undefined, "failed image record cleanup");
+  await tryDeleteFile(
+    input.filenameThumb,
+    undefined,
+    "failed image thumbnail record cleanup",
+  );
+};
+
+/** Insert the row and its first use, or remove the unrecorded upload. */
+const insertUploadedImage = async (
+  input: ImageInput,
+  target?: ItemLinkTarget,
+): Promise<Result<Image>> => {
+  const stored = await withTransaction(async (tx) => {
+    if (target !== undefined && !(await imageTargetExistsOn(tx, target))) {
+      return errorResult("notFound");
+    }
+    const row = await insertImageRecord(input, tx);
+    if (target !== undefined) await appendImageToItem(row.id, target, tx);
+    return okResult(row);
+  }).catch(async (error) => {
+    await cleanUnrecordedUpload(input);
+    throw error;
+  });
+  if (!stored.ok) await cleanUnrecordedUpload(input);
+  return stored;
 };
 
 /** Upload one image's files, insert its library row, and log the upload. */
 export const uploadAndCreateImage = async (
   metadata: ImageMetadata,
   file: ImageFile,
+  target?: ItemLinkTarget,
 ): Promise<Result<Image>> => {
   const filenames = await uploadImageFiles(file);
   if (!filenames.ok) return filenames;
-  const row = await insertUploadedImage({ ...metadata, ...filenames.value });
-  await logImage(row.name, "uploaded");
-  return okResult(row);
+  const stored = await insertUploadedImage(
+    { ...metadata, ...filenames.value },
+    target,
+  );
+  if (stored.ok) await logImage(stored.value.name, "uploaded");
+  return stored;
 };
 
 /** What one image write carries: the stored metadata and the links an update
@@ -176,6 +199,7 @@ export const uploadAndCreateImage = async (
  *  so the page sets `skipMissingItems`. The API refuses such a link. */
 export type ImageWriteInput = ImageInput & {
   items?: ItemLinkTarget[] | null;
+  preserveHiddenWarehouseLinks?: boolean;
   skipMissingItems?: true;
 };
 
@@ -190,114 +214,155 @@ const imageRule = (input: ImageWriteInput): Result<ImageWriteInput> => {
 };
 
 /** Log and block a manager from changing or deleting a Site-content image. */
-const deniedBySiteContent = async (
-  image: Image,
-  actor: RecordActor | undefined,
-): Promise<boolean> => {
-  if (
-    actor === undefined ||
-    !(await siteContentBlocksManager(actor.session.adminLevel, image.id))
-  ) {
-    return false;
-  }
-  await logImage(image.name, "denied");
-  return true;
+const IMAGE_ACCESS_KEYS: Record<ImageAccessBlock, ImageRefusal> = {
+  site_content: "images.news_gated",
+  warehouse: "images.warehouse_gated",
 };
 
-const hasSiteContentLink = (
-  items: readonly ItemLinkTarget[] | null | undefined,
-): boolean =>
-  (items ?? []).some((item) => isSiteContentItemLinkType(item.kind));
+const IMAGE_REFUSALS = {
+  "images.delete.pending": 409,
+  "images.delete.storage_failed": 500,
+  "images.news_gated": 403,
+  "images.news_target_gated": 403,
+  "images.storage_off": 400,
+  "images.warehouse_gated": 403,
+  "images.warehouse_target_gated": 403,
+} as const;
 
-/** Block managers from editing Site-content images or adding Site links. */
-const authorizeImageUpdate = async (
-  stored: Image,
-  input: ImageWriteInput,
+type ImageRefusal = keyof typeof IMAGE_REFUSALS;
+
+const imageRefusalStatus = (error: string): number | undefined =>
+  Object.hasOwn(IMAGE_REFUSALS, error)
+    ? IMAGE_REFUSALS[error as ImageRefusal]
+    : undefined;
+
+const imageRefusalMessage = (error: string): string =>
+  imageRefusalStatus(error) === undefined ? error : t(error);
+
+type AuthorisedImageWork<Value, Failure extends string> = (
+  image: Image,
+) => Promise<Result<Value, Failure>>;
+
+const withAuthorisedImageOn = async <Value, Failure extends string>(
+  tx: TxScope,
+  id: number,
   actor: RecordActor | undefined,
-): Promise<Refused | null> => {
-  if (await deniedBySiteContent(stored, actor)) {
-    return { kind: "refused", message: t("images.news_gated"), status: 403 };
+  run: AuthorisedImageWork<Value, Failure>,
+): Promise<Result<Value, "notFound" | ImageRefusal | Failure>> => {
+  const [image] = resultRows(
+    await tx.execute(records.images.byId(id).everyColumn()),
+  );
+  if (image === undefined) return errorResult("notFound");
+  if (actor !== undefined) {
+    const block = await imageAccessBlock(
+      actor.session.adminLevel,
+      image.id,
+      tx,
+    );
+    if (block !== null) {
+      await logImage(image.name, "denied", tx);
+      return errorResult(IMAGE_ACCESS_KEYS[block]);
+    }
   }
-  if (
-    actor !== undefined &&
-    !isSiteRole(actor.session.adminLevel) &&
-    hasSiteContentLink(input.items)
-  ) {
-    return {
-      kind: "refused",
-      message: t("images.news_target_gated"),
-      status: 403,
-    };
+  return run(image);
+};
+
+const targetRefusalKey = (
+  adminLevel: RecordActor["session"]["adminLevel"] | undefined,
+  items: readonly ItemLinkTarget[] | null | undefined,
+): ImageRefusal | null => {
+  if (adminLevel === undefined) return null;
+  for (const item of items ?? []) {
+    const refusal = itemLinkKindRefusal(adminLevel, item.kind);
+    if (refusal !== null) return refusal;
   }
   return null;
 };
+
+const imageChangeRefusal = (
+  image: Image,
+  input: ImageWriteInput,
+  actor?: RecordActor,
+): ImageRefusal | null =>
+  image.deletePending
+    ? "images.delete.pending"
+    : targetRefusalKey(actor?.session.adminLevel, input.items);
 
 /** The row write and its links commit together. A link that names no stored
  *  record refuses the whole write, so the image keeps its links. With
  *  `skipMissingItems`, that link does not land and the rest of the write
  *  goes on. */
-const updateInTransaction = async (
+const updateInTransaction = (
   tx: TxScope,
   id: number,
   input: ImageWriteInput,
-): Promise<Result<Image, "notFound">> => {
-  const missing = input.skipMissingItems
-    ? []
-    : await missingItemLinkTargets(tx, input.items ?? []);
-  refuseTheWriteOn(
-    missing.length === 0 ? null : missingItemLinkTargetsMessage(missing),
-  );
-  const row = await updateImageRecord(
-    id,
-    { altText: input.altText, name: input.name },
-    tx,
-  );
-  if (row === null) return errorResult("notFound");
-  if (input.items !== null && input.items !== undefined) {
-    await setItemsForImage(id, input.items, tx);
-  }
-  return okResult(row);
-};
+  actor: RecordActor | undefined,
+): Promise<Result<Image, string>> =>
+  withAuthorisedImageOn(tx, id, actor, async (stored) => {
+    const refusal = imageChangeRefusal(stored, input, actor);
+    if (refusal !== null) return errorResult(refusal);
+    const missing = input.skipMissingItems
+      ? []
+      : await missingItemLinkTargets(tx, input.items ?? []);
+    refuseTheWriteOn(
+      missing.length === 0 ? null : missingItemLinkTargetsMessage(missing),
+    );
+    const row = await updateImageRecord(
+      id,
+      { altText: input.altText, name: input.name },
+      tx,
+    );
+    if (input.items) {
+      const preserved = input.preserveHiddenWarehouseLinks
+        ? (await getImageUsesForImageOn(tx, id))
+            .filter((use) => isWarehouseItemLinkType(use.itemType))
+            .map((use) => itemLinkTargets.of(use.itemType)(use.itemId))
+        : [];
+      await setItemsForImage(id, [...input.items, ...preserved], tx);
+    }
+    return okResult(row);
+  });
 
 /** Update one image and its links. A link conflict answers its own message
  *  as the error. */
 const updateImage = (
   id: number,
   input: ImageWriteInput,
+  transaction?: TxScope,
+  actor?: RecordActor,
 ): Promise<Result<Image, string>> =>
-  withTransaction((tx) => updateInTransaction(tx, id, input)).catch((error) =>
-    errorResult(transactionValidationMessageOrRethrow(error)),
+  useTransaction(transaction, (tx) =>
+    updateInTransaction(tx, id, input, actor),
+  ).catch((error) => errorResult(transactionValidationMessageOrRethrow(error)));
+
+const claimImageDeletion = (id: number, actor: RecordActor | undefined) =>
+  withTransaction((tx) =>
+    withAuthorisedImageOn(tx, id, actor, async (stored) => {
+      if (!isStorageEnabled())
+        return errorResult("images.storage_off" as const);
+      if (!stored.deletePending) {
+        await updateImageRecord(id, { deletePending: true }, tx);
+      }
+      return okResult(stored);
+    }),
   );
 
-type ImageRemoveError = "site_content" | "storage_failed" | "storage_off";
-
-const IMAGE_REMOVE_ERRORS: Record<
-  ImageRemoveError,
-  { key: string; status: number }
-> = {
-  site_content: { key: "images.news_gated", status: 403 },
-  storage_failed: { key: "images.delete.storage_failed", status: 500 },
-  storage_off: { key: "images.storage_off", status: 400 },
-};
-
-/** Delete the stored files first, then remove the database record. Keeping the
- *  row when storage fails lets the operator retry instead of orphaning files. */
+/** Keep the image unavailable until a retry removes both files. */
 const destroyImage = async (
   image: Image,
   _input: unknown,
   actor?: RecordActor,
-): Promise<Result<void, ImageRemoveError>> => {
-  if (await deniedBySiteContent(image, actor)) {
-    return errorResult("site_content");
-  }
-  if (!isStorageEnabled()) return errorResult("storage_off");
+): Promise<Result<void, ImageRefusal | "notFound">> => {
+  const claim = await claimImageDeletion(image.id, actor);
+  if (!claim.ok) return claim;
   try {
-    await deleteImageStorageFilesStrict(image);
+    await deleteImageStorageFilesStrict(claim.value);
   } catch {
-    return errorResult("storage_failed");
+    return errorResult("images.delete.storage_failed");
   }
-  await deleteImageRecord(image.id);
-  return okResult(undefined);
+  return (await deleteImageRecord(image.id))
+    ? okResult(undefined)
+    : errorResult("notFound");
 };
 
 export const imageRecord = defineNamedRowRecord<
@@ -311,16 +376,17 @@ export const imageRecord = defineNamedRowRecord<
   surface: { deleteDestination: "imageDelete", list: "images" },
   table: tables.images,
   write: resultWrites<Image, ImageWriteInput, string, DeleteVerdict>({
-    authorizeUpdate: authorizeImageUpdate,
-    create: async (input) => okResult(await insertUploadedImage(input)),
+    create: (input) => insertUploadedImage(input),
     createVerb: "uploaded",
-    message: (conflict) => conflict,
+    message: imageRefusalMessage,
     notFound: "notFound",
-    remove: removeRowOrRefuse<Image, ImageRemoveError>({
+    remove: removeRowOrRefuse<Image, ImageRefusal | "notFound">({
       destroy: destroyImage,
-      message: (error) => t(IMAGE_REMOVE_ERRORS[error].key),
-      status: (error) => IMAGE_REMOVE_ERRORS[error].status,
+      message: imageRefusalMessage,
+      notFound: "notFound",
+      status: imageRefusalStatus,
     }),
+    status: imageRefusalStatus,
     transaction: "own",
     update: updateImage,
   }),

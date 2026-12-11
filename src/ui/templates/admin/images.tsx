@@ -94,6 +94,20 @@ const imageTable = defineTable(imageColumns);
  *  the same item without the link, because the edit page refuses them. */
 const imageGridItem = (image: Image, position: number): JSX.Element => {
   const name = <h2 class="image-library-name">{image.name}</h2>;
+  if (image.deletePending) {
+    return (
+      <li class="image-library-item">
+        {name}
+        <p>{t("images.delete.pending")}</p>
+        {isReadOnly() ? null : (
+          <a href={adminPath("imageDelete", { id: image.id })}>
+            {t("images.delete.retry")}
+          </a>
+        )}
+      </li>
+    );
+  }
+
   const picture = thumbnail(image, position);
   return (
     <li class="image-library-item">
