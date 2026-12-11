@@ -1,9 +1,23 @@
 /** Bounded live-database scans for impossible warehouse states on `/admin/schema`. */
 
 import { queryAllPrimary } from "#db/client.ts";
+import {
+  among,
+  type Condition,
+  type Expr,
+  equal,
+  greaterThan,
+  not,
+  or,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import type { Node } from "#db/select/shape.ts";
+import {
+  type TableHandle,
+  type TableName,
+  type TableWithId,
+  tables,
+} from "#db/select/tables.ts";
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
@@ -20,14 +34,148 @@ import {
 } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 
-type IdStatusRow = { readonly id: number; readonly status?: string };
-type PairRow = { readonly label: string };
+type IdStatusRow = { readonly id: number; readonly status: string };
+type EdgeIdsRow = { readonly left: number; readonly right: number };
+
+const hasRow = <Name extends TableName>(
+  table: TableHandle<Name>,
+  test: (row: Node<Name>) => Condition | readonly Condition[],
+  alias?: string,
+): Expr<boolean> => {
+  const base = from(table);
+  return (alias === undefined ? base : base.as(alias)).where(test).exists();
+};
+
+const hasRef = <Name extends TableName>(
+  table: TableHandle<Name>,
+  column: (row: Node<Name>) => Expr<string | number | null>,
+  id: Expr<number>,
+  alias?: string,
+): Expr<boolean> => hasRow(table, (row) => equal(column(row), id), alias);
+
+const missingIn = (
+  table: TableHandle<TableWithId>,
+  id: Expr<number>,
+): Expr<boolean> => not(hasRef(table, (row) => row.id, id));
+
+const hasOverUnitQuantity = <
+  Name extends "stock_item_accessories" | "stock_item_listings",
+>(
+  table: TableHandle<Name>,
+  itemIdOf: (row: Node<Name>) => Expr<number>,
+  itemId: Expr<number>,
+): Expr<boolean> =>
+  hasRow(table, (row) => [
+    equal(itemIdOf(row), itemId),
+    greaterThan(
+      (row as Node<"stock_item_accessories"> | Node<"stock_item_listings">)
+        .quantityRequired,
+      UNIT_QUANTITY,
+    ),
+  ]);
+
+type StockTableSpec<Name extends "stock_items" | "stock_locations"> = {
+  readonly key: SchemaAnomalyKey;
+  readonly prefix: "stock_item" | "stock_location";
+  readonly table: TableHandle<Name>;
+  readonly where: (row: Node<Name>) => Condition | readonly Condition[];
+  readonly withStatus?: boolean;
+};
+
+const scanTableSpec = async <Name extends "stock_items" | "stock_locations">(
+  limit: number,
+  spec: StockTableSpec<Name>,
+): Promise<SchemaAnomaly[]> => {
+  const rowOf = (row: Node<Name>) =>
+    row as Node<"stock_items"> | Node<"stock_locations">;
+  const rows = await queryAllPrimary<IdStatusRow>(
+    from(spec.table)
+      .where(spec.where)
+      .orderBy((row) => [rowOf(row).id])
+      .limit(limit)
+      .select((row) => ({ id: rowOf(row).id, status: rowOf(row).status })),
+  );
+  return rows.map((row) => ({
+    key: spec.key,
+    recordId: `${spec.prefix}:${row.id}`,
+    ...(spec.withStatus ? { state: row.status } : {}),
+  }));
+};
+
+const itemSpec = (
+  key: SchemaAnomalyKey,
+  where: (item: Node<"stock_items">) => Condition | readonly Condition[],
+  withStatus?: boolean,
+): StockTableSpec<"stock_items"> => ({
+  key,
+  prefix: "stock_item",
+  table: tables.stock_items,
+  where,
+  ...(withStatus ? { withStatus } : {}),
+});
+
+const LOCATION_NON_EMPTY_SPEC: StockTableSpec<"stock_locations"> = {
+  key: "stock_location_retired_non_empty",
+  prefix: "stock_location",
+  table: tables.stock_locations,
+  where: (loc) => [
+    among(loc.status, STOCK_LOCATION_EMPTY_STATUSES),
+    or(
+      hasRef(
+        tables.stock_locations,
+        (child) => child.parentId,
+        loc.id,
+        "child",
+      ),
+      hasRef(tables.stock_items, (item) => item.locationId, loc.id),
+    ),
+  ],
+  withStatus: true,
+};
+
+const ITEM_MISSING_LOCATION_SPEC = itemSpec(
+  "stock_item_missing_location",
+  (item) => missingIn(tables.stock_locations, item.locationId),
+);
+
+const ITEM_RETIRED_LINKS_SPEC = itemSpec(
+  "stock_item_retired_with_links",
+  (item) => [
+    among(item.status, STOCK_ITEM_MACHINE.deletableStatuses),
+    or(
+      hasRow(tables.stock_item_accessories, (acc) =>
+        or(
+          equal(acc.parentItemId, item.id),
+          equal(acc.accessoryItemId, item.id),
+        ),
+      ),
+      hasRef(tables.stock_item_listings, (link) => link.stockItemId, item.id),
+    ),
+  ],
+  true,
+);
+
+const ITEM_UNIT_QUANTITY_SPEC = itemSpec("stock_unit_link_quantity", (item) => [
+  equal(item.trackingMode, UNIT_TRACKING_MODE),
+  or(
+    hasOverUnitQuantity(
+      tables.stock_item_accessories,
+      (acc) => acc.accessoryItemId,
+      item.id,
+    ),
+    hasOverUnitQuantity(
+      tables.stock_item_listings,
+      (link) => link.stockItemId,
+      item.id,
+    ),
+  ),
+]);
 
 const scanLocationParents = async (limit: number): Promise<SchemaAnomaly[]> =>
   invalidStockLocationParentIds(
     await queryAllPrimary<LocationTreeCheckRow>(
       from(tables.stock_locations)
-        .orderBy((loc) => [loc.id])
+        .sortedBy("id")
         .pick("id", "kind", "parentId", "path"),
     ),
   )
@@ -37,128 +185,70 @@ const scanLocationParents = async (limit: number): Promise<SchemaAnomaly[]> =>
       recordId: `stock_location:${id}`,
     }));
 
-const scanIdRows = async (
-  key: SchemaAnomalyKey,
-  prefix: "stock_item" | "stock_location",
-  statement: SqlStatement,
-): Promise<SchemaAnomaly[]> =>
-  (await queryAllPrimary<IdStatusRow>(statement)).map((row) => ({
-    key,
-    recordId: `${prefix}:${row.id}`,
-    ...(row.status === undefined ? {} : { state: row.status }),
-  }));
-
-const scanRetiredNonEmptyLocations = (
-  limit: number,
-): Promise<SchemaAnomaly[]> =>
-  scanIdRows(
-    "stock_location_retired_non_empty",
-    "stock_location",
-    sql`SELECT id, status
-          FROM stock_locations
-         WHERE status IN (${sqlList(STOCK_LOCATION_EMPTY_STATUSES)})
-           AND (
-             EXISTS (SELECT 1 FROM stock_locations AS child WHERE child.parent_id = stock_locations.id)
-             OR EXISTS (SELECT 1 FROM stock_items AS item WHERE item.location_id = stock_locations.id)
-           )
-         ORDER BY id
-         LIMIT ${limit}`,
-  );
-
-const scanMissingItemLocations = (limit: number): Promise<SchemaAnomaly[]> =>
-  scanIdRows(
-    "stock_item_missing_location",
-    "stock_item",
-    sql`SELECT id
-          FROM stock_items
-         WHERE NOT EXISTS (
-           SELECT 1 FROM stock_locations WHERE stock_locations.id = stock_items.location_id
-         )
-         ORDER BY id
-         LIMIT ${limit}`,
-  );
-
-const scanRetiredItemsWithLinks = (limit: number): Promise<SchemaAnomaly[]> =>
-  scanIdRows(
-    "stock_item_retired_with_links",
-    "stock_item",
-    sql`SELECT id, status
-          FROM stock_items
-         WHERE status IN (${sqlList(STOCK_ITEM_MACHINE.deletableStatuses)})
-           AND (
-             EXISTS (
-               SELECT 1 FROM stock_item_accessories AS acc
-                WHERE acc.parent_item_id = stock_items.id
-                   OR acc.accessory_item_id = stock_items.id
-             )
-             OR EXISTS (
-               SELECT 1 FROM stock_item_listings AS link
-                WHERE link.stock_item_id = stock_items.id
-             )
-           )
-         ORDER BY id
-         LIMIT ${limit}`,
-  );
-
-const scanAccessoryCycles = async (limit: number): Promise<SchemaAnomaly[]> => {
-  const edges = await queryAllPrimary<KitEdge>(
-    sql`SELECT parent_item_id AS parentItemId,
-               accessory_item_id AS accessoryItemId
-          FROM stock_item_accessories
-         ORDER BY parent_item_id, accessory_item_id`,
-  );
-  return stockAccessoryCycleRecords(edges)
+const scanAccessoryCycles = async (limit: number): Promise<SchemaAnomaly[]> =>
+  stockAccessoryCycleRecords(
+    await queryAllPrimary<KitEdge>(
+      from(tables.stock_item_accessories)
+        .sortedBy("parentItemId", "accessoryItemId")
+        .pick("parentItemId", "accessoryItemId"),
+    ),
+  )
     .slice(0, limit)
     .map((pair) => ({
       key: "stock_accessory_cycle",
       recordId: `stock_accessory:${pair}`,
     }));
-};
 
-const scanUnitLinkQuantities = (limit: number): Promise<SchemaAnomaly[]> =>
-  scanIdRows(
-    "stock_unit_link_quantity",
-    "stock_item",
-    sql`SELECT id
-          FROM stock_items
-         WHERE tracking_mode = ${UNIT_TRACKING_MODE}
-           AND (
-             EXISTS (
-               SELECT 1 FROM stock_item_accessories AS acc
-                WHERE acc.accessory_item_id = stock_items.id
-                  AND acc.quantity_required > ${UNIT_QUANTITY}
-             )
-             OR EXISTS (
-               SELECT 1 FROM stock_item_listings AS link
-                WHERE link.stock_item_id = stock_items.id
-                  AND link.quantity_required > ${UNIT_QUANTITY}
-             )
-           )
-         ORDER BY id
-         LIMIT ${limit}`,
-  );
-
-const scanDanglingLinks = async (limit: number): Promise<SchemaAnomaly[]> =>
+const scanDanglingEdge = async <Name extends TableName>(
+  limit: number,
+  spec: {
+    readonly left: (row: Node<Name>) => Expr<number>;
+    readonly leftTable: TableHandle<TableWithId>;
+    readonly prefix: "stock_accessory" | "stock_listing";
+    readonly right: (row: Node<Name>) => Expr<number>;
+    readonly rightTable: TableHandle<TableWithId>;
+    readonly table: TableHandle<Name>;
+  },
+): Promise<string[]> =>
   (
-    await queryAllPrimary<PairRow>(
-      sql`SELECT label FROM (
-            SELECT 'stock_accessory:' || acc.parent_item_id || '->' || acc.accessory_item_id AS label
-              FROM stock_item_accessories AS acc
-             WHERE NOT EXISTS (SELECT 1 FROM stock_items WHERE id = acc.parent_item_id)
-                OR NOT EXISTS (SELECT 1 FROM stock_items WHERE id = acc.accessory_item_id)
-            UNION ALL
-            SELECT 'stock_listing:' || link.stock_item_id || '->' || link.listing_id AS label
-              FROM stock_item_listings AS link
-             WHERE NOT EXISTS (SELECT 1 FROM stock_items WHERE id = link.stock_item_id)
-                OR NOT EXISTS (SELECT 1 FROM listings WHERE id = link.listing_id)
-          )
-          ORDER BY label
-          LIMIT ${limit}`,
+    await queryAllPrimary<EdgeIdsRow>(
+      from(spec.table)
+        .where((row) =>
+          or(
+            missingIn(spec.leftTable, spec.left(row)),
+            missingIn(spec.rightTable, spec.right(row)),
+          ),
+        )
+        .orderBy((row) => [spec.left(row), spec.right(row)])
+        .limit(limit)
+        .select((row) => ({ left: spec.left(row), right: spec.right(row) })),
     )
-  ).map((row) => ({
-    key: "stock_dangling_link",
-    recordId: row.label,
-  }));
+  ).map(({ left, right }) => `${spec.prefix}:${left}->${right}`);
+
+const scanDanglingLinks = async (limit: number): Promise<SchemaAnomaly[]> => {
+  const [accessories, listings] = await Promise.all([
+    scanDanglingEdge(limit, {
+      left: (acc) => acc.parentItemId,
+      leftTable: tables.stock_items,
+      prefix: "stock_accessory",
+      right: (acc) => acc.accessoryItemId,
+      rightTable: tables.stock_items,
+      table: tables.stock_item_accessories,
+    }),
+    scanDanglingEdge(limit, {
+      left: (link) => link.stockItemId,
+      leftTable: tables.stock_items,
+      prefix: "stock_listing",
+      right: (link) => link.listingId,
+      rightTable: tables.listings,
+      table: tables.stock_item_listings,
+    }),
+  ]);
+  return [...accessories, ...listings]
+    .toSorted()
+    .slice(0, limit)
+    .map((recordId) => ({ key: "stock_dangling_link", recordId }));
+};
 
 /** Run every warehouse schema anomaly scan in parallel, each bounded by `limit`. */
 export const scanStockAnomalies = async (
@@ -167,11 +257,11 @@ export const scanStockAnomalies = async (
   (
     await Promise.all([
       scanLocationParents(limit),
-      scanRetiredNonEmptyLocations(limit),
-      scanMissingItemLocations(limit),
-      scanRetiredItemsWithLinks(limit),
+      scanTableSpec(limit, LOCATION_NON_EMPTY_SPEC),
+      scanTableSpec(limit, ITEM_MISSING_LOCATION_SPEC),
+      scanTableSpec(limit, ITEM_RETIRED_LINKS_SPEC),
       scanAccessoryCycles(limit),
-      scanUnitLinkQuantities(limit),
+      scanTableSpec(limit, ITEM_UNIT_QUANTITY_SPEC),
       scanDanglingLinks(limit),
     ])
   ).flat();
