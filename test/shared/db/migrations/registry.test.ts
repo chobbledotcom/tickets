@@ -9,23 +9,17 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { loadMigrations } from "#db/migrations/context.ts";
-import { MIGRATION_IDS, MIGRATION_REGISTRY } from "#db/migrations/registry.ts";
+import { MIGRATION_IDS } from "#db/migrations/registry.ts";
 
 const MIGRATIONS = await loadMigrations();
 
 describe("db > migration registry", () => {
   it("every entry's id matches its loaded migration's id, in order", () => {
-    expect(MIGRATIONS.map((migration) => migration.id)).toEqual(
-      MIGRATION_REGISTRY.map((entry) => entry.id),
-    );
+    expect(MIGRATIONS.map((migration) => migration.id)).toEqual(MIGRATION_IDS);
   });
 
   it("ids are unique", () => {
     expect(new Set(MIGRATION_IDS).size).toBe(MIGRATION_IDS.length);
-  });
-
-  it("MIGRATION_IDS lists the registry ids in run order", () => {
-    expect(MIGRATION_IDS).toEqual(MIGRATION_REGISTRY.map((entry) => entry.id));
   });
 
   it("orders every scheduled-maintenance schema change", () => {
@@ -51,6 +45,12 @@ describe("db > migration registry", () => {
     assertArrayIncludes(MIGRATION_IDS, [id]);
     return MIGRATION_IDS.indexOf(id);
   };
+
+  it("adds the booking order columns before the ledger rebuilds", () => {
+    expect(
+      positionOf("2026-06-22_drop_listing_attendee_price_paid"),
+    ).toBeGreaterThan(positionOf("2026-06-23_attendee_order_parent"));
+  });
 
   it("adds the payment record tables after the maintenance work", () => {
     // Compared by position rather than by being last, so a later migration

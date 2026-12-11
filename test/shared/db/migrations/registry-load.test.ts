@@ -1,22 +1,15 @@
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
-import { entry } from "#db/migrations/registry-load.ts";
+import { it } from "@std/testing/bdd";
+import { MIGRATION_IDS } from "#db/migrations/registry.ts";
 
-describe("db > migrations > registry load", () => {
-  it("an entry carries its id and loads its builder", async () => {
-    const builder = () => ({
-      description: "hand-built for the test",
-      id: "fixture-id",
-      requires: {},
-      up: async () => {},
-      verify: async () => {},
-    });
-
-    const registered = entry("fixture-id", async () => ({
-      default: builder,
-    }));
-
-    expect(registered.id).toBe("fixture-id");
-    expect(await registered.load()).toEqual({ default: builder });
-  });
+it("registers every dated migration module exactly once", async () => {
+  const directory = new URL(
+    "../../../../src/shared/db/migrations/",
+    import.meta.url,
+  );
+  const entries = await Array.fromAsync(Deno.readDir(directory));
+  const modules = entries
+    .filter((entry) => entry.isFile && /^\d{4}-.*\.ts$/.test(entry.name))
+    .map((entry) => entry.name.slice(0, -3));
+  expect(MIGRATION_IDS.toSorted()).toEqual(modules.toSorted());
 });
