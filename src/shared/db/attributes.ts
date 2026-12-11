@@ -335,17 +335,24 @@ const selectedOptionRows = (
       })),
   );
 
-/** Selected attributes grouped by listing id. */
-export const getSelectedAttributesForListings = async (
-  listingIds: number[],
+/** Selected attributes grouped by record id for one target kind. */
+export const getSelectedAttributesForTargets = async (
+  kind: AttributeTargetKind,
+  entityIds: number[],
 ): Promise<ListingAttributesById> => {
-  const rows = await selectedOptionRows("listing", unique(listingIds));
+  const rows = await selectedOptionRows(kind, unique(entityIds));
   const collected = collectAttributeRows(rows);
-  const rowsByListing = Map.groupBy(rows, (row) => row.listing_id);
+  const rowsByRecord = Map.groupBy(rows, (row) => row.listing_id);
   return new Map(
-    Array.from(rowsByListing, ([id, listingRows]) => [
+    Array.from(rowsByRecord, ([id, recordRows]) => [
       id,
-      buildAttributeGroups(listingRows, collected),
+      buildAttributeGroups(recordRows, collected),
     ]),
   );
 };
+
+/** Selected attributes grouped by listing id. */
+export const getSelectedAttributesForListings = (
+  listingIds: number[],
+): Promise<ListingAttributesById> =>
+  getSelectedAttributesForTargets("listing", listingIds);

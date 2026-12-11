@@ -3,6 +3,7 @@
  * the POST handlers declared in `#shared/settings/endpoints.ts`.
  */
 
+import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   handleCustomDomainPost,
@@ -47,6 +48,7 @@ import {
 import { stripeRoutes } from "#routes/admin/settings/stripe.ts";
 import { sumupRoutes } from "#routes/admin/settings/sumup.ts";
 import { handleSuperuserPost } from "#routes/admin/settings/superuser.ts";
+import { notFoundResponse } from "#routes/response.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   SETTINGS_ENDPOINT_NAMES,
@@ -65,6 +67,11 @@ import {
   settingsPagePath,
 } from "#shared/settings/pages.ts";
 
+const warehouseSettingsPost: RequestRoute = (request) =>
+  settingsRead.features.warehouse
+    ? settingsFormRoute("warehouse")(request)
+    : notFoundResponse();
+
 /** The request handler of every settings endpoint. The map is exhaustive: a
  *  new endpoint fails to compile until its handler is here. */
 const ENDPOINT_HANDLERS: {
@@ -73,7 +80,9 @@ const ENDPOINT_HANDLERS: {
   ...(Object.fromEntries(
     SETTINGS_FORM_DEFINITIONS.map((definition) => [
       definition.name,
-      settingsFormRoute(definition.name),
+      definition.name === "warehouse"
+        ? warehouseSettingsPost
+        : settingsFormRoute(definition.name),
     ]),
   ) as Record<SettingsFormName, RequestRoute>),
   customDomain: handleCustomDomainPost,

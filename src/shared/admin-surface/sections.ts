@@ -257,6 +257,12 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     ),
     settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
     settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
+    settingsFeatureLink(
+      "settingsWarehouse",
+      "nav.warehouse",
+      "settings.summary.warehouse",
+      "warehouse",
+    ),
     settingsLink(
       "settingsAdvanced",
       "nav.sub.advanced",

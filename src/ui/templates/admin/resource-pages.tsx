@@ -242,7 +242,7 @@ export const defineRecordPages = <
   });
 
 /** The Add button of a list page, hidden in read-only mode. */
-const addButton = (href: string, labelKey: string): JSX.Element => (
+export const addButton = (href: string, labelKey: string): JSX.Element => (
   <WritableOnly>
     <ActionButton href={href} icon="plus">
       {t(labelKey)}

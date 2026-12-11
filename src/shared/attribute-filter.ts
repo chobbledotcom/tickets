@@ -26,6 +26,17 @@ export const attributeFilterParam = (attributeId: number): string =>
   `attribute_${attributeId}`;
 /* jscpd:ignore-end */
 
+/** Query entries for a set of selected attribute filters, sorted by attribute id. */
+export const attributeFilterParams = (
+  selected: SelectedAttributeFilters,
+): [string, string][] =>
+  [...selected]
+    .toSorted(([a], [b]) => a - b)
+    .map(([attributeId, optionId]) => [
+      attributeFilterParam(attributeId),
+      String(optionId),
+    ]);
+
 type MutableFilterGroup = Omit<AttributeFilterGroup, "options"> & {
   options: Map<number, AttributeFilterOption>;
 };

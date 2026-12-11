@@ -19,6 +19,7 @@ export const SETTINGS_PAGES = {
     slug: "promote-chobble-tickets",
   },
   terms: { labelKey: "nav.sub.terms", slug: "terms" },
+  warehouse: { labelKey: "nav.warehouse", slug: "warehouse" },
 } as const;
 /* jscpd:ignore-end */
 

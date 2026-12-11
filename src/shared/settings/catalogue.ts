@@ -115,6 +115,7 @@ export const SETTING_CATALOGUE = [
   // The reviews switch drives the public nav on every public page.
   boolSetting("reviews_enabled", false),
   boolSetting("show_public_api", false),
+  boolSetting("warehouse_reserved_ready", false),
   // The Square settings read and write it beside the other Square settings.
   definition({
     access: "none",

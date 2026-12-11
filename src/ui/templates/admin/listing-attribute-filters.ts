@@ -4,7 +4,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import {
   type AttributeFilterGroup,
-  attributeFilterParam,
+  attributeFilterParams,
   type SelectedAttributeFilters,
 } from "#shared/attribute-filter.ts";
 import { renderFilterBar } from "#shared/filter-bar.ts";
@@ -41,12 +41,7 @@ const filterParams = ({
     compact<[string, string]>([
       type !== "all" ? ["type", type] : null,
       groupId !== null ? ["group", String(groupId)] : null,
-      ...[...activeAttributes].map(
-        ([attributeId, optionId]): [string, string] => [
-          attributeFilterParam(attributeId),
-          String(optionId),
-        ],
-      ),
+      ...attributeFilterParams(activeAttributes),
     ]),
   );
 

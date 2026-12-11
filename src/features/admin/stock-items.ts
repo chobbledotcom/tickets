@@ -15,11 +15,18 @@ import {
   stockItemEditData,
 } from "#db/stock/items.ts";
 import {
+  parseStockRequestFilters,
+  queryFilteredStockItems,
+} from "#db/stock/query.ts";
+import { requiredMapValue } from "#fp";
+import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
+import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
+import { htmlResponse } from "#routes/response.ts";
+import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import {
   stockItemAccessoryRefusals,
@@ -36,6 +43,7 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   getStockItemForm,
   StockItemEditPanel,
+  type StockItemListRow,
   stockItemDeletePage,
   stockItemListPage,
   stockItemNewPage,
@@ -63,11 +71,46 @@ const stockItemPage = recordEditPage(stockItemRecord, {
     }),
 });
 
+const handleStockItemsListGet = (request: Request) =>
+  pageGuardAt("stockItems")(request, async (session) => {
+    const flash = applyFlash(request);
+    const { errors, filters } = parseStockRequestFilters(request);
+    const loaded = await queryFilteredStockItems(filters, {
+      includeKitReadiness: true,
+    });
+    const rows: StockItemListRow[] = loaded.items.map((item) => ({
+      id: item.id,
+      itemKind: item.itemKind,
+      kitReadiness: requiredMapValue(loaded.kitReadinessByItem, item.id),
+      listingNames: loaded.listingNamesByItem.get(item.id) ?? [],
+      locationPath: requiredMapValue(loaded.locationPathById, item.locationId),
+      name: item.name,
+      quantity: item.quantity,
+      sku: item.sku,
+      status: item.status,
+    }));
+    return htmlResponse(
+      stockItemListPage(
+        rows,
+        {
+          attributeFilters: loaded.attributeFilters,
+          errors,
+          filters,
+          listings: loaded.listings,
+          locations: loaded.locations,
+          summary: loaded.summary,
+        },
+        session,
+        flash.success,
+        flash.error,
+      ),
+    );
+  });
+
 const pages = recordPages(stockItemRecord, {
   ...revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm),
   renderDelete: stockItemDeletePage,
   renderEditError: stockItemPage.renderEditError,
-  renderList: stockItemListPage,
   renderNew: async (...args) =>
     stockItemNewPage(await stockItemChoices())(...args),
 });
@@ -192,5 +235,6 @@ export const adminHandlers = defineAdminRoutes({
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
     stockItemListingAttach: { post: listingHandlers.attach },
     stockItemListingDetach: { post: listingHandlers.detach },
+    stockItems: { get: handleStockItemsListGet },
   }),
 });

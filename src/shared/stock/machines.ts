@@ -86,7 +86,13 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     "report_missing",
     "retire",
   ],
-  facts: { deletable: false, movable: false, outOfUse: false },
+  facts: {
+    deletable: false,
+    kitReady: false,
+    kitReadyWhenReserved: false,
+    movable: false,
+    outOfUse: false,
+  },
   moves: {
     available: {
       check_out: "checked_out",
@@ -127,10 +133,10 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   },
   start: "available",
   statusFacts: {
-    available: { movable: true },
+    available: { kitReady: true, movable: true },
     damaged: { movable: true, outOfUse: true },
     maintenance: { movable: true, outOfUse: true },
-    reserved: { movable: true },
+    reserved: { kitReadyWhenReserved: true, movable: true },
     retired: { deletable: true },
   },
   statusIds: [
@@ -172,3 +178,25 @@ export type StockItemStatus = v.InferOutput<typeof StockItemStatusSchema>;
 export type StockItemEvent = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.EventSchema
 >;
+
+/** Whether a stock item physically occupies its warehouse location. */
+export const isStockItemOnHand = STOCK_ITEM_MACHINE.where(
+  (node) => node.movable,
+);
+
+const stockItemAlwaysKitReady = STOCK_ITEM_MACHINE.where(
+  (node) => node.kitReady,
+);
+const stockItemKitReadyWithReserved = STOCK_ITEM_MACHINE.where(
+  (node) => node.kitReady || node.kitReadyWhenReserved,
+);
+
+/** Whether a stock item status counts as ready in a kit under the site's
+ *  warehouse setting. */
+export const isStockItemReadyForKit = (
+  state: StatusState<StockItemStatus>,
+  reservedCountsAsReady: boolean,
+): boolean =>
+  (reservedCountsAsReady
+    ? stockItemKitReadyWithReserved
+    : stockItemAlwaysKitReady)(state);

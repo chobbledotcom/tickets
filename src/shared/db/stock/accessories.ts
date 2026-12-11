@@ -13,6 +13,7 @@ import { existsOn, recordsOf } from "#db/record-table.ts";
 import { and, equal, greaterThan, or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
 import {
   commitLinkWrite,
@@ -26,6 +27,7 @@ import {
 } from "#db/stock/link-writes.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto } from "#db/write.ts";
+import { byId } from "#fp";
 import type { Result } from "#shared/result.ts";
 import {
   attachAccessoryRefusalOrNull,
@@ -33,6 +35,7 @@ import {
   type StockAccessoryFailure,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
+import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 
 const linksTable = tables.stock_item_accessories;
@@ -68,14 +71,34 @@ export const hasMultiUnitAccessoryLink = (
     ),
   );
 
-/** Minimal item rows for kit panels and the Attach accessory dropdown. */
+/** Narrow columns read by stock measurement calculators and kit rollups. */
+export const STOCK_MEASURE_COLUMNS = [
+  "heightMm",
+  "id",
+  "lengthMm",
+  "locationId",
+  "name",
+  "quantity",
+  "sku",
+  "status",
+  "trackingMode",
+  "weightG",
+  "widthMm",
+] as const;
+
+/** Minimal item rows (with measurement columns) for kit panels, rollups, and
+ *  the Attach accessory dropdown. */
 export const kitItemChoicesQuery = () =>
   from(itemsTable)
     .sortedBy("id")
-    .pick("id", "locationId", "name", "sku", "status");
+    .pick(...STOCK_MEASURE_COLUMNS);
 
 /** Every link for the kit panels and Attach accessory choices. */
 export const allKitLinksQuery = () => from(linksTable).everyColumn();
+
+/** Only packed-inside kit links, for location and listing rollups. */
+export const packedKitLinksQuery = () =>
+  from(linksTable).where({ packedInsideParent: 1 }).everyColumn();
 
 /** Assemble both kit tables of `itemId` from the loaded links, items, and
  *  location paths without extra joins. */
@@ -103,26 +126,34 @@ export const kitMembersOf = (
   };
 };
 
-/** Read both directions of one item's kit links on the primary, or null when
- *  no item has `itemId`. */
+/** Read both directions of one item's kit links and its full kit rollup on
+ *  the primary, or null when no item has `itemId`. */
 export const getStockItemKitLinks = async (
   itemId: number,
 ): Promise<{
   readonly accessories: StockItemAccessory[];
+  readonly kitRollup: KitRollup;
   readonly parents: StockItemAccessory[];
 } | null> => {
-  const [exists, accessories, parents] = await readBatchPrimary([
+  const [exists, items, links] = await readBatchPrimary([
     recordsOf(itemsTable).byId(itemId).probe(),
-    from(linksTable)
-      .where({ parentItemId: itemId })
-      .sortedBy("accessoryItemId")
-      .everyColumn(),
-    from(linksTable)
-      .where({ accessoryItemId: itemId })
-      .sortedBy("parentItemId")
-      .everyColumn(),
+    kitItemChoicesQuery(),
+    allKitLinksQuery(),
   ]);
-  return exists.length === 0 ? null : { accessories, parents };
+  if (exists.length === 0) return null;
+  const accessories = links
+    .filter((link) => link.parentItemId === itemId)
+    .toSorted((a, b) => a.accessoryItemId - b.accessoryItemId);
+  const parents = links
+    .filter((link) => link.accessoryItemId === itemId)
+    .toSorted((a, b) => a.parentItemId - b.parentItemId);
+  const kitRollup = kitRollupFor(
+    itemId,
+    byId(items),
+    links,
+    settingsRead.warehouseReservedReady,
+  );
+  return { accessories, kitRollup, parents };
 };
 
 const plannedLink = (

@@ -160,6 +160,7 @@ const PAGE_BODIES: Record<
   payment: ({ settings }) => paymentBody(settings),
   promoteChobbleTickets: singleForm(SETTINGS_FORMS.promoteChobbleTickets),
   terms: singleForm(SETTINGS_FORMS.terms),
+  warehouse: singleForm(SETTINGS_FORMS.warehouse),
 };
 
 /** Render one flat settings page inside the settings shell. */

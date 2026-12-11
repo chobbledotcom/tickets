@@ -12,6 +12,7 @@ import {
   type StockLocationFailure,
   type StockLocationTransition,
 } from "#shared/stock/commands.ts";
+import { LocationCapacitySchema } from "#shared/stock/wire.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App, Fields } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
@@ -24,6 +25,7 @@ const Limit = v.nullable(v.number());
 
 export const Row = v.strictObject({
   attribute_option_ids: v.array(v.number()),
+  capacity: LocationCapacitySchema,
   code: v.string(),
   id: v.number(),
   inner_height_mm: Limit,
@@ -56,8 +58,11 @@ export const listedRows =
   async (api: Api): Promise<Item[]> => {
     const answer = await api.get(path);
     expect(answer.status).toBe(200);
-    const rows = v.parse(v.record(v.literal(key), v.array(row)), answer.body);
-    return rows[key];
+    const envelope = v.parse(
+      v.looseObject({ [key]: v.array(row) }),
+      answer.body,
+    ) as Record<Key, Item[]>;
+    return envelope[key];
   };
 
 /** Every location that the list route answers, in its order. */

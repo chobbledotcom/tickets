@@ -147,7 +147,7 @@ describeWithEnv(
         (link): string => link.itemSku,
       );
       expect(
-        items.map(([sku, , , qty, status, location, linked]) => [
+        items.map(([sku, , , qty, status, , location, linked]) => [
           sku,
           qty,
           status,

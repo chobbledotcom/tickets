@@ -4,11 +4,10 @@
 
 import {
   deleteStockItem,
+  getAllStockItems,
   getStockItem,
-  getStockItemList,
   type StockItem,
   type StockItemInput,
-  type StockItemListRow,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
@@ -52,11 +51,11 @@ export const stockItemListingRefusals = stockRefusals<StockItemListingFailure>(
 );
 
 export const stockItemRecord = defineNamedRowRecord<
-  RecordShapeOf<StockItem, StockItemInput, StockItem, never, StockItemListRow>
+  RecordShapeOf<StockItem, StockItemInput>
 >()(
   stockRecordSpec(
     "item",
-    getStockItemList,
+    getAllStockItems,
     getStockItem,
     stockItemRefusals,
     stockItemWrites,

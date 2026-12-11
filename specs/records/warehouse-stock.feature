@@ -100,3 +100,33 @@ Feature: The owner keeps stock in the warehouse
         | case_id                         | record     | list      |
         | warehouse.item-notes-match-api  | Spare tent | items     |
         | warehouse.place-notes-match-api | B1         | locations |
+
+  @rule:warehouse.kit-readiness-setting
+  @surface:admin
+  Rule: A reserved accessory blocks a kit until the warehouse setting allows it
+    The owner sees a kit marked Not ready when a required accessory is
+    Reserved, and Ready once Warehouse settings count reserved items as ready.
+
+    @case:warehouse.reserved-setting-changes-kit-readiness
+    Scenario: The owner lets reserved stock count as ready for a kit
+      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      And the owner adds stock named "Vocal Mic" with SKU "MIC-01" to "B1"
+      And the owner attaches "Vocal Mic" as required to "PA Speaker"
+      And the owner changes the status of "Vocal Mic" with "Reserve"
+      When the owner filters the stock list by kit state "Not ready"
+      Then the filtered stock list shows "PA Speaker"
+      When the owner turns on reserved items counting as ready in Warehouse settings
+      And the owner filters the stock list by kit state "Ready"
+      Then the filtered stock list shows "PA Speaker"
+
+  @rule:warehouse.location-capacity-meter
+  @surface:admin
+  Rule: A location shows its live weight usage against its limit
+    The owner sets a weight limit on a bin and sees when the stock inside goes
+    over the limit.
+
+    @case:warehouse.bin-over-weight-limit
+    Scenario: The owner sees a bin go over its weight limit
+      Given the owner creates a warehouse bin named "B2" with weight limit "5000" grams
+      When the owner adds stock named "Heavy Amp" with SKU "AMP-1" weighing "6000" grams to "B2"
+      Then the locations list shows "B2" with "6 kg / 5 kg (120%)" and "Over limit"

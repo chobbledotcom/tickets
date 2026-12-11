@@ -7,6 +7,7 @@ import type { StockItemKitMember } from "#db/stock/accessories.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
+import type { KitRollup } from "#shared/stock/kit-rollup.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
   detachLinkColumn,
@@ -16,6 +17,7 @@ import {
   type StockItemLinkSectionLabels,
   stockMemberColumns,
 } from "#templates/admin/stock/link-section.tsx";
+import { KitSummaryPanel } from "#templates/admin/stock/metrics.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
@@ -61,14 +63,17 @@ export const StockItemKitPanel = ({
   accessories,
   attachableChoices,
   item,
+  kitRollup,
   parents,
 }: {
   accessories: readonly StockItemKitMember[];
   attachableChoices: readonly StockItemChoice[];
   item: Pick<StockItem, "id" | "status">;
+  kitRollup: KitRollup;
   parents: readonly StockItemKitMember[];
 }): JSX.Element => (
   <>
+    <KitSummaryPanel kitRollup={kitRollup} />
     <StockItemLinkSection
       choices={attachableChoices}
       extraFields={

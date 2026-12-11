@@ -93,16 +93,39 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     // GET returns both directions: PA sees cables; cables sees both PA and AMP.
     const paLinks = await room.api.get(`${PATH}/${pa.id}/accessories`);
     expect(paLinks.status).toBe(200);
+    const paLink = {
+      accessory_item_id: cables.id,
+      packed_inside_parent: true,
+      parent_item_id: pa.id,
+      quantity_required: 2,
+      required_in_kit: true,
+    };
+    const ampLink = {
+      accessory_item_id: cables.id,
+      packed_inside_parent: false,
+      parent_item_id: amp.id,
+      quantity_required: 1,
+      required_in_kit: false,
+    };
+    const zeroMeasure = (measured: number, unmeasured: number) => ({
+      measured_items: measured,
+      total: 0,
+      unmeasured_items: unmeasured,
+    });
     expect(paLinks.body).toEqual({
-      accessories: [
-        {
-          accessory_item_id: cables.id,
-          packed_inside_parent: true,
-          parent_item_id: pa.id,
-          quantity_required: 2,
-          required_in_kit: true,
+      accessories: [paLink],
+      kit_summary: {
+        footprint_cm2: zeroMeasure(1, 1),
+        readiness: {
+          blocking: [],
+          kind: "complete",
+          optional_count: 0,
+          ready: 1,
+          total: 1,
         },
-      ],
+        volume_cm3: zeroMeasure(1, 1),
+        weight_g: zeroMeasure(0, 2),
+      },
       parents: [],
     });
 
@@ -110,22 +133,19 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     expect(cableLinks.status).toBe(200);
     expect(cableLinks.body).toEqual({
       accessories: [],
-      parents: [
-        {
-          accessory_item_id: cables.id,
-          packed_inside_parent: true,
-          parent_item_id: pa.id,
-          quantity_required: 2,
-          required_in_kit: true,
+      kit_summary: {
+        footprint_cm2: zeroMeasure(0, 1),
+        readiness: {
+          blocking: [],
+          kind: "no_accessories",
+          optional_count: 0,
+          ready: 0,
+          total: 0,
         },
-        {
-          accessory_item_id: cables.id,
-          packed_inside_parent: false,
-          parent_item_id: amp.id,
-          quantity_required: 1,
-          required_in_kit: false,
-        },
-      ],
+        volume_cm3: zeroMeasure(0, 1),
+        weight_g: zeroMeasure(0, 1),
+      },
+      parents: [paLink, ampLink],
     });
 
     // Updating the already-packed link in place keeps packing without self-conflict.

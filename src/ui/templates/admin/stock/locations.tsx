@@ -3,16 +3,16 @@
  * tab with its status buttons, and the delete page.
  */
 
-import type { StockLocation } from "#db/stock/locations.ts";
+import type {
+  StockLocation,
+  StockLocationWithCapacity,
+} from "#db/stock/locations.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockLocationRecord } from "#shared/records/stock-locations.ts";
-import {
-  formatVolumeCm3,
-  formatWeightG,
-  volumeLimitCm3OrNull,
-} from "#shared/stock/format.ts";
+import type { LocationCapacity } from "#shared/stock/calculators.ts";
+import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
 import { depthOf } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -21,6 +21,11 @@ import {
   guidedFormPages,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
+import {
+  CapacityMeter,
+  LocationCapacityPanel,
+  locationStockHref,
+} from "#templates/admin/stock/metrics.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
@@ -41,15 +46,9 @@ export const stockLocationDeletePage = recordDeletePage<StockLocation>(
   { name: recordName },
 );
 
-/** A limit as the list shows it. A location with no limit shows a dash. */
-const limitText = (
-  limit: number | null,
-  format: (limit: number) => string,
-): string => (limit === null ? "—" : format(limit));
-
 /** The columns of the list. The code sits one step in for each location
  *  that the row sits inside, so the list reads as a tree. */
-const locationColumns = (): TableColumn<StockLocation>[] => [
+const locationColumns = (): TableColumn<StockLocationWithCapacity>[] => [
   translatedTableColumn("stock.location.code", (location) => (
     <span title={location.path}>
       {"— ".repeat(depthOf(location.path))}
@@ -62,12 +61,21 @@ const locationColumns = (): TableColumn<StockLocation>[] => [
   ),
   wordColumn("stock.location.kind", "stock.location_kind", "kind"),
   wordColumn("stock.location.status", "stock.location_status", "status"),
-  translatedTableColumn("stock.location.max_weight", (location) =>
-    limitText(location.maxWeightG, formatWeightG),
-  ),
-  translatedTableColumn("stock.location.max_volume", (location) =>
-    limitText(volumeLimitCm3OrNull(location), formatVolumeCm3),
-  ),
+  translatedTableColumn("stock.location.stock_count", (location) => (
+    <a href={locationStockHref(location.id)}>{location.capacity.itemCount}</a>
+  )),
+  translatedTableColumn("stock.location.max_weight", (location) => (
+    <CapacityMeter
+      dimension={location.capacity.weightG}
+      format={formatWeightG}
+    />
+  )),
+  translatedTableColumn("stock.location.max_volume", (location) => (
+    <CapacityMeter
+      dimension={location.capacity.volumeCm3}
+      format={formatVolumeCm3}
+    />
+  )),
 ];
 
 /** The form values of a stored location. The Inside box holds the path of
@@ -77,13 +85,17 @@ const locationFieldValues = (location: StockLocation) =>
     parentPath: (stored) => stored.parentPath,
   });
 
-/** The Edit tab of the page of a location, with the status and its
+/** The Edit tab of the page of a location, with live capacity and status
  *  buttons below the form. */
 export const StockLocationEditPanel = ({
+  capacity,
   location,
   error,
   values,
-}: { location: StockLocation } & SubmittedValueProps): JSX.Element => (
+}: {
+  capacity: LocationCapacity;
+  location: StockLocation;
+} & SubmittedValueProps): JSX.Element => (
   <>
     {revisionEditPanel("stockLocationEdit")(
       location,
@@ -91,6 +103,7 @@ export const StockLocationEditPanel = ({
       values,
       locationSections(values ?? locationFieldValues(location)),
     )}
+    <LocationCapacityPanel capacity={capacity} locationId={location.id} />
     <StatusPanel kind="location" row={location} />
   </>
 );

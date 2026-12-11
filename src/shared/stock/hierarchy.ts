@@ -3,7 +3,8 @@
  *  `WH1/A/R03`. The path of a location starts with the path of the location
  *  that it sits inside. This module holds the rules of the tree and no IO. */
 
-import { requiredMapValue } from "#fp";
+import { groupToMap, requiredMapValue } from "#fp";
+import { reachableFrom } from "#shared/graph.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   STOCK_LOCATION_EMPTY_STATUSES,
@@ -180,4 +181,25 @@ export const placeLocation = (
     parentId: parent.value === null ? null : parent.value.id,
     path,
   });
+};
+
+/** Every location id at or below `rootId` (including `rootId`), or an empty set
+ *  when no location holds `rootId`. Uses cycle-safe BFS over `parentId`. */
+export const locationSubtreeIds = (
+  locations: readonly Pick<TreeLocation, "id" | "parentId">[],
+  rootId: number,
+): ReadonlySet<number> => {
+  if (!locations.some((location) => location.id === rootId)) return new Set();
+  const childrenByParent = groupToMap<
+    Pick<TreeLocation, "id" | "parentId">,
+    number | null,
+    number
+  >(
+    (location) => location.parentId,
+    (location) => location.id,
+  )(locations);
+  return new Set([
+    rootId,
+    ...reachableFrom(rootId, (id) => childrenByParent.get(id) ?? []),
+  ]);
 };

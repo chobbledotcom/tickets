@@ -18,6 +18,13 @@ import type { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
+  type KitSummarySchema,
+  type LocationCapacitySchema,
+  type StockItemSummarySchema,
+  WarehouseSettingsResponseSchema,
+  WarehouseSettingsSchema,
+} from "#shared/stock/wire.ts";
+import {
   childDocBase,
   childWriteDocs,
   type DocsView,
@@ -180,10 +187,33 @@ const CREATE_BODY = {
   parent_path: "WH1/A",
 } satisfies ApiBody<Entry["createBodySchema"]>;
 
+const EXAMPLE_CAPACITY = {
+  footprint_cm2: { measured_items: 0, total: 0, unmeasured_items: 1 },
+  item_count: 1,
+  total_quantity: 6,
+  volume_cm3: {
+    max: null,
+    overloaded: false,
+    percent: null,
+    remaining: null,
+    unmeasured_items: 1,
+    used: 0,
+  },
+  weight_g: {
+    max: 250000,
+    overloaded: false,
+    percent: 22,
+    remaining: 196000,
+    unmeasured_items: 0,
+    used: 54000,
+  },
+} satisfies v.InferOutput<typeof LocationCapacitySchema>;
+
 /** Example location response: a rack inside zone A of site WH1. */
 const EXAMPLE = {
   ...CREATE_BODY,
   attribute_option_ids: [],
+  capacity: EXAMPLE_CAPACITY,
   id: 7,
   inner_height_mm: null,
   inner_length_mm: null,
@@ -194,7 +224,7 @@ const EXAMPLE = {
   path: "WH1/A/R03",
 };
 
-export const stockLocationDocs = stockDocs(
+const stockLocationDocs = stockDocs(
   "stock-locations",
   STOCK_SYSTEM.machines.location,
   "a location",
@@ -289,6 +319,27 @@ const LISTING_ROW = {
   quantity_required: 1,
   stock_item_id: ITEM_EXAMPLE.id,
 } satisfies v.InferOutput<typeof StockItemListingRowSchema>;
+
+const EXAMPLE_KIT_SUMMARY = {
+  footprint_cm2: { measured_items: 1, total: 0, unmeasured_items: 1 },
+  readiness: {
+    blocking: [],
+    kind: "complete",
+    optional_count: 0,
+    ready: 1,
+    total: 1,
+  },
+  volume_cm3: { measured_items: 1, total: 0, unmeasured_items: 1 },
+  weight_g: { measured_items: 2, total: 9600, unmeasured_items: 0 },
+} satisfies v.InferOutput<typeof KitSummarySchema>;
+
+const EXAMPLE_ITEM_SUMMARY = {
+  footprint_cm2: { measured_items: 0, total: 0, unmeasured_items: 1 },
+  item_count: 1,
+  total_quantity: 6,
+  volume_cm3: { measured_items: 0, total: 0, unmeasured_items: 1 },
+  weight_g: { measured_items: 1, total: 54000, unmeasured_items: 0 },
+} satisfies v.InferOutput<typeof StockItemSummarySchema>;
 /* jscpd:ignore-end */
 
 const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
@@ -301,12 +352,16 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
     },
     deleteName: "Tent pegs",
     desc: [
-      "List accessories attached to a stock item, and its parents",
+      "List accessories attached to a stock item, its parents, and its kit summary",
       "Attach an accessory to a stock item",
       "Update the options of an attached accessory link",
       "Detach an accessory by confirming its current name",
     ],
-    listResponse: { accessories: [ACCESSORY_ROW], parents: [] },
+    listResponse: {
+      accessories: [ACCESSORY_ROW],
+      kit_summary: EXAMPLE_KIT_SUMMARY,
+      parents: [],
+    },
     responseKey: "accessory",
     row: ACCESSORY_ROW,
     updateBody: { packed_inside_parent: false, quantity_required: 1 },
@@ -330,7 +385,59 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
   }),
 ];
 
-export const stockItemDocs = (view: DocsView): EndpointDoc[] => [
-  ...baseStockItemDocs(view),
-  ...shownFor(view)(ITEM_RESOURCE, ITEM_CHILD_ENDPOINTS),
+const stockItemDocs = (view: DocsView): EndpointDoc[] => {
+  const base = baseStockItemDocs(view).map((endpoint) =>
+    endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
+      ? {
+          ...endpoint,
+          description:
+            "List stock items with optional filters (location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q, attribute_<id>) and calculated summary totals",
+          response: json(
+            v.parse(ITEM_RESOURCE.listSchema, {
+              "stock-items": [
+                { ...ITEM_EXAMPLE, revision: 1, status: "available" },
+              ],
+              summary: EXAMPLE_ITEM_SUMMARY,
+            }),
+          ),
+        }
+      : endpoint,
+  );
+  return [...base, ...shownFor(view)(ITEM_RESOURCE, ITEM_CHILD_ENDPOINTS)];
+};
+
+const WAREHOUSE_RESOURCE = ADMIN_API_RESOURCES.warehouse;
+const WAREHOUSE_SETTINGS_EXAMPLE = v.parse(WarehouseSettingsResponseSchema, {
+  warehouse_settings: { reserved_ready_for_kit: false },
+});
+
+const warehouseSettingsDocs = (view: DocsView): EndpointDoc[] =>
+  shownFor(view)(WAREHOUSE_RESOURCE, [
+    {
+      description: "Read warehouse settings",
+      method: "GET",
+      path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${WAREHOUSE_RESOURCE.custom.settings.subpath}`,
+      response: json(WAREHOUSE_SETTINGS_EXAMPLE),
+    },
+    {
+      description: "Update warehouse settings (owner only)",
+      fields: schemaRows(WarehouseSettingsSchema),
+      method: "PUT",
+      path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${WAREHOUSE_RESOURCE.custom.updateSettings.subpath}`,
+      request: json(
+        v.parse(WarehouseSettingsSchema, { reserved_ready_for_kit: true }),
+      ),
+      response: json(
+        v.parse(WarehouseSettingsResponseSchema, {
+          warehouse_settings: { reserved_ready_for_kit: true },
+        }),
+      ),
+    },
+  ]);
+
+/** All warehouse endpoints (stock items, stock locations, and settings). */
+export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
+  ...stockItemDocs(view),
+  ...stockLocationDocs(view),
+  ...warehouseSettingsDocs(view),
 ];

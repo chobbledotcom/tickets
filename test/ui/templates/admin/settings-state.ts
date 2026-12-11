@@ -27,5 +27,6 @@ export const defaultSettingsState = (): SettingsPageState => ({
   termsAndConditions: "",
   theme: "light",
   underlineLinks: false,
+  warehouseReservedReady: false,
   webhookUrl: "https://example.com/payment/webhook",
 });
