@@ -124,7 +124,6 @@ export type ReservationDepositAllocation = {
 type AllocationUnit = {
   itemIndex: number;
   capacity: number;
-  originalIndex: number;
 };
 
 /**
@@ -139,13 +138,9 @@ export const allocateReservationDeposit = (
   items: readonly ReservationAllocationItem[],
 ): ReservationDepositAllocation => {
   const units: AllocationUnit[] = items.flatMap((item, itemIndex) =>
-    Array.from({ length: Math.max(0, item.quantity) }, (_, unitIndex) => ({
+    Array.from({ length: Math.max(0, item.quantity) }, () => ({
       capacity: Math.max(0, item.unitPrice),
       itemIndex,
-      originalIndex:
-        sumOf((i: ReservationAllocationItem) => Math.max(0, i.quantity))(
-          items.slice(0, itemIndex),
-        ) + unitIndex,
     })),
   );
   const fullSubtotal = sumOf((unit: AllocationUnit) => unit.capacity)(units);
@@ -197,7 +192,5 @@ const allocateProportionally = (
     {
       canReceive: (index, floor) =>
         floor < itemAt(units, index, "Missing allocation unit").capacity,
-      tieBreaker: (index) =>
-        itemAt(units, index, "Missing allocation unit").originalIndex,
     },
   );
