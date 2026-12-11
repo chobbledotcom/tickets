@@ -248,18 +248,23 @@ describeWithEnv(
           (afterBinDelete.body as { image: { items: unknown[] } }).image.items,
         ).toEqual([]);
 
-        // When warehouse feature is off, attaching a warehouse target via image API is refused (403).
+        // When warehouse feature is off, warehouse targets disappear from link options and the image edit page.
         await room.app.submit("/admin/features/warehouse", {
           enabled: "false",
         });
-        const featureOffAttach = await room.api.put(
-          `/api/admin/images/${imageId}`,
-          { items: [{ item_id: room.bin.id, item_type: "stock_location" }] },
-        );
-        expect(featureOffAttach.status).toBe(403);
-        expect((featureOffAttach.body as { error: string }).error).toBe(
-          t("images.warehouse_feature_off"),
-        );
+        const linksOff = await room.api.get("/api/admin/item-links");
+        expect(linksOff.status).toBe(200);
+        const optionsOff = (
+          linksOff.body as { "item-links": { type: string }[] }
+        )["item-links"];
+        expect(
+          optionsOff.some(
+            (opt) => opt.type === "stock_item" || opt.type === "stock_location",
+          ),
+        ).toBe(false);
+        const editOff = await room.app.get(`/admin/images/${imageId}/edit`);
+        expect(editOff.html).not.toContain(t("nav.warehouse.stock"));
+        expect(editOff.html).not.toContain(t("nav.warehouse.locations"));
       });
     });
   },

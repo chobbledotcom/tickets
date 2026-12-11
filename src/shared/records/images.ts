@@ -19,7 +19,6 @@ import {
 } from "#db/item-link-targets.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -219,20 +218,15 @@ const targetRefusalKey = (
   adminLevel: RecordActor["session"]["adminLevel"] | undefined,
   items: readonly ItemLinkTarget[] | null | undefined,
 ): string | null => {
+  if (adminLevel === undefined) return null;
   if (
-    adminLevel !== undefined &&
     !isSiteRole(adminLevel) &&
     hasLinkKind(items, isSiteContentItemLinkType)
   ) {
     return "images.news_target_gated";
   }
-  if (hasLinkKind(items, isWarehouseItemLinkType)) {
-    if (adminLevel !== undefined && !isStaffRole(adminLevel)) {
-      return "images.warehouse_target_gated";
-    }
-    if (!settingsRead.features.warehouse) {
-      return "images.warehouse_feature_off";
-    }
+  if (!isStaffRole(adminLevel) && hasLinkKind(items, isWarehouseItemLinkType)) {
+    return "images.warehouse_target_gated";
   }
   return null;
 };
