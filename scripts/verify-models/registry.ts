@@ -10,6 +10,7 @@ import {
 } from "#scripts/verify-models/spec.ts";
 import { stockExtrasVerification } from "#scripts/verify-models/stock-extras-registration.ts";
 import { stockItemVerification } from "#scripts/verify-models/stock-item-registration.ts";
+import { stockKitVerification } from "#scripts/verify-models/stock-kit-registration.ts";
 import { stockListingVerification } from "#scripts/verify-models/stock-listing-registration.ts";
 import { stockLocationVerification } from "#scripts/verify-models/stock-location-registration.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
@@ -475,7 +476,9 @@ export const VERIFICATION_MODULES = [
     module: "InvoiceFlow",
   }),
   { context: [], kind: "helper", module: "StockCommandRules" },
+  { context: [], kind: "helper", module: "StockLinkRules" },
   stockItemVerification,
+  stockKitVerification,
   stockListingVerification,
   stockLocationVerification,
   stockExtrasVerification,

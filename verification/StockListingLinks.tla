@@ -3,7 +3,7 @@
 \* that the warehouse supplies. A link says how many units of one item a
 \* booking for one listing needs. For example, both listings can need the
 \* same tent. A change from one tent to two for X must not also change Y.
-EXTENDS Apalache, Integers, ModelRules, StockListingLinksData
+EXTENDS Apalache, Integers, ModelRules, StockLinkRules, StockListingLinksData
 
 \* stockListingData in scripts/verify-models/stock-listing-links.ts supplies
 \* LinkFacts. It runs attachStockItemListing, updateStockItemListing and
@@ -50,7 +50,6 @@ VARIABLES
 \* == defines a rule. These numbers identify rows, not counts. Item 1 and
 \* listing 1 are separate rows. Each pair below has an item first.
 Ids == {1, 2}
-ItemStates == {"bulk", "unit", "retired", "absent"}
 
 \* Keep both endpoints and all four quantities together. Do not infer the
 \* stored result from the command or from a total across several rows.
@@ -104,7 +103,7 @@ FactDomain ==
   /\ LinkFactsCount > 0
   /\ \A f \in LinkFacts :
        LET s == Before(f) IN
-       /\ s.a \in ItemStates /\ s.b \in ItemStates
+       /\ s.a \in LinkItemStates /\ s.b \in LinkItemStates
        /\ ValidLinks(s) /\ CommandInScope(s, f)
 
 \* An attach needs both rows and a new pair. An update or detach needs the
@@ -125,14 +124,13 @@ LinkVerdict(s, f, item) ==
 \* blocks retirement. Only a retired item can be deleted.
 \* @type: ($stockLinks, $linkFactsFact, Str) => Str;
 ItemVerdict(s, f, item) ==
-  IF item = "absent" THEN "notFound"
-     ELSE IF f.action = "retire" /\ item = "retired" THEN "refused"
-     ELSE IF f.action = "retire" /\ (\E j \in Ids : Units(s, f.item, j) > 0)
-          THEN "has_listing_links"
-     ELSE IF f.action = "setUnit" /\ (\E j \in Ids : Units(s, f.item, j) > 1)
-          THEN "listing_quantity_unit"
-     ELSE IF f.action = "deleteItem" /\ item /= "retired" THEN "not_retired"
-     ELSE "written"
+  LinkItemVerdict(
+    item,
+    f.action,
+    \E j \in Ids : Units(s, f.item, j) > 0,
+    \E j \in Ids : Units(s, f.item, j) > 1,
+    "has_listing_links",
+    "listing_quantity_unit")
 
 \* A link from either item blocks deletion of the listing that it names.
 \* A link to the other listing does not block it.
@@ -143,17 +141,6 @@ Verdict(s, f) ==
   ELSE LET item == Row(f.item, s.a, s.b)
        IN IF f.action \in {"attach", "update", "detach"} THEN LinkVerdict(s, f, item)
           ELSE ItemVerdict(s, f, item)
-
-\* A written item command changes only its own row. Tracking mode does not
-\* make a retired item available again. A listing can leave only by delete.
-\* @type: (Int, Str, $linkFactsFact) => Str;
-WrittenItem(i, item, f) ==
-  IF i /= f.item THEN item
-  ELSE CASE f.action = "retire" -> "retired"
-         [] f.action = "deleteItem" -> "absent"
-         [] f.action = "setUnit" /\ item /= "retired" -> "unit"
-         [] f.action = "setBulk" /\ item /= "retired" -> "bulk"
-         [] OTHER -> item
 
 \* A written attach or update sets the requested quantity on exactly one
 \* pair. A detach clears only that pair. Endpoint commands keep all pairs.
@@ -168,7 +155,8 @@ WrittenUnits(s, f, i, j) ==
 \* @type: ($stockLinks, $linkFactsFact, Str) => $stockLinks;
 Expected(s, f, verdict) ==
   IF verdict /= "written" THEN s
-  ELSE Snapshot(WrittenItem(1, s.a, f), WrittenItem(2, s.b, f),
+  ELSE Snapshot(LinkWrittenItem(1, f.item, s.a, f.action),
+                LinkWrittenItem(2, f.item, s.b, f.action),
                 s.x /\ ~(f.action = "deleteListing" /\ f.listing = 1),
                 s.y /\ ~(f.action = "deleteListing" /\ f.listing = 2),
                 WrittenUnits(s, f, 1, 1), WrittenUnits(s, f, 1, 2),
@@ -200,7 +188,7 @@ ApplyCommand ==
 \* The three step controls change the wrong pair, clear a second pair, or
 \* leave a link on a retired item. Each fault must yield an unsafe state.
 Safety ==
-  /\ itemA \in ItemStates /\ itemB \in ItemStates
+  /\ itemA \in LinkItemStates /\ itemB \in LinkItemStates
   /\ listingX \in BOOLEAN /\ listingY \in BOOLEAN
   /\ unitsAX \in 0..2 /\ unitsAY \in 0..2 /\ unitsBX \in 0..2 /\ unitsBY \in 0..2
   /\ safeSoFar = TRUE /\ ValidLinks(Current) /\ FactDomain

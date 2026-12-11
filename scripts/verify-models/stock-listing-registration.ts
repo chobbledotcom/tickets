@@ -1,10 +1,12 @@
-import { modelFrom } from "#scripts/verify-models/spec.ts";
+import { trailModelFrom } from "#scripts/verify-models/spec.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const model = {
   context: [
     "verification/ModelRules.tla",
+    "verification/StockLinkRules.tla",
     "scripts/verify-models/stock-fixtures.ts",
+    "scripts/verify-models/stock-link-model.ts",
     "scripts/verify-models/stock-listing-facts.ts",
     "scripts/verify-models/stock-listing-links.ts",
     "scripts/verify-models/stock-listing-observed.ts",
@@ -17,17 +19,18 @@ const model = {
     "src/shared/stock/items.ts",
   ],
   controls: [
-    ["a quantity update on the wrong pair", "step", "wrongPairData"],
-    ["a detach that removes a second pair", "step", "detachBothData"],
-    ["a retirement with a listing link", "step", "retiredLinkedData"],
-    ["a start outside the link domain", "initial", "invalidBeforeData"],
+    ["a quantity update on the wrong pair", "step", "wrongPair"],
+    ["a detach that removes a second pair", "step", "detachBoth"],
+    ["a retirement with a listing link", "step", "retiredLinked"],
+    ["a start outside the link domain", "initial", "invalidBefore"],
   ],
-  data: "stockListingData",
   module: "StockListingLinks",
 } as const;
 /* jscpd:ignore-end */
 
-export const stockListingVerification = modelFrom(
-  () => import("#scripts/verify-models/stock-listing-links.ts"),
+export const stockListingVerification = trailModelFrom(
+  async () =>
+    (await import("#scripts/verify-models/stock-listing-links.ts"))
+      .stockListingModel,
   model,
 );
