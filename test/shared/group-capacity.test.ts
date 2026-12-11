@@ -79,15 +79,15 @@ describe("sharedGroupCapacity", () => {
     ).toEqual({ remaining: 3, staticCap: 10 });
   });
 
-  it("reports the tightest of several shared capped groups", () => {
+  it("takes each minimum from its own shared group, including zero remaining", () => {
     expect(
       sharedGroupCapacity(
+        [8, 7],
         [7, 8],
-        [7, 8],
-        byGroup({ 7: 10, 8: 4 }),
-        byGroup({ 7: 3, 8: 1 }),
+        byGroup({ 7: 4, 8: 10 }),
+        byGroup({ 7: 3, 8: 0 }),
       ),
-    ).toEqual({ remaining: 1, staticCap: 4 });
+    ).toEqual({ remaining: 0, staticCap: 4 });
   });
 
   it("takes neither fact from a tighter group only the child is in", () => {
@@ -101,6 +101,12 @@ describe("sharedGroupCapacity", () => {
         byGroup({ 7: 3, 9: 1 }),
       ),
     ).toEqual({ remaining: 3, staticCap: 10 });
+  });
+
+  it("ignores missing values in each map independently", () => {
+    expect(
+      sharedGroupCapacity([7, 8], [7, 8], byGroup({ 7: 4 }), byGroup({ 8: 3 })),
+    ).toEqual({ remaining: 3, staticCap: 4 });
   });
 
   it("reports a static cap while the free spots are unknown", () => {

@@ -4,13 +4,23 @@
  *  exact combined search over a whole set of children lives in
  *  {@link #shared/capacity-fit.ts}. */
 
-import { minOver, sharedCappedGroupIds } from "#shared/capacity-fit.ts";
+import { intersect } from "@std/collections";
 
 /** Units of a shared capped group consumed by one parent+child order. The
  * parent line and its single required child line each take one spot in the
  * group they share (invariants I1, I7). Converts a shared group's remaining
  * spots into how many whole parent+child orders still fit. */
 export const PARENT_CHILD_GROUP_UNITS = 2;
+
+/** A group with no entry in this map does not constrain this fact. */
+export const tightestGroupLimit = (
+  groupIds: readonly number[],
+  byGroup: ReadonlyMap<number, number>,
+): number | undefined =>
+  groupIds.reduce<number | undefined>((lowest, id) => {
+    const limit = byGroup.get(id);
+    return limit === undefined ? lowest : Math.min(lowest ?? limit, limit);
+  }, undefined);
 
 /**
  * The remaining spots of the capped group a parent and one of its children
@@ -27,14 +37,11 @@ export const sharedGroupRemaining = (
   parentGroupIds: readonly number[],
   childGroupIds: readonly number[],
   remainingByGroupId: ReadonlyMap<number, number>,
-): number | undefined => {
-  const shared = sharedCappedGroupIds(
-    parentGroupIds,
-    childGroupIds,
+): number | undefined =>
+  tightestGroupLimit(
+    intersect(parentGroupIds, childGroupIds),
     remainingByGroupId,
   );
-  return minOver(shared, remainingByGroupId);
-};
 
 /**
  * The capacity a parent and one of its children share, as two separate facts:
@@ -70,18 +77,9 @@ export const sharedGroupCapacity = (
   staticCapByGroupId: ReadonlyMap<number, number>,
   remainingByGroupId: ReadonlyMap<number, number>,
 ): SharedGroupCapacity => {
-  const sharedForCap = sharedCappedGroupIds(
-    parentGroupIds,
-    childGroupIds,
-    staticCapByGroupId,
-  );
-  const sharedForRemaining = sharedCappedGroupIds(
-    parentGroupIds,
-    childGroupIds,
-    remainingByGroupId,
-  );
+  const shared = intersect(parentGroupIds, childGroupIds);
   return {
-    remaining: minOver(sharedForRemaining, remainingByGroupId),
-    staticCap: minOver(sharedForCap, staticCapByGroupId),
+    remaining: tightestGroupLimit(shared, remainingByGroupId),
+    staticCap: tightestGroupLimit(shared, staticCapByGroupId),
   };
 };

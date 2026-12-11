@@ -16,30 +16,6 @@ export type ChildCapacityPart = {
   ownMax: number;
 };
 
-/** The capped groups two listings BOTH belong to — the pool(s) they
- *  contend for. A group with no entry in `byGroup` carries no cap and is
- *  never a pool. */
-export const sharedCappedGroupIds = (
-  parentGroupIds: readonly number[],
-  childGroupIds: readonly number[],
-  byGroup: ReadonlyMap<number, number>,
-): number[] =>
-  parentGroupIds.filter(
-    (groupId) => childGroupIds.includes(groupId) && byGroup.has(groupId),
-  );
-
-/** The tightest value over the group ids, or `undefined` when the list is
- *  empty. Both pair facts read it, so neither can drift. */
-export const minOver = (
-  groupIds: readonly number[],
-  byGroup: ReadonlyMap<number, number>,
-): number | undefined =>
-  groupIds.length === 0
-    ? undefined
-    : Math.min(
-        ...groupIds.map((groupId) => requiredMapValue(byGroup, groupId)),
-      );
-
 /** The capacity parts of one parent's required children: each child's groups
  *  read from one listing-to-groups lookup, each child's units from its own
  *  source. */

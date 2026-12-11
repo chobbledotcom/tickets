@@ -103,9 +103,8 @@ scripts/bugs-lib.ts::getJson~0yt17y4  ?? → || audited:15tlsi9 # v.getDotPath r
 # scripts/verify-models/shared-group-capacity.ts — the multi-group scenario
 # rows each carry a member the production functions never read for that row:
 # the looser shared group, or the parent-only / child-only group the row
-# exists to ignore. sharedCappedGroupIds keeps only ids that both listings
-# name and the map caps, so mutating those members leaves the row's fact
-# unchanged, and the positional fact pin cannot see it.
+# exists to ignore. Each fact reads only capped groups that both listings
+# share, so those members do not affect the expected result.
 scripts/verify-models/shared-group-capacity.ts::SCENARIOS~0ctf4t4@1  12 → 0 audited:1qabh3w # group 12 is the looser shared group; group 13 alone still reads cap 4 and remaining 2
 scripts/verify-models/shared-group-capacity.ts::SCENARIOS~0ctf4t4@2  12 → 0 audited:1qabh3w # group 12 is the looser shared group; group 13 alone still reads cap 4 and remaining 2
 scripts/verify-models/shared-group-capacity.ts::SCENARIOS.12~1pxqspl  12 → 0 audited:1qabh3w # group 12 is the looser shared group; group 13 alone still reads cap 4 and remaining 2
