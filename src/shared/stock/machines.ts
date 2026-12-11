@@ -179,6 +179,11 @@ export type StockItemEvent = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.EventSchema
 >;
 
+/** The statuses in which a stock item occupies its warehouse location. */
+export const STOCK_ITEM_ON_HAND_STATUSES = STOCK_ITEM_MACHINE.statusesWhere(
+  (node) => node.movable,
+);
+
 /** Whether a stock item physically occupies its warehouse location. */
 export const isStockItemOnHand = STOCK_ITEM_MACHINE.where(
   (node) => node.movable,
@@ -187,8 +192,11 @@ export const isStockItemOnHand = STOCK_ITEM_MACHINE.where(
 const stockItemAlwaysKitReady = STOCK_ITEM_MACHINE.where(
   (node) => node.kitReady,
 );
-const stockItemKitReadyWithReserved = STOCK_ITEM_MACHINE.where(
-  (node) => node.kitReady || node.kitReadyWhenReserved,
+
+/** Whether a stock item has the status that the warehouse setting can count
+ *  as ready in a kit. */
+export const isStockItemReserved = STOCK_ITEM_MACHINE.where(
+  (node) => node.kitReadyWhenReserved,
 );
 
 /** Whether a stock item status counts as ready in a kit under the site's
@@ -197,6 +205,5 @@ export const isStockItemReadyForKit = (
   state: StatusState<StockItemStatus>,
   reservedCountsAsReady: boolean,
 ): boolean =>
-  (reservedCountsAsReady
-    ? stockItemKitReadyWithReserved
-    : stockItemAlwaysKitReady)(state);
+  stockItemAlwaysKitReady(state) ||
+  (reservedCountsAsReady && isStockItemReserved(state));

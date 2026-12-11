@@ -190,7 +190,7 @@ const handleStockItemList: RouteHandlerFn = (request) =>
   withAuth(request, recordJsonPolicy(stockItemRecord.list), async () => {
     const { errors, filters } = parseStockRequestFilters(request);
     if (errors.length > 0) {
-      return apiErrorResponse(requireValue(errors[0], "filter error"));
+      return apiErrorResponse(requireValue(errors[0], "filter error").message);
     }
     const result = await queryFilteredStockItems(filters, {
       includeKitReadiness: filters.kitState !== null,

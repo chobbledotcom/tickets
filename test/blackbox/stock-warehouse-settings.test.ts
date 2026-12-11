@@ -161,6 +161,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       (accBefore.body as { kit_summary: unknown }).kit_summary,
     );
     expect(kitBefore.readiness.kind).toBe("incomplete");
+    expect(kitBefore.readiness.reserved_count).toBe(1);
     expect(kitBefore.readiness.blocking.map((b) => [b.sku, b.reason])).toEqual([
       ["MIC-1", "status"],
       ["CBL-1", "short_quantity"],
@@ -174,6 +175,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       "Reserved",
       "CBL-1 — Power Cable",
       "2 on hand, 4 needed",
+      "(0/2 required ready) · 1 reserved",
     ]);
 
     // Toggle reserved_ready_for_kit via HTML settings page -> clears mic blocker.
@@ -197,6 +199,11 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     expect(
       kitAfterToggle.readiness.blocking.map((b) => [b.sku, b.reason]),
     ).toEqual([["CBL-1", "short_quantity"]]);
+    expect(kitAfterToggle.readiness).toMatchObject({
+      ready: 1,
+      reserved_count: 1,
+      total: 2,
+    });
 
     // Raise cable stock to 4 -> kit becomes Ready, and PUT API toggles setting back off.
     expect(

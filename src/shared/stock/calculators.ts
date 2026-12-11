@@ -2,10 +2,8 @@
 /** Pure stock measurement calculators: weight, volume, footprint, and location
  *  subtree capacity. All arithmetic uses exact integer units (g, mm, cm³, cm²). */
 
-import { mapNotNullish, requiredMapValue, sumOf, uniqueBy } from "#fp";
-import { reachableFrom } from "#shared/graph.ts";
+import { compact, mapNotNullish, requiredMapValue, sumOf, uniqueBy } from "#fp";
 import {
-  boxVolumeCm3OrNull,
   type LocationSpace,
   volumeLimitCm3OrNull,
 } from "#shared/stock/format.ts";
@@ -56,9 +54,17 @@ export type MeasuredTotal = {
   readonly unmeasuredItems: number;
 };
 
-/** One capacity dimension for a location subtree. */
+/** One measured total of loose space. `packedInside` is the space of the units
+ *  that sit inside a parent of the same set. `total` leaves that space out. */
+export type SpatialTotal = MeasuredTotal & {
+  readonly packedInside: number;
+};
+
+/** One capacity dimension for a location subtree. `used` is a lower bound
+ *  when `unmeasuredItems` is above zero. */
 export type CapacityDimension = {
   readonly max: number | null;
+  readonly measuredItems: number;
   readonly overloaded: boolean;
   readonly percent: number | null;
   /**
@@ -72,8 +78,8 @@ export type CapacityDimension = {
 
 /** Physical totals shared by stock collection summaries and kit rollups. */
 export type PhysicalTotals = {
-  readonly footprintCm2: MeasuredTotal;
-  readonly volumeCm3: MeasuredTotal;
+  readonly footprintCm2: SpatialTotal;
+  readonly volumeCm3: SpatialTotal;
   readonly weightG: MeasuredTotal;
 };
 
@@ -85,33 +91,60 @@ export type StockCollectionSummary = PhysicalTotals & {
 
 /** Live subtree capacity of one warehouse location. */
 export type LocationCapacity = {
-  readonly footprintCm2: MeasuredTotal;
+  readonly footprintCm2: SpatialTotal;
   readonly itemCount: number;
   readonly totalQuantity: number;
-  readonly volumeCm3: CapacityDimension;
+  readonly volumeCm3: CapacityDimension & Pick<SpatialTotal, "packedInside">;
   readonly weightG: CapacityDimension;
 };
 
 type PackedEdge = Pick<StockKitLink, "parentItemId" | "quantityRequired">;
-type PackedParentMap = ReadonlyMap<number, PackedEdge>;
 
-/** Unit volume in cm³, rounded up so required bin space is never understated. */
-export const unitVolumeCm3OrNull = (
-  item: Pick<StockMeasureItem, "heightMm" | "lengthMm" | "widthMm">,
-): number | null =>
-  boxVolumeCm3OrNull(item.lengthMm, item.widthMm, item.heightMm, Math.ceil);
+/** How many units of one item sit loose and how many sit inside its parent. */
+type UnitSplit = { readonly loose: number; readonly packed: number };
 
-/** Unit footprint in cm², rounded up so shelf footprint is never understated. */
-export const unitFootprintCm2OrNull = (
-  item: Pick<StockMeasureItem, "lengthMm" | "widthMm">,
-): number | null => {
-  const { lengthMm, widthMm } = item;
-  if (lengthMm === null || widthMm === null) return null;
-  return Math.ceil((lengthMm * widthMm) / 100);
+/** The product of the lengths in mm, or null when a length is missing. */
+const productMmOrNull = (
+  lengths: readonly (number | null)[],
+): bigint | null => {
+  const known = compact(lengths.map((mm) => (mm === null ? null : BigInt(mm))));
+  return known.length < lengths.length
+    ? null
+    : known.reduce((product, mm) => product * mm, 1n);
 };
 
-/** Build the strict-forest lookup from accessory id to its packing parent. */
-const packedParentsOf = (links: readonly StockKitLink[]): PackedParentMap =>
+/** How one kind of space is measured: the measure of one unit in the small
+ *  unit, and how many small units make one large unit. */
+type SpaceMeasure = {
+  readonly smallPerLarge: bigint;
+  readonly unitMeasureOf: (item: StockMeasureItem) => bigint | null;
+};
+
+const VOLUME_CM3: SpaceMeasure = {
+  smallPerLarge: 1000n,
+  unitMeasureOf: ({ heightMm, lengthMm, widthMm }) =>
+    productMmOrNull([lengthMm, widthMm, heightMm]),
+};
+
+const FOOTPRINT_CM2: SpaceMeasure = {
+  smallPerLarge: 100n,
+  unitMeasureOf: ({ lengthMm, widthMm }) =>
+    productMmOrNull([lengthMm, widthMm]),
+};
+
+/** The space that `units` units need. One round up for the whole count keeps
+ *  the total from understating the space, and from overstating it per unit. */
+const spaceOfUnits = (
+  unitMeasure: bigint,
+  units: number,
+  smallPerLarge: bigint,
+): number =>
+  Number((unitMeasure * BigInt(units) + smallPerLarge - 1n) / smallPerLarge);
+
+/** The packing parent of each accessory. A write refuses a second one. */
+const packedParentsOf = (
+  links: readonly StockKitLink[],
+): ReadonlyMap<number, PackedEdge> =>
   new Map(
     links
       .filter((link) => link.packedInsideParent)
@@ -124,36 +157,25 @@ const packedParentsOf = (links: readonly StockKitLink[]): PackedParentMap =>
       ]),
   );
 
-/** Whether walking `packedParents` upward from `itemId` reaches any id in
- *  `presentIds` without looping on corrupted data. */
-const hasPresentPackedAncestor = (
-  itemId: number,
-  presentIds: ReadonlySet<number>,
-  packedParents: PackedParentMap,
-): boolean => {
-  const ancestors = reachableFrom(itemId, (id) => {
-    const parent = packedParents.get(id);
-    return parent === undefined ? [] : [parent.parentItemId];
-  });
-  return [...ancestors].some((id) => presentIds.has(id));
-};
-
-const EMPTY_QTY_MAP: ReadonlyMap<number, number> = new Map();
-
-/** How many units of `item` are packed inside an enclosing ancestor present in
- *  `presentIds`. Multiplies by the parent's kit demand when rolling up a kit. */
-const packedUnitsFor = (
-  item: Pick<StockMeasureItem, "id" | "quantity">,
-  presentIds: ReadonlySet<number>,
-  packedParents: PackedParentMap,
-  parentQuantities: ReadonlyMap<number, number>,
-): number => {
-  const direct = packedParents.get(item.id);
-  if (direct === undefined) return 0;
-  if (!hasPresentPackedAncestor(item.id, presentIds, packedParents)) return 0;
-  const packedCap =
-    direct.quantityRequired * (parentQuantities.get(direct.parentItemId) ?? 1);
-  return Math.min(item.quantity, packedCap);
+/** Split the units of `item` into loose and packed. A unit is packed only when
+ *  its own parent is in the same set. Each unit of that parent holds
+ *  `quantityRequired` units. */
+const unitSplitFor = (
+  item: StockMeasureItem,
+  presentById: ReadonlyMap<number, StockMeasureItem>,
+  packedParents: ReadonlyMap<number, PackedEdge>,
+): UnitSplit => {
+  const edge = packedParents.get(item.id);
+  const parent =
+    edge === undefined ? undefined : presentById.get(edge.parentItemId);
+  if (edge === undefined || parent === undefined) {
+    return { loose: item.quantity, packed: 0 };
+  }
+  const packed = Math.min(
+    item.quantity,
+    edge.quantityRequired * parent.quantity,
+  );
+  return { loose: item.quantity - packed, packed };
 };
 
 /** Fold per-item optional measurements into one `MeasuredTotal`. */
@@ -170,54 +192,56 @@ const sumMeasured = (
   };
 };
 
+/** The space of the loose or the packed units of one item. An item with no
+ *  lengths is unmeasured whatever its count, so the count of unmeasured items
+ *  equals the rows that the "Missing size" filter shows. */
+const spaceOfPart =
+  <Unmeasured extends number | null>(
+    part: keyof UnitSplit,
+    unmeasured: Unmeasured,
+    splitById: ReadonlyMap<number, UnitSplit>,
+    measure: SpaceMeasure,
+  ) =>
+  (item: StockMeasureItem): number | Unmeasured => {
+    const units = requiredMapValue(splitById, item.id)[part];
+    const unitMeasure = measure.unitMeasureOf(item);
+    return unitMeasure === null
+      ? unmeasured
+      : spaceOfUnits(unitMeasure, units, measure.smallPerLarge);
+  };
+
 const spatialTotal = (
-  unpackedQty: number,
-  fullyPacked: boolean,
-  unitMeasure: number | null,
-): number | null => {
-  if (fullyPacked) return 0;
-  return unitMeasure === null ? null : unitMeasure * unpackedQty;
-};
+  items: readonly StockMeasureItem[],
+  splitById: ReadonlyMap<number, UnitSplit>,
+  measure: SpaceMeasure,
+): SpatialTotal => ({
+  ...sumMeasured(items, spaceOfPart("loose", null, splitById, measure)),
+  packedInside: sumOf(spaceOfPart("packed", 0, splitById, measure))(items),
+});
 
 /** Summarize physical inventory over `items`, deduplicating by `item.id`.
- *  Weight always adds. Volume and footprint suppress units packed inside a
- *  parent present in the same set. */
+ *  Weight always adds. Volume and footprint count the loose units, and name
+ *  the space of the packed units apart. */
 export const summarizeStockCollection = (
   items: readonly StockMeasureItem[],
   links: readonly StockKitLink[] = [],
-  parentQuantities: ReadonlyMap<number, number> = EMPTY_QTY_MAP,
 ): StockCollectionSummary => {
   const uniqueItems = uniqueBy((item: StockMeasureItem) => item.id)([...items]);
-  const presentIds = new Set(uniqueItems.map((item) => item.id));
+  const presentById = new Map(uniqueItems.map((item) => [item.id, item]));
   const packedParents = packedParentsOf(links);
-  const unpackedById = new Map(
-    uniqueItems.map((item) => {
-      const packed = packedUnitsFor(
-        item,
-        presentIds,
-        packedParents,
-        parentQuantities,
-      );
-      const unpacked = item.quantity - packed;
-      return [
-        item.id,
-        { fullyPacked: packed > 0 && unpacked === 0, unpacked },
-      ] as const;
-    }),
+  const splitById = new Map(
+    uniqueItems.map((item) => [
+      item.id,
+      unitSplitFor(item, presentById, packedParents),
+    ]),
   );
-  const spatial =
-    (measure: (item: StockMeasureItem) => number | null) =>
-    (item: StockMeasureItem): number | null => {
-      const state = requiredMapValue(unpackedById, item.id);
-      return spatialTotal(state.unpacked, state.fullyPacked, measure(item));
-    };
   return {
-    footprintCm2: sumMeasured(uniqueItems, spatial(unitFootprintCm2OrNull)),
+    footprintCm2: spatialTotal(uniqueItems, splitById, FOOTPRINT_CM2),
     itemCount: uniqueItems.length,
     totalQuantity: sumOf((item: StockMeasureItem) => item.quantity)(
       uniqueItems,
     ),
-    volumeCm3: sumMeasured(uniqueItems, spatial(unitVolumeCm3OrNull)),
+    volumeCm3: spatialTotal(uniqueItems, splitById, VOLUME_CM3),
     weightG: sumMeasured(uniqueItems, (item) =>
       item.weightG === null ? null : item.weightG * item.quantity,
     ),
@@ -230,6 +254,7 @@ const capacityDimension = (
   max: number | null,
 ): CapacityDimension => ({
   max,
+  measuredItems: measured.measuredItems,
   overloaded: max !== null && measured.total > max,
   percent:
     max === null || max === 0 ? null : Math.round((measured.total / max) * 100),
@@ -257,10 +282,13 @@ export const locationCapacities = (
           footprintCm2: summary.footprintCm2,
           itemCount: summary.itemCount,
           totalQuantity: summary.totalQuantity,
-          volumeCm3: capacityDimension(
-            summary.volumeCm3,
-            volumeLimitCm3OrNull(location),
-          ),
+          volumeCm3: {
+            ...capacityDimension(
+              summary.volumeCm3,
+              volumeLimitCm3OrNull(location),
+            ),
+            packedInside: summary.volumeCm3.packedInside,
+          },
           weightG: capacityDimension(summary.weightG, location.maxWeightG),
         },
       ] as const;

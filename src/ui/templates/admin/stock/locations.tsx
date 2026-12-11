@@ -12,7 +12,6 @@ import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockLocationRecord } from "#shared/records/stock-locations.ts";
 import type { LocationCapacity } from "#shared/stock/calculators.ts";
-import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
 import { depthOf } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -22,6 +21,7 @@ import {
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
+  CAPACITY_METERS,
   CapacityMeter,
   LocationCapacityPanel,
   locationStockHref,
@@ -64,18 +64,18 @@ const locationColumns = (): TableColumn<StockLocationWithCapacity>[] => [
   translatedTableColumn("stock.location.stock_count", (location) => (
     <a href={locationStockHref(location.id)}>{location.capacity.itemCount}</a>
   )),
-  translatedTableColumn("stock.location.max_weight", (location) => (
-    <CapacityMeter
-      dimension={location.capacity.weightG}
-      format={formatWeightG}
-    />
-  )),
-  translatedTableColumn("stock.location.max_volume", (location) => (
-    <CapacityMeter
-      dimension={location.capacity.volumeCm3}
-      format={formatVolumeCm3}
-    />
-  )),
+  ...CAPACITY_METERS.map((kind) =>
+    translatedTableColumn(
+      kind.labelKey,
+      (location: StockLocationWithCapacity) => (
+        <CapacityMeter
+          capacity={location.capacity}
+          kind={kind}
+          locationId={location.id}
+        />
+      ),
+    ),
+  ),
 ];
 
 /** The form values of a stored location. The Inside box holds the path of

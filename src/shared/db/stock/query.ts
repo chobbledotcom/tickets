@@ -26,7 +26,7 @@ import {
   STOCK_MEASURE_COLUMNS,
 } from "#db/stock/accessories.ts";
 import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
-import type { StockItem } from "#db/stock/items.ts";
+import { listingChoicesQuery, type StockItem } from "#db/stock/items.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
@@ -35,6 +35,7 @@ import { byId, compact, mapById, requiredMapValue } from "#fp";
 import {
   type AttributeFilterGroup,
   attributeFilterGroupsFor,
+  filterByAttributes,
 } from "#shared/attribute-filter.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
@@ -44,9 +45,9 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
+import { parseStockItemFilters } from "#shared/stock/filter-parse.ts";
 import {
   applyStockItemFilters,
-  parseStockItemFilters,
   type StockItemFilterState,
 } from "#shared/stock/filters.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
@@ -54,12 +55,8 @@ import {
   type KitReadinessKind,
   kitRollupFor,
 } from "#shared/stock/kit-rollup.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
-
-const ON_HAND_STATUSES = STOCK_ITEM_MACHINE.statusesWhere(
-  (node) => node.movable,
-);
 
 /** Parse stock item filter query params using the site's current Attributes flag. */
 export const parseStockRequestFilters = (request: Request) =>
@@ -80,7 +77,7 @@ const locationCapacityQuery = () =>
 
 const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
-    .where((item) => among(item.status, ON_HAND_STATUSES))
+    .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
     .pick(...STOCK_MEASURE_COLUMNS);
 
 /** Compute live subtree capacities for all warehouse locations in one batch. */
@@ -201,6 +198,26 @@ export type FilteredStockItemsResult = {
   readonly summary: StockCollectionSummary;
 };
 
+const filterLocationsQuery = () =>
+  from(tables.stock_locations).pick("id", "parentId", "path");
+
+const locationChoices = (
+  locations: readonly LocationPathRow[],
+): LocationPathRow[] =>
+  inTreeOrder(locations).map(({ id, path }) => ({ id, path }));
+
+/** The choices of the filter form, for a page that refuses its filters and
+ *  so reads no stock. */
+export const getStockFilterChoices = async (): Promise<
+  Pick<FilteredStockItemsResult, "listings" | "locations">
+> => {
+  const [locations, listings] = await readBatch([
+    filterLocationsQuery(),
+    listingChoicesQuery(),
+  ]);
+  return { listings, locations: locationChoices(locations) };
+};
+
 /** Load and filter stock items using SQL pushdown plus pure predicates, and
  *  return the filtered rows together with their calculated summary. */
 export const queryFilteredStockItems = async (
@@ -216,8 +233,8 @@ export const queryFilteredStockItems = async (
     kitAccessories,
   ] = await readBatch([
     filteredStockItemsQuery(filters),
-    from(tables.stock_locations).pick("id", "parentId", "path"),
-    from(tables.listings).sortedBy("id").pick("id", "name"),
+    filterLocationsQuery(),
+    listingChoicesQuery(),
     allItemListingLinksQuery(),
     allKitLinksQuery(),
     options.includeKitReadiness
@@ -227,7 +244,6 @@ export const queryFilteredStockItems = async (
           .pick(...STOCK_MEASURE_COLUMNS),
   ]);
 
-  const sortedLocations = inTreeOrder(locations);
   const locationIds = locationFilterSet(
     locations,
     filters.locationId,
@@ -256,23 +272,25 @@ export const queryFilteredStockItems = async (
     }
   }
 
-  const attributesByItem = settingsRead.features.attributes
-    ? await getSelectedAttributesForTargets(
-        "stock_item",
-        sqlItems.map((item) => item.id),
-      )
-    : new Map();
-  const attributeFilters = attributeFilterGroupsFor(
-    sqlItems.map((item) => item.id),
-    attributesByItem,
-  );
-
-  const items = applyStockItemFilters(sqlItems, filters, {
-    attributesByItem,
+  const candidates = applyStockItemFilters(sqlItems, filters, {
     kitReadinessByItem,
     listingItemIds,
     locationIds,
   });
+  const candidateIds = candidates.map((item) => item.id);
+  const attributesByItem = settingsRead.features.attributes
+    ? await getSelectedAttributesForTargets("stock_item", candidateIds)
+    : new Map();
+  // The bars offer the options of the rows that the other filters keep.
+  // Each option then leads to a row, and a chosen option can change.
+  const attributeFilters = attributeFilterGroupsFor(
+    candidateIds,
+    attributesByItem,
+  );
+  const items = filterByAttributes(
+    filters.attributes,
+    attributesByItem,
+  )(candidates);
 
   const linksByItem = Map.groupBy(listingLinks, (link) => link.stockItemId);
   const listingNamesByItem = new Map(
@@ -289,9 +307,9 @@ export const queryFilteredStockItems = async (
     listingNamesByItem,
     listings,
     locationPathById: new Map(
-      sortedLocations.map((loc) => [loc.id, loc.path] as const),
+      locations.map((loc) => [loc.id, loc.path] as const),
     ),
-    locations: sortedLocations.map(({ id, path }) => ({ id, path })),
+    locations: locationChoices(locations),
     summary: summarizeStockCollection(items, kitLinks),
   };
 };

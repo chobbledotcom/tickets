@@ -10,22 +10,15 @@ import type {
   StockMovement,
   stockItemChoices,
 } from "#db/stock/items.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
+import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import type { AttributeFilterGroup } from "#shared/attribute-filter.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
-import {
-  hasActiveStockFilters,
-  type StockItemFilterState,
-} from "#shared/stock/filters.ts";
+import { hasActiveStockFilters } from "#shared/stock/filters.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
 import type { KitReadinessKind, KitRollup } from "#shared/stock/kit-rollup.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -44,12 +37,13 @@ import {
   editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
-import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
 import {
   StockFilterBar,
-  StockSummaryBanner,
-} from "#templates/admin/stock/metrics.tsx";
+  type StockFilterBarView,
+} from "#templates/admin/stock/filter-bar.tsx";
+import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
+import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
+import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
@@ -116,14 +110,19 @@ export type StockItemListRow = Pick<
   readonly locationPath: string;
 };
 
-/** Filter bar and calculated summary rendered alongside the stock items table. */
+/** The filter form and the totals beside the stock items table. A page that
+ *  refuses its filters shows no rows and so has no totals. */
 export type StockItemListView = {
-  readonly attributeFilters: AttributeFilterGroup[];
-  readonly errors: readonly string[];
-  readonly filters: StockItemFilterState;
-  readonly listings: readonly LinkOptionChoice[];
-  readonly locations: readonly LocationPathRow[];
-  readonly summary: StockCollectionSummary;
+  readonly bar: StockFilterBarView;
+  readonly summary: StockCollectionSummary | null;
+};
+
+/** The words of the empty table. Refused filters ask for a fix first. */
+const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
+  if (errors.length > 0) return "stock.filter.fix";
+  return hasActiveStockFilters(filters)
+    ? "stock.item.none_matching"
+    : "stock.item.none";
 };
 
 const kitReadinessWord = catalogLabel("stock.kit.state");
@@ -252,22 +251,14 @@ export const stockItemListPage = (
     guide: true,
     list: {
       columns: itemColumns,
-      empty: catalogParagraph(
-        hasActiveStockFilters(view.filters)
-          ? "stock.item.none_matching"
-          : "stock.item.none",
-      ),
+      empty: catalogParagraph(emptyListKey(view.bar)),
       intro: (
         <>
           <p>{t("stock.item.intro")}</p>
-          <StockFilterBar
-            attributeFilters={view.attributeFilters}
-            errors={view.errors}
-            filters={view.filters}
-            listings={view.listings}
-            locations={view.locations}
-          />
-          <StockSummaryBanner summary={view.summary} />
+          <StockFilterBar view={view.bar} />
+          {view.summary === null ? null : (
+            <StockSummaryBanner summary={view.summary} />
+          )}
         </>
       ),
       items: rows,

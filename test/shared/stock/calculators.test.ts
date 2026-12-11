@@ -4,14 +4,14 @@ import {
   locationCapacities,
   type StockCapacityLocation,
   summarizeStockCollection,
-  unitFootprintCm2OrNull,
-  unitVolumeCm3OrNull,
 } from "#shared/stock/calculators.ts";
 import { formatAreaCm2 } from "#shared/stock/format.ts";
 import { locationSubtreeIds } from "#shared/stock/hierarchy.ts";
 import {
   isStockItemOnHand,
   isStockItemReadyForKit,
+  isStockItemReserved,
+  STOCK_ITEM_ON_HAND_STATUSES,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
 import {
@@ -33,28 +33,50 @@ const loc = (
   ...overrides,
 });
 
+const cube = (sideMm: number) => ({
+  heightMm: sideMm,
+  lengthMm: sideMm,
+  widthMm: sideMm,
+});
+
 describe("stock calculators", () => {
-  it("formats areas in cm² and m² and computes ceiling geometry", () => {
+  it("formats areas in cm² and m²", () => {
     expect(formatAreaCm2(250)).toBe("250 cm²");
     expect(formatAreaCm2(15_000)).toBe("1.5 m²");
-    expect(
-      unitVolumeCm3OrNull({ heightMm: 11, lengthMm: 11, widthMm: 11 }),
-    ).toBe(2);
-    expect(
-      unitVolumeCm3OrNull({ heightMm: null, lengthMm: 100, widthMm: 100 }),
-    ).toBeNull();
-    expect(
-      unitVolumeCm3OrNull({ heightMm: 100, lengthMm: null, widthMm: 100 }),
-    ).toBeNull();
-    expect(
-      unitVolumeCm3OrNull({ heightMm: 100, lengthMm: 100, widthMm: null }),
-    ).toBeNull();
-    expect(unitFootprintCm2OrNull({ lengthMm: 11, widthMm: 11 })).toBe(2);
-    expect(unitFootprintCm2OrNull({ lengthMm: null, widthMm: 100 })).toBeNull();
-    expect(unitFootprintCm2OrNull({ lengthMm: 100, widthMm: null })).toBeNull();
   });
 
-  it("derives on-hand and kit-ready status predicates from the item machine", () => {
+  it("rounds space up once for the whole count, not once for each unit", () => {
+    const beads = stockMeasureItem(1, {
+      ...cube(5),
+      quantity: 1000,
+      trackingMode: "bulk",
+    });
+    const summary = summarizeStockCollection([beads]);
+    expect(summary.volumeCm3.total).toBe(125);
+    expect(summary.footprintCm2.total).toBe(250);
+
+    const oneOdd = summarizeStockCollection([stockMeasureItem(2, cube(11))]);
+    expect(oneOdd.volumeCm3.total).toBe(2);
+    expect(oneOdd.footprintCm2.total).toBe(2);
+
+    const bin = loc(1, {
+      innerHeightMm: 100,
+      innerLengthMm: 100,
+      innerWidthMm: 100,
+    });
+    expect(locationCapacities([bin], [beads], []).get(1)?.volumeCm3).toEqual({
+      max: 1000,
+      measuredItems: 1,
+      overloaded: false,
+      packedInside: 0,
+      percent: 13,
+      remaining: 875,
+      unmeasuredItems: 0,
+      used: 125,
+    });
+  });
+
+  it("derives on-hand, reserved, and kit-ready status predicates from the item machine", () => {
     const onHand: StockItemStatus[] = [
       "available",
       "reserved",
@@ -71,15 +93,22 @@ describe("stock calculators", () => {
       expect(isStockItemOnHand({ status })).toBe(true);
     for (const status of away)
       expect(isStockItemOnHand({ status })).toBe(false);
+    expect([...STOCK_ITEM_ON_HAND_STATUSES].toSorted()).toEqual(
+      onHand.toSorted(),
+    );
+
+    expect(isStockItemReserved({ status: "reserved" })).toBe(true);
+    expect(isStockItemReserved({ status: "available" })).toBe(false);
 
     expect(isStockItemReadyForKit({ status: "available" }, false)).toBe(true);
+    expect(isStockItemReadyForKit({ status: "available" }, true)).toBe(true);
     expect(isStockItemReadyForKit({ status: "reserved" }, false)).toBe(false);
     expect(isStockItemReadyForKit({ status: "reserved" }, true)).toBe(true);
     expect(isStockItemReadyForKit({ status: "checked_out" }, true)).toBe(false);
     expect(isStockItemReadyForKit({ status: "maintenance" }, true)).toBe(false);
   });
 
-  it("deduplicates items, counts unmeasured separately, and suppresses packed volume while keeping weight", () => {
+  it("deduplicates items, counts unmeasured items apart, and names packed space apart from loose space", () => {
     const parent = stockMeasureItem(1, {
       heightMm: 500,
       lengthMm: 500,
@@ -93,12 +122,10 @@ describe("stock calculators", () => {
       widthMm: null,
     });
     const partialBulk = stockMeasureItem(3, {
-      heightMm: 100,
-      lengthMm: 100,
+      ...cube(100),
       quantity: 10,
       trackingMode: "bulk",
       weightG: 500,
-      widthMm: 100,
     });
     const unmeasured = stockMeasureItem(4, {
       heightMm: null,
@@ -120,52 +147,72 @@ describe("stock calculators", () => {
 
     expect(summary).toEqual({
       footprintCm2: {
-        measuredItems: 3,
-        total: 2000 + 0 + 800,
-        unmeasuredItems: 1,
+        measuredItems: 2,
+        packedInside: 200,
+        total: 2800,
+        unmeasuredItems: 2,
       },
       itemCount: 4,
       totalQuantity: 14,
       volumeCm3: {
-        measuredItems: 3,
-        total: 100_000 + 0 + 8000,
-        unmeasuredItems: 1,
+        measuredItems: 2,
+        packedInside: 2000,
+        total: 108_000,
+        unmeasuredItems: 2,
       },
       weightG: {
         measuredItems: 3,
-        total: 12_000 + 2000 + 5000,
+        total: 19_000,
         unmeasuredItems: 1,
       },
     });
   });
 
-  it("walks multi-level packed chains and stops cleanly on corrupted packed cycles", () => {
-    const grand = stockMeasureItem(1, {
-      heightMm: 500,
-      lengthMm: 500,
-      widthMm: 500,
-    });
-    const leaf = stockMeasureItem(3, {
-      heightMm: 100,
-      lengthMm: 100,
-      widthMm: 100,
-    });
+  it("packs an item only inside its own parent, and only when that parent is in the set", () => {
+    const grand = stockMeasureItem(1, cube(500));
+    const middle = stockMeasureItem(2, cube(200));
+    const leaf = stockMeasureItem(3, cube(100));
     const chain = [
       stockKitLink(1, 2, { packedInsideParent: true }),
       stockKitLink(2, 3, { packedInsideParent: true }),
     ];
-    expect(summarizeStockCollection([grand, leaf], chain).volumeCm3.total).toBe(
-      125_000,
-    );
-    expect(summarizeStockCollection([leaf], chain).volumeCm3.total).toBe(1000);
-
-    const cyclic = [
-      stockKitLink(10, 11, { packedInsideParent: true }),
-      stockKitLink(11, 10, { packedInsideParent: true }),
-    ];
+    expect(summarizeStockCollection([grand, leaf], chain).volumeCm3).toEqual({
+      measuredItems: 2,
+      packedInside: 0,
+      total: 126_000,
+      unmeasuredItems: 0,
+    });
     expect(
-      summarizeStockCollection([stockMeasureItem(10)], cyclic).volumeCm3.total,
-    ).toBe(2000);
+      summarizeStockCollection([grand, middle, leaf], chain).volumeCm3,
+    ).toEqual({
+      measuredItems: 3,
+      packedInside: 9000,
+      total: 125_000,
+      unmeasuredItems: 0,
+    });
+    expect(summarizeStockCollection([leaf], chain).volumeCm3.total).toBe(1000);
+    expect(
+      summarizeStockCollection([grand, leaf], [stockKitLink(1, 3)]).volumeCm3
+        .total,
+    ).toBe(126_000);
+  });
+
+  it("packs the units that every unit of the parent holds, and leaves the rest loose", () => {
+    const cases = stockMeasureItem(10, {
+      ...cube(100),
+      quantity: 5,
+      trackingMode: "bulk",
+    });
+    const straps = (quantity: number) =>
+      stockMeasureItem(11, { ...cube(100), quantity, trackingMode: "bulk" });
+    const links = [
+      stockKitLink(10, 11, { packedInsideParent: true, quantityRequired: 2 }),
+    ];
+    const volumeWith = (quantity: number) =>
+      summarizeStockCollection([cases, straps(quantity)], links).volumeCm3;
+    expect(volumeWith(10)).toMatchObject({ packedInside: 10_000, total: 5000 });
+    expect(volumeWith(12)).toMatchObject({ packedInside: 10_000, total: 7000 });
+    expect(volumeWith(3)).toMatchObject({ packedInside: 3000, total: 5000 });
   });
 
   it("computes location subtree capacity meters, overload flags, zero caps, and excludes away items", () => {
@@ -196,12 +243,19 @@ describe("stock calculators", () => {
 
     const caps = locationCapacities(locations, items, []);
     expect(caps.get(1)).toEqual({
-      footprintCm2: { measuredItems: 3, total: 600, unmeasuredItems: 0 },
+      footprintCm2: {
+        measuredItems: 3,
+        packedInside: 0,
+        total: 600,
+        unmeasuredItems: 0,
+      },
       itemCount: 3,
       totalQuantity: 3,
       volumeCm3: {
         max: null,
+        measuredItems: 3,
         overloaded: false,
+        packedInside: 0,
         percent: null,
         remaining: null,
         unmeasuredItems: 0,
@@ -209,6 +263,7 @@ describe("stock calculators", () => {
       },
       weightG: {
         max: 20_000,
+        measuredItems: 2,
         overloaded: false,
         percent: 63,
         remaining: 7500,
@@ -218,6 +273,7 @@ describe("stock calculators", () => {
     });
     expect(caps.get(2)?.weightG).toEqual({
       max: 10_000,
+      measuredItems: 1,
       overloaded: true,
       percent: 120,
       remaining: -2000,
@@ -226,7 +282,9 @@ describe("stock calculators", () => {
     });
     expect(caps.get(2)?.volumeCm3).toEqual({
       max: 8000,
+      measuredItems: 1,
       overloaded: false,
+      packedInside: 0,
       percent: 25,
       remaining: 6000,
       unmeasuredItems: 0,
@@ -234,11 +292,45 @@ describe("stock calculators", () => {
     });
     expect(caps.get(3)?.weightG).toEqual({
       max: 0,
+      measuredItems: 1,
       overloaded: true,
       percent: null,
       remaining: -500,
       unmeasuredItems: 0,
       used: 500,
+    });
+  });
+
+  it("tells a full location from an overloaded one, and unknown load from zero load", () => {
+    const locations = [
+      loc(1, { maxWeightG: 1000 }),
+      loc(2, { maxWeightG: 1000 }),
+    ];
+    const caps = locationCapacities(
+      locations,
+      [
+        stockMeasureItem(1, { locationId: 1, weightG: 1000 }),
+        stockMeasureItem(2, { locationId: 2, weightG: null }),
+      ],
+      [],
+    );
+    expect(caps.get(1)?.weightG).toEqual({
+      max: 1000,
+      measuredItems: 1,
+      overloaded: false,
+      percent: 100,
+      remaining: 0,
+      unmeasuredItems: 0,
+      used: 1000,
+    });
+    expect(caps.get(2)?.weightG).toEqual({
+      max: 1000,
+      measuredItems: 0,
+      overloaded: false,
+      percent: 0,
+      remaining: 1000,
+      unmeasuredItems: 1,
+      used: 0,
     });
   });
 });

@@ -1,30 +1,22 @@
 /**
- * Stock summary banners, location capacity meters, kit readiness panels, and
- * the declarative stock item filter bar.
+ * Stock summary banners, location capacity meters, and kit readiness panels.
  */
 
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
+import { compact } from "#fp";
+
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import type { AttributeFilterGroup } from "#shared/attribute-filter.ts";
-import type { FieldOption } from "#shared/forms/field.ts";
-import { requireValue } from "#shared/required-value.ts";
 import type {
   CapacityDimension,
   LocationCapacity,
   MeasuredTotal,
   PhysicalTotals,
+  SpatialTotal,
   StockCollectionSummary,
 } from "#shared/stock/calculators.ts";
 import {
   EMPTY_STOCK_FILTERS,
-  hasActiveStockFilters,
-  type StockItemFilterState,
-  StockMeasuredFilterSchema,
+  type StockMeasuredFilter,
   stockFilterHref,
 } from "#shared/stock/filters.ts";
 import {
@@ -32,59 +24,143 @@ import {
   formatVolumeCm3,
   formatWeightG,
 } from "#shared/stock/format.ts";
-import {
-  type KitBlocker,
-  KitReadinessKindSchema,
-  type KitRollup,
-} from "#shared/stock/kit-rollup.ts";
-import { StockItemStatusSchema } from "#shared/stock/machines.ts";
-import {
-  StockItemKindSchema,
-  TrackingModeSchema,
-} from "#shared/stock/primitives.ts";
-import { renderAttributeFilterBars } from "#templates/admin/listing-attribute-filters.ts";
+import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
+import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
-/** Format a measured total, naming unmeasured items instead of hiding them. */
-export const formatMeasuredText = (
-  measured: MeasuredTotal,
-  format: (amount: number) => string,
+type AmountFormat = (amount: number) => string;
+
+/** The measured amount in words. Unmeasured items make the amount a lower
+ *  bound, and no measured item makes it unknown: neither reads as zero. */
+const measuredAmount = (
+  measured: Pick<MeasuredTotal, "measuredItems" | "unmeasuredItems">,
+  amount: string,
 ): string => {
-  const base = measured.measuredItems === 0 ? "—" : format(measured.total);
-  return measured.unmeasuredItems === 0
-    ? base
-    : `${base} (${t("stock.metrics.unmeasured", { count: measured.unmeasuredItems })})`;
+  if (measured.unmeasuredItems === 0) return amount;
+  return measured.measuredItems === 0
+    ? t("stock.metrics.not_known")
+    : t("stock.metrics.at_least", { amount });
 };
 
-/** One capacity meter cell (weight or volume) for a location list or panel. */
+const packedInsideText = (
+  packedInside: number,
+  format: AmountFormat,
+): string | null =>
+  packedInside === 0
+    ? null
+    : t("stock.metrics.packed_inside", { amount: format(packedInside) });
+
+/** Format a measured total, naming unmeasured items instead of hiding them. */
+const formatMeasuredText = (
+  measured: MeasuredTotal & Partial<Pick<SpatialTotal, "packedInside">>,
+  format: AmountFormat,
+): string => {
+  const nothing = measured.measuredItems + measured.unmeasuredItems === 0;
+  return compact([
+    nothing ? "—" : measuredAmount(measured, format(measured.total)),
+    measured.unmeasuredItems === 0
+      ? null
+      : t("stock.metrics.unmeasured", { count: measured.unmeasuredItems }),
+    packedInsideText(measured.packedInside ?? 0, format),
+  ]).join(" · ");
+};
+
+/** URL to the on-hand stock of one location and the locations inside it. The
+ *  list that it opens holds as many rows as the location counts on hand. */
+export const locationStockHref = (
+  locationId: number,
+  measured: StockMeasuredFilter | null = null,
+): string =>
+  stockFilterHref(adminPath("stockItems", {}), {
+    ...EMPTY_STOCK_FILTERS,
+    locationId,
+    measured,
+    statuses: STOCK_ITEM_ON_HAND_STATUSES,
+  });
+
+/** The load of one dimension against its limit, in words. */
+const loadText = (
+  dimension: CapacityDimension,
+  format: AmountFormat,
+): string => {
+  const load = measuredAmount(dimension, format(dimension.used));
+  if (dimension.max === null) {
+    const empty = dimension.used === 0 && dimension.unmeasuredItems === 0;
+    return empty ? "—" : t("stock.metrics.no_limit", { load });
+  }
+  const limit = format(dimension.max);
+  if (dimension.measuredItems === 0 && dimension.unmeasuredItems > 0) {
+    return t("stock.metrics.unknown_of_limit", { limit });
+  }
+  const ofLimit = t("stock.metrics.of_limit", { limit, load });
+  return dimension.percent === null
+    ? ofLimit
+    : `${ofLimit} (${dimension.percent}%)`;
+};
+
+/** What one capacity meter measures: its label and its part of the capacity.
+ *  `packedInside` is the space that it leaves out as packed. `missing` and
+ *  `missingKey` name the items without that measurement. */
+type MeterKind = {
+  readonly format: AmountFormat;
+  readonly labelKey: string;
+  readonly missing: StockMeasuredFilter;
+  readonly missingKey: string;
+  readonly packedInside: (capacity: LocationCapacity) => number;
+  readonly part: "volumeCm3" | "weightG";
+};
+
+/** The meters of a location, in the order that the page shows them. */
+export const CAPACITY_METERS: readonly MeterKind[] = [
+  {
+    format: formatWeightG,
+    labelKey: "stock.metrics.weight",
+    missing: "missing_weight",
+    missingKey: "stock.metrics.missing_weight",
+    packedInside: () => 0,
+    part: "weightG",
+  },
+  {
+    format: formatVolumeCm3,
+    labelKey: "stock.metrics.volume",
+    missing: "missing_dims",
+    missingKey: "stock.metrics.missing_size",
+    packedInside: (capacity) => capacity.volumeCm3.packedInside,
+    part: "volumeCm3",
+  },
+];
+
+/** One capacity meter cell (weight or volume) for a location list or panel.
+ *  The count of unmeasured items links to those items. */
 export const CapacityMeter = ({
-  dimension,
-  format,
+  capacity,
+  kind,
+  locationId,
 }: {
-  dimension: CapacityDimension;
-  format: (amount: number) => string;
+  capacity: LocationCapacity;
+  kind: MeterKind;
+  locationId: number;
 }): JSX.Element => {
-  const used = format(dimension.used);
-  const limit =
-    dimension.max === null
-      ? dimension.used === 0 && dimension.unmeasuredItems === 0
-        ? "—"
-        : used
-      : dimension.percent === null
-        ? `${used} / ${format(dimension.max)}`
-        : `${used} / ${format(dimension.max)} (${dimension.percent}%)`;
+  const dimension = capacity[kind.part];
+  const packed = packedInsideText(kind.packedInside(capacity), kind.format);
   return (
     <span>
-      {limit}
+      {loadText(dimension, kind.format)}
       {dimension.overloaded ? (
         <>
           {" "}
           <strong>{t("stock.metrics.over_limit")}</strong>
         </>
       ) : null}
-      {dimension.unmeasuredItems > 0
-        ? ` (${t("stock.metrics.unmeasured", { count: dimension.unmeasuredItems })})`
-        : null}
+      {dimension.unmeasuredItems > 0 ? (
+        <>
+          {" · "}
+          <a href={locationStockHref(locationId, kind.missing)}>
+            {t(kind.missingKey, { count: dimension.unmeasuredItems })}
+          </a>
+        </>
+      ) : null}
+      {packed === null ? null : ` · ${packed}`}
     </span>
   );
 };
@@ -109,11 +185,7 @@ const MeasuredTotalsInline = ({
 }: {
   totals: PhysicalTotals;
 }): JSX.Element => {
-  const parts: readonly (readonly [
-    string,
-    MeasuredTotal,
-    (value: number) => string,
-  ])[] = [
+  const parts: readonly (readonly [string, MeasuredTotal, AmountFormat])[] = [
     ["stock.metrics.weight", totals.weightG, formatWeightG],
     ["stock.metrics.volume", totals.volumeCm3, formatVolumeCm3],
     ["stock.metrics.footprint", totals.footprintCm2, formatAreaCm2],
@@ -148,13 +220,6 @@ export const StockSummaryBanner = ({
   </section>
 );
 
-/** URL to the stock items list filtered to one location and its sublocations. */
-export const locationStockHref = (locationId: number): string =>
-  stockFilterHref(adminPath("stockItems", {}), {
-    ...EMPTY_STOCK_FILTERS,
-    locationId,
-  });
-
 /** Subtree capacity panel rendered on a location's Edit tab. */
 export const LocationCapacityPanel = ({
   capacity,
@@ -176,12 +241,18 @@ export const LocationCapacityPanel = ({
         {t("stock.location.view_stock")}
       </a>
     </p>
+    {CAPACITY_METERS.map((kind) => (
+      <p>
+        <strong>{t(kind.labelKey)}:</strong>{" "}
+        <CapacityMeter
+          capacity={capacity}
+          kind={kind}
+          locationId={locationId}
+        />
+      </p>
+    ))}
     <p>
-      <strong>{t("stock.location.max_weight")}:</strong>{" "}
-      <CapacityMeter dimension={capacity.weightG} format={formatWeightG} /> ·{" "}
-      <strong>{t("stock.location.max_volume")}:</strong>{" "}
-      <CapacityMeter dimension={capacity.volumeCm3} format={formatVolumeCm3} />{" "}
-      · <strong>{t("stock.metrics.footprint")}:</strong>{" "}
+      <strong>{t("stock.metrics.footprint")}:</strong>{" "}
       {formatMeasuredText(capacity.footprintCm2, formatAreaCm2)}
     </p>
   </section>
@@ -197,6 +268,18 @@ const blockerDescription = (blocker: KitBlocker): string =>
         required: blocker.requiredQuantity,
       });
 
+/** The counts that a reader needs to judge readiness by a different rule:
+ *  the reserved accessories and the optional ones, each only when present. */
+const kitCountNotes = (readiness: KitRollup["readiness"]): string[] =>
+  compact([
+    readiness.reservedCount === 0
+      ? null
+      : t("stock.kit.reserved_count", { count: readiness.reservedCount }),
+    readiness.optionalCount === 0
+      ? null
+      : t("stock.kit.optional_count", { count: readiness.optionalCount }),
+  ]);
+
 /** Kit rollup and readiness summary rendered on a stock item's Edit tab. */
 export const KitSummaryPanel = ({
   kitRollup,
@@ -205,12 +288,16 @@ export const KitSummaryPanel = ({
 }): JSX.Element | null => {
   const { readiness } = kitRollup;
   if (readiness.kind === "no_accessories") return null;
+  const headline = [
+    `${kitReadinessLabel(readiness.kind)} (${readiness.ready}/${readiness.total} ${t("stock.kit.required_ready")})`,
+    ...kitCountNotes(readiness),
+  ].join(" · ");
   return (
     <section class="stock-summary">
       <p>
-        <strong>{t("stock.kit.readiness")}:</strong>{" "}
-        {kitReadinessLabel(readiness.kind)} ({readiness.ready}/{readiness.total}{" "}
-        {t("stock.kit.required_ready")}) ·{" "}
+        <strong>{t("stock.kit.readiness")}:</strong> {headline}
+      </p>
+      <p>
         <MeasuredTotalsInline totals={kitRollup} />
       </p>
       {readiness.kind === "incomplete" ? (
@@ -224,260 +311,6 @@ export const KitSummaryPanel = ({
             </li>
           ))}
         </ul>
-      ) : null}
-    </section>
-  );
-};
-
-const FilterSelect = ({
-  allLabel,
-  label,
-  name,
-  options,
-  selected,
-}: {
-  allLabel: string;
-  label: string;
-  name: string;
-  options: readonly FieldOption[];
-  selected: string;
-}): JSX.Element => (
-  <label>
-    {label}
-    <select name={name}>
-      <option value="">{allLabel}</option>
-      {options.map((option) => (
-        <option selected={option.value === selected} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  </label>
-);
-
-const keyedOptions = (
-  values: readonly string[],
-  prefix: string,
-): FieldOption[] =>
-  values.map((value) => ({ label: t(`${prefix}.${value}`), value }));
-
-const WeightRangeInputs = ({
-  maxWeightG,
-  minWeightG,
-}: Pick<StockItemFilterState, "maxWeightG" | "minWeightG">): JSX.Element => {
-  const fields: readonly (readonly [string, string, number | null])[] = [
-    ["stock.filter.min_weight_g", "min_weight_g", minWeightG],
-    ["stock.filter.max_weight_g", "max_weight_g", maxWeightG],
-  ];
-  return (
-    <>
-      {fields.map(([labelKey, name, value]) => (
-        <label>
-          {t(labelKey)}
-          <input
-            min="0"
-            name={name}
-            type="number"
-            value={value === null ? "" : String(value)}
-          />
-        </label>
-      ))}
-    </>
-  );
-};
-
-type FilterSelectSpec = {
-  readonly allLabel: string;
-  readonly label: string;
-  readonly name: string;
-  readonly options: readonly FieldOption[];
-  readonly selected: string;
-};
-
-const makeSelect = (
-  allLabel: string,
-  labelKey: string,
-  name: string,
-  options: readonly FieldOption[],
-  selected: number | string | null,
-): FilterSelectSpec => ({
-  allLabel,
-  label: t(labelKey),
-  name,
-  options,
-  selected: selected === null ? "" : String(selected),
-});
-
-const idOptionsFrom = <Item,>(
-  items: readonly Item[],
-  optionOf: (item: Item) => readonly [number, string],
-): FieldOption[] =>
-  items.map((item) => {
-    const [id, label] = optionOf(item);
-    return { label, value: String(id) };
-  });
-
-/* jscpd:ignore-start -- static filter descriptor table, not code */
-const KEYED_FILTER_FIELDS: readonly {
-  readonly key: "itemKind" | "kitState" | "measured" | "trackingMode";
-  readonly labelKey: string;
-  readonly name: string;
-  readonly options: readonly string[];
-  readonly prefix: string;
-}[] = [
-  {
-    key: "itemKind",
-    labelKey: "stock.item.kind",
-    name: "item_kind",
-    options: StockItemKindSchema.options,
-    prefix: "stock.item_kind",
-  },
-  {
-    key: "trackingMode",
-    labelKey: "stock.item.tracking_mode",
-    name: "tracking_mode",
-    options: TrackingModeSchema.options,
-    prefix: "stock.tracking_mode",
-  },
-  {
-    key: "kitState",
-    labelKey: "stock.kit.readiness",
-    name: "kit_state",
-    options: KitReadinessKindSchema.options,
-    prefix: "stock.kit.state",
-  },
-  {
-    key: "measured",
-    labelKey: "stock.filter.measured",
-    name: "measured",
-    options: StockMeasuredFilterSchema.options,
-    prefix: "stock.filter.measured_option",
-  },
-];
-/* jscpd:ignore-end */
-
-/** Declarative filter form and attribute filter bars for `/admin/stock/items`. */
-export const StockFilterBar = ({
-  attributeFilters,
-  errors,
-  filters,
-  listings,
-  locations,
-}: {
-  attributeFilters: AttributeFilterGroup[];
-  errors: readonly string[];
-  filters: StockItemFilterState;
-  listings: readonly LinkOptionChoice[];
-  locations: readonly LocationPathRow[];
-}): JSX.Element => {
-  const basePath = adminPath("stockItems", {});
-  const allLabel = t("stock.filter.all");
-  const attributeHref = (attributeId: number, optionId: number | null) => {
-    const next =
-      optionId === null
-        ? new Map([...filters.attributes].filter(([id]) => id !== attributeId))
-        : new Map([...filters.attributes, [attributeId, optionId]]);
-    return stockFilterHref(basePath, { ...filters, attributes: next });
-  };
-  const selectedStatus =
-    filters.statuses.length === 1
-      ? requireValue(filters.statuses[0], "selected status")
-      : null;
-  const selectControls: readonly FilterSelectSpec[] = [
-    makeSelect(
-      allLabel,
-      "stock.item.location",
-      "location_id",
-      idOptionsFrom(locations, (loc) => [loc.id, loc.path] as const),
-      filters.locationId,
-    ),
-    makeSelect(
-      t("stock.filter.include_sublocations"),
-      "stock.filter.sublocations",
-      "include_sublocations",
-      [{ label: t("stock.filter.exact_location"), value: "0" }],
-      filters.includeSublocations ? null : "0",
-    ),
-    makeSelect(
-      allLabel,
-      "stock.item.listing",
-      "listing_id",
-      idOptionsFrom(listings, (listing) => [listing.id, listing.name] as const),
-      filters.listingId,
-    ),
-    makeSelect(
-      allLabel,
-      "stock.item.status",
-      "status",
-      keyedOptions(StockItemStatusSchema.options, "stock.item_status"),
-      selectedStatus,
-    ),
-    ...KEYED_FILTER_FIELDS.map((field) =>
-      makeSelect(
-        allLabel,
-        field.labelKey,
-        field.name,
-        keyedOptions(field.options, field.prefix),
-        filters[field.key],
-      ),
-    ),
-  ];
-  return (
-    <section class="stock-filters">
-      {errors.length > 0 ? (
-        <div class="error" role="alert">
-          {errors[0]}
-        </div>
-      ) : null}
-      <form action={basePath} method="get">
-        <fieldset>
-          <legend>{t("stock.filter.apply")}</legend>
-          {[...filters.attributes].map(([attributeId, optionId]) => (
-            <input
-              name={`attribute_${attributeId}`}
-              type="hidden"
-              value={String(optionId)}
-            />
-          ))}
-          <label>
-            {t("stock.filter.search")}
-            <input
-              name="q"
-              placeholder={t("stock.filter.search_placeholder")}
-              type="search"
-              value={filters.q}
-            />
-          </label>
-          {selectControls.map((spec) => (
-            <FilterSelect
-              allLabel={spec.allLabel}
-              label={spec.label}
-              name={spec.name}
-              options={spec.options}
-              selected={spec.selected}
-            />
-          ))}
-          <WeightRangeInputs
-            maxWeightG={filters.maxWeightG}
-            minWeightG={filters.minWeightG}
-          />
-          <button type="submit">{t("stock.filter.apply")}</button>
-          {hasActiveStockFilters(filters) ? (
-            <>
-              {" "}
-              <a href={basePath}>{t("stock.filter.clear")}</a>
-            </>
-          ) : null}
-        </fieldset>
-      </form>
-      {attributeFilters.length > 0 ? (
-        <Raw
-          html={renderAttributeFilterBars(
-            attributeFilters,
-            filters.attributes,
-            attributeHref,
-          )}
-        />
       ) : null}
     </section>
   );

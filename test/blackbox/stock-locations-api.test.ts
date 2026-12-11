@@ -142,6 +142,7 @@ const MIXED_LISTED = ["WH1", "WH1/A", "WH1/A/B1", "WH1/B", "WH1-X", "WH2"];
 
 const emptyDim = (max: number | null) => ({
   max,
+  measured_items: 0,
   overloaded: false,
   percent: max === null ? null : 0,
   remaining: max,
@@ -153,10 +154,15 @@ const emptyCapacity = (
   maxWeightG: number | null = null,
   maxVolumeCm3: number | null = null,
 ) => ({
-  footprint_cm2: { measured_items: 0, total: 0, unmeasured_items: 0 },
+  footprint_cm2: {
+    measured_items: 0,
+    packed_inside: 0,
+    total: 0,
+    unmeasured_items: 0,
+  },
   item_count: 0,
   total_quantity: 0,
-  volume_cm3: emptyDim(maxVolumeCm3),
+  volume_cm3: { ...emptyDim(maxVolumeCm3), packed_inside: 0 },
   weight_g: emptyDim(maxWeightG),
 });
 

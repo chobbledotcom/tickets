@@ -148,6 +148,7 @@ describeWithEnv(
       const binRow = locations.find((l) => l.id === bin.id);
       expect(shelfRow?.capacity.weight_g).toEqual({
         max: 20_000,
+        measured_items: 2,
         overloaded: false,
         percent: 70,
         remaining: 6000,
@@ -156,6 +157,7 @@ describeWithEnv(
       });
       expect(binRow?.capacity.weight_g).toEqual({
         max: 5000,
+        measured_items: 1,
         overloaded: true,
         percent: 120,
         remaining: -1000,
@@ -179,17 +181,18 @@ describeWithEnv(
       // Verify HTML location list, detail, and listing Stock tab render meters & summaries.
       const locHtml = (await room.app.get("/admin/stock/locations")).html;
       expectIncludesAll(locHtml, [
-        "14 kg / 20 kg (70%)",
-        "6 kg / 5 kg (120%)",
-        "0 g / 0 g",
-        "1 unmeasured",
+        "14 kg of 20 kg (70%)",
+        "6 kg of 5 kg (120%)",
+        "0 g of 0 g",
+        "Not known · no limit",
+        "1 missing weight",
         "Over limit",
-        `/admin/stock/items?location_id=${shelf.id}`,
+        `/admin/stock/items?location_id=${shelf.id}&amp;status=available%2Creserved%2Cmaintenance%2Cdamaged"`,
       ]);
       const shelfHtml = (
         await room.app.get(`/admin/stock/locations/${shelf.id}`)
       ).html;
-      expectIncludesAll(shelfHtml, ["Capacity", "14 kg / 20 kg (70%)"]);
+      expectIncludesAll(shelfHtml, ["Capacity", "14 kg of 20 kg (70%)"]);
       const listingStockHtml = (
         await room.app.get(`/admin/listing/${listingId}/stock`)
       ).html;
@@ -307,13 +310,8 @@ describeWithEnv(
         "Mains",
       ]);
       expect(filteredHtml).not.toContain("CBL-H");
-      const badHtml = (
-        await room.app.get(
-          "/admin/stock/items?min_weight_g=500&max_weight_g=100",
-        )
-      ).html;
-      expect(badHtml).toContain(
-        "min_weight_g cannot be greater than max_weight_g",
+      expect(filteredHtml).toContain(
+        `<strong>Showing:</strong> ${shelf.path} · Available · Power: Mains`,
       );
     });
   },

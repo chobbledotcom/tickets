@@ -92,7 +92,8 @@ export const getStockItemLinkOptions = (): Promise<
   Pick<StockItem, "id" | "name" | "sku" | "status">[]
 > => readRows(from(table).sortedBy("id").pick("id", "name", "sku", "status"));
 
-const listingChoicesQuery = () =>
+/** The id and the name of each listing, for a list of choices. */
+export const listingChoicesQuery = () =>
   from(tables.listings).sortedBy("id").pick("id", "name");
 
 const locationChoicesQuery = () =>

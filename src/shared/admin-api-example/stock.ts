@@ -188,12 +188,19 @@ const CREATE_BODY = {
 } satisfies ApiBody<Entry["createBodySchema"]>;
 
 const EXAMPLE_CAPACITY = {
-  footprint_cm2: { measured_items: 0, total: 0, unmeasured_items: 1 },
+  footprint_cm2: {
+    measured_items: 0,
+    packed_inside: 0,
+    total: 0,
+    unmeasured_items: 1,
+  },
   item_count: 1,
   total_quantity: 6,
   volume_cm3: {
     max: null,
+    measured_items: 0,
     overloaded: false,
+    packed_inside: 0,
     percent: null,
     remaining: null,
     unmeasured_items: 1,
@@ -201,6 +208,7 @@ const EXAMPLE_CAPACITY = {
   },
   weight_g: {
     max: 250000,
+    measured_items: 1,
     overloaded: false,
     percent: 22,
     remaining: 196000,
@@ -321,23 +329,44 @@ const LISTING_ROW = {
 } satisfies v.InferOutput<typeof StockItemListingRowSchema>;
 
 const EXAMPLE_KIT_SUMMARY = {
-  footprint_cm2: { measured_items: 1, total: 0, unmeasured_items: 1 },
+  footprint_cm2: {
+    measured_items: 1,
+    packed_inside: 0,
+    total: 0,
+    unmeasured_items: 1,
+  },
   readiness: {
     blocking: [],
     kind: "complete",
     optional_count: 0,
     ready: 1,
+    reserved_count: 0,
     total: 1,
   },
-  volume_cm3: { measured_items: 1, total: 0, unmeasured_items: 1 },
+  volume_cm3: {
+    measured_items: 1,
+    packed_inside: 0,
+    total: 0,
+    unmeasured_items: 1,
+  },
   weight_g: { measured_items: 2, total: 9600, unmeasured_items: 0 },
 } satisfies v.InferOutput<typeof KitSummarySchema>;
 
 const EXAMPLE_ITEM_SUMMARY = {
-  footprint_cm2: { measured_items: 0, total: 0, unmeasured_items: 1 },
+  footprint_cm2: {
+    measured_items: 0,
+    packed_inside: 0,
+    total: 0,
+    unmeasured_items: 1,
+  },
   item_count: 1,
   total_quantity: 6,
-  volume_cm3: { measured_items: 0, total: 0, unmeasured_items: 1 },
+  volume_cm3: {
+    measured_items: 0,
+    packed_inside: 0,
+    total: 0,
+    unmeasured_items: 1,
+  },
   weight_g: { measured_items: 1, total: 54000, unmeasured_items: 0 },
 } satisfies v.InferOutput<typeof StockItemSummarySchema>;
 /* jscpd:ignore-end */
@@ -391,7 +420,7 @@ const stockItemDocs = (view: DocsView): EndpointDoc[] => {
       ? {
           ...endpoint,
           description:
-            "List stock items with optional filters (location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q, attribute_<id>) and calculated summary totals",
+            "List stock items with optional filters (location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q, attribute_<id>) and calculated summary totals. An invalid or repeated filter answers 400",
           response: json(
             v.parse(ITEM_RESOURCE.listSchema, {
               "stock-items": [

@@ -9,6 +9,7 @@ import type {
   StockCollectionSummary,
 } from "#shared/stock/calculators.ts";
 import {
+  KitBlockerReasonSchema,
   KitReadinessKindSchema,
   type KitRollup,
 } from "#shared/stock/kit-rollup.ts";
@@ -26,9 +27,21 @@ export const MeasuredTotalSchema = v.object({
   unmeasured_items: NonNegativeWholeNumber,
 });
 
-/** Wire shape of one location capacity dimension (weight or volume). */
+/** The space of the units that sit inside a parent of the same set. The loose
+ *  total beside it leaves that space out. */
+const PACKED_INSIDE_FIELD = { packed_inside: NonNegativeWholeNumber };
+
+/** Wire shape of one measured total of loose space (volume or footprint). */
+const SpatialTotalSchema = v.object({
+  ...MeasuredTotalSchema.entries,
+  ...PACKED_INSIDE_FIELD,
+});
+
+/** Wire shape of one location capacity dimension (weight or volume). `used`
+ *  is a lower bound when `unmeasured_items` is above zero. */
 export const CapacityDimensionSchema = v.object({
   max: v.nullable(NonNegativeWholeNumber),
+  measured_items: NonNegativeWholeNumber,
   overloaded: v.boolean(),
   percent: v.nullable(NonNegativeWholeNumber),
   remaining: v.nullable(SignedWholeNumber),
@@ -37,7 +50,7 @@ export const CapacityDimensionSchema = v.object({
 });
 
 const COLLECTION_COUNT_FIELDS = {
-  footprint_cm2: MeasuredTotalSchema,
+  footprint_cm2: SpatialTotalSchema,
   item_count: NonNegativeWholeNumber,
   total_quantity: NonNegativeWholeNumber,
 };
@@ -45,14 +58,17 @@ const COLLECTION_COUNT_FIELDS = {
 /** Wire shape of one warehouse location's live subtree capacity. */
 export const LocationCapacitySchema = v.object({
   ...COLLECTION_COUNT_FIELDS,
-  volume_cm3: CapacityDimensionSchema,
+  volume_cm3: v.object({
+    ...CapacityDimensionSchema.entries,
+    ...PACKED_INSIDE_FIELD,
+  }),
   weight_g: CapacityDimensionSchema,
 });
 
 /** Wire shape of the physical summary over a filtered stock items list. */
 export const StockItemSummarySchema = v.object({
   ...COLLECTION_COUNT_FIELDS,
-  volume_cm3: MeasuredTotalSchema,
+  volume_cm3: SpatialTotalSchema,
   weight_g: MeasuredTotalSchema,
 });
 
@@ -61,26 +77,28 @@ export const KitBlockerSchema = v.object({
   available_quantity: NonNegativeWholeNumber,
   item_id: PositiveWholeNumber,
   name: v.string(),
-  reason: v.picklist(["short_quantity", "status"]),
+  reason: KitBlockerReasonSchema,
   required_quantity: PositiveWholeNumber,
   sku: v.string(),
   status: StockItemStatusSchema,
 });
 
-/** Wire shape of one item's kit readiness state. */
+/** Wire shape of one item's kit readiness state. `reserved_count` counts the
+ *  required accessories with the reserved status under either setting. */
 export const KitReadinessSchema = v.object({
   blocking: v.array(KitBlockerSchema),
   kind: KitReadinessKindSchema,
   optional_count: NonNegativeWholeNumber,
   ready: NonNegativeWholeNumber,
+  reserved_count: NonNegativeWholeNumber,
   total: NonNegativeWholeNumber,
 });
 
 /** Wire shape of one item's full kit rollup and readiness. */
 export const KitSummarySchema = v.object({
-  footprint_cm2: MeasuredTotalSchema,
+  footprint_cm2: SpatialTotalSchema,
   readiness: KitReadinessSchema,
-  volume_cm3: MeasuredTotalSchema,
+  volume_cm3: SpatialTotalSchema,
   weight_g: MeasuredTotalSchema,
 });
 

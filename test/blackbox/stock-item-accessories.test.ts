@@ -115,15 +115,16 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     expect(paLinks.body).toEqual({
       accessories: [paLink],
       kit_summary: {
-        footprint_cm2: zeroMeasure(1, 1),
+        footprint_cm2: { ...zeroMeasure(0, 2), packed_inside: 0 },
         readiness: {
           blocking: [],
           kind: "complete",
           optional_count: 0,
           ready: 1,
+          reserved_count: 0,
           total: 1,
         },
-        volume_cm3: zeroMeasure(1, 1),
+        volume_cm3: { ...zeroMeasure(0, 2), packed_inside: 0 },
         weight_g: zeroMeasure(0, 2),
       },
       parents: [],
@@ -134,15 +135,16 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     expect(cableLinks.body).toEqual({
       accessories: [],
       kit_summary: {
-        footprint_cm2: zeroMeasure(0, 1),
+        footprint_cm2: { ...zeroMeasure(0, 1), packed_inside: 0 },
         readiness: {
           blocking: [],
           kind: "no_accessories",
           optional_count: 0,
           ready: 0,
+          reserved_count: 0,
           total: 0,
         },
-        volume_cm3: zeroMeasure(0, 1),
+        volume_cm3: { ...zeroMeasure(0, 1), packed_inside: 0 },
         weight_g: zeroMeasure(0, 1),
       },
       parents: [paLink, ampLink],

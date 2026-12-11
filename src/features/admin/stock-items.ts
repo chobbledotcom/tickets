@@ -15,6 +15,7 @@ import {
   stockItemEditData,
 } from "#db/stock/items.ts";
 import {
+  getStockFilterChoices,
   parseStockRequestFilters,
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
@@ -44,6 +45,7 @@ import {
   getStockItemForm,
   StockItemEditPanel,
   type StockItemListRow,
+  type StockItemListView,
   stockItemDeletePage,
   stockItemListPage,
   stockItemNewPage,
@@ -71,14 +73,33 @@ const stockItemPage = recordEditPage(stockItemRecord, {
     }),
 });
 
-const handleStockItemsListGet = (request: Request) =>
-  pageGuardAt("stockItems")(request, async (session) => {
-    const flash = applyFlash(request);
-    const { errors, filters } = parseStockRequestFilters(request);
-    const loaded = await queryFilteredStockItems(filters, {
-      includeKitReadiness: true,
-    });
-    const rows: StockItemListRow[] = loaded.items.map((item) => ({
+/** The rows and totals of the list, or none of either when the page refuses
+ *  its filters. A wider list under a refused filter reads as the answer. */
+const stockItemListContent = async (
+  request: Request,
+): Promise<{
+  readonly rows: StockItemListRow[];
+  readonly status: 200 | 400;
+  readonly view: StockItemListView;
+}> => {
+  const { errors, filters } = parseStockRequestFilters(request);
+  const params = new URL(request.url).searchParams;
+  if (errors.length > 0) {
+    const choices = await getStockFilterChoices();
+    return {
+      rows: [],
+      status: 400,
+      view: {
+        bar: { ...choices, attributeFilters: [], errors, filters, params },
+        summary: null,
+      },
+    };
+  }
+  const loaded = await queryFilteredStockItems(filters, {
+    includeKitReadiness: true,
+  });
+  return {
+    rows: loaded.items.map((item) => ({
       id: item.id,
       itemKind: item.itemKind,
       kitReadiness: requiredMapValue(loaded.kitReadinessByItem, item.id),
@@ -88,22 +109,29 @@ const handleStockItemsListGet = (request: Request) =>
       quantity: item.quantity,
       sku: item.sku,
       status: item.status,
-    }));
+    })),
+    status: 200,
+    view: {
+      bar: {
+        attributeFilters: loaded.attributeFilters,
+        errors,
+        filters,
+        listings: loaded.listings,
+        locations: loaded.locations,
+        params,
+      },
+      summary: loaded.summary,
+    },
+  };
+};
+
+const handleStockItemsListGet = (request: Request) =>
+  pageGuardAt("stockItems")(request, async (session) => {
+    const flash = applyFlash(request);
+    const { rows, status, view } = await stockItemListContent(request);
     return htmlResponse(
-      stockItemListPage(
-        rows,
-        {
-          attributeFilters: loaded.attributeFilters,
-          errors,
-          filters,
-          listings: loaded.listings,
-          locations: loaded.locations,
-          summary: loaded.summary,
-        },
-        session,
-        flash.success,
-        flash.error,
-      ),
+      stockItemListPage(rows, view, session, flash.success, flash.error),
+      status,
     );
   });
 

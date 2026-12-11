@@ -129,4 +129,4 @@ Feature: The owner keeps stock in the warehouse
     Scenario: The owner sees a bin go over its weight limit
       Given the owner creates a warehouse bin named "B2" with weight limit "5000" grams
       When the owner adds stock named "Heavy Amp" with SKU "AMP-1" weighing "6000" grams to "B2"
-      Then the locations list shows "B2" with "6 kg / 5 kg (120%)" and "Over limit"
+      Then the locations list shows "B2" with "6 kg of 5 kg (120%)" and "Over limit"
