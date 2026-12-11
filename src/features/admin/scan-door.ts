@@ -11,7 +11,7 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getGroupById } from "#db/groups.ts";
 import { getListingPickerNames } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { groupToMap, sumOf } from "#fp";
+import { sumOf } from "#fp";
 import { type AuthSession, SCANNER_JSON, withAuth } from "#routes/auth.ts";
 import type { IdRouteHandler } from "#routes/entity.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -223,12 +223,9 @@ export const doorRoster = (
   checkInEveryListing: boolean,
   listingNames: ListingNames,
 ): RosterOption[] =>
-  [
-    ...groupToMap(
-      (line: RosterLine) => line.id,
-      (line: RosterLine) => line,
-    )([...attendees]),
-  ].flatMap(([attendeeId, rows]) => {
-    const facts = personFacts(rows, checkInEveryListing, listingNames);
-    return facts === null ? [] : [{ attendeeId, ...facts }];
-  });
+  [...Map.groupBy(attendees, (line) => line.id)].flatMap(
+    ([attendeeId, rows]) => {
+      const facts = personFacts(rows, checkInEveryListing, listingNames);
+      return facts === null ? [] : [{ attendeeId, ...facts }];
+    },
+  );

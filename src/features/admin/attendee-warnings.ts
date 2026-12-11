@@ -192,10 +192,7 @@ const WARNING_LOADERS: { [K in WarningKind]: WarningLoader<K> } = {
       ),
       assignedSiteListings(buyerIds, [...planIds]),
     ]);
-    const planRows = groupToMap(
-      (row: PlanSaleRow) => row.id,
-      (row: PlanSaleRow) => row,
-    )(rows);
+    const planRows = Map.groupBy(rows, (row) => row.id);
     return new Map(
       [...planRows].flatMap(
         ([id, buyerRows]): [number, WarningOf<"plan_without_site">[]][] => {
