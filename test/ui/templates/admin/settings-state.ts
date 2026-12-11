@@ -11,7 +11,6 @@ export const defaultSettingsState = (): SettingsPageState => ({
   chobbleCreditInEmails: false,
   chobbleCreditOnSite: false,
   currency: "GBP",
-  dashboardType: "listings",
   embedHosts: "",
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
   expectedTax: '{"mode":"none"}',

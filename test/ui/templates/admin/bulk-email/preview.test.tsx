@@ -169,7 +169,7 @@ describe("bulkEmailPreviewPage", () => {
       "<strong>Sending is disabled.</strong> No bulk provider is configured.",
       '<span class="btn btn--disabled">',
       "Send to 2 recipients</span>",
-      "Set up your email provider in advanced settings",
+      "Set up your email provider in email settings",
     ]);
     assert(!html.includes('id="bulk-email-send"'));
   });

@@ -5,7 +5,6 @@
 import type { ActiveListingStats } from "#db/attendee-types.ts";
 import type { ServicingEventSummary } from "#db/attendees/servicing.ts";
 import type { Holiday } from "#db/holidays.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -219,32 +218,8 @@ export const pendingNotificationsSection = (count: number): string =>
         </p>,
       );
 
-/** The end of both dashboards: the newest attendees, and the link to the
- * other dashboard when there is one. */
-export const DashboardTail = ({
-  listings,
-  newestAttendees,
-  switchTo,
-}: {
-  /** Every listing in order, which names the newest attendees' listings. */
-  listings: ListingWithCount[];
-  newestAttendees: DisplayAttendee[];
-  switchTo: { href: string; labelKey: string } | null;
-}): JSX.Element => (
-  <>
-    <Raw html={newestAttendeesSection(newestAttendees, listings)} />
-
-    {switchTo !== null && (
-      <p>
-        <a href={switchTo.href}>{t(switchTo.labelKey)}</a>
-      </p>
-    )}
-  </>
-);
-
-/** Open one of the two dashboards. Both sit at `/admin/` under the Listings
- * title. */
-export const renderDashboard = (
+/** Open the admin dashboard at `/admin/` under the Listings title. */
+const renderDashboard = (
   body: JSX.Element,
   flash: { error?: string | undefined; success?: string | undefined },
   session: AdminSession,
@@ -336,15 +311,7 @@ export const adminDashboardPage = (
         <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
       )}
 
-      <DashboardTail
-        listings={listings}
-        newestAttendees={newestAttendees}
-        switchTo={
-          settingsRead.dashboardType === "groups"
-            ? { href: "/admin/", labelKey: "admin.dashboard.show_group_cards" }
-            : null
-        }
-      />
+      <Raw html={newestAttendeesSection(newestAttendees, listings)} />
     </>,
     { error: imageError, success: successMessage },
     session,

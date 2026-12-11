@@ -39,7 +39,6 @@ const EXPECTED_VALUE_ROWS = [
     ["attendees", "listings"],
     null,
   ],
-  ["dashboard_type", "choice", "listings", ["listings", "groups"], null],
   ["listing_mode", "choice", "text", ["text", "image"], null],
   [
     "public_listings_mode",

@@ -107,7 +107,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/debug": "/admin/settings | no sub-nav | settings",
   "/admin/deliveries":
     "/admin/calendar > /admin/deliveries | sub-nav | logistics",
-  "/admin/emails": "/admin/settings > /admin/emails | sub-nav | bulk-email",
+  "/admin/emails":
+    "/admin/settings > /admin/settings/emails | sub-nav | bulk-email",
   "/admin/external-sources":
     "/admin/settings > /admin/external-sources | sub-nav | external-sources",
   "/admin/formatting": "- | no sub-nav | -",
@@ -151,22 +152,16 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/settings": "/admin/settings | sub-nav | settings",
   "/admin/settings/account":
     "/admin/settings > /admin/settings/account | sub-nav | settings",
-  "/admin/settings/address-lookup":
-    "/admin/settings > /admin/settings/address-lookup | sub-nav | settings",
   "/admin/settings/advanced":
     "/admin/settings > /admin/settings/advanced | sub-nav | settings",
   "/admin/settings/appearance":
     "/admin/settings > /admin/settings/appearance | sub-nav | settings",
-  "/admin/settings/business-email":
-    "/admin/settings > /admin/settings/business-email | sub-nav | settings",
-  "/admin/settings/calendar-feeds":
-    "/admin/settings > /admin/settings/calendar-feeds | sub-nav | settings",
-  "/admin/settings/dashboard-type":
-    "/admin/settings > /admin/settings/dashboard-type | sub-nav | settings",
-  "/admin/settings/email-templates":
-    "/admin/settings > /admin/settings/email-templates | sub-nav | settings",
-  "/admin/settings/email-templates/admin":
-    "/admin/settings > /admin/settings/email-templates | sub-nav | settings",
+  "/admin/settings/emails":
+    "/admin/settings > /admin/settings/emails | sub-nav | settings",
+  "/admin/settings/emails/admin":
+    "/admin/settings > /admin/settings/emails | sub-nav | settings",
+  "/admin/settings/emails/confirmation":
+    "/admin/settings > /admin/settings/emails | sub-nav | settings",
   "/admin/settings/embeds":
     "/admin/settings > /admin/settings/embeds | sub-nav | settings",
   "/admin/settings/features":
@@ -175,14 +170,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/settings > /admin/settings/payment | sub-nav | settings",
   "/admin/settings/promote-chobble-tickets":
     "/admin/settings > /admin/settings/promote-chobble-tickets | sub-nav | settings",
-  "/admin/settings/show-public-api":
-    "/admin/settings > /admin/settings/show-public-api | sub-nav | settings",
-  "/admin/settings/sms-gateway":
-    "/admin/settings > /admin/settings/sms-gateway | sub-nav | settings",
   "/admin/settings/statuses":
     "/admin/settings > /admin/settings/statuses | sub-nav | attendee-statuses",
-  "/admin/settings/table-columns":
-    "/admin/settings > /admin/settings/table-columns | sub-nav | settings",
   "/admin/settings/terms":
     "/admin/settings > /admin/settings/terms | sub-nav | settings",
   "/admin/site": "/admin/site | sub-nav | public-site",

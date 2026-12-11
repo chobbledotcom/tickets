@@ -18,7 +18,8 @@ import {
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
 import {
-  EMAIL_TEMPLATES_ADMIN_PATH,
+  EMAILS_ADMIN_PATH,
+  EMAILS_CONFIRMATION_PATH,
   LOGISTICS_RUN_SHEET_PATH,
   SETTINGS_PAGE_DESTINATIONS,
 } from "#shared/settings/pages.ts";
@@ -165,7 +166,8 @@ export const AREAS_M_Z = {
       feature: "/admin/features/:slug",
       listingDefaults: "/admin/listing-defaults",
       settings: "/admin/settings",
-      settingsEmailTemplatesAdmin: EMAIL_TEMPLATES_ADMIN_PATH,
+      settingsEmailsAdmin: EMAILS_ADMIN_PATH,
+      settingsEmailsConfirmation: EMAILS_CONFIRMATION_PATH,
     },
     write: SETTINGS_ENDPOINT_DESTINATIONS,
   },

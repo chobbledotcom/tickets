@@ -17,7 +17,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
 
   describe("POST /admin/settings/listing-column-order", () => {
     const formUrl =
-      "/admin/settings/table-columns?form=settings-listing-column-order#settings-listing-column-order";
+      "/admin/settings/advanced?form=settings-listing-column-order#settings-listing-column-order";
 
     it("saves valid listing column order", async () => {
       const { response } = await adminFormPost(
@@ -76,7 +76,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
 
   describe("POST /admin/settings/attendee-column-order", () => {
     const formUrl =
-      "/admin/settings/table-columns?form=settings-attendee-column-order#settings-attendee-column-order";
+      "/admin/settings/advanced?form=settings-attendee-column-order#settings-attendee-column-order";
 
     it("saves valid attendee column order", async () => {
       const { response } = await adminFormPost(

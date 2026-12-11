@@ -2,12 +2,10 @@ import { t } from "#i18n";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import {
-  EMAIL_TEMPLATES_ADMIN_PATH,
-  type EmailTemplateTab,
   SETTINGS_PAGES,
+  type SettingsEmailTab,
   type SettingsPageKey,
   settingsDestinationId,
-  settingsPagePath,
 } from "#shared/settings/pages.ts";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
 import { ChangePasswordForm } from "#templates/admin/settings/change-password.tsx";
@@ -19,8 +17,8 @@ import { ConfirmationEmailTemplateForm } from "#templates/admin/settings/email-t
 import { FeaturesTable } from "#templates/admin/settings/features.tsx";
 import { HeaderImageForm } from "#templates/admin/settings/header-image.tsx";
 import {
+  EmailsTabStrip,
   SettingsAside,
-  SettingsTabStrip,
   settingsPage,
 } from "#templates/admin/settings/page-shell.tsx";
 import {
@@ -50,52 +48,50 @@ const APPEARANCE_FORMS = [
   SETTINGS_FORMS.theme,
   SETTINGS_FORMS.siteFooter,
 ] as const;
-const ADVANCED_WALLET_FORMS = [
+const ADVANCED_FORMS = [
   SETTINGS_FORMS.googleWallet,
   SETTINGS_FORMS.appleWallet,
+  SETTINGS_FORMS.addressLookup,
+  SETTINGS_FORMS.listingColumnOrder,
+  SETTINGS_FORMS.attendeeColumnOrder,
+  SETTINGS_FORMS.smsGateway,
+  SETTINGS_FORMS.calendarFeeds,
+  SETTINGS_FORMS.showPublicApi,
 ] as const;
 const EMBED_FORMS = [
   SETTINGS_FORMS.externalOrder,
   SETTINGS_FORMS.embedHosts,
 ] as const;
-const TABLE_COLUMN_FORMS = [
-  SETTINGS_FORMS.listingColumnOrder,
-  SETTINGS_FORMS.attendeeColumnOrder,
-] as const;
 /* jscpd:ignore-end */
 
-const EMAIL_TEMPLATE_TABS: readonly (readonly [
-  EmailTemplateTab,
-  string,
-  string,
-])[] = [
-  [
-    "confirmation",
-    settingsPagePath("emailTemplates"),
-    "settings.email_templates.tab_confirmation",
-  ],
-  ["admin", EMAIL_TEMPLATES_ADMIN_PATH, "settings.email_templates.tab_admin"],
-];
+const EMAIL_TAB_BODIES: Record<
+  SettingsEmailTab,
+  (state: SettingsViewState) => JSX.Element
+> = {
+  admin: ({ advanced }) => AdminEmailTemplateForm(advanced),
+  business: ({ advanced, settings }) => (
+    <>
+      {settingsForm(SETTINGS_FORMS.businessEmail, settings)}
+      {EmailNotificationsForm(advanced)}
+    </>
+  ),
+  confirmation: ({ advanced }) => ConfirmationEmailTemplateForm(advanced),
+};
 
-const emailTemplatesBody = (
-  advanced: AdvancedSettingsPageState,
-  tab: EmailTemplateTab,
+const emailsBody = (
+  state: SettingsViewState,
+  tab: SettingsEmailTab,
 ): JSX.Element => (
   <>
-    <SettingsTabStrip active={tab} tabs={EMAIL_TEMPLATE_TABS} />
-    {tab === "admin"
-      ? AdminEmailTemplateForm(advanced)
-      : ConfirmationEmailTemplateForm(advanced)}
+    <EmailsTabStrip active={tab} />
+    {EMAIL_TAB_BODIES[tab](state)}
   </>
 );
 
-const advancedBody = (advanced: AdvancedSettingsPageState): JSX.Element => (
+const advancedBody = (state: SettingsViewState): JSX.Element => (
   <>
     <SettingsAside messageKey="settings.advanced.warning" />
-    <SettingsFormsBlock
-      custom={[EmailNotificationsForm(advanced)]}
-      forms={settingsForms(ADVANCED_WALLET_FORMS, advanced)}
-    />
+    {settingsForms(ADVANCED_FORMS, mergedState(state))}
     <ResetDatabaseForm {...settingsFormTarget("resetDatabase")} />
   </>
 );
@@ -140,7 +136,7 @@ const singleForm =
 
 const PAGE_BODIES: Record<
   SettingsPageKey,
-  (state: SettingsViewState, emailTab: EmailTemplateTab) => JSX.Element
+  (state: SettingsViewState, emailTab: SettingsEmailTab) => JSX.Element
 > = {
   account: ({ settings }) => (
     <>
@@ -148,29 +144,21 @@ const PAGE_BODIES: Record<
       <ChangePasswordForm />
     </>
   ),
-  addressLookup: singleForm(SETTINGS_FORMS.addressLookup),
-  advanced: ({ advanced }) => advancedBody(advanced),
+  advanced: advancedBody,
   appearance: appearanceBody,
-  businessEmail: singleForm(SETTINGS_FORMS.businessEmail),
-  calendarFeeds: singleForm(SETTINGS_FORMS.calendarFeeds),
-  dashboardType: singleForm(SETTINGS_FORMS.dashboardType),
   domains: ({ advanced }) => (
     <>
       {HostSubdomainForm(advanced)}
       {CustomDomainForm(advanced)}
     </>
   ),
-  emailTemplates: ({ advanced }, emailTab) =>
-    emailTemplatesBody(advanced, emailTab),
+  emails: emailsBody,
   embeds: (state) => settingsForms(EMBED_FORMS, mergedState(state)),
   features: ({ settings }) => (
     <FeaturesTable enabledFeatures={settings.enabledFeatures} />
   ),
   payment: ({ settings }) => paymentBody(settings),
   promoteChobbleTickets: singleForm(SETTINGS_FORMS.promoteChobbleTickets),
-  showPublicApi: singleForm(SETTINGS_FORMS.showPublicApi),
-  smsGateway: singleForm(SETTINGS_FORMS.smsGateway),
-  tableColumns: ({ advanced }) => settingsForms(TABLE_COLUMN_FORMS, advanced),
   terms: singleForm(SETTINGS_FORMS.terms),
 };
 
@@ -179,7 +167,7 @@ export const adminSettingsPage = (
   session: AdminSession,
   page: SettingsPageKey,
   state: SettingsViewState,
-  emailTemplateTab: EmailTemplateTab = "confirmation",
+  emailTab: SettingsEmailTab = "business",
 ): string => {
   const label = t(SETTINGS_PAGES[page].labelKey);
   return settingsPage(label, settingsDestinationId(page))(
@@ -188,7 +176,7 @@ export const adminSettingsPage = (
   )(
     <>
       <ProseHeading heading={label} />
-      {PAGE_BODIES[page](state, emailTemplateTab)}
+      {PAGE_BODIES[page](state, emailTab)}
     </>,
   );
 };

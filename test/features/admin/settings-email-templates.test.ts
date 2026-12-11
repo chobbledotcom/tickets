@@ -40,13 +40,13 @@ const UNREADABLE = "{% for x in items %}unclosed";
 const SAVING_EACH_EMAIL = [
   {
     formId: "settings-email-tpl-confirmation",
-    page: "/admin/settings/email-templates",
+    page: "/admin/settings/emails/confirmation",
     path: CONFIRMATION_PATH,
     said: "Confirmation email template updated",
   },
   {
     formId: "settings-email-tpl-admin",
-    page: ADMIN_PATH,
+    page: "/admin/settings/emails/admin",
     path: ADMIN_PATH,
     said: "Admin notification email template updated",
   },

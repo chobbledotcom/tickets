@@ -15,6 +15,7 @@ import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
+import { EmailsTabStrip } from "#templates/admin/settings/page-shell.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
@@ -27,8 +28,8 @@ import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import type { AdminSession } from "#types";
 
-/** Deep link to the Email Notifications form on the Advanced settings page. */
-const EMAIL_SETTINGS_LINK = "/admin/settings/advanced#settings-email";
+/** Deep link to the Email Notifications form on the Emails settings page. */
+const EMAIL_SETTINGS_LINK = "/admin/settings/emails#settings-email";
 
 const bulkEmailPage = (
   session: AdminSession,
@@ -39,11 +40,12 @@ const bulkEmailPage = (
     body: (
       <>
         <ProseHeading heading={title} />
+        <EmailsTabStrip active="bulk" />
         {body}
       </>
     ),
-    guide: true,
-    route: "emails",
+    guide: "bulk-email",
+    route: "settingsEmails",
     session,
     title,
   });

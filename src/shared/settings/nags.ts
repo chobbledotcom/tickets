@@ -21,7 +21,7 @@ export const getSettingsNagItems = (): LabeledLink[] =>
       : null,
     settingsRead.businessEmail === ""
       ? {
-          href: "/admin/settings/business-email#settings-business-email",
+          href: "/admin/settings/emails#settings-business-email",
           label: "Set a business email so users have a contact address.",
         }
       : null,

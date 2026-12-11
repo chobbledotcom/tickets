@@ -7,29 +7,10 @@
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_PAGES = {
   account: { labelKey: "nav.sub.account", slug: "account" },
-  addressLookup: {
-    labelKey: "nav.sub.address_lookup",
-    slug: "address-lookup",
-  },
   advanced: { labelKey: "nav.sub.advanced", slug: "advanced" },
   appearance: { labelKey: "nav.sub.appearance", slug: "appearance" },
-  businessEmail: {
-    labelKey: "nav.sub.business_email",
-    slug: "business-email",
-  },
-  calendarFeeds: {
-    labelKey: "nav.sub.calendar_feeds",
-    slug: "calendar-feeds",
-  },
-  dashboardType: {
-    labelKey: "nav.sub.dashboard_type",
-    slug: "dashboard-type",
-  },
   domains: { labelKey: "nav.sub.domains", slug: "domains" },
-  emailTemplates: {
-    labelKey: "nav.sub.email_templates",
-    slug: "email-templates",
-  },
+  emails: { labelKey: "nav.sub.emails", slug: "emails" },
   embeds: { labelKey: "nav.sub.embeds", slug: "embeds" },
   features: { labelKey: "nav.sub.features", slug: "features" },
   payment: { labelKey: "nav.sub.payment", slug: "payment" },
@@ -37,9 +18,6 @@ export const SETTINGS_PAGES = {
     labelKey: "nav.sub.promote",
     slug: "promote-chobble-tickets",
   },
-  showPublicApi: { labelKey: "nav.sub.public_api", slug: "show-public-api" },
-  smsGateway: { labelKey: "nav.sub.sms_gateway", slug: "sms-gateway" },
-  tableColumns: { labelKey: "nav.sub.table_columns", slug: "table-columns" },
   terms: { labelKey: "nav.sub.terms", slug: "terms" },
 } as const;
 /* jscpd:ignore-end */
@@ -97,15 +75,20 @@ export const SETTINGS_PAGE_DESTINATIONS = settingsDestinationMap(
   settingsPagePath,
 ) as SettingsPageDestinations;
 
+/** The sub-route for the confirmation email template tab. */
+export const EMAILS_CONFIRMATION_PATH = "/admin/settings/emails/confirmation";
+
 /** The sub-route for the admin notification email template tab. */
-export const EMAIL_TEMPLATES_ADMIN_PATH =
-  "/admin/settings/email-templates/admin";
+export const EMAILS_ADMIN_PATH = "/admin/settings/emails/admin";
 
 /** The sub-route for the logistics run sheet template tab. */
 export const LOGISTICS_RUN_SHEET_PATH = "/admin/logistics/run-sheet";
 
-/** The two tabs on the Email templates page. */
-export type EmailTemplateTab = "confirmation" | "admin";
+/** The tabs rendered by the settings Emails route. */
+export type SettingsEmailTab = "business" | "confirmation" | "admin";
+
+/** All four tabs in the Emails tab strip, including Bulk email. */
+export type EmailsTab = SettingsEmailTab | "bulk";
 
 /** The two tabs on the Logistics page. */
 export type LogisticsTab = "agents" | "run-sheet";

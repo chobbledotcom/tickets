@@ -20,7 +20,7 @@
   "sms.contact.heading": "Contact {name}",
   "sms.contact.phone_label": "Phone:",
   "sms.contact.no_phone": "(none on file)",
-  "sms.contact.not_configured": "<div class=\"warning\">The SMS gateway is not configured. An owner must set the gateway credentials and end-to-end key in <a href=\"/admin/settings/sms-gateway#settings-sms-gateway\">SMS gateway settings</a> before texts can be sent.</div>",
+  "sms.contact.not_configured": "<div class=\"warning\">The SMS gateway is not configured. An owner must set the gateway credentials and end-to-end key in <a href=\"/admin/settings/advanced#settings-sms-gateway\">SMS gateway settings</a> before texts can be sent.</div>",
   "sms.contact.compose_heading": "Send a text message",
   "sms.contact.message_label": "Message",
   "sms.contact.send": "Send text",

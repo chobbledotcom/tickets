@@ -10,8 +10,7 @@ import { withSetting } from "#test-utils/settings.ts";
 
 const PAYMENT_PROVIDER_HREF =
   "/admin/settings/payment#settings-payment-provider";
-const BUSINESS_EMAIL_HREF =
-  "/admin/settings/business-email#settings-business-email";
+const BUSINESS_EMAIL_HREF = "/admin/settings/emails#settings-business-email";
 const DOMAIN_HREF = "/admin/settings/domains#settings-custom-domain";
 const SUPERUSER_HREF = "/admin/settings/account#settings-superuser";
 

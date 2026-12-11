@@ -21,7 +21,7 @@ import { ok } from "#shared/response.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
 import { isValidEmail, parseEmail } from "#shared/validation/email.ts";
 
-const ADVANCED_PATH = settingsPagePath("advanced");
+const EMAILS_PATH = settingsPagePath("emails");
 
 /** Handle POST /admin/settings/email - owner only */
 type EmailFormData = {
@@ -63,7 +63,7 @@ export const handleEmailPost = settingsHandler<EmailFormData>({
 });
 
 /** Handle POST /admin/settings/email/test - send test email to business email */
-export const handleEmailTestPost = settingsPageRoute("advanced")(
+export const handleEmailTestPost = settingsPageRoute("emails")(
   async (_form, errorPage) => {
     const config = await getEmailConfig();
     if (!config) {
@@ -76,7 +76,7 @@ export const handleEmailTestPost = settingsPageRoute("advanced")(
     const delivery = await sendTestEmail(config, businessEmail);
     if (delivery.delivered) {
       return ok(
-        ADVANCED_PATH,
+        EMAILS_PATH,
         t("success.test_email_sent", { status: delivery.status }),
         { formId: "settings-email-test" },
       );

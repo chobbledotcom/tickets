@@ -27,8 +27,9 @@ import {
 } from "#shared/payment-provider-status.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import {
-  EMAIL_TEMPLATES_ADMIN_PATH,
-  type EmailTemplateTab,
+  EMAILS_ADMIN_PATH,
+  EMAILS_CONFIRMATION_PATH,
+  type SettingsEmailTab,
   type SettingsPageKey,
   settingsPagePath,
 } from "#shared/settings/pages.ts";
@@ -91,7 +92,6 @@ const getSettingsPageState = async (page: SettingsPageKey) => {
     chobbleCreditInEmails: settingsRead.chobbleCreditInEmails,
     chobbleCreditOnSite: settingsRead.chobbleCreditOnSite,
     currency: settingsRead.currency,
-    dashboardType: settingsRead.dashboardType,
     embedHosts: settingsRead.embedHosts,
     /* jscpd:ignore-end */
     enabledFeatures,
@@ -178,7 +178,7 @@ const renderSettingsSubpage = async (
   session: AuthSession,
   request: Request,
   page: SettingsPageKey,
-  emailTemplateTab?: EmailTemplateTab,
+  emailTab?: SettingsEmailTab,
 ): Promise<Response> => {
   if (page === "domains" && !isDomainsEnabled()) {
     return notFoundResponse();
@@ -196,7 +196,7 @@ const renderSettingsSubpage = async (
     ),
   ]);
   return htmlResponse(
-    adminSettingsPage(session, page, { advanced, settings }, emailTemplateTab),
+    adminSettingsPage(session, page, { advanced, settings }, emailTab),
   );
 };
 
@@ -218,10 +218,24 @@ export const handleSettingsPageGet =
       renderSettingsSubpage(session, request, page),
     );
 
-/** Handle GET /admin/settings/email-templates/admin — owner only. */
-export const handleEmailTemplatesAdminGet: TypedRouteHandler<
-  "GET /admin/settings/email-templates/admin"
-> = (request) =>
-  pageGuardRun(EMAIL_TEMPLATES_ADMIN_PATH, request, (session) =>
-    renderSettingsSubpage(session, request, "emailTemplates", "admin"),
-  );
+const handleEmailsTabGet =
+  <Path extends typeof EMAILS_ADMIN_PATH | typeof EMAILS_CONFIRMATION_PATH>(
+    path: Path,
+    tab: SettingsEmailTab,
+  ): TypedRouteHandler<`GET ${Path}`> =>
+  (request) =>
+    pageGuardRun(path, request, (session) =>
+      renderSettingsSubpage(session, request, "emails", tab),
+    );
+
+/** Handle GET /admin/settings/emails/confirmation — owner only. */
+export const handleEmailsConfirmationGet = handleEmailsTabGet(
+  EMAILS_CONFIRMATION_PATH,
+  "confirmation",
+);
+
+/** Handle GET /admin/settings/emails/admin — owner only. */
+export const handleEmailsAdminGet = handleEmailsTabGet(
+  EMAILS_ADMIN_PATH,
+  "admin",
+);

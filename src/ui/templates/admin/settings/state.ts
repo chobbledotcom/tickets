@@ -4,7 +4,6 @@
  */
 
 import type { EnabledFeatures } from "#shared/admin-features.ts";
-import type { DashboardType } from "#shared/group-cards.ts";
 import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
 import type { SettingChoice } from "#shared/settings/values.ts";
 import type { SuperuserState } from "#shared/superuser.ts";
@@ -41,7 +40,6 @@ export type SettingsPageState = {
   businessEmail: string;
   theme: Theme;
   underlineLinks: boolean;
-  dashboardType: DashboardType;
   headerImageUrl: string;
   storageEnabled: boolean;
   superuser: SuperuserState;

@@ -35,7 +35,8 @@ import {
 import { handleLogisticsRunSheetPost } from "#routes/admin/settings/logistics-run-sheet.ts";
 import {
   handleAdminSettingsGet,
-  handleEmailTemplatesAdminGet,
+  handleEmailsAdminGet,
+  handleEmailsConfirmationGet,
   handleSettingsPageGet,
 } from "#routes/admin/settings/page.ts";
 import { handleAdminSettingsPost } from "#routes/admin/settings/password.ts";
@@ -127,7 +128,8 @@ export const adminHandlers = defineAdminRoutes({
   "GET /admin/features/:slug": handleFeatureGet,
   "GET /admin/listing-defaults": handleListingDefaultsGet,
   "GET /admin/settings": handleAdminSettingsGet,
-  "GET /admin/settings/email-templates/admin": handleEmailTemplatesAdminGet,
+  "GET /admin/settings/emails/admin": handleEmailsAdminGet,
+  "GET /admin/settings/emails/confirmation": handleEmailsConfirmationGet,
   "POST /admin/features/:slug": handleFeaturePost,
   "POST /admin/listing-defaults": handleListingDefaultsPost,
   "POST /admin/settings": handleAdminSettingsPost,

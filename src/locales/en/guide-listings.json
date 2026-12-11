@@ -36,7 +36,7 @@
   "guide.q.edit_attendee": "How do I edit a customer?",
   "guide.a.edit_attendee": "<p>Open the customer and select <strong>Edit</strong>. Change the contact details, status, or <strong>Listings</strong>, then select <strong>Save</strong>.</p><p><strong>Custom Questions</strong> shows answers for the whole order. In <strong>Answers for each listing</strong>, you can change or clear the answer for a listing or item. If you add a listing or increase its quantity, save first to see its new answer fields.</p><p>When you lower a quantity, the answers for items that are no longer in the order stay on the order. To remove a listing that has answers, tick the box to confirm that its answers can be deleted.</p>",
   "guide.q.add_terms_and_conditions": "How do I add terms and conditions?",
-  "guide.a.add_terms_and_conditions": "<p>In <strong>Settings</strong>, enter your terms in the &quot;Terms and Conditions&quot; box. When set, customers must tick an agreement box before they can order. Clear the box to remove the requirement.</p>",
+  "guide.a.add_terms_and_conditions": "<p>In <strong>Settings &rarr; Terms</strong>, enter your terms in the &quot;Terms&quot; box. When set, customers must tick an agreement box before they can order. Clear the box to remove the requirement.</p>",
   "guide.q.what_are_custom_booking_questions": "What are custom questions?",
   "guide.a.what_are_custom_booking_questions": "<p>Custom questions let you ask customers a question with set answers at checkout — for example &quot;Which meal would you like?&quot; with answers &quot;Meat&quot;, &quot;Veggie&quot;, and &quot;Vegan&quot;. The customer must pick one before they can finish checkout.</p>",
   "guide.q.create_question": "How do I create a question?",

@@ -1,5 +1,5 @@
 /**
- * Email Notifications form for the Advanced settings page.
+ * Email Notifications form for the Emails settings page.
  */
 
 import { t } from "#i18n";

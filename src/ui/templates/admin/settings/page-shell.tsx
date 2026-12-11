@@ -8,6 +8,12 @@
 
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import {
+  EMAILS_ADMIN_PATH,
+  EMAILS_CONFIRMATION_PATH,
+  type EmailsTab,
+  settingsPagePath,
+} from "#shared/settings/pages.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
@@ -30,6 +36,24 @@ export const SettingsTabStrip = <Tab extends string>({
     }))}
   />
 );
+
+const EMAILS_TABS: readonly (readonly [EmailsTab, string, string])[] = [
+  ["business", settingsPagePath("emails"), "settings.title"],
+  [
+    "confirmation",
+    EMAILS_CONFIRMATION_PATH,
+    "settings.email_templates.tab_confirmation",
+  ],
+  ["admin", EMAILS_ADMIN_PATH, "settings.email_templates.tab_admin"],
+  ["bulk", "/admin/emails", "nav.sub.bulk_email"],
+];
+
+/** The four-tab strip shared by the Emails settings pages and Bulk email. */
+export const EmailsTabStrip = ({
+  active,
+}: {
+  active: EmailsTab;
+}): JSX.Element => <SettingsTabStrip active={active} tabs={EMAILS_TABS} />;
 
 /** A standalone warning callout shown inside a settings view. */
 export const SettingsAside = ({

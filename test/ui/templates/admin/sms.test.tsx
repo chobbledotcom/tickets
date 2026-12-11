@@ -30,8 +30,7 @@ const PHONE = "+447700900123";
 const COMPOSE_FORM = 'action="/admin/sms"';
 
 /** Where the gateway warning sends an owner to put the gateway right. */
-const GATEWAY_SETTINGS =
-  'href="/admin/settings/sms-gateway#settings-sms-gateway"';
+const GATEWAY_SETTINGS = 'href="/admin/settings/advanced#settings-sms-gateway"';
 
 const LISTING = testListingWithCount({ id: 7, name: "Pottery" });
 

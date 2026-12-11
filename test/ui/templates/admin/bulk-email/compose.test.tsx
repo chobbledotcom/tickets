@@ -55,7 +55,8 @@ describe("bulkEmailComposePage", () => {
     expectIncludesAll(html, [
       "<h1>Send a bulk email</h1>",
       '<div class="prose"><p>Email your attendees about an upcoming listing or other news.</p></div>',
-      '<a class="active" href="/admin/emails">Bulk email</a>',
+      '<a class="active" href="/admin/settings/emails">Emails</a>',
+      '<a aria-current="page" class="active" href="/admin/emails">Bulk email</a>',
       'href="/admin/guide#bulk-email"',
       'action="/admin/emails/preview"',
       'id="bulk-email"',
@@ -120,8 +121,8 @@ describe("bulkEmailComposePage", () => {
     expectIncludesAll(html, [
       '<div class="prose"><p><strong>Heads up:</strong> You have not configured your own email provider',
       "email provider You can still compose and preview, then use the BCC email-app option on the preview page.",
-      '<p class="small"><a href="/admin/settings/advanced#settings-email">',
-      "Set up your email provider in advanced settings",
+      '<p class="small"><a href="/admin/settings/emails#settings-email">',
+      "Set up your email provider in email settings",
     ]);
   });
 

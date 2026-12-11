@@ -40,13 +40,11 @@ describeWithEnv("settings length refusals", { db: true }, () => {
   it("renders each POST limit on its browser control", async () => {
     const pages = [
       "/admin/settings/advanced",
-      "/admin/settings/sms-gateway",
-      "/admin/settings/email-templates",
+      "/admin/settings/emails/confirmation",
       "/admin/settings/embeds",
-      "/admin/settings/business-email",
+      "/admin/settings/emails",
       "/admin/settings/terms",
       "/admin/settings/appearance",
-      "/admin/settings/address-lookup",
     ];
     const html = (
       await mapSequential(async (path: string) =>
@@ -144,7 +142,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
       emailProvider: "resend",
     });
     expectRedirectWithFlash(
-      "/admin/settings/advanced?form=settings-email#settings-email",
+      "/admin/settings/emails?form=settings-email#settings-email",
       expect.stringContaining("250"),
       false,
     )(response);

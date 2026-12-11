@@ -30,7 +30,7 @@ const BUSINESS_EMAIL: TextSetting = {
   cleared: "Business email cleared",
   field: "businessEmail",
   label: t("settings.business_email"),
-  page: "/admin/settings/business-email",
+  page: "/admin/settings/emails",
   saved: "Business email updated",
   value: "contact@example.com",
 };

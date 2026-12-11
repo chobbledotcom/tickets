@@ -115,10 +115,6 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     // Stored verbatim and served as a public stylesheet from /custom.css.
     save: settings.update.customCss,
   },
-  dashboardType: {
-    log: ({ dashboardType }) => `Dashboard type set to ${dashboardType}`,
-    save: ({ dashboardType }) => settings.update.dashboardType(dashboardType),
-  },
   embedHosts: {
     log: removedOrUpdated(
       "success.embed_hosts_removed",

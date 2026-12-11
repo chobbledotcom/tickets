@@ -123,7 +123,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   bulkEmail: area(
     () => import("#routes/admin/settings/bulk-email.ts"),
-    ["attendees", "bulk-email", "validation"],
+    ["attendees", "bulk-email", "settings", "validation"],
   ),
   calendar: area(
     () => import("#routes/admin/calendar.ts"),

@@ -26,8 +26,8 @@ import type { EmailTemplateType } from "#types";
 /** The settings tab that edits one email template. */
 export const templatePagePath = (which: EmailTemplateType): string =>
   which === "admin"
-    ? "/admin/settings/email-templates/admin"
-    : "/admin/settings/email-templates";
+    ? "/admin/settings/emails/admin"
+    : "/admin/settings/emails/confirmation";
 
 /** Somewhere for a rendered email to point at. Nothing reads it back. */
 const A_TICKET_PAGE = "https://example.test/t/ABC";

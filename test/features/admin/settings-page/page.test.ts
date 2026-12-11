@@ -80,9 +80,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         "Change your password and manage recovery access.",
         '<a href="/admin/settings/appearance">Appearance</a>',
         '<a href="/admin/backup">Backups</a>',
-        '<a href="/admin/emails">Bulk email</a>',
-        '<a href="/admin/settings/business-email">Business email</a>',
-        '<a href="/admin/settings/email-templates">Email templates</a>',
+        '<a href="/admin/settings/emails">Emails</a>',
         '<a href="/admin/settings/features">Features</a>',
         '<a href="/admin/holidays">Holidays</a>',
         '<a href="/admin/listing-defaults">Listing defaults</a>',
@@ -90,6 +88,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         '<a href="/admin/privacy">Privacy</a>',
         '<a href="/admin/redirects">Redirects</a>',
         '<a href="/admin/settings/statuses">Statuses</a>',
+        '<a href="/admin/settings/terms">Terms</a>',
         '<a href="/admin/settings/advanced">Advanced</a>',
         'class="settings-index-footer"',
         '<a href="/admin/debug">Debug</a>',
@@ -156,7 +155,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("displays success message on the matching form when form param is provided", async () => {
       const html = await expectSettingsFormFlash(
-        "/admin/settings/business-email",
+        "/admin/settings/emails",
         "settings-business-email",
         "Business email updated",
         {
@@ -197,24 +196,26 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("each settings page renders its expected form ids", async () => {
       const cases: readonly (readonly [string, string])[] = [
-        ["/admin/settings/business-email", 'id="settings-business-email"'],
+        ["/admin/settings/emails", 'id="settings-business-email"'],
+        ["/admin/settings/emails", 'id="settings-email"'],
         ["/admin/settings/payment", 'id="settings-payment-provider"'],
         ["/admin/settings/embeds", 'id="settings-embed-hosts"'],
         ["/admin/settings/terms", 'id="settings-terms"'],
         ["/admin/settings/account", 'id="settings-password"'],
         ["/admin/settings/appearance", 'id="settings-theme"'],
-        ["/admin/settings/show-public-api", 'id="settings-show-public-api"'],
         [
-          "/admin/settings/email-templates",
+          "/admin/settings/emails/confirmation",
           'id="settings-email-tpl-confirmation"',
         ],
-        [
-          "/admin/settings/email-templates/admin",
-          'id="settings-email-tpl-admin"',
-        ],
-        ["/admin/settings/advanced", 'id="settings-email"'],
+        ["/admin/settings/emails/admin", 'id="settings-email-tpl-admin"'],
         ["/admin/settings/advanced", 'id="settings-google-wallet"'],
         ["/admin/settings/advanced", 'id="settings-apple-wallet"'],
+        ["/admin/settings/advanced", 'id="settings-address-lookup"'],
+        ["/admin/settings/advanced", 'id="settings-listing-column-order"'],
+        ["/admin/settings/advanced", 'id="settings-attendee-column-order"'],
+        ["/admin/settings/advanced", 'id="settings-sms-gateway"'],
+        ["/admin/settings/advanced", 'id="settings-calendar-feeds"'],
+        ["/admin/settings/advanced", 'id="settings-show-public-api"'],
         ["/admin/settings/advanced", 'id="settings-reset-database"'],
       ];
       for (const [path, id] of cases) {
@@ -225,7 +226,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("the email variable table describes every variable", async () => {
       const html = await (
-        await adminGet("/admin/settings/email-templates")
+        await adminGet("/admin/settings/emails/confirmation")
       ).text();
       expectIncludesAll(html, [
         "Link to view the order",
@@ -246,8 +247,11 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       settings.appleWallet.setHostConfigForTest(null);
       settings.googleWallet.setHostConfigForTest(null);
       try {
+        const emailsHtml = await (
+          await adminGet("/admin/settings/emails")
+        ).text();
+        assertStringIncludes(emailsHtml, ">None (disabled)</option>");
         const html = await (await adminGet("/admin/settings/advanced")).text();
-        assertStringIncludes(html, ">None (disabled)</option>");
         assert(!html.includes("Currently using:"));
         assert(!html.includes("Scheduled maintenance"));
       } finally {
@@ -408,7 +412,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         HOST_EMAIL_FROM_ADDRESS: "noreply@example.com",
         HOST_EMAIL_PROVIDER: "resend",
       });
-      const html = await (await adminGet("/admin/settings/advanced")).text();
+      const html = await (await adminGet("/admin/settings/emails")).text();
       assertStringIncludes(html, "Host Resend (noreply@example.com)");
       assert(!html.includes("None (disabled)"));
     });
@@ -429,7 +433,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
 
     it("displays success message on Public API when form param is provided", async () => {
       await expectSettingsFormFlash(
-        "/admin/settings/show-public-api",
+        "/admin/settings/advanced",
         "settings-show-public-api",
         "API enabled",
         {

@@ -17,7 +17,7 @@ import type { ActOnTheStory, TicketsWorld } from "#test/specs/support/world.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 
-const MESSAGES_PATH = "/admin/settings/advanced";
+const MESSAGES_PATH = "/admin/settings/emails";
 
 /** Where the connection form and the test button really post. The Messages
  * page carries several forms whose buttons all say Save, so each is reached by

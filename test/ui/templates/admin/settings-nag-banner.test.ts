@@ -24,7 +24,7 @@ describeWithEnv(
           expectIncludesAll(html, [
             "Finish setting up your site",
             'href="/admin/settings/payment#settings-payment-provider"',
-            'href="/admin/settings/business-email#settings-business-email"',
+            'href="/admin/settings/emails#settings-business-email"',
             'href="/admin/settings/domains#settings-custom-domain"',
           ]);
           assert(!html.includes("superuser"));
@@ -79,7 +79,7 @@ describeWithEnv(
           const html = String(SettingsNagBanner({ items }));
           expectIncludesAll(html, [
             'href="/admin/settings/payment#settings-payment-provider"',
-            'href="/admin/settings/business-email#settings-business-email"',
+            'href="/admin/settings/emails#settings-business-email"',
             'href="/admin/settings/domains#settings-custom-domain"',
             'href="/admin/settings/account#settings-superuser"',
           ]);

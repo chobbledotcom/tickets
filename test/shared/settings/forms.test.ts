@@ -77,7 +77,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "businessEmail",
-    "/admin/settings/business-email",
+    "/admin/settings/emails",
     "text",
     "/admin/settings/business-email",
     "settings-business-email",
@@ -94,16 +94,8 @@ const EXPECTED_FORM_ROWS: readonly (
     "Site theme",
   ],
   [
-    "dashboardType",
-    "/admin/settings/dashboard-type",
-    "/admin/settings/dashboard-type",
-    "settings-dashboard-type",
-    ["dashboardType"],
-    "Dashboard type",
-  ],
-  [
     "calendarFeeds",
-    "/admin/settings/calendar-feeds",
+    "/admin/settings/advanced",
     "/admin/settings/calendar-feeds",
     "settings-calendar-feeds",
     ["calendarFeedsEnabled", "calendarFeedsGroupBy"],
@@ -116,7 +108,7 @@ const EXPECTED_FORM_ROWS: readonly (
     "/admin/settings/terms",
     "settings-terms",
     "termsAndConditions",
-    "Terms and conditions",
+    "Terms",
     "termsAndConditions",
   ],
   [
@@ -159,7 +151,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "listingColumnOrder",
-    "/admin/settings/table-columns",
+    "/admin/settings/advanced",
     "text",
     "/admin/settings/listing-column-order",
     "settings-listing-column-order",
@@ -169,7 +161,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "attendeeColumnOrder",
-    "/admin/settings/table-columns",
+    "/admin/settings/advanced",
     "text",
     "/admin/settings/attendee-column-order",
     "settings-attendee-column-order",
@@ -189,7 +181,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "showPublicApi",
-    "/admin/settings/show-public-api",
+    "/admin/settings/advanced",
     "boolean",
     "/admin/settings/show-public-api",
     "settings-show-public-api",
@@ -199,7 +191,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "addressLookup",
-    "/admin/settings/address-lookup",
+    "/admin/settings/advanced",
     "/admin/settings/address-lookup",
     "settings-address-lookup",
     ["addressLookupProvider", "addressLookupApiKey"],
@@ -243,7 +235,7 @@ const EXPECTED_FORM_ROWS: readonly (
   ],
   [
     "smsGateway",
-    "/admin/settings/sms-gateway",
+    "/admin/settings/advanced",
     "/admin/settings/sms-gateway",
     "settings-sms-gateway",
     [

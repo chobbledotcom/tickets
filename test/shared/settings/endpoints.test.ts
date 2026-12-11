@@ -49,13 +49,16 @@ describe("settings endpoints", () => {
       "/admin/settings/advanced",
     );
     expect(settingsEndpointReturnPath("businessEmail")).toBe(
-      "/admin/settings/business-email",
+      "/admin/settings/emails",
     );
     expect(settingsEndpointReturnPath("customDomain")).toBe(
       "/admin/settings/domains",
     );
     expect(settingsEndpointReturnPath("emailTemplatesAdmin")).toBe(
-      "/admin/settings/email-templates/admin",
+      "/admin/settings/emails/admin",
+    );
+    expect(settingsEndpointReturnPath("emailTemplatesConfirmation")).toBe(
+      "/admin/settings/emails/confirmation",
     );
     expect(settingsEndpointReturnPath("logisticsRunSheet")).toBe(
       "/admin/logistics/run-sheet",
@@ -63,7 +66,7 @@ describe("settings endpoints", () => {
   });
 
   it("declares admin destinations for POST-only endpoints", () => {
-    expect(Object.keys(SETTINGS_ENDPOINT_DESTINATIONS)).toHaveLength(31);
+    expect(Object.keys(SETTINGS_ENDPOINT_DESTINATIONS)).toHaveLength(37);
     expect(SETTINGS_ENDPOINT_DESTINATIONS.settingsHeaderImageDelete).toBe(
       "/admin/settings/header-image/delete",
     );

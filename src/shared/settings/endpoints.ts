@@ -7,7 +7,8 @@
  */
 
 import {
-  EMAIL_TEMPLATES_ADMIN_PATH,
+  EMAILS_ADMIN_PATH,
+  EMAILS_CONFIRMATION_PATH,
   LOGISTICS_RUN_SHEET_PATH,
   SETTINGS_PAGE_DESTINATIONS,
   type SettingsDestinationKey,
@@ -27,35 +28,34 @@ type SettingsEndpointSpec = {
 
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_ENDPOINTS = {
-  addressLookup: { page: "addressLookup", slug: "address-lookup" },
+  addressLookup: { page: "advanced", slug: "address-lookup" },
   appleWallet: { page: "advanced", slug: "apple-wallet" },
-  attendeeColumnOrder: { page: "tableColumns", slug: "attendee-column-order" },
+  attendeeColumnOrder: { page: "advanced", slug: "attendee-column-order" },
   bookingFee: { page: "payment", slug: "booking-fee" },
-  businessEmail: { page: "businessEmail", slug: "business-email" },
-  calendarFeeds: { page: "calendarFeeds", slug: "calendar-feeds" },
+  businessEmail: { page: "emails", slug: "business-email" },
+  calendarFeeds: { page: "advanced", slug: "calendar-feeds" },
   customCss: { page: "appearance", slug: "custom-css" },
   customDomain: { page: "domains", slug: "custom-domain" },
   customDomainValidate: { page: "domains", slug: "custom-domain/validate" },
-  dashboardType: { page: "dashboardType", slug: "dashboard-type" },
-  email: { page: "advanced", slug: "email" },
+  email: { page: "emails", slug: "email" },
   emailTemplatesAdmin: {
     formId: "settings-email-tpl-admin",
-    returnTo: EMAIL_TEMPLATES_ADMIN_PATH,
+    returnTo: EMAILS_ADMIN_PATH,
     slug: "email-templates/admin",
   },
   emailTemplatesConfirmation: {
     formId: "settings-email-tpl-confirmation",
-    page: "emailTemplates",
+    returnTo: EMAILS_CONFIRMATION_PATH,
     slug: "email-templates/confirmation",
   },
-  emailTest: { page: "advanced", slug: "email/test" },
+  emailTest: { page: "emails", slug: "email/test" },
   embedHosts: { page: "embeds", slug: "embed-hosts" },
   externalOrder: { page: "embeds", slug: "external-order" },
   googleWallet: { page: "advanced", slug: "google-wallet" },
   headerImage: { page: "appearance", slug: "header-image" },
   headerImageDelete: { page: "appearance", slug: "header-image/delete" },
   hostSubdomain: { page: "domains", slug: "host-subdomain" },
-  listingColumnOrder: { page: "tableColumns", slug: "listing-column-order" },
+  listingColumnOrder: { page: "advanced", slug: "listing-column-order" },
   logisticsRunSheet: {
     returnTo: LOGISTICS_RUN_SHEET_PATH,
     slug: "logistics-run-sheet",
@@ -70,9 +70,9 @@ export const SETTINGS_ENDPOINTS = {
     slug: "promote-chobble-tickets",
   },
   resetDatabase: { page: "advanced", slug: "reset-database" },
-  showPublicApi: { page: "showPublicApi", slug: "show-public-api" },
+  showPublicApi: { page: "advanced", slug: "show-public-api" },
   siteFooter: { page: "appearance", slug: "site-footer" },
-  smsGateway: { page: "smsGateway", slug: "sms-gateway" },
+  smsGateway: { page: "advanced", slug: "sms-gateway" },
   square: { page: "payment", slug: "square" },
   squareTest: { page: "payment", slug: "square/test" },
   squareWebhook: { page: "payment", slug: "square-webhook" },
@@ -124,12 +124,14 @@ export const settingsFormTarget = (
 
 const VIEW_PAGE_PATHS: readonly string[] = [
   ...Object.values(SETTINGS_PAGE_DESTINATIONS),
-  EMAIL_TEMPLATES_ADMIN_PATH,
+  EMAILS_ADMIN_PATH,
+  EMAILS_CONFIRMATION_PATH,
 ];
 
 type SettingsViewPath =
   | SettingsPagePath<SettingsPageKey>
-  | typeof EMAIL_TEMPLATES_ADMIN_PATH;
+  | typeof EMAILS_ADMIN_PATH
+  | typeof EMAILS_CONFIRMATION_PATH;
 
 type SettingsWriteEndpointName = {
   [Name in SettingsEndpointName]: SettingsEndpointPath<Name> extends SettingsViewPath

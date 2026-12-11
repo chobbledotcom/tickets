@@ -41,18 +41,6 @@ const THEME: Choice = {
   start: "light",
 };
 
-const DASHBOARD_TYPE: Choice = {
-  action: "/admin/settings/dashboard-type",
-  control: "radios",
-  field: "dashboardType",
-  formId: "settings-dashboard-type",
-  other: "groups",
-  page: "/admin/settings/dashboard-type",
-  questionKey: "settings.dashboard_type",
-  savedName: "Dashboard type",
-  start: "listings",
-};
-
 const CHOICES: Choice[] = [
   {
     action: "/admin/settings/external-order",
@@ -71,12 +59,11 @@ const CHOICES: Choice[] = [
     field: "showPublicApi",
     formId: "settings-show-public-api",
     other: "true",
-    page: "/admin/settings/show-public-api",
+    page: "/admin/settings/advanced",
     questionKey: "settings.advanced.public_api",
     savedName: "Public API",
     start: "false",
   },
-  DASHBOARD_TYPE,
   THEME,
 ];
 /* jscpd:ignore-end */
@@ -149,7 +136,6 @@ for (const choice of CHOICES) {
 }
 
 const REFUSALS: [choice: Choice, messageKey: string][] = [
-  [DASHBOARD_TYPE, "error.invalid_dashboard_type"],
   [THEME, "error.invalid_theme"],
 ];
 

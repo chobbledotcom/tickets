@@ -186,11 +186,6 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       "settings.summary.account",
     ),
     settingsLink(
-      "settingsAddressLookup",
-      "nav.sub.address_lookup",
-      "settings.summary.address_lookup",
-    ),
-    settingsLink(
       "settingsAppearance",
       "nav.sub.appearance",
       "settings.summary.appearance",
@@ -203,33 +198,13 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       "attributeNew",
     ),
     settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
-    settingsLink("emails", "nav.sub.bulk_email", "settings.summary.bulk_email"),
-    settingsLink(
-      "settingsBusinessEmail",
-      "nav.sub.business_email",
-      "settings.summary.business_email",
-    ),
-    settingsLink(
-      "settingsCalendarFeeds",
-      "nav.sub.calendar_feeds",
-      "settings.summary.calendar_feeds",
-    ),
-    settingsLink(
-      "settingsDashboardType",
-      "nav.sub.dashboard_type",
-      "settings.summary.dashboard_type",
-    ),
     settingsLink(
       "settingsDomains",
       "nav.sub.domains",
       "settings.summary.domains",
       { visible: (ctx) => ctx.domains },
     ),
-    settingsLink(
-      "settingsEmailTemplates",
-      "nav.sub.email_templates",
-      "settings.summary.email_templates",
-    ),
+    settingsLink("settingsEmails", "nav.sub.emails", "settings.summary.emails"),
     settingsLink("settingsEmbeds", "nav.sub.embeds", "settings.summary.embeds"),
     settingsFeatureLink(
       "externalSources",
@@ -265,11 +240,6 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       "nav.sub.promote",
       "settings.summary.promote",
     ),
-    settingsLink(
-      "settingsShowPublicApi",
-      "nav.sub.public_api",
-      "settings.summary.public_api",
-    ),
     settingsFeatureLink(
       "questions",
       "nav.sub.questions",
@@ -285,17 +255,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
         children: [addLink("redirectNew")],
       },
     ),
-    settingsLink(
-      "settingsSmsGateway",
-      "nav.sub.sms_gateway",
-      "settings.summary.sms_gateway",
-    ),
     settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
-    settingsLink(
-      "settingsTableColumns",
-      "nav.sub.table_columns",
-      "settings.summary.table_columns",
-    ),
     settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
     settingsLink(
       "settingsAdvanced",

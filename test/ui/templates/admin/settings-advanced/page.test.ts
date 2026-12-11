@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import type {
-  EmailTemplateTab,
+  SettingsEmailTab,
   SettingsPageKey,
 } from "#shared/settings/pages.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
@@ -20,7 +20,7 @@ import { advancedDefaultState } from "./state.ts";
 const render = (
   page: SettingsPageKey,
   updates: Partial<AdvancedSettingsPageState> = {},
-  emailTab: EmailTemplateTab = "confirmation",
+  emailTab: SettingsEmailTab = "business",
 ): string =>
   adminSettingsPage(
     OWNER_SESSION,
@@ -36,7 +36,7 @@ describe("adminSettingsPage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the SMS gateway card with current values", () => {
-    const html = render("smsGateway", {
+    const html = render("advanced", {
       smsGatewayBaseUrl: "https://sms.example.com",
       smsGatewayUsername: "myuser",
     });
@@ -50,7 +50,7 @@ describe("adminSettingsPage", () => {
   });
 
   it("masks the SMS gateway secrets when configured", () => {
-    const html = render("smsGateway", {
+    const html = render("advanced", {
       smsGatewayPassphraseConfigured: true,
       smsGatewayPasswordConfigured: true,
       smsGatewayWebhookConfigured: true,
@@ -64,7 +64,7 @@ describe("adminSettingsPage", () => {
   });
 
   it("shows email provider selection when configured", () => {
-    const html = render("advanced", {
+    const html = render("emails", {
       emailFromAddress: "from@test.com",
       emailProvider: "resend",
     });
@@ -76,44 +76,50 @@ describe("adminSettingsPage", () => {
   });
 
   it("hides test button when no email provider configured", () => {
-    const html = render("advanced");
+    const html = render("emails");
     assert(!html.includes("Send Test Email"));
   });
 
   it("uses business email as from address placeholder", () => {
-    const html = render("advanced", { businessEmail: "biz@example.com" });
+    const html = render("emails", { businessEmail: "biz@example.com" });
     assertStringIncludes(html, 'placeholder="biz@example.com"');
   });
 
   it("uses default placeholder when no business email", () => {
-    const html = render("advanced");
+    const html = render("emails");
     assertStringIncludes(html, 'placeholder="tickets@yourdomain.com"');
   });
 
   it("shows host email label when hostEmailLabel is set", () => {
-    const html = render("advanced", {
+    const html = render("emails", {
       hostEmailLabel: "Host Resend (noreply@example.com)",
     });
     assertStringIncludes(html, "Host Resend (noreply@example.com)");
   });
 
   it("shows None disabled when no hostEmailLabel set", () => {
-    const html = render("advanced");
+    const html = render("emails");
     assertStringIncludes(html, "None (disabled)");
   });
 
-  it("shows tabs for confirmation and admin email templates", () => {
-    const confirmation = render("emailTemplates");
-    expectIncludesAll(confirmation, [
-      "<h1>Email templates</h1>",
+  it("shows tabs for business email, email templates, and bulk email", () => {
+    const business = render("emails");
+    expectIncludesAll(business, [
+      "<h1>Emails</h1>",
       'class="entity-tabs"',
-      'href="/admin/settings/email-templates"',
-      'href="/admin/settings/email-templates/admin"',
-      'id="settings-email-tpl-confirmation"',
+      'href="/admin/settings/emails"',
+      'href="/admin/settings/emails/confirmation"',
+      'href="/admin/settings/emails/admin"',
+      'href="/admin/emails"',
+      'id="settings-business-email"',
     ]);
+    assert(!business.includes('id="settings-email-tpl-confirmation"'));
+
+    const confirmation = render("emails", {}, "confirmation");
+    assertStringIncludes(confirmation, 'id="settings-email-tpl-confirmation"');
     assert(!confirmation.includes('id="settings-email-tpl-admin"'));
 
-    const admin = render("emailTemplates", {}, "admin");
+    const admin = render("emails", {}, "admin");
     assertStringIncludes(admin, 'id="settings-email-tpl-admin"');
     assert(!admin.includes('id="settings-email-tpl-confirmation"'));
   });
