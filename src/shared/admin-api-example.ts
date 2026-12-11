@@ -478,7 +478,7 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     ),
     {
       description:
-        "List the records a review or an image can link to: listings, groups, news posts, and pages.",
+        "List the records a review or an image can link to: listings, groups, news posts, pages, and (for staff when warehouse is on) stock items and stock locations.",
       method: "GET",
       path: "/api/admin/item-links",
       response: json({

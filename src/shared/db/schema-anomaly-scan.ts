@@ -3,10 +3,7 @@
 import * as v from "valibot";
 import { queryAllPrimary } from "#db/client.ts";
 import { sql, sqlList } from "#db/sql.ts";
-import {
-  STOCK_SCAN_BUDGET,
-  scanStockAnomalies,
-} from "#db/stock/anomaly-scan.ts";
+import { scanStockAnomalies } from "#db/stock/anomaly-scan.ts";
 import {
   RECOVERY_CHECKABLE_NODES,
   RECOVERY_STATE_WITHOUT_CHECKOUT_ID,
@@ -67,12 +64,10 @@ const SUMUP_SCAN = sql`SELECT reference_index AS record_id, recovery_state, sumu
          LIMIT ${SCAN_LIMIT}`;
 
 /** Scan the stored rows for every declared impossible state. */
-export const scanSchemaAnomalies = async (
-  stockBudget = STOCK_SCAN_BUDGET,
-): Promise<SchemaScanReport> => {
+export const scanSchemaAnomalies = async (): Promise<SchemaScanReport> => {
   const [sumupRows, stock] = await Promise.all([
     queryAllPrimary<SumupScanRow>(SUMUP_SCAN),
-    scanStockAnomalies(SCAN_LIMIT, stockBudget),
+    scanStockAnomalies(SCAN_LIMIT),
   ]);
   return {
     anomalies: [...sumupRows.map(sumupAnomaly), ...stock.anomalies],

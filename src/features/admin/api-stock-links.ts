@@ -50,8 +50,9 @@ import type { StockItemListingFailure } from "#shared/stock/item-listings.ts";
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
 const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
 
-const wireLink = (link: StockItemAccessory | StockItemListing) =>
-  recordWireRow(link, []);
+const wireLink = <Row extends StockItemAccessory | StockItemListing>(
+  link: Row,
+) => recordWireRow(link, []) as Record<string, unknown>;
 
 const itemNotFound = (): Response =>
   apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });
@@ -85,6 +86,37 @@ const itemChildAnswer = <
     ? jsonResponse({ [key]: wireLink(result.value) }, status)
     : itemChildFailure(refusals, result.error, linkParentId);
 
+/** Parse a stock row JSON body under `policy`, answering 404 when the stock
+ *  row is missing on primary so invalid bodies distinguish missing rows from
+ *  bad input. */
+export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
+  spec: {
+    readonly exists: (id: number) => Promise<boolean>;
+    readonly idParam: string;
+    readonly label: string;
+    readonly policy: ReturnType<typeof recordJsonPolicy>;
+    readonly schema: Schema;
+  },
+  run: (
+    id: number,
+    parsed: v.InferOutput<Schema>,
+    params: RouteParams,
+  ) => Response | Promise<Response>,
+): RouteHandlerFn => {
+  const missing = () => apiFailureResponse(spec.label, { kind: "not-found" });
+  return (request, params) =>
+    withAuth(request, spec.policy, async (_session, body) => {
+      const id = params[spec.idParam] as number;
+      const parsed = parseApiBody(spec.schema, body);
+      if (!parsed.ok) {
+        return (await spec.exists(id))
+          ? apiErrorResponse(parsed.error)
+          : missing();
+      }
+      return await run(id, parsed.value, params);
+    });
+};
+
 const itemChildRoute =
   (
     run: (
@@ -108,15 +140,16 @@ const withItemChildBody = <Schema extends v.GenericSchema>(
     parsed: v.InferOutput<Schema>,
   ) => Promise<Response>,
 ): RouteHandlerFn =>
-  itemChildRoute(async (itemId, params, body) => {
-    const parsed = parseApiBody(schema, body);
-    if (!parsed.ok) {
-      return (await itemExistsPrimary(itemId))
-        ? apiErrorResponse(parsed.error)
-        : itemNotFound();
-    }
-    return await run(itemId, params, parsed.value);
-  });
+  stockRowBodyRoute(
+    {
+      exists: itemExistsPrimary,
+      idParam: "itemId",
+      label: stockItemRecord.api.label,
+      policy: itemPolicy,
+      schema,
+    },
+    (itemId, parsed, params) => run(itemId, params, parsed),
+  );
 
 const itemChildHandlers = <
   ChildName extends keyof typeof stockItemApi.children,
@@ -188,22 +221,34 @@ const itemChildHandlers = <
   };
 };
 
-const handleAccessoryList = itemChildRoute(async (itemId) => {
-  const links = await getStockItemKitLinks(itemId);
-  return links === null
-    ? itemNotFound()
-    : jsonResponse({
-        accessories: links.accessories.map(wireLink),
-        parents: links.parents.map(wireLink),
-      });
-});
+const childListRoute = <Child extends "accessories" | "listings", Loaded>(
+  child: Child,
+  load: (itemId: number) => Promise<Loaded | null>,
+  format: (loaded: Loaded) => Record<string, unknown>,
+): RouteHandlerFn =>
+  itemChildRoute(async (itemId) => {
+    const loaded = await load(itemId);
+    return loaded === null
+      ? itemNotFound()
+      : jsonResponse(
+          v.parse(stockItemApi.custom[child].responseSchema, format(loaded)),
+        );
+  });
 
-const handleListingList = itemChildRoute(async (itemId) => {
-  const listings = await getStockItemListings(itemId);
-  return listings === null
-    ? itemNotFound()
-    : jsonResponse({ listings: listings.map(wireLink) });
-});
+const handleAccessoryList = childListRoute(
+  "accessories",
+  getStockItemKitLinks,
+  (links) => ({
+    accessories: links.accessories.map(wireLink),
+    parents: links.parents.map(wireLink),
+  }),
+);
+
+const handleListingList = childListRoute(
+  "listings",
+  getStockItemListings,
+  (listings) => ({ listings: listings.map(wireLink) }),
+);
 
 /** Child link write handlers and custom list handlers for stock items. */
 export const stockItemLinkApi = {

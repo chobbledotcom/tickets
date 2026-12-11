@@ -240,10 +240,17 @@ export const stockItemApi = {
     ...itemResource.api.custom,
     accessories: {
       method: "GET",
+      responseSchema: v.object({
+        accessories: v.array(StockItemAccessoryRowSchema),
+        parents: v.array(StockItemAccessoryRowSchema),
+      }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/accessories`,
     },
     listings: {
       method: "GET",
+      responseSchema: v.object({
+        listings: v.array(StockItemListingRowSchema),
+      }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/listings`,
     },
   },

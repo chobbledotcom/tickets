@@ -237,7 +237,9 @@ const itemChildEndpoints = <Child extends keyof typeof ITEM_RESOURCE.children>(
     >;
     readonly deleteName: string;
     readonly desc: readonly [string, string, string, string];
-    readonly listResponse: object;
+    readonly listResponse: v.InferInput<
+      (typeof ITEM_RESOURCE.custom)[Child]["responseSchema"]
+    >;
     readonly responseKey: "accessory" | "listing";
     readonly row: object;
     readonly updateBody: v.InferInput<
@@ -249,7 +251,9 @@ const itemChildEndpoints = <Child extends keyof typeof ITEM_RESOURCE.children>(
     description: spec.desc[0],
     method: "GET",
     path: childDocBase(ITEM_RESOURCE, child),
-    response: json(spec.listResponse),
+    response: json(
+      v.parse(ITEM_RESOURCE.custom[child].responseSchema, spec.listResponse),
+    ),
   },
   ...childWriteDocs([ITEM_RESOURCE, child], {
     createBody: spec.createBody,

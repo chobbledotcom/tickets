@@ -9,8 +9,6 @@ import { tables } from "#db/select/tables.ts";
 import { readStockSnapshots } from "#db/stock/attribute-snapshot.ts";
 import { getStockLocationSnapshots } from "#db/stock/locations.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { adminApiIdParam } from "#shared/admin-api-resources.ts";
@@ -22,7 +20,6 @@ import {
   stockLocationRecord,
   stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import {
   recordApi,
   recordJsonPolicy,
@@ -38,7 +35,7 @@ import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
-import { stockItemLinkApi } from "./api-stock-links.ts";
+import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
 import { STOCK_EDITS } from "./stock-edit.ts";
 
 /** The route that moves one row to the status that the event of the body
@@ -59,19 +56,17 @@ const transitionRoute = <
     stripKeys: readonly string[];
   },
 ): RouteHandlerFn => {
-  const param = adminApiIdParam(record.api.label);
-  const policy = recordJsonPolicy(record.list);
   const responseKey = record.api.label.toLowerCase();
-  return (request, params) =>
-    withAuth(request, policy, async (_session, body) => {
-      const id = params[param] as number;
-      const parsed = parseApiBody(spec.schema, body);
-      if (!parsed.ok) {
-        return (await spec.exists(id))
-          ? apiErrorResponse(parsed.error)
-          : apiFailureResponse(record.api.label, { kind: "not-found" });
-      }
-      const moved = await spec.move(id, parsed.value);
+  return stockRowBodyRoute(
+    {
+      exists: spec.exists,
+      idParam: adminApiIdParam(record.api.label),
+      label: record.api.label,
+      policy: recordJsonPolicy(record.list),
+      schema: spec.schema,
+    },
+    async (id, parsed) => {
+      const moved = await spec.move(id, parsed);
       return moved.ok
         ? jsonResponse({
             [responseKey]: recordWireRow(moved.value, spec.stripKeys),
@@ -80,7 +75,8 @@ const transitionRoute = <
             record.api.label,
             refusalVerdict(spec.refusals, moved.error),
           );
-    });
+    },
+  );
 };
 
 const STOCK_PRIVATE_KEYS = {

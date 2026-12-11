@@ -5,24 +5,21 @@ import { getAllGroupNames } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getAllListingLinkOptions } from "#db/listings/catalog.ts";
 import { getNewsPostNames } from "#db/news-posts.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { sitePages } from "#db/site-pages.ts";
-import { getAllStockItems } from "#db/stock/items.ts";
-import { getAllStockLocations } from "#db/stock/locations.ts";
+import { getStockItemLinkOptions } from "#db/stock/items.ts";
+import { getStockLocationLinkOptions } from "#db/stock/locations.ts";
 import { mapParallel } from "#fp";
+import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
 } from "#shared/stock/machines.ts";
-import { type AdminLevel, isSiteRole, isStaffRole } from "#types";
+import type { AdminLevel } from "#types";
 import {
   type ItemLinkOption,
   type ItemLinkType,
   ItemLinkTypeSchema,
-  isSiteContentItemLinkType,
-  isWarehouseItemLinkType,
 } from "./target.ts";
 
 const listingOptions = async (): Promise<ItemLinkOption[]> => {
@@ -80,14 +77,14 @@ const loadOptions: Record<ItemLinkType, () => Promise<ItemLinkOption[]>> = {
   stock_item: async () =>
     stockOptions(
       "stock_item",
-      await getAllStockItems(),
+      await getStockItemLinkOptions(),
       (item) => item.sku,
       STOCK_ITEM_MACHINE.deletable,
     ),
   stock_location: async () =>
     stockOptions(
       "stock_location",
-      inTreeOrder(await getAllStockLocations()),
+      await getStockLocationLinkOptions(),
       (location) => location.path,
       STOCK_LOCATION_MACHINE.deletable,
     ),
@@ -97,17 +94,10 @@ const loadOptions: Record<ItemLinkType, () => Promise<ItemLinkOption[]>> = {
  *  role. Stock items and locations need a staff role and the warehouse feature. */
 export const itemLinkOptions = async (
   adminLevel: AdminLevel,
-  options: { readonly includeWarehouse?: boolean } = {},
+  options: { readonly kinds?: readonly ItemLinkType[] } = {},
 ): Promise<ItemLinkOption[]> => {
-  const allowSite = isSiteRole(adminLevel);
-  const allowWarehouse =
-    options.includeWarehouse !== false &&
-    isStaffRole(adminLevel) &&
-    settingsRead.features.warehouse;
-  const allowed = ItemLinkTypeSchema.options.filter(
-    (kind) =>
-      (allowSite || !isSiteContentItemLinkType(kind)) &&
-      (allowWarehouse || !isWarehouseItemLinkType(kind)),
+  const allowed = (options.kinds ?? ItemLinkTypeSchema.options).filter(
+    (kind) => itemLinkKindRefusal(adminLevel, kind) === null,
   );
   const loaded = await mapParallel((type: ItemLinkType) => loadOptions[type]())(
     allowed,

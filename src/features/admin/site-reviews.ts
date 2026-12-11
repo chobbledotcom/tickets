@@ -11,8 +11,9 @@ import { getFlash } from "#shared/flash-context.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
 import {
-  isWarehouseItemLinkType,
+  isReviewItemLinkType,
   itemLinkTargets,
+  ReviewItemLinkTypeSchema,
 } from "#shared/item-links/target.ts";
 import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
@@ -35,7 +36,9 @@ const linkContent = async (
   reviewId?: number,
 ): Promise<ItemLinks> => {
   const [options, targets] = await Promise.all([
-    itemLinkOptions(session.adminLevel, { includeWarehouse: false }),
+    itemLinkOptions(session.adminLevel, {
+      kinds: ReviewItemLinkTypeSchema.options,
+    }),
     reviewId === undefined
       ? Promise.resolve([])
       : getItemTargetsForReview(reviewId),
@@ -62,8 +65,8 @@ const pages = recordPages(reviewRecord, {
     adminReviewNewPage(session, await linkContent(session), error),
   toInput: (values, form) => ({
     ...reviewInput(values),
-    items: parseItemLinkTargets(form, "reviewItems").filter(
-      (target) => !isWarehouseItemLinkType(target.kind),
+    items: parseItemLinkTargets(form, "reviewItems").filter((target) =>
+      isReviewItemLinkType(target.kind),
     ),
   }),
 });

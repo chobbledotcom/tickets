@@ -9,7 +9,7 @@
 
 import { queryAllPrimary, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatch, readBatchPrimary } from "#db/read.ts";
+import { readBatch, readBatchPrimary, readRows } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -84,6 +84,11 @@ const allRows = requestCachedTable(table, "id");
 
 /** Every item, for the JSON list. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
+
+/** Narrow item fields for image link pickers. */
+export const getStockItemLinkOptions = (): Promise<
+  Pick<StockItem, "id" | "name" | "sku" | "status">[]
+> => readRows(from(table).sortedBy("id").pick("id", "name", "sku", "status"));
 
 export type StockItemListRow = Pick<
   StockItem,
