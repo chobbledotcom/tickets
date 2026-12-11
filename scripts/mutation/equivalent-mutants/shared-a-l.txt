@@ -42,11 +42,6 @@ src/shared/admin-surface/definitions.ts::groupDestinations.audience~1c9r0s3  ?? 
 src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0fm0n34 # the placeholder key is never stored: a failed condition always aborts on its NULL value
 src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "__required_setting_condition__ mutated" audited:0fm0n34 # same as above; no successful statement exposes this key
 src/shared/db/admin-features.ts::usageJsonEntry~1oaokhg  ?? → || audited:0fm0n34 # inUseSql: a non-empty SQL string|undefined, so only undefined reaches the fallback
-# Invariant-based, confirmed by reading toUnits: `lineIdxs` comes from toUnits,
-# which assigns lineIdx as the flatMap array index, so the sort's input is
-# always already ascending — and `sort((a,b) => a/b)` is identity on an
-# already-ascending array, so swapping the comparator changes nothing.
-src/shared/checkout-pricing.ts::toLines.lineIdxs~1uom1op  - → / audited:0qjbe5a # toUnits gives ascending lineIdx; a/b is identity on sorted input
 
 # largest-remainder: option hooks are functions when present, so they are
 # truthy; undefined falls through to the same default under `??` and `||`.
