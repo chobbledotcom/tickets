@@ -129,7 +129,12 @@ export type IndexedWrites<Name extends TableWithId, Input, Taken> = Readonly<{
     writtenColumns?: (tx: TxScope) => Promise<RecordChanges<Name>>,
     transaction?: TxScope,
   ) => WrittenRow<Name, Taken>;
-  save: IdWrite<number | null, Name, Input, Taken>;
+  save: (
+    id: number | null,
+    input: Input,
+    transaction?: TxScope,
+    writtenColumns?: (tx: TxScope) => Promise<RecordChanges<Name>>,
+  ) => WrittenRow<Name, Taken | "notFound">;
   update: IdWrite<number, Name, Input, Taken>;
 }>;
 
@@ -224,9 +229,9 @@ export const indexedWrites = <
 
   return {
     create,
-    save: (id, input, transaction) =>
+    save: (id, input, transaction, writtenColumns) =>
       id === null
-        ? create(input, undefined, transaction)
+        ? create(input, writtenColumns, transaction)
         : update(id, input, transaction),
     update,
   };

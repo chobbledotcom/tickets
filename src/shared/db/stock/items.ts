@@ -34,6 +34,7 @@ import {
   firstRowOn,
   type KeyedWrite,
   keyedSave,
+  newScanTokenColumns,
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
@@ -112,7 +113,12 @@ export const readStockItemOn = readCheckedRowOn(table);
 
 type SkuWrite = KeyedWrite<"stock_items", "skuIndex">;
 
-const saveBySku = keyedSave(table, "skuIndex", "sku_taken");
+const saveBySku = keyedSave(
+  table,
+  "skuIndex",
+  "sku_taken",
+  newScanTokenColumns,
+);
 
 /** The location, the revision, and the status of an item before its save. */
 type StoredItem = Pick<StockItem, "locationId" | "revision" | "status">;

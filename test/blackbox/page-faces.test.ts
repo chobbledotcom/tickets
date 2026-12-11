@@ -193,6 +193,7 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/sms": "/admin/ | no sub-nav | sms",
   "/admin/stock/items": "/admin/stock/items | sub-nav | warehouse",
   "/admin/stock/items/new": "/admin/stock/items | sub-nav | -",
+  "/admin/stock/labels": "/admin/stock/items | no sub-nav | -",
   "/admin/stock/locations":
     "/admin/stock/items > /admin/stock/locations | sub-nav | warehouse",
   "/admin/stock/locations/new":

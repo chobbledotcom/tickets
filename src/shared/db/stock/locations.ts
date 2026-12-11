@@ -23,6 +23,7 @@ import {
   deleteStoredRow,
   type KeyedWrite,
   keyedSave,
+  newScanTokenColumns,
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
@@ -149,7 +150,12 @@ const treeRows = async (tx: TxScope) =>
 
 type PlacedWrite = KeyedWrite<"stock_locations", "pathIndex">;
 
-const saveByPath = keyedSave(table, "pathIndex", "path_taken");
+const saveByPath = keyedSave(
+  table,
+  "pathIndex",
+  "path_taken",
+  newScanTokenColumns,
+);
 
 /** Write the new path of each location below one that moved. */
 const writeMovedPaths = async (

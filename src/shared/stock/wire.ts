@@ -14,9 +14,17 @@ import {
   KitReadinessKindSchema,
   type KitRollup,
 } from "#shared/stock/kit-rollup.ts";
+import {
+  type ResolvedWarehouseScan,
+  type StockLabel,
+  type StockLabelPreset,
+  StockLabelPresetIdSchema,
+} from "#shared/stock/labels-and-scans.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
 import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
+import { StockTargetKindSchema } from "#shared/stock/targets.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { stringFields } from "#shared/validation/string.ts";
 
 const NonNegativeWholeNumber = integerAtLeast(0);
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
@@ -115,6 +123,39 @@ export const WarehouseSettingsResponseSchema = v.object({
   warehouse_settings: WarehouseSettingsSchema,
 });
 
+const STOCK_SCAN_WIRE_FIELDS = {
+  ...stringFields("code", "name", "scan_token", "scan_url"),
+  id: PositiveWholeNumber,
+  kind: StockTargetKindSchema,
+};
+
+/** Wire shape of one resolved scan lookup (`GET /api/admin/warehouse/scan`). */
+export const WarehouseScanResultSchema = v.object({
+  ...STOCK_SCAN_WIRE_FIELDS,
+  ...stringFields("path", "status"),
+});
+
+/** Wire shape of one printable label preset (`GET /api/admin/warehouse/labels`). */
+export const StockLabelPresetWireSchema = v.object({
+  columns: PositiveWholeNumber,
+  height_mm: PositiveWholeNumber,
+  id: StockLabelPresetIdSchema,
+  rows: PositiveWholeNumber,
+  width_mm: PositiveWholeNumber,
+});
+
+/** Wire shape of one rendered QR label (`GET /api/admin/warehouse/labels`). */
+export const StockLabelWireSchema = v.object({
+  ...STOCK_SCAN_WIRE_FIELDS,
+  ...stringFields("subtitle", "svg"),
+});
+
+/** Response envelope for `GET /api/admin/warehouse/labels`. */
+export const WarehouseLabelsResponseSchema = v.object({
+  labels: v.array(StockLabelWireSchema),
+  preset: StockLabelPresetWireSchema,
+});
+
 /** Recursively rename every object key in a plain wire value to snake_case. */
 const toWireValue = (value: unknown): unknown =>
   typeof value !== "object" || value === null
@@ -141,3 +182,16 @@ export const wireStockSummary = serializeWire<
 export const wireKitSummary = serializeWire<KitRollup, typeof KitSummarySchema>(
   KitSummarySchema,
 );
+
+export const wireWarehouseScanResult = serializeWire<
+  ResolvedWarehouseScan,
+  typeof WarehouseScanResultSchema
+>(WarehouseScanResultSchema);
+
+export const wireWarehouseLabels = serializeWire<
+  {
+    readonly labels: readonly StockLabel[];
+    readonly preset: StockLabelPreset;
+  },
+  typeof WarehouseLabelsResponseSchema
+>(WarehouseLabelsResponseSchema);

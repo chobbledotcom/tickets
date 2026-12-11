@@ -269,6 +269,15 @@ export const AREAS_M_Z = {
       stockItemListingDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings/:listingId/detach`,
     },
   ),
+  // Staff print QR label sheets and open records by permanent scan token.
+  stockLabels: {
+    audience: STAFF_ADMIN_LEVELS,
+    view: {
+      stockLabels: "/admin/stock/labels",
+      stockScanItem: `/admin/stock/scan/${STOCK_TARGETS.stock_item.scanCode}/:token`,
+      stockScanLocation: `/admin/stock/scan/${STOCK_TARGETS.stock_location.scanCode}/:token`,
+    },
+  },
   // Staff manage the places that hold stock. Only an owner deletes one.
   stockLocations: stockArea(
     "stockLocations",

@@ -226,5 +226,19 @@
   "stock.filter.error.range": "Min weight cannot be more than max weight. Change one of them.",
   "stock.filter.error.repeated": "{field} was sent more than once. Choose one value.",
   "stock.filter.error.attributes_off": "Attribute filters are turned off. Clear the filters to see your stock.",
-  "stock.item.none_matching": "No stock items match these filters."
+  "stock.item.none_matching": "No stock items match these filters.",
+  "stock.labels.title": "QR labels",
+  "stock.labels.print": "Print",
+  "stock.labels.print_action": "Print labels",
+  "stock.labels.print_one": "Print label ({preset})",
+  "stock.labels.print_kit": "Print item and kit",
+  "stock.labels.print_children": "Print location and inside locations",
+  "stock.labels.scan_url": "Scan link",
+  "stock.labels.compact_code": "Compact scan code",
+  "stock.labels.permanent_note": "This QR code stays the same if you rename the SKU or move the location.",
+  "stock.labels.count": "{count, plural, one {1 label} other {# labels}}",
+  "stock.labels.none": "No labels to print.",
+  "stock.labels.preset.thermal_50x25": "Thermal 50 × 25 mm",
+  "stock.labels.preset.thermal_62x29": "Thermal 62 × 29 mm",
+  "stock.labels.preset.a4_3x8": "A4 3 × 8 (70 × 37 mm)"
 }

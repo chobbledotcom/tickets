@@ -11,6 +11,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { readStockSnapshots } from "#db/stock/attribute-snapshot.ts";
+import { loadStockLabelsForParams } from "#db/stock/labels.ts";
 import { getStockLocationSnapshots } from "#db/stock/locations.ts";
 import {
   hydrateLocationCapacity,
@@ -18,6 +19,7 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { resolveWarehouseScan } from "#db/stock/scan.ts";
 import { requiredMapValue } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
@@ -57,6 +59,8 @@ import {
   WarehouseSettingsResponseSchema,
   WarehouseSettingsSchema,
   wireStockSummary,
+  wireWarehouseLabels,
+  wireWarehouseScanResult,
 } from "#shared/stock/wire.ts";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
 import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
@@ -114,8 +118,8 @@ const transitionRoute = <
 };
 
 const STOCK_PRIVATE_KEYS = {
-  stock_item: ["sku_index"],
-  stock_location: ["path_index"],
+  stock_item: ["scan_token_index", "sku_index"],
+  stock_location: ["path_index", "scan_token_index"],
 } as const;
 
 /** The options of the JSON API of one stock record: the status route, the
@@ -186,32 +190,37 @@ const itemOptions = stockApiOptions(
   stockItemStatus,
 );
 
-const handleStockItemList: RouteHandlerFn = (request) =>
-  withAuth(request, recordJsonPolicy(stockItemRecord.list), async () => {
-    const { errors, filters } = parseStockRequestFilters(request);
-    if (errors.length > 0) {
-      return apiErrorResponse(requireValue(errors[0], "filter error").message);
-    }
-    const result = await queryFilteredStockItems(filters, {
-      includeKitReadiness: filters.kitState !== null,
-    });
-    const optionIdsByItem =
-      await ATTRIBUTE_OPTION_LINKS.stock_item.getIdsByKeys(
-        result.items.map((item) => item.id),
-      );
-    return jsonResponse({
-      "stock-items": result.items.map((item) =>
-        recordWireRow(
-          {
-            ...item,
-            attributeOptionIds: requiredMapValue(optionIdsByItem, item.id),
-          },
-          STOCK_PRIVATE_KEYS.stock_item,
-        ),
-      ),
-      summary: wireStockSummary(result.summary),
-    });
+const warehouseReadRoute =
+  (run: (request: Request) => Response | Promise<Response>): RouteHandlerFn =>
+  (request) =>
+    withAuth(request, recordJsonPolicy(stockItemRecord.list), () =>
+      run(request),
+    );
+
+const handleStockItemList = warehouseReadRoute(async (request) => {
+  const { errors, filters } = parseStockRequestFilters(request);
+  if (errors.length > 0) {
+    return apiErrorResponse(requireValue(errors[0], "filter error").message);
+  }
+  const result = await queryFilteredStockItems(filters, {
+    includeKitReadiness: filters.kitState !== null,
   });
+  const optionIdsByItem = await ATTRIBUTE_OPTION_LINKS.stock_item.getIdsByKeys(
+    result.items.map((item) => item.id),
+  );
+  return jsonResponse({
+    "stock-items": result.items.map((item) =>
+      recordWireRow(
+        {
+          ...item,
+          attributeOptionIds: requiredMapValue(optionIdsByItem, item.id),
+        },
+        STOCK_PRIVATE_KEYS.stock_item,
+      ),
+    ),
+    summary: wireStockSummary(result.summary),
+  });
+});
 
 const stockItemApiRoutes = {
   ...recordApi(
@@ -245,10 +254,32 @@ const warehouseSettingsPayload = () =>
 const warehouseSettingsApiRoutes = gatedByFeature(
   ADMIN_API_RESOURCES.warehouse,
   {
-    "GET /api/admin/warehouse/settings": (request) =>
-      withAuth(request, recordJsonPolicy(stockItemRecord.list), () =>
-        jsonResponse(warehouseSettingsPayload()),
-      ),
+    "GET /api/admin/warehouse/labels": warehouseReadRoute(async (request) => {
+      const loaded = await loadStockLabelsForParams(
+        new URL(request.url).searchParams,
+      );
+      if (!loaded.ok) return apiErrorResponse(loaded.error);
+      if (loaded.value === null) {
+        return apiErrorResponse("Stock record not found", 404);
+      }
+      return jsonResponse(wireWarehouseLabels(loaded.value));
+    }),
+    "GET /api/admin/warehouse/scan": warehouseReadRoute(async (request) => {
+      const raw = new URL(request.url).searchParams.get("q") ?? "";
+      const lookup = await resolveWarehouseScan(raw);
+      if (lookup.kind === "invalid") {
+        return apiErrorResponse(
+          "q must be a scan URL, token, SKU, or location path",
+        );
+      }
+      if (lookup.kind === "not_found") {
+        return apiErrorResponse("Stock record not found", 404);
+      }
+      return jsonResponse(wireWarehouseScanResult(lookup.record));
+    }),
+    "GET /api/admin/warehouse/settings": warehouseReadRoute(() =>
+      jsonResponse(warehouseSettingsPayload()),
+    ),
     "PUT /api/admin/warehouse/settings": (request) =>
       withAuth(
         request,

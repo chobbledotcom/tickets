@@ -97,6 +97,61 @@
   }
 }
 
+.stock-label-preview svg {
+  display: block;
+  height: 10rem;
+  width: 10rem;
+}
+
+.stock-label-toolbar {
+  margin-bottom: var(--space-m);
+}
+
+.stock-label-sheet {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+}
+
+.stock-label-card {
+  align-items: center;
+  background: white;
+  border: 1px solid var(--color-border);
+  color: #111;
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.5rem;
+}
+
+.stock-label-qr svg {
+  display: block;
+  flex-shrink: 0;
+  height: 4.5rem;
+  width: 4.5rem;
+}
+
+.stock-label-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stock-label-code {
+  font-family: monospace;
+  font-size: 0.95rem;
+}
+
+.stock-label-name {
+  font-size: 0.85rem;
+}
+
+.stock-label-sub {
+  color: #555;
+  font-size: 0.75rem;
+}
+
 /* Link/button rows attached to a table.
    No margin or padding; the surrounding flex container supplies vertical gap. */
 .table-action-btns {

@@ -81,10 +81,16 @@ export const stockTables = declaredTables([
         optionalLimit("inner_height_mm"),
         optionalLimit("max_volume_cm3"),
         ["revision", wholeNumberStartingAtOne],
+        ["scan_token", textStartingBlank],
+        ["scan_token_index", textStartingBlank],
       ],
       indexes: [
         plainIndex("idx_stock_locations_parent", "parent_id"),
         uniqueIndex("idx_stock_locations_path", "path_index"),
+        {
+          ...uniqueIndex("idx_stock_locations_scan_token", "scan_token_index"),
+          where: sql`scan_token_index <> ''`,
+        },
       ],
     },
   ],
@@ -135,10 +141,16 @@ export const stockTables = declaredTables([
           )(defaulted(text, STOCK_ITEM_MACHINE.start)),
         ],
         ["revision", wholeNumberStartingAtOne],
+        ["scan_token", textStartingBlank],
+        ["scan_token_index", textStartingBlank],
       ],
       indexes: [
         plainIndex("idx_stock_items_location", "location_id"),
         uniqueIndex("idx_stock_items_sku", "sku_index"),
+        {
+          ...uniqueIndex("idx_stock_items_scan_token", "scan_token_index"),
+          where: sql`scan_token_index <> ''`,
+        },
       ],
     },
   ],
