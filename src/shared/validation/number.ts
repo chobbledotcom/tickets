@@ -52,7 +52,7 @@ export const NonNegativeIntSchema = v.pipe(
   v.transform(Number),
   v.safeInteger(),
 );
-const PositiveIntSchema = v.pipe(NonNegativeIntSchema, v.minValue(1));
+export const PositiveIntSchema = v.pipe(NonNegativeIntSchema, v.minValue(1));
 type IntSchema = v.GenericSchema<string, number>;
 
 const parseIntWithSchema = (schema: IntSchema, value: string): number | null =>

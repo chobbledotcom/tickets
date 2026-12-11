@@ -34,7 +34,14 @@ import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
-import { byId, compact, mapById, requiredMapValue } from "#fp";
+import {
+  byId,
+  compact,
+  fieldById,
+  groupToMap,
+  mapById,
+  requiredMapValue,
+} from "#fp";
 import {
   type AttributeFilterGroup,
   facetedAttributeFilterGroups,
@@ -253,32 +260,19 @@ export const queryFilteredStockItems = async (
     filters.locationId,
     filters.includeSublocations,
   );
-  const listingItemIds =
-    filters.listingId === null
-      ? null
-      : new Set(
-          listingLinks
-            .filter((link) => link.listingId === filters.listingId)
-            .map((link) => link.stockItemId),
-        );
-
-  const kitReadinessByItem = new Map<number, KitReadinessKind>();
-  if (options.includeKitReadiness) {
-    const itemsById = byId<StockMeasureItem>([...kitAccessories, ...sqlItems]);
-    const reservedReady = settingsRead.warehouseReservedReady;
-    for (const item of sqlItems) {
-      // single-assignment-ignore: build readiness lookup map once per request
-      kitReadinessByItem.set(
-        item.id,
-        kitRollupFor(item.id, itemsById, kitLinks, reservedReady).readiness
-          .kind,
-      );
-    }
-  }
+  const itemsById = byId<StockMeasureItem>([...kitAccessories, ...sqlItems]);
+  const reservedReady = settingsRead.warehouseReservedReady;
+  const kitReadinessByItem = options.includeKitReadiness
+    ? mapById(
+        (item: StockItem) =>
+          kitRollupFor(item.id, itemsById, kitLinks, reservedReady).readiness
+            .kind,
+      )(sqlItems)
+    : new Map<number, KitReadinessKind>();
 
   const candidates = applyStockItemFilters(sqlItems, filters, {
     kitReadinessByItem,
-    listingItemIds,
+    listingItemIds: null,
     locationIds,
   });
   const candidateIds = candidates.map((item) => item.id);
@@ -303,13 +297,10 @@ export const queryFilteredStockItems = async (
     attributesByItem,
   )(candidates);
 
-  const linksByItem = Map.groupBy(listingLinks, (link) => link.stockItemId);
-  const listingNamesByItem = new Map(
-    Array.from(linksByItem, ([itemId, links]) => [
-      itemId,
-      links.map((link) => link.listingName),
-    ]),
-  );
+  const listingNamesByItem = groupToMap(
+    (link: (typeof listingLinks)[number]) => link.stockItemId,
+    (link) => link.listingName,
+  )(listingLinks);
 
   return {
     attributeCatalog,
@@ -318,9 +309,7 @@ export const queryFilteredStockItems = async (
     kitReadinessByItem,
     listingNamesByItem,
     listings,
-    locationPathById: new Map(
-      locations.map((loc) => [loc.id, loc.path] as const),
-    ),
+    locationPathById: fieldById("path")(locations),
     locations: locationChoices(locations),
     summary: summarizeStockCollection(items, kitLinks),
   };

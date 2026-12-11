@@ -1,3 +1,4 @@
+import { mapValues } from "@std/collections";
 import { executeReturningRow } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -40,17 +41,15 @@ const edgeCode = (row?: {
     ? 0
     : row.quantityRequired + (row.packedInsideParent ? 2 : 0);
 
-type EdgeKey = "AB" | "AC" | "BA" | "BC" | "CA" | "CB";
-
 /* jscpd:ignore-start -- static data, not code */
-const EDGE_PAIRS: readonly (readonly [EdgeKey, Id, Id])[] = [
-  ["AB", 1, 2],
-  ["AC", 1, 3],
-  ["BA", 2, 1],
-  ["BC", 2, 3],
-  ["CA", 3, 1],
-  ["CB", 3, 2],
-];
+const EDGE_PAIRS = {
+  AB: [1, 2],
+  AC: [1, 3],
+  BA: [2, 1],
+  BC: [2, 3],
+  CA: [3, 1],
+  CB: [3, 2],
+} as const satisfies Record<string, readonly [Id, Id]>;
 /* jscpd:ignore-end */
 
 /** Read all three items and all six directed edges straight from the tables,
@@ -61,20 +60,17 @@ const stored = async (fixture: Fixture) => {
     rows: [links],
     stateOf,
   } = await readItemsAnd(fixture.items, [allKitLinksQuery()]);
-  const edges = Object.fromEntries(
-    EDGE_PAIRS.map(([key, parentId, accessoryId]) => [
-      key,
-      edgeCode(
-        findLinkPair(
-          links,
-          "parentItemId",
-          "accessoryItemId",
-          fixture.itemId(parentId),
-          fixture.itemId(accessoryId),
-        ),
+  const edges = mapValues(EDGE_PAIRS, ([parentId, accessoryId]) =>
+    edgeCode(
+      findLinkPair(
+        links,
+        "parentItemId",
+        "accessoryItemId",
+        fixture.itemId(parentId),
+        fixture.itemId(accessoryId),
       ),
-    ]),
-  ) as Record<EdgeKey, number>;
+    ),
+  );
   return {
     revision,
     state: {

@@ -50,20 +50,24 @@ const packedInsideText = (
     ? null
     : t("stock.metrics.packed_inside", { amount: format(packedInside) });
 
+const isEmptyMeasure = (
+  measured: Pick<MeasuredTotal, "measuredItems" | "unmeasuredItems">,
+): boolean => measured.measuredItems + measured.unmeasuredItems === 0;
+
 /** Format a measured total, naming unmeasured items instead of hiding them. */
 const formatMeasuredText = (
   measured: MeasuredTotal & Partial<Pick<SpatialTotal, "packedInside">>,
   format: AmountFormat,
-): string => {
-  const nothing = measured.measuredItems + measured.unmeasuredItems === 0;
-  return compact([
-    nothing ? "—" : measuredAmount(measured, format(measured.total)),
+): string =>
+  compact([
+    isEmptyMeasure(measured)
+      ? "—"
+      : measuredAmount(measured, format(measured.total)),
     measured.unmeasuredItems === 0
       ? null
       : t("stock.metrics.unmeasured", { count: measured.unmeasuredItems }),
     packedInsideText(measured.packedInside ?? 0, format),
   ]).join(" · ");
-};
 
 /** URL to the on-hand stock of one location and the locations inside it. The
  *  list that it opens holds as many rows as the location counts on hand. */
@@ -85,8 +89,9 @@ const loadText = (
 ): string => {
   const load = measuredAmount(dimension, format(dimension.used));
   if (dimension.max === null) {
-    const empty = dimension.measuredItems + dimension.unmeasuredItems === 0;
-    return empty ? "—" : t("stock.metrics.no_limit", { load });
+    return isEmptyMeasure(dimension)
+      ? "—"
+      : t("stock.metrics.no_limit", { load });
   }
   const limit = format(dimension.max);
   if (dimension.measuredItems === 0 && dimension.unmeasuredItems > 0) {

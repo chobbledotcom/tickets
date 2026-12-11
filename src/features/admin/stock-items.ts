@@ -4,6 +4,7 @@
  * the listings and the locations that an item can name.
  */
 
+import { pick } from "@std/collections";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
 import {
   attachStockItemListing,
@@ -107,15 +108,10 @@ const stockItemListContent = async (
   });
   return {
     rows: loaded.items.map((item) => ({
-      id: item.id,
-      itemKind: item.itemKind,
+      ...pick(item, ["id", "itemKind", "name", "quantity", "sku", "status"]),
       kitReadiness: requiredMapValue(loaded.kitReadinessByItem, item.id),
       listingNames: loaded.listingNamesByItem.get(item.id) ?? [],
       locationPath: requiredMapValue(loaded.locationPathById, item.locationId),
-      name: item.name,
-      quantity: item.quantity,
-      sku: item.sku,
-      status: item.status,
     })),
     status: 200,
     view: {

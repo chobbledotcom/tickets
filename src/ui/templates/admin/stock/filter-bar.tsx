@@ -9,31 +9,35 @@ import type {
 } from "#db/stock/link-writes.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import {
   type AttributeFilterGroup,
   attributeFilterParam,
   selectedAttributeWords,
+  toggleAttributeFilter,
 } from "#shared/attribute-filter.ts";
-import type { FieldOption } from "#shared/forms/field.ts";
 import type { StockFilterError } from "#shared/stock/filter-parse.ts";
 import {
   hasActiveStockFilters,
+  STOCK_PICKLIST_FILTERS,
   type StockItemFilterState,
-  StockMeasuredFilterSchema,
   stockFilterHref,
 } from "#shared/stock/filters.ts";
 import { formatWeightG } from "#shared/stock/format.ts";
-import { KitReadinessKindSchema } from "#shared/stock/kit-rollup.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
-import {
-  MAX_WEIGHT_G,
-  StockItemKindSchema,
-  TrackingModeSchema,
-} from "#shared/stock/primitives.ts";
+import { MAX_WEIGHT_G } from "#shared/stock/primitives.ts";
 import { renderAttributeFilterBars } from "#templates/admin/listing-attribute-filters.ts";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
+import {
+  idOptions,
+  SelectField,
+  type SelectOption,
+} from "#templates/components/select-field.tsx";
+import {
+  blankThenPicklistOptions,
+  catalogLabel,
+} from "#templates/fields/picklist-options.ts";
 
 /** What the filter form shows: the parsed filters, the faults in them, the
  *  query as the person sent it, and the choices of each control. */
@@ -47,7 +51,7 @@ export type StockFilterBarView = {
   readonly params: URLSearchParams;
 };
 
-/* jscpd:ignore-start -- static filter descriptor tables, not code */
+/* jscpd:ignore-start -- static filter descriptor table, not code */
 /** The label of the control that each query parameter belongs to. */
 const PARAM_LABEL_KEYS: Readonly<Record<string, string>> = {
   include_sublocations: "stock.filter.sublocations",
@@ -62,41 +66,10 @@ const PARAM_LABEL_KEYS: Readonly<Record<string, string>> = {
   status: "stock.item.status",
   tracking_mode: "stock.item.tracking_mode",
 };
-
-const KEYED_FILTER_FIELDS: readonly {
-  readonly key: "itemKind" | "kitState" | "measured" | "trackingMode";
-  readonly name: string;
-  readonly options: readonly string[];
-  readonly prefix: string;
-}[] = [
-  {
-    key: "itemKind",
-    name: "item_kind",
-    options: StockItemKindSchema.options,
-    prefix: "stock.item_kind",
-  },
-  {
-    key: "trackingMode",
-    name: "tracking_mode",
-    options: TrackingModeSchema.options,
-    prefix: "stock.tracking_mode",
-  },
-  {
-    key: "kitState",
-    name: "kit_state",
-    options: KitReadinessKindSchema.options,
-    prefix: "stock.kit.state",
-  },
-  {
-    key: "measured",
-    name: "measured",
-    options: StockMeasuredFilterSchema.options,
-    prefix: "stock.filter.measured_option",
-  },
-];
 /* jscpd:ignore-end */
 
 const WEIGHT_PARAMS = ["min_weight_g", "max_weight_g"];
+const statusLabel = catalogLabel("stock.item_status");
 
 /** The label of the control of one parameter. An attribute parameter has no
  *  control in the form, so it takes one shared label. */
@@ -118,79 +91,61 @@ const FieldError = ({
 }): JSX.Element | null =>
   text === undefined ? null : <ErrorNote>{text}</ErrorNote>;
 
-type FilterSelectSpec = {
-  readonly allLabel: string;
-  readonly name: string;
-  readonly options: readonly FieldOption[];
-  readonly selected: string;
-};
-
-const FilterSelect = ({
+const FilterField = ({
+  children,
   error,
-  spec,
+  name,
 }: {
+  children?: Child;
   error: string | undefined;
-  spec: FilterSelectSpec;
+  name: string;
 }): JSX.Element => (
   <div class="stock-filter-field">
     <label>
-      {paramLabel(spec.name)}
-      <select name={spec.name}>
-        <option value="">{spec.allLabel}</option>
-        {spec.options.map((option) => (
-          <option
-            selected={option.value === spec.selected}
-            value={option.value}
-          >
-            {option.label}
-          </option>
-        ))}
-      </select>
+      {paramLabel(name)}
+      {children}
     </label>
     <FieldError text={error} />
   </div>
 );
 
-const keyedOptions = (
-  values: readonly string[],
-  prefix: string,
-): FieldOption[] =>
-  values.map((value) => ({ label: t(`${prefix}.${value}`), value }));
+type FilterSelectSpec = {
+  readonly name: string;
+  readonly options: readonly SelectOption[];
+  readonly selected: string;
+};
 
-const idOptions = <Row extends { readonly id: number }>(
-  rows: readonly Row[],
-  labelOf: (row: Row) => string,
-): FieldOption[] =>
-  rows.map((row) => ({ label: labelOf(row), value: String(row.id) }));
-
-const selectSpecs = (view: StockFilterBarView): FilterSelectSpec[] => {
-  const { filters, listings, locations } = view;
+const selectSpecs = ({
+  filters,
+  listings,
+  locations,
+}: StockFilterBarView): FilterSelectSpec[] => {
   const allLabel = t("stock.filter.all");
+  const allOption: SelectOption = { label: allLabel, value: "" };
   const selectedOf = (value: number | string | null): string =>
     value === null ? "" : String(value);
   return [
     {
-      allLabel,
       name: "location_id",
-      options: idOptions(locations, (location) => location.path),
+      options: [allOption, ...idOptions(locations, (loc) => loc.path)],
       selected: selectedOf(filters.locationId),
     },
     {
-      allLabel: t("stock.filter.include_sublocations"),
       name: "include_sublocations",
-      options: [{ label: t("stock.filter.exact_location"), value: "0" }],
+      options: [
+        { label: t("stock.filter.include_sublocations"), value: "" },
+        { label: t("stock.filter.exact_location"), value: "0" },
+      ],
       selected: filters.includeSublocations ? "" : "0",
     },
     {
-      allLabel,
       name: "listing_id",
-      options: idOptions(listings, (listing) => listing.name),
+      options: [allOption, ...idOptions(listings, (listing) => listing.name)],
       selected: selectedOf(filters.listingId),
     },
-    ...KEYED_FILTER_FIELDS.map((field) => ({
-      allLabel,
-      name: field.name,
-      options: keyedOptions(field.options, field.prefix),
+    ...STOCK_PICKLIST_FILTERS.map((field) => ({
+      name: field.param,
+      options: blankThenPicklistOptions(allLabel, field.schema, field.prefix),
       selected: selectedOf(filters[field.key]),
     })),
   ];
@@ -216,7 +171,7 @@ const StatusChoices = ({
             type="checkbox"
             value={status}
           />
-          {t(`stock.item_status.${status}`)}
+          {statusLabel(status)}
         </label>
       ))}
     </div>
@@ -224,35 +179,10 @@ const StatusChoices = ({
   </fieldset>
 );
 
-/** The weight boxes keep the text that the person typed, so a refused value
- *  stays in view beside its message. */
-const WeightInputs = ({
-  errorOf,
-  params,
-}: {
-  errorOf: (param: string) => string | undefined;
-  params: URLSearchParams;
-}): JSX.Element => (
-  <>
-    {WEIGHT_PARAMS.map((name) => (
-      <div class="stock-filter-field">
-        <label>
-          {paramLabel(name)}
-          <input
-            min="0"
-            name={name}
-            type="number"
-            value={(params.get(name) ?? "").trim()}
-          />
-        </label>
-        <FieldError text={errorOf(name)} />
-      </div>
-    ))}
-  </>
-);
-
-const weightWords = (filters: StockItemFilterState): string | null => {
-  const { maxWeightG, minWeightG } = filters;
+const weightWords = ({
+  maxWeightG,
+  minWeightG,
+}: StockItemFilterState): string | null => {
   if (minWeightG !== null && maxWeightG !== null) {
     return t("stock.filter.weight_between", {
       max: formatWeightG(maxWeightG),
@@ -280,46 +210,37 @@ const chosenRowWords = <Row extends { readonly id: number }>(
   return row === undefined ? t(goneKey) : wordsOf(row);
 };
 
-const locationWords = ({
-  filters,
-  locations,
-}: StockFilterBarView): string | null =>
-  chosenRowWords(
-    locations,
-    filters.locationId,
-    "stock.filter.unknown_location",
-    ({ path }) =>
-      filters.includeSublocations
-        ? t("stock.filter.location_and_inside", { path })
-        : path,
-  );
-
-const listingWords = ({
-  filters,
-  listings,
-}: StockFilterBarView): string | null =>
-  chosenRowWords(
-    listings,
-    filters.listingId,
-    "stock.filter.unknown_listing",
-    (listing) => listing.name,
-  );
-
 /** The active filters in words, in the order of the form. The totals below
  *  the form cover exactly the stock that these words name. */
-const showingWords = (view: StockFilterBarView): string[] => {
-  const { attributeCatalog, filters } = view;
-  const statuses = filters.statuses.map((status) =>
-    t(`stock.item_status.${status}`),
-  );
-  return compact([
+const showingWords = ({
+  attributeCatalog,
+  filters,
+  listings,
+  locations,
+}: StockFilterBarView): string[] =>
+  compact([
     filters.q === "" ? null : t("stock.filter.search_for", { q: filters.q }),
-    locationWords(view),
-    listingWords(view),
-    statuses.length === 0 ? null : statuses.join(", "),
-    ...KEYED_FILTER_FIELDS.map((field) => {
+    chosenRowWords(
+      locations,
+      filters.locationId,
+      "stock.filter.unknown_location",
+      ({ path }) =>
+        filters.includeSublocations
+          ? t("stock.filter.location_and_inside", { path })
+          : path,
+    ),
+    chosenRowWords(
+      listings,
+      filters.listingId,
+      "stock.filter.unknown_listing",
+      (listing) => listing.name,
+    ),
+    filters.statuses.length === 0
+      ? null
+      : filters.statuses.map(statusLabel).join(", "),
+    ...STOCK_PICKLIST_FILTERS.map((field) => {
       const value = filters[field.key];
-      return value === null ? null : t(`${field.prefix}.${value}`);
+      return value === null ? null : catalogLabel(field.prefix)(value);
     }),
     weightWords(filters),
     ...selectedAttributeWords(
@@ -328,7 +249,6 @@ const showingWords = (view: StockFilterBarView): string[] => {
       t("stock.filter.attribute"),
     ),
   ]);
-};
 
 /** Declarative filter form and attribute filter bars for `/admin/stock/items`. */
 export const StockFilterBar = ({
@@ -338,13 +258,15 @@ export const StockFilterBar = ({
 }): JSX.Element => {
   const { attributeFilters, errors, filters, params } = view;
   const basePath = adminPath("stockItems", {});
-  const attributeHref = (attributeId: number, optionId: number | null) => {
-    const next =
-      optionId === null
-        ? new Map([...filters.attributes].filter(([id]) => id !== attributeId))
-        : new Map([...filters.attributes, [attributeId, optionId]]);
-    return stockFilterHref(basePath, { ...filters, attributes: next });
-  };
+  const attributeHref = (attributeId: number, optionId: number | null) =>
+    stockFilterHref(basePath, {
+      ...filters,
+      attributes: toggleAttributeFilter(
+        filters.attributes,
+        attributeId,
+        optionId,
+      ),
+    });
   const errorByParam = new Map(
     errors.map((error) => [error.param, errorText(error)]),
   );
@@ -370,22 +292,33 @@ export const StockFilterBar = ({
             />
           ))}
           <div class="stock-filter-fields">
-            <div class="stock-filter-field">
-              <label>
-                {paramLabel("q")}
-                <input
-                  name="q"
-                  placeholder={t("stock.filter.search_placeholder")}
-                  type="search"
-                  value={filters.q}
-                />
-              </label>
-              <FieldError text={errorOf("q")} />
-            </div>
+            <FilterField error={errorOf("q")} name="q">
+              <input
+                name="q"
+                placeholder={t("stock.filter.search_placeholder")}
+                type="search"
+                value={filters.q}
+              />
+            </FilterField>
             {selectSpecs(view).map((spec) => (
-              <FilterSelect error={errorOf(spec.name)} spec={spec} />
+              <FilterField error={errorOf(spec.name)} name={spec.name}>
+                <SelectField
+                  name={spec.name}
+                  options={spec.options}
+                  value={spec.selected}
+                />
+              </FilterField>
             ))}
-            <WeightInputs errorOf={errorOf} params={params} />
+            {WEIGHT_PARAMS.map((name) => (
+              <FilterField error={errorOf(name)} name={name}>
+                <input
+                  min="0"
+                  name={name}
+                  type="number"
+                  value={(params.get(name) ?? "").trim()}
+                />
+              </FilterField>
+            ))}
           </div>
           <StatusChoices
             error={errorOf("status")}

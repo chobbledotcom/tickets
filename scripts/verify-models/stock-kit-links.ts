@@ -3,30 +3,26 @@ import {
   type KitFault,
   observeKitLinks,
 } from "#scripts/verify-models/stock-kit-observed.ts";
-import { linkTrailModel } from "#scripts/verify-models/stock-link-model.ts";
+import {
+  beforeAfterFields,
+  linkTrailModel,
+} from "#scripts/verify-models/stock-link-model.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
+  ...beforeAfterFields({
+    A: "Str",
+    AB: "Int",
+    AC: "Int",
+    B: "Str",
+    BA: "Int",
+    BC: "Int",
+    C: "Str",
+    CA: "Int",
+    CB: "Int",
+  }),
   accessory: "Int",
   action: "Str",
-  afterA: "Str",
-  afterAB: "Int",
-  afterAC: "Int",
-  afterB: "Str",
-  afterBA: "Int",
-  afterBC: "Int",
-  afterC: "Str",
-  afterCA: "Int",
-  afterCB: "Int",
-  beforeA: "Str",
-  beforeAB: "Int",
-  beforeAC: "Int",
-  beforeB: "Str",
-  beforeBA: "Int",
-  beforeBC: "Int",
-  beforeC: "Str",
-  beforeCA: "Int",
-  beforeCB: "Int",
   outcome: "Str",
   packed: "Bool",
   parent: "Int",

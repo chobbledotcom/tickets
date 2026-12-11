@@ -2,6 +2,7 @@
 /** Wire schemas and typed snake_case serializers for stock calculators,
  *  location capacity meters, kit rollups, and warehouse settings. */
 
+import { mapValues } from "@std/collections";
 import * as v from "valibot";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import type {
@@ -115,22 +116,12 @@ export const WarehouseSettingsResponseSchema = v.object({
 });
 
 /** Recursively rename every object key in a plain wire value to snake_case. */
-const toWireValue = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map(toWireValue);
-  }
-  if (value !== null && typeof value === "object") {
-    const renamed = snakeCaseKeys(value);
-    return Object.fromEntries(
-      Object.entries(renamed).map(([key, entry]) => [
-        key,
-        // recursion-ignore: bounded by fixed wire schema depth
-        toWireValue(entry),
-      ]),
-    );
-  }
-  return value;
-};
+const toWireValue = (value: unknown): unknown =>
+  typeof value !== "object" || value === null
+    ? value
+    : Array.isArray(value)
+      ? value.map(toWireValue)
+      : mapValues(snakeCaseKeys(value), toWireValue);
 
 const serializeWire =
   <Input, Schema extends v.GenericSchema>(schema: Schema) =>

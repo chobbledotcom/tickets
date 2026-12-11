@@ -2,8 +2,16 @@
 /** Pure DAG kit rollups and readiness evaluation for assembled stock kits.
  *  Runs in O(V + E) topological order over reachable kit accessories. */
 
+import { pick } from "@std/collections";
 import * as v from "valibot";
-import { groupToMap, iterateUntil, mapNotNullish, requiredMapValue } from "#fp";
+import {
+  addToTotal,
+  groupToMap,
+  iterateUntil,
+  mapNotNullish,
+  requiredMapValue,
+  sortedNumbers,
+} from "#fp";
 import { reachableFrom } from "#shared/graph.ts";
 import {
   type PhysicalTotals,
@@ -96,15 +104,10 @@ const buildInDegrees = (
   kitIds: ReadonlySet<number>,
   edges: readonly StockKitLink[],
 ): Map<number, number> => {
-  const inDegree = new Map<number, number>(
-    [...kitIds].map((id) => [id, 0] as const),
+  const incoming = Map.groupBy(edges, (edge) => edge.accessoryItemId);
+  return new Map(
+    [...kitIds].map((id) => [id, incoming.get(id)?.length ?? 0] as const),
   );
-  for (const edge of edges) {
-    const target = edge.accessoryItemId;
-    // single-assignment-ignore: Kahn in-degree counter for O(V+E) DAG walk
-    inDegree.set(target, requiredMapValue(inDegree, target) + 1);
-  }
-  return inDegree;
 };
 
 /** A write refuses a link that closes a loop, so a loop is broken data. */
@@ -114,19 +117,6 @@ const refuseKitLoop = (rootId: number, waiting: boolean): void => {
   }
 };
 
-const addDemand = (
-  quantities: Map<number, number>,
-  edge: StockKitLink,
-  parentQty: number,
-): void => {
-  const id = edge.accessoryItemId;
-  // single-assignment-ignore: accumulate demand across incoming kit links
-  quantities.set(
-    id,
-    (quantities.get(id) ?? 0) + parentQty * edge.quantityRequired,
-  );
-};
-
 const propagateEdge = (
   state: DagState,
   parentQty: number,
@@ -134,14 +124,15 @@ const propagateEdge = (
   edge: StockKitLink,
 ): number | null => {
   const target = edge.accessoryItemId;
-  addDemand(state.qtyByNode, edge, parentQty);
+  addToTotal(state.qtyByNode, target, parentQty * edge.quantityRequired);
   if (parentRequired > 0 && edge.requiredInKit) {
-    addDemand(state.requiredByNode, edge, parentRequired);
+    addToTotal(
+      state.requiredByNode,
+      target,
+      parentRequired * edge.quantityRequired,
+    );
   }
-  const nextDegree = requiredMapValue(state.inDegree, target) - 1;
-  // single-assignment-ignore: decrement Kahn in-degree to unlock target
-  state.inDegree.set(target, nextDegree);
-  return nextDegree === 0 ? target : null;
+  return addToTotal(state.inDegree, target, -1) === 0 ? target : null;
 };
 
 /** Add up the demand for every accessory of the kit of `rootId`, along every
@@ -176,10 +167,7 @@ const propagateKitDemand = (
       return next.length === 0
         ? {
             done: true,
-            value: {
-              qtyByNode: state.qtyByNode,
-              requiredByNode: state.requiredByNode,
-            },
+            value: pick(state, ["qtyByNode", "requiredByNode"]),
           }
         : { done: false, next };
     },
@@ -209,16 +197,15 @@ const blockerOrNull = (
     : item.quantity < requiredQuantity
       ? "short_quantity"
       : null;
-  if (reason === null) return null;
-  return {
-    availableQuantity: item.quantity,
-    itemId: item.id,
-    name: item.name,
-    reason,
-    requiredQuantity,
-    sku: item.sku,
-    status: item.status,
-  };
+  return reason === null
+    ? null
+    : {
+        ...pick(item, ["name", "sku", "status"]),
+        availableQuantity: item.quantity,
+        itemId: item.id,
+        reason,
+        requiredQuantity,
+      };
 };
 
 const NO_ACCESSORIES_READINESS: KitReadiness = {
@@ -255,10 +242,8 @@ const kitRollupFrom = (
   summary: PhysicalTotals,
   readiness: KitReadiness,
 ): KitRollup => ({
-  footprintCm2: summary.footprintCm2,
+  ...pick(summary, ["footprintCm2", "volumeCm3", "weightG"]),
   readiness,
-  volumeCm3: summary.volumeCm3,
-  weightG: summary.weightG,
 });
 
 const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
@@ -287,13 +272,11 @@ export const kitRollupFor = (
     descendantIds,
     outgoing,
   );
-  const members: KitMember[] = [...descendantIds]
-    .toSorted((a, b) => a - b)
-    .map((id) => ({
-      item: requiredMapValue(itemsById, id),
-      quantity: requiredMapValue(qtyByNode, id),
-      requiredQuantity: requiredByNode.get(id) ?? 0,
-    }));
+  const members: KitMember[] = sortedNumbers([...descendantIds]).map((id) => ({
+    item: requiredMapValue(itemsById, id),
+    quantity: requiredMapValue(qtyByNode, id),
+    requiredQuantity: requiredByNode.get(id) ?? 0,
+  }));
   const summary = summarizeStockCollection(
     [
       { ...root, quantity: UNIT_QUANTITY },

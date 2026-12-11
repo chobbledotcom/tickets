@@ -1,4 +1,7 @@
-import { linkTrailModel } from "#scripts/verify-models/stock-link-model.ts";
+import {
+  beforeAfterFields,
+  linkTrailModel,
+} from "#scripts/verify-models/stock-link-model.ts";
 import {
   type LinkCommand,
   type LinkFault,
@@ -7,23 +10,17 @@ import {
 
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
+  ...beforeAfterFields({
+    A: "Str",
+    AX: "Int",
+    AY: "Int",
+    B: "Str",
+    BX: "Int",
+    BY: "Int",
+    X: "Bool",
+    Y: "Bool",
+  }),
   action: "Str",
-  afterA: "Str",
-  afterAX: "Int",
-  afterAY: "Int",
-  afterB: "Str",
-  afterBX: "Int",
-  afterBY: "Int",
-  afterX: "Bool",
-  afterY: "Bool",
-  beforeA: "Str",
-  beforeAX: "Int",
-  beforeAY: "Int",
-  beforeB: "Str",
-  beforeBX: "Int",
-  beforeBY: "Int",
-  beforeX: "Bool",
-  beforeY: "Bool",
   item: "Int",
   listing: "Int",
   outcome: "Str",

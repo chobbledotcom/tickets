@@ -5,6 +5,7 @@
  */
 
 import * as v from "valibot";
+import { byId, requiredMapValue } from "#fp";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type {
   StockImageRowSchema,
@@ -14,15 +15,21 @@ import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
+import {
+  locationCapacities,
+  type StockMeasureItem,
+  summarizeStockCollection,
+} from "#shared/stock/calculators.ts";
 import type { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
+import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
-  type KitSummarySchema,
-  type LocationCapacitySchema,
-  type StockItemSummarySchema,
   WarehouseSettingsResponseSchema,
   WarehouseSettingsSchema,
+  wireKitSummary,
+  wireLocationCapacity,
+  wireStockSummary,
 } from "#shared/stock/wire.ts";
 import {
   childDocBase,
@@ -178,6 +185,7 @@ const stockDocs =
   };
 
 type Entry = (typeof ADMIN_API_RESOURCES)["stock-locations"];
+type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
 
 const CREATE_BODY = {
   code: "R03",
@@ -187,42 +195,60 @@ const CREATE_BODY = {
   parent_path: "WH1/A",
 } satisfies ApiBody<Entry["createBodySchema"]>;
 
-const EXAMPLE_CAPACITY = {
-  footprint_cm2: {
-    measured_items: 0,
-    packed_inside: 0,
-    total: 0,
-    unmeasured_items: 1,
-  },
-  item_count: 1,
-  total_quantity: 6,
-  volume_cm3: {
-    max: null,
-    measured_items: 0,
-    overloaded: false,
-    packed_inside: 0,
-    percent: null,
-    remaining: null,
-    unmeasured_items: 1,
-    used: 0,
-  },
-  weight_g: {
-    max: 250000,
-    measured_items: 1,
-    overloaded: false,
-    percent: 22,
-    remaining: 196000,
-    unmeasured_items: 0,
-    used: 54000,
-  },
-} satisfies v.InferOutput<typeof LocationCapacitySchema>;
+const ITEM_CREATE_BODY = {
+  location_id: 7,
+  name: "Camping tents",
+  quantity: 6,
+  sku: "TENTS",
+  tracking_mode: "bulk",
+  weight_g: 9000,
+} as const satisfies ApiBody<ItemEntry["createBodySchema"]>;
+
+const MEASURE_DEFAULTS = {
+  heightMm: null,
+  lengthMm: null,
+  locationId: ITEM_CREATE_BODY.location_id,
+  status: "available",
+  trackingMode: ITEM_CREATE_BODY.tracking_mode,
+  widthMm: null,
+} as const;
+
+const EXAMPLE_MEASURE_ITEM: StockMeasureItem = {
+  ...MEASURE_DEFAULTS,
+  id: 12,
+  name: ITEM_CREATE_BODY.name,
+  quantity: ITEM_CREATE_BODY.quantity,
+  sku: ITEM_CREATE_BODY.sku,
+  weightG: ITEM_CREATE_BODY.weight_g,
+};
+
+const EXAMPLE_CAPACITY = wireLocationCapacity(
+  requiredMapValue(
+    locationCapacities(
+      [
+        {
+          id: ITEM_CREATE_BODY.location_id,
+          innerHeightMm: null,
+          innerLengthMm: null,
+          innerWidthMm: null,
+          maxVolumeCm3: null,
+          maxWeightG: CREATE_BODY.max_weight_g,
+          parentId: 4,
+        },
+      ],
+      [EXAMPLE_MEASURE_ITEM],
+      [],
+    ),
+    ITEM_CREATE_BODY.location_id,
+  ),
+);
 
 /** Example location response: a rack inside zone A of site WH1. */
 const EXAMPLE = {
   ...CREATE_BODY,
   attribute_option_ids: [],
   capacity: EXAMPLE_CAPACITY,
-  id: 7,
+  id: ITEM_CREATE_BODY.location_id,
   inner_height_mm: null,
   inner_length_mm: null,
   inner_width_mm: null,
@@ -242,24 +268,13 @@ const stockLocationDocs = stockDocs(
   "mark_full",
 );
 
-type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
-
-const ITEM_CREATE_BODY = {
-  location_id: 7,
-  name: "Camping tents",
-  quantity: 6,
-  sku: "TENTS",
-  tracking_mode: "bulk",
-  weight_g: 9000,
-} satisfies ApiBody<ItemEntry["createBodySchema"]>;
-
 /** The batch of tents at location 7. */
 const ITEM_EXAMPLE = {
   ...ITEM_CREATE_BODY,
   attribute_option_ids: [],
   description: "",
   height_mm: null,
-  id: 12,
+  id: EXAMPLE_MEASURE_ITEM.id,
   item_kind: "primary",
   length_mm: null,
   width_mm: null,
@@ -328,47 +343,38 @@ const LISTING_ROW = {
   stock_item_id: ITEM_EXAMPLE.id,
 } satisfies v.InferOutput<typeof StockItemListingRowSchema>;
 
-const EXAMPLE_KIT_SUMMARY = {
-  footprint_cm2: {
-    measured_items: 1,
-    packed_inside: 120,
-    total: 0,
-    unmeasured_items: 1,
-  },
-  readiness: {
-    blocking: [],
-    kind: "complete",
-    optional_count: 0,
-    ready: 1,
-    reserved_count: 0,
-    total: 1,
-  },
-  volume_cm3: {
-    measured_items: 1,
-    packed_inside: 600,
-    total: 0,
-    unmeasured_items: 1,
-  },
-  weight_g: { measured_items: 2, total: 9600, unmeasured_items: 0 },
-} satisfies v.InferOutput<typeof KitSummarySchema>;
+const EXAMPLE_ACCESSORY_ITEM: StockMeasureItem = {
+  ...MEASURE_DEFAULTS,
+  heightMm: 50,
+  id: ACCESSORY_ROW.accessory_item_id,
+  lengthMm: 200,
+  name: "Tent pegs",
+  quantity: 10,
+  sku: "PEGS",
+  weightG: 300,
+  widthMm: 30,
+};
 
-const EXAMPLE_ITEM_SUMMARY = {
-  footprint_cm2: {
-    measured_items: 0,
-    packed_inside: 0,
-    total: 0,
-    unmeasured_items: 1,
-  },
-  item_count: 1,
-  total_quantity: 6,
-  volume_cm3: {
-    measured_items: 0,
-    packed_inside: 0,
-    total: 0,
-    unmeasured_items: 1,
-  },
-  weight_g: { measured_items: 1, total: 54000, unmeasured_items: 0 },
-} satisfies v.InferOutput<typeof StockItemSummarySchema>;
+const EXAMPLE_KIT_SUMMARY = wireKitSummary(
+  kitRollupFor(
+    EXAMPLE_MEASURE_ITEM.id,
+    byId([EXAMPLE_MEASURE_ITEM, EXAMPLE_ACCESSORY_ITEM]),
+    [
+      {
+        accessoryItemId: ACCESSORY_ROW.accessory_item_id,
+        packedInsideParent: ACCESSORY_ROW.packed_inside_parent,
+        parentItemId: ACCESSORY_ROW.parent_item_id,
+        quantityRequired: ACCESSORY_ROW.quantity_required,
+        requiredInKit: ACCESSORY_ROW.required_in_kit,
+      },
+    ],
+    false,
+  ),
+);
+
+const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
+  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
+);
 /* jscpd:ignore-end */
 
 const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [

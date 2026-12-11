@@ -1,6 +1,6 @@
 // effects: pure
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
-import { filter, flatMap, map, pipe, reduce } from "#fp";
+import { byId, filter, flatMap, map, pipe, reduce } from "#fp";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
 type SortableById = {
@@ -145,11 +145,15 @@ export const filterByAttributes =
     })(records);
   };
 
-const withoutAttribute = (
+/** Return a copy of `selected` with `attributeId` set to `optionId` or cleared. */
+export const toggleAttributeFilter = (
   selected: SelectedAttributeFilters,
-  excludedId: number,
+  attributeId: number,
+  optionId: number | null,
 ): SelectedAttributeFilters =>
-  new Map([...selected].filter(([id]) => id !== excludedId));
+  optionId === null
+    ? new Map([...selected].filter(([id]) => id !== attributeId))
+    : new Map([...selected, [attributeId, optionId]]);
 
 /** Faceted filter groups for `recordIds` under `selected` attribute choices.
  *  Each group offers options from records that match every other choice.
@@ -165,14 +169,14 @@ export const facetedAttributeFilterGroups = (
   }
   const records = recordIds.map((id) => ({ id }));
   const baseGroups = attributeFilterGroupsFor(recordIds, attributesByRecord);
-  const catalogById = new Map(catalog.map((group) => [group.id, group]));
+  const catalogById = byId(catalog);
   const groupIds = new Set([
     ...baseGroups.map((group) => group.id),
     ...selected.keys(),
   ]);
   const facets = [...groupIds].flatMap((groupId): AttributeFilterGroup[] => {
     const matched = filterByAttributes(
-      withoutAttribute(selected, groupId),
+      toggleAttributeFilter(selected, groupId, null),
       attributesByRecord,
     )(records);
     const matchedGroup = attributeFilterGroupsFor(

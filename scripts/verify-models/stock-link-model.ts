@@ -1,3 +1,4 @@
+import { mapKeys, mapValues, zip } from "@std/collections";
 import { executeReturningRow } from "#db/client.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -26,6 +27,22 @@ import {
 import { linkItemState } from "#scripts/verify-models/stock-listing-facts.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { okResult, type Result, requireSuccess } from "#shared/result.ts";
+import type { StockItemStatus } from "#shared/stock/machines.ts";
+
+/** Expand state fields into paired `before*` and `after*` TLA schema fields. */
+export const beforeAfterFields = <
+  const State extends Readonly<Record<string, "Bool" | "Int" | "Str">>,
+>(
+  state: State,
+) =>
+  ({
+    ...mapKeys(state, (key) => `before${key}`),
+    ...mapKeys(state, (key) => `after${key}`),
+  }) as {
+    readonly [Key in keyof State & string as `before${Key}`]: State[Key];
+  } & {
+    readonly [Key in keyof State & string as `after${Key}`]: State[Key];
+  };
 
 /** Create one site location and its starting stock items (`A`, `B`, ...) for
  *  a stock relationship model fixture. */
@@ -37,10 +54,8 @@ export const prepareStockItems = async (
   readonly items: readonly number[];
 }> => {
   const home = await addLocation("SITE", "");
-  const skus = ["A", "B", "C"];
   const created = await mapSequential(
-    async ([mode, index]: readonly ["bulk" | "unit", number]) => {
-      const sku = requireValue(skus[index], "Missing fixture SKU");
+    async ([sku, mode]: readonly [string, "bulk" | "unit"]) => {
       if (mode === "unit") return (await addItem(sku, home.id)).id;
       return requireSuccess(
         await stockItemWrites.create({
@@ -49,7 +64,7 @@ export const prepareStockItems = async (
         }),
       ).id;
     },
-  )(modes.map((mode, index) => [mode, index] as const));
+  )(zip(["A", "B", "C"], modes));
   const items = [0, ...created];
   return {
     home: home.id,
@@ -66,13 +81,7 @@ export const linkItemsQuery = () =>
 export type LinkItemRow = {
   readonly id: number;
   readonly revision: number;
-  readonly status: Parameters<typeof linkItemState>[0] extends
-    | infer Row
-    | undefined
-    ? Row extends { readonly status: infer Status }
-      ? Status
-      : never
-    : never;
+  readonly status: StockItemStatus;
   readonly trackingMode: "bulk" | "unit";
 };
 
@@ -245,21 +254,12 @@ export const linkTrailModel = <
       return render(facts.with(at, { ...entry, ...change }));
     };
   const controls = {
-    ...Object.fromEntries(
-      (Object.keys(spec.victims) as Fault[]).map((fault) => [
-        fault,
-        controlFor(fault),
-      ]),
-    ),
-    ...Object.fromEntries(
-      Object.entries(spec.patches ?? {}).map(([name, entry]) => {
-        const [command, change] = entry as readonly [
-          Command,
-          Partial<TlaFact<Fields>>,
-        ];
-        return [name, patchAt(atVictim(command), change)];
-      }),
-    ),
+    ...mapValues(spec.victims, (_command, fault) => controlFor(fault as Fault)),
+    ...(spec.patches === undefined
+      ? {}
+      : mapValues(spec.patches, ([command, change]) =>
+          patchAt(atVictim(command), change),
+        )),
     invalidBefore: patchAt(0, spec.initialFault),
   } as Record<Fault | Patched | "invalidBefore", () => Promise<string>>;
   return {

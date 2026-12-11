@@ -3,15 +3,24 @@
  *  in-memory filter. `filter-parse.ts` reads the state from a query string. */
 
 import * as v from "valibot";
+import { identity } from "#fp";
 import {
   attributeFilterParams,
   type SelectedAttributeFilters,
 } from "#shared/attribute-filter.ts";
 import { filterParams, type ParamWriter } from "#shared/filter-href.ts";
 import type { StockMeasureItem } from "#shared/stock/calculators.ts";
-import type { KitReadinessKind } from "#shared/stock/kit-rollup.ts";
+import {
+  type KitReadinessKind,
+  KitReadinessKindSchema,
+} from "#shared/stock/kit-rollup.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
-import type { StockItemKind, TrackingMode } from "#shared/stock/primitives.ts";
+import {
+  type StockItemKind,
+  StockItemKindSchema,
+  type TrackingMode,
+  TrackingModeSchema,
+} from "#shared/stock/primitives.ts";
 
 export const StockMeasuredFilterSchema = v.picklist([
   "complete",
@@ -53,6 +62,44 @@ export const EMPTY_STOCK_FILTERS: StockItemFilterState = {
   trackingMode: null,
 };
 
+const picklistFilter = <
+  Key extends "itemKind" | "kitState" | "measured" | "trackingMode",
+  Option extends string,
+>(
+  key: Key,
+  param: string,
+  prefix: string,
+  schema: v.PicklistSchema<readonly [Option, ...Option[]], undefined>,
+) => ({ key, param, prefix, schema });
+
+/** Single-choice picklist filters shared by query writing and the filter bar. */
+export const STOCK_PICKLIST_FILTERS = [
+  picklistFilter(
+    "itemKind",
+    "item_kind",
+    "stock.item_kind",
+    StockItemKindSchema,
+  ),
+  picklistFilter(
+    "trackingMode",
+    "tracking_mode",
+    "stock.tracking_mode",
+    TrackingModeSchema,
+  ),
+  picklistFilter(
+    "kitState",
+    "kit_state",
+    "stock.kit.state",
+    KitReadinessKindSchema,
+  ),
+  picklistFilter(
+    "measured",
+    "measured",
+    "stock.filter.measured_option",
+    StockMeasuredFilterSchema,
+  ),
+] as const;
+
 const optStr = (value: number | null): string | null =>
   value === null ? null : String(value);
 
@@ -65,16 +112,6 @@ const fieldWriter = <Key extends keyof StockItemFilterState>(
   value: (state) => format(state[key]),
 });
 
-const STRING_FILTER_PAIRS: readonly (readonly [
-  string,
-  "itemKind" | "kitState" | "measured" | "trackingMode",
-])[] = [
-  ["item_kind", "itemKind"],
-  ["tracking_mode", "trackingMode"],
-  ["kit_state", "kitState"],
-  ["measured", "measured"],
-];
-
 const STOCK_FILTER_WRITERS: readonly ParamWriter<StockItemFilterState>[] = [
   fieldWriter("location_id", "locationId", optStr),
   {
@@ -86,8 +123,8 @@ const STOCK_FILTER_WRITERS: readonly ParamWriter<StockItemFilterState>[] = [
   fieldWriter("status", "statuses", (statuses) =>
     statuses.length === 0 ? null : statuses.join(","),
   ),
-  ...STRING_FILTER_PAIRS.map(([name, key]) =>
-    fieldWriter(name, key, (value) => value),
+  ...STOCK_PICKLIST_FILTERS.map(({ key, param }) =>
+    fieldWriter(param, key, identity),
   ),
   fieldWriter("min_weight_g", "minWeightG", optStr),
   fieldWriter("max_weight_g", "maxWeightG", optStr),
@@ -126,16 +163,20 @@ type StockFilterContext = {
   readonly locationIds: ReadonlySet<number> | null;
 };
 
-const matchesMeasured = (
-  item: Pick<StockMeasureItem, "heightMm" | "lengthMm" | "weightG" | "widthMm">,
-  measured: StockMeasuredFilter | null,
-): boolean => {
-  if (measured === null) return true;
-  const hasDims =
-    item.lengthMm !== null && item.widthMm !== null && item.heightMm !== null;
-  if (measured === "complete") return item.weightG !== null && hasDims;
-  if (measured === "missing_weight") return item.weightG === null;
-  return !hasDims;
+type MeasuredFields = Pick<
+  StockMeasureItem,
+  "heightMm" | "lengthMm" | "weightG" | "widthMm"
+>;
+
+const hasAllDims = (item: MeasuredFields): boolean =>
+  item.lengthMm !== null && item.widthMm !== null && item.heightMm !== null;
+
+const MEASURED_CHECKS: Readonly<
+  Record<StockMeasuredFilter, (item: MeasuredFields) => boolean>
+> = {
+  complete: (item) => item.weightG !== null && hasAllDims(item),
+  missing_dims: (item) => !hasAllDims(item),
+  missing_weight: (item) => item.weightG === null,
 };
 
 const matchesWeightRange = (
@@ -145,8 +186,10 @@ const matchesWeightRange = (
 ): boolean => {
   if (minWeightG === null && maxWeightG === null) return true;
   if (weightG === null) return false;
-  if (minWeightG !== null && weightG < minWeightG) return false;
-  return maxWeightG === null || weightG <= maxWeightG;
+  return (
+    (minWeightG === null || weightG >= minWeightG) &&
+    (maxWeightG === null || weightG <= maxWeightG)
+  );
 };
 
 const matchesQuery = (
@@ -158,48 +201,6 @@ const matchesQuery = (
   return (
     item.sku.toLowerCase().includes(needle) ||
     item.name.toLowerCase().includes(needle)
-  );
-};
-
-const matchesScopeAndTaxonomy = (
-  item: FilterableStockItem,
-  filters: StockItemFilterState,
-  context: StockFilterContext,
-  statusSet: ReadonlySet<StockItemStatus> | null,
-): boolean => {
-  if (
-    context.locationIds !== null &&
-    !context.locationIds.has(item.locationId)
-  ) {
-    return false;
-  }
-  if (context.listingItemIds !== null && !context.listingItemIds.has(item.id)) {
-    return false;
-  }
-  if (statusSet !== null && !statusSet.has(item.status)) return false;
-  if (filters.itemKind !== null && item.itemKind !== filters.itemKind) {
-    return false;
-  }
-  return (
-    filters.trackingMode === null || item.trackingMode === filters.trackingMode
-  );
-};
-
-const matchesKitAndMeasures = (
-  item: FilterableStockItem,
-  filters: StockItemFilterState,
-  context: StockFilterContext,
-): boolean => {
-  if (
-    filters.kitState !== null &&
-    context.kitReadinessByItem.get(item.id) !== filters.kitState
-  ) {
-    return false;
-  }
-  return (
-    matchesMeasured(item, filters.measured) &&
-    matchesWeightRange(item.weightG, filters.minWeightG, filters.maxWeightG) &&
-    matchesQuery(item, filters.q)
   );
 };
 
@@ -215,7 +216,22 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
     filters.statuses.length === 0 ? null : new Set(filters.statuses);
   return items.filter(
     (item) =>
-      matchesScopeAndTaxonomy(item, filters, context, statusSet) &&
-      matchesKitAndMeasures(item, filters, context),
+      (context.locationIds === null ||
+        context.locationIds.has(item.locationId)) &&
+      (context.listingItemIds === null ||
+        context.listingItemIds.has(item.id)) &&
+      (statusSet === null || statusSet.has(item.status)) &&
+      (filters.itemKind === null || item.itemKind === filters.itemKind) &&
+      (filters.trackingMode === null ||
+        item.trackingMode === filters.trackingMode) &&
+      (filters.kitState === null ||
+        context.kitReadinessByItem.get(item.id) === filters.kitState) &&
+      (filters.measured === null || MEASURED_CHECKS[filters.measured](item)) &&
+      matchesWeightRange(
+        item.weightG,
+        filters.minWeightG,
+        filters.maxWeightG,
+      ) &&
+      matchesQuery(item, filters.q),
   );
 };
