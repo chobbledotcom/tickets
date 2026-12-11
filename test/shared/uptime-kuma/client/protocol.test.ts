@@ -209,7 +209,6 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     expect(await createUptimeKumaClient(socket).getMonitors()).toEqual([
       {
         id: 8,
-        name: "Chobble Tickets",
         type: "group",
       },
       {
@@ -276,7 +275,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     });
 
     expect(await createUptimeKumaClient(socket).getMonitors()).toMatchObject([
-      { id: 1, name: "Chobble Tickets", type: "group" },
+      { id: 1, type: "group" },
       { id: 7, name: "Current monitor" },
     ]);
     expect(socket.timeoutMs).toBe(60_000);

@@ -50,9 +50,23 @@ describe("Uptime Kuma schema parsing and diagnostic details", () => {
       "1": sharedGroup,
       "2": { id: 2, name: null, parent: 1, timeout: 0, type: "ping" },
       "3": { id: 3, name: "Outside", parent: 158, timeout: -1, type: "http" },
+      "4": {
+        id: 4,
+        name: "Chobble Tickets",
+        parent: null,
+        timeout: 0,
+        type: "ping",
+      },
       "42": rawMonitor({ timeout: 48.8 }),
       "43": rawMonitor({ id: 43, timeout: 0 }),
       "158": { id: 158, name: null, parent: null, timeout: 0, type: "group" },
+      "159": {
+        id: 159,
+        name: "Another group",
+        parent: null,
+        timeout: 0,
+        type: "group",
+      },
     });
 
     expect(items.map((item) => ({ id: item.id, type: item.type }))).toEqual([

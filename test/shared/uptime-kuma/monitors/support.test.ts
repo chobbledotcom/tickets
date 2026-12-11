@@ -6,7 +6,6 @@ import {
   type UptimeKumaListItem,
   uptimeKumaClientApi,
 } from "#shared/uptime-kuma/client.ts";
-import { UPTIME_KUMA_GROUP_NAME } from "#shared/uptime-kuma/monitor-input.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import type {
   UptimeKumaGroup,
@@ -26,7 +25,6 @@ export const kumaEnv = {
 
 export const group = (id = 11): UptimeKumaGroup => ({
   id,
-  name: UPTIME_KUMA_GROUP_NAME,
   type: "group",
 });
 
@@ -60,8 +58,8 @@ const listedMonitor = (
   id: number,
   monitor: AddedMonitor,
 ): UptimeKumaListItem => {
+  if (monitor.type === "group") return { id, type: "group" };
   const name = typeof monitor.name === "string" ? monitor.name : "";
-  if (monitor.type === "group") return { id, name, type: "group" };
   return {
     acceptedStatusCodes: Array.isArray(monitor.accepted_statuscodes)
       ? monitor.accepted_statuscodes.map(String)

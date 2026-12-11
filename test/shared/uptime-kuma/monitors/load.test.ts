@@ -116,17 +116,17 @@ describe("Uptime Kuma built-site monitor state", () => {
     );
   });
 
-  it("ignores unrelated groups and monitors with the shared group name", async () => {
+  it("ignores monitors with the shared group name", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([
       group(),
       siteMonitor(),
-      { ...group(31), name: "Another group" },
       {
         ...siteMonitor(31),
         id: 32,
         name: UPTIME_KUMA_GROUP_NAME,
       },
+      { ...siteMonitor(32), id: 33 },
     ]);
     expect(await uptimeKumaMonitorService.load(configuredSite())).toMatchObject(
       {

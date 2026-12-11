@@ -3,11 +3,10 @@ import { t } from "#i18n";
 import { MAINTENANCE_REQUEST_DEADLINE_MS } from "#shared/maintenance/definition.ts";
 import { normalizePath } from "#shared/path.ts";
 import { UPTIME_KUMA_GROUP_NAME } from "./monitor-input.ts";
-import {
-  isSharedGroup,
-  type UptimeKumaGroup,
-  type UptimeKumaListItem,
-  type UptimeKumaMonitor,
+import type {
+  UptimeKumaGroup,
+  UptimeKumaListItem,
+  UptimeKumaMonitor,
 } from "./schemas.ts";
 
 /**
@@ -96,7 +95,7 @@ export const acceptsScheduledResponse = (statusCodes: string[]): boolean =>
  * for all site scheduled monitors.
  */
 export const sharedGroups = (items: UptimeKumaListItem[]): UptimeKumaGroup[] =>
-  items.filter((item): item is UptimeKumaGroup => isSharedGroup(item));
+  items.filter((item): item is UptimeKumaGroup => item.type === "group");
 
 export const sharedGroupIds = (items: UptimeKumaListItem[]): number[] =>
   sharedGroups(items).map((group) => group.id);

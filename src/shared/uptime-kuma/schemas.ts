@@ -28,9 +28,9 @@ const ActiveSchema = v.pipe(
 
 const TimeoutSchema = v.pipe(v.number(), v.finite(), v.minValue(0));
 
+/** Shared Chobble Tickets group row parsed from monitorList. */
 export interface UptimeKumaGroup {
   id: number;
-  name: string;
   type: "group";
 }
 
@@ -98,10 +98,8 @@ const MonitorSchema = v.pipe(
 const HttpMonitorListSchema = v.record(v.string(), MonitorSchema);
 
 /** Whether a monitor-list row is one of the shared managed groups. */
-export const isSharedGroup = (entry: {
-  name: string | null;
-  type: string;
-}): boolean => entry.type === "group" && entry.name === UPTIME_KUMA_GROUP_NAME;
+const isSharedGroup = (entry: { name: string | null; type: string }): boolean =>
+  entry.type === "group" && entry.name === UPTIME_KUMA_GROUP_NAME;
 
 const OkResponseSchema = v.object({ ok: v.literal(true) });
 const FailedResponseSchema = v.object({
@@ -188,9 +186,7 @@ export const parseMonitorList = (value: unknown): UptimeKumaListItem[] => {
     parseKumaResponse("monitorList", RawEntryListSchema, value),
   );
   const groups: UptimeKumaGroup[] = entries.flatMap(([, entry]) =>
-    isSharedGroup(entry)
-      ? [{ id: entry.id, name: UPTIME_KUMA_GROUP_NAME, type: "group" }]
-      : [],
+    isSharedGroup(entry) ? [{ id: entry.id, type: "group" }] : [],
   );
   const groupIds = new Set(groups.map((group) => group.id));
   const managed = Object.fromEntries(
