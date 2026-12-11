@@ -334,16 +334,15 @@ export const appendImageToItem = (
   imageId: number,
   target: ItemLinkTarget,
   tx?: TxScope,
-): Promise<boolean> =>
+): Promise<void> =>
   useTransaction(tx, async (transaction) => {
     const sortOrder = await imageUseOrder.next({
       scope: [target.kind, target.id],
       transaction,
     });
-    const result = await transaction.execute(
+    await transaction.execute(
       imageLinks.linkStatement(imageId, target, { sortOrder }),
     );
-    return result.rowsAffected === 1;
   });
 
 /** Drop this image's links to every record other than the ones named. Naming
@@ -430,29 +429,31 @@ export const insertImageRecord = (
 ): Promise<Image> =>
   withImageVersionBump((tx) => insertImage(tx, input), transaction);
 
-/** Update one image record's metadata. Returns null when the id names no
- * row. The update takes its SET clause from the provided columns alone. An
- * input with no defined value names no column to write: it throws here
- * instead of wiping a stored field or failing at the database. Pass an open
- * transaction so the row and its links commit together. */
+/** Update one image record's metadata. An input with no defined value names no
+ * column to write: it throws here instead of wiping a stored field or failing
+ * at the database. Pass an open transaction so the row and its links commit
+ * together. */
 export const updateImageRecord = async (
   id: number,
   input: Partial<ImageInput> & { deletePending?: boolean },
   transaction?: TxScope,
-): Promise<Image | null> => {
+): Promise<Image> => {
   if (Object.values(input).every((value) => value === undefined)) {
     throw new Error(`Image ${id} update names no column to write`);
   }
   return withImageVersionBump(
     async (tx) =>
-      resultRows(
-        await tx.execute(
-          await records.images.updateStatement(
-            id,
-            rowValuesOf(tables.images, input),
+      requireValue(
+        resultRows(
+          await tx.execute(
+            await records.images.updateStatement(
+              id,
+              rowValuesOf(tables.images, input),
+            ),
           ),
-        ),
-      )[0] ?? null,
+        )[0],
+        `Image ${id} row missing on update`,
+      ),
     transaction,
   );
 };

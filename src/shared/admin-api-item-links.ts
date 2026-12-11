@@ -12,13 +12,14 @@ import {
   type ReviewItemLinkType,
   ReviewItemLinkTypeSchema,
 } from "#shared/item-links/target.ts";
+import { positiveIntegerSchema } from "#shared/validation/number.ts";
 
 const itemRefSchemaFor = <const Kinds extends readonly [string, ...string[]]>(
   kinds: Kinds,
 ) => {
   const refusal = `Each link needs an item_type of ${kinds.join(", ")}, and a whole item_id`;
   return v.object({
-    item_id: v.number(refusal),
+    item_id: positiveIntegerSchema(refusal),
     item_type: v.picklist(kinds, refusal),
   });
 };

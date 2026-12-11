@@ -166,12 +166,7 @@ const insertUploadedImage = async (
       return errorResult("notFound");
     }
     const row = await insertImageRecord(input, tx);
-    if (
-      target !== undefined &&
-      !(await appendImageToItem(row.id, target, tx))
-    ) {
-      throw new Error("Uploaded image use is missing");
-    }
+    if (target !== undefined) await appendImageToItem(row.id, target, tx);
     return okResult(row);
   }).catch(async (error) => {
     await cleanUnrecordedUpload(input);
@@ -325,7 +320,6 @@ const updateInTransaction = (
       { altText: input.altText, name: input.name },
       tx,
     );
-    if (row === null) return errorResult("notFound");
     if (input.items) {
       await setItemsForImage(id, input.items, tx);
     }
