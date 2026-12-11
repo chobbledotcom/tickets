@@ -47,7 +47,7 @@ Then(
   "{word}'s attendee page does not offer Refresh payment status",
   function (this: TicketsWorld, _who: string): void {
     expect(() =>
-      scenarioBrowser(this).formBodyFor("Refresh payment status"),
+      scenarioBrowser(this).selectForm("Refresh payment status"),
     ).toThrow('No form found with button text "Refresh payment status"');
   },
 );

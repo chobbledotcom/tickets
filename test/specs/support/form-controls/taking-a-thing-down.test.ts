@@ -7,26 +7,25 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { takeDownFromActions } from "#test/specs/support/form-controls.ts";
+import { recordingPage } from "#test-utils/test-browser/helpers.ts";
 
 describe("taking a thing down from its own page", () => {
   /** A browser stand-in that remembers which links were followed and what
    * was sent, so the order of the journey can be seen. */
   const pageWithActions = () => {
     const followed: string[] = [];
-    const sent: Record<string, string>[] = [];
+    const { browser, sent } = recordingPage(
+      '<form action="/delete" method="post"><input name="confirmIdentifier"><button>Delete</button></form>',
+    );
     return {
       browser: {
         clickLink: (text: string) => {
           followed.push(text);
           return Promise.resolve();
         },
-        currentHtml: '<input name="confirmIdentifier" value="">',
-        formBodyFor: () => '<input name="confirmIdentifier" value="">',
         pageText: "Page deleted",
-        submitForm: (values: Record<string, string>) => {
-          sent.push(values);
-          return Promise.resolve();
-        },
+        selectForm: browser.selectForm.bind(browser),
+        sendSelectedForm: browser.sendSelectedForm.bind(browser),
       },
       followed,
       sent,
@@ -55,9 +54,10 @@ describe("taking a thing down from its own page", () => {
   });
 
   it("types the name into the box the page asks for", async () => {
-    expect((await afterTakingDown()).sent).toEqual([
-      { confirmIdentifier: "Directions" },
-    ]);
+    const page = await afterTakingDown();
+    expect(Object.fromEntries(new URLSearchParams(page.sent().body))).toEqual({
+      confirmIdentifier: "Directions",
+    });
   });
 
   it("hands back what the site said", async () => {

@@ -4,8 +4,9 @@
  */
 
 import type { Api } from "#test/blackbox/api.ts";
-import type { App } from "#test/blackbox/driver.ts";
-import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
+import type { App, Page } from "#test/blackbox/driver.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 export interface Shop {
   api: Api;
@@ -21,91 +22,76 @@ export interface Pages {
   new?: string;
 }
 
-const textOf = (fragment: string): string =>
-  decodeEntities(
-    fragment
-      .replaceAll(/<[^>]+>/g, " ")
-      .replaceAll(/\s+/g, " ")
-      .trim(),
+/** Record labels follow the last navigation bar and precede the editor templates. */
+export const labelsOfKind = (page: PageScope, selector: string): string => {
+  const ordered = Array.from(
+    pageRoot(page).querySelectorAll(`nav,template,${selector}`),
   );
+  const lastBar = ordered.findLastIndex(
+    (element) => element.localName === "nav",
+  );
+  const firstTemplate = ordered.findIndex(
+    (element) => element.localName === "template",
+  );
+  return ordered
+    .slice(lastBar + 1, firstTemplate < 0 ? undefined : firstTemplate)
+    .filter((element) => !element.closest("nav"))
+    .map(pageText)
+    .filter((text) => text !== "")
+    .join(" / ");
+};
 
-/** The page without its navigation bars and the templates after its body. */
-const bodyOf = (html: string): string =>
-  html.slice(html.lastIndexOf("</nav>"), html.indexOf("<template"));
-
-/** The text of every element with this tag. */
-const textsOf = (html: string, tag: string): string[] =>
-  [
-    ...bodyOf(html).matchAll(
-      new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "g"),
-    ),
-  ]
-    .map((match) => textOf(match[1]!))
-    .filter((text) => text !== "");
-
-const titleOf = (html: string): string =>
-  textOf(html.match(/<title>([\s\S]*?)<\/title>/)![1]!);
+const titleOf = (page: Page): string =>
+  pageText(pageRegion(page, "title", "title"));
 
 /** The title, the headings, and the buttons of a create page. */
-const newFace = (html: string): string =>
-  [
-    titleOf(html),
-    textsOf(html, "h1").join(" / "),
-    textsOf(html, "button").join(" / "),
-  ].join(" | ");
+const newFace = (page: Page): string =>
+  [titleOf(page), labelsOfKind(page, "h1"), labelsOfKind(page, "button")].join(
+    " | ",
+  );
 
 /** The title, the headings, the name box, and the buttons of a delete page. */
-const deleteFace = (html: string): string =>
+const deleteFace = (page: Page): string =>
   [
-    titleOf(html),
-    textsOf(html, "h1").join(" / "),
-    textOf(
-      html.match(/<label>([^<]*)<input[^>]*name="confirmIdentifier"/)![1]!,
+    titleOf(page),
+    labelsOfKind(page, "h1"),
+    pageText(
+      pageRegion(
+        page,
+        'label input[name="confirmIdentifier"]',
+        "confirmation box",
+      ).closest("label")!,
     ),
-    textsOf(html, "button").join(" / "),
+    labelsOfKind(page, "button"),
   ].join(" | ");
 
 /** The text of each link to a delete page on an Actions tab. */
-const actionsFace = (html: string): string =>
-  [
-    ...bodyOf(html).matchAll(
-      /<a [^>]*href="[^"]*\/delete"[^>]*>([\s\S]*?)<\/a>/g,
-    ),
-  ]
-    .map((match) => textOf(match[1]!))
-    .join(" / ");
-
-/** The error that the page shows above its navigation bars. */
-const refusalFace = (html: string): string =>
-  textOf(html.match(/class="error"[^>]*>([^<]*)</)![1]!);
+const actionsFace = (page: Page): string =>
+  labelsOfKind(page, 'a[href$="/delete"]');
 
 /** One page of a record, or its status when the page is not served. */
 const faceOf =
-  (app: App, face: (html: string) => string) =>
+  (app: App, face: (page: Page) => string) =>
   async (path: string | undefined): Promise<string> => {
     if (path === undefined) return "no page";
     const page = await app.get(path);
-    return page.status === 200 ? face(page.html) : `status ${page.status}`;
+    return page.status === 200 ? face(page) : `status ${page.status}`;
   };
 
 /** Send a wrong name to the delete page, and read what the page answers. */
 const refusalOf = async (app: App, path: string): Promise<string> => {
   const sent = await app.submit(path, { confirmIdentifier: "Not the name" });
-  return refusalFace((await app.get(sent.location!)).html);
+  return pageText(
+    pageRegion(await app.get(sent.location!), "div.error", "error"),
+  );
 };
 
 /** The title, the headings, and the Add link of a list page. */
-const listFace = (html: string): string =>
+const listFace = (page: Page): string =>
   [
-    titleOf(html),
-    textsOf(html, "h1").join(" / "),
-    [
-      ...bodyOf(html).matchAll(
-        /<a [^>]*href="[^"]*\/new"[^>]*>([\s\S]*?)<\/a>/g,
-      ),
-    ]
-      .map((match) => textOf(match[1]!))
-      .join(" / "),
+    titleOf(page),
+    labelsOfKind(page, "h1"),
+    labelsOfKind(page, 'a[href$="/new"]'),
   ].join(" | ");
 
 /** What one record's pages say, one line each. */

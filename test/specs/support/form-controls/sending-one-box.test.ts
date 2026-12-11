@@ -26,9 +26,8 @@ describe("sending one box", () => {
 
   /** One save through a page holding `box`: what the site received. */
   const save = async (box: string, tick: boolean) => {
-    const html = page(box);
-    const { browser, sent } = recordingPage(html);
-    await sendOneBox(browser, html, BOX, tick);
+    const { browser, sent } = recordingPage(page(box));
+    await sendOneBox(browser, BOX, tick);
     return new URLSearchParams(sent().body);
   };
 
@@ -52,6 +51,14 @@ describe("sending one box", () => {
       expect((await save(way.box, way.tick)).getAll(BOX)).toEqual(way.received);
     });
   }
+
+  it("reads the box from the save form, not the form beside it", async () => {
+    const neighbour = `<form action="/other" method="post">${TICKED}<button>Other</button></form>`;
+    const { browser, sent } = recordingPage(neighbour + page(CLEAR));
+    await sendOneBox(browser, BOX, true);
+    expect(sent().path).toBe("/save");
+    expect(new URLSearchParams(sent().body).getAll(BOX)).toEqual(["shy"]);
+  });
 
   /** The refusals: a box moved the way it already stands, or no box on the
    * page at all. Each fails loudly, and the site receives nothing. */
@@ -77,9 +84,9 @@ describe("sending one box", () => {
   ]) {
     it(way.what, async () => {
       const { browser, sent } = recordingPage(page(way.box));
-      await expect(
-        sendOneBox(browser, browser.currentHtml, BOX, way.tick),
-      ).rejects.toThrow(way.message ?? AssertionError);
+      await expect(sendOneBox(browser, BOX, way.tick)).rejects.toThrow(
+        way.message ?? AssertionError,
+      );
       expect(sent().body).toBe("");
     });
   }

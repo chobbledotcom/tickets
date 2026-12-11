@@ -52,6 +52,18 @@ export type DomInstaller = {
   cleanup: () => Promise<void>;
 };
 
+/** Test markup must not load resources or run scripts. */
+export const inertWindow = (): Window =>
+  new Window({
+    settings: {
+      disableCSSFileLoading: true,
+      disableIframePageLoading: true,
+      disableJavaScriptEvaluation: true,
+      disableJavaScriptFileLoading: true,
+    },
+    url: "https://admin.test/",
+  });
+
 /**
  * Create a happy-dom installer that sets `document`/`window` (plus any named
  * extra window globals — functions are bound to their window, so
@@ -71,20 +83,7 @@ export const createDomInstaller = (
       openWindows.length = 0;
     },
     installDom: (bodyHtml: string): Window => {
-      const window = new Window({
-        // Tests exercise DOM wiring only — never let an injected <script src>,
-        // <link> stylesheet, or <iframe src> start a real fetch of its URL.
-        settings: {
-          disableCSSFileLoading: true,
-          // Deprecated in happy-dom but still the gate that keeps any iframe
-          // in the window from opening a child page (and its navigation
-          // timer).
-          disableIframePageLoading: true,
-          disableJavaScriptEvaluation: true,
-          disableJavaScriptFileLoading: true,
-        },
-        url: "https://admin.test/",
-      });
+      const window = inertWindow();
       window.document.body.innerHTML = bodyHtml;
       stash.set("document", window.document);
       stash.set("window", window);

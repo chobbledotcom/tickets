@@ -17,7 +17,6 @@ import {
   type SavesNamedThingsForm,
   savesServedForm,
 } from "#test/specs/support/browser.ts";
-import { requireCheckboxOffered } from "#test/specs/support/form-controls/reading.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { minorUnits } from "#test/specs/support/money.ts";
@@ -197,8 +196,7 @@ export const tickOnListingTab = async (
   const listing = listingNamed(world, listingName);
   const tabPage = `/admin/listing/${listing.id}/${tab}`;
   const browser = await openAdminPage(world, tabPage);
-  requireCheckboxOffered(browser.currentHtml, field, String(boxId));
-  await fillInAndSend(browser, { [field]: String(boxId) }, "Save");
+  await fillInAndSend(browser, {}, "Save", { [field]: [String(boxId)] });
   assertStringIncludes(browser.pageText, saidAfter);
 };
 
@@ -237,7 +235,7 @@ export const setBoxOnListing = async (
   world: TicketsWorld,
   name: string,
   field: string,
-  decide: (served: string) => string[],
+  decide: (served: HTMLFormElement) => string[],
 ): Promise<void> => {
   await organiserSavesListing(world, name, (served) => ({
     [field]: decide(served),

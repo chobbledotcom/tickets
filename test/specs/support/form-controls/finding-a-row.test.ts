@@ -64,13 +64,17 @@ describe("reading a list into its rows", () => {
     // HTML lets a table's last row omit its closing tag — the row then runs
     // to the end of what was written, and its link still names it.
     const page = `<table><tr><td><a href="${LIST}/5">Open ended</a></td>`;
-    expect(rowsOnList(page, INTO_ONE)).toEqual([
-      {
-        id: 5,
-        name: "Open ended",
-        row: `><td><a href="${LIST}/5">Open ended</a></td>`,
-        wayIn: `${LIST}/5`,
-      },
+    const [row] = rowsOnList(page, INTO_ONE);
+    expect(row?.id).toBe(5);
+    expect(row?.name).toBe("Open ended");
+    expect(row?.wayIn).toBe(`${LIST}/5`);
+    expect(row?.element.querySelector("td")?.textContent).toBe("Open ended");
+  });
+
+  it("does not count a nested row's link for its outer row", () => {
+    const page = `<table><tr><td>Outer<table><tr><td><a href="${LIST}/9">Inner</a></td></tr></table></td></tr></table>`;
+    expect(rowsOnList(page, INTO_ONE).map(({ name }) => name)).toEqual([
+      "Inner",
     ]);
   });
 

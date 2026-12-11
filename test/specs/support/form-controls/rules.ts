@@ -7,25 +7,27 @@
 
 import { expect } from "@std/expect";
 import {
-  attribute,
   boxFor,
   boxOffered,
   choicesForQuestion,
   chooserFor,
-  hasFlag,
-  optionFor,
-  optionMarkedChosen,
   requireCheckboxOffered,
   usableCheckboxesOn,
-  usableInputsOfKind,
 } from "#test/specs/support/form-controls/reading.ts";
-import { withoutSwitchedOffGroups } from "#test-utils/test-browser/forms.ts";
+import {
+  controlsIn,
+  isDisabled,
+  optionValue,
+  selectedOptionsOf,
+  usableInputsOfKind,
+} from "#test-utils/test-browser/forms.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 
 /** Why a field could not carry a value, or null when it could. Each rule below
  * answers the same question about a different piece of the page, so they share
  * one contract. */
 type WhyFieldCannotCarry = (
-  markup: string,
+  box: Element,
   field: string,
   chosen: string,
 ) => string | null;
@@ -37,11 +39,11 @@ const whyNumberIsOutOfRange: WhyFieldCannotCarry = (box, field, chosen) => {
   const number = Number(chosen);
   // An empty box, or anything that is not a number, has no range to break.
   if (chosen === "" || !Number.isFinite(number)) return null;
-  const least = attribute(box, "min");
+  const least = box.getAttribute("min");
   if (least !== null && number < Number(least)) {
     return `the ${field} box takes nothing below ${least}`;
   }
-  const most = attribute(box, "max");
+  const most = box.getAttribute("max");
   if (most !== null && number > Number(most)) {
     return `the ${field} box takes nothing above ${most}`;
   }
@@ -52,7 +54,7 @@ const whyNumberIsOutOfRange: WhyFieldCannotCarry = (box, field, chosen) => {
  * that asks for at least eight cannot send five, however happily a post
  * carrying five is accepted. */
 const whyTextIsTooShort: WhyFieldCannotCarry = (box, field, chosen) => {
-  const least = attribute(box, "minlength");
+  const least = box.getAttribute("minlength");
   // An empty box is answered by the required rule, which says something more
   // useful than "too short".
   if (least === null || chosen === "" || chosen.length >= Number(least)) {
@@ -67,7 +69,7 @@ const whyTextIsTooShort: WhyFieldCannotCarry = (box, field, chosen) => {
  * shape and never matches an empty one, so an empty box stays the required
  * rule's answer. */
 const whyTextBreaksPattern: WhyFieldCannotCarry = (box, field, chosen) => {
-  const shape = attribute(box, "pattern");
+  const shape = box.getAttribute("pattern");
   if (shape === null || chosen === "") return null;
   return new RegExp(`^(?:${shape})$`, "v").test(chosen)
     ? null
@@ -76,16 +78,16 @@ const whyTextBreaksPattern: WhyFieldCannotCarry = (box, field, chosen) => {
 
 /** Why one box on the page could not carry this value. */
 const whyBoxCannotCarry: WhyFieldCannotCarry = (box, field, chosen) => {
-  if (hasFlag(box, "disabled")) return `the ${field} box is switched off`;
-  if (hasFlag(box, "readonly")) return `the ${field} box cannot be changed`;
+  if (isDisabled(box)) return `the ${field} box is switched off`;
+  if (box.hasAttribute("readonly")) return `the ${field} box cannot be changed`;
   // A browser will not submit a form that leaves a required box empty, so
   // "send nothing here" is only a real answer when the box is optional.
-  if (chosen === "" && hasFlag(box, "required")) {
+  if (chosen === "" && box.hasAttribute("required")) {
     return `the ${field} box must be filled in`;
   }
   if (
-    attribute(box, "type") === "hidden" &&
-    attribute(box, "value") !== chosen
+    box.matches('input[type="hidden" i]') &&
+    (box.getAttribute("value") ?? "") !== chosen
   ) {
     return `the ${field} box is fixed at something other than "${chosen}"`;
   }
@@ -103,21 +105,24 @@ const whyBoxCannotCarry: WhyFieldCannotCarry = (box, field, chosen) => {
  * usable option, a hidden box has to already hold it because the visitor cannot
  * type over one, and a number box has to accept it within its own limits.
  */
-export const whyValueCannotBeSent: WhyFieldCannotCarry = (
-  html,
-  field,
-  chosen,
-) => {
+export const whyValueCannotBeSent = (
+  page: PageScope,
+  field: string,
+  chosen: string,
+): string | null => {
+  const html = pageRoot(page);
   const chooser = chooserFor(html, field);
   if (chooser) {
-    if (hasFlag(chooser.attributes, "disabled")) {
+    if (isDisabled(chooser)) {
       return `the ${field} chooser is switched off`;
     }
     // Only the option being picked matters — a placeholder switched off
     // elsewhere in the list is normal and says nothing about this choice.
-    const option = optionFor(chooser.options, chosen);
+    const option = Array.from(chooser.querySelectorAll("option")).find(
+      (item) => optionValue(item) === chosen,
+    );
     if (!option) return `the ${field} chooser does not offer "${chosen}"`;
-    if (hasFlag(option, "disabled")) {
+    if (isDisabled(option)) {
       return `the ${field} option "${chosen}" is switched off`;
     }
     return null;
@@ -139,12 +144,13 @@ export const whyValueCannotBeSent: WhyFieldCannotCarry = (
 /** One rule about a send: the markup somebody was served and the values they
  * are about to type into it, checked together. Throws when the two make a send
  * nobody could really have made. */
-type ChecksASend = (html: string, values: Record<string, string>) => void;
+type ChecksASend = (page: PageScope, values: Record<string, string>) => void;
 
 /** Everything somebody is about to send has to be something they could really
  * type or pick on the page in front of them, so a story cannot post a value no
  * real browser would have offered. */
-export const expectCanReallySend: ChecksASend = (html, values) => {
+export const expectCanReallySend: ChecksASend = (page, values) => {
+  const html = pageRoot(page);
   for (const [field, chosen] of Object.entries(values)) {
     expect(whyValueCannotBeSent(html, field, chosen)).toBeNull();
   }
@@ -163,9 +169,10 @@ export const expectCanReallySend: ChecksASend = (html, values) => {
  * something no visitor could give it. A field the story named says what is sent
  * for it; a field it did not leaves the page's own ticks standing. */
 export const expectCanReallyTick = (
-  html: string,
+  page: PageScope,
   ticked: Record<string, string[]>,
 ): void => {
+  const html = pageRoot(page);
   for (const [field, values] of Object.entries(ticked)) {
     // Asked for its own sake: the answer is thrown away, the loud failure when
     // the page offers no such box is the whole point.
@@ -180,84 +187,26 @@ export const expectCanReallyTick = (
   }
 };
 
-/** One control the page insists on: which field it belongs to, and what it
- * already holds if nobody types anything into it. */
-interface InsistedControl {
-  field: string;
-  holds: string;
-}
+/** A required radio can be answered by any enabled choice with the same name. */
+const filledRadioGroups = (page: PageScope): Set<string> =>
+  new Set(
+    usableInputsOfKind(page, "radio")
+      .filter((input) => input.checked)
+      .map((input) => input.name),
+  );
 
-/** What a dropdown sends when nobody touches it: the option marked selected —
- * or, for one that picks a single answer, the first option, since a browser
- * shows that one. A list that picks many starts with nothing picked at all
- * unless the page says otherwise, so it sends nothing. */
-const chosenByDefault = (options: string, picksMany: boolean): string => {
-  const marked = optionMarkedChosen(options);
-  if (marked !== null) return attribute(marked, "value") ?? "";
-  if (picksMany) return "";
-  const first = options.match(/<option\s([^>]*)>/);
-  return attribute(first?.[1] ?? "", "value") ?? "";
-};
-
-/** Radios sharing one name are one question, so the page is asked about it
- * once: marking any of them required makes the whole question required, and
- * what it holds is whichever choice the page has already picked. A switched-off
- * choice is one nobody could pick, so it answers nothing. */
-const insistedQuestionsOn = (html: string): InsistedControl[] => {
-  const picked = new Map<string, string>();
-  const asked = new Map<string, boolean>();
-  for (const { field, tag } of usableInputsOfKind(html, "radio")) {
-    asked.set(field, (asked.get(field) ?? false) || hasFlag(tag, "required"));
-    if (hasFlag(tag, "checked")) {
-      picked.set(field, attribute(tag, "value") ?? "on");
-    }
-  }
-  return [...asked]
-    .filter(([, insisted]) => insisted)
-    .map(([field]) => ({ field, holds: picked.get(field) ?? "" }));
-};
-
-/** Every control the page insists on, other than its checkboxes — ticking has
- * a rule of its own, because it is not typing. A switched-off control sends
- * nothing and a browser does not hold up a form for one, and a hidden box is
- * never checked either, so neither counts here. */
-const insistedControlsOn = (page: string): InsistedControl[] => {
-  const html = withoutSwitchedOffGroups(page);
-  const controls: InsistedControl[] = [];
-  // Only the control's own attributes are read, never what it wraps: a chooser
-  // holding a switched-off placeholder is not itself switched off, and a word
-  // in an option's label is not a flag.
-  const add = (attributes: string, holds: string) => {
-    const field = attribute(attributes, "name");
-    if (
-      !field ||
-      !hasFlag(attributes, "required") ||
-      hasFlag(attributes, "disabled")
-    ) {
-      return;
-    }
-    controls.push({ field, holds });
-  };
-  for (const box of html.matchAll(/<input\s([^>]*)>/g)) {
-    const kind = attribute(box[0], "type");
-    // A tick, a picked choice, and a fixed value are each somebody else's rule.
-    if (kind === "checkbox" || kind === "radio" || kind === "hidden") continue;
-    add(box[0], attribute(box[0], "value") ?? "");
-  }
-  for (const area of html.matchAll(
-    /<textarea\s([^>]*)>([\s\S]*?)<\/textarea>/g,
-  )) {
-    add(area[1]!, area[2]!.trim());
-  }
-  for (const chooser of html.matchAll(
-    /<select\s([^>]*)>([\s\S]*?)<\/select>/g,
-  )) {
-    add(
-      chooser[1]!,
-      chosenByDefault(chooser[2]!, hasFlag(chooser[1]!, "multiple")),
+/** Check each required control separately, even if several have the same name. */
+const hasAnswer = (control: Element, radios: Set<string>): boolean => {
+  if (control.localName === "select") {
+    return selectedOptionsOf(control).some(
+      (option) => optionValue(option) !== "",
     );
   }
-  return [...controls, ...insistedQuestionsOn(html)];
+  if (control.localName === "textarea")
+    return control.textContent.trim() !== "";
+  if (control.matches('input[type="radio" i]'))
+    return radios.has(control.getAttribute("name")!);
+  return (control.getAttribute("value") ?? "") !== "";
 };
 
 /** Every control the page insists on has to end up carrying something, the ones
@@ -265,13 +214,24 @@ const insistedControlsOn = (page: string): InsistedControl[] => {
  * send a form with a required box empty, so a send that left one blank is a send
  * nobody could have made. A field the story named says what is sent for it; a
  * field it did not leaves whatever the page itself put there. */
-export const expectNothingInsistedIsEmpty: ChecksASend = (html, values) => {
-  for (const control of insistedControlsOn(html)) {
-    const sending = values[control.field] ?? control.holds;
-    if (sending === "") {
-      throw new Error(
-        `The ${control.field} box must be filled in to send the form`,
-      );
+export const expectNothingInsistedIsEmpty: ChecksASend = (page, values) => {
+  const root = pageRoot(page);
+  const radios = filledRadioGroups(root);
+  for (const control of controlsIn(root)) {
+    const field = control.getAttribute("name");
+    if (
+      !field ||
+      !control.hasAttribute("required") ||
+      isDisabled(control) ||
+      control.matches('button,input[type="checkbox" i],input[type="hidden" i]')
+    )
+      continue;
+    if (
+      Object.hasOwn(values, field)
+        ? values[field] === ""
+        : !hasAnswer(control, radios)
+    ) {
+      throw new Error(`The ${field} box must be filled in to send the form`);
     }
   }
 };

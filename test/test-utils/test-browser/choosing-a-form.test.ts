@@ -1,5 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import {
+  selectedEntries,
+  selectForm,
+  selectForRequest,
+  wayToPost,
+} from "#test-utils/test-browser/pressing.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
 import { postedPathBrowser, setupFormSubmit, useHandler } from "./helpers.ts";
 
@@ -299,6 +306,52 @@ describe("TestBrowser choosing which form a press belongs to", () => {
     await browser.submitForm({}, "Publish");
 
     expect(postedPath()).toBe("/real");
+  });
+
+  it("does not submit a buttonless form for the words on another form's disabled button", async () => {
+    const { browser, postedPath } = postedPathBrowser();
+    browser.currentHtml = `
+      <form action="/decoy" method="post"><button form="target" disabled>Publish</button></form>
+      <form id="target" action="/real" method="post"></form>
+    `;
+    await expect(browser.submitForm({}, "Publish")).rejects.toThrow(
+      'The "Publish" button is switched off',
+    );
+    expect(postedPath()).toBe("");
+  });
+
+  it("selects the default Submit input in the chosen row or form", () => {
+    const page = pageRoot(`
+      <section><form action="/wrong"><input type=submit></form></section>
+      <section id=row><form action="/right">
+        <input type=hidden name=row value=2>
+        <input type=button>
+        <input type=reset>
+        <input type=submit>
+      </form></section>
+    `);
+    const selection = selectForm(page.querySelector("#row")!, "Submit");
+    expect(selection.action).toBe("/right");
+    const { form } = selection;
+    expect(selectedEntries(selectForm(form, "Submit"))).toEqual([["row", "2"]]);
+    expect(() => selectForm(form, "Reset")).toThrow(
+      'The "Reset" button sends nothing',
+    );
+    expect(() => selectForm(form, "button")).toThrow(
+      'No form found with button text "button"',
+    );
+  });
+
+  it("keeps the request driver's button target on a form with no declared action", () => {
+    const form = pageRoot(
+      `<form method="post"><button formaction="/copy" name="mode" value="exact">Copy</button></form>`,
+    ).querySelector("form")!;
+    expect(wayToPost(form, "/copy")).toBeNull();
+    const selected = selectForRequest(form, "/copy");
+    expect([selected.action, selectedEntries(selected)]).toEqual([
+      "/copy",
+      [["mode", "exact"]],
+    ]);
   });
 
   it("does not submit nameless button values", async () => {

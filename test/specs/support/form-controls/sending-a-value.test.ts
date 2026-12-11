@@ -99,6 +99,14 @@ describe("what a visitor can send", () => {
       ).toBeNull();
     });
 
+    it("treats a hidden box without a value as fixed at the empty string", () => {
+      const html = '<input type="hidden" name="code">';
+      expect(whyValueCannotBeSent(html, "code", "")).toBeNull();
+      expect(whyValueCannotBeSent(html, "code", "added")).toBe(
+        'the code box is fixed at something other than "added"',
+      );
+    });
+
     it("refuses a hidden box fixed at something else", () => {
       expect(
         whyValueCannotBeSent(
@@ -139,10 +147,10 @@ describe("what a visitor can send", () => {
       ).toEqual([{ label: "11 August", value: "2026-08-11" }]);
     });
 
-    it("gives an option carrying no value at all an empty one", () => {
+    it("reads option text as the value when the option has no value attribute", () => {
       expect(
         choicesOffered(chooser("<option selected>Any day</option>"), "date"),
-      ).toEqual([{ label: "Any day", value: "" }]);
+      ).toEqual([{ label: "Any day", value: "Any day" }]);
     });
   });
 });

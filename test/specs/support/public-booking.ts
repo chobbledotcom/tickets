@@ -27,6 +27,7 @@ import {
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import type { PageScope } from "#test-utils/test-browser/page.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Listing } from "#types";
 
@@ -79,15 +80,6 @@ export const ticketTheirBookingHandsOver = (booking: TestBrowser): string => {
   return link[1];
 };
 
-/** A control a visitor could really use to send this value. */
-const expectControlCanSend = (
-  html: string,
-  field: string,
-  chosen: string,
-): void => {
-  expectCanReallySend(html, { [field]: chosen });
-};
-
 /** An order filled in and waiting on the visitor to press Continue. Splitting
  * the two lets a story hold several visitors at the form and release them
  * together, which is the only way to make a race a real race. */
@@ -133,6 +125,7 @@ export const visitorFillsInOrder: FillsInOrder<FilledOrder> = async (
       pays === undefined ? [] : [[`customPrice${listing.id}`, pays]],
     ),
   );
+  const selected = browser.selectForm("Continue", Object.keys(quantities));
   const fields = {
     ...quantities,
     ...chosenPrices,
@@ -141,7 +134,7 @@ export const visitorFillsInOrder: FillsInOrder<FilledOrder> = async (
       // whose box changes or disappears fails the story instead of being
       // papered over with a hard-coded value.
       agreeTerms: choices.agreesToTerms
-        ? checkboxValueOffered(browser.currentHtml, "agreeTerms")
+        ? checkboxValueOffered(selected.form, "agreeTerms")
         : undefined,
       date: choices.day,
       dayCount:
@@ -154,16 +147,10 @@ export const visitorFillsInOrder: FillsInOrder<FilledOrder> = async (
         : { [choices.answer.field]: choices.answer.choice }),
     }),
   };
-  // Only send what a visitor could send: every control must be rendered, usable,
-  // and able to carry this value — a dropdown must list it, and a fixed hidden
-  // box must already hold it. Asking what kind of control each field is, rather
-  // than naming fields, covers each new one for free.
-  for (const [field, chosen] of Object.entries(fields)) {
-    expectControlCanSend(browser.currentHtml, field, chosen);
-  }
+  expectCanReallySend(selected.form, fields);
   return {
     press: async () => {
-      await browser.submitForm(fields, "Continue");
+      await browser.sendSelectedForm(selected, fields);
       return { browser, wasBooked: browser.pageText.includes(THANK_YOU) };
     },
   };
@@ -246,13 +233,13 @@ export const openBookingPage = (listing: Listing): Promise<TestBrowser> =>
 
 /** The days a served booking page offers as a stay's first day. Read from the
  * date chooser, so a day the site stops offering disappears from this list. */
-export const daysOfferedOn = (html: string): string[] =>
+export const daysOfferedOn = (html: PageScope): string[] =>
   // The chooser carries an empty "pick a day" option; only real days count.
   optionsOffered(html, "date").filter((day) => day !== "");
 
 /** The days a listing's own page offers as a stay's first day. */
 export const daysOfferedFor = async (listing: Listing): Promise<string[]> =>
-  daysOfferedOn((await openBookingPage(listing)).currentHtml);
+  daysOfferedOn((await openBookingPage(listing)).page);
 
 /** The one number in a list, or a loud failure saying what was counted. A
  * story that carried on against an arbitrary row would report the site's

@@ -1,16 +1,7 @@
-/**
- * Reading plain facts back off a served page: its words with the markup taken
- * out, and the links it offers. Nothing here touches a browser or a request —
- * markup goes in, answers come out.
- */
+/** The words and links of a served page, or of one part of that page. */
 
 import { requiredMapValue } from "#fp";
-
-export const stripTags = (html: string): string =>
-  html
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 
 /** The entities our templates emit, and the character a reader sees for each. */
 /* jscpd:ignore-start -- static HTML entity lookup table */
@@ -54,45 +45,86 @@ export const regionOutOf = (
   return html.slice(start, end);
 };
 
-/** Collect all capture-group matches for a regex against a string */
-export const regexCollect = <T>(
-  re: RegExp,
-  html: string,
-  transform: (m: RegExpExecArray) => T,
-): T[] => {
-  const results: T[] = [];
-  let m = re.exec(html);
-  while (m !== null) {
-    results.push(transform(m));
-    m = re.exec(html);
+const collectWords = (
+  node: Node,
+  words: string[],
+  skip?: (element: Element) => boolean,
+): void => {
+  if (node.nodeType === 3) {
+    words.push(node.nodeValue!);
+    return;
   }
-  return results;
+  switch (node.nodeName) {
+    case "SCRIPT":
+    case "STYLE":
+    case "TEMPLATE":
+      return;
+  }
+  if (node.nodeType === 1 && skip?.(node as Element)) return;
+  for (const child of node.childNodes) collectWords(child, words, skip);
+};
+
+const textPieces = (
+  scope: PageScope,
+  skip?: (element: Element) => boolean,
+): string[] => {
+  const words: string[] = [];
+  collectWords(pageRoot(scope), words, skip);
+  return words;
+};
+
+/** Do not read words inside regions that belong to another row or form. */
+export const pageTextExcept = (
+  scope: PageScope,
+  skip?: (element: Element) => boolean,
+): string => textPieces(scope, skip).join(" ").replace(/\s+/g, " ").trim();
+
+/** Keep inline parts of a cell together, but leave out the records of a nested table. */
+export const cellText = (cell: Element): string =>
+  textPieces(cell, (element) => element.localName === "table")
+    .join("")
+    .replaceAll("\u00a0", " ");
+
+/** Keep words on opposite sides of a tag separate. The parser already decoded them. */
+export const pageText = (scope: PageScope): string => pageTextExcept(scope);
+
+/** The region that a page must show for the test to proceed. */
+export const pageRegion = (
+  scope: PageScope,
+  selector: string,
+  region: string,
+): Element => {
+  const element = pageRoot(scope).querySelector(selector);
+  if (!element) throw new Error(`the page renders no ${region}`);
+  return element;
 };
 
 /** Match info for a found link */
 export type LinkMatch = { href: string; text: string };
 
-/** Find all links in HTML */
-export const findAllLinks = (html: string): LinkMatch[] =>
-  regexCollect(/<a\s[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, html, (m) => ({
-    href: decodeEntities(m[1]!),
-    text: decodeEntities(stripTags(m[2]!)),
+const linksMatching = (scope: PageScope, selector: string): LinkMatch[] =>
+  Array.from(pageRoot(scope).querySelectorAll(selector), (anchor) => ({
+    href: anchor.getAttribute("href")!,
+    text: pageText(anchor),
   }));
+
+export const findAllLinks = (scope: PageScope): LinkMatch[] =>
+  linksMatching(scope, "a[href]");
 
 /** The links the page's navigation bars offer, read out of the bars alone — a
  * link in the page's own words is not a menu link. */
-export const findAllNavLinks = (html: string): LinkMatch[] =>
-  regexCollect(/<nav\b[^>]*>([\s\S]*?)<\/nav>/gi, html, (m) => m[1]!).flatMap(
-    (nav) => findAllLinks(nav),
-  );
+export const findAllNavLinks = (scope: PageScope): LinkMatch[] =>
+  linksMatching(scope, "nav a[href]");
 
 /** Find a link whose visible text contains the search string (case-insensitive) */
 export const findLinkByText = (
-  html: string,
+  scope: PageScope,
   text: string,
 ): LinkMatch | null => {
   const lower = text.toLowerCase();
   return (
-    findAllLinks(html).find((l) => l.text.toLowerCase().includes(lower)) ?? null
+    findAllLinks(scope).find((link) =>
+      link.text.toLowerCase().includes(lower),
+    ) ?? null
   );
 };

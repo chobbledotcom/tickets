@@ -12,11 +12,6 @@ import {
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
 import { refundProviderFor } from "#test/specs/steps/refund-safety/common.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
-import {
-  attribute,
-  hasFlag,
-  usableInputsOfKind,
-} from "#test/specs/support/form-controls/reading.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   type RefundSafetyState,
@@ -25,6 +20,7 @@ import {
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
+import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 
 const REFERENCE = "sumup-owner-recovery-reference";
 const OBSERVATION_DELAY = 5 * 60 * 1000;
@@ -217,12 +213,12 @@ const expectRequiredUnansweredChoices = (
 ): void => {
   const browser = scenarioBrowser(world);
   assertStringIncludes(browser.pageText, expectedProviderReference(world));
-  const choices = usableInputsOfKind(browser.currentHtml, "radio").filter(
-    ({ field }) => field === "choice",
+  const choices = usableInputsOfKind(browser.page, "radio").filter(
+    (input) => input.name === "choice",
   );
-  expect(choices.map(({ tag }) => attribute(tag, "value"))).toEqual(expected);
-  expect(choices.every(({ tag }) => hasFlag(tag, "required"))).toBe(true);
-  expect(choices.every(({ tag }) => !hasFlag(tag, "checked"))).toBe(true);
+  expect(choices.map((input) => input.value)).toEqual(expected);
+  expect(choices.every((input) => input.hasAttribute("required"))).toBe(true);
+  expect(choices.every((input) => !input.hasAttribute("checked"))).toBe(true);
 };
 
 Then(
@@ -231,11 +227,13 @@ Then(
     const browser = scenarioBrowser(this);
     assertStringIncludes(browser.pageText, "Send this refund");
     assert(!browser.pageText.includes("Check the provider again"));
-    expectIncludesAll(browser.currentHtml, [
-      'name="choice" type="hidden" value="check_again"',
-      '<button class="danger" type="submit">Send this refund</button>',
-    ]);
-    expect(usableInputsOfKind(browser.currentHtml, "radio")).toEqual([]);
+    const selected = browser.selectForm("Send this refund");
+    expect(selected.button?.classList.contains("danger")).toBe(true);
+    const choices = usableInputsOfKind(selected.form, "hidden").filter(
+      (input) => input.name === "choice",
+    );
+    expect(choices.map((input) => input.value)).toEqual(["check_again"]);
+    expect(usableInputsOfKind(browser.page, "radio")).toEqual([]);
   },
 );
 

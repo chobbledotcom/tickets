@@ -1,5 +1,6 @@
 import { requireValue } from "#shared/required-value.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { RefundProviderScript } from "./provider-script.ts";
 import type { RefundWindows } from "./windows.ts";
@@ -17,9 +18,7 @@ export interface SafetyBooking {
 /** A rendered owner-only form kept before another account tries its address. */
 export interface SavedOwnerForm {
   readonly attendeeId: number;
-  readonly button: string;
-  readonly html: string;
-  readonly path: string;
+  readonly selected: SelectedForm;
   readonly values: Record<string, string>;
 }
 

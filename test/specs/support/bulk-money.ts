@@ -16,7 +16,6 @@ import {
   ORGANISER,
   openAdminPage,
 } from "#test/specs/support/browser.ts";
-import { usableInputsOfKind } from "#test/specs/support/form-controls/reading.ts";
 import { sellSomethingAt } from "#test/specs/support/listings.ts";
 import { minorUnits } from "#test/specs/support/money.ts";
 import {
@@ -46,6 +45,7 @@ import {
   withRefundMock,
 } from "#test-utils/refund-routes.ts";
 import { setupStripe } from "#test-utils/settings.ts";
+import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 
 const FIRST_PAYMENT = "pi_bulk_1";
 
@@ -254,7 +254,7 @@ export const leaveFirstRefundCaseForOwner: ActOnTheStory = async (world) => {
     browser.currentHtml,
     'name="choice" type="hidden" value="check_again"',
   );
-  expect(usableInputsOfKind(browser.currentHtml, "radio")).toEqual([]);
+  expect(usableInputsOfKind(browser.page, "radio")).toEqual([]);
 };
 
 /** Replace the contradictory report with an untouched charge. */

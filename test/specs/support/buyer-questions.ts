@@ -21,6 +21,7 @@ import {
   takesDownFromOwnPage,
   withAdminPage,
 } from "#test/specs/support/browser.ts";
+import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   listingIdNamed,
@@ -37,6 +38,11 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { lineIndexOnPage } from "#test-utils/e2e.ts";
+import {
+  controlsIn,
+  isDisabled,
+  usableInputsOfKind,
+} from "#test-utils/test-browser/forms.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** What the owner was last told, or a loud failure when nothing was said. */
@@ -134,7 +140,15 @@ export const questionFieldOn = (
   browser: TestBrowser,
 ): string => {
   const name = `question${askedQuestion(world).id}`;
-  assertStringIncludes(browser.currentHtml, `name="${name}"`);
+  const { form } = browser.selectForm("Continue", [name]);
+  if (
+    !controlsIn(form).some(
+      (control) =>
+        control.getAttribute("name") === name && !isDisabled(control),
+    )
+  ) {
+    throw new Error(`The booking form offers no ${name} question`);
+  }
   return name;
 };
 
@@ -184,7 +198,6 @@ export const visitorBooksEachListingAnswering = async (
   const fields = answers.flatMap(([, answer], index) => {
     const listingId = listings[index]!.id;
     const field = `question${askedQuestion(world).id}_line${listingId}_0_0_ticket0`;
-    assertStringIncludes(browser.currentHtml, `name="${field}"`);
     return [
       [`quantity${listingId}`, "1"],
       [field, answer],
@@ -227,9 +240,6 @@ export const visitorBooksTicketsAnswering: BooksTwoTickets = async (
   const browser = await openAsNewcomer(
     `/ticket/${listing.slug}?q_${listing.id}=2`,
   );
-  for (const field of Object.keys(fields)) {
-    assertStringIncludes(browser.currentHtml, `name="${field}"`);
-  }
   await sendOrder(browser, { [`quantity${listing.id}`]: "2", ...fields });
 };
 
@@ -294,15 +304,10 @@ export const organiserEditsLineAnswer = async (
   listingName: string,
   newAnswer: string,
 ): Promise<void> =>
-  editAttendeeForm(
-    world,
-    await bookingIdOnListing(world, listingName),
-    (browser) => {
-      const field = `question${askedQuestion(world).id}_line${listingIdNamed(world, listingName)}_0_0_ticket0_at`;
-      assertStringIncludes(browser.currentHtml, `name="${field}"`);
-      return { values: { [field]: newAnswer } };
-    },
-  );
+  editAttendeeForm(world, await bookingIdOnListing(world, listingName), () => {
+    const field = `question${askedQuestion(world).id}_line${listingIdNamed(world, listingName)}_0_0_ticket0_at`;
+    return { values: { [field]: newAnswer } };
+  });
 
 /** The organiser sets one listing's quantity to 0 on the booking's Edit tab,
  * optionally ticking the box that confirms deleting its answers. */
@@ -387,22 +392,13 @@ const questionIdFor = (world: TicketsWorld, text: string): number => {
  * looking at, the answer's id, and that row's own markup. */
 const openAtAnswer: OpensAtOneRow = async (world, name) => {
   const browser = await openQuestionPage(world);
-  const row = browser.currentHtml
-    .split("<tr")
-    .slice(1)
-    .map((part) => part.slice(0, part.indexOf("</tr>")))
-    .find((part) => part.includes(`>${name}</`));
-  if (row === undefined) {
+  const path = `/admin/questions/${askedQuestion(world).id}/answers`;
+  const rows = rowsOnList(browser.page, new RegExp(`^${path}/(\\d+)/edit$`));
+  const row = rows.find((item) => item.name === name);
+  if (!row) {
     throw new Error(`The question's page shows no answer named "${name}"`);
   }
-  const id = row.match(/\/answers\/(\d+)\//)?.[1];
-  return {
-    browser,
-    id: Number(requiredWorldValue(id, `the row for the answer "${name}"`)),
-    name,
-    row,
-    wayIn: `/admin/questions/${askedQuestion(world).id}/answers/edit`,
-  };
+  return { ...row, browser };
 };
 
 /** The up arrow on each answer of the question's page. */
@@ -439,14 +435,16 @@ export const offeredAnswersInOrder = async (
 ): Promise<string[]> => {
   const browser = await visitorOpensBooking(world, listingName);
   const field = `question${questionIdFor(world, text)}`;
-  assertStringIncludes(browser.currentHtml, `name="${field}"`);
-  // Each answer renders as one labelled radio under the question's name, in
-  // the order the site put them in, so the labels themselves are the order a
-  // buyer reads. The input is a void element: the served markup closes it
-  // with `>`, not `/>`.
-  return [
-    ...browser.currentHtml.matchAll(
-      new RegExp(`name="${field}"[^>]*>\\s*([^<]+?)\\s*</label>`, "g"),
-    ),
-  ].map((match) => match[1]!.trim());
+  const { form } = browser.selectForm("Continue", [field]);
+  const answers = usableInputsOfKind(form, "radio").filter(
+    (input) => input.name === field,
+  );
+  if (answers.length === 0)
+    throw new Error(`The page offers no ${field} answers`);
+  return answers.map((input) =>
+    requiredWorldValue(
+      input.labels?.[0],
+      `the label for ${field}`,
+    ).textContent.trim(),
+  );
 };

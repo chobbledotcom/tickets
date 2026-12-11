@@ -5,7 +5,7 @@
  * the image arrives where a customer reads.
  */
 
-import { assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
 import { openAsNewcomer } from "#test/specs/support/browser.ts";
 import { imageNamed } from "#test/specs/support/images.ts";
 import {
@@ -13,8 +13,8 @@ import {
   putsPlainThingOnSale,
 } from "#test/specs/support/listings.ts";
 import {
-  memberRowHtml,
-  packageSectionHtml,
+  memberRow,
+  packageSection,
 } from "#test/specs/support/package-section.ts";
 import {
   requiredWorldValue,
@@ -22,6 +22,7 @@ import {
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Group, Image } from "#types";
 
@@ -51,16 +52,19 @@ export const sellsReadableThing: StoryJourney<
   await putsPlainThingOnSale(world, name, { description });
 };
 
-/** The image tag a resolved reference renders, as the served page carries it.
- * The head's description echoes the raw words, so only this body tag proves
- * the lookup ran: a page whose lookup did not run renders the name as plain
- * text instead. */
-export const resolvedImageTag = (image: Image): string =>
-  `<img src="/image/${image.filename}" alt="${image.name}">`;
-
-/** The page shows the image itself. */
-export const expectShownImage = (html: string, image: Image): void => {
-  assertStringIncludes(html, resolvedImageTag(image));
+/** A reference in the head or the page's words is not a picture. */
+export const expectShownImage = (scope: PageScope, image: Image): void => {
+  const pictures = Array.from(
+    pageRoot(scope).querySelectorAll("img"),
+    (picture) => ({
+      alt: picture.getAttribute("alt"),
+      src: picture.getAttribute("src"),
+    }),
+  );
+  expect(pictures).toContainEqual({
+    alt: image.name,
+    src: `/image/${image.filename}`,
+  });
 };
 
 /** The package a story set up, by the story's name for it. */
@@ -80,16 +84,13 @@ export const expectShownImageInPackageSection = async (
   image: string,
   memberName?: string,
 ): Promise<void> => {
-  const section = packageSectionHtml(
-    (await visitorReadsMixedPage(world, packageName, extraName)).currentHtml,
+  const section = packageSection(
+    (await visitorReadsMixedPage(world, packageName, extraName)).page,
     packageGroupNamed(world, packageName),
   );
-  if (memberName === undefined) {
-    expectShownImage(section, await imageNamed(image));
-    return;
-  }
-  // The picture shows in that member's own row, not anywhere in the section.
-  expectShownImage(memberRowHtml(section, memberName), await imageNamed(image));
+  const scope =
+    memberName === undefined ? section : memberRow(section, memberName);
+  expectShownImage(scope, await imageNamed(image));
 };
 
 /** A visitor reads the shared page the story set up, by the page's name. */

@@ -1,5 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { paramsFromEntries } from "./helpers.ts";
 
 describe("TestBrowser form defaults", () => {
@@ -85,5 +87,51 @@ describe("TestBrowser form defaults", () => {
     expect(params.has("file_input")).toBe(false);
     expect(params.get("empty_notes")).toBe("");
     expect(params.getAll("choices")).toEqual(["enabled"]);
+  });
+
+  it("drops exactly one initial newline from a textarea", () => {
+    expect(
+      paramsFromEntries("<textarea name=note>\n\nHello</textarea>").get("note"),
+    ).toBe("\nHello");
+  });
+
+  it("skips disabled option groups without replacing an explicit disabled choice", () => {
+    const params = paramsFromEntries(`
+      <select name="default"><optgroup disabled><option>A</option></optgroup>
+        <option>Open &amp; ready</option></select>
+      <select name="disabled"><optgroup disabled><option selected>A</option></optgroup>
+        <option>Available</option></select>
+      <select multiple name="empty"><option>Available</option></select>
+    `);
+    expect([...params]).toEqual([["default", "Open & ready"]]);
+  });
+
+  it("reads quoted delimiters and ignores control markup inside a comment", () => {
+    const params = paramsFromEntries(`
+      <!-- <input name=ghost value=fake> -->
+      <input name='a&gt;b' value='A > B &amp;amp; C'>
+    `);
+    expect([...params]).toEqual([["a>b", "A > B &amp; C"]]);
+  });
+
+  it("matches form IDs inside the retained subtree, not the old page", () => {
+    const page = pageRoot(`
+      <form id="filter"><input name="source" value="outside"></form>
+      <section>
+        <span id="decoy"></span>
+        <form id="filter"><input form="filter" name="source" value="inside"></form>
+        <input form="filter" name="source" value="nearby">
+      </section>
+    `);
+    const section = page.querySelector("section")!;
+    const form = section.querySelector("form")!;
+    expect(extractFormEntries(form)).toEqual([]);
+    section.remove();
+    expect(extractFormEntries(form)).toEqual([
+      ["source", "inside"],
+      ["source", "nearby"],
+    ]);
+    const standalone = form.cloneNode(true) as HTMLFormElement;
+    expect(extractFormEntries(standalone)).toEqual([["source", "inside"]]);
   });
 });

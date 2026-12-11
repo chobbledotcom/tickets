@@ -6,7 +6,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   decodeEntities,
+  findAllLinks,
   findAllNavLinks,
+  pageRegion,
+  pageText,
   regionOutOf,
 } from "#test-utils/test-browser/parsing.ts";
 
@@ -28,6 +31,31 @@ describe("decodeEntities", () => {
 
   it("leaves text carrying no entity alone", () => {
     expect(decodeEntities("Pottery x 3")).toBe("Pottery x 3");
+  });
+});
+
+describe("served page words and links", () => {
+  const page = {
+    html: `<main>Kit <b>&amp;times;3</b><span>on
+      sale</span><script>not offered</script><template>not shown</template>
+      <a data-hint="a > b" href='/buy?a=1&amp;b=2'>Book <em>&amp;lt;now&amp;gt;</em></a>
+      <a name="top"></a></main>`,
+  };
+
+  it("separates words at tags and reads escaped text once", () => {
+    expect(pageText(page)).toBe("Kit &times;3 on sale Book &lt;now&gt;");
+  });
+
+  it("does not mistake a link outside the menu for a menu link", () => {
+    expect(() => pageRegion(page, "nav", "menu")).toThrow(
+      "the page renders no menu",
+    );
+  });
+
+  it("reads the actual link address and words, not an anchor without an address", () => {
+    expect(findAllLinks(page)).toEqual([
+      { href: "/buy?a=1&b=2", text: "Book &lt;now&gt;" },
+    ]);
   });
 });
 

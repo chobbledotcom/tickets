@@ -9,10 +9,11 @@ import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts"
 import {
   fillInAndSend,
   type SendingAForm,
+  sendFromButton,
   takeDownFromActions,
 } from "#test/specs/support/form-controls.ts";
 import { logInAsTestAdmin } from "#test-utils/e2e.ts";
-import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   keepsAnswerAs,
@@ -55,7 +56,7 @@ export const scenarioBrowser = (world: TicketsWorld): TestBrowser =>
  * Reading the served page is what stops a story sending a value no real
  * browser could have offered. */
 export type FillsInServedForm = (
-  served: string,
+  served: HTMLFormElement,
 ) => Record<string, string | string[]>;
 
 /** Filling in and saving the form on one named thing's own page, and being
@@ -72,8 +73,7 @@ export const savesServedForm = (
   browser: TestBrowser,
   fillsIn: FillsInServedForm,
   buttonText = "Save Changes",
-): Promise<void> =>
-  browser.submitForm(fillsIn(browser.currentHtml), buttonText);
+): Promise<void> => sendFromButton(browser, buttonText, [], fillsIn);
 
 /** The site took the request. Handing the response back lets the caller read
  * whatever it came with. */
@@ -168,12 +168,9 @@ export const organiserSendsTheFormAt: SendingOnAPage<void> = async (
   values = {},
 ) => {
   const browser = await withAdminPage(world, path, async (page) => {
-    // Picking the form by where it posts says a form goes there; it says
-    // nothing about the boxes. Every value still has to be one that form
-    // really offers, so a page that stopped offering a box fails here rather
-    // than the send carrying a value no person could have typed.
-    expectCanReallySend(page.formBodyAt(action), values);
-    await page.submitFormAt(action, values);
+    const selected = page.selectFormAt(action);
+    expectCanReallySend(selected.form, values);
+    await page.sendSelectedForm(selected, values);
     return page;
   });
   keepsWhatTheOrganiserSaw(world, browser);
@@ -329,11 +326,14 @@ export const adminPageHtmlAt = async (
   path: string,
 ): Promise<string> => (await openAdminPage(world, path)).currentHtml;
 
-/** One named article out of a page, from its id marker to the article's
- * close. Slicing by the id keeps the slice from accidentally matching an
- * unrelated figure elsewhere on the page. */
-export const articleOutOf = (html: string, markerId: string): string =>
-  regionOutOf(html, `id="${markerId}"`, "</article>", markerId);
+/** The marker can be on the article itself or on its heading. */
+export const articleOutOf = (page: PageScope, markerId: string): string => {
+  const article = pageRoot(page)
+    .querySelector(`#${markerId}`)
+    ?.closest("article");
+  if (!article) throw new Error(`the page renders no ${markerId}`);
+  return article.outerHTML;
+};
 
 /** The first capture of a match, or a loud failure naming what was missing. */
 export const requireGroup = (
@@ -434,7 +434,7 @@ export const opensListAtRow =
   (listPath: string, wayIn: RegExp): OpensAtOneRow =>
   async (world, name) => {
     const browser = await openAdminPage(world, listPath);
-    const found = rowsOnList(browser.currentHtml, wayIn).find(
+    const found = rowsOnList(browser.page, wayIn).find(
       (row) => row.name === name,
     );
     if (!found) throw new Error(`The list offers no row named "${name}"`);
@@ -486,13 +486,13 @@ export const addTextItems = async (
   for (const text of items) assertStringIncludes(browser.pageText, text);
 };
 
-/** One table row starting at `needle`, or a loud failure when absent. */
+/** The row whose link matches the address marker. */
 export const tableRowContaining = (
-  html: string,
-  needle: string,
+  page: PageScope,
+  address: string,
   label: string,
 ): string => {
-  const start = html.indexOf(needle);
-  if (start < 0) throw new Error(`The list does not offer "${label}"`);
-  return html.slice(start, html.indexOf("</tr>", start));
+  const row = pageRoot(page).querySelector(`tr a[${address}]`)?.closest("tr");
+  if (!row) throw new Error(`The list does not offer "${label}"`);
+  return row.outerHTML;
 };

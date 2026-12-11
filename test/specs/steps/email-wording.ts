@@ -23,6 +23,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The two emails, under the words the story uses for them. */
 const WHICH_EMAIL = { admin: "admin", confirmation: "confirmation" } as const;
@@ -83,10 +84,10 @@ When(
 
 const templatePages = async (
   world: TicketsWorld,
-): Promise<Record<"admin" | "confirmation", string>> => ({
-  admin: (await openAdminPage(world, templatePagePath("admin"))).currentHtml,
+): Promise<Record<"admin" | "confirmation", TestBrowser["page"]>> => ({
+  admin: (await openAdminPage(world, templatePagePath("admin"))).page,
   confirmation: (await openAdminPage(world, templatePagePath("confirmation")))
-    .currentHtml,
+    .page,
 });
 
 Then(
@@ -94,11 +95,11 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     const pages = await templatePages(this);
     assertStringIncludes(
-      pages.confirmation,
+      pages.confirmation.html,
       await settingsCopy("settings.advanced.confirmation_email"),
     );
     assertStringIncludes(
-      pages.admin,
+      pages.admin.html,
       await settingsCopy("settings.advanced.admin_notification_email"),
     );
   },
@@ -141,8 +142,8 @@ Then(
     const pages = await templatePages(this);
     const label = await settingsCopy("settings.advanced.edit_default_template");
     for (const { box, part, which } of BOXES_WITH_A_DEFAULT) {
-      assertStringIncludes(pages[which], label);
-      assertStringIncludes(pages[which], `data-fill-default="${box}"`);
+      assertStringIncludes(pages[which].html, label);
+      assertStringIncludes(pages[which].html, `data-fill-default="${box}"`);
       expect(whatTheBoxCarries(pages[which], box).fillsInWith).toBe(
         defaultEmailTemplate(which)[part],
       );

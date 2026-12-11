@@ -154,7 +154,7 @@ export const fieldValueOnPage = (
   browser: TestBrowser,
   field: string,
 ): string => {
-  const entry = extractFormEntries(browser.currentHtml).find(
+  const entry = extractFormEntries(browser.page).find(
     ([name]) => name === field,
   );
   if (!entry) throw new Error(`no ${field} control on this page`);

@@ -23,7 +23,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
-import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
+import { pageRegion } from "#test-utils/test-browser/parsing.ts";
 
 describeWithEnv("server (admin invoice preview)", { db: true }, () => {
   it("the preview shows the rendered invoice and the template it uses", async () => {
@@ -52,16 +52,15 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
     const attendeeId = await createOwing(1500);
     const html = await pageText(await previewInvoice(attendeeId, 1));
 
-    const box = regionOutOf(
+    const box = pageRegion(
       html,
-      '<div class="prose email-preview">',
-      "</div>",
+      "div.prose.email-preview",
       "the invoice preview box",
     );
-    expectIncludesAll(box, [
-      "<h1>Invoice 1</h1>",
-      `Amount due: ${formatCurrency(1500)}`,
-    ]);
+    expect(
+      Array.from(box.querySelectorAll("h1"), (heading) => heading.textContent),
+    ).toContain("Invoice 1");
+    expect(box.textContent).toContain(`Amount due: ${formatCurrency(1500)}`);
     assertStringIncludes(
       html,
       '<button class="secondary" formaction="/admin/invoices/preview" type="submit">Update preview</button>',

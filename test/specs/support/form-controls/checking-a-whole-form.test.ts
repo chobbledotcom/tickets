@@ -52,17 +52,17 @@ describe("what an untouched dropdown holds", () => {
     );
   });
 
-  it("a marked option with no value of its own holds nothing", () => {
+  it("a marked option with an explicit empty value holds nothing", () => {
     expectEmptyDropdownRefused(
-      '<select name="tier" required><option selected>Pick one</option></select>',
+      '<select name="tier" required><option value="" selected>Pick one</option></select>',
       "tier",
     );
   });
 
-  it("a first option with no value of its own holds nothing", () => {
-    expectEmptyDropdownRefused(
-      '<select name="tier" required><option>Pick one</option></select>',
-      "tier",
+  it("a first option with no value attribute holds its own text", () => {
+    expectNothingInsistedIsEmpty(
+      '<select name="tier" required><option>Gold</option></select>',
+      {},
     );
   });
 

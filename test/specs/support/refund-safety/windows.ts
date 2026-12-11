@@ -3,13 +3,10 @@
 import { t } from "#i18n";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
+import { fillSelectedAndSend } from "#test/specs/support/form-controls.ts";
 import type { PutsThingsBack } from "#test/specs/support/memory.ts";
 import { loggedInAdminBrowser } from "#test-utils/e2e.ts";
-import {
-  extractFormEntries,
-  type FormEntry,
-} from "#test-utils/test-browser/forms.ts";
+import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { PausedProviderRefund } from "./provider-script.ts";
 
@@ -38,10 +35,8 @@ const actionWords = (action: OwnerAction): ActionWords =>
 export interface RenderedActionForm {
   readonly action: OwnerAction;
   readonly browser: TestBrowser;
-  readonly button: string;
-  readonly formHtml: string;
-  readonly page: string;
-  readonly renderedValues: readonly FormEntry[];
+  readonly page: TestBrowser["page"];
+  readonly selected: SelectedForm;
   readonly typedValues: Record<string, string>;
 }
 
@@ -102,14 +97,12 @@ const openActionForm = async (
   const words = actionWords(action);
   await browser.clickLink(words.link);
   const typedValues = { confirmIdentifier: attendeeName };
-  const formHtml = browser.formBodyFor(words.button, ["confirmIdentifier"]);
+  const selected = browser.selectForm(words.button, ["confirmIdentifier"]);
   return {
     action,
     browser,
-    button: words.button,
-    formHtml,
-    page: browser.currentUrl,
-    renderedValues: extractFormEntries(formHtml),
+    page: browser.page,
+    selected,
     typedValues,
   };
 };
@@ -195,17 +188,14 @@ const runningRefund = (windows: RefundWindows): RunningRefund =>
 const submitRenderedForm = async (
   rendered: RenderedActionForm,
 ): Promise<void> => {
-  if (rendered.browser.currentUrl !== rendered.page) {
+  if (rendered.browser.page !== rendered.page) {
     throw new Error(`The ${rendered.action} window left its confirmation page`);
   }
-  const currentForm = rendered.browser.formBodyFor(
-    rendered.button,
-    Object.keys(rendered.typedValues),
+  await fillSelectedAndSend(
+    rendered.browser,
+    rendered.selected,
+    rendered.typedValues,
   );
-  if (currentForm !== rendered.formHtml) {
-    throw new Error(`The rendered ${rendered.action} form changed before send`);
-  }
-  await fillInAndSend(rendered.browser, rendered.typedValues, rendered.button);
 };
 
 type SubmissionOutcome =

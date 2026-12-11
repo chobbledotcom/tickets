@@ -218,11 +218,7 @@ When(
     // beside the days — like how long each booking lasts.
     const browser = await openBookingPage(listingNamed(this, name));
     rememberBrowser(this, CUSTOMER, browser);
-    this.things.remember(
-      "daysOffered",
-      name,
-      daysOfferedOn(browser.currentHtml),
-    );
+    this.things.remember("daysOffered", name, daysOfferedOn(browser.page));
     this.daysOfferedLastLook = name;
   },
 );

@@ -25,7 +25,12 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
-import { findForms, pressableOn } from "#test-utils/test-browser/pressing.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { findAllLinks } from "#test-utils/test-browser/parsing.ts";
+import {
+  selectedEntries,
+  wayToPost,
+} from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** Whose browser the choices journey keeps: the person reading the email. */
@@ -53,8 +58,9 @@ const choicesPathFor = async (email: string): Promise<string> =>
  * message really carried, not one the story built. A promotion without one is
  * itself wrong, so the miss fails loudly. */
 export const choicesLinkIn = (copy: { html: string }): string => {
-  const hrefs = [...copy.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!);
-  const link = hrefs.find((href) => href.includes(CHOICES_PATH));
+  const link = findAllLinks(copy).find(({ href }) =>
+    href.includes(CHOICES_PATH),
+  )?.href;
   if (!link) throw new Error("Their copy carries no choices link");
   return link;
 };
@@ -122,10 +128,15 @@ export const pageOffersChoice = (
   browser: TestBrowser,
   action: "unsubscribe" | "resubscribe" | "forget",
 ): boolean =>
-  findForms(browser.currentHtml).some(
-    (form) =>
-      form.body.includes(`value="${action}"`) && pressableOn(form).length > 0,
-  );
+  [...pageRoot(browser.page).querySelectorAll("form")].some((form) => {
+    const selected = wayToPost(form, CHOICES_PATH);
+    return (
+      selected !== null &&
+      selectedEntries(selected).some(
+        ([name, value]) => name === "action" && value === action,
+      )
+    );
+  });
 
 /** Whether the site counts one address as having asked not to hear — read
  * through the same question the promotion send path asks before writing. */

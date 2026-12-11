@@ -5,7 +5,6 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { formatCurrency } from "#shared/currency.ts";
 import {
-  adminPageHtmlAt,
   newcomerReading,
   ORGANISER,
   openAdminPage,
@@ -33,7 +32,8 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { findAllLinks, pageText } from "#test-utils/test-browser/parsing.ts";
 
 /** One action, told as the state before a scenario and as the act within it. */
 const sendTheInvoice = function (this: TicketsWorld): Promise<void> {
@@ -181,10 +181,12 @@ When(
 Then(
   "the preview shows the heading {string}",
   function (this: TicketsWorld, heading: string): void {
-    assertStringIncludes(
-      previewBoxOn(scenarioBrowser(this)),
-      `<h1>${heading}</h1>`,
-    );
+    expect(
+      Array.from(
+        previewBoxOn(scenarioBrowser(this)).querySelectorAll("h1"),
+        pageText,
+      ),
+    ).toContain(heading);
   },
 );
 
@@ -229,15 +231,21 @@ When(
 Then(
   "the booking's details name the invoice and its status",
   async function (this: TicketsWorld): Promise<void> {
-    const details = regionOutOf(
-      await adminPageHtmlAt(this, `/admin/attendees/${theBooking(this)}`),
-      "<h3>This order</h3>",
-      "</section>",
-      "the current order summary",
+    const browser = await openAdminPage(
+      this,
+      `/admin/attendees/${theBooking(this)}`,
     );
-    expectIncludesAll(details, [
-      `href="/admin/invoices/${invoiceNumber(this)}"`,
+    const heading = Array.from(
+      pageRoot(browser.page).querySelectorAll("section h3"),
+    ).find((item) => pageText(item) === "This order");
+    const details = heading?.closest("section");
+    if (!details)
+      throw new Error("the page renders no the current order summary");
+    expect(findAllLinks(details).map(({ href }) => href)).toContain(
+      `/admin/invoices/${invoiceNumber(this)}`,
+    );
+    expect(pageText(details)).toContain(
       await invoiceCopy("invoices.status.new"),
-    ]);
+    );
   },
 );
