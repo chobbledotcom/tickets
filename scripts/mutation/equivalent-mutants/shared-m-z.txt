@@ -254,13 +254,6 @@ src/shared/payment/resource-id.ts::ResourceIdSchema~1pmki6u  Resource id must be
 # distinguishes it from "".
 src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~17dw9jt  Refund claim attendee ids must be sorted and unique → "" audited:1cb18pf # issue text is discarded by the stored-JSON wrapper; unobservable through any surface
 
-# types.ts: every write path validates day-count keys as whole numbers of
-# 1 or more before they are stored (the DayPriceKeySchema regex [1-9]\d*,
-# parseDayPrices, and the fail-closed admin API parser), so no reachable
-# input carries a day count below 1. The schema's own minimum check agrees
-# with the regex on every string that reaches it.
-src/shared/types.ts::DayPriceKeySchema~0yvxbbw 1 → 0 audited:0vghtr7 # the regex already admits only keys >= 1, so >= 1 and >= 0 agree on every string that reaches the check
-
 # superuser.ts — the cache generation's starting number. Only a CHANGE in the
 # generation matters: a lookup snapshots it before its await and compares that
 # snapshot with the current value, so every comparison is between two readings

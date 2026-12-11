@@ -6,7 +6,7 @@
 
 import * as v from "valibot";
 import { integerAtLeast } from "#shared/validation/number.ts";
-import { parserFor } from "./schema-parts.ts";
+import { parserFor, type WithReadonlyValues } from "./schema-parts.ts";
 
 const WholeNumberSchema = integerAtLeast(0);
 const PositiveNumberSchema = v.pipe(v.number(), v.minValue(0));
@@ -15,40 +15,6 @@ const FrameFileSchema = v.pipe(
   v.regex(/^frame-\d{5}\.(jpg|webp)$/, "Invalid frame file"),
 );
 
-export interface GuideRect {
-  height: number;
-  width: number;
-  x: number;
-  y: number;
-}
-
-export interface GuideFrame {
-  atMs: number;
-  file: string;
-}
-
-export type GuideTimelineEvent =
-  | {
-      atMs: number;
-      kind: "focus";
-      rect: GuideRect;
-      scale: number;
-      transitionMs: number;
-    }
-  | { atMs: number; kind: "blur"; transitionMs: number }
-  | { atMs: number; kind: "cursor"; x: number; y: number }
-  | { atMs: number; kind: "click"; x: number; y: number }
-  | { atMs: number; captureId: string; kind: "evidence" };
-
-export interface GuideTimeline {
-  durationMs: number;
-  events: readonly GuideTimelineEvent[];
-  frames: readonly GuideFrame[];
-  guide: { slug: string; title: string };
-  schemaVersion: 1;
-  viewport: { fps: number; height: number; width: number };
-}
-
 const RectSchema = v.strictObject({
   height: v.pipe(v.number(), v.minValue(0)),
   width: v.pipe(v.number(), v.minValue(0)),
@@ -56,8 +22,10 @@ const RectSchema = v.strictObject({
   y: v.number(),
 });
 
+export type GuideRect = v.InferOutput<typeof RectSchema>;
+
 /* jscpd:ignore-start -- the event table is static data, one shape per event */
-const EventSchema: v.GenericSchema<GuideTimelineEvent> = v.variant("kind", [
+const EventSchema = v.variant("kind", [
   v.strictObject({
     atMs: WholeNumberSchema,
     kind: v.literal("focus"),
@@ -89,6 +57,8 @@ const EventSchema: v.GenericSchema<GuideTimelineEvent> = v.variant("kind", [
   }),
 ]);
 /* jscpd:ignore-end */
+
+export type GuideTimelineEvent = v.InferOutput<typeof EventSchema>;
 
 const isOrdered = (times: readonly number[]): boolean =>
   times.every((time, index) => index === 0 || time >= times[index - 1]!);
@@ -132,6 +102,12 @@ const TimelineSchema = v.strictObject({
   }),
 });
 /* jscpd:ignore-end */
+
+export type GuideTimeline = WithReadonlyValues<
+  v.InferOutput<typeof TimelineSchema>,
+  "events" | "frames"
+>;
+export type GuideFrame = GuideTimeline["frames"][number];
 
 export const parseGuideTimeline: (input: unknown) => GuideTimeline =
   parserFor(TimelineSchema);

@@ -260,11 +260,13 @@ describe("ListingDataSchema day prices", () => {
     }
   });
 
-  it("rejects a non-numeric day-count key", () => {
-    expectIssueMessage(
-      parseDayPrices({ weekday: 100 }),
-      "day count must be a positive whole number",
-    );
+  it("requires canonical day-count keys", () => {
+    for (const key of ["weekday", "01"]) {
+      expectIssueMessage(
+        parseDayPrices({ [key]: 100 }),
+        "day count must be a positive whole number",
+      );
+    }
   });
 
   it("joins a field's repeated messages with a semicolon", () => {

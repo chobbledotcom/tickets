@@ -8,7 +8,6 @@ import * as v from "valibot";
 import {
   isValidMemberPrice,
   isValidMemberQuantity,
-  memberDayPricesFault,
 } from "#shared/groups/package-member-values.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import {
@@ -23,6 +22,7 @@ import {
   numberWhere,
   positiveIntegerSchema,
 } from "#shared/validation/number.ts";
+import { dayPricesRecord, isRecord } from "#types";
 
 const MEMBER_DAY_PRICES_MESSAGE =
   "package_members day_prices must be an object";
@@ -31,26 +31,13 @@ const MEMBER_DAYS_MESSAGE =
 const MEMBER_PRICES_MESSAGE =
   "package_members day_prices values must be non-negative integers";
 
-/** One member's per-day overrides: day-count keys and minor-unit values. The
- *  rule is the one the member parser reads, so both surfaces refuse the same
- *  map. */
+/** The package API accepts leading zeroes in day-count keys. */
 const MemberDayPricesSchema = v.pipe(
-  v.custom<Record<string, unknown>>(
-    (value) =>
-      typeof value === "object" && value !== null && !Array.isArray(value),
+  v.custom<Record<string, unknown>>(isRecord, MEMBER_DAY_PRICES_MESSAGE),
+  dayPricesRecord(
+    "padded",
     MEMBER_DAY_PRICES_MESSAGE,
-  ),
-  v.record(
-    v.string(),
-    v.number(MEMBER_PRICES_MESSAGE),
-    MEMBER_DAY_PRICES_MESSAGE,
-  ),
-  v.check(
-    (value) => memberDayPricesFault(value) !== "days",
     MEMBER_DAYS_MESSAGE,
-  ),
-  v.check(
-    (value) => memberDayPricesFault(value) === null,
     MEMBER_PRICES_MESSAGE,
   ),
 );

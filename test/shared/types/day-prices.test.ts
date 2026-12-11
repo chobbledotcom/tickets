@@ -145,6 +145,7 @@ describe("DayPricesSchema", () => {
 
   it("refuses a day count that is not a positive whole number", () => {
     expect(accepts({ "0": 500 })).toBe(false);
+    expect(accepts({ "01": 500 })).toBe(false);
     expect(accepts({ "1.5": 500 })).toBe(false);
   });
 
