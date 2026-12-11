@@ -340,9 +340,10 @@ export const appendImageToItem = (
       scope: [target.kind, target.id],
       transaction,
     });
-    await transaction.execute(
+    const result = await transaction.execute(
       imageLinks.linkStatement(imageId, target, { sortOrder }),
     );
+    return result.rowsAffected === 1;
   });
 
 /** Drop this image's links to every record other than the ones named. Naming
