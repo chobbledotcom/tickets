@@ -100,7 +100,7 @@ export const flatMap =
 /** Split an array into [matching, rest] by a predicate. Preserves input order. */
 export const partition =
   <T>(predicate: (item: T) => boolean) =>
-  (array: T[]): [T[], T[]] =>
+  (array: readonly T[]): [T[], T[]] =>
     collections.partition(array, predicate);
 
 /** Curried map that drops null/undefined results in one pass. */
