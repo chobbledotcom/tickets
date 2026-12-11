@@ -37,6 +37,18 @@ describe("publish guide videos", () => {
     );
   });
 
+  it("cancels an older publish job for the same environment", async () => {
+    const workflow = await Deno.readTextFile(WORKFLOW_PATH);
+
+    expect(workflow).toContain(
+      [
+        "    concurrency:",
+        `      group: publish-guides-${githubValue("matrix.environment")}`,
+        "      cancel-in-progress: true",
+      ].join("\n"),
+    );
+  });
+
   it("the action captures the guide evidence before it publishes", async () => {
     const action = await Deno.readTextFile(ACTION_PATH);
 
