@@ -313,6 +313,10 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     ]);
     expect(page).not.toContain("0 g of 5 kg");
 
+    const byQuery = (await room.app.get(`${LIST}?q=rack`)).html;
+    expect(skusOn(byQuery, ["RACK-1", "FOAM-1"])).toEqual(["RACK-1"]);
+    expect(byQuery).toContain("<strong>Showing:</strong> search “rack”");
+
     const byListing = (
       await room.app.get(
         `${LIST}?listing_id=${room.listing.id}&max_weight_g=2000`,
