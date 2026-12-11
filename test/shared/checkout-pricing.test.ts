@@ -288,21 +288,22 @@ describe("priceCheckout", () => {
   );
 
   testWithSetting(
-    "splits a line when a discount lands unevenly across its units",
+    "keeps cart lines for the same listing separate when a discount splits a price",
     { booking_fee: "0" },
     () => {
-      // £5 off £30 (3 × £10): 100 minor units over 3 units → 34/33/33.
+      const first = item({ quantity: 3 });
+      const second = item();
       const order = priceCheckout(
-        intentWith([item({ quantity: 3 })], {
-          modifiers: [modifier({ kind: "fixed", value: -100 })],
+        intentWith([first, second], {
+          modifiers: [modifier({ kind: "fixed", value: -101 })],
         }),
       );
       expect(order.lines).toEqual([
-        { chargedUnitAmount: 967, item: item({ quantity: 3 }), quantity: 2 },
-        { chargedUnitAmount: 966, item: item({ quantity: 3 }), quantity: 1 },
+        { chargedUnitAmount: 975, item: first, quantity: 2 },
+        { chargedUnitAmount: 974, item: first, quantity: 1 },
+        { chargedUnitAmount: 975, item: second, quantity: 1 },
       ]);
-      // No pennies lost: 967×2 + 966 = 2900 = 3000 − 100.
-      expect(order.total).toBe(2900);
+      expect(order.total).toBe(3899);
     },
   );
 
