@@ -29,6 +29,12 @@ jobs:
       # matrix from the event instead, so `matrix` stays out of that `if`.
       matrix:
         environment: ${{ fromJSON(github.event_name == 'push' && '["staging", "production"]' || format('["{0}"]', inputs.environment)) }}
+    # One run at a time for each environment. A newer run cancels an older
+    # run for the same environment. A manual run for one environment lets
+    # the other finish.
+    concurrency:
+      group: publish-guides-${{ matrix.environment }}
+      cancel-in-progress: true
     # A manual run publishes the one environment a person chooses. A push
     # publishes both CDNs, so both sites find the newest footage.
     environment: ${{ matrix.environment }}
