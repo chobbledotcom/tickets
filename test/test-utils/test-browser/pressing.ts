@@ -1,305 +1,263 @@
-/**
- * Pressing a served page's buttons: which form a button belongs to, what
- * pressing it really sends, and the ways to post to an address. Control
- * parsing itself lives in `forms.ts`.
- */
-
-import { escapeForRegex } from "#test-utils/regex.ts";
+/** Resolve a submission from the controls on the served page. */
 import {
-  attrValue,
-  controlValue,
+  controlsIn,
+  extractFormEntries,
+  type FormEntry,
   isDisabled,
-  pressingSends,
-  withoutSwitchedOffGroups,
+  usableInputsOfKind,
 } from "#test-utils/test-browser/forms.ts";
-import {
-  decodeEntities,
-  regexCollect,
-  stripTags,
-} from "#test-utils/test-browser/parsing.ts";
-/** One form on the page: where it sends, what it carries, and how it sends —
- * the method it declares, or the `get` a browser falls back to without one. */
-export type FormInfo = { action: string; body: string; method: string };
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
+import { pageText, pageTextExcept } from "#test-utils/test-browser/parsing.ts";
 
-/** Find all forms in HTML, returning where each sends, how, and what it holds */
-export const findForms = (html: string): FormInfo[] =>
-  regexCollect(
-    /<form\s([^>]*action="([^"]*)"[^>]*)>([\s\S]*?)<\/form>/gi,
-    html,
-    (m) => ({
-      action: decodeEntities(m[2]!),
-      body: m[3]!,
-      method: (attrValue(m[1]!, "method") ?? "get").toLowerCase(),
-    }),
-  );
-
-/** One button somebody could press, and what pressing it really does. */
-export interface Pressable {
-  goesTo: string;
-  name: string | undefined;
-  sentBy: string;
-  value: string;
+export interface SelectedForm {
+  action: string;
+  button?: HTMLButtonElement | HTMLInputElement | undefined;
+  form: HTMLFormElement;
+  method: string;
 }
 
-/** Every button on a form somebody could press, and where pressing each one
- * really goes. Only a submit button submits: a `type="button"` or `type="reset"`
- * one is rendered and pressable but sends nothing. A button may override its own
- * form's address and method, so its word wins; a form declaring no method sends
- * by GET, which no route reached this way takes. */
-export const pressableOn = (form: FormInfo): Pressable[] =>
-  regexCollect(
-    /<button\b([^>]*?)>/gi,
-    withoutSwitchedOffGroups(form.body),
-    (m) => m[1]!,
-  )
-    .filter((attrs) => !isDisabled(attrs) && pressingSends(attrs))
-    .map((attrs) => ({
-      goesTo: attrValue(attrs, "formaction") ?? form.action,
-      name: attrValue(attrs, "name"),
-      sentBy: (attrValue(attrs, "formmethod") ?? form.method).toLowerCase(),
-      value: attrValue(attrs, "value") ?? "",
-    }));
+const formsOn = (
+  scope: PageScope,
+  requireAction: boolean,
+): HTMLFormElement[] => {
+  const root = pageRoot(scope);
+  const selector = requireAction ? "form[action]" : "form";
+  if (root.nodeName === "FORM") {
+    const form = root as HTMLFormElement;
+    return form.matches(selector) ? [form] : [];
+  }
+  return [...root.querySelectorAll<HTMLFormElement>(selector)];
+};
 
-/** The form somebody pressing their way to an address would really be on, and
- * the button that takes them — not always the form declaring the address, since
- * a button can aim its own form somewhere else. Nothing when the page offers no
- * way there at all. */
-export const wayToPost = (
-  html: string,
+/** Strict lookup requires the form action. A request can instead match the button's action. */
+const selection = (
+  form: HTMLFormElement,
+  button?: SelectedForm["button"],
+): SelectedForm => ({
+  action: button?.getAttribute("formaction") ?? form.getAttribute("action")!,
+  button,
+  form,
+  method: (
+    button?.getAttribute("formmethod") ??
+    form.getAttribute("method") ??
+    "get"
+  ).toLowerCase(),
+});
+
+export const selectedEntries = (selected: SelectedForm): FormEntry[] => {
+  const entries = extractFormEntries(selected.form);
+  const button = selected.button;
+  if (button?.name) {
+    entries.push([button.name, button.getAttribute("value") ?? ""]);
+  }
+  return entries;
+};
+
+const buttonType = (button: Element): string =>
+  (button.getAttribute("type") ?? "").toLowerCase();
+
+const isButton = (
+  control: Element,
+): control is HTMLButtonElement | HTMLInputElement =>
+  control.localName === "button" ||
+  (control.localName === "input" &&
+    ["button", "reset", "submit"].includes(buttonType(control)));
+
+const submits = (button: Element): boolean => {
+  const type = buttonType(button);
+  return button.localName === "button"
+    ? type !== "button" && type !== "reset"
+    : type === "submit";
+};
+
+export const submittersOf = (
+  form: HTMLFormElement,
+): (HTMLButtonElement | HTMLInputElement)[] =>
+  controlsIn(form).filter(
+    (control): control is HTMLButtonElement | HTMLInputElement =>
+      isButton(control) && submits(control) && !isDisabled(control),
+  );
+
+const buttonLabel = (button: HTMLButtonElement | HTMLInputElement): string => {
+  if (button.localName === "button") return pageText(button);
+  const type = button.type.toLowerCase();
+  return button.getAttribute("value") ?? (type === "button" ? "" : type);
+};
+
+type Refusal = "switched off" | "sends nothing" | "on no button";
+
+const noWayToPress = (
+  forms: HTMLFormElement[],
+  text: string,
+  refusal: Refusal | null,
+): Error => {
+  if (refusal === "on no button") {
+    return new Error(`"${text}" is on a form, but on none of its buttons`);
+  }
+  if (refusal) {
+    const reason = refusal === "switched off" ? "is switched off" : refusal;
+    return new Error(`The "${text}" button ${reason}`);
+  }
+  const available = forms.map(
+    (form) => `  action="${form.getAttribute("action")}"`,
+  );
+  return new Error(
+    `No form found with button text "${text}". Available forms:\n${available.join("\n")}`,
+  );
+};
+
+const rendersEveryField = (controls: Element[], names: string[]): boolean =>
+  names.every((name) =>
+    controls.some(
+      (control) =>
+        !isButton(control) &&
+        control.getAttribute("name") === name &&
+        !isDisabled(control),
+    ),
+  );
+
+/** Prefer forms that offer every field. Only use the others if no form offers them all. */
+function* candidatesFor(forms: HTMLFormElement[], fields: string[]) {
+  const others: { form: HTMLFormElement; controls: Element[] }[] = [];
+  let found = false;
+  for (const form of forms) {
+    const controls = controlsIn(form);
+    if (rendersEveryField(controls, fields)) {
+      found = true;
+      yield { controls, form };
+    } else if (!found) {
+      others.push({ controls, form });
+    }
+  }
+  if (!found) yield* others;
+}
+
+const pressByLabel = (
+  form: HTMLFormElement,
+  controls: Element[],
+  text: string,
+): SelectedForm | Refusal | null => {
+  let refusal: Refusal | null = null;
+  let hasSubmitter = false;
+  for (const button of controls) {
+    if (!isButton(button)) continue;
+    const sends = submits(button);
+    hasSubmitter ||= sends;
+    if (!buttonLabel(button).toLowerCase().includes(text)) continue;
+    if (isDisabled(button)) refusal = "switched off";
+    else if (sends) return selection(form, button);
+    else refusal ??= "sends nothing";
+  }
+  if (refusal) return refusal;
+  // An external button can sit inside a different form. Its label is not that form's prose.
+  const words = pageTextExcept(
+    form,
+    (node) =>
+      node.hasAttribute("form") &&
+      ["button", "select", "textarea"].includes(node.localName) &&
+      !controls.includes(node),
+  );
+  if (!words.toLowerCase().includes(text)) return null;
+  return hasSubmitter ? "on no button" : selection(form);
+};
+
+export const selectForm = (
+  scope: PageScope,
+  buttonText?: string,
+  fieldNames: string[] = [],
+): SelectedForm => {
+  const forms = formsOn(scope, true);
+  if (!buttonText) {
+    const first = forms[0];
+    if (!first) throw new Error("No forms found on the current page");
+    return selection(first);
+  }
+  const text = buttonText.toLowerCase();
+  let refusal: Refusal | null = null;
+  for (const { form, controls } of candidatesFor(forms, fieldNames)) {
+    const result = pressByLabel(form, controls, text);
+    if (result === null) continue;
+    if (typeof result !== "string") return result;
+    if (refusal === null || result !== "on no button") {
+      refusal = result;
+    }
+  }
+  throw noWayToPress(forms, buttonText, refusal);
+};
+
+const postFrom = (
+  forms: HTMLFormElement[],
   action: string,
-): { form: FormInfo; pressed: Pressable } | null => {
-  for (const form of findForms(html)) {
-    const pressed = pressableOn(form).find(
-      ({ goesTo, sentBy }) => goesTo === action && sentBy === "post",
-    );
-    if (pressed) return { form, pressed };
+): SelectedForm | null => {
+  for (const form of forms) {
+    for (const button of submittersOf(form)) {
+      const selected = selection(form, button);
+      if (selected.action === action && selected.method === "post")
+        return selected;
+    }
   }
   return null;
 };
 
-/** The way to an address, or a refusal naming which of the three ways the page
- * offers none: no form goes there at all, the form that does cannot be
- * submitted, or its buttons all go somewhere else. A caller that means to press
- * its way there learns what is wrong with the page, not merely that something
- * is. */
-export const theWayToPost = (
-  html: string,
+export const wayToPost = (
+  scope: PageScope,
   action: string,
-): { form: FormInfo; pressed: Pressable } => {
-  const wayThere = wayToPost(html, action);
-  if (wayThere) return wayThere;
-  const declared = findForms(html).find((form) => form.action === action);
+): SelectedForm | null => postFrom(formsOn(scope, true), action);
+
+export const theWayToPost = (
+  scope: PageScope,
+  action: string,
+): SelectedForm => {
+  const forms = formsOn(scope, true);
+  const found = postFrom(forms, action);
+  if (found) return found;
+  const declared = forms.find((form) => form.getAttribute("action") === action);
   if (!declared) throw new Error(`No form on this page posts to "${action}"`);
-  if (pressableOn(declared).length === 0) {
+  if (!submittersOf(declared).length) {
     throw new Error(`The form that posts to "${action}" cannot be submitted`);
   }
   throw new Error(`No button on the form at "${action}" posts there`);
 };
 
-/** Extract all checkbox values for a given field name from form HTML */
-const extractCheckboxValues = (form: string, fieldName: string): string[] =>
-  regexCollect(
-    new RegExp(
-      `<input\\b[^>]*\\sname="${escapeForRegex(fieldName)}"[^>]*>`,
-      "gi",
-    ),
-    withoutSwitchedOffGroups(form),
-    (m) => m[0],
-  )
-    .filter((tag) => !isDisabled(tag))
-    .map((tag) => controlValue(tag, "on"));
+/** The request driver can post a declared form directly, with no button press. */
+export const selectForRequest = (
+  scope: PageScope,
+  action: string,
+): SelectedForm => {
+  const forms = formsOn(scope, false);
+  const own = forms.find((form) => form.getAttribute("action") === action);
+  if (own) return selection(own);
+  for (const form of forms) {
+    const button = submittersOf(form).find(
+      (control) => control.getAttribute("formaction") === action,
+    );
+    if (button) return selection(form, button);
+  }
+  const offered = forms
+    .map((form) => form.getAttribute("action") ?? "(none)")
+    .join(", ");
+  throw new Error(
+    `The page offers no form with action "${action}". Forms: ${offered || "none"}.`,
+  );
+};
 
-/** Sentinel value that tells `appendFormValue` to auto-select every checkbox value. */
 export const ALL_CHECKBOXES = "__ALL_CHECKBOXES__";
 
-/**
- * Append a single user-provided form value, first removing any prior entry for
- * the same key. Array values spread across multiple entries; the
- * `__ALL_CHECKBOXES__` sentinel pulls every matching checkbox value from the
- * form HTML (mirroring a user ticking all of them).
- */
 export const appendFormValue = (
   params: URLSearchParams,
   key: string,
   value: string | string[],
-  body: string,
+  scope: PageScope,
 ): void => {
   params.delete(key);
-  if (Array.isArray(value)) {
-    for (const v of value) params.append(key, v);
-  } else if (value === ALL_CHECKBOXES) {
-    for (const v of extractCheckboxValues(body, key)) {
-      params.append(key, v);
+  if (value === ALL_CHECKBOXES) {
+    for (const checkbox of usableInputsOfKind(scope, "checkbox")) {
+      if (checkbox.name === key)
+        params.append(key, checkbox.getAttribute("value") ?? "on");
     }
+  } else if (Array.isArray(value)) {
+    for (const item of value) params.append(key, item);
   } else {
     params.append(key, value);
   }
-};
-
-/** The button on this form a person would press, and what pressing it sends
- * (routes that dispatch on `action` read the button's own name and value).
- * "switched off" when the only buttons with that text cannot be pressed, and
- * "on no button" when the form's own submit buttons all say something else —
- * its body carrying the words is no button anybody could press. Nothing only
- * when the form has no submit button at all: only such a form is sent by
- * pressing Enter in one of its boxes, so only there may its body text stand in
- * for a button. */
-const buttonToPress = (
-  body: string,
-  lower: string,
-):
-  | {
-      buttonAction?: string | undefined;
-      buttonMethod?: string | undefined;
-      buttonName?: string | undefined;
-      buttonValue?: string;
-    }
-  | "switched off"
-  | "sends nothing"
-  | "on no button" => {
-  const buttonRe = /<button\b([^>]*?)>([\s\S]*?)<\/button>/gi;
-  let switchedOff = false;
-  let sendsNothing = false;
-  /** The buttons carrying these words, in the markup given. */
-  const saying = (markup: string) =>
-    regexCollect(buttonRe, markup, (x) => x).filter((m) =>
-      stripTags(m[2]!).toLowerCase().trim().includes(lower),
-    );
-  // Only what is left once every switched-off group goes is looked at, so a
-  // button is judged where it really sits — two buttons written the same way,
-  // one inside such a group and one outside, are not confused for each other.
-  for (const m of saying(withoutSwitchedOffGroups(body))) {
-    const attrs = m[1]!;
-    if (isDisabled(attrs)) {
-      switchedOff = true;
-      continue;
-    }
-    if (!pressingSends(attrs)) {
-      sendsNothing = true;
-      continue;
-    }
-    return {
-      // A button may aim the form somewhere else, and send it a different way,
-      // as a real browser honours.
-      buttonAction: attrValue(attrs, "formaction"),
-      buttonMethod: attrValue(attrs, "formmethod"),
-      buttonName: attrValue(attrs, "name"),
-      buttonValue: attrValue(attrs, "value") ?? "",
-    };
-  }
-  if (switchedOff) return "switched off";
-  if (sendsNothing) return "sends nothing";
-  // Nothing usable was left, yet the page does carry a button saying this — so
-  // its group switched it off, which is the same to anybody trying to press it.
-  if (saying(body).length > 0) return "switched off";
-  // The form has a submit button of its own, just none saying this. Its body
-  // carrying the words is not a button anybody could press — and pressing
-  // Enter would not send it either, since a browser's Enter press goes
-  // through the form's own first submit button, however disabled or switched
-  // off. Counted on the raw markup for the same reason: a submit button in a
-  // switched-off group still stops the Enter send. Only a form with no submit
-  // button at all is sent by Enter directly, so only there may its body text
-  // stand in for a button.
-  const hasSubmitButton = regexCollect(buttonRe, body, (m) => m[1]!).some(
-    (attrs) => pressingSends(attrs),
-  );
-  return hasSubmitButton ? "on no button" : {};
-};
-
-/** Find a form whose body contains the given button text, or throw. Also
- * returns the matching button's name/value attributes when present, so the
- * caller can include them in the submission (mirrors how a real browser submits
- * a `<button name="…" value="…">` only when clicked). */
-export const findFormByButton = (
-  forms: FormInfo[],
-  buttonText: string,
-  fieldNames: string[] = [],
-): {
-  action: string;
-  body: string;
-  method: string;
-  buttonName?: string | undefined;
-  buttonValue?: string | undefined;
-} => {
-  const lower = buttonText.toLowerCase();
-  // A page can serve two forms behind one button wording; the one rendering
-  // every field being sent is the one a person filling them in would submit,
-  // so it wins whenever any form renders them all. The whitespace before
-  // name= keeps a longer attribute like data-name from counting as a field.
-  const rendersEveryField = (body: string): boolean => {
-    // Only real controls count. Anything else on the page may carry a `name`
-    // without being something a person can fill in, and a form holding one of
-    // those is not the form they would have typed into.
-    const controls = regexCollect(
-      /<(?:input|select|textarea)\b[^>]*>/gi,
-      withoutSwitchedOffGroups(body),
-      (m) => m[0],
-    );
-    return fieldNames.every((field) =>
-      controls.some(
-        (tag) => attrValue(tag, "name") === field && !isDisabled(tag),
-      ),
-    );
-  };
-  const preferred = forms.filter((f) => rendersEveryField(f.body));
-  const candidates = preferred.length > 0 ? preferred : forms;
-  let unusable: "switched off" | "sends nothing" | "on no button" | null = null;
-  for (const f of candidates) {
-    if (!stripTags(f.body).toLowerCase().includes(lower)) continue;
-    const pressed = buttonToPress(f.body, lower);
-    // A button nobody could send with here does not settle it: a later form may
-    // carry a usable button with the same words, and a real person could press
-    // that one. Only give up once every form has been looked at.
-    if (
-      pressed === "switched off" ||
-      pressed === "sends nothing" ||
-      pressed === "on no button"
-    ) {
-      // A form whose buttons say something else is the least telling failure,
-      // so it never hides a switched-off or sends-nothing button elsewhere.
-      if (unusable === null || pressed !== "on no button") unusable = pressed;
-      continue;
-    }
-    const { buttonAction, buttonMethod, ...button } = pressed;
-    return {
-      action: buttonAction ?? f.action,
-      body: f.body,
-      method: (buttonMethod ?? f.method).toLowerCase(),
-      ...button,
-    };
-  }
-  throw noWayToPress(forms, buttonText, unusable);
-};
-
-/** Why nothing on the page could press this button — the most telling reason
- * seen while looking, or the plain "no such form" with what was there. Nothing
- * is submitted on any of these: each would let a test do something nobody
- * could do. */
-const noWayToPress = (
-  forms: FormInfo[],
-  buttonText: string,
-  unusable: "switched off" | "sends nothing" | "on no button" | null,
-): Error => {
-  if (unusable === "switched off") {
-    return new Error(`The "${buttonText}" button is switched off`);
-  }
-  if (unusable === "sends nothing") {
-    return new Error(`The "${buttonText}" button sends nothing`);
-  }
-  if (unusable === "on no button") {
-    return new Error(
-      `"${buttonText}" is on a form, but on none of its buttons`,
-    );
-  }
-  const available = forms.map((f) => `  action="${f.action}"`);
-  return new Error(
-    `No form found with button text "${buttonText}". Available forms:\n${available.join(
-      "\n",
-    )}`,
-  );
-};
-
-/** Always throws — used as a fallback in ?? chains to satisfy the type checker */
-export const throwNoForm = (): never => {
-  throw new Error("No forms found on the current page");
 };

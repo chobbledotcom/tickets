@@ -97,7 +97,7 @@ Given(
     }
     for (const form of [forms.first, forms.second]) {
       expect(form.typedValues).toEqual({ confirmIdentifier: who });
-      expectCanReallySend(form.formHtml, form.typedValues);
+      expectCanReallySend(form.selected.form, form.typedValues);
     }
   },
 );

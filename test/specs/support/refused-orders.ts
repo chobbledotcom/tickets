@@ -5,10 +5,7 @@
  * `test/specs/steps/refused-orders.ts` stay thin over these.
  */
 
-import {
-  attribute,
-  boxFor,
-} from "#test/specs/support/form-controls/reading.ts";
+import { boxFor } from "#test/specs/support/form-controls/reading.ts";
 import {
   listingNamed,
   putsOnSaleByTheDay,
@@ -33,6 +30,7 @@ import {
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
+import type { PageScope } from "#test-utils/test-browser/page.ts";
 
 export const THE_CUSTOMER = { email: "jane@example.com", who: "Jane Doe" };
 export const SOMEONE_QUICKER = {
@@ -81,14 +79,16 @@ export const sentOrder = (world: TicketsWorld): BookingAttempt =>
   requiredWorldValue(world.orderSent, "what the site said to the order");
 
 /** The page the refusal handed back, with the typed values re-filled. */
-export const refillPage = (world: TicketsWorld): string =>
-  sentOrder(world).browser.currentHtml;
+export const refillPage = (world: TicketsWorld) =>
+  sentOrder(world).browser.page;
 
 /** What a box on the refused page still holds, or a loud failure when the
  * page stopped rendering the box at all. */
-export const wordsInBox = (html: string, field: string): string => {
-  const box = stillThere(boxFor(html, field), `${field} box`);
-  return attribute(box, "value") ?? "";
+export const wordsInBox = (page: PageScope, field: string): string => {
+  const box = stillThere(boxFor(page, field), `${field} box`);
+  return box.localName === "textarea"
+    ? box.textContent
+    : (box.getAttribute("value") ?? "");
 };
 
 /** A thing booked by the day, remembered by name, with the extras a story's

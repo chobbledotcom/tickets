@@ -5,7 +5,6 @@
  * the story names and lets the site work that code out.
  */
 
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import {
@@ -23,6 +22,7 @@ import type {
   TicketsWorld,
 } from "#test/specs/support/world.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
+import { controlsIn } from "#test-utils/test-browser/forms.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** What the organiser types into the record's form. A box left out here keeps
@@ -111,18 +111,20 @@ export const saveRecord = async (
   edit: RecordEdit,
 ): Promise<TestBrowser> => {
   const browser = await openRecord(world, email);
-  for (const box of Object.values(BOXES)) {
-    assertStringIncludes(browser.currentHtml, `name="${box}"`);
-  }
+  const selected = browser.selectForm("Save record", Object.values(BOXES));
+  const names = controlsIn(selected.form).map((control) =>
+    control.getAttribute("name"),
+  );
+  expect(names).toEqual(expect.arrayContaining(Object.values(BOXES)));
   const values = Object.fromEntries(
     mapNotNullish(([word, box]: [string, string]) => {
       const typed = edit[word as keyof RecordEdit];
       if (typed === undefined) return;
-      expect(whyValueCannotBeSent(browser.currentHtml, box, typed)).toBeNull();
+      expect(whyValueCannotBeSent(selected.form, box, typed)).toBeNull();
       return [box, typed] as const;
     })(Object.entries(BOXES)),
   );
-  await browser.submitForm(values, "Save record");
+  await browser.sendSelectedForm(selected, values);
   return browser;
 };
 

@@ -22,7 +22,7 @@ import {
   checkboxValueOffered,
   rowsOnList,
 } from "#test/specs/support/form-controls/reading.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
+import { fillSelectedAndSend } from "#test/specs/support/form-controls.ts";
 import { upArrowOn } from "#test/specs/support/reordering.ts";
 import type {
   ActOnOneThing,
@@ -69,9 +69,7 @@ const INTO_ONE = new RegExp(`^${THE_LIST}/(\\d+)$`);
 
 /** Every state the list offers, in the order it shows them. */
 export const statesOffered = async (world: TicketsWorld): Promise<string[]> =>
-  rowsOnList((await openList(world)).currentHtml, INTO_ONE).map(
-    ({ name }) => name,
-  );
+  rowsOnList((await openList(world)).page, INTO_ONE).map(({ name }) => name);
 
 /** The list open at one state's own row, or a loud failure — a story that
  * carried on would act on the wrong row, or on none. */
@@ -102,21 +100,21 @@ export const organiserAddsState = async (
   state: NewState,
 ): Promise<void> => {
   const browser = await openList(world);
-  const html = browser.currentHtml;
+  const values = {
+    name: state.name,
+    ...(state.deposit === undefined
+      ? {}
+      : { reservationAmount: state.deposit }),
+  };
+  const boxes = boxesToTick(state);
+  const selected = browser.selectForm(t("statuses.add.submit"), [
+    ...Object.keys(values),
+    ...boxes,
+  ]);
   const ticked = Object.fromEntries(
-    boxesToTick(state).map((box) => [box, [checkboxValueOffered(html, box)]]),
+    boxes.map((box) => [box, [checkboxValueOffered(selected.form, box)]]),
   );
-  await fillInAndSend(
-    browser,
-    {
-      name: state.name,
-      ...(state.deposit === undefined
-        ? {}
-        : { reservationAmount: state.deposit }),
-    },
-    t("statuses.add.submit"),
-    ticked,
-  );
+  await fillSelectedAndSend(browser, selected, values, ticked);
   keepsWhatTheOrganiserSaw(world, browser);
 };
 
@@ -126,11 +124,12 @@ export const organiserAddsState = async (
  * Only the little markers count, not the whole row's words: a state may be
  * called "Paid", and its own name is no evidence that the site marked it as
  * where a paid booking lands. */
-const MARKER = /<span class="badge[^"]*">([\s\S]*?)<\/span>/g;
-
 export const markersOnRow: ReadAboutOneThing<string[]> = async (world, name) =>
-  [...(await openAtState(world, name)).row.matchAll(MARKER)].map((marker) =>
-    marker[1]!.trim(),
+  Array.from(
+    (await openAtState(world, name)).element.querySelectorAll(
+      'span[class^="badge"]',
+    ),
+    (badge) => badge.textContent.trim(),
   );
 
 /** Whether one state's own row carries a marker. */

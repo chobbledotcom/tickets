@@ -9,7 +9,6 @@ import { occurrencesIn } from "#fp-strings";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import {
-  adminPageHtmlAt,
   findsTheWayInFrom,
   newcomerReading,
   openAdminPage,
@@ -39,10 +38,7 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
-import {
-  decodeEntities,
-  findAllNavLinks,
-} from "#test-utils/test-browser/parsing.ts";
+import { findAllNavLinks } from "#test-utils/test-browser/parsing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The owner's own list of the site's pages. */
@@ -114,13 +110,10 @@ export const reopenedPageContent: ReadAboutOneThing<string> = async (
   world,
   name,
 ) => {
-  const wayIn = await linkIntoPage(world, name);
-  const html = await adminPageHtmlAt(world, wayIn);
-  const box = html.match(
-    /<textarea\b[^>]*name="content"[^>]*>([\s\S]*?)<\/textarea>/i,
-  );
-  return decodeEntities(
-    requiredWorldValue(box?.[1], `the content box on "${name}"'s edit page`),
+  const form = await pageEditForm(world, name, "content");
+  return requiredWorldValue(
+    form.querySelector<HTMLTextAreaElement>('textarea[name="content"]')?.value,
+    `the content box on "${name}"'s edit page`,
   );
 };
 
@@ -195,19 +188,19 @@ const HIDDEN_BOX = "hidden";
 const openPageEditor: ReadAboutOneThing<TestBrowser> = async (world, name) =>
   openAdminPage(world, await linkIntoPage(world, name));
 
-/** One page's own editor, open on the screen, with its Hidden box read off the
- * served form: the value ticking the box would send, and the boxes the page
- * shows ticked already. Read by the story's "comes back showing" helper, so a
- * form that lost the box — or came back pre-ticked — fails before any step
- * acts on it. */
-const editorServingHiddenBox = async (world: TicketsWorld, name: string) => {
+const pageEditForm = async (
+  world: TicketsWorld,
+  name: string,
+  field: string,
+): Promise<HTMLFormElement> => {
   const browser = await openPageEditor(world, name);
-  return {
-    browser,
-    tick: checkboxValueOffered(browser.currentHtml, HIDDEN_BOX),
-    ticked: tickedCheckboxes(browser.currentHtml, HIDDEN_BOX),
-  };
+  return browser.selectForm(t("common.save_changes"), [field]).form;
 };
+
+const hiddenBoxValues = (form: HTMLFormElement) => ({
+  tick: checkboxValueOffered(form, HIDDEN_BOX),
+  ticked: tickedCheckboxes(form, HIDDEN_BOX),
+});
 
 /** Both Hidden-box story actions open one page's own editor and read its box
  * through the same reader, so both carry this signature and nothing else is
@@ -230,7 +223,7 @@ export const ownerSetsPageHidden: ActsOnAPagesHiddenBox = async (
   hidden,
 ) => {
   const browser = await openPageEditor(world, name);
-  await sendOneBox(browser, browser.currentHtml, HIDDEN_BOX, hidden);
+  await sendOneBox(browser, HIDDEN_BOX, hidden);
   keepWhatTheyWereTold(world, OWNER, browser.pageText);
 };
 
@@ -241,7 +234,9 @@ export const pageEditorShowsHidden: ActsOnAPagesHiddenBox = async (
   name,
   hidden,
 ) => {
-  const { tick, ticked } = await editorServingHiddenBox(world, name);
+  const { tick, ticked } = hiddenBoxValues(
+    await pageEditForm(world, name, HIDDEN_BOX),
+  );
   expect(ticked).toEqual(hidden ? [tick] : []);
 };
 
@@ -260,6 +255,6 @@ export const pageAddress = async (name: string): Promise<string> => {
  * menus alone, so a page that only mentions the address in its own words is
  * not offered; and a menu link counts however its anchor is written. */
 export const menusOfferPage = async (address: string): Promise<boolean> =>
-  findAllNavLinks((await openAsNewcomer("/")).currentHtml).some(
+  findAllNavLinks((await openAsNewcomer("/")).page).some(
     ({ href }) => href === `/page/${address}`,
   );

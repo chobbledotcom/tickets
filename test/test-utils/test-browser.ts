@@ -7,25 +7,32 @@
 
 import { map, pipe } from "#fp";
 import { handleRequest } from "#routes";
+import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import {
-  extractFormEntries,
-  type FormEntry,
-} from "#test-utils/test-browser/forms.ts";
-import {
-  decodeEntities,
   findAllLinks,
   findLinkByText,
   type LinkMatch,
-  stripTags,
+  pageText,
 } from "#test-utils/test-browser/parsing.ts";
 import {
   appendFormValue,
-  findFormByButton,
-  findForms,
+  type SelectedForm,
+  selectedEntries,
+  selectForm,
   theWayToPost,
-  throwNoForm,
   wayToPost,
 } from "#test-utils/test-browser/pressing.ts";
+import { postForm } from "#test-utils/test-browser/submission.ts";
+
+const formParams = (
+  selected: SelectedForm,
+  data: Record<string, string | string[]>,
+): URLSearchParams => {
+  const params = new URLSearchParams(selectedEntries(selected));
+  for (const [key, value] of Object.entries(data))
+    appendFormValue(params, key, value, selected.form);
+  return params;
+};
 
 /** Extract all cookies from a Set-Cookie header and merge into a cookie jar */
 const parseCookies = (response: Response, jar: Map<string, string>): void => {
@@ -71,8 +78,15 @@ const toPath = (url: string): string =>
 export class TestBrowser {
   /** Current page URL path */
   currentUrl = "";
-  /** Current page HTML content */
-  currentHtml = "";
+  page: { readonly html: string } = { html: "" };
+
+  get currentHtml(): string {
+    return this.page.html;
+  }
+
+  set currentHtml(html: string) {
+    this.page = { html };
+  }
   /** How the site answered the request that produced the page shown: the
    * status of the page landed on, redirects followed. */
   answered = 0;
@@ -184,51 +198,26 @@ export class TestBrowser {
    * Throws if no matching link is found.
    */
   async clickLink(text: string): Promise<void> {
-    const link = findLinkByText(this.currentHtml, text);
-    if (!link) {
+    const link = this.findLink(text);
+    if (link === null) {
       const available = pipe(
         map((l: LinkMatch) => `  "${l.text}" -> ${l.href}`),
-      )(findAllLinks(this.currentHtml));
+      )(this.links);
       throw new Error(
         `No link found with text "${text}". Available links:\n${available.join(
           "\n",
         )}`,
       );
     }
-    await this.visit(link.href);
+    await this.visit(link);
   }
 
-  /** Find a form by button text and extract its action + hidden fields */
-  private findForm(
-    buttonText?: string,
-    fieldNames: string[] = [],
-  ): {
-    action: string;
-    body: string;
-    entries: FormEntry[];
-    method: string;
-    buttonName?: string | undefined;
-    buttonValue?: string | undefined;
-  } {
-    const forms = findForms(this.currentHtml);
-    if (!buttonText) {
-      const form = forms[0] ?? throwNoForm();
-      return {
-        action: form.action,
-        body: form.body,
-        entries: extractFormEntries(form.body),
-        method: form.method,
-      };
-    }
-    const found = findFormByButton(forms, buttonText, fieldNames);
-    return {
-      action: found.action,
-      body: found.body,
-      buttonName: found.buttonName,
-      buttonValue: found.buttonValue,
-      entries: extractFormEntries(found.body),
-      method: found.method,
-    };
+  selectForm(buttonText?: string, fieldNames?: string[]): SelectedForm {
+    return selectForm(this.page, buttonText, fieldNames);
+  }
+
+  selectFormAt(action: string): SelectedForm {
+    return theWayToPost(this.page, action);
   }
 
   /**
@@ -241,28 +230,10 @@ export class TestBrowser {
     data: Record<string, string | string[]>,
     buttonText?: string,
   ): Promise<void> {
-    await this.sendForm(this.findForm(buttonText, Object.keys(data)), data);
-  }
-
-  /**
-   * The body of the form a person pressing this button would send. Lets a
-   * caller check what they are about to fill in against that form alone: a
-   * control sitting in some other form on the same page is one this send could
-   * never carry, however present it looks on the page as a whole.
-   */
-  formBodyFor(buttonText: string, fieldNames: string[] = []): string {
-    return this.findForm(buttonText, fieldNames).body;
-  }
-
-  /**
-   * The body of the form that posts to `action`, for a caller that picks a
-   * form by where it goes rather than by the words on its button. The sibling
-   * of {@link formBodyFor}, so such a caller can check what it is about to
-   * fill in against that form alone. A page that offers no way there is
-   * refused here with the same words pressing it would give.
-   */
-  formBodyAt(action: string): string {
-    return theWayToPost(this.currentHtml, action).form.body;
+    await this.sendSelectedForm(
+      this.selectForm(buttonText, Object.keys(data)),
+      data,
+    );
   }
 
   /**
@@ -275,18 +246,7 @@ export class TestBrowser {
     action: string,
     data: Record<string, string | string[]> = {},
   ): Promise<void> {
-    const { form, pressed } = theWayToPost(this.currentHtml, action);
-    return await this.sendForm(
-      {
-        action,
-        body: form.body,
-        buttonName: pressed.name,
-        buttonValue: pressed.value,
-        entries: extractFormEntries(form.body),
-        method: pressed.sentBy,
-      },
-      data,
-    );
+    await this.sendSelectedForm(this.selectFormAt(action), data);
   }
 
   /**
@@ -297,7 +257,7 @@ export class TestBrowser {
    * rendering it somewhere among the choices.
    */
   wouldSendAt(action: string, field: string): string | null {
-    const sent = extractFormEntries(this.formBodyAt(action)).find(
+    const sent = extractFormEntries(this.selectFormAt(action).form).find(
       ([name]) => name === field,
     );
     return sent ? sent[1] : null;
@@ -310,43 +270,18 @@ export class TestBrowser {
    * person looking at the page without trying it and reading the failure.
    */
   offersAWayToPost(action: string): boolean {
-    return wayToPost(this.currentHtml, action) !== null;
+    return wayToPost(this.page, action) !== null;
   }
 
   /** Build one form's submission the way a browser does — its own successful
    * controls first, then the pressed button, then whatever the caller typed —
    * and post it. */
-  private async sendForm(
-    form: {
-      action: string;
-      body: string;
-      entries: FormEntry[];
-      method: string;
-      buttonName?: string | undefined;
-      buttonValue?: string | undefined;
-    },
+  async sendSelectedForm(
+    selected: SelectedForm,
     data: Record<string, string | string[]>,
   ): Promise<void> {
-    const { action, body, entries, method, buttonName, buttonValue } = form;
-
-    // Build the form body as URLSearchParams
-    const params = new URLSearchParams();
-
-    // Add successful controls first (a real browser submits these in DOM order)
-    for (const [key, value] of entries) {
-      params.append(key, value);
-    }
-    // Then the clicked button's own name and value. It is added, never swapped
-    // in: a browser sends every successful control *and* the button, so a form
-    // carrying a hidden field of the same name sends both values, not one.
-    if (buttonName && buttonValue !== undefined) {
-      params.append(buttonName, buttonValue);
-    }
-
-    // Add user-provided data (overrides everything)
-    for (const [key, value] of Object.entries(data)) {
-      appendFormValue(params, key, value, body);
-    }
+    const { action, method } = selected;
+    const params = formParams(selected, data);
 
     // A form sends the way it says it does. One that sends by GET carries its
     // values in the address and no body at all — and the address it had keeps
@@ -364,16 +299,12 @@ export class TestBrowser {
         `The form at "${action}" says it sends by "${method}", which is not a way a form can be sent`,
       );
     }
-    await this.request(action, {
-      body: params.toString(),
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      method: "POST",
-    });
+    await this.request(action, postForm(selected, params));
   }
 
   /** Get the current page text content (HTML tags stripped) */
   get pageText(): string {
-    return decodeEntities(stripTags(this.currentHtml));
+    return pageText(this.page);
   }
 
   /** Check if the current page contains the given text (tag-stripped, case-insensitive) */
@@ -383,7 +314,7 @@ export class TestBrowser {
 
   /** Find a link's href by its visible text, without navigating */
   findLink(text: string): string | null {
-    return findLinkByText(this.currentHtml, text)?.href ?? null;
+    return findLinkByText(this.page, text)?.href ?? null;
   }
 
   /** Debug: expose cookie jar entries */
@@ -393,7 +324,7 @@ export class TestBrowser {
 
   /** Find all links on the current page */
   get links(): LinkMatch[] {
-    return findAllLinks(this.currentHtml);
+    return findAllLinks(this.page);
   }
 
   /**
@@ -419,24 +350,11 @@ export class TestBrowser {
     data: Record<string, string> = {},
     buttonText?: string,
   ): Promise<void> {
-    const { action, entries } = this.findForm(buttonText);
-    const formData = new FormData();
-
-    for (const [key, value] of entries) {
-      formData.append(key, value);
-    }
-    for (const [key, value] of Object.entries(data)) {
-      formData.delete(key);
-      formData.append(key, value);
-    }
-    formData.append(
-      fileField,
-      new File([fileData.buffer as ArrayBuffer], fileName),
+    const selected = this.selectForm(buttonText);
+    const file = new File([fileData as Uint8Array<ArrayBuffer>], fileName);
+    await this.request(
+      selected.action,
+      postForm(selected, formParams(selected, data), [fileField, file]),
     );
-
-    await this.request(action, {
-      body: formData,
-      method: "POST",
-    });
   }
 }

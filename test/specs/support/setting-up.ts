@@ -3,9 +3,15 @@
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { openAsNewcomer } from "#test/specs/support/browser.ts";
-import { checkboxValueOffered } from "#test/specs/support/form-controls/reading.ts";
+import {
+  boxFor,
+  checkboxValueOffered,
+} from "#test/specs/support/form-controls/reading.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
+import {
+  fillInAndSend,
+  fillSelectedAndSend,
+} from "#test/specs/support/form-controls.ts";
 import {
   keepWhatTheyWereTold,
   type TicketsWorld,
@@ -47,24 +53,21 @@ const sendSetup = (
   browser: TestBrowser,
   who: { name: string; password: string },
   confirmation: string,
-): Promise<void> =>
-  fillInAndSend(
-    browser,
-    {
-      adminPassword: who.password,
-      adminPasswordConfirm: confirmation,
-      adminUsername: who.name,
-      country: "GB",
-    },
-    t("setup.submit"),
-    // The agreement is a box somebody ticks, not a value they type, and the
-    // page will not send without it.
-    {
-      acceptAgreement: [
-        checkboxValueOffered(browser.currentHtml, "acceptAgreement"),
-      ],
-    },
-  );
+): Promise<void> => {
+  const values = {
+    adminPassword: who.password,
+    adminPasswordConfirm: confirmation,
+    adminUsername: who.name,
+    country: "GB",
+  };
+  const selected = browser.selectForm(t("setup.submit"), [
+    ...Object.keys(values),
+    "acceptAgreement",
+  ]);
+  return fillSelectedAndSend(browser, selected, values, {
+    acceptAgreement: [checkboxValueOffered(selected.form, "acceptAgreement")],
+  });
+};
 
 /** Whoever is doing the setting up — the story only ever has one of them, and
  * what they are told is read back a step later. */
@@ -98,7 +101,7 @@ const REFUSED_NAME = "-firstowner";
  * the page to that refusal instead of posting. */
 export const aNameTheBrowserRefuses = async (): Promise<void> => {
   const browser = await openSetup();
-  const form = browser.formBodyFor(t("setup.submit"), ["adminUsername"]);
+  const { form } = browser.selectForm(t("setup.submit"), ["adminUsername"]);
   expect(
     whyValueCannotBeSent(form, "adminUsername", REFUSED_NAME),
   ).not.toBeNull();
@@ -127,7 +130,7 @@ type SignInCheck = (username: string, password: string) => Promise<boolean>;
 const canSignIn: SignInCheck = async (username, password) => {
   const browser = await openAsNewcomer("/admin/login");
   // A site with no owner has no way in at all — not a wrong password, no door.
-  if (!browser.currentHtml.includes('name="username"')) return false;
+  if (!boxFor(browser.page, "username")) return false;
   await fillInAndSend(browser, { password, username }, t("login.submit"));
   // Only a page nobody but the owner may open proves they were let in. Merely
   // not being asked for a password is true of every signed-out page too. A
@@ -156,6 +159,6 @@ export const openingSetupAgain = async (): Promise<{
     // Both spellings of the address are the live setup page, so a redirect
     // that only dropped the trailing slash has not sent anybody anywhere.
     landedOn: pathname.replace(/\/$/, ""),
-    stillOffered: browser.currentHtml.includes(t("setup.submit")),
+    stillOffered: browser.offersAWayToPost(SETUP_PAGE),
   };
 };

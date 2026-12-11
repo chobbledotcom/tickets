@@ -57,7 +57,10 @@ let
   };
 in
 {
-  imports = [ ./nix/container.nix ];
+  imports = [
+    ./nix/container.nix
+    ./nix/desktop.nix
+  ];
 
   options.ticketsBrowserTools = lib.mkOption {
     type = lib.types.bool;
@@ -76,6 +79,7 @@ in
     # shell entry otherwise runs `deno task precommit` before the command.
     profiles.ci.module = {
       ticketsBrowserTools = false;
+      ticketsDesktopTools = false;
       ticketsModelTools = false;
       git-hooks.enable = false;
     };
@@ -84,6 +88,7 @@ in
     # must not run the commit-time Git hook.
     profiles.browser.module = {
       ticketsBrowserTools = true;
+      ticketsDesktopTools = false;
       ticketsModelTools = false;
       git-hooks.enable = false;
     };
@@ -92,6 +97,7 @@ in
     # profile, so no other CI job downloads Apalache and Java.
     profiles.models.module = {
       ticketsBrowserTools = false;
+      ticketsDesktopTools = false;
       git-hooks.enable = false;
     };
 

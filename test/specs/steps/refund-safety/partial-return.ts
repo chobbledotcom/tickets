@@ -3,7 +3,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { refundProviderFor } from "#test/specs/steps/refund-safety/common.ts";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
-import { usableInputsOfKind } from "#test/specs/support/form-controls/reading.ts";
 import {
   refundSafety,
   safetyBooking,
@@ -14,6 +13,8 @@ import {
   gbp,
   refundObservation,
 } from "#test-utils/payment-state.ts";
+import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 Given(
   "Stripe says a failed refund returned {float} to {word}",
@@ -45,16 +46,25 @@ Then(
     // The one radio is the returned-only decision; "not sent" would re-arm
     // a send that pays the returned part twice, and "check again" cannot
     // change final evidence.
-    expect(usableInputsOfKind(browser.currentHtml, "radio")).toEqual([
+    const radios = usableInputsOfKind(browser.page, "radio");
+    expect(
+      radios.map((input) => ({
+        checked: input.hasAttribute("checked"),
+        name: input.name,
+        required: input.hasAttribute("required"),
+        value: input.value,
+      })),
+    ).toEqual([
       {
-        field: "choice",
-        tag: '<input name="choice" required type="radio" value="provider_confirmed_returned">',
+        checked: false,
+        name: "choice",
+        required: true,
+        value: "provider_confirmed_returned",
       },
     ]);
-    assert(
-      !browser.currentHtml.includes('value="provider_confirmed_not_sent"'),
-    );
-    assert(!browser.currentHtml.includes('value="check_again"'));
+    const page = pageRoot(browser.page);
+    assert(!page.querySelector('[value="provider_confirmed_not_sent"]'));
+    assert(!page.querySelector('[value="check_again"]'));
   },
 );
 

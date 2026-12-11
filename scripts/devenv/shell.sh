@@ -12,6 +12,8 @@ printf '%s\n' \
   "  deno task start      - run server" \
   "  deno task test       - run tests" \
   "  deno task build:edge - build for edge" \
+  "  deno task build:desktop - build the desktop app" \
+  "  deno task start:desktop - build and open the desktop app" \
   "  deno task screenshot - capture representative pages" \
   "  deno task precommit  - typecheck + lint + cpd + build + test" \
   "  pc                   - run precommit" \

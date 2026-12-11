@@ -241,7 +241,7 @@ Then(
   async function (this: TicketsWorld, who: string): Promise<void> {
     const browser = await openActionsAsOwner(this, who);
     await browser.clickLink("Overview");
-    expect(browser.formBodyFor("Refresh payment status")).not.toBe("");
+    expect(browser.selectForm("Refresh payment status").method).toBe("post");
   },
 );
 

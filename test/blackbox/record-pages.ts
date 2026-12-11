@@ -4,36 +4,45 @@
  */
 
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
-import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
+import { cellText, pageText } from "#test-utils/test-browser/parsing.ts";
 
-/** The text of each cell of the list at `path`, row by row. */
-export const listRows = async (app: App, path: string): Promise<string[][]> => {
-  const { html } = await app.get(path);
-  return [...html.matchAll(/<tr>(<td>.*?)<\/tr>/g)].map(([, row]) =>
-    [...row!.matchAll(/<td>(.*?)<\/td>/g)].map(([, cell]) =>
-      decodeEntities(cell!.replace(/<[^>]+>/g, "")),
-    ),
-  );
-};
+/** Each data row and its own cells, in the order that the page shows them. */
+export const recordRows = (scope: PageScope) =>
+  Array.from(pageRoot(scope).querySelectorAll("tr"), (row) => ({
+    cells: Array.from(row.children).filter((child) => child.localName === "td"),
+    row,
+  })).filter(({ cells }) => cells.length > 0);
+
+/** Cell text keeps adjacent inline fragments together, as in a unit of measure. */
+export const listRows = async (app: App, path: string): Promise<string[][]> =>
+  recordRows(await app.get(path)).map(({ cells }) => cells.map(cellText));
 
 /** The first error that a page shows. Undefined when it shows none. */
-export const errorOn = ({ html }: Page): string | undefined =>
-  [...html.matchAll(/<div [^>]*class="error"[^>]*>([^<]*)<\/div>/g)].map(
-    ([, text]) => decodeEntities(text!),
-  )[0];
+export const errorOn = (page: Page): string | undefined => {
+  const error = pageRoot(page).querySelector("div.error");
+  return error ? pageText(error) : undefined;
+};
 
 /** Each fieldset of a page: its legend, and the name of each box in it. */
-export const fieldsetsOf = ({ html }: Page): [string, string[]][] =>
-  [
-    ...html.matchAll(
-      /<fieldset[^>]*><legend>([^<]+)<\/legend>(.*?)<\/fieldset>/gs,
-    ),
-  ].map(([, legend, body]) => [
-    legend!,
-    [...body!.matchAll(/<(?:input|select|textarea)[^>]* name="([^"]+)"/g)].map(
-      ([, name]) => name!,
-    ),
-  ]);
+export const fieldsetsOf = (scope: PageScope): [string, string[]][] =>
+  Array.from(pageRoot(scope).querySelectorAll("fieldset")).flatMap<
+    [string, string[]]
+  >((fieldset) => {
+    const legend = Array.from(fieldset.children).find(
+      (child) => child.localName === "legend",
+    );
+    if (!legend) return [];
+    const controls = Array.from(
+      fieldset.querySelectorAll("input[name],select[name],textarea[name]"),
+    ).filter((control) => control.closest("fieldset") === fieldset);
+    return [
+      [
+        pageText(legend),
+        controls.map((control) => control.getAttribute("name")!),
+      ],
+    ];
+  });
 
 /** The forms of the record whose list is at `list`: the add form, the Edit
  *  tab of one row, and the delete form of one row. */

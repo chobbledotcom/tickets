@@ -7,116 +7,73 @@
 
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import { setupPanel } from "#src/ui/client/admin/address-lookup.ts";
-import { forEachMatch } from "#src/ui/client/dom.ts";
+import { spy } from "@std/testing/mock";
 import {
-  addressFormSpec,
-  flushLookup,
-  oneIn,
-  panelSpec,
+  addressFormHtml,
+  addressPanelHtml,
+  chooseAddressLine,
+  enhanceAddressPanels,
+  searchForAddress,
+  setupAddressForm,
+  waitForAddressSearch,
 } from "#test-utils/address-lookup-dom.ts";
-import {
-  type ElementSpec,
-  type FakeElement,
-  installFakeDom,
-  restoreDocument,
-} from "#test-utils/fake-dom.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-
-type Parts = {
-  form: FakeElement;
-  panel: FakeElement;
-  searchInput: FakeElement;
-  findButton: FakeElement;
-  resultsLabel: FakeElement;
-  select: FakeElement;
-  status: FakeElement;
-  textarea: FakeElement;
-};
-
-/** Install the DOM, run the enhancement, and hand back the pieces. */
-const setup = (): Parts => {
-  const [form] = installFakeDom([addressFormSpec()]);
-  forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
-  const one = oneIn(form!);
-  return {
-    findButton: one("[data-address-find]"),
-    form: form!,
-    panel: one("[data-address-lookup]"),
-    resultsLabel: one("[data-address-results-label]"),
-    searchInput: one("[data-address-search]"),
-    select: one("[data-address-results]"),
-    status: one("[data-address-status]"),
-    textarea: one("textarea"),
-  };
-};
-
-const jsonResponse = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), { status });
-
-/** Install a form holding this (possibly stripped-down) panel plus the
- *  address textarea, run the enhancement, and hand back the form. */
-const initPanelInForm = (panel: ElementSpec): FakeElement => {
-  const [form] = installFakeDom([
-    { children: [panel, { name: "address", tag: "textarea" }], tag: "form" },
-  ]);
-  forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
-  return form!;
-};
+import { createDomInstaller, requireElement } from "#test-utils/happy-dom.ts";
 
 describe("address lookup client", () => {
-  afterEach(() => {
-    restoreDocument();
-  });
-
-  it("a select without its results-label wrapper stays disabled", () => {
-    // The select alone isn't enough — revealing it needs the label to unhide.
-    const partial = panelSpec();
-    partial.children = partial.children!.map((c) =>
-      "addressResultsLabel" in (c.data ?? {})
-        ? { data: { addressResults: "" }, tag: "select" as const }
-        : c,
-    );
-    const form = initPanelInForm(partial);
-    expect(form.querySelector("[data-address-lookup]")!.hidden).toBe(true);
-  });
+  const { installDom, cleanup } = createDomInstaller([
+    "Event",
+    "KeyboardEvent",
+  ]);
+  afterEach(cleanup);
+  const setup = () => setupAddressForm(installDom);
 
   it("does nothing on a page without a panel", () => {
-    const [textarea] = installFakeDom([{ name: "address", tag: "textarea" }]);
-    expect(() => {
-      forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
-    }).not.toThrow();
-    expect(textarea!.readOnly).toBe(false);
+    installDom('<textarea name="address"></textarea>');
+    enhanceAddressPanels();
+    expect(
+      requireElement<HTMLTextAreaElement>(document, "textarea").readOnly,
+    ).toBe(false);
   });
 
   it("leaves the panel hidden when the address textarea is missing", () => {
-    const [panel] = installFakeDom([panelSpec()]);
-    forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
-    expect(panel!.hidden).toBe(true);
+    installDom(addressPanelHtml);
+    enhanceAddressPanels();
+    expect(
+      requireElement<HTMLElement>(document, "[data-address-lookup]").hidden,
+    ).toBe(true);
   });
 
   it("leaves a panel missing its own controls hidden", () => {
-    const gutted = { ...panelSpec(), children: [] };
-    const form = initPanelInForm(gutted);
-    expect(form.querySelector("[data-address-lookup]")!.hidden).toBe(true);
+    installDom(addressFormHtml());
+    const panel = requireElement<HTMLElement>(
+      document,
+      "[data-address-lookup]",
+    );
+    panel.replaceChildren();
+    enhanceAddressPanels();
+    expect(panel.hidden).toBe(true);
   });
 
-  // Any single absent control disables the whole panel — a partial panel
-  // must never be revealed half-wired.
   for (const missing of [
-    "addressSearch",
-    "addressFind",
-    "addressResultsLabel",
-    "addressResults",
-    "addressStatus",
+    "search",
+    "find",
+    "results-label",
+    "results",
+    "status",
   ]) {
     it(`leaves a panel missing its ${missing} control hidden`, () => {
-      const hasControl = (spec: ElementSpec): boolean =>
-        missing in (spec.data ?? {}) || (spec.children ?? []).some(hasControl);
-      const partial = panelSpec();
-      partial.children = partial.children!.filter((c) => !hasControl(c));
-      const form = initPanelInForm(partial);
-      expect(form.querySelector("[data-address-lookup]")!.hidden).toBe(true);
+      installDom(addressFormHtml());
+      const panel = requireElement<HTMLElement>(
+        document,
+        "[data-address-lookup]",
+      );
+      const control = requireElement(panel, `[data-address-${missing}]`);
+      // Keep the select in the panel when only its label is absent.
+      if (missing === "results-label") control.before(...control.children);
+      document.body.append(control);
+      enhanceAddressPanels();
+      expect(panel.hidden).toBe(true);
     });
   }
 
@@ -127,140 +84,119 @@ describe("address lookup client", () => {
   });
 
   it("searching fills the select with a placeholder plus each address", async () => {
-    let requested = "";
-    let credentials = "";
-    using _fetch = stubFetch((url, init) => {
-      requested = url;
-      credentials = String(init?.credentials);
-      return Promise.resolve(
-        jsonResponse({ addresses: ["10 Downing Street", "11 Downing Street"] }),
-      );
-    });
-    const { findButton, resultsLabel, searchInput, select, status } = setup();
-    searchInput.value = "sw1a 2aa";
-
-    findButton.dispatch("click");
-    await flushLookup();
-
-    expect(requested).toBe("/address-lookup?search=sw1a%202aa");
-    expect(credentials).toBe("same-origin");
-    expect(select.children.map((o) => o.value)).toEqual([
-      "",
-      "10 Downing Street",
-      "11 Downing Street",
+    using fetchStub = stubFetch(
+      Response.json({ addresses: ["10 Downing Street", "11 Downing Street"] }),
+    );
+    const parts = setup();
+    await searchForAddress(parts, "sw1a 2aa");
+    expect(fetchStub.calls.map((call) => call.args)).toEqual([
+      ["/address-lookup?search=sw1a%202aa", { credentials: "same-origin" }],
     ]);
-    expect(select.children[0]!.textContent).toBe("Select an address…");
-    expect(select.children[1]!.textContent).toBe("10 Downing Street");
-    expect(resultsLabel.hidden).toBe(false);
-    expect(status.hidden).toBe(true);
+    expect(
+      Array.from(parts.select.options, (option) => [option.value, option.text]),
+    ).toEqual([
+      ["", "Select an address…"],
+      ["10 Downing Street", "10 Downing Street"],
+      ["11 Downing Street", "11 Downing Street"],
+    ]);
+    expect(parts.resultsLabel.hidden).toBe(false);
+    expect(parts.status.hidden).toBe(true);
   });
 
   it("shows the searching message and busy button while the lookup is in flight", async () => {
     const hold = Promise.withResolvers<Response>();
-    using _fetch = stubFetch(() => hold.promise);
+    using fetchStub = stubFetch(() => hold.promise);
     const { findButton, searchInput, status } = setup();
     searchInput.value = "SW1A 2AA";
 
-    findButton.dispatch("click");
-    await flushLookup();
+    findButton.click();
 
     expect(status.textContent).toBe("Searching…");
     expect(status.hidden).toBe(false);
     expect(findButton.disabled).toBe(true);
     expect(findButton.getAttribute("aria-busy")).toBe("true");
 
-    hold.resolve(jsonResponse({ addresses: ["10 Downing Street"] }));
-    await flushLookup();
-
+    findButton.click();
+    expect(fetchStub.calls.length).toBe(1);
+    hold.resolve(Response.json({ addresses: ["10 Downing Street"] }));
+    await waitForAddressSearch(findButton);
     expect(findButton.disabled).toBe(false);
     expect(findButton.getAttribute("aria-busy")).toBeNull();
   });
 
   it("an error response that still carries addresses is an error", async () => {
-    // The status code decides — a failing response never populates the select.
     using _fetch = stubFetch(
-      jsonResponse({ addresses: ["10 Downing Street"] }, 500),
+      Response.json({ addresses: ["10 Downing Street"] }, { status: 500 }),
     );
-    const { findButton, searchInput, select, status } = setup();
-    searchInput.value = "SW1A 2AA";
-
-    findButton.dispatch("click");
-    await flushLookup();
-
-    expect(status.textContent).toBe("Lookup failed");
-    expect(select.children.length).toBe(0);
+    const parts = setup();
+    await searchForAddress(parts);
+    expect(parts.status.textContent).toBe("Lookup failed");
+    expect(parts.select.options.length).toBe(0);
   });
 
-  it("an empty search box never calls the endpoint", async () => {
+  it("an empty search box never calls the endpoint", () => {
     using fetchStub = stubFetch(new Error("should not be called"));
     const { findButton, searchInput } = setup();
     searchInput.value = "   ";
 
-    findButton.dispatch("click");
-    await flushLookup();
+    findButton.click();
 
     expect(fetchStub.calls.length).toBe(0);
   });
 
   it("Enter in the search box searches instead of submitting the form", async () => {
-    using _fetch = stubFetch(jsonResponse({ addresses: ["A"] }));
-    const { searchInput, select } = setup();
+    using _fetch = stubFetch(Response.json({ addresses: ["A"] }));
+    const { findButton, searchInput, select } = setup();
     searchInput.value = "SW1A 2AA";
-    let prevented = false;
-
-    searchInput.dispatch("keydown", {
+    const key = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
       key: "Enter",
-      preventDefault: () => {
-        prevented = true;
-      },
     });
-    await flushLookup();
-
-    expect(prevented).toBe(true);
-    expect(select.children.length).toBe(2);
+    searchInput.dispatchEvent(key);
+    await waitForAddressSearch(findButton);
+    expect(key.defaultPrevented).toBe(true);
+    expect(Array.from(select.options, (option) => option.value)).toEqual([
+      "",
+      "A",
+    ]);
   });
 
-  it("other keys in the search box are ignored", async () => {
+  it("other keys in the search box are ignored", () => {
     using fetchStub = stubFetch(new Error("should not be called"));
     const { searchInput } = setup();
     searchInput.value = "SW1A 2AA";
 
-    searchInput.dispatch("keydown", { key: "a", preventDefault: () => {} });
-    await flushLookup();
+    const key = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "a",
+    });
+    searchInput.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
 
     expect(fetchStub.calls.length).toBe(0);
   });
 
   it("no matches shows the no-results message and keeps the select hidden", async () => {
-    using _fetch = stubFetch(jsonResponse({ addresses: [] }));
-    const { findButton, resultsLabel, searchInput, status } = setup();
-    searchInput.value = "ZZ99 9ZZ";
-
-    findButton.dispatch("click");
-    await flushLookup();
-
-    expect(status.textContent).toBe("No addresses found");
-    expect(status.hidden).toBe(false);
-    expect(resultsLabel.hidden).toBe(true);
+    using _fetch = stubFetch(Response.json({ addresses: [] }));
+    const parts = setup();
+    await searchForAddress(parts, "ZZ99 9ZZ");
+    expect(parts.status.textContent).toBe("No addresses found");
+    expect(parts.status.hidden).toBe(false);
+    expect(parts.resultsLabel.hidden).toBe(true);
   });
 
   /** Run a search with the current fetch stub and report what the status shows. */
-  const searchStatus = async (): Promise<{
-    hidden: boolean;
-    text: string;
-  }> => {
-    const { findButton, searchInput, status } = setup();
-    searchInput.value = "SW1A 2AA";
-
-    findButton.dispatch("click");
-    await flushLookup();
-
-    return { hidden: status.hidden, text: status.textContent };
+  const searchStatus = async () => {
+    const parts = setup();
+    await searchForAddress(parts);
+    return { hidden: parts.status.hidden, text: parts.status.textContent };
   };
 
   it("a server error shows the server's message", async () => {
     using _fetch = stubFetch(
-      jsonResponse({ error: "Not a valid postcode" }, 400),
+      Response.json({ error: "Not a valid postcode" }, { status: 400 }),
     );
     expect(await searchStatus()).toEqual({
       hidden: false,
@@ -269,7 +205,7 @@ describe("address lookup client", () => {
   });
 
   it("a 200 with no address list falls back to the panel's error copy", async () => {
-    using _fetch = stubFetch(jsonResponse({}));
+    using _fetch = stubFetch(Response.json({}));
     expect(await searchStatus()).toEqual({
       hidden: false,
       text: "Lookup failed",
@@ -285,67 +221,36 @@ describe("address lookup client", () => {
   });
 
   it("a panel missing a copy attribute falls back to empty text", async () => {
-    // The server always renders every data-* string; if one is missing the
-    // status simply stays blank instead of showing "undefined".
-    using _fetch = stubFetch(jsonResponse({ addresses: [] }));
-    const bare = panelSpec();
-    bare.data = { addressLookup: "" };
-    const [form] = installFakeDom([
-      { children: [bare, { name: "address", tag: "textarea" }], tag: "form" },
-    ]);
-    forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
-    const searchInput = form!.querySelector("[data-address-search]")!;
-    searchInput.value = "SW1A 2AA";
-
-    form!.querySelector("[data-address-find]")!.dispatch("click");
-    await flushLookup();
-
-    const status = form!.querySelector("[data-address-status]")!;
-    expect(status.textContent).toBe("");
-    expect(status.hidden).toBe(true);
+    using _fetch = stubFetch(Response.json({ addresses: [] }));
+    const parts = setup();
+    parts.panel.removeAttribute("data-no-results");
+    await searchForAddress(parts);
+    expect(parts.status.textContent).toBe("");
+    expect(parts.status.hidden).toBe(true);
   });
 
-  it("choosing an address replaces whatever the textarea held", () => {
-    const { select, textarea } = setup();
-    textarea.value = "half-typed address";
-    select.value = "10 Downing Street, LONDON";
-
-    select.dispatch("change");
-
-    expect(textarea.value).toBe("10 Downing Street, LONDON");
+  it("choosing an address replaces typed text, notifies the form and hides the results", async () => {
+    const line = "10 Downing Street, LONDON";
+    using _fetch = stubFetch(Response.json({ addresses: [line] }));
+    const parts = setup();
+    parts.textarea.value = "half-typed address";
+    const inputs = spy((event: Event) =>
+      event.target === parts.textarea ? parts.textarea.value : null,
+    );
+    parts.form.addEventListener("input", inputs);
+    await searchForAddress(parts);
+    chooseAddressLine(parts.select, line);
+    expect(parts.textarea.value).toBe(line);
+    expect(inputs.calls.map((call) => call.returned)).toEqual([line]);
+    expect(parts.resultsLabel.hidden).toBe(true);
   });
 
-  it("choosing an address re-hides the dropdown", () => {
-    const { resultsLabel, select, textarea } = setup();
-    resultsLabel.hidden = false;
-    select.value = "10 Downing Street, LONDON";
-
-    select.dispatch("change");
-
-    expect(textarea.value).toBe("10 Downing Street, LONDON");
-    expect(resultsLabel.hidden).toBe(true);
-  });
-
-  it("choosing an address fires an input event on the textarea", () => {
-    const { select, textarea } = setup();
-    let inputs = 0;
-    textarea.addEventListener("input", () => {
-      inputs += 1;
-    });
-    select.value = "10 Downing Street, LONDON";
-
-    select.dispatch("change");
-
-    expect(inputs).toBe(1);
-  });
-
-  it("choosing the placeholder leaves the textarea alone", () => {
-    const { select, textarea } = setup();
-    textarea.value = "already chosen";
-    select.value = "";
-
-    select.dispatch("change");
-
-    expect(textarea.value).toBe("already chosen");
+  it("choosing the placeholder leaves the textarea alone", async () => {
+    using _fetch = stubFetch(Response.json({ addresses: ["A"] }));
+    const parts = setup();
+    parts.textarea.value = "already chosen";
+    await searchForAddress(parts);
+    chooseAddressLine(parts.select, "");
+    expect(parts.textarea.value).toBe("already chosen");
   });
 });

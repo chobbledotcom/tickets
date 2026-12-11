@@ -1,11 +1,10 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { MANUAL_LISTING_COST } from "#accounting/manual-entries.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { account } from "#shared/ledger/account.ts";
-import { requireValue } from "#shared/required-value.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -18,7 +17,8 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { tx } from "#test-utils/ledger.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
-import { findForms } from "#test-utils/test-browser/pressing.ts";
+import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
+import { theWayToPost } from "#test-utils/test-browser/pressing.ts";
 
 describeWithEnv(
   "server (admin groups) — detail & sharing",
@@ -186,18 +186,17 @@ describeWithEnv(
         const html = await (
           await adminGet(`/admin/groups/${target.id}`)
         ).text();
-        const form = findForms(html).find(
-          (entry) => entry.action === `/admin/groups/${target.id}/set-listings`,
+        const { form } = theWayToPost(
+          html,
+          `/admin/groups/${target.id}/set-listings`,
         );
-        const body = requireValue(form, "the group's save-listings form").body;
-        assertStringIncludes(
-          body,
-          `<input checked name="listingIds" type="checkbox" value="${ownMember.id}"`,
+        const memberships = new Map(
+          usableInputsOfKind(form, "checkbox")
+            .filter((input) => input.name === "listingIds")
+            .map((input) => [input.value, input.hasAttribute("checked")]),
         );
-        assertStringIncludes(
-          body,
-          `<input name="listingIds" type="checkbox" value="${inOtherGroup.id}"`,
-        );
+        assertEquals(memberships.get(String(ownMember.id)), true);
+        assertEquals(memberships.get(String(inOtherGroup.id)), false);
         assert(!html.includes("<th>Listing name</th>"));
       });
 

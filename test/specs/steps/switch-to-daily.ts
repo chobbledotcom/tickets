@@ -59,32 +59,27 @@ const saveSwitchWithRoom = async (
 When(
   "the organiser gives the bookings the first day offered",
   async function (this: TicketsWorld): Promise<void> {
-    // The organiser is still on the assign page the switch served: read its
-    // offered days and send its own form, without navigating anywhere first.
-    const browser = scenarioBrowser(this);
-    const offered = optionsOffered(
-      browser.currentHtml,
-      "assignUndatedTo",
-    ).filter((value) => value !== "");
-    expect(offered.length).toBeGreaterThan(0);
-    await giveBookingsADay(this, offered[0]!);
+    await giveBookingsADay(this);
   },
 );
 
 const giveBookingsADay = async (
   world: TicketsWorld,
-  day: string,
+  wanted?: string,
 ): Promise<void> => {
   const browser = scenarioBrowser(world);
   // The save must carry a day the page itself offered: a date that is not
   // among the select's options is one the organiser could never pick.
-  const offered = optionsOffered(browser.currentHtml, "assignUndatedTo");
-  expect(offered).toContain(day);
-  expectCanReallySend(
-    browser.formBodyFor("Save Changes", ["assignUndatedTo"]),
-    { assignUndatedTo: day },
+  const selected = browser.selectForm("Save Changes", ["assignUndatedTo"]);
+  const offered = optionsOffered(selected.form, "assignUndatedTo").filter(
+    (value) => value !== "",
   );
-  await savesServedForm(browser, () => ({ assignUndatedTo: day }));
+  const day = wanted ?? offered[0];
+  if (day === undefined) throw new Error("The page offered no booking day");
+  expect(offered).toContain(day);
+  const values = { assignUndatedTo: day };
+  expectCanReallySend(selected.form, values);
+  await browser.sendSelectedForm(selected, values);
   keepsWhatTheOrganiserSaw(world, browser);
   world.things.remember("day", "the day the bookings were given", day);
 };

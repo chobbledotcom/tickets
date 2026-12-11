@@ -20,6 +20,10 @@ import type {
   AsksAboutOneThing,
   TicketsWorld,
 } from "#test/specs/support/world.ts";
+import {
+  type SelectedForm,
+  wayToPost,
+} from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 export type Direction = "up" | "down";
@@ -74,25 +78,25 @@ export const movingRowsOn = (
     world: TicketsWorld,
     name: string,
     direction: Direction,
-  ): Promise<{ browser: TestBrowser; posts: string | null }> => {
-    const { browser, id, row } = await openAt(world, name);
+  ): Promise<{ browser: TestBrowser; selected: SelectedForm | null }> => {
+    const { browser, element, id } = await openAt(world, name);
     const posts = `${listPathOn(listPath, world)}/${id}/${MOVE_TAIL[direction]}`;
     return {
       browser,
-      posts: row.includes(posts) ? posts : null,
+      selected: wayToPost(element, posts),
     };
   };
   return {
     canMove: async (world, name, direction) =>
-      (await arrowFor(world, name, direction)).posts !== null,
+      (await arrowFor(world, name, direction)).selected !== null,
     move: async (world, name, direction) => {
-      const { browser, posts } = await arrowFor(world, name, direction);
-      if (!posts) {
+      const { browser, selected } = await arrowFor(world, name, direction);
+      if (!selected) {
         throw new Error(
           `The list offers no way to move "${name}" ${direction}`,
         );
       }
-      await browser.submitFormAt(posts);
+      await browser.sendSelectedForm(selected, {});
     },
   };
 };

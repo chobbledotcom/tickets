@@ -9,6 +9,10 @@ import {
 } from "#test/specs/support/form-controls/reading.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+
+const stockRowCells = (row: HTMLTableRowElement) =>
+  Array.from(row.children, (cell) => cell.textContent);
 
 const createWarehouseBin = async (
   world: TicketsWorld,
@@ -40,16 +44,17 @@ const addStockInWarehouse = async (
   const browser = await adminBrowser(world);
   await browser.clickLink("Warehouse");
   await browser.clickLink("Add stock");
+  const selected = browser.selectForm("Create stock item", ["locationId"]);
   const choice = requireValue(
-    choicesOffered(browser.currentHtml, "locationId").find(
+    choicesOffered(selected.form, "locationId").find(
       ({ label }) => label === location,
     ),
     `The form does not offer ${location}`,
   );
-  await browser.submitForm(
-    { locationId: choice.value, ...fields },
-    "Create stock item",
-  );
+  await browser.sendSelectedForm(selected, {
+    locationId: choice.value,
+    ...fields,
+  });
 };
 
 When(
@@ -70,16 +75,14 @@ Then(
     const browser = await adminBrowser(this);
     await browser.clickLink("Warehouse");
     const row = requireValue(
-      rowsOnList(browser.currentHtml, /\/admin\/stock\/items\/(\d+)/).find(
+      rowsOnList(browser.page, /\/admin\/stock\/items\/(\d+)/).find(
         (entry) => entry.name === name,
       ),
       `The stock list does not show ${name}`,
     );
-    expectIncludesAll(row.row, [
-      `<td>${sku}</td>`,
-      `<td>${location}</td>`,
-      "<td>—</td>",
-    ]);
+    expect(stockRowCells(row.element)).toEqual(
+      expect.arrayContaining([sku, location, "—"]),
+    );
   },
 );
 
@@ -146,16 +149,18 @@ const attachAccessory = async (
   const browser = await adminBrowser(world);
   await browser.clickLink("Warehouse");
   await browser.clickLink(parentName);
+  const selected = browser.selectForm("Attach accessory", ["accessoryItemId"]);
   const choice = requireValue(
-    choicesOffered(browser.currentHtml, "accessoryItemId").find(({ label }) =>
+    choicesOffered(selected.form, "accessoryItemId").find(({ label }) =>
       label.endsWith(`— ${accessoryName}`),
     ),
     `The form does not offer ${accessoryName}`,
   );
-  await browser.submitForm(
-    { accessoryItemId: choice.value, quantityRequired: "1", ...extra },
-    "Attach accessory",
-  );
+  await browser.sendSelectedForm(selected, {
+    accessoryItemId: choice.value,
+    quantityRequired: "1",
+    ...extra,
+  });
 };
 
 When(
@@ -185,9 +190,9 @@ Then(
     await browser.clickLink("Warehouse");
     await browser.clickLink(accessoryName);
     const table = requireValue(
-      /<h2>Used as an accessory for<\/h2>([\s\S]*?)<\/table>/.exec(
-        browser.currentHtml,
-      )?.[1],
+      [...pageRoot(browser.page).querySelectorAll("h2")].find(
+        (heading) => heading.textContent === t("stock.kit.parents_heading"),
+      )?.nextElementSibling,
       "The item page does not show its parent table",
     );
     const parents = rowsOnList(table, /^\/admin\/stock\/items\/(\d+)$/);
@@ -248,16 +253,17 @@ When(
     const browser = await adminBrowser(this);
     await browser.clickLink("Warehouse");
     await browser.clickLink(itemName);
+    const selected = browser.selectForm("Link listing", ["listingId"]);
     const choice = requireValue(
-      choicesOffered(browser.currentHtml, "listingId").find(
+      choicesOffered(selected.form, "listingId").find(
         ({ label }) => label === listingName,
       ),
       `The form does not offer listing ${listingName}`,
     );
-    await browser.submitForm(
-      { listingId: choice.value, quantityRequired },
-      "Link listing",
-    );
+    await browser.sendSelectedForm(selected, {
+      listingId: choice.value,
+      quantityRequired,
+    });
   },
 );
 
@@ -267,12 +273,12 @@ Then(
     const browser = await adminBrowser(this);
     await browser.clickLink("Warehouse");
     const row = requireValue(
-      rowsOnList(browser.currentHtml, /\/admin\/stock\/items\/(\d+)/).find(
+      rowsOnList(browser.page, /\/admin\/stock\/items\/(\d+)/).find(
         (entry) => entry.name === itemName,
       ),
       `The stock list does not show ${itemName}`,
     );
-    expect(row.row).toContain(`<td>${listingsText}</td>`);
+    expect(stockRowCells(row.element)).toContain(listingsText);
   },
 );
 

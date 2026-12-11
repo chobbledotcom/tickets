@@ -6,133 +6,96 @@
 
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import { setupPanel } from "#src/ui/client/admin/address-lookup.ts";
-import { forEachMatch } from "#src/ui/client/dom.ts";
+import { spy } from "@std/testing/mock";
 import {
-  addressFormSpec,
-  diffSpec,
-  flushLookup,
-  oneIn,
+  addressDiffHtml,
+  chooseAddressLine,
+  searchForAddress,
+  setupAddressForm,
 } from "#test-utils/address-lookup-dom.ts";
-import {
-  type ElementSpec,
-  type FakeElement,
-  installFakeDom,
-  restoreDocument,
-} from "#test-utils/fake-dom.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { createDomInstaller, requireElement } from "#test-utils/happy-dom.ts";
 
 describe("address lookup fills the pin inputs", () => {
-  afterEach(() => {
-    restoreDocument();
-  });
+  const { installDom, cleanup } = createDomInstaller(["Event"]);
+  afterEach(cleanup);
 
-  const LOCATED = {
-    addresses: ["10 Downing Street, LONDON"],
-    matches: [
-      { lat: "51.503396", line: "10 Downing Street, LONDON", lng: "-0.127640" },
-    ],
+  const line = "10 Downing Street, LONDON";
+  const located = {
+    addresses: [line],
+    matches: [{ lat: "51.503396", line, lng: "-0.127640" }],
   };
 
-  /** A logistics-tab-shaped form: the panel, the textarea, the pin inputs
-   * (optionally pre-filled with a saved pin), and the differences notice. */
-  const formSpec = (pin: [string, string] = ["", ""]): ElementSpec =>
-    addressFormSpec([
-      diffSpec(),
-      { name: "lat", tag: "input", type: "text", value: pin[0] },
-      { name: "lng", tag: "input", type: "text", value: pin[1] },
-    ]);
+  const search = async (body: unknown, extras = "") => {
+    using _fetch = stubFetch(Response.json(body));
+    const parts = setupAddressForm(installDom, extras);
+    await searchForAddress(parts);
+    return parts;
+  };
 
-  /** Install the page, run a search, and choose the first result. `typed`
-   * pre-fills the address textarea before searching. */
-  const searchAndChoose = async (
-    body: unknown,
-    page: ElementSpec = formSpec(),
-    typed = "",
-  ): Promise<{ form: FakeElement; lat: FakeElement; lng: FakeElement }> => {
-    using _fetch = stubFetch(new Response(JSON.stringify(body)));
-    const [form] = installFakeDom([page]);
-    forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
-    const one = oneIn(form!);
-    one("textarea").value = typed;
-    one("[data-address-search]").value = "SW1A 2AA";
-    one("[data-address-find]").dispatch("click");
-    await flushLookup();
-    const select = one("[data-address-results]");
-    select.value = "10 Downing Street, LONDON";
-    select.dispatch("change");
-    // The pin inputs are read lazily: a page without them is a real case, and
-    // only the tests that assert on the pin should insist it exists.
+  const withPins = async (body: unknown) => {
+    const { form, select } = await search(
+      body,
+      '<input name="lat" value="50.0"><input name="lng" value="1.0">',
+    );
     return {
-      form: form!,
-      get lat() {
-        return one('[name="lat"]');
-      },
-      get lng() {
-        return one('[name="lng"]');
-      },
+      form,
+      lat: requireElement<HTMLInputElement>(form, 'input[name="lat"]'),
+      lng: requireElement<HTMLInputElement>(form, 'input[name="lng"]'),
+      select,
     };
   };
 
   it("choosing a located address fills lat/lng and fires input events", async () => {
-    let latInputs = 0;
-    let lngInputs = 0;
-    const { form, lat, lng } = await searchAndChoose(LOCATED);
-    // Listen late is fine — re-choose to observe the events.
-    lat.addEventListener("input", () => {
-      latInputs += 1;
+    const { form, lat, lng, select } = await withPins(located);
+    const pins = [lat, lng];
+    const inputs = spy((event: Event) => {
+      const pin = pins.find((input) => input === event.target);
+      return pin ? `${pin.name}=${pin.value}` : null;
     });
-    lng.addEventListener("input", () => {
-      lngInputs += 1;
-    });
+    form.addEventListener("input", inputs);
+    chooseAddressLine(select, line);
     expect(lat.value).toBe("51.503396");
     expect(lng.value).toBe("-0.127640");
-    const select = form.querySelector("[data-address-results]")!;
-    select.dispatch("change");
-    expect(latInputs).toBe(1);
-    expect(lngInputs).toBe(1);
+    expect(
+      inputs.calls
+        .flatMap(({ returned }) => (returned ? [returned] : []))
+        .toSorted(),
+    ).toEqual(["lat=51.503396", "lng=-0.127640"]);
   });
 
-  it("an unlocated address clears a previously saved pin", async () => {
-    // A pin left over from the old address must never save against the new
-    // one — the operator sets a fresh location instead.
-    const { lat, lng } = await searchAndChoose(
-      {
-        addresses: ["10 Downing Street, LONDON"],
-        matches: [{ lat: "", line: "10 Downing Street, LONDON", lng: "" }],
-      },
-      formSpec(["50.0", "1.0"]),
-    );
-    expect(lat.value).toBe("");
-    expect(lng.value).toBe("");
-  });
-
-  it("a response without matches also clears a saved pin", async () => {
-    const { lat, lng } = await searchAndChoose(
-      { addresses: ["10 Downing Street, LONDON"] },
-      formSpec(["50.0", "1.0"]),
-    );
-    expect(lat.value).toBe("");
-    expect(lng.value).toBe("");
-  });
+  for (const [description, body] of [
+    [
+      "an unlocated address",
+      { addresses: [line], matches: [{ lat: "", line, lng: "" }] },
+    ],
+    ["a response without matches", { addresses: [line] }],
+  ] as const) {
+    it(`${description} clears a previously saved pin`, async () => {
+      const { lat, lng, select } = await withPins(body);
+      chooseAddressLine(select, line);
+      expect(lat.value).toBe("");
+      expect(lng.value).toBe("");
+    });
+  }
 
   it("a page without pin inputs still fills the textarea", async () => {
-    const { form } = await searchAndChoose(LOCATED, addressFormSpec());
-    expect(form.querySelector("textarea")!.value).toBe(
-      "10 Downing Street, LONDON",
-    );
+    const { select, textarea } = await search(located);
+    chooseAddressLine(select, line);
+    expect(textarea.value).toBe(line);
   });
 
   it("choosing a changed address shows the differences notice", async () => {
-    const { form } = await searchAndChoose(
-      LOCATED,
-      formSpec(),
-      "10 Downing Street",
+    const { form, select, textarea } = await search(located, addressDiffHtml);
+    textarea.value = "10 Downing Street";
+    chooseAddressLine(select, line);
+    const output = requireElement<HTMLOutputElement>(
+      form,
+      "[data-address-diff]",
     );
-    const output = form.querySelector("[data-address-diff]")!;
     expect(output.hidden).toBe(false);
-    expect(output.children.filter((child) => child.tag === "mark").length).toBe(
-      1,
-    );
+    expect(
+      Array.from(output.querySelectorAll("mark"), (mark) => mark.textContent),
+    ).toEqual(["LONDON "]);
   });
 });

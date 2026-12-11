@@ -19,6 +19,7 @@ import { initChildCompat } from "./admin/child-compat.ts";
 import { initChildRequired } from "./admin/child-required.ts";
 import { initClosesAtAutofill } from "./admin/closes-at-autofill.ts";
 import { initQuestionVisibility } from "./admin/custom-question-visibility.ts";
+import { initDesktopWindowLinks } from "./admin/desktop-window-links.ts";
 import { initDuplicatePreview } from "./admin/duplicate-preview.ts";
 import { initDurationWarning } from "./admin/duration-warning.ts";
 import { initFillDefaultTemplate } from "./admin/fill-default-template.ts";
@@ -54,6 +55,7 @@ import { forEachMatch } from "./dom.ts";
 /* jscpd:ignore-start -- static admin client initializer list, not code */
 const ADMIN_INITS: readonly (() => void)[] = [
   initSelectOnClick,
+  initDesktopWindowLinks,
   initShareButtons,
   initNavSelect,
   initSidebarScroll,

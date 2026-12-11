@@ -7,33 +7,52 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
+import { recordingPage } from "#test-utils/test-browser/helpers.ts";
 
 describe("filling a form in and sending it", () => {
   /** A browser stand-in: it holds the page it was served and remembers what
    * was sent, so the helper's own two jobs can be seen separately. */
   const pageOffering = (html: string) => {
+    const { browser } = recordingPage(
+      `<form action="/invite">${html}<button name="act" value="Invite">Invite</button></form>`,
+    );
     const sent: Array<{
       button: string;
       values: Record<string, string | string[]>;
     }> = [];
-    return {
-      browser: {
-        currentHtml: html,
-        // The stand-in serves one form, so the body a button would send is
-        // the whole of it. Which form a button belongs to is the browser's
-        // own job, and is checked against real markup in its own tests.
-        formBodyFor: () => html,
-        submitForm: (
-          values: Record<string, string | string[]>,
-          button: string,
-        ) => {
-          sent.push({ button, values });
-          return Promise.resolve();
-        },
-      },
-      sent,
+    browser.sendSelectedForm = (selected, values) => {
+      sent.push({ button: selected.button!.value, values });
+      return Promise.resolve();
     };
+    return { browser, sent };
   };
+
+  it("validates and sends the first enabled option past an unselected placeholder", async () => {
+    const { browser, sent } = recordingPage(`<form action="/save" method="post">
+      <select name="status" required>
+        <option value="" disabled>Choose</option><option value="draft">Draft</option>
+      </select><button>Save</button></form>`);
+    await fillInAndSend(browser, {}, "Save");
+    expect(new URLSearchParams(sent().body).getAll("status")).toEqual([
+      "draft",
+    ]);
+  });
+
+  it("enforces form ownership for controls inside a neighbouring form", async () => {
+    const { browser, sent } =
+      recordingPage(`<form id="invite" action="/invite" method="post">
+      <input name="other" form="settings" required><button>Invite</button></form>
+      <form id="settings" action="/settings"><fieldset>
+        <input form="invite" name="name" required>
+      </fieldset><button>Save</button></form>`);
+    await expect(fillInAndSend(browser, {}, "Invite")).rejects.toThrow(
+      "The name box must be filled in to send the form",
+    );
+    expect(sent().path).toBe("");
+    await fillInAndSend(browser, { name: "Sam" }, "Invite");
+    expect(sent().path).toBe("/invite");
+    expect([...new URLSearchParams(sent().body)]).toEqual([["name", "Sam"]]);
+  });
 
   /** Fill in and send the page the stand-in is serving. Its browser is only
    * the handful of parts this helper touches, named as those parts. */

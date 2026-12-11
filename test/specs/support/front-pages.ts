@@ -11,7 +11,6 @@ import {
   organiserPressesOnPage,
   type PageRead,
 } from "#test/specs/support/browser.ts";
-import { requireCheckboxOffered } from "#test/specs/support/form-controls/reading.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import type { ActOnOneThing, TicketsWorld } from "#test/specs/support/world.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
@@ -49,8 +48,7 @@ export const ownerTurnsOrderPageOn: ActOnOneThing = async (world, intro) => {
   const browser = await openAdminPage(world, "/admin/site/order");
   // The tick only counts if the page's own box really sends "true" — the
   // value the route reads — not a value the story made up.
-  requireCheckboxOffered(browser.currentHtml, "orderEnabled", "true");
-  await fillInAndSend(browser, { orderEnabled: "true" }, "Save");
+  await fillInAndSend(browser, {}, "Save", { orderEnabled: ["true"] });
   assertStringIncludes(browser.pageText, "Order page enabled");
   await fillInAndSend(browser, { orderIntroText: intro }, "Save");
   assertStringIncludes(browser.pageText, "Order page updated");

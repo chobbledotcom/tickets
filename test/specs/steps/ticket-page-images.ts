@@ -188,7 +188,7 @@ Then(
     image: string,
   ): Promise<void> {
     expectShownImage(
-      (await visitorOpensBooking(this, name)).currentHtml,
+      (await visitorOpensBooking(this, name)).page,
       await imageNamed(image),
     );
   },
@@ -202,7 +202,7 @@ Then(
     image: string,
   ): Promise<void> {
     expectShownImage(
-      (await visitorReadsSharedPage(this, name)).currentHtml,
+      (await visitorReadsSharedPage(this, name)).page,
       await imageNamed(image),
     );
   },
@@ -248,21 +248,18 @@ Then(
     firstImage: string,
     secondImage: string,
   ): Promise<void> {
-    const html = (
+    const page = (
       await visitorReadsTwoThingsFromOnePage(this, firstThing, secondThing)
-    ).currentHtml;
-    expectShownImage(html, await imageNamed(firstImage));
-    expectShownImage(html, await imageNamed(secondImage));
+    ).page;
+    expectShownImage(page, await imageNamed(firstImage));
+    expectShownImage(page, await imageNamed(secondImage));
   },
 );
 
 Then(
   "their ticket shows the image {word}",
   async function (this: TicketsWorld, image: string): Promise<void> {
-    expectShownImage(
-      (await openTicket(this)).currentHtml,
-      await imageNamed(image),
-    );
+    expectShownImage((await openTicket(this)).page, await imageNamed(image));
   },
 );
 

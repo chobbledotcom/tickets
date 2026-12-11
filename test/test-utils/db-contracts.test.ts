@@ -59,6 +59,7 @@ import {
   withSetting,
 } from "#test-utils/settings.ts";
 import { lastLogMessage } from "#test-utils/settings-handlers.ts";
+import { recordingPage } from "#test-utils/test-browser/helpers.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The overrides `buildAttendeeEditForm` accepts. */
@@ -303,9 +304,9 @@ describe("test-utils — db-backed & settings contracts", () => {
     });
 
     it("fieldValueOnPage throws when the page has no such control", () => {
-      const browser = partialFake<TestBrowser>({
-        currentHtml: '<form><input name="email" value="a@b.test"></form>',
-      });
+      const { browser } = recordingPage(
+        '<form><input name="email" value="a@b.test"></form>',
+      );
       expect(fieldValueOnPage(browser, "email")).toBe("a@b.test");
       expect(() => fieldValueOnPage(browser, "phone")).toThrow(
         "no phone control on this page",
@@ -313,9 +314,7 @@ describe("test-utils — db-backed & settings contracts", () => {
     });
 
     it("lineIndexOnPage throws when the page has no line for the listing", () => {
-      const browser = partialFake<TestBrowser>({
-        currentHtml: "<p>no editor here</p>",
-      });
+      const { browser } = recordingPage("<p>no editor here</p>");
       expect(() => lineIndexOnPage(browser, 42)).toThrow(
         "no editor line for listing 42",
       );

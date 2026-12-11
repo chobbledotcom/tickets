@@ -10,26 +10,11 @@ import {
   answerTicked,
   choicesOffered,
   optionChosen,
-  optionMarkedChosen,
   optionsOffered,
 } from "#test/specs/support/form-controls/reading.ts";
 
 const chooser = (options: string): string =>
   `<select name="date">${options}</select>`;
-
-describe("optionMarkedChosen", () => {
-  it("gives the marked option's attributes", () => {
-    expect(
-      optionMarkedChosen('<option value="1"><option value="2" selected>'),
-    ).toBe('value="2" selected');
-  });
-
-  it("gives null when no option is marked", () => {
-    expect(optionMarkedChosen('<option value="1"><option value="2">')).toBe(
-      null,
-    );
-  });
-});
 
 describe("optionChosen", () => {
   const chosenDate = (html: string): string | null =>
@@ -47,8 +32,20 @@ describe("optionChosen", () => {
     );
   });
 
-  it("reads a marked option with no value of its own as empty", () => {
-    expect(chosenDate(chooser("<option selected>Pick</option>"))).toBe("");
+  it("reports an explicitly marked placeholder, even though the browser cannot send it", () => {
+    const options =
+      '<option disabled selected value="">Choose</option><option value="draft">Draft</option>';
+    expect(chosenDate(chooser(options))).toBe("");
+  });
+
+  it("does not count a default past a disabled placeholder as a restored choice", () => {
+    const options =
+      '<option disabled value="">Choose</option><option value="draft">Draft</option>';
+    expect(chosenDate(chooser(options))).toBeNull();
+  });
+
+  it("reads the text of a marked option with no value attribute", () => {
+    expect(chosenDate(chooser("<option selected>Pick</option>"))).toBe("Pick");
   });
 
   it("every dropdown reader throws when the page has no such dropdown", () => {

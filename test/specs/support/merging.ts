@@ -12,7 +12,6 @@ import { queryAll } from "#db/client.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { attribute } from "#test/specs/support/form-controls/reading.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import {
   requiredWorldValue,
@@ -21,7 +20,6 @@ import {
   theListing,
 } from "#test/specs/support/world.ts";
 import { parseFlashCookie } from "#test-utils/assertions.ts";
-import { extractInputValue } from "#test-utils/csrf.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -30,8 +28,14 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import { mockFormRequest } from "#test-utils/mocks.ts";
-import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
-import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import { adminGet, testCookie } from "#test-utils/session.ts";
+import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
+import {
+  type SelectedForm,
+  selectedEntries,
+  selectForm,
+  theWayToPost,
+} from "#test-utils/test-browser/pressing.ts";
 import type { ListingWithCount } from "#types";
 
 /** What the merge page shows before anything is merged: the page itself, the
@@ -41,7 +45,7 @@ interface MergePreview {
   bookingChoices: Record<string, string[]>;
   bookingFields: string[];
   html: string;
-  version: string;
+  selected: SelectedForm;
 }
 
 /** GET the merge preview for `targetId` loaded with `sourceToken`. The
@@ -59,62 +63,42 @@ const mergePreview = async (
 ): Promise<MergePreview> => {
   const screen = await adminGet(`/admin/attendees/${targetId}/actions`);
   expect(screen.status).toBe(200);
-  const searchHtml = await screen.text();
-  const search = [
-    ...searchHtml.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g),
-  ].find(
-    ({ 1: attributes, 2: body }) =>
-      attributes!.includes('method="get"') &&
-      extractFormEntries(body!).some(([name]) => name === "token"),
-  );
-  if (!search) {
-    throw new Error("The merge screen offers no duplicate search form");
-  }
-  const action = attribute(search[1]!, "action");
-  if (!action) {
-    throw new Error("The duplicate search form goes nowhere");
-  }
-  const page = await adminGet(
-    `${action}?token=${encodeURIComponent(sourceToken)}`,
-  );
+  const search = selectForm(await screen.text(), "Search", ["token"]);
+  expect(search.method).toBe("get");
+  const values = new URLSearchParams(selectedEntries(search));
+  expect(values.has("token")).toBe(true);
+  values.set("token", sourceToken);
+  const page = await adminGet(`${search.action}?${values}`);
   expect(page.status).toBe(200);
   const html = await page.text();
-  const version = extractInputValue(html, "mergeVersion");
-  expect(version).not.toBeNull();
+  const selected = theWayToPost(html, `/admin/attendees/${targetId}/merge`);
   // One booking slot renders as a radio group whose inputs repeat the field
   // name once per choice: keep one name per slot in the order the page offers
   // them, and beside it the choice values the page offers for that slot.
   const bookingFields: string[] = [];
   const bookingChoices: Record<string, string[]> = {};
-  for (const input of html.matchAll(/<input\b[^>]*>/g)) {
-    const field = /name="(booking\d[^"]+)"/.exec(input[0]!)?.[1];
-    const choice = /value="([^"]+)"/.exec(input[0]!)?.[1];
-    if (field === undefined || choice === undefined) continue;
+  for (const input of usableInputsOfKind(selected.form, "radio")) {
+    const field = input.name;
+    if (!/^booking\d/.test(field)) continue;
+    const choice = input.value;
     const offered = bookingChoices[field] ?? [];
     if (offered.length === 0) bookingFields.push(field);
     if (!offered.includes(choice)) offered.push(choice);
     bookingChoices[field] = offered;
   }
   expect(bookingFields.length).toBeGreaterThan(0);
-  return { bookingChoices, bookingFields, html, version: version! };
+  return { bookingChoices, bookingFields, html, selected };
 };
 
 /** POST the merge apply form on the SAME stable owner cookie as
  *  {@link mergePreview}, so the apply decrypts the source under the same session
  *  that built the diff (the merge needs the owner's private key). */
 const mergePost = async (
-  targetId: number,
+  selected: SelectedForm,
   fields: Record<string, string>,
 ): Promise<Response> => {
-  const csrf = await testCsrfToken();
   const cookie = await testCookie();
-  return handleRequest(
-    mockFormRequest(
-      `/admin/attendees/${targetId}/merge`,
-      { csrfToken: csrf, ...fields },
-      cookie,
-    ),
-  );
+  return handleRequest(mockFormRequest(selected.action, fields, cookie));
 };
 
 /** One listing set up for a merge story, at the price the duplicate (or the
@@ -240,11 +224,14 @@ export const mergeDeciding = async (
   world: TicketsWorld,
   decisions: MergeBookingDecision[],
 ): Promise<MergeOutcome> => {
-  const { bookingChoices, html, version } = await mergeChoices(world);
-  const fields: Record<string, string> = {
-    mergeVersion: version,
-    sourceToken: requiredWorldValue(world.duplicateToken, "duplicate token"),
-  };
+  const { bookingChoices, selected } = await mergeChoices(world);
+  const defaults = new URLSearchParams(selectedEntries(selected));
+  const fields: Record<string, string> = Object.fromEntries(
+    ["csrfToken", "mergeVersion", "sourceToken"].map((name) => [
+      name,
+      requiredWorldValue(defaults.get(name), `the merge form's ${name}`),
+    ]),
+  );
   for (const decision of decisions) {
     const offered = bookingChoices[decision.field] ?? [];
     if (!offered.includes(decision.choice)) {
@@ -258,11 +245,11 @@ export const mergeDeciding = async (
       // The organiser picks the money outcome only where the preview rendered
       // the question. A page that drops the question fails the story here,
       // before any post.
-      expectCanReallySend(html, { [moneyField]: decision.money });
+      expectCanReallySend(selected.form, { [moneyField]: decision.money });
       fields[moneyField] = decision.money;
     }
   }
-  return mergeOutcomeOf(await mergePost(theBooking(world), fields));
+  return mergeOutcomeOf(await mergePost(selected, fields));
 };
 
 /** What the site told the organiser the merge did. */

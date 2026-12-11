@@ -11,8 +11,9 @@ import {
   inProcess,
   type Page,
 } from "#test/blackbox/driver.ts";
+import { errorOn, recordRows } from "#test/blackbox/record-pages.ts";
 import { followed } from "#test/blackbox/settings.ts";
-import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
+import { cellText } from "#test-utils/test-browser/parsing.ts";
 
 export const LIST = "/admin/redirects";
 
@@ -28,9 +29,9 @@ export const addRedirect = async (
 /** The text of the error that a refused add shows on the add page. */
 export const refusalOf = (page: Page): string => {
   expect(page.status).toBe(200);
-  const error = page.html.match(/<div [^>]*class="error"[^>]*>([^<]*)<\/div>/);
-  expect(error).not.toBeNull();
-  return decodeEntities(error![1]!);
+  const error = errorOn(page);
+  expect(error).not.toBeUndefined();
+  return error!;
 };
 
 /** The message that the add page shows after the owner sends an add that the
@@ -58,27 +59,28 @@ export const refusalsOf = async (
 };
 
 /** The rows of the redirect list: each from page with its to page. */
-export const listedRedirects = async (
-  app: App,
-): Promise<[string, string][]> => {
-  const html = (await app.get(LIST)).html;
-  return [...html.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td>/g)].map(
-    ([, from, to]) => [decodeEntities(from!), decodeEntities(to!)],
-  );
-};
+export const listedRedirects = async (app: App): Promise<[string, string][]> =>
+  recordRows(await app.get(LIST)).map(({ cells: [from, to] }) => [
+    cellText(from!),
+    cellText(to!),
+  ]);
 
 /** The id of the redirect that leaves `fromPath`, read off its delete link in
  *  the list. */
 export const idOf = async (app: App, fromPath: string): Promise<number> => {
-  const rows = await listedRedirects(app);
-  const at = rows.findIndex(([from]) => from === fromPath);
-  expect(at).toBeGreaterThanOrEqual(0);
-  const ids = [
-    ...(await app.get(LIST)).html.matchAll(
-      /\/admin\/redirects\/(\d+)\/delete/g,
-    ),
-  ];
-  return Number(ids[at]![1]);
+  const rows = recordRows(await app.get(LIST));
+  const match = rows.find(({ cells }) => cellText(cells[0]!) === fromPath);
+  expect(match).not.toBeUndefined();
+  const ids = Array.from(match!.row.querySelectorAll("a[href]")).flatMap(
+    (link) => {
+      const id = link
+        .getAttribute("href")!
+        .match(/^\/admin\/redirects\/(\d+)\/delete$/);
+      return id && link.closest("tr") === match!.row ? [Number(id[1])] : [];
+    },
+  );
+  expect(ids).toHaveLength(1);
+  return ids[0]!;
 };
 
 /** A visitor with no cookies asks for a page, as a browser does. */

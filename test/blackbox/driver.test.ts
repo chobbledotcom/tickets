@@ -64,6 +64,34 @@ describe("driver forms", () => {
     expect(await sent.text()).toBe("csrfToken=token-1&title=New");
   });
 
+  it("does not post to a data-formaction that looks like a button destination", async () => {
+    const { target, requests } = formServer(
+      '<form action="/save"><button data-formaction="/other">Save</button></form>',
+    );
+    await expect(
+      createApp(target).submit("/edit", {}, "/other"),
+    ).rejects.toThrow('The page offers no form with action "/other".');
+    expect(requests.map(({ method }) => method)).toEqual(["GET"]);
+  });
+
+  it("uses the pressed button's encoding and preserves repeated values", async () => {
+    const { target, requests } = formServer(`<form action="/edit" method="post">
+      <input name="id" value="2"><input name="token" value="keep"><input name="id" value="5">
+      <button formaction="/files" formenctype="multipart/form-data" name="mode" value="attach">Attach</button>
+    </form>`);
+    await createApp(target).submit("/edit", { id: ["7", "3"] }, "/files");
+    const posted = requests[1]!;
+    expect(posted.headers.get("content-type")).toMatch(
+      /^multipart\/form-data; boundary=/,
+    );
+    expect([...(await posted.formData()).entries()]).toEqual([
+      ["id", "7"],
+      ["id", "3"],
+      ["token", "keep"],
+      ["mode", "attach"],
+    ]);
+  });
+
   it("adds a field that the form does not hold, after the others", async () => {
     const { requests, target } = formServer(FORM);
     await createApp(target).submit("/save", { extra: "1" });
