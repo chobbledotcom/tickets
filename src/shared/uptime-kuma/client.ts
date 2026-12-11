@@ -37,6 +37,7 @@ export const createUptimeKumaClient = (
   return {
     addMonitor: async (monitor): Promise<number> => {
       const response = parseKumaResponse(
+        "add",
         AddResponseSchema,
         await call(socket, "add", monitor),
       );
@@ -44,7 +45,7 @@ export const createUptimeKumaClient = (
       return response.monitorID;
     },
     deleteMonitor: async (id): Promise<void> => {
-      requireOk(await call(socket, "deleteMonitor", id));
+      requireOk("deleteMonitor", await call(socket, "deleteMonitor", id));
     },
     disconnect: (): void => {
       version.cancel();
@@ -57,9 +58,9 @@ export const createUptimeKumaClient = (
           callMonitorList(socket),
           list.received,
         ]);
-        requireOk(response);
+        requireOk("getMonitorList", response);
         return Object.values(
-          parseKumaResponse(MonitorListSchema, list.latest()),
+          parseKumaResponse("monitorList", MonitorListSchema, list.latest()),
         );
       } finally {
         list.cancel();
@@ -67,6 +68,7 @@ export const createUptimeKumaClient = (
     },
     login: async (username, password): Promise<void> => {
       const response = parseKumaResponse(
+        "login",
         LoginResponseSchema,
         await call(socket, "login", {
           password,

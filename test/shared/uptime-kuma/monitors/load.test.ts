@@ -11,6 +11,11 @@ import {
 import { UPTIME_KUMA_GROUP_NAME } from "#shared/uptime-kuma/monitor-input.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { uptimeKumaConnectionError } from "#shared/uptime-kuma/socket.ts";
+import {
+  debugMessages,
+  useDebugLogSpy,
+  useErrorLogSpy,
+} from "#test-utils/debug-log.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
   configuredSite,
@@ -22,6 +27,8 @@ import {
 } from "./support.test.ts";
 
 describe("Uptime Kuma built-site monitor state", () => {
+  const debugSpy = useDebugLogSpy();
+  const errorSpy = useErrorLogSpy();
   it("uses the required shared group name", () => {
     expect(UPTIME_KUMA_GROUP_NAME).toBe("Chobble Tickets");
   });
@@ -270,6 +277,9 @@ describe("Uptime Kuma built-site monitor state", () => {
       error: "connection refused",
       kind: "error",
     });
+    expect(debugMessages(errorSpy())).toEqual([
+      '[Error] E_UPTIME_KUMA detail="load: error"',
+    ]);
   });
 
   it("uses catalog copy for a malformed connection failure", async () => {
@@ -353,6 +363,9 @@ describe("Uptime Kuma built-site monitor state", () => {
         error: t(scenario.messageKey),
         kind: "error",
       });
+      expect(debugMessages(errorSpy())).toEqual([
+        `[Error] E_UPTIME_KUMA detail="load: ${scenario.kind}"`,
+      ]);
     });
   }
 
@@ -390,5 +403,39 @@ describe("Uptime Kuma built-site monitor state", () => {
       kind: "error",
     });
     expect(fake.disconnected()).toBe(true);
+  });
+
+  it("logs safe milestones and failure details", async () => {
+    using _env = withEnv(kumaEnv);
+    using fake = connectFake([]);
+    using _getMonitors = stub(fake.client, "getMonitors", () =>
+      Promise.reject(
+        new UptimeKumaError(
+          "invalid_response",
+          "monitorList 42.timeout:safe_integer(non-integer)",
+        ),
+      ),
+    );
+
+    await uptimeKumaMonitorService.load(configuredSite());
+
+    expect(debugMessages(debugSpy())).toEqual([
+      "[UptimeKuma] connect ok",
+      "[UptimeKuma] login ok",
+    ]);
+    expect(debugMessages(errorSpy())).toEqual([
+      '[Error] E_UPTIME_KUMA detail="load: invalid_response (monitorList 42.timeout:safe_integer(non-integer))"',
+    ]);
+  });
+
+  it("logs the monitor count after a successful fetch", async () => {
+    using _env = withEnv(kumaEnv);
+    using _fake = connectFake([group(), siteMonitor()]);
+
+    await uptimeKumaMonitorService.load(configuredSite());
+
+    expect(debugMessages(debugSpy())).toContain(
+      "[UptimeKuma] monitorList ok count=2",
+    );
   });
 });

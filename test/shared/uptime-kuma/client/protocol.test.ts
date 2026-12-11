@@ -107,12 +107,17 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     await expect(login).resolves.toBe(undefined);
   });
 
-  for (const version of ["1.23.16", "2.3.1", "next"]) {
+  for (const [version, detail] of [
+    ["1.23.16", "1.23"],
+    ["2.3.1", "2.3"],
+    ["next", "invalid_info"],
+  ] as const) {
     it(`rejects unsupported Uptime Kuma version ${version}`, async () => {
       const socket = new FakeSocket();
       const client = successfulLoginClient(socket, version);
 
       await expect(client.login("owner", "secret")).rejects.toMatchObject({
+        detail,
         kind: "unsupported_version",
       });
     });

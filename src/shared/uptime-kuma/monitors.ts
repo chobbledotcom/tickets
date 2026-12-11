@@ -1,6 +1,7 @@
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { bearerAuthorization } from "#shared/bearer.ts";
+import { logDebug } from "#shared/logger.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type UptimeKumaClient,
@@ -27,6 +28,7 @@ import {
   siteMonitorInput,
   UPTIME_KUMA_GROUP_NAME,
 } from "./monitor-input.ts";
+import { reportKumaFailure } from "./report.ts";
 
 export type UptimeKumaMonitorState =
   | { kind: "unconfigured" }
@@ -43,8 +45,10 @@ const withClient = async <Value>(
   use: (client: UptimeKumaClient) => Promise<Value>,
 ): Promise<Value> => {
   const client = await uptimeKumaClientApi.connect(config);
+  logDebug("UptimeKuma", "connect ok");
   try {
     await client.login(config.username, config.password);
+    logDebug("UptimeKuma", "login ok");
     return await use(client);
   } finally {
     client.disconnect();
@@ -61,10 +65,12 @@ const withMonitors = <Value>(
 ): Promise<Value> =>
   withClient(config, async (client) => {
     const monitors = await client.getMonitors();
+    logDebug("UptimeKuma", `monitorList ok count=${monitors.length}`);
     return await use(client, monitors, sharedGroups(monitors));
   });
 
 const withConfiguredKuma = async <Value>(
+  operation: "add" | "load",
   unavailable: () => Value,
   failed: (error: unknown) => Value,
   use: (config: UptimeKumaConfig) => Promise<Value>,
@@ -74,6 +80,7 @@ const withConfiguredKuma = async <Value>(
   try {
     return await use(config);
   } catch (error) {
+    reportKumaFailure(operation, error);
     return failed(error);
   }
 };
@@ -197,6 +204,7 @@ const loadConfigured = (
 
 const load = (site: BuiltSite): Promise<UptimeKumaMonitorState> =>
   withConfiguredKuma<UptimeKumaMonitorState>(
+    "load",
     () => ({ kind: "unconfigured" }),
     (error) => ({ error: kumaErrorMessage(error), kind: "error" }),
     (config) => loadConfigured(site, config),
@@ -204,6 +212,7 @@ const load = (site: BuiltSite): Promise<UptimeKumaMonitorState> =>
 
 const add = (site: BuiltSite): Promise<AddResult> =>
   withConfiguredKuma(
+    "add",
     () => errorResult(t("built_sites.kuma_add_unconfigured")),
     (error) => errorResult(kumaErrorMessage(error)),
     (config) => {

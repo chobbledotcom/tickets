@@ -1,6 +1,9 @@
 // effects: pure
 import * as v from "valibot";
-import { integerAtLeast } from "#shared/validation/number.ts";
+import {
+  integerAtLeast,
+  NonNegativeIntSchema,
+} from "#shared/validation/number.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { NullableStringSchema } from "#shared/validation/string.ts";
 import { authorizationForOrNull } from "./authorization.ts";
@@ -105,13 +108,56 @@ export const AddResponseSchema = v.union([
   FailedResponseSchema,
 ]);
 
+const MAX_LOGGED_ISSUES = 5;
+
+const inputShape = (value: unknown): string => {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) ? "integer" : "non-integer";
+  }
+  return typeof value;
+};
+
+const formatSegment = (label: string, key: unknown, index: number): string => {
+  const text = String(key);
+  return label === "monitorList" &&
+    index === 0 &&
+    !v.is(NonNegativeIntSchema, text)
+    ? "<non-numeric>"
+    : text;
+};
+
+const issuePath = (label: string, issue: v.BaseIssue<unknown>): string =>
+  issue.path === undefined
+    ? "<root>"
+    : issue.path.map((part, i) => formatSegment(label, part.key, i)).join(".");
+
+const describeIssues = (
+  label: string,
+  issues: readonly v.BaseIssue<unknown>[],
+): string => {
+  const shown = issues
+    .flatMap((issue) => issue.issues ?? [issue])
+    .slice(0, MAX_LOGGED_ISSUES);
+  const format = (issue: v.BaseIssue<unknown>) =>
+    `${issuePath(label, issue)}:${issue.type}(${inputShape(issue.input)})`;
+  return `${label} ${shown.map(format).join(", ")}`;
+};
+
 export const parseKumaResponse = <TSchema extends v.GenericSchema>(
+  label: string,
   schema: TSchema,
   value: unknown,
 ): v.InferOutput<TSchema> =>
-  parseOrThrow(schema, value, () => new UptimeKumaError("invalid_response"));
+  parseOrThrow(
+    schema,
+    value,
+    (issues) =>
+      new UptimeKumaError("invalid_response", describeIssues(label, issues)),
+  );
 
-export const requireOk = (value: unknown): void => {
-  const response = parseKumaResponse(BasicResponseSchema, value);
+export const requireOk = (label: string, value: unknown): void => {
+  const response = parseKumaResponse(label, BasicResponseSchema, value);
   if (!response.ok) throw new Error(response.msg);
 };
