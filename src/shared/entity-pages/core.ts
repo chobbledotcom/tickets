@@ -7,6 +7,7 @@
 
 import { filter } from "#fp";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
+import { itemAt } from "#shared/required-value.ts";
 
 /** One rendered tab-strip link. */
 export interface TabLink {
@@ -28,12 +29,6 @@ export interface FlankingNav {
   before: SafeHtml | null;
 }
 
-/** The first item of `items`, or null when the list holds none. */
-const firstOf = <Item>(items: readonly Item[]): Item | null => {
-  for (const item of items) return item;
-  return null;
-};
-
 /**
  * The neighbouring items of the one `isCurrent` names, with both ends of the
  * list wrapping around. A pager built from them never falls off the list. A
@@ -44,25 +39,12 @@ export const wrapAroundNeighbours = <Item>(
   list: readonly Item[],
   isCurrent: (item: Item) => boolean,
 ): { next: Item | null; previous: Item | null } => {
-  let current: Item | undefined;
-  const beforeCurrent: Item[] = [];
-  const afterCurrent: Item[] = [];
-  for (const item of list) {
-    // Everything collected before the current item is found walks before it.
-    if (current === undefined && isCurrent(item)) {
-      current = item;
-    } else {
-      (current === undefined ? beforeCurrent : afterCurrent).push(item);
-    }
-  }
-  // A current item the list does not hold has no neighbours: no walk starts
-  // beside it.
-  if (current === undefined) return { next: null, previous: null };
+  const index = list.findIndex((item) => isCurrent(item));
+  if (index < 0 || list.length === 1) return { next: null, previous: null };
+  const previous = index === 0 ? list.length - 1 : index - 1;
   return {
-    next: firstOf(afterCurrent) ?? firstOf(beforeCurrent),
-    previous:
-      firstOf([...beforeCurrent].reverse()) ??
-      firstOf([...afterCurrent].reverse()),
+    next: itemAt(list, (index + 1) % list.length, "Next item is missing"),
+    previous: itemAt(list, previous, "Previous item is missing"),
   };
 };
 
