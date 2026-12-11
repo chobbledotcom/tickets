@@ -5,7 +5,7 @@
  * request or appear in the tab strip.
  */
 
-import { filter } from "#fp";
+import { partition } from "#fp";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 
 /** One rendered tab-strip link. */
@@ -102,7 +102,9 @@ export interface DangerTagged {
  * order within each. */
 export const splitActions = <A extends DangerTagged>(
   actions: readonly A[],
-): { plain: A[]; danger: A[] } => ({
-  danger: filter((action: A) => action.danger === true)([...actions]),
-  plain: filter((action: A) => action.danger !== true)([...actions]),
-});
+): { plain: A[]; danger: A[] } => {
+  const [danger, plain] = partition((action: A) => action.danger === true)(
+    actions,
+  );
+  return { danger, plain };
+};
