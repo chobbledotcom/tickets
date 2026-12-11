@@ -32,13 +32,14 @@ it("restoring a Stripe refund stub twice is harmless", () => {
 });
 
 it("restores the refund method if the payment intent stub is already in use", async () => {
-  const refund = stripeApi.refundCharge;
-  using intent = stub(stripeApi, "readPaymentIntent");
-  await expect(
-    withSucceedingRefundFor(500)(() => Promise.resolve()),
-  ).rejects.toThrow(MockError);
-  expect(stripeApi.refundCharge).toBe(refund);
-  expect(stripeApi.readPaymentIntent).toBe(intent);
+  const withRefund = withSucceedingRefundFor(500);
+  const run = () => Promise.resolve("completed");
+  {
+    using intent = stub(stripeApi, "readPaymentIntent");
+    await expect(withRefund(run)).rejects.toThrow(MockError);
+    expect(stripeApi.readPaymentIntent).toBe(intent);
+  }
+  expect(await withRefund(run)).toEqual({ calls: [], result: "completed" });
 });
 
 it("missing refund amount fails before installing webhook stubs", async () => {
