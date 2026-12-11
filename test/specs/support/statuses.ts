@@ -2,10 +2,10 @@
  * The states a booking can be in, as the organiser writes them.
  *
  * Everything goes through the list the organiser is looking at: a state is
- * added by following the page's own Add link and filling in its form, taken
- * away by typing its name, and moved by the arrow on its own row. The list is
- * also where every answer is read back from, so a state the page stopped
- * showing is one the story cannot find either.
+ * added by filling in the create form beside the list, taken away by typing
+ * its name, and moved by the arrow on its own row. The list is also where
+ * every answer is read back from, so a state the page stopped showing is one
+ * the story cannot find either.
  */
 
 import { assertArrayIncludes } from "@std/assert";
@@ -24,11 +24,10 @@ import {
 } from "#test/specs/support/form-controls/reading.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { upArrowOn } from "#test/specs/support/reordering.ts";
-import {
-  type ActOnOneThing,
-  type ReadAboutOneThing,
-  requiredWorldValue,
-  type TicketsWorld,
+import type {
+  ActOnOneThing,
+  ReadAboutOneThing,
+  TicketsWorld,
 } from "#test/specs/support/world.ts";
 
 /** Where the organiser's own list of states lives. */
@@ -96,19 +95,13 @@ const boxesToTick = (state: NewState): string[] => [
   ...(state.meansTheBalanceIsPaid ? ["isPaidDefault"] : []),
 ];
 
-/** The organiser adds a state, following the Add link on their own list and
- * filling in the form it opens. What they are told is kept, because some of
- * these are meant to be refused. */
+/** The organiser adds a state in the create form beside their own list. What
+ *  they are told is kept, because some of these are meant to be refused. */
 export const organiserAddsState = async (
   world: TicketsWorld,
   state: NewState,
 ): Promise<void> => {
   const browser = await openList(world);
-  const add = browser.links.find(
-    ({ href, text }) => href === `${THE_LIST}/new` && text === t("nav.sub.add"),
-  );
-  const href = requiredWorldValue(add?.href, "the Add link for statuses");
-  await browser.visit(href);
   const html = browser.currentHtml;
   const ticked = Object.fromEntries(
     boxesToTick(state).map((box) => [box, [checkboxValueOffered(html, box)]]),

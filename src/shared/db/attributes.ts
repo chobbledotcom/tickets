@@ -42,7 +42,7 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refuseTheWriteOn, txIdSet } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
-import { filter, groupToMap, map, reduce, requiredMapValue, unique } from "#fp";
+import { filter, reduce, requiredMapValue, unique } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 export type Attribute = DecodedRowOf<"attributes">;
@@ -342,15 +342,6 @@ const selectedOptionRows = (
       })),
   );
 
-const selectedRowsForEntity = groupToMap<
-  SelectedAttributeRow,
-  number,
-  JoinedAttributeRow
->(
-  (row) => row.listing_id,
-  (row) => row,
-);
-
 /** Selected attributes grouped by record id for one kind of target. */
 export const getSelectedAttributesForTargets = async (
   kind: AttributeTargetKind,
@@ -358,11 +349,12 @@ export const getSelectedAttributesForTargets = async (
 ): Promise<ListingAttributesById> => {
   const rows = await selectedOptionRows(kind, unique(entityIds));
   const collected = collectAttributeRows(rows);
+  const rowsByEntity = Map.groupBy(rows, (row) => row.listing_id);
   return new Map(
-    map(
-      ([entityId, entityRows]: [number, JoinedAttributeRow[]]) =>
-        [entityId, buildAttributeGroups(entityRows, collected)] as const,
-    )([...selectedRowsForEntity(rows)]),
+    Array.from(rowsByEntity, ([id, entityRows]) => [
+      id,
+      buildAttributeGroups(entityRows, collected),
+    ]),
   );
 };
 

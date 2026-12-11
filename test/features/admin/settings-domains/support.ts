@@ -8,8 +8,8 @@ import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 export { expectActivityLogged } from "#test-utils/activity-log.ts";
 export { requirePaymentProviderRecovery } from "#test-utils/settings.ts";
 
-export const advancedPageHtml = async (): Promise<string> =>
-  (await adminGet("/admin/settings-advanced")).text();
+export const addressPageHtml = async (): Promise<string> =>
+  (await adminGet("/admin/settings/domains")).text();
 
 export const enableBunnyCdn = (): (() => void) => {
   Deno.env.set("BUNNY_API_KEY", "test-bunny-key");

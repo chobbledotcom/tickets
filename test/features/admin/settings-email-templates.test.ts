@@ -40,11 +40,13 @@ const UNREADABLE = "{% for x in items %}unclosed";
 const SAVING_EACH_EMAIL = [
   {
     formId: "settings-email-tpl-confirmation",
+    page: "/admin/settings/emails/confirmation",
     path: CONFIRMATION_PATH,
     said: "Confirmation email template updated",
   },
   {
     formId: "settings-email-tpl-admin",
+    page: "/admin/settings/emails/admin",
     path: ADMIN_PATH,
     said: "Admin notification email template updated",
   },
@@ -167,12 +169,12 @@ describeWithEnv("admin email templates", { db: true }, () => {
     });
   }
 
-  for (const { formId, path, said } of SAVING_EACH_EMAIL) {
+  for (const { formId, page, path, said } of SAVING_EACH_EMAIL) {
     it(`says "${said}" and lands beside those boxes`, async () => {
       // Where a save lands is a URL contract a story cannot see, because the
       // browser follows the redirect before the scenario reads the page.
       expectRedirectWithFlash(
-        `/admin/settings-advanced?form=${formId}#${formId}`,
+        `${page}?form=${formId}#${formId}`,
         said,
       )(await postTemplateFormTo(path, NOTHING_KEPT));
     });

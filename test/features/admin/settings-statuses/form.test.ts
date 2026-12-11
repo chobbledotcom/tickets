@@ -12,7 +12,7 @@ import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { t } from "#i18n";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -78,8 +78,13 @@ describeWithEnv("what a new status may not say", { db: true }, () => {
   ): Promise<void> => {
     const before = (await attendeeStatuses.getAll()).length;
     const { response } = await create(fields);
+    const html = await response.text();
 
-    await expectFlashRedirect(`${PATH}/new`, reason, false)(response);
+    expect(response.status).toBe(400);
+    assertStringIncludes(html, reason);
+    if (fields.name !== "") {
+      expect(inputNamed(html, "name")).toContain(`value="${fields.name}"`);
+    }
     expect((await attendeeStatuses.getAll()).length).toBe(before);
   };
 
@@ -97,6 +102,20 @@ describeWithEnv("what a new status may not say", { db: true }, () => {
       { isReservation: "1", name: "Vague", reservationAmount: "some" },
       RESERVATION_AMOUNT_HINT,
     ));
+
+  it("keeps the submitted values when it refuses", async () => {
+    const { response } = await create({
+      isPaidDefault: "1",
+      isReservation: "1",
+      name: "Kept Contradiction",
+    });
+    const html = await response.text();
+
+    expect(response.status).toBe(400);
+    expect(inputNamed(html, "name")).toContain('value="Kept Contradiction"');
+    expect(inputNamed(html, "isPaidDefault")).toContain("checked");
+    expect(inputNamed(html, "isReservation")).toContain("checked");
+  });
 });
 
 describeWithEnv("clearing a default", { db: true }, () => {

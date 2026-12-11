@@ -13,7 +13,7 @@ import {
   type SettingsHandlerConfig,
   secretFieldHandler,
   settingsHandler,
-} from "#routes/admin/settings-helpers.ts";
+} from "#routes/admin/settings/helpers.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   expectFlash,

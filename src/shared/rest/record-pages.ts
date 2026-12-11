@@ -114,6 +114,12 @@ export type RecordPagesConfig<
       session: AdminSession,
       error?: string,
     ) => string | Promise<string>;
+    /** Render a rejected create on a page that keeps the submitted values. */
+    renderCreateError?: (
+      session: AdminSession,
+      form: FormParams,
+      message: string,
+    ) => Response | Promise<Response>;
     /** The noun the flash messages use ("Holiday created"), when it is not the
      * record's activity name. */
     singular?: string;
@@ -242,13 +248,13 @@ const resolvePagePaths = (
   config: PagePathConfig,
 ): ResolvedPaths => {
   const listPath = adminDestination(record.list).pattern;
-  const newPath = `${listPath}/new`;
+  const newPath = declaredPathOrNull(`${listPath}/new`);
   return {
-    createErrorPath: newPath,
+    createErrorPath: newPath ?? listPath,
     deletePath: adminDestination(record.deleteDestination).pattern,
     editPath: declaredPathOrNull(`${listPath}/:id/edit`),
     listPath,
-    newPath: declaredPathOrNull(newPath),
+    newPath,
     savePath: (id) =>
       config.savePath?.(id) ??
       afterSavePath(
@@ -405,23 +411,20 @@ export const recordPages = <
   };
 
   const createSubmit = (request: Request): Promise<Response> =>
-    auth.create(request, (session, form) =>
-      runParsedForm(
-        form,
-        false,
-        (message) => errorRedirect(createErrorPath, message),
-        async (input) => {
-          const verdict = await record.create(input, undefined, { session });
-          const refusal = refusalOf(verdict);
-          if (refusal !== null) {
-            return errorRedirect(createErrorPath, refusal);
-          }
-          return verdict.kind === "written"
-            ? redirect(savePath(verdict.row.id), `${singular} created`, true)
-            : notFoundResponse();
-        },
-      ),
-    );
+    auth.create(request, (session, form) => {
+      const rejectCreate = (message: string): Response | Promise<Response> =>
+        config.renderCreateError === undefined
+          ? errorRedirect(createErrorPath, message)
+          : config.renderCreateError(session, form, message);
+      return runParsedForm(form, false, rejectCreate, async (input) => {
+        const verdict = await record.create(input, undefined, { session });
+        const refusal = refusalOf(verdict);
+        if (refusal !== null) return rejectCreate(refusal);
+        return verdict.kind === "written"
+          ? redirect(savePath(verdict.row.id), `${singular} created`, true)
+          : notFoundResponse();
+      });
+    });
 
   const rejectEdit = (
     editPath: string,

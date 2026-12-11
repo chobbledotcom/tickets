@@ -12,6 +12,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { sumOf } from "#fp";
+import { groupCartPrices } from "#shared/cart-price-lines.ts";
 import { getDecimalPlaces, toMinorUnits } from "#shared/currency.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import { itemAt, requireValue } from "#shared/required-value.ts";
@@ -124,7 +125,6 @@ export type ReservationDepositAllocation = {
 type AllocationUnit = {
   itemIndex: number;
   capacity: number;
-  originalIndex: number;
 };
 
 /**
@@ -139,13 +139,9 @@ export const allocateReservationDeposit = (
   items: readonly ReservationAllocationItem[],
 ): ReservationDepositAllocation => {
   const units: AllocationUnit[] = items.flatMap((item, itemIndex) =>
-    Array.from({ length: Math.max(0, item.quantity) }, (_, unitIndex) => ({
+    Array.from({ length: Math.max(0, item.quantity) }, () => ({
       capacity: Math.max(0, item.unitPrice),
       itemIndex,
-      originalIndex:
-        sumOf((i: ReservationAllocationItem) => Math.max(0, i.quantity))(
-          items.slice(0, itemIndex),
-        ) + unitIndex,
     })),
   );
   const fullSubtotal = sumOf((unit: AllocationUnit) => unit.capacity)(units);
@@ -159,30 +155,16 @@ export const allocateReservationDeposit = (
       : total === fullSubtotal
         ? units.map((unit) => unit.capacity)
         : allocateProportionally(units, total);
-  const lineKey = (itemIndex: number, amount: number) =>
-    `${itemIndex}:${amount}`;
-  const grouped = new Map<
-    string,
-    { itemIndex: number; chargedUnitAmount: number; quantity: number }
-  >();
-  for (const [index, amount] of allocations.entries()) {
-    const unit = itemAt(units, index, "Missing allocation unit");
-    const key = lineKey(unit.itemIndex, amount);
-    const existing = grouped.get(key);
-    if (existing) {
-      existing.quantity += 1;
-    } else {
-      grouped.set(key, {
-        chargedUnitAmount: amount,
-        itemIndex: unit.itemIndex,
-        quantity: 1,
-      });
-    }
-  }
   return {
-    lines: [...grouped.values()].sort(
-      (a, b) =>
-        a.itemIndex - b.itemIndex || b.chargedUnitAmount - a.chargedUnitAmount,
+    lines: groupCartPrices(
+      items.length,
+      units,
+      (_, i) => itemAt(allocations, i, "Missing deposit allocation"),
+      (itemIndex, chargedUnitAmount, quantity) => ({
+        chargedUnitAmount,
+        itemIndex,
+        quantity,
+      }),
     ),
   };
 };
@@ -197,7 +179,5 @@ const allocateProportionally = (
     {
       canReceive: (index, floor) =>
         floor < itemAt(units, index, "Missing allocation unit").capacity,
-      tieBreaker: (index) =>
-        itemAt(units, index, "Missing allocation unit").originalIndex,
     },
   );

@@ -25,8 +25,7 @@ import { createServicingHold } from "#test-utils/servicing.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";
 import { enableFeature, withSetting } from "#test-utils/settings.ts";
 
-const TEMPLATE_SETTINGS_PATH =
-  "/admin/settings-advanced#settings-logistics-run-sheet";
+const TEMPLATE_SETTINGS_PATH = "/admin/logistics/run-sheet";
 
 describeWithEnv("server (run sheet display)", { db: true }, () => {
   it("a servicing event with a logistics agent shows on the run sheet", async () => {

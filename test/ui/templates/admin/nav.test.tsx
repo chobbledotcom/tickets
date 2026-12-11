@@ -260,11 +260,7 @@ describeWithEnv("AdminNav", {}, () => {
       { active: "/admin/sessions", href: "/admin/sessions" },
       { active: "/admin/api-keys", href: "/admin/api-keys" },
       { active: "/admin/deliveries", href: "/admin/deliveries" },
-      { active: "/admin/privacy", href: "/admin/privacy" },
       { active: "/admin/questions", href: "/admin/questions" },
-      { active: "/admin/emails", href: "/admin/emails" },
-      { active: "/admin/settings/statuses", href: "/admin/settings/statuses" },
-      { active: "/admin/backup", href: "/admin/backup" },
       { active: "/admin/site/contact", href: "/admin/site/contact" },
       { active: "/admin/site/pages", href: "/admin/site/pages" },
     ];
@@ -284,6 +280,59 @@ describeWithEnv("AdminNav", {}, () => {
       }),
     );
     assertStringIncludes(html, 'class="active" href="/admin/ledger"');
+  });
+
+  it("the Settings sub-nav lists flat pages alphabetically with Advanced last", () => {
+    const html = String(
+      AdminNav({
+        active: "/admin/settings",
+        session: { adminLevel: "owner" },
+      }),
+    );
+    const start = html.indexOf('class="admin-subnav"');
+    expect(start).toBeGreaterThan(-1);
+    const sub = html.slice(start, html.indexOf("</ul>", start));
+    const labels = [
+      ...sub.matchAll(/<li><a href="[^"]+">([^<]+)<\/a><\/li>/g),
+    ].map((match) => match[1]!);
+    expect(labels.at(-1)).toBe("Advanced");
+    expect(labels.slice(0, -1)).toEqual(
+      [...labels.slice(0, -1)].sort((a, b) => a.localeCompare(b, "en")),
+    );
+    expectIncludesAll(sub, [
+      '<li><a href="/admin/settings/account">Account</a></li>',
+      '<li><a href="/admin/settings/appearance">Appearance</a></li>',
+      '<li><a href="/admin/backup">Backups</a></li>',
+      '<li><a href="/admin/settings/payment">Payment</a></li>',
+      '<li><a href="/admin/redirects">Redirects</a></li>',
+      '<li><a href="/admin/settings/advanced">Advanced</a></li>',
+    ]);
+  });
+
+  it("marks the current flat settings link active", () => {
+    const html = String(
+      AdminNav({
+        active: "/admin/settings/features",
+        session: { adminLevel: "owner" },
+      }),
+    );
+
+    assertStringIncludes(
+      html,
+      '<li><a class="active" href="/admin/settings/features">Features</a></li>',
+    );
+  });
+
+  it("keeps index-footer diagnostic pages out of the sub-nav", () => {
+    const html = String(
+      AdminNav({
+        active: "/admin/settings",
+        session: { adminLevel: "owner" },
+      }),
+    );
+    for (const href of ["/admin/debug", "/admin/schema"]) {
+      assert(!html.includes(`href="${href}"`), href);
+    }
   });
 
   it("the desktop sub-nav nests only under the one active section link", () => {

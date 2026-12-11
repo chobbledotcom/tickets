@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
-import type { AttributeUseRow } from "#routes/admin/attribute-page-data.ts";
+import type { AttributeUseRow } from "#routes/admin/settings/attribute-page-data.ts";
 import {
   adminAttributeDeletePage,
   adminAttributeOptionDeletePage,
@@ -10,7 +10,7 @@ import {
   adminAttributePage,
   adminAttributesPage,
   ListingAttributesPanel,
-} from "#templates/admin/attributes.tsx";
+} from "#templates/admin/settings/attributes.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";

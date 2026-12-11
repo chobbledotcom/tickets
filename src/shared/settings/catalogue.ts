@@ -130,7 +130,6 @@ export const SETTING_CATALOGUE = [
     ["attendees", "listings"],
     "attendees",
   ),
-  choiceSetting("dashboard_type", ["listings", "groups"], "listings"),
   choiceSetting("listing_mode", ["text", "image"], "text"),
   choiceSetting(
     "public_listings_mode",

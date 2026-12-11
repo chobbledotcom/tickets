@@ -19,7 +19,7 @@ import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { RecordAttributesPanel } from "#templates/admin/attributes.tsx";
+import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { isOwnerRole } from "#types";
 import { imagePanelRoutes, loadItemImagesPanel } from "./item-images.ts";
 import { bindNoteRoutes, recordNoteFeature } from "./record-notes.ts";

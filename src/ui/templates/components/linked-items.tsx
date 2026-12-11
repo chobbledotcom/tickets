@@ -1,7 +1,7 @@
 // effects: pure
 /** Checkbox rows and grids for linked records. */
 
-import { sumOf } from "#fp";
+import { partition, sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
@@ -59,22 +59,14 @@ const defaultHeading: LinkedItemsHeading = ({ count, type }) =>
     ? t("linked_items.heading", { count })
     : t("linked_items.heading_typed", { type });
 
-/** Stable partition: options matching `keep` first, the rest after, each half
- * in its original order. The one ordering primitive both sorts below share. */
-const matchingFirst =
-  (keep: (option: LinkedItemOption) => boolean) =>
-  (options: readonly LinkedItemOption[]): LinkedItemOption[] => [
-    ...options.filter(keep),
-    ...options.filter((option) => !keep(option)),
-  ];
+const byActive = partition((option: LinkedItemOption) => option.active);
+const byChecked = partition((option: LinkedItemOption) => option.checked);
 
-/** Deactivated options sort to the end of their row (rendered muted). */
-const activeFirst = matchingFirst((option) => option.active);
-
-/** Put linked (checked) options first while keeping each half in its original
- * order. Applied over {@link activeFirst}, so the displayed order is linked
- * first, then active before muted within each half. */
-const selectedFirst = matchingFirst((option) => option.checked);
+/** Linked options first, with active options first on each side. */
+const orderedOptions = (options: readonly LinkedItemOption[]) => {
+  const [active, inactive] = byActive(options);
+  return byChecked(active.concat(inactive));
+};
 
 const countChecked = sumOf((option: LinkedItemOption) =>
   Number(option.checked),
@@ -124,10 +116,7 @@ const GridGroup = ({
   moreLabel: LinkedItemsGridLabels["more"];
   name: string;
 }): JSX.Element => {
-  const checked = activeFirst(group.options.filter((option) => option.checked));
-  const unchecked = activeFirst(
-    group.options.filter((option) => !option.checked),
-  );
+  const [checked, unchecked] = orderedOptions(group.options);
   const columns = 3;
   const firstCount = Math.max(6, Math.ceil(checked.length / columns) * columns);
   const fill = firstCount - checked.length;
@@ -212,8 +201,8 @@ export const LinkedItemsCheckboxes = ({
 }): JSX.Element => {
   const withOptions = groups.filter((group) => group.options.length > 0);
   const checkboxes = (options: readonly LinkedItemOption[]) =>
-    selectedFirst(activeFirst(options)).map((option) =>
-      optionCheckbox(name, option),
+    orderedOptions(options).flatMap((group) =>
+      group.map((option) => optionCheckbox(name, option)),
     );
   const count = countLinked(withOptions);
   const only = withOptions.length === 1 ? withOptions[0] : undefined;

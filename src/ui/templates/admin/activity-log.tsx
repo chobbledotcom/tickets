@@ -44,7 +44,7 @@ const SQUARE_SIGNATURE_LABEL = errorCodeLabel[ErrorCode.SQUARE_SIGNATURE];
  */
 const SquareSignatureHint = (): SafeHtml => (
   <>
-    <a href="/admin/settings#settings-square-webhook">
+    <a href="/admin/settings/payment#settings-square-webhook">
       {t("admin.log.square_signature_hint")}
     </a>{" "}
   </>

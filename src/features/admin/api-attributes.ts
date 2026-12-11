@@ -4,7 +4,7 @@
  * attribute record.
  */
 
-import { attributeOptionWrites } from "#routes/admin/attributes.ts";
+import { attributeOptionWrites } from "#routes/admin/settings/attributes.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";

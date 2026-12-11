@@ -16,11 +16,7 @@ import { getNewestAttendeesRaw } from "#db/attendees/queries.ts";
 import { getUpcomingServicingEvents } from "#db/attendees/servicing.ts";
 import { getActiveListingStats } from "#db/attendees/stats.ts";
 import { getSelectedAttributesForListings } from "#db/attributes.ts";
-import {
-  getAllGroupNames,
-  getGroupsById,
-  getListingsByGroupIds,
-} from "#db/groups.ts";
+import { getAllGroupNames } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -50,11 +46,6 @@ import {
   selectedAttributeFiltersFromRequest,
 } from "#shared/attribute-filter.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import {
-  groupCardsOf,
-  keepListingsInGroup,
-  showsGroupCards,
-} from "#shared/group-cards.ts";
 import { groupScopeOptions } from "#shared/ledger-scope.ts";
 import {
   filterListingsByType,
@@ -76,7 +67,6 @@ import {
   adminDashboardPage,
   adminListingsPage,
 } from "#templates/admin/dashboard.tsx";
-import { adminGroupCardsDashboardPage } from "#templates/admin/group-cards-dashboard.tsx";
 import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
 import { adminLoginPage } from "#templates/admin/login.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
@@ -139,29 +129,11 @@ const loadDashboardBase = async () => {
 
 type DashboardBase = Awaited<ReturnType<typeof loadDashboardBase>>;
 
-/** The group cards dashboard: each group with its listings on sale. */
-const groupCardsDashboard = async (
-  base: DashboardBase,
-  session: AdminSession,
-): Promise<Response> => {
-  const groups = [...(await getGroupsById()).values()];
-  const members = await getListingsByGroupIds(groups.map(({ id }) => id));
-  const { error, success } = getFlash();
-  return htmlResponse(
-    adminGroupCardsDashboardPage({
-      flash: { error, success },
-      groupCards: groupCardsOf({
-        groups,
-        listings: base.sortedListings,
-        members,
-      }),
-      listings: base.sortedListings,
-      newestAttendees: base.newestAttendees,
-      pendingNotifications: base.pendingNotifications,
-      session,
-    }),
-  );
-};
+const keepListingsInGroup = (
+  listings: readonly ListingWithCount[],
+  memberIds: ReadonlySet<number>,
+): ListingWithCount[] =>
+  listings.filter((listing) => memberIds.has(listing.id));
 
 const fullDashboard = async (
   base: DashboardBase,
@@ -212,10 +184,7 @@ const handleAdminGet = (request: Request): Promise<Response> =>
         return redirectResponse(adminLandingPath(session.adminLevel));
       }
       const base = await loadDashboardBase();
-      const view = new URL(request.url).searchParams.get("view");
-      return showsGroupCards(settings.dashboardType, view)
-        ? groupCardsDashboard(base, session)
-        : fullDashboard(base, session, request);
+      return fullDashboard(base, session, request);
     },
     () => loginResponse(request),
   );

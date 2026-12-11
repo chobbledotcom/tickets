@@ -12,7 +12,7 @@ import { t } from "#i18n";
 import {
   settingsHandler,
   settingsToggle,
-} from "#routes/admin/settings-helpers.ts";
+} from "#routes/admin/settings/helpers.ts";
 import {
   type AuthSession,
   requireSiteOr,

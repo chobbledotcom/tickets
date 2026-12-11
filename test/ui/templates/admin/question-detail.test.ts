@@ -5,7 +5,7 @@ import {
   QuestionAnswersSection,
   QuestionEditPanel,
   QuestionListingsSection,
-} from "#templates/admin/question-detail.tsx";
+} from "#templates/admin/settings/question-detail.tsx";
 import { resetFeaturePageTest } from "#test/ui/templates/admin/feature-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";

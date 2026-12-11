@@ -27,6 +27,7 @@ const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 const baseContext = {
   adminLevel: "owner" as const,
   builder: false,
+  domains: false,
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
   isReadOnly: false,
   storage: false,
@@ -190,7 +191,7 @@ describe("Settings collections", () => {
     expect(settings.levels.map(({ label }) => label)).toEqual(["nav.settings"]);
     expect(collection.levels.map(({ label }) => label)).toEqual([
       "nav.settings",
-      "terms.questions",
+      "nav.sub.questions",
     ]);
     expect(collection.levels[1]?.nodes).toEqual([
       { active: false, href: add, label: "nav.sub.add", live: true },

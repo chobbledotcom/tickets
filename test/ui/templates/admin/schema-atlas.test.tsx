@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
-import { adminSchemaAtlasPage } from "#templates/admin/schema-atlas.tsx";
+import { adminSchemaAtlasPage } from "#templates/admin/settings/system-map.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -27,7 +27,7 @@ describe("the system map page", () => {
 
   it("renders under the settings nav with its own title", () => {
     assertStringIncludes(html(), "<h1>System map</h1>");
-    assertStringIncludes(html(), 'href="/admin/schema"');
+    assertStringIncludes(html(), 'class="active" href="/admin/settings"');
   });
 
   it("the legend names each actor with its own colour class", () => {

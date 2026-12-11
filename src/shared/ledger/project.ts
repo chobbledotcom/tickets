@@ -6,7 +6,7 @@
  * to carry or compare.
  */
 
-import { filter } from "#fp";
+import { addToTotal, filter } from "#fp";
 import { instantToEpochMs } from "#shared/validation/timestamp.ts";
 import { accountKey, sameAccount } from "./account.ts";
 import type { AccountRef, Transfer } from "./types.ts";
@@ -14,13 +14,9 @@ import type { AccountRef, Transfer } from "./types.ts";
 /** Every account's balance, keyed by {@link accountKey}. */
 export const allBalances = (transfers: Transfer[]): Map<string, number> => {
   const balances = new Map<string, number>();
-  const add = (acct: AccountRef, delta: number): void => {
-    const key = accountKey(acct);
-    balances.set(key, (balances.get(key) ?? 0) + delta);
-  };
   for (const t of transfers) {
-    add(t.destination, t.amount);
-    add(t.source, -t.amount);
+    addToTotal(balances, accountKey(t.destination), t.amount);
+    addToTotal(balances, accountKey(t.source), -t.amount);
   }
   return balances;
 };

@@ -19,9 +19,6 @@ const sectionLandings = ADMIN_SURFACE.sections.map((section) => section.id);
 const MARKED = [
   ["attributeNew", "/admin/attributes/new"],
   ["questionNew", "/admin/questions/new"],
-  ["logisticsNew", "/admin/logistics/new"],
-  ["statusNew", "/admin/settings/statuses/new"],
-  ["holidayNew", "/admin/holidays/new"],
   ["users", "/admin/users"],
   ["holidays", "/admin/holidays"],
   ["listingNew", "/admin/listing/new"],
@@ -38,11 +35,8 @@ const NAV_ENTRIES = [
   ["/admin/users", "users"],
   ["/admin/attributes/new", "attributeNew"],
   ["/admin/questions/new", "questionNew"],
-  ["/admin/logistics/new", "logisticsNew"],
-  ["/admin/settings/statuses/new", "statusNew"],
-  ["/admin/holidays/new", "holidayNew"],
-  ["/admin/redirects/new", null],
-  ["/admin/holidays/new/", null],
+  ["/admin/redirects/new", "redirectNew"],
+  ["/admin/questions/new/", null],
 ] as const;
 
 const GUIDED = [

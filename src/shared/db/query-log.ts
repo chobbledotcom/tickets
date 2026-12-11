@@ -11,7 +11,7 @@
  */
 
 import { QUERY_LOG_SLOT, type QueryLogState } from "#db/query-log-read.ts";
-import { lazyRef } from "#fp";
+import { addToTotal, lazyRef } from "#fp";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
 import { shouldSuppressDebugLogs } from "#shared/log-settings.ts";
 import { requestSlot, withRequestSlot } from "#shared/request-context.ts";
@@ -153,8 +153,7 @@ const reportGuardViolation = (detail: string): void => {
  */
 const enforceN1Guard = (state: QueryLogState, sql: string): void => {
   if (!isReadSql(sql)) return;
-  const count = (state.readCounts.get(sql) ?? 0) + 1;
-  state.readCounts.set(sql, count);
+  const count = addToTotal(state.readCounts, sql, 1);
   if (count !== N_PLUS_ONE_THRESHOLD + 1) return;
   reportGuardViolation(
     `N+1 query detected: same read ran ${count} times (limit ${N_PLUS_ONE_THRESHOLD}) in one request: ${sql}`,

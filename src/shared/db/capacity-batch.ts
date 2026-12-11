@@ -31,6 +31,7 @@ import {
   sqlLiteral,
   sqlName,
 } from "#db/sql.ts";
+import { addToTotal } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
@@ -106,7 +107,7 @@ export const addDemandToBucket = (
     parseDateStringOrThrow(date, "a stored booking date"),
     item.durationDays ?? 1,
   )) {
-    bucket.perDay.set(day, (bucket.perDay.get(day) ?? 0) + item.quantity);
+    addToTotal(bucket.perDay, day, item.quantity);
   }
 };
 

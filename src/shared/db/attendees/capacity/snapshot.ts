@@ -11,7 +11,7 @@ import { queryAll } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { requiredMapValue } from "#fp";
+import { partition, requiredMapValue } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
@@ -84,8 +84,9 @@ export const loadCapacitySnapshot = async (
     knownMembership ?? (await getListingGroupMembership(listings));
   const groupsOf = (listing: ListingCapacityRow): number[] =>
     listingGroups.idsFor(membership, listing.id);
-  const byDay = listings.filter((listing) => judgedByDay(listing, { days }));
-  const byTotal = listings.filter((listing) => !judgedByDay(listing, { days }));
+  const [byDay, byTotal] = partition((listing: ListingCapacityRow) =>
+    judgedByDay(listing, { days }),
+  )(listings);
 
   const [datelessGroupRemaining, bookedByDay, groupByDay] = await Promise.all([
     getGroupRemainingByGroupId(byTotal.flatMap(groupsOf), null),

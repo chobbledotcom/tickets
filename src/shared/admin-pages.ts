@@ -8,7 +8,10 @@ import {
   type NavActive,
   navPathAtOrNull,
 } from "#shared/admin-surface/faces.ts";
-import type { AdminNavEntry } from "#shared/admin-surface/sections.ts";
+import {
+  type AdminNavEntry,
+  SETTINGS_FOOTER_LINKS,
+} from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
   adminDestination,
@@ -16,41 +19,52 @@ import {
   adminPath,
 } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
-import type { AdminLevel } from "#types";
+import type { AdminLevel, LabeledLink } from "#types";
 
 interface AdminNavigation {
   readonly levels: readonly NavLevel[];
   readonly root: readonly NavNode[];
 }
 
+/** One item on the Settings index page. */
+export type SettingsIndexItem = LabeledLink & {
+  readonly summary: string;
+};
+
+const hrefOf = (entry: AdminNavEntry): string =>
+  adminDestination(entry.id).pattern;
+
+const canFollow = (entry: AdminNavEntry, ctx: AdminSurfaceContext): boolean =>
+  adminDestinationAllowed(entry.id, ctx.adminLevel, ctx.isReadOnly) &&
+  (entry.visible === undefined || entry.visible(ctx));
+
 /** Show the links on the active path and their siblings. A detail page marks
- * only its top link. A hidden link cuts off its entire branch. */
+ * only its top link. */
 export const adminNavigation = (
   active: NavActive,
   ctx: AdminSurfaceContext,
   labelFor: (key: string) => string,
 ): AdminNavigation => {
-  const canFollow = ({ id, visible }: AdminNavEntry): boolean =>
-    adminDestinationAllowed(id, ctx.adminLevel, ctx.isReadOnly) &&
-    (visible === undefined || visible(ctx));
   const nodesFor = (
     entries: readonly AdminNavEntry[],
     selected: AdminNavEntry | undefined,
   ): NavNode[] =>
-    mapNotNullish((entry: AdminNavEntry) => {
-      if (!canFollow(entry)) return null;
-      return {
-        active: entry === selected,
-        href: adminDestination(entry.id).pattern,
-        label: labelFor(entry.labelKey),
-        live: true,
-      };
-    })(entries);
+    mapNotNullish((entry: AdminNavEntry) =>
+      canFollow(entry, ctx)
+        ? {
+            active: entry === selected,
+            href: hrefOf(entry),
+            label: labelFor(entry.labelKey),
+            live: true,
+          }
+        : null,
+    )(entries);
 
   const route = typeof active === "string" ? active : active.section;
   const found = navPathAtOrNull(route);
-  const path = found?.every(canFollow) ? found : [];
+  const path = found?.every((entry) => canFollow(entry, ctx)) ? found : [];
   const levels =
     typeof active === "string"
       ? path.flatMap((entry, index) => {
@@ -63,6 +77,40 @@ export const adminNavigation = (
       : [];
 
   return { levels, root: nodesFor(ADMIN_SURFACE.sections, path[0]) };
+};
+
+/** The settings pages and footer links visible to the viewer on `/admin/settings`. */
+export const visibleSettingsIndex = (
+  ctx: AdminSurfaceContext,
+  labelFor: (key: string) => string,
+): {
+  readonly entries: readonly SettingsIndexItem[];
+  readonly footer: readonly LabeledLink[];
+} => {
+  const settingsSection = requireValue(
+    ADMIN_SURFACE.sections.find(({ id }) => id === "settings"),
+    "The admin surface has no settings section",
+  );
+  const visibleMapped = <T>(
+    items: readonly AdminNavEntry[],
+    build: (entry: AdminNavEntry, base: LabeledLink) => T,
+  ): T[] =>
+    mapNotNullish((entry: AdminNavEntry) =>
+      canFollow(entry, ctx)
+        ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
+        : null,
+    )(items);
+  const entries = visibleMapped(settingsSection.children, (entry, base) => ({
+    ...base,
+    summary: labelFor(
+      requireValue(
+        entry.summaryKey,
+        `Settings nav entry "${entry.id}" lacks a summaryKey`,
+      ),
+    ),
+  }));
+  const footer = visibleMapped(SETTINGS_FOOTER_LINKS, (_entry, base) => base);
+  return { entries, footer };
 };
 
 /** Where a role lands after signing in: the page its section names, or the

@@ -1,4 +1,4 @@
-import type { DebugPageState } from "#templates/admin/debug-state.ts";
+import type { DebugPageState } from "#templates/admin/settings/debug-state.ts";
 
 /** Build a complete debug page state, overriding only fields a test needs. */
 export const makeDebugState = (

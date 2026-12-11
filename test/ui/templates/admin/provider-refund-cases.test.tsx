@@ -10,7 +10,7 @@ import { money } from "#payment/money.ts";
 import {
   adminProviderRefundCasePage,
   ProviderRefundCaseQueue,
-} from "#templates/admin/provider-refund-cases.tsx";
+} from "#templates/admin/settings/provider-refund-cases.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

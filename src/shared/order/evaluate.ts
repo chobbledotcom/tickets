@@ -1,5 +1,5 @@
 // effects: pure
-import { requiredMapValue } from "#fp";
+import { addToTotal, requiredMapValue } from "#fp";
 import type {
   OrderOption,
   OrderOptionState,
@@ -79,8 +79,7 @@ const demandOfBooking = (
 ): Demand => {
   const demand: Demand = new Map();
   const add = (pool: string, day: string, units: number) => {
-    const byDay = dayMapOf(demand, pool);
-    byDay.set(day, (byDay.get(day) ?? 0) + units);
+    addToTotal(dayMapOf(demand, pool), day, units);
   };
   for (const [listingId, units] of unitsByListingId) {
     for (const day of demandDaysOf(spanDaysByListingId, pools, listingId)) {

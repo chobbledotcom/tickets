@@ -9,7 +9,7 @@ export const getSettingsNagItemsForOwner = async (): Promise<LabeledLink[]> => {
     ? [
         ...items,
         {
-          href: "/admin/settings#settings-superuser",
+          href: "/admin/settings/account#settings-superuser",
           label: "Choose whether to enable a superuser recovery account.",
         },
       ]

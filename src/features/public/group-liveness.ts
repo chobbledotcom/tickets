@@ -22,7 +22,7 @@ import { addPageImageUrls } from "#db/image-urls.ts";
 import { getGroupCardImages } from "#db/images.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requiredMapValue, uniqueBy } from "#fp";
+import { partition, requiredMapValue, uniqueBy } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import type {
   Group,
@@ -110,12 +110,7 @@ const publicMembersByGroup: LoadGroupMembers = async (groupList) => {
   );
 };
 
-const groupKinds = (
-  groupList: readonly Group[],
-): { packages: Group[]; regular: Group[] } => ({
-  packages: groupList.filter((group) => group.isPackage),
-  regular: groupList.filter((group) => !group.isPackage),
-});
+const groupKinds = partition((group: Group) => group.isPackage);
 
 const uniqueMembersFor = (
   groupList: readonly Group[],
@@ -242,7 +237,7 @@ const decideGroupIds = async (
   membersByGroup: MembersByGroup,
   gate: GroupGate,
 ): Promise<ReadonlySet<number>> => {
-  const { packages, regular } = groupKinds(groupList);
+  const [packages, regular] = groupKinds(groupList);
   const regularMembers = uniqueMembersFor(regular, membersByGroup);
   const [classification, packageIds] = await Promise.all([
     regularMembers.length > 0

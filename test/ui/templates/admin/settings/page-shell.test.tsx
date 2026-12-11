@@ -7,7 +7,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 /** The page of the owner, named by its title and its route. */
-const pageOf = (title: string, route: "debug" | "settings"): string =>
+const pageOf = (title: string, route: "settings" | "settingsPayment"): string =>
   settingsPage(title, route)(OWNER_SESSION, "light")(<p>Page body line</p>);
 
 describe("settingsPage", () => {
@@ -29,8 +29,8 @@ describe("settingsPage", () => {
   });
 
   it("marks the page's own nav link active when it names one", () => {
-    expectIncludesAll(pageOf("Debug", "debug"), [
-      '<a class="active" href="/admin/debug">',
+    expectIncludesAll(pageOf("Payment", "settingsPayment"), [
+      '<a class="active" href="/admin/settings/payment">',
     ]);
   });
 });
