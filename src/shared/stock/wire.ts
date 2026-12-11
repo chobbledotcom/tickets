@@ -99,7 +99,6 @@ export const WarehouseSettingsResponseSchema = v.object({
 /** Recursively rename every object key in a plain wire value to snake_case. */
 const toWireValue = (value: unknown): unknown => {
   if (Array.isArray(value)) {
-    // recursion-ignore: bounded by fixed wire schema depth
     return value.map(toWireValue);
   }
   if (value !== null && typeof value === "object") {
