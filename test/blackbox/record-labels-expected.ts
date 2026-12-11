@@ -38,7 +38,7 @@ export const EXPECTED: Record<string, string[]> = {
     "refusal: Built site name does not match. Please type the exact built site name to confirm deletion.",
   ],
   emailTemplate: [
-    "list: Send a bulk email | Send a bulk email | ",
+    "list: Send a bulk email |  | ",
     "new: no page",
     "actions: no page",
     "delete: Delete template | Delete template | Subject | Delete template",

@@ -76,7 +76,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     it("shows mask sentinel for configured email API key", async () => {
       await settings.update.email.provider("resend");
       await settings.update.email.apiKey("re_real_secret_key");
-      await expectMaskedAt("/admin/settings/advanced", "re_real_secret_key");
+      await expectMaskedAt("/admin/settings/emails", "re_real_secret_key");
     });
 
     it("submitting sentinel for Stripe key does not overwrite existing key", async () => {
