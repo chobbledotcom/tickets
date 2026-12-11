@@ -4,7 +4,9 @@
  */
 import type { TxScope } from "#db/client.ts";
 import { getImageUsesForImage, getImageUsesForImageOn } from "#db/images.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
+  type ItemLinkType,
   isSiteContentItemLinkType,
   isWarehouseItemLinkType,
 } from "#shared/item-links/target.ts";
@@ -17,6 +19,29 @@ export const byNameThenUpload = (first: Image, second: Image): number =>
   compareByName(first, second) || first.id - second.id;
 
 export type ImageAccessBlock = "site_content" | "warehouse";
+
+export type ImageTargetRefusal =
+  | "images.news_target_gated"
+  | "images.warehouse_target_gated";
+
+/** Why `adminLevel` cannot link or unlink records of `kind`, or null when
+ *  allowed. Site content needs a Site role. Warehouse stock needs a staff role
+ *  and the warehouse feature. */
+export const itemLinkKindRefusal = (
+  adminLevel: AdminLevel,
+  kind: ItemLinkType,
+): ImageTargetRefusal | null => {
+  if (isSiteContentItemLinkType(kind) && !isSiteRole(adminLevel)) {
+    return "images.news_target_gated";
+  }
+  if (
+    isWarehouseItemLinkType(kind) &&
+    (!isStaffRole(adminLevel) || !settingsRead.features.warehouse)
+  ) {
+    return "images.warehouse_target_gated";
+  }
+  return null;
+};
 
 /** Whether `adminLevel` is blocked from managing `imageId` on a restricted
  *  surface. Public Site content blocks managers. Warehouse stock blocks

@@ -30,6 +30,7 @@ import {
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
@@ -244,10 +245,9 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const noteEntityHandler = createEntityHandler<NoteRouteParams, SystemNote>(
     loadNote,
   );
-  const deleteAuth = resolveAuth<AuthSession>(
-    undefined,
-    `${config.notePattern}/:noteId/delete`,
-  );
+  const deletePattern = `${config.notePattern}/:noteId/delete`;
+  const deleteAudience = adminDestinationAt(deletePattern).audience;
+  const deleteAuth = resolveAuth<AuthSession>(undefined, deletePattern);
   const noteGetHandler = noteEntityHandler(deleteAuth.requireSession);
 
   const deleteGet: RecordNoteHandlers["deleteGet"] = (request, id, noteId) =>
@@ -324,7 +324,9 @@ export const recordNoteFeature = <Record extends { id: number }>(
         if (!staffSession(ctx)) return null;
         const isOwner = isOwnerRole(ctx.session.adminLevel);
         return NotesSection({
-          deleteHref: noteDeleteUrl,
+          deleteHref: deleteAudience.includes(ctx.session.adminLevel)
+            ? noteDeleteUrl
+            : undefined,
           isOwner,
           notes: await notesFor(entity, ctx.session),
         });

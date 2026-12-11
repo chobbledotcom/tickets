@@ -112,7 +112,7 @@ const NoteBox = ({
   note,
 }: NoteViewProps & {
   createdLabel: string;
-  deleteHref: (note: SystemNote) => string;
+  deleteHref?: ((note: SystemNote) => string) | undefined;
 }): JSX.Element => {
   const isSystem = note.type === "system";
   return (
@@ -120,16 +120,18 @@ const NoteBox = ({
       class={isSystem ? "system-note system-note-alert" : "system-note"}
       role={isSystem ? "alert" : undefined}
     >
-      <WritableOnly>
-        <a
-          aria-label={t("notes.delete")}
-          class="system-note-dismiss"
-          href={deleteHref(note)}
-          title={t("notes.delete")}
-        >
-          ×
-        </a>
-      </WritableOnly>
+      {deleteHref !== undefined && (
+        <WritableOnly>
+          <a
+            aria-label={t("notes.delete")}
+            class="system-note-dismiss"
+            href={deleteHref(note)}
+            title={t("notes.delete")}
+          >
+            ×
+          </a>
+        </WritableOnly>
+      )}
       {isSystem && (
         <span class="system-note-tag">{t("notes.system_label")}</span>
       )}
@@ -151,8 +153,9 @@ export const NotesSection = ({
   notes,
   isOwner,
 }: NotesViewProps & {
-  /** Mint one note's are-you-sure delete URL, returning to the record page. */
-  deleteHref: (note: SystemNote) => string;
+  /** Mint one note's are-you-sure delete URL, returning to the record page.
+   *  Omitted when the viewer's role cannot delete notes on this record. */
+  deleteHref?: ((note: SystemNote) => string) | undefined;
   formatDate?: (value: string) => string;
 }): JSX.Element | null =>
   notes.length === 0 ? null : (

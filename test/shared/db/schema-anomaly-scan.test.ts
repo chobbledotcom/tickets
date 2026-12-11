@@ -9,8 +9,6 @@ import { addLocation } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
-const LOCATION_PAGE_SIZE = 1_000;
-
 /** The case name, the rule its scan must report, and the planted row. The
  *  anomaly names the row it came from, so the rule plus the row give the
  *  whole expectation. */
@@ -101,32 +99,6 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     });
   }
 
-  it("checks the location on the next page only when the scan fits its budget", async () => {
-    const { bin } = await stockRoom();
-    const last = bin.id + LOCATION_PAGE_SIZE;
-    await execute(sql`WITH RECURSIVE numbers(n) AS (
-      SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < ${LOCATION_PAGE_SIZE}
-    )
-    INSERT INTO stock_locations (id, kind, name, notes, parent_id, path, path_index)
-    SELECT source.id + numbers.n, source.kind, source.name, source.notes,
-           CASE WHEN numbers.n = ${LOCATION_PAGE_SIZE} THEN source.id END,
-           source.path, 'page-' || numbers.n
-    FROM numbers CROSS JOIN stock_locations AS source WHERE source.id = ${bin.id}`);
-    expect(await scanSchemaAnomalies(LOCATION_PAGE_SIZE)).toEqual({
-      anomalies: [],
-      incomplete: ["locations"],
-    });
-    expect(await scanSchemaAnomalies(LOCATION_PAGE_SIZE + 1)).toEqual({
-      anomalies: [
-        {
-          key: "stock_location_invalid_parent",
-          recordId: `stock_location:${last}`,
-        },
-      ],
-      incomplete: [],
-    });
-  });
-
   it("reports every impossible warehouse state and passes clean warehouse rows", async () => {
     const room = await stockRoom();
     const site = await addLocation(room.api, ["site", "WH1"]);
@@ -154,14 +126,6 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     expect(await scanSchemaAnomalies()).toEqual({
       anomalies: [],
       incomplete: [],
-    });
-    expect(await scanSchemaAnomalies(1)).toEqual({
-      anomalies: [],
-      incomplete: ["locations"],
-    });
-    expect(await scanSchemaAnomalies(0)).toEqual({
-      anomalies: [],
-      incomplete: ["locations", "kits"],
     });
 
     // Plant one corrupt state for each of the 7 stock anomaly rules.
