@@ -49,6 +49,7 @@ import { isRating, MAX_RATING } from "#shared/validation/rating.ts";
 import { isWebAddress } from "#shared/validation/web-address.ts";
 import {
   type DayPrices,
+  dayPricesRecord,
   isContactField,
   type ListingFields,
   type ListingType,
@@ -85,32 +86,6 @@ const noneOr = <Value>(
   check: (value: Value) => boolean,
   message: string | undefined,
 ) => v.nullable(v.pipe(base, v.check(check, message)));
-
-/** A day-count JSON key: a positive whole number within the bookable range. A
- *  typo key ("weekday") or an out-of-range count is then a field error rather
- *  than a silently-dropped override. */
-const dayCountKeySchema = (message?: string) => {
-  const text = v.string();
-  return v.pipe(
-    text,
-    v.regex(
-      /^[1-9]\d*$/,
-      message ?? "day count must be a positive whole number",
-    ),
-    v.check(
-      (key) => Number(key) <= MAX_DURATION_DAYS,
-      message ?? `day count must be between 1 and ${MAX_DURATION_DAYS}`,
-    ),
-  );
-};
-
-/** The per-day-price map, with the field's own refusal message when the API
- *  body view asks for one. */
-const jsonDayPricesSchema = (message?: string) =>
-  v.record(dayCountKeySchema(message), integerAtLeast(0, message), message);
-
-/** Per-day-count prices in minor units, as they appear in JSON. */
-export const JsonDayPricesSchema = jsonDayPricesSchema();
 
 /** A text that holds more than white space, trimmed. */
 export const RequiredTextSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
@@ -346,7 +321,7 @@ export const FIELD_KINDS = {
     nullValue: constant({}),
     stored: stores<DayPrices>(),
     transferSkip: (value) => Object.keys(value as object).length === 0,
-    value: jsonDayPricesSchema,
+    value: (message) => dayPricesRecord("canonical", message),
   },
   durationDays: {
     ...DECLARED_NUMBER,
