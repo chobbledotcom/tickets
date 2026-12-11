@@ -1,64 +1,82 @@
-/**
- * Fake-DOM fixtures for the address-lookup client tests: the server-rendered
- * search panel's element spec and the async-settle helper, shared by the
- * base client test and the coordinates/differences test.
- */
+import { setupPanel } from "#src/ui/client/admin/address-lookup.ts";
+import { forEachMatch } from "#src/ui/client/dom.ts";
+import {
+  type DomInstaller,
+  requireElement,
+  waitUntilSettled,
+} from "#test-utils/happy-dom.ts";
 
-import type { ElementSpec, FakeElement } from "#test-utils/fake-dom.ts";
+export const addressPanelHtml = `
+  <fieldset data-address-lookup hidden data-searching="Searching…"
+    data-error="Lookup failed" data-no-results="No addresses found"
+    data-placeholder="Select an address…">
+    <label>Postcode <input data-address-search type="text"></label>
+    <button data-address-find type="button">Find</button>
+    <label data-address-results-label hidden>
+      Address <select data-address-results></select>
+    </label>
+    <p data-address-status hidden></p>
+  </fieldset>`;
 
-/** The server-rendered address-lookup panel, as an element spec. */
-export const panelSpec = (): ElementSpec => ({
-  children: [
-    {
-      children: [{ data: { addressSearch: "" }, tag: "input", type: "text" }],
-      tag: "label",
-    },
-    { data: { addressFind: "" }, tag: "button" },
-    {
-      children: [{ data: { addressResults: "" }, tag: "select" }],
-      data: { addressResultsLabel: "" },
-      hidden: true,
-      tag: "label",
-    },
-    { data: { addressStatus: "" }, hidden: true, tag: "p" },
-  ],
-  data: {
-    addressLookup: "",
-    error: "Lookup failed",
-    noResults: "No addresses found",
-    placeholder: "Select an address…",
-    searching: "Searching…",
-  },
-  hidden: true,
-  tag: "div",
-});
+export const addressDiffHtml =
+  '<output data-address-diff data-diff-heading="Differs:" hidden></output>';
 
-/** The differences-notice output element, as an element spec. */
-export const diffSpec = (): ElementSpec => ({
-  data: { addressDiff: "", diffHeading: "Differs:" },
-  hidden: true,
-  tag: "output",
-});
+export const addressFormHtml = (extras = ""): string =>
+  `<form>${addressPanelHtml}<textarea name="address"></textarea>${extras}</form>`;
 
-/** A form holding the lookup panel and the address textarea, plus whatever
- *  else the page under test needs (the differences notice, pin inputs). */
-export const addressFormSpec = (extras: ElementSpec[] = []): ElementSpec => ({
-  children: [panelSpec(), { name: "address", tag: "textarea" }, ...extras],
-  tag: "form",
-});
+export const enhanceAddressPanels = (): void =>
+  forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel);
 
-/** Look up one element inside the installed form, failing if it is missing. */
-export const oneIn =
-  (form: FakeElement): ((selector: string) => FakeElement) =>
-  (selector: string): FakeElement => {
-    const found = form.querySelector(selector);
-    if (!found) throw new Error(`No ${selector} in the address-lookup form`);
-    return found;
+export const setupAddressForm = (
+  installDom: DomInstaller["installDom"],
+  extras = "",
+) => {
+  installDom(addressFormHtml(extras));
+  enhanceAddressPanels();
+  const form = requireElement<HTMLFormElement>(document, "form");
+  const panel = requireElement<HTMLElement>(form, "[data-address-lookup]");
+  return {
+    findButton: requireElement<HTMLButtonElement>(panel, "[data-address-find]"),
+    form,
+    panel,
+    resultsLabel: requireElement<HTMLLabelElement>(
+      panel,
+      "[data-address-results-label]",
+    ),
+    searchInput: requireElement<HTMLInputElement>(
+      panel,
+      "[data-address-search]",
+    ),
+    select: requireElement<HTMLSelectElement>(panel, "[data-address-results]"),
+    status: requireElement<HTMLElement>(panel, "[data-address-status]"),
+    textarea: requireElement<HTMLTextAreaElement>(
+      form,
+      'textarea[name="address"]',
+    ),
   };
+};
 
-/** Let an async search settle (fetch → json → DOM writes). */
-export const flushLookup = async (): Promise<void> => {
-  for (let i = 0; i < 3; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
+export const waitForAddressSearch = (findButton: HTMLButtonElement) =>
+  waitUntilSettled(() => !findButton.disabled, "Address search");
+
+type AddressSearchControls = {
+  findButton: HTMLButtonElement;
+  searchInput: HTMLInputElement;
+};
+
+export const searchForAddress = async (
+  { findButton, searchInput }: AddressSearchControls,
+  query = "SW1A 2AA",
+): Promise<void> => {
+  searchInput.value = query;
+  findButton.click();
+  await waitForAddressSearch(findButton);
+};
+
+export const chooseAddressLine = (
+  select: HTMLSelectElement,
+  line: string,
+): void => {
+  select.value = line;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
 };
