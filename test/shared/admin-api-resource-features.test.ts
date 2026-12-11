@@ -28,6 +28,7 @@ describe("resource features", () => {
       "site-pages": "site",
       "stock-items": "warehouse",
       "stock-locations": "warehouse",
+      warehouse: "warehouse",
     });
   });
 });

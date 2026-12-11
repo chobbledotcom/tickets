@@ -128,11 +128,16 @@ describe("guide integrations section", () => {
     const roots = Object.values(ADMIN_API_RESOURCES).map(
       (resource) => `/api/admin/${resource.path}`,
     );
-    // The extractor reads every resource root the table declares, so the check
-    // below cannot pass on an empty reading.
-    expect(named.filter((path) => roots.includes(path)).toSorted()).toEqual(
-      roots.toSorted(),
-    );
+    // The extractor reads every resource root (or its custom subpath for
+    // custom-only resources) that the table declares, so the check below
+    // cannot pass on an empty reading.
+    expect(
+      roots
+        .filter((root) =>
+          named.some((path) => path === root || path.startsWith(`${root}/`)),
+        )
+        .toSorted(),
+    ).toEqual(roots.toSorted());
     const served = servedPaths();
     expect(named.filter((path) => !served.has(path))).toEqual([]);
   });

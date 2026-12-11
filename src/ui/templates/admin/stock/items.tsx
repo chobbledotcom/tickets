@@ -10,6 +10,10 @@ import type {
   StockMovement,
   stockItemChoices,
 } from "#db/stock/items.ts";
+import type {
+  LinkOptionChoice,
+  LocationPathRow,
+} from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { AttributeFilterGroup } from "#shared/attribute-filter.ts";
@@ -20,8 +24,6 @@ import { stockItemRecord } from "#shared/records/stock-items.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
 import {
   hasActiveStockFilters,
-  type StockFilterListingOption,
-  type StockFilterLocationOption,
   type StockItemFilterState,
 } from "#shared/stock/filters.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
@@ -43,10 +45,7 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import type {
-  LinkOptionChoice,
-  StockItemChoice,
-} from "#templates/admin/stock/link-section.tsx";
+import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
 import {
   StockFilterBar,
   StockSummaryBanner,
@@ -122,8 +121,8 @@ export type StockItemListView = {
   readonly attributeFilters: AttributeFilterGroup[];
   readonly errors: readonly string[];
   readonly filters: StockItemFilterState;
-  readonly listings: readonly StockFilterListingOption[];
-  readonly locations: readonly StockFilterLocationOption[];
+  readonly listings: readonly LinkOptionChoice[];
+  readonly locations: readonly LocationPathRow[];
   readonly summary: StockCollectionSummary;
 };
 

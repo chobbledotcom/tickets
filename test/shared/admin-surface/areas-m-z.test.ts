@@ -140,6 +140,7 @@ const PATHS = {
   settingsTax: "/admin/settings/tax",
   settingsTerms: "/admin/settings/terms",
   settingsTheme: "/admin/settings/theme",
+  settingsWarehouse: "/admin/settings/warehouse",
   site: "/admin/site",
   siteContact: "/admin/site/contact",
   siteContactFormToggle: "/admin/site/contact/form",

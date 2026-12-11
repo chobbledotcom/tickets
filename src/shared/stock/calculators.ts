@@ -61,7 +61,10 @@ export type CapacityDimension = {
   readonly max: number | null;
   readonly overloaded: boolean;
   readonly percent: number | null;
-  /** @unread-fields external-output: serialized into location capacity JSON by wireLocationCapacity */
+  /**
+   * @unread-fields external-output: serialized into location capacity JSON by
+   * wireLocationCapacity
+   */
   readonly remaining: number | null;
   readonly unmeasuredItems: number;
   readonly used: number;

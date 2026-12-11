@@ -8,6 +8,7 @@ import type {
   StockItemListingMember,
 } from "#db/stock/item-listings.ts";
 import type { StockItem } from "#db/stock/items.ts";
+import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
@@ -17,7 +18,6 @@ import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import {
   detachLinkColumn,
   formatStockItemChoice,
-  type LinkOptionChoice,
   LinkSection,
   type LinkSectionLabels,
   quantityRequiredColumn,

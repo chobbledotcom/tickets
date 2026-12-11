@@ -92,6 +92,9 @@ export const requireAttachPair = <Item, Target, Missing extends string>(
 /** Minimal location row carrying only id and slash-delimited path. */
 export type LocationPathRow = { readonly id: number; readonly path: string };
 
+/** Minimal named choice row carrying only id and display name. */
+export type LinkOptionChoice = { readonly id: number; readonly name: string };
+
 /** Minimal stock item row used to build linked-item tables and dropdowns. */
 export type StockChoiceItem = StatusState<StockItemStatus> & {
   readonly id: number;

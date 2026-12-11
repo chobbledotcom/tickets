@@ -27,6 +27,10 @@ import {
 } from "#db/stock/accessories.ts";
 import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
 import type { StockItem } from "#db/stock/items.ts";
+import type {
+  LinkOptionChoice,
+  LocationPathRow,
+} from "#db/stock/link-writes.ts";
 import { byId, compact, mapById, requiredMapValue } from "#fp";
 import {
   type AttributeFilterGroup,
@@ -43,8 +47,6 @@ import {
 import {
   applyStockItemFilters,
   parseStockItemFilters,
-  type StockFilterListingOption,
-  type StockFilterLocationOption,
   type StockItemFilterState,
 } from "#shared/stock/filters.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
@@ -193,9 +195,9 @@ export type FilteredStockItemsResult = {
   readonly items: StockItem[];
   readonly kitReadinessByItem: ReadonlyMap<number, KitReadinessKind>;
   readonly listingNamesByItem: ReadonlyMap<number, readonly string[]>;
-  readonly listings: readonly StockFilterListingOption[];
+  readonly listings: readonly LinkOptionChoice[];
   readonly locationPathById: ReadonlyMap<number, string>;
-  readonly locations: readonly StockFilterLocationOption[];
+  readonly locations: readonly LocationPathRow[];
   readonly summary: StockCollectionSummary;
 };
 

@@ -3,10 +3,15 @@
  * the declarative stock item filter bar.
  */
 
+import type {
+  LinkOptionChoice,
+  LocationPathRow,
+} from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { AttributeFilterGroup } from "#shared/attribute-filter.ts";
+import type { FieldOption } from "#shared/forms/field.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   CapacityDimension,
@@ -18,8 +23,6 @@ import type {
 import {
   EMPTY_STOCK_FILTERS,
   hasActiveStockFilters,
-  type StockFilterListingOption,
-  type StockFilterLocationOption,
   type StockItemFilterState,
   StockMeasuredFilterSchema,
   stockFilterHref,
@@ -226,8 +229,6 @@ export const KitSummaryPanel = ({
   );
 };
 
-type FilterOption = { readonly label: string; readonly value: string };
-
 const FilterSelect = ({
   allLabel,
   label,
@@ -238,7 +239,7 @@ const FilterSelect = ({
   allLabel: string;
   label: string;
   name: string;
-  options: readonly FilterOption[];
+  options: readonly FieldOption[];
   selected: string;
 }): JSX.Element => (
   <label>
@@ -257,7 +258,7 @@ const FilterSelect = ({
 const keyedOptions = (
   values: readonly string[],
   prefix: string,
-): FilterOption[] =>
+): FieldOption[] =>
   values.map((value) => ({ label: t(`${prefix}.${value}`), value }));
 
 const WeightRangeInputs = ({
@@ -289,7 +290,7 @@ type FilterSelectSpec = {
   readonly allLabel: string;
   readonly label: string;
   readonly name: string;
-  readonly options: readonly FilterOption[];
+  readonly options: readonly FieldOption[];
   readonly selected: string;
 };
 
@@ -297,7 +298,7 @@ const makeSelect = (
   allLabel: string,
   labelKey: string,
   name: string,
-  options: readonly FilterOption[],
+  options: readonly FieldOption[],
   selected: number | string | null,
 ): FilterSelectSpec => ({
   allLabel,
@@ -310,7 +311,7 @@ const makeSelect = (
 const idOptionsFrom = <Item,>(
   items: readonly Item[],
   optionOf: (item: Item) => readonly [number, string],
-): FilterOption[] =>
+): FieldOption[] =>
   items.map((item) => {
     const [id, label] = optionOf(item);
     return { label, value: String(id) };
@@ -366,8 +367,8 @@ export const StockFilterBar = ({
   attributeFilters: AttributeFilterGroup[];
   errors: readonly string[];
   filters: StockItemFilterState;
-  listings: readonly StockFilterListingOption[];
-  locations: readonly StockFilterLocationOption[];
+  listings: readonly LinkOptionChoice[];
+  locations: readonly LocationPathRow[];
 }): JSX.Element => {
   const basePath = adminPath("stockItems", {});
   const allLabel = t("stock.filter.all");

@@ -31,6 +31,7 @@ const EXPECTED_VALUE_ROWS = [
   ["show_public_api", "bool", false, null, null],
   ["square_sandbox", "bool", false, null, "none"],
   ["underline_links", "bool", false, null, null],
+  ["warehouse_reserved_ready", "bool", false, null, null],
   ["welcome_enabled", "bool", false, null, null],
   [
     "calendar_feeds_group_by",

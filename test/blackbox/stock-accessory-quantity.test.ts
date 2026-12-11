@@ -40,6 +40,18 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
           required_in_kit: false,
         },
       ],
+      kit_summary: {
+        footprint_cm2: { measured_items: 0, total: 0, unmeasured_items: 2 },
+        readiness: {
+          blocking: [],
+          kind: "complete",
+          optional_count: 1,
+          ready: 0,
+          total: 0,
+        },
+        volume_cm3: { measured_items: 0, total: 0, unmeasured_items: 2 },
+        weight_g: { measured_items: 0, total: 0, unmeasured_items: 2 },
+      },
       parents: [],
     });
     const page = await room.app.get(`${LIST}/${parent.id}`);

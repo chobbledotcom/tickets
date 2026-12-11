@@ -73,18 +73,6 @@ export const EMPTY_STOCK_FILTERS: StockItemFilterState = {
   trackingMode: null,
 };
 
-/** One listing choice shown in the stock filter bar. */
-export type StockFilterListingOption = {
-  readonly id: number;
-  readonly name: string;
-};
-
-/** One location choice shown in the stock filter bar. */
-export type StockFilterLocationOption = {
-  readonly id: number;
-  readonly path: string;
-};
-
 type ParseFieldResult<Value> = {
   readonly error: string | null;
   readonly value: Value;

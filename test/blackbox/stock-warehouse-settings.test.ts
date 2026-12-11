@@ -29,21 +29,18 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     const appOff = await loggedIn();
     const offKey = await openApi(appOff, "WarehouseOff");
 
-    // Warehouse off: settings page 404 (GET & POST) and API 403.
+    // Warehouse off: settings GET 404, POST refuses without saving, and API 403.
     expect((await appOff.get("/admin/settings/warehouse")).status).toBe(404);
     expect((await appOff.get("/admin/settings")).html).not.toContain(
       "/admin/settings/warehouse",
     );
     const { cookie, csrfToken } = await loginAsAdmin();
-    expect(
-      (
-        await awaitTestRequest("/admin/settings/warehouse", {
-          cookie,
-          data: { csrfToken, warehouseReservedReady: "true" },
-          method: "POST",
-        })
-      ).status,
-    ).toBe(404);
+    const postWhileOff = await awaitTestRequest("/admin/settings/warehouse", {
+      cookie,
+      data: { csrfToken, warehouseReservedReady: "true" },
+      method: "POST",
+    });
+    expect(postWhileOff.status).toBe(302);
     expect((await offKey.get("/api/admin/warehouse/settings")).status).toBe(
       403,
     );

@@ -38,8 +38,11 @@ export const KitReadinessKindSchema = v.picklist([
 ]);
 export type KitReadinessKind = v.InferOutput<typeof KitReadinessKindSchema>;
 
-/** Readiness state of one item's kit.
- *  @unread-fields external-output: optionalCount is serialized into kit summary JSON by wireKitSummary */
+/**
+ * Readiness state of one item's kit.
+ * @unread-fields external-output: optionalCount is serialized into kit summary
+ * JSON by wireKitSummary
+ */
 export type KitReadiness =
   | {
       readonly blocking: readonly [];

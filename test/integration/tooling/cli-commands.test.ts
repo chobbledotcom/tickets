@@ -55,6 +55,7 @@ describe("CLI describe", () => {
       "site-pages",
       "stock-items",
       "stock-locations",
+      "warehouse",
     ]);
     // The attendee resource describes only the create and the update verbs.
     expect(doc.resources.attendees!.label).toBe("Customer");
