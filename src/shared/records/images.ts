@@ -15,6 +15,7 @@ import {
   appendImageToItem,
   deleteImageRecord,
   getAllImages,
+  getImageUsesForImageOn,
   type ImageInput,
   insertImageRecord,
   setItemsForImage,
@@ -34,6 +35,7 @@ import {
   byNameThenUpload,
   type ImageAccessBlock,
   imageAccessBlock,
+  itemLinkKindRefusal,
 } from "#shared/images/library.ts";
 import {
   FULL_IMAGE_TARGET,
@@ -41,9 +43,8 @@ import {
 } from "#shared/images/targets.ts";
 import {
   type ItemLinkTarget,
-  type ItemLinkType,
-  isSiteContentItemLinkType,
   isWarehouseItemLinkType,
+  itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -75,7 +76,7 @@ import {
   type NonEmptyString,
   nonEmptyString,
 } from "#shared/validation/string.ts";
-import { type Image, isSiteRole, isStaffRole } from "#types";
+import type { Image } from "#types";
 
 const logImage = logNameActivity("Image");
 
@@ -198,6 +199,7 @@ export const uploadAndCreateImage = async (
  *  so the page sets `skipMissingItems`. The API refuses such a link. */
 export type ImageWriteInput = ImageInput & {
   items?: ItemLinkTarget[] | null;
+  preserveHiddenWarehouseLinks?: boolean;
   skipMissingItems?: true;
 };
 
@@ -265,24 +267,14 @@ const withAuthorisedImageOn = async <Value, Failure extends string>(
   return run(image);
 };
 
-const hasLinkKind = (
-  items: readonly ItemLinkTarget[] | null | undefined,
-  matches: (kind: ItemLinkType) => boolean,
-): boolean => (items ?? []).some((item) => matches(item.kind));
-
 const targetRefusalKey = (
   adminLevel: RecordActor["session"]["adminLevel"] | undefined,
   items: readonly ItemLinkTarget[] | null | undefined,
 ): ImageRefusal | null => {
   if (adminLevel === undefined) return null;
-  if (
-    !isSiteRole(adminLevel) &&
-    hasLinkKind(items, isSiteContentItemLinkType)
-  ) {
-    return "images.news_target_gated";
-  }
-  if (!isStaffRole(adminLevel) && hasLinkKind(items, isWarehouseItemLinkType)) {
-    return "images.warehouse_target_gated";
+  for (const item of items ?? []) {
+    const refusal = itemLinkKindRefusal(adminLevel, item.kind);
+    if (refusal !== null) return refusal;
   }
   return null;
 };
@@ -321,7 +313,12 @@ const updateInTransaction = (
       tx,
     );
     if (input.items) {
-      await setItemsForImage(id, input.items, tx);
+      const preserved = input.preserveHiddenWarehouseLinks
+        ? (await getImageUsesForImageOn(tx, id))
+            .filter((use) => isWarehouseItemLinkType(use.itemType))
+            .map((use) => itemLinkTargets.of(use.itemType)(use.itemId))
+        : [];
+      await setItemsForImage(id, [...input.items, ...preserved], tx);
     }
     return okResult(row);
   });

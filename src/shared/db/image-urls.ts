@@ -2,6 +2,7 @@
  * The id-to-URL lookup the markdown render resolves img#N references with.
  */
 
+import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { readRows } from "#db/read.ts";
 import { among } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -52,7 +53,10 @@ const [getCache, setCache] = lazyRef<{
   version: number;
 } | null>(() => null);
 
-registerTableInvalidation(["images"], () => {
+const imageUrlsRefill = createPrimaryCacheRefill();
+
+registerTableInvalidation(["images"], (cause) => {
+  imageUrlsRefill.afterInvalidation(cause === "write");
   setCache(null);
 });
 
@@ -80,11 +84,13 @@ export const imageUrlsFor = async (
   const fetched = mapById((row: { id: number; filename: string }) =>
     getImageProxyUrl(row.filename),
   )(
-    await readRows(
-      from(tables.images)
-        .where({ deletePending: 0 })
-        .where((image) => among(image.id, missing))
-        .pick("id", "filename"),
+    await imageUrlsRefill.fetch(() =>
+      readRows(
+        from(tables.images)
+          .where({ deletePending: 0 })
+          .where((image) => among(image.id, missing))
+          .pick("id", "filename"),
+      ),
     ),
   );
   for (const [id, url] of fetched) table.set(id, url);

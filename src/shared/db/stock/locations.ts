@@ -9,6 +9,7 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
+import { readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -74,6 +75,16 @@ const allRows = requestCachedTable(table, "id");
 /** Every location in tree order, for the list page and the JSON list. */
 export const getAllStockLocations = async (): Promise<StockLocation[]> =>
   inTreeOrder((await allRows.getAll()).map(withPathParts));
+
+/** Narrow location fields in tree order, for image link pickers. */
+export const getStockLocationLinkOptions = async (): Promise<
+  Pick<StockLocation, "id" | "name" | "path" | "status">[]
+> =>
+  inTreeOrder(
+    await readRows(
+      from(table).sortedBy("id").pick("id", "name", "path", "status"),
+    ),
+  );
 
 /** One location by id, or null when it is gone. */
 export const getStockLocation = async (

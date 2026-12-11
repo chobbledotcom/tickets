@@ -1,6 +1,6 @@
 /** Bounded live-database scans for impossible warehouse states on `/admin/schema`. */
 
-import { queryAllPrimary, resultRows, withReadSnapshot } from "#db/client.ts";
+import { queryAllPrimary } from "#db/client.ts";
 import {
   among,
   type Condition,
@@ -18,7 +18,7 @@ import {
   type TableWithId,
   tables,
 } from "#db/select/tables.ts";
-import { collectPages } from "#fp";
+import type { RowsStatement } from "#db/sql.ts";
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
@@ -26,9 +26,11 @@ import type {
 } from "#shared/schema-atlas/types.ts";
 import type { KitEdge } from "#shared/stock/accessories.ts";
 import {
-  invalidStockLocationParentIds,
+  ACCESSORY_CYCLE_RULE,
+  type BoundedGraphRule,
+  boundedGraphReport,
+  LOCATION_PARENT_RULE,
   type LocationTreeCheckRow,
-  stockAccessoryCycleRecords,
 } from "#shared/stock/anomalies.ts";
 import {
   STOCK_ITEM_MACHINE,
@@ -173,86 +175,33 @@ const ITEM_UNIT_QUANTITY_SPEC = itemSpec("stock_unit_link_quantity", (item) => [
   ),
 ]);
 
-export const STOCK_SCAN_BUDGET = 10_000;
+const STOCK_SCAN_BUDGET = 10_000;
 
-const graphReport = <Row>(
-  rows: readonly Row[],
-  limit: number,
-  budget: number,
-  check: SchemaScanReport["incomplete"][number],
-  findAnomalies: (rows: readonly Row[]) => readonly (number | string)[],
-  key: SchemaAnomalyKey,
-  prefix: string,
-): SchemaScanReport =>
-  rows.length > budget
-    ? { anomalies: [], incomplete: [check] }
-    : {
-        anomalies: findAnomalies(rows)
-          .slice(0, limit)
-          .map((id) => ({
-            key,
-            recordId: `${prefix}:${id}`,
-          })),
-        incomplete: [],
-      };
+const graphScan =
+  <Row>(rule: BoundedGraphRule<Row>, query: RowsStatement<Row>) =>
+  async (limit: number): Promise<SchemaScanReport> =>
+    boundedGraphReport(
+      await queryAllPrimary<Row>(query),
+      limit,
+      STOCK_SCAN_BUDGET,
+      rule,
+    );
 
-type BudgetedScan = (
-  limit: number,
-  budget: number,
-) => Promise<SchemaScanReport>;
+const scanLocationParents = graphScan<LocationTreeCheckRow>(
+  LOCATION_PARENT_RULE,
+  from(tables.stock_locations)
+    .sortedBy("id")
+    .limit(STOCK_SCAN_BUDGET + 1)
+    .pick("id", "kind", "parentId", "path"),
+);
 
-const scanLocationParents: BudgetedScan = async (limit, budget) => {
-  const locations = await withReadSnapshot((tx) =>
-    collectPages(
-      { after: 0, remaining: budget + 1 },
-      async ({ after, remaining }) => {
-        const count = Math.min(1000, remaining);
-        const items = resultRows<LocationTreeCheckRow>(
-          await tx.execute(
-            from(tables.stock_locations)
-              .where((loc) => greaterThan(loc.id, after))
-              .orderBy((loc) => [loc.id])
-              .limit(count)
-              .pick("id", "kind", "parentId", "path"),
-          ),
-        );
-        const last = items.at(-1);
-        return {
-          items,
-          next:
-            last === undefined || items.length < count || count === remaining
-              ? null
-              : { after: last.id, remaining: remaining - items.length },
-        };
-      },
-    ),
-  );
-  return graphReport(
-    locations,
-    limit,
-    budget,
-    "locations",
-    invalidStockLocationParentIds,
-    "stock_location_invalid_parent",
-    "stock_location",
-  );
-};
-
-const scanAccessoryCycles: BudgetedScan = async (limit, budget) =>
-  graphReport(
-    await queryAllPrimary<KitEdge>(
-      from(tables.stock_item_accessories)
-        .sortedBy("parentItemId", "accessoryItemId")
-        .limit(budget + 1)
-        .pick("parentItemId", "accessoryItemId"),
-    ),
-    limit,
-    budget,
-    "kits",
-    stockAccessoryCycleRecords,
-    "stock_accessory_cycle",
-    "stock_accessory",
-  );
+const scanAccessoryCycles = graphScan<KitEdge>(
+  ACCESSORY_CYCLE_RULE,
+  from(tables.stock_item_accessories)
+    .sortedBy("parentItemId", "accessoryItemId")
+    .limit(STOCK_SCAN_BUDGET + 1)
+    .pick("parentItemId", "accessoryItemId"),
+);
 
 const scanDanglingEdge = async <Name extends TableName>(
   limit: number,
@@ -306,11 +255,13 @@ const scanDanglingLinks = async (limit: number): Promise<SchemaAnomaly[]> => {
 };
 
 /** Check a bounded snapshot for each warehouse rule. */
-export const scanStockAnomalies: BudgetedScan = async (limit, budget) => {
+export const scanStockAnomalies = async (
+  limit: number,
+): Promise<SchemaScanReport> => {
   const [locations, kits, nonEmpty, missing, retired, quantities, dangling] =
     await Promise.all([
-      scanLocationParents(limit, budget),
-      scanAccessoryCycles(limit, budget),
+      scanLocationParents(limit),
+      scanAccessoryCycles(limit),
       scanTableSpec(limit, LOCATION_NON_EMPTY_SPEC),
       scanTableSpec(limit, ITEM_MISSING_LOCATION_SPEC),
       scanTableSpec(limit, ITEM_RETIRED_LINKS_SPEC),

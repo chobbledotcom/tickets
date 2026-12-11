@@ -1,7 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  boundedGraphReport,
   invalidStockLocationParentIds,
+  LOCATION_PARENT_RULE,
   stockAccessoryCycleRecords,
 } from "#shared/stock/anomalies.ts";
 
@@ -71,5 +73,27 @@ describe("stockAccessoryCycleRecords", () => {
         { accessoryItemId: 5, parentItemId: 4 },
       ]),
     ).toEqual(["1->2", "2->3", "3->1"]);
+  });
+});
+
+describe("boundedGraphReport", () => {
+  it("marks the check incomplete when rows exceed the budget and formats anomalies within it", () => {
+    const rows = [
+      { id: 1, kind: "site" as const, parentId: null, path: "A/BAD" },
+      { id: 2, kind: "bin" as const, parentId: 99, path: "ORPHAN" },
+    ];
+    expect(boundedGraphReport(rows, 10, 1, LOCATION_PARENT_RULE)).toEqual({
+      anomalies: [],
+      incomplete: ["locations"],
+    });
+    expect(boundedGraphReport(rows, 1, 2, LOCATION_PARENT_RULE)).toEqual({
+      anomalies: [
+        {
+          key: "stock_location_invalid_parent",
+          recordId: "stock_location:1",
+        },
+      ],
+      incomplete: [],
+    });
   });
 });
