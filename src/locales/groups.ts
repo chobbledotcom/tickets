@@ -66,6 +66,7 @@ export const ADMIN_API_MESSAGE_GROUPS = [
   "images",
   "listings-table",
   "modifiers",
+  "notes",
   "questions",
   "redirects",
   "reviews",

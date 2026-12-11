@@ -29,6 +29,7 @@ const rowOf = (images: string[]): EtsySnapshotRow => ({
 
 const IMAGE_ROW = {
   alt_text: "",
+  delete_pending: false,
   id: 7,
   items: [],
   name: "etsy-111-1",

@@ -14,6 +14,7 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { stockAttachmentRoutes } from "#shared/admin-api-stock.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
@@ -45,7 +46,15 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
   const metadata = STOCK_SYSTEM.targets[kind];
   const routes = stockAttachmentRoutes(metadata.idParam);
   const exists = stockRowExistsPrimary(tables[metadata.table]);
-  const missingTarget = () => apiErrorResponse("Stock record not found", 404);
+  const missingTarget = () =>
+    apiErrorResponse(
+      `${ADMIN_API_RESOURCES[metadata.apiPath].label} not found`,
+      404,
+    );
+  const ifExists = async (
+    id: number,
+    onExisting: () => Response | Promise<Response>,
+  ) => ((await exists(id)) ? onExisting() : missingTarget());
   const command =
     <Schema extends v.GenericSchema>(
       {
@@ -63,34 +72,46 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
         recordJsonPolicy(`${metadata.singular}${section}`),
         async (_session, body) => {
           const id = params[metadata.idParam] as number;
-          if (!(await exists(id))) return missingTarget();
-          if (section.startsWith("Images") && !isStorageEnabled()) {
-            return apiErrorResponse(t("images.storage_off"), 400);
+          const parsed = parseApiBody(bodySchema, body);
+          if (!parsed.ok) {
+            return ifExists(id, () => apiErrorResponse(parsed.error));
           }
-          return answerParsed(parseApiBody(bodySchema, body), (parsed) =>
-            run({ id, kind }, parsed),
-          );
+          if (section.startsWith("Images") && !isStorageEnabled()) {
+            return ifExists(id, () =>
+              apiErrorResponse(t("images.storage_off"), 400),
+            );
+          }
+          return run({ id, kind }, parsed.value);
         },
       );
   return {
-    deleteNote: command(routes.deleteNote, async (target, { note_id }) =>
-      (await deleteNotes(target, [note_id]))
-        ? jsonResponse({ status: "ok" })
-        : apiErrorResponse("Note not found", 404),
+    deleteNote: command(routes.deleteNote, (target, { note_id }) =>
+      ifExists(target.id, async () =>
+        (await deleteNotes(target, [note_id]))
+          ? jsonResponse({ status: "ok" })
+          : apiErrorResponse("Note not found", 404),
+      ),
     ),
-    images: command(routes.images, async ({ kind, id }) =>
-      jsonResponse({
-        images: (
-          await runWithPrimaryReads(() => getImagesForItem(kind, id))
-        ).map(imageAnswer),
+    images: command(routes.images, ({ kind, id }) =>
+      ifExists(id, async () =>
+        jsonResponse({
+          images: (
+            await runWithPrimaryReads(() => getImagesForItem(kind, id))
+          ).map(imageAnswer),
+        }),
+      ),
+    ),
+    notes: command(routes.notes, (target) =>
+      ifExists(target.id, async () => {
+        const notes = await getNotesFor(
+          target,
+          await requireRequestPrivateKey(),
+        );
+        return jsonResponse({
+          notes: notes.map(({ created, id, note }) => ({ created, id, note })),
+        });
       }),
     ),
-    notes: command(routes.notes, async (target) => {
-      const notes = await getNotesFor(target, await requireRequestPrivateKey());
-      return jsonResponse({
-        notes: notes.map(({ created, id, note }) => ({ created, id, note })),
-      });
-    }),
     saveImages: command(routes.saveImages, async (target, { image_ids }) => {
       const result = await chooseItemImages(target, image_ids);
       if (result.ok) return jsonResponse({ image_ids: result.value });

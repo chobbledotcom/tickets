@@ -43,17 +43,25 @@ for (const target of ["items", "locations"] as const) {
             expect.objectContaining({ id: kept, note: "Label it outside" }),
           ],
         });
+        expect(await api.statusOf("POST", collection, { note: "   " })).toBe(
+          400,
+        );
+        expect(
+          await api.statusOf(
+            "POST",
+            `/api/admin/stock-${target}/999999/notes`,
+            {
+              note: "Orphan note",
+            },
+          ),
+        ).toBe(404);
       });
 
       it("keeps one order across both surfaces and refuses an unavailable image", async () => {
         const { api, app, endpoint, page } = await attachmentRecord(target);
         const collection = `${endpoint}/images`;
-        const first = await createdId(
-          api,
-          collection,
-          "image",
-          await imageUploadBody("Front"),
-        );
+        const upload = await imageUploadBody("Front");
+        const first = await createdId(api, collection, "image", upload);
         const second = await createdId(
           api,
           collection,
@@ -69,6 +77,26 @@ for (const target of ["items", "locations"] as const) {
         expect(
           await api.statusOf("PUT", collection, { image_ids: [first, 999999] }),
         ).toBe(409);
+        expect(
+          await api.statusOf(
+            "PUT",
+            `/api/admin/stock-${target}/999999/images`,
+            { image_ids: [first] },
+          ),
+        ).toBe(404);
+        expect(
+          await api.statusOf(
+            "POST",
+            `/api/admin/stock-${target}/999999/images`,
+            upload,
+          ),
+        ).toBe(404);
+        expect(
+          await api.statusOf("POST", collection, {
+            ...upload,
+            file: btoa("not-an-image"),
+          }),
+        ).toBe(400);
         expect((await api.get(collection)).body).toEqual({
           images: [
             expect.objectContaining({ id: second, name: "Back" }),
@@ -86,3 +114,15 @@ for (const target of ["items", "locations"] as const) {
     },
   );
 }
+
+describeWithEnv(
+  "warehouse attachments without file storage",
+  { db: true },
+  () => {
+    it("refuses image routes when file storage is off and keeps validation errors on existing records", async () => {
+      const { api, endpoint } = await attachmentRecord("items");
+      expect(await api.statusOf("GET", `${endpoint}/images`)).toBe(400);
+      expect(await api.statusOf("POST", `${endpoint}/notes`, {})).toBe(400);
+    });
+  },
+);

@@ -33,7 +33,7 @@ const ADMIN_API_EXAMPLE_IMAGE = {
   url: "/image/7c4e2a90-5b1d-4f3a-8e6c-9a2b7d5f1c38.webp",
 } satisfies v.InferOutput<typeof ImageRowSchema>;
 
-const ADMIN_API_IMAGE_CREATE_BODY = {
+export const ADMIN_API_IMAGE_CREATE_BODY = {
   alt_text: "A watercolour of the village hall",
   content_type: "image/png",
   file: EXAMPLE_FILE_BASE64,

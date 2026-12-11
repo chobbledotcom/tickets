@@ -103,7 +103,7 @@ describeWithEnv("db > image record writes", { db: true }, () => {
     }
     const imageReads = ran.filter((stmt) => stmt.sql.includes("FROM images"));
     expect(imageReads).toEqual([
-      { args: [2], sql: expect.stringContaining("id IN (?1)") },
+      { args: [0, 2], sql: expect.stringContaining("id IN (?2)") },
     ]);
   });
 });

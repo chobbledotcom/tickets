@@ -6,7 +6,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 
 it("keeps the complete core schema declaration exact", async () => {
   expect(await jsonHash(sqlText(coreTables))).toBe(
-    "2775197470eec08c053ed80f68e494924b8aff934efef20e8a204c0b6c04c338",
+    "816329129152269b2de250908a4d4a33813fe714c9cbf1f01c364f3364b9b4d7",
   );
 });
 
