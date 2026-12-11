@@ -24,8 +24,6 @@ import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { adminApiIdParam } from "#shared/admin-api-resources.ts";
@@ -37,7 +35,6 @@ import {
   stockLocationRecord,
   stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import {
   bodyMappers,
@@ -61,7 +58,7 @@ import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { stockItemLinkApi } from "./api-stock-links.ts";
+import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
 
 /** One revision-checked sparse update on an open transaction. */
 type RevisionUpdater<
@@ -134,19 +131,17 @@ const transitionRoute = <
     stripKeys: readonly string[];
   },
 ): RouteHandlerFn => {
-  const param = adminApiIdParam(record.api.label);
-  const policy = recordJsonPolicy(record.list);
   const responseKey = record.api.label.toLowerCase();
-  return (request, params) =>
-    withAuth(request, policy, async (_session, body) => {
-      const id = params[param] as number;
-      const parsed = parseApiBody(spec.schema, body);
-      if (!parsed.ok) {
-        return (await spec.exists(id))
-          ? apiErrorResponse(parsed.error)
-          : apiFailureResponse(record.api.label, { kind: "not-found" });
-      }
-      const moved = await spec.move(id, parsed.value);
+  return stockRowBodyRoute(
+    {
+      exists: spec.exists,
+      idParam: adminApiIdParam(record.api.label),
+      label: record.api.label,
+      policy: recordJsonPolicy(record.list),
+      schema: spec.schema,
+    },
+    async (id, parsed) => {
+      const moved = await spec.move(id, parsed);
       return moved.ok
         ? jsonResponse({
             [responseKey]: recordWireRow(moved.value, spec.stripKeys),
@@ -155,7 +150,8 @@ const transitionRoute = <
             record.api.label,
             refusalVerdict(spec.refusals, moved.error),
           );
-    });
+    },
+  );
 };
 
 /* jscpd:ignore-start -- static stock API table metadata */
