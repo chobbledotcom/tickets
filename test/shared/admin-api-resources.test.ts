@@ -27,19 +27,28 @@ const FIXED_PAGE_ROUTES = Object.fromEntries(
   ),
 );
 
+const fieldsOf = <Entry, Result>(
+  entries: Record<string, Entry> | undefined,
+  select: (entry: Entry) => Result,
+) =>
+  Object.fromEntries(
+    Object.entries(entries ?? {}).map(([name, entry]) => [name, select(entry)]),
+  );
+
 /** What each resource declares: its label, path, routes, and child paths. */
 const declaredTable = () =>
   Object.fromEntries(
     Object.entries(RESOURCES).map(([name, entry]) => [
       name,
       {
-        children: Object.fromEntries(
-          Object.entries(entry.children ?? {}).map(([child, declared]) => [
-            child,
-            { idParam: declared.idParam, path: declared.path },
-          ]),
-        ),
-        custom: entry.custom ?? {},
+        children: fieldsOf(entry.children, ({ idParam, path }) => ({
+          idParam,
+          path,
+        })),
+        custom: fieldsOf(entry.custom, ({ method, subpath }) => ({
+          method,
+          subpath,
+        })),
         label: entry.label,
         path: entry.path,
         serves: entry.serves ?? null,

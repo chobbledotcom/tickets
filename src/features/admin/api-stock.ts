@@ -4,23 +4,9 @@
  * The body reads come from the fields of each record.
  */
 
-import * as v from "valibot";
+import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  attachStockItemAccessory,
-  getStockItemKitLinks,
-  kitLinkOps,
-  type StockItemAccessory,
-  updateStockItemAccessory,
-} from "#db/stock/accessories.ts";
-import {
-  attachStockItemListing,
-  getStockItemListings,
-  listingLinkOps,
-  type StockItemListing,
-  updateStockItemListing,
-} from "#db/stock/item-listings.ts";
 import {
   getAllStockItems,
   readStockItemOn,
@@ -38,19 +24,10 @@ import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
-import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import type { RouteHandlerFn } from "#routes/router.ts";
+import { adminApiIdParam } from "#shared/admin-api-resources.ts";
 import {
-  adminApiIdParam,
-  DeleteBodySchema,
-} from "#shared/admin-api-resources.ts";
-import { stockItemApi } from "#shared/admin-api-stock.ts";
-import {
-  stockItemAccessoryRefusals,
-  stockItemListingRefusals,
   stockItemRecord,
   stockItemStatus,
 } from "#shared/records/stock-items.ts";
@@ -58,7 +35,6 @@ import {
   stockLocationRecord,
   stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import {
   bodyMappers,
@@ -80,13 +56,9 @@ import {
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import {
-  kitOptionsFromWire,
-  type StockAccessoryFailure,
-} from "#shared/stock/accessories.ts";
-import type { StockItemListingFailure } from "#shared/stock/item-listings.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
 
 /** One revision-checked sparse update on an open transaction. */
 type RevisionUpdater<
@@ -159,19 +131,17 @@ const transitionRoute = <
     stripKeys: readonly string[];
   },
 ): RouteHandlerFn => {
-  const param = adminApiIdParam(record.api.label);
-  const policy = recordJsonPolicy(record.list);
   const responseKey = record.api.label.toLowerCase();
-  return (request, params) =>
-    withAuth(request, policy, async (_session, body) => {
-      const id = params[param] as number;
-      const parsed = parseApiBody(spec.schema, body);
-      if (!parsed.ok) {
-        return (await spec.exists(id))
-          ? apiErrorResponse(parsed.error)
-          : apiFailureResponse(record.api.label, { kind: "not-found" });
-      }
-      const moved = await spec.move(id, parsed.value);
+  return stockRowBodyRoute(
+    {
+      exists: spec.exists,
+      idParam: adminApiIdParam(record.api.label),
+      label: record.api.label,
+      policy: recordJsonPolicy(record.list),
+      schema: spec.schema,
+    },
+    async (id, parsed) => {
+      const moved = await spec.move(id, parsed);
       return moved.ok
         ? jsonResponse({
             [responseKey]: recordWireRow(moved.value, spec.stripKeys),
@@ -180,7 +150,8 @@ const transitionRoute = <
             record.api.label,
             refusalVerdict(spec.refusals, moved.error),
           );
-    });
+    },
+  );
 };
 
 /* jscpd:ignore-start -- static stock API table metadata */
@@ -253,164 +224,6 @@ export const stockLocationApiRoutes = recordApi(
   ),
 );
 
-const itemPolicy = recordJsonPolicy(stockItemRecord.list);
-const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
-
-const wireLink = (link: StockItemAccessory | StockItemListing) =>
-  recordWireRow(link, []);
-
-const itemNotFound = (): Response =>
-  apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });
-
-const itemChildFailure = async <Failure extends string>(
-  refusals: RefusalWords<Failure>,
-  error: Failure,
-  linkParentId?: number,
-): Promise<Response> => {
-  const verdict = refusalVerdict(refusals, error);
-  const label =
-    verdict.kind === "not-found" &&
-    linkParentId !== undefined &&
-    (await itemExistsPrimary(linkParentId))
-      ? "Link"
-      : stockItemRecord.api.label;
-  return apiFailureResponse(label, verdict);
-};
-
-const itemChildAnswer = <
-  Row extends StockItemAccessory | StockItemListing,
-  Failure extends string,
->(
-  key: "accessory" | "listing",
-  refusals: RefusalWords<Failure>,
-  result: Result<Row, Failure>,
-  status: number,
-  linkParentId?: number,
-): Response | Promise<Response> =>
-  result.ok
-    ? jsonResponse({ [key]: wireLink(result.value) }, status)
-    : itemChildFailure(refusals, result.error, linkParentId);
-
-const itemChildRoute =
-  (
-    run: (
-      itemId: number,
-      params: RouteParams,
-      body: Record<string, unknown>,
-    ) => Promise<Response>,
-  ): RouteHandlerFn =>
-  (request, params) =>
-    withAuth(request, itemPolicy, (_session, body) =>
-      run(params.itemId as number, params, body),
-    );
-
-/** Parse a child link request body, answering 404 when the stock item is
- *  missing so invalid bodies still distinguish missing items from bad input. */
-const withItemChildBody = <Schema extends v.GenericSchema>(
-  schema: Schema,
-  run: (
-    itemId: number,
-    params: RouteParams,
-    parsed: v.InferOutput<Schema>,
-  ) => Promise<Response>,
-): RouteHandlerFn =>
-  itemChildRoute(async (itemId, params, body) => {
-    const parsed = parseApiBody(schema, body);
-    if (!parsed.ok) {
-      return (await itemExistsPrimary(itemId))
-        ? apiErrorResponse(parsed.error)
-        : itemNotFound();
-    }
-    return await run(itemId, params, parsed.value);
-  });
-
-const itemChildHandlers = <
-  ChildName extends keyof typeof stockItemApi.children,
-  Row extends StockItemAccessory | StockItemListing,
-  Failure extends string,
->(spec: {
-  readonly child: ChildName;
-  readonly create: (
-    itemId: number,
-    parsed: v.InferOutput<
-      (typeof stockItemApi.children)[ChildName]["createBodySchema"]
-    >,
-  ) => Promise<Result<Row, Failure>>;
-  readonly detach: (
-    itemId: number,
-    childId: number,
-    confirmation: string | null,
-  ) => Promise<Result<void, Failure | "confirmation_mismatch">>;
-  readonly label: string;
-  readonly refusals: RefusalWords<Failure>;
-  readonly responseKey: "accessory" | "listing";
-  readonly update: (
-    itemId: number,
-    childId: number,
-    parsed: v.InferOutput<
-      (typeof stockItemApi.children)[ChildName]["updateBodySchema"]
-    >,
-  ) => Promise<Result<Row, Failure>>;
-}) => {
-  const childSpec = stockItemApi.children[spec.child];
-  return {
-    create: withItemChildBody(
-      childSpec.createBodySchema,
-      async (itemId, _params, parsed) =>
-        itemChildAnswer(
-          spec.responseKey,
-          spec.refusals,
-          await spec.create(itemId, parsed),
-          201,
-        ),
-    ),
-    delete: itemChildRoute(async (itemId, params, body) => {
-      const parsed = v.safeParse(DeleteBodySchema, body);
-      const detached = await spec.detach(
-        itemId,
-        params[childSpec.idParam] as number,
-        parsed.success ? parsed.output.confirm_identifier : null,
-      );
-      if (detached.ok) return jsonResponse({ status: "ok" });
-      return detached.error === "confirmation_mismatch"
-        ? apiErrorResponse(identifierMismatchMessage(spec.label))
-        : itemChildFailure(spec.refusals, detached.error, itemId);
-    }),
-    update: withItemChildBody(
-      childSpec.updateBodySchema,
-      async (itemId, params, parsed) =>
-        itemChildAnswer(
-          spec.responseKey,
-          spec.refusals,
-          await spec.update(
-            itemId,
-            params[childSpec.idParam] as number,
-            parsed,
-          ),
-          200,
-          itemId,
-        ),
-    ),
-  };
-};
-
-const handleAccessoryList = itemChildRoute(async (itemId) => {
-  const links = await getStockItemKitLinks(itemId);
-  return links === null
-    ? itemNotFound()
-    : jsonResponse({
-        accessories: links.accessories.map(wireLink),
-        parents: links.parents.map(wireLink),
-      });
-});
-
-const handleListingList = itemChildRoute(async (itemId) => {
-  const listings = await getStockItemListings(itemId);
-  return listings === null
-    ? itemNotFound()
-    : jsonResponse({ listings: listings.map(wireLink) });
-});
-
 const itemOptions = stockApiOptions(
   "item",
   stockItemRecord,
@@ -423,53 +236,10 @@ export const stockItemApiRoutes = recordApi(
   { ...stockItemRecord, getAll: getAllStockItems },
   {
     ...itemOptions,
-    childHandlers: {
-      accessories: itemChildHandlers<
-        "accessories",
-        StockItemAccessory,
-        StockAccessoryFailure
-      >({
-        child: "accessories",
-        create: (itemId, parsed) =>
-          attachStockItemAccessory(itemId, {
-            accessoryItemId: parsed.accessory_item_id,
-            ...kitOptionsFromWire(parsed),
-          }),
-        detach: kitLinkOps.detachConfirmed,
-        label: "Accessory name",
-        refusals: stockItemAccessoryRefusals,
-        responseKey: "accessory",
-        update: (itemId, accessoryId, parsed) =>
-          updateStockItemAccessory(
-            itemId,
-            accessoryId,
-            kitOptionsFromWire(parsed),
-          ),
-      }),
-      listings: itemChildHandlers<
-        "listings",
-        StockItemListing,
-        StockItemListingFailure
-      >({
-        child: "listings",
-        create: (itemId, parsed) =>
-          attachStockItemListing(
-            itemId,
-            parsed.listing_id,
-            parsed.quantity_required,
-          ),
-        detach: listingLinkOps.detachConfirmed,
-        label: "Listing name",
-        refusals: stockItemListingRefusals,
-        responseKey: "listing",
-        update: (itemId, listingId, parsed) =>
-          updateStockItemListing(itemId, listingId, parsed.quantity_required),
-      }),
-    },
+    childHandlers: stockItemLinkApi.childHandlers,
     customHandlers: {
       ...itemOptions.customHandlers,
-      accessories: handleAccessoryList,
-      listings: handleListingList,
+      ...stockItemLinkApi.customHandlers,
     },
   },
 );

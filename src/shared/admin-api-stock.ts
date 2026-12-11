@@ -124,8 +124,21 @@ export const stockItemApi = {
   createBodySchema: itemWriteBody(itemResource.api.createBodySchema),
   custom: {
     ...itemResource.api.custom,
-    accessories: { method: "GET", subpath: ":itemId/accessories" },
-    listings: { method: "GET", subpath: ":itemId/listings" },
+    accessories: {
+      method: "GET",
+      responseSchema: v.object({
+        accessories: v.array(StockItemAccessoryRowSchema),
+        parents: v.array(StockItemAccessoryRowSchema),
+      }),
+      subpath: ":itemId/accessories",
+    },
+    listings: {
+      method: "GET",
+      responseSchema: v.object({
+        listings: v.array(StockItemListingRowSchema),
+      }),
+      subpath: ":itemId/listings",
+    },
   },
   updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
 } as const;
