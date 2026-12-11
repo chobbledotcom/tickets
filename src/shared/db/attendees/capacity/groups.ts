@@ -18,6 +18,7 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { fieldById, mapById, requiredMapValue, unique } from "#fp";
 import { capacityRuleTypeSql, countsPerDate } from "#shared/capacity-rules.ts";
+import { tightestGroupLimit } from "#shared/group-capacity.ts";
 import type { BatchLookup } from "#shared/request-cache.ts";
 import type { ListingType } from "#types";
 import { getListingGroupMembership, useListingById } from "./listing.ts";
@@ -139,11 +140,11 @@ export const remainingByListingOverGroups = (
 ): RemainingMap => {
   const result: RemainingMap = new Map();
   for (const id of listingIds) {
-    const values = listingGroups
-      .idsFor(membership, id)
-      .map((groupId) => byGroup.get(groupId))
-      .filter((value): value is number => value !== undefined);
-    if (values.length > 0) result.set(id, Math.min(...values));
+    const limit = tightestGroupLimit(
+      listingGroups.idsFor(membership, id),
+      byGroup,
+    );
+    if (limit !== undefined) result.set(id, limit);
   }
   return result;
 };
