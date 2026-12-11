@@ -1,0 +1,174 @@
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import {
+  DESKTOP_TARGETS,
+  desktopCompileArgs,
+  releaseOutputs,
+  resolveDesktopTarget,
+  wrapPngAsIco,
+} from "#scripts/desktop/artifacts.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { walkSourceFiles } from "#test-utils/walk-src.ts";
+
+const desktopWorkflowPath = ".github/workflows/publish-desktop.yml";
+const releaseWorkflowPath = ".github/workflows/release.yml";
+const pinPath = "nix/desktop-deno.json";
+
+const githubExpr = (expression: string): string =>
+  ["$", "{{ ", expression, " }}"].join("");
+
+describe("desktop artifact layout", () => {
+  it("validates supported target triples and rejects unknown ones", () => {
+    for (const target of Object.keys(DESKTOP_TARGETS)) {
+      expect(resolveDesktopTarget(target)).toBe(target);
+    }
+    expect(() => resolveDesktopTarget("aarch64-pc-windows-msvc")).toThrow(
+      'Unsupported desktop target "aarch64-pc-windows-msvc"',
+    );
+  });
+
+  it("stages product-named packages and emits platform-tagged release names", () => {
+    expect(
+      releaseOutputs("x86_64-unknown-linux-gnu", "dist/desktop", "out"),
+    ).toEqual({
+      archiveFile: "out/tickets-linux-x64.tar.gz",
+      bundleDir: "dist/desktop/tickets",
+      packageFile: "out/tickets-linux-x64.AppImage",
+      stagedPackageFile: "dist/desktop/Tickets.AppImage",
+    });
+    expect(
+      releaseOutputs("aarch64-apple-darwin", "dist/desktop", "out"),
+    ).toEqual({
+      archiveFile: null,
+      bundleDir: "dist/desktop/tickets",
+      packageFile: "out/tickets-darwin-arm64.dmg",
+      stagedPackageFile: "dist/desktop/Tickets.dmg",
+    });
+    expect(
+      releaseOutputs("x86_64-pc-windows-msvc", "dist/desktop", "out"),
+    ).toEqual({
+      archiveFile: "out/tickets-windows-x64.zip",
+      bundleDir: "dist/desktop/tickets",
+      packageFile: "out/tickets-windows-x64.msi",
+      stagedPackageFile: "dist/desktop/Tickets.msi",
+    });
+  });
+
+  it("builds compile flags with an optional cross-compilation target", () => {
+    const nativeArgs = desktopCompileArgs({
+      iconPath: "dist/desktop/icons/tickets.png",
+      outputPath: "dist/desktop/tickets",
+    });
+    expect(nativeArgs).toContain("--frozen");
+    expect(nativeArgs).toContain("--exclude-unused-npm");
+    expect(nativeArgs).not.toContain("--target");
+
+    const crossArgs = desktopCompileArgs({
+      cachedOnly: true,
+      iconPath: "dist/desktop/icons/tickets.ico",
+      outputPath: "dist/desktop/Tickets.msi",
+      target: "x86_64-pc-windows-msvc",
+    });
+    expect(crossArgs).toContain("--cached-only");
+    expect(crossArgs).toContain("--target");
+    expect(crossArgs).toContain("x86_64-pc-windows-msvc");
+  });
+
+  it("wraps a 256x256 PNG payload inside a valid 22-byte ICO container", () => {
+    const payload = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d]);
+    const ico = wrapPngAsIco(payload);
+
+    expect(Array.from(ico.slice(0, 22))).toEqual([
+      0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 32, 0, 5, 0, 0, 0, 22, 0, 0, 0,
+    ]);
+    expect(Array.from(ico.slice(22))).toEqual(Array.from(payload));
+  });
+});
+
+describe("desktop release workflow and pins", () => {
+  it("pins a version and SHA-256 checksum for every supported desktop target", async () => {
+    const pin = JSON.parse(await Deno.readTextFile(pinPath));
+    expect(pin.version).toMatch(/^2\.\d+\.\d+$/);
+    expect(Object.keys(pin.targets).toSorted()).toEqual(
+      Object.keys(DESKTOP_TARGETS).toSorted(),
+    );
+    for (const hash of Object.values(pin.targets)) {
+      expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    }
+    for (const [target, hash] of Object.entries(pin.depsHashes)) {
+      expect(Object.keys(DESKTOP_TARGETS)).toContain(target);
+      expect(hash).toMatch(/^sha256-[A-Za-z0-9+/]{43}=$/);
+    }
+  });
+
+  it("pins flake.nix nixpkgs to the same revision as devenv.yaml", async () => {
+    const flake = await Deno.readTextFile("flake.nix");
+    const devenvYaml = await Deno.readTextFile("devenv.yaml");
+    const devenvRev =
+      /nixpkgs:\n\s+url: (github:NixOS\/nixpkgs\/[0-9a-f]{40})/.exec(
+        devenvYaml,
+      )?.[1];
+    expect(flake).toContain(`nixpkgs.url = "${devenvRev}";`);
+  });
+
+  it("calls publish-desktop only from Create Release after the release succeeds", async () => {
+    const release = await Deno.readTextFile(releaseWorkflowPath);
+    expectIncludesAll(release, [
+      [
+        "  publish-desktop:",
+        "    needs: release",
+        "    permissions:",
+        "      contents: write",
+        "    uses: $/.github/workflows/publish-desktop.yml",
+        "    with:",
+        `      release_tag: ${githubExpr("needs.release.outputs.tag")}`,
+      ].join("\n"),
+    ]);
+    const callers = walkSourceFiles(".github/workflows", [
+      ".yml",
+      ".yaml",
+    ]).filter((path) =>
+      Deno.readTextFileSync(path).includes(`uses: $/${desktopWorkflowPath}`),
+    );
+    expect(callers).toEqual([releaseWorkflowPath]);
+  });
+
+  it("restricts desktop publication to workflow_call on main and covers all targets", async () => {
+    const workflow = await Deno.readTextFile(desktopWorkflowPath);
+    expectIncludesAll(workflow, [
+      "workflow_call:",
+      "if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'",
+      `ref: ${githubExpr("github.sha")}`,
+      "persist-credentials: false",
+      "bash scripts/ci/setup-desktop-deno.sh",
+      "bash scripts/ci/deno-install.sh",
+      "deno task build:desktop --release",
+      "gh release upload",
+      "linux-x64",
+      "linux-arm64",
+      "darwin-arm64",
+      "darwin-x64",
+      "windows-x64",
+    ]);
+  });
+
+  it("rejects unsupported platforms in setup-desktop-deno.sh", async () => {
+    const temp = await Deno.makeTempDir();
+    try {
+      await Deno.writeTextFile(`${temp}/uname`, "#!/bin/sh\necho Plan9\n");
+      await Deno.chmod(`${temp}/uname`, 0o755);
+      const output = await new Deno.Command("bash", {
+        args: ["scripts/ci/setup-desktop-deno.sh"],
+        env: { PATH: `${temp}:${Deno.env.get("PATH") ?? ""}` },
+        stderr: "piped",
+        stdout: "piped",
+      }).output();
+      expect(output.code).toBe(1);
+      expect(new TextDecoder().decode(output.stderr)).toContain(
+        "Unsupported desktop runner platform: Plan9-Plan9",
+      );
+    } finally {
+      await Deno.remove(temp, { recursive: true });
+    }
+  });
+});

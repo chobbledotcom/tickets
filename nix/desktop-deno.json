@@ -1,0 +1,13 @@
+{
+  "depsHashes": {
+    "x86_64-unknown-linux-gnu": "sha256-vqzHdg6DfRDMu3T/ZUUMP4RLZcaUv++yqAVyW8+mUQ4="
+  },
+  "targets": {
+    "aarch64-apple-darwin": "09a92f9c78ae8f6215631156dd5585f038aa81f9e20d185d6f8a7dcfe925e17f",
+    "aarch64-unknown-linux-gnu": "038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1",
+    "x86_64-apple-darwin": "a9b39ef1fb1839eb3a5c37573f3967ce43be4ea0cc0592cacec7a924b2f9e6cb",
+    "x86_64-pc-windows-msvc": "efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade",
+    "x86_64-unknown-linux-gnu": "96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+  },
+  "version": "2.9.9"
+}

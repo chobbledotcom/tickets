@@ -2,6 +2,13 @@
   "name": "tickets",
   "version": "1.0.0",
   "exports": "./src/index.ts",
+  "desktop": {
+    "app": {
+      "identifier": "com.chobbledotcom.tickets",
+      "name": "Tickets"
+    },
+    "backend": "webview"
+  },
   "workspace": [
     "e2e-payments"
   ],
@@ -11,6 +18,8 @@
     "dev": "deno task build:static && SERVE_WATCH=--watch deno task serve",
     "build:static": "deno run --allow-env --allow-read --allow-write --allow-run --allow-net scripts/build-static-assets.ts",
     "build:edge": "deno run --allow-env --allow-read --allow-write --allow-run --allow-net scripts/build-edge.ts",
+    "build:desktop": "deno run --allow-env --allow-read --allow-write --allow-run --allow-net --allow-ffi --allow-sys scripts/build-desktop.ts",
+    "start:desktop": "deno task build:desktop && bash scripts/devenv/with-local-storage.sh start-desktop",
     "bundle:report": "deno task build:edge && deno run -A scripts/bench/bundle-composition/report.ts",
     "bench:cold-start": "deno run -A scripts/bench/cold-start/first-request.ts",
     "build:deploy": "deno run --allow-env --allow-read --allow-write --allow-run --allow-net scripts/build-deploy.ts",
