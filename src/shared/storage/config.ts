@@ -10,7 +10,7 @@ import { getEnv } from "#shared/env.ts";
 import { createScopedValue } from "#shared/request-scoped.ts";
 
 export interface StorageConfig {
-  /** Local storage path override for tests. Empty clears it, and Bunny credentials win. */
+  /** Local path override for tests. Bunny credentials still take priority. */
   localPath?: string;
   zoneKey: string;
   zoneName: string;
