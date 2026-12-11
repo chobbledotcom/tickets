@@ -63,7 +63,7 @@ import {
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
-import { EMPTY_KIT_ROLLUP, kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
@@ -253,7 +253,6 @@ export const stockItemEditData = async (id: number) => {
       allKitLinksQuery(),
       itemListingsQuery(id),
     ]);
-  const itemsById = byId(items);
   const linkedListingIds = new Set(
     linkedListings.map((link) => link.listingId),
   );
@@ -265,9 +264,12 @@ export const stockItemEditData = async (id: number) => {
       linkedListingIds,
     ),
     choices: { locations: inTreeOrder(locations) },
-    kitRollup: itemsById.has(id)
-      ? kitRollupFor(id, itemsById, links, settingsRead.warehouseReservedReady)
-      : EMPTY_KIT_ROLLUP,
+    kitRollup: kitRollupFor(
+      id,
+      byId(items),
+      links,
+      settingsRead.warehouseReservedReady,
+    ),
     linkedListings,
     movements: movements.map(shownMovement),
   };

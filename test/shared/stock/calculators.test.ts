@@ -334,7 +334,7 @@ describe("stock calculators", () => {
     });
   });
 
-  it("packs in place only when parent and accessory are on hand at the same location, preserving subtree additivity", () => {
+  it("packs in place only when parent and accessory are at the same location and both on hand or both away, preserving subtree additivity", () => {
     const locations = [
       loc(1),
       loc(2, { parentId: 1 }),
@@ -366,11 +366,23 @@ describe("stock calculators", () => {
     expect(parentVol?.used).toBe((binAVol?.used ?? 0) + (binBVol?.used ?? 0));
     expect(parentVol?.packedInside).toBe(0);
 
-    // Filtered collections also require matching location & on-hand status in place,
+    // A parent that is away leaves its accessory loose in place,
     // while assembled kit rollups pack across locations and statuses.
     expect(
       summarizeStockCollection([awayTent, pegsHere], links).volumeCm3,
     ).toMatchObject({ packedInside: 0, total: 9000 });
+    // A parent and its accessory that are away together stay packed.
+    const awayPegs = stockMeasureItem(5, {
+      ...cube(100),
+      locationId: 2,
+      status: "checked_out",
+    });
+    expect(
+      summarizeStockCollection(
+        [awayTent, awayPegs],
+        [stockKitLink(3, 5, { packedInsideParent: true })],
+      ).volumeCm3,
+    ).toMatchObject({ packedInside: 1000, total: 8000 });
     expect(
       summarizeStockCollection([tent, pegsOtherBin], links, "assembled")
         .volumeCm3,

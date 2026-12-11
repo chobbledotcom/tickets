@@ -190,6 +190,37 @@ describe("stock kit rollup", () => {
     expect(rollup.weightG.total).toBe(500);
   });
 
+  it("gives an empty rollup for an item that was deleted before the read, even with links left over", () => {
+    const others = byId([stockMeasureItem(1, { weightG: 500 })]);
+    const empty = {
+      footprintCm2: {
+        measuredItems: 0,
+        packedInside: 0,
+        total: 0,
+        unmeasuredItems: 0,
+      },
+      readiness: {
+        blocking: [],
+        kind: "no_accessories",
+        optionalCount: 0,
+        ready: 0,
+        reservedCount: 0,
+        total: 0,
+      },
+      volumeCm3: {
+        measuredItems: 0,
+        packedInside: 0,
+        total: 0,
+        unmeasuredItems: 0,
+      },
+      weightG: { measuredItems: 0, total: 0, unmeasuredItems: 0 },
+    };
+    expect(kitRollupFor(99, others, [], false)).toEqual(empty);
+    expect(kitRollupFor(99, others, [stockKitLink(99, 1)], true)).toEqual(
+      empty,
+    );
+  });
+
   it("throws on broken data and does not report the kit as ready", () => {
     const items = byId([
       stockMeasureItem(1),
@@ -210,7 +241,6 @@ describe("stock kit rollup", () => {
     ).toThrow(loopError);
 
     const onlyRoot = byId([stockMeasureItem(1)]);
-    expect(() => kitRollupFor(99, onlyRoot, [], false)).toThrow();
     expect(() =>
       kitRollupFor(1, onlyRoot, [stockKitLink(1, 2)], false),
     ).toThrow();

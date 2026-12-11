@@ -158,8 +158,9 @@ const packedParentsOf = (
   );
 
 /** When a packed accessory sits inside its parent. `in_place` needs both
- *  items on hand at the same location. `assembled` packs any kit accessory
- *  whose parent is in the kit. */
+ *  items at the same location, and both on hand or both away. A parent that
+ *  is away leaves its accessory loose on the shelf. `assembled` packs any kit
+ *  accessory whose parent is in the kit. */
 export type PackingMode = "assembled" | "in_place";
 
 const packedInParent = (
@@ -169,8 +170,7 @@ const packedInParent = (
 ): boolean =>
   packing === "assembled" ||
   (item.locationId === parent.locationId &&
-    isStockItemOnHand(item) &&
-    isStockItemOnHand(parent));
+    isStockItemOnHand(item) === isStockItemOnHand(parent));
 
 /** Split the units of `item` into loose and packed. Each unit of the parent
  *  holds `quantityRequired` units when both satisfy `packing`. */

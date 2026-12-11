@@ -261,21 +261,23 @@ const kitRollupFrom = (
   weightG: summary.weightG,
 });
 
-/** Rollup for a page whose item is no longer present when the batch runs. */
-export const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
+const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
   summarizeStockCollection([]),
   NO_ACCESSORIES_READINESS,
 );
 
 /** Compute kit rollup and readiness for one assembled kit rooted at `rootId`.
- *  `reservedCountsAsReady` comes from the site's Warehouse setting. */
+ *  `reservedCountsAsReady` comes from the site's Warehouse setting. A page
+ *  can read an item, and a delete can remove it before this read: that item
+ *  has an empty rollup. A missing accessory is broken data, and throws. */
 export const kitRollupFor = (
   rootId: number,
   itemsById: ReadonlyMap<number, StockMeasureItem>,
   links: readonly StockKitLink[],
   reservedCountsAsReady: boolean,
 ): KitRollup => {
-  const root = requiredMapValue(itemsById, rootId);
+  const root = itemsById.get(rootId);
+  if (root === undefined) return EMPTY_KIT_ROLLUP;
   const outgoing = outgoingByParent(links);
   const descendantIds = reachableFrom(rootId, (id) =>
     (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
