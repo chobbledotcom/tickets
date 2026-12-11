@@ -119,19 +119,18 @@ export const thingsGroupedTogether: ChangeOneThing<ThingForSale[]> = async (
 const bundleForm = (
   world: TicketsWorld,
   parts: PartOfBundle[],
-  html: string,
+  form: HTMLFormElement,
 ): Record<string, string> => {
   const filledIn = Object.fromEntries(
     map((part: PartOfBundle) => {
       const box = `packagePrice${listingIdNamed(world, part.name)}`;
-      assertStringIncludes(html, `name="${box}"`);
       return [
         box,
         part.bundlePrice === undefined ? "" : part.bundlePrice.toFixed(2),
       ] as const;
     })(parts),
   );
-  expectCanReallySend(html, filledIn);
+  expectCanReallySend(form, filledIn);
   return filledIn;
 };
 
@@ -140,21 +139,21 @@ const bundleForm = (
  * already ticked would let the story report that the organiser turned something
  * on when a real click would have turned it off. */
 const choiceOnForm = (
-  html: string,
+  form: HTMLFormElement,
   field: string,
   wanted: boolean,
 ): string[] => {
-  const value = checkboxValueOffered(html, field);
-  assert(!tickedCheckboxes(html, field).includes(value));
+  const value = checkboxValueOffered(form, field);
+  assert(!tickedCheckboxes(form, field).includes(value));
   return wanted ? [value] : [];
 };
 
 /** The organiser unticks a box that was ticked. Unticking only means anything
  * if the page had it ticked, so a form that came back already clear fails here
  * rather than the story "changing" something that was never set. */
-const boxCleared = (html: string, field: string): string[] => {
-  assertArrayIncludes(tickedCheckboxes(html, field), [
-    checkboxValueOffered(html, field),
+const boxCleared = (form: HTMLFormElement, field: string): string[] => {
+  assertArrayIncludes(tickedCheckboxes(form, field), [
+    checkboxValueOffered(form, field),
   ]);
   return [];
 };
@@ -294,8 +293,11 @@ export const customerBuysBundles: BuysBundles = async (
   const browser = await customerOpensBundlePage(world, name);
   // The box's name carries the group it belongs to, read off the page the
   // customer is really filling in rather than guessed from the id.
+  const selected = browser.selectForm("Continue", ["email", "name"]);
   const quantityField = stillThere(
-    browser.currentHtml.match(/name="(packageQuantity[^"]*)"/)?.[1],
+    selected.form.querySelector<HTMLSelectElement>(
+      'select[name^="packageQuantity"]',
+    )?.name,
     "bundle quantity box",
   );
   const filledIn = {
@@ -303,8 +305,8 @@ export const customerBuysBundles: BuysBundles = async (
     name: "Buyer",
     [quantityField]: String(howMany),
   };
-  expectCanReallySend(browser.currentHtml, filledIn);
-  await browser.submitForm(filledIn, "Continue");
+  expectCanReallySend(selected.form, filledIn);
+  await browser.sendSelectedForm(selected, filledIn);
   keepsTicketFor(world, [name], codeOnTheLinkTheyWereGiven(browser));
 };
 
@@ -323,9 +325,10 @@ export const organiserDeletesBundle: ReadAboutOneThing = async (
     world,
     `/admin/groups/${bundleNamed(world, name).id}/delete`,
   );
-  const typed = "confirmIdentifier";
-  expect(whyValueCannotBeSent(browser.currentHtml, typed, name)).toBeNull();
-  await browser.submitForm({ [typed]: name }, "Delete Group");
+  const values = { confirmIdentifier: name };
+  const selected = browser.selectForm("Delete Group", Object.keys(values));
+  expectCanReallySend(selected.form, values);
+  await browser.sendSelectedForm(selected, values);
   return browser.pageText;
 };
 
@@ -349,5 +352,7 @@ export const expectPartOnSaleAlone: ActOnOneThing = async (world, part) => {
   const browser = await customerOpensPartPage(world, part);
   assertStringIncludes(browser.pageText, part);
   const box = `quantity${listingNamed(world, part).id}`;
-  expect(whyValueCannotBeSent(browser.currentHtml, box, "1")).toBeNull();
+  expect(
+    whyValueCannotBeSent(browser.selectForm("Continue", [box]).form, box, "1"),
+  ).toBeNull();
 };

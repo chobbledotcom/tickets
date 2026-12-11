@@ -20,7 +20,8 @@ import {
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
-import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
+import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import type { EmailTemplateType } from "#types";
 
 /** The settings tab that edits one email template. */
@@ -99,6 +100,11 @@ export const wordingKeptFor = readsAnEmail((which) =>
  * be the owner's words mixed into the site's. */
 export const SITES_OWN_WORDING: EmailContent = threeParts(() => "");
 
+const emailForm = async (world: TicketsWorld, which: EmailTemplateType) => {
+  const page = await openAdminPage(world, templatePagePath(which));
+  return page.selectFormAt(savePathFor(which)).form;
+};
+
 /** What every box on one template's form would send, read off that form. */
 type ReadsTheEmailBoxes = (
   world: TicketsWorld,
@@ -113,9 +119,10 @@ export const wordingTheBoxesWouldSend: ReadsTheEmailBoxes = async (
   world,
   which,
 ) => {
-  const page = await openAdminPage(world, templatePagePath(which));
+  const form = await emailForm(world, which);
+  const values = new URLSearchParams(extractFormEntries(form));
   return threeParts((part) => {
-    const sent = page.wouldSendAt(savePathFor(which), part);
+    const sent = values.get(part);
     // A missing box is not an empty one. Without this the caller compares
     // three absent controls against three empty strings and passes.
     if (sent === null) throw new Error(`No ${part} box for the ${which} email`);
@@ -160,12 +167,11 @@ export const subjectShownBehindTheBox = async (
   world: TicketsWorld,
   which: EmailTemplateType,
 ): Promise<string | null> => {
-  const form = (await openAdminPage(world, templatePagePath(which))).formBodyAt(
-    savePathFor(which),
+  const form = await emailForm(world, which);
+  return (
+    form.querySelector('input[name="subject"]')?.getAttribute("placeholder") ??
+    null
   );
-  const box = form.match(/<input\b[^>]*(?<=\s)name="subject"[^>]*>/i)?.[0];
-  const shown = box?.match(/(?<=\s)placeholder="([^"]*)"/)?.[1];
-  return shown === undefined ? null : decodeEntities(shown);
 };
 
 /** The fixed words of a template: everything outside its `{{ }}` and `{% %}`
@@ -182,21 +188,12 @@ export const firstFixedWordsOf = (template: string): string =>
  * in, and the hint shown while the box is empty. Both live on the same tag, so
  * one read answers for both. Null means the page renders no such box. */
 export const whatTheBoxCarries = (
-  page: string,
+  page: PageScope,
   box: string,
 ): { fillsInWith: string | null; hint: string | null } => {
-  // Each name must start after a space. A word boundary would also match the
-  // tail of `data-id` or `data-placeholder`, so a page that renamed the real
-  // attribute would still answer, with the wrong value.
-  const tag = page.match(
-    new RegExp(`<textarea\\b[^>]*(?<=\\s)id="${box}"[^>]*>`, "i"),
-  )?.[0];
-  const attribute = (name: string): string | null => {
-    const carried = tag?.match(new RegExp(`(?<=\\s)${name}="([^"]*)"`))?.[1];
-    return carried === undefined ? null : decodeEntities(carried);
-  };
+  const control = pageRoot(page).querySelector(`textarea[id="${box}"]`);
   return {
-    fillsInWith: attribute("data-default-tpl"),
-    hint: attribute("placeholder"),
+    fillsInWith: control?.getAttribute("data-default-tpl") ?? null,
+    hint: control?.getAttribute("placeholder") ?? null,
   };
 };

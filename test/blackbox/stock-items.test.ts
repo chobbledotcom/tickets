@@ -37,6 +37,9 @@ import {
 } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
+import { optionValue } from "#test-utils/test-browser/forms.ts";
+import type { PageScope } from "#test-utils/test-browser/page.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 const ADD = { action: LIST, field: "sku", page: `${LIST}/new` };
 
@@ -82,13 +85,12 @@ const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
 /* jscpd:ignore-end */
 
 /** The value and the words of each choice of one list of a page. */
-const choicesOf = (html: string, name: string): string[][] => {
-  const list = html.match(
-    new RegExp(`<select[^>]* name="${name}"[^>]*>(.*?)</select>`, "s"),
-  );
-  return [...list![1]!.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map(
-    ([, value, words]) => [value!, words!],
-  );
+const choicesOf = (page: PageScope, name: string): string[][] => {
+  const select = pageRegion(page, `select[name="${name}"]`, `${name} list`);
+  return Array.from(select.querySelectorAll("option"), (option) => [
+    optionValue(option),
+    pageText(option),
+  ]);
 };
 
 describeWithEnv("stock items", { db: true }, () => {
@@ -123,11 +125,11 @@ describeWithEnv("stock items", { db: true }, () => {
         (page) => room.app.get(page),
       );
       expect(pages.map(fieldsetsOf)).toEqual([FIELDSETS, FIELDSETS]);
-      expect(choicesOf(pages[0]!.html, "locationId")).toEqual([
+      expect(choicesOf(pages[0]!, "locationId")).toEqual([
         ["", "Choose a location"],
         [String(room.bin.id), "B1"],
       ]);
-      expect(choicesOf(pages[1]!.html, "listingId")).toEqual([
+      expect(choicesOf(pages[1]!, "listingId")).toEqual([
         ["", "Choose a listing"],
         [String(room.listing.id), "Tent"],
       ]);

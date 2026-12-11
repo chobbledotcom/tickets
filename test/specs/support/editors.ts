@@ -20,6 +20,7 @@ import {
 } from "#test/specs/support/browser.ts";
 import { sessionCookie } from "#test/specs/support/evidence.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
+import { sendFromButton } from "#test/specs/support/form-controls.ts";
 import {
   listingIdNamed,
   listingNamed,
@@ -137,8 +138,15 @@ export const saveNewListingForGuide = async (
   formCapture: EvidenceCaptureId,
   pageCapture: EvidenceCaptureId,
 ): Promise<void> => {
-  expectCanReallySend(browser.currentHtml, typed);
-  await browser.submitForm(typed, t("listings_table.create_listing"));
+  await sendFromButton(
+    browser,
+    t("listings_table.create_listing"),
+    Object.keys(typed),
+    (form) => {
+      expectCanReallySend(form, typed);
+      return typed;
+    },
+  );
   const made = await listingSoldAsOrNull(name);
   if (made === null) {
     throw new Error(`The site sells no listing called ${name}`);

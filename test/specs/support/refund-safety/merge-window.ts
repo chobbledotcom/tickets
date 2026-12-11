@@ -1,12 +1,13 @@
 /** A real merge form kept open while another owner window starts a refund. */
 
-import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { choicesForQuestion } from "#test/specs/support/form-controls/reading.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
+import {
+  fillInAndSend,
+  fillSelectedAndSend,
+} from "#test/specs/support/form-controls.ts";
 import { buyFreePlaceThroughPublicPage } from "#test/specs/support/refund-safety/journeys.ts";
 import {
   refundSafety,
@@ -15,11 +16,8 @@ import {
 } from "#test/specs/support/refund-safety/state.ts";
 import type { StoryJourney, TicketsWorld } from "#test/specs/support/world.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
-import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
-import {
-  findFormByButton,
-  findForms,
-} from "#test-utils/test-browser/pressing.ts";
+import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
+import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Attendee } from "#types";
 import { openAttendeeActions, type RefundWindows } from "./windows.ts";
@@ -27,7 +25,8 @@ import { openAttendeeActions, type RefundWindows } from "./windows.ts";
 const MERGE_BUTTON = "Merge and delete source customer";
 
 interface KeptMergeForm {
-  readonly html: string;
+  readonly page: TestBrowser["page"];
+  readonly selected: SelectedForm;
   readonly values: Record<string, string>;
 }
 
@@ -116,16 +115,13 @@ export const openMergeChoicesInSecondWindow = async (
   expect(browser.containsText("Merge Preview")).toBe(true);
 };
 
-const sourceChoices = (html: string): Record<string, string> =>
+const sourceChoices = (form: HTMLFormElement): Record<string, string> =>
   Object.fromEntries(
-    extractFormEntries(html)
-      .map(([field]) => field)
+    usableInputsOfKind(form, "radio")
       .filter(
-        (field) =>
-          field.startsWith("pii_") &&
-          choicesForQuestion(html, field).includes("source"),
+        (input) => input.name.startsWith("pii_") && input.value === "source",
       )
-      .map((field) => [field, "source"]),
+      .map((input) => [input.name, input.value]),
   );
 
 /** Keep every paid-source detail the rendered form lets the owner choose. */
@@ -133,15 +129,13 @@ export const choosePaidDetails = (
   world: TicketsWorld,
   windows: RefundWindows,
 ): void => {
-  const form = findFormByButton(
-    findForms(windows.second.currentHtml),
-    MERGE_BUTTON,
-  );
-  const values = sourceChoices(form.body);
-  for (const field of Object.keys(values)) {
-    assertArrayIncludes(choicesForQuestion(form.body, field), ["source"]);
-  }
-  keptForms.set(world, { html: form.body, values });
+  const browser = windows.second;
+  const selected = browser.selectForm(MERGE_BUTTON);
+  keptForms.set(world, {
+    page: browser.page,
+    selected,
+    values: sourceChoices(selected.form),
+  });
 };
 
 /** The merge the second owner window kept, pressed from that same window. */
@@ -157,11 +151,10 @@ export const submitKeptMerge: SubmitsKeptMerge = async (world, windows) => {
     throw new Error("The owner has not chosen what the merge should keep");
   }
   const browser = windows.second;
-  const current = browser.formBodyFor(MERGE_BUTTON, Object.keys(kept.values));
-  if (current !== kept.html) {
+  if (browser.page !== kept.page) {
     throw new Error("The merge form changed before the owner pressed it");
   }
-  await fillInAndSend(browser, kept.values, MERGE_BUTTON);
+  await fillSelectedAndSend(browser, kept.selected, kept.values);
   return browser;
 };
 

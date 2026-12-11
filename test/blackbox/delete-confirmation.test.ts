@@ -18,7 +18,7 @@ import {
   openApi,
 } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { decodeEntities } from "#test-utils/test-browser/parsing.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
 
 const WRONG = "Not the name";
 
@@ -51,10 +51,6 @@ const pageMessage = (label: string): string =>
 
 const apiMessage = (label: string): string =>
   `${label} does not match. Please provide the exact ${label.toLowerCase()} in confirm_identifier.`;
-
-/** The words of a page, without its tags. */
-const pageText = (html: string): string =>
-  decodeEntities(html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " "));
 
 /** A record with a delete page and an API delete. */
 const both = (
@@ -264,7 +260,7 @@ const keptProblems = async (
 ): Promise<string[]> => {
   const text =
     row.keptAt === undefined
-      ? pageText((await app.get(row.page!.path)).html)
+      ? pageText(await app.get(row.page!.path))
       : JSON.stringify((await api.get(row.keptAt)).body);
   return text.includes(row.name) ? [] : [`${row.name} is gone`];
 };
@@ -279,7 +275,7 @@ const pageProblems = async (
   if (sent.status !== 302 || sent.location?.split("?")[0] !== row.page.path) {
     return [`${row.page.path} answered ${sent.status} to ${sent.location}`];
   }
-  const shown = pageText((await app.get(sent.location)).html);
+  const shown = pageText(await app.get(sent.location));
   const said = shown.includes(pageMessage(row.page.label))
     ? []
     : [`${row.page.path} did not say: ${pageMessage(row.page.label)}`];

@@ -14,7 +14,11 @@ import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
-import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import {
+  selectedEntries,
+  selectForRequest,
+} from "#test-utils/test-browser/pressing.ts";
+import { postForm } from "#test-utils/test-browser/submission.ts";
 
 /** Where one request goes. */
 export type Target = (request: Request) => Promise<Response>;
@@ -22,7 +26,7 @@ export type Target = (request: Request) => Promise<Response>;
 /** What a visitor sees after one request. A redirect is not followed. */
 export interface Page {
   headers: Headers;
-  html: string;
+  readonly html: string;
   /** The address that a redirect names, or null. */
   location: string | null;
   status: number;
@@ -81,65 +85,6 @@ const rememberCookies = (
       jar.set(name, pair.slice(at + 1));
     }
   }
-};
-
-const FORM_PATTERN = /<form\b[^>]*>[\s\S]*?<\/form>/gi;
-
-/** The value of one attribute of an HTML tag. */
-const attributeOf = (tag: string, name: string): string | undefined =>
-  tag.match(new RegExp(`\\b${name}="([^"]*)"`, "i"))?.[1];
-
-/** The submit button of `form` whose formaction is `action`, as the entries
- * a browser sends when it is pressed: its name and value, if it has a name. */
-const buttonPostingTo = (
-  form: string,
-  action: string,
-): [string, string][] | undefined => {
-  const tag = (form.match(/<button\b[^>]*>/gi) ?? []).find(
-    (button) => attributeOf(button, "formaction") === action,
-  );
-  if (tag === undefined) return;
-  const name = attributeOf(tag, "name");
-  return name === undefined ? [] : [[name, attributeOf(tag, "value") ?? ""]];
-};
-
-/** The form of `html` that posts to `action`: by its own action, or by the
- * formaction of a button in it, which a browser sends with the form. A loud
- * failure lists the actions that the page does offer. */
-const formWithAction = (
-  html: string,
-  action: string,
-): { form: string; pressed: [string, string][] } => {
-  const forms = html.match(FORM_PATTERN) ?? [];
-  const actionOf = (form: string): string | undefined =>
-    form.match(/<form\b[^>]*\baction="([^"]*)"/i)?.[1];
-  const own = forms.find((form) => actionOf(form) === action);
-  if (own !== undefined) return { form: own, pressed: [] };
-  for (const form of forms) {
-    const pressed = buttonPostingTo(form, action);
-    if (pressed !== undefined) return { form, pressed };
-  }
-  const offered = forms.map((form) => actionOf(form) ?? "(none)").join(", ");
-  throw new Error(
-    `The page offers no form with action "${action}". Forms: ${offered || "none"}.`,
-  );
-};
-
-/** The body that a browser sends for these entries: multipart when the form
- * asks for it, and URL-encoded otherwise. */
-const bodyFor = (
-  form: string,
-  entries: [string, string][],
-): { body: BodyInit; headers: Record<string, string> } => {
-  if (/<form\b[^>]*enctype="multipart\/form-data"/i.test(form)) {
-    const data = new FormData();
-    for (const [name, value] of entries) data.append(name, value);
-    return { body: data, headers: {} };
-  }
-  return {
-    body: new URLSearchParams(entries).toString(),
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-  };
 };
 
 /** Expand one field override into the entries a browser sends for it. */
@@ -209,12 +154,11 @@ export const createApp = (target: Target, cookie = ""): App => {
     action: string,
     fields: Fields = {},
   ): Promise<Page> => {
-    const { form, pressed } = formWithAction(page.html, action);
-    const { body, headers } = bodyFor(
-      form,
-      withFields([...extractFormEntries(form), ...pressed], fields),
+    const selected = selectForRequest(page, action);
+    const params = new URLSearchParams(
+      withFields(selectedEntries(selected), fields),
     );
-    return await send(action, { body, headers, method: "POST" });
+    return await send(selected.action, postForm(selected, params));
   };
 
   const submit = async (path: string, fields?: Fields, action = path) =>

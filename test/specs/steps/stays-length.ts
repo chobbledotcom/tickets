@@ -10,10 +10,7 @@ import {
   savesServedForm,
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
-import {
-  attribute,
-  boxFor,
-} from "#test/specs/support/form-controls/reading.ts";
+import { boxFor } from "#test/specs/support/form-controls/reading.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import {
   listingIdNamed,
@@ -333,10 +330,10 @@ Then(
       this,
       `/admin/listing/${listingIdNamed(this, name)}/edit`,
     );
-    const box = boxFor(browser.currentHtml, "durationDays");
+    const box = boxFor(browser.page, "durationDays");
     if (!box) {
       throw new Error(`The ${name} edit form offers no length box at all`);
     }
-    expect(attribute(box, "value")).toBe(String(days));
+    expect(box.getAttribute("value")).toBe(String(days));
   },
 );

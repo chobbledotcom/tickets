@@ -1,4 +1,3 @@
-import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { TestBrowser } from "#test-utils/test-browser.ts";
@@ -90,6 +89,23 @@ describe("TestBrowser submitting the one form that posts to an address", () => {
     });
   }
 
+  it("posts the pressed submit input and leaves the other input out", async () => {
+    const { browser, sent } = recordingBrowser();
+    browser.currentHtml = `
+      <form action="/search" method="get">
+        <input type="submit" name="go" value="Preview">
+        <input type="submit" name="go" value="Move" formaction="${SECOND_ROW}" formmethod="POST">
+      </form>
+    `;
+    await browser.submitForm({}, "Move");
+    expect(sent()).toEqual({
+      body: "go=Move",
+      method: "POST",
+      path: SECOND_ROW,
+      query: "",
+    });
+  });
+
   it("finds the row whose button aims there, not the one declaring it", async () => {
     const { browser, sent } = recordingBrowser();
     // No form declares this address; the second row's button aims there, which
@@ -120,7 +136,7 @@ describe("TestBrowser submitting the one form that posts to an address", () => {
     expect(new URLSearchParams(sent().body).get("csrf")).toBe("tok2");
   });
 
-  it("gives back only the body of the form a button belongs to", () => {
+  it("returns the form that owns the chosen button", () => {
     const browser = new TestBrowser();
     browser.currentHtml = `
       <form action="/one" method="POST"><input name="only_here" value="1">
@@ -129,22 +145,20 @@ describe("TestBrowser submitting the one form that posts to an address", () => {
         <button type="submit">Publish</button></form>
     `;
 
-    const body = browser.formBodyFor("Publish");
-
-    assertStringIncludes(body, 'name="elsewhere"');
-    assert(!body.includes('name="only_here"'));
+    const { form } = browser.selectForm("Publish");
+    expect(
+      [...form.querySelectorAll("input")].map((input) => input.name),
+    ).toEqual(["elsewhere"]);
   });
 
-  it("gives back only the body of the form that posts to an address", () => {
+  it("returns the form that posts to the chosen address", () => {
     const browser = new TestBrowser();
     browser.currentHtml = arrows(pressable);
 
-    const body = browser.formBodyAt(SECOND_ROW);
-
-    // The second row's own hidden field, and not the first row's, so a caller
-    // checking what it may fill in is held to that one form.
-    assertStringIncludes(body, 'value="tok2"');
-    assert(!body.includes('value="tok"><'));
+    const { form } = browser.selectFormAt(SECOND_ROW);
+    expect(
+      [...form.querySelectorAll("input")].map((input) => input.value),
+    ).toEqual(["tok2"]);
   });
 
   describe("what one box of that form would really send", () => {
@@ -192,7 +206,7 @@ describe("TestBrowser submitting the one form that posts to an address", () => {
     // Reading the form and sending it refuse alike, so a caller that reads
     // first is told what is wrong with the page rather than that a form is
     // missing when it is really switched off.
-    expect(() => browser.formBodyAt(SECOND_ROW)).toThrow(NOTHING_TO_PRESS);
+    expect(() => browser.selectFormAt(SECOND_ROW)).toThrow(NOTHING_TO_PRESS);
     await expect(browser.submitFormAt(SECOND_ROW)).rejects.toThrow(
       NOTHING_TO_PRESS,
     );

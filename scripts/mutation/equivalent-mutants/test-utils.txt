@@ -4,13 +4,9 @@
 # values; the quantity capture is `\d+`, so it can never be an empty string.
 test/test-utils/csrf.ts::extractQuantityListingId~0ma4ttp  ?? → || audited:1bdbqby # quantity id capture: string|undefined, but `\d+` makes every present value truthy
 
-# test-utils/test-browser and the readers it was split into: remaining nullish
-# fallbacks either receive truthy objects/non-empty regex matches, or fall back
-# to the same empty string for the only falsy non-null string value.
-test/test-utils/test-browser/parsing.ts::findLinkByText~1ne3rb6  ?? → || audited:0utmbek # find(): LinkMatch|undefined; a found object is truthy
-test/test-utils/test-browser/forms.ts::inputType~177ejfp  ?? → || audited:08jvnzz # missing input type defaults to text; empty/invalid type follows the same successful-input path as text
-test/test-utils/test-browser/forms.ts::formSelectEntries.submittedOptions~032kmka  ?? → || audited:08jvnzz # submitted option tags are non-empty strings when present, otherwise undefined
-test/test-utils/test-browser.ts::TestBrowser.request.response~1f52tfi  ?? → || audited:19j37d4 # RequestInit.method is omitted or a non-empty method string in every caller
-test/test-utils/test-browser.ts::TestBrowser.findForm.form~1buiyd6  ?? → || audited:19j37d4 # forms[0] is a FormInfo object when present, otherwise undefined, so both operators reach throwNoForm() on the same input
+# Test browser: a matching link or option is an object, never a falsy value.
+test/test-utils/test-browser/parsing.ts::findLinkByText~0idqkhh  ?? → || audited:09guspz # find returns a link object or undefined
+test/test-utils/test-browser/forms.ts::selectedOptionsOf.selected~13nlyoz  ?? → || audited:1tsesyt # at returns an option element or undefined
+test/test-utils/test-browser.ts::TestBrowser.request.response~1f52tfi  ?? → || audited:0dranx1 # RequestInit.method is omitted or a non-empty method string in every caller
 src/shared/booking/build-tree.ts::buildPackageMemberNode.fixedQty~0prrjlp  ?? → || audited:0zuu3dp # pkg.quantities.get(): a member's fixed per-package quantity is ≥1 — every save path enforces it (the form's parsePackageQuantity clamps 0→1 in admin/groups.ts, the group body schema rejects quantity<1 in shared/records/group-body.ts), so the map never holds 0 and (n ?? 1)===(n || 1)
 src/shared/booking/fold-tree.ts::foldBookingTree.dayCount~18z6b4j  ?? → || audited:0efqbv9 # dayCount: customisableDuration is a positive day count or null, never 0, so ?? base.dayCount and || base.dayCount coincide

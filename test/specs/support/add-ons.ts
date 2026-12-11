@@ -13,6 +13,7 @@ import { setListingGroups } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import {
+  keepsWhatTheOrganiserSaw,
   type OpensASalesPage,
   openAsNewcomer,
   opensSalesPagesAt,
@@ -24,6 +25,7 @@ import {
   checkboxValueOffered,
   tickedCheckboxes,
 } from "#test/specs/support/form-controls/reading.ts";
+import { sendOneBox } from "#test/specs/support/form-controls.ts";
 import {
   listingIdNamed,
   listingNamed,
@@ -117,7 +119,7 @@ export const expectCustomerCannotOpen: ActOnOneThing =
 /** What the served edit form's own box sends, checked against the state the
  * story expects to find: the offered value when the story ticks it, nothing
  * when it unticks (a real browser sends nothing for an unticked box). */
-const servedBoxSend = (served: string, tick: boolean): string[] => {
+const servedBoxSend = (served: HTMLFormElement, tick: boolean): string[] => {
   // Send whatever the page's own box sends, rather than a value this file
   // believes in: a box rewritten to carry something else must fail the story.
   const ticked = checkboxValueOffered(served, FIELD);
@@ -180,9 +182,8 @@ export const tryStopSellingOnItsOwn: ChangeOneThing<void> = async (
   const browser = await listingPage(world, name, "/edit");
   // The send must carry nothing for the box: the form's own ticked value
   // would ride along and the site would never see the untick.
-  await organiserSendsAndIsTold(world, browser, {}, "Save Changes", {
-    [FIELD]: servedBoxSend(browser.currentHtml, false),
-  });
+  await sendOneBox(browser, FIELD, false);
+  keepsWhatTheOrganiserSaw(world, browser);
 };
 
 /** The organiser opens the real deactivation confirmation, types the thing's

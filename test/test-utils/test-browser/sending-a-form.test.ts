@@ -256,6 +256,8 @@ describe("TestBrowser sending a form", () => {
     browser.currentHtml = `
       <form action="/save" method="POST">
         <input type="checkbox" name="days" value="Monday">
+        <input type="checkbox" name="days">
+        <input type="checkbox" name="alerts" value="wrong field">
         <fieldset disabled><legend>Extras</legend>
           <input type="checkbox" name="days" value="Sunday">
         </fieldset>
@@ -267,7 +269,39 @@ describe("TestBrowser sending a form", () => {
 
     // Ticking them all means the ones on offer — a box in a switched-off group
     // is not one of them, however much it looks like the others.
-    expect(getParams().getAll("days")).toEqual(["Monday"]);
+    expect(getParams().getAll("days")).toEqual(["Monday", "on"]);
+    expect(getParams().has("alerts")).toBe(false);
+  });
+
+  it("sends the selected form's owned controls in page order", async () => {
+    const { browser, sent } = recordingBrowser();
+    browser.currentHtml = `
+      <input form=second name=tag value=before>
+      <form id=first action=/first method=post>
+        <input name=tag value=other>
+        <button form=second formaction=/publish formmethod=post name=go>Publish</button>
+      </form>
+      <form id=second action=/second method=get>
+        <input form=first name=tag value=wrong>
+        <fieldset disabled>
+          <legend><input name=tag value=inside></legend>
+          <legend><input name=tag value=disabled></legend>
+        </fieldset>
+        <input name=day type=checkbox value=Monday>
+        <input name=day value=not-a-checkbox>
+      </form>
+      <input form=second name=tag value=after>
+      <input form=second name=day type=checkbox value=Friday>
+    `;
+
+    await browser.submitForm({ day: ALL_CHECKBOXES }, "Publish");
+
+    expect(sent()).toEqual({
+      body: "tag=before&tag=inside&tag=after&go=&day=Monday&day=Friday",
+      method: "POST",
+      path: "/publish",
+      query: "",
+    });
   });
 
   it("refuses to press a button in a switched-off group", async () => {

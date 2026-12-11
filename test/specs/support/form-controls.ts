@@ -13,17 +13,10 @@ import {
   expectCanReallyTick,
   expectNothingInsistedIsEmpty,
 } from "#test/specs/support/form-controls/rules.ts";
+import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 
-/** The parts of a browser that filling a form in really touches: the form one
- * button belongs to, and the sending of it. Named as those parts rather than as
- * the whole browser, so a test can stand in for it with just these. */
-export interface FillsInForms {
-  formBodyFor(buttonText: string, fieldNames?: string[]): string;
-  submitForm(
-    values: Record<string, string | string[]>,
-    buttonText?: string,
-  ): Promise<void>;
-}
+type FillsInForms = Pick<TestBrowser, "selectForm" | "sendSelectedForm">;
 
 /** Taking a thing down needs those, plus a way in and the words it lands on. */
 export interface TakesThingsDown extends FillsInForms {
@@ -31,15 +24,6 @@ export interface TakesThingsDown extends FillsInForms {
   readonly pageText: string;
 }
 
-/** Somebody fills a page's form in and sends it. Every value they type or pick
- * is checked against the page they were served first, so a story can never
- * send something no real browser would have offered them.
- *
- * Boxes they tick come separately, because a tick is not a typed value: it
- * sends whatever the page's own box carries, several boxes can share one name,
- * and leaving one clear sends nothing at all. Those are checked against the
- * page too — a box the form stopped rendering, or one switched off, fails here
- * rather than going through as a send nobody could have made. */
 /** What somebody sends through a form: the values they type, the button they
  * press, and any boxes they tick. Declared once so a wrapper that adds to a
  * send — keeping what the site said back, say — takes the same shape without
@@ -50,20 +34,48 @@ export type SendingAForm = [
   ticked?: Record<string, string[]>,
 ];
 
+/** Read the overrides from the same form that the button submits. */
+export const sendFromButton = (
+  browser: FillsInForms,
+  buttonText: string,
+  fieldNames: string[],
+  fill: (form: HTMLFormElement) => Record<string, string | string[]>,
+): Promise<void> => {
+  const selected = browser.selectForm(buttonText, fieldNames);
+  return browser.sendSelectedForm(selected, fill(selected.form));
+};
+
+type FieldOverrides = [values: SendingAForm[0], ticked?: SendingAForm[2]];
+
+const checkedFields = (
+  form: HTMLFormElement,
+  ...[values, ticked = {}]: FieldOverrides
+): Record<string, string | string[]> => {
+  expectCanReallySend(form, values);
+  expectCanReallyTick(form, ticked);
+  expectNothingInsistedIsEmpty(form, values);
+  return { ...values, ...ticked };
+};
+
+export const fillSelectedAndSend = async (
+  browser: FillsInForms,
+  selected: SelectedForm,
+  ...overrides: FieldOverrides
+): Promise<void> =>
+  await browser.sendSelectedForm(
+    selected,
+    checkedFields(selected.form, ...overrides),
+  );
+
 export const fillInAndSend = async (
   browser: FillsInForms,
   ...[values, buttonText, ticked = {}]: SendingAForm
 ): Promise<void> => {
-  // The form this button belongs to, not the whole page: a control in some
-  // other form is one this send could never carry, however present it looks.
-  const form = browser.formBodyFor(buttonText, [
+  const selected = browser.selectForm(buttonText, [
     ...Object.keys(values),
     ...Object.keys(ticked),
   ]);
-  expectCanReallySend(form, values);
-  expectCanReallyTick(form, ticked);
-  expectNothingInsistedIsEmpty(form, values);
-  await browser.submitForm({ ...values, ...ticked }, buttonText);
+  await fillSelectedAndSend(browser, selected, values, ticked);
 };
 
 /** Tick or clear one box on the page in front of the browser and save it.
@@ -72,16 +84,14 @@ export const fillInAndSend = async (
  * silently dropped the box fails here. */
 export const sendOneBox = async (
   browser: FillsInForms,
-  html: string,
   field: string,
   tick: boolean,
-): Promise<void> => {
-  const box = boxOffered(html, field);
-  assert(tick ? !box.ticked : box.ticked);
-  await fillInAndSend(browser, {}, t("common.save_changes"), {
-    [field]: tick ? [box.value] : [],
+): Promise<void> =>
+  await sendFromButton(browser, t("common.save_changes"), [field], (form) => {
+    const box = boxOffered(form, field);
+    assert(tick ? !box.ticked : box.ticked);
+    return checkedFields(form, {}, { [field]: tick ? [box.value] : [] });
   });
-};
 
 /** Somebody takes a thing down from its own admin page, typing its name to
  * confirm. Every way in is followed rather than built: the delete link lives

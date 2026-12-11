@@ -436,9 +436,8 @@ Then(
 );
 
 Then("the page offers no day to pick", function (this: TicketsWorld): void {
-  const { currentHtml } = browserSeenBy(this, CUSTOMER);
+  const { page } = browserSeenBy(this, CUSTOMER);
   // A page that renders no date chooser at all offers no day either.
-  const offered =
-    chooserFor(currentHtml, "date") === null ? [] : daysOfferedOn(currentHtml);
+  const offered = chooserFor(page, "date") === null ? [] : daysOfferedOn(page);
   expect(offered).toEqual([]);
 });

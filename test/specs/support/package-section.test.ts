@@ -1,11 +1,10 @@
-import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  memberRowHtml,
-  packageSectionHtml,
+  memberRow,
+  packageSection,
 } from "#test/specs/support/package-section.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
 import type { Group } from "#types";
 
 describe("the package section helpers", () => {
@@ -35,34 +34,46 @@ describe("the package section helpers", () => {
     "</fieldset>" +
     "</main>";
 
-  const section = packageSectionHtml(pageWithNestedMemberRow(), group);
-
-  /** The member's row slice, with the claim every row test shares: the slice
-   * starts at the row's own opening tag. */
-  const rowSlice = (name: string, from = section): string => {
-    const row = memberRowHtml(from, name);
-    expect(row.startsWith('<div class="ticket-row package-member">')).toBe(
-      true,
-    );
-    return row;
-  };
+  const section = packageSection({ html: pageWithNestedMemberRow() }, group);
 
   /** The label markup the page renders inside a member's row, spelled the way
    * the page spells the member's name. */
   const memberLabel = (label: string, qty: number): string =>
     `<label>${label} <span class="package-member-qty">&times;${qty}</span></label>`;
 
-  it("slices the section from its attribute to its own close", () => {
-    expect(section.startsWith('data-package-section="7">')).toBe(true);
-    expect(section.endsWith("</fieldset>")).toBe(true);
-    assert(!section.includes("</main>"));
+  const tentWords = "Tent ×1 Tent words Choose your tent Green tent";
+  const expectRow = (
+    from: Element,
+    member: string,
+    words: string,
+    pictures: string[],
+  ): void => {
+    const row = memberRow(from, member);
+    expect(pageText(row)).toBe(words);
+    expect(
+      Array.from(row.querySelectorAll("img"), (image) =>
+        image.getAttribute("alt"),
+      ),
+    ).toEqual(pictures);
+  };
+
+  it("reads only the named section", () => {
+    const page = {
+      html: pageWithNestedMemberRow().replace(
+        "</main>",
+        "<fieldset data-package-section='8'><legend>Other kit</legend></fieldset></main>",
+      ),
+    };
+    const words = pageText(packageSection(page, group));
+    expect(words).toContain("Camp Kit");
+    expect(words).not.toContain("Other kit");
   });
 
   it("keeps the rows that follow a member's nested fieldset inside", () => {
-    assertStringIncludes(section, memberLabel("Lantern", 2));
+    expect(pageText(section)).toContain("Lantern ×2");
   });
 
-  it("slices a section that holds no nested fieldset whole", () => {
+  it("reads a section that holds no nested fieldset", () => {
     const page =
       '<fieldset class="package-section" data-package-section="7">' +
       "<legend>Camp Kit</legend>" +
@@ -70,13 +81,13 @@ describe("the package section helpers", () => {
       '<label>Tent <span class="package-member-qty">&times;1</span></label>' +
       "</div>" +
       "</fieldset>";
-    expect(packageSectionHtml(page, group)).toBe(
-      page.slice(page.indexOf('data-package-section="7"')),
+    expect(pageText(packageSection({ html: page }, group))).toBe(
+      "Camp Kit Tent ×1",
     );
   });
 
   it("fails loudly when the page shows no section for the package", () => {
-    expect(() => packageSectionHtml("<main></main>", group)).toThrow(
+    expect(() => packageSection({ html: "<main></main>" }, group)).toThrow(
       "shows no section for the package Camp Kit",
     );
   });
@@ -84,28 +95,18 @@ describe("the package section helpers", () => {
   it("fails loudly when the page never closes the section", () => {
     const page =
       '<fieldset class="package-section" data-package-section="7">' +
-      "<legend>Camp Kit</legend>";
-    expect(() => packageSectionHtml(page, group)).toThrow(
+      "<legend>Camp Kit</legend><fieldset><legend>Member</legend></fieldset>";
+    expect(() => packageSection({ html: page }, group)).toThrow(
       "leaves the package Camp Kit's section open",
     );
   });
 
-  it("slices one member's row out of the section", () => {
-    const row = rowSlice("Tent");
-    expectIncludesAll(row, ['alt="Bedroll"', memberLabel("Tent", 1)]);
-    assert(!row.includes("Lantern"));
-    // A member that is itself a parent keeps its child selector in its row.
-    expectIncludesAll(row, [
-      '<fieldset class="child-selector"',
-      "</fieldset></div>",
-    ]);
+  it("reads the picture and child selector from one member's own row", () => {
+    expectRow(section, "Tent", tentWords, ["Bedroll"]);
   });
 
-  it("slices the last member's row to the section's end", () => {
-    const row = rowSlice("Lantern");
-    assertStringIncludes(row, memberLabel("Lantern", 2));
-    assert(!row.includes('alt="Bedroll"'));
-    expect(row.endsWith("</fieldset>")).toBe(true);
+  it("leaves the preceding member's picture out of the last row", () => {
+    expectRow(section, "Lantern", "Lantern ×2", []);
   });
 
   it("reads a member name the page escapes, like Bed & Breakfast", () => {
@@ -118,18 +119,22 @@ describe("the package section helpers", () => {
       memberLabel("Bed &amp; Breakfast", 1) +
       "</div>" +
       "</fieldset>";
-    const row = rowSlice("Bed & Breakfast", packageSectionHtml(page, group));
-    assertStringIncludes(row, 'alt="Bedroll"');
+    expectRow(
+      packageSection({ html: page }, group),
+      "Bed & Breakfast",
+      "Bed & Breakfast ×1",
+      ["Bedroll"],
+    );
   });
 
   it("fails loudly when the member's label sits outside any row", () => {
-    const rowless = section.replace(
+    const rowless = pageWithNestedMemberRow().replace(
       '<div class="ticket-row package-member">',
       "",
     );
-    expect(() => memberRowHtml(rowless, "Tent")).toThrow(
-      "renders Tent outside a row",
-    );
+    expect(() =>
+      memberRow(packageSection({ html: rowless }, group), "Tent"),
+    ).toThrow("renders Tent outside a row");
   });
 
   it("does not count a picture hoisted above the rows as the row's own", () => {
@@ -146,13 +151,10 @@ describe("the package section helpers", () => {
         "<legend>Camp Kit</legend>" +
           '<img src="/image/bedroll.webp" alt="Bedroll">',
       );
-    const row = memberRowHtml(packageSectionHtml(hoisted, group), "Tent");
-    assert(!row.includes('alt="Bedroll"'));
+    expectRow(packageSection({ html: hoisted }, group), "Tent", tentWords, []);
   });
 
   it("fails loudly when the section shows no row for the member", () => {
-    expect(() => memberRowHtml(section, "Stove")).toThrow(
-      "shows no row for Stove",
-    );
+    expect(() => memberRow(section, "Stove")).toThrow("shows no row for Stove");
   });
 });

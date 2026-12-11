@@ -2,8 +2,8 @@
  *  the buyer is sent to read one. */
 
 import {
-  adminPageHtmlAt,
   keepsWhatTheOrganiserSaw,
+  openAdminPage,
   scenarioBrowser,
   submitRenderedAdminForm,
 } from "#test/specs/support/browser.ts";
@@ -16,7 +16,11 @@ import {
   type TicketsWorld,
   theBooking,
 } from "#test/specs/support/world.ts";
-import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
+import {
+  findAllLinks,
+  pageRegion,
+  pageText,
+} from "#test-utils/test-browser/parsing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** What the site says about invoices. */
@@ -131,11 +135,10 @@ export const updateInvoicePreviewText: StoryJourney<[string], void> = async (
 };
 
 /** The invoice the preview page shows, from the box that bounds it. */
-export const previewBoxOn = (browser: TestBrowser): string =>
-  regionOutOf(
-    browser.currentHtml,
-    '<div class="prose email-preview">',
-    "</div>",
+export const previewBoxOn = (browser: TestBrowser): Element =>
+  pageRegion(
+    browser.page,
+    "div.prose.email-preview",
     "the invoice preview box",
   );
 
@@ -149,17 +152,20 @@ export const cancelInvoice = async (world: TicketsWorld): Promise<void> => {
 };
 
 /** What the invoice page says now, read fresh. */
-export const invoiceSays = (world: TicketsWorld): Promise<string> =>
-  adminPageHtmlAt(world, invoiceAddress(world));
+export const invoiceSays = async (world: TicketsWorld): Promise<string> =>
+  (await openAdminPage(world, invoiceAddress(world))).pageText;
 
 /** Read the invoice status from its summary, not from its activity log. */
-export const invoiceDetails = async (world: TicketsWorld): Promise<string> =>
-  regionOutOf(
-    await invoiceSays(world),
-    '<table class="listing-details-table">',
-    "</table>",
-    "the invoice summary",
+export const invoiceDetails = async (world: TicketsWorld): Promise<string> => {
+  const browser = await openAdminPage(world, invoiceAddress(world));
+  return pageText(
+    pageRegion(
+      browser.page,
+      "table.listing-details-table",
+      "the invoice summary",
+    ),
   );
+};
 
 /** The last message the site sent, which is the one the story just caused. */
 export const invoiceEmail = (world: TicketsWorld): SentMessage => {
@@ -170,17 +176,19 @@ export const invoiceEmail = (world: TicketsWorld): SentMessage => {
 
 /** The link to the invoice out of the message the site sent the buyer. */
 export const invoiceLinkFromEmail = (world: TicketsWorld): string => {
-  const link = invoiceEmail(world).html?.match(
-    /\/invoice\/[A-Za-z0-9_-]+/,
-  )?.[0];
-  if (link === undefined) throw new Error("The email carried no invoice link");
-  return link;
+  const html = invoiceEmail(world).html;
+  const links = html === undefined ? [] : findAllLinks(html);
+  for (const { href } of links) {
+    const match = href.match(/(\/invoice\/[A-Za-z0-9_-]+)$/);
+    if (match) return match[1]!;
+  }
+  throw new Error("The email carried no invoice link");
 };
 
 /** How many invoices the list page names. */
 export const invoicesListed = async (world: TicketsWorld): Promise<number> => {
-  const links = (await adminPageHtmlAt(world, INVOICE_LIST)).match(
-    /href="\/admin\/invoices\/\d+"/g,
-  );
-  return links === null ? 0 : links.length;
+  const browser = await openAdminPage(world, INVOICE_LIST);
+  return findAllLinks(browser.page).filter(({ href }) =>
+    /^\/admin\/invoices\/\d+$/.test(href),
+  ).length;
 };

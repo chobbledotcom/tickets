@@ -9,6 +9,7 @@
  */
 
 import { assertArrayIncludes } from "@std/assert";
+import { t } from "#i18n";
 import { openAdminPage } from "#test/specs/support/browser.ts";
 import {
   type DoorPaths,
@@ -50,8 +51,8 @@ const groupDoorPaths = (world: TicketsWorld, groupName: string): DoorPaths => {
 };
 
 /** The group's own edit page, where its door rule lives. */
-const groupEditPage = (world: TicketsWorld, groupName: string): string =>
-  `/admin/groups/${doorIdNamed(world, groupName)}/edit`;
+const openGroupEditor = (world: TicketsWorld, groupName: string) =>
+  openAdminPage(world, `/admin/groups/${doorIdNamed(world, groupName)}/edit`);
 
 /** A fixture over the group's tiers: the world, the name the story calls the
  * thing being set up, and the tiers it covers. */
@@ -134,10 +135,8 @@ type TurnsOnGroupDoor = (
 export const groupDoorChecksInAll: TurnsOnGroupDoor = async (
   world,
   groupName,
-) => {
-  const browser = await openAdminPage(world, groupEditPage(world, groupName));
-  await sendOneBox(browser, browser.currentHtml, EVERY_LISTING_BOX, true);
-};
+) =>
+  sendOneBox(await openGroupEditor(world, groupName), EVERY_LISTING_BOX, true);
 
 /** The group's own edit page keeps the box the organiser saved ticked
  * drawn ticked. A page that drew every box clear however it stood would
@@ -145,9 +144,11 @@ export const groupDoorChecksInAll: TurnsOnGroupDoor = async (
 export const editPageKeepsEveryListingBoxTicked: ReadAboutOneThing<
   void
 > = async (world, groupName) => {
-  const page = (await openAdminPage(world, groupEditPage(world, groupName)))
-    .currentHtml;
-  assertArrayIncludes(tickedCheckboxes(page, EVERY_LISTING_BOX), [
-    checkboxValueOffered(page, EVERY_LISTING_BOX),
+  const browser = await openGroupEditor(world, groupName);
+  const { form } = browser.selectForm(t("common.save_changes"), [
+    EVERY_LISTING_BOX,
+  ]);
+  assertArrayIncludes(tickedCheckboxes(form, EVERY_LISTING_BOX), [
+    checkboxValueOffered(form, EVERY_LISTING_BOX),
   ]);
 };

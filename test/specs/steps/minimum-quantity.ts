@@ -15,7 +15,6 @@ import {
   savesServedForm,
 } from "#test/specs/support/browser.ts";
 import {
-  attribute,
   boxFor,
   optionsOffered,
 } from "#test/specs/support/form-controls/reading.ts";
@@ -32,6 +31,7 @@ import {
 } from "#test/specs/support/world.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
+import { controlsIn } from "#test-utils/test-browser/forms.ts";
 
 /** Who the public-rule scenarios follow: a visitor only reading the page, and
  * a buyer sending it. Neither is the organiser, so neither sees their view. */
@@ -111,11 +111,11 @@ const storedMinimum = async (
     world,
     `/admin/listing/${listingIdNamed(world, name)}/edit`,
   );
-  const box = boxFor(browser.currentHtml, "minQuantity");
+  const box = boxFor(browser.page, "minQuantity");
   if (!box) {
     throw new Error(`The ${name} edit form offers no minimum box at all`);
   }
-  return attribute(box, "value");
+  return box.getAttribute("value");
 };
 
 Then(
@@ -165,7 +165,7 @@ const openTheBookingPage = async (
  * quietly offering nothing to pick. */
 const choicesOnThePage = (world: TicketsWorld, name: string): string[] =>
   optionsOffered(
-    browserSeenBy(world, VISITOR).currentHtml,
+    browserSeenBy(world, VISITOR).page,
     `quantity${listingNamed(world, name).id}`,
   );
 
@@ -202,18 +202,13 @@ When(
     const listing = listingNamed(this, name);
     const browser = await openAsNewcomer(`/ticket/${listing.slug}`);
     const field = `quantity${listing.id}`;
-    const offered = optionsOffered(
-      browser.formBodyFor("Continue", ["email", "name", field]),
-      field,
-    );
-    await browser.submitForm(
-      {
-        email: "buyer@example.com",
-        name: "Keen Buyer",
-        [field]: String(places),
-      },
-      "Continue",
-    );
+    const selected = browser.selectForm("Continue", ["email", "name", field]);
+    const offered = optionsOffered(selected.form, field);
+    await browser.sendSelectedForm(selected, {
+      email: "buyer@example.com",
+      name: "Keen Buyer",
+      [field]: String(places),
+    });
     // The send has happened; now the proof it was a stale or tampered one:
     // the page the buyer was served offered no such choice, which is why the
     // server-side rule exists.
@@ -262,9 +257,10 @@ Then(
     const listing = listingNamed(this, name);
     // Sold out is the sold-out row: no chooser at all, not one whose every
     // choice happens to be unusable.
+    const controls = controlsIn(browserSeenBy(this, VISITOR).page);
     assert(
-      !browserSeenBy(this, VISITOR).currentHtml.includes(
-        `name="quantity${listing.id}"`,
+      !controls.some(
+        (control) => control.getAttribute("name") === `quantity${listing.id}`,
       ),
     );
   },

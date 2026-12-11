@@ -14,6 +14,7 @@ import {
 } from "#test/specs/support/reordering.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { recordingPage } from "#test-utils/test-browser/helpers.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
 
 describe("finding a row's own arrow", () => {
@@ -28,11 +29,14 @@ describe("finding a row's own arrow", () => {
     (_world, name) => {
       const browser = new TestBrowser();
       browser.currentHtml = `<table>${Object.values(rows)
-        .map(({ row }) => `<tr>${row}`)
+        .map(({ id, row }) => `<tr data-id="${id}">${row}</tr>`)
         .join("")}</table>`;
       const found = rows[name]!;
       return Promise.resolve({
         browser,
+        element: pageRoot(browser.page).querySelector<HTMLTableRowElement>(
+          `tr[data-id="${found.id}"]`,
+        )!,
         id: found.id,
         name,
         row: found.row,
@@ -58,7 +62,14 @@ describe("finding a row's own arrow", () => {
   const confirmedOpenAt =
     (browser: TestBrowser, row: string, wayIn: string): OpensAtOneRow =>
     () =>
-      Promise.resolve({ browser, id: 7, name: "Confirmed", row, wayIn });
+      Promise.resolve({
+        browser,
+        element: pageRoot(browser.page).querySelector("tr")!,
+        id: 7,
+        name: "Confirmed",
+        row,
+        wayIn,
+      });
 
   /** Whether the list of these rows offers to move Confirmed one way. */
   const offersConfirmed = (
@@ -91,8 +102,10 @@ describe("finding a row's own arrow", () => {
     listPath: string | ((world: TicketsWorld) => string),
     mover: TicketsWorld,
   ): Promise<void> => {
-    const row = `<td>Confirmed</td><td><form action="${postsTo}" method="POST"><button>➤</button></form></td>`;
-    const { browser, sent } = recordingPage(`<table><tr>${row}</table>`);
+    const row = `<td>Confirmed</td><td><form action="${postsTo}" method="POST"><button name="status" value="confirmed">➤</button></form></td>`;
+    const { browser, sent } = recordingPage(
+      `<form action="${postsTo}" method="POST"><button name="status" value="other">➤</button></form><table><tr>${row}</tr></table>`,
+    );
     const arrows = movingRowsOn(
       listPath,
       confirmedOpenAt(browser, row, `${LIST}/7`),
@@ -102,6 +115,7 @@ describe("finding a row's own arrow", () => {
 
     expect(sent().method).toBe("POST");
     expect(sent().path).toBe(postsTo);
+    expect(sent().body).toBe("status=confirmed");
   };
 
   it("presses the row's own arrow, sending its form where it posts", async () => {
