@@ -26,13 +26,20 @@ import {
 } from "#db/client.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
-import { pickedColumns } from "#db/picked-columns.ts";
+import { readRows } from "#db/read.ts";
+import { existsOn } from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
-import { rowsForIds } from "#db/rows-for-ids.ts";
-import { among } from "#db/select/expression.ts";
-import { from, tableNode } from "#db/select/query.ts";
+import {
+  among,
+  type Expr,
+  equal,
+  equalIf,
+  not,
+} from "#db/select/expression.ts";
+import { from, via } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import { refuseTheWriteOn, txIdSet } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
 import { filter, groupToMap, map, reduce, requiredMapValue, unique } from "#fp";
@@ -80,20 +87,24 @@ export const clearAttributeLinksStatement = targetRowsRemoval(
   attributeTargets,
 );
 
-const ATTRIBUTE = tableNode(tables.attributes, "attribute");
-const OPTION = tableNode(tables.attribute_options, "attributeOption");
-
-/** The columns of an attribute and of one of its options. The client decodes
- * the name and the text. */
-const ATTRIBUTE_COLUMNS = pickedColumns({
-  attribute_id: ATTRIBUTE.id,
-  attribute_name: ATTRIBUTE.name,
-  attribute_scope: ATTRIBUTE.scope,
-  attribute_sort_order: ATTRIBUTE.sortOrder,
-  option_attribute_id: OPTION.attributeId,
-  option_id: OPTION.id,
-  option_sort_order: OPTION.sortOrder,
-  option_text: OPTION.text,
+/** The columns of an attribute and of one of its options. */
+const joinedAttributeColumns = (
+  attribute: Node<"attributes">,
+  option: {
+    readonly attributeId: Expr<number | null>;
+    readonly id: Expr<number | null>;
+    readonly sortOrder: Expr<number | null>;
+    readonly text: Expr<string | null>;
+  },
+) => ({
+  attribute_id: attribute.id,
+  attribute_name: attribute.name,
+  attribute_scope: attribute.scope,
+  attribute_sort_order: attribute.sortOrder,
+  option_attribute_id: option.attributeId,
+  option_id: option.id,
+  option_sort_order: option.sortOrder,
+  option_text: option.text,
 });
 
 type JoinedAttributeRow = {
@@ -191,29 +202,23 @@ const groupAttributeRows = (
 ): AttributeWithOptions[] =>
   buildAttributeGroups(rows, collectAttributeRows(rows));
 
+const attributeJoinedSql = (id?: number): SqlStatement =>
+  from(tables.attributes, {
+    option: via(tables.attribute_options, "attribute").optional(),
+  })
+    .where((attr) => equalIf(attr.id, id))
+    .orderBy((attr) => [
+      attr.sortOrder,
+      attr.id,
+      attr.option.sortOrder,
+      attr.option.id,
+    ])
+    .select((attr) => joinedAttributeColumns(attr, attr.option));
+
 export const getAllAttributesWithOptions = async (): Promise<
   AttributeWithOptions[]
 > =>
-  groupAttributeRows(
-    await queryAll<JoinedAttributeRow>(
-      ATTRIBUTE_COLUMNS.decoded(
-        sql`SELECT ${ATTRIBUTE_COLUMNS.list}
-         FROM attributes AS attribute
-         LEFT JOIN attribute_options AS attributeOption
-           ON attributeOption.attribute_id = attribute.id
-        ORDER BY attribute.sort_order, attribute.id,
-                 attributeOption.sort_order, attributeOption.id`,
-      ),
-    ),
-  );
-
-const attributeJoinedSql = (id: number): SqlStatement =>
-  ATTRIBUTE_COLUMNS.decoded(sql`SELECT ${ATTRIBUTE_COLUMNS.list}
-       FROM attributes AS attribute
-       LEFT JOIN attribute_options AS attributeOption
-         ON attributeOption.attribute_id = attribute.id
-      WHERE attribute.id = ${id}
-      ORDER BY attributeOption.sort_order, attributeOption.id`);
+  groupAttributeRows(await queryAll<JoinedAttributeRow>(attributeJoinedSql()));
 
 const attributeFromRows = (
   rows: JoinedAttributeRow[],
@@ -284,21 +289,18 @@ export const saveEntityAttributeOptionsTx = async (
 /** Whether a record selected an option of the attribute, and the scope does
  *  not offer the attribute to that kind of record. The read goes through the
  *  open transaction that will write the scope. */
-export const scopeLeavesLinksBehind = async (
+export const scopeLeavesLinksBehind = (
   tx: TxScope,
   attributeId: number,
   scope: string,
-): Promise<boolean> => {
-  const result = await tx.execute(
-    sql`SELECT 1 FROM attribute_option_links AS attributeOptionLink
-          JOIN attribute_options AS attributeOption
-            ON attributeOption.id = attributeOptionLink.option_id
-         WHERE attributeOption.attribute_id = ${attributeId}
-           AND attributeOptionLink.entity_type NOT IN (${sqlList(kindsOfferedBy(scope))})
-         LIMIT 1`,
+): Promise<boolean> =>
+  existsOn(
+    tx,
+    from(tables.attribute_option_links, { option: {} }).where((link) => [
+      equal(link.option.attributeId, attributeId),
+      not(among(link.entityType, kindsOfferedBy(scope))),
+    ]),
   );
-  return result.rows.length > 0;
-};
 
 /** The deletes that remove attribute options with their links. */
 const optionRemoval = removalWithChildren(tables.attribute_options, [
@@ -321,21 +323,23 @@ const selectedOptionRows = (
   kind: AttributeTargetKind,
   entityIds: number[],
 ): Promise<SelectedAttributeRow[]> =>
-  rowsForIds<SelectedAttributeRow>(entityIds, (idSlots) =>
-    ATTRIBUTE_COLUMNS.decoded(
-      sql`SELECT attributeOptionLink.entity_id AS listing_id,
-                ${ATTRIBUTE_COLUMNS.list}
-           FROM attribute_option_links AS attributeOptionLink
-           JOIN attribute_options AS attributeOption
-             ON attributeOption.id = attributeOptionLink.option_id
-           JOIN attributes AS attribute
-             ON attribute.id = attributeOption.attribute_id
-          WHERE attributeOptionLink.entity_type = ${kind}
-            AND attributeOptionLink.entity_id IN (${idSlots})
-          ORDER BY attributeOptionLink.entity_id,
-                   attribute.sort_order, attribute.id,
-                   attributeOption.sort_order, attributeOption.id`,
-    ),
+  readRows<SelectedAttributeRow>(
+    from(tables.attribute_option_links, { option: { attribute: {} } })
+      .where((link) => [
+        equal(link.entityType, kind),
+        among(link.entityId, entityIds),
+      ])
+      .orderBy((link) => [
+        link.entityId,
+        link.option.attribute.sortOrder,
+        link.option.attribute.id,
+        link.option.sortOrder,
+        link.option.id,
+      ])
+      .select((link) => ({
+        listing_id: link.entityId,
+        ...joinedAttributeColumns(link.option.attribute, link.option),
+      })),
   );
 
 const selectedRowsForEntity = groupToMap<

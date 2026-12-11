@@ -147,10 +147,12 @@ export const not = (condition: Condition): Expr<boolean> =>
   wholeCondition(sql`NOT ${bracketed(asExpr(condition))}`);
 
 /** A test of a value against an expression of its type, or a value to bind. */
-type Comparison = <Value extends Comparable | null>(
+type Comparison<Extra = never, Result = Expr<boolean>> = <
+  Value extends Comparable | null,
+>(
   left: Expr<Value>,
-  right: Operand<NoInfer<Value>> | Expr<NoInfer<Value> | null>,
-) => Expr<boolean>;
+  right: Operand<NoInfer<Value>> | Expr<NoInfer<Value> | null> | Extra,
+) => Result;
 
 const comparison =
   (operator: SqlStatement): Comparison =>
@@ -169,6 +171,10 @@ const nullAware =
 /** The two sides are equal. A null on the right asks whether the column holds
  *  nothing. */
 export const equal = nullAware(sql`=`, sql`IS NULL`);
+
+/** Equal to `right` when `right` is given, or matches every row when omitted. */
+export const equalIf: Comparison<undefined, Condition> = (left, right) =>
+  given(right, (value) => equal(left, value));
 
 /** The two sides differ. A null on the right asks whether the column holds a
  *  value. */

@@ -1,16 +1,34 @@
 import * as v from "valibot";
 import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
 import { queryAll, type TxScope } from "#db/client.ts";
-import { everyColumnPicked } from "#db/picked-columns.ts";
+import { type Expr, equal, equalIf, valued } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { sql, sqlName } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 
 type StockTable<Kind extends StockTargetKind> =
   (typeof STOCK_TARGETS)[Kind]["table"];
 
+type StockRowNode = Node<"stock_items"> | Node<"stock_locations">;
+
 const OptionIds = v.array(v.number());
+
+const optionIdsJson = (kind: StockTargetKind, recordId: Expr<number>) =>
+  valued<string>(
+    sql`(SELECT json_group_array(chosen.option_id) FROM (${from(
+      tables.attribute_option_links,
+    )
+      .as("link")
+      .where((link) => [
+        equal(link.entityType, kind),
+        equal(link.entityId, recordId),
+      ])
+      .sortedBy("optionId")
+      .select((link) => ({ option_id: link.optionId }))}) AS chosen)`,
+  );
 
 /** The stock row and its option IDs are read by one statement. */
 export const readStockSnapshots = async <Kind extends StockTargetKind>(
@@ -18,22 +36,19 @@ export const readStockSnapshots = async <Kind extends StockTargetKind>(
   id?: number,
 ) => {
   const table = tables[STOCK_TARGETS[kind].table];
-  const columns = everyColumnPicked(table, "stockRecord");
-  const condition = id === undefined ? sql`1 = 1` : sql`stockRecord.id = ${id}`;
-  const rows = await queryAll<
-    DecodedRowOf<StockTable<Kind>> & { optionsJson: string }
-  >(
-    columns.decoded(sql`SELECT ${columns.list}, (
-        SELECT json_group_array(chosen.option_id)
-          FROM (
-            SELECT link.option_id FROM attribute_option_links AS link
-             WHERE link.entity_type = ${kind} AND link.entity_id = stockRecord.id
-             ORDER BY link.option_id
-          ) AS chosen
-      ) AS optionsJson
-      FROM ${sqlName(table.name)} AS stockRecord
-      WHERE ${condition}
-      ORDER BY stockRecord.id`),
+  const rowOf = (row: Node<StockTable<Kind>>) => row as StockRowNode;
+  const rows = await queryAll(
+    typedSql<
+      RowsStatement<DecodedRowOf<StockTable<Kind>> & { optionsJson: string }>
+    >(
+      from(table)
+        .where((row) => equalIf(rowOf(row).id, id))
+        .orderBy((row) => [rowOf(row).id])
+        .select((row) => ({
+          ...row,
+          optionsJson: optionIdsJson(kind, rowOf(row).id),
+        })),
+    ),
   );
   return rows.map(({ optionsJson, ...row }) => ({
     ...row,
