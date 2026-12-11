@@ -12,8 +12,6 @@
   "backup.existing_backups_heading": "Existing backups",
   "backup.listing_error": "Could not read the list of backups: {error}",
   "backup.no_backups_found": "No backups found.",
-  "backup.stored_in_folder": "Backups for this database live in the {folder} folder.",
-  "backup.stored_in_zone": "Backups for this database live in the {folder} folder of the {zone} storage zone.",
   "backup.table_timestamp": "Timestamp",
   "backup.table_size": "Size",
   "backup.download_link": "Download",

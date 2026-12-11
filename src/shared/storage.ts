@@ -27,7 +27,6 @@ import {
   isStorageEnabled,
   runWithStorageConfig,
   setStorageConfigForTest,
-  storageZoneName,
 } from "#shared/storage/config.ts";
 import { streamChunks } from "#shared/stream-chunks.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
@@ -38,7 +37,6 @@ export {
   isStorageEnabled,
   runWithStorageConfig,
   setStorageConfigForTest,
-  storageZoneName,
 };
 
 const EXT_TO_MIME = Object.fromEntries(

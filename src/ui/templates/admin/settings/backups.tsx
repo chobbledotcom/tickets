@@ -24,8 +24,6 @@ export type BackupEntry = {
 };
 
 export type BackupPageState = {
-  /** Storage folder this database's backups live in, for example "my-site/". */
-  backupFolder: string;
   backups: BackupEntry[];
   /** Set when the dump cannot fit one request's subrequest allowance —
    *  the create button is replaced with an explanation.
@@ -40,8 +38,6 @@ export type BackupPageState = {
   /** Maximum backups retained before the oldest is purged */
   maxBackups: number;
   storageEnabled: boolean;
-  /** Bunny storage zone the backups are read from. Null on local storage. */
-  storageZone: string | null;
 };
 
 /* jscpd:ignore-start -- declarative table column definitions, not code */
@@ -159,14 +155,6 @@ const renderBody = (state: BackupPageState): JSX.Element => (
       <section>
         <div class="prose">
           <h2>{t("backup.existing_backups_heading")}</h2>
-          <p>
-            {state.storageZone
-              ? t("backup.stored_in_zone", {
-                  folder: state.backupFolder,
-                  zone: state.storageZone,
-                })
-              : t("backup.stored_in_folder", { folder: state.backupFolder })}
-          </p>
         </div>
         {state.listingError ? (
           <p>

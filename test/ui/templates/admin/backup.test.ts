@@ -15,7 +15,6 @@ const mockSession = {
 };
 
 const baseState: BackupPageState = {
-  backupFolder: "my-site/",
   backups: [],
   createBlocked: null,
   encryptionKey: "dGVzdC1rZXktMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0",
@@ -23,7 +22,6 @@ const baseState: BackupPageState = {
   listingError: null,
   maxBackups: 30,
   storageEnabled: true,
-  storageZone: null,
 };
 
 describeWithEnv("backup template", { encryptionKey: true }, () => {
@@ -89,22 +87,11 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assertStringIncludes(html, "No backups found");
   });
 
-  it("names the folder backups live in", () => {
+  it("renders existing backups heading without a storage location line", () => {
     const html = adminBackupPage(mockSession, baseState);
     assertStringIncludes(
       html,
-      "Backups for this database live in the my-site/ folder.",
-    );
-  });
-
-  it("names the storage zone when one is configured", () => {
-    const html = adminBackupPage(mockSession, {
-      ...baseState,
-      storageZone: "zone-a",
-    });
-    assertStringIncludes(
-      html,
-      "Backups for this database live in the my-site/ folder of the zone-a storage zone.",
+      '<section><div class="prose"><h2>Existing backups</h2></div>',
     );
   });
 

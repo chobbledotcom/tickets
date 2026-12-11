@@ -45,8 +45,14 @@ export const getStorageConfig = (): StorageConfig => {
   };
 };
 
-/** Effective local storage path, or null when unconfigured or disabled. */
+const hasBunnyCredentials = (): boolean => {
+  const config = getStorageConfig();
+  return Boolean(config.zoneName && config.zoneKey);
+};
+
+/** Effective local storage path, or null when Bunny CDN is active or none is set. */
 export const getLocalStoragePath = (): string | null => {
+  if (hasBunnyCredentials()) return null;
   const ctx = configOverride.read();
   if (ctx && "localPath" in ctx) {
     return ctx.localPath || null;
@@ -56,15 +62,9 @@ export const getLocalStoragePath = (): string | null => {
 
 /** Active storage backend: "bunny", "local", or "none". */
 export const getStorageBackend = (): "bunny" | "local" | "none" => {
-  const config = getStorageConfig();
-  if (config.zoneName && config.zoneKey) return "bunny";
-  if (getLocalStoragePath()) return "local";
-  return "none";
+  if (hasBunnyCredentials()) return "bunny";
+  return getLocalStoragePath() ? "local" : "none";
 };
 
 /** Check if image storage is enabled (Bunny CDN or local filesystem). */
 export const isStorageEnabled = (): boolean => getStorageBackend() !== "none";
-
-/** Configured Bunny storage zone name, or null when Bunny is inactive. */
-export const storageZoneName = (): string | null =>
-  getStorageBackend() === "bunny" ? getStorageConfig().zoneName : null;

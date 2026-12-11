@@ -12,9 +12,11 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { tempDir } from "#test-utils/files.ts";
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
 import {
   installUrlHandler,
+  withBunnyStorageStub,
   withFetchMock,
   withStorageDisabled,
 } from "#test-utils/mocks.ts";
@@ -53,11 +55,27 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       });
     });
 
-    it("shows where backups are stored", async () => {
+    it("does not show the backup storage path", async () => {
       const html = await (await adminGet("/admin/backup")).text();
-      assertStringIncludes(
-        html,
-        `Backups for this database live in the ${backupDir()} folder.`,
+      assert(!html.includes(backupDir()));
+      assert(!html.includes("storage zone"));
+    });
+
+    it("lists backups from Bunny storage when LOCAL_STORAGE_PATH is also set", async () => {
+      using tmpDir = tempDir();
+      using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
+      const filename = "backup-2024-01-15T12-30-00-000Z.zip";
+      await withBunnyStorageStub(
+        () => Response.json([{ Length: 2048, ObjectName: filename }]),
+        async () => {
+          const html = await (await adminGet("/admin/backup")).text();
+          expectIncludesAll(html, [
+            "2024-01-15T12-30-00-000Z",
+            `/admin/backup/download/${filename}`,
+          ]);
+          assert(!html.includes(backupDir()));
+          assert(!html.includes(TEST_STORAGE_ZONE.zoneName));
+        },
       );
     });
 
@@ -77,11 +95,8 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
             "Could not read the list of backups: list failed",
           ]);
           assert(!html.includes("No backups found"));
-          // Under Bunny storage the page also names the zone it reads.
-          assertStringIncludes(
-            html,
-            `of the ${TEST_STORAGE_ZONE.zoneName} storage zone`,
-          );
+          assert(!html.includes(backupDir()));
+          assert(!html.includes(TEST_STORAGE_ZONE.zoneName));
         }),
       );
     });
