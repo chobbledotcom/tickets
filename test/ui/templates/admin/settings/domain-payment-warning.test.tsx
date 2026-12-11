@@ -39,7 +39,7 @@ describe("domain payment webhook warning", () => {
     expectIncludesAll(html, [
       "Choose the provider for existing payments",
       "</strong> <a",
-      'href="/admin/settings#settings-payment-provider-recovery"',
+      'href="/admin/settings/payment#settings-payment-provider-recovery"',
     ]);
   });
 
@@ -48,9 +48,9 @@ describe("domain payment webhook warning", () => {
 
     expectIncludesAll(html, [
       "<strong>Changing your domain changes your payment webhook URL.</strong> Your payment provider",
-      'href="/admin/settings#settings-square-webhook"',
+      'href="/admin/settings/payment#settings-square-webhook"',
     ]);
-    assert(!html.includes('href="/admin/settings#settings-stripe"'));
+    assert(!html.includes('href="/admin/settings/payment#settings-stripe"'));
   });
 
   it("links Stripe users to their webhook settings", () => {
@@ -58,8 +58,10 @@ describe("domain payment webhook warning", () => {
 
     expectIncludesAll(html, [
       "Changing your domain changes your payment webhook",
-      'href="/admin/settings#settings-stripe"',
+      'href="/admin/settings/payment#settings-stripe"',
     ]);
-    assert(!html.includes('href="/admin/settings#settings-square-webhook"'));
+    assert(
+      !html.includes('href="/admin/settings/payment#settings-square-webhook"'),
+    );
   });
 });

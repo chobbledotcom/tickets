@@ -16,7 +16,6 @@ export const gettingStartedSections = (): GuideSection[] => [
   faqSection("dashboard", [
     "what_is_dashboard",
     "admin_edit_forms",
-    "group_cards_dashboard",
     "change_list_order",
   ]),
   {

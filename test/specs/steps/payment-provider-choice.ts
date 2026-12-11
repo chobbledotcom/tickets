@@ -29,11 +29,11 @@ When(
   async function (this: TicketsWorld): Promise<void> {
     const browser = await submitRenderedAdminForm(
       this,
-      "/admin/settings",
+      "/admin/settings/payment",
       "Save Payment Provider",
       { paymentProvider: "stripe" },
     );
-    expect(browser.currentUrl).toBe("/admin/settings");
+    expect(browser.currentUrl).toBe("/admin/settings/payment");
   },
 );
 
@@ -109,14 +109,14 @@ Given(
 When(
   "the organiser opens the payment settings",
   async function (this: TicketsWorld): Promise<void> {
-    await openAdminPage(this, "/admin/settings");
+    await openAdminPage(this, "/admin/settings/payment");
   },
 );
 
 When(
   "the organiser opens the domain settings",
   async function (this: TicketsWorld): Promise<void> {
-    await openAdminPage(this, "/admin/settings-advanced");
+    await openAdminPage(this, "/admin/settings/domains");
   },
 );
 
@@ -125,11 +125,11 @@ When(
   async function (this: TicketsWorld): Promise<void> {
     const browser = await submitRenderedAdminForm(
       this,
-      "/admin/settings",
+      "/admin/settings/payment",
       "Save existing payment provider",
       { existingPaymentProvider: "stripe" },
     );
-    expect(browser.currentUrl).toBe("/admin/settings");
+    expect(browser.currentUrl).toBe("/admin/settings/payment");
   },
 );
 
@@ -148,7 +148,7 @@ When(
       async () => {
         await submitRenderedAdminForm(
           this,
-          "/admin/settings-advanced",
+          "/admin/settings/domains",
           "Check if the name is free",
           { subdomain },
         );
@@ -237,7 +237,7 @@ Then(
 Then(
   "custom domain changes are available again",
   async function (this: TicketsWorld): Promise<void> {
-    const browser = await openAdminPage(this, "/admin/settings-advanced");
+    const browser = await openAdminPage(this, "/admin/settings/domains");
     expectButtonDisabled(browser.currentHtml, "Save custom domain", false);
     assert(
       !browser.pageText.includes(

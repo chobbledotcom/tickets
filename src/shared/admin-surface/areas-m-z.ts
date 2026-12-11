@@ -18,6 +18,12 @@ import {
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
 import {
+  EMAILS_ADMIN_PATH,
+  EMAILS_CONFIRMATION_PATH,
+  LOGISTICS_RUN_SHEET_PATH,
+  SETTINGS_PAGE_DESTINATIONS,
+} from "#shared/settings/pages.ts";
+import {
   CONTENT_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
   SITE_ADMIN_LEVELS,
@@ -156,16 +162,22 @@ export const AREAS_M_Z = {
   settings: {
     audience: OWNER_AUDIENCE,
     view: {
+      ...SETTINGS_PAGE_DESTINATIONS,
       feature: "/admin/features/:slug",
       listingDefaults: "/admin/listing-defaults",
       settings: "/admin/settings",
-      settingsAdvanced: "/admin/settings-advanced",
+      settingsEmailsAdmin: EMAILS_ADMIN_PATH,
+      settingsEmailsConfirmation: EMAILS_CONFIRMATION_PATH,
     },
     write: SETTINGS_ENDPOINT_DESTINATIONS,
   },
   settingsLogistics: recordArea({
     audience: OWNER_AUDIENCE,
+    extraViews: {
+      logisticsRunSheet: LOGISTICS_RUN_SHEET_PATH,
+    },
     name: "logistics",
+    newPage: false,
     prefix: "logistics",
     singular: "logisticsAgent",
   }),
@@ -177,6 +189,7 @@ export const AREAS_M_Z = {
     },
     listAfterSave: false,
     name: "statuses",
+    newPage: false,
     prefix: "status",
     saveToRecord: true,
     singular: "status",

@@ -27,7 +27,7 @@ export const DomainPaymentWebhookWarning = ({
         <aside role="alert">
           <p>
             <strong>{t("settings.domain_recovery_required")}</strong>{" "}
-            <a href="/admin/settings#settings-payment-provider-recovery">
+            <a href="/admin/settings/payment#settings-payment-provider-recovery">
               {t("settings.domain_recovery_link")}
             </a>
             .

@@ -1,15 +1,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import {
-  adminSettingsPage,
-  type SettingsPageState,
-} from "#templates/admin/settings.tsx";
-import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
-import {
-  OWNER_SESSION,
-  setupAdminPageTest,
-} from "#test-utils/admin-page-test.ts";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
+import { SuperuserForm } from "#templates/admin/settings/superuser.tsx";
+import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { validEmail } from "#test-utils/email.ts";
@@ -32,7 +26,7 @@ const availableSuperuser = (
 });
 
 const renderSuperuser = (superuser: SettingsPageState["superuser"]): string =>
-  adminSettingsPage(OWNER_SESSION, { ...defaultSettingsState(), superuser });
+  String(SuperuserForm({ superuser }));
 
 const superuserFormHtml = (html: string): string => {
   const start = html.indexOf('id="settings-superuser"');
@@ -190,14 +184,5 @@ describe("adminSettingsPage > SuperuserForm", () => {
       const html = superuserFormHtml(renderSuperuser(availableSuperuser()));
       assertStringIncludes(html, 'type="submit"');
     });
-  });
-
-  it("appears before the change-password form", () => {
-    const html = renderSuperuser(availableSuperuser());
-    const superuserIndex = html.indexOf("Superuser Recovery");
-    const changePasswordIndex = html.indexOf("Change Password");
-    expect(superuserIndex).toBeGreaterThan(-1);
-    expect(changePasswordIndex).toBeGreaterThan(-1);
-    expect(superuserIndex).toBeLessThan(changePasswordIndex);
   });
 });

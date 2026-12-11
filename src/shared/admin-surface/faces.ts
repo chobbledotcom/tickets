@@ -75,7 +75,7 @@ export const AREA_FACE = {
   news: { guide: "public-site", section: "site" },
   privacy: { guide: "data-privacy", section: "settings" },
   questions: { guide: "questions", section: "settings" },
-  redirects: { guide: "settings", section: null },
+  redirects: { guide: "settings", section: "settings" },
   scanner: { guide: "checkin", section: null },
   schemaAtlas: { guide: "settings", section: "settings" },
   servicing: { guide: "servicing", section: "servicing" },

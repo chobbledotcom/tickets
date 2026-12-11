@@ -1,5 +1,5 @@
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
-import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 
@@ -11,7 +11,6 @@ export const defaultSettingsState = (): SettingsPageState => ({
   chobbleCreditInEmails: false,
   chobbleCreditOnSite: false,
   currency: "GBP",
-  dashboardType: "listings",
   embedHosts: "",
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
   expectedTax: '{"mode":"none"}',

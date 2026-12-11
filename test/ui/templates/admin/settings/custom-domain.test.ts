@@ -19,7 +19,7 @@ describe("CustomDomainForm", () => {
     );
     expectIncludesAll(html, [
       "Changing your domain changes your payment webhook",
-      'href="/admin/settings#settings-stripe"',
+      'href="/admin/settings/payment#settings-stripe"',
     ]);
   });
 

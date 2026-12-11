@@ -85,7 +85,7 @@ describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
     expect(footer((await visitor.get("/")).html)).toContain(LINK);
 
     await owner.submit(
-      CHOBBLE_CREDIT_FORM.page,
+      "/admin/settings/appearance",
       { siteFooter: "**See you soon.**" },
       "/admin/settings/site-footer",
     );

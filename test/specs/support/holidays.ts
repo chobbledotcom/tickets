@@ -24,7 +24,7 @@ export const sellsDayPlaces: ActOnOneThing = async (world, name) => {
 const addsHoliday = makesRecordThroughForm({
   button: "Create holiday",
   filedAt: /\/admin\/holidays\/(\d+)/,
-  formPath: "/admin/holidays/new",
+  formPath: "/admin/holidays",
 });
 
 /** The organiser adds a holiday through the real form. */

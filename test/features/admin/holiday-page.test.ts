@@ -7,7 +7,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { holidayPage } from "#routes/admin/holiday-page.ts";
+import { holidayPage } from "#routes/admin/settings/holiday-page.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

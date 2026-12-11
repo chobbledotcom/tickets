@@ -7,6 +7,7 @@ import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts"
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
+import { answerWrites } from "#routes/admin/settings/questions/answers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
@@ -25,7 +26,6 @@ import {
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { answerWrites } from "./questions/answers.ts";
 
 // A question write reads the question field list. An answer write accepts
 // the table's OptionBodySchema.

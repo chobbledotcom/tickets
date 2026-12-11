@@ -6,7 +6,10 @@ import {
   parseEnabledFeatures,
   setFeatureEnabled,
 } from "#shared/admin-features.ts";
-import { adminFeaturePage, FeaturesTable } from "#templates/admin/features.tsx";
+import {
+  adminFeaturePage,
+  FeaturesTable,
+} from "#templates/admin/settings/features.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

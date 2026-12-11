@@ -19,7 +19,6 @@ import { createListingWithAttendeeAndLogistics } from "#test-utils/db-helpers/at
 import { createAgentAssignedToFirstUser } from "#test-utils/db-helpers/logistics-agent-users.ts";
 import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { testRejectsEmptyField } from "#test-utils/form-refusals.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
@@ -52,29 +51,23 @@ const createBookingWithAgent = async (
 
 describeWithEnv("server (admin logistics)", { db: true }, () => {
   describe("GET /admin/logistics", () => {
-    it("shows logistics agent management", async () => {
-      const response = await adminGet("/admin/logistics");
-      await expectHtmlResponse(response, 200, "Logistics", "Logistics agents");
-    });
-
-    it("nav hides Logistics until the feature is enabled", async () => {
-      const body = await (await adminGet("/admin/logistics")).text();
-      assert(!body.includes('class="active" href="/admin/logistics"'));
+    it("shows the combined logistics agent page when enabled", async () => {
       await enableFeature("logistics");
-      const enabledBody = await (await adminGet("/admin/logistics")).text();
-      assertStringIncludes(
-        enabledBody,
-        'class="active" href="/admin/logistics"',
+      const response = await adminGet("/admin/logistics");
+      assertStringIncludes(await response.clone().text(), "<h1>Logistics</h1>");
+      await expectHtmlResponse(
+        response,
+        200,
+        "Logistics",
+        "Logistics agents",
+        "Add logistics agent",
+        "Create agent",
       );
     });
 
-    it("highlights the Logistics sub-nav link on the logistics page", async () => {
-      // Regression: the main /admin/logistics page used the admin-page helper's
-      // default active route (/admin/settings), so the Logistics sub-nav link
-      // never lit up on the page users actually land on.
-      await enableFeature("logistics");
-      const body = await (await adminGet("/admin/logistics")).text();
-      assertStringIncludes(body, 'class="active" href="/admin/logistics"');
+    it("returns 404 when the logistics feature is off", async () => {
+      expectStatus(404)(await adminGet("/admin/logistics"));
+      expectStatus(404)(await adminGet("/admin/logistics/run-sheet"));
     });
   });
 
@@ -105,18 +98,14 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(await agentUsers.getIds(id)).toEqual([]);
     });
 
-    testRejectsEmptyField("rejects an empty agent name", "/admin/logistics", {
-      name: "",
-    });
-
-    it("GET /admin/logistics/new renders the standalone form", async () => {
-      const response = await adminGet("/admin/logistics/new");
-      await expectHtmlResponse(
-        response,
-        200,
-        "Add logistics agent",
-        "Agent name",
-      );
+    it("rejects an empty agent name in place", async () => {
+      const { response } = await adminFormPost("/admin/logistics", {
+        name: "",
+      });
+      expect(response.status).toBe(400);
+      const body = await response.text();
+      assertStringIncludes(body, "Agent name is required");
+      assertStringIncludes(body, "Add logistics agent");
     });
 
     it("edits an agent", async () => {
@@ -139,7 +128,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
         name: "Van B",
       });
       await expectFlashRedirect(
-        "/admin/logistics",
+        `/admin/logistics/${id}`,
         "Logistics agent updated",
       )(response);
       const agents = await logisticsAgents.getAll();
@@ -155,7 +144,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
 
       // Assigning a real user persists the link.
       await expectFlashRedirect(
-        "/admin/logistics",
+        `/admin/logistics/${id}`,
         "Logistics agent updated",
       )(assigned);
       expect(await agentUsers.getIds(id)).toEqual([userId]);

@@ -24,6 +24,7 @@ export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];
   readonly id: AdminDestinationId;
   readonly labelKey: string;
+  readonly summaryKey?: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
 };
 
@@ -41,7 +42,9 @@ export interface AdminSectionDef extends AdminNavEntry {
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
+  options: Partial<
+    Pick<AdminNavEntry, "children" | "summaryKey" | "visible">
+  > = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
@@ -51,22 +54,30 @@ const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
 const addLink = (id: AdminDestinationId): AdminNavEntry =>
   navLink(id, "nav.sub.add");
 
-const collectionLink = (
-  id: AdminDestinationId,
-  labelKey: string,
-  add: AdminDestinationId,
-  feature?: AdminFeatureKey,
-): AdminNavEntry =>
-  navLink(id, labelKey, {
-    children: [addLink(add)],
-    ...(feature === undefined ? {} : { visible: featureVisible(feature) }),
-  });
-
 const featureLink = (
   id: AdminDestinationId,
   labelKey: string,
   feature: AdminFeatureKey,
 ): AdminNavEntry => navLink(id, labelKey, { visible: featureVisible(feature) });
+
+const settingsLink = (
+  id: AdminDestinationId,
+  labelKey: string,
+  summaryKey: string,
+  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
+): AdminNavEntry => navLink(id, labelKey, { ...options, summaryKey });
+
+const settingsFeatureLink = (
+  id: AdminDestinationId,
+  labelKey: string,
+  summaryKey: string,
+  feature: AdminFeatureKey,
+  add?: AdminDestinationId,
+): AdminNavEntry =>
+  settingsLink(id, labelKey, summaryKey, {
+    ...(add === undefined ? {} : { children: [addLink(add)] }),
+    visible: featureVisible(feature),
+  });
 
 const section = (
   id: AdminDestinationId,
@@ -85,6 +96,12 @@ const featureSection = (
   more: readonly AdminNavEntry[] = [],
 ): AdminSectionDef =>
   section(id, labelKey, more, { visible: featureVisible(feature) });
+
+/** Diagnostic pages linked at the foot of `/admin/settings`, outside the nav. */
+export const SETTINGS_FOOTER_LINKS: readonly AdminNavEntry[] = [
+  navLink("debug", "nav.sub.debug"),
+  navLink("schemaAtlas", "nav.sub.schema"),
+];
 
 export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
   section("home", "nav.public.home"),
@@ -160,32 +177,93 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     detail: "builtSite",
     visible: (ctx) => ctx.builder,
   }),
+  // Flat alphabetical list of settings pages, with Advanced pinned at the end.
+  /* jscpd:ignore-start -- declarative settings navigation list */
   section("settings", "nav.settings", [
-    navLink("listingDefaults", "nav.sub.listing_defaults"),
-    collectionLink("statuses", "nav.sub.statuses", "statusNew"),
-    navLink("privacy", "nav.sub.privacy"),
-    collectionLink(
-      "attributes",
-      "terms.attributes",
-      "attributeNew",
-      "attributes",
+    settingsLink(
+      "settingsAccount",
+      "nav.sub.account",
+      "settings.summary.account",
     ),
-    collectionLink("questions", "terms.questions", "questionNew", "questions"),
-    featureLink(
+    settingsLink(
+      "settingsAppearance",
+      "nav.sub.appearance",
+      "settings.summary.appearance",
+    ),
+    settingsFeatureLink(
+      "attributes",
+      "nav.sub.attributes",
+      "settings.summary.attributes",
+      "attributes",
+      "attributeNew",
+    ),
+    settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
+    settingsLink(
+      "settingsDomains",
+      "nav.sub.domains",
+      "settings.summary.domains",
+      { visible: (ctx) => ctx.domains },
+    ),
+    settingsLink("settingsEmails", "nav.sub.emails", "settings.summary.emails"),
+    settingsLink("settingsEmbeds", "nav.sub.embeds", "settings.summary.embeds"),
+    settingsFeatureLink(
       "externalSources",
       "nav.sub.external_sources",
+      "settings.summary.external_sources",
       "externalSources",
     ),
-    collectionLink("logistics", "terms.logistics", "logisticsNew", "logistics"),
-    navLink("emails", "nav.emails"),
-    collectionLink("holidays", "terms.holidays", "holidayNew"),
-    ...navLinks([
-      ["settingsAdvanced", "nav.sub.advanced"],
-      ["backup", "nav.sub.backups"],
-      ["debug", "nav.sub.debug"],
-      ["schemaAtlas", "nav.sub.schema"],
-    ]),
+    settingsLink(
+      "settingsFeatures",
+      "nav.sub.features",
+      "settings.summary.features",
+    ),
+    settingsLink("holidays", "nav.sub.holidays", "settings.summary.holidays"),
+    settingsLink(
+      "listingDefaults",
+      "nav.sub.listing_defaults",
+      "settings.summary.listing_defaults",
+    ),
+    settingsFeatureLink(
+      "logistics",
+      "terms.logistics",
+      "settings.summary.logistics",
+      "logistics",
+    ),
+    settingsLink(
+      "settingsPayment",
+      "nav.sub.payment",
+      "settings.summary.payment",
+    ),
+    settingsLink("privacy", "nav.sub.privacy", "settings.summary.privacy"),
+    settingsLink(
+      "settingsPromoteChobbleTickets",
+      "nav.sub.promote",
+      "settings.summary.promote",
+    ),
+    settingsFeatureLink(
+      "questions",
+      "nav.sub.questions",
+      "settings.summary.questions",
+      "questions",
+      "questionNew",
+    ),
+    settingsLink(
+      "redirects",
+      "nav.sub.redirects",
+      "settings.summary.redirects",
+      {
+        children: [addLink("redirectNew")],
+      },
+    ),
+    settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
+    settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
+    settingsLink(
+      "settingsAdvanced",
+      "nav.sub.advanced",
+      "settings.summary.advanced",
+    ),
   ]),
+  /* jscpd:ignore-end */
   section("guide", "nav.guide", [
     navLink("support", "nav.support", { visible: (ctx) => ctx.support }),
   ]),

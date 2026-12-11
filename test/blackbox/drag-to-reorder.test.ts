@@ -31,8 +31,8 @@ const shownIds = (html: string): string[] =>
 const openStatuses = async (): Promise<App> => {
   const app = createApp(inProcess);
   await app.logIn();
-  await app.submit(`${LIST}/new`, { name: "Second" }, LIST);
-  await app.submit(`${LIST}/new`, { name: "Third" }, LIST);
+  await app.submit(LIST, { name: "Second" }, LIST);
+  await app.submit(LIST, { name: "Third" }, LIST);
   return app;
 };
 

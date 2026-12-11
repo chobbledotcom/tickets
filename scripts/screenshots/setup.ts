@@ -40,7 +40,7 @@ export const setUpScreenshotAdmin = async (
   await page.locator('[name="password"]').fill(SCREENSHOT_PASSWORD);
   await submitServedForm(page, 'form[action="/admin/login"]');
 
-  await page.goto(`${baseUrl}/admin/settings`);
+  await page.goto(`${baseUrl}/admin/settings/emails`);
   await page.locator('[name="businessEmail"]').fill("hello@example.com");
   await submitServedForm(page, 'form[action="/admin/settings/business-email"]');
 };

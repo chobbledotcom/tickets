@@ -9,6 +9,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   ADMIN_SECTIONS,
   type AdminNavEntry,
+  SETTINGS_FOOTER_LINKS,
 } from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
@@ -21,7 +22,20 @@ const entriesOf = (entry: AdminNavEntry): AdminNavEntry[] => [
   ...entry.children.flatMap(entriesOf),
 ];
 
-const navEntries = ADMIN_SECTIONS.flatMap(entriesOf);
+/** Every route a section owns. */
+const routeEntriesOf = (section: AdminNavEntry): AdminNavEntry[] => {
+  const [landing, ...children] = section.children;
+  const landingEntries =
+    landing === undefined || landing.id === section.id
+      ? []
+      : entriesOf(landing);
+  return [section, ...landingEntries, ...children.flatMap(entriesOf)];
+};
+
+const navEntries = [
+  ...ADMIN_SECTIONS.flatMap(entriesOf),
+  ...SETTINGS_FOOTER_LINKS,
+];
 
 /* jscpd:ignore-start -- a list of strings, not code */
 const SECTION_ORDER = [
@@ -87,15 +101,7 @@ describe("the admin sections table", () => {
     const seen = new Set<string>();
     const twice: string[] = [];
     for (const section of ADMIN_SECTIONS) {
-      const [landing, ...children] = section.children;
-      const entries = [
-        section,
-        ...(landing === undefined || landing.id === section.id
-          ? []
-          : entriesOf(landing)),
-        ...children.flatMap(entriesOf),
-      ];
-      for (const { id } of entries) {
+      for (const { id } of routeEntriesOf(section)) {
         if (seen.has(id)) twice.push(id);
         seen.add(id);
       }
@@ -104,22 +110,48 @@ describe("the admin sections table", () => {
   });
 });
 
-/** Every message key the English catalog defines, across all its files. */
-const catalogKeys = new Set(
-  Array.from(Deno.readDirSync("src/locales/en"))
+/** Every English catalog entry across all files. */
+const englishCatalog: Record<string, string> = Object.assign(
+  {},
+  ...Array.from(Deno.readDirSync("src/locales/en"))
     .filter((entry) => entry.name.endsWith(".json"))
-    .flatMap((entry) =>
-      Object.keys(
-        JSON.parse(Deno.readTextFileSync(`src/locales/en/${entry.name}`)),
-      ),
+    .map((entry) =>
+      JSON.parse(Deno.readTextFileSync(`src/locales/en/${entry.name}`)),
     ),
 );
+const catalogKeys = new Set(Object.keys(englishCatalog));
 
 describe("the words the navigation shows", () => {
   it("names a real message for every link", () => {
     const missing = navEntries
       .filter((entry) => !catalogKeys.has(entry.labelKey))
       .map((entry) => `${entry.id}: ${entry.labelKey}`);
+    expect(missing).toEqual([]);
+  });
+
+  it("orders settings children alphabetically with Advanced last", () => {
+    const settings = ADMIN_SECTIONS.find(
+      (section) => section.id === "settings",
+    )!;
+    const last = settings.children.at(-1);
+    expect(last?.id).toBe("settingsAdvanced");
+    const labels = settings.children
+      .slice(0, -1)
+      .map((entry) => englishCatalog[entry.labelKey]!);
+    const sorted = [...labels].sort((a, b) => a.localeCompare(b, "en"));
+    expect(labels).toEqual(sorted);
+  });
+
+  it("names a real summary message for every settings index entry", () => {
+    const settings = ADMIN_SECTIONS.find(
+      (section) => section.id === "settings",
+    )!;
+    const missing = settings.children
+      .filter(
+        (entry) =>
+          entry.summaryKey === undefined || !catalogKeys.has(entry.summaryKey),
+      )
+      .map((entry) => entry.id);
     expect(missing).toEqual([]);
   });
 });

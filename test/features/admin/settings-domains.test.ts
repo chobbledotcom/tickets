@@ -9,7 +9,7 @@ import { settings } from "#db/settings.ts";
 import {
   handleCustomDomainPost,
   handleHostSubdomainPost,
-} from "#routes/admin/settings-domains.ts";
+} from "#routes/admin/settings/domains.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

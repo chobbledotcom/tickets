@@ -24,7 +24,7 @@ export interface SettingsForm {
 export const CHOBBLE_CREDIT_FORM: SettingsForm = {
   action: "/admin/settings/promote-chobble-tickets",
   field: "chobbleCreditOnSite",
-  page: "/admin/settings",
+  page: "/admin/settings/promote-chobble-tickets",
 };
 
 export const chobbleCreditFields = ({

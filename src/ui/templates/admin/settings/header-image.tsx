@@ -11,7 +11,7 @@ import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { IMAGE_UPLOAD_ACCEPT } from "#shared/images/formats.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
-import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";

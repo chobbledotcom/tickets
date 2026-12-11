@@ -13,7 +13,7 @@ import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminNavigation } from "#shared/admin-pages.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
-import { isBuilderEnabled } from "#shared/config.ts";
+import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
@@ -73,9 +73,10 @@ const renderReadOnlyBanner = (
 /** Evaluate all feature flags once per nav render, producing the pure context
  * the schema folds consume. This is the thin IO shell around
  * `admin-pages.ts` — the schema knows nothing about settings, env, or storage. */
-const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
+export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
   adminLevel,
   builder: isBuilderEnabled(),
+  domains: isDomainsEnabled(),
   enabledFeatures: settingsRead.features,
   isReadOnly: isReadOnly(),
   storage: isStorageEnabled(),
@@ -90,7 +91,7 @@ interface AdminNavProps {
 /**
  * The admin navigation derives the menu from the route that the page names.
  */
-export const AdminNav = ({ session, active }: AdminNavProps): JSX.Element => {
+export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element => {
   // Flag this render as an admin page so the Layout emits the admin footer
   // (Chobble link, optional debug menu, and the logout button).
   markAdminFooter(session.adminLevel);

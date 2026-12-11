@@ -19,7 +19,7 @@ describe("HostSubdomainForm", () => {
     );
     expectIncludesAll(html, [
       "Changing your domain changes your payment webhook",
-      'href="/admin/settings#settings-square-webhook"',
+      'href="/admin/settings/payment#settings-square-webhook"',
     ]);
   });
 
@@ -85,7 +85,7 @@ describe("HostSubdomainForm", () => {
       "Register subdomain",
       "btn secondary",
       "Cancel",
-      'href="/admin/settings-advanced#settings-host-subdomain"',
+      'href="/admin/settings/domains#settings-host-subdomain"',
     ]);
     assertStringIncludes(form[0] ?? "", 'id="settings-host-subdomain"');
   });

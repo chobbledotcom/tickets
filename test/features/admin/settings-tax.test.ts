@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { attendeeTaxSavedMessage } from "#routes/admin/attendee-tax.ts";
-import { parseTaxSettings } from "#routes/admin/settings-tax.ts";
+import { parseTaxSettings } from "#routes/admin/settings/tax.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
 import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
@@ -192,7 +192,9 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
       mode: "add_to_total",
       rateBasisPoints: 2000,
     });
-    const page = await awaitTestRequest("/admin/settings", { cookie });
+    const page = await awaitTestRequest("/admin/settings/payment", {
+      cookie,
+    });
     const html = await page.text();
     expect(hasCheckedInput(html, "taxMode", "add_to_total")).toBe(true);
     expect(inputTagWithValue(html, "20.00", "taxRate")).not.toBe("");
@@ -247,7 +249,9 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
   it("shows an empty rate box when the site collects no tax", async () => {
     await settings.update.tax({ mode: "none" });
     const { cookie } = await getTestSession();
-    const page = await awaitTestRequest("/admin/settings", { cookie });
+    const page = await awaitTestRequest("/admin/settings/payment", {
+      cookie,
+    });
     const html = await page.text();
     expect(hasCheckedInput(html, "taxMode", "none")).toBe(true);
     expect(inputTagWithValue(html, "", "taxRate")).not.toBe("");

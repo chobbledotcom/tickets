@@ -312,20 +312,18 @@ export const guidedFormPages =
     record: AdminRecord<Shape>,
     getForm: () => { render: () => string },
     getColumns: () => TableColumn<ListRowOf<Shape>>[],
-    words: { add?: string; intro?: string; none: string },
+    words: { add: string; intro: string; none: string },
     fieldLayout?: "sections",
   ) =>
   (): AdminResourcePages<FullRowOf<Shape>, ListRowOf<Shape>> =>
     defineRecordPages(record, {
       ...(fieldLayout === undefined ? {} : { fieldLayout }),
       list: {
-        ...(words.add === undefined ? {} : { add: words.add }),
+        add: words.add,
         columns: getColumns(),
         empty: catalogParagraph(words.none),
         guide: true,
-        ...(words.intro === undefined
-          ? {}
-          : { intro: catalogParagraph(words.intro) }),
+        intro: catalogParagraph(words.intro),
       },
       renderFields: formFields(getForm),
     });

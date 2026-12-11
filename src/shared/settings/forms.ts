@@ -125,28 +125,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
   }),
   definition({
     copy: {
-      descriptionKey: "settings.dashboard_type_hint",
-      submitLabelKey: "settings.save_dashboard_type",
-      titleKey: "settings.dashboard_type",
-    },
-    fields: [
-      {
-        fieldName: "dashboardType",
-        invalidKey: "error.invalid_dashboard_type",
-        kind: "radios",
-        options: choiceSettingOptions(CONFIG_KEYS.DASHBOARD_TYPE, {
-          groups: "settings.dashboard_type_groups",
-          listings: "settings.dashboard_type_listings",
-        }),
-        stateField: "dashboardType",
-      },
-    ],
-    kind: "fields",
-    name: "dashboardType",
-    routeLabel: "Dashboard type",
-  }),
-  definition({
-    copy: {
       descriptionHtml: true,
       descriptionKey: "settings.calendar_feeds_hint",
       submitLabelKey: "settings.save_calendar_feeds",
@@ -188,7 +166,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     kind: "textarea",
     markdownPreview: true,
     name: "terms",
-    routeLabel: "Terms and conditions",
+    routeLabel: "Terms",
     stateField: "termsAndConditions",
   }),
   singleFieldForm("siteFooter", {

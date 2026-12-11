@@ -102,7 +102,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   attributes: area(
-    () => import("#routes/admin/attributes.ts"),
+    () => import("#routes/admin/settings/attributes.ts"),
     ["attributes", "entity-pages", "validation"],
   ),
   auth: area(
@@ -110,7 +110,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["login", "users", "validation"],
   ),
   backup: area(
-    () => import("#routes/admin/backup.ts"),
+    () => import("#routes/admin/settings/backups.ts"),
     ["backup", "validation"],
   ),
   builder: area(
@@ -122,8 +122,8 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["builder", "built-sites", "entity-pages", "validation"],
   ),
   bulkEmail: area(
-    () => import("#routes/admin/bulk-email.ts"),
-    ["attendees", "bulk-email", "validation"],
+    () => import("#routes/admin/settings/bulk-email.ts"),
+    ["attendees", "bulk-email", "settings", "validation"],
   ),
   calendar: area(
     () => import("#routes/admin/calendar.ts"),
@@ -165,13 +165,16 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
       "servicing",
     ],
   ),
-  debug: area(() => import("#routes/admin/debug.ts"), ["debug", "settings"]),
+  debug: area(
+    () => import("#routes/admin/settings/debug.ts"),
+    ["debug", "settings"],
+  ),
   deliveries: area(
     () => import("#routes/admin/deliveries.ts"),
     ["attendees", "capacity", "date-picker", "deliveries", "logistics"],
   ),
   externalSources: area(
-    () => import("#routes/admin/external-sources-page.ts"),
+    () => import("#routes/admin/settings/external-sources.ts"),
     ["features"],
   ),
   groupActions: area(
@@ -200,7 +203,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     messageGroupsFor: guideMessageGroups,
   },
   holidays: area(
-    () => import("#routes/admin/holidays.ts"),
+    () => import("#routes/admin/settings/holidays.ts"),
     ["entity-pages", "holidays", "validation"],
   ),
   images: area(
@@ -276,15 +279,15 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["entity-pages", "images", "news", "validation"],
   ),
   privacy: area(
-    () => import("#routes/admin/privacy.ts"),
+    () => import("#routes/admin/settings/privacy.ts"),
     ["attendees", "privacy"],
   ),
   questions: area(
-    () => import("#routes/admin/questions.ts"),
+    () => import("#routes/admin/settings/questions.ts"),
     ["entity-pages", "modifiers", "notes", "questions", "validation"],
   ),
   redirects: area(
-    () => import("#routes/admin/redirects.ts"),
+    () => import("#routes/admin/settings/redirects.ts"),
     ["entity-pages", "redirects", "validation"],
   ),
   // The scanner serves three segments: the doors list, the listing page's
@@ -300,7 +303,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     }),
   },
   schemaAtlas: area(
-    () => import("#routes/admin/schema-atlas.ts"),
+    () => import("#routes/admin/settings/system-map.ts"),
     ["schema-atlas", "settings"],
   ),
   servicing: area(
@@ -330,11 +333,11 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   settingsLogistics: area(
-    () => import("#routes/admin/settings-logistics.ts"),
+    () => import("#routes/admin/settings/logistics.ts"),
     ["entity-pages", "logistics", "settings", "users", "validation"],
   ),
   settingsStatuses: area(
-    () => import("#routes/admin/settings-statuses.ts"),
+    () => import("#routes/admin/settings/statuses.ts"),
     ["entity-pages", "settings", "statuses", "validation"],
   ),
   site: area(

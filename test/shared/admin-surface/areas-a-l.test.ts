@@ -150,7 +150,6 @@ describe("the A-L record areas", () => {
       write: {
         holidayDelete: { pattern: "/admin/holidays/:id/delete" },
         holidayEdit: savesTo("holiday", "/admin/holidays/:id/edit"),
-        holidayNew: "/admin/holidays/new",
       },
     });
   });

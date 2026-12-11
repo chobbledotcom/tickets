@@ -9,17 +9,10 @@ import { withEnv } from "#test-utils/env.ts";
 const COLLECTIONS = [
   ["/admin/attributes", { name: "" }, "Attribute name is required"],
   [
-    "/admin/holidays",
-    { endDate: "2027-12-25", name: "", startDate: "2027-12-25" },
-    "Holiday name is required",
-  ],
-  ["/admin/logistics", { name: "" }, "Agent name is required"],
-  [
     "/admin/questions",
     { displayType: "radio", text: "" },
     "Question text is required",
   ],
-  ["/admin/settings/statuses", { name: "" }, "Please enter a name"],
 ] as const;
 
 describeWithEnv("Settings collection Add pages", { db: true }, () => {
@@ -68,7 +61,7 @@ describeWithEnv("Settings collection Add pages", { db: true }, () => {
   it("does not show Add when the feature hides its collection", async () => {
     const app = createApp(inProcess);
     await app.logIn();
-    for (const feature of ["attributes", "logistics", "questions"]) {
+    for (const feature of ["attributes", "questions"]) {
       await app.submit(`/admin/features/${feature}`, { enabled: "false" });
       const list = `/admin/${feature}`;
       const page = await app.get(list);

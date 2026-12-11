@@ -4,7 +4,7 @@ import {
   ListingOverviewPanel,
   overviewStatsFromAttendees,
 } from "#templates/admin/listings/overview.tsx";
-import { ListingQuestionsPanel } from "#templates/admin/questions.tsx";
+import { ListingQuestionsPanel } from "#templates/admin/settings/questions.tsx";
 import { resetFeaturePageTest } from "#test/ui/templates/admin/feature-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {

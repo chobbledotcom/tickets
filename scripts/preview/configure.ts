@@ -34,6 +34,7 @@ export type ProviderPlan = { fields: Fields; id: string };
 export type SitePlan = { owner: Owner; providers: readonly ProviderPlan[] };
 
 const SETUP_PATH = "/setup/";
+const SETTINGS_PAGE = "/admin/settings/payment";
 const SETTINGS_PATH = "/admin/settings";
 const COUNTRY = "GB";
 
@@ -150,7 +151,7 @@ const configureProvider = async (
 ): Promise<Result<string>> => {
   const { id } = provider;
   const chosen = await client.submit(
-    SETTINGS_PATH,
+    SETTINGS_PAGE,
     { paymentProvider: id },
     `${SETTINGS_PATH}/payment-provider`,
   );
