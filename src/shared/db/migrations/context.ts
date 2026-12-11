@@ -10,7 +10,7 @@ import {
   backfillAnswerAggregates,
   backfillModifierAggregates,
 } from "./aggregate-backfills.ts";
-import { MIGRATION_REGISTRY } from "./registry.ts";
+import { MIGRATION_IDS } from "./registry.ts";
 import { EVENT_TO_LISTING_RENAME_PLAN } from "./rename-plan.ts";
 import { repairLegacyRenames } from "./rename-utils.ts";
 import {
@@ -23,7 +23,7 @@ import {
   tableExists,
   verifyCurrentAppSchema,
 } from "./schema-sync.ts";
-import type { Migration, MigrationContext } from "./types.ts";
+import type { Migration, MigrationBuilder, MigrationContext } from "./types.ts";
 import { additive, verifyRequirement } from "./verify.ts";
 
 /**
@@ -72,15 +72,12 @@ const migrationContext: MigrationContext = {
   verifyRequirement,
 };
 
-/**
- * Load and build every migration in run order. Loaded lazily and cached after
- * the first call. Steady-state boots only check migration ids. Keeping the ~70
- * dated migrations lazy keeps them and their imports out of cold starts. They
- * load only during migrations or fresh installs.
- */
+/** The literal prefix limits the edge bundle import to dated modules. */
+const loadMigration = (id: string): Promise<{ default: MigrationBuilder }> =>
+  import(`./2${id.slice(1)}.ts`);
+
+/** Only a fresh install or a pending upgrade needs the migration builders. */
 export const loadMigrations = once(async (): Promise<Migration[]> => {
-  const modules = await Promise.all(
-    MIGRATION_REGISTRY.map((migration) => migration.load()),
-  );
+  const modules = await Promise.all(MIGRATION_IDS.map(loadMigration));
   return modules.map((module) => module.default(migrationContext));
 });
