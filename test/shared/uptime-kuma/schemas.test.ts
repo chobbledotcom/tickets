@@ -51,19 +51,25 @@ describe("Uptime Kuma schema diagnostic details", () => {
     expect(detail).not.toContain("secret");
   });
 
-  it("masks non-numeric monitorList entry keys", () => {
+  it("masks non-numeric monitorList entry keys including dotted ones", () => {
     const detail = failureDetail("monitorList", MonitorListSchema, {
-      "secret-key": rawMonitor({ timeout: 0 }),
+      "secret.key": rawMonitor({ timeout: 0 }),
     });
 
     expect(detail).toBe("monitorList <non-numeric>.timeout:min_value(integer)");
-    expect(detail).not.toContain("secret-key");
+    expect(detail).not.toContain("secret");
+    expect(detail).not.toContain("key");
   });
 
   it("uses <root> when the top-level monitorList value has the wrong type", () => {
     expect(failureDetail("monitorList", MonitorListSchema, null)).toBe(
       "monitorList <root>:record(null)",
     );
+    expect(
+      failureDetail("monitorList", MonitorListSchema, {
+        "42": rawMonitor({ timeout: [] }),
+      }),
+    ).toBe("monitorList 42.timeout:number(array)");
   });
 
   it("flattens union errors and caps the issue count at five without leaking values", () => {

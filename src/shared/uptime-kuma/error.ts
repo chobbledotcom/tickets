@@ -19,13 +19,3 @@ export class UptimeKumaError extends Error {
     super(kind);
   }
 }
-
-/** Describe the broad runtime kind of a value without its contents. */
-export const inputShape = (value: unknown): string => {
-  if (value === null) return "null";
-  if (Array.isArray(value)) return "array";
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) ? "integer" : "non-integer";
-  }
-  return typeof value;
-};

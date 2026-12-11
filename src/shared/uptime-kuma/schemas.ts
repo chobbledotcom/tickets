@@ -1,10 +1,13 @@
 // effects: pure
 import * as v from "valibot";
-import { integerAtLeast } from "#shared/validation/number.ts";
+import {
+  integerAtLeast,
+  NonNegativeIntSchema,
+} from "#shared/validation/number.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { NullableStringSchema } from "#shared/validation/string.ts";
 import { authorizationForOrNull } from "./authorization.ts";
-import { inputShape, UptimeKumaError } from "./error.ts";
+import { UptimeKumaError } from "./error.ts";
 
 /**
  * Valibot schemas for the Uptime Kuma monitor-list and response payloads.
@@ -107,9 +110,20 @@ export const AddResponseSchema = v.union([
 
 const MAX_LOGGED_ISSUES = 5;
 
+const inputShape = (value: unknown): string => {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) ? "integer" : "non-integer";
+  }
+  return typeof value;
+};
+
 const formatSegment = (label: string, key: unknown, index: number): string => {
   const text = String(key);
-  return label === "monitorList" && index === 0 && !/^\d+$/.test(text)
+  return label === "monitorList" &&
+    index === 0 &&
+    !v.is(NonNegativeIntSchema, text)
     ? "<non-numeric>"
     : text;
 };

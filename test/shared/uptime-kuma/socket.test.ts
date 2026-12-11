@@ -226,11 +226,16 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     ["non-numeric frame", "secret", "unexpected_frame prefix=none len=6"],
     ["malformed JSON", "42{", "invalid_json:event:42 len=1"],
     ["numbered malformed event", "4299{", "invalid_json:event:4299 len=3"],
-    ["bad Engine.IO open", "0{}", "invalid_engine_open len=2"],
-    ["bad Socket.IO error", "44{}", "invalid_socket_error len=2"],
-    ["bad event", "42{}", "invalid_event len=2 shape=object"],
-    ["bad acknowledgement", "43bad", "invalid_ack_frame len=5"],
-    ["bad acknowledgement data", "430{}", "invalid_ack_data id=0 shape=object"],
+    [
+      "bad Engine.IO open",
+      "0{}",
+      "engine_open pingInterval:object(undefined), pingTimeout:object(undefined), sid:object(undefined)",
+    ],
+    ["bad Socket.IO error", "44{}", "socket_error message:object(undefined)"],
+    ["bad event", "42{}", "event:42 <root>:tuple_with_rest(object)"],
+    ["non-string event name", "42[1]", "event:42 0:string(integer)"],
+    ["bad acknowledgement", "43bad", "ack_frame <root>:tuple(null)"],
+    ["bad acknowledgement data", "430{}", "ack:0 <root>:array(object)"],
     ["unknown acknowledgement", "4399[]", "unknown_ack id=99"],
   ] as const) {
     it(`rejects a ${name}`, async () => {

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { inputShape, UptimeKumaError } from "#shared/uptime-kuma/error.ts";
+import { UptimeKumaError } from "#shared/uptime-kuma/error.ts";
 
 describe("Uptime Kuma errors", () => {
   it("carry a machine-readable kind instead of user copy", () => {
@@ -8,15 +8,5 @@ describe("Uptime Kuma errors", () => {
       kind: "connection_failed",
       message: "connection_failed",
     });
-  });
-
-  it("describes broad runtime shapes without leaking values", () => {
-    expect(inputShape(null)).toBe("null");
-    expect(inputShape(["secret"])).toBe("array");
-    expect(inputShape(0)).toBe("integer");
-    expect(inputShape(48.8)).toBe("non-integer");
-    expect(inputShape(Number.POSITIVE_INFINITY)).toBe("non-integer");
-    expect(inputShape("secret")).toBe("string");
-    expect(inputShape(undefined)).toBe("undefined");
   });
 });
