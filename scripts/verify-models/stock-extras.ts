@@ -28,6 +28,7 @@ import {
   itemForm,
   locationForm,
   withStockDb,
+  writeOutcome,
 } from "#scripts/verify-models/stock-fixtures.ts";
 import { observeInOrder } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -152,7 +153,7 @@ const facts = once(() =>
           notesAfterDelete: (await getNoteRows(kind, [id])).length,
           optionsAfterDelete: (await ATTRIBUTE_OPTION_LINKS[kind].getIds(id))
             .length,
-          staleOutcome: old.ok ? "written" : old.error,
+          staleOutcome: writeOutcome(old),
         };
       },
     ),
