@@ -96,6 +96,31 @@ describe("stock kit rollup", () => {
     });
   });
 
+  it("counts optional paths in kit weight but not in required quantities", () => {
+    const root = stockMeasureItem(1);
+    const bag = stockMeasureItem(2);
+    const cables = stockMeasureItem(3, { quantity: 2, trackingMode: "bulk" });
+    const links = [
+      stockKitLink(1, 2, { requiredInKit: false }),
+      stockKitLink(1, 3, { quantityRequired: 2 }),
+      stockKitLink(2, 3, { quantityRequired: 3 }),
+    ];
+    const rollup = (quantity: number) =>
+      kitRollupFor(1, byId([root, bag, { ...cables, quantity }]), links, false);
+    const full = rollup(2);
+    expect(full.weightG.total).toBe(7000);
+    expect(full.readiness).toEqual({
+      blocking: [],
+      kind: "complete",
+      optionalCount: 1,
+      ready: 1,
+      total: 1,
+    });
+    expect(rollup(1).readiness.blocking).toMatchObject([
+      { availableQuantity: 1, itemId: 3, requiredQuantity: 2 },
+    ]);
+  });
+
   it("handles items with no accessories, missing target ids, and corrupted kit cycles", () => {
     const solo = stockMeasureItem(1, { weightG: 500 });
     expect(kitRollupFor(1, byId([solo]), [], false).readiness).toEqual({

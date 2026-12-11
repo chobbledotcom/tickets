@@ -73,14 +73,14 @@ export type KitRollup = PhysicalTotals & {
 
 type DagDemand = {
   readonly qtyByNode: ReadonlyMap<number, number>;
-  readonly requiredNodes: ReadonlySet<number>;
+  readonly requiredByNode: ReadonlyMap<number, number>;
 };
 
 type DagState = {
   readonly inDegree: Map<number, number>;
   readonly itemsById: ReadonlyMap<number, StockMeasureItem>;
   readonly qtyByNode: Map<number, number>;
-  readonly requiredNodes: Set<number>;
+  readonly requiredByNode: Map<number, number>;
   readonly rootId: number;
   readonly subNodes: ReadonlySet<number>;
 };
@@ -110,24 +110,32 @@ const buildInDegrees = (
   return inDegree;
 };
 
+const addDemand = (
+  quantities: Map<number, number>,
+  edge: StockKitLink,
+  parentQty: number,
+  unit: boolean,
+): void => {
+  const id = edge.accessoryItemId;
+  const qty = unit
+    ? UNIT_QUANTITY
+    : (quantities.get(id) ?? 0) + parentQty * edge.quantityRequired;
+  // single-assignment-ignore: accumulate demand across incoming kit links
+  quantities.set(id, qty);
+};
+
 const propagateEdge = (
   state: DagState,
   parentQty: number,
-  parentRequired: boolean,
+  parentRequired: number,
   edge: StockKitLink,
 ): number | null => {
   const target = edge.accessoryItemId;
   if (target === state.rootId || !state.subNodes.has(target)) return null;
-  const targetItem = state.itemsById.get(target);
-  const nextQty =
-    targetItem?.trackingMode === UNIT_TRACKING_MODE
-      ? UNIT_QUANTITY
-      : (state.qtyByNode.get(target) ?? 0) + parentQty * edge.quantityRequired;
-  // single-assignment-ignore: accumulate topological DAG demand per node
-  state.qtyByNode.set(target, nextQty);
-  if (parentRequired && edge.requiredInKit) {
-    // single-assignment-ignore: mark node required along any required path
-    state.requiredNodes.add(target);
+  const unit = state.itemsById.get(target)?.trackingMode === UNIT_TRACKING_MODE;
+  addDemand(state.qtyByNode, edge, parentQty, unit);
+  if (parentRequired > 0 && edge.requiredInKit) {
+    addDemand(state.requiredByNode, edge, parentRequired, unit);
   }
   const nextDegree = requiredMapValue(state.inDegree, target) - 1;
   // single-assignment-ignore: decrement Kahn in-degree to unlock target
@@ -148,13 +156,13 @@ const propagateKitDemand = (
     inDegree: buildInDegrees(rootId, subNodes, outgoing),
     itemsById,
     qtyByNode: new Map<number, number>([[rootId, UNIT_QUANTITY]]),
-    requiredNodes: new Set<number>([rootId]),
+    requiredByNode: new Map([[rootId, UNIT_QUANTITY]]),
     rootId,
     subNodes,
   };
   const visitNode = (nodeId: number): number[] => {
     const parentQty = requiredMapValue(state.qtyByNode, nodeId);
-    const parentRequired = state.requiredNodes.has(nodeId);
+    const parentRequired = state.requiredByNode.get(nodeId) ?? 0;
     return mapNotNullish((edge: StockKitLink) =>
       propagateEdge(state, parentQty, parentRequired, edge),
     )(outgoing.get(nodeId) ?? []);
@@ -166,7 +174,7 @@ const propagateKitDemand = (
           done: true,
           value: {
             qtyByNode: state.qtyByNode,
-            requiredNodes: state.requiredNodes,
+            requiredByNode: state.requiredByNode,
           },
         }
       : { done: false, next };
@@ -230,7 +238,7 @@ export const kitRollupFor = (
       weightG: base.weightG,
     };
   }
-  const { qtyByNode, requiredNodes } = propagateKitDemand(
+  const { qtyByNode, requiredByNode } = propagateKitDemand(
     rootId,
     descendantIds,
     itemsById,
@@ -238,20 +246,19 @@ export const kitRollupFor = (
   );
   const descendants = mapNotNullish((id: number) => {
     const item = itemsById.get(id);
-    const requiredQuantity = qtyByNode.get(id) ?? 0;
-    return item === undefined || requiredQuantity === 0
+    const quantity = qtyByNode.get(id) ?? 0;
+    return item === undefined || quantity === 0
       ? null
-      : { item, required: requiredNodes.has(id), requiredQuantity };
+      : { item, quantity, requiredQuantity: requiredByNode.get(id) ?? 0 };
   })([...descendantIds].toSorted((a, b) => a - b));
   const kitItems: StockMeasureItem[] = [
     ...rootKitItem,
-    ...descendants.map(({ item, requiredQuantity }) => ({
-      ...item,
-      quantity: requiredQuantity,
-    })),
+    ...descendants.map(({ item, quantity }) => ({ ...item, quantity })),
   ];
   const summary = summarizeStockCollection(kitItems, links, qtyByNode);
-  const requiredDescendants = descendants.filter((entry) => entry.required);
+  const requiredDescendants = descendants.filter(
+    (entry) => entry.requiredQuantity > 0,
+  );
   const optionalCount = descendants.length - requiredDescendants.length;
   const blocking = mapNotNullish(
     ({
