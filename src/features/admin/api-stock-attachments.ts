@@ -121,21 +121,27 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
     }),
     saveNote: command(routes.saveNote, async (target, body) => {
       const note = markdownSource(body.note);
-      if (note === "") return apiErrorResponse(t("notes.empty_error"));
+      if (note === "") {
+        return ifExists(target.id, () =>
+          apiErrorResponse(t("notes.empty_error")),
+        );
+      }
       const id = await createOwnerNote(target, note);
       return id === null
         ? missingTarget()
         : jsonResponse({ note: { id, note } }, 201);
     }),
     uploadImage: command(routes.uploadImage, (target, body) =>
-      answerParsed(imageUploadFromJson(body), async ({ file, metadata }) => {
-        const result = await uploadAndCreateImage(metadata, file, target);
-        if (result.ok)
-          return jsonResponse({ image: imageAnswer(result.value) }, 201);
-        return result.error === "notFound"
-          ? missingTarget()
-          : apiErrorResponse(result.error);
-      }),
+      ifExists(target.id, () =>
+        answerParsed(imageUploadFromJson(body), async ({ file, metadata }) => {
+          const result = await uploadAndCreateImage(metadata, file, target);
+          if (result.ok)
+            return jsonResponse({ image: imageAnswer(result.value) }, 201);
+          return result.error === "notFound"
+            ? missingTarget()
+            : apiErrorResponse(result.error);
+        }),
+      ),
     ),
   };
 };

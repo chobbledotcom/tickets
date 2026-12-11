@@ -26,6 +26,21 @@ for (const target of ["items", "locations"] as const) {
     `warehouse ${target} attachments`,
     { db: true, storage: "local" },
     () => {
+      it("answers not found before it validates attachments for a missing record", async () => {
+        const { api } = await attachmentRecord(target);
+        const missing = `/api/admin/stock-${target}/999999`;
+        const invalidImage = {
+          ...(await imageUploadBody("Missing")),
+          file: "!",
+        };
+        expect(
+          await api.statusOf("POST", `${missing}/notes`, { note: " " }),
+        ).toBe(404);
+        expect(
+          await api.statusOf("POST", `${missing}/images`, invalidImage),
+        ).toBe(404);
+      });
+
       it("shares notes with the stock page and deletes only the named note", async () => {
         const { api, app, endpoint, page } = await attachmentRecord(target);
         const collection = `${endpoint}/notes`;
