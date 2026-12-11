@@ -144,19 +144,36 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
         status: 200,
         success: false,
       });
-      const anchor = await queryOne<{ protected_state: string }>(
-        sql`SELECT protected_state FROM processed_payments WHERE payment_reference_index != ''`,
+      const anchor = requireValue(
+        await queryOne<{
+          payment_reference_index: string;
+          protected_state: string;
+        }>(
+          sql`SELECT payment_reference_index, protected_state
+            FROM processed_payments WHERE payment_reference_index != ''`,
+        ),
+        "the refund anchor",
       );
-      expect(anchor?.protected_state).toBe("");
+      expect(anchor.protected_state).toBe("");
       const note = requireValue(
-        await queryOne<{ system_name: string; total: number }>(
-          sql`SELECT system_name, COUNT(*) OVER () AS total
+        await queryOne<{
+          entity_id: number;
+          system_name: string;
+          total: number;
+        }>(
+          sql`SELECT entity_id, system_name, COUNT(*) OVER () AS total
            FROM system_notes WHERE entity_type = 'attendee'`,
         ),
         "the refund note",
       );
       expect(note.total).toBe(1);
-      assertStringIncludes(note.system_name, "refund_unreturned");
+      const legacyKey = JSON.stringify([
+        note.entity_id,
+        [anchor.payment_reference_index],
+      ]);
+      expect(note.system_name).toBe(
+        `system-note:1:${JSON.stringify(["refund_unreturned", legacyKey])}`,
+      );
 
       // With the claim free, the next delivery replays the stored words and
       // writes nothing new.
