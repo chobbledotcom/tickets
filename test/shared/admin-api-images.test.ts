@@ -53,6 +53,8 @@ describe("ImageRowSchema", () => {
     for (const items of [
       [{ item_id: 3, item_type: "other" }],
       [{ item_id: "3", item_type: "listing" }],
+      [{ item_id: 1.5, item_type: "listing" }],
+      [{ item_id: 0, item_type: "listing" }],
     ]) {
       expect(refusals(ImageRowSchema, { ...ROW, items })).toEqual([
         LINK_REFUSAL,
