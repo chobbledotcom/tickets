@@ -133,12 +133,8 @@ describeWithEnv(
       // table as missing. libsql routes "write"-mode batches to the primary and
       // "read"-mode batches to a (possibly stale) replica.
       const client = getDb();
-      const batchSpy = spy(client, "batch");
-      try {
-        await migrationById("2026-06-16_email_templates").verify();
-      } finally {
-        batchSpy.restore();
-      }
+      using batchSpy = spy(client, "batch");
+      await migrationById("2026-06-16_email_templates").verify();
 
       const schemaReads = batchSpy.calls.filter(({ args }) =>
         (args[0] as Array<{ sql: string }>).some((stmt) =>

@@ -58,7 +58,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         unitPrice: 1000,
       });
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 2500,
@@ -81,32 +81,28 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_multi_success"),
-        );
-        // With multi-listing attendees, one token covers all listings
-        expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_multi_success"),
+      );
+      // With multi-listing attendees, one token covers all listings
+      expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
 
-        const response = await followRedirect(redirectResponse, handleRequest);
-        await expectHtmlResponse(
-          response,
-          200,
-          "Thank you for your order",
-          "View your order",
-        );
+      const response = await followRedirect(redirectResponse, handleRequest);
+      await expectHtmlResponse(
+        response,
+        200,
+        "Thank you for your order",
+        "View your order",
+      );
 
-        // Verify attendees created for both listings
-        const [attendees1, attendees2] = await twoListingsAttendees(
-          listing1.id,
-          listing2.id,
-        );
-        expect(attendees1.length).toBe(1);
-        expect(attendees2.length).toBe(1);
-        expect(attendees2[0]?.quantity).toBe(2);
-      } finally {
-        mockRetrieve.restore();
-      }
+      // Verify attendees created for both listings
+      const [attendees1, attendees2] = await twoListingsAttendees(
+        listing1.id,
+        listing2.id,
+      );
+      expect(attendees1.length).toBe(1);
+      expect(attendees2.length).toBe(1);
+      expect(attendees2[0]?.quantity).toBe(2);
     });
 
     it("stamps package_group_id on a paid package booking", async () => {
@@ -127,7 +123,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         unitPrice: 1000,
       });
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -149,21 +145,17 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_pkg_paid"),
-        );
-        expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_pkg_paid"),
+      );
+      expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
 
-        const row = (
-          await getDb().execute(
-            sql`SELECT package_group_id FROM listing_attendees WHERE listing_id = ${member.id} ORDER BY id DESC LIMIT 1`,
-          )
-        ).rows[0]!;
-        expect(Number(row.package_group_id)).toBe(group.id);
-      } finally {
-        mockRetrieve.restore();
-      }
+      const row = (
+        await getDb().execute(
+          sql`SELECT package_group_id FROM listing_attendees WHERE listing_id = ${member.id} ORDER BY id DESC LIMIT 1`,
+        )
+      ).rows[0]!;
+      expect(Number(row.package_group_id)).toBe(group.id);
     });
 
     it("a paid DAILY package books every member on the signed date", async () => {
@@ -196,7 +188,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       });
       const date = addDays(testDate(todayInTz("UTC")), 2);
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -220,16 +212,12 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_pkg_dated"),
-        );
-        expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_pkg_dated"),
+      );
+      expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
 
-        await expectMembersBookedOnDate([boat, hut], date, group.id);
-      } finally {
-        mockRetrieve.restore();
-      }
+      await expectMembersBookedOnDate([boat, hut], date, group.id);
     });
 
     it("a paid CUSTOMISABLE package revalidates per-day overrides for the signed day count", async () => {
@@ -274,7 +262,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       ]);
       const date = addDays(testDate(todayInTz("UTC")), 2);
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1900,
@@ -299,22 +287,18 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_pkg_flex_paid"),
-        );
-        expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_pkg_flex_paid"),
+      );
+      expectRedirect(redirectResponse, /^\/payment\/success\?tokens=.+$/);
 
-        await expectMembersBookedOnDate([boat, hut], date, group.id);
-      } finally {
-        mockRetrieve.restore();
-      }
+      await expectMembersBookedOnDate([boat, hut], date, group.id);
     });
 
     it("returns error for invalid ticket metadata", async () => {
       await setupStripe();
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -332,15 +316,11 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_bad_multi"),
-        );
-        // No valid proof (unsigned, and the items don't parse) → ignored.
-        await expectHtmlResponse(response, 400, "belongs to this site");
-      } finally {
-        mockRetrieve.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_bad_multi"),
+      );
+      // No valid proof (unsigned, and the items don't parse) → ignored.
+      await expectHtmlResponse(response, 400, "belongs to this site");
     });
 
     it("shows an owner the staff panel when the checkout is still unpaid", async () => {
@@ -348,7 +328,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       // checkout unpaid. The owner testing the flow must see why, in place.
       await setupStripe();
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 500,
@@ -361,23 +341,19 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      try {
-        const { getTestSession } = await import("#test-utils/session.ts");
-        const { cookie } = await getTestSession();
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_staff_unpaid", {
-            headers: { cookie },
-          }),
-        );
-        const page = await response.text();
-        expectIncludesAll(page, [
-          "Staff diagnostics",
-          "cs_staff_unpaid",
-          "unpaid",
-        ]);
-      } finally {
-        mockRetrieve.restore();
-      }
+      const { getTestSession } = await import("#test-utils/session.ts");
+      const { cookie } = await getTestSession();
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_staff_unpaid", {
+          headers: { cookie },
+        }),
+      );
+      const page = await response.text();
+      expectIncludesAll(page, [
+        "Staff diagnostics",
+        "cs_staff_unpaid",
+        "unpaid",
+      ]);
     });
   });
 });

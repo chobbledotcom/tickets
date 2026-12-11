@@ -220,28 +220,24 @@ describeAdminSettings(() => {
 
   describe("POST /admin/settings/stripe (webhook setup failure)", () => {
     it("shows error when webhook setup fails", async () => {
-      const mockSetupWebhook = stub(stripeApi, "setupWebhookEndpoint", () =>
+      using _mockSetupWebhook = stub(stripeApi, "setupWebhookEndpoint", () =>
         Promise.resolve({
           error: "Connection refused",
           success: false,
         }),
       );
 
-      try {
-        await settings.update.paymentProvider("stripe");
+      await settings.update.paymentProvider("stripe");
 
-        const { response } = await adminFormPost("/admin/settings/stripe", {
-          stripeSecretKey: "sk_test_webhook_fail",
-        });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Failed to set up Stripe webhook"),
-          false,
-        );
-      } finally {
-        mockSetupWebhook.restore();
-      }
+      const { response } = await adminFormPost("/admin/settings/stripe", {
+        stripeSecretKey: "sk_test_webhook_fail",
+      });
+      expect(response.status).toBe(302);
+      expectFlash(
+        response,
+        expect.stringContaining("Failed to set up Stripe webhook"),
+        false,
+      );
     });
 
     it("surfaces cleanup failure after saving all new credentials", async () => {

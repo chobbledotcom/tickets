@@ -28,14 +28,10 @@ export const validateListingBooking = async (
   refundId: string,
 ): Promise<{ refund: StripeRefundStub; result: ValidationResult }> => {
   const intent = bookingIntent([{ e: listingId, p: amount, q: 1 }]);
-  const refund = stubRefundPayment(refundId, amount);
-  try {
-    const result = await validateAllItems(
-      paymentSession(sessionId, amount, intent),
-      intent,
-    );
-    return { refund, result };
-  } finally {
-    refund.restore();
-  }
+  using refund = stubRefundPayment(refundId, amount);
+  const result = await validateAllItems(
+    paymentSession(sessionId, amount, intent),
+    intent,
+  );
+  return { refund, result };
 };

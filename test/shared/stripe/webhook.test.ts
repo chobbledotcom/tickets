@@ -20,20 +20,16 @@ const verifyWebhookSignature = (payload: string, signature: string) =>
 
 describeStripe("stripe", () => {
   it("logs when the webhook secret is missing", async () => {
-    const errorSpy = spy(console, "error");
-    try {
-      const result = await verifyWebhookSignature("{}", "t=1,v1=abc");
-      expect(result).toEqual({
-        error: "Webhook secret not configured",
-        valid: false,
-      });
-      assertStringIncludes(
-        errorSpy.calls[0]?.args[0],
-        'E_CONFIG_MISSING detail="webhook secret"',
-      );
-    } finally {
-      errorSpy.restore();
-    }
+    using errorSpy = spy(console, "error");
+    const result = await verifyWebhookSignature("{}", "t=1,v1=abc");
+    expect(result).toEqual({
+      error: "Webhook secret not configured",
+      valid: false,
+    });
+    assertStringIncludes(
+      errorSpy.calls[0]?.args[0],
+      'E_CONFIG_MISSING detail="webhook secret"',
+    );
   });
 
   describe("verifyWebhookSignature - timestamp parsing", () => {
@@ -43,20 +39,16 @@ describeStripe("stripe", () => {
       signature: string,
       reason: string,
     ): Promise<void> => {
-      const errorSpy = spy(console, "error");
-      try {
-        expect(await verifyWebhookSignature(payload, signature)).toEqual({
-          error: "Invalid signature header format",
-          valid: false,
-        });
-        expect(errorSpy.calls).toHaveLength(1);
-        assertStringIncludes(
-          errorSpy.calls[0]!.args[0],
-          `detail="invalid header: ${reason}"`,
-        );
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      expect(await verifyWebhookSignature(payload, signature)).toEqual({
+        error: "Invalid signature header format",
+        valid: false,
+      });
+      expect(errorSpy.calls).toHaveLength(1);
+      assertStringIncludes(
+        errorSpy.calls[0]!.args[0],
+        `detail="invalid header: ${reason}"`,
+      );
     };
 
     it("accepts a generated event timestamp", async () => {
@@ -232,102 +224,78 @@ describeStripe("stripe", () => {
     });
 
     it("logs 'missing timestamp' when header has signature but no timestamp", async () => {
-      const errorSpy = spy(console, "error");
-      try {
-        await verifyWebhookSignature('{"test": true}', "v1=abc123");
-        const callArg = errorSpy.calls[0]!.args[0] as string;
-        assertStringIncludes(
-          callArg,
-          'detail="invalid header: missing timestamp"',
-        );
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      await verifyWebhookSignature('{"test": true}', "v1=abc123");
+      const callArg = errorSpy.calls[0]!.args[0] as string;
+      assertStringIncludes(
+        callArg,
+        'detail="invalid header: missing timestamp"',
+      );
     });
 
     it("logs 'missing signature' when header has timestamp but no v1", async () => {
-      const errorSpy = spy(console, "error");
-      try {
-        await verifyWebhookSignature('{"test": true}', "t=1234");
-        const callArg = errorSpy.calls[0]!.args[0] as string;
-        assertStringIncludes(
-          callArg,
-          'detail="invalid header: missing signature"',
-        );
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      await verifyWebhookSignature('{"test": true}', "t=1234");
+      const callArg = errorSpy.calls[0]!.args[0] as string;
+      assertStringIncludes(
+        callArg,
+        'detail="invalid header: missing signature"',
+      );
     });
 
     it("logs 'missing timestamp and signature' for completely invalid header", async () => {
-      const errorSpy = spy(console, "error");
-      try {
-        await verifyWebhookSignature('{"test": true}', "invalid-header");
-        const callArg = errorSpy.calls[0]!.args[0] as string;
-        assertStringIncludes(
-          callArg,
-          'detail="invalid header: missing timestamp and signature"',
-        );
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      await verifyWebhookSignature('{"test": true}', "invalid-header");
+      const callArg = errorSpy.calls[0]!.args[0] as string;
+      assertStringIncludes(
+        callArg,
+        'detail="invalid header: missing timestamp and signature"',
+      );
     });
 
     it("logs timestamp delta and tolerance when out of tolerance", async () => {
-      const errorSpy = spy(console, "error");
+      using errorSpy = spy(console, "error");
       const oldTimestamp = Math.floor(Date.now() / 1000) - 400;
       const payload = '{"test": true}';
       const header = await signedHeader(TEST_SECRET, payload, oldTimestamp);
 
-      try {
-        const result = await verifyWebhookSignature(payload, header);
-        expect(result).toEqual({
-          error: "Timestamp outside tolerance window",
-          valid: false,
-        });
-        const callArg = errorSpy.calls[0]!.args[0] as string;
-        expectIncludesAll(callArg, [
-          "timestamp out of tolerance delta=",
-          "tolerance=300s",
-        ]);
-      } finally {
-        errorSpy.restore();
-      }
+      const result = await verifyWebhookSignature(payload, header);
+      expect(result).toEqual({
+        error: "Timestamp outside tolerance window",
+        valid: false,
+      });
+      const callArg = errorSpy.calls[0]!.args[0] as string;
+      expectIncludesAll(callArg, [
+        "timestamp out of tolerance delta=",
+        "tolerance=300s",
+      ]);
     });
 
     it("logs JSON parse error message for invalid payload", async () => {
-      const errorSpy = spy(console, "error");
+      using errorSpy = spy(console, "error");
       const payload = "not valid json {{{";
       const header = await signedHeader(TEST_SECRET, payload);
 
-      try {
-        await verifyWebhookSignature(payload, header);
-        const callArg = errorSpy.calls[0]!.args[0] as string;
-        assertStringIncludes(callArg, 'detail="invalid JSON:');
-      } finally {
-        errorSpy.restore();
-      }
+      await verifyWebhookSignature(payload, header);
+      const callArg = errorSpy.calls[0]!.args[0] as string;
+      assertStringIncludes(callArg, 'detail="invalid JSON:');
     });
 
     it("logs a signature mismatch", async () => {
-      const errorSpy = spy(console, "error");
+      using errorSpy = spy(console, "error");
       const timestamp = Math.floor(Date.now() / 1000);
-      try {
-        const result = await verifyWebhookSignature(
-          "{}",
-          `t=${timestamp},v1=wrong`,
-        );
-        expect(result).toEqual({
-          error: "Signature verification failed",
-          valid: false,
-        });
-        assertStringIncludes(
-          errorSpy.calls[0]?.args[0],
-          'E_STRIPE_SIGNATURE detail="mismatch"',
-        );
-      } finally {
-        errorSpy.restore();
-      }
+      const result = await verifyWebhookSignature(
+        "{}",
+        `t=${timestamp},v1=wrong`,
+      );
+      expect(result).toEqual({
+        error: "Signature verification failed",
+        valid: false,
+      });
+      assertStringIncludes(
+        errorSpy.calls[0]?.args[0],
+        'E_STRIPE_SIGNATURE detail="mismatch"',
+      );
     });
   });
 });

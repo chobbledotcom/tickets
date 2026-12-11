@@ -424,17 +424,15 @@ describeWithEnv("backup", { db: true }, () => {
         { key: "latest_db_update", value: LATEST_UPDATE },
         { key: "db_schema_hash", value: SCHEMA_HASH },
       ]);
-      const executeStub = stub(client, "execute", ((
-        stmt: string | { sql: string },
-      ) =>
-        isMarkerRead(sqlOf(stmt))
-          ? Promise.resolve(staleMarkers)
-          : originalExecute(stmt as never)) as never);
+      {
+        using _executeStub = stub(client, "execute", ((
+          stmt: string | { sql: string },
+        ) =>
+          isMarkerRead(sqlOf(stmt))
+            ? Promise.resolve(staleMarkers)
+            : originalExecute(stmt as never)) as never);
 
-      try {
         await restoreFromZip(zip);
-      } finally {
-        executeStub.restore();
       }
 
       expect(await storedListingNames()).toEqual(["Stale Read Survivor"]);
@@ -471,18 +469,16 @@ describeWithEnv("backup", { db: true }, () => {
         stmts: Array<string | { sql: string }>,
       ): boolean =>
         stmts.some((stmt) => sqlOf(stmt).includes("pragma_table_info"));
-      const batchStub = stub(client, "batch", ((
-        stmts: Array<string | { sql: string }>,
-        mode: unknown,
-      ) =>
-        isSnapshotRead(stmts)
-          ? Promise.resolve(preWipeSnapshot)
-          : originalBatch(stmts as never, mode as never)) as never);
+      {
+        using _batchStub = stub(client, "batch", ((
+          stmts: Array<string | { sql: string }>,
+          mode: unknown,
+        ) =>
+          isSnapshotRead(stmts)
+            ? Promise.resolve(preWipeSnapshot)
+            : originalBatch(stmts as never, mode as never)) as never);
 
-      try {
         await restoreFromZip(zip);
-      } finally {
-        batchStub.restore();
       }
 
       expect(await storedListingNames()).toEqual(["Snapshot Lag Survivor"]);

@@ -80,12 +80,11 @@ describeWithEnv(
         using _env = withEnv({ NTFY_URL: "https://ntfy.test/topic" });
         const errorSpy = silencedErrors();
 
-        try {
+        {
+          using _errors = errorSpy;
           await assignAndNotifyBuiltSites([
             siteEntry({ initialSiteMonths: 0 }),
           ]);
-        } finally {
-          errorSpy.restore();
         }
 
         const sites = await builtSites.getAll();
@@ -114,30 +113,26 @@ describeWithEnv(
 
         using _build = forbidBuildDuringAssignment();
         using _env = withEnv({ NTFY_URL: "https://ntfy.test/topic" });
-        const errorSpy = silencedErrors();
-        try {
-          await assignAndNotifyBuiltSites([siteEntry()]);
+        using errorSpy = silencedErrors();
+        await assignAndNotifyBuiltSites([siteEntry()]);
 
-          const sites = await builtSites.getAll();
-          const assigned = sites.filter((s) => s.assignedAttendeeId !== null);
-          expect(assigned).toHaveLength(0);
-          expect(suite.secretStub.calls.length).toBe(0);
-          // A missing renewal tier maps to CONFIG_MISSING (the fallback branch).
-          expect(
-            errorSpy.calls.some((c) =>
-              String(c.args[0]).includes(ErrorCode.CONFIG_MISSING),
-            ),
-          ).toBe(true);
-          expect(
-            suite.fetchStub.calls.some(
-              (c) =>
-                (c.args[1] as RequestInit | undefined)?.body ===
-                ErrorCode.CONFIG_MISSING,
-            ),
-          ).toBe(true);
-        } finally {
-          errorSpy.restore();
-        }
+        const sites = await builtSites.getAll();
+        const assigned = sites.filter((s) => s.assignedAttendeeId !== null);
+        expect(assigned).toHaveLength(0);
+        expect(suite.secretStub.calls.length).toBe(0);
+        // A missing renewal tier maps to CONFIG_MISSING (the fallback branch).
+        expect(
+          errorSpy.calls.some((c) =>
+            String(c.args[0]).includes(ErrorCode.CONFIG_MISSING),
+          ),
+        ).toBe(true);
+        expect(
+          suite.fetchStub.calls.some(
+            (c) =>
+              (c.args[1] as RequestInit | undefined)?.body ===
+              ErrorCode.CONFIG_MISSING,
+          ),
+        ).toBe(true);
       });
 
       it("picks the cheapest qualifying tier listing", async () => {
@@ -206,7 +201,7 @@ describeWithEnv(
         const failScriptId = Number(assignableSites[0]!.hostingId);
 
         suite.secretStub.restore();
-        const failStub = stub(
+        using _failStub = stub(
           bunnyCdnApi,
           "setEdgeScriptSecret",
           (scriptId: number, name: string, _value: string) => {
@@ -220,35 +215,29 @@ describeWithEnv(
           },
         );
         using _build = forbidBuildDuringAssignment();
-        try {
-          await assignAndNotifyBuiltSites([
-            siteEntry({ attendeeId: 11 }),
-            siteEntry({ attendeeId: 12 }),
-            siteEntry({ attendeeId: 13 }),
-          ]);
+        await assignAndNotifyBuiltSites([
+          siteEntry({ attendeeId: 11 }),
+          siteEntry({ attendeeId: 12 }),
+          siteEntry({ attendeeId: 13 }),
+        ]);
 
-          const allSites = await builtSites.getAll();
-          const assigned = allSites.filter(
-            (s) => s.assignedAttendeeId !== null,
-          );
-          expect(assigned).toHaveLength(3);
+        const allSites = await builtSites.getAll();
+        const assigned = allSites.filter((s) => s.assignedAttendeeId !== null);
+        expect(assigned).toHaveLength(3);
 
-          const failedSite = assigned.find(
-            (s) => Number(s.hostingId) === failScriptId,
-          );
-          const succeededSites = assigned.filter(
-            (s) => Number(s.hostingId) !== failScriptId,
-          );
+        const failedSite = assigned.find(
+          (s) => Number(s.hostingId) === failScriptId,
+        );
+        const succeededSites = assigned.filter(
+          (s) => Number(s.hostingId) !== failScriptId,
+        );
 
-          expect(failedSite!.readOnlyFrom).toBe("");
-          // The token was reserved before the push, so it stands for a retry.
-          expect(failedSite!.renewalTokenIndex).not.toBeNull();
+        expect(failedSite!.readOnlyFrom).toBe("");
+        // The token was reserved before the push, so it stands for a retry.
+        expect(failedSite!.renewalTokenIndex).not.toBeNull();
 
-          for (const site of succeededSites) {
-            expect(site.readOnlyFrom).not.toBe("");
-          }
-        } finally {
-          failStub.restore();
+        for (const site of succeededSites) {
+          expect(site.readOnlyFrom).not.toBe("");
         }
       });
 
@@ -258,22 +247,18 @@ describeWithEnv(
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");
 
         suite.secretStub.restore();
-        const failStub = failingRenewalUrlPush();
-        try {
-          await assignAndNotifyBuiltSites([siteEntry()]);
+        using failStub = failingRenewalUrlPush();
+        await assignAndNotifyBuiltSites([siteEntry()]);
 
-          const sites = await builtSites.getAll();
-          const assigned = sites.find((s) => s.name === "Site A")!;
-          expect(assigned.assignedAttendeeId).not.toBeNull();
-          expect(assigned.renewalTokenIndex).not.toBeNull();
-          expect(assigned.readOnlyFrom).toBe("");
-          const readOnlyCalls = failStub.calls.filter(
-            (c: Stub["calls"][number]) => c.args[1] === "READ_ONLY_FROM",
-          );
-          expect(readOnlyCalls).toHaveLength(0);
-        } finally {
-          failStub.restore();
-        }
+        const sites = await builtSites.getAll();
+        const assigned = sites.find((s) => s.name === "Site A")!;
+        expect(assigned.assignedAttendeeId).not.toBeNull();
+        expect(assigned.renewalTokenIndex).not.toBeNull();
+        expect(assigned.readOnlyFrom).toBe("");
+        const readOnlyCalls = failStub.calls.filter(
+          (c: Stub["calls"][number]) => c.args[1] === "READ_ONLY_FROM",
+        );
+        expect(readOnlyCalls).toHaveLength(0);
       });
     });
   },

@@ -26,13 +26,9 @@ type ExpectedFailure = {
 const withErrorLog = async <T>(
   run: () => Promise<T>,
 ): Promise<{ logs: string[]; result: T }> => {
-  const errorSpy = spy(console, "error");
-  try {
-    const result = await run();
-    return { logs: errorSpy.calls.map((call) => String(call.args[0])), result };
-  } finally {
-    errorSpy.restore();
-  }
+  using errorSpy = spy(console, "error");
+  const result = await run();
+  return { logs: errorSpy.calls.map((call) => String(call.args[0])), result };
 };
 
 const expectSendEmailError = async (

@@ -31,7 +31,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     const attendeeId = await createReserved(1500);
     // No price proof: we cannot prove this balance session is ours, so it is
     // ignored — neither settled nor refunded.
-    const session = stub(stripeApi, "retrieveCheckoutSession", () =>
+    using _session = stub(stripeApi, "retrieveCheckoutSession", () =>
       Promise.resolve(
         stubCheckoutSession({
           amount_total: 1500,
@@ -47,39 +47,29 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
         }),
       ),
     );
-    try {
-      const response = await handleRequest(
-        mockRequest("/payment/success?session_id=cs_balance_unsigned"),
-      );
-      assertStringIncludes(await response.text(), "belongs to this site");
-      // The balance is untouched — nothing was settled.
-      const state = await getAttendeeBalanceState(attendeeId);
-      expect(state?.remainingBalance).toBe(1500);
-    } finally {
-      session.restore();
-    }
+    const response = await handleRequest(
+      mockRequest("/payment/success?session_id=cs_balance_unsigned"),
+    );
+    assertStringIncludes(await response.text(), "belongs to this site");
+    // The balance is untouched — nothing was settled.
+    const state = await getAttendeeBalanceState(attendeeId);
+    expect(state?.remainingBalance).toBe(1500);
   });
 
   it("the webhook settles a signed balance checkout", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
-    const session = stubBalanceSession(attendeeId, 1500, "cs_balance_signed");
-    try {
-      await expectSettled("cs_balance_signed", attendeeId);
-    } finally {
-      session.restore();
-    }
+    using _session = stubBalanceSession(attendeeId, 1500, "cs_balance_signed");
+    await expectSettled("cs_balance_signed", attendeeId);
   });
 
   it("a pruned balance replay is recovered, not refunded", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     // First delivery settles the balance and posts its payment leg.
-    const first = stubBalanceSession(attendeeId, 1500, "cs_balance_replay");
-    try {
+    {
+      using _first = stubBalanceSession(attendeeId, 1500, "cs_balance_replay");
       await expectSettled("cs_balance_replay", attendeeId);
-    } finally {
-      first.restore();
     }
 
     // Prune the idempotency row; the balance payment leg stays in the ledger.
@@ -91,22 +81,17 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     // The replay: the balance is already paid (owed 0), so without the ledger
     // preflight settleAttendeeBalance reports nothing_owed and refunds the
     // already-paid customer. The preflight replays success instead.
-    const refund = stubRefund("re_x");
-    const second = stubBalanceSession(attendeeId, 1500, "cs_balance_replay");
-    try {
-      const response = await handleRequest(
-        mockRequest("/payment/success?session_id=cs_balance_replay"),
-      );
-      expect(response.status).toBe(200);
-      expect(refund.calls.length).toBe(0);
-      // Balance stays cleared; nothing re-settled or refunded.
-      expect(
-        (await getAttendeeBalanceState(attendeeId))?.remainingBalance,
-      ).toBe(0);
-    } finally {
-      second.restore();
-      refund.restore();
-    }
+    using refund = stubRefund("re_x");
+    using _second = stubBalanceSession(attendeeId, 1500, "cs_balance_replay");
+    const response = await handleRequest(
+      mockRequest("/payment/success?session_id=cs_balance_replay"),
+    );
+    expect(response.status).toBe(200);
+    expect(refund.calls.length).toBe(0);
+    // Balance stays cleared; nothing re-settled or refunded.
+    expect((await getAttendeeBalanceState(attendeeId))?.remainingBalance).toBe(
+      0,
+    );
   });
 
   it("posts a balance payment leg once the booking is in the ledger", async () => {
@@ -118,39 +103,35 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     // Stripe stamps `created` (Unix seconds) when the checkout is made; the
     // balance-payment leg should be dated from it, not from processing time.
     const created = Math.floor(Date.parse("2026-06-20T09:00:00.000Z") / 1000);
-    const session = stubBalanceSession(attendeeId, 1500, "cs_balance_ledger", {
+    using _session = stubBalanceSession(attendeeId, 1500, "cs_balance_ledger", {
       over: { created },
     });
-    try {
-      const response = await handleRequest(
-        mockRequest("/payment/success?session_id=cs_balance_ledger"),
-      );
-      expect(response.status).toBe(200);
-      expect(
-        (await getAttendeeBalanceState(attendeeId))?.remainingBalance,
-      ).toBe(0);
-      // The balance payment leg cleared the ledger balance too.
-      expect(await accountBalance(attendeeAccount(attendeeId))).toBe(0);
-      // …and it carries the checkout's business time, not the processing clock.
-      const legs = await transfersByAccount(attendeeAccount(attendeeId));
-      const balancePayment = legs.find(
-        (leg) => leg.kind === "payment" && leg.amount === 1500,
-      );
-      expect(balancePayment?.occurredAt).toBe(
-        new Date(created * 1000).toISOString(),
-      );
-    } finally {
-      session.restore();
-    }
+    const response = await handleRequest(
+      mockRequest("/payment/success?session_id=cs_balance_ledger"),
+    );
+    expect(response.status).toBe(200);
+    expect((await getAttendeeBalanceState(attendeeId))?.remainingBalance).toBe(
+      0,
+    );
+    // The balance payment leg cleared the ledger balance too.
+    expect(await accountBalance(attendeeAccount(attendeeId))).toBe(0);
+    // …and it carries the checkout's business time, not the processing clock.
+    const legs = await transfersByAccount(attendeeAccount(attendeeId));
+    const balancePayment = legs.find(
+      (leg) => leg.kind === "payment" && leg.amount === 1500,
+    );
+    expect(balancePayment?.occurredAt).toBe(
+      new Date(created * 1000).toISOString(),
+    );
   });
 
   it("a balance checkout with a tampered signature is ignored, not settled", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
-    const refund = stubRefund("re_bal", 1500);
+    using refund = stubRefund("re_bal", 1500);
     // Valid total, wrong digest — an invalid proof, so the session is ignored:
     // not settled, and not refunded (we can't prove it is ours).
-    const session = stubBalanceSession(
+    using _session = stubBalanceSession(
       attendeeId,
       1500,
       "cs_balance_tampered",
@@ -158,34 +139,25 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
         meta: { price_proof: `1500.${"A".repeat(44)}` },
       },
     );
-    try {
-      await handleRequest(
-        mockRequest("/payment/success?session_id=cs_balance_tampered"),
-      );
-      // Ignored: the balance is left outstanding and no refund was issued.
-      expect(refund.calls.length).toBe(0);
-      const state = await getAttendeeBalanceState(attendeeId);
-      expect(state?.remainingBalance).toBe(1500);
-    } finally {
-      session.restore();
-      refund.restore();
-    }
+    await handleRequest(
+      mockRequest("/payment/success?session_id=cs_balance_tampered"),
+    );
+    // Ignored: the balance is left outstanding and no refund was issued.
+    expect(refund.calls.length).toBe(0);
+    const state = await getAttendeeBalanceState(attendeeId);
+    expect(state?.remainingBalance).toBe(1500);
   });
 
   it("settles the balance even when the booking's listing has since been deleted", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
-    const session = stubBalanceSession(attendeeId, 1500, "cs_bal_nolisting", {
+    using _session = stubBalanceSession(attendeeId, 1500, "cs_bal_nolisting", {
       eventId: 98765,
     });
-    try {
-      // The balance settlement is the operation that matters; a missing listing
-      // only means no thank-you URL, so the session still finalizes (no stuck
-      // unfinalized reservation after the customer has paid).
-      await expectSettled("cs_bal_nolisting", attendeeId);
-    } finally {
-      session.restore();
-    }
+    // The balance settlement is the operation that matters; a missing listing
+    // only means no thank-you URL, so the session still finalizes (no stuck
+    // unfinalized reservation after the customer has paid).
+    await expectSettled("cs_bal_nolisting", attendeeId);
   });
 
   it("refunds and does not settle when the balance changed after checkout", async () => {
@@ -194,25 +166,20 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     // lowered the live balance to 500. The stale 1500 callback must refund and
     // leave the balance untouched rather than clear the wrong amount.
     const attendeeId = await createReserved(500);
-    const refund = stubRefund("re_bal", 1500);
-    const session = stubBalanceSession(attendeeId, 1500, "cs_bal_stale");
-    try {
-      const response = await handleRequest(
-        mockRequest("/payment/success?session_id=cs_bal_stale"),
-      );
-      // The stale payment is refunded, not applied.
-      expect(refund.calls[0]!.args).toEqual([
-        stripeRefundRequestShape("pi_bal_stale", 1500),
-      ]);
-      const html = await response.text();
-      assertStringIncludes(html, "balance for this order changed");
-      // The live balance is untouched — still outstanding.
-      const state = await getAttendeeBalanceState(attendeeId);
-      expect(state?.remainingBalance).toBe(500);
-    } finally {
-      session.restore();
-      refund.restore();
-    }
+    using refund = stubRefund("re_bal", 1500);
+    using _session = stubBalanceSession(attendeeId, 1500, "cs_bal_stale");
+    const response = await handleRequest(
+      mockRequest("/payment/success?session_id=cs_bal_stale"),
+    );
+    // The stale payment is refunded, not applied.
+    expect(refund.calls[0]!.args).toEqual([
+      stripeRefundRequestShape("pi_bal_stale", 1500),
+    ]);
+    const html = await response.text();
+    assertStringIncludes(html, "balance for this order changed");
+    // The live balance is untouched — still outstanding.
+    const state = await getAttendeeBalanceState(attendeeId);
+    expect(state?.remainingBalance).toBe(500);
   });
 
   it("refunds when the provider charged a different amount than the checkout", async () => {
@@ -220,26 +187,21 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     // The checkout was signed for 1500, but the provider reports charging only
     // 1000 — a charge/signed-total mismatch, refunded before any settlement.
     const attendeeId = await createReserved(1500);
-    const refund = stubRefund("re_amt", 1000);
-    const session = stubBalanceSession(attendeeId, 1500, "cs_bal_amt", {
+    using refund = stubRefund("re_amt", 1000);
+    using _session = stubBalanceSession(attendeeId, 1500, "cs_bal_amt", {
       chargedAmount: 1000,
     });
-    try {
-      const response = await handleRequest(
-        mockRequest("/payment/success?session_id=cs_bal_amt"),
-      );
-      expect(refund.calls[0]!.args).toEqual([
-        stripeRefundRequestShape("pi_bal_amt", 1000),
-      ]);
-      assertStringIncludes(
-        await response.text(),
-        "price for this listing changed",
-      );
-      const state = await getAttendeeBalanceState(attendeeId);
-      expect(state?.remainingBalance).toBe(1500);
-    } finally {
-      session.restore();
-      refund.restore();
-    }
+    const response = await handleRequest(
+      mockRequest("/payment/success?session_id=cs_bal_amt"),
+    );
+    expect(refund.calls[0]!.args).toEqual([
+      stripeRefundRequestShape("pi_bal_amt", 1000),
+    ]);
+    assertStringIncludes(
+      await response.text(),
+      "price for this listing changed",
+    );
+    const state = await getAttendeeBalanceState(attendeeId);
+    expect(state?.remainingBalance).toBe(1500);
   });
 });

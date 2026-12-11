@@ -172,25 +172,21 @@ describeStripe("stripe-provider", () => {
     });
 
     it("falls back to retrieveSession when listing lacks metadata", async () => {
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(null),
       );
 
-      try {
-        const result = await stripePaymentProvider.resolveWebhookSession(
-          checkoutSessionEvent({
-            amountTotal: 0,
-            eventId: "evt_no_meta",
-            metadata: {},
-            sessionId: "cs_no_meta",
-          }),
-        );
-        // retrieveSession called with listing object id
-        expect(mockRetrieve.calls[0]!.args[0]).toBe("cs_no_meta");
-        expect(result).toBeNull();
-      } finally {
-        mockRetrieve.restore();
-      }
+      const result = await stripePaymentProvider.resolveWebhookSession(
+        checkoutSessionEvent({
+          amountTotal: 0,
+          eventId: "evt_no_meta",
+          metadata: {},
+          sessionId: "cs_no_meta",
+        }),
+      );
+      // retrieveSession called with listing object id
+      expect(mockRetrieve.calls[0]!.args[0]).toBe("cs_no_meta");
+      expect(result).toBeNull();
     });
 
     it("returns null when listing has no id", async () => {

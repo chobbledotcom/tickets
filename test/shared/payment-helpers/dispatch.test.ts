@@ -188,15 +188,11 @@ describe("payment-helpers", () => {
   });
 
   it("parseWebhookPayload records the body its provider could not read", () => {
-    const errorSpy = spy(console, "error");
-    try {
-      parseWebhookPayload("{}", ErrorCode.PAYMENT_CHECKOUT, () => null);
-      expect(errorSpy.calls[0]?.args[0]).toBe(
-        '[Error] E_PAYMENT_CHECKOUT detail="JSON payload is not an event"',
-      );
-    } finally {
-      errorSpy.restore();
-    }
+    using errorSpy = spy(console, "error");
+    parseWebhookPayload("{}", ErrorCode.PAYMENT_CHECKOUT, () => null);
+    expect(errorSpy.calls[0]?.args[0]).toBe(
+      '[Error] E_PAYMENT_CHECKOUT detail="JSON payload is not an event"',
+    );
   });
 
   // A bug in the reading step is ours, not a payload the provider mangled, so

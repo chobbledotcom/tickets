@@ -100,10 +100,9 @@ describeWithEnv(
         await sellPackageTicket(memberListing.id, group.id);
         const hides = hideWhenTheWriteOpens(group.id);
         let response: Response;
-        try {
+        {
+          using _hide = hides;
           response = await save(group.id);
-        } finally {
-          hides.restore();
         }
         expect(hides.calls.length).toBe(1);
 

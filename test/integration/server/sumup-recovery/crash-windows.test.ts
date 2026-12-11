@@ -38,23 +38,19 @@ describeWithEnv("server > SumUp recovery crash windows", { db: true }, () => {
     // buyer is not booked twice.
     const { reference } = await stageSignedSumupCheckout(CHECKOUT_ID);
     await makeSumupCheckoutDue(CHECKOUT_ID);
-    const restore = withSumupCheckoutStatus(reference, "PAID", "txn_crash");
-    try {
-      await withStateWriteFault(async () => {
-        await expect(runSumupRecovery()).rejects.toThrow();
-      });
+    using _restore = withSumupCheckoutStatus(reference, "PAID", "txn_crash");
+    await withStateWriteFault(async () => {
+      await expect(runSumupRecovery()).rejects.toThrow();
+    });
 
-      // The booking is already made, but the row still says it is waiting.
-      expect(await tableRowCount("attendees")).toBe(1);
-      expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("waiting");
+    // The booking is already made, but the row still says it is waiting.
+    expect(await tableRowCount("attendees")).toBe(1);
+    expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("waiting");
 
-      await runSumupRecovery();
+    await runSumupRecovery();
 
-      expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("finished");
-      // The replay booked nobody a second time.
-      await expectBookedExactlyOnce();
-    } finally {
-      restore.restore();
-    }
+    expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("finished");
+    // The replay booked nobody a second time.
+    await expectBookedExactlyOnce();
   });
 });

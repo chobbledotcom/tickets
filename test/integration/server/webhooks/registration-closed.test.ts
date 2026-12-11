@@ -33,7 +33,7 @@ describeWithEnv(
 
       const listing = await createClosedListing(1000);
 
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 1000,
         email: "john@example.com",
         items: singleItem(listing.id, 1, 1000),
@@ -42,22 +42,17 @@ describeWithEnv(
         sessionId: "cs_closed",
       });
 
-      const mockRefund = stubRefundPayment();
+      using _mockRefund = stubRefundPayment();
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_closed"),
-        );
-        await expectHtmlResponse(
-          response,
-          410,
-          `registration for ${listing.name} closed`,
-          "refunded",
-        );
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_closed"),
+      );
+      await expectHtmlResponse(
+        response,
+        410,
+        `registration for ${listing.name} closed`,
+        "refunded",
+      );
     });
 
     it("webhook refunds when listing registration has closed (single ticket)", async () => {

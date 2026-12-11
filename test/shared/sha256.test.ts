@@ -47,18 +47,14 @@ describe("keyed HMAC-SHA256 digest", () => {
     const expected = await Promise.all(
       messages.map((message) => hmacHex(rawKey, message)),
     );
-    const importSpy = spy(crypto.subtle, "importKey");
-    try {
-      const key = await importHmacKey(rawKey);
-      const digests = await Promise.all(
-        messages.map((message) => hmacHex(key, message)),
-      );
-      expect(importSpy.calls.length).toBe(1);
-      // A digest under the imported key matches the digest under the same
-      // key bytes, so both digest forms name the same token.
-      expect(digests).toEqual(expected);
-    } finally {
-      importSpy.restore();
-    }
+    using importSpy = spy(crypto.subtle, "importKey");
+    const key = await importHmacKey(rawKey);
+    const digests = await Promise.all(
+      messages.map((message) => hmacHex(key, message)),
+    );
+    expect(importSpy.calls.length).toBe(1);
+    // A digest under the imported key matches the digest under the same
+    // key bytes, so both digest forms name the same token.
+    expect(digests).toEqual(expected);
   });
 });

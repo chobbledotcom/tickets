@@ -29,6 +29,7 @@ import {
   SubrequestBudgetError,
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
+import { expectDeferredError } from "#test-utils/captured-console.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("query-log", () => {
@@ -148,15 +149,11 @@ describe("query-log", () => {
       // a re-assignment yields 2000, whereas an accumulating `+=` would carry
       // the first reading forward to 3000.
       await withRequestContext(async () => {
-        const nowStub = stub(performance, "now", returnsNext([1000, 2000]));
-        try {
-          enableQueryLog();
-          expect(getQueryLogStartTime()).toBe(1000);
-          enableQueryLog();
-          expect(getQueryLogStartTime()).toBe(2000);
-        } finally {
-          nowStub.restore();
-        }
+        using _nowStub = stub(performance, "now", returnsNext([1000, 2000]));
+        enableQueryLog();
+        expect(getQueryLogStartTime()).toBe(1000);
+        enableQueryLog();
+        expect(getQueryLogStartTime()).toBe(2000);
       });
     });
   });
@@ -194,11 +191,9 @@ describe("query-log", () => {
       // ~1.005 instead, so the precise value guards the arithmetic.
       await withRequestContext(async () => {
         enableQueryLog();
-        const nowStub = stub(performance, "now", returnsNext([1000, 1005]));
-        try {
+        {
+          using _nowStub = stub(performance, "now", returnsNext([1000, 1005]));
           await trackSql("SELECT 1", () => Promise.resolve("ok"));
-        } finally {
-          nowStub.restore();
         }
         const [logged] = getQueryLog();
         expect(logged!.startedAtMs).toBe(1000);
@@ -329,21 +324,12 @@ describe("query-log", () => {
     });
 
     it("notify mode reports the violation instead of throwing", async () => {
-      const errorSpy = stub(console, "error");
       setN1GuardNotifyOnly(true);
-      try {
-        await withRequestContext(async () => {
+      await expectDeferredError("N+1 query detected", () =>
+        withRequestContext(async () => {
           expect(await readSelectOne(N_PLUS_ONE_THRESHOLD + 1)).toBe("ok");
-        });
-        // Let the fire-and-forget dynamic import + logError settle.
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      } finally {
-        errorSpy.restore();
-      }
-      const reported = errorSpy.calls.some((call) =>
-        call.args.some((arg) => String(arg).includes("N+1 query detected")),
+        }),
       );
-      expect(reported).toBe(true);
     });
   });
 
@@ -461,26 +447,15 @@ describe("query-log", () => {
     });
 
     it("notify mode reports the violation instead of throwing", async () => {
-      const errorSpy = stub(console, "error");
       setN1GuardNotifyOnly(true);
-      try {
-        await withRequestContext(async () => {
+      await expectDeferredError("Interactive transaction too chatty", () =>
+        withRequestContext(async () => {
           enforceTransactionRoundTripGuard(
             TRANSACTION_ROUNDTRIP_THRESHOLD + 1,
             "INSERT INTO t VALUES (1)",
           );
-          // Let the fire-and-forget dynamic import + logError settle.
-          await new Promise((resolve) => setTimeout(resolve, 0));
-        });
-      } finally {
-        errorSpy.restore();
-      }
-      const reported = errorSpy.calls.some((call) =>
-        call.args.some((arg) =>
-          String(arg).includes("Interactive transaction too chatty"),
-        ),
+        }),
       );
-      expect(reported).toBe(true);
     });
   });
 });

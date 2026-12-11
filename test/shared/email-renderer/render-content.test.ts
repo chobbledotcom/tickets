@@ -247,7 +247,7 @@ describeEmailRenderer(() => {
 
       let callCount = 0;
       const original = Liquid.prototype.parseAndRender;
-      const parseAndRenderStub = stub(
+      using _parseAndRenderStub = stub(
         Liquid.prototype,
         "parseAndRender",
         function (
@@ -258,14 +258,10 @@ describeEmailRenderer(() => {
           return original.apply(this, args);
         },
       );
-      try {
-        const data = await buildTestData([makeTestEntry()]);
-        const result = await renderEmailContent("confirmation", data);
+      const data = await buildTestData([makeTestEntry()]);
+      const result = await renderEmailContent("confirmation", data);
 
-        expect(result.errors).toEqual(["string error value"]);
-      } finally {
-        parseAndRenderStub.restore();
-      }
+      expect(result.errors).toEqual(["string error value"]);
     });
 
     it("resets to defaults after clearing custom template", async () => {

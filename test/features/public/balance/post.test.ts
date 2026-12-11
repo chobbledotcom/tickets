@@ -69,18 +69,16 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     const token = await signBalanceToken(attendeeId);
     // Capture the intent the balance POST hands the provider, then stop the flow.
     let captured: CheckoutIntent | undefined;
-    const checkoutStub = stub(
-      stripePaymentProvider,
-      "createCheckoutSession",
-      (intent) => {
-        captured = intent;
-        return Promise.resolve({ error: "captured" });
-      },
-    );
-    try {
+    {
+      using _checkoutStub = stub(
+        stripePaymentProvider,
+        "createCheckoutSession",
+        (intent) => {
+          captured = intent;
+          return Promise.resolve({ error: "captured" });
+        },
+      );
       await postPay(token);
-    } finally {
-      checkoutStub.restore();
     }
     // A single "Remaining balance" line at the outstanding amount, no booking
     // fee, no PII — the exact contract the customer is charged against. The
@@ -146,17 +144,13 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
       await setupStripe();
       const attendeeId = await createReserved(1500);
       const token = await signBalanceToken(attendeeId);
-      const checkoutStub = stub(
+      using _checkoutStub = stub(
         stripePaymentProvider,
         "createCheckoutSession",
         () => Promise.resolve(result),
       );
-      try {
-        const response = await postPay(token);
-        assertStringIncludes(await response.text(), "not valid");
-      } finally {
-        checkoutStub.restore();
-      }
+      const response = await postPay(token);
+      assertStringIncludes(await response.text(), "not valid");
     });
   }
 });

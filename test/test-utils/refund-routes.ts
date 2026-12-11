@@ -173,14 +173,10 @@ export const withRefreshPaymentMoney = async <T>(
   let result!: T;
   await withStripeProvider(async (provider) => {
     const mockRefunded = spy(probe);
-    const readCharge = stub(provider, "readCharge", async (reference) =>
+    using _readCharge = stub(provider, "readCharge", async (reference) =>
       foundCharge(await mockRefunded(reference)),
     );
-    try {
-      result = await body(mockRefunded);
-    } finally {
-      readCharge.restore();
-    }
+    result = await body(mockRefunded);
   });
   return result;
 };
@@ -204,22 +200,17 @@ export const withRefundMock = async (
 ): Promise<void> => {
   await withStripeProvider(async (provider) => {
     const mockRefund = spy(refundBehavior);
-    const refundCharge = stub(
+    using _refundCharge = stub(
       provider,
       "refundCharge",
       (request: RefundRequest): Promise<RefundAttemptResult> =>
         mockRefund(request),
     );
     const readMoney = chargeResult(options.charge ?? chargeMoney());
-    const readCharge = stub(provider, "readCharge", async (reference) =>
+    using _readCharge = stub(provider, "readCharge", async (reference) =>
       foundCharge(await readMoney(reference)),
     );
-    try {
-      await fn(mockRefund);
-    } finally {
-      readCharge.restore();
-      refundCharge.restore();
-    }
+    await fn(mockRefund);
   });
 };
 

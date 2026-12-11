@@ -81,22 +81,20 @@ const startHostedCheckout = async (
 const completeStripePayment: CompletePublicPayment = async (filled, name) => {
   const sessionId = `cs_safety_${name}`;
   let intent: CheckoutIntent | null = null;
-  const checkout = stub(
-    stripePaymentProvider,
-    "createCheckoutSession",
-    (created) => {
-      intent = created;
-      return Promise.resolve({
-        checkoutUrl: HOSTED_CHECKOUT_URL,
-        sessionId,
-      });
-    },
-  );
   let browser: TestBrowser;
-  try {
+  {
+    using _checkout = stub(
+      stripePaymentProvider,
+      "createCheckoutSession",
+      (created) => {
+        intent = created;
+        return Promise.resolve({
+          checkoutUrl: HOSTED_CHECKOUT_URL,
+          sessionId,
+        });
+      },
+    );
     browser = await startHostedCheckout(filled);
-  } finally {
-    checkout.restore();
   }
   if (intent === null) {
     throw new Error("The public booking never reached Stripe");
@@ -173,20 +171,20 @@ const completeSumupPayment: CompletePublicPayment = async (filled, name) => {
     sessionId,
   } = await openSumupHostedCheckout(filled, checkoutId);
   const transactionId = `txn_safety_${name}`;
-  const readCheckout = stub(sumupApi, "readCheckoutById", (id) => {
-    expect(id).toBe(checkoutId);
-    return Promise.resolve({
-      resource: {
-        amountMinor: paidAmount,
-        currency: "GBP",
-        reference: checkoutReference,
-        status: "PAID" as const,
-        transactionId,
-      },
-      status: "found" as const,
+  {
+    using _readCheckout = stub(sumupApi, "readCheckoutById", (id) => {
+      expect(id).toBe(checkoutId);
+      return Promise.resolve({
+        resource: {
+          amountMinor: paidAmount,
+          currency: "GBP",
+          reference: checkoutReference,
+          status: "PAID" as const,
+          transactionId,
+        },
+        status: "found" as const,
+      });
     });
-  });
-  try {
     const response = await handleRequest(
       mockWebhookRequest({
         event_type: "CHECKOUT_STATUS_CHANGED",
@@ -196,8 +194,6 @@ const completeSumupPayment: CompletePublicPayment = async (filled, name) => {
     expect(await expectAccepted(response).json()).toMatchObject({
       processed: true,
     });
-  } finally {
-    readCheckout.restore();
   }
   return {
     amount: paidAmount,

@@ -115,17 +115,14 @@ const stubFoldedCheckout = async (
 }> => {
   await setupStripe();
   const { calls, checkout, getCaptured } = stubCheckout("sess_test");
-  try {
-    const response = await bookParent(parent, body, date);
-    expect(response.status).toBe(200);
-    return {
-      body: (await response.json()) as BookResponseBody,
-      calls,
-      intent: getCaptured(),
-    };
-  } finally {
-    checkout.restore();
-  }
+  using _checkout = checkout;
+  const response = await bookParent(parent, body, date);
+  expect(response.status).toBe(200);
+  return {
+    body: (await response.json()) as BookResponseBody,
+    calls,
+    intent: getCaptured(),
+  };
 };
 
 describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
@@ -315,26 +312,23 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
 
     await setupStripe();
     const { checkout, getCaptured } = stubCheckout("sess_pkg_month");
-    try {
-      const response = await handleBookPackage(
-        new Request(`http://localhost/api/packages/${group.slug}/book`, {
-          body: JSON.stringify({ email: "a@b.com", name: "Ada", quantity: 1 }),
-          headers: {
-            "content-type": "application/json",
-            host: "localhost",
-          },
-          method: "POST",
-        }),
-        { slug: group.slug },
-      );
-      expect(response.status).toBe(200);
-      const item = getCaptured()?.items.find((i) => i.listingId === member.id);
-      expect(item?.quantity).toBe(1);
-      expect(item?.unitPrice).toBe(900);
-      expect("purchaseUnit" in (item ?? {})).toBe(false);
-    } finally {
-      checkout.restore();
-    }
+    using _checkout = checkout;
+    const response = await handleBookPackage(
+      new Request(`http://localhost/api/packages/${group.slug}/book`, {
+        body: JSON.stringify({ email: "a@b.com", name: "Ada", quantity: 1 }),
+        headers: {
+          "content-type": "application/json",
+          host: "localhost",
+        },
+        method: "POST",
+      }),
+      { slug: group.slug },
+    );
+    expect(response.status).toBe(200);
+    const item = getCaptured()?.items.find((i) => i.listingId === member.id);
+    expect(item?.quantity).toBe(1);
+    expect(item?.unitPrice).toBe(900);
+    expect("purchaseUnit" in (item ?? {})).toBe(false);
   });
 });
 

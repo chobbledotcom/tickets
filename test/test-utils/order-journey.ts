@@ -255,7 +255,7 @@ export const completePaidCheckout = async (
 ): Promise<void> => {
   const total = priceCheckout(intent).total;
   const metadata = await assembleCheckoutMetadata("stripe", intent, total);
-  const verifyStub = await stubWebhookVerify(
+  using _verifyStub = await stubWebhookVerify(
     checkoutSessionEvent({
       amountTotal: total,
       eventId: `evt_${sessionId}`,
@@ -264,14 +264,10 @@ export const completePaidCheckout = async (
       sessionId,
     }),
   );
-  try {
-    const response = await handleRequest(
-      mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-    );
-    expect(response.status).toBe(200);
-  } finally {
-    verifyStub.restore();
-  }
+  const response = await handleRequest(
+    mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
+  );
+  expect(response.status).toBe(200);
 };
 
 /** Run one order journey end to end and verify the stored rows. Returns the
@@ -317,16 +313,16 @@ export const runOrderJourney = async (spec: {
   };
   const captured: { intent: CheckoutIntent | null } = { intent: null };
   const sessionId = "cs_order_journey";
-  const checkoutStub = spec.paid
-    ? stub(stripePaymentProvider, "createCheckoutSession", (intent) => {
-        captured.intent = intent;
-        return Promise.resolve({
-          checkoutUrl: "https://journey.test/checkout",
-          sessionId,
-        });
-      })
-    : null;
-  try {
+  {
+    using checkoutStub = spec.paid
+      ? stub(stripePaymentProvider, "createCheckoutSession", (intent) => {
+          captured.intent = intent;
+          return Promise.resolve({
+            checkoutUrl: "https://journey.test/checkout",
+            sessionId,
+          });
+        })
+      : null;
     await browser.submitForm(fields, "Continue");
     if (checkoutStub === null) {
       // A free order books immediately.
@@ -335,8 +331,6 @@ export const runOrderJourney = async (spec: {
       expect(captured.intent).not.toBeNull();
       await completePaidCheckout(captured.intent!, sessionId);
     }
-  } finally {
-    checkoutStub?.restore();
   }
 
   const expectedRows = spec.rows(catalog);

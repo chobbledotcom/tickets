@@ -246,20 +246,19 @@ describeWithEnv(
           Promise.withResolvers<void>();
         const { promise: reading, resolve: started } =
           Promise.withResolvers<void>();
-        const held = stub(db, "execute", async (stmt: SqlStatement) => {
-          const sql = stmt.sql;
-          if (sql.includes("FROM images") && sql.includes("filename")) {
-            started();
-            await gate;
+        let pending: Promise<unknown>;
+        {
+          using _held = stub(db, "execute", async (stmt: SqlStatement) => {
+            const sql = stmt.sql;
+            if (sql.includes("FROM images") && sql.includes("filename")) {
+              started();
+              await gate;
+              return realExecute(stmt);
+            }
             return realExecute(stmt);
-          }
-          return realExecute(stmt);
-        });
-        const pending = imageUrlsFor([text]);
-        try {
+          });
+          pending = imageUrlsFor([text]);
           await reading;
-        } finally {
-          held.restore();
         }
         // The write runs while the SELECT sits on the gate, so the write
         // provably lands inside the lookup on every run. The write goes

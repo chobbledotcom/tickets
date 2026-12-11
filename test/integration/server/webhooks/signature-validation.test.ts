@@ -60,7 +60,7 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
     const { stripePaymentProvider } = await import(
       "#shared/stripe-provider.ts"
     );
-    const mockVerify = stub(
+    using _mockVerify = stub(
       stripePaymentProvider,
       "verifyWebhookSignature",
       () =>
@@ -70,14 +70,10 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
         }),
     );
 
-    try {
-      const response = await handleRequest(
-        mockWebhookRequest({}, { "stripe-signature": "sig_bad" }),
-      );
-      await expectHtmlResponse(response, 400, "Invalid signature");
-    } finally {
-      mockVerify.restore();
-    }
+    const response = await handleRequest(
+      mockWebhookRequest({}, { "stripe-signature": "sig_bad" }),
+    );
+    await expectHtmlResponse(response, 400, "Invalid signature");
   });
 
   it("webhook rejects POST with wrong content-type", async () => {

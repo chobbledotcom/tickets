@@ -235,43 +235,23 @@ describe("getAddAttendeeFields — autocomplete", () => {
 
 describe("getTicketFields — Square payment provider", () => {
   it("injects email for paid listings when Square is active", () => {
-    const s = stub(fieldsApi, "getSettingCached", () => "square");
-    try {
-      expect(fieldNames("phone", true)).toEqual(["name", "email", "phone"]);
-    } finally {
-      s.restore();
-    }
+    using _s = stub(fieldsApi, "getSettingCached", () => "square");
+    expect(fieldNames("phone", true)).toEqual(["name", "email", "phone"]);
   });
 
   it("does not inject email for free listings", () => {
-    const s = stub(fieldsApi, "getSettingCached", () => "square");
-    try {
-      expect(fieldNames("phone", false)).toEqual(["name", "phone"]);
-    } finally {
-      s.restore();
-    }
+    using _s = stub(fieldsApi, "getSettingCached", () => "square");
+    expect(fieldNames("phone", false)).toEqual(["name", "phone"]);
   });
 
   it("does not duplicate email when already present", () => {
-    const s = stub(fieldsApi, "getSettingCached", () => "square");
-    try {
-      expect(fieldNames("email,phone", true)).toEqual([
-        "name",
-        "email",
-        "phone",
-      ]);
-    } finally {
-      s.restore();
-    }
+    using _s = stub(fieldsApi, "getSettingCached", () => "square");
+    expect(fieldNames("email,phone", true)).toEqual(["name", "email", "phone"]);
   });
 
   it("injects email even for empty fields setting when paid", () => {
-    const s = stub(fieldsApi, "getSettingCached", () => "square");
-    try {
-      expect(fieldNames("", true)).toEqual(["name", "email"]);
-    } finally {
-      s.restore();
-    }
+    using _s = stub(fieldsApi, "getSettingCached", () => "square");
+    expect(fieldNames("", true)).toEqual(["name", "email"]);
   });
 });
 

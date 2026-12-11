@@ -334,28 +334,24 @@ describeWithEnv(
           dbTestStub: stubDbOk(),
         }),
         async () => {
-          const errorStub = stub(console, "error", () => {});
-          try {
-            const { response } = await withExpectedError(() =>
-              adminFormPost("/admin/builder", {
-                dbToken: "token",
-                dbUrl: "libsql://test.io",
-                siteName: "Unretained",
-              }),
-            );
-            expect(response.status).toBe(503);
-            expect(
-              errorStub.calls.some((call) =>
-                call.args.some((arg) =>
-                  String(arg).includes(
-                    "Built site was published before it was retained",
-                  ),
+          using errorStub = stub(console, "error", () => {});
+          const { response } = await withExpectedError(() =>
+            adminFormPost("/admin/builder", {
+              dbToken: "token",
+              dbUrl: "libsql://test.io",
+              siteName: "Unretained",
+            }),
+          );
+          expect(response.status).toBe(503);
+          expect(
+            errorStub.calls.some((call) =>
+              call.args.some((arg) =>
+                String(arg).includes(
+                  "Built site was published before it was retained",
                 ),
               ),
-            ).toBe(true);
-          } finally {
-            errorStub.restore();
-          }
+            ),
+          ).toBe(true);
         },
       );
     });

@@ -20,7 +20,7 @@ describeWithEnv("server > SumUp recovery loses a race", { db: true }, () => {
     // the row on the way a second runner would.
     const { reference } = await stageSignedSumupCheckout(CHECKOUT_ID);
     await makeSumupCheckoutDue(CHECKOUT_ID);
-    const restore = stub(sumupApi, "readCheckoutById", async () => {
+    using _restore = stub(sumupApi, "readCheckoutById", async () => {
       await execute(
         sql`UPDATE sumup_checkouts SET recovery_state = 'unpaid', next_check_at = NULL WHERE sumup_id = ${CHECKOUT_ID}`,
       );
@@ -35,21 +35,17 @@ describeWithEnv("server > SumUp recovery loses a race", { db: true }, () => {
         status: "found" as const,
       };
     });
-    try {
-      await runSumupRecovery();
+    await runSumupRecovery();
 
-      const row = await queryOne<{
-        next_check_at: string | null;
-        recovery_state: string;
-      }>(
-        sql`SELECT recovery_state, next_check_at FROM sumup_checkouts WHERE sumup_id = ${CHECKOUT_ID}`,
-      );
-      // The winner's answer stands, and the loser did not push the check time
-      // back out into the future on top of it.
-      expect(row?.recovery_state).toBe("unpaid");
-      expect(row?.next_check_at).toBeNull();
-    } finally {
-      restore.restore();
-    }
+    const row = await queryOne<{
+      next_check_at: string | null;
+      recovery_state: string;
+    }>(
+      sql`SELECT recovery_state, next_check_at FROM sumup_checkouts WHERE sumup_id = ${CHECKOUT_ID}`,
+    );
+    // The winner's answer stands, and the loser did not push the check time
+    // back out into the future on top of it.
+    expect(row?.recovery_state).toBe("unpaid");
+    expect(row?.next_check_at).toBeNull();
   });
 });

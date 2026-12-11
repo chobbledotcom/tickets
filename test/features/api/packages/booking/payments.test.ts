@@ -26,7 +26,7 @@ describePackageBooking(() => {
     });
 
     const intents: import("#shared/payments.ts").CheckoutIntent[] = [];
-    const mockCreate = stub(
+    using _mockCreate = stub(
       stripePaymentProvider,
       "createCheckoutSession",
       (intent: import("#shared/payments.ts").CheckoutIntent) => {
@@ -38,36 +38,32 @@ describePackageBooking(() => {
       },
     );
 
-    try {
-      const visible = await apiBookPackage(group.slug, { quantity: 1 });
-      expect(visible.response.status).toBe(200);
-      assertStringIncludes(
-        visible.body.booking!.checkoutUrl ?? "",
-        "stripe.test",
-      );
-      // The package id rides per line now: every member item carries it.
-      expect(intents[0]!.items.map((i) => i.packageGroupId)).toEqual([
-        group.id,
-        group.id,
-      ]);
-      expect(intents[0]!.items.map((i) => i.name)).toEqual([
-        "Paid Kit A",
-        "Paid Kit B",
-      ]);
+    const visible = await apiBookPackage(group.slug, { quantity: 1 });
+    expect(visible.response.status).toBe(200);
+    assertStringIncludes(
+      visible.body.booking!.checkoutUrl ?? "",
+      "stripe.test",
+    );
+    // The package id rides per line now: every member item carries it.
+    expect(intents[0]!.items.map((i) => i.packageGroupId)).toEqual([
+      group.id,
+      group.id,
+    ]);
+    expect(intents[0]!.items.map((i) => i.name)).toEqual([
+      "Paid Kit A",
+      "Paid Kit B",
+    ]);
 
-      const concealed = await apiBookPackage(hidden.group.slug, {
-        children: [{ parent: hidden.a.slug, quantity: 2, slug: child.slug }],
-        quantity: 1,
-      });
-      expect(concealed.response.status).toBe(200);
-      // A hidden package's hosted checkout must never name its members.
-      expect(intents[1]!.items.map((i) => i.name)).toEqual([
-        "Secret Kit",
-        "Secret Kit",
-        "Secret Kit",
-      ]);
-    } finally {
-      mockCreate.restore();
-    }
+    const concealed = await apiBookPackage(hidden.group.slug, {
+      children: [{ parent: hidden.a.slug, quantity: 2, slug: child.slug }],
+      quantity: 1,
+    });
+    expect(concealed.response.status).toBe(200);
+    // A hidden package's hosted checkout must never name its members.
+    expect(intents[1]!.items.map((i) => i.name)).toEqual([
+      "Secret Kit",
+      "Secret Kit",
+      "Secret Kit",
+    ]);
   });
 });

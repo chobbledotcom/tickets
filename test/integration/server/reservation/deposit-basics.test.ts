@@ -133,9 +133,9 @@ describeWithEnv(
         thankYouUrl: "https://example.com",
         unitPrice: 1000,
       });
-      const refund = stubRefundPayment("re_bad", 150);
+      using _refund = stubRefundPayment("re_bad", 150);
       // Expected total is 200 (deposit 100 + fee 100); charge a wrong 150.
-      const session = stubPaidSession(
+      using _session = stubPaidSession(
         "cs_bad",
         {
           _origin: "localhost",
@@ -146,21 +146,16 @@ describeWithEnv(
         },
         150,
       );
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_bad"),
-        );
-        // Signed by us → the reservation is kept and refunded (HTTP 200), not
-        // dropped.
-        expect(response.status).toBe(200);
-        const { rows } = await getDb().execute(
-          sql`SELECT COUNT(*) AS c FROM attendees`,
-        );
-        expect(Number(rows[0]!.c)).toBe(1);
-      } finally {
-        session.restore();
-        refund.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_bad"),
+      );
+      // Signed by us → the reservation is kept and refunded (HTTP 200), not
+      // dropped.
+      expect(response.status).toBe(200);
+      const { rows } = await getDb().execute(
+        sql`SELECT COUNT(*) AS c FROM attendees`,
+      );
+      expect(Number(rows[0]!.c)).toBe(1);
     });
   },
 );

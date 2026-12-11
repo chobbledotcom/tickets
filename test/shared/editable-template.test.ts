@@ -68,15 +68,9 @@ describe("validateEditableTemplate", () => {
   });
 
   it("returns the message of a thrown value that is not an Error", () => {
-    const parseStub = stub(Liquid.prototype, "parse", () => {
+    using _parseStub = stub(Liquid.prototype, "parse", () => {
       throw "raw string parse error";
     });
-    try {
-      expect(validateEditableTemplate("anything")).toBe(
-        "raw string parse error",
-      );
-    } finally {
-      parseStub.restore();
-    }
+    expect(validateEditableTemplate("anything")).toBe("raw string parse error");
   });
 });
