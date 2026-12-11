@@ -188,7 +188,7 @@ const locationFilterSet = (
   includeSublocations: boolean,
 ): ReadonlySet<number> | null => {
   if (locationId === null) return null;
-  if (includeSublocations) return locationSubtreeIds(locations, locationId);
+  if (includeSublocations) return locationSubtreeIds(locations)(locationId);
   return locations.some((loc) => loc.id === locationId)
     ? new Set([locationId])
     : new Set();
