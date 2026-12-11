@@ -22,7 +22,7 @@ import {
 } from "#db/attendees/pii.ts";
 import { getAttendeesPageByListingIds } from "#db/listings/attendees.ts";
 import { decryptUsername, getUserById } from "#db/users.ts";
-import { chunk, flatMap, groupToMap, mapParallel } from "#fp";
+import { chunk, flatMap, mapParallel } from "#fp";
 import { sortedByString } from "#fp-strings";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { AuthSession } from "#routes/auth.ts";
@@ -103,10 +103,7 @@ const ticketCachePage = async (
     page.attendees,
     await requireRequestPrivateKey(),
   );
-  const rowsByAttendee = groupToMap(
-    (row: DecryptedAttendeeRow<Attendee>) => row.id,
-    (row: DecryptedAttendeeRow<Attendee>) => row,
-  )(rows);
+  const rowsByAttendee = Map.groupBy(rows, (row) => row.id);
   // One token resolves the whole booking, so a token two lines share is
   // one entry.
   const factsByToken = new Map(

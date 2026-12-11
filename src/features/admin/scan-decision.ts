@@ -5,7 +5,7 @@
  * group) decides through this one rule. */
 
 import { remainingTickets } from "#booking/remaining-tickets.ts";
-import { groupToMap, sumOf } from "#fp";
+import { sumOf } from "#fp";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -35,8 +35,8 @@ export const owingListings = <Row>(
   listingIdOf: (row: Row) => number,
   remainingOf: (row: Row) => number,
 ): Row[][] =>
-  [...groupToMap(listingIdOf, (row: Row) => row)(lines).values()].filter(
-    (rows) => rows.some((row) => remainingOf(row) > 0),
+  [...Map.groupBy(lines, (row) => listingIdOf(row)).values()].filter((rows) =>
+    rows.some((row) => remainingOf(row) > 0),
   );
 
 /** What a door asks a scan to decide: the ticket's rows, the listings the

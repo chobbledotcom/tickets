@@ -34,7 +34,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
-import { groupToMap, mapParallel, unique } from "#fp";
+import { mapParallel, unique } from "#fp";
 import { decryptImageFilenameOrEmpty } from "#shared/images/broken.ts";
 import type { PickerImage } from "#shared/images/picker.ts";
 import {
@@ -221,10 +221,7 @@ export const getImageUsesForImages = async (
         .select(imageUseColumns),
     ),
   );
-  return groupToMap(
-    (use: ImageUse) => use.imageId,
-    (use: ImageUse) => use,
-  )(rows);
+  return Map.groupBy(rows, (use) => use.imageId);
 };
 
 /** The links of one image. The primary version answers a write that just
