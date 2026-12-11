@@ -14,12 +14,16 @@ import { STOCK_TARGETS, StockTargetKindSchema } from "#shared/stock/targets.ts";
 
 /** The kinds of record that can select an attribute option. The stored values
  *  are checked against this list. */
-export const ATTRIBUTE_TARGET_KINDS = [
+const AttributeTargetKindSchema = v.picklist([
   "listing",
   ...StockTargetKindSchema.options,
-] as const;
+]);
 
-export type AttributeTargetKind = (typeof ATTRIBUTE_TARGET_KINDS)[number];
+export const ATTRIBUTE_TARGET_KINDS = AttributeTargetKindSchema.options;
+
+export type AttributeTargetKind = v.InferOutput<
+  typeof AttributeTargetKindSchema
+>;
 
 /** Where an attribute is offered: one kind of record, or every kind. */
 export const ATTRIBUTE_SCOPES = [
@@ -54,7 +58,7 @@ export const scopesOffering = (
 ): readonly AttributeScope[] => [scopeOf(kind), "all"];
 
 /** The kinds of record a scope offers an attribute to. */
-export const kindsOfferedBy = (scope: string): AttributeTargetKind[] =>
+export const kindsOfferedBy = (scope: AttributeScope): AttributeTargetKind[] =>
   ATTRIBUTE_TARGET_KINDS.filter(
     (kind) => scope === "all" || scope === scopeOf(kind),
   );

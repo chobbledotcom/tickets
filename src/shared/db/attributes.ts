@@ -292,7 +292,7 @@ export const saveEntityAttributeOptionsTx = async (
 export const scopeLeavesLinksBehind = (
   tx: TxScope,
   attributeId: number,
-  scope: string,
+  scope: AttributeScope,
 ): Promise<boolean> =>
   existsOn(
     tx,

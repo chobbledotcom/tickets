@@ -8,13 +8,14 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
 
 type StockTable<Kind extends StockTargetKind> =
   (typeof STOCK_TARGETS)[Kind]["table"];
 
 type StockRowNode = Node<"stock_items"> | Node<"stock_locations">;
 
-const OptionIds = v.array(v.number());
+const OptionIds = v.array(integerAtLeast(1));
 
 const optionIdsJson = (kind: StockTargetKind, recordId: Expr<number>) =>
   valued<string>(

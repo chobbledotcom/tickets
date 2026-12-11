@@ -15,7 +15,12 @@ import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockAttachmentRoutes } from "#shared/admin-api-stock.ts";
+import {
+  type StockImageRowSchema,
+  type StockNoteCreatedRowSchema,
+  type StockNoteRowSchema,
+  stockAttachmentRoutes,
+} from "#shared/admin-api-stock.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
@@ -29,7 +34,9 @@ import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
 import { imageUploadFromJson } from "./image-upload.ts";
 
-const imageAnswer = (image: Image) => ({
+const imageAnswer = (
+  image: Image,
+): v.InferOutput<typeof StockImageRowSchema> => ({
   alt_text: image.altText,
   id: image.id,
   name: image.name,
@@ -108,7 +115,17 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
           await requireRequestPrivateKey(),
         );
         return jsonResponse({
-          notes: notes.map(({ created, id, note }) => ({ created, id, note })),
+          notes: notes.map(
+            ({
+              created,
+              id,
+              note,
+            }): v.InferOutput<typeof StockNoteRowSchema> => ({
+              created,
+              id,
+              note,
+            }),
+          ),
         });
       }),
     ),
@@ -129,7 +146,15 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
       const id = await createOwnerNote(target, note);
       return id === null
         ? missingTarget()
-        : jsonResponse({ note: { id, note } }, 201);
+        : jsonResponse(
+            {
+              note: {
+                id,
+                note,
+              } satisfies v.InferOutput<typeof StockNoteCreatedRowSchema>,
+            },
+            201,
+          );
     }),
     uploadImage: command(routes.uploadImage, (target, body) =>
       ifExists(target.id, () =>

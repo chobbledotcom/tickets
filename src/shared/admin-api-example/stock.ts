@@ -4,8 +4,12 @@
  * example derives from each status machine.
  */
 
-import type * as v from "valibot";
+import * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import type {
+  StockImageRowSchema,
+  StockNoteRowSchema,
+} from "#shared/admin-api-stock.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
@@ -31,36 +35,42 @@ const STOCK_IMAGE_EXAMPLE = {
   name: "Equipment photo",
   thumb_url: "/image/0b6f3c1e-9a2d-4c8f-b5e7-3d1a8c2f4e60.webp",
   url: "/image/7c4e2a90-5b1d-4f3a-8e6c-9a2b7d5f1c38.webp",
-};
+} satisfies v.InferOutput<typeof StockImageRowSchema>;
 
 const STOCK_NOTE_EXAMPLE = {
   created: "2026-06-01T09:30:00.000Z",
   id: 5,
   note: "Checked straps before packing.",
-};
+} satisfies v.InferOutput<typeof StockNoteRowSchema>;
 
 const stockAttachmentDocs = (
   path: "stock-items" | "stock-locations",
   one: string,
 ): EndpointDoc[] => {
   const { custom } = ADMIN_API_RESOURCES[path];
-  const doc = (
-    route: {
+  const doc = <
+    Route extends {
       readonly bodySchema: v.GenericSchema;
       readonly method: EndpointDoc["method"];
+      readonly responseSchema: v.GenericSchema;
       readonly subpath: string;
     },
+  >(
+    route: Route,
     description: string,
-    response: object,
-    request?: object,
+    response: v.InferInput<Route["responseSchema"]>,
+    request?: v.InferInput<Route["bodySchema"]>,
   ): EndpointDoc => ({
     description,
     method: route.method,
     path: `/api/admin/${path}/${route.subpath}`,
-    response: json(response),
+    response: json(v.parse(route.responseSchema, response)),
     ...(request === undefined
       ? {}
-      : { fields: schemaRows(route.bodySchema), request: json(request) }),
+      : {
+          fields: schemaRows(route.bodySchema),
+          request: json(v.parse(route.bodySchema, request)),
+        }),
   });
   return [
     doc(custom.notes, `List notes on ${one}`, { notes: [STOCK_NOTE_EXAMPLE] }),

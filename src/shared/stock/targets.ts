@@ -1,4 +1,5 @@
 // effects: pure
+import { mapValues } from "@std/collections";
 import * as v from "valibot";
 
 const stockTarget = <
@@ -40,9 +41,7 @@ export const StockTargetKindSchema = v.picklist(
   Object.keys(STOCK_TARGETS) as StockTargetKind[],
 );
 
-export const STOCK_TARGET_TABLES = Object.fromEntries(
-  StockTargetKindSchema.options.map((kind) => [
-    kind,
-    STOCK_TARGETS[kind].table,
-  ]),
+export const STOCK_TARGET_TABLES = mapValues(
+  STOCK_TARGETS,
+  (target) => target.table,
 ) as { [Kind in StockTargetKind]: (typeof STOCK_TARGETS)[Kind]["table"] };

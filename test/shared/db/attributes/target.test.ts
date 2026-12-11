@@ -1,8 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import * as v from "valibot";
 import {
   ATTRIBUTE_SCOPES,
   ATTRIBUTE_TARGET_KINDS,
+  AttributeScopeSchema,
   DEFAULT_ATTRIBUTE_SCOPE,
   kindsOfferedBy,
   scopesOffering,
@@ -39,8 +41,8 @@ describe("attribute targets", () => {
     ]);
   });
 
-  it("offers an attribute with an unknown scope to no kind", () => {
-    expect(kindsOfferedBy("warehouse")).toEqual([]);
+  it("rejects an unknown scope at the boundary schema", () => {
+    expect(v.safeParse(AttributeScopeSchema, "warehouse").success).toBe(false);
   });
 
   it("agrees both ways round for every kind and scope", () => {

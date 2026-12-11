@@ -3,11 +3,14 @@ import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createdId } from "#test/blackbox/seed.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
-import { imageUploadBody, postImageUpload } from "#test-utils/admin-images.ts";
+import { imageUploadBody } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
-import { runWrite } from "#test-utils/raw-db.ts";
-import { loginAsAdmin } from "#test-utils/session.ts";
+import {
+  withCdnRejecting,
+  withExpectedError,
+  withStorageMock,
+} from "#test-utils/mocks.ts";
 
 const attachmentRecord = async (target: "items" | "locations") => {
   const { api, app, bin } = await stockRoom();
@@ -147,110 +150,40 @@ describeWithEnv(
 );
 
 describeWithEnv(
-  "warehouse attachment form validation and concurrent deletion",
-  { db: true, storage: "local" },
+  "warehouse attachment API upload races and storage errors",
+  { db: true, storage: "cdn" },
   () => {
-    it("redirects invalid or unavailable form image choices and answers 404 when the record or note vanishes before the write", async () => {
-      const { api, app, bin } = await stockRoom();
-      const { cookie, csrfToken } = await loginAsAdmin();
-
-      // Invalid and unavailable imageIds on the HTML form redirect with a flash.
+    it("answers 404 when the record vanishes before the upload transaction commits and 400 when storage rejects", async () => {
+      const { api, bin } = await stockRoom();
       const item = await addItem(api, itemBody({ bin }));
-      const imagesPage = await app.get(`/admin/stock/items/${item.id}/images`);
-      expect(
-        (
-          await app.submitPage(
-            imagesPage,
-            `/admin/stock/items/${item.id}/images`,
-            { imageIds: "not-an-id" },
-          )
-        ).status,
-      ).toBe(302);
-      expect(
-        (
-          await app.submitPage(
-            imagesPage,
-            `/admin/stock/items/${item.id}/images`,
-            { imageIds: "999999" },
-          )
-        ).status,
-      ).toBe(302);
+      const upload = await imageUploadBody("Race photo");
 
-      // Deleting a note that already left answers 404.
-      const noteId = await createdId(
-        api,
-        `/api/admin/stock-items/${item.id}/notes`,
-        "note",
-        { note: "Vanishing note" },
+      // Storage upload failure answers 400 with the upload error detail.
+      await withExpectedError(() =>
+        withCdnRejecting(new Error("cdn down"), async () => {
+          expect(
+            await api.statusOf(
+              "POST",
+              `/api/admin/stock-items/${item.id}/images`,
+              upload,
+            ),
+          ).toBe(400);
+        }),
       );
-      const noteDeletePage = await app.get(
-        `/admin/stock/items/${item.id}/note/${noteId}/delete`,
-      );
-      await runWrite(sql`DELETE FROM system_notes WHERE id = ${noteId}`);
-      expect(
-        (
-          await app.submitPage(
-            noteDeletePage,
-            `/admin/stock/items/${item.id}/note/${noteId}/delete`,
-          )
-        ).status,
-      ).toBe(404);
 
-      // Concurrent delete of the stock item before image save answers 404.
-      {
+      // Concurrent delete after the existence pre-check and before the DB transaction answers 404.
+      await withStorageMock(async () => {
         using _delItem = writeBeforeTransaction(
           sql`DELETE FROM stock_items WHERE id = ${item.id}`,
         );
         expect(
-          (
-            await app.submitPage(
-              imagesPage,
-              `/admin/stock/items/${item.id}/images`,
-              { imageIds: null },
-            )
-          ).status,
+          await api.statusOf(
+            "POST",
+            `/api/admin/stock-items/${item.id}/images`,
+            upload,
+          ),
         ).toBe(404);
-      }
-
-      // Adding a note to a stock item that already left answers 404.
-      const itemForNote = await addItem(
-        api,
-        itemBody({ bin }, { sku: "VANISH-NOTE" }),
-      );
-      const addNotePage = await app.get(
-        `/admin/stock/items/${itemForNote.id}/note`,
-      );
-      await runWrite(sql`DELETE FROM stock_items WHERE id = ${itemForNote.id}`);
-      expect(
-        (
-          await app.submitPage(
-            addNotePage,
-            `/admin/stock/items/${itemForNote.id}/note`,
-            { note: "Late note" },
-          )
-        ).status,
-      ).toBe(404);
-
-      // Concurrent delete of the stock item before multipart image upload answers 404.
-      const itemForUpload = await addItem(
-        api,
-        itemBody({ bin }, { sku: "VANISH-UPLOAD" }),
-      );
-      {
-        using _delItem = writeBeforeTransaction(
-          sql`DELETE FROM stock_items WHERE id = ${itemForUpload.id}`,
-        );
-        expect(
-          (
-            await postImageUpload(
-              `/admin/stock/items/${itemForUpload.id}/images/upload`,
-              cookie,
-              csrfToken,
-              "Orphan",
-            )
-          ).status,
-        ).toBe(404);
-      }
+      });
     });
   },
 );

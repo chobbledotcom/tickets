@@ -31,26 +31,72 @@ import {
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import { stringFields } from "#shared/validation/string.ts";
+
+/** One stock attachment image as the admin API answers with it. */
+export const StockImageRowSchema = v.object({
+  ...stringFields("alt_text", "name", "thumb_url", "url"),
+  id: v.number(),
+});
+
+/** One newly created stock note as the admin API answers with it. */
+export const StockNoteCreatedRowSchema = v.object({
+  id: v.number(),
+  note: v.string(),
+});
+
+/** One stored stock note as the admin API lists it. */
+export const StockNoteRowSchema = v.object({
+  ...StockNoteCreatedRowSchema.entries,
+  created: v.string(),
+});
 
 const stockAttachmentRoute = <
   const Method extends "DELETE" | "GET" | "POST" | "PUT",
   const Suffix extends string,
   const Section extends "Note" | "NoteDelete" | "Images" | "ImagesUpload",
-  Schema extends v.GenericSchema,
+  BodySchema extends v.GenericSchema,
+  ResponseSchema extends v.GenericSchema,
 >(
   method: Method,
   subpath: Suffix,
   section: Section,
-  bodySchema: Schema,
-) => ({ bodySchema, method, section, subpath });
+  bodySchema: BodySchema,
+  responseSchema: ResponseSchema,
+) => ({ bodySchema, method, responseSchema, section, subpath });
 
-/** Paths, authorisation, and request bodies for both stock records. */
+/** Paths, authorisation, and wire schemas for both stock records. */
 export const stockAttachmentRoutes = <const Param extends string>(
   id: Param,
 ) => {
   const images = `:${id}/images` as const;
   const notes = `:${id}/notes` as const;
   const noFields = v.object({});
+  const imageIdsSchema = v.object({
+    image_ids: v.array(
+      positiveIntegerSchema("image_ids must contain positive image IDs"),
+      "image_ids must be an array",
+    ),
+  });
+  const listRoute = <
+    const Key extends "images" | "notes",
+    const Section extends "Images" | "Note",
+    RowSchema extends v.GenericSchema,
+  >(
+    key: Key,
+    section: Section,
+    rowSchema: RowSchema,
+  ) =>
+    stockAttachmentRoute(
+      "GET",
+      `:${id}/${key}` as const,
+      section,
+      noFields,
+      v.object({ [key]: v.array(rowSchema) } as Record<
+        Key,
+        v.ArraySchema<RowSchema, undefined>
+      >),
+    );
   return {
     deleteNote: stockAttachmentRoute(
       "DELETE",
@@ -59,18 +105,16 @@ export const stockAttachmentRoutes = <const Param extends string>(
       v.object({
         note_id: positiveIntegerSchema("note_id must be a positive note ID"),
       }),
+      v.object({ status: v.literal("ok") }),
     ),
-    images: stockAttachmentRoute("GET", images, "Images", noFields),
-    notes: stockAttachmentRoute("GET", notes, "Note", noFields),
+    images: listRoute("images", "Images", StockImageRowSchema),
+    notes: listRoute("notes", "Note", StockNoteRowSchema),
     saveImages: stockAttachmentRoute(
       "PUT",
       images,
       "Images",
-      v.object({
-        image_ids: v.array(
-          positiveIntegerSchema("image_ids must contain positive image IDs"),
-        ),
-      }),
+      imageIdsSchema,
+      imageIdsSchema,
     ),
     saveNote: stockAttachmentRoute(
       "POST",
@@ -79,12 +123,14 @@ export const stockAttachmentRoutes = <const Param extends string>(
       v.object({
         note: v.string("note must be text"),
       }),
+      v.object({ note: StockNoteCreatedRowSchema }),
     ),
     uploadImage: stockAttachmentRoute(
       "POST",
       images,
       "ImagesUpload",
       CreateImageBodySchema,
+      v.object({ image: StockImageRowSchema }),
     ),
   };
 };
