@@ -83,14 +83,15 @@
   width: 13rem;
 }
 
+/* A weight in grams can hold ten digits. The box keeps that width when it is
+   empty. */
 .stock-filter-field input[type="number"] {
-  max-width: 9rem;
-  min-width: 6.5rem;
-  width: 7.5rem;
+  max-width: 100%;
+  width: 16ch;
 }
 
 @supports (field-sizing: content) {
-  .stock-filter-field :is(input[type="search"], input[type="number"], select) {
+  .stock-filter-field :is(input[type="search"], select) {
     field-sizing: content;
     width: auto;
   }
