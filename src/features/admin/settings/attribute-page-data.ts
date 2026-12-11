@@ -10,7 +10,7 @@ import type { AttributeKindUse } from "#db/attribute-use.ts";
 import type { AttributeTargetKind } from "#db/attributes/target.ts";
 import type { AttributeOption } from "#db/attributes.ts";
 import type { ListingOption } from "#db/listings/catalog.ts";
-import { flatMap, groupToMap } from "#fp";
+import { flatMap, groupToMap, sumOf } from "#fp";
 
 /** One record that has at least one of an attribute's options set. */
 export type AttributeUseRow = ListingOption & {
@@ -67,11 +67,10 @@ export const optionUsageCounts = (
   return new Map(
     [...optionIds].map((optionId) => [
       optionId,
-      uses.reduce(
-        (total, { idsByOption }) =>
-          total + (idsByOption.get(optionId)?.length ?? 0),
-        0,
-      ),
+      sumOf(
+        ({ idsByOption }: AttributeKindUse) =>
+          idsByOption.get(optionId)?.length ?? 0,
+      )(uses),
     ]),
   );
 };

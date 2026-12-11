@@ -28,20 +28,21 @@ import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
 import { stringFields } from "#shared/validation/string.ts";
 
 /** One stock attachment image as the admin API answers with it. */
 export const StockImageRowSchema = v.object({
   ...stringFields("alt_text", "name", "thumb_url", "url"),
-  id: v.number(),
+  id: PositiveWholeNumber,
 });
 
 /** One newly created stock note as the admin API answers with it. */
 export const StockNoteCreatedRowSchema = v.object({
-  id: v.number(),
+  id: PositiveWholeNumber,
   note: v.string(),
 });
 
@@ -55,42 +56,52 @@ const stockAttachmentRoute = <
   const Method extends "DELETE" | "GET" | "POST" | "PUT",
   const Suffix extends string,
   const Section extends "Note" | "NoteDelete" | "Images" | "ImagesUpload",
+  const RequiresStorage extends boolean,
   BodySchema extends v.GenericSchema,
   ResponseSchema extends v.GenericSchema,
 >(
   method: Method,
   subpath: Suffix,
   section: Section,
+  requiresStorage: RequiresStorage,
   bodySchema: BodySchema,
   responseSchema: ResponseSchema,
-) => ({ bodySchema, method, responseSchema, section, subpath });
+) => ({
+  bodySchema,
+  method,
+  requiresStorage,
+  responseSchema,
+  section,
+  subpath,
+});
 
 /** Paths, authorisation, and wire schemas for both stock records. */
-export const stockAttachmentRoutes = <const Param extends string>(
-  id: Param,
-) => {
+const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
   const images = `:${id}/images` as const;
   const notes = `:${id}/notes` as const;
   const noFields = v.object({});
   const imageIdsSchema = v.object({
     image_ids: v.array(
-      positiveIntegerSchema("image_ids must contain positive image IDs"),
+      integerAtLeast(1, "image_ids must contain positive image IDs"),
       "image_ids must be an array",
     ),
   });
   const listRoute = <
     const Key extends "images" | "notes",
     const Section extends "Images" | "Note",
+    const RequiresStorage extends boolean,
     RowSchema extends v.GenericSchema,
   >(
     key: Key,
     section: Section,
+    requiresStorage: RequiresStorage,
     rowSchema: RowSchema,
   ) =>
     stockAttachmentRoute(
       "GET",
       `:${id}/${key}` as const,
       section,
+      requiresStorage,
       noFields,
       v.object({ [key]: v.array(rowSchema) } as Record<
         Key,
@@ -102,17 +113,19 @@ export const stockAttachmentRoutes = <const Param extends string>(
       "DELETE",
       notes,
       "NoteDelete",
+      false,
       v.object({
-        note_id: positiveIntegerSchema("note_id must be a positive note ID"),
+        note_id: integerAtLeast(1, "note_id must be a positive note ID"),
       }),
       v.object({ status: v.literal("ok") }),
     ),
-    images: listRoute("images", "Images", StockImageRowSchema),
-    notes: listRoute("notes", "Note", StockNoteRowSchema),
+    images: listRoute("images", "Images", true, StockImageRowSchema),
+    notes: listRoute("notes", "Note", false, StockNoteRowSchema),
     saveImages: stockAttachmentRoute(
       "PUT",
       images,
       "Images",
+      true,
       imageIdsSchema,
       imageIdsSchema,
     ),
@@ -120,6 +133,7 @@ export const stockAttachmentRoutes = <const Param extends string>(
       "POST",
       notes,
       "Note",
+      false,
       v.object({
         note: v.string("note must be text"),
       }),
@@ -129,6 +143,7 @@ export const stockAttachmentRoutes = <const Param extends string>(
       "POST",
       images,
       "ImagesUpload",
+      true,
       CreateImageBodySchema,
       v.object({ image: StockImageRowSchema }),
     ),
@@ -176,8 +191,8 @@ const stockResource = <
     row: idRow({
       ...fieldViews(spec.fields, "create"),
       ...extra,
-      attribute_option_ids: v.array(v.number()),
-      revision: v.number(),
+      attribute_option_ids: v.array(PositiveWholeNumber),
+      revision: RevisionSchema,
       status: spec.status,
     }),
   };

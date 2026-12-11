@@ -128,6 +128,12 @@ const stockDocs =
       revision: 1,
       status: machine.start,
     };
+    const responseKey = resource.label.toLowerCase();
+    v.parse(resource.singleSchema, { [responseKey]: startRow });
+    const transitionRequest = v.parse(machine.TransitionSchema, {
+      event,
+      revision: 1,
+    });
     const moved = requireSuccess(
       machine.plan(
         { revision: 1, status: machine.start },
@@ -153,10 +159,12 @@ const stockDocs =
         fields: schemaRows(machine.TransitionSchema),
         method: "POST",
         path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
-        request: json({ event, revision: 1 }),
-        response: json({
-          [resource.label.toLowerCase()]: { ...startRow, ...moved },
-        }),
+        request: json(transitionRequest),
+        response: json(
+          v.parse(resource.singleSchema, {
+            [responseKey]: { ...startRow, ...moved },
+          }),
+        ),
       },
       ...stockAttachmentDocs(path, one),
     ]);
@@ -175,6 +183,7 @@ const CREATE_BODY = {
 /** Example location response: a rack inside zone A of site WH1. */
 const EXAMPLE = {
   ...CREATE_BODY,
+  attribute_option_ids: [],
   id: 7,
   inner_height_mm: null,
   inner_length_mm: null,
@@ -209,6 +218,7 @@ const ITEM_CREATE_BODY = {
 /** The batch of tents at location 7. */
 const ITEM_EXAMPLE = {
   ...ITEM_CREATE_BODY,
+  attribute_option_ids: [],
   description: "",
   height_mm: null,
   id: 12,

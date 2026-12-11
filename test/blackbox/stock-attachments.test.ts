@@ -3,14 +3,12 @@ import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createdId } from "#test/blackbox/seed.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
-import { imageUploadBody } from "#test-utils/admin-images.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import {
-  withCdnRejecting,
-  withExpectedError,
-  withStorageMock,
-} from "#test-utils/mocks.ts";
+  expectUploadCleanedOnConcurrentDelete,
+  imageUploadBody,
+} from "#test-utils/admin-images.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withCdnRejecting, withExpectedError } from "#test-utils/mocks.ts";
 
 const attachmentRecord = async (target: "items" | "locations") => {
   const { api, app, bin } = await stockRoom();
@@ -158,32 +156,39 @@ describeWithEnv(
       const item = await addItem(api, itemBody({ bin }));
       const upload = await imageUploadBody("Race photo");
 
-      // Storage upload failure answers 400 with the upload error detail.
+      // Storage upload failure answers 400 with the upload error detail and inserts no image.
       await withExpectedError(() =>
         withCdnRejecting(new Error("cdn down"), async () => {
-          expect(
-            await api.statusOf(
-              "POST",
-              `/api/admin/stock-items/${item.id}/images`,
-              upload,
-            ),
-          ).toBe(400);
+          const failed = await api.post(
+            `/api/admin/stock-items/${item.id}/images`,
+            upload,
+          );
+          expect(failed.status).toBe(400);
+          expect((failed.body as { error: string }).error).toContain(
+            "Image upload failed",
+          );
         }),
       );
+      expect(
+        ((await api.get("/api/admin/images")).body as { images: unknown[] })
+          .images,
+      ).toEqual([]);
 
-      // Concurrent delete after the existence pre-check and before the DB transaction answers 404.
-      await withStorageMock(async () => {
-        using _delItem = writeBeforeTransaction(
-          sql`DELETE FROM stock_items WHERE id = ${item.id}`,
-        );
-        expect(
-          await api.statusOf(
+      // Concurrent delete after the existence pre-check and before the DB transaction answers 404,
+      // cleans up both uploaded files, and leaves no orphan image row.
+      await expectUploadCleanedOnConcurrentDelete(
+        sql`DELETE FROM stock_items WHERE id = ${item.id}`,
+        () =>
+          api.statusOf(
             "POST",
             `/api/admin/stock-items/${item.id}/images`,
             upload,
           ),
-        ).toBe(404);
-      });
+      );
+      expect(
+        ((await api.get("/api/admin/images")).body as { images: unknown[] })
+          .images,
+      ).toEqual([]);
     });
   },
 );

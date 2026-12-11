@@ -44,10 +44,13 @@ import type {
   StatusTransitionFailure,
   StoredStatus,
 } from "#shared/stock/status-machine.ts";
-import type { StockTargetKind } from "#shared/stock/targets.ts";
+import type {
+  STOCK_TARGET_TABLES,
+  StockTargetKind,
+} from "#shared/stock/targets.ts";
 
 /** The stock tables that carry a revision and a status machine. */
-type StockTableName = "stock_items" | "stock_locations";
+type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
 
 /** The columns one save writes, and the text that its blind index covers. */
 export type KeyedWrite<Name extends TableWithId, Field extends string> = {
@@ -84,6 +87,7 @@ export const keyedSave = <
  *  Optional attribute option ids ride the same write transaction when sent. */
 export type RevisionChecked = {
   readonly attributeOptionIds?: readonly number[] | undefined;
+  readonly attributeRefusalMessage?: string | undefined;
   readonly expectedRevision: number | null;
 };
 
@@ -94,15 +98,10 @@ export const saveStockAttributesOn = async (
   kind: StockTargetKind,
   id: number,
   optionIds: readonly number[] | undefined,
+  refusalMessage = t("attributes.record.invalid_choice"),
 ): Promise<void> => {
   if (optionIds === undefined) return;
-  await saveEntityAttributeOptionsTx(
-    tx,
-    kind,
-    id,
-    optionIds,
-    t("attributes.record.invalid_choice"),
-  );
+  await saveEntityAttributeOptionsTx(tx, kind, id, optionIds, refusalMessage);
 };
 
 /** Delete every attribute link, note, and image use owned by one stock record. */

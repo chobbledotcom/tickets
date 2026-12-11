@@ -354,6 +354,7 @@ export const stockItemWrites = revisionWrites({
       "stock_item",
       saved.value.id,
       input.attributeOptionIds,
+      input.attributeRefusalMessage,
     );
     const movement = savedMovementOrNull(stored, saved.value);
     if (movement !== null) await recordMovement(tx, saved.value, movement);

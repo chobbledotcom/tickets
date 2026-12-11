@@ -21,7 +21,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
 
-      // Feature off: Attributes tab is hidden and GET/POST return 404.
+      // Feature off: Attributes tab is hidden, GET/POST return 404, and stock JSON API refuses attribute_option_ids.
       expect(
         (await room.app.get(`/admin/stock/items/${tent.id}`)).html,
       ).not.toContain(`/admin/stock/items/${tent.id}/attributes`);
@@ -37,6 +37,28 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
             method: "POST",
           })
         ).status,
+      ).toBe(404);
+      const createOff = await room.api.post(
+        "/api/admin/stock-items",
+        itemBody(room, { attribute_option_ids: [], sku: "ATTR-OFF" }),
+      );
+      expect(createOff.status).toBe(400);
+      expect((createOff.body as { error: string }).error).toBe(
+        "attribute_option_ids needs attributes turned on",
+      );
+      const updateOff = await room.api.put(
+        `/api/admin/stock-items/${tent.id}`,
+        { attribute_option_ids: [], revision: tent.revision },
+      );
+      expect(updateOff.status).toBe(400);
+      expect((updateOff.body as { error: string }).error).toBe(
+        "attribute_option_ids needs attributes turned on",
+      );
+      // Missing stock item with an invalid PUT body still answers 404.
+      expect(
+        await room.api.statusOf("PUT", "/api/admin/stock-items/999999", {
+          revision: 0,
+        }),
       ).toBe(404);
 
       await room.app.submit("/admin/features/attributes", { enabled: "true" });
@@ -100,6 +122,9 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
       expect(invalidItemAttrs.status).toBe(302);
       expect(invalidItemAttrs.location).toContain(
         `/admin/stock/items/${tent.id}/attributes`,
+      );
+      expect((await manager.get(invalidItemAttrs.location!)).html).toContain(
+        t("attributes.record.invalid_choice"),
       );
 
       // Location Attributes tab offers location + all only.

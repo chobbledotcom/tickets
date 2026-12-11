@@ -15,6 +15,7 @@ import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
 } from "#shared/stock/machines.ts";
+import { stockOptionLabel } from "#shared/stock/targets.ts";
 import type { AdminLevel } from "#types";
 import {
   type ItemLinkOption,
@@ -59,7 +60,7 @@ const stockOptions = <
   rows.map((row) => ({
     active: !deletable(row),
     id: row.id,
-    label: `${code(row)} — ${row.name}`,
+    label: stockOptionLabel({ code: code(row), name: row.name }),
     type,
   }));
 

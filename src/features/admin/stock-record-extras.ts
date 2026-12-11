@@ -3,9 +3,11 @@
  * and stock locations. One factory wires both records identically.
  */
 
-import { selectableAttributes } from "#db/attributes.ts";
+import {
+  ATTRIBUTE_OPTION_LINKS,
+  selectableAttributes,
+} from "#db/attributes.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { readStockSnapshots } from "#db/stock/attribute-snapshot.ts";
 import { t } from "#i18n";
 import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
@@ -13,7 +15,6 @@ import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -29,7 +30,11 @@ import { STOCK_EDITS } from "./stock-edit.ts";
 /** Build the Notes banner/routes, Images tab/routes, and Attributes tab/POST
  *  for one stock record kind (`stock_item` or `stock_location`). */
 export const stockRecordExtras = <
-  Row extends { readonly id: number; readonly name: string },
+  Row extends {
+    readonly id: number;
+    readonly name: string;
+    readonly revision: number;
+  },
 >(
   kind: StockTargetKind,
   load: EntityLoader<Row>,
@@ -59,21 +64,17 @@ export const stockRecordExtras = <
     "attributes",
     "entity.tab.attributes",
     async (row, ctx) => {
-      const [attributes, snapshots] = await Promise.all([
+      const [attributes, selectedIds] = await Promise.all([
         loadSelectable(),
-        readStockSnapshots(kind, row.id),
+        ATTRIBUTE_OPTION_LINKS[kind].getIds(row.id),
       ]);
-      const snapshot = requireValue(
-        snapshots[0],
-        "Stock record snapshot missing",
-      );
       return RecordAttributesPanel({
         action: `${meta.basePath}/${row.id}/attributes`,
         attributes,
         canManageAttributes: isOwnerRole(ctx.session.adminLevel),
         recordName: row.name,
-        revision: snapshot.revision,
-        selectedOptionIds: new Set(snapshot.attributeOptionIds),
+        revision: row.revision,
+        selectedOptionIds: new Set(selectedIds),
       });
     },
     () => settingsRead.features.attributes,
@@ -89,6 +90,7 @@ export const stockRecordExtras = <
       return redirect(path, t("attributes.record.invalid_choice"), false);
     const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
       attribute_option_ids: submitted.value,
+      attributeRefusalMessage: t("attributes.record.invalid_choice"),
       revision: formRevisionOrNull(form),
     });
     return verdict.kind === "written"

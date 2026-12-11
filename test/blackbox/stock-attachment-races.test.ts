@@ -10,14 +10,14 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { createdId } from "#test/blackbox/seed.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
-import { imageUploadBody, postImageUpload } from "#test-utils/admin-images.ts";
+import {
+  expectUploadCleanedOnConcurrentDelete,
+  imageUploadBody,
+  postImageUpload,
+} from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
-import {
-  cdnOkResponse,
-  withBunnyStorageStub,
-  withStorageMock,
-} from "#test-utils/mocks.ts";
+import { withStorageMock } from "#test-utils/mocks.ts";
 import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
@@ -144,40 +144,18 @@ describeWithEnv(
         api,
         itemBody({ bin }, { sku: "VANISH-UPLOAD" }),
       );
-      const storageOps: { method: string; path: string }[] = [];
-      await withBunnyStorageStub(
-        (url, init) => {
-          // single-assignment-ignore: collect storage operations to assert upload cleanup
-          storageOps.push({
-            method: init?.method ?? "GET",
-            path: new URL(url).pathname,
-          });
-          return cdnOkResponse();
-        },
-        async () => {
-          using _delItem = writeBeforeTransaction(
-            sql`DELETE FROM stock_items WHERE id = ${itemForUpload.id}`,
-          );
-          expect(
-            (
-              await postImageUpload(
-                `/admin/stock/items/${itemForUpload.id}/images/upload`,
-                cookie,
-                csrfToken,
-                "Orphan",
-              )
-            ).status,
-          ).toBe(404);
-        },
+      await expectUploadCleanedOnConcurrentDelete(
+        sql`DELETE FROM stock_items WHERE id = ${itemForUpload.id}`,
+        async () =>
+          (
+            await postImageUpload(
+              `/admin/stock/items/${itemForUpload.id}/images/upload`,
+              cookie,
+              csrfToken,
+              "Orphan",
+            )
+          ).status,
       );
-      const putPaths = storageOps
-        .filter((op) => op.method === "PUT")
-        .map((op) => op.path);
-      const deletePaths = storageOps
-        .filter((op) => op.method === "DELETE")
-        .map((op) => op.path);
-      expect(putPaths).toHaveLength(2);
-      expect(deletePaths).toEqual(putPaths);
       const allImages = (await api.get("/api/admin/images")).body as {
         images: { name: string }[];
       };

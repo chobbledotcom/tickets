@@ -13,7 +13,7 @@ import { integerAtLeast } from "#shared/validation/number.ts";
 type StockTable<Kind extends StockTargetKind> =
   (typeof STOCK_TARGETS)[Kind]["table"];
 
-type StockRowNode = Node<"stock_items"> | Node<"stock_locations">;
+type StockRowNode = Node<StockTable<StockTargetKind>>;
 
 const OptionIds = v.array(integerAtLeast(1));
 

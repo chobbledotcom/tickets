@@ -66,18 +66,11 @@ const attributeOptionsFor = (entityType: AttributeTargetKind) =>
 /** The options that listings selected. */
 export const listingAttributeOptions = attributeOptionsFor("listing");
 
-/** The options that stock items selected. */
-export const stockItemAttributeOptions = attributeOptionsFor("stock_item");
-
-/** The options that stock locations selected. */
-export const stockLocationAttributeOptions =
-  attributeOptionsFor("stock_location");
-
 /** The link-table side of every attribute target kind. */
 export const ATTRIBUTE_OPTION_LINKS = {
   listing: listingAttributeOptions,
-  stock_item: stockItemAttributeOptions,
-  stock_location: stockLocationAttributeOptions,
+  stock_item: attributeOptionsFor("stock_item"),
+  stock_location: attributeOptionsFor("stock_location"),
 } as const;
 
 /** The delete of every option link of one record. The delete of the record
@@ -264,11 +257,11 @@ export const splitOptionIds = async (
   kind: AttributeTargetKind,
   submitted: readonly number[],
 ): Promise<{ selectable: number[]; unselectable: number[] }> => {
-  const unique = [...new Set(submitted)];
-  const found = await txIdSet(tx, unique, selectableOptionIds(kind));
+  const uniqueIds = unique([...submitted]);
+  const found = await txIdSet(tx, uniqueIds, selectableOptionIds(kind));
   return {
     selectable: submitted.filter((id) => found.has(id)),
-    unselectable: unique.filter((id) => !found.has(id)),
+    unselectable: uniqueIds.filter((id) => !found.has(id)),
   };
 };
 
@@ -342,23 +335,17 @@ const selectedOptionRows = (
       })),
   );
 
-/** Selected attributes grouped by record id for one kind of target. */
-export const getSelectedAttributesForTargets = async (
-  kind: AttributeTargetKind,
-  entityIds: number[],
+/** Selected attributes grouped by listing id. */
+export const getSelectedAttributesForListings = async (
+  listingIds: number[],
 ): Promise<ListingAttributesById> => {
-  const rows = await selectedOptionRows(kind, unique(entityIds));
+  const rows = await selectedOptionRows("listing", unique(listingIds));
   const collected = collectAttributeRows(rows);
-  const rowsByEntity = Map.groupBy(rows, (row) => row.listing_id);
+  const rowsByListing = Map.groupBy(rows, (row) => row.listing_id);
   return new Map(
-    Array.from(rowsByEntity, ([id, entityRows]) => [
+    Array.from(rowsByListing, ([id, listingRows]) => [
       id,
-      buildAttributeGroups(entityRows, collected),
+      buildAttributeGroups(listingRows, collected),
     ]),
   );
 };
-
-export const getSelectedAttributesForListings = (
-  listingIds: number[],
-): Promise<ListingAttributesById> =>
-  getSelectedAttributesForTargets("listing", listingIds);

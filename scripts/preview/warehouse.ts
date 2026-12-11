@@ -28,10 +28,9 @@ import {
   type adminApiList,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { stockItemApi } from "#shared/admin-api-stock.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
-import { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
-import { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import type {
   StatusPlanner,
   StoredStatus,
@@ -205,34 +204,26 @@ export const stockLinkLine = (
 ): string =>
   `${noun} ${source} -> ${target} ${attached ? "attached" : "kept"}.`;
 
-/** Parse one item child-link list response and extract the linked target ids. */
-const linkIdsReader =
-  <Row extends Record<IdField, number>, IdField extends keyof Row & string>(
-    key: "accessories" | "listings",
-    rowSchema: v.GenericSchema<Row>,
-    idField: IdField,
-  ) =>
-  (raw: unknown): number[] =>
-    v
-      .parse(
-        v.array(rowSchema),
-        v.parse(v.record(v.string(), v.unknown()), raw)[key],
-      )
-      .map((link) => link[idField]);
+const linkKind = <const Noun extends "Kit link" | "Listing link", Parsed>(
+  noun: Noun,
+  schema: v.GenericSchema<unknown, Parsed>,
+  idsOf: (parsed: Parsed) => number[],
+) => ({
+  noun,
+  readIds: (raw: unknown): number[] => idsOf(v.parse(schema, raw)),
+});
 
 const ITEM_LINK_KINDS = {
-  accessories: {
-    noun: "Kit link",
-    readIds: linkIdsReader(
-      "accessories",
-      StockItemAccessoryRowSchema,
-      "accessory_item_id",
-    ),
-  },
-  listings: {
-    noun: "Listing link",
-    readIds: linkIdsReader("listings", StockItemListingRowSchema, "listing_id"),
-  },
+  accessories: linkKind(
+    "Kit link",
+    stockItemApi.custom.accessories.responseSchema,
+    (body) => body.accessories.map((link) => link.accessory_item_id),
+  ),
+  listings: linkKind(
+    "Listing link",
+    stockItemApi.custom.listings.responseSchema,
+    (body) => body.listings.map((link) => link.listing_id),
+  ),
 } as const;
 
 /** Group preview stock links by their source SKU in seed execution order. */

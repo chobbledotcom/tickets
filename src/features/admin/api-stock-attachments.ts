@@ -1,4 +1,5 @@
 import type * as v from "valibot";
+import { logActivity } from "#db/activity-log.ts";
 import { chooseItemImages } from "#db/image-selection.ts";
 import { getImagesForItem } from "#db/images.ts";
 import {
@@ -11,27 +12,23 @@ import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import {
-  type StockImageRowSchema,
-  type StockNoteCreatedRowSchema,
-  type StockNoteRowSchema,
-  stockAttachmentRoutes,
-} from "#shared/admin-api-stock.ts";
+import type { StockImageRowSchema } from "#shared/admin-api-stock.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { uploadAndCreateImage } from "#shared/records/images.ts";
-import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
+import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
+import { stockRowBodyRoute } from "./api-stock-links.ts";
 import { imageUploadFromJson } from "./image-upload.ts";
 
 const imageAnswer = (
@@ -44,99 +41,96 @@ const imageAnswer = (
   url: getImageProxyUrl(image.filename),
 });
 
-type AttachmentCommand<Schema extends v.GenericSchema> = (
-  target: ItemLinkTarget & { kind: StockTargetKind },
-  body: v.InferOutput<Schema>,
-) => Promise<Response>;
+type AttachmentRouteSpec<
+  BodySchema extends v.GenericSchema,
+  ResponseSchema extends v.GenericSchema,
+> = {
+  readonly bodySchema: BodySchema;
+  readonly requiresStorage: boolean;
+  readonly responseSchema: ResponseSchema;
+  readonly section: "Note" | "NoteDelete" | "Images" | "ImagesUpload";
+};
 
 export const stockAttachmentApi = (kind: StockTargetKind) => {
   const metadata = STOCK_SYSTEM.targets[kind];
-  const routes = stockAttachmentRoutes(metadata.idParam);
+  const { custom, label } = ADMIN_API_RESOURCES[metadata.apiPath];
   const exists = stockRowExistsPrimary(tables[metadata.table]);
-  const missingTarget = () =>
-    apiErrorResponse(
-      `${ADMIN_API_RESOURCES[metadata.apiPath].label} not found`,
-      404,
-    );
+  const missingTarget = () => apiFailureResponse(label, { kind: "not-found" });
   const ifExists = async (
     id: number,
     onExisting: () => Response | Promise<Response>,
   ) => ((await exists(id)) ? onExisting() : missingTarget());
-  const command =
-    <Schema extends v.GenericSchema>(
+  const command = <
+    BodySchema extends v.GenericSchema,
+    ResponseSchema extends v.GenericSchema,
+  >(
+    route: AttachmentRouteSpec<BodySchema, ResponseSchema>,
+    run: (
+      target: ItemLinkTarget & { kind: StockTargetKind },
+      body: v.InferOutput<BodySchema>,
+      ok: (payload: v.InferOutput<ResponseSchema>, status?: number) => Response,
+    ) => Promise<Response>,
+  ): RouteHandlerFn => {
+    const ok = (payload: v.InferOutput<ResponseSchema>, status = 200) =>
+      jsonResponse(payload, status);
+    return stockRowBodyRoute(
       {
-        section,
-        bodySchema,
-      }: {
-        section: "Note" | "NoteDelete" | "Images" | "ImagesUpload";
-        bodySchema: Schema;
+        exists,
+        idParam: metadata.idParam,
+        label,
+        policy: recordJsonPolicy(`${metadata.singular}${route.section}`),
+        schema: route.bodySchema,
       },
-      run: AttachmentCommand<Schema>,
-    ): RouteHandlerFn =>
-    (request, params) =>
-      withAuth(
-        request,
-        recordJsonPolicy(`${metadata.singular}${section}`),
-        async (_session, body) => {
-          const id = params[metadata.idParam] as number;
-          const parsed = parseApiBody(bodySchema, body);
-          if (!parsed.ok) {
-            return ifExists(id, () => apiErrorResponse(parsed.error));
-          }
-          if (section.startsWith("Images") && !isStorageEnabled()) {
-            return ifExists(id, () =>
-              apiErrorResponse(t("images.storage_off"), 400),
-            );
-          }
-          return run({ id, kind }, parsed.value);
-        },
-      );
+      (id, parsed) => {
+        if (route.requiresStorage && !isStorageEnabled()) {
+          return ifExists(id, () =>
+            apiErrorResponse(t("images.storage_off"), 400),
+          );
+        }
+        return run({ id, kind }, parsed, ok);
+      },
+    );
+  };
   return {
-    deleteNote: command(routes.deleteNote, (target, { note_id }) =>
+    deleteNote: command(custom.deleteNote, (target, { note_id }, ok) =>
       ifExists(target.id, async () =>
         (await deleteNotes(target, [note_id]))
-          ? jsonResponse({ status: "ok" })
+          ? ok({ status: "ok" })
           : apiErrorResponse("Note not found", 404),
       ),
     ),
-    images: command(routes.images, ({ kind, id }) =>
+    images: command(custom.images, ({ kind, id }, _body, ok) =>
       ifExists(id, async () =>
-        jsonResponse({
+        ok({
           images: (
             await runWithPrimaryReads(() => getImagesForItem(kind, id))
           ).map(imageAnswer),
         }),
       ),
     ),
-    notes: command(routes.notes, (target) =>
+    notes: command(custom.notes, (target, _body, ok) =>
       ifExists(target.id, async () => {
-        const notes = await getNotesFor(
-          target,
-          await requireRequestPrivateKey(),
-        );
-        return jsonResponse({
-          notes: notes.map(
-            ({
-              created,
-              id,
-              note,
-            }): v.InferOutput<typeof StockNoteRowSchema> => ({
-              created,
-              id,
-              note,
-            }),
-          ),
+        const key = await requireRequestPrivateKey();
+        const notes = await runWithPrimaryReads(() => getNotesFor(target, key));
+        return ok({
+          notes: notes.map(({ created, id, note }) => ({ created, id, note })),
         });
       }),
     ),
-    saveImages: command(routes.saveImages, async (target, { image_ids }) => {
-      const result = await chooseItemImages(target, image_ids);
-      if (result.ok) return jsonResponse({ image_ids: result.value });
-      return result.error === "notFound"
-        ? missingTarget()
-        : apiErrorResponse(t("images.item.unavailable"), 409);
-    }),
-    saveNote: command(routes.saveNote, async (target, body) => {
+    saveImages: command(
+      custom.saveImages,
+      async (target, { image_ids }, ok) => {
+        const result = await chooseItemImages(target, image_ids);
+        if (result.ok) {
+          await logActivity(`Images updated for ${target.kind} #${target.id}`);
+          return ok({ image_ids: result.value });
+        }
+        return result.error === "notFound"
+          ? missingTarget()
+          : apiErrorResponse(t("images.item.unavailable"), 409);
+      },
+    ),
+    saveNote: command(custom.saveNote, async (target, body, ok) => {
       const note = markdownSource(body.note);
       if (note === "") {
         return ifExists(target.id, () =>
@@ -144,24 +138,13 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
         );
       }
       const id = await createOwnerNote(target, note);
-      return id === null
-        ? missingTarget()
-        : jsonResponse(
-            {
-              note: {
-                id,
-                note,
-              } satisfies v.InferOutput<typeof StockNoteCreatedRowSchema>,
-            },
-            201,
-          );
+      return id === null ? missingTarget() : ok({ note: { id, note } }, 201);
     }),
-    uploadImage: command(routes.uploadImage, (target, body) =>
+    uploadImage: command(custom.uploadImage, (target, body, ok) =>
       ifExists(target.id, () =>
         answerParsed(imageUploadFromJson(body), async ({ file, metadata }) => {
           const result = await uploadAndCreateImage(metadata, file, target);
-          if (result.ok)
-            return jsonResponse({ image: imageAnswer(result.value) }, 201);
+          if (result.ok) return ok({ image: imageAnswer(result.value) }, 201);
           return result.error === "notFound"
             ? missingTarget()
             : apiErrorResponse(result.error);

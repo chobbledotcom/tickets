@@ -45,3 +45,12 @@ export const STOCK_TARGET_TABLES = mapValues(
   STOCK_TARGETS,
   (target) => target.table,
 ) as { [Kind in StockTargetKind]: (typeof STOCK_TARGETS)[Kind]["table"] };
+
+/** Display label of one stock item or location: its code (SKU or path) and name. */
+export const stockOptionLabel = ({
+  code,
+  name,
+}: {
+  readonly code: string;
+  readonly name: string;
+}): string => `${code} — ${name}`;

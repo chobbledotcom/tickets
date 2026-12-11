@@ -198,6 +198,7 @@ export const stockLocationWrites = revisionWrites({
       "stock_location",
       saved.value.id,
       input.attributeOptionIds,
+      input.attributeRefusalMessage,
     );
     await writeMovedPaths(tx, placed.value.moved);
     return okResult(

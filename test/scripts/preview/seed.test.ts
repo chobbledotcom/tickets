@@ -19,12 +19,9 @@ import {
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
-import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import type { AnyRow } from "./fake-seed-rows.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
-import { seedLines } from "./seed-lines.ts";
+import { expectWarehouseStatuses, seedLines } from "./seed-lines.ts";
 
 const OWNER: Owner = { password: "pw", username: "owner" };
 const PACE = {
@@ -41,24 +38,6 @@ const run = async (options: FakeSeedOptions = {}) => {
   const client = createSiteClient("https://site.example", site.send);
   const retry = () => seedSite(client, OWNER, PACE);
   return { result: await retry(), retry, site };
-};
-
-const expectWarehouseStatuses = (site: {
-  items: AnyRow[];
-  locations: AnyRow[];
-}) => {
-  expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
-    PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
-      path,
-      planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
-    ]),
-  );
-  expect(site.items.map((item) => [item.sku, item.status])).toEqual(
-    PREVIEW_STOCK_ITEMS.map(({ body, events }) => [
-      body.sku,
-      planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
-    ]),
-  );
 };
 
 /** Check that a wait for the update lock ends with growing quiet gaps, then

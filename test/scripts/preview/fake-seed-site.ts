@@ -476,6 +476,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
 
   return {
     attendees: rows.attendee,
+    attributes: rows.attribute,
     calls,
     categories: rows.category,
     features,

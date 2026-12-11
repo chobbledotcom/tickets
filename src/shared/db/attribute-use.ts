@@ -17,6 +17,12 @@ import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
 } from "#shared/stock/machines.ts";
+import {
+  type STOCK_TARGET_TABLES,
+  STOCK_TARGETS,
+  type StockTargetKind,
+  stockOptionLabel,
+} from "#shared/stock/targets.ts";
 
 type AttributeUseRow = {
   readonly active: boolean;
@@ -58,18 +64,24 @@ const queryListingUse = (attributeId: number): Promise<AttributeUseRow[]> =>
     ),
   );
 
+type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
+
 const stockUseQuery =
-  <Name extends "stock_items" | "stock_locations">(spec: {
-    readonly code: (target: Node<Name>) => Expr<string>;
-    readonly deletableStatuses: readonly string[];
-    readonly kind: "stock_item" | "stock_location";
-    readonly table: TableHandle<Name>;
+  <Kind extends StockTargetKind, Status extends string>(spec: {
+    readonly code: (
+      target: Node<(typeof STOCK_TARGETS)[Kind]["table"]>,
+    ) => Expr<string>;
+    readonly deletable: (row: { readonly status: Status }) => boolean;
+    readonly kind: Kind;
   }) =>
   async (attributeId: number): Promise<AttributeUseRow[]> => {
-    const targetOf = (target: Node<Name>) =>
-      target as Node<"stock_items"> | Node<"stock_locations">;
+    const table = tables[STOCK_TARGETS[spec.kind].table] as TableHandle<
+      (typeof STOCK_TARGETS)[Kind]["table"]
+    >;
+    const targetOf = (target: Node<(typeof STOCK_TARGETS)[Kind]["table"]>) =>
+      target as Node<StockTableName>;
     const rows = await queryAll(
-      attributeUseQuery(attributeId, spec.kind, spec.table).select((row) => ({
+      attributeUseQuery(attributeId, spec.kind, table).select((row) => ({
         code: spec.code(row.target),
         id: targetOf(row.target).id,
         name: targetOf(row.target).name,
@@ -78,9 +90,9 @@ const stockUseQuery =
       })),
     );
     return rows.map((row) => ({
-      active: !spec.deletableStatuses.includes(row.status),
+      active: !spec.deletable({ status: row.status as Status }),
       id: row.id,
-      name: `${row.code} — ${row.name}`,
+      name: stockOptionLabel(row),
       optionId: row.optionId,
     }));
   };
@@ -92,15 +104,13 @@ const QUERY_ATTRIBUTE_USE: Record<
   listing: queryListingUse,
   stock_item: stockUseQuery({
     code: (item) => item.sku,
-    deletableStatuses: STOCK_ITEM_MACHINE.deletableStatuses,
+    deletable: STOCK_ITEM_MACHINE.deletable,
     kind: "stock_item",
-    table: tables.stock_items,
   }),
   stock_location: stockUseQuery({
     code: (location) => location.path,
-    deletableStatuses: STOCK_LOCATION_MACHINE.deletableStatuses,
+    deletable: STOCK_LOCATION_MACHINE.deletable,
     kind: "stock_location",
-    table: tables.stock_locations,
   }),
 };
 

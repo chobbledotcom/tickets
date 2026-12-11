@@ -13,6 +13,7 @@ import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
+import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -83,7 +84,7 @@ const ATTRIBUTE_USAGE_META: Readonly<
   stock_item: {
     columnKey: "attributes.stock_item_column",
     countColumnKey: "attributes.stock_items_column",
-    destination: "stockItem",
+    destination: STOCK_TARGETS.stock_item.singular,
     headingKey: "attributes.stock_items.heading",
     noneKey: "attributes.stock_items.none",
     optionCountKey: "attributes.edit_option.stock_items_count",
@@ -93,7 +94,7 @@ const ATTRIBUTE_USAGE_META: Readonly<
   stock_location: {
     columnKey: "attributes.stock_location_column",
     countColumnKey: "attributes.stock_locations_column",
-    destination: "stockLocation",
+    destination: STOCK_TARGETS.stock_location.singular,
     headingKey: "attributes.stock_locations.heading",
     noneKey: "attributes.stock_locations.none",
     optionCountKey: "attributes.edit_option.stock_locations_count",
