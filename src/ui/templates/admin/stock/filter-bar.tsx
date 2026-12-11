@@ -132,7 +132,7 @@ const FilterSelect = ({
   error: string | undefined;
   spec: FilterSelectSpec;
 }): JSX.Element => (
-  <>
+  <div class="stock-filter-field">
     <label>
       {paramLabel(spec.name)}
       <select name={spec.name}>
@@ -148,7 +148,7 @@ const FilterSelect = ({
       </select>
     </label>
     <FieldError text={error} />
-  </>
+  </div>
 );
 
 const keyedOptions = (
@@ -207,17 +207,19 @@ const StatusChoices = ({
 }): JSX.Element => (
   <fieldset>
     <legend>{paramLabel("status")}</legend>
-    {StockItemStatusSchema.options.map((status) => (
-      <label class="checkbox">
-        <input
-          checked={statuses.includes(status)}
-          name="status"
-          type="checkbox"
-          value={status}
-        />
-        {t(`stock.item_status.${status}`)}
-      </label>
-    ))}
+    <div class="checkboxes">
+      {StockItemStatusSchema.options.map((status) => (
+        <label class="checkbox">
+          <input
+            checked={statuses.includes(status)}
+            name="status"
+            type="checkbox"
+            value={status}
+          />
+          {t(`stock.item_status.${status}`)}
+        </label>
+      ))}
+    </div>
     <FieldError text={error} />
   </fieldset>
 );
@@ -233,7 +235,7 @@ const WeightInputs = ({
 }): JSX.Element => (
   <>
     {WEIGHT_PARAMS.map((name) => (
-      <>
+      <div class="stock-filter-field">
         <label>
           {paramLabel(name)}
           <input
@@ -244,7 +246,7 @@ const WeightInputs = ({
           />
         </label>
         <FieldError text={errorOf(name)} />
-      </>
+      </div>
     ))}
   </>
 );
@@ -367,31 +369,34 @@ export const StockFilterBar = ({
               value={String(optionId)}
             />
           ))}
-          <label>
-            {paramLabel("q")}
-            <input
-              name="q"
-              placeholder={t("stock.filter.search_placeholder")}
-              type="search"
-              value={filters.q}
-            />
-          </label>
-          <FieldError text={errorOf("q")} />
-          {selectSpecs(view).map((spec) => (
-            <FilterSelect error={errorOf(spec.name)} spec={spec} />
-          ))}
+          <div class="stock-filter-fields">
+            <div class="stock-filter-field">
+              <label>
+                {paramLabel("q")}
+                <input
+                  name="q"
+                  placeholder={t("stock.filter.search_placeholder")}
+                  type="search"
+                  value={filters.q}
+                />
+              </label>
+              <FieldError text={errorOf("q")} />
+            </div>
+            {selectSpecs(view).map((spec) => (
+              <FilterSelect error={errorOf(spec.name)} spec={spec} />
+            ))}
+            <WeightInputs errorOf={errorOf} params={params} />
+          </div>
           <StatusChoices
             error={errorOf("status")}
             statuses={filters.statuses}
           />
-          <WeightInputs errorOf={errorOf} params={params} />
-          <button type="submit">{t("stock.filter.apply")}</button>
-          {hasActiveStockFilters(filters) || errors.length > 0 ? (
-            <>
-              {" "}
+          <div class="table-action-btns">
+            <button type="submit">{t("stock.filter.apply")}</button>
+            {hasActiveStockFilters(filters) || errors.length > 0 ? (
               <a href={basePath}>{t("stock.filter.clear")}</a>
-            </>
-          ) : null}
+            ) : null}
+          </div>
         </fieldset>
       </form>
       {attributeFilters.length > 0 ? (

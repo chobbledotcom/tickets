@@ -35,6 +35,67 @@
   max-width: 15rem;
 }
 
+/* Warehouse stock filter toolbar: flows controls inline with bounded widths
+   so compact selects, weight boxes, and status checkboxes wrap across rows
+   instead of stacking one per line. */
+.stock-filters {
+  @include stack-tight;
+}
+
+.stock-filters form {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.stock-filter-fields {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s) var(--space-m);
+}
+
+.stock-filter-field {
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.stock-filter-field .error {
+  margin-top: 0.25rem;
+  max-width: 16rem;
+}
+
+.stock-filter-field label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.stock-filter-field select {
+  max-width: 15rem;
+  min-width: 7rem;
+}
+
+.stock-filter-field input[type="search"] {
+  max-width: 16rem;
+  min-width: 10rem;
+  width: 13rem;
+}
+
+.stock-filter-field input[type="number"] {
+  max-width: 9rem;
+  min-width: 6.5rem;
+  width: 7.5rem;
+}
+
+@supports (field-sizing: content) {
+  .stock-filter-field :is(input[type="search"], input[type="number"], select) {
+    field-sizing: content;
+    width: auto;
+  }
+}
+
 /* Link/button rows attached to a table.
    No margin or padding; the surrounding flex container supplies vertical gap. */
 .table-action-btns {
