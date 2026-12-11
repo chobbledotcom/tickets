@@ -18,13 +18,13 @@ import {
 } from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
-import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import {
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,
   LOGISTICS_RUN_SHEET_PATH,
   SETTINGS_PAGE_DESTINATIONS,
 } from "#shared/settings/pages.ts";
+import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import {
   CONTENT_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
