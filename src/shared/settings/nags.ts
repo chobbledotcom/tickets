@@ -16,7 +16,7 @@ export const getSettingsNagItems = (): LabeledLink[] =>
       ? {
           href: "/admin/settings/payment#settings-payment-provider",
           label:
-            'Choose a payment provider on the settings page (saving "None" is fine).',
+            'Choose a payment provider in Payment settings (saving "None" is fine).',
         }
       : null,
     settingsRead.businessEmail === ""
