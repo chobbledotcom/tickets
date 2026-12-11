@@ -161,6 +161,7 @@ describeWithEnv(
       expect(byPath.status).toBe(200);
       expect(byPath.body).toMatchObject({ id: loc.id, kind: "stock_location" });
 
+      expect((await room.api.get(SCAN_API)).status).toBe(400);
       expect((await room.api.get(`${SCAN_API}?q=`)).status).toBe(400);
       expect((await room.api.get(`${SCAN_API}?q=whi:`)).status).toBe(400);
       expect((await room.api.get(`${SCAN_API}?q=NOPE-99`)).status).toBe(404);
