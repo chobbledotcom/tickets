@@ -1,10 +1,13 @@
 // effects: pure
-import { filter, pipe } from "#fp";
 import { t } from "#i18n";
 import { MAINTENANCE_REQUEST_DEADLINE_MS } from "#shared/maintenance/definition.ts";
 import { normalizePath } from "#shared/path.ts";
 import { UPTIME_KUMA_GROUP_NAME } from "./monitor-input.ts";
-import type { UptimeKumaMonitor } from "./schemas.ts";
+import type {
+  UptimeKumaGroup,
+  UptimeKumaListItem,
+  UptimeKumaMonitor,
+} from "./schemas.ts";
 
 /**
  * Pure predicates for finding a built site's scheduled monitor among the
@@ -46,7 +49,6 @@ const carriesAuthorization: ScheduledMonitorRule["holds"] = (
 ) => monitor.authorization === context.authorization;
 
 const SCHEDULED_MONITOR_RULES: ScheduledMonitorRule[] = [
-  { holds: (monitor) => monitor.type === "http" },
   { holds: inSharedGroup },
   { holds: (monitor) => monitor.method.toUpperCase() === "POST" },
   { holds: targetsScheduledUrl },
@@ -89,34 +91,27 @@ export const acceptsScheduledResponse = (statusCodes: string[]): boolean =>
   });
 
 /**
- * The shared Chobble Tickets group monitors, ordered by id. Shared groups
- * are the containers for all site scheduled monitors.
+ * The shared Chobble Tickets group monitors. Shared groups are the containers
+ * for all site scheduled monitors.
  */
-export const sharedGroups = (
-  monitors: UptimeKumaMonitor[],
-): UptimeKumaMonitor[] =>
-  pipe(
-    filter(
-      (monitor: UptimeKumaMonitor) =>
-        monitor.type === "group" && monitor.name === UPTIME_KUMA_GROUP_NAME,
-    ),
-  )(monitors);
+export const sharedGroups = (items: UptimeKumaListItem[]): UptimeKumaGroup[] =>
+  items.filter((item): item is UptimeKumaGroup => item.type === "group");
 
-export const sharedGroupIds = (monitors: UptimeKumaMonitor[]): number[] =>
-  sharedGroups(monitors).map((group) => group.id);
+export const sharedGroupIds = (items: UptimeKumaListItem[]): number[] =>
+  sharedGroups(items).map((group) => group.id);
 
-export const lowestByIdOrNull = (
-  monitors: UptimeKumaMonitor[],
-): UptimeKumaMonitor | null => {
-  const [first] = monitors.toSorted((left, right) => left.id - right.id);
+export const lowestByIdOrNull = <Item extends { id: number }>(
+  items: Item[],
+): Item | null => {
+  const [first] = items.toSorted((left, right) => left.id - right.id);
   return first === undefined ? null : first;
 };
 
-export const firstById = (
-  monitors: UptimeKumaMonitor[],
+export const firstById = <Item extends { id: number }>(
+  items: Item[],
   missingMessage: string,
-): UptimeKumaMonitor => {
-  const first = lowestByIdOrNull(monitors);
+): Item => {
+  const first = lowestByIdOrNull(items);
   if (first === null) throw new Error(missingMessage);
   return first;
 };
@@ -131,16 +126,19 @@ type FindResult =
 type RaceResult = FoundMonitor | { kind: "missing" };
 
 const matchingMonitors = (
-  monitors: UptimeKumaMonitor[],
+  items: UptimeKumaListItem[],
   url: string,
   authorization: string,
 ): UptimeKumaMonitor[] => {
   const context: ScheduledMatchContext = {
     authorization,
-    groupIds: sharedGroupIds(monitors),
+    groupIds: sharedGroupIds(items),
     target: scheduledTarget(url),
   };
-  return monitors.filter((monitor) => siteMonitorMatches(monitor, context));
+  return items.filter(
+    (item): item is UptimeKumaMonitor =>
+      item.type === "http" && siteMonitorMatches(item, context),
+  );
 };
 
 /**
@@ -149,11 +147,11 @@ const matchingMonitors = (
  * the operator fixes Kuma by hand instead of guessing.
  */
 export const findSiteMonitor = (
-  monitors: UptimeKumaMonitor[],
+  items: UptimeKumaListItem[],
   url: string,
   authorization: string,
 ): FindResult => {
-  const matches = matchingMonitors(monitors, url, authorization);
+  const matches = matchingMonitors(items, url, authorization);
   if (matches.length === 0) return { kind: "missing" };
   if (matches.length > 1) return { kind: "ambiguous", url };
   return foundMonitor(matches, url);
@@ -166,13 +164,13 @@ export const findSiteMonitor = (
  */
 /* jscpd:ignore-start -- shared three-parameter monitor lookup signature */
 export const findRaceWinner = (
-  monitors: UptimeKumaMonitor[],
+  items: UptimeKumaListItem[],
   url: string,
   authorization: string,
 ): RaceResult => {
-  const result = findSiteMonitor(monitors, url, authorization);
+  const result = findSiteMonitor(items, url, authorization);
   if (result.kind === "ambiguous") {
-    return foundMonitor(matchingMonitors(monitors, url, authorization), url);
+    return foundMonitor(matchingMonitors(items, url, authorization), url);
   }
   return result;
 };

@@ -3,11 +3,14 @@ import type { BuiltSite } from "#db/built-sites/types.ts";
 import { bearerAuthorization } from "#shared/bearer.ts";
 import {
   type UptimeKumaClient,
-  type UptimeKumaMonitor,
+  type UptimeKumaListItem,
   uptimeKumaClientApi,
 } from "#shared/uptime-kuma/client.ts";
-import { UPTIME_KUMA_GROUP_NAME } from "#shared/uptime-kuma/monitor-input.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
+import type {
+  UptimeKumaGroup,
+  UptimeKumaMonitor,
+} from "#shared/uptime-kuma/schemas.ts";
 import { safeMonitorFields } from "#test/shared/uptime-kuma/support.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
@@ -20,18 +23,9 @@ export const kumaEnv = {
   UPTIME_KUMA_USERNAME: "owner",
 };
 
-export const group = (id = 11): UptimeKumaMonitor => ({
-  ...safeMonitorFields,
-  acceptedStatusCodes: ["200-299"],
-  active: true,
-  authorization: null,
+export const group = (id = 11): UptimeKumaGroup => ({
   id,
-  interval: 60,
-  method: "GET",
-  name: UPTIME_KUMA_GROUP_NAME,
-  parent: null,
   type: "group",
-  url: null,
 });
 
 export const siteMonitor = (
@@ -63,31 +57,35 @@ type FakeClient = {
 const listedMonitor = (
   id: number,
   monitor: AddedMonitor,
-): UptimeKumaMonitor => ({
-  acceptedStatusCodes: Array.isArray(monitor.accepted_statuscodes)
-    ? monitor.accepted_statuscodes.map(String)
-    : [],
-  active: true,
-  authorization:
-    typeof monitor.bearer_token === "string"
-      ? bearerAuthorization(monitor.bearer_token)
-      : null,
-  conditions: Array.isArray(monitor.conditions) ? monitor.conditions : [],
-  id,
-  interval: typeof monitor.interval === "number" ? monitor.interval : 60,
-  method: typeof monitor.method === "string" ? monitor.method : "GET",
-  name: typeof monitor.name === "string" ? monitor.name : "",
-  parent: typeof monitor.parent === "number" ? monitor.parent : null,
-  timeout: typeof monitor.timeout === "number" ? monitor.timeout : 48,
-  type: typeof monitor.type === "string" ? monitor.type : "",
-  upsideDown: monitor.upsideDown === true,
-  url: typeof monitor.url === "string" ? monitor.url : null,
-});
+): UptimeKumaListItem => {
+  if (monitor.type === "group") return { id, type: "group" };
+  const name = typeof monitor.name === "string" ? monitor.name : "";
+  return {
+    acceptedStatusCodes: Array.isArray(monitor.accepted_statuscodes)
+      ? monitor.accepted_statuscodes.map(String)
+      : [],
+    active: true,
+    authorization:
+      typeof monitor.bearer_token === "string"
+        ? bearerAuthorization(monitor.bearer_token)
+        : null,
+    conditions: Array.isArray(monitor.conditions) ? monitor.conditions : [],
+    id,
+    interval: typeof monitor.interval === "number" ? monitor.interval : 60,
+    method: typeof monitor.method === "string" ? monitor.method : "GET",
+    name,
+    parent: typeof monitor.parent === "number" ? monitor.parent : null,
+    timeout: typeof monitor.timeout === "number" ? monitor.timeout : 48,
+    type: "http",
+    upsideDown: monitor.upsideDown === true,
+    url: typeof monitor.url === "string" ? monitor.url : null,
+  };
+};
 
 type ConnectedFake = FakeClient & Disposable;
 
 const fakeClient = (
-  monitors: UptimeKumaMonitor[],
+  monitors: UptimeKumaListItem[],
   beforeDelete?: (id: number) => void,
 ): FakeClient => {
   const added: AddedMonitor[] = [];
@@ -127,11 +125,11 @@ const connectClient = (fake: FakeClient): ConnectedFake => {
   };
 };
 
-export const connectFake = (monitors: UptimeKumaMonitor[]): ConnectedFake =>
+export const connectFake = (monitors: UptimeKumaListItem[]): ConnectedFake =>
   connectClient(fakeClient(monitors));
 
 const connectChangingFake = (
-  reads: UptimeKumaMonitor[][],
+  reads: UptimeKumaListItem[][],
   beforeDelete?: (id: number) => void,
 ): ConnectedFake => {
   const fake = fakeClient([], beforeDelete);
@@ -178,7 +176,7 @@ export const runWithKeylessSite = async <Value>(
 };
 
 export const runChangingAdd = async (
-  reads: UptimeKumaMonitor[][],
+  reads: UptimeKumaListItem[][],
   beforeDelete?: (id: number) => void,
 ): Promise<ChangingAddOutcome> => {
   using _env = withEnv(kumaEnv);
@@ -194,7 +192,7 @@ type AddRaceCase = {
   deleted: number[];
   monitorId: number;
   name: string;
-  reads: UptimeKumaMonitor[][];
+  reads: UptimeKumaListItem[][];
 };
 
 export const addRaceCases: AddRaceCase[] = [
