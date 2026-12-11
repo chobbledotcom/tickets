@@ -2,6 +2,7 @@
 /** Graph traversal helpers over directed adjacency functions. */
 
 import { iterateUntil } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Every node reachable from `start` along `neighborsOf` (excluding `start`).
  *  Uses iterative BFS so cycles terminate in O(V + E). */
@@ -56,8 +57,7 @@ const finishOrder = <Node>(
     const stack: Visit<Node>[] = [{ finished: false, node: root }];
     while (stack.length > 0) {
       // single-assignment-ignore: stack holds unfinished graph work
-      const visit = stack.pop();
-      if (visit === undefined) break;
+      const visit = requireValue(stack.pop(), "DFS stack empty");
       if (visit.finished) {
         // single-assignment-ignore: collect each node once
         order.push(visit.node);

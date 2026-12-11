@@ -213,31 +213,27 @@ export const recordNoteFeature = <Record extends { id: number }>(
     );
 
   const addPost: RecordNoteHandlers["addPost"] = (request, id) =>
-    withForm(request, async (session, form) =>
-      withLoadedRecord(id, session, async (record) => {
-        const note = readSubmittedMarkdown(form, "note");
-        const returnUrl = form.getString("returnUrl");
-        // Re-render in place on a blank note (preserving the return target)
-        // rather than redirect — nothing to preserve, no PRG round-trip needed.
-        if (!note) {
-          return renderAddNote(
+    withForm(request, async (session, form) => {
+      const note = readSubmittedMarkdown(form, "note");
+      const returnUrl = form.getString("returnUrl");
+      // Re-render in place on a blank note (preserving the return target)
+      // rather than redirect — nothing to preserve, no PRG round-trip needed.
+      if (!note) {
+        return withLoadedRecord(id, session, (record) =>
+          renderAddNote(
             record,
             session,
             returnUrl,
             t("notes.empty_error"),
             400,
-          );
-        }
-        if (!(await createOwnerNote(targetOf(record.id), note))) {
-          return notFoundResponse();
-        }
-        return redirect(
-          recordReturn(record.id, returnUrl),
-          t("notes.added"),
-          true,
+          ),
         );
-      }),
-    );
+      }
+      if (!(await createOwnerNote(targetOf(id), note))) {
+        return notFoundResponse();
+      }
+      return redirect(recordReturn(id, returnUrl), t("notes.added"), true);
+    });
 
   type NoteRouteParams = { id: number; noteId: number };
   const loadNote = async ({
@@ -252,13 +248,10 @@ export const recordNoteFeature = <Record extends { id: number }>(
     undefined,
     `${config.notePattern}/:noteId/delete`,
   );
-  const noteHandlers = {
-    get: noteEntityHandler(deleteAuth.requireSession),
-    post: noteEntityHandler(deleteAuth.withForm),
-  };
+  const noteGetHandler = noteEntityHandler(deleteAuth.requireSession);
 
   const deleteGet: RecordNoteHandlers["deleteGet"] = (request, id, noteId) =>
-    noteHandlers.get(async (note, session, request, _params) => {
+    noteGetHandler(async (note, session, request, _params) => {
       await addPageImageUrls([note.note]);
       return htmlResponse(
         adminNoteDeletePage({
@@ -274,16 +267,16 @@ export const recordNoteFeature = <Record extends { id: number }>(
     })(request, { id, noteId });
 
   const deletePost: RecordNoteHandlers["deletePost"] = (request, id, noteId) =>
-    noteHandlers.post(async (note, _session, form) => {
-      if (!(await deleteNotes(targetOf(note.entityId), [note.id]))) {
+    deleteAuth.withForm(request, async (_session, form) => {
+      if (!(await deleteNotes(targetOf(id), [noteId]))) {
         return notFoundResponse();
       }
       return redirect(
-        recordReturn(note.entityId, form.getString("returnUrl")),
+        recordReturn(id, form.getString("returnUrl")),
         t("notes.deleted"),
         true,
       );
-    })(request, { id, noteId });
+    });
 
   /** One note's are-you-sure delete URL, returning to the record page. */
   const noteDeleteUrl = (note: SystemNote): string =>

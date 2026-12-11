@@ -13,6 +13,7 @@ import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -58,11 +59,14 @@ export const stockRecordExtras = <
     "attributes",
     "entity.tab.attributes",
     async (row, ctx) => {
-      const [attributes, [snapshot]] = await Promise.all([
+      const [attributes, snapshots] = await Promise.all([
         loadSelectable(),
         readStockSnapshots(kind, row.id),
       ]);
-      if (snapshot === undefined) return null;
+      const snapshot = requireValue(
+        snapshots[0],
+        "Stock record snapshot missing",
+      );
       return RecordAttributesPanel({
         action: `${meta.basePath}/${row.id}/attributes`,
         attributes,

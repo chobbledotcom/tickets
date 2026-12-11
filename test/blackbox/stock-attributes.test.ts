@@ -12,7 +12,8 @@ import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
 import { addLocation, moveLocation } from "#test/blackbox/stock-locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestManagerSession } from "#test-utils/session.ts";
+import { awaitTestRequest } from "#test-utils/mocks.ts";
+import { createTestManagerSession, loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("blackbox > stock attributes", { db: true }, () => {
   describe("attributes on stock items and locations", () => {
@@ -20,12 +21,22 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
 
-      // Feature off: Attributes tab is hidden and POST returns 404.
+      // Feature off: Attributes tab is hidden and GET/POST return 404.
       expect(
         (await room.app.get(`/admin/stock/items/${tent.id}`)).html,
       ).not.toContain(`/admin/stock/items/${tent.id}/attributes`);
       expect(
         (await room.app.get(`/admin/stock/items/${tent.id}/attributes`)).status,
+      ).toBe(404);
+      const { cookie, csrfToken } = await loginAsAdmin();
+      expect(
+        (
+          await awaitTestRequest(`/admin/stock/items/${tent.id}/attributes`, {
+            cookie,
+            data: { csrfToken, optionIds: "1" },
+            method: "POST",
+          })
+        ).status,
       ).toBe(404);
 
       await room.app.submit("/admin/features/attributes", { enabled: "true" });
@@ -82,6 +93,14 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         { optionIds: [String(stockAttr.optionId), String(allAttr.optionId)] },
       );
       expect(savedItemAttrs.status).toBe(302);
+      const invalidItemAttrs = await manager.submit(
+        `/admin/stock/items/${tent.id}/attributes`,
+        { optionIds: "not-an-id" },
+      );
+      expect(invalidItemAttrs.status).toBe(302);
+      expect(invalidItemAttrs.location).toContain(
+        `/admin/stock/items/${tent.id}/attributes`,
+      );
 
       // Location Attributes tab offers location + all only.
       const locAttrPage = await room.app.get(

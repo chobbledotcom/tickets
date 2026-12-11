@@ -1,9 +1,13 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import { createdId } from "#test/blackbox/seed.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
-import { imageUploadBody } from "#test-utils/admin-images.ts";
+import { imageUploadBody, postImageUpload } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
+import { loginAsAdmin } from "#test-utils/session.ts";
 
 const attachmentRecord = async (target: "items" | "locations") => {
   const { api, app, bin } = await stockRoom();
@@ -123,6 +127,115 @@ describeWithEnv(
       const { api, endpoint } = await attachmentRecord("items");
       expect(await api.statusOf("GET", `${endpoint}/images`)).toBe(400);
       expect(await api.statusOf("POST", `${endpoint}/notes`, {})).toBe(400);
+    });
+  },
+);
+
+describeWithEnv(
+  "warehouse attachment form validation and concurrent deletion",
+  { db: true, storage: "local" },
+  () => {
+    it("redirects invalid or unavailable form image choices and answers 404 when the record or note vanishes before the write", async () => {
+      const { api, app, bin } = await stockRoom();
+      const { cookie, csrfToken } = await loginAsAdmin();
+
+      // Invalid and unavailable imageIds on the HTML form redirect with a flash.
+      const item = await addItem(api, itemBody({ bin }));
+      const imagesPage = await app.get(`/admin/stock/items/${item.id}/images`);
+      expect(
+        (
+          await app.submitPage(
+            imagesPage,
+            `/admin/stock/items/${item.id}/images`,
+            { imageIds: "not-an-id" },
+          )
+        ).status,
+      ).toBe(302);
+      expect(
+        (
+          await app.submitPage(
+            imagesPage,
+            `/admin/stock/items/${item.id}/images`,
+            { imageIds: "999999" },
+          )
+        ).status,
+      ).toBe(302);
+
+      // Deleting a note that already left answers 404.
+      const noteId = await createdId(
+        api,
+        `/api/admin/stock-items/${item.id}/notes`,
+        "note",
+        { note: "Vanishing note" },
+      );
+      const noteDeletePage = await app.get(
+        `/admin/stock/items/${item.id}/note/${noteId}/delete`,
+      );
+      await runWrite(sql`DELETE FROM system_notes WHERE id = ${noteId}`);
+      expect(
+        (
+          await app.submitPage(
+            noteDeletePage,
+            `/admin/stock/items/${item.id}/note/${noteId}/delete`,
+          )
+        ).status,
+      ).toBe(404);
+
+      // Concurrent delete of the stock item before image save answers 404.
+      {
+        using _delItem = writeBeforeTransaction(
+          sql`DELETE FROM stock_items WHERE id = ${item.id}`,
+        );
+        expect(
+          (
+            await app.submitPage(
+              imagesPage,
+              `/admin/stock/items/${item.id}/images`,
+              { imageIds: null },
+            )
+          ).status,
+        ).toBe(404);
+      }
+
+      // Adding a note to a stock item that already left answers 404.
+      const itemForNote = await addItem(
+        api,
+        itemBody({ bin }, { sku: "VANISH-NOTE" }),
+      );
+      const addNotePage = await app.get(
+        `/admin/stock/items/${itemForNote.id}/note`,
+      );
+      await runWrite(sql`DELETE FROM stock_items WHERE id = ${itemForNote.id}`);
+      expect(
+        (
+          await app.submitPage(
+            addNotePage,
+            `/admin/stock/items/${itemForNote.id}/note`,
+            { note: "Late note" },
+          )
+        ).status,
+      ).toBe(404);
+
+      // Concurrent delete of the stock item before multipart image upload answers 404.
+      const itemForUpload = await addItem(
+        api,
+        itemBody({ bin }, { sku: "VANISH-UPLOAD" }),
+      );
+      {
+        using _delItem = writeBeforeTransaction(
+          sql`DELETE FROM stock_items WHERE id = ${itemForUpload.id}`,
+        );
+        expect(
+          (
+            await postImageUpload(
+              `/admin/stock/items/${itemForUpload.id}/images/upload`,
+              cookie,
+              csrfToken,
+              "Orphan",
+            )
+          ).status,
+        ).toBe(404);
+      }
     });
   },
 );
