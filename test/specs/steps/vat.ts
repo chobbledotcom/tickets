@@ -114,32 +114,47 @@ Given(
 When(
   "the organiser sets {word} percent tax added to listed prices",
   function (this: TicketsWorld, rate: string): Promise<unknown> {
-    return submitRenderedAdminForm(this, "/admin/settings", "Save Tax", {
-      taxMode: "add_to_total",
-      taxRate: rate,
-    });
+    return submitRenderedAdminForm(
+      this,
+      "/admin/settings/payment",
+      "Save Tax",
+      {
+        taxMode: "add_to_total",
+        taxRate: rate,
+      },
+    );
   },
 );
 
 When(
   "the organiser sets {word} percent tax included in listed prices",
   function (this: TicketsWorld, rate: string): Promise<unknown> {
-    return submitRenderedAdminForm(this, "/admin/settings", "Save Tax", {
-      taxMode: "calculate_from_total",
-      taxRate: rate,
-    });
+    return submitRenderedAdminForm(
+      this,
+      "/admin/settings/payment",
+      "Save Tax",
+      {
+        taxMode: "calculate_from_total",
+        taxRate: rate,
+      },
+    );
   },
 );
 
 When(
   "the organiser sets a tax rate the site cannot store",
   function (this: TicketsWorld): Promise<unknown> {
-    return submitRenderedAdminForm(this, "/admin/settings", "Save Tax", {
-      taxMode: "add_to_total",
-      // The rate box accepts any whole-number digits; the site itself refuses
-      // a rate too large to store as a whole number of basis points.
-      taxRate: "99999999999999999999",
-    });
+    return submitRenderedAdminForm(
+      this,
+      "/admin/settings/payment",
+      "Save Tax",
+      {
+        taxMode: "add_to_total",
+        // The rate box accepts any whole-number digits; the site itself refuses
+        // a rate too large to store as a whole number of basis points.
+        taxRate: "99999999999999999999",
+      },
+    );
   },
 );
 

@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import {
   adminBackupPage,
   type BackupPageState,
-} from "#templates/admin/backup.tsx";
+} from "#templates/admin/settings/backups.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 

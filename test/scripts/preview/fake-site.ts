@@ -76,18 +76,18 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
   const choose = async (request: Request): Promise<Response> => {
     const id = new URLSearchParams(await request.text()).get("paymentProvider");
     if (id === options.refuseSelect)
-      return redirect("/admin/settings?flash=select");
+      return redirect("/admin/settings/payment?flash=select");
     active = id as string;
-    return redirect("/admin/settings?flash=chosen");
+    return redirect("/admin/settings/payment?flash=chosen");
   };
 
   const save = (id: string): Response => {
     if (id === options.invalidSave)
       return htmlPage(NOTICES.save as string, 400);
     if (id === options.refuseSave)
-      return redirect("/admin/settings?flash=save");
+      return redirect("/admin/settings/payment?flash=save");
     if (id !== options.silentSave) configured.add(id);
-    return redirect("/admin/settings?flash=saved");
+    return redirect("/admin/settings/payment?flash=saved");
   };
 
   const openSetup = (): Response => {
@@ -124,7 +124,7 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
     ["POST /setup/", completeSetup],
     ["GET /admin/", loginPage],
     ["POST /admin/login", logIn],
-    ["GET /admin/settings", (_request, query) => settingsPage(query)],
+    ["GET /admin/settings/payment", (_request, query) => settingsPage(query)],
     ["POST /admin/settings/payment-provider", choose],
   ];
 

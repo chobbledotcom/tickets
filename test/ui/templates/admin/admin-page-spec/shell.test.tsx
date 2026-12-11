@@ -269,6 +269,7 @@ describe("the page that shows loaded data", () => {
 
     expectIncludesAll(html, [
       "<title>Database backup</title>",
+      '<a class="active" href="/admin/settings">',
       '<a class="active" href="/admin/backup">',
       "<p>Snapshot</p>",
       'href="/admin/guide#backups"',

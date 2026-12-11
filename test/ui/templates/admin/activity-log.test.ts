@@ -92,7 +92,7 @@ describe("activity log templates", () => {
           }),
         ]);
         expectIncludesAll(html, [
-          'href="/admin/settings#settings-square-webhook"',
+          'href="/admin/settings/payment#settings-square-webhook"',
           "Re-enter your Square settings",
           // The original error message is still shown after the link
           "Square signature verification failed",

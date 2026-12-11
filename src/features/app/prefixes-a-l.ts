@@ -154,7 +154,7 @@ export const PREFIXES_A_L = {
   },
   demo: {
     handler: routeFromModule(
-      () => import("#routes/admin/database-reset.ts"),
+      () => import("#routes/admin/settings/database-reset.ts"),
       "routeDatabaseReset",
     ),
     messageGroups: [

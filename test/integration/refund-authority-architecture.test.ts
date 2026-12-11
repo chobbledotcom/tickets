@@ -156,9 +156,9 @@ describe("provider-refund architecture", () => {
       "shared/payments.ts",
     ]);
     expect(pathsContaining(files, /\bexistingPaymentProviderState\b/)).toEqual([
-      "features/admin/settings-domains.ts",
-      "features/admin/settings-general.ts",
-      "features/admin/settings-page.ts",
+      "features/admin/settings/domains.ts",
+      "features/admin/settings/general.ts",
+      "features/admin/settings/page.ts",
       "shared/existing-payment-provider.ts",
       "shared/payments.ts",
     ]);
@@ -316,7 +316,7 @@ describe("provider-refund architecture", () => {
       ).not.toEqual([]);
       expect(
         pathsContaining(files, new RegExp(`"GET ${lifecycle.operatorRoute}"`)),
-      ).toEqual(["features/admin/privacy.ts"]);
+      ).toEqual(["features/admin/settings/privacy.ts"]);
     }
   });
 

@@ -5,10 +5,10 @@ import { call, callMonitorList, monitorListCapture } from "./event-capture.ts";
 import {
   AddResponseSchema,
   LoginResponseSchema,
-  MonitorListSchema,
   parseKumaResponse,
+  parseMonitorList,
   requireOk,
-  type UptimeKumaMonitor,
+  type UptimeKumaListItem,
   type UptimeKumaMonitorInput,
 } from "./schemas.ts";
 import {
@@ -20,13 +20,13 @@ import {
 } from "./socket.ts";
 import { captureVersion } from "./version.ts";
 
-export type { UptimeKumaMonitor, UptimeKumaMonitorInput };
+export type { UptimeKumaListItem, UptimeKumaMonitorInput };
 
 export interface UptimeKumaClient {
   addMonitor(monitor: UptimeKumaMonitorInput): Promise<number>;
   deleteMonitor(id: number): Promise<void>;
   disconnect(): void;
-  getMonitors(): Promise<UptimeKumaMonitor[]>;
+  getMonitors(): Promise<UptimeKumaListItem[]>;
   login(username: string, password: string): Promise<void>;
 }
 
@@ -37,6 +37,7 @@ export const createUptimeKumaClient = (
   return {
     addMonitor: async (monitor): Promise<number> => {
       const response = parseKumaResponse(
+        "add",
         AddResponseSchema,
         await call(socket, "add", monitor),
       );
@@ -44,29 +45,28 @@ export const createUptimeKumaClient = (
       return response.monitorID;
     },
     deleteMonitor: async (id): Promise<void> => {
-      requireOk(await call(socket, "deleteMonitor", id));
+      requireOk("deleteMonitor", await call(socket, "deleteMonitor", id));
     },
     disconnect: (): void => {
       version.cancel();
       socket.disconnect();
     },
-    getMonitors: async (): Promise<UptimeKumaMonitor[]> => {
+    getMonitors: async (): Promise<UptimeKumaListItem[]> => {
       const list = monitorListCapture(socket);
       try {
         const [response] = await Promise.all([
           callMonitorList(socket),
           list.received,
         ]);
-        requireOk(response);
-        return Object.values(
-          parseKumaResponse(MonitorListSchema, list.latest()),
-        );
+        requireOk("getMonitorList", response);
+        return parseMonitorList(list.latest());
       } finally {
         list.cancel();
       }
     },
     login: async (username, password): Promise<void> => {
       const response = parseKumaResponse(
+        "login",
         LoginResponseSchema,
         await call(socket, "login", {
           password,

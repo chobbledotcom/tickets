@@ -3,7 +3,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
-import { isBunnyCdnEnabled, isBunnyDnsEnabled } from "#shared/config.ts";
+import { isDomainsEnabled } from "#shared/config.ts";
 import type { LabeledLink } from "#types";
 
 /**
@@ -14,24 +14,24 @@ export const getSettingsNagItems = (): LabeledLink[] =>
   compact([
     settingsRead.paymentProviderSetting === null
       ? {
-          href: "/admin/settings#settings-payment-provider",
+          href: "/admin/settings/payment#settings-payment-provider",
           label:
-            'Choose a payment provider on the settings page (saving "None" is fine).',
+            'Choose a payment provider in Payment settings (saving "None" is fine).',
         }
       : null,
     settingsRead.businessEmail === ""
       ? {
-          href: "/admin/settings#settings-business-email",
+          href: "/admin/settings/emails#settings-business-email",
           label: "Set a business email so users have a contact address.",
         }
       : null,
     settingsRead.customDomain === "" &&
     settingsRead.bunnySubdomain === "" &&
-    (isBunnyCdnEnabled() || isBunnyDnsEnabled())
+    isDomainsEnabled()
       ? {
-          href: "/admin/settings-advanced#settings-custom-domain",
+          href: "/admin/settings/domains#settings-custom-domain",
           label:
-            "Set either a custom domain or a host subdomain in advanced settings.",
+            "Set either a custom domain or a host subdomain in Domains settings.",
         }
       : null,
   ]);

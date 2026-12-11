@@ -1,6 +1,7 @@
 import { logActivity } from "#db/activity-log.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
+  type ClaimedNotificationSide,
   claimOutstandingNotificationFlags,
   restoreClaimedNotificationFlags,
 } from "#db/attendees/notification-flags.ts";
@@ -14,6 +15,7 @@ import {
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
 import { isTicketHeld } from "#db/questions/line-answers.ts";
+import { partition } from "#fp";
 import { t } from "#i18n";
 import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
 import {
@@ -378,8 +380,9 @@ const resendNotification = async (
   // side the press does not select keeps its flag. Its lease is released
   // here, before the send queues, so the badge keeps saying what is owed.
   const claimed = await claimOutstandingNotificationFlags(attendeeId);
-  const recover = claimed.filter(({ side }) => sides[side]);
-  const withheld = claimed.filter(({ side }) => !sides[side]);
+  const [recover, withheld] = partition(
+    ({ side }: ClaimedNotificationSide) => sides[side],
+  )(claimed);
   if (withheld.length > 0) {
     await restoreClaimedNotificationFlags(attendeeId, withheld);
   }

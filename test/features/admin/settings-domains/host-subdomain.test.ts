@@ -4,7 +4,7 @@ import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
-  advancedPageHtml,
+  addressPageHtml,
   enableBunnyDns,
   expectActivityLogged,
   postSubdomain,
@@ -33,7 +33,7 @@ import {
 
 const PATH = "/admin/settings/host-subdomain";
 const REDIRECT =
-  "/admin/settings-advanced?form=settings-host-subdomain#settings-host-subdomain";
+  "/admin/settings/domains?form=settings-host-subdomain#settings-host-subdomain";
 
 describeWithEnv(
   "host subdomain settings",
@@ -58,13 +58,13 @@ describeWithEnv(
 
     it("hides the section when DNS is not configured", async () => {
       assert(
-        !(await advancedPageHtml()).includes('id="settings-host-subdomain"'),
+        !(await addressPageHtml()).includes('id="settings-host-subdomain"'),
       );
     });
 
     it("shows the section when DNS is configured", async () => {
       enable();
-      const html = await advancedPageHtml();
+      const html = await addressPageHtml();
       expectIncludesAll(html, [
         'id="settings-host-subdomain"',
         "Host subdomain",
@@ -79,7 +79,7 @@ describeWithEnv(
       await settings.update.bunnySubdomain("mylisting.tickets.example.com");
       const response = await handleRequest(
         mockRequestWithHost(
-          "/admin/settings-advanced",
+          "/admin/settings/domains",
           "mylisting.tickets.example.com",
           {
             headers: { cookie: `__Host-session=${token}` },

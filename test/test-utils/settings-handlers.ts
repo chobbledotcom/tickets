@@ -1,4 +1,4 @@
-import type { ErrorPageFn } from "#routes/admin/settings-helpers.ts";
+import type { ErrorPageFn } from "#routes/admin/settings/helpers.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";

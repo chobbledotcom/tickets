@@ -39,7 +39,6 @@ import { deleteFrom } from "#db/write.ts";
 import {
   filter,
   groupToMap,
-  map,
   reduce,
   requiredMapValue,
   sort,
@@ -377,24 +376,16 @@ const selectedOptionRows = (
     ),
   );
 
-const selectedRowsForListing = groupToMap<
-  SelectedAttributeRow,
-  number,
-  JoinedAttributeRow
->(
-  (row) => row.listing_id,
-  (row) => row,
-);
-
 export const getSelectedAttributesForListings = async (
   listingIds: number[],
 ): Promise<ListingAttributesById> => {
   const rows = await selectedOptionRows(unique(listingIds));
   const collected = collectAttributeRows(rows);
+  const rowsByListing = Map.groupBy(rows, (row) => row.listing_id);
   return new Map(
-    map(
-      ([listingId, listingRows]: [number, JoinedAttributeRow[]]) =>
-        [listingId, buildAttributeGroups(listingRows, collected)] as const,
-    )([...selectedRowsForListing(rows)]),
+    Array.from(rowsByListing, ([id, listingRows]) => [
+      id,
+      buildAttributeGroups(listingRows, collected),
+    ]),
   );
 };

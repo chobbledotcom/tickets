@@ -14,7 +14,7 @@ import {
   modifierIdsByAnswerId,
   modifierListings,
 } from "#db/modifiers.ts";
-import { byId, requiredMapValue, unique } from "#fp";
+import { addToTotal, byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import { itemsSubtotal } from "#shared/booking-fee.ts";
 import { formatCurrency, toMinorUnits } from "#shared/currency.ts";
@@ -194,7 +194,7 @@ export const answerModifierQuantities = async (
     const modifierIds = ids.flatMap((id) => modifiersByAnswer.get(id) ?? []);
     for (const modifierId of modifierIds) {
       if (scopeCoversListing(scopes.get(modifierId), listingId)) {
-        quantities.set(modifierId, (quantities.get(modifierId) ?? 0) + count);
+        addToTotal(quantities, modifierId, count);
       }
     }
   }

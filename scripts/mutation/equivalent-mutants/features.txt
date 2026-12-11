@@ -9,10 +9,10 @@ src/features/auth.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0szx1ok # au
 src/features/response.ts::maybeStashForm.source~05i3xv9  ?? → || audited:1ajtx8a # Explicit forms are URLSearchParams objects or undefined. Captured forms are FormParams objects or null. Every present object is truthy.
 src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:1ajtx8a # maybeStashForm returns null or a non-empty token from generateSecureToken. Both operators select undefined only for null.
 
-src/features/admin/settings-general.ts::handlePaymentProviderPost.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
-src/features/admin/settings-logistics-run-sheet.ts::refusal~1upmjlm   → "mutated" audited:0lxjw96 # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
+src/features/admin/settings/general.ts::handlePaymentProviderPost.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
+src/features/admin/settings/logistics-run-sheet.ts::refusal~1upmjlm   → "mutated" audited:0lxjw96 # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
 src/features/admin/api-listing-body.ts::bodyToUpdateInput.input.wouldBeGroupIds~18r5byx  ?? → || audited:0ezmasl # fields.groupIds is an array or undefined, and arrays are always truthy
-src/ui/templates/admin/holidays.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:1srabrn # values is a render-values object when present, so it is always truthy
+src/ui/templates/admin/settings/holidays.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:1srabrn # values is a render-values object when present, so it is always truthy
 
 # Paid snapshot collection fallbacks: every present value is an object or array,
 # which remains truthy even when empty; only undefined reaches the empty fallback.
@@ -74,7 +74,7 @@ src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFact
 
 # Payment success replay only loads a listing fallback while thankYouUrl is the
 # empty string, so assignment and append produce the same string for every path.
-src/features/admin/settings-page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
+src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
 
 # Folded API booking: equivalents for schema-validated inputs and unused paths.
 src/features/api/folded-booking.ts::foldedIntent~0frnutw  1 → 0 audited:0vjbmfh # the thankYouUrl guard checks fold.listings.length > 1 only when parentThankYouUrl is truthy (parent flow), which always folds parent + >= 1 child (length >= 2); package callers pass no parentThankYouUrl, so the && short-circuits and the check never runs
@@ -82,7 +82,7 @@ src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moog
 
 # question answers (features/admin/questions/forms.ts) — a throw-only label
 # that can never throw.
-src/features/admin/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
+src/features/admin/settings/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
 
 # Cart package resolution (features/public/groups.ts): map lookups whose key is
 # guaranteed present, and a nullable-object fallback.
@@ -98,7 +98,7 @@ src/features/public/cart.ts::cartPackagesBySlug.packageSlugs~10kkd9l  ?? → || 
 
 # Payment provider setup and the balance notice (main #2020): a paid amount that
 # cannot reach any branch, and a recovery count that is never exactly one.
-src/features/admin/settings-page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:1h1e41q # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
+src/features/admin/settings/page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:1h1e41q # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
 
 # Public listing page (listing-date-availability.ts): downstream duration
 # normalization makes zero and one the same one-day span.
@@ -133,8 +133,8 @@ src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audit
 # Route ordering (router.ts) — two array fallbacks, and a replacement string
 # whose length cancels out of the only comparison that reads it.
 src/features/router.ts::routeSpecificity.literalLength~0au8fma   → "mutated" audited:0x4xesr # literal length is only ever compared between two routes with the SAME parameter count, so replacing each parameter with a fixed word adds the same amount to both sides and the comparison is unchanged
-src/features/admin/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:09bukdl # this reason belongs to the configured case, and both pages render disabledReason only when canBulkSend is false
-src/features/admin/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:09bukdl # this label belongs to the unavailable case, and the preview page renders providerLabel only inside its canBulkSend branch
+src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:09bukdl # this reason belongs to the configured case, and both pages render disabledReason only when canBulkSend is false
+src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:09bukdl # this label belongs to the unavailable case, and the preview page renders providerLabel only inside its canBulkSend branch
 
 # Form-quantity fallbacks: the parser answers a whole number or null, and the
 # fallback for null is the same 0 that the literal "0" parses to, so no posted
@@ -174,7 +174,7 @@ src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:0o1mfi7 # the 
 # Restriction-refusals branch (restriction-refusals): mutants whose observable
 # behavior no reachable caller or input can separate from the original.
 src/features/admin/confirmation.ts::createConfirmedHandlers.post~0ilb5xo  ?? → || audited:1onj06u # onConfirm answers Promise<void> or Promise<Response|undefined>; a Response is never falsy, so the fallthrough runs only for nullish values and both operators redirect the same way
-src/features/admin/settings-statuses.ts::pages.deleteInput~1wh7t1g ??→||  audited:0m9bbbq   # getOptionalInt answers a non-negative integer or null; the only falsy-but-non-null value is 0, and a posted target of 0 misses the two-row target read exactly like an absent one, so both spellings refuse with status_in_use
+src/features/admin/settings/statuses.ts::pages.deleteInput~1wh7t1g ??→||  audited:0m9bbbq   # getOptionalInt answers a non-negative integer or null; the only falsy-but-non-null value is 0, and a posted target of 0 misses the two-row target read exactly like an absent one, so both spellings refuse with status_in_use
 src/shared/db/groups/membership.ts::oneMembershipErrorTx.ownQuantity~00fsoji  ?? → || audited:0w5b3ei # groupStatesTx coalesces stored member quantities to one, so the default only runs for a fresh join; a stored quantity is never 0, so the || side cannot fire on a present value
 src/shared/package-membership.ts::packageMemberQuantityBroken.quantity~1p9t5cr  ?? → || audited:1agvoyd # the judge runs before any message builds, so the pick count is either undefined (both operators give one) or at least one (both give the count)
 src/shared/db/attendee-statuses.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:0b6zj6c # deleteStatus reads the moved count only through a null comparison; the empty status returns 0 or 1, both reading as not-null, and a held delete always returns a count of at least one, so no input separates the two returns
@@ -183,7 +183,7 @@ src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_
 # The regex captures [^/+]+ (one or more characters), so the captured group
 # is never "" and the only nullish value is undefined, where ?? and || agree.
 src/features/tickets/index.ts::matchSvgPath~0ma4ttp  ?? → || audited:0sd4me0 # match?.[1] is a non-empty string or undefined; ?? and || read identically
-src/features/admin/settings-domains.ts::runGuardedTask.run~0zdzaus  ?? → || audited:0bza3jy # requireRecovery returns null, or the ErrorPageFn result — Response | Promise<Response>, both always truthy — so ?? and || agree on every reachable value
+src/features/admin/settings/domains.ts::runGuardedTask.run~0zdzaus  ?? → || audited:0bza3jy # requireRecovery returns null, or the ErrorPageFn result — Response | Promise<Response>, both always truthy — so ?? and || agree on every reachable value
 src/features/admin/guide.ts::handleAdminGuideGet.hostAppleWalletPassTypeId~1jqz9ox  ?? → || audited:1i9ggd2 # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostGoogleWalletIssuerId~0kjd7we  ?? → || audited:1i9ggd2 # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostEmailFromAddress~1owtz5h  ?? → || audited:0vr6gxg # getHostEmailConfigFromEnv gates on parseEmail-valid fields, and the sole guide consumer renders the value inside <code>: renderChild returns "" for null and for the empty string alike, so no override makes the two operators observable
@@ -238,7 +238,7 @@ src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || au
 src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1xmp44j # a customisable daily listing always offers priced day counts, so the required day count field is always on the form and requireValue never throws
 src/features/admin/invoices.ts::loadInvoiceDraft.state~1xnqqlx  An invoice attendee has no balance state → "" audited:1xflyo4 # the raw read already proved the row is an attendee kind, and getAttendeeBalanceState reads the same attendee kind by id, so it always finds the row
 src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:1xflyo4 # the fallback applies only when the form has no body field, and then submitted feeds only the length check that a short word never trips; the template comes from missingText
-src/features/admin/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:1ps1lwj # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
+src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:1ps1lwj # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
 src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:1t2kkfd # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
 
 # Sealed checkout orders (payment-processing).

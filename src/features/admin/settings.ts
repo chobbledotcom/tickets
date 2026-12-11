@@ -1,50 +1,52 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 /**
- * Admin settings route map - aggregates the owner-only settings handlers
- * from the per-feature settings-*.ts modules into a single route table.
+ * Admin settings route map — combines the flat owner-only settings pages with
+ * the POST handlers declared in `#shared/settings/endpoints.ts`.
  */
 
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   handleCustomDomainPost,
   handleCustomDomainValidatePost,
   handleHostSubdomainPost,
-} from "#routes/admin/settings-domains.ts";
+} from "#routes/admin/settings/domains.ts";
 import {
   handleEmailPost,
   handleEmailTestPost,
-} from "#routes/admin/settings-email.ts";
-import { handleEmailTemplatePost } from "#routes/admin/settings-email-templates.ts";
+} from "#routes/admin/settings/email.ts";
+import { handleEmailTemplatePost } from "#routes/admin/settings/email-templates.ts";
 import {
   handleFeatureGet,
   handleFeaturePost,
-} from "#routes/admin/settings-features.ts";
-import { settingsFormRoute } from "#routes/admin/settings-form-savers.ts";
+} from "#routes/admin/settings/features.ts";
+import { settingsFormRoute } from "#routes/admin/settings/form-savers.ts";
 import {
   handlePaymentProviderPost,
   handlePaymentProviderRecoveryPost,
   handleResetDatabasePost,
-} from "#routes/admin/settings-general.ts";
+} from "#routes/admin/settings/general.ts";
 import {
   handleHeaderImageDeletePost,
   handleHeaderImagePost,
-} from "#routes/admin/settings-header-image.ts";
+} from "#routes/admin/settings/header-image.ts";
 import {
   handleListingDefaultsGet,
   handleListingDefaultsPost,
-} from "#routes/admin/settings-listing-defaults.ts";
-import { handleLogisticsRunSheetPost } from "#routes/admin/settings-logistics-run-sheet.ts";
+} from "#routes/admin/settings/listing-defaults.ts";
+import { handleLogisticsRunSheetPost } from "#routes/admin/settings/logistics-run-sheet.ts";
 import {
-  handleAdminSettingsAdvancedGet,
   handleAdminSettingsGet,
-} from "#routes/admin/settings-page.ts";
-import { handleAdminSettingsPost } from "#routes/admin/settings-password.ts";
+  handleEmailsAdminGet,
+  handleEmailsConfirmationGet,
+  handleSettingsPageGet,
+} from "#routes/admin/settings/page.ts";
+import { handleAdminSettingsPost } from "#routes/admin/settings/password.ts";
 import {
   handleAdminSquareWebhookPost,
   squareRoutes,
-} from "#routes/admin/settings-square.ts";
-import { stripeRoutes } from "#routes/admin/settings-stripe.ts";
-import { sumupRoutes } from "#routes/admin/settings-sumup.ts";
-import { handleSuperuserPost } from "#routes/admin/settings-superuser.ts";
+} from "#routes/admin/settings/square.ts";
+import { stripeRoutes } from "#routes/admin/settings/stripe.ts";
+import { sumupRoutes } from "#routes/admin/settings/sumup.ts";
+import { handleSuperuserPost } from "#routes/admin/settings/superuser.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   SETTINGS_ENDPOINT_NAMES,
@@ -56,6 +58,12 @@ import {
   SETTINGS_FORM_DEFINITIONS,
   type SettingsFormName,
 } from "#shared/settings/forms.ts";
+import {
+  SETTINGS_PAGE_KEYS,
+  type SettingsPageKey,
+  type SettingsPagePath,
+  settingsPagePath,
+} from "#shared/settings/pages.ts";
 
 /** The request handler of every settings endpoint. The map is exhaustive: a
  *  new endpoint fails to compile until its handler is here. */
@@ -95,7 +103,10 @@ type SettingsEndpointRoutes = {
   [Name in SettingsEndpointName as `POST ${SettingsEndpointPath<Name>}`]: RequestRoute;
 };
 
-/** The POST route of every settings endpoint, from the endpoint table. */
+type SettingsPageRoutes = {
+  [Key in SettingsPageKey as `GET ${SettingsPagePath<Key>}`]: RequestRoute;
+};
+
 const settingsEndpointRoutes = Object.fromEntries(
   SETTINGS_ENDPOINT_NAMES.map((name) => [
     `POST ${settingsEndpointPath(name)}`,
@@ -103,13 +114,22 @@ const settingsEndpointRoutes = Object.fromEntries(
   ]),
 ) as SettingsEndpointRoutes;
 
-/** Settings routes */
+const settingsPageRoutes = Object.fromEntries(
+  SETTINGS_PAGE_KEYS.map((key) => [
+    `GET ${settingsPagePath(key)}`,
+    handleSettingsPageGet(key),
+  ]),
+) as SettingsPageRoutes;
+
+/** Settings routes. */
 export const adminHandlers = defineAdminRoutes({
   ...settingsEndpointRoutes,
+  ...settingsPageRoutes,
   "GET /admin/features/:slug": handleFeatureGet,
   "GET /admin/listing-defaults": handleListingDefaultsGet,
   "GET /admin/settings": handleAdminSettingsGet,
-  "GET /admin/settings-advanced": handleAdminSettingsAdvancedGet,
+  "GET /admin/settings/emails/admin": handleEmailsAdminGet,
+  "GET /admin/settings/emails/confirmation": handleEmailsConfirmationGet,
   "POST /admin/features/:slug": handleFeaturePost,
   "POST /admin/listing-defaults": handleListingDefaultsPost,
   "POST /admin/settings": handleAdminSettingsPost,

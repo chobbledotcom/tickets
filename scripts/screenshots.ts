@@ -220,7 +220,7 @@ const applyTheme = async (
   theme: ThemeName,
   extraCss = "",
 ): Promise<void> => {
-  await page.goto(`${baseUrl}/admin/settings-advanced`);
+  await page.goto(`${baseUrl}/admin/settings/appearance`);
   const form = page.locator('form[action="/admin/settings/custom-css"]');
   await form
     .locator('[name="customCss"]')

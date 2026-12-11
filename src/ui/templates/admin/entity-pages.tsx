@@ -31,6 +31,7 @@ import {
   PageBlock,
   PageRegions,
 } from "#templates/components/page-structure.tsx";
+import { TabStrip } from "#templates/components/tab-strip.tsx";
 import type { AdminSession } from "#types";
 
 /** One row of a read-only summary table. `href` renders the value as a link
@@ -174,25 +175,6 @@ const SECTION_RENDERERS: KindAnswers<LoadedSection, JSX.Element | null> = {
 export const renderSection = (section: LoadedSection): JSX.Element | null =>
   dispatchKind(SECTION_RENDERERS, section.kind, section);
 
-/** The tab strip: plain links, active one marked with aria-current. */
-const TabStrip = ({ tabs }: { tabs: TabLink[] }): JSX.Element => (
-  <nav aria-label={t("entity.tabs_label")} class="entity-tabs">
-    <ul>
-      {tabs.map((tab) => (
-        <li>
-          <a
-            aria-current={tab.active ? "page" : undefined}
-            class={tab.active ? "active" : undefined}
-            href={tab.href}
-          >
-            {t(tab.labelKey)}
-          </a>
-        </li>
-      ))}
-    </ul>
-  </nav>
-);
-
 /** Everything the page shell needs, all IO already done. */
 export interface EntityPageView {
   banner: JSX.Element | null;
@@ -216,8 +198,13 @@ export interface EntityPageView {
 /** The whole entity page: title → banner → tab strip → active tab's sections,
  * in order. Peer regions use page spacing. Each section keeps its related
  * heading, table, and actions together as one block. Empty sections disappear. */
-export const entityPageView = (view: EntityPageView): string =>
-  renderAdminPageSpec({
+export const entityPageView = (view: EntityPageView): string => {
+  const tabs = view.tabs.map((tab) => ({
+    active: tab.active,
+    href: tab.href,
+    label: t(tab.labelKey),
+  }));
+  return renderAdminPageSpec({
     body: (
       <>
         {getFlashFormId() === undefined && requestFlash()}
@@ -234,7 +221,7 @@ export const entityPageView = (view: EntityPageView): string =>
           {view.proseExtra}
         </div>
         {view.banner}
-        <TabStrip tabs={view.tabs} />
+        <TabStrip label={t("entity.tabs_label")} tabs={tabs} />
         <PageRegions className="entity-tab-panel">
           {compact(view.sections.map(renderSection)).map((section) => (
             <PageBlock>{section}</PageBlock>
@@ -248,3 +235,4 @@ export const entityPageView = (view: EntityPageView): string =>
     session: view.session,
     title: view.title,
   });
+};

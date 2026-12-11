@@ -221,16 +221,16 @@ the Storage API hostname shown on Bunny's Storage **Access** page for
 - `APPLE_WALLET_SIGNING_KEY` - PEM-encoded signing private key
 - `APPLE_WALLET_WWDR_CERT` - PEM-encoded Apple WWDR intermediate certificate
 
-Apple Wallet can be configured via env vars (all 5 required) or via the admin
-settings page. Admin settings (encrypted) take priority over env vars. If
-neither is configured, the feature is disabled.
+Apple Wallet can be configured via env vars (all 5 required) or via the
+Advanced settings page (`/admin/settings/advanced`). Admin settings (encrypted)
+take priority over env vars. If neither is configured, the feature is disabled.
 
 ## Stripe Configuration
 
-Stripe is configured via the admin settings page (`/admin/settings`), not
-environment variables:
+Stripe is configured via the Payment settings page (`/admin/settings/payment`),
+not environment variables:
 
-- Enter your Stripe secret key in the admin settings
+- Enter your Stripe secret key in Payment settings
 - The webhook endpoint is automatically created in your Stripe account
 - The webhook signing secret is stored encrypted in the database
 

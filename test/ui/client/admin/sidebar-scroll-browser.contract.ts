@@ -4,6 +4,8 @@ import type { Page } from "playwright";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 const desktop = { height: 180, width: 1024 };
+const DEEP_LINK = "Advanced";
+const THEME_URL = /\/admin\/settings\/advanced$/;
 const sidebar = (page: Page) => page.locator(".admin-nav-group");
 const sidebarLink = (page: Page, name: string) =>
   page.locator("#main-nav").getByRole("link", { exact: true, name });
@@ -23,11 +25,11 @@ describeWithBrowser("admin sidebar scroll", { db: true }, (contract) => {
       await page.goto("/admin/settings");
       expect(await sidebarTop(page)).toBe(0);
 
-      const beforeHolidays = await showLink(page, "Holidays");
-      expect(beforeHolidays).toBeGreaterThan(0);
-      await sidebarLink(page, "Holidays").click();
-      await page.waitForURL("**/admin/holidays", { waitUntil: "load" });
-      expect(await sidebarTop(page)).toBe(beforeHolidays);
+      const beforeCare = await showLink(page, DEEP_LINK);
+      expect(beforeCare).toBeGreaterThan(0);
+      await sidebarLink(page, DEEP_LINK).click();
+      await page.waitForURL(THEME_URL, { waitUntil: "load" });
+      expect(await sidebarTop(page)).toBe(beforeCare);
       expect(await page.evaluate(() => scrollY)).toBe(0);
 
       const beforeGuide = await showLink(page, "Guide");
@@ -46,13 +48,12 @@ describeWithBrowser("admin sidebar scroll", { db: true }, (contract) => {
     await contract.withPage(async (page) => {
       await page.setViewportSize({ height: 640, width: 375 });
       await page.goto("/admin/settings");
-      const holidays = page.getByRole("link", {
-        exact: true,
-        name: "Holidays",
-      });
-      await holidays.click();
-      await page.waitForURL("**/admin/holidays", { waitUntil: "load" });
-      expect(await holidays.getAttribute("class")).toBe("active");
+      const care = page
+        .locator('nav.admin-nav--mobile[aria-label="Settings"]')
+        .getByRole("link", { exact: true, name: DEEP_LINK });
+      await care.click();
+      await page.waitForURL(THEME_URL, { waitUntil: "load" });
+      expect(await care.getAttribute("class")).toBe("active");
       expect(await sidebarTop(page)).toBe(0);
       expect(await page.evaluate(() => scrollY)).toBe(0);
     });
@@ -78,8 +79,8 @@ describeWithBrowser("admin sidebar scroll", { db: true }, (contract) => {
       });
 
       await page.goto("/admin/settings");
-      await sidebarLink(page, "Holidays").click();
-      await page.waitForURL("**/admin/holidays", { waitUntil: "load" });
+      await sidebarLink(page, DEEP_LINK).click();
+      await page.waitForURL(THEME_URL, { waitUntil: "load" });
       expect(await sidebarTop(page)).toBe(0);
       expect(errors).toEqual([]);
     });

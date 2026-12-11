@@ -191,21 +191,20 @@ describe("fp collections", () => {
   });
 
   describe("sumByKey", () => {
-    it("sums repeated keys", () => {
+    it("keeps zero totals and first-seen key order when keys repeat", () => {
       const totals = sumByKey(
         (item: { id: number; amount: number }) => item.id,
         (item) => item.amount,
       )([
-        { amount: 10, id: 1 },
-        { amount: 5, id: 2 },
+        { amount: 10, id: 2 },
+        { amount: 5, id: 1 },
+        { amount: -10, id: 2 },
         { amount: 3, id: 1 },
       ]);
-      expect(totals).toEqual(
-        new Map([
-          [1, 13],
-          [2, 5],
-        ]),
-      );
+      expect([...totals]).toEqual([
+        [2, 0],
+        [1, 8],
+      ]);
     });
 
     it("sums signed amounts and handles no items", () => {

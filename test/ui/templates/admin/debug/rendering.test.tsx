@@ -6,7 +6,7 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   adminDebugPage,
   SENTRY_TEST_FORM_ID,
-} from "#templates/admin/debug.tsx";
+} from "#templates/admin/settings/debug.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { debugOwnerSession, makeDebugState } from "#test-utils/debug.ts";
 
@@ -38,7 +38,7 @@ describe("admin debug template rendering", () => {
   it("keeps the debug navigation and every section heading", () => {
     const html = adminDebugPage(debugOwnerSession, makeDebugState());
 
-    assertStringIncludes(html, 'href="/admin/debug"');
+    assertStringIncludes(html, 'class="active" href="/admin/settings"');
     // An independent literal list — deliberately not derived from the
     // template's own section table, so a dropped or renamed section fails
     // here instead of shifting both sides in lockstep.

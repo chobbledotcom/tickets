@@ -19,7 +19,10 @@ import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlashRedirect,
+  expectFormErrorPage,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
@@ -76,20 +79,15 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
         name: "Contradiction",
         reservationAmount: "10",
       });
-      await expectFlashRedirect(
-        `${PATH}/new`,
+      await expectFormErrorPage(
+        response,
         t("statuses.error_paid_default_reservation"),
-        false,
-      )(response);
+      );
     });
 
     it("rejects a missing name", async () => {
       const { response } = await adminFormPost(PATH, { name: "" });
-      await expectFlashRedirect(
-        `${PATH}/new`,
-        "Please enter a name",
-        false,
-      )(response);
+      await expectFormErrorPage(response, "Please enter a name");
     });
   });
 

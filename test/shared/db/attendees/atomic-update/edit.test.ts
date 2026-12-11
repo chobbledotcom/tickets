@@ -178,17 +178,23 @@ describeWithEnv(
       expectRejected(update, "capacity_exceeded", [listing.id]);
     });
 
-    it("updates date on a daily line", async () => {
+    it("moves the existing line before a new line takes its date", async () => {
       const listing = await createDailyTestListing({ maxAttendees: 10 });
       const { attendee, blob, existing } = await bookForEdit(listing, {
         date: "2026-04-07",
         quantity: 1,
       });
       const update = await applyAttendeeAtomicEdit(attendee.id, blob, [
+        addLine(listing.id, { date: "2026-04-07", quantity: 2 }),
         keepLine(listing.id, existing[0]!.key, { date: "2026-04-08" }),
       ]);
       expect(update.success).toBe(true);
-      expect((await getAttendeesRaw(listing.id))[0]!.date).toBe("2026-04-08");
+      const rows = await getAttendeesRaw(listing.id);
+      const byDate = Object.fromEntries(rows.map((r) => [r.date, r.quantity]));
+      expect(byDate).toEqual({
+        "2026-04-07": 2,
+        "2026-04-08": 1,
+      });
     });
 
     it("leaves the attendee untouched when one line exceeds capacity", async () => {

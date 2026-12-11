@@ -6,7 +6,7 @@ import {
   listingIdsWithLinks,
 } from "#db/listing-parents.ts";
 import { currentEdgeBookingFactsTx } from "#db/listing-relationship-validation.ts";
-import { requiredMapValue, unique } from "#fp";
+import { addToTotal, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import { childSelectionError } from "#shared/listing-parents-rules.ts";
 import {
@@ -21,10 +21,7 @@ const changeParentCounts = (
   children: readonly number[],
   delta: -1 | 1,
 ): void => {
-  for (const id of children) {
-    // single-assignment-ignore: Accumulate accepted edges before the batch write.
-    changes.set(id, (changes.get(id) ?? 0) + delta);
-  }
+  for (const id of children) addToTotal(changes, id, delta);
 };
 
 /** Each accepted set replaces one parent's links. Later checks must see the

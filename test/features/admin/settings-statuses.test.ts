@@ -10,6 +10,7 @@ import { describe, it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
   expectFlashRedirect,
+  expectFormErrorPage,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -182,11 +183,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
     it("refuses a status with no name", async () => {
       const { response } = await adminFormPost(PATH, { name: "" });
 
-      await expectFlashRedirect(
-        `${PATH}/new`,
-        "Please enter a name",
-        false,
-      )(response);
+      await expectFormErrorPage(response, "Please enter a name");
     });
   });
 

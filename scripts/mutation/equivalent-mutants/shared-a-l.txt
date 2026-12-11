@@ -13,7 +13,6 @@ src/shared/free-reservation.ts::createFreeReservation.result.pricedOrder~1mtrtps
 src/features/admin/dashboard.ts::handleAdminLog.entries~1bmdvzm  1 → 2 audited:18dzm9u # The query needs any number above the 200-row display limit only to detect overflow; both limits produce the same truncated flag and the same first 200 displayed rows
 src/shared/bearer.ts::bearerTokenOrNull~0zm5hxk  ?? → || audited:110btoy # the optional regex capture is non-empty because the capture uses +, so only undefined reaches the null fallback
 src/shared/uptime-kuma/socket.ts::KumaSocket.%23changeListeners~0x9mfb4  0 → -1 audited:0r62zcl # the private map's missing set and retained empty set behave identically: once adds to either, while off and emit are no-ops for both
-src/shared/uptime-kuma/matching.ts::SCHEDULED_MONITOR_RULES.holds~14f0p4m  1000 → 1001 audited:1hworfp # timeout is a positive whole number of seconds and the 25,000ms deadline lies between the same integer seconds under either multiplier
 
 src/shared/api-client.ts::defineApiClient.fetchImpl~0ce1lxq  ?? → || audited:054rc5f # fetchImpl is a function or absent, and every function is truthy, so ?? and || fall back on exactly the same values
 
@@ -43,11 +42,6 @@ src/shared/admin-surface/definitions.ts::groupDestinations.audience~1c9r0s3  ?? 
 src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0fm0n34 # the placeholder key is never stored: a failed condition always aborts on its NULL value
 src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "__required_setting_condition__ mutated" audited:0fm0n34 # same as above; no successful statement exposes this key
 src/shared/db/admin-features.ts::usageJsonEntry~1oaokhg  ?? → || audited:0fm0n34 # inUseSql: a non-empty SQL string|undefined, so only undefined reaches the fallback
-# Invariant-based, confirmed by reading toUnits: `lineIdxs` comes from toUnits,
-# which assigns lineIdx as the flatMap array index, so the sort's input is
-# always already ascending — and `sort((a,b) => a/b)` is identity on an
-# already-ascending array, so swapping the comparator changes nothing.
-src/shared/checkout-pricing.ts::toLines.lineIdxs~1uom1op  - → / audited:0qjbe5a # toUnits gives ascending lineIdx; a/b is identity on sorted input
 
 # largest-remainder: option hooks are functions when present, so they are
 # truthy; undefined falls through to the same default under `??` and `||`.
@@ -228,7 +222,6 @@ src/shared/accounting/mappers.ts::asOrderLegs.id~1ozfuby  0 → 1 audited:0gtxsc
 # attendee's order posts a sale and a payment leg sharing one event group, so
 # legs[1] carries the same group as legs[0].
 
-src/shared/booking/order-lines.ts::buildOrderLines~03e3vj5  0 → 1 audited:0upeppu # the emitted map only feeds child-line subtraction, and a listing with emitted lines is never a child, so its folded total equals its emission and its child line skips on 0 or −1 alike; a child listing gets no emission at all, so the fallback is never read for it
 src/shared/listing-parents-rules.ts::describedDayCounts.sorted~1uom1op  - → / audited:0dddsgg # day counts are positive integers, so a / b is positive for every distinct pair; V8's toSorted with an always-positive comparator returns the input order unchanged (probed on ascending and non-ascending inputs), so the sorted sequence is identical
 
 # firstMatch only yields undefined | null | a target object; null fails both

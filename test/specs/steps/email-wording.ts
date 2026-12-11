@@ -3,7 +3,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
-import { ORGANISER } from "#test/specs/support/browser.ts";
+import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
 import { settingsCopy } from "#test/specs/support/email-provider.ts";
 import {
   BOXES_WITH_A_DEFAULT,
@@ -12,6 +12,7 @@ import {
   ownerWrites,
   SITES_OWN_WORDING,
   subjectShownBehindTheBox,
+  templatePagePath,
   threeParts,
   whatTheBoxCarries,
   wordingKeptFor,
@@ -73,29 +74,43 @@ When(
   },
 );
 
+When(
+  "the owner opens their email template settings",
+  async function (this: TicketsWorld): Promise<void> {
+    await openAdminPage(this, templatePagePath("confirmation"));
+  },
+);
+
+const templatePages = async (
+  world: TicketsWorld,
+): Promise<Record<"admin" | "confirmation", string>> => ({
+  admin: (await openAdminPage(world, templatePagePath("admin"))).currentHtml,
+  confirmation: (await openAdminPage(world, templatePagePath("confirmation")))
+    .currentHtml,
+});
+
 Then(
   "both email templates are offered by name",
   async function (this: TicketsWorld): Promise<void> {
-    const page = whatTheyWereTold(this, ORGANISER);
-    for (const heading of [
-      "settings.advanced.confirmation_email",
-      "settings.advanced.admin_notification_email",
-    ]) {
-      assertStringIncludes(page, await settingsCopy(heading));
-    }
+    const pages = await templatePages(this);
+    assertStringIncludes(
+      pages.confirmation,
+      await settingsCopy("settings.advanced.confirmation_email"),
+    );
+    assertStringIncludes(
+      pages.admin,
+      await settingsCopy("settings.advanced.admin_notification_email"),
+    );
   },
 );
 
 Then(
   "the boxes say to leave them blank for the site's own wording",
   async function (this: TicketsWorld): Promise<void> {
-    const page = whatTheyWereTold(this, ORGANISER);
+    const pages = await templatePages(this);
     const hint = await settingsCopy("settings.advanced.leave_blank_default");
-    // Every box, not one anywhere on the page. Three boxes that lost the hint
-    // leave three owners guessing why their email came out in wording they
-    // never wrote.
-    for (const { box } of BOXES_WITH_A_DEFAULT) {
-      expect(whatTheBoxCarries(page, box).hint).toBe(hint);
+    for (const { box, which } of BOXES_WITH_A_DEFAULT) {
+      expect(whatTheBoxCarries(pages[which], box).hint).toBe(hint);
     }
   },
 );
@@ -123,17 +138,12 @@ Then(
 Then(
   "there is a way to start from the site's own wording",
   async function (this: TicketsWorld): Promise<void> {
-    const page = whatTheyWereTold(this, ORGANISER);
-    assertStringIncludes(
-      page,
-      await settingsCopy("settings.advanced.edit_default_template"),
-    );
-    // Each box separately, because the link only copies the wording the box
-    // already carries. A page with the right wording on one box and nothing
-    // on the other three still fills three boxes with an empty string.
+    const pages = await templatePages(this);
+    const label = await settingsCopy("settings.advanced.edit_default_template");
     for (const { box, part, which } of BOXES_WITH_A_DEFAULT) {
-      assertStringIncludes(page, `data-fill-default="${box}"`);
-      expect(whatTheBoxCarries(page, box).fillsInWith).toBe(
+      assertStringIncludes(pages[which], label);
+      assertStringIncludes(pages[which], `data-fill-default="${box}"`);
+      expect(whatTheBoxCarries(pages[which], box).fillsInWith).toBe(
         defaultEmailTemplate(which)[part],
       );
     }

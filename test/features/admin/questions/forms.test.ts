@@ -8,7 +8,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 // guarantees in production.
 await ensureMessageGroups(["common", "questions"]);
 const { answerTextForm, getQuestionTextForm } = await import(
-  "#routes/admin/questions/forms.ts"
+  "#routes/admin/settings/questions/forms.ts"
 );
 
 // Focused rendering coverage for the two question/answer forms, kept in its own

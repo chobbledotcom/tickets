@@ -39,7 +39,7 @@ describe("payments guide schema", () => {
       // "£10.20", so a mutated example price could hide behind the other one.
       `on a ${formatCurrency(1000)} item`,
       `pays ${formatCurrency(1020)} in total`,
-      '<a href="/admin/settings">Settings</a> under <strong>Order Fee</strong>',
+      '<a href="/admin/settings/payment">Settings &rarr; Payment</a> under <strong>Order Fee</strong>',
     ]);
   });
 

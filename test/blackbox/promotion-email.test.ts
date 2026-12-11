@@ -27,8 +27,8 @@ import {
 } from "#test-utils/sumup.ts";
 
 const PROMOTION_URL = "https://tickets.chobble.com";
-const SETTINGS = "/admin/settings";
-const ADVANCED = "/admin/settings-advanced";
+const SETTINGS = "/admin/settings/emails";
+const PROMOTION = "/admin/settings/promote-chobble-tickets";
 const BUSINESS_EMAIL = "owner@example.com";
 const BUYER_EMAIL = "buyer@example.com";
 const TEST_SEND = "/admin/settings/email/test";
@@ -38,7 +38,7 @@ const BULK_SEND = "/admin/emails/send";
 const connect = async (owner: App, provider: string): Promise<void> => {
   expect(
     await owner.submit(
-      ADVANCED,
+      SETTINGS,
       {
         emailApiKey: "test_email_key",
         emailFromAddress: "tickets@example.com",
@@ -181,7 +181,7 @@ const addBuyer = async (owner: App) => {
 };
 
 const sendTestMail = async (owner: App): Promise<void> => {
-  expect(await owner.submit(ADVANCED, {}, TEST_SEND)).toMatchObject({
+  expect(await owner.submit(SETTINGS, {}, TEST_SEND)).toMatchObject({
     status: 302,
   });
 };
@@ -295,7 +295,7 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
         await owner.submit("/admin/features/site", { enabled: "true" }),
       ).toMatchObject({ status: 302 });
       await choosePromotion(owner, true, true);
-      const settings = await owner.get(SETTINGS);
+      const settings = await owner.get(PROMOTION);
       expect(settings.html).toContain("Promote Chobble Tickets");
       const home = await owner.get("/");
       expect(home.html).toContain("Powered by Chobble Tickets</a>");
@@ -314,7 +314,7 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
       '<html lang="en"><head><title>Your ticket</title></head><body><p>Your custom message.</p>';
     expect(
       await owner.submit(
-        ADVANCED,
+        "/admin/settings/emails/confirmation",
         {
           html: `<!DOCTYPE html>${opening}</BODY></html>`,
           subject: "Your pottery booking",

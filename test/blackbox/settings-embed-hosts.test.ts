@@ -18,7 +18,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const EMBED_HOSTS: SettingsForm = {
   action: "/admin/settings/embed-hosts",
   field: "embedHosts",
-  page: "/admin/settings",
+  page: "/admin/settings/embeds",
 };
 
 const UPDATED = t("success.embed_hosts_updated");
@@ -63,7 +63,7 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
       embedHosts: "Example.COM, *.MySite.ORG",
     });
     expect(redirectOf(sent).replace(/flash=[^&]*&/, "")).toBe(
-      "/admin/settings?form=settings-embed-hosts#settings-embed-hosts",
+      "/admin/settings/embeds?form=settings-embed-hosts#settings-embed-hosts",
     );
     expect((await followed(app, sent)).html).toContain(UPDATED);
     expect(await hostsNow(app)).toBe("example.com, *.mysite.org");
@@ -91,7 +91,7 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
       await save(app, "example.com");
       const sent = await send(app, EMBED_HOSTS, { embedHosts: hosts });
       expect(redirectOf(sent).replace(/flash=[^&]*&/, "")).toBe(
-        "/admin/settings?form=settings-embed-hosts#settings-embed-hosts",
+        "/admin/settings/embeds?form=settings-embed-hosts#settings-embed-hosts",
       );
       expect((await followed(app, sent)).html).toContain(reason);
       expect(await hostsNow(app)).toBe("example.com");

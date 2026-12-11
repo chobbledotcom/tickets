@@ -6,15 +6,16 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
+import { isDomainsEnabled } from "#shared/config.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ItemList } from "#templates/components/item-list.tsx";
 
-/** One first step: the line's copy key and the page it opens. A step with
- *  `needsSite` opens a public page. The banner shows that step as plain text
- *  while the site feature is off, which is the rule the page itself enforces. */
+/** One first step: the line's copy key and the page it opens. A gated step
+ *  renders as plain text while its feature is off, matching its target route. */
 export type WelcomeStep = {
   readonly href: string;
   readonly labelKey: string;
+  readonly needsDomains?: true;
   readonly needsSite?: true;
 };
 
@@ -31,21 +32,22 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
     needsSite: true,
   },
   {
-    href: "/admin/settings-advanced",
+    href: "/admin/settings/domains",
     labelKey: "admin.dashboard.welcome.step_address",
+    needsDomains: true,
   },
 ];
 
+const isStepBlocked = ({ needsDomains, needsSite }: WelcomeStep): boolean =>
+  (needsSite === true && !settingsRead.features.site) ||
+  (needsDomains === true && !isDomainsEnabled());
+
 /** One step line: the label, as a link when its page is open. */
-const WelcomeStepLine = ({
-  href,
-  labelKey,
-  needsSite,
-}: WelcomeStep): JSX.Element =>
-  needsSite && !settingsRead.features.site ? (
-    <span>{t(labelKey)}</span>
+const WelcomeStepLine = (step: WelcomeStep): JSX.Element =>
+  isStepBlocked(step) ? (
+    <span>{t(step.labelKey)}</span>
   ) : (
-    <a href={href}>{t(labelKey)}</a>
+    <a href={step.href}>{t(step.labelKey)}</a>
   );
 
 /** The page shows the welcome steps and dismiss button only to the owner. */
