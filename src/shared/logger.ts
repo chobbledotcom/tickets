@@ -409,7 +409,8 @@ export type LogCategory =
   | "Wallet"
   | "Migration"
   | "Prune"
-  | "Backfill";
+  | "Backfill"
+  | "UptimeKuma";
 
 /**
  * Log a debug message with category prefix

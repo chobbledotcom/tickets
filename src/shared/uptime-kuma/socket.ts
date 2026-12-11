@@ -1,7 +1,8 @@
 import * as v from "valibot";
 import { makeCounter } from "#shared/counter.ts";
+import { logDebug } from "#shared/logger.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
-import { UptimeKumaError } from "./error.ts";
+import { formatKumaFailure, inputShape, UptimeKumaError } from "./error.ts";
 
 export const SOCKET_TIMEOUT_MS = 10_000;
 
@@ -48,25 +49,41 @@ type PendingAck = {
 export const uptimeKumaConnectionError = (value: unknown): Error =>
   value instanceof Error ? value : new UptimeKumaError("connection_failed");
 
-const parseJson = parseJsonWith(() => {
-  throw new UptimeKumaError("invalid_response");
-});
+const invalidResponse = (detail: string): UptimeKumaError =>
+  new UptimeKumaError("invalid_response", detail);
 
-const parseEvent = (value: string): [string, ...unknown[]] => {
-  const event: unknown = parseJson(value);
+const numericPrefix = (frame: string): string => {
+  const match = /^\d{1,4}/.exec(frame);
+  return match === null ? "none" : match[0];
+};
+
+const parseJson = (value: string, context: string): unknown =>
+  parseJsonWith(() => {
+    throw invalidResponse(`invalid_json:${context} len=${value.length}`);
+  })(value);
+
+const parseEvent = (frame: string): [string, ...unknown[]] => {
+  const body = frame.slice(2);
+  const event = parseJson(body, `event:${numericPrefix(frame)}`);
   if (!Array.isArray(event) || typeof event[0] !== "string") {
-    throw new UptimeKumaError("invalid_response");
+    throw invalidResponse(
+      `invalid_event len=${body.length} shape=${inputShape(event)}`,
+    );
   }
   return event as [string, ...unknown[]];
 };
 
 const parseAck = (frame: string): { id: number; value: unknown } => {
   const match = /^43(\d+)(.*)$/.exec(frame);
-  if (match === null) throw new UptimeKumaError("invalid_response");
+  if (match === null) {
+    throw invalidResponse(`invalid_ack_frame len=${frame.length}`);
+  }
   const [, id, data] = v.parse(AckFrameMatchSchema, match);
-  const values: unknown = parseJson(data);
+  const values = parseJson(data, "ack");
   if (!Array.isArray(values)) {
-    throw new UptimeKumaError("invalid_response");
+    throw invalidResponse(
+      `invalid_ack_data id=${id} shape=${inputShape(values)}`,
+    );
   }
   return {
     id: Number(id),
@@ -75,14 +92,19 @@ const parseAck = (frame: string): { id: number; value: unknown } => {
 };
 
 const requireEngineOpen = (value: string): void => {
-  if (!v.is(EngineOpenSchema, parseJson(value))) {
-    throw new UptimeKumaError("invalid_response");
+  if (!v.is(EngineOpenSchema, parseJson(value, "engine_open"))) {
+    throw invalidResponse(`invalid_engine_open len=${value.length}`);
   }
 };
 
 const socketError = (value: string): Error => {
-  const response = v.safeParse(SocketErrorSchema, parseJson(value));
-  if (!response.success) throw new UptimeKumaError("invalid_response");
+  const response = v.safeParse(
+    SocketErrorSchema,
+    parseJson(value, "socket_error"),
+  );
+  if (!response.success) {
+    throw invalidResponse(`invalid_socket_error len=${value.length}`);
+  }
   return new Error(response.output.message);
 };
 
@@ -208,6 +230,7 @@ class KumaSocket implements UptimeKumaSocket {
   }
 
   #fail(error: Error): void {
+    logDebug("UptimeKuma", `socket failed: ${formatKumaFailure(error)}`);
     this.#clearConnectTimer();
     this.#rejectAcks(error);
     if (!this.#everConnected) this.#emit("connect_error", error);
@@ -218,7 +241,7 @@ class KumaSocket implements UptimeKumaSocket {
   #message(data: unknown): void {
     this.#attempt(() => {
       if (typeof data !== "string") {
-        throw new UptimeKumaError("invalid_response");
+        throw invalidResponse(`non_string_frame type=${typeof data}`);
       }
       this.#readFrame(data);
     });
@@ -242,7 +265,7 @@ class KumaSocket implements UptimeKumaSocket {
       return;
     }
     if (frame.startsWith("42")) {
-      const [event, ...args] = parseEvent(frame.slice(2));
+      const [event, ...args] = parseEvent(frame);
       this.#emit(event, ...args);
       return;
     }
@@ -250,7 +273,7 @@ class KumaSocket implements UptimeKumaSocket {
       const ack = parseAck(frame);
       const pending = this.#acks.get(ack.id);
       if (pending === undefined) {
-        throw new UptimeKumaError("invalid_response");
+        throw invalidResponse(`unknown_ack id=${ack.id}`);
       }
       clearTimeout(pending.timer);
       this.#acks.delete(ack.id);
@@ -265,7 +288,9 @@ class KumaSocket implements UptimeKumaSocket {
       return;
     }
     if (frame === "6") return;
-    throw new UptimeKumaError("invalid_response");
+    throw invalidResponse(
+      `unexpected_frame prefix=${numericPrefix(frame)} len=${frame.length}`,
+    );
   }
 
   #rejectAcks(error: Error): void {

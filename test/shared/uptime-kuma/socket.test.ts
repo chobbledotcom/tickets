@@ -6,9 +6,11 @@ import {
   uptimeKumaConnectionError,
   uptimeKumaWebSocketFactory,
 } from "#shared/uptime-kuma/socket.ts";
+import { debugMessages, useDebugLogSpy } from "#test-utils/debug-log.ts";
 import { connect, FakeWebSocket, socketSetup } from "./socket/support.test.ts";
 
 describe("Uptime Kuma native Socket.IO transport", () => {
+  const debugSpy = useDebugLogSpy();
   it("creates a platform WebSocket for the transport URL", () => {
     const raw = new FakeWebSocket();
     const urls: string[] = [];
@@ -215,28 +217,33 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(setup.raw.closed).toBe(true);
   });
 
-  for (const [name, frame] of [
-    ["binary frame", new Uint8Array()],
-    ["unknown frame", "9"],
-    ["malformed JSON", "42{"],
-    ["bad Engine.IO open", "0{}"],
-    ["bad Socket.IO error", "44{}"],
-    ["bad event", "42{}"],
-    ["bad acknowledgement", "43bad"],
-    ["bad acknowledgement data", "430{}"],
-    ["unknown acknowledgement", "4399[]"],
+  for (const [name, frame, detail] of [
+    ["binary frame", new Uint8Array(), "non_string_frame type=object"],
+    ["unknown frame", "9", "unexpected_frame prefix=9 len=1"],
+    ["non-numeric frame", "secret", "unexpected_frame prefix=none len=6"],
+    ["malformed JSON", "42{", "invalid_json:event:42 len=1"],
+    ["numbered malformed event", "4299{", "invalid_json:event:4299 len=3"],
+    ["bad Engine.IO open", "0{}", "invalid_engine_open len=2"],
+    ["bad Socket.IO error", "44{}", "invalid_socket_error len=2"],
+    ["bad event", "42{}", "invalid_event len=2 shape=object"],
+    ["bad acknowledgement", "43bad", "invalid_ack_frame len=5"],
+    ["bad acknowledgement data", "430{}", "invalid_ack_data id=0 shape=object"],
+    ["unknown acknowledgement", "4399[]", "unknown_ack id=99"],
   ] as const) {
     it(`rejects a ${name}`, async () => {
       using setup = socketSetup();
       connect(setup);
       const acknowledgement = expect(
         setup.socket.emitWithAck("pending"),
-      ).rejects.toMatchObject({ kind: "invalid_response" });
+      ).rejects.toMatchObject({ detail, kind: "invalid_response" });
 
       setup.raw.message(frame);
 
       await acknowledgement;
       expect(setup.raw.closed).toBe(true);
+      expect(debugMessages(debugSpy())).toContain(
+        `[UptimeKuma] socket failed: invalid_response (${detail})`,
+      );
     });
   }
 
