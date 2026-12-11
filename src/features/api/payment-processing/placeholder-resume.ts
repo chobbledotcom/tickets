@@ -21,13 +21,13 @@ import {
 } from "#db/payment-claim.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { advanceSessionFailure } from "#db/processed-payments.ts";
-import { sortStrings, unique } from "#fp";
 import {
   type PlaceholderRefund,
   placeholderRefund,
   placeholderRefundNote,
 } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
+import { refundReferenceSet } from "#payment/refund-reference-set.ts";
 import {
   type RefundClaim,
   type StoredPaymentFailure,
@@ -94,14 +94,6 @@ export const settlementForHeldClaim = (
   rows: new Map([[sessionId, { phase: claim.phase }]]),
 });
 
-/** One name per attendee-and-charges pair, so every run that reaches the
- * unreturned note writes the same name and only the first insert lands. */
-const unreturnedNoteKey = (work: PlaceholderMoneyTarget): string =>
-  JSON.stringify([
-    work.attendeeId,
-    sortStrings(unique([...work.referenceIndexes])),
-  ]);
-
 /** The refund did not come back. Land the payment leg so the books show the
  * money in, tell the operator once, and let go of the row. The refund itself
  * stays with the durable authority's recovery routes. */
@@ -128,7 +120,7 @@ const recordUnreturnedRefund = async (
   await createSystemNote(
     attendeeNotes(work.attendeeId),
     placeholderRefundNote(work.attendeeId, work.spec, false),
-    { key: unreturnedNoteKey(work), purpose: "refund_unreturned" },
+    { key: refundReferenceSet(work).key, purpose: "refund_unreturned" },
   );
   await settleAttendeeRows(work.settlement);
 };

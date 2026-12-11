@@ -4,7 +4,7 @@ import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { assertRefundRowsHeld } from "#db/payment-claim.ts";
 import { insertRefundConfirmation } from "#db/refund-confirmations.ts";
-import { requiredMapValue, sortStrings, unique } from "#fp";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { Attendee } from "#types";
 import type { HeldRefundClaim } from "./claim.ts";
@@ -21,11 +21,6 @@ export type ConfirmedRefund = {
   references: readonly ConfirmedReference[];
 };
 
-const returnedValues = (
-  references: readonly ConfirmedReference[],
-  readValue: (reference: ConfirmedReference) => string,
-): string[] => sortStrings(unique(references.map(readValue)));
-
 /** Finish the operator record atomically while the exact payment claim lives. */
 export const confirmRefund = async (
   refund: ConfirmedRefund,
@@ -33,10 +28,7 @@ export const confirmRefund = async (
   if (refund.references.length === 0) {
     throw new Error("A refund confirmation needs at least one payment");
   }
-  const referenceIndexes = returnedValues(
-    refund.references,
-    ({ index }) => index,
-  );
+  const referenceIndexes = refund.references.map(({ index }) => index);
   const target = attendeeNotes(refund.attendee.id);
   const confirmation = t("note.placeholder_refund_confirmed");
   const sessionIds = requiredMapValue(refund.claim.held, refund.attendee.id);
