@@ -32,5 +32,7 @@
   "attendee_logistics.col_dates": "Dates",
   "attendee_logistics.col_start": "Start",
   "attendee_logistics.col_end": "End",
+  "logistics.tab_agents": "Agents",
+  "logistics.tab_run_sheet": "Run sheet template",
   "logistics.name_label": "Logistics agent name"
 }

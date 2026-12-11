@@ -33,7 +33,7 @@ import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { type Changes, update } from "#db/write.ts";
-import { requiredMapValue, unique } from "#fp";
+import { partition, requiredMapValue, unique } from "#fp";
 import {
   CANCELLABLE_STATUSES,
   isCancellable,
@@ -332,6 +332,10 @@ const removedRowGuard = (
     ])}`;
 };
 
+const existingAndNewLines = partition(
+  (line: DesiredListingLine) => line.exists,
+);
+
 /** Each removed line has a guard before its delete. Capacity-checked writes
  * have CAPACITY_GUARD after them. The caller runs all statements as one
  * batch, so a refused write rolls the whole edit back. */
@@ -347,18 +351,17 @@ export const buildAttendeeEditBatch = (
       bookingRowDelete(attendeeId, booking),
     ],
   );
-  for (const line of [
-    ...desired.filter((line) => line.exists),
-    ...desired.filter((line) => !line.exists),
-  ]) {
-    const { guarded, statement } = lineStatementFor(
-      line,
-      attendeeId,
-      existingByKey,
-      allowOverbook,
-    );
-    statements.push(statement);
-    if (guarded) statements.push(CAPACITY_GUARD);
+  for (const lines of existingAndNewLines(desired)) {
+    for (const line of lines) {
+      const { guarded, statement } = lineStatementFor(
+        line,
+        attendeeId,
+        existingByKey,
+        allowOverbook,
+      );
+      statements.push(statement);
+      if (guarded) statements.push(CAPACITY_GUARD);
+    }
   }
   return statements;
 };

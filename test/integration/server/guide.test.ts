@@ -270,7 +270,7 @@ const guideChecks: readonly GuideCheck[] = [
     "some domain names use a separate DNS company",
   ],
   [
-    "contains host subdomain in advanced settings list",
+    "contains host subdomain in settings overview list",
     "Host subdomain",
     "a free address for your site",
   ],

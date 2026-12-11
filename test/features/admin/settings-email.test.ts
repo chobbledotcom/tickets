@@ -21,15 +21,15 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
-/** Where each form's redirect lands: the advanced page, anchored to the form
+/** Where each form's redirect lands: the messages page, anchored to the form
  * that was sent, so the flash appears beside the boxes it is about. */
 const SETTINGS_FORM_URL =
-  "/admin/settings-advanced?form=settings-email#settings-email";
+  "/admin/settings/emails?form=settings-email#settings-email";
 
 /** Where a test send lands: its own form's anchor, not the connection form's,
  * so the flash appears beside the button that was pressed. */
 const TEST_FORM_URL =
-  "/admin/settings-advanced?form=settings-email-test#settings-email-test";
+  "/admin/settings/emails?form=settings-email-test#settings-email-test";
 
 /** A provider connected and somewhere to send to, so a test send really runs.
  * The story owns what the owner is told; these own where they land. */
@@ -192,7 +192,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
     await settings.update.email.provider("resend");
     settings.invalidateCache();
 
-    const html = await (await adminGet("/admin/settings-advanced")).text();
+    const html = await (await adminGet("/admin/settings/emails")).text();
     expectIncludesAll(html, [
       'id="settings-email"',
       'id="settings-email-test"',

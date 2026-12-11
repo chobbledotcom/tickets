@@ -1,6 +1,6 @@
 // effects: pure
 /**
- * The run sheet's Liquid template boxes in advanced settings.
+ * The run sheet's Liquid template boxes on the Logistics settings page.
  *
  * Shown only while logistics is on, because the run sheet itself is the only
  * place these templates are rendered.
@@ -15,7 +15,6 @@ import {
   DEFAULT_RUN_SHEET_BODY,
   DEFAULT_RUN_SHEET_HEADING,
 } from "#templates/admin/deliveries/run-sheet-defaults.ts";
-import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { LiquidTemplateField } from "#templates/components/liquid-template-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TemplateVariableTable } from "#templates/components/template-variable-table.tsx";
@@ -55,7 +54,14 @@ const RUN_SHEET_VARIABLES = [
 ] as const;
 /* jscpd:ignore-end */
 
-export const LogisticsRunSheetTemplateForm: AdvancedSettingsSection = (s) => (
+export type LogisticsRunSheetState = {
+  readonly logisticsRunSheetBody: string;
+  readonly logisticsRunSheetHeading: string;
+};
+
+export const LogisticsRunSheetTemplateForm = (
+  s: LogisticsRunSheetState,
+): JSX.Element => (
   /* jscpd:ignore-start -- SettingsSection header matches email-tpl-confirmation */
   <SettingsSection
     description={<p>{t("settings.run_sheet.hint")}</p>}

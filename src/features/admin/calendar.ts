@@ -31,6 +31,7 @@ import {
   groupToMap,
   map,
   mapNotNullish,
+  partition,
   pipe,
   requiredMapValue,
   sortStrings,
@@ -230,10 +231,9 @@ const withCalendarSession = (
 /** Split the cached listing list once for the calendar view/export. */
 const loadListingContext = async () => {
   const allListings = await getAllListings();
-  const dailyListings = allListings.filter((e) => e.listingType === "daily");
-  const standardListings = allListings.filter(
-    (e) => e.listingType === "standard",
-  );
+  const [dailyListings, standardListings] = partition(
+    (listing: ListingWithCount) => listing.listingType === "daily",
+  )(allListings);
   const standardListingDateMap = buildStandardListingDateMap(standardListings);
   return {
     allListings,

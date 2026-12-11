@@ -1,5 +1,5 @@
 /**
- * Email Notifications form for advanced settings
+ * Email Notifications form for the Emails settings page.
  */
 
 import { t } from "#i18n";
@@ -7,7 +7,7 @@ import { EMAIL_PROVIDER_LABELS, VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
-import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsSection } from "#templates/admin/settings/advanced-state.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";

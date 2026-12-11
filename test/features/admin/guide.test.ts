@@ -33,7 +33,7 @@ describeWithEnv("admin guide routes", { db: true }, () => {
   it("serves the Tax and External sources sections", async () => {
     expectIncludesAll(await guideHtml(), [
       '<h3 id="tax">Tax</h3>',
-      '<a href="/admin/settings">Settings</a> and find <strong>Tax</strong>',
+      '<a href="/admin/settings/payment#settings-tax">Settings &rarr; Payment</a> and find <strong>Tax</strong>',
       '<h3 id="external-sources">External sources</h3>',
       '<a href="/admin/external-sources">External sources</a>',
       "<code>https://diary.example/events/{external_id}</code>",

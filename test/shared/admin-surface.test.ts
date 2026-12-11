@@ -97,9 +97,9 @@ describe("admin surface paths", () => {
   });
 
   it("gives every route the audience its area declares", () => {
-    // holidayNew states no role of its own, so it takes the area's owner-only
+    // A create route states no role of its own, so it takes its area's role.
     // audience — the same one the handler enforces.
-    expect(adminDestination("holidayNew").audience).toEqual(["owner"]);
+    expect(adminDestination("questionNew").audience).toEqual(["owner"]);
     expect(adminDestination("holidays").audience).toEqual(["owner"]);
   });
 });

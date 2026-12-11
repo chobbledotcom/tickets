@@ -1,4 +1,4 @@
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
 
 export const advancedDefaultState: AdvancedSettingsPageState = {
   addressLookupApiKeyConfigured: false,
@@ -30,12 +30,7 @@ export const advancedDefaultState: AdvancedSettingsPageState = {
   hostEmailLabel: "",
   hostGoogleWalletLabel: "",
   listingColumnOrder: "",
-  logisticsEnabled: false,
-  logisticsRunSheetBody: "",
-  logisticsRunSheetHeading: "",
   paymentProviderRecoveryNeeded: false,
-  redirectCount: 0,
-  scheduledTaskKey: "",
   showPublicApi: false,
   smsGatewayBaseUrl: "",
   smsGatewayPassphraseConfigured: false,

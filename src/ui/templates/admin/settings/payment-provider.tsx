@@ -3,7 +3,7 @@ import { t } from "#i18n";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
-import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 

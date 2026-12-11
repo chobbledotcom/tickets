@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { bulkEmailTemplateDeletePage } from "#templates/admin/bulk-email.tsx";
+import { bulkEmailTemplateDeletePage } from "#templates/admin/settings/bulk-email.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

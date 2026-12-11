@@ -77,10 +77,10 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
       "Welcome to your new Chobble Tickets site",
       "Here are the first things to do on your new site.",
     ]);
-    // The public booking link renders only while the site feature is on; the
-    // route test below covers it in that state.
-    for (const { href, needsSite } of WELCOME_STEPS) {
-      if (needsSite) continue;
+    // Links gated on the site feature or domain config render as plain text
+    // until enabled; the route test below covers them once switched on.
+    for (const { href, needsDomains, needsSite } of WELCOME_STEPS) {
+      if (needsSite || needsDomains) continue;
       assertStringIncludes(banner, `href="${href}"`, href);
     }
     expectIncludesAll(banner, ["Got it", 'action="/admin/welcome/dismiss"']);
@@ -168,6 +168,11 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     assert(!html.includes('href="/listings"'));
   });
 
+  it("shows the domain step as plain text when domain config is off", async () => {
+    const html = await (await adminGet("/admin/")).text();
+    assert(!html.includes('href="/admin/settings/domains"'));
+  });
+
   it("hides the welcome banner in read-only mode", async () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = await (await adminGet("/admin/")).text();
@@ -176,6 +181,10 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
   });
 
   it("points every welcome step at a page the site serves", async () => {
+    using _env = withEnv({
+      BUNNY_API_KEY: "bunny-key",
+      BUNNY_SCRIPT_ID: "script-id",
+    });
     await enablePublicSite();
     for (const { href } of WELCOME_STEPS) {
       const response = await adminGet(href);

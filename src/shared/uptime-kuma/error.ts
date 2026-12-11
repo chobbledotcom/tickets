@@ -12,7 +12,10 @@ export type UptimeKumaErrorKind =
   | "version_timeout";
 
 export class UptimeKumaError extends Error {
-  constructor(readonly kind: UptimeKumaErrorKind) {
+  constructor(
+    readonly kind: UptimeKumaErrorKind,
+    readonly detail?: string,
+  ) {
     super(kind);
   }
 }

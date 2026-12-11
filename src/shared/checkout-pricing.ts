@@ -13,6 +13,7 @@ import type { ModifierUsage } from "#db/modifier-usage.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sum, sumByKey, sumOf } from "#fp";
 import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
+import { groupCartPrices } from "#shared/cart-price-lines.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import type {
   CheckoutIntent,
@@ -23,7 +24,7 @@ import {
   modifierCoversListing,
   modifierDelta,
 } from "#shared/price-modifier.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { itemAt, requireValue } from "#shared/required-value.ts";
 import {
   allocateReservationDeposit,
   computeReservationDeposit,
@@ -219,42 +220,37 @@ type ModifierResult = {
  * charged amount after discounts. */
 type WorkUnit = {
   item: CheckoutItem;
-  lineIdx: number;
+  itemIndex: number;
   orig: number;
   price: number;
 };
 
 /** Explode priced lines into one work unit per ticket. */
 const toUnits = (lines: PricedLine[]): WorkUnit[] =>
-  lines.flatMap((line, lineIdx) =>
+  lines.flatMap((line, itemIndex) =>
     Array.from({ length: line.quantity }, () => ({
       item: line.item,
-      lineIdx,
+      itemIndex,
       orig: line.chargedUnitAmount,
       price: line.chargedUnitAmount,
     })),
   );
 
-/** Regroup work units into priced lines, one per (item, price) in cart order
- * with highest price first. Discounted items split into full-price and
- * discounted lines. */
-const toLines = (units: WorkUnit[]): PricedLine[] => {
-  const lineIdxs = [...new Set(units.map((u) => u.lineIdx))].sort(
-    (a, b) => a - b,
+const toLines = (
+  lines: PricedLine[],
+  units: WorkUnit[],
+  priceOf: (unit: WorkUnit, index: number) => number,
+): PricedLine[] =>
+  groupCartPrices(
+    lines.length,
+    units,
+    priceOf,
+    (index, chargedUnitAmount, quantity) => ({
+      chargedUnitAmount,
+      item: itemAt(lines, index, "Missing checkout line").item,
+      quantity,
+    }),
   );
-  return lineIdxs.flatMap((lineIdx) => {
-    const group = units.filter((u) => u.lineIdx === lineIdx);
-    const { item } = requireValue(group[0], "Grouped line has no units");
-    const prices = [...new Set(group.map((u) => u.price))].sort(
-      (a, b) => b - a,
-    );
-    return prices.map((price) => ({
-      chargedUnitAmount: price,
-      item,
-      quantity: group.filter((u) => u.price === price).length,
-    }));
-  });
-};
 
 /** Convert a modified full-price order into upfront reservation ticket lines.
  * Calculate the configured deposit once from the modified subtotal. Then
@@ -275,11 +271,8 @@ const reservationLines = (
     units.map((u) => u.price),
     deposit,
   );
-  return toLines(
-    units.map((u, i) => ({
-      ...u,
-      price: requireValue(allocations[i], "Missing deposit allocation"),
-    })),
+  return toLines(lines, units, (_, i) =>
+    itemAt(allocations, i, "Missing deposit allocation"),
   );
 };
 
@@ -398,7 +391,7 @@ export const applyModifiers = (
   return {
     applications: pass.applications,
     extras: pass.extras,
-    lines: toLines(pass.units),
+    lines: toLines(lines, pass.units, (unit) => unit.price),
     modifierTotal: sumOf(extraCharge)(pass.extras) - pass.discountTotal,
   };
 };
@@ -471,13 +464,10 @@ export const ticketPaymentBreakdown = (
   intent: CheckoutIntent,
 ): TicketPaymentBreakdown => {
   const paid = priceCheckout(intent);
-  const paidByItem = new Map<CheckoutItem, number>();
-  for (const line of paid.lines) {
-    paidByItem.set(
-      line.item,
-      (paidByItem.get(line.item) ?? 0) + lineCharge(line),
-    );
-  }
+  const paidByItem = sumByKey(
+    (line: PricedLine) => line.item,
+    lineCharge,
+  )(paid.lines);
   if (!intent.reservationAmount) {
     return { paidByItem, remainingBalance: 0 };
   }

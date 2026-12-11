@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   expectActivityLogShows,
-  expectFlash,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
@@ -44,11 +43,9 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
         `/admin/holidays/${holiday.id}`,
       );
     });
-  });
 
-  describe("GET /admin/holidays/new", () => {
-    it("shows create holiday form", async () => {
-      const response = await adminGet("/admin/holidays/new");
+    it("shows the create holiday form at the top", async () => {
+      const response = await adminGet("/admin/holidays");
       await expectHtmlResponse(
         response.clone(),
         200,
@@ -56,6 +53,7 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
         "Holiday name",
         "Start date",
         "End date",
+        "Create holiday",
       );
       const html = await response.text();
       for (const field of ["name", "startDate", "endDate"]) {
@@ -81,6 +79,17 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("POST /admin/holidays", () => {
+    const expectCreateRefused = async (
+      fields: Record<string, string>,
+      reason: string,
+    ): Promise<string> => {
+      const { response } = await adminFormPost("/admin/holidays", fields);
+      expect(response.status).toBe(400);
+      const html = await response.text();
+      expect(html).toContain(reason);
+      return html;
+    };
+
     for (const [testName, name, startDate, endDate] of [
       ["creates holiday and redirects", "New Year", "2027-01-01", "2027-01-01"],
       ["creates multi-day holiday", "Easter", "2026-04-03", "2026-04-06"],
@@ -94,69 +103,62 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
     }
 
     it("rejects missing name", async () => {
-      const { response } = await adminFormPost("/admin/holidays", {
-        endDate: "2026-12-25",
-        name: "",
-        startDate: "2026-12-25",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Holiday name is required"),
-        false,
+      await expectCreateRefused(
+        {
+          endDate: "2026-12-25",
+          name: "",
+          startDate: "2026-12-25",
+        },
+        "Holiday name is required",
       );
     });
 
-    it("rejects missing start_date", async () => {
-      const { response } = await adminFormPost("/admin/holidays", {
-        endDate: "2026-12-25",
-        name: "Test",
-        startDate: "",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Start date is required"),
-        false,
+    it("rejects missing start_date and keeps the other values", async () => {
+      const html = await expectCreateRefused(
+        {
+          endDate: "2026-12-25",
+          name: "Test",
+          startDate: "",
+        },
+        "Start date is required",
       );
+      expect(extractInputValue(html, "name")).toBe("Test");
+      expect(extractInputValue(html, "endDate")).toBe("2026-12-25");
     });
 
     it("rejects missing end_date", async () => {
-      const { response } = await adminFormPost("/admin/holidays", {
-        endDate: "",
-        name: "Test",
-        startDate: "2026-12-25",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("End date is required"),
-        false,
+      await expectCreateRefused(
+        {
+          endDate: "",
+          name: "Test",
+          startDate: "2026-12-25",
+        },
+        "End date is required",
       );
     });
 
     it("rejects invalid date format", async () => {
-      const { response } = await adminFormPost("/admin/holidays", {
-        endDate: "2026-12-25",
-        name: "Test",
-        startDate: "not-a-date",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("valid date"), false);
+      await expectCreateRefused(
+        {
+          endDate: "2026-12-25",
+          name: "Test",
+          startDate: "not-a-date",
+        },
+        "valid date",
+      );
     });
 
-    it("rejects end_date before start_date", async () => {
-      const { response } = await adminFormPost("/admin/holidays", {
-        endDate: "2026-12-25",
-        name: "Test",
-        startDate: "2026-12-26",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("End date must be on or after the start date"),
-        false,
+    it("rejects end_date before start_date and keeps both dates", async () => {
+      const html = await expectCreateRefused(
+        {
+          endDate: "2026-12-25",
+          name: "Test",
+          startDate: "2026-12-26",
+        },
+        "End date must be on or after the start date",
       );
+      expect(extractInputValue(html, "startDate")).toBe("2026-12-26");
+      expect(extractInputValue(html, "endDate")).toBe("2026-12-25");
     });
   });
 

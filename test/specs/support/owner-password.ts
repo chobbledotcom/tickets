@@ -21,7 +21,7 @@ import {
 } from "#test-utils/internal.ts";
 
 /** The settings page, where the password form lives. */
-const SETTINGS_PAGE = "/admin/settings";
+const SETTINGS_PAGE = "/admin/settings/account";
 
 /** The window the owner's second, independent sign-in is kept under. */
 const OWNERS_SECOND_WINDOW = "the owner's second window";
@@ -81,4 +81,4 @@ export const secondWindowStillSignedIn = async (
 /** Whether the owner can sign in with this password, proved by opening the
  * settings page only the signed-in owner may see. */
 export const ownerCanSignInWith = (password: string): Promise<boolean> =>
-  signsInAndCanOpen(TEST_ADMIN_USERNAME, password, SETTINGS_PAGE);
+  signsInAndCanOpen(TEST_ADMIN_USERNAME, password, "/admin/settings");

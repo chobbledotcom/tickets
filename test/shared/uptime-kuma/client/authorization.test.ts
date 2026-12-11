@@ -16,6 +16,12 @@ const readAuthorization = async (
   const socket = new FakeSocket();
   socket.reply("getMonitorList", () => {
     socket.emitEvent("monitorList", {
+      "3": {
+        id: 3,
+        name: "Chobble Tickets",
+        parent: null,
+        type: "group",
+      },
       "7": {
         ...safeMonitorFields,
         accepted_statuscodes: ["200-299"],
@@ -32,7 +38,8 @@ const readAuthorization = async (
     });
     return { ok: true };
   });
-  const [monitor] = await createUptimeKumaClient(socket).getMonitors();
+  const items = await createUptimeKumaClient(socket).getMonitors();
+  const monitor = items.find((item) => item.type === "http");
   if (monitor === undefined) throw new Error("Kuma returned no monitor");
   return monitor.authorization;
 };

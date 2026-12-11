@@ -1,18 +1,22 @@
 // effects: pure
 import * as v from "valibot";
-import { integerAtLeast } from "#shared/validation/number.ts";
+import {
+  integerAtLeast,
+  NonNegativeIntSchema,
+} from "#shared/validation/number.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { NullableStringSchema } from "#shared/validation/string.ts";
 import { authorizationForOrNull } from "./authorization.ts";
 import { UptimeKumaError } from "./error.ts";
+import { UPTIME_KUMA_GROUP_NAME } from "./monitor-input.ts";
 
 /**
- * Valibot schemas for the Uptime Kuma monitor-list and response payloads.
+ * Valibot schemas for Uptime Kuma monitor-list and response payloads.
  *
- * Kuma pushes monitors as a record keyed by string id, with snake_case
- * fields. The transform converts them to the camelCase
- * {@link UptimeKumaMonitor} shape, including the effective Authorization
- * header derived from the custom headers and built-in bearer token.
+ * Kuma pushes groups and every monitor type together in one record keyed by
+ * string id, where non-HTTP rows such as groups carry `timeout: 0`. Entry-level
+ * validation reads only `id`, `name`, `parent`, and `type`, then validates the
+ * full HTTP schema exclusively for `http` rows under the shared group.
  */
 
 export type UptimeKumaMonitorInput = Record<string, unknown>;
@@ -21,6 +25,14 @@ const ActiveSchema = v.pipe(
   v.union([v.boolean(), v.literal(0), v.literal(1)]),
   v.transform((value) => value === true || value === 1),
 );
+
+const TimeoutSchema = v.pipe(v.number(), v.finite(), v.minValue(0));
+
+/** Shared Chobble Tickets group row parsed from monitorList. */
+export interface UptimeKumaGroup {
+  id: number;
+  type: "group";
+}
 
 export interface UptimeKumaMonitor {
   acceptedStatusCodes: string[];
@@ -33,25 +45,35 @@ export interface UptimeKumaMonitor {
   name: string;
   parent: number | null;
   timeout: number;
-  type: string;
+  type: "http";
   upsideDown: boolean;
   url: string | null;
 }
 
+export type UptimeKumaListItem = UptimeKumaGroup | UptimeKumaMonitor;
+
+const ENTRY_FIELDS = {
+  id: integerAtLeast(1),
+  name: NullableStringSchema,
+  parent: v.nullable(integerAtLeast(1)),
+  type: v.string(),
+};
+
+const RawEntryListSchema = v.record(v.string(), v.looseObject(ENTRY_FIELDS));
+
 const RawMonitorSchema = v.object({
+  ...ENTRY_FIELDS,
   accepted_statuscodes: v.array(v.string()),
   active: ActiveSchema,
   authMethod: NullableStringSchema,
   bearer_token: NullableStringSchema,
   conditions: v.array(v.unknown()),
   headers: NullableStringSchema,
-  id: integerAtLeast(1),
   interval: integerAtLeast(1),
   method: v.string(),
   name: v.string(),
-  parent: v.nullable(integerAtLeast(1)),
-  timeout: integerAtLeast(1),
-  type: v.string(),
+  timeout: TimeoutSchema,
+  type: v.literal("http"),
   upsideDown: ActiveSchema,
   url: NullableStringSchema,
 });
@@ -73,7 +95,11 @@ const MonitorSchema = v.pipe(
   ),
 );
 
-export const MonitorListSchema = v.record(v.string(), MonitorSchema);
+const HttpMonitorListSchema = v.record(v.string(), MonitorSchema);
+
+/** Whether a monitor-list row is one of the shared managed groups. */
+const isSharedGroup = (entry: { name: string | null; type: string }): boolean =>
+  entry.type === "group" && entry.name === UPTIME_KUMA_GROUP_NAME;
 
 const OkResponseSchema = v.object({ ok: v.literal(true) });
 const FailedResponseSchema = v.object({
@@ -105,13 +131,79 @@ export const AddResponseSchema = v.union([
   FailedResponseSchema,
 ]);
 
+const MAX_LOGGED_ISSUES = 5;
+
+const inputShape = (value: unknown): string => {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) ? "integer" : "non-integer";
+  }
+  return typeof value;
+};
+
+const formatSegment = (label: string, key: unknown, index: number): string => {
+  const text = String(key);
+  return label === "monitorList" &&
+    index === 0 &&
+    !v.is(NonNegativeIntSchema, text)
+    ? "<non-numeric>"
+    : text;
+};
+
+const issuePath = (label: string, issue: v.BaseIssue<unknown>): string =>
+  issue.path === undefined
+    ? "<root>"
+    : issue.path.map((part, i) => formatSegment(label, part.key, i)).join(".");
+
+const describeIssues = (
+  label: string,
+  issues: readonly v.BaseIssue<unknown>[],
+): string => {
+  const shown = issues
+    .flatMap((issue) => issue.issues ?? [issue])
+    .slice(0, MAX_LOGGED_ISSUES);
+  const format = (issue: v.BaseIssue<unknown>) =>
+    `${issuePath(label, issue)}:${issue.type}(${inputShape(issue.input)})`;
+  return `${label} ${shown.map(format).join(", ")}`;
+};
+
 export const parseKumaResponse = <TSchema extends v.GenericSchema>(
+  label: string,
   schema: TSchema,
   value: unknown,
 ): v.InferOutput<TSchema> =>
-  parseOrThrow(schema, value, () => new UptimeKumaError("invalid_response"));
+  parseOrThrow(
+    schema,
+    value,
+    (issues) =>
+      new UptimeKumaError("invalid_response", describeIssues(label, issues)),
+  );
 
-export const requireOk = (value: unknown): void => {
-  const response = parseKumaResponse(BasicResponseSchema, value);
+/** Parse shared group rows and fully validate their HTTP child monitors. */
+export const parseMonitorList = (value: unknown): UptimeKumaListItem[] => {
+  const entries = Object.entries(
+    parseKumaResponse("monitorList", RawEntryListSchema, value),
+  );
+  const groups: UptimeKumaGroup[] = entries.flatMap(([, entry]) =>
+    isSharedGroup(entry) ? [{ id: entry.id, type: "group" }] : [],
+  );
+  const groupIds = new Set(groups.map((group) => group.id));
+  const managed = Object.fromEntries(
+    entries.filter(
+      ([, entry]) =>
+        entry.type === "http" &&
+        entry.parent !== null &&
+        groupIds.has(entry.parent),
+    ),
+  );
+  const monitors = Object.values(
+    parseKumaResponse("monitorList", HttpMonitorListSchema, managed),
+  );
+  return [...groups, ...monitors];
+};
+
+export const requireOk = (label: string, value: unknown): void => {
+  const response = parseKumaResponse(label, BasicResponseSchema, value);
   if (!response.ok) throw new Error(response.msg);
 };

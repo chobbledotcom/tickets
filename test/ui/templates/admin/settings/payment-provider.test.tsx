@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { ExistingPaymentProviderForm } from "#templates/admin/settings/payment-provider.tsx";
-import type { SettingsPageState } from "#templates/admin/settings.tsx";
+import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

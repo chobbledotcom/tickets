@@ -33,7 +33,7 @@ import {
   whyNoChildServes,
 } from "#booking/option-refusal.ts";
 import type { Holiday } from "#db/holidays.ts";
-import { requiredMapValue } from "#fp";
+import { addToTotal, requiredMapValue } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { firstOf } from "#shared/required-value.ts";
@@ -182,7 +182,7 @@ const parentFoldsAtSpan = (
       undefined,
     );
     if (error !== null) return { failure: "capacity", ok: false };
-    units.set(child.listing.id, (units.get(child.listing.id) ?? 0) + qty);
+    addToTotal(units, child.listing.id, qty);
     spans.set(child.listing.id, durationDays);
   }
   return { ok: true, spans, units };

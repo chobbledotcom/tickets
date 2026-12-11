@@ -63,7 +63,6 @@ const EVERY_STORY_ID = [
   "catalogue.each-listing-type-has-a-guide",
   "catalogue.narrowing-a-long-list-down",
   "catalogue.removing-a-listing-from-a-group",
-  "catalogue.seeing-each-group-on-the-dashboard",
   "catalogue.taking-a-group-off-sale",
   "catalogue.the-list-a-visitor-reads",
   "pages.asking-the-host-for-help",

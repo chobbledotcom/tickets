@@ -67,14 +67,6 @@ export const listedRedirects = async (
   );
 };
 
-/** The number that the advanced settings page says. */
-export const countShown = async (app: App): Promise<string> => {
-  const html = (await app.get("/admin/settings-advanced")).html;
-  const said = html.match(/You have ([^<]*) set up\./);
-  expect(said).not.toBeNull();
-  return said![1]!;
-};
-
 /** The id of the redirect that leaves `fromPath`, read off its delete link in
  *  the list. */
 export const idOf = async (app: App, fromPath: string): Promise<number> => {
@@ -128,8 +120,7 @@ export const deleteRedirect = async (
     confirmIdentifier: confirm,
   });
 
-/** The owner sees no redirect on the list, and a count of none. */
+/** The owner sees no redirect on the list. */
 export const expectNoRedirects = async (app: App): Promise<void> => {
   expect(await listedRedirects(app)).toEqual([]);
-  expect(await countShown(app)).toBe("0 redirects");
 };

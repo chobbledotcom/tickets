@@ -195,6 +195,10 @@ export const isBunnyDnsEnabled = allEnvSet(
   "BUNNY_DNS_ZONE_ID",
 );
 
+/** Check if either custom domains or host subdomains are enabled. */
+export const isDomainsEnabled = (): boolean =>
+  isBunnyCdnEnabled() || isBunnyDnsEnabled();
+
 /** Check if the Bunny hosted database provider is enabled (requires BUNNY_API_KEY). */
 export const isBunnyDbEnabled = allEnvSet("BUNNY_API_KEY");
 

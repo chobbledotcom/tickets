@@ -232,7 +232,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Choosing sumup was refused. The site answered 302 to /admin/settings?flash=select: Choose the provider for existing payments.",
+            "Choosing sumup was refused. The site answered 302 to /admin/settings/payment?flash=select: Choose the provider for existing payments.",
           ok: false,
         },
         waits: [],
@@ -252,7 +252,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Saving square was refused. The site answered 302 to /admin/settings?flash=save: Key rejected.",
+            "Saving square was refused. The site answered 302 to /admin/settings/payment?flash=save: Key rejected.",
           ok: false,
         },
         waits: [],
@@ -270,7 +270,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Saving sumup was refused. The site answered 302 to /admin/settings?flash=saved.",
+            "Saving sumup was refused. The site answered 302 to /admin/settings/payment?flash=saved.",
           ok: false,
         },
         waits: [],

@@ -26,7 +26,7 @@ export const requireSupportedVersion = ([major, minor]: [
   number,
 ]): void => {
   if (major < 2 || (major === 2 && minor < 4)) {
-    throw new UptimeKumaError("unsupported_version");
+    throw new UptimeKumaError("unsupported_version", `${major}.${minor}`);
   }
 };
 
@@ -49,7 +49,9 @@ export const captureVersion = (socket: UptimeKumaSocket): VersionCapture => {
     listener = (value) => {
       try {
         const parsed = v.safeParse(InfoSchema, value);
-        if (!parsed.success) throw new UptimeKumaError("unsupported_version");
+        if (!parsed.success) {
+          throw new UptimeKumaError("unsupported_version", "invalid_info");
+        }
         const info = parsed.output;
         if (info.version === undefined) {
           socket.once("info", listener);

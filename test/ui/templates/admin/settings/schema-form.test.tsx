@@ -18,7 +18,6 @@ const state = {
   chobbleCreditInEmails: false,
   chobbleCreditOnSite: false,
   customCss: "body { color: red; }",
-  dashboardType: "listings",
   embedHosts: "example.com",
   expectedTax: '{"mode":"none"}',
   externalOrderEnabled: true,

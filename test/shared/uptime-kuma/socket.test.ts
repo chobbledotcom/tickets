@@ -6,9 +6,11 @@ import {
   uptimeKumaConnectionError,
   uptimeKumaWebSocketFactory,
 } from "#shared/uptime-kuma/socket.ts";
+import { debugMessages, useErrorLogSpy } from "#test-utils/debug-log.ts";
 import { connect, FakeWebSocket, socketSetup } from "./socket/support.test.ts";
 
 describe("Uptime Kuma native Socket.IO transport", () => {
+  const errorSpy = useErrorLogSpy();
   it("creates a platform WebSocket for the transport URL", () => {
     const raw = new FakeWebSocket();
     const urls: string[] = [];
@@ -112,6 +114,9 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     setup.raw.message('430["again"]');
 
     expect(setup.raw.closed).toBe(true);
+    expect(debugMessages(errorSpy())).toEqual([
+      '[Error] E_UPTIME_KUMA detail="socket: invalid_response (unknown_ack id=0)"',
+    ]);
   });
 
   it("delivers a pushed event once", () => {
@@ -215,28 +220,36 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     expect(setup.raw.closed).toBe(true);
   });
 
-  for (const [name, frame] of [
-    ["binary frame", new Uint8Array()],
-    ["unknown frame", "9"],
-    ["malformed JSON", "42{"],
-    ["bad Engine.IO open", "0{}"],
-    ["bad Socket.IO error", "44{}"],
-    ["bad event", "42{}"],
-    ["bad acknowledgement", "43bad"],
-    ["bad acknowledgement data", "430{}"],
-    ["unknown acknowledgement", "4399[]"],
+  for (const [name, frame, detail] of [
+    ["binary frame", new Uint8Array(), "non_string_frame type=object"],
+    ["unknown frame", "9", "unexpected_frame prefix=9 len=1"],
+    ["non-numeric frame", "secret", "unexpected_frame prefix=none len=6"],
+    ["malformed JSON", "42{", "invalid_json:event:42 len=1"],
+    ["numbered malformed event", "4299{", "invalid_json:event:4299 len=3"],
+    [
+      "bad Engine.IO open",
+      "0{}",
+      "engine_open pingInterval:object(undefined), pingTimeout:object(undefined), sid:object(undefined)",
+    ],
+    ["bad Socket.IO error", "44{}", "socket_error message:object(undefined)"],
+    ["bad event", "42{}", "event:42 <root>:tuple_with_rest(object)"],
+    ["non-string event name", "42[1]", "event:42 0:string(integer)"],
+    ["bad acknowledgement", "43bad", "ack_frame <root>:tuple(null)"],
+    ["bad acknowledgement data", "430{}", "ack:0 <root>:array(object)"],
+    ["unknown acknowledgement", "4399[]", "unknown_ack id=99"],
   ] as const) {
     it(`rejects a ${name}`, async () => {
       using setup = socketSetup();
       connect(setup);
       const acknowledgement = expect(
         setup.socket.emitWithAck("pending"),
-      ).rejects.toMatchObject({ kind: "invalid_response" });
+      ).rejects.toMatchObject({ detail, kind: "invalid_response" });
 
       setup.raw.message(frame);
 
       await acknowledgement;
       expect(setup.raw.closed).toBe(true);
+      expect(errorSpy().calls).toHaveLength(0);
     });
   }
 

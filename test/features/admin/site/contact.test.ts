@@ -146,7 +146,7 @@ describeWithEnv(
       // The full note, not just "Set a business email": the settings nag says
       // that much on its own, so the short phrase can't tell the two apart.
       const businessEmailNote =
-        "Set a business email on the Settings page to receive contact form";
+        "Set a business email on the Emails settings page to receive contact form";
 
       it("warns when no business email is set", async () => {
         const response = await adminGet("/admin/site/contact");
