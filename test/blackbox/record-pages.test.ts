@@ -22,11 +22,15 @@ describe("the records a page shows", () => {
     ]);
   });
 
-  it("does not report the name of an error class in a record as an error", async () => {
-    const app = createApp(() =>
-      Promise.resolve(new Response('<div class="error-code">E06</div>')),
+  it("reads the first error message, not an error code stored in the record", async () => {
+    const reports = await Promise.all(
+      ["", '<div class="error">Name required</div>'].map(async (message) => {
+        const html = `<div class="error-code">E06</div>${message}`;
+        const app = createApp(() => Promise.resolve(new Response(html)));
+        return errorOn(await app.get("/items"));
+      }),
     );
-    expect(errorOn(await app.get("/items"))).toBeUndefined();
+    expect(reports).toEqual([undefined, "Name required"]);
   });
 
   it("reads each record's own cells, including inline parts of one value", async () => {
