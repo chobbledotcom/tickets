@@ -152,24 +152,17 @@ describe("Uptime Kuma Socket.IO protocol", () => {
           interval: 1,
           method: "POST",
           name: "Child",
-          parent: 1,
+          parent: 8,
+          timeout: 48.8,
           type: "http",
           url: "https://child.example.test/scheduled",
         },
         "8": {
-          ...safeMonitorFields,
-          accepted_statuscodes: ["200-299"],
-          active: 0,
-          authMethod: "",
-          bearer_token: null,
-          headers: null,
           id: 8,
-          interval: 60,
-          method: "GET",
           name: "Chobble Tickets",
           parent: null,
+          timeout: 0,
           type: "group",
-          url: null,
         },
         "9": {
           ...safeMonitorFields,
@@ -182,15 +175,43 @@ describe("Uptime Kuma Socket.IO protocol", () => {
           interval: 120,
           method: "GET",
           name: "Boolean active",
-          parent: null,
+          parent: 8,
+          timeout: 0,
           type: "http",
           url: "https://active.example.test",
+        },
+        "10": {
+          id: 10,
+          name: "Non-HTTP child",
+          parent: 8,
+          timeout: 0,
+          type: "ping",
+        },
+        "11": {
+          id: 11,
+          interval: 0,
+          name: "Unrelated HTTP",
+          parent: 158,
+          timeout: -1,
+          type: "http",
+        },
+        "158": {
+          id: 158,
+          name: "Other group",
+          parent: null,
+          timeout: 0,
+          type: "group",
         },
       });
       return { ok: true };
     });
 
     expect(await createUptimeKumaClient(socket).getMonitors()).toEqual([
+      {
+        id: 8,
+        name: "Chobble Tickets",
+        type: "group",
+      },
       {
         ...safeMonitorFields,
         acceptedStatusCodes: ["200-299"],
@@ -200,22 +221,10 @@ describe("Uptime Kuma Socket.IO protocol", () => {
         interval: 1,
         method: "POST",
         name: "Child",
-        parent: 1,
+        parent: 8,
+        timeout: 48.8,
         type: "http",
         url: "https://child.example.test/scheduled",
-      },
-      {
-        ...safeMonitorFields,
-        acceptedStatusCodes: ["200-299"],
-        active: false,
-        authorization: null,
-        id: 8,
-        interval: 60,
-        method: "GET",
-        name: "Chobble Tickets",
-        parent: null,
-        type: "group",
-        url: null,
       },
       {
         ...safeMonitorFields,
@@ -226,7 +235,8 @@ describe("Uptime Kuma Socket.IO protocol", () => {
         interval: 120,
         method: "GET",
         name: "Boolean active",
-        parent: null,
+        parent: 8,
+        timeout: 0,
         type: "http",
         url: "https://active.example.test",
       },
@@ -239,6 +249,12 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     socket.reply("getMonitorList", () => {
       socket.emitEvent("monitorList", {});
       socket.emitEvent("monitorList", {
+        "1": {
+          id: 1,
+          name: "Chobble Tickets",
+          parent: null,
+          type: "group",
+        },
         "7": {
           ...safeMonitorFields,
           accepted_statuscodes: ["200-299"],
@@ -250,7 +266,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
           interval: 60,
           method: "POST",
           name: "Current monitor",
-          parent: null,
+          parent: 1,
           timeout: 1,
           type: "http",
           url: "https://current.example.test",
@@ -260,6 +276,7 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     });
 
     expect(await createUptimeKumaClient(socket).getMonitors()).toMatchObject([
+      { id: 1, name: "Chobble Tickets", type: "group" },
       { id: 7, name: "Current monitor" },
     ]);
     expect(socket.timeoutMs).toBe(60_000);
@@ -314,12 +331,18 @@ describe("Uptime Kuma Socket.IO protocol", () => {
     ["id", 0],
     ["interval", 0],
     ["parent", 0],
-    ["timeout", 0],
+    ["timeout", -1],
   ] as const) {
     it(`rejects a monitor whose ${field} is ${value}`, async () => {
       const socket = new FakeSocket();
       socket.reply("getMonitorList", () => {
         socket.emitEvent("monitorList", {
+          "1": {
+            id: 1,
+            name: "Chobble Tickets",
+            parent: null,
+            type: "group",
+          },
           bad: {
             ...safeMonitorFields,
             accepted_statuscodes: ["200-299"],
@@ -327,11 +350,11 @@ describe("Uptime Kuma Socket.IO protocol", () => {
             authMethod: "",
             bearer_token: null,
             headers: null,
-            id: 1,
+            id: 2,
             interval: 60,
             method: "POST",
             name: "Bad monitor",
-            parent: null,
+            parent: 1,
             type: "http",
             url: "https://bad.example.test",
             [field]: value,

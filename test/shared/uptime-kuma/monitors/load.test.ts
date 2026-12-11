@@ -173,6 +173,16 @@ describe("Uptime Kuma built-site monitor state", () => {
       name: "a conditional check",
     },
     {
+      change: { timeout: 0 },
+      name: "a check whose timeout is zero",
+    },
+    {
+      change: {
+        timeout: MAINTENANCE_REQUEST_DEADLINE_MS / 1_000 - 0.01,
+      },
+      name: "a check with a fractional timeout just below the deadline",
+    },
+    {
       change: {
         timeout: Math.ceil(MAINTENANCE_REQUEST_DEADLINE_MS / 1_000) - 1,
       },

@@ -1,4 +1,4 @@
-import type { UptimeKumaMonitor } from "#shared/uptime-kuma/client.ts";
+import type { UptimeKumaMonitor } from "#shared/uptime-kuma/schemas.ts";
 
 /**
  * Values for the monitor fields the built-site guard checks — a monitor that

@@ -5,10 +5,10 @@ import { call, callMonitorList, monitorListCapture } from "./event-capture.ts";
 import {
   AddResponseSchema,
   LoginResponseSchema,
-  MonitorListSchema,
   parseKumaResponse,
+  parseMonitorList,
   requireOk,
-  type UptimeKumaMonitor,
+  type UptimeKumaListItem,
   type UptimeKumaMonitorInput,
 } from "./schemas.ts";
 import {
@@ -20,13 +20,13 @@ import {
 } from "./socket.ts";
 import { captureVersion } from "./version.ts";
 
-export type { UptimeKumaMonitor, UptimeKumaMonitorInput };
+export type { UptimeKumaListItem, UptimeKumaMonitorInput };
 
 export interface UptimeKumaClient {
   addMonitor(monitor: UptimeKumaMonitorInput): Promise<number>;
   deleteMonitor(id: number): Promise<void>;
   disconnect(): void;
-  getMonitors(): Promise<UptimeKumaMonitor[]>;
+  getMonitors(): Promise<UptimeKumaListItem[]>;
   login(username: string, password: string): Promise<void>;
 }
 
@@ -51,7 +51,7 @@ export const createUptimeKumaClient = (
       version.cancel();
       socket.disconnect();
     },
-    getMonitors: async (): Promise<UptimeKumaMonitor[]> => {
+    getMonitors: async (): Promise<UptimeKumaListItem[]> => {
       const list = monitorListCapture(socket);
       try {
         const [response] = await Promise.all([
@@ -59,9 +59,7 @@ export const createUptimeKumaClient = (
           list.received,
         ]);
         requireOk("getMonitorList", response);
-        return Object.values(
-          parseKumaResponse("monitorList", MonitorListSchema, list.latest()),
-        );
+        return parseMonitorList(list.latest());
       } finally {
         list.cancel();
       }

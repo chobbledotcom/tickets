@@ -5,7 +5,7 @@ import { logDebug } from "#shared/logger.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type UptimeKumaClient,
-  type UptimeKumaMonitor,
+  type UptimeKumaListItem,
   uptimeKumaClientApi,
 } from "./client.ts";
 import {
@@ -29,6 +29,7 @@ import {
   UPTIME_KUMA_GROUP_NAME,
 } from "./monitor-input.ts";
 import { reportKumaFailure } from "./report.ts";
+import type { UptimeKumaGroup } from "./schemas.ts";
 
 export type UptimeKumaMonitorState =
   | { kind: "unconfigured" }
@@ -59,8 +60,8 @@ const withMonitors = <Value>(
   config: UptimeKumaConfig,
   use: (
     client: UptimeKumaClient,
-    monitors: UptimeKumaMonitor[],
-    groups: UptimeKumaMonitor[],
+    monitors: UptimeKumaListItem[],
+    groups: UptimeKumaGroup[],
   ) => Promise<Value> | Value,
 ): Promise<Value> =>
   withClient(config, async (client) => {
@@ -87,8 +88,8 @@ const withConfiguredKuma = async <Value>(
 
 const groupForAdd = async (
   client: UptimeKumaClient,
-  groups: UptimeKumaMonitor[],
-): Promise<UptimeKumaMonitor> => {
+  groups: UptimeKumaGroup[],
+): Promise<UptimeKumaGroup> => {
   const existing = lowestByIdOrNull(groups);
   if (existing !== null) return existing;
   await client.addMonitor(groupMonitorInput());
@@ -102,7 +103,7 @@ const groupForAdd = async (
 
 const finishMonitorAdd = async (
   client: UptimeKumaClient,
-  monitors: UptimeKumaMonitor[],
+  monitors: UptimeKumaListItem[],
   url: string,
   authorization: string,
   monitorId: number,
@@ -126,7 +127,7 @@ const addToGroup = async (
   site: BuiltSite,
   config: UptimeKumaConfig,
   scheduledTaskKey: string,
-  group: UptimeKumaMonitor,
+  group: UptimeKumaGroup,
   url: string,
   authorization: string,
 ): Promise<AddedMonitor> => {
@@ -149,8 +150,8 @@ const addToGroup = async (
 
 const addFromMonitors = async (
   client: UptimeKumaClient,
-  monitors: UptimeKumaMonitor[],
-  groups: UptimeKumaMonitor[],
+  monitors: UptimeKumaListItem[],
+  groups: UptimeKumaGroup[],
   site: BuiltSite,
   config: UptimeKumaConfig,
   scheduledTaskKey: string,
