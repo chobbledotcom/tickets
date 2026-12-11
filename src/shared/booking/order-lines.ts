@@ -46,6 +46,11 @@ export const nodeQuantitiesFor = (
   return byNodeKey;
 };
 
+const quantitiesByListingId = sumByKey(
+  (line: { listingId: number; quantity: number }) => line.listingId,
+  (line) => line.quantity,
+);
+
 /** Sum per-node quantities into the per-listing aggregate that capacity
  * checks, the child fold, and questions read. A listing booked through two
  * paths counts all units from both paths. Zero-total listings are omitted,
@@ -60,10 +65,7 @@ export const aggregateNodeQuantities = (
       quantity: nodeQuantities.get(node.nodeKey) ?? 0,
     }))
     .filter((line) => line.quantity > 0);
-  return sumByKey<{ listingId: number; quantity: number }, number>(
-    (line) => line.listingId,
-    (line) => line.quantity,
-  )(booked);
+  return quantitiesByListingId(booked);
 };
 
 /** One child node per child listing id. Child facets come from the listing
@@ -114,13 +116,7 @@ export const buildOrderLines = (
     ];
   });
   // Whatever the fold booked beyond the emitted lines is child units.
-  const emittedByListingId = new Map<number, number>();
-  for (const line of pathLines) {
-    emittedByListingId.set(
-      line.listingId,
-      (emittedByListingId.get(line.listingId) ?? 0) + line.quantity,
-    );
-  }
+  const emittedByListingId = quantitiesByListingId(pathLines);
   const childLines = [...foldedQuantities].flatMap(
     ([listingId, total]): CheckoutItem[] => {
       const quantity = total - (emittedByListingId.get(listingId) ?? 0);

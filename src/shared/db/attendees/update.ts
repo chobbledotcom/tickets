@@ -27,10 +27,10 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import {
+  addToTotal,
   filter,
   map,
   pipe,
-  reduce,
   requiredMapValue,
   sumOf,
   unique,
@@ -144,11 +144,11 @@ const toDayInterval = (row: GroupBookingRangeRow): DayInterval => ({
 
 /** Daily occupancy after each start/end boundary. */
 const loadsAtBoundaries = (intervals: DayInterval[]): Map<string, number> => {
-  const deltas = reduce((acc: Map<string, number>, interval: DayInterval) => {
-    acc.set(interval.start, (acc.get(interval.start) ?? 0) + interval.quantity);
-    acc.set(interval.end, (acc.get(interval.end) ?? 0) - interval.quantity);
-    return acc;
-  }, new Map<string, number>())(intervals);
+  const deltas = new Map<string, number>();
+  for (const { start, end, quantity } of intervals) {
+    addToTotal(deltas, start, quantity);
+    addToTotal(deltas, end, -quantity);
+  }
   const loads = new Map<string, number>();
   let running = 0;
   for (const day of [...deltas.keys()].sort()) {

@@ -9,6 +9,8 @@
 
 import * as collections from "@std/collections";
 
+export { addToTotal, sumByKey } from "#shared/fp-totals.ts";
+
 // Explicit arity overloads let TypeScript thread stage types left-to-right and
 // reject mismatched chains at compile time.
 /** Compose functions left-to-right (pipe). */
@@ -314,17 +316,6 @@ export const sumOf =
 
 /** Sum an array of numbers. */
 export const sum = sumOf((n: number) => n);
-
-/** Curried group-and-sum into a Map keyed by `keyOf(item)`. */
-export const sumByKey =
-  <T, K>(keyOf: (item: T) => K, amountOf: (item: T) => number) =>
-  (items: Iterable<T>): Map<K, number> =>
-    new Map(
-      [...Map.groupBy(items, (item) => keyOf(item))].map(([key, group]) => [
-        key,
-        sumOf(amountOf)(group),
-      ]),
-    );
 
 /** Build an object from chosen fields of a source under new keys. Each value
  * keeps the source field's type. */
