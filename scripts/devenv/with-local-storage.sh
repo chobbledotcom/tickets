@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Local development uses the filesystem for uploads unless an explicit value
-# wins. An empty value turns storage off.
+# Local development uses the filesystem for uploads when Bunny credentials
+# are unset, unless an explicit value wins. An empty value disables local
+# storage (STORAGE_ZONE_NAME and STORAGE_ZONE_KEY still take priority).
 export LOCAL_STORAGE_PATH="${LOCAL_STORAGE_PATH-.storage}"
 
 # Local development reports each recorded guide video, so the admin camera link

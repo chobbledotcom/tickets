@@ -15,16 +15,19 @@ const mockSession = {
 };
 
 const baseState: BackupPageState = {
-  backupFolder: "my-site/",
   backups: [],
   createBlocked: null,
   encryptionKey: "dGVzdC1rZXktMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0",
   isRemote: true,
-  listingError: null,
+  listingFailed: false,
   maxBackups: 30,
-  storageEnabled: true,
-  storageZone: null,
+  storageBackend: "bunny",
 };
+
+const LOCAL_STORAGE_NOTICE =
+  "This server saves backups on its own disk instead of online file storage.";
+const EMPTY_BACKUPS_SECTION =
+  '<section><div class="prose"><h2>Existing backups</h2></div><p><em>No backups found.</em></p></section>';
 
 describeWithEnv("backup template", { encryptionKey: true }, () => {
   it("renders page title", () => {
@@ -59,9 +62,18 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   it("shows storage not configured warning when disabled", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
-      storageEnabled: false,
+      storageBackend: "none",
     });
     assertStringIncludes(html, "Storage is not configured");
+    assert(!html.includes(LOCAL_STORAGE_NOTICE));
+  });
+
+  it("shows a subdued local storage notice without paths when using local storage", () => {
+    const html = adminBackupPage(mockSession, {
+      ...baseState,
+      storageBackend: "local",
+    });
+    assertStringIncludes(html, `<p><em>${LOCAL_STORAGE_NOTICE}</em></p>`);
   });
 
   it("shows create backup form when storage enabled", () => {
@@ -78,7 +90,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
   it("hides the create form when storage is disabled", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
-      storageEnabled: false,
+      storageBackend: "none",
     });
     assert(!html.includes("Create backup now"));
     assertStringIncludes(html, "Restore from backup");
@@ -89,33 +101,20 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assertStringIncludes(html, "No backups found");
   });
 
-  it("names the folder backups live in", () => {
+  it("renders existing backups section without a storage location line on Bunny", () => {
     const html = adminBackupPage(mockSession, baseState);
-    assertStringIncludes(
-      html,
-      "Backups for this database live in the my-site/ folder.",
-    );
+    assertStringIncludes(html, EMPTY_BACKUPS_SECTION);
+    assert(!html.includes(LOCAL_STORAGE_NOTICE));
   });
 
-  it("names the storage zone when one is configured", () => {
+  it("shows a plain listing failure message instead of an empty list", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
-      storageZone: "zone-a",
+      listingFailed: true,
     });
     assertStringIncludes(
       html,
-      "Backups for this database live in the my-site/ folder of the zone-a storage zone.",
-    );
-  });
-
-  it("shows a listing failure instead of an empty list", () => {
-    const html = adminBackupPage(mockSession, {
-      ...baseState,
-      listingError: "Storage listing for my-site/ failed: HTTP 401",
-    });
-    assertStringIncludes(
-      html,
-      "Could not read the list of backups: Storage listing for my-site/ failed: HTTP 401",
+      '<section><div class="prose"><h2>Existing backups</h2></div><p><em>Could not read the list of backups. Try again later.</em></p></section>',
     );
     assert(!html.includes("No backups found"));
   });

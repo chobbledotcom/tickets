@@ -38,7 +38,7 @@ const SECTION_CONTENT: Readonly<Record<string, string[]>> = {
   "shows breadcrumb back to settings": ['href="/admin/settings"', "Settings"],
   "shows combined Bunny section with storage, CDN, and DNS": [
     "Bunny",
-    "File storage (images)",
+    "File storage",
     "CDN management",
     "CDN hostname",
     "Custom domain",

@@ -1,6 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { lazyRef } from "#fp";
 import {
   deleteFile,
   downloadRaw,
@@ -14,6 +15,8 @@ import {
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { tempDir } from "#test-utils/files.ts";
 import { withBunnyStorageStub } from "#test-utils/mocks.ts";
 import { STORAGE_TEST_ENV } from "./fixtures.ts";
 
@@ -263,6 +266,73 @@ describeWithEnv("Bunny storage", STORAGE_TEST_ENV, () => {
       () => Response.json({ HttpCode: 200 }),
       () =>
         expectBlockedOperation("storage delete", () => deleteFile("file.bin")),
+    );
+  });
+
+  it("prefers Bunny storage over LOCAL_STORAGE_PATH for every file operation", async () => {
+    using tmpDir = tempDir();
+    await Deno.mkdir(`${tmpDir.path}/acme`, { recursive: true });
+    await Deno.writeFile(
+      `${tmpDir.path}/acme/local-only.zip`,
+      new Uint8Array(),
+    );
+    await Deno.writeFile(
+      `${tmpDir.path}/acme/file.bin`,
+      new Uint8Array([7, 7]),
+    );
+    using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
+
+    // Confirm the competing local folder is live before Bunny credentials apply.
+    expect(await listFilesWithMeta("acme/")).toEqual([
+      { name: "acme/file.bin", size: 2 },
+      { name: "acme/local-only.zip", size: 0 },
+    ]);
+
+    const [getCalls, setCalls] = lazyRef<readonly string[]>(() => []);
+    const [getUploaded, setUploaded] = lazyRef<Uint8Array | null>(() => null);
+    await withBunnyStorageStub(
+      async (url, init) => {
+        const request = new Request(url, init);
+        setCalls([...getCalls(), `${request.method} ${request.url}`]);
+        if (request.method === "PUT") {
+          setUploaded(new Uint8Array(await request.arrayBuffer()));
+          return Response.json({ HttpCode: 201 }, { status: 201 });
+        }
+        if (request.method === "DELETE") {
+          return Response.json({ HttpCode: 200 }, { status: 200 });
+        }
+        return request.url.endsWith("/")
+          ? Response.json([{ Length: 12, ObjectName: "backup-2025.zip" }])
+          : new Response(new Uint8Array([9, 8]));
+      },
+      async () => {
+        expect(await listFilesWithMeta("acme/")).toEqual([
+          { name: "acme/backup-2025.zip", size: 12 },
+        ]);
+        expect(await uploadRaw(new Uint8Array([1, 2]), "acme/new.bin")).toBe(
+          "acme/new.bin",
+        );
+        expect(await downloadRaw("acme/file.bin")).toEqual(
+          new Uint8Array([9, 8]),
+        );
+        await deleteFile("acme/file.bin");
+      },
+    );
+    expect(getCalls()).toEqual([
+      "GET https://storage.bunnycdn.com/testzone/acme/",
+      "PUT https://storage.bunnycdn.com/testzone//acme/new.bin",
+      "GET https://storage.bunnycdn.com/testzone//acme/file.bin",
+      "DELETE https://storage.bunnycdn.com/testzone//acme/file.bin",
+    ]);
+    expect(getUploaded()).toEqual(new Uint8Array([1, 2]));
+    const localEntries = (
+      await Array.fromAsync(Deno.readDir(`${tmpDir.path}/acme`))
+    )
+      .map((entry) => entry.name)
+      .toSorted();
+    expect(localEntries).toEqual(["file.bin", "local-only.zip"]);
+    expect(await Deno.readFile(`${tmpDir.path}/acme/file.bin`)).toEqual(
+      new Uint8Array([7, 7]),
     );
   });
 

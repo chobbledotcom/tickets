@@ -132,6 +132,7 @@ const ERROR_DEFS = {
 
   // Storage errors
   STORAGE_DELETE: ["E_STORAGE_DELETE", "Storage delete failed"],
+  STORAGE_LIST: ["E_STORAGE_LIST", "Storage list failed"],
   STORAGE_UPLOAD: ["E_STORAGE_UPLOAD", "Storage upload failed"],
   STRIPE_CHECKOUT: ["E_STRIPE_CHECKOUT", "Stripe checkout failed"],
   STRIPE_REFUND: ["E_STRIPE_REFUND", "Stripe refund failed"],

@@ -226,8 +226,8 @@ export const setupTestDbEnvironment = async (
  * `runWithStorageConfig` scope and over env). Each backend fully specifies both
  * dimensions so it resolves deterministically regardless of ambient env — no
  * `STORAGE_ZONE_*` / `LOCAL_STORAGE_PATH` vars are touched:
- * - `"cdn"`: the Bunny test zone, with `localPath: ""` so an ambient local path
- *   can't route uploads to disk instead of the CDN.
+ * - `"cdn"`: the Bunny test zone; complete Bunny credentials take priority over
+ *   any ambient `LOCAL_STORAGE_PATH`.
  * - `"local"`: a fresh temp dir (recorded for `getTestStoragePath`) with empty
  *   zone creds, so ambient Bunny creds can't shadow the local backend.
  */
@@ -235,11 +235,7 @@ export const setupTestStorage = (
   storage: DescribeEnvOptions["storage"],
 ): TempPath | undefined => {
   if (storage === "cdn") {
-    setStorageConfigForTest({
-      localPath: "",
-      zoneKey: TEST_STORAGE_ZONE.zoneKey,
-      zoneName: TEST_STORAGE_ZONE.zoneName,
-    });
+    setStorageConfigForTest(TEST_STORAGE_ZONE);
     return;
   }
   if (storage === "local") {

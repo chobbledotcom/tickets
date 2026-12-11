@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { afterAll, describe, test } from "@std/testing/bdd";
-import { getStorageBackend, isStorageEnabled } from "#shared/storage.ts";
+import { getStorageBackend, isStorageEnabled } from "#shared/storage/config.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getTestStoragePath } from "#test-utils/internal.ts";
 import { withStorageDisabled } from "#test-utils/mocks.ts";
