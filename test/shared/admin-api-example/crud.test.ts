@@ -300,26 +300,11 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "GET" && e.path.includes(":"),
     ).map((e: EndpointDoc) => Object.keys(JSON.parse(e.response)));
 
-    expect(singleResponses.map((keys) => keys.join(","))).toEqual([
-      "attribute",
-      "category",
-      "listing",
-      "attendees",
-      "group",
-      "holiday",
-      "status",
-      "question",
-      "bookings",
-      "page",
-      "source",
-      "links",
-      "item",
-      "accessories,parents",
-      "listings",
-      "location",
-      "image",
-      "review",
-    ]);
+    expect(singleResponses.map((keys) => keys.join(","))).toEqual(
+      "attribute category listing attendees group holiday status question bookings page source links item notes images accessories,parents listings location notes images image review".split(
+        " ",
+      ),
+    );
   });
 
   it("a resource that serves some routes documents only those", () => {
@@ -338,13 +323,13 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "DELETE",
     );
 
-    // The nineteen confirmed content deletes answer with a plain ok. The four
+    // The twenty-one confirmed content deletes answer with a plain ok. The four
     // fixed-page deletes are refusals, because a fixed page cannot be
     // deleted.
     const okDeletes = deletes.filter(
       (endpoint) => "status" in JSON.parse(endpoint.response),
     );
-    expect(okDeletes.length).toBe(19);
+    expect(okDeletes.length).toBe(21);
     for (const endpoint of okDeletes) {
       expect(JSON.parse(endpoint.response)).toEqual({ status: "ok" });
     }

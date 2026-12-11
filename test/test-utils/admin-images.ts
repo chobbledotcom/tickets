@@ -8,7 +8,7 @@ import {
   setItemsForImage,
 } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
@@ -16,7 +16,13 @@ import { expectApiError, expectFlashRedirect } from "#test-utils/assertions.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
-import { mockMultipartRequest, mockRequest } from "#test-utils/mocks.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+import {
+  cdnOkResponse,
+  mockMultipartRequest,
+  mockRequest,
+  withBunnyStorageStub,
+} from "#test-utils/mocks.ts";
 import { apiRequest, testCookie } from "#test-utils/session.ts";
 import { makeTestPng } from "#test-utils/test-image.ts";
 import type { Image } from "#types";
@@ -272,3 +278,34 @@ export const imageUploadBody = async (
   name,
   ...overrides,
 });
+
+/** Run an image upload while `deleteRow` removes the target before the DB
+ *  transaction commits, asserting 404 and that both uploaded CDN files were deleted. */
+export const expectUploadCleanedOnConcurrentDelete = async (
+  deleteRow: SqlStatement,
+  uploadStatus: () => Promise<number>,
+): Promise<void> => {
+  const storageOps: { method: string | undefined; path: string }[] = [];
+  await withBunnyStorageStub(
+    (url, init) => {
+      // single-assignment-ignore: collect storage operations to assert upload cleanup
+      storageOps.push({
+        method: (init as RequestInit).method,
+        path: new URL(url).pathname,
+      });
+      return cdnOkResponse();
+    },
+    async () => {
+      using _del = writeBeforeTransaction(deleteRow);
+      expect(await uploadStatus()).toBe(404);
+    },
+  );
+  const putPaths = storageOps
+    .filter((op) => op.method === "PUT")
+    .map((op) => op.path);
+  const deletePaths = storageOps
+    .filter((op) => op.method === "DELETE")
+    .map((op) => op.path);
+  expect(putPaths).toHaveLength(2);
+  expect(deletePaths).toEqual(putPaths);
+};

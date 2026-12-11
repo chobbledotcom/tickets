@@ -6,6 +6,10 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
+import {
+  clearAttributeLinksStatement,
+  saveEntityAttributeOptionsTx,
+} from "#db/attributes.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   queryOnePrimary,
@@ -26,6 +30,8 @@ import {
 } from "#db/select/expression.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
+import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
+import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
@@ -38,9 +44,13 @@ import type {
   StatusTransitionFailure,
   StoredStatus,
 } from "#shared/stock/status-machine.ts";
+import type {
+  STOCK_TARGET_TABLES,
+  StockTargetKind,
+} from "#shared/stock/targets.ts";
 
 /** The stock tables that carry a revision and a status machine. */
-type StockTableName = "stock_items" | "stock_locations";
+type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
 
 /** The columns one save writes, and the text that its blind index covers. */
 export type KeyedWrite<Name extends TableWithId, Field extends string> = {
@@ -73,19 +83,33 @@ export const keyedSave = <
   return indexed.save;
 };
 
-/** The revision that the page of an update read. A create names none. */
+/** The revision that the page of an update read. A create names none.
+ *  Optional attribute option ids ride the same write transaction when sent. */
 export type RevisionChecked = {
+  readonly attributeOptionIds?: readonly number[] | undefined;
+  readonly attributeRefusalMessage?: string | undefined;
   readonly expectedRevision: number | null;
 };
 
-/** One stock record kind that carries shared notes and images. */
-type StockRecordKind = "stock_item" | "stock_location";
+/** Validate and write selected attribute options for a stock record when
+ *  present in the save input. Runs on the save's open transaction. */
+export const saveStockAttributesOn = async (
+  tx: TxScope,
+  kind: StockTargetKind,
+  id: number,
+  optionIds: readonly number[] | undefined,
+  refusalMessage = t("attributes.record.invalid_choice"),
+): Promise<void> => {
+  if (optionIds === undefined) return;
+  await saveEntityAttributeOptionsTx(tx, kind, id, optionIds, refusalMessage);
+};
 
-/** Delete every note and image use owned by one stock record. */
+/** Delete every attribute link, note, and image use owned by one stock record. */
 export const clearStockRecordLinks = (
-  kind: StockRecordKind,
+  kind: StockTargetKind,
   id: number,
 ): SqlStatement[] => [
+  clearAttributeLinksStatement({ id, kind }),
   noteDeleteStatement(kind, sql`${id}`),
   imageLinks.clearForItemStatement(itemLinkTargets.of(kind)(id)),
 ];
@@ -289,7 +313,7 @@ export const deleteStoredRow =
 export const statusCommand =
   <
     Status extends string,
-    Row extends { readonly name: string },
+    Row extends { readonly id: number; readonly name: string },
     Command,
     ExtraFailure extends string = never,
   >(spec: {
@@ -306,6 +330,7 @@ export const statusCommand =
       ) => Result<StoredStatus<Status>, "refused" | "stale">;
     };
     rows: StatusRecords<Status, Row>;
+    target: StockTargetKind;
     written?: (
       tx: TxScope,
       row: Row,
@@ -315,31 +340,36 @@ export const statusCommand =
   (
     id: number,
     command: Command,
-  ): Promise<Result<Row, ExtraFailure | StatusTransitionFailure>> =>
-    onStoredStatus<Status, Row, ExtraFailure | "refused" | "stale">(
-      spec.rows,
-      id,
-      async (tx, stored) => {
-        const planned = spec.machine.plan(stored, command);
-        if (!planned.ok) return planned;
-        const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
-        if (refused !== null) return errorResult(refused);
-        const row = await writtenRowOn(
-          tx,
-          await spec.rows.updateStatement(id, planned.value, (live) =>
-            and(
-              equal(live.revision, stored.revision),
-              equal(live.status, stored.status),
-            ),
+  ): Promise<
+    Result<
+      Row & { attributeOptionIds: number[] },
+      ExtraFailure | StatusTransitionFailure
+    >
+  > =>
+    onStoredStatus<
+      Status,
+      Row & { attributeOptionIds: number[] },
+      ExtraFailure | "refused" | "stale"
+    >(spec.rows, id, async (tx, stored) => {
+      const planned = spec.machine.plan(stored, command);
+      if (!planned.ok) return planned;
+      const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
+      if (refused !== null) return errorResult(refused);
+      const row = await writtenRowOn(
+        tx,
+        await spec.rows.updateStatement(id, planned.value, (live) =>
+          and(
+            equal(live.revision, stored.revision),
+            equal(live.status, stored.status),
           ),
-          id,
-        );
-        await spec.written?.(tx, row, stored);
-        await logNameActivity(spec.activityName)(
-          row.name,
-          `moved to ${planned.value.status}`,
-          tx,
-        );
-        return okResult(row);
-      },
-    );
+        ),
+        id,
+      );
+      await spec.written?.(tx, row, stored);
+      await logNameActivity(spec.activityName)(
+        row.name,
+        `moved to ${planned.value.status}`,
+        tx,
+      );
+      return okResult(await stockSnapshotOn(tx, spec.target, row));
+    });

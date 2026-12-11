@@ -9,6 +9,7 @@ import * as v from "valibot";
 import { requiredMapValue } from "#fp";
 import {
   PREVIEW_STOCK_ACCESSORIES,
+  PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
@@ -27,10 +28,9 @@ import {
   type adminApiList,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { stockItemApi } from "#shared/admin-api-stock.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
-import { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
-import { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import type {
   StatusPlanner,
   StoredStatus,
@@ -204,34 +204,26 @@ export const stockLinkLine = (
 ): string =>
   `${noun} ${source} -> ${target} ${attached ? "attached" : "kept"}.`;
 
-/** Parse one item child-link list response and extract the linked target ids. */
-const linkIdsReader =
-  <Row extends Record<IdField, number>, IdField extends keyof Row & string>(
-    key: "accessories" | "listings",
-    rowSchema: v.GenericSchema<Row>,
-    idField: IdField,
-  ) =>
-  (raw: unknown): number[] =>
-    v
-      .parse(
-        v.array(rowSchema),
-        v.parse(v.record(v.string(), v.unknown()), raw)[key],
-      )
-      .map((link) => link[idField]);
+const linkKind = <const Noun extends "Kit link" | "Listing link", Parsed>(
+  noun: Noun,
+  schema: v.GenericSchema<unknown, Parsed>,
+  idsOf: (parsed: Parsed) => number[],
+) => ({
+  noun,
+  readIds: (raw: unknown): number[] => idsOf(v.parse(schema, raw)),
+});
 
 const ITEM_LINK_KINDS = {
-  accessories: {
-    noun: "Kit link",
-    readIds: linkIdsReader(
-      "accessories",
-      StockItemAccessoryRowSchema,
-      "accessory_item_id",
-    ),
-  },
-  listings: {
-    noun: "Listing link",
-    readIds: linkIdsReader("listings", StockItemListingRowSchema, "listing_id"),
-  },
+  accessories: linkKind(
+    "Kit link",
+    stockItemApi.custom.accessories.responseSchema,
+    (body) => body.accessories.map((link) => link.accessory_item_id),
+  ),
+  listings: linkKind(
+    "Listing link",
+    stockItemApi.custom.listings.responseSchema,
+    (body) => body.listings.map((link) => link.listing_id),
+  ),
 } as const;
 
 /** Group preview stock links by their source SKU in seed execution order. */
@@ -299,6 +291,56 @@ const idByKey = (
 ): Map<string, number> =>
   new Map(records.map(({ ensured, key }) => [key, ensured.id]));
 
+/** Ensure the stock-scoped preview attribute and its options exist, returning
+ *  each option id keyed by text. */
+const ensureStockAttribute = async (
+  transport: AdminApiTransport,
+  seed: RootSeeder,
+): Promise<{
+  readonly line: string;
+  readonly optionIdByText: Map<string, number>;
+}> => {
+  const attributes = ADMIN_API_RESOURCES.attributes;
+  const ensured = await seed(
+    attributes,
+    "name",
+    ({ attributes: rows }) => rows,
+    ({ attribute }) => attribute,
+  ).one({
+    body: {
+      name: PREVIEW_STOCK_ATTRIBUTE.name,
+      scope: PREVIEW_STOCK_ATTRIBUTE.scope,
+    },
+    key: PREVIEW_STOCK_ATTRIBUTE.name,
+    lines: {
+      created: `Attribute ${PREVIEW_STOCK_ATTRIBUTE.name} created.`,
+      kept: `Attribute ${PREVIEW_STOCK_ATTRIBUTE.name} kept.`,
+    },
+  });
+  const finalAttribute = await foldInOrder(
+    PREVIEW_STOCK_ATTRIBUTE.options,
+    ensured.row,
+    async (current, text) =>
+      current.options.some((option) => option.text === text)
+        ? current
+        : (
+            await adminApiChildCreate(
+              transport,
+              attributes,
+              "options",
+              current.id,
+              { text },
+            )
+          ).attribute,
+  );
+  return {
+    line: ensured.line,
+    optionIdByText: new Map(
+      finalAttribute.options.map((option) => [option.text, option.id]),
+    ),
+  };
+};
+
 /** Ensure the preview's warehouse locations, stock items, listing links, kit
  *  links, and status moves. Items are placed while newly created locations
  *  are still In use, then locations move to their target statuses. */
@@ -331,6 +373,7 @@ export const ensureWarehouse = async ({
     field("stock-items"),
     field("item"),
   );
+  const attribute = await ensureStockAttribute(transport, seed);
   const locations = await locationApi.ensure(
     PREVIEW_STOCK_LOCATIONS,
     ({ path }) => path,
@@ -340,9 +383,16 @@ export const ensureWarehouse = async ({
   const items = await itemApi.ensure(
     PREVIEW_STOCK_ITEMS,
     ({ body }) => body.sku,
-    ({ body, locationPath }) => ({
-      ...body,
-      location_id: requiredMapValue(locationIdByPath, locationPath),
+    (item) => ({
+      ...item.body,
+      ...("attributeOptions" in item
+        ? {
+            attribute_option_ids: item.attributeOptions.map((text) =>
+              requiredMapValue(attribute.optionIdByText, text),
+            ),
+          }
+        : {}),
+      location_id: requiredMapValue(locationIdByPath, item.locationPath),
     }),
   );
   // A retry keeps existing statuses, so finish the moves before any link can fail.
@@ -386,6 +436,12 @@ export const ensureWarehouse = async ({
   return {
     firstItemId: requireValue(items[0], "Missing first preview stock item")
       .ensured.id,
-    lines: [...locationLines, ...itemLines, ...listingLinkLines, ...linkLines],
+    lines: [
+      attribute.line,
+      ...locationLines,
+      ...itemLines,
+      ...listingLinkLines,
+      ...linkLines,
+    ],
   };
 };

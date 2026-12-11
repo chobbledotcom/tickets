@@ -7,7 +7,7 @@
  */
 
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
-import { type Expr, equal, given, valued } from "#db/select/expression.ts";
+import { type Expr, equal, equalIf, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { syncCache } from "#db/settings/cache.ts";
 import { writeOrDelete } from "#db/settings/raw-writes.ts";
@@ -57,7 +57,7 @@ export const withCurrentTask = async <T>(
     update(tables.settings, { value: taskName }).where((row) => [
       equal(row.key, CONFIG_KEYS.CURRENT_TASK),
       equal(row.value, ""),
-      given(expectedVersion, (version) => equal(storedVersion(), version)),
+      equalIf(storedVersion(), expectedVersion),
     ]),
   );
   if (claim.rowsAffected === 0) {

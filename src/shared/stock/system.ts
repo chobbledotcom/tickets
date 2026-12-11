@@ -15,6 +15,7 @@ import {
   STOCK_LOCATION_KINDS,
   STOCK_LOCATION_RANK,
 } from "#shared/stock/primitives.ts";
+import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 
 export const STOCK_SYSTEM = {
   /** The admin feature that shows the warehouse. */
@@ -26,4 +27,5 @@ export const STOCK_SYSTEM = {
     item: STOCK_ITEM_MACHINE,
     location: STOCK_LOCATION_MACHINE,
   },
+  targets: STOCK_TARGETS,
 } as const;

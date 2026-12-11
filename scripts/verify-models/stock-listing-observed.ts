@@ -25,6 +25,7 @@ import {
   commandSides,
   itemForm,
   withStockDb,
+  writeOutcome,
 } from "#scripts/verify-models/stock-fixtures.ts";
 import {
   linkDeleteResult,
@@ -195,7 +196,7 @@ export const observeLinks = (
         action,
         item,
         listing,
-        outcome: result.ok ? "written" : result.error,
+        outcome: writeOutcome(result),
         quantity,
         ...commandSides(before.state, (await next).state),
       };

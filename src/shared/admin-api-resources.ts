@@ -41,12 +41,7 @@ import {
   SitePageRowSchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
-import {
-  StockItemRowSchema,
-  StockLocationRowSchema,
-  stockItemApi,
-  stockLocationApi,
-} from "#shared/admin-api-stock.ts";
+import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
@@ -479,14 +474,7 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
     updateBodySchema: UpdateSitePageBodySchema,
   },
-  "stock-items": {
-    ...stockItemApi,
-    ...resourceTableRow("Item", "stock-items", StockItemRowSchema),
-  },
-  "stock-locations": {
-    ...stockLocationApi,
-    ...resourceTableRow("Location", "stock-locations", StockLocationRowSchema),
-  },
+  ...stockApiResources,
 } as const satisfies Record<string, AdminApiResource>;
 
 export type AdminApiResourceName = keyof typeof ADMIN_API_RESOURCES;

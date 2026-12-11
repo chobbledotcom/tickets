@@ -1,3 +1,5 @@
+import { getAttributeUse } from "#db/attribute-use.ts";
+import { kindsOfferedBy } from "#db/attributes/target.ts";
 import {
   type AttributeOption,
   type AttributeWithOptions,
@@ -5,12 +7,12 @@ import {
   attributesOrder,
   deleteAttributeOption,
   getAttributeIdsOrdered,
-  getAttributeListingUse,
   getAttributeWithOptions,
   listingAttributeOptions,
   splitOptionIds,
 } from "#db/attributes.ts";
 import { tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { createListingChoicePost } from "#routes/admin/listing-choice-post.ts";
 import {
   orderedTextChildRoutes,
@@ -45,8 +47,8 @@ import {
 } from "#templates/fields/attribute.ts";
 import type { AdminSession } from "#types";
 import {
-  attributeListingRows,
-  optionListingCounts,
+  attributeUsageGroups,
+  optionUsageCounts,
 } from "./attribute-page-data.ts";
 
 const pages = recordPages(attributeRecord, {
@@ -76,17 +78,17 @@ const pages = recordPages(attributeRecord, {
     ),
 });
 
-/** The listing usage both detail pages show: which listings selected each of
- * the attribute's options. The answer holds per-option counts plus a builder
- * that turns any subset of the options into "listings using this" table
- * rows. */
-const loadAttributeListingUse = async (attributeId: number) => {
-  const { listingIdsByOption, listings } =
-    await getAttributeListingUse(attributeId);
+/** The usage both detail pages show: which records selected each of the
+ * attribute's options across the active record kinds the scope offers. */
+const loadAttributeUse = async (attribute: AttributeWithOptions) => {
+  const kinds = kindsOfferedBy(attribute.scope).filter(
+    (kind) => kind === "listing" || settingsRead.features.warehouse,
+  );
+  const uses = await getAttributeUse(attribute.id, kinds);
   return {
-    listingCounts: optionListingCounts(listingIdsByOption),
-    rowsFor: (options: AttributeOption[]) =>
-      attributeListingRows(options, listingIdsByOption, listings),
+    counts: optionUsageCounts(uses),
+    groupsFor: (options: AttributeOption[]) =>
+      attributeUsageGroups(options, uses),
   };
 };
 
@@ -96,14 +98,12 @@ const renderAttributePage = async (
   session: AdminSession,
   submitted: SubmittedValueProps = {},
 ): Promise<string> => {
-  const { listingCounts, rowsFor } = await loadAttributeListingUse(
-    attribute.id,
-  );
+  const { counts, groupsFor } = await loadAttributeUse(attribute);
   return adminAttributePage(
     attribute,
     session,
     submitted.error ?? getFlash().error,
-    { listingCounts, listings: rowsFor(attribute.options) },
+    { counts, usageGroups: groupsFor(attribute.options) },
     submitted.values,
   );
 };
@@ -139,13 +139,13 @@ const optionCrud = orderedTextChildRoutes({
   order: attributeOptionsOrder,
   renderDelete: adminAttributeOptionDeletePage,
   renderEdit: async (attribute, option, session, error) => {
-    const { rowsFor } = await loadAttributeListingUse(attribute.id);
+    const { groupsFor } = await loadAttributeUse(attribute);
     return adminAttributeOptionEditPage(
       attribute,
       option,
       session,
       error,
-      rowsFor([option]),
+      groupsFor([option]),
     );
   },
   writes: attributeOptionWrites,

@@ -158,6 +158,8 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
 - **Plan behavior before code**: Follow [PR_WORKFLOW.md](docs/pr-workflow.md) for
   every non-trivial change. Fill in the behavior contract, challenge it, and get
   human approval before implementation.
+- **Review every pull request against the checklist**: Check every changed file
+  against [Pull request review checklist](docs/review-checklist.md) before merge.
 - **Infrastructure problems are not yours to fix**: If you think you hit an
   infrastructure problem, stop. Do not fix it. Do not work around it: no probe
   scripts, no harness changes, no retry loops. Leave your work as it is and
@@ -649,6 +651,9 @@ SQL, decrypted-late PII.
 
 For interface, form, and workflow design, follow
 [Interface design principles](docs/design-principles.md).
+
+Before a pull request merges, check the diff against
+[Pull request review checklist](docs/review-checklist.md).
 
 ## FP Imports
 

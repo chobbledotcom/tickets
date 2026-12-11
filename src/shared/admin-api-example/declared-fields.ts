@@ -7,6 +7,11 @@
  * body key without a row is a compile error.
  */
 
+import type * as v from "valibot";
+import type {
+  stockItemApi,
+  stockLocationApi,
+} from "#shared/admin-api-stock.ts";
 import type { SnakeWord } from "#shared/column-names.ts";
 import type { UpdateCategoryBody } from "#shared/records/category-body.ts";
 import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
@@ -99,15 +104,25 @@ const listOnly = (fields: FieldSpecs): DeclaredFields => ({
   fields,
 });
 
-const revisionFields = (fields: FieldSpecs): DeclaredFields => ({
-  access: fields,
-  extras: {
-    [REVISION_FIELD]: {
-      only: "update",
-      required: true,
-      value: { form: "whole_number", min: 1 },
-    },
+const STOCK_EXTRA_FIELDS = {
+  attribute_option_ids: ID_LIST,
+  [REVISION_FIELD]: {
+    only: "update",
+    required: true,
+    value: { form: "whole_number", min: 1 },
   },
+} satisfies ExtraFields<
+  v.InferInput<typeof stockLocationApi.updateBodySchema>,
+  typeof STOCK_SYSTEM.fields.location
+> &
+  ExtraFields<
+    Omit<v.InferInput<typeof stockItemApi.updateBodySchema>, "listing_id">,
+    typeof STOCK_SYSTEM.fields.item
+  >;
+
+const revisionFields = (fields: FieldSpecs): DeclaredFields => ({
+  access: [...fields, { feature: "attributes", key: "attributeOptionIds" }],
+  extras: STOCK_EXTRA_FIELDS,
   fields,
 });
 

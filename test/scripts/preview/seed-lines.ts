@@ -1,3 +1,4 @@
+import { expect } from "@std/expect";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_CATEGORIES,
@@ -5,6 +6,7 @@ import {
   PREVIEW_LISTINGS,
   PREVIEW_REVIEWS,
   PREVIEW_STOCK_ACCESSORIES,
+  PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
@@ -17,6 +19,49 @@ import {
 } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type { AnyRow } from "./fake-seed-rows.ts";
+
+/** Verify warehouse statuses, attribute scope/options, and item selections. */
+export const expectWarehouseStatuses = (site: {
+  attributes: AnyRow[];
+  items: AnyRow[];
+  locations: AnyRow[];
+}) => {
+  expect(site.locations.map((loc) => [loc.path, loc.status])).toEqual(
+    PREVIEW_STOCK_LOCATIONS.map(({ events, path }) => [
+      path,
+      planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
+    ]),
+  );
+  expect(site.items.map((item) => [item.sku, item.status])).toEqual(
+    PREVIEW_STOCK_ITEMS.map(({ body, events }) => [
+      body.sku,
+      planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
+    ]),
+  );
+  const stockAttr = site.attributes.find(
+    (attr) => attr.name === PREVIEW_STOCK_ATTRIBUTE.name,
+  );
+  expect(stockAttr).toMatchObject({ scope: PREVIEW_STOCK_ATTRIBUTE.scope });
+  const options = (stockAttr as AnyRow).options as {
+    id: number;
+    text: string;
+  }[];
+  expect(options.map((opt) => opt.text)).toEqual([
+    ...PREVIEW_STOCK_ATTRIBUTE.options,
+  ]);
+  const idByText = new Map(options.map((opt) => [opt.text, opt.id]));
+  expect(
+    site.items.map((item) => [item.sku, item.attribute_option_ids]),
+  ).toEqual(
+    PREVIEW_STOCK_ITEMS.map((spec) => [
+      spec.body.sku,
+      ("attributeOptions" in spec ? spec.attributeOptions : []).map((text) =>
+        idByText.get(text),
+      ),
+    ]),
+  );
+};
 
 /** Build the expected seed report lines for a fresh or repeat run. */
 export const seedLines = (
@@ -63,6 +108,7 @@ export const seedLines = (
         ? `Review ${review.name} created with both links.`
         : `Review ${review.name} kept.`,
     ),
+    `Attribute ${PREVIEW_STOCK_ATTRIBUTE.name} ${mode}.`,
     ...PREVIEW_STOCK_LOCATIONS.map(({ events, path }) =>
       warehouseRecordLine(
         "Location",

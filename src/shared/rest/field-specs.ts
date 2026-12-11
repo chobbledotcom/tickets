@@ -181,12 +181,22 @@ export type KindOf<Fields extends FieldSpecs, Key> = Extract<
   { key: Key }
 >["kind"];
 
+type FieldValueOf<
+  Each extends FieldSpec,
+  Values extends Record<FieldKind, unknown>,
+> = Each extends {
+  readonly kind: "select";
+  readonly choices: readonly { readonly value: infer Value }[];
+}
+  ? Value
+  : Values[Each["kind"]];
+
 /** One value per field of the union, keyed by input name. `Values` names
  *  the value each kind gives. */
 export type ByInputKey<
   Field extends FieldSpec,
   Values extends Record<FieldKind, unknown>,
-> = { [Each in Field as Each["key"]]: Values[Each["kind"]] };
+> = { [Each in Field as Each["key"]]: FieldValueOf<Each, Values> };
 
 /** The stored value of every declared field, keyed by its row field. */
 export type FieldsStored<Fields extends FieldSpecs> = ByInputKey<

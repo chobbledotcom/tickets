@@ -5,9 +5,12 @@
  *  them from here. */
 
 import * as v from "valibot";
+import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
+import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import {
   apiBodyPair,
   fieldViews,
+  idListField,
   idRow,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -25,10 +28,128 @@ import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { stringFields } from "#shared/validation/string.ts";
 
-/** An update names the revision that its caller read. */
+/** One stock attachment image as the admin API answers with it. */
+export const StockImageRowSchema = v.object({
+  ...stringFields("alt_text", "name", "thumb_url", "url"),
+  id: PositiveWholeNumber,
+});
+
+/** One newly created stock note as the admin API answers with it. */
+export const StockNoteCreatedRowSchema = v.object({
+  id: PositiveWholeNumber,
+  note: v.string(),
+});
+
+/** One stored stock note as the admin API lists it. */
+export const StockNoteRowSchema = v.object({
+  ...StockNoteCreatedRowSchema.entries,
+  created: v.string(),
+});
+
+const stockAttachmentRoute = <
+  const Method extends "DELETE" | "GET" | "POST" | "PUT",
+  const Suffix extends string,
+  const Section extends "Note" | "NoteDelete" | "Images" | "ImagesUpload",
+  const RequiresStorage extends boolean,
+  BodySchema extends v.GenericSchema,
+  ResponseSchema extends v.GenericSchema,
+>(
+  method: Method,
+  subpath: Suffix,
+  section: Section,
+  requiresStorage: RequiresStorage,
+  bodySchema: BodySchema,
+  responseSchema: ResponseSchema,
+) => ({
+  bodySchema,
+  method,
+  requiresStorage,
+  responseSchema,
+  section,
+  subpath,
+});
+
+/** Paths, authorisation, and wire schemas for both stock records. */
+const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
+  const images = `:${id}/images` as const;
+  const notes = `:${id}/notes` as const;
+  const noFields = v.object({});
+  const imageIdsSchema = v.object({
+    image_ids: v.array(
+      integerAtLeast(1, "image_ids must contain positive image IDs"),
+      "image_ids must be an array",
+    ),
+  });
+  const listRoute = <
+    const Key extends "images" | "notes",
+    const Section extends "Images" | "Note",
+    const RequiresStorage extends boolean,
+    RowSchema extends v.GenericSchema,
+  >(
+    key: Key,
+    section: Section,
+    requiresStorage: RequiresStorage,
+    rowSchema: RowSchema,
+  ) =>
+    stockAttachmentRoute(
+      "GET",
+      `:${id}/${key}` as const,
+      section,
+      requiresStorage,
+      noFields,
+      v.object({ [key]: v.array(rowSchema) } as Record<
+        Key,
+        v.ArraySchema<RowSchema, undefined>
+      >),
+    );
+  return {
+    deleteNote: stockAttachmentRoute(
+      "DELETE",
+      notes,
+      "NoteDelete",
+      false,
+      v.object({
+        note_id: integerAtLeast(1, "note_id must be a positive note ID"),
+      }),
+      v.object({ status: v.literal("ok") }),
+    ),
+    images: listRoute("images", "Images", true, StockImageRowSchema),
+    notes: listRoute("notes", "Note", false, StockNoteRowSchema),
+    saveImages: stockAttachmentRoute(
+      "PUT",
+      images,
+      "Images",
+      true,
+      imageIdsSchema,
+      imageIdsSchema,
+    ),
+    saveNote: stockAttachmentRoute(
+      "POST",
+      notes,
+      "Note",
+      false,
+      v.object({
+        note: v.string("note must be text"),
+      }),
+      v.object({ note: StockNoteCreatedRowSchema }),
+    ),
+    uploadImage: stockAttachmentRoute(
+      "POST",
+      images,
+      "ImagesUpload",
+      true,
+      CreateImageBodySchema,
+      v.object({ image: StockImageRowSchema }),
+    ),
+  };
+};
+
 const UPDATE_READS_REVISION = {
   updateOnly: { [REVISION_FIELD]: RevisionSchema },
 };
@@ -46,12 +167,19 @@ const stockResource = <
   param: Param;
   status: Status;
 }) => {
-  const bodies = apiBodyPair(spec.fields, UPDATE_READS_REVISION);
+  const bodies = apiBodyPair(
+    {
+      ...spec.fields,
+      attribute_option_ids: idListField("attribute_option_ids"),
+    },
+    UPDATE_READS_REVISION,
+  );
   const extra = (spec.extraRow ?? {}) as Extra;
   return {
     api: {
       createBodySchema: bodies.create,
       custom: {
+        ...stockAttachmentRoutes(spec.param),
         transition: {
           method: "POST",
           subpath: `:${spec.param}/transition`,
@@ -63,7 +191,8 @@ const stockResource = <
     row: idRow({
       ...fieldViews(spec.fields, "create"),
       ...extra,
-      revision: v.number(),
+      attribute_option_ids: v.array(PositiveWholeNumber),
+      revision: RevisionSchema,
       status: spec.status,
     }),
   };
@@ -72,7 +201,7 @@ const stockResource = <
 const locationResource = stockResource({
   extraRow: { path: v.string() },
   fields: apiFieldsOf(STOCK_SYSTEM.fields.location),
-  param: "locationId",
+  param: STOCK_SYSTEM.targets.stock_location.idParam,
   status: StockLocationStatusSchema,
 });
 
@@ -84,7 +213,7 @@ export const stockLocationApi = locationResource.api;
 
 const itemResource = stockResource({
   fields: apiFieldsOf(STOCK_SYSTEM.fields.item),
-  param: "itemId",
+  param: STOCK_SYSTEM.targets.stock_item.idParam,
   status: StockItemStatusSchema,
 });
 
@@ -130,15 +259,35 @@ export const stockItemApi = {
         accessories: v.array(StockItemAccessoryRowSchema),
         parents: v.array(StockItemAccessoryRowSchema),
       }),
-      subpath: ":itemId/accessories",
+      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/accessories`,
     },
     listings: {
       method: "GET",
       responseSchema: v.object({
         listings: v.array(StockItemListingRowSchema),
       }),
-      subpath: ":itemId/listings",
+      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/listings`,
     },
   },
   updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
+} as const;
+
+/** The stock resources share their machine, path, and request declarations. */
+export const stockApiResources = {
+  [STOCK_SYSTEM.targets.stock_item.apiPath]: {
+    ...stockItemApi,
+    ...resourceTableRow(
+      "Item",
+      STOCK_SYSTEM.targets.stock_item.apiPath,
+      StockItemRowSchema,
+    ),
+  },
+  [STOCK_SYSTEM.targets.stock_location.apiPath]: {
+    ...stockLocationApi,
+    ...resourceTableRow(
+      "Location",
+      STOCK_SYSTEM.targets.stock_location.apiPath,
+      StockLocationRowSchema,
+    ),
+  },
 } as const;

@@ -301,11 +301,11 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   });
 
   it("covers the write routes the surface declares", () => {
-    expect(writableRoutes().length).toBe(255);
-    expect(insiderWritableRoutes().length).toBe(252);
+    expect(writableRoutes().length).toBe(257);
+    expect(insiderWritableRoutes().length).toBe(254);
     // The DELETE beside the confirmed POST deletes: each method's gate is
     // its own, so the walks above must ask both.
-    expect(writeMethodPairs()).toBe(257);
+    expect(writeMethodPairs()).toBe(259);
     // The writable routes whose GET serves a page at the same path — a
     // write's own form page, or a view page whose POST the walks ask too.
     // The refusal walk asks those GETs like the writes, so this pins their

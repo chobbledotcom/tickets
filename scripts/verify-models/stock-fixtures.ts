@@ -20,6 +20,10 @@ import {
 import { type Result, requireSuccess } from "#shared/result.ts";
 import { STOCK_ITEM_DEFAULTS } from "#shared/stock/primitives.ts";
 
+/** One write result rendered as its TLA outcome word (`written` or its error). */
+export const writeOutcome = (result: Result<unknown, string>): string =>
+  result.ok ? "written" : result.error;
+
 /** The form of one location with no limit. A location at the top is a site. */
 export const locationForm = (
   code: string,
@@ -168,7 +172,7 @@ const observeCommand = async <
   const after = await spec.read(spec.id);
   return {
     action: spec.action,
-    outcome: verdict.ok ? "written" : verdict.error,
+    outcome: writeOutcome(verdict),
     requestRevision: spec.carriesRevision ? page : 0,
     ...commandSides(before, after),
   };

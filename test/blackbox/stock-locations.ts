@@ -23,6 +23,7 @@ export const LIST = "/admin/stock/locations";
 const Limit = v.nullable(v.number());
 
 export const Row = v.strictObject({
+  attribute_option_ids: v.array(v.number()),
   code: v.string(),
   id: v.number(),
   inner_height_mm: Limit,

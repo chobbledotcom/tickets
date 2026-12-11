@@ -24,6 +24,7 @@ import {
   LOGISTICS_RUN_SHEET_PATH,
   SETTINGS_PAGE_DESTINATIONS,
 } from "#shared/settings/pages.ts";
+import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import {
   CONTENT_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
@@ -31,27 +32,28 @@ import {
   STAFF_ADMIN_LEVELS,
 } from "#types";
 
-/** The area of one stock record. Staff manage the record, its images, notes,
- *  and status. Only an owner deletes it. `segment` is the last part of the
- *  path of its list. */
+/** The area of one stock record. Staff manage the record, its attributes,
+ *  images, notes, and status. Only an owner deletes it. `segment` is the last
+ *  part of the path of its list. */
 const stockArea = <
   const Name extends string,
   const Singular extends "stockItem" | "stockLocation",
-  const Segment extends string,
+  const BasePath extends `/admin/stock/${string}`,
   const Extra extends Record<string, string> = Record<never, never>,
 >(
   name: Name,
   singular: Singular,
-  segment: Segment,
+  basePath: BasePath,
   extra?: Extra,
 ) => {
-  const itemPath = `/admin/stock/${segment}/:id` as const;
+  const itemPath = `${basePath}/:id` as const;
   return recordArea({
     audience: STAFF_ADMIN_LEVELS,
-    basePath: `/admin/stock/${segment}`,
+    basePath,
     deleteAudience: OWNER_AUDIENCE,
     // The computed keys hold the literal names that the cast states.
     extraWrites: {
+      [`${singular}Attributes`]: `${itemPath}/attributes`,
       [`${singular}Note`]: `${itemPath}/note`,
       [`${singular}NoteDelete`]: {
         audience: OWNER_AUDIENCE,
@@ -61,7 +63,8 @@ const stockArea = <
       ...imageWrites(singular, itemPath),
       ...ORDERED_LISTS[`${singular}Image`].writes,
       ...((extra ?? {}) as Extra),
-    } as Record<`${Singular}Note`, `${typeof itemPath}/note`> &
+    } as Record<`${Singular}Attributes`, `${typeof itemPath}/attributes`> &
+      Record<`${Singular}Note`, `${typeof itemPath}/note`> &
       Record<
         `${Singular}NoteDelete`,
         {
@@ -255,15 +258,23 @@ export const AREAS_M_Z = {
   }),
   // Staff manage the stock that the warehouse holds. Only an owner deletes
   // an item.
-  stockItems: stockArea("stockItems", "stockItem", "items", {
-    stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
-    stockItemAccessoryDetach:
-      "/admin/stock/items/:id/accessories/:accessoryId/detach",
-    stockItemListingAttach: "/admin/stock/items/:id/listings",
-    stockItemListingDetach: "/admin/stock/items/:id/listings/:listingId/detach",
-  }),
+  stockItems: stockArea(
+    "stockItems",
+    STOCK_TARGETS.stock_item.singular,
+    STOCK_TARGETS.stock_item.basePath,
+    {
+      stockItemAccessoryAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories`,
+      stockItemAccessoryDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories/:accessoryId/detach`,
+      stockItemListingAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings`,
+      stockItemListingDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings/:listingId/detach`,
+    },
+  ),
   // Staff manage the places that hold stock. Only an owner deletes one.
-  stockLocations: stockArea("stockLocations", "stockLocation", "locations"),
+  stockLocations: stockArea(
+    "stockLocations",
+    STOCK_TARGETS.stock_location.singular,
+    STOCK_TARGETS.stock_location.basePath,
+  ),
   support: {
     audience: OWNER_AUDIENCE,
     view: {

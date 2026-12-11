@@ -452,15 +452,20 @@ export const recordApi = <
   const updateHandler: RouteHandlerFn | undefined =
     updateFromBody !== undefined
       ? (request, params) =>
-          withAuth(request, readPolicy, (session, body) =>
-            answerParsed(parseBody("updateBodySchema", body), async (parsed) =>
-              respondToWrite(
-                await updateFromBody(params[paramName] as number, parsed),
-                200,
-                session,
-              ),
-            ),
-          )
+          withAuth(request, readPolicy, async (session, body) => {
+            const id = params[paramName] as number;
+            const parsed = parseBody("updateBodySchema", body);
+            if (!parsed.ok) {
+              return (await lookup(id, session)) === null
+                ? apiFailureResponse(singular, { kind: "not-found" })
+                : apiErrorResponse(parsed.error);
+            }
+            return respondToWrite(
+              await updateFromBody(id, parsed.value),
+              200,
+              session,
+            );
+          })
       : config.toUpdateInput === undefined
         ? undefined
         : handleUpdate(config.toUpdateInput);

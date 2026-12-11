@@ -25,9 +25,10 @@ the state or input that exposes the problem, its effect, and the preferred fix.
 4. **Make structural drift a type error.** If a dependency adds an operation,
    can that operation bypass the wrapper? Derive its names and signatures from
    the interface that it wraps.
-5. **Give each export a live caller.** Who reads the export in production? If
-   only tests or the same file read it, remove the export or move the helper
-   to the tests.
+5. **Remove test-only code and single-caller generalizations.** Who calls each
+   export, branch, flag, or factory in production? Delete test-only exports,
+   test-only branches, and unused generalizations. If only tests read a helper,
+   move it to the tests.
 6. **Remove the old path at cutover.** After a change or merge, do any callers
    still use the local copy? Check production code, test setup, and obsolete
    entry points.
@@ -173,3 +174,27 @@ the state or input that exposes the problem, its effect, and the preferred fix.
 48. **Prove that the case under test can occur.** Does any real transition reach
     the state that the test or model claims to cover? Exercise the transition
     and check that an incorrect outcome fails.
+
+## Schemas, libraries, and simplification
+
+49. **Express the full domain constraint in Valibot.** Does a schema accept
+    loose primitives (`v.number()`, `string`) where the contract needs a
+    positive whole number, a closed picklist, or a narrowed type? Tighten the
+    Valibot schema (`positiveIntegerSchema`, `integerAtLeast`, `v.picklist`)
+    and narrow internal parameters to the inferred type so invalid values fail
+    at the boundary.
+50. **Schematize wire responses and tie examples to them.** Do handlers,
+    request parsers, and API doc examples each describe the wire shape
+    separately? Put request and response schemas on one shared route
+    declaration, type handler answers from `v.InferOutput`, and parse doc
+    examples against the same schemas.
+51. **Use `@std`, `#fp`, and Deno built-ins instead of hand-rolled plumbing.**
+    Does new code rebuild objects or collections with manual loops,
+    `Object.fromEntries`, or custom helpers that `@std/collections`, other
+    `@std/*` packages, `#fp`, or Deno built-ins already provide? Replace the
+    custom code with the standard helper.
+52. **Merge parallel paths and reuse the shared builders.** Does new code
+    hand-write SQL, route wrappers, or form handlers where `#db/select/query.ts`,
+    `existsOn`, `txIdSet`, or an existing factory already does the job? Merge
+    near-identical implementations into one shared helper instead of keeping
+    two paths.

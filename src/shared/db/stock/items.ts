@@ -21,6 +21,7 @@ import {
   kitItemChoicesQuery,
   kitMembersOf,
 } from "#db/stock/accessories.ts";
+import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
   allItemListingLinksQuery,
   hasListingLinks,
@@ -36,13 +37,14 @@ import {
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
+  saveStockAttributesOn,
   statusCommand,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { errorResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
@@ -347,9 +349,16 @@ export const stockItemWrites = revisionWrites({
     if (refusal !== null) return errorResult(refusal);
     const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
     if (!saved.ok) return saved;
+    await saveStockAttributesOn(
+      tx,
+      "stock_item",
+      saved.value.id,
+      input.attributeOptionIds,
+      input.attributeRefusalMessage,
+    );
     const movement = savedMovementOrNull(stored, saved.value);
     if (movement !== null) await recordMovement(tx, saved.value, movement);
-    return saved;
+    return okResult(await stockSnapshotOn(tx, "stock_item", saved.value));
   },
 });
 
@@ -368,11 +377,12 @@ export const transitionStockItem: (
   },
   machine: STOCK_ITEM_MACHINE,
   rows: recordsOf(table),
+  target: "stock_item",
   written: (tx, item, stored) =>
     recordMovement(tx, item, statusChangeOf(stored)),
 });
 
-/** Delete one item, its history, and its notes and image uses. */
+/** Delete one item, its history, and its attributes, notes, and image uses. */
 export const deleteStockItem = deleteStoredRow({
   before: (id) => [
     deleteFrom(tables.stock_movements).where({ stockItemId: id }),

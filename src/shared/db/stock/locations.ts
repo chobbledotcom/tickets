@@ -14,6 +14,10 @@ import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
+  readStockSnapshots,
+  stockSnapshotOn,
+} from "#db/stock/attribute-snapshot.ts";
+import {
   clearStockRecordLinks,
   deleteStoredRow,
   type KeyedWrite,
@@ -21,6 +25,7 @@ import {
   type RevisionChecked,
   readCheckedRowOn,
   revisionWrites,
+  saveStockAttributesOn,
   statusCommand,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
@@ -62,9 +67,9 @@ export type StockLocation = DecodedRowOf<"stock_locations"> & {
  *  A create names none. */
 export type StockLocationInput = StockLocationFieldsInput & RevisionChecked;
 
-const withPathParts = (
-  row: DecodedRowOf<"stock_locations">,
-): StockLocation => ({
+const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
+  row: Row,
+) => ({
   ...row,
   code: codeOf(row.path),
   parentPath: parentPathOf(row.path),
@@ -75,6 +80,12 @@ const allRows = requestCachedTable(table, "id");
 /** Every location in tree order, for the list page and the JSON list. */
 export const getAllStockLocations = async (): Promise<StockLocation[]> =>
   inTreeOrder((await allRows.getAll()).map(withPathParts));
+
+/** The JSON list includes the choices stored with each location revision. */
+export const getStockLocationSnapshots = async (id?: number) =>
+  inTreeOrder(
+    (await readStockSnapshots("stock_location", id)).map(withPathParts),
+  );
 
 /** Narrow location fields in tree order, for image link pickers. */
 export const getStockLocationLinkOptions = async (): Promise<
@@ -182,8 +193,17 @@ export const stockLocationWrites = revisionWrites({
       tx,
     );
     if (!saved.ok) return saved;
+    await saveStockAttributesOn(
+      tx,
+      "stock_location",
+      saved.value.id,
+      input.attributeOptionIds,
+      input.attributeRefusalMessage,
+    );
     await writeMovedPaths(tx, placed.value.moved);
-    return okResult(withPathParts(saved.value));
+    return okResult(
+      await stockSnapshotOn(tx, "stock_location", withPathParts(saved.value)),
+    );
   },
 });
 
@@ -202,6 +222,7 @@ const moveStockLocation = statusCommand({
       : null,
   machine: STOCK_LOCATION_MACHINE,
   rows: recordsOf(table),
+  target: "stock_location",
 });
 
 /** Move one location to another status. The answer holds the two parts of
@@ -214,7 +235,7 @@ export const transitionStockLocation = async (
   return moved.ok ? okResult(withPathParts(moved.value)) : moved;
 };
 
-/** Delete one location and its notes and image uses. */
+/** Delete one location and its attributes, notes, and image uses. */
 export const deleteStockLocation = deleteStoredRow({
   before: (id) => clearStockRecordLinks("stock_location", id),
   machine: STOCK_LOCATION_MACHINE,

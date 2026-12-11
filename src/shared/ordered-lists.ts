@@ -20,6 +20,8 @@ type IdListPaths = {
 };
 
 /* jscpd:ignore-start -- static data, not code */
+import { STOCK_TARGETS } from "#shared/stock/targets.ts";
+
 const ID_LISTS = {
   answer: {
     listPath: "/admin/questions/:id",
@@ -82,14 +84,14 @@ const ID_LISTS = {
     rowPath: "/admin/settings/statuses/:id",
   },
   stockItemImage: {
-    listPath: "/admin/stock/items/:id/images",
+    listPath: `${STOCK_TARGETS.stock_item.basePath}/:id/images`,
     moved: "images.item.moved",
-    rowPath: "/admin/stock/items/:id/images/:imageId",
+    rowPath: `${STOCK_TARGETS.stock_item.basePath}/:id/images/:imageId`,
   },
   stockLocationImage: {
-    listPath: "/admin/stock/locations/:id/images",
+    listPath: `${STOCK_TARGETS.stock_location.basePath}/:id/images`,
     moved: "images.item.moved",
-    rowPath: "/admin/stock/locations/:id/images/:imageId",
+    rowPath: `${STOCK_TARGETS.stock_location.basePath}/:id/images/:imageId`,
   },
 } as const satisfies Record<string, IdListPaths>;
 /* jscpd:ignore-end */

@@ -8,6 +8,7 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 export type ResourceKind =
   | "attendee"
+  | "attribute"
   | "category"
   | "group"
   | "image"
@@ -66,6 +67,12 @@ export const seedRowBuilders = (
       quantity: 1,
     };
   },
+  attribute: (id, body) => ({
+    id,
+    name: body.name as string,
+    options: [],
+    scope: body.scope as string,
+  }),
   category: (id, body) => ({
     description: body.description as string,
     group_ids: body.group_ids as number[],
@@ -90,6 +97,7 @@ export const seedRowBuilders = (
     url: "https://images.example/image.png",
   }),
   item: (id, body) => ({
+    attribute_option_ids: [],
     height_mm: null,
     length_mm: null,
     width_mm: null,
@@ -111,6 +119,7 @@ export const seedRowBuilders = (
     const parent = (body.parent_path as string | undefined) ?? "";
     const code = body.code as string;
     return {
+      attribute_option_ids: [],
       inner_height_mm: null,
       inner_length_mm: null,
       inner_width_mm: null,

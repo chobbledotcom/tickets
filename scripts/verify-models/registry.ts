@@ -8,6 +8,7 @@ import {
   modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
+import { stockExtrasVerification } from "#scripts/verify-models/stock-extras-registration.ts";
 import { stockItemVerification } from "#scripts/verify-models/stock-item-registration.ts";
 import { stockListingVerification } from "#scripts/verify-models/stock-listing-registration.ts";
 import { stockLocationVerification } from "#scripts/verify-models/stock-location-registration.ts";
@@ -477,6 +478,7 @@ export const VERIFICATION_MODULES = [
   stockItemVerification,
   stockListingVerification,
   stockLocationVerification,
+  stockExtrasVerification,
   ...SUBSCRIPTION_MODULES,
 ] as const satisfies readonly VerificationModule[];
 /* jscpd:ignore-end */

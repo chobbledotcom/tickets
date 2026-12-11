@@ -59,6 +59,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const features = new Set<string>();
   const rows: Record<ResourceKind, AnyRow[]> = {
     attendee: [],
+    attribute: [],
     category: [],
     group: [],
     image: [],
@@ -113,6 +114,10 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     { kind: ResourceKind; list?: () => unknown }
   > = {
     "/api/admin/attendees": { kind: "attendee" },
+    "/api/admin/attributes": {
+      kind: "attribute",
+      list: () => ({ attributes: rows.attribute }),
+    },
     "/api/admin/categories": {
       kind: "category",
       list: () => ({ categories: rows.category }),
@@ -381,8 +386,28 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return json({ listing: link }, 201);
   };
 
+  const attributeOptionRoute = async (
+    request: Request,
+    pathname: string,
+  ): Promise<Response | null> => {
+    const match = pathname.match(/^\/api\/admin\/attributes\/(\d+)\/options$/);
+    if (match === null) return null;
+    const attribute = requiredMapValue(
+      new Map(rows.attribute.map((entry) => [entry.id, entry])),
+      Number(match[1]),
+    );
+    const { text } = (await request.json()) as { text: string };
+    // single-assignment-ignore: test fake appends the created attribute option
+    (attribute.options as { id: number; text: string }[]).push({
+      id: takeId(),
+      text,
+    });
+    return json({ attribute }, 201);
+  };
+
   const specialApiRoutes = [
     fixedPageOrNull,
+    attributeOptionRoute,
     updateRowRoute,
     transitionRoute,
     accessoryRoute,
@@ -451,6 +476,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
 
   return {
     attendees: rows.attendee,
+    attributes: rows.attribute,
     calls,
     categories: rows.category,
     features,

@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
-import type { AttributeListingRow } from "#routes/admin/settings/attribute-page-data.ts";
+import type { AttributeUseRow } from "#routes/admin/settings/attribute-page-data.ts";
 import {
   adminAttributeDeletePage,
   adminAttributeOptionDeletePage,
@@ -42,18 +42,22 @@ const OPTION: AttributeOption = ATTRIBUTE.options[0]!;
 // One active and one deactivated listing, each carrying the option texts it
 // selected — enough to tell the "muted" (deactivated) row apart from the live
 // one, and to prove the joined option texts render.
-const ACTIVE_LISTING: AttributeListingRow = {
+const ACTIVE_LISTING: AttributeUseRow = {
   active: true,
   id: 5,
   name: "Active Show",
   optionTexts: ["Red", "Blue"],
 };
-const DEACTIVATED_LISTING: AttributeListingRow = {
+const DEACTIVATED_LISTING: AttributeUseRow = {
   active: false,
   id: 6,
   name: "Old Show",
   optionTexts: ["Red"],
 };
+
+const listingGroup = (rows: AttributeUseRow[]) => [
+  { kind: "listing" as const, rows },
+];
 
 // Only option 10 has a listing count; option 11 is absent from the map, so its
 // cell must fall back to 0 (not 1, not undefined).
@@ -75,7 +79,7 @@ describe("adminAttributesPage (writable list)", () => {
       ATTRIBUTE,
       OWNER_SESSION,
       "Attribute name is required",
-      { listingCounts: COUNTS, listings: [] },
+      { counts: COUNTS, usageGroups: listingGroup([]) },
       { name: "Typed but not saved" },
     );
     expectIncludesAll(html, [
@@ -112,10 +116,10 @@ describe("adminAttributePage (detail)", () => {
   beforeAll(setupAttributePageTest);
   afterAll(resetFeaturePageTest);
 
-  const withListings = (listings: AttributeListingRow[]): string =>
+  const withListings = (listings: AttributeUseRow[]): string =>
     adminAttributePage(ATTRIBUTE, OWNER_SESSION, undefined, {
-      listingCounts: COUNTS,
-      listings,
+      counts: COUNTS,
+      usageGroups: listingGroup(listings),
     });
 
   it("marks Settings without opening the Attributes Add link", () => {
@@ -194,9 +198,13 @@ describe("adminAttributeOptionEditPage", () => {
   afterAll(resetFeaturePageTest);
 
   const html = (): string =>
-    adminAttributeOptionEditPage(ATTRIBUTE, OPTION, OWNER_SESSION, undefined, [
-      ACTIVE_LISTING,
-    ]);
+    adminAttributeOptionEditPage(
+      ATTRIBUTE,
+      OPTION,
+      OWNER_SESSION,
+      undefined,
+      listingGroup([ACTIVE_LISTING]),
+    );
 
   it("marks Settings active", () => {
     assertStringIncludes(html(), 'class="active" href="/admin/settings"');
@@ -349,8 +357,8 @@ describe("attribute pages in read-only mode", () => {
   it("keeps details readable without edit or delete controls", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = adminAttributePage(ATTRIBUTE, OWNER_SESSION, undefined, {
-      listingCounts: new Map([[10, 2]]),
-      listings: [],
+      counts: new Map([[10, 2]]),
+      usageGroups: listingGroup([]),
     });
     expectIncludesAll(html, ["Red", '<td class="col-quantity">2</td>']);
     assert(!html.includes('action="/admin/attributes/1/edit"'));
@@ -367,8 +375,8 @@ describe("attribute option arrows", () => {
 
   it("use their declared action routes", () => {
     const html = adminAttributePage(ATTRIBUTE, OWNER_SESSION, undefined, {
-      listingCounts: new Map(),
-      listings: [],
+      counts: new Map(),
+      usageGroups: listingGroup([]),
     });
     assert(!html.includes("/options/10/move-before"));
     expectIncludesAll(html, [
