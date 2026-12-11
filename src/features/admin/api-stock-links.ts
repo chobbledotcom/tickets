@@ -86,9 +86,8 @@ const itemChildAnswer = <
     ? jsonResponse({ [key]: wireLink(result.value) }, status)
     : itemChildFailure(refusals, result.error, linkParentId);
 
-/** Parse a stock row JSON body under `policy`, answering 404 when the stock
- *  row is missing on primary so invalid bodies distinguish missing rows from
- *  bad input. */
+/** Parse a stock row JSON body under `policy`. Answers 404 when the stock
+ *  row is missing on primary so bad input cannot mask a missing row. */
 export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
   spec: {
     readonly exists: (id: number) => Promise<boolean>;
