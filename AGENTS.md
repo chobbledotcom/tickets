@@ -795,6 +795,13 @@ automatic.
   failing. Warn and info findings are left to the strict `lint:ci` gate
 - `deno task lint:ci` — the strict read-only lint that precommit runs
 - `deno task build:edge` — build for Bunny Edge deployment
+- `deno task build:desktop` — build the desktop app with `deno-desktop desktop`,
+  pinned in `nix/desktop-deno.json` (all other tasks stay on Deno 2.5.6). Pass
+  `--release` to write packaged release files under `dist/desktop/release`.
+- `deno task start:desktop` — build and open the desktop app locally via
+  `start-desktop` (on Linux, `nix/desktop.nix` wraps it in a small GTK and
+  WebKit FHS environment). Outside `devenv shell`, the app creates its SQLite
+  file, `desktop.key` (mode `0600`), and upload folder in the user data folder.
 - `deno task diff-code-lines [base]` — count the changed lines of the branch
   by area (`src`, `test`, other) and by kind, then the changed code tokens.
   Its `src` line total is the count for the 1,000-line limit: comments, blank

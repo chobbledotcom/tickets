@@ -77,3 +77,11 @@ jobs:
     uses: $/.github/workflows/publish-image.yml
     with:
       release_tag: ${{ needs.release.outputs.tag }}
+
+  publish-desktop:
+    needs: release
+    permissions:
+      contents: write
+    uses: $/.github/workflows/publish-desktop.yml
+    with:
+      release_tag: ${{ needs.release.outputs.tag }}

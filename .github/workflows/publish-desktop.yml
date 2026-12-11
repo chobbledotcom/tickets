@@ -1,0 +1,97 @@
+name: Publish Desktop apps
+
+# Create Release calls this workflow after the GitHub release succeeds.
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+
+concurrency:
+  group: publish-desktop-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    # Release dispatches on other refs and forks cannot upload desktop assets.
+    if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+          - name: darwin-arm64
+            os: macos-latest
+          - name: darwin-x64
+            os: macos-15-intel
+          - name: windows-x64
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install desktop Deno
+        id: desktop-deno
+        run: bash scripts/ci/setup-desktop-deno.sh
+
+      - name: Cache desktop Deno dependencies
+        uses: actions/cache@v4.3.0
+        with:
+          path: ~/.cache/deno-desktop
+          key: deno-desktop-${{ runner.os }}-${{ runner.arch }}-${{ steps.desktop-deno.outputs.deno-version }}-${{ hashFiles('deno.lock', 'deno.json', 'e2e-payments/deno.json') }}
+          restore-keys: |
+            deno-desktop-${{ runner.os }}-${{ runner.arch }}-${{ steps.desktop-deno.outputs.deno-version }}-
+
+      - name: Install Deno dependencies
+        run: bash scripts/ci/deno-install.sh
+
+      - name: Build desktop release artifacts
+        run: deno task build:desktop --release
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: desktop-${{ matrix.name }}
+          path: dist/desktop/release/*
+          if-no-files-found: error
+
+  upload:
+    needs: build
+    if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download desktop artifacts
+        uses: actions/download-artifact@v4.3.0
+        with:
+          pattern: desktop-*
+          path: desktop-artifacts
+          merge-multiple: true
+
+      - name: Attach desktop artifacts to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" desktop-artifacts/* --repo "$GITHUB_REPOSITORY" --clobber

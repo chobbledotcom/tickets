@@ -647,6 +647,9 @@ deno task lint           # Format and lint code with Biome
 deno task lint:ci        # Strict read-only lint (what precommit runs everywhere)
 deno task typecheck      # Type check
 deno task build:edge     # Build for Bunny Edge
+deno task build:desktop  # Build the desktop app (pass --release for packaged output)
+deno task start:desktop  # Build and open the desktop app locally
+nix build .#default      # Build the desktop package from source via flake.nix
 deno task deploy:edge <script-id> # Build, upload, and publish to Bunny Edge using BUNNY_ACCESS_KEY from .env
 deno task backup         # Dump the database out-of-band (uploads to storage; --out <path> for a local .zip)
 deno task restore <backup.zip> # Restore the database at DB_URL from a local backup using DB_TOKEN from .env
