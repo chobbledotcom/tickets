@@ -251,39 +251,57 @@ const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
   NO_ACCESSORIES_READINESS,
 );
 
-/** Compute kit rollup and readiness for one assembled kit rooted at `rootId`.
- *  `reservedCountsAsReady` comes from the site's Warehouse setting. A page
- *  can read an item, and a delete can remove it before this read: that item
- *  has an empty rollup. A missing accessory is broken data, and throws. */
-export const kitRollupFor = (
-  rootId: number,
+/** The kits of one set of items and links. It groups the links one time, so
+ *  a caller can ask for many kits. `reservedCountsAsReady` comes from the
+ *  site's Warehouse setting. A page can read an item, and a delete can remove
+ *  it before this read: that item has an empty kit. A missing accessory is
+ *  broken data, and throws. */
+export const kitsOf = (
   itemsById: ReadonlyMap<number, StockMeasureItem>,
   links: readonly StockKitLink[],
   reservedCountsAsReady: boolean,
-): KitRollup => {
-  const root = itemsById.get(rootId);
-  if (root === undefined) return EMPTY_KIT_ROLLUP;
+) => {
   const outgoing = outgoingByParent(links);
-  const descendantIds = reachableFrom(rootId, (id) =>
-    (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
-  );
-  const { qtyByNode, requiredByNode } = propagateKitDemand(
-    rootId,
-    descendantIds,
-    outgoing,
-  );
-  const members: KitMember[] = sortedNumbers([...descendantIds]).map((id) => ({
-    item: requiredMapValue(itemsById, id),
-    quantity: requiredMapValue(qtyByNode, id),
-    requiredQuantity: requiredByNode.get(id) ?? 0,
-  }));
-  const summary = summarizeStockCollection(
-    [
-      { ...root, quantity: UNIT_QUANTITY },
-      ...members.map(({ item, quantity }) => ({ ...item, quantity })),
-    ],
-    links,
-    "assembled",
-  );
-  return kitRollupFrom(summary, readinessOf(members, reservedCountsAsReady));
+  const membersOf = (rootId: number): KitMember[] => {
+    const descendantIds = reachableFrom(rootId, (id) =>
+      (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
+    );
+    const { qtyByNode, requiredByNode } = propagateKitDemand(
+      rootId,
+      descendantIds,
+      outgoing,
+    );
+    return sortedNumbers([...descendantIds]).map((id) => ({
+      item: requiredMapValue(itemsById, id),
+      quantity: requiredMapValue(qtyByNode, id),
+      requiredQuantity: requiredByNode.get(id) ?? 0,
+    }));
+  };
+  /** Readiness alone, for a list that shows no kit totals. */
+  const readiness = (rootId: number): KitReadiness =>
+    itemsById.has(rootId)
+      ? readinessOf(membersOf(rootId), reservedCountsAsReady)
+      : NO_ACCESSORIES_READINESS;
+  /** Readiness and the physical totals of the assembled kit. */
+  const rollup = (rootId: number): KitRollup => {
+    const root = itemsById.get(rootId);
+    if (root === undefined) return EMPTY_KIT_ROLLUP;
+    const members = membersOf(rootId);
+    const summary = summarizeStockCollection(
+      [
+        { ...root, quantity: UNIT_QUANTITY },
+        ...members.map(({ item, quantity }) => ({ ...item, quantity })),
+      ],
+      links,
+      "assembled",
+    );
+    return kitRollupFrom(summary, readinessOf(members, reservedCountsAsReady));
+  };
+  return { readiness, rollup };
 };
+
+/** The rollup of one assembled kit rooted at `rootId`. */
+export const kitRollupFor = (
+  rootId: number,
+  ...kitFacts: Parameters<typeof kitsOf>
+): KitRollup => kitsOf(...kitFacts).rollup(rootId);
