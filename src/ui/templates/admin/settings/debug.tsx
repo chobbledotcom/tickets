@@ -303,7 +303,7 @@ const DEBUG_SECTIONS: readonly DebugSectionSpec[] = [
   {
     rows: ({ bunny }) => [
       {
-        label: t("debug.field.file_storage_images"),
+        label: t("debug.field.file_storage"),
         value: storageBackendBadge(bunny.storageBackend),
       },
       statusRow(t("debug.field.cdn_management"), bunny.cdnEnabled),

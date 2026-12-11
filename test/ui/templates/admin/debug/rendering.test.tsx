@@ -291,7 +291,7 @@ describe("admin debug template rendering", () => {
       const html = adminDebugPage(debugOwnerSession, pageState);
       expectBadgeRow(
         html,
-        t("debug.field.file_storage_images"),
+        t("debug.field.file_storage"),
         backendBadge.variant,
         backendBadge.label,
       );

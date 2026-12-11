@@ -10,25 +10,13 @@ import { join } from "@std/path";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { guideVideoFor } from "#shared/guide-video.ts";
 import { currentGuideVideos } from "#shared/guide-videos.ts";
+import { readFileOrNull } from "#shared/read-file.ts";
 
 /** Where the recorder writes one guide's MP4, relative to the working tree. */
 const GUIDE_VIDEO_DIR = "reports/guides";
 
 /** The site path that the development map names for one local video. */
 const localGuideVideoPath = (slug: string): string => `/guide-videos/${slug}`;
-
-/** One guide's MP4 bytes, or null when the recorder has not written it. */
-const readLocalGuideVideo = async (
-  slug: string,
-): Promise<Uint8Array | null> => {
-  try {
-    return await Deno.readFile(join(GUIDE_VIDEO_DIR, slug, "guide.mp4"));
-  } catch (error) {
-    // A guide that was never recorded is a genuine 404, not a broken site.
-    if (error instanceof Deno.errors.NotFound) return null;
-    throw error;
-  }
-};
 
 export const handleLocalGuideVideo: TypedRouteHandler<
   "GET /guide-videos/:slug"
@@ -37,7 +25,7 @@ export const handleLocalGuideVideo: TypedRouteHandler<
   if (video?.video !== localGuideVideoPath(slug)) {
     return new Response(null, { status: 404 });
   }
-  const bytes = await readLocalGuideVideo(slug);
+  const bytes = await readFileOrNull(join(GUIDE_VIDEO_DIR, slug, "guide.mp4"));
   return bytes === null
     ? new Response(null, { status: 404 })
     : new Response(bytes.buffer as BodyInit, {

@@ -19,14 +19,14 @@ import { authPageAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
-import { errorMessage } from "#shared/error-message.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
+import { ErrorCode, logError } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { getStorageBackend } from "#shared/storage/config.ts";
 import {
   downloadRaw,
   getBasename,
-  isStorageEnabled,
   listFilesWithMeta,
   type StorageFileMeta,
 } from "#shared/storage.ts";
@@ -55,15 +55,28 @@ const toBackupEntries = (files: StorageFileMeta[]): BackupEntry[] =>
     .toReversed()
     .map(parseBackupEntry);
 
+/** Read folder metadata, or report the raw error and return null on failure. */
+const loadBackupFilesOrNull = async (): Promise<StorageFileMeta[] | null> => {
+  try {
+    return await listFilesWithMeta(backupDir());
+  } catch (error) {
+    // Keep the original error (with URL and folder path) for Sentry while the
+    // page renders a plain message with no internal paths.
+    logError({ code: ErrorCode.STORAGE_LIST, detail: "backup listing", error });
+    return null;
+  }
+};
+
 const getBackupPageState = async (): Promise<BackupPageState> => {
+  const storageBackend = getStorageBackend();
   const base = {
     encryptionKey: getEncryptionKeyString(),
     isRemote: isRemoteDatabase(),
-    listingError: null,
+    listingFailed: false,
     maxBackups: MAX_BACKUPS,
-    storageEnabled: isStorageEnabled(),
+    storageBackend,
   };
-  if (!base.storageEnabled) {
+  if (storageBackend === "none") {
     return { ...base, backups: [], createBlocked: null };
   }
 
@@ -71,23 +84,10 @@ const getBackupPageState = async (): Promise<BackupPageState> => {
   const createBlocked = budget.fits
     ? null
     : { available: budget.available, needed: budget.needed };
-  try {
-    return {
-      ...base,
-      backups: toBackupEntries(await listFilesWithMeta(backupDir())),
-      createBlocked,
-    };
-  } catch (err) {
-    // A storage listing failure must not hide the encryption key or the
-    // out-of-band restore instructions. The page shows it as a failure,
-    // never as an empty backup list.
-    return {
-      ...base,
-      backups: [],
-      createBlocked,
-      listingError: errorMessage(err),
-    };
-  }
+  const files = await loadBackupFilesOrNull();
+  return files === null
+    ? { ...base, backups: [], createBlocked, listingFailed: true }
+    : { ...base, backups: toBackupEntries(files), createBlocked };
 };
 
 const handleBackupGet: TypedRouteHandler<"GET /admin/backup"> = authPageAt(

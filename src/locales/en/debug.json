@@ -58,7 +58,7 @@
   "debug.field.read_only_from": "Read-only from",
   "debug.field.renewal_url": "Renewal URL",
   "debug.field.server_time_utc": "Server time (UTC)",
-  "debug.field.file_storage_images": "File storage (images)",
+  "debug.field.file_storage": "File storage",
   "debug.field.cdn_management": "CDN management",
   "debug.field.cdn_hostname": "CDN hostname",
   "debug.field.custom_domain": "Custom domain",

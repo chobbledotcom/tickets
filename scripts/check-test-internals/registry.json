@@ -830,7 +830,6 @@
   "test/integration/stripe/webhook-config.test.ts": 2,
   "test/integration/stripe/webhook.test.ts": 1,
   "test/integration/test-utils/compat.test.ts": 1,
-  "test/integration/test-utils/describe-with-env-storage.test.ts": 1,
   "test/integration/test-utils/record-queries.test.ts": 1,
   "test/integration/test-utils/stubs-and-mocks.test.ts": 1,
   "test/integration/tooling/cli.test.ts": 2,

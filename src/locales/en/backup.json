@@ -1,6 +1,7 @@
 {
   "backup.page_title": "Database backup",
   "backup.local_database_warning": "Backup and restore is designed for remote databases (libsql://). You are currently using a local database.",
+  "backup.local_storage_notice": "This server saves backups on its own disk instead of online file storage.",
   "backup.storage_not_configured": "Storage is not configured. Backups require Bunny CDN or local storage to be enabled.",
   "backup.encryption_key_heading": "Encryption key",
   "backup.encryption_key_description": "You will need this key to restore a backup to a different site. Store it securely — it cannot be recovered.",
@@ -10,7 +11,7 @@
   "backup.create_too_large": "<p>This database is now too big to back up from this page. A full backup needs about {needed} database calls. One page request only allows {available}.</p><p>Run <code>deno task backup</code> from a checkout of this app instead. Backups made that way still appear on this page.</p>",
   "backup.create_too_large_error": "This database is too big to back up from this page. Run deno task backup from a checkout of this app instead.",
   "backup.existing_backups_heading": "Existing backups",
-  "backup.listing_error": "Could not read the list of backups: {error}",
+  "backup.listing_error": "Could not read the list of backups. Try again later.",
   "backup.no_backups_found": "No backups found.",
   "backup.table_timestamp": "Timestamp",
   "backup.table_size": "Size",

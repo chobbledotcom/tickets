@@ -19,12 +19,12 @@ import {
 import type { ImageTargetTranscoder } from "#shared/images/transcode.ts";
 import { MAX_ATTACHMENT_SIZE, MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { sortByName } from "#shared/name-order.ts";
+import { readFileOrNull } from "#shared/read-file.ts";
 import { listBunnyDir } from "#shared/storage/bunny-listing.ts";
 import {
-  getLocalStoragePath,
-  getStorageBackend,
-  getStorageConfig,
   isStorageEnabled,
+  type ResolvedStorage,
+  resolveStorage,
   runWithStorageConfig,
   setStorageConfigForTest,
 } from "#shared/storage/config.ts";
@@ -32,12 +32,7 @@ import { streamChunks } from "#shared/stream-chunks.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 import { getDeleteOverride } from "#shared/test-overrides.ts";
 
-export {
-  getStorageBackend,
-  isStorageEnabled,
-  runWithStorageConfig,
-  setStorageConfigForTest,
-};
+export { isStorageEnabled, runWithStorageConfig, setStorageConfigForTest };
 
 const EXT_TO_MIME = Object.fromEntries(
   IMAGE_MIMES.map((mime) => [IMAGE_FORMATS[mime].extension, mime]),
@@ -114,75 +109,97 @@ export const IMAGE_ERROR_MESSAGES: Record<ImageValidationError, string> = {
  * WebP, so stored image variants always carry the `.webp` extension. */
 export const generateWebpFilename = (): string => `${crypto.randomUUID()}.webp`;
 
-/** Write encrypted bytes to local storage, creating parent directories. */
+/** Write raw or encrypted bytes to local storage and create parent folders. */
 const localWrite = async (
+  dir: string,
   data: Uint8Array,
   filename: string,
 ): Promise<void> => {
-  const path = `${getLocalStoragePath() as string}/${filename}`;
+  const path = `${dir}/${filename}`;
   await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
   await Deno.writeFile(path, data);
 };
 
-/** Read encrypted bytes from the local storage directory. Returns null if missing. */
-const localRead = async (filename: string): Promise<Uint8Array | null> => {
-  const dir = getLocalStoragePath() as string;
-  try {
-    return await Deno.readFile(`${dir}/${filename}`);
-  } catch (err) {
-    if (err instanceof Deno.errors.NotFound) return null;
-    throw err;
+type BunnyStorage = Extract<ResolvedStorage, { kind: "bunny" }>;
+
+const requireStorage = (): Exclude<ResolvedStorage, { kind: "none" }> => {
+  const storage = resolveStorage();
+  if (storage.kind === "none") {
+    throw new Error(
+      "Storage is not configured. Set STORAGE_ZONE_NAME and STORAGE_ZONE_KEY for Bunny CDN, or LOCAL_STORAGE_PATH for local storage.",
+    );
   }
+  return storage;
 };
 
-/** Remove a file from the local storage directory */
-const localRemove = async (filename: string): Promise<void> => {
-  const dir = getLocalStoragePath() as string;
-  await Deno.remove(`${dir}/${filename}`);
+const dispatchStorage = async <T>(
+  local: (dir: string) => Promise<T>,
+  bunny: (storage: BunnyStorage) => Promise<T>,
+): Promise<T> => {
+  const storage = requireStorage();
+  return storage.kind === "local"
+    ? await local(storage.path)
+    : await bunny(storage);
 };
 
 /** Lazily load the Bunny storage SDK on first Bunny operation. */
 const loadStorageSdk = once(() => import("@bunny.net/storage-sdk"));
 
-/** Connect to the Bunny storage zone and return the zone and SDK handle. */
-const connectZone = async () => {
-  const config = getStorageConfig();
-  if (!config.zoneName || !config.zoneKey) {
-    throw new Error(
-      "Storage is not configured. Set STORAGE_ZONE_NAME and STORAGE_ZONE_KEY for Bunny CDN, or LOCAL_STORAGE_PATH for local storage.",
-    );
-  }
+type StorageSdk = Awaited<ReturnType<typeof loadStorageSdk>>;
+type StorageZoneHandle = ReturnType<
+  StorageSdk["zone"]["connect_with_accesskey"]
+>;
+
+/** Connect to Bunny storage, count one subrequest, and run one file action. */
+const withBunnyFile = async <T>(
+  storage: BunnyStorage,
+  label: string,
+  filename: string,
+  run: (
+    file: StorageSdk["file"],
+    sz: StorageZoneHandle,
+    path: string,
+  ) => Promise<T>,
+): Promise<T> => {
   const sdk = await loadStorageSdk();
   const sz = sdk.zone.connect_with_accesskey(
     sdk.regions.StorageRegion.Falkenstein,
-    config.zoneName,
-    config.zoneKey,
+    storage.zoneName,
+    storage.zoneKey,
   );
-  return { sdk, sz };
+  countExternalSubrequest(label);
+  return await run(sdk.file, sz, `/${filename}`);
 };
 
 /** Upload raw bytes to storage, routing to local or Bunny based on config */
-export const uploadRaw = async (
+export const uploadRaw = (
   data: Uint8Array,
   filename: string,
-): Promise<string> => {
-  if (getLocalStoragePath() !== null) {
-    await localWrite(data, filename);
-    return filename;
-  }
-  const { sdk, sz } = await connectZone();
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(data);
-      controller.close();
+): Promise<string> =>
+  dispatchStorage(
+    async (dir) => {
+      await localWrite(dir, data, filename);
+      return filename;
     },
-  });
-  countExternalSubrequest("storage upload");
-  await sdk.file.upload(sz, `/${filename}`, stream as never, {
-    contentType: "application/octet-stream",
-  });
-  return filename;
-};
+    async (storage) => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(data);
+          controller.close();
+        },
+      });
+      await withBunnyFile(
+        storage,
+        "storage upload",
+        filename,
+        (file, sz, path) =>
+          file.upload(sz, path, stream as never, {
+            contentType: "application/octet-stream",
+          }),
+      );
+      return filename;
+    },
+  );
 
 /** Encrypt and upload bytes */
 const encryptAndUpload = async (
@@ -221,22 +238,24 @@ const isFileNotFound = (err: Error): boolean =>
   err.message.startsWith("File not found:");
 
 /** Download raw bytes from storage. Returns null if the file does not exist. */
-export const downloadRaw = async (
-  filename: string,
-): Promise<Uint8Array | null> => {
-  if (getLocalStoragePath() !== null) {
-    return localRead(filename);
-  }
-  try {
-    const { sdk, sz } = await connectZone();
-    countExternalSubrequest("storage download");
-    const { stream } = await sdk.file.download(sz, `/${filename}`);
-    return collectStream(stream as ReadableStream<Uint8Array>);
-  } catch (err) {
-    if (isFileNotFound(err as Error)) return null;
-    throw err;
-  }
-};
+export const downloadRaw = (filename: string): Promise<Uint8Array | null> =>
+  dispatchStorage(
+    (dir) => readFileOrNull(`${dir}/${filename}`),
+    async (storage) => {
+      try {
+        const { stream } = await withBunnyFile(
+          storage,
+          "storage download",
+          filename,
+          (file, sz, path) => file.download(sz, path),
+        );
+        return collectStream(stream as ReadableStream<Uint8Array>);
+      } catch (err) {
+        if (isFileNotFound(err as Error)) return null;
+        throw err;
+      }
+    },
+  );
 
 /**
  * Download and decrypt a file.
@@ -256,13 +275,17 @@ export const downloadImage = async (
 export const deleteFile = async (filename: string): Promise<void> => {
   const override = getDeleteOverride();
   if (override) throw override;
-  if (getLocalStoragePath() !== null) {
-    await localRemove(filename);
-    return;
-  }
-  const { sdk, sz } = await connectZone();
-  countExternalSubrequest("storage delete");
-  await sdk.file.remove(sz, `/${filename}`);
+  await dispatchStorage(
+    (dir) => Deno.remove(`${dir}/${filename}`),
+    async (storage) => {
+      await withBunnyFile(
+        storage,
+        "storage delete",
+        filename,
+        (file, sz, path) => file.remove(sz, path),
+      );
+    },
+  );
 };
 
 export { MAX_ATTACHMENT_SIZE };
@@ -351,41 +374,44 @@ const splitListingPrefix = (
 };
 
 /** List stored files (name and size) matching a path prefix, sorted by name. */
-export const listFilesWithMeta = async (
+export const listFilesWithMeta = (
   prefix: string,
 ): Promise<StorageFileMeta[]> => {
   const { dir, namePrefix } = splitListingPrefix(prefix);
-  if (getLocalStoragePath() !== null) {
-    const base = `${getLocalStoragePath() as string}/${dir}`;
-    const entries = await readDirSafe(base);
-    const files = await Promise.all(
-      entries
-        .filter((e) => e.isFile && e.name.startsWith(namePrefix))
-        .map(async (e) => ({
-          name: `${dir}${e.name}`,
-          size: (await Deno.stat(`${base}${e.name}`)).size,
-        })),
-    );
-    return sortByName(files);
-  }
-  const config = getStorageConfig();
-  const items = await listBunnyDir(
-    config.zoneName,
-    config.zoneKey,
-    dir,
-    prefix,
-  );
-  return sortByName(
-    items
-      // Bunny lists directories alongside files. Keep only files so per-site
-      // backup folders do not appear as entries (local storage filters isFile).
-      .filter((item) => !item.IsDirectory)
-      .map((item) => ({
-        name: String(item.ObjectName || ""),
-        size: Number(item.Length) || 0,
-      }))
-      .filter((f) => f.name !== "" && f.name.startsWith(namePrefix))
-      .map((f) => ({ name: `${dir}${f.name}`, size: f.size })),
+  return dispatchStorage(
+    async (root) => {
+      const base = `${root}/${dir}`;
+      const entries = await readDirSafe(base);
+      const files = await Promise.all(
+        entries
+          .filter((e) => e.isFile && e.name.startsWith(namePrefix))
+          .map(async (e) => ({
+            name: `${dir}${e.name}`,
+            size: (await Deno.stat(`${base}${e.name}`)).size,
+          })),
+      );
+      return sortByName(files);
+    },
+    async (storage) => {
+      const items = await listBunnyDir(
+        storage.zoneName,
+        storage.zoneKey,
+        dir,
+        prefix,
+      );
+      return sortByName(
+        items
+          // Bunny lists directories alongside files. Keep only files so per-site
+          // backup folders do not appear as entries (local storage filters isFile).
+          .filter((item) => !item.IsDirectory)
+          .map((item) => ({
+            name: String(item.ObjectName || ""),
+            size: Number(item.Length) || 0,
+          }))
+          .filter((f) => f.name !== "" && f.name.startsWith(namePrefix))
+          .map((f) => ({ name: `${dir}${f.name}`, size: f.size })),
+      );
+    },
   );
 };
 
