@@ -12,6 +12,7 @@ import {
   splitOptionIds,
 } from "#db/attributes.ts";
 import { tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { entityPageById, orNotFound } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";
@@ -78,12 +79,12 @@ const pages = recordPages(attributeRecord, {
 });
 
 /** The usage both detail pages show: which records selected each of the
- * attribute's options across every record kind the attribute's scope offers. */
+ * attribute's options across the active record kinds the scope offers. */
 const loadAttributeUse = async (attribute: AttributeWithOptions) => {
-  const uses = await getAttributeUse(
-    attribute.id,
-    kindsOfferedBy(attribute.scope),
+  const kinds = kindsOfferedBy(attribute.scope).filter(
+    (kind) => kind === "listing" || settingsRead.features.warehouse,
   );
+  const uses = await getAttributeUse(attribute.id, kinds);
   return {
     counts: optionUsageCounts(uses),
     groupsFor: (options: AttributeOption[]) =>

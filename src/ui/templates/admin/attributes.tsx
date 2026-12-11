@@ -1,9 +1,6 @@
 // effects: pure
 
-import type {
-  AttributeScope,
-  AttributeTargetKind,
-} from "#db/attributes/target.ts";
+import type { AttributeTargetKind } from "#db/attributes/target.ts";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -60,6 +57,7 @@ const ATTRIBUTE_USAGE_META: Readonly<
     AttributeTargetKind,
     {
       readonly columnKey: string;
+      readonly countColumnKey: string;
       readonly destination: "listing" | "stockItem" | "stockLocation";
       readonly headingKey: string;
       readonly noneKey: string;
@@ -71,6 +69,7 @@ const ATTRIBUTE_USAGE_META: Readonly<
 > = {
   listing: {
     columnKey: "terms.listing",
+    countColumnKey: "attributes.listings_column",
     destination: "listing",
     headingKey: "attributes.listings.heading",
     noneKey: "attributes.listings.none",
@@ -80,6 +79,7 @@ const ATTRIBUTE_USAGE_META: Readonly<
   },
   stock_item: {
     columnKey: "attributes.stock_item_column",
+    countColumnKey: "attributes.stock_items_column",
     destination: "stockItem",
     headingKey: "attributes.stock_items.heading",
     noneKey: "attributes.stock_items.none",
@@ -89,6 +89,7 @@ const ATTRIBUTE_USAGE_META: Readonly<
   },
   stock_location: {
     columnKey: "attributes.stock_location_column",
+    countColumnKey: "attributes.stock_locations_column",
     destination: "stockLocation",
     headingKey: "attributes.stock_locations.heading",
     noneKey: "attributes.stock_locations.none",
@@ -97,14 +98,15 @@ const ATTRIBUTE_USAGE_META: Readonly<
     optionNoneKey: "attributes.edit_option.stock_locations_none",
   },
 };
-
-const SCOPE_COUNT_HEADER: Readonly<Record<AttributeScope, string>> = {
-  all: "attributes.records_column",
-  listing: "attributes.listings_column",
-  location: "attributes.stock_locations_column",
-  stock: "attributes.stock_items_column",
-};
 /* jscpd:ignore-end */
+
+const countColumnKey = ([
+  only,
+  second,
+]: readonly AttributeUsageGroup[]): string =>
+  only !== undefined && second === undefined
+    ? ATTRIBUTE_USAGE_META[only.kind].countColumnKey
+    : "attributes.records_column";
 
 const attributeOptionColumn: TableColumn<AttributeUseRow> =
   translatedTableColumn("attributes.options_column", (row) =>
@@ -240,7 +242,7 @@ export const adminAttributePage = (
           addFormHtml: attributeOptionForm.render(),
           addFormId: "new-attribute-option",
           addLabel: t("attributes.add_option"),
-          countHeader: t(SCOPE_COUNT_HEADER[attribute.scope]),
+          countHeader: t(countColumnKey(data.usageGroups)),
           counts: data.counts,
           emptyText: t("attributes.no_options"),
           heading: t("attributes.options_heading"),

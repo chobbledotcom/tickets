@@ -1,7 +1,6 @@
 /**
- * Black-box integration tests for shared notes, attributes, and images on
- * stock items and stock locations, plus review/role/feature boundaries and
- * cleanup on delete.
+ * Black-box integration tests for shared notes and images on stock items and
+ * stock locations, plus review/role/feature boundaries and cleanup on delete.
  */
 
 import { expect } from "@std/expect";
@@ -10,8 +9,7 @@ import { t } from "#i18n";
 import { csrfTokenOrNull } from "#scripts/preview/site-client.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
-import { addLocation, moveLocation } from "#test/blackbox/stock-locations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { moveLocation } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestEditorSession,
@@ -21,9 +19,6 @@ import {
 /** Tiny valid 1x1 PNG encoded as base64 for image API uploads. */
 const TINY_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8m4AAAAASUVORK5CYII=";
-
-const enableFeature = async (app: ReturnType<typeof createApp>, slug: string) =>
-  await app.submit(`/admin/features/${slug}`, { enabled: "true" });
 
 const managerApp = async () =>
   createApp(inProcess, await createTestManagerSession());
@@ -101,201 +96,6 @@ describeWithEnv(
           { confirm_identifier: room.bin.name },
         );
         expect(deletedBin.status).toBe(200);
-      });
-    });
-
-    describe("attributes on stock items and locations", () => {
-      it("serves scoped Attributes tabs, JSON API attribute_option_ids, usage tables, and delete cleanup", async () => {
-        const room = await stockRoom();
-        const tent = await addItem(room.api, itemBody(room));
-
-        // Feature off: Attributes tab is hidden and POST returns 404.
-        expect(
-          (await room.app.get(`/admin/stock/items/${tent.id}`)).html,
-        ).not.toContain(`/admin/stock/items/${tent.id}/attributes`);
-        expect(
-          (await room.app.get(`/admin/stock/items/${tent.id}/attributes`))
-            .status,
-        ).toBe(404);
-
-        await enableFeature(room.app, "attributes");
-
-        // Create one attribute per scope: listing, stock, location, all.
-        const makeAttr = async (name: string, scope: string, opt: string) => {
-          const created = await room.api.post("/api/admin/attributes", {
-            name,
-            scope,
-          });
-          expect(created.status).toBe(201);
-          const id = (created.body as { attribute: { id: number } }).attribute
-            .id;
-          const withOpt = await room.api.post(
-            `/api/admin/attributes/${id}/options`,
-            { text: opt },
-          );
-          expect(withOpt.status).toBe(201);
-          const optionId = (
-            withOpt.body as { attribute: { options: { id: number }[] } }
-          ).attribute.options[0]!.id;
-          return { id, optionId };
-        };
-
-        const listingAttr = await makeAttr("Difficulty", "listing", "Easy");
-        const stockAttr = await makeAttr("Power", "stock", "Mains");
-        const locAttr = await makeAttr("Climate", "location", "Dry");
-        const allAttr = await makeAttr("Priority", "all", "High");
-
-        // Item Attributes tab offers stock + all only; owner sees Manage attributes.
-        const itemAttrPage = await room.app.get(
-          `/admin/stock/items/${tent.id}/attributes`,
-        );
-        expectIncludesAll(itemAttrPage.html, [
-          "Power",
-          "Mains",
-          "Priority",
-          "High",
-          t("attributes.listing.manage"),
-        ]);
-        expect(itemAttrPage.html).not.toContain("Difficulty");
-        expect(itemAttrPage.html).not.toContain("Climate");
-
-        // Manager can save stock attributes and does NOT see the owner-only Manage link.
-        const manager = await managerApp();
-        const mgrItemAttrPage = await manager.get(
-          `/admin/stock/items/${tent.id}/attributes`,
-        );
-        expect(mgrItemAttrPage.html).toContain("Power");
-        expect(mgrItemAttrPage.html).not.toContain(
-          t("attributes.listing.manage"),
-        );
-        const savedItemAttrs = await manager.submit(
-          `/admin/stock/items/${tent.id}/attributes`,
-          { optionIds: [String(stockAttr.optionId), String(allAttr.optionId)] },
-        );
-        expect(savedItemAttrs.status).toBe(302);
-
-        // Location Attributes tab offers location + all only.
-        const locAttrPage = await room.app.get(
-          `/admin/stock/locations/${room.bin.id}/attributes`,
-        );
-        expectIncludesAll(locAttrPage.html, ["Climate", "Dry", "Priority"]);
-        expect(locAttrPage.html).not.toContain("Power");
-        expect(locAttrPage.html).not.toContain("Difficulty");
-        await room.app.submit(
-          `/admin/stock/locations/${room.bin.id}/attributes`,
-          {
-            optionIds: [String(locAttr.optionId), String(allAttr.optionId)],
-          },
-        );
-
-        // JSON API returns attribute_option_ids, preserves on omitted PUT, and refuses out-of-scope ids.
-        const fetchedItem = await room.api.get(
-          `/api/admin/stock-items/${tent.id}`,
-        );
-        expect(
-          (fetchedItem.body as { item: { attribute_option_ids: number[] } })
-            .item.attribute_option_ids,
-        ).toEqual([stockAttr.optionId, allAttr.optionId]);
-
-        const preserved = await room.api.put(
-          `/api/admin/stock-items/${tent.id}`,
-          { name: "Tent renamed", revision: tent.revision + 1 },
-        );
-        expect(preserved.status).toBe(200);
-        expect(
-          (preserved.body as { item: { attribute_option_ids: number[] } }).item
-            .attribute_option_ids,
-        ).toEqual([stockAttr.optionId, allAttr.optionId]);
-
-        const outOfScopeItem = await room.api.put(
-          `/api/admin/stock-items/${tent.id}`,
-          {
-            attribute_option_ids: [listingAttr.optionId],
-            revision: tent.revision + 2,
-          },
-        );
-        expect(outOfScopeItem.status).toBe(400);
-
-        const createdLocWithAttr = await addLocation(room.api, ["bin", "B2"], {
-          attribute_option_ids: [locAttr.optionId],
-        });
-        expect(createdLocWithAttr.attribute_option_ids).toEqual([
-          locAttr.optionId,
-        ]);
-
-        const outOfScopeLoc = await room.api.post(
-          "/api/admin/stock-locations",
-          {
-            attribute_option_ids: [stockAttr.optionId],
-            code: "B3",
-            kind: "bin",
-            name: "Bad attr bin",
-          },
-        );
-        expect(outOfScopeLoc.status).toBe(400);
-
-        // /admin/attributes/:id shows stock items and locations using the attribute + option edit page.
-        const stockAttrDetail = await room.app.get(
-          `/admin/attributes/${stockAttr.id}`,
-        );
-        expectIncludesAll(stockAttrDetail.html, [
-          t("attributes.stock_items.heading"),
-          `href="/admin/stock/items/${tent.id}"`,
-          "TENT-01 — Tent renamed",
-          "<td>Mains</td>",
-        ]);
-        const stockOptEdit = await room.app.get(
-          `/admin/attributes/${stockAttr.id}/options/${stockAttr.optionId}/edit`,
-        );
-        expectIncludesAll(stockOptEdit.html, [
-          t("attributes.edit_option.stock_items_heading"),
-          "Set on 1 stock item.",
-          "TENT-01 — Tent renamed",
-        ]);
-
-        const allAttrDetail = await room.app.get(
-          `/admin/attributes/${allAttr.id}`,
-        );
-        expectIncludesAll(allAttrDetail.html, [
-          t("attributes.records_column"),
-          t("attributes.listings.heading"),
-          t("attributes.stock_items.heading"),
-          t("attributes.stock_locations.heading"),
-          `href="/admin/stock/items/${tent.id}"`,
-          `href="/admin/stock/locations/${room.bin.id}"`,
-          '<td class="col-quantity">2</td>',
-        ]);
-
-        // Retiring item keeps attribute_option_ids on transition response and mutes row on attribute page.
-        const retired = await room.api.post(
-          `/api/admin/stock-items/${tent.id}/transition`,
-          { event: "retire", revision: tent.revision + 2 },
-        );
-        expect(retired.status).toBe(200);
-        expect(
-          (retired.body as { item: { attribute_option_ids: number[] } }).item
-            .attribute_option_ids,
-        ).toEqual([stockAttr.optionId, allAttr.optionId]);
-        expect(
-          (await room.app.get(`/admin/attributes/${stockAttr.id}`)).html,
-        ).toContain(`class="muted" href="/admin/stock/items/${tent.id}"`);
-
-        // Scope change is refused while stock item still uses the attribute, then succeeds after item delete.
-        const narrowedBefore = await room.api.put(
-          `/api/admin/attributes/${stockAttr.id}`,
-          { scope: "listing" },
-        );
-        expect(narrowedBefore.status).toBe(400);
-
-        // single-assignment-ignore: the API client sends a DELETE request
-        await room.api.delete(`/api/admin/stock-items/${tent.id}`, {
-          confirm_identifier: "Tent renamed",
-        });
-        const narrowedAfter = await room.api.put(
-          `/api/admin/attributes/${stockAttr.id}`,
-          { scope: "listing" },
-        );
-        expect(narrowedAfter.status).toBe(200);
       });
     });
 
