@@ -5,7 +5,7 @@
 
 import type { Api } from "#test/blackbox/api.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 export interface Shop {
@@ -23,7 +23,7 @@ export interface Pages {
 }
 
 /** Record labels follow the last navigation bar and precede the editor templates. */
-const labelsOfKind = (page: Page, selector: string): string => {
+export const labelsOfKind = (page: PageScope, selector: string): string => {
   const ordered = Array.from(
     pageRoot(page).querySelectorAll(`nav,template,${selector}`),
   );

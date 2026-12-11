@@ -58,11 +58,10 @@ describe("the package section helpers", () => {
   };
 
   it("reads only the named section", () => {
+    const other =
+      '<fieldset data-package-section="8"><legend>Other kit</legend></fieldset>';
     const page = {
-      html: pageWithNestedMemberRow().replace(
-        "</main>",
-        "<fieldset data-package-section='8'><legend>Other kit</legend></fieldset></main>",
-      ),
+      html: `${other}${pageWithNestedMemberRow()}${other}`,
     };
     const words = pageText(packageSection(page, group));
     expect(words).toContain("Camp Kit");
