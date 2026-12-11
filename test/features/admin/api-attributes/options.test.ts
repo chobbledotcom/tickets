@@ -121,18 +121,18 @@ describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
       const realBatch = getDb().batch.bind(getDb());
       const calls: { mode: string; sqls: string[] }[] = [];
       using _env = withEnv({ DB_URL: "http://primary.example" });
-      const batchStub = stub(
-        getDb(),
-        "batch",
-        (statements: unknown, mode?: TransactionMode) => {
-          calls.push({
-            mode: mode ?? "",
-            sqls: (statements as { sql: string }[]).map(({ sql }) => sql),
-          });
-          return realBatch(statements as never, mode);
-        },
-      );
-      try {
+      {
+        using _batchStub = stub(
+          getDb(),
+          "batch",
+          (statements: unknown, mode?: TransactionMode) => {
+            calls.push({
+              mode: mode ?? "",
+              sqls: (statements as { sql: string }[]).map(({ sql }) => sql),
+            });
+            return realBatch(statements as never, mode);
+          },
+        );
         const answered = await adminApiChildCreate(
           adminApiTestTransport,
           attributes,
@@ -144,8 +144,6 @@ describeWithAttributes("Admin API - Attribute options", { db: true }, () => {
           answered.attribute.options.map((option) => option.text),
           ["20-200 guests"],
         );
-      } finally {
-        batchStub.restore();
       }
       // The gate's load and the response's read-your-writes re-read each run
       // as one write-mode batch over the joined attribute rows.

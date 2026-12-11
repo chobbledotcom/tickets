@@ -104,21 +104,22 @@ describeAdminSettings(() => {
     const db = getDb();
     const originalBatch = db.batch.bind(db);
     let changePending = true;
-    const batchStub = stub(db, "batch", async (statements, mode) => {
-      if (changePending && JSON.stringify(statements).includes("$.logistics")) {
-        changePending = false;
-        await settings.update.listingDefaults({
-          hidden: true,
-          minimumDaysBefore: 5,
-          usesLogistics: true,
-        });
-      }
-      return originalBatch(statements, mode);
-    });
-    try {
+    {
+      using _batchStub = stub(db, "batch", async (statements, mode) => {
+        if (
+          changePending &&
+          JSON.stringify(statements).includes("$.logistics")
+        ) {
+          changePending = false;
+          await settings.update.listingDefaults({
+            hidden: true,
+            minimumDaysBefore: 5,
+            usesLogistics: true,
+          });
+        }
+        return originalBatch(statements, mode);
+      });
       await expectFeatureSaved("logistics", false, "Logistics disabled.");
-    } finally {
-      batchStub.restore();
     }
     settings.invalidateCache();
     await settings.loadKeys([CONFIG_KEYS.LISTING_DEFAULTS]);
@@ -134,22 +135,20 @@ describeAdminSettings(() => {
     const db = getDb();
     const originalBatch = db.batch.bind(db);
     let attempts = 0;
-    const batchStub = stub(db, "batch", async (statements, mode) => {
-      if (JSON.stringify(statements).includes("$.logistics")) {
-        attempts += 1;
-        await settings.update.listingDefaults({
-          hidden: attempts % 2 === 0,
-          usesLogistics: true,
-        });
-      }
-      return originalBatch(statements, mode);
-    });
-    try {
+    {
+      using _batchStub = stub(db, "batch", async (statements, mode) => {
+        if (JSON.stringify(statements).includes("$.logistics")) {
+          attempts += 1;
+          await settings.update.listingDefaults({
+            hidden: attempts % 2 === 0,
+            usesLogistics: true,
+          });
+        }
+        return originalBatch(statements, mode);
+      });
       await expect(setAdminFeatureEnabled("logistics", false)).rejects.toThrow(
         /^Listing defaults changed too often to disable Logistics$/,
       );
-    } finally {
-      batchStub.restore();
     }
     expect(attempts).toBe(8);
   });
@@ -167,31 +166,32 @@ describeAdminSettings(() => {
         sql`INSERT INTO logistics_agents (name) VALUES ('New delivery team')`,
       );
     };
-    const executeStub = stub(db, "execute", async (statement: SqlStatement) => {
-      const result = await originalExecute(statement);
-      const sql = statement.sql;
-      if (
-        !inserted &&
-        sql.startsWith("UPDATE settings SET value = ? WHERE key = ?")
-      ) {
-        await insertUse();
-      }
-      return result;
-    });
-    const batchStub = stub(db, "batch", async (statements, mode) => {
-      if (!inserted && JSON.stringify(statements).includes("$.logistics")) {
-        await insertUse();
-      }
-      return originalBatch(statements, mode);
-    });
-    try {
+    {
+      using _executeStub = stub(
+        db,
+        "execute",
+        async (statement: SqlStatement) => {
+          const result = await originalExecute(statement);
+          const sql = statement.sql;
+          if (
+            !inserted &&
+            sql.startsWith("UPDATE settings SET value = ? WHERE key = ?")
+          ) {
+            await insertUse();
+          }
+          return result;
+        },
+      );
+      using _batchStub = stub(db, "batch", async (statements, mode) => {
+        if (!inserted && JSON.stringify(statements).includes("$.logistics")) {
+          await insertUse();
+        }
+        return originalBatch(statements, mode);
+      });
       const { response } = await adminFormPost("/admin/features/logistics", {
         enabled: "false",
       });
       expectFlash(response, IN_USE_HELP, false);
-    } finally {
-      executeStub.restore();
-      batchStub.restore();
     }
     settings.invalidateCache();
     await settings.loadKeys([
@@ -240,22 +240,24 @@ describeAdminSettings(() => {
     const db = getDb();
     const originalExecute = db.execute.bind(db);
     let inserted = false;
-    const executeStub = stub(db, "execute", async (statement: SqlStatement) => {
-      const result = await originalExecute(statement);
-      const sql = statement.sql;
-      if (!inserted && sql.includes("SELECT json_object")) {
-        inserted = true;
-        await saveAModifier();
-      }
-      return result;
-    });
-    try {
+    {
+      using _executeStub = stub(
+        db,
+        "execute",
+        async (statement: SqlStatement) => {
+          const result = await originalExecute(statement);
+          const sql = statement.sql;
+          if (!inserted && sql.includes("SELECT json_object")) {
+            inserted = true;
+            await saveAModifier();
+          }
+          return result;
+        },
+      );
       const { response } = await adminFormPost("/admin/features/modifiers", {
         enabled: "false",
       });
       expectFlash(response, IN_USE_HELP, false);
-    } finally {
-      executeStub.restore();
     }
     expect(await storedFeatureEnabled("modifiers")).toBe(true);
   });

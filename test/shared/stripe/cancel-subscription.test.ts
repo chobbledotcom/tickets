@@ -12,17 +12,13 @@ describeWithEnv("Stripe subscription cancel", { db: true }, () => {
   it("asks Stripe to cancel the subscription and reads its answer", async () => {
     const ended = stripeSubscription({ id: "sub_1", status: "canceled" });
     const client = await stripeClient();
-    const cancel = stub(client.subscriptions, "cancel", () =>
+    using cancel = stub(client.subscriptions, "cancel", () =>
       Promise.resolve(ended),
     );
-    try {
-      expect(await stripeApi.cancelSubscription("sub_1")).toEqual({
-        resource: ended,
-        status: "found",
-      });
-      expect(cancel.calls.map((call) => call.args)).toEqual([["sub_1"]]);
-    } finally {
-      cancel.restore();
-    }
+    expect(await stripeApi.cancelSubscription("sub_1")).toEqual({
+      resource: ended,
+      status: "found",
+    });
+    expect(cancel.calls.map((call) => call.args)).toEqual([["sub_1"]]);
   });
 });

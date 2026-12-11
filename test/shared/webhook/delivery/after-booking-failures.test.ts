@@ -43,25 +43,21 @@ describeWithEnv("registration follow-up failures", { db: true }, () => {
     // The claim succeeds, then the initial renewal push rejects — the arm
     // dies holding the buyer's site, and the booking is already paid for.
     await insertBuiltSite("Pooled", "pooled.test", "", "", true, "88");
-    const errorSpy = stub(console, "error", () => {});
+    using errorSpy = stub(console, "error", () => {});
     using _push = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
       Promise.reject(new Error("provider rejected the initial push")),
     );
-    try {
-      await withRequestContext(() =>
-        logAndNotifyRegistration(
-          [
-            makeTestEntry({
-              assignBuiltSite: true,
-              initialSiteMonths: 1,
-            }),
-          ],
-          { source: "public" },
-        ),
-      );
-    } finally {
-      errorSpy.restore();
-    }
+    await withRequestContext(() =>
+      logAndNotifyRegistration(
+        [
+          makeTestEntry({
+            assignBuiltSite: true,
+            initialSiteMonths: 1,
+          }),
+        ],
+        { source: "public" },
+      ),
+    );
 
     expect(
       loggedIncident(
@@ -80,27 +76,23 @@ describeWithEnv("registration follow-up failures", { db: true }, () => {
       renewalToken: "stored-token",
       renewalTokenIndex: "stored-index",
     });
-    const errorSpy = stub(console, "error", () => {});
+    using errorSpy = stub(console, "error", () => {});
     using _push = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
       Promise.reject(new Error("provider rejected the push")),
     );
 
-    try {
-      await withRequestContext(() =>
-        logAndNotifyRegistration(
-          [
-            makeTestEntry({
-              hidden: true,
-              monthsPerUnit: 1,
-              purchaseOnly: true,
-            }),
-          ],
-          { siteTokenIndex: "stored-index", source: "public" },
-        ),
-      );
-    } finally {
-      errorSpy.restore();
-    }
+    await withRequestContext(() =>
+      logAndNotifyRegistration(
+        [
+          makeTestEntry({
+            hidden: true,
+            monthsPerUnit: 1,
+            purchaseOnly: true,
+          }),
+        ],
+        { siteTokenIndex: "stored-index", source: "public" },
+      ),
+    );
 
     expect(
       loggedIncident(

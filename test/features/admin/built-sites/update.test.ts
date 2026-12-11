@@ -258,25 +258,20 @@ describeWithEnv(
       using _flag = stub(denoDeployApi, "setEnvVars", () =>
         Promise.resolve({ ok: true as const, value: undefined }),
       );
-      const deployStub = stub(denoDeployApi, "deployCode", () =>
+      using deployStub = stub(denoDeployApi, "deployCode", () =>
         Promise.resolve({ ok: true as const, value: undefined }),
       );
-      const getEnvVarNamesStub = stub(denoDeployApi, "getEnvVarNames", () =>
+      using _getEnvVarNamesStub = stub(denoDeployApi, "getEnvVarNames", () =>
         Promise.resolve({ ok: true as const, value: [] }),
       );
-      try {
-        const { response } = await withVirtualBackoff(() =>
-          adminFormPost(`/admin/built-sites/${site.id}/update`),
-        );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/update`,
-          expect.stringContaining("Updated"),
-        )(response);
-        expect(deployStub.calls[0]!.args[0]).toBe("app_deno_8700");
-      } finally {
-        deployStub.restore();
-        getEnvVarNamesStub.restore();
-      }
+      const { response } = await withVirtualBackoff(() =>
+        adminFormPost(`/admin/built-sites/${site.id}/update`),
+      );
+      await expectFlashRedirect(
+        `/admin/built-sites/${site.id}/update`,
+        expect.stringContaining("Updated"),
+      )(response);
+      expect(deployStub.calls[0]!.args[0]).toBe("app_deno_8700");
     });
   },
 );

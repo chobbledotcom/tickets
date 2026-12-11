@@ -36,11 +36,10 @@ describePublicApi(() => {
       slug: string,
     ): Promise<CheckoutIntent | undefined> => {
       const { checkout, getCaptured } = stubCheckout("sess_test");
-      try {
+      {
+        using _checkout = checkout;
         const { response } = await bookListing(slug);
         expect(response.status).toBe(200);
-      } finally {
-        checkout.restore();
       }
       return getCaptured();
     };

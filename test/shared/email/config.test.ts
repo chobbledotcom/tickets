@@ -250,21 +250,17 @@ describeWithEnv(
       Deno.env.set("HOST_EMAIL_PROVIDER", "mailgun");
       Deno.env.set("HOST_EMAIL_API_KEY", "key-123");
       Deno.env.set("HOST_EMAIL_FROM_ADDRESS", "noreply@example.com");
-      const errorSpy = spy(console, "error");
-      try {
-        const config = hostEmail.getHostConfig();
-        expect(config).toBeNull();
-        const logs = errorSpy.calls.map((c) => c.args[0] as string);
-        expect(
-          logs.some(
-            (l) =>
-              l.includes("E_EMAIL_SEND") &&
-              l.includes("invalid HOST_EMAIL_PROVIDER"),
-          ),
-        ).toBe(true);
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      const config = hostEmail.getHostConfig();
+      expect(config).toBeNull();
+      const logs = errorSpy.calls.map((c) => c.args[0] as string);
+      expect(
+        logs.some(
+          (l) =>
+            l.includes("E_EMAIL_SEND") &&
+            l.includes("invalid HOST_EMAIL_PROVIDER"),
+        ),
+      ).toBe(true);
     });
   },
 );

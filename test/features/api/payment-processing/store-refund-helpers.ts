@@ -57,20 +57,18 @@ export const storedPlaceholder = async (id: string) => {
 export const crashedPlaceholderStore = async (sessionId: string) => {
   const placeholder = await reservedPlaceholder(sessionId);
   const createAttendee = attendeesApi.createAttendeeAtomic;
-  const broken = stub(
-    attendeesApi,
-    "createAttendeeAtomic",
-    async (...args: Parameters<typeof createAttendee>) => {
-      await createAttendee(...args);
-      throw new Error("placeholder create reply was lost");
-    },
-  );
-  try {
+  {
+    using _broken = stub(
+      attendeesApi,
+      "createAttendeeAtomic",
+      async (...args: Parameters<typeof createAttendee>) => {
+        await createAttendee(...args);
+        throw new Error("placeholder create reply was lost");
+      },
+    );
     await expect(storePlaceholder(placeholder)).rejects.toThrow(
       "placeholder create reply was lost",
     );
-  } finally {
-    broken.restore();
   }
   return placeholder;
 };

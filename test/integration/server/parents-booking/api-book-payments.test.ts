@@ -44,13 +44,10 @@ describeWithEnv(
       const { parent } = await makePayMoreParent();
 
       const { checkout, getCaptured } = stubCheckout("cs_parent_custom_price");
-      try {
-        const res = await apiBook(parent.slug, { customPrice: "30.00" });
-        expect(res.status).toBe(200);
-        expectCapturedItemPriced(getCaptured(), parent, 3000);
-      } finally {
-        checkout.restore();
-      }
+      using _checkout = checkout;
+      const res = await apiBook(parent.slug, { customPrice: "30.00" });
+      expect(res.status).toBe(200);
+      expectCapturedItemPriced(getCaptured(), parent, 3000);
     });
 
     it("an API parent booking rejects an out-of-range parent customPrice", async () => {
@@ -77,17 +74,14 @@ describeWithEnv(
       const date = (await bookableStartDates(parent.id))[0]!;
 
       const { checkout, getCaptured } = stubCheckout("cs_api_custom_child");
-      try {
-        const res = await apiBook(parent.slug, {
-          children: [{ quantity: 1, slug: child.slug }],
-          date,
-        });
-        expect(res.status).toBe(200);
-        expect(getCaptured()?.dayCount).toBe(3);
-        expectCapturedItemPriced(getCaptured(), child, 3000);
-      } finally {
-        checkout.restore();
-      }
+      using _checkout = checkout;
+      const res = await apiBook(parent.slug, {
+        children: [{ quantity: 1, slug: child.slug }],
+        date,
+      });
+      expect(res.status).toBe(200);
+      expect(getCaptured()?.dayCount).toBe(3);
+      expectCapturedItemPriced(getCaptured(), child, 3000);
     });
 
     it("a paid API parent booking for a sold-out folded order returns 409", async () => {
@@ -108,14 +102,11 @@ describeWithEnv(
       await bookAttendee(child, { date, quantity: 1 });
 
       const { checkout, calls } = stubCheckout("cs_should_not_be_reached");
-      try {
-        const res = await bookParentChild(parent, child, { date });
-        expect(res.status).toBe(409);
-        // The preflight rejected before the provider was ever called.
-        expect(calls()).toBe(0);
-      } finally {
-        checkout.restore();
-      }
+      using _checkout = checkout;
+      const res = await bookParentChild(parent, child, { date });
+      expect(res.status).toBe(409);
+      // The preflight rejected before the provider was ever called.
+      expect(calls()).toBe(0);
     });
   },
 );

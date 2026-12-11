@@ -266,28 +266,24 @@ describe("sendBulkEmails", () => {
     fetch.restubFetch(() =>
       Promise.resolve(new Response("nope", { status: 500 })),
     );
-    const errorSpy = spy(console, "error");
-    try {
-      const result = await sendBulkEmails(config, payload(3));
-      expect(result).toEqual({
-        attempted: 3,
-        failed: 3,
-        responses: [
-          {
-            body: "nope",
-            outcome: { reasons: [], refused: 3, unconfirmed: 0 },
-            status: 500,
-          },
-        ],
-        taken: [],
-      });
-      const logged = errorSpy.calls.some((c) =>
-        String(c.args[0]).includes("E_EMAIL_SEND"),
-      );
-      expect(logged).toBe(true);
-    } finally {
-      errorSpy.restore();
-    }
+    using errorSpy = spy(console, "error");
+    const result = await sendBulkEmails(config, payload(3));
+    expect(result).toEqual({
+      attempted: 3,
+      failed: 3,
+      responses: [
+        {
+          body: "nope",
+          outcome: { reasons: [], refused: 3, unconfirmed: 0 },
+          status: 500,
+        },
+      ],
+      taken: [],
+    });
+    const logged = errorSpy.calls.some((c) =>
+      String(c.args[0]).includes("E_EMAIL_SEND"),
+    );
+    expect(logged).toBe(true);
   });
 
   it("counts a message Postmark refused inside an accepted batch", async () => {
@@ -317,14 +313,10 @@ describe("sendBulkEmails", () => {
 
   it("logs the refused count when an accepted batch refuses a message", async () => {
     replyWith(postmarkReply(406));
-    const errorSpy = spy(console, "error");
-    try {
-      await sendBulkEmails(postmark, payload(1));
-      const logged = errorSpy.calls.map((c) => String(c.args[0])).join("\n");
-      expectIncludesAll(logged, ["E_EMAIL_SEND", "count=1"]);
-    } finally {
-      errorSpy.restore();
-    }
+    using errorSpy = spy(console, "error");
+    await sendBulkEmails(postmark, payload(1));
+    const logged = errorSpy.calls.map((c) => String(c.args[0])).join("\n");
+    expectIncludesAll(logged, ["E_EMAIL_SEND", "count=1"]);
   });
 
   it("blanks an address a Postmark refusal quotes", async () => {
@@ -379,13 +371,9 @@ describe("sendBulkEmails", () => {
 
   it("does not log an error for a batch it merely could not confirm", async () => {
     replyWith("not json at all");
-    const errorSpy = spy(console, "error");
-    try {
-      await sendBulkEmails(postmark, payload(2));
-      expect(errorSpy.calls).toHaveLength(0);
-    } finally {
-      errorSpy.restore();
-    }
+    using errorSpy = spy(console, "error");
+    await sendBulkEmails(postmark, payload(2));
+    expect(errorSpy.calls).toHaveLength(0);
   });
 
   it("a provider that answers 200 with prose still counts as sent", async () => {

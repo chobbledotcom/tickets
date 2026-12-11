@@ -27,14 +27,12 @@ const withRecordedSql = async (
   const db = getDb();
   const realExecute = db.execute.bind(db);
   const sqls: string[] = [];
-  const executeStub = stub(db, "execute", (stmt: SqlStatement) => {
-    sqls.push(stmt.sql);
-    return realExecute(stmt);
-  });
-  try {
+  {
+    using _executeStub = stub(db, "execute", (stmt: SqlStatement) => {
+      sqls.push(stmt.sql);
+      return realExecute(stmt);
+    });
     await run();
-  } finally {
-    executeStub.restore();
   }
   return sqls;
 };

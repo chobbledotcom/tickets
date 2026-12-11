@@ -75,7 +75,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       const listing = await setupPaidListing(1000);
 
       // Mock createCheckoutSession to return a validation error result
-      const mockCreate = stub(
+      using _mockCreate = stub(
         stripePaymentProvider,
         "createCheckoutSession",
         () =>
@@ -85,23 +85,17 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
           }),
       );
 
-      try {
-        const response = await submitTicketForm(listing.slug, {
-          email: "john@example.com",
-          name: "John Doe",
-        });
+      const response = await submitTicketForm(listing.slug, {
+        email: "john@example.com",
+        name: "John Doe",
+      });
 
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining(
-            "payment processor rejected the phone number",
-          ),
-          false,
-        );
-      } finally {
-        mockCreate.restore();
-      }
+      expect(response.status).toBe(302);
+      expectFlash(
+        response,
+        expect.stringContaining("payment processor rejected the phone number"),
+        false,
+      );
     });
 
     it("free ticket still works when payments enabled", async () => {
@@ -181,21 +175,18 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       });
 
       const { checkout, getCaptured } = stubCheckout("cs_customisable_web");
+      using _checkout = checkout;
 
-      try {
-        const response = await submitTicketForm(listing.slug, {
-          dayCount: "2",
-          email: "john@example.com",
-          name: "John Doe",
-        });
+      const response = await submitTicketForm(listing.slug, {
+        dayCount: "2",
+        email: "john@example.com",
+        name: "John Doe",
+      });
 
-        expect(response.status).toBe(302);
-        // The chosen span and its price are carried into the checkout intent.
-        expect(getCaptured()?.dayCount).toBe(2);
-        expect(getCaptured()?.items[0]?.unitPrice).toBe(1800);
-      } finally {
-        checkout.restore();
-      }
+      expect(response.status).toBe(302);
+      // The chosen span and its price are carried into the checkout intent.
+      expect(getCaptured()?.dayCount).toBe(2);
+      expect(getCaptured()?.items[0]?.unitPrice).toBe(1800);
     });
 
     it("carries a selected add-on and entered promo code into the checkout intent", async () => {
@@ -227,28 +218,23 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
 
       const { checkout, getCaptured } = stubCheckout("cs_modifiers_web");
+      using _checkout = checkout;
 
-      try {
-        const response = await submitTicketForm(listing.slug, {
-          // The second add-on's field is omitted entirely (left unselected).
-          [`addon${addOn.id}`]: "2",
-          email: "john@example.com",
-          name: "John Doe",
-          promoCode: "save10",
-        });
+      const response = await submitTicketForm(listing.slug, {
+        // The second add-on's field is omitted entirely (left unselected).
+        [`addon${addOn.id}`]: "2",
+        email: "john@example.com",
+        name: "John Doe",
+        promoCode: "save10",
+      });
 
-        expect(response.status).toBe(302);
-        const intent = getCaptured();
-        // The add-on is applied at the chosen quantity, the promo at quantity 1,
-        // and the unselected add-on is absent.
-        expect(capturedModifierQuantity(intent, addOn.id)).toBe(2);
-        expect(capturedModifierQuantity(intent, promo.id)).toBe(1);
-        expect(capturedModifierQuantity(intent, skippedAddOn.id)).toBe(
-          undefined,
-        );
-      } finally {
-        checkout.restore();
-      }
+      expect(response.status).toBe(302);
+      const intent = getCaptured();
+      // The add-on is applied at the chosen quantity, the promo at quantity 1,
+      // and the unselected add-on is absent.
+      expect(capturedModifierQuantity(intent, addOn.id)).toBe(2);
+      expect(capturedModifierQuantity(intent, promo.id)).toBe(1);
+      expect(capturedModifierQuantity(intent, skippedAddOn.id)).toBe(undefined);
     });
 
     it("zero price ticket is treated as free", async () => {

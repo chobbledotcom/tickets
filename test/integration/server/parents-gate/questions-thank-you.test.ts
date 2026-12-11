@@ -36,6 +36,7 @@ describeWithEnv(
       // Capture the intent handed to the provider and assert it.
       const { checkout, getCaptured } =
         await stubCheckoutIntent("cs_parent_paid");
+      using _checkout = checkout;
 
       const { parent } = await makeParent({
         children: [{ maxAttendees: 50, unitPrice: 1000 }],
@@ -46,21 +47,15 @@ describeWithEnv(
         },
       });
 
-      try {
-        const res = await bookParent(parent.slug, parentField(parent, "1"));
-        expect(res.status).toBe(302);
-        // The order folded the child (two distinct listings) yet still carries
-        // the parent's configured thank-you URL.
-        const listingIds = new Set(
-          getCaptured()?.items.map((i) => i.listingId),
-        );
-        expect(listingIds.size).toBe(2);
-        expect(getCaptured()?.thankYouUrl).toBe(
-          "https://example.com/thanks-parent",
-        );
-      } finally {
-        checkout.restore();
-      }
+      const res = await bookParent(parent.slug, parentField(parent, "1"));
+      expect(res.status).toBe(302);
+      // The order folded the child (two distinct listings) yet still carries
+      // the parent's configured thank-you URL.
+      const listingIds = new Set(getCaptured()?.items.map((i) => i.listingId));
+      expect(listingIds.size).toBe(2);
+      expect(getCaptured()?.thankYouUrl).toBe(
+        "https://example.com/thanks-parent",
+      );
     });
 
     it("an inactive child makes its parent sold out (rejected)", async () => {

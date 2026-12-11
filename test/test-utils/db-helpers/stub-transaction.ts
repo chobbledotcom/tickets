@@ -12,10 +12,7 @@ import type {
  * so a test can drive a transaction's begin/commit/rollback deterministically.
  *
  * Accepts a `Partial<Transaction>`: tests pass only the methods they care about,
- * and the one unsafe cast lives here rather than at every call site. Returns a
- * disposable `Stub` (use `using`), so the client is restored without a
- * hand-rolled `try/finally`. `spy()` lacks `Symbol.dispose`, so a spy over the
- * stub's call still needs its own explicit cleanup.
+ * and the one unsafe cast lives here rather than at every call site.
  */
 export const stubTransaction = (
   tx: Partial<Transaction>,

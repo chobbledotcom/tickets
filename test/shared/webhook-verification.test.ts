@@ -36,13 +36,9 @@ const verify = async (payload: string, signature?: string) =>
 
 /** Run `body` and return the error lines it logged. */
 const errorLines = async (body: () => Promise<unknown>): Promise<string[]> => {
-  const errorSpy = spy(console, "error");
-  try {
-    await body();
-    return errorSpy.calls.map((call) => String(call.args[0]));
-  } finally {
-    errorSpy.restore();
-  }
+  using errorSpy = spy(console, "error");
+  await body();
+  return errorSpy.calls.map((call) => String(call.args[0]));
 };
 
 describe("providerWebhookVerifier", () => {

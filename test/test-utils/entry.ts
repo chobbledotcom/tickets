@@ -7,17 +7,13 @@ export const importEntry = async (
   path: string,
   instance: string,
 ): Promise<unknown[][]> => {
-  const serve = stub(
+  using serve = stub(
     Deno,
     "serve",
     () => ({}) as Deno.HttpServer<Deno.NetAddr>,
   );
-  try {
-    await import(`${path}?${instance}`);
-    return serve.calls.map((call) => call.args);
-  } finally {
-    serve.restore();
-  }
+  await import(`${path}?${instance}`);
+  return serve.calls.map((call) => call.args);
 };
 
 /** Serve a request through the Bunny entry as the CDN sends it, with the

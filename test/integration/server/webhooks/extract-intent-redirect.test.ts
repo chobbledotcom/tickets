@@ -25,7 +25,7 @@ describeWithEnv(
     it("extractIntent rejects missing items in metadata", async () => {
       await setupStripe();
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -42,21 +42,17 @@ describeWithEnv(
         ),
       );
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_no_items"),
-        );
-        // extractIntent catches error and returns 400
-        expect(redirectResponse.status).toBe(400);
-      } finally {
-        mockRetrieve.restore();
-      }
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_no_items"),
+      );
+      // extractIntent catches error and returns 400
+      expect(redirectResponse.status).toBe(400);
     });
 
     it("extractIntent preserves quantity 0 from metadata", async () => {
       const listing = await createStripeTestListing();
 
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 0,
         email: "john@example.com",
         items: singleItem(listing.id, 0, 0),
@@ -65,24 +61,20 @@ describeWithEnv(
         sessionId: "cs_qty_zero",
       });
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_qty_zero"),
-        );
-        expect(redirectResponse.status).toBe(302);
-        // The booking is created from metadata without coercing 0→1, but the
-        // success page treats a token resolving only to quantity-0 lines as an
-        // invalid callback (a quantity-0 line has no live ticket).
-        const response = await followRedirect(redirectResponse, handleRequest);
-        expect(response.status).toBe(400);
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_qty_zero"),
+      );
+      expect(redirectResponse.status).toBe(302);
+      // The booking is created from metadata without coercing 0→1, but the
+      // success page treats a token resolving only to quantity-0 lines as an
+      // invalid callback (a quantity-0 line has no live ticket).
+      const response = await followRedirect(redirectResponse, handleRequest);
+      expect(response.status).toBe(400);
 
-        // Verify attendee was created with quantity 0, not silently converted to 1
-        const attendees = await getAttendeesRaw(listing.id);
-        expect(attendees.length).toBe(1);
-        expect(attendees[0]?.quantity).toBe(0);
-      } finally {
-        mockRetrieve.restore();
-      }
+      // Verify attendee was created with quantity 0, not silently converted to 1
+      const attendees = await getAttendeesRaw(listing.id);
+      expect(attendees.length).toBe(1);
+      expect(attendees[0]?.quantity).toBe(0);
     });
 
     it("payment success redirect threads siteToken through to the renewal push", async () => {
@@ -118,11 +110,11 @@ describeWithEnv(
         readOnlyFrom: "2030-01-01T00:00:00Z",
       });
 
-      const secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+      using secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ ok: true as const }),
       );
 
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 1000,
         metadata: signMeta(
           webhookMeta({
@@ -137,21 +129,16 @@ describeWithEnv(
         sessionId: "cs_site_token",
       });
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_site_token"),
-        );
-        expect(redirectResponse.status).toBe(302);
-        // Threading proof: a READ_ONLY_FROM push lands on the right edge script,
-        // proving the site_token_index was extracted, matched, and bumped.
-        const readOnlyCall = secretStub.calls.find(
-          (c) => (c.args[1] as string) === "READ_ONLY_FROM",
-        );
-        expect(readOnlyCall!.args[0]).toBe(Number(seedSite.hostingId));
-      } finally {
-        mockRetrieve.restore();
-        secretStub.restore();
-      }
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_site_token"),
+      );
+      expect(redirectResponse.status).toBe(302);
+      // Threading proof: a READ_ONLY_FROM push lands on the right edge script,
+      // proving the site_token_index was extracted, matched, and bumped.
+      const readOnlyCall = secretStub.calls.find(
+        (c) => (c.args[1] as string) === "READ_ONLY_FROM",
+      );
+      expect(readOnlyCall!.args[0]).toBe(Number(seedSite.hostingId));
     });
 
     it("payment success rejects renewal metadata from an unrecognized origin", async () => {
@@ -165,7 +152,7 @@ describeWithEnv(
         unitPrice: 1000,
       });
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -183,18 +170,14 @@ describeWithEnv(
         ),
       );
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_foreign_site_token"),
-        );
-        expect(response.status).toBe(400);
-        assertStringIncludes(
-          await response.text(),
-          "We could not confirm that this payment belongs to this site.",
-        );
-      } finally {
-        mockRetrieve.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_foreign_site_token"),
+      );
+      expect(response.status).toBe(400);
+      assertStringIncludes(
+        await response.text(),
+        "We could not confirm that this payment belongs to this site.",
+      );
     });
 
     it("payment success applies multi-tier renewal months cumulatively", async () => {
@@ -257,10 +240,10 @@ describeWithEnv(
         readOnlyFrom: initialDeadline,
       });
 
-      const secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+      using secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ ok: true as const }),
       );
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 3000,
         metadata: signMeta(
           webhookMeta({
@@ -278,32 +261,27 @@ describeWithEnv(
         sessionId: "cs_multi_tier_renewal",
       });
 
-      try {
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_multi_tier_renewal"),
-        );
-        expect(redirectResponse.status).toBe(302);
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_multi_tier_renewal"),
+      );
+      expect(redirectResponse.status).toBe(302);
 
-        const updated = (await builtSites.getAll()).find(
-          (s) => s.id === seedSite.id,
-        )!;
-        const expectedDeadline = addMonthsIso(initialDeadline, 14);
-        expect(updated.readOnlyFrom).toBe(expectedDeadline);
+      const updated = (await builtSites.getAll()).find(
+        (s) => s.id === seedSite.id,
+      )!;
+      const expectedDeadline = addMonthsIso(initialDeadline, 14);
+      expect(updated.readOnlyFrom).toBe(expectedDeadline);
 
-        const pushedDeadlines = secretStub.calls
-          .filter((c) => (c.args[1] as string) === "READ_ONLY_FROM")
-          .map((c) => c.args[2] as string);
-        expect(pushedDeadlines.at(-1)).toBe(expectedDeadline);
-      } finally {
-        mockRetrieve.restore();
-        secretStub.restore();
-      }
+      const pushedDeadlines = secretStub.calls
+        .filter((c) => (c.args[1] as string) === "READ_ONLY_FROM")
+        .map((c) => c.args[2] as string);
+      expect(pushedDeadlines.at(-1)).toBe(expectedDeadline);
     });
 
     it("payment success reads orderId param for Square redirect", async () => {
       const listing = await createStripeTestListing();
 
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 1000,
         email: "square@example.com",
         items: singleItem(listing.id, 1, 1000),
@@ -312,17 +290,13 @@ describeWithEnv(
         sessionId: "cs_square_order",
       });
 
-      try {
-        // Square appends orderId as a query parameter (not session_id)
-        const redirectResponse = await handleRequest(
-          mockRequest("/payment/success?orderId=cs_square_order"),
-        );
-        expect(redirectResponse.status).toBe(302);
-        const response = await followRedirect(redirectResponse, handleRequest);
-        expect(response.status).toBe(200);
-      } finally {
-        mockRetrieve.restore();
-      }
+      // Square appends orderId as a query parameter (not session_id)
+      const redirectResponse = await handleRequest(
+        mockRequest("/payment/success?orderId=cs_square_order"),
+      );
+      expect(redirectResponse.status).toBe(302);
+      const response = await followRedirect(redirectResponse, handleRequest);
+      expect(response.status).toBe(200);
     });
   },
 );

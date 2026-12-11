@@ -19,14 +19,10 @@ const configureOwnEndpoint = () =>
 const connectionWithClient = async (
   client: StripeClient,
 ): Promise<Awaited<ReturnType<typeof testStripeConnection>>> => {
-  const getStub = stub(stripeClientRuntime, "get", () =>
+  using _getStub = stub(stripeClientRuntime, "get", () =>
     Promise.resolve(client),
   );
-  try {
-    return await testStripeConnection();
-  } finally {
-    getStub.restore();
-  }
+  return await testStripeConnection();
 };
 
 describeStripe("Stripe connection health", () => {

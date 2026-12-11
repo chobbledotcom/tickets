@@ -146,34 +146,30 @@ describeWithEnv(
         await insertBuiltSite("Site A", "a.test.net", "", "", false);
         await settings.update.businessEmail("biz@example.com");
         using _build = forbidBuildDuringAssignment();
-        const errorSpy = silencedErrors();
+        using errorSpy = silencedErrors();
 
-        try {
-          await assignAndNotifyBuiltSites([siteEntry()]);
+        await assignAndNotifyBuiltSites([siteEntry()]);
 
-          const sites = await builtSites.getAll();
-          const existing = sites.find((s) => s.name === "Site A")!;
-          expect(existing.assignedAttendeeId).toBeNull();
-          // The buyer's booking stands with no setup email, and one warning
-          // email reaches the business address.
-          const body = warningEmailBody();
-          expect(body.subject).toBe("A site plan sold with no site available");
-          expect(body.to).toEqual(["biz@example.com"]);
-          assert(typeof body.html === "string");
-          assertStringIncludes(
-            body.html,
-            "Test Listing — Jane Doe (jane@example.com)",
-          );
-          assert(typeof body.text === "string");
-          assertStringIncludes(body.text, "/admin/built-sites");
-          expect(
-            errorSpy.calls.some((c) =>
-              String(c.args[0]).includes(ErrorCode.SITE_ASSIGNMENT),
-            ),
-          ).toBe(true);
-        } finally {
-          errorSpy.restore();
-        }
+        const sites = await builtSites.getAll();
+        const existing = sites.find((s) => s.name === "Site A")!;
+        expect(existing.assignedAttendeeId).toBeNull();
+        // The buyer's booking stands with no setup email, and one warning
+        // email reaches the business address.
+        const body = warningEmailBody();
+        expect(body.subject).toBe("A site plan sold with no site available");
+        expect(body.to).toEqual(["biz@example.com"]);
+        assert(typeof body.html === "string");
+        assertStringIncludes(
+          body.html,
+          "Test Listing — Jane Doe (jane@example.com)",
+        );
+        assert(typeof body.text === "string");
+        assertStringIncludes(body.text, "/admin/built-sites");
+        expect(
+          errorSpy.calls.some((c) =>
+            String(c.args[0]).includes(ErrorCode.SITE_ASSIGNMENT),
+          ),
+        ).toBe(true);
       });
 
       it("one warning email names every buyer the pool could not serve", async () => {

@@ -64,16 +64,12 @@ describe("CLI config", () => {
 
   it("rejects a missing host instead of prompting", async () => {
     using _env = withEnv({ API_HOSTNAME: undefined, API_KEY: "env-key" });
-    const prompt = stub(globalThis, "prompt", () => {
+    using _prompt = stub(globalThis, "prompt", () => {
       throw new Error("the CLI must not prompt");
     });
-    try {
-      await withTempDir((envDir) =>
-        expect(loadConfig(envDir)).rejects.toThrow("The API host is missing"),
-      );
-    } finally {
-      prompt.restore();
-    }
+    await withTempDir((envDir) =>
+      expect(loadConfig(envDir)).rejects.toThrow("The API host is missing"),
+    );
   });
 
   it("rejects a missing key instead of prompting", async () => {
@@ -81,16 +77,12 @@ describe("CLI config", () => {
       API_HOSTNAME: "tickets.example.com",
       API_KEY: undefined,
     });
-    const prompt = stub(globalThis, "prompt", () => {
+    using _prompt = stub(globalThis, "prompt", () => {
       throw new Error("the CLI must not prompt");
     });
-    try {
-      await withTempDir((envDir) =>
-        expect(loadConfig(envDir)).rejects.toThrow("The API key is missing"),
-      );
-    } finally {
-      prompt.restore();
-    }
+    await withTempDir((envDir) =>
+      expect(loadConfig(envDir)).rejects.toThrow("The API key is missing"),
+    );
   });
 
   it("surfaces dotenv read errors that are not missing files", async () => {
@@ -340,13 +332,10 @@ describe("CLI io", () => {
       sink.push(new TextDecoder().decode(bytes));
       return Promise.resolve(bytes.length);
     };
-    const outStub = stub(Deno.stdout, "write", recorder(out));
-    const errStub = stub(Deno.stderr, "write", recorder(err));
-    try {
+    {
+      using _outStub = stub(Deno.stdout, "write", recorder(out));
+      using _errStub = stub(Deno.stderr, "write", recorder(err));
       await act();
-    } finally {
-      outStub.restore();
-      errStub.restore();
     }
     return { err, out };
   };

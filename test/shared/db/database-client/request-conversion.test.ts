@@ -123,12 +123,11 @@ describe("database request conversion", () => {
     const { boundary, fetched } = captureBoundary((request) =>
       remote.fetch(request),
     );
-    try {
+    {
+      using _fetched = fetched;
       const client = createDatabaseClient({ url: "libsql://pipeline.test" });
       await client.execute(sql`SELECT 42`);
       client.close();
-    } finally {
-      fetched.restore();
     }
     expect(boundary.length).toBe(1);
     const sent = firstSent(boundary);
@@ -155,15 +154,14 @@ describe("database request conversion", () => {
       method: "PUT",
     };
     const { boundary, fetched } = captureBoundary();
-    try {
+    {
+      using _fetched = fetched;
       const engineRequest = new Request("https://pipeline.test/v2/pipeline", {
         body: '{"requests":[]}',
         headers: { "content-type": "application/json" },
         method: "POST",
       });
       await databaseFetch(engineRequest, engineInit);
-    } finally {
-      fetched.restore();
     }
     expect(boundary.length).toBe(1);
     const sent = firstSent(boundary);
@@ -180,7 +178,8 @@ describe("database request conversion", () => {
     const { boundary, fetched } = captureBoundary((request) =>
       remote.fetch(request),
     );
-    try {
+    {
+      using _fetched = fetched;
       // The shape the bug erases: a spread caller's config leaves the key
       // present but undefined, a state Config's types cannot name.
       const callerConfig: Config = { url: "libsql://pipeline.test" };
@@ -189,8 +188,6 @@ describe("database request conversion", () => {
       const client = createDatabaseClient(callerConfig);
       await client.execute(sql`SELECT 1`);
       client.close();
-    } finally {
-      fetched.restore();
     }
     expect(boundary.length).toBe(1);
     const sent = firstSent(boundary);
@@ -204,15 +201,14 @@ describe("database request conversion", () => {
     // with the replacement character before the boundary sees them.
     const bytes = new Uint8Array([0, 0x9f, 0x92, 0x96, 0xff, 1]);
     const { boundary, fetched } = captureBoundary();
-    try {
+    {
+      using _fetched = fetched;
       const engineRequest = new Request("https://pipeline.test/v2/pipeline", {
         body: bytes,
         headers: { "content-type": "application/octet-stream" },
         method: "POST",
       });
       await databaseFetch(engineRequest);
-    } finally {
-      fetched.restore();
     }
     expect(boundary.length).toBe(1);
     const sent = firstSent(boundary);
@@ -222,13 +218,12 @@ describe("database request conversion", () => {
 
   it("dispatches a bodyless GET without a request body", async () => {
     const { boundary, fetched } = captureBoundary();
-    try {
+    {
+      using _fetched = fetched;
       const engineRequest = new Request("https://pipeline.test/v2/pipeline", {
         method: "GET",
       });
       await databaseFetch(engineRequest);
-    } finally {
-      fetched.restore();
     }
     expect(boundary.length).toBe(1);
     const sent = firstSent(boundary);
@@ -240,12 +235,11 @@ describe("database request conversion", () => {
     const controller = new AbortController();
     controller.abort();
     const { boundary, fetched } = captureBoundary();
-    try {
+    {
+      using _fetched = fetched;
       await expect(
         databaseFetch(jsonPost(controller.signal)),
       ).rejects.toThrow();
-    } finally {
-      fetched.restore();
     }
     expect(boundary).toEqual([]);
   });
@@ -255,6 +249,7 @@ describe("database request conversion", () => {
     const gate = heldReply();
     const { boundary, fetched } = captureBoundary(() => gate.promise);
     try {
+      using _fetched = fetched;
       const { pending } = await dispatched(
         () => databaseFetch(jsonPost(controller.signal)),
         boundary,
@@ -262,7 +257,6 @@ describe("database request conversion", () => {
       controller.abort();
       await expect(pending).rejects.toThrow();
     } finally {
-      fetched.restore();
       gate.release();
     }
   });
@@ -282,6 +276,7 @@ describe("database request conversion", () => {
         }),
     );
     try {
+      using _fetched = fetched;
       const { pending } = await dispatchBothSignals(
         inputController,
         initController,
@@ -296,7 +291,6 @@ describe("database request conversion", () => {
       const reply = await pending;
       expect(reply).toBe(canned);
     } finally {
-      fetched.restore();
       releaseReply?.();
     }
   });
@@ -307,6 +301,7 @@ describe("database request conversion", () => {
     const gate = heldReply();
     const { boundary, fetched } = captureBoundary(() => gate.promise);
     try {
+      using _fetched = fetched;
       const { pending } = await dispatchBothSignals(
         inputController,
         initController,
@@ -315,7 +310,6 @@ describe("database request conversion", () => {
       initController.abort();
       await expect(pending).rejects.toThrow();
     } finally {
-      fetched.restore();
       gate.release();
     }
   });
@@ -340,18 +334,18 @@ describe("database request conversion", () => {
     const boundary: { init: RequestInit | undefined }[] = [];
     let guardRan = false;
     let poolMoved = false;
-    const fetched = stub(
-      globalThis,
-      "fetch",
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (!(input instanceof Request)) {
-          throw new Error("The adapter must hand the boundary a Request");
-        }
-        boundary.push({ init });
-        return Response.json({ base_url: null, baton: null, results: [] });
-      },
-    );
     try {
+      using _fetched = stub(
+        globalThis,
+        "fetch",
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          if (!(input instanceof Request)) {
+            throw new Error("The adapter must hand the boundary a Request");
+          }
+          boundary.push({ init });
+          return Response.json({ base_url: null, baton: null, results: [] });
+        },
+      );
       const pending = databaseFetch(engineRequest, undefined, () => {
         guardRan = true;
         if (poolMoved) {
@@ -364,7 +358,6 @@ describe("database request conversion", () => {
       releaseBody?.();
       await expect(pending).rejects.toThrow("The database client is closed");
     } finally {
-      fetched.restore();
       releaseBody?.();
     }
     expect(guardRan).toBe(true);

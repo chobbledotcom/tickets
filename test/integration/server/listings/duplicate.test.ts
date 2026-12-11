@@ -79,33 +79,29 @@ describeWithEnv("server listings > duplicate", { db: true }, () => {
         name: "Original",
         thankYouUrl: "https://example.com",
       });
-      const readBack = stub(
+      using _readBack = stub(
         listingReader,
         "statement",
         () => sql`SELECT 1 AS id WHERE 0`,
       );
       const { handleRequest } = await import("#routes");
 
-      try {
-        // The message names the table and the id, instead of the null-field
-        // TypeError this used to raise from the redirect that followed.
-        await expect(
-          handleRequest(
-            mockMultipartRequest(
-              "/admin/listing",
-              {
-                ...baseListingForm,
-                csrfToken,
-                duplicatedFrom: "1",
-                name: "Copy",
-              },
-              cookie,
-            ),
+      // The message names the table and the id, instead of the null-field
+      // TypeError this used to raise from the redirect that followed.
+      await expect(
+        handleRequest(
+          mockMultipartRequest(
+            "/admin/listing",
+            {
+              ...baseListingForm,
+              csrfToken,
+              duplicatedFrom: "1",
+              name: "Copy",
+            },
+            cookie,
           ),
-        ).rejects.toThrow(/^listings: row \d+ was inserted/);
-      } finally {
-        readBack.restore();
-      }
+        ),
+      ).rejects.toThrow(/^listings: row \d+ was inserted/);
     });
   });
 });

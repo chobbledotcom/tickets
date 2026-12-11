@@ -124,7 +124,8 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         unitPrice: 1500,
       });
       const { checkout, getCaptured } = stubCheckout("sess_test");
-      try {
+      {
+        using _checkout = checkout;
         const result = await processBooking(
           listing,
           contact,
@@ -137,8 +138,6 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
           kind: "checkout",
           sessionId: "sess_test",
         });
-      } finally {
-        checkout.restore();
       }
       const intent = getCaptured();
       expect(intent?.date).toBe(null);
@@ -161,7 +160,8 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       });
       await createTestAttendeeDirect(listing.id, "First", "f@test.com");
       const { calls, checkout } = stubCheckout("sess_test");
-      try {
+      {
+        using _checkout = checkout;
         const result = await processBooking(
           listing,
           contact,
@@ -170,8 +170,6 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
           BASE_URL,
         );
         expect(result).toEqual({ kind: "sold_out" });
-      } finally {
-        checkout.restore();
       }
       expect(calls()).toBe(0);
     });
@@ -224,7 +222,8 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         unitPrice: 500,
       });
       const { checkout, getCaptured } = stubCheckout("sess_test");
-      try {
+      {
+        using _checkout = checkout;
         const result = await processBooking(
           listing,
           contact,
@@ -234,8 +233,6 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
           2000,
         );
         expect(result.kind).toBe("checkout");
-      } finally {
-        checkout.restore();
       }
       expect(getCaptured()?.items[0]?.unitPrice).toBe(2000);
     });

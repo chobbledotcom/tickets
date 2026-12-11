@@ -30,18 +30,16 @@ describeWithEnv("db > client batch", { db: true }, () => {
     batch: (stmts: SqlStatement[]) => Promise<unknown>,
   ): Promise<string[]> => {
     const modes: string[] = [];
-    const batchStub = stub(
-      getDb(),
-      "batch",
-      (_stmts: unknown, mode?: TransactionMode) => {
-        modes.push(mode ?? "");
-        return Promise.resolve([emptyResultSet()]);
-      },
-    );
-    try {
+    {
+      using _batchStub = stub(
+        getDb(),
+        "batch",
+        (_stmts: unknown, mode?: TransactionMode) => {
+          modes.push(mode ?? "");
+          return Promise.resolve([emptyResultSet()]);
+        },
+      );
       await batch([sql`SELECT 1`]);
-    } finally {
-      batchStub.restore();
     }
     return modes;
   };
@@ -122,22 +120,19 @@ describeWithEnv("db > client batch", { db: true }, () => {
   it("batch query-log entries record the shared window's start and elapsed", async () => {
     await withRequestContext(async () => {
       enableQueryLog();
-      const batchStub = stub(getDb(), "batch", () =>
-        Promise.resolve([emptyResultSet()]),
-      );
-      // Pin the clock: start 1000, end 1007 → elapsed must be the 7ms
-      // difference (a ratio regression would record ~1.007). Extra readings
-      // absorb any stray fire-and-forget timing calls.
-      const nowStub = stub(
-        performance,
-        "now",
-        returnsNext([1000, 1007, 9999, 9999, 9999, 9999]),
-      );
-      try {
+      {
+        using _batchStub = stub(getDb(), "batch", () =>
+          Promise.resolve([emptyResultSet()]),
+        );
+        // Pin the clock: start 1000, end 1007 → elapsed must be the 7ms
+        // difference (a ratio regression would record ~1.007). Extra readings
+        // absorb any stray fire-and-forget timing calls.
+        using _nowStub = stub(
+          performance,
+          "now",
+          returnsNext([1000, 1007, 9999, 9999, 9999, 9999]),
+        );
         await queryBatch([sql`SELECT 1`]);
-      } finally {
-        nowStub.restore();
-        batchStub.restore();
       }
       const [entry] = getQueryLog();
       expect(entry!.sql).toBe("SELECT 1");

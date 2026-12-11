@@ -153,7 +153,7 @@ describeWithEnv(
         let capturedIntent:
           | import("#shared/payments.ts").CheckoutIntent
           | undefined;
-        const checkout = stub(
+        using _checkout = stub(
           squarePaymentProvider,
           "createCheckoutSession",
           (intent: import("#shared/payments.ts").CheckoutIntent) => {
@@ -165,18 +165,14 @@ describeWithEnv(
           },
         );
 
-        try {
-          const response = await submitTicketForm(listing.slug, {
-            email: "john@example.com",
-            name: "John Doe",
-            phone: "555-1234",
-          });
+        const response = await submitTicketForm(listing.slug, {
+          email: "john@example.com",
+          name: "John Doe",
+          phone: "555-1234",
+        });
 
-          expectCheckoutRedirect(response);
-          expect(capturedIntent?.email).toBe("john@example.com");
-        } finally {
-          checkout.restore();
-        }
+        expectCheckoutRedirect(response);
+        expect(capturedIntent?.email).toBe("john@example.com");
       });
 
       it("ticket form with invalid quantity rejects submission", async () => {

@@ -153,43 +153,31 @@ describe("fetchLatestRelease", () => {
 describe("deployRelease", () => {
   it("downloads an asset URL and deploys to a Bunny script", async () => {
     using _fetch = stubFetch(new Response("console.log('asset')"));
-    const deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
+    using deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
       Promise.resolve({ ok: true as const }),
     );
-    try {
-      await deployRelease("https://example.com/asset.ts", "9001");
-      expect(deployStub.calls).toHaveLength(1);
-    } finally {
-      deployStub.restore();
-    }
+    await deployRelease("https://example.com/asset.ts", "9001");
+    expect(deployStub.calls).toHaveLength(1);
   });
 
   it("throws when the deploy fails", async () => {
     using _fetch = stubFetch(new Response("code"));
-    const deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
+    using _deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
       Promise.resolve({ error: "upload failed", ok: false as const }),
     );
-    try {
-      await expect(
-        deployRelease("https://example.com/asset.ts"),
-      ).rejects.toThrow("upload failed");
-    } finally {
-      deployStub.restore();
-    }
+    await expect(deployRelease("https://example.com/asset.ts")).rejects.toThrow(
+      "upload failed",
+    );
   });
 
   it("throws the asset status when the download fails", async () => {
     using _fetch = stubFetch(new Response("Unavailable", { status: 503 }));
-    const deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
+    using _deployStub = stub(bunnyCdnApi, "deployScriptCode", () =>
       Promise.resolve({ ok: true as const }),
     );
-    try {
-      await expect(
-        deployRelease("https://example.com/asset.ts"),
-      ).rejects.toThrow("Failed to download release asset: 503");
-    } finally {
-      deployStub.restore();
-    }
+    await expect(deployRelease("https://example.com/asset.ts")).rejects.toThrow(
+      "Failed to download release asset: 503",
+    );
   });
 
   it("names a blocked GitHub release download", async () => {
@@ -206,24 +194,20 @@ describe("deployRelease", () => {
 describe("deployLatestReleaseToDeno", () => {
   it("fetches the latest release and deploys it to a Deno app", async () => {
     using _fetch = stubReleaseFetch();
-    const deployStub = stub(denoDeployApi, "deployCode", () =>
+    using deployStub = stub(denoDeployApi, "deployCode", () =>
       Promise.resolve({ ok: true as const, value: undefined }),
     );
-    try {
-      await runWithSubrequestBudget(async () => {
-        const release = await deployLatestReleaseToDeno("app_123");
-        expect(release.tagName).toBe("v2099-01-01-120000");
-        expect(getSubrequestUsage()).toEqual({
-          database: 0,
-          external: 2,
-          total: 2,
-        });
+    await runWithSubrequestBudget(async () => {
+      const release = await deployLatestReleaseToDeno("app_123");
+      expect(release.tagName).toBe("v2099-01-01-120000");
+      expect(getSubrequestUsage()).toEqual({
+        database: 0,
+        external: 2,
+        total: 2,
       });
-      expect(deployStub.calls).toHaveLength(1);
-      expect(deployStub.calls[0]!.args[0]).toBe("app_123");
-    } finally {
-      deployStub.restore();
-    }
+    });
+    expect(deployStub.calls).toHaveLength(1);
+    expect(deployStub.calls[0]!.args[0]).toBe("app_123");
   });
 
   it("names a release with no downloadable asset", async () => {
@@ -281,15 +265,13 @@ describeWithEnv("recordScriptVersion", { db: true }, () => {
     const client = getDb();
     const originalBatch = client.batch.bind(client);
     const modes: unknown[] = [];
-    const batchStub = stub(client, "batch", ((statements, mode) => {
-      modes.push(mode);
-      return originalBatch(statements, mode);
-    }) as typeof client.batch);
+    {
+      using _batchStub = stub(client, "batch", ((statements, mode) => {
+        modes.push(mode);
+        return originalBatch(statements, mode);
+      }) as typeof client.batch);
 
-    try {
       expect(await readRecordedScriptCommit()).toBe("abc123def4567890");
-    } finally {
-      batchStub.restore();
     }
     expect(modes).toEqual(["write"]);
   });

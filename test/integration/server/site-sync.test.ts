@@ -26,14 +26,10 @@ describeWithEnv(
     const withStubbedSetEnvVars = async <T>(
       body: (setStub: SetEnvVarsStub) => Promise<T>,
     ): Promise<T> => {
-      const setStub = stub(denoDeployApi, "setEnvVars", () =>
+      using setStub = stub(denoDeployApi, "setEnvVars", () =>
         Promise.resolve({ ok: true as const, value: undefined }),
       );
-      try {
-        return await body(setStub);
-      } finally {
-        setStub.restore();
-      }
+      return await body(setStub);
     };
 
     it("pushes secrets via denoDeployApi.setEnvVars for a Deno site", async () => {

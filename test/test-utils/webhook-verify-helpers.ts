@@ -21,16 +21,12 @@ export const withWebhookVerify = async (
     status: number,
   ) => void | Promise<void>,
 ): Promise<void> => {
-  const verify = await stubWebhookVerify(event);
-  try {
-    const res = await handleRequest(
-      mockWebhookRequest({}, { "stripe-signature": "sig" }),
-    );
-    const json = v.parse(WebhookResponseSchema, await res.json());
-    await assertions(json, res.status);
-  } finally {
-    verify.restore();
-  }
+  using _verify = await stubWebhookVerify(event);
+  const res = await handleRequest(
+    mockWebhookRequest({}, { "stripe-signature": "sig" }),
+  );
+  const json = v.parse(WebhookResponseSchema, await res.json());
+  await assertions(json, res.status);
 };
 
 /** Build a checkout.session.completed event from minimal inputs. */

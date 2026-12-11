@@ -123,18 +123,14 @@ describe("hybrid crypto caches", () => {
         const sealed = await hybridEncrypt("cache me", await ownerPublicKey());
         expect(await hybridDecrypt(sealed, privateKey)).toBe("cache me");
         const realDecrypt = crypto.subtle.decrypt.bind(crypto.subtle);
-        const counted = stub(
+        using counted = stub(
           crypto.subtle,
           "decrypt",
           realDecrypt as typeof crypto.subtle.decrypt,
         );
-        try {
-          waitClockTick();
-          expect(await hybridDecrypt(sealed, privateKey)).toBe("cache me");
-          expect(counted.calls.length).toBe(0);
-        } finally {
-          counted.restore();
-        }
+        waitClockTick();
+        expect(await hybridDecrypt(sealed, privateKey)).toBe("cache me");
+        expect(counted.calls.length).toBe(0);
       });
 
       it("wipes the decrypt cache when the encryption key changes", async () => {

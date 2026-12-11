@@ -154,8 +154,8 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
       },
     );
 
-    const errorSpy = stub(console, "error", () => {});
-    try {
+    {
+      using errorSpy = stub(console, "error", () => {});
       const result = await provisionSiteRenewal(site, 3, "Exhausted provision");
       expect(result).toBe(false);
       // The exhausted loop says why, so an operator can tell it apart from
@@ -167,8 +167,6 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
           ),
         ),
       ).toBe(true);
-    } finally {
-      errorSpy.restore();
     }
 
     const stored = (await builtSites.getAll()).find(
@@ -214,20 +212,17 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
       ({ name }) => name === "Retry site",
     )!;
 
-    const errorSpy = stub(console, "error", () => {});
-    let failed: boolean;
-    try {
-      failed = await provisionSiteRenewal(site, 3, "First push failed");
-    } finally {
-      errorSpy.restore();
+    {
+      using errorSpy = stub(console, "error", () => {});
+      const failed = await provisionSiteRenewal(site, 3, "First push failed");
+      expect(failed).toBe(false);
+      // The failed push says why, so an operator can tell it from a rotation.
+      expect(
+        errorSpy.calls.some((c) =>
+          String(c.args[0]).includes("First push failed"),
+        ),
+      ).toBe(true);
     }
-    expect(failed).toBe(false);
-    // The failed push says why, so an operator can tell it from a rotation.
-    expect(
-      errorSpy.calls.some((c) =>
-        String(c.args[0]).includes("First push failed"),
-      ),
-    ).toBe(true);
     const reserved = (await builtSites.getAll()).find(
       ({ name }) => name === "Retry site",
     )!;

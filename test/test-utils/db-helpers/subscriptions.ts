@@ -116,25 +116,24 @@ export const bookingIdOf = async (booking: TestBooking): Promise<number> =>
     `Booking ${booking.attendeeId} has no row`,
   ).id;
 
-/** How SQLite plans the first single statement that `run` sends whose text
- * holds `needle`, one line for each step. */
-export const queryPlanOfSent = async (
-  needle: string,
-  run: () => Promise<unknown>,
-): Promise<string> => {
+const sentStatement = async (needle: string, run: () => Promise<unknown>) => {
   const client = getDb();
-  const executes = spy(client, "execute");
-  try {
-    await run();
-  } finally {
-    executes.restore();
-  }
-  const statement = requireValue(
+  using executes = spy(client, "execute");
+  await run();
+  return requireValue(
     executes.calls
       .map((call) => call.args[0])
       .find((item) => item.sql.includes(needle)),
     `No statement holds ${needle}`,
   );
+};
+
+/** How SQLite plans the first matching statement that `run` sends. */
+export const queryPlanOfSent = async (
+  needle: string,
+  run: () => Promise<unknown>,
+): Promise<string> => {
+  const statement = await sentStatement(needle, run);
   const plan = await queryAll<{ detail: string }>(
     sql`EXPLAIN QUERY PLAN ${statement}`,
   );

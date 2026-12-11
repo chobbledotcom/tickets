@@ -60,16 +60,12 @@ const unreadableEvent = (
  * expected-error window. */
 const deliverPaymentMessage = (world: TicketsWorld): Promise<Response> =>
   withExpectedError(async () => {
-    const mockVerify = await stubWebhookVerify(
+    using _mockVerify = await stubWebhookVerify(
       unreadableEvent(theListing(world)),
     );
-    try {
-      return await handleRequest(
-        mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-      );
-    } finally {
-      mockVerify.restore();
-    }
+    return await handleRequest(
+      mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
+    );
   });
 
 const keepAnswer = async (

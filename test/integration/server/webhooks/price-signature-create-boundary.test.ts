@@ -110,28 +110,24 @@ describeWithEnv("paid webhook create boundary", { db: true }, () => {
   it("rethrows an ambiguous create without refunding", async () => {
     const listing = await setupWithListing();
     const sessionId = "cs_ambiguous_create";
-    const ambiguous = stub(attendeesApi, "createBookingAtomic", async () => {
+    using _ambiguous = stub(attendeesApi, "createBookingAtomic", async () => {
       await releaseReservation(sessionId);
       throw new Error("synthetic ambiguous result");
     });
-    try {
-      await runWebhook(
-        {
-          id: sessionId,
-          metadata: signedMeta(1000, {
-            items: singleItem(listing.id, 1, 1000),
-          }),
-        },
-        async (refund) => {
-          await expect(webhookRequest()).rejects.toThrow(
-            "synthetic ambiguous result",
-          );
-          expect(refund.calls.length).toBe(0);
-          expect(await getAttendeesRaw(listing.id)).toEqual([]);
-        },
-      );
-    } finally {
-      ambiguous.restore();
-    }
+    await runWebhook(
+      {
+        id: sessionId,
+        metadata: signedMeta(1000, {
+          items: singleItem(listing.id, 1, 1000),
+        }),
+      },
+      async (refund) => {
+        await expect(webhookRequest()).rejects.toThrow(
+          "synthetic ambiguous result",
+        );
+        expect(refund.calls.length).toBe(0);
+        expect(await getAttendeesRaw(listing.id)).toEqual([]);
+      },
+    );
   });
 });

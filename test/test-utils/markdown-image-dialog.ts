@@ -129,13 +129,9 @@ export const withDialogClock = async (
   options: { form?: boolean; value?: string },
   act: FlowAct,
 ): Promise<void> => {
-  const time = new FakeTime();
-  try {
-    const opened = await openDialog(replies, options);
-    await act(opened, () => time.tickAsync(30));
-  } finally {
-    time.restore();
-  }
+  using time = new FakeTime();
+  const opened = await openDialog(replies, options);
+  await act(opened, () => time.tickAsync(30));
 };
 
 /** What the browser hands the code after fetch follows the upload's

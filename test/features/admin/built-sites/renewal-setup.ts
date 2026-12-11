@@ -37,14 +37,10 @@ export const renewalSuiteHelpers = () => {
   /** Run `body` with the secret stub swapped for one that fails every push. */
   const withFailingSecretStub = async (body: () => Promise<void>) => {
     secretStub.restore();
-    const failStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+    using _failStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
       Promise.resolve({ error: "edge push failed", ok: false as const }),
     );
-    try {
-      await body();
-    } finally {
-      failStub.restore();
-    }
+    await body();
   };
 
   return {

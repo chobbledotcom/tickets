@@ -40,18 +40,14 @@ describeWithEnv(
     it("pads a small random value to exactly four hex chars", async () => {
       // A zeroed buffer forces the shortest possible hex ("0"), so the id is
       // all padding — the case a lucky random draw would never pin down.
-      const zeroed = stub(
+      using _zeroed = stub(
         crypto,
         "getRandomValues",
         <T extends ArrayBufferView | null>(array: T): T => array,
       );
-      try {
-        await withRequestContext(async () => {
-          expect(getRequestId()).toBe("0000");
-        });
-      } finally {
-        zeroed.restore();
-      }
+      await withRequestContext(async () => {
+        expect(getRequestId()).toBe("0000");
+      });
     });
 
     it("getRequestId returns empty string outside request context", () => {
@@ -59,65 +55,53 @@ describeWithEnv(
     });
 
     it("prefixes logRequest with request ID", async () => {
-      const debugSpy = spy(console, "debug");
-      try {
-        let id = "";
-        await withRequestContext(async () => {
-          id = getRequestId();
-          logRequest({
-            durationMs: 10,
-            method: "GET",
-            path: "/admin",
-            status: 200,
-          });
+      using debugSpy = spy(console, "debug");
+      let id = "";
+      await withRequestContext(async () => {
+        id = getRequestId();
+        logRequest({
+          durationMs: 10,
+          method: "GET",
+          path: "/admin",
+          status: 200,
         });
+      });
 
-        expect(
-          debugSpy.calls.some(
-            (c) => c.args[0] === `[${id}] [Request] GET /admin 200 10ms`,
-          ),
-        ).toBe(true);
-      } finally {
-        debugSpy.restore();
-      }
+      expect(
+        debugSpy.calls.some(
+          (c) => c.args[0] === `[${id}] [Request] GET /admin 200 10ms`,
+        ),
+      ).toBe(true);
     });
 
     it("prefixes logErrorLocal with same request ID", async () => {
-      const errorSpy = spy(console, "error");
-      try {
-        let id = "";
-        await withRequestContext(async () => {
-          id = getRequestId();
-          logErrorLocal({ code: ErrorCode.DB_CONNECTION });
-        });
+      using errorSpy = spy(console, "error");
+      let id = "";
+      await withRequestContext(async () => {
+        id = getRequestId();
+        logErrorLocal({ code: ErrorCode.DB_CONNECTION });
+      });
 
-        expect(
-          errorSpy.calls.some(
-            (c) => c.args[0] === `[${id}] [Error] E_DB_CONNECTION`,
-          ),
-        ).toBe(true);
-      } finally {
-        errorSpy.restore();
-      }
+      expect(
+        errorSpy.calls.some(
+          (c) => c.args[0] === `[${id}] [Error] E_DB_CONNECTION`,
+        ),
+      ).toBe(true);
     });
 
     it("prefixes logDebug with request ID", async () => {
-      const debugSpy = spy(console, "debug");
-      try {
-        let id = "";
-        await withRequestContext(async () => {
-          id = getRequestId();
-          logDebug("Setup", "test message");
-        });
+      using debugSpy = spy(console, "debug");
+      let id = "";
+      await withRequestContext(async () => {
+        id = getRequestId();
+        logDebug("Setup", "test message");
+      });
 
-        expect(
-          debugSpy.calls.some(
-            (c) => c.args[0] === `[${id}] [Setup] test message`,
-          ),
-        ).toBe(true);
-      } finally {
-        debugSpy.restore();
-      }
+      expect(
+        debugSpy.calls.some(
+          (c) => c.args[0] === `[${id}] [Setup] test message`,
+        ),
+      ).toBe(true);
     });
 
     it("different requests get different IDs", async () => {
@@ -136,23 +120,19 @@ describeWithEnv(
     });
 
     it("no prefix outside request context", () => {
-      const debugSpy = spy(console, "debug");
-      try {
-        logRequest({
-          durationMs: 10,
-          method: "GET",
-          path: "/admin",
-          status: 200,
-        });
+      using debugSpy = spy(console, "debug");
+      logRequest({
+        durationMs: 10,
+        method: "GET",
+        path: "/admin",
+        status: 200,
+      });
 
-        expect(
-          debugSpy.calls.some(
-            (c) => c.args[0] === "[Request] GET /admin 200 10ms",
-          ),
-        ).toBe(true);
-      } finally {
-        debugSpy.restore();
-      }
+      expect(
+        debugSpy.calls.some(
+          (c) => c.args[0] === "[Request] GET /admin 200 10ms",
+        ),
+      ).toBe(true);
     });
   },
 );

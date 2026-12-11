@@ -305,25 +305,20 @@ describeWithEnv(
         hostingId: "7103",
         name: "Push Fail Site",
       });
-      const listStub = stub(bunnyCdnApi, "listEdgeScriptSecrets", () =>
+      using _listStub = stub(bunnyCdnApi, "listEdgeScriptSecrets", () =>
         Promise.resolve({ ok: true as const, secrets: [] }),
       );
-      const setStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+      using _setStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ error: "edge push failed", ok: false as const }),
       );
-      try {
-        const { response } = await adminFormPost(
-          `/admin/built-sites/${site.id}/add-secrets`,
-        );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/secrets`,
-          expect.stringContaining("Secrets could not be set"),
-          false,
-        )(response);
-      } finally {
-        listStub.restore();
-        setStub.restore();
-      }
+      const { response } = await adminFormPost(
+        `/admin/built-sites/${site.id}/add-secrets`,
+      );
+      await expectFlashRedirect(
+        `/admin/built-sites/${site.id}/secrets`,
+        expect.stringContaining("Secrets could not be set"),
+        false,
+      )(response);
     });
 
     it("returns 404 for a non-existent built site", async () => {

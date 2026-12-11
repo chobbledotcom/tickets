@@ -408,20 +408,20 @@ describeWithEnv(
       };
       const modes: string[] = [];
       using _env = withEnv({ DB_URL: "http://primary.example" });
-      const batchStub = stub(
-        getDb(),
-        "batch",
-        (statements: unknown, mode?: TransactionMode) => {
-          modes.push(mode ?? "");
-          return Promise.resolve(
-            (statements as { sql: string }[]).map(({ sql }) => answerFor(sql)),
-          );
-        },
-      );
-      try {
+      {
+        using _batchStub = stub(
+          getDb(),
+          "batch",
+          (statements: unknown, mode?: TransactionMode) => {
+            modes.push(mode ?? "");
+            return Promise.resolve(
+              (statements as { sql: string }[]).map(({ sql }) =>
+                answerFor(sql),
+              ),
+            );
+          },
+        );
         await expectBatchFits([{ listingId: 501, quantity: 1 }], true);
-      } finally {
-        batchStub.restore();
       }
       // Listing rows, group membership, fit verdict — one primary batch each.
       expect(modes).toEqual(["write", "write", "write"]);

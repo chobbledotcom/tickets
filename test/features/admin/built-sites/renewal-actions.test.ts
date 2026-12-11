@@ -136,26 +136,22 @@ describeWithEnv(
         });
         await provisionTestBuiltSite(site.id);
 
-        const errorSpy = spy(console, "error");
-        try {
-          await suite.withFailingSecretStub(async () => {
-            const { response } = await siteAction(site, "rotate-renewal-token");
-            await expectFlashRedirect(
-              `/admin/built-sites/${site.id}/renewal`,
-              "Renewal token could not be pushed to the site",
-              false,
-            )(response);
-          });
-          const logged = errorSpy.calls
-            .map((call) => String(call.args[0]))
-            .join("\n");
-          assertStringIncludes(
-            logged,
-            "Rotate token push failed for site : edge push failed",
-          );
-        } finally {
-          errorSpy.restore();
-        }
+        using errorSpy = spy(console, "error");
+        await suite.withFailingSecretStub(async () => {
+          const { response } = await siteAction(site, "rotate-renewal-token");
+          await expectFlashRedirect(
+            `/admin/built-sites/${site.id}/renewal`,
+            "Renewal token could not be pushed to the site",
+            false,
+          )(response);
+        });
+        const logged = errorSpy.calls
+          .map((call) => String(call.args[0]))
+          .join("\n");
+        assertStringIncludes(
+          logged,
+          "Rotate token push failed for site : edge push failed",
+        );
       });
     });
 

@@ -30,14 +30,10 @@ describe("Sentry SDK transport", () => {
 
   it("starts the manual SDK client", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
-    const initSpy = spy(Sentry.DenoClient.prototype, "init");
-    try {
-      await initSentry();
+    using initSpy = spy(Sentry.DenoClient.prototype, "init");
+    await initSentry();
 
-      expect(initSpy.calls).toHaveLength(1);
-    } finally {
-      initSpy.restore();
-    }
+    expect(initSpy.calls).toHaveLength(1);
   });
 
   it("does not sample traces", async () => {

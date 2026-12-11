@@ -71,7 +71,7 @@ export const withStripeSuccess = async (
     },
     order.total,
   );
-  const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+  using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
     Promise.resolve(
       stubCheckoutSession({
         amount_total: order.total,
@@ -83,15 +83,11 @@ export const withStripeSuccess = async (
       }),
     ),
   );
-  try {
-    await body(
-      await handleRequest(
-        mockRequest(`/payment/success?session_id=${sessionId}`),
-      ),
-    );
-  } finally {
-    mockRetrieve.restore();
-  }
+  await body(
+    await handleRequest(
+      mockRequest(`/payment/success?session_id=${sessionId}`),
+    ),
+  );
 };
 
 /** Drive a first-time Stripe success and assert the production thank-you

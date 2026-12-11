@@ -162,14 +162,10 @@ export const withCheckoutStub = async (
   fn: () => Promise<void>,
 ) => {
   const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
-  const mockCreate = stub(stripePaymentProvider, "createCheckoutSession", () =>
+  using _mockCreate = stub(stripePaymentProvider, "createCheckoutSession", () =>
     Promise.resolve(stubResult),
   );
-  try {
-    await fn();
-  } finally {
-    mockCreate.restore();
-  }
+  await fn();
 };
 
 /** Create a listing from `spec` and book it as Alice with `body`, returning

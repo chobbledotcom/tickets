@@ -92,14 +92,12 @@ describeWithEnv("db > image record writes", { db: true }, () => {
     const db = getDb();
     const realExecute = db.execute.bind(db);
     const ran: SqlStatement[] = [];
-    const executeStub = stub(db, "execute", (stmt: SqlStatement) => {
-      ran.push(stmt);
-      return realExecute(stmt);
-    });
-    try {
+    {
+      using _executeStub = stub(db, "execute", (stmt: SqlStatement) => {
+        ran.push(stmt);
+        return realExecute(stmt);
+      });
       await imageUrlsFor(["![a](img#0) ![b](img#2)"]);
-    } finally {
-      executeStub.restore();
     }
     const imageReads = ran.filter((stmt) => stmt.sql.includes("FROM images"));
     expect(imageReads).toEqual([
