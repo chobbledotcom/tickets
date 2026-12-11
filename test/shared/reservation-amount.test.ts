@@ -281,14 +281,8 @@ describe("reservation-amount", () => {
       "breaks leftover ties by cart order across items, not by item alone",
       { currency: "GBP" },
       () => {
-        // Deposit of 20 minor units across 4 units priced [90, 70, 70, 70]
-        // (item0 ×1, item1 ×2, item2 ×1; subtotal 300). Proportional floors are
-        // [6, 4, 4, 4] (18) leaving 2 leftover minor units. The three 70-priced
-        // units share the same fractional remainder, so the two leftovers must
-        // go to the *earliest* units in cart order — both of item1's units —
-        // never to item2's later unit. This pins down that each unit's tie-break
-        // key is its absolute cart position (prefix quantity + unit index), so
-        // item1's second unit outranks item2's first unit.
+        // The three 70p tickets tie for two pennies. Both pennies go
+        // to the earlier cart line, one for each of its two tickets.
         const allocation = allocateReservationDeposit("0.20", [
           { quantity: 1, unitPrice: 90 },
           { quantity: 2, unitPrice: 70 },
