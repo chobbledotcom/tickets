@@ -118,6 +118,13 @@ const editContent = async (
 
 const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
   imageHandlers.get(async (image, session, request) => {
+    if (image.deletePending)
+      return adminRedirect(
+        "imageDelete",
+        { id: image.id },
+        t("images.delete.pending"),
+        false,
+      );
     // The modal shows the form alone. Its save answers the library page, so
     // the modal takes no flash of its own.
     const modal = getSearchParam(request, MODAL_VIEW) !== "";
@@ -218,7 +225,9 @@ const handleImageDeletePost: TypedRouteHandler<"POST /admin/images/:id/delete"> 
 const handleImageOptionsGet: TypedRouteHandler<"GET /admin/images/options"> =
   contentResponsePage(async () => {
     const images = isStorageEnabled() ? await imageRecord.getAll() : [];
-    return jsonResponse({ images: imageOptionsOf(images) });
+    return jsonResponse({
+      images: imageOptionsOf(images.filter((image) => !image.deletePending)),
+    });
   });
 
 /** Answer one image write: its success redirect, its refusal, or a 404. Each

@@ -241,5 +241,9 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-15_note_entities_stock",
     () => import("./2026-12-15_note_entities_stock.ts"),
   ),
+  entry(
+    "2026-12-16_image_delete_pending",
+    () => import("./2026-12-16_image_delete_pending.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

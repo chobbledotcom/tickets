@@ -29,6 +29,11 @@ export type SchemaAnomaly = {
   readonly state?: string;
 };
 
+export type SchemaScanReport = {
+  readonly anomalies: readonly SchemaAnomaly[];
+  readonly incomplete: readonly ("locations" | "kits")[];
+};
+
 export type AtlasEdge = {
   readonly actor: AtlasActor;
   readonly labelKey: string;

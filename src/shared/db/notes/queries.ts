@@ -8,7 +8,7 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import { readOneRow, readRows } from "#db/read.ts";
-import type { Condition } from "#db/select/expression.ts";
+import { type Condition, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -52,7 +52,11 @@ const writeNote = async (
       systemName: name === null ? null : storedSystemNoteName(name),
       type,
     },
-    name === null ? {} : { or: "IGNORE" },
+    type === "owner"
+      ? { when: wholeCondition(noteTargets.existsSql(target.kind, target.id)) }
+      : name === null
+        ? {}
+        : { or: "IGNORE" },
   );
   const result =
     transaction === undefined
@@ -78,13 +82,11 @@ export const createSystemNote = (
   writeNote("system", target, note, name ?? null, transaction);
 
 /** Record an operator's note, sealed with the owner public key. */
-export const createOwnerNote = async (
+export const createOwnerNote = (
   target: NoteTarget,
   note: string,
   transaction?: TxScope,
-): Promise<void> => {
-  await writeNote("owner", target, note, null, transaction);
-};
+): Promise<boolean> => writeNote("owner", target, note, null, transaction);
 
 /** The notes, under the name of their table. The conditions of a note target
  *  name their columns bare. */

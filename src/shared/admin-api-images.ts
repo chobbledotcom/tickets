@@ -22,6 +22,7 @@ import { stringFields } from "#shared/validation/string.ts";
 export const ImageRowSchema = v.looseObject({
   ...stringFields("alt_text", "name", "thumb_url", "url"),
   ...ItemRefsRow,
+  delete_pending: v.boolean(),
 });
 
 /** The body an image create carries. It holds the file bytes as base64 text,

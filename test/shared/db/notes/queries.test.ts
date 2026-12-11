@@ -302,6 +302,13 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(await getNoteRows("attendee", [keep])).toHaveLength(1);
   });
 
+  it("does not keep a private note for a record that is already gone", async () => {
+    const owner = await makeAttendee("Deleted Record");
+    await execute(sql`DELETE FROM attendees WHERE id = ${owner}`);
+    await createOwnerNote(attendeeNotes(owner), "This must not be stored");
+    expect(await getNoteRows("attendee", [owner])).toEqual([]);
+  });
+
   it("deletes nothing, and asks the database nothing, for an empty list", async () => {
     const owner = await makeAttendee("Nothing To Delete");
     await createSystemNote(attendeeNotes(owner), "kept");

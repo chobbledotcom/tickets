@@ -36,6 +36,13 @@ export type NoteTarget = RecordTarget<NoteEntity>;
 export const noteTargets: RecordTargets<NoteEntity> = defineRecordTarget({
   columns: { id: "entity_id", kind: "entity_type" },
   kinds: NOTE_ENTITIES,
+  tables: {
+    attendee: "attendees",
+    group: "groups",
+    listing: "listings",
+    stock_item: "stock_items",
+    stock_location: "stock_locations",
+  },
 });
 
 /** Notes about one attendee. */

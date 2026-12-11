@@ -16,6 +16,7 @@ const refusals = (schema: v.GenericSchema, input: unknown): string[] => {
 
 const ROW = {
   alt_text: "A cat",
+  delete_pending: false,
   id: 7,
   items: [{ item_id: 3, item_type: "listing" }],
   name: "cat.webp",
@@ -34,7 +35,13 @@ describe("ImageRowSchema", () => {
     });
   });
 
-  for (const field of ["alt_text", "name", "thumb_url", "url"] as const) {
+  for (const field of [
+    "alt_text",
+    "delete_pending",
+    "name",
+    "thumb_url",
+    "url",
+  ] as const) {
     it(`refuses a row with no ${field}`, () => {
       const { [field]: _left, ...row } = ROW;
 

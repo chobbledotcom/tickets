@@ -142,6 +142,7 @@ export const CODECS = {
   image_uses: { item_type: typed<ItemLinkType>() },
   images: {
     alt_text: blankAsItself(sealed),
+    delete_pending: yesNo,
     filename: imageFilename("filename"),
     filename_thumb: imageFilename("thumbnail filename"),
     name: blankAsItself(sealed),

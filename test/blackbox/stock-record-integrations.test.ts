@@ -58,6 +58,7 @@ describeWithEnv(
             new RegExp(`href="(${basePath}/note/\\d+/delete)[^"]*"`),
           )?.[1];
           expect(deletePath).toMatch(/\/note\/\d+\/delete$/);
+          expect((await manager.get(deletePath!)).status).toBe(403);
           const deleted = await room.app.submit(deletePath!, {});
           expect(deleted.status).toBe(302);
           expect((await room.app.get(basePath)).html).not.toContain(

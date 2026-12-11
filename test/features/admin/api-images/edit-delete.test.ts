@@ -6,8 +6,12 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { getDb } from "#db/client.ts";
-import { getImagesForItem, getImageUsesForImage } from "#db/images.ts";
+import { execute, getDb } from "#db/client.ts";
+import {
+  getImagesForItem,
+  getImageUsesForImage,
+  imageLinks,
+} from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { imageRecord } from "#shared/records/images.ts";
@@ -38,6 +42,7 @@ import {
   withStorageDisabled,
   withStorageMock,
 } from "#test-utils/mocks.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import {
   createTestEditorSession,
   createTestManagerSession,
@@ -148,6 +153,25 @@ describeWithEnv(
         assertArrayIncludes(await loggedMessages(), [
           "Image 'On a page' denied",
         ]);
+      });
+
+      it("refuses a manager update when a page gains the image before the write", async () => {
+        const image = await makeImage("New page image");
+        const page = await createTestSitePage("race", { name: "Race" });
+        const manager = await createTestManagerSession();
+        const reply = await racedBy(
+          () =>
+            execute(
+              imageLinks.linkStatement(
+                image.id,
+                { id: page.id, kind: "page" },
+                { sortOrder: 0 },
+              ),
+            ),
+          () => apiPutAs(imageApiPath(image.id), { name: "Changed" }, manager),
+        );
+        expect(reply.status).toBe(403);
+        await expectImageName(image.id, "New page image");
       });
 
       it("lets a manager rename an image not on site content without changing links", async () => {
@@ -304,8 +328,8 @@ describeWithEnv(
         await expectImageName(image.id, "No storage");
       });
 
-      it("keeps the image when its stored files cannot be deleted", async () => {
-        const image = await makeImage("Storage failure");
+      it("removes an image from use while deletion waits for storage", async () => {
+        const { image, listingId } = await imageOnListing("Storage failure");
         await withCdnRejecting(new Error("delete down"), async () => {
           await expectImageDeleteError(
             image,
@@ -314,6 +338,16 @@ describeWithEnv(
           );
         });
         await expectImageName(image.id, "Storage failure");
+        expect(await getImagesForItem("listing", listingId)).toEqual([]);
+        await expectApiError(
+          putImage(image.id, { name: "Cannot rename" }),
+          409,
+          "This image is waiting to be deleted.",
+        );
+        await withStorageMock(() =>
+          assertApiDeleteOk(imageApiPath(image.id), image.name),
+        );
+        expect(await records.images.find(image.id)).toBeNull();
       });
 
       it("refuses deleting an image a page shows, for a manager", async () => {

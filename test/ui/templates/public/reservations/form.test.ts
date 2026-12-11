@@ -102,6 +102,7 @@ describe("ticketPage — fields & form", () => {
       galleryImages: [
         {
           altText: "Gallery view",
+          deletePending: false,
           filename: nonEmptyString("gallery.webp"),
           filenameThumb: nonEmptyString("gallery-thumb.webp"),
           id: 9,

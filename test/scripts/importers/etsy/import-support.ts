@@ -44,6 +44,7 @@ export type ListingRow = {
 
 export type ImageRow = {
   alt_text: string;
+  delete_pending: boolean;
   id: number;
   items: ItemRef[];
   name: string;
@@ -148,6 +149,7 @@ export const imageRow = (
   items: ItemRef[],
 ): ImageRow => ({
   alt_text: "",
+  delete_pending: false,
   id,
   items,
   name,

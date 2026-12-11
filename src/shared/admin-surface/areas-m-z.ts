@@ -47,7 +47,10 @@ const stockArea = <
     // The computed keys hold the literal names that the cast states.
     extraWrites: {
       [`${singular}Note`]: `${itemPath}/note`,
-      [`${singular}NoteDelete`]: `${itemPath}/note/:noteId/delete`,
+      [`${singular}NoteDelete`]: {
+        audience: OWNER_AUDIENCE,
+        pattern: `${itemPath}/note/:noteId/delete`,
+      },
       [`${singular}Status`]: `${itemPath}/status`,
       ...imageWrites(singular, itemPath),
       ...ORDERED_LISTS[`${singular}Image`].writes,
@@ -55,7 +58,10 @@ const stockArea = <
     } as Record<`${Singular}Note`, `${typeof itemPath}/note`> &
       Record<
         `${Singular}NoteDelete`,
-        `${typeof itemPath}/note/:noteId/delete`
+        {
+          audience: typeof OWNER_AUDIENCE;
+          pattern: `${typeof itemPath}/note/:noteId/delete`;
+        }
       > &
       Record<`${Singular}Status`, `${typeof itemPath}/status`> &
       ReturnType<typeof imageWrites<Singular, typeof itemPath>> &

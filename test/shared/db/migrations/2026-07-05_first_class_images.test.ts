@@ -100,6 +100,7 @@ describeWithEnv(
       expect(await getImagesForItem("listing", pictured.id)).toEqual([
         {
           altText: "",
+          deletePending: false,
           filename: "products/full.webp",
           filenameThumb: "products/thumb.webp",
           id: pictured.id,

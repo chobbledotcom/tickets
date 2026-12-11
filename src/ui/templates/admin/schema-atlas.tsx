@@ -11,7 +11,11 @@ import { t } from "#i18n";
 import { formatTimeAgo } from "#shared/dates.ts";
 import { nowMs } from "#shared/now.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
-import type { AtlasActor, SchemaAnomaly } from "#shared/schema-atlas/types.ts";
+import type {
+  AtlasActor,
+  SchemaAnomaly,
+  SchemaScanReport,
+} from "#shared/schema-atlas/types.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import { JsonScript } from "#templates/components/json-script.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
@@ -161,6 +165,14 @@ const ANOMALY_MESSAGE_KEYS: Record<SchemaAnomaly["key"], string> = {
   sumup_checkout_id_mismatch: "schema.check.sumup_checkout_id_mismatch",
   sumup_unknown_state: "schema.check.sumup_unknown_state",
 };
+
+const INCOMPLETE_CHECK_KEYS: Record<
+  SchemaScanReport["incomplete"][number],
+  string
+> = {
+  kits: "schema.check.incomplete_kits",
+  locations: "schema.check.incomplete_locations",
+};
 /* jscpd:ignore-end */
 
 const AtlasReportSection = ({
@@ -192,17 +204,19 @@ const AtlasReportSection = ({
  * stored state word when the rule judged one. */
 const LiveCheckSection = ({
   anomalies,
-}: {
-  anomalies: readonly SchemaAnomaly[];
-}): JSX.Element => (
+  incomplete,
+}: SchemaScanReport): JSX.Element => (
   <AtlasReportSection
-    empty={anomalies.length === 0}
+    empty={anomalies.length === 0 && incomplete.length === 0}
     heading={t("schema.check.heading")}
     id="schema-check"
     intro={t("schema.check.intro")}
     none={t("schema.check.none")}
   >
     <ul>
+      {incomplete.map((check) => (
+        <li>{t(INCOMPLETE_CHECK_KEYS[check])}</li>
+      ))}
       {anomalies.map((anomaly) => (
         <li>
           {t(ANOMALY_MESSAGE_KEYS[anomaly.key])} <code>{anomaly.recordId}</code>
@@ -258,7 +272,7 @@ const UnansweredMoneySection = ({
 export const adminSchemaAtlasPage = (
   session: AdminSession,
   theme: Theme,
-  anomalies: readonly SchemaAnomaly[],
+  report: SchemaScanReport,
   unanswered: UnansweredSumupMoney,
 ): string => {
   const machines = SCHEMA_ATLAS_MACHINES.map(viewMachine);
@@ -283,7 +297,7 @@ export const adminSchemaAtlasPage = (
         {machines.map((machine) => (
           <MachineSection machine={machine} />
         ))}
-        <LiveCheckSection anomalies={anomalies} />
+        <LiveCheckSection {...report} />
         <UnansweredMoneySection unanswered={unanswered} />
       </div>
       <JsonScript id="schema-atlas-data" value={{ machines }} />

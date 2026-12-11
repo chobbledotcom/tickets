@@ -3,7 +3,10 @@
 import * as v from "valibot";
 import { queryAllPrimary } from "#db/client.ts";
 import { sql, sqlList } from "#db/sql.ts";
-import { scanStockAnomalies } from "#db/stock/anomaly-scan.ts";
+import {
+  STOCK_SCAN_BUDGET,
+  scanStockAnomalies,
+} from "#db/stock/anomaly-scan.ts";
 import {
   RECOVERY_CHECKABLE_NODES,
   RECOVERY_STATE_WITHOUT_CHECKOUT_ID,
@@ -13,6 +16,7 @@ import {
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
+  SchemaScanReport,
 } from "#shared/schema-atlas/types.ts";
 
 /** Enough rows to show the problem without an unbounded read — a healthy
@@ -63,10 +67,15 @@ const SUMUP_SCAN = sql`SELECT reference_index AS record_id, recovery_state, sumu
          LIMIT ${SCAN_LIMIT}`;
 
 /** Scan the stored rows for every declared impossible state. */
-export const scanSchemaAnomalies = async (): Promise<SchemaAnomaly[]> => {
-  const [sumupRows, stockAnomalies] = await Promise.all([
+export const scanSchemaAnomalies = async (
+  stockBudget = STOCK_SCAN_BUDGET,
+): Promise<SchemaScanReport> => {
+  const [sumupRows, stock] = await Promise.all([
     queryAllPrimary<SumupScanRow>(SUMUP_SCAN),
-    scanStockAnomalies(SCAN_LIMIT),
+    scanStockAnomalies(SCAN_LIMIT, stockBudget),
   ]);
-  return [...sumupRows.map(sumupAnomaly), ...stockAnomalies];
+  return {
+    anomalies: [...sumupRows.map(sumupAnomaly), ...stock.anomalies],
+    incomplete: stock.incomplete,
+  };
 };
