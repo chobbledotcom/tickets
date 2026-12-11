@@ -84,6 +84,7 @@ export const SETTINGS_ENDPOINTS = {
   tax: { page: "payment", slug: "tax" },
   terms: { page: "terms", slug: "terms" },
   theme: { page: "appearance", slug: "theme" },
+  warehouse: { page: "warehouse", slug: "warehouse" },
 } as const satisfies Record<string, SettingsEndpointSpec>;
 /* jscpd:ignore-end */
 

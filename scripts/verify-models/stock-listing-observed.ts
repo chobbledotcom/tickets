@@ -1,10 +1,8 @@
 import { hmacHash } from "#crypto/hashing.ts";
-import { executeReturningRow } from "#db/client.ts";
 import {
   createListing,
   getListingWithCountPrimary,
 } from "#db/listings/records.ts";
-import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -13,27 +11,17 @@ import {
   updateStockItemListing,
 } from "#db/stock/item-listings.ts";
 import {
-  deleteStockItem,
-  stockItemWrites,
-  transitionStockItem,
-} from "#db/stock/items.ts";
-import { update } from "#db/write.ts";
-import { lazyRef, mapSequential } from "#fp";
-import {
-  addItem,
-  addLocation,
-  commandSides,
-  itemForm,
-  withStockDb,
-  writeOutcome,
-} from "#scripts/verify-models/stock-fixtures.ts";
-import {
-  linkDeleteResult,
-  linkItemState,
-} from "#scripts/verify-models/stock-listing-facts.ts";
+  findLinkPair,
+  type ItemEndpointAction,
+  observeLinkTrail,
+  prepareStockItems,
+  readItemsAnd,
+  sendItemEndpoint,
+} from "#scripts/verify-models/stock-link-model.ts";
+import { linkDeleteResult } from "#scripts/verify-models/stock-listing-facts.ts";
 import { performListingDelete } from "#shared/listings-actions.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { okResult, requireSuccess } from "#shared/result.ts";
+import { requireSuccess } from "#shared/result.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 
 type Id = 1 | 2;
@@ -42,7 +30,7 @@ type Id = 1 | 2;
 export type LinkCommand =
   | readonly ["attach" | "update", Id, Id, 1 | 2]
   | readonly ["detach", Id, Id, 0]
-  | readonly ["deleteItem" | "retire" | "setBulk" | "setUnit", Id, 0, 0]
+  | readonly [ItemEndpointAction, Id, 0, 0]
   | readonly ["deleteListing", 0, Id, 0];
 
 const newListing = async (slug: string) =>
@@ -52,58 +40,43 @@ const newListing = async (slug: string) =>
     slugIndex: await hmacHash(slug),
   });
 
-type Fixture = {
-  readonly home: number;
-  readonly items: readonly [0, number, number];
-  readonly listings: readonly [0, number, number];
-};
+type Fixture = Awaited<ReturnType<typeof prepare>>;
 
-const prepare = async (): Promise<Fixture> => {
-  const home = await addLocation("SITE", "");
-  const a = requireSuccess(
-    await stockItemWrites.create({
-      ...itemForm("A", home.id, null),
-      trackingMode: "bulk",
-    }),
-  );
-  const b = await addItem("B", home.id);
+const prepare = async () => {
+  const base = await prepareStockItems(["bulk", "unit"]);
   const x = await newListing("x");
   const y = await newListing("y");
-  return {
-    home: home.id,
-    items: [0, a.id, b.id],
-    listings: [0, x.id, y.id],
-  };
+  return { ...base, listings: [0, x.id, y.id] as const };
 };
 
 /** Read all four possible pairs from the link table itself. A join to a live
  * endpoint would hide an orphan. Only an absent pair has a quantity of zero. */
 const stored = async (fixture: Fixture) => {
-  const [items, listings, links] = await readBatchPrimary([
-    from(tables.stock_items).pick("id", "status", "trackingMode", "revision"),
+  const {
+    revision,
+    rows: [listings, links],
+    stateOf,
+  } = await readItemsAnd(fixture.items, [
     from(tables.listings).pick("id"),
-    from(tables.stock_item_listings).pick(
-      "stockItemId",
-      "listingId",
-      "quantityRequired",
-    ),
+    from(tables.stock_item_listings).everyColumn(),
   ]);
-  const item = (id: Id) => items.find((row) => row.id === fixture.items[id]);
   const listing = (id: Id) =>
     listings.some((row) => row.id === fixture.listings[id]);
   const quantity = (itemId: Id, listingId: Id) =>
-    links.find(
-      (row) =>
-        row.stockItemId === fixture.items[itemId] &&
-        row.listingId === fixture.listings[listingId],
+    findLinkPair(
+      links,
+      "stockItemId",
+      "listingId",
+      fixture.itemId(itemId),
+      fixture.listings[listingId],
     )?.quantityRequired ?? 0;
   return {
-    revision: (id: Id) => item(id)?.revision ?? 0,
+    revision,
     state: {
-      A: linkItemState(item(1)),
+      A: stateOf(1),
       AX: quantity(1, 1),
       AY: quantity(1, 2),
-      B: linkItemState(item(2)),
+      B: stateOf(2),
       BX: quantity(2, 1),
       BY: quantity(2, 2),
       X: listing(1),
@@ -128,7 +101,7 @@ const send = async (
   revision: (id: Id) => number,
   fault?: LinkFault,
 ) => {
-  const id = fixture.items[item];
+  const id = fixture.itemId(item);
   const target = fixture.listings[listing];
   switch (action) {
     case "attach":
@@ -141,65 +114,31 @@ const send = async (
       );
     case "detach":
       if (fault === "detachBoth") {
-        requireSuccess(await listingLinkOps.detach(fixture.items[2], target));
+        requireSuccess(await listingLinkOps.detach(fixture.itemId(2), target));
       }
       return listingLinkOps.detach(id, target);
-    case "retire":
-      if (fault === "retiredLinked") {
-        // This control bypasses the guard on the isolated database only.
-        return okResult(
-          await executeReturningRow(
-            update(tables.stock_items, { status: "retired" })
-              .where({ id })
-              .returning("id"),
-          ),
-        );
-      }
-      return transitionStockItem(id, {
-        event: "retire",
-        revision: revision(item),
-      });
-    case "setUnit":
-    case "setBulk":
-      return stockItemWrites.update(id, {
-        ...itemForm(item === 1 ? "A" : "B", fixture.home, revision(item)),
-        trackingMode: action === "setUnit" ? "unit" : "bulk",
-      });
     case "deleteListing":
       return removeListing(target);
-    case "deleteItem":
-      return deleteStockItem(id);
+    default:
+      return sendItemEndpoint(
+        action,
+        id,
+        item === 1 ? "A" : "B",
+        fixture.home,
+        revision(item),
+        fault === "retiredLinked",
+      );
   }
 };
 
-/** No other writer shares this database. The state after a command is also
- * the state before the next command. A fault applies only to the last step. */
-export const observeLinks = (
-  commands: readonly LinkCommand[],
-  fault?: LinkFault,
-) =>
-  withStockDb(async () => {
-    const fixture = await prepare();
-    const [readState, setState] = lazyRef(() => stored(fixture));
-    const observe = async (command: LinkCommand) => {
-      const before = await readState();
-      const result = await send(
-        fixture,
-        command,
-        before.revision,
-        command === commands.at(-1) ? fault : undefined,
-      );
-      const next = stored(fixture);
-      setState(next);
-      const [action, item, listing, quantity] = command;
-      return {
-        action,
-        item,
-        listing,
-        outcome: writeOutcome(result),
-        quantity,
-        ...commandSides(before.state, (await next).state),
-      };
-    };
-    return mapSequential(observe)(commands);
-  });
+export const observeLinks = observeLinkTrail({
+  fieldsOf: ([action, item, listing, quantity]: LinkCommand) => ({
+    action,
+    item,
+    listing,
+    quantity,
+  }),
+  prepare,
+  send,
+  stored,
+});

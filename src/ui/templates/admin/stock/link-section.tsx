@@ -4,7 +4,10 @@
  */
 
 import type { StockItem } from "#db/stock/items.ts";
-import type { StockMemberSummary } from "#db/stock/link-writes.ts";
+import type {
+  LinkOptionChoice,
+  StockMemberSummary,
+} from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
@@ -77,12 +80,6 @@ export type StockItemLinkSectionLabels = LinkSectionLabels & {
   readonly attachDestination:
     | "stockItemAccessoryAttach"
     | "stockItemListingAttach";
-};
-
-/** One named choice in an Attach link dropdown. */
-export type LinkOptionChoice = {
-  readonly id: number;
-  readonly name: string;
 };
 
 /** Render a linked-records table and an optional inline Attach form. */

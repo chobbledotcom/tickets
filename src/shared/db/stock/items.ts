@@ -9,11 +9,12 @@
 
 import { queryAllPrimary, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatch, readBatchPrimary, readRows } from "#db/read.ts";
+import { readBatchPrimary, readRows } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   allKitLinksQuery,
   hasKitLinks,
@@ -23,7 +24,6 @@ import {
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
-  allItemListingLinksQuery,
   hasListingLinks,
   hasMultiUnitListingLink,
   itemListingsQuery,
@@ -42,6 +42,7 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
+import { byId } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -62,6 +63,7 @@ import {
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
+import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
@@ -82,7 +84,7 @@ export type StockItemInput = StockItemFieldsInput & RevisionChecked;
 
 const allRows = requestCachedTable(table, "id");
 
-/** Every item, for the JSON list. */
+/** Every stock item row. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
 
 /** Narrow item fields for image link pickers. */
@@ -90,45 +92,8 @@ export const getStockItemLinkOptions = (): Promise<
   Pick<StockItem, "id" | "name" | "sku" | "status">[]
 > => readRows(from(table).sortedBy("id").pick("id", "name", "sku", "status"));
 
-export type StockItemListRow = Pick<
-  StockItem,
-  "id" | "itemKind" | "name" | "quantity" | "sku" | "status"
-> & {
-  readonly listingNames: readonly string[];
-  readonly locationPath: string;
-};
-
-const stockListColumns = columnsNamed([
-  "id",
-  "itemKind",
-  "name",
-  "quantity",
-  "sku",
-  "status",
-]);
-
-/** The stock list reads each item, its location path, and its linked listing
- *  names in one batch. */
-export const getStockItemList = async (): Promise<StockItemListRow[]> => {
-  const [items, links] = await readBatch([
-    from(table, { location: {} })
-      .sortedBy("id")
-      .select((item) => ({
-        ...stockListColumns(item),
-        locationPath: item.location.path,
-      })),
-    allItemListingLinksQuery(),
-  ]);
-  const linksByItem = Map.groupBy(links, (link) => link.stockItemId);
-  return items.map((item) => ({
-    ...item,
-    listingNames: (linksByItem.get(item.id) ?? []).map(
-      (link) => link.listingName,
-    ),
-  }));
-};
-
-const listingChoicesQuery = () =>
+/** The id and the name of each listing, for a list of choices. */
+export const listingChoicesQuery = () =>
   from(tables.listings).sortedBy("id").pick("id", "name");
 
 const locationChoicesQuery = () =>
@@ -299,6 +264,12 @@ export const stockItemEditData = async (id: number) => {
       linkedListingIds,
     ),
     choices: { locations: inTreeOrder(locations) },
+    kitRollup: kitRollupFor(
+      id,
+      byId(items),
+      links,
+      settingsRead.warehouseReservedReady,
+    ),
     linkedListings,
     movements: movements.map(shownMovement),
   };

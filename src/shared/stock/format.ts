@@ -42,3 +42,6 @@ export const formatVolumeCm3 = laddered(
   "cm³",
   spaced,
 );
+
+/** An area in square centimetres, shown in cm² or m². */
+export const formatAreaCm2 = laddered([[10_000, "m²"]], "cm²", spaced);

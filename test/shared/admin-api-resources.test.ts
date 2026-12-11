@@ -163,6 +163,13 @@ describe("admin api resource table", () => {
       "stock-locations": declared("Location", "stock-locations", {
         custom: warehouseRoutes("locationId"),
       }),
+      warehouse: declared("Warehouse", "warehouse", {
+        custom: {
+          settings: route("GET", "settings"),
+          updateSettings: route("PUT", "settings"),
+        },
+        serves: {},
+      }),
     });
   });
 });

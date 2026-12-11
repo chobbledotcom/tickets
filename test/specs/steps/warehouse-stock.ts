@@ -14,17 +14,25 @@ import { pageRoot } from "#test-utils/test-browser/page.ts";
 const stockRowCells = (row: HTMLTableRowElement) =>
   Array.from(row.children, (cell) => cell.textContent);
 
+const createWarehouseBin = async (
+  world: TicketsWorld,
+  name: string,
+  extra: Record<string, string> = {},
+) => {
+  const browser = await adminBrowser(world);
+  await browser.clickLink("Warehouse");
+  await browser.clickLink("Locations");
+  await browser.clickLink("Add location");
+  await browser.submitForm(
+    { code: name, kind: "bin", name, ...extra },
+    "Create location",
+  );
+};
+
 Given(
   "the owner creates a warehouse bin named {string}",
-  async function (this: TicketsWorld, name: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink("Locations");
-    await browser.clickLink("Add location");
-    await browser.submitForm(
-      { code: name, kind: "bin", name },
-      "Create location",
-    );
+  function (this: TicketsWorld, name: string) {
+    return createWarehouseBin(this, name);
   },
 );
 
@@ -132,28 +140,41 @@ Then(
   },
 );
 
+const attachAccessory = async (
+  world: TicketsWorld,
+  accessoryName: string,
+  parentName: string,
+  extra: Record<string, string> = {},
+) => {
+  const browser = await adminBrowser(world);
+  await browser.clickLink("Warehouse");
+  await browser.clickLink(parentName);
+  const selected = browser.selectForm("Attach accessory", ["accessoryItemId"]);
+  const choice = requireValue(
+    choicesOffered(selected.form, "accessoryItemId").find(({ label }) =>
+      label.endsWith(`— ${accessoryName}`),
+    ),
+    `The form does not offer ${accessoryName}`,
+  );
+  await browser.sendSelectedForm(selected, {
+    accessoryItemId: choice.value,
+    quantityRequired: "1",
+    ...extra,
+  });
+};
+
 When(
   "the owner attaches {string} to {string}",
-  async function (
-    this: TicketsWorld,
-    accessoryName: string,
-    parentName: string,
-  ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(parentName);
-    const selected = browser.selectForm("Attach accessory", [
-      "accessoryItemId",
-    ]);
-    const choice = requireValue(
-      choicesOffered(selected.form, "accessoryItemId").find(({ label }) =>
-        label.endsWith(`— ${accessoryName}`),
-      ),
-      `The form does not offer ${accessoryName}`,
-    );
-    await browser.sendSelectedForm(selected, {
-      accessoryItemId: choice.value,
-      quantityRequired: "1",
+  function (this: TicketsWorld, accessoryName: string, parentName: string) {
+    return attachAccessory(this, accessoryName, parentName);
+  },
+);
+
+When(
+  "the owner attaches {string} as required to {string}",
+  function (this: TicketsWorld, accessoryName: string, parentName: string) {
+    return attachAccessory(this, accessoryName, parentName, {
+      requiredInKit: "true",
     });
   },
 );
@@ -272,5 +293,84 @@ Then(
     expect(browser.pageText).toContain(
       "Stock items are still linked to this listing.",
     );
+  },
+);
+
+Given(
+  "the owner creates a warehouse bin named {string} with weight limit {string} grams",
+  function (this: TicketsWorld, name: string, maxWeightG: string) {
+    return createWarehouseBin(this, name, { maxWeightG });
+  },
+);
+
+When(
+  "the owner adds stock named {string} with SKU {string} weighing {string} grams to {string}",
+  function (
+    this: TicketsWorld,
+    name: string,
+    sku: string,
+    weightG: string,
+    location: string,
+  ) {
+    return addStockInWarehouse(this, location, { name, sku, weightG });
+  },
+);
+
+When(
+  "the owner filters the stock list by kit state {string}",
+  async function (this: TicketsWorld, label: string) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    const choice = requireValue(
+      choicesOffered(browser.currentHtml, "kit_state").find(
+        (entry) => entry.label === label,
+      ),
+      `The filter bar does not offer kit state ${label}`,
+    );
+    await browser.visit(
+      `/admin/stock/items?kit_state=${encodeURIComponent(choice.value)}`,
+    );
+  },
+);
+
+Then(
+  "the filtered stock list shows {string}",
+  function (this: TicketsWorld, itemName: string) {
+    const browser = scenarioBrowser(this);
+    const names = rowsOnList(
+      browser.currentHtml,
+      /\/admin\/stock\/items\/(\d+)/,
+    ).map((entry) => entry.name);
+    expect(names).toContain(itemName);
+  },
+);
+
+When(
+  "the owner turns on reserved items counting as ready in Warehouse settings",
+  async function (this: TicketsWorld) {
+    const browser = await adminBrowser(this);
+    await browser.visit("/admin/settings/warehouse");
+    await browser.submitForm({ warehouseReservedReady: "true" }, "Save");
+  },
+);
+
+Then(
+  "the locations list shows {string} with {string} and {string}",
+  async function (
+    this: TicketsWorld,
+    name: string,
+    usageText: string,
+    alertText: string,
+  ) {
+    const browser = await adminBrowser(this);
+    await browser.clickLink("Warehouse");
+    await browser.clickLink("Locations");
+    const row = requireValue(
+      rowsOnList(browser.currentHtml, /\/admin\/stock\/locations\/(\d+)/).find(
+        (entry) => entry.name === name,
+      ),
+      `The locations list does not show ${name}`,
+    );
+    expectIncludesAll(row.row, [usageText, alertText]);
   },
 );

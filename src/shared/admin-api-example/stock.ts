@@ -5,6 +5,7 @@
  */
 
 import * as v from "valibot";
+import { byId, requiredMapValue } from "#fp";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type {
   StockImageRowSchema,
@@ -14,9 +15,22 @@ import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
+import {
+  locationCapacities,
+  type StockMeasureItem,
+  summarizeStockCollection,
+} from "#shared/stock/calculators.ts";
 import type { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
+import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import {
+  WarehouseSettingsResponseSchema,
+  WarehouseSettingsSchema,
+  wireKitSummary,
+  wireLocationCapacity,
+  wireStockSummary,
+} from "#shared/stock/wire.ts";
 import {
   childDocBase,
   childWriteDocs,
@@ -171,6 +185,7 @@ const stockDocs =
   };
 
 type Entry = (typeof ADMIN_API_RESOURCES)["stock-locations"];
+type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
 
 const CREATE_BODY = {
   code: "R03",
@@ -180,11 +195,60 @@ const CREATE_BODY = {
   parent_path: "WH1/A",
 } satisfies ApiBody<Entry["createBodySchema"]>;
 
+const ITEM_CREATE_BODY = {
+  location_id: 7,
+  name: "Camping tents",
+  quantity: 6,
+  sku: "TENTS",
+  tracking_mode: "bulk",
+  weight_g: 9000,
+} as const satisfies ApiBody<ItemEntry["createBodySchema"]>;
+
+const MEASURE_DEFAULTS = {
+  heightMm: null,
+  lengthMm: null,
+  locationId: ITEM_CREATE_BODY.location_id,
+  status: "available",
+  trackingMode: ITEM_CREATE_BODY.tracking_mode,
+  widthMm: null,
+} as const;
+
+const EXAMPLE_MEASURE_ITEM: StockMeasureItem = {
+  ...MEASURE_DEFAULTS,
+  id: 12,
+  name: ITEM_CREATE_BODY.name,
+  quantity: ITEM_CREATE_BODY.quantity,
+  sku: ITEM_CREATE_BODY.sku,
+  weightG: ITEM_CREATE_BODY.weight_g,
+};
+
+const EXAMPLE_CAPACITY = wireLocationCapacity(
+  requiredMapValue(
+    locationCapacities(
+      [
+        {
+          id: ITEM_CREATE_BODY.location_id,
+          innerHeightMm: null,
+          innerLengthMm: null,
+          innerWidthMm: null,
+          maxVolumeCm3: null,
+          maxWeightG: CREATE_BODY.max_weight_g,
+          parentId: 4,
+        },
+      ],
+      [EXAMPLE_MEASURE_ITEM],
+      [],
+    ),
+    ITEM_CREATE_BODY.location_id,
+  ),
+);
+
 /** Example location response: a rack inside zone A of site WH1. */
 const EXAMPLE = {
   ...CREATE_BODY,
   attribute_option_ids: [],
-  id: 7,
+  capacity: EXAMPLE_CAPACITY,
+  id: ITEM_CREATE_BODY.location_id,
   inner_height_mm: null,
   inner_length_mm: null,
   inner_width_mm: null,
@@ -194,7 +258,7 @@ const EXAMPLE = {
   path: "WH1/A/R03",
 };
 
-export const stockLocationDocs = stockDocs(
+const stockLocationDocs = stockDocs(
   "stock-locations",
   STOCK_SYSTEM.machines.location,
   "a location",
@@ -204,24 +268,13 @@ export const stockLocationDocs = stockDocs(
   "mark_full",
 );
 
-type ItemEntry = (typeof ADMIN_API_RESOURCES)["stock-items"];
-
-const ITEM_CREATE_BODY = {
-  location_id: 7,
-  name: "Camping tents",
-  quantity: 6,
-  sku: "TENTS",
-  tracking_mode: "bulk",
-  weight_g: 9000,
-} satisfies ApiBody<ItemEntry["createBodySchema"]>;
-
 /** The batch of tents at location 7. */
 const ITEM_EXAMPLE = {
   ...ITEM_CREATE_BODY,
   attribute_option_ids: [],
   description: "",
   height_mm: null,
-  id: 12,
+  id: EXAMPLE_MEASURE_ITEM.id,
   item_kind: "primary",
   length_mm: null,
   width_mm: null,
@@ -289,6 +342,39 @@ const LISTING_ROW = {
   quantity_required: 1,
   stock_item_id: ITEM_EXAMPLE.id,
 } satisfies v.InferOutput<typeof StockItemListingRowSchema>;
+
+const EXAMPLE_ACCESSORY_ITEM: StockMeasureItem = {
+  ...MEASURE_DEFAULTS,
+  heightMm: 50,
+  id: ACCESSORY_ROW.accessory_item_id,
+  lengthMm: 200,
+  name: "Tent pegs",
+  quantity: 10,
+  sku: "PEGS",
+  weightG: 300,
+  widthMm: 30,
+};
+
+const EXAMPLE_KIT_SUMMARY = wireKitSummary(
+  kitRollupFor(
+    EXAMPLE_MEASURE_ITEM.id,
+    byId([EXAMPLE_MEASURE_ITEM, EXAMPLE_ACCESSORY_ITEM]),
+    [
+      {
+        accessoryItemId: ACCESSORY_ROW.accessory_item_id,
+        packedInsideParent: ACCESSORY_ROW.packed_inside_parent,
+        parentItemId: ACCESSORY_ROW.parent_item_id,
+        quantityRequired: ACCESSORY_ROW.quantity_required,
+        requiredInKit: ACCESSORY_ROW.required_in_kit,
+      },
+    ],
+    false,
+  ),
+);
+
+const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
+  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
+);
 /* jscpd:ignore-end */
 
 const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
@@ -301,12 +387,16 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
     },
     deleteName: "Tent pegs",
     desc: [
-      "List accessories attached to a stock item, and its parents",
+      "List accessories attached to a stock item, its parents, and its kit summary",
       "Attach an accessory to a stock item",
       "Update the options of an attached accessory link",
       "Detach an accessory by confirming its current name",
     ],
-    listResponse: { accessories: [ACCESSORY_ROW], parents: [] },
+    listResponse: {
+      accessories: [ACCESSORY_ROW],
+      kit_summary: EXAMPLE_KIT_SUMMARY,
+      parents: [],
+    },
     responseKey: "accessory",
     row: ACCESSORY_ROW,
     updateBody: { packed_inside_parent: false, quantity_required: 1 },
@@ -330,7 +420,59 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
   }),
 ];
 
-export const stockItemDocs = (view: DocsView): EndpointDoc[] => [
-  ...baseStockItemDocs(view),
-  ...shownFor(view)(ITEM_RESOURCE, ITEM_CHILD_ENDPOINTS),
+const stockItemDocs = (view: DocsView): EndpointDoc[] => {
+  const base = baseStockItemDocs(view).map((endpoint) =>
+    endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
+      ? {
+          ...endpoint,
+          description:
+            "List stock items with optional filters (location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q, attribute_<id>) and calculated summary totals. An invalid or repeated filter answers 400",
+          response: json(
+            v.parse(ITEM_RESOURCE.listSchema, {
+              "stock-items": [
+                { ...ITEM_EXAMPLE, revision: 1, status: "available" },
+              ],
+              summary: EXAMPLE_ITEM_SUMMARY,
+            }),
+          ),
+        }
+      : endpoint,
+  );
+  return [...base, ...shownFor(view)(ITEM_RESOURCE, ITEM_CHILD_ENDPOINTS)];
+};
+
+const WAREHOUSE_RESOURCE = ADMIN_API_RESOURCES.warehouse;
+const WAREHOUSE_SETTINGS_EXAMPLE = v.parse(WarehouseSettingsResponseSchema, {
+  warehouse_settings: { reserved_ready_for_kit: false },
+});
+
+const warehouseSettingsDocs = (view: DocsView): EndpointDoc[] =>
+  shownFor(view)(WAREHOUSE_RESOURCE, [
+    {
+      description: "Read warehouse settings",
+      method: "GET",
+      path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${WAREHOUSE_RESOURCE.custom.settings.subpath}`,
+      response: json(WAREHOUSE_SETTINGS_EXAMPLE),
+    },
+    {
+      description: "Update warehouse settings (owner only)",
+      fields: schemaRows(WarehouseSettingsSchema),
+      method: "PUT",
+      path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${WAREHOUSE_RESOURCE.custom.updateSettings.subpath}`,
+      request: json(
+        v.parse(WarehouseSettingsSchema, { reserved_ready_for_kit: true }),
+      ),
+      response: json(
+        v.parse(WarehouseSettingsResponseSchema, {
+          warehouse_settings: { reserved_ready_for_kit: true },
+        }),
+      ),
+    },
+  ]);
+
+/** All warehouse endpoints (stock items, stock locations, and settings). */
+export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
+  ...stockItemDocs(view),
+  ...stockLocationDocs(view),
+  ...warehouseSettingsDocs(view),
 ];

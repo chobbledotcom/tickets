@@ -129,6 +129,12 @@ label > input[type="number"] {
   flex: 0 0 auto;
 }
 
+/* A weight in grams, a length in millimetres and a volume in cubic
+   centimetres can hold ten digits. */
+input[type="number"]:is([name$="eightG"], [name$="Mm"], [name$="Cm3"]) {
+  width: 16ch;
+}
+
 label > select[name^="quantity"],
 label > select[name^="childQty"] {
   width: 8ch;

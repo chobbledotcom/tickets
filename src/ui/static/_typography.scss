@@ -89,9 +89,10 @@ a {
 }
 
 /* A link keeps the site link colour even when it also carries a utility class
-   meant for plain labels. */
-a.muted,
-a.small {
+   meant for plain labels. A button-styled link is not a text link: the link
+   colour is its background, so this rule must not reach it. */
+a.muted:not(.btn),
+a.small:not(.btn) {
   color: var(--color-link);
 }
 

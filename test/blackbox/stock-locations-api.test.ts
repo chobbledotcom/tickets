@@ -140,6 +140,32 @@ const MIXED: readonly Wanted[] = [
 const MIXED_LISTED = ["WH1", "WH1/A", "WH1/A/B1", "WH1/B", "WH1-X", "WH2"];
 /* jscpd:ignore-end */
 
+const emptyDim = (max: number | null) => ({
+  max,
+  measured_items: 0,
+  overloaded: false,
+  percent: max === null ? null : 0,
+  remaining: max,
+  unmeasured_items: 0,
+  used: 0,
+});
+
+const emptyCapacity = (
+  maxWeightG: number | null = null,
+  maxVolumeCm3: number | null = null,
+) => ({
+  footprint_cm2: {
+    measured_items: 0,
+    packed_inside: 0,
+    total: 0,
+    unmeasured_items: 0,
+  },
+  item_count: 0,
+  total_quantity: 0,
+  volume_cm3: { ...emptyDim(maxVolumeCm3), packed_inside: 0 },
+  weight_g: emptyDim(maxWeightG),
+});
+
 describeWithEnv("stock locations over the admin API", { db: true }, () => {
   describe("add", () => {
     it("answers 201 with the location as saved, its code in capitals", async () => {
@@ -161,6 +187,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
         {
           ...Object.fromEntries(Object.keys(limits).map((key) => [key, null])),
           attribute_option_ids: [],
+          capacity: emptyCapacity(),
           code: "WH1",
           id: site.id,
           kind: "site",
@@ -176,6 +203,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
           ...limits,
           ...words,
           attribute_option_ids: [],
+          capacity: emptyCapacity(5000, 6000),
           code: "B1",
           id: bin.id,
           kind: "bin",
@@ -244,13 +272,23 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       const saved = savedRow(
         await changeLocation(api, bin!.id, { ...changes, revision: 1 }),
       );
-      expect(saved).toEqual({ ...bin, ...changes, revision: 2 });
+      expect(saved).toEqual({
+        ...bin,
+        ...changes,
+        capacity: emptyCapacity(70),
+        revision: 2,
+      });
       const cleared = await changeLocation(api, bin!.id, {
         max_weight_g: null,
         revision: 2,
       });
       expect(await listed(api)).toEqual([
-        { ...saved, max_weight_g: null, revision: 3 },
+        {
+          ...saved,
+          capacity: emptyCapacity(),
+          max_weight_g: null,
+          revision: 3,
+        },
       ]);
       expect(cleared.status).toBe(200);
     });

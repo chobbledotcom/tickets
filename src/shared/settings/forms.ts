@@ -338,6 +338,27 @@ export const SETTINGS_FORM_DEFINITIONS = [
     routeLabel: "External order buttons",
     stateField: "externalOrderEnabled",
   }),
+  definition({
+    copy: {
+      descriptionKey: "settings.warehouse_hint",
+      submitLabelKey: "common.save",
+      titleKey: "settings.warehouse",
+    },
+    fields: [
+      {
+        fieldName: "warehouseReservedReady",
+        hintKey: "settings.warehouse_reserved_ready_hint",
+        kind: "checkbox",
+        labelClass: "checkbox",
+        labelKey: "settings.warehouse_reserved_ready",
+        stateField: "warehouseReservedReady",
+      },
+    ],
+    fieldsClass: "checkboxes",
+    kind: "fields",
+    name: "warehouse",
+    routeLabel: "Warehouse settings",
+  }),
   ...CREDENTIAL_FORM_DEFINITIONS,
 ] as const satisfies readonly SettingsFormConfig[];
 /* jscpd:ignore-end */

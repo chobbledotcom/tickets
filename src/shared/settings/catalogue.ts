@@ -123,6 +123,7 @@ export const SETTING_CATALOGUE = [
     kind: "bool",
   }),
   boolSetting("underline_links", false),
+  boolSetting("warehouse_reserved_ready", false),
   // A site that never stored the flag never shows the welcome message.
   boolSetting("welcome_enabled", false),
   choiceSetting(

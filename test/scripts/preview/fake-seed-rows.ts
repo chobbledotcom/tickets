@@ -5,6 +5,56 @@ import type {
   StoredStatus,
 } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type {
+  KitSummarySchema,
+  LocationCapacitySchema,
+  StockItemSummarySchema,
+} from "#shared/stock/wire.ts";
+
+const EMPTY_MEASURE = { measured_items: 0, total: 0, unmeasured_items: 0 };
+const EMPTY_SPACE = { ...EMPTY_MEASURE, packed_inside: 0 };
+const EMPTY_CAP_DIM = {
+  max: null,
+  measured_items: 0,
+  overloaded: false,
+  percent: null,
+  remaining: null,
+  unmeasured_items: 0,
+  used: 0,
+};
+
+export const EMPTY_LOCATION_CAPACITY: v.InferOutput<
+  typeof LocationCapacitySchema
+> = {
+  footprint_cm2: EMPTY_SPACE,
+  item_count: 0,
+  total_quantity: 0,
+  volume_cm3: { ...EMPTY_CAP_DIM, packed_inside: 0 },
+  weight_g: EMPTY_CAP_DIM,
+};
+
+export const EMPTY_STOCK_SUMMARY: v.InferOutput<typeof StockItemSummarySchema> =
+  {
+    footprint_cm2: EMPTY_SPACE,
+    item_count: 0,
+    total_quantity: 0,
+    volume_cm3: EMPTY_SPACE,
+    weight_g: EMPTY_MEASURE,
+  };
+
+export const EMPTY_KIT_SUMMARY: v.InferOutput<typeof KitSummarySchema> = {
+  footprint_cm2: EMPTY_SPACE,
+  readiness: {
+    blocking: [],
+    kind: "no_accessories",
+    optional_count: 0,
+    ready: 0,
+    reserved_count: 0,
+    total: 0,
+  },
+  volume_cm3: EMPTY_SPACE,
+  weight_g: EMPTY_MEASURE,
+};
 
 export type ResourceKind =
   | "attendee"
@@ -120,6 +170,7 @@ export const seedRowBuilders = (
     const code = body.code as string;
     return {
       attribute_option_ids: [],
+      capacity: EMPTY_LOCATION_CAPACITY,
       inner_height_mm: null,
       inner_length_mm: null,
       inner_width_mm: null,

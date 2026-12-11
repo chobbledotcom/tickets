@@ -99,6 +99,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
         "Accessory",
         "12",
         "Available",
+        "No kit",
         "B1",
         "Tent, Festival Hire",
       ],

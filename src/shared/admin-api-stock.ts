@@ -31,6 +31,13 @@ import {
 import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import {
+  KitSummarySchema,
+  LocationCapacitySchema,
+  StockItemSummarySchema,
+  WarehouseSettingsResponseSchema,
+  WarehouseSettingsSchema,
+} from "#shared/stock/wire.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { stringFields } from "#shared/validation/string.ts";
 
@@ -199,7 +206,7 @@ const stockResource = <
 };
 
 const locationResource = stockResource({
-  extraRow: { path: v.string() },
+  extraRow: { capacity: LocationCapacitySchema, path: v.string() },
   fields: apiFieldsOf(STOCK_SYSTEM.fields.location),
   param: STOCK_SYSTEM.targets.stock_location.idParam,
   status: StockLocationStatusSchema,
@@ -257,6 +264,7 @@ export const stockItemApi = {
       method: "GET",
       responseSchema: v.object({
         accessories: v.array(StockItemAccessoryRowSchema),
+        kit_summary: KitSummarySchema,
         parents: v.array(StockItemAccessoryRowSchema),
       }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/accessories`,
@@ -281,6 +289,10 @@ export const stockApiResources = {
       STOCK_SYSTEM.targets.stock_item.apiPath,
       StockItemRowSchema,
     ),
+    listSchema: v.looseObject({
+      "stock-items": v.array(StockItemRowSchema),
+      summary: StockItemSummarySchema,
+    }),
   },
   [STOCK_SYSTEM.targets.stock_location.apiPath]: {
     ...stockLocationApi,
@@ -289,5 +301,26 @@ export const stockApiResources = {
       STOCK_SYSTEM.targets.stock_location.apiPath,
       StockLocationRowSchema,
     ),
+  },
+  warehouse: {
+    custom: {
+      settings: {
+        method: "GET",
+        responseSchema: WarehouseSettingsResponseSchema,
+        subpath: "settings",
+      },
+      updateSettings: {
+        bodySchema: WarehouseSettingsSchema,
+        method: "PUT",
+        responseSchema: WarehouseSettingsResponseSchema,
+        subpath: "settings",
+      },
+    },
+    feature: STOCK_SYSTEM.feature,
+    label: "Warehouse",
+    listSchema: WarehouseSettingsResponseSchema,
+    path: "warehouse",
+    serves: {},
+    singleSchema: WarehouseSettingsResponseSchema,
   },
 } as const;

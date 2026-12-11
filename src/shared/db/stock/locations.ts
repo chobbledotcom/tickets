@@ -17,6 +17,7 @@ import {
   readStockSnapshots,
   stockSnapshotOn,
 } from "#db/stock/attribute-snapshot.ts";
+import { getLocationCapacityMap } from "#db/stock/query.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -30,7 +31,9 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
+import { requiredMapValue } from "#fp";
 import { okResult, type Result } from "#shared/result.ts";
+import type { LocationCapacity } from "#shared/stock/calculators.ts";
 import type {
   StockLocationSaveFailure,
   StockLocationTransition,
@@ -63,6 +66,11 @@ export type StockLocation = DecodedRowOf<"stock_locations"> & {
   readonly parentPath: string;
 };
 
+/** A location row with its live subtree capacity for the list page. */
+export type StockLocationWithCapacity = StockLocation & {
+  readonly capacity: LocationCapacity;
+};
+
 /** A location to write. An update names the revision that its page read.
  *  A create names none. */
 export type StockLocationInput = StockLocationFieldsInput & RevisionChecked;
@@ -77,9 +85,27 @@ const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
 
 const allRows = requestCachedTable(table, "id");
 
-/** Every location in tree order, for the list page and the JSON list. */
-export const getAllStockLocations = async (): Promise<StockLocation[]> =>
-  inTreeOrder((await allRows.getAll()).map(withPathParts));
+/** Every location in tree order with live subtree capacity, for the list page. */
+export const getAllStockLocations = async (): Promise<
+  StockLocationWithCapacity[]
+> => {
+  const [rows, capacities] = await Promise.all([
+    allRows.getAll(),
+    getLocationCapacityMap(),
+  ]);
+  return inTreeOrder(
+    rows.map((row) => ({
+      ...withPathParts(row),
+      capacity: requiredMapValue(capacities, row.id),
+    })),
+  );
+};
+
+/** Live subtree capacity for one location on the Edit tab. */
+export const getStockLocationCapacity = async (
+  id: number,
+): Promise<LocationCapacity> =>
+  requiredMapValue(await getLocationCapacityMap(true), id);
 
 /** The JSON list includes the choices stored with each location revision. */
 export const getStockLocationSnapshots = async (id?: number) =>

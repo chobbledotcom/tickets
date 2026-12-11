@@ -8,13 +8,16 @@ import type {
   StockItemListingMember,
 } from "#db/stock/item-listings.ts";
 import type { StockItem } from "#db/stock/items.ts";
+import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
+import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
+import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
+import { EMPTY_STOCK_FILTERS, stockFilterHref } from "#shared/stock/filters.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import {
   detachLinkColumn,
   formatStockItemChoice,
-  type LinkOptionChoice,
   LinkSection,
   type LinkSectionLabels,
   quantityRequiredColumn,
@@ -23,6 +26,7 @@ import {
   type StockItemLinkSectionLabels,
   stockMemberColumns,
 } from "#templates/admin/stock/link-section.tsx";
+import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 
 /* jscpd:ignore-start -- static data, not code */
 const LISTING_LINK_LABELS: StockItemLinkSectionLabels = {
@@ -99,17 +103,36 @@ export const ListingStockPanel = ({
   attachableItems,
   linkedItems,
   listingId,
+  summary,
 }: {
   attachableItems: readonly StockItemChoice[];
   linkedItems: readonly ListingStockMember[];
   listingId: number;
+  summary: StockCollectionSummary;
 }): JSX.Element => (
-  <LinkSection
-    attachAction={adminPath("listingStock", { id: listingId })}
-    choices={attachableItems}
-    formatChoice={formatStockItemChoice}
-    labels={LISTING_STOCK_LABELS}
-    rows={linkedItems}
-    table={listingStockTable}
-  />
+  <>
+    {linkedItems.length > 0 ? (
+      <>
+        <StockSummaryBanner summary={summary} />
+        <p>
+          <a
+            href={stockFilterHref(adminPath("stockItems", {}), {
+              ...EMPTY_STOCK_FILTERS,
+              listingId,
+            })}
+          >
+            {t("stock.listing_stock.view_in_stock")}
+          </a>
+        </p>
+      </>
+    ) : null}
+    <LinkSection
+      attachAction={adminPath("listingStock", { id: listingId })}
+      choices={attachableItems}
+      formatChoice={formatStockItemChoice}
+      labels={LISTING_STOCK_LABELS}
+      rows={linkedItems}
+      table={listingStockTable}
+    />
+  </>
 );

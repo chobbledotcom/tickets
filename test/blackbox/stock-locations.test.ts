@@ -57,10 +57,18 @@ const BIN_LIMITS = {
 const VAN_LIMITS = { maxVolumeCm3: "2500000" };
 
 const LIST_ROWS = [
-  ["VAN", "VAN", "Vehicle", "In use", "—", "2.5 m³"],
-  ["WH1", "WH1", "Site", "In use", "—", "—"],
-  ["— A", "A", "Zone", "In use", "—", "—"],
-  ["— — B1", "Small parts", "Bin", "In use", "5 kg", "6 L"],
+  ["VAN", "VAN", "Vehicle", "In use", "0", "—", "0 cm³ of 2.5 m³ (0%)"],
+  ["WH1", "WH1", "Site", "In use", "0", "—", "—"],
+  ["— A", "A", "Zone", "In use", "0", "—", "—"],
+  [
+    "— — B1",
+    "Small parts",
+    "Bin",
+    "In use",
+    "0",
+    "0 g of 5 kg (0%)",
+    "0 cm³ of 6 L (0%)",
+  ],
 ];
 
 /** The boxes of the bin's page, and what each one holds. */

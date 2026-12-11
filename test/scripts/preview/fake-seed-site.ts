@@ -3,6 +3,8 @@ import type { Send } from "#scripts/preview/site-client.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   type AnyRow,
+  EMPTY_KIT_SUMMARY,
+  EMPTY_STOCK_SUMMARY,
   type JsonBody,
   planStockTransition,
   type ResourceKind,
@@ -144,7 +146,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     },
     "/api/admin/stock-items": {
       kind: "item",
-      list: () => ({ "stock-items": rows.item }),
+      list: () => ({ "stock-items": rows.item, summary: EMPTY_STOCK_SUMMARY }),
     },
     "/api/admin/stock-locations": {
       kind: "location",
@@ -307,21 +309,15 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     const parentId = Number(match[1]);
     if (request.method === "GET") {
       return json({
-        accessories: kitLinks.filter(
-          (link) => link.parent_item_id === parentId,
-        ),
-        parents: kitLinks.filter((link) => link.accessory_item_id === parentId),
+        accessories: kitLinks.filter((l) => l.parent_item_id === parentId),
+        kit_summary: EMPTY_KIT_SUMMARY,
+        parents: kitLinks.filter((l) => l.accessory_item_id === parentId),
       });
     }
-    if (options.refuseAttachAccessory === true) {
+    if (options.refuseAttachAccessory) {
       return json({ error: "kit link refused" }, 409);
     }
-    const body = (await request.json()) as {
-      accessory_item_id: number;
-      packed_inside_parent: boolean;
-      quantity_required: number;
-      required_in_kit: boolean;
-    };
+    const body = (await request.json()) as (typeof kitLinks)[number];
     const link = { ...body, parent_item_id: parentId };
     // single-assignment-ignore: test fake records attached kit link
     kitLinks.push(link);

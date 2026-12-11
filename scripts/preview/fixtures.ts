@@ -246,6 +246,9 @@ export const PREVIEW_STOCK_LOCATIONS = [
   }),
   stockLocation({
     code: "S01",
+    inner_height_mm: 800,
+    inner_length_mm: 1200,
+    inner_width_mm: 600,
     kind: "shelf",
     max_weight_g: 100_000,
     name: "Audio Shelf",
@@ -254,6 +257,9 @@ export const PREVIEW_STOCK_LOCATIONS = [
   stockLocation(
     {
       code: "B01",
+      inner_height_mm: 400,
+      inner_length_mm: 600,
+      inner_width_mm: 400,
       kind: "bin",
       max_weight_g: 25_000,
       name: "Cables Bin",
@@ -307,12 +313,15 @@ export const PREVIEW_STOCK_ITEMS = [
     attributeOptions: ["Mains"],
     body: {
       description: "Powered 12-inch speaker for the main stage.",
+      height_mm: 620,
       item_kind: "primary",
+      length_mm: 380,
       name: "PA Speaker",
       quantity: 1,
       sku: "PA-01",
       tracking_mode: "unit",
       weight_g: 18_500,
+      width_mm: 360,
     },
     events: ["reserve", "check_out"],
     locationPath: "WH1/A/S01",
@@ -320,12 +329,15 @@ export const PREVIEW_STOCK_ITEMS = [
   {
     body: {
       description: "Dynamic vocal microphone with clip.",
+      height_mm: 60,
       item_kind: "primary",
+      length_mm: 200,
       name: "Stage Microphone",
       quantity: 1,
       sku: "MIC-01",
       tracking_mode: "unit",
       weight_g: 320,
+      width_mm: 60,
     },
     events: ["reserve"],
     locationPath: "WH1/A/S01",
@@ -347,12 +359,15 @@ export const PREVIEW_STOCK_ITEMS = [
   {
     body: {
       description: "10-metre balanced stage cables.",
+      height_mm: 50,
       item_kind: "accessory",
+      length_mm: 240,
       name: "XLR Cable Pack",
       quantity: 12,
       sku: "CBL-XLR",
       tracking_mode: "bulk",
       weight_g: 4_800,
+      width_mm: 240,
     },
     events: [],
     locationPath: "WH1/A/B01",

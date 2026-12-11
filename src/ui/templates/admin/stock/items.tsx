@@ -7,32 +7,43 @@ import type { StockItemKitMember } from "#db/stock/accessories.ts";
 import type { StockItemListingMember } from "#db/stock/item-listings.ts";
 import type {
   StockItem,
-  StockItemListRow,
   StockMovement,
   stockItemChoices,
 } from "#db/stock/items.ts";
+import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
+import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
+import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
+import { hasActiveStockFilters } from "#shared/stock/filters.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
+import type { KitReadinessKind, KitRollup } from "#shared/stock/kit-rollup.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
-  type AdminListPage,
+  catalogStemOf,
+  recordDeletePage,
+  recordName,
+} from "#templates/admin/delete-page.tsx";
+import {
+  addButton,
   catalogParagraph,
   defineRecordPages,
   editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
+import {
+  StockFilterBar,
+  type StockFilterBarView,
+} from "#templates/admin/stock/filter-bar.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import type {
-  LinkOptionChoice,
-  StockItemChoice,
-} from "#templates/admin/stock/link-section.tsx";
+import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
+import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
@@ -48,6 +59,7 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
+import type { AdminSession } from "#types";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
 
@@ -88,14 +100,44 @@ export const stockItemDeletePage = recordDeletePage<StockItem>(
   { name: recordName },
 );
 
-/** The columns of the list. A row names its location by the path, and its
- *  linked listings by their names. */
+/** One stock item row rendered in `/admin/stock/items`. */
+export type StockItemListRow = Pick<
+  StockItem,
+  "id" | "itemKind" | "name" | "quantity" | "sku" | "status"
+> & {
+  readonly kitReadiness: KitReadinessKind;
+  readonly listingNames: readonly string[];
+  readonly locationPath: string;
+};
+
+/** The filter form and the totals beside the stock items table. A page that
+ *  refuses its filters shows no rows and so has no totals. */
+export type StockItemListView = {
+  readonly bar: StockFilterBarView;
+  readonly summary: StockCollectionSummary | null;
+};
+
+/** The words of the empty table. Refused filters ask for a fix first. */
+const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
+  if (errors.length > 0) return "stock.filter.fix";
+  return hasActiveStockFilters(filters)
+    ? "stock.item.none_matching"
+    : "stock.item.none";
+};
+
+const kitReadinessWord = catalogLabel("stock.kit.state");
+
+/** The columns of the list. A row names its location by the path, its kit
+ *  readiness, and its linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
   translatedTableColumn("stock.item.sku", (item) => item.sku),
   editNameColumn("stockItem"),
   wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
   translatedTableColumn("stock.item.quantity", (item) => item.quantity),
   wordColumn("stock.item.status", "stock.item_status", "status"),
+  translatedTableColumn("stock.kit.readiness", (item) =>
+    kitReadinessWord(item.kitReadiness),
+  ),
   translatedTableColumn("stock.item.location", (item) => item.locationPath),
   translatedTableColumn("stock.item.listings", (item) =>
     item.listingNames.length === 0 ? "—" : item.listingNames.join(", "),
@@ -151,6 +193,7 @@ export const StockItemEditPanel = ({
   attachableListings,
   choices,
   item,
+  kitRollup,
   linkedListings,
   movements,
   parents,
@@ -162,6 +205,7 @@ export const StockItemEditPanel = ({
   attachableListings: readonly LinkOptionChoice[];
   choices: StockItemChoices;
   item: StockItem;
+  kitRollup: KitRollup;
   linkedListings: readonly StockItemListingMember[];
   movements: readonly StockMovement[];
   parents: readonly StockItemKitMember[];
@@ -186,6 +230,7 @@ export const StockItemEditPanel = ({
       accessories={accessories}
       attachableChoices={attachableChoices}
       item={item}
+      kitRollup={kitRollup}
       parents={parents}
     />
     <h2>{t("stock.movement.heading")}</h2>
@@ -193,16 +238,35 @@ export const StockItemEditPanel = ({
   </>
 );
 
-export const stockItemListPage: AdminListPage<StockItemListRow> = (...args) =>
-  defineRecordPages(stockItemRecord, {
+export const stockItemListPage = (
+  rows: StockItemListRow[],
+  view: StockItemListView,
+  session: AdminSession,
+  success?: string,
+  error?: string,
+): string =>
+  renderAdminPageSpec({
+    actions: addButton(adminPath("stockItemNew", {}), "stock.item.add.heading"),
+    flash: { error, success },
+    guide: true,
     list: {
-      add: "stock.item.add.heading",
       columns: itemColumns,
-      empty: catalogParagraph("stock.item.none"),
-      guide: true,
-      intro: catalogParagraph("stock.item.intro"),
+      empty: catalogParagraph(emptyListKey(view.bar)),
+      intro: (
+        <>
+          <p>{t("stock.item.intro")}</p>
+          <StockFilterBar view={view.bar} />
+          {view.summary === null ? null : (
+            <StockSummaryBanner summary={view.summary} />
+          )}
+        </>
+      ),
+      items: rows,
     },
-  }).listPage(...args);
+    route: stockItemRecord.list,
+    session,
+    title: t(`terms.${catalogStemOf(stockItemRecord)}`),
+  });
 
 export const stockItemNewPage = (choices: StockItemChoices) =>
   defineRecordPages(stockItemRecord, {

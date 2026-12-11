@@ -47,7 +47,6 @@ export const stockListingLinks: ModelGuide = {
       ],
       rules: [
         "Ids",
-        "ItemStates",
         "Snapshot",
         "Before",
         "After",
@@ -90,7 +89,7 @@ export const stockListingLinks: ModelGuide = {
           symbol: "performListingDelete",
         },
       ],
-      rules: ["ItemVerdict", "Verdict", "WrittenItem", "ValidLinks"],
+      rules: ["ItemVerdict", "Verdict", "ValidLinks"],
       title: "Keep both ends of each link",
       values: [
         { name: "unitsAY", value: "2" },
@@ -101,17 +100,17 @@ export const stockListingLinks: ModelGuide = {
       what: "A link that needs two units blocks a switch to unit. Any link blocks retirement of its item and deletion of its listing. Only a retired item can be deleted. A link to the other listing does not block deletion of a listing with no links.",
     },
     {
-      code: [{ path: producer, symbol: "stockListingData" }],
+      code: [{ path: producer, symbol: "stockListingModel" }],
       rules: ["Expected", "ApplyCommand", "Next"],
       title: "Compare the whole result",
       what: "A step can choose any observation whose whole first snapshot matches the current state. The model derives the expected verdict and every field from that state and the command. It compares them with the observed verdict and final snapshot. An idle step changes nothing.",
     },
     {
       code: [
-        { path: producer, symbol: "wrongPairData" },
-        { path: producer, symbol: "detachBothData" },
-        { path: producer, symbol: "retiredLinkedData" },
-        { path: producer, symbol: "invalidBeforeData" },
+        {
+          path: "scripts/verify-models/stock-link-model.ts",
+          symbol: "linkTrailModel",
+        },
       ],
       rules: ["Safety"],
       title: "Check the start and each possible next step",

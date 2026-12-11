@@ -29,6 +29,7 @@ const state = {
   termsAndConditions: "Be kind.",
   theme: "light",
   underlineLinks: false,
+  warehouseReservedReady: false,
 };
 
 /** The forms this state fits. The credential forms have their own test. */

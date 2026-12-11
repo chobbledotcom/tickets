@@ -13,18 +13,21 @@ import { addLocation } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("blackbox > stock page reads", { db: true }, () => {
-  it("opens only the paths that the warehouse item list displays", async () => {
+  it("opens location paths for the filter bar without opening location notes", async () => {
     const room = await stockRoomWithListing("Weekend hire");
-    const unused = await addLocation(room.api, ["bin", "EMPTY"]);
+    const unused = await addLocation(room.api, ["bin", "EMPTY"], {
+      notes: "Secret bin note",
+    });
     const item = await addBulkItem(room);
     using decoded = spy(TextDecoder.prototype, "decode");
     const page = await room.app.get(LIST);
     expect(page.status).toBe(200);
     expect(page.html).toContain(item.sku);
     expect(page.html).toContain(room.bin.path);
+    expect(page.html).toContain(unused.path);
     const opened = decoded.calls.map((call) => call.returned);
     expect(opened).toContain(room.bin.path);
-    expect(opened).not.toContain(unused.path);
+    expect(opened).not.toContain("Secret bin note");
   });
 
   it("opens the choice labels, but not retired items, descriptions, or unlinked locations", async () => {

@@ -208,6 +208,14 @@ const EXPECTED_FORM_ROWS: readonly (
     "externalOrderEnabled",
   ],
   [
+    "warehouse",
+    "/admin/settings/warehouse",
+    "/admin/settings/warehouse",
+    "settings-warehouse",
+    ["warehouseReservedReady"],
+    "Warehouse settings",
+  ],
+  [
     "googleWallet",
     "/admin/settings/advanced",
     "/admin/settings/google-wallet",

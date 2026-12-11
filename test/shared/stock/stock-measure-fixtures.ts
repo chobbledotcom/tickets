@@ -1,0 +1,35 @@
+import type {
+  StockKitLink,
+  StockMeasureItem,
+} from "#shared/stock/calculators.ts";
+
+export const stockMeasureItem = (
+  id: number,
+  overrides: Partial<StockMeasureItem> = {},
+): StockMeasureItem => ({
+  heightMm: 100,
+  id,
+  lengthMm: 200,
+  locationId: 1,
+  name: `Item ${id}`,
+  quantity: 1,
+  sku: `SKU-${id}`,
+  status: "available",
+  trackingMode: "unit",
+  weightG: 1000,
+  widthMm: 100,
+  ...overrides,
+});
+
+export const stockKitLink = (
+  parentItemId: number,
+  accessoryItemId: number,
+  overrides: Partial<StockKitLink> = {},
+): StockKitLink => ({
+  accessoryItemId,
+  packedInsideParent: false,
+  parentItemId,
+  quantityRequired: 1,
+  requiredInKit: true,
+  ...overrides,
+});

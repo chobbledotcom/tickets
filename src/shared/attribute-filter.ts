@@ -1,6 +1,6 @@
 // effects: pure
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
-import { filter, flatMap, map, pipe, reduce } from "#fp";
+import { byId, filter, flatMap, map, pipe, reduce } from "#fp";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
 type SortableById = {
@@ -25,6 +25,17 @@ type AttributesByRecord = ReadonlyMap<number, AttributeWithOptions[]>;
 export const attributeFilterParam = (attributeId: number): string =>
   `attribute_${attributeId}`;
 /* jscpd:ignore-end */
+
+/** Query entries for a set of selected attribute filters, sorted by attribute id. */
+export const attributeFilterParams = (
+  selected: SelectedAttributeFilters,
+): [string, string][] =>
+  [...selected]
+    .toSorted(([a], [b]) => a - b)
+    .map(([attributeId, optionId]) => [
+      attributeFilterParam(attributeId),
+      String(optionId),
+    ]);
 
 type MutableFilterGroup = Omit<AttributeFilterGroup, "options"> & {
   options: Map<number, AttributeFilterOption>;
@@ -133,3 +144,64 @@ export const filterByAttributes =
       return required.every((optionId) => recordOptions.has(optionId));
     })(records);
   };
+
+/** Return a copy of `selected` with `attributeId` set to `optionId` or cleared. */
+export const toggleAttributeFilter = (
+  selected: SelectedAttributeFilters,
+  attributeId: number,
+  optionId: number | null,
+): SelectedAttributeFilters =>
+  optionId === null
+    ? new Map([...selected].filter(([id]) => id !== attributeId))
+    : new Map([...selected, [attributeId, optionId]]);
+
+/** Faceted filter groups for `recordIds` under `selected` attribute choices.
+ *  Each group offers options from records that match every other choice.
+ *  Every offered option leads to a row, and active choices stay clearable. */
+export const facetedAttributeFilterGroups = (
+  recordIds: number[],
+  selected: SelectedAttributeFilters,
+  attributesByRecord: AttributesByRecord,
+  catalog: readonly AttributeFilterGroup[] = [],
+): AttributeFilterGroup[] => {
+  if (selected.size === 0) {
+    return attributeFilterGroupsFor(recordIds, attributesByRecord);
+  }
+  const records = recordIds.map((id) => ({ id }));
+  const baseGroups = attributeFilterGroupsFor(recordIds, attributesByRecord);
+  const catalogById = byId(catalog);
+  const groupIds = new Set([
+    ...baseGroups.map((group) => group.id),
+    ...selected.keys(),
+  ]);
+  const facets = [...groupIds].flatMap((groupId): AttributeFilterGroup[] => {
+    const matched = filterByAttributes(
+      toggleAttributeFilter(selected, groupId, null),
+      attributesByRecord,
+    )(records);
+    const matchedGroup = attributeFilterGroupsFor(
+      matched.map((row) => row.id),
+      attributesByRecord,
+    ).find((group) => group.id === groupId);
+    if (matchedGroup !== undefined) return [matchedGroup];
+    if (!selected.has(groupId)) return [];
+    const stored = catalogById.get(groupId);
+    return stored === undefined ? [] : [{ ...stored, options: [] }];
+  });
+  return facets.toSorted(bySortOrderThenId);
+};
+
+/** Format each selected attribute filter as `"Name: Option"` when found in
+ *  `groups`, or `fallback` when the attribute or option no longer exists. */
+export const selectedAttributeWords = (
+  selected: SelectedAttributeFilters,
+  groups: readonly AttributeFilterGroup[],
+  fallback: string,
+): string[] =>
+  [...selected].map(([attributeId, optionId]) => {
+    const group = groups.find((row) => row.id === attributeId);
+    const option = group?.options.find((row) => row.id === optionId);
+    return group === undefined || option === undefined
+      ? fallback
+      : `${group.name}: ${option.text}`;
+  });

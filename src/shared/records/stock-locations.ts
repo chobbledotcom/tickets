@@ -8,6 +8,7 @@ import {
   getStockLocation,
   type StockLocation,
   type StockLocationInput,
+  type StockLocationWithCapacity,
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
@@ -31,7 +32,13 @@ const stockLocationRefusals = stockRefusals<StockLocationFailure>(
 );
 
 export const stockLocationRecord = defineNamedRowRecord<
-  RecordShapeOf<StockLocation, StockLocationInput>
+  RecordShapeOf<
+    StockLocation,
+    StockLocationInput,
+    StockLocation,
+    never,
+    StockLocationWithCapacity
+  >
 >()(
   stockRecordSpec(
     "location",

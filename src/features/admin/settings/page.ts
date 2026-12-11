@@ -111,6 +111,7 @@ const getSettingsPageState = async (page: SettingsPageKey) => {
     termsAndConditions: settingsRead.terms,
     theme: settingsRead.theme,
     underlineLinks: settingsRead.underlineLinks,
+    warehouseReservedReady: settingsRead.warehouseReservedReady,
     webhookUrl: getPaymentWebhookUrl(),
   };
 };
@@ -180,7 +181,10 @@ const renderSettingsSubpage = async (
   page: SettingsPageKey,
   emailTab?: SettingsEmailTab,
 ): Promise<Response> => {
-  if (page === "domains" && !isDomainsEnabled()) {
+  if (
+    (page === "domains" && !isDomainsEnabled()) ||
+    (page === "warehouse" && !settingsRead.features.warehouse)
+  ) {
     return notFoundResponse();
   }
   const flash = applyFlash(request);

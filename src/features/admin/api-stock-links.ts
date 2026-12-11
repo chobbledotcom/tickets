@@ -46,6 +46,7 @@ import {
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
 import type { StockItemListingFailure } from "#shared/stock/item-listings.ts";
+import { wireKitSummary } from "#shared/stock/wire.ts";
 
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
 const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
@@ -239,6 +240,7 @@ const handleAccessoryList = childListRoute(
   getStockItemKitLinks,
   (links) => ({
     accessories: links.accessories.map(wireLink),
+    kit_summary: wireKitSummary(links.kitRollup),
     parents: links.parents.map(wireLink),
   }),
 );

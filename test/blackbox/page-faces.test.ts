@@ -174,6 +174,8 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/settings > /admin/settings/statuses | sub-nav | attendee-statuses",
   "/admin/settings/terms":
     "/admin/settings > /admin/settings/terms | sub-nav | settings",
+  "/admin/settings/warehouse":
+    "/admin/settings > /admin/settings/warehouse | sub-nav | settings",
   "/admin/site": "/admin/site | sub-nav | public-site",
   "/admin/site/contact":
     "/admin/site > /admin/site/contact | sub-nav | public-site",

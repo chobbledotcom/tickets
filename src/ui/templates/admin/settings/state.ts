@@ -48,4 +48,5 @@ export type SettingsPageState = {
   chobbleCreditInEmails: boolean;
   chobbleCreditOnSite: boolean;
   siteFooter: string;
+  warehouseReservedReady: boolean;
 };

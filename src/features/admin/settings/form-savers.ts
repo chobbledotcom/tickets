@@ -6,6 +6,7 @@
  */
 
 import { updateBusinessEmail } from "#db/settings/business-email.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { addressLookupSaver } from "#routes/admin/settings/address-lookup.ts";
@@ -163,6 +164,14 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
       await settings.update.theme(theme);
       await settings.update.underlineLinks(underlineLinks);
     },
+  },
+  warehouse: {
+    save: ({ warehouseReservedReady }) =>
+      settings.update.warehouseReservedReady(warehouseReservedReady),
+    validate: () =>
+      settingsRead.features.warehouse
+        ? null
+        : t("features.api_disabled", { feature: t("features.warehouse.name") }),
   },
 };
 

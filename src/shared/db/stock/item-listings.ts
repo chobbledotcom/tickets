@@ -18,6 +18,7 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { packedKitLinksQuery } from "#db/stock/accessories.ts";
 import {
   commitLinkWrite,
   itemSummaryQuery,
@@ -27,6 +28,7 @@ import {
 } from "#db/stock/link-writes.ts";
 import { insertInto } from "#db/write.ts";
 import type { Result } from "#shared/result.ts";
+import { summarizeStockCollection } from "#shared/stock/calculators.ts";
 import {
   attachItemListingRefusalOrNull,
   type StockItemListingFailure,
@@ -67,41 +69,49 @@ export const hasMultiUnitListingLink = (
     ),
   );
 
+const listingLinksWithNames = (stockItemId?: number) => {
+  const base = from(linksTable, { listing: {} });
+  const scoped = stockItemId === undefined ? base : base.where({ stockItemId });
+  return scoped.sortedBy("listingId").select((link) => ({
+    listingId: link.listingId,
+    listingName: link.listing.name,
+    quantityRequired: link.quantityRequired,
+    stockItemId: link.stockItemId,
+  }));
+};
+
 /** Every item-to-listing name pair for the stock list table. */
-export const allItemListingLinksQuery = () =>
-  from(linksTable, { listing: {} })
-    .sortedBy("listingId")
-    .select((link) => ({
-      listingName: link.listing.name,
-      stockItemId: link.stockItemId,
-    }));
+export const allItemListingLinksQuery = () => listingLinksWithNames();
 
 /** One item's linked listings for its Edit tab. */
 export const itemListingsQuery = (stockItemId: number) =>
-  from(linksTable, { listing: {} })
-    .where({ stockItemId })
-    .sortedBy("listingId")
-    .select((link) => ({
-      listingId: link.listingId,
-      listingName: link.listing.name,
-      quantityRequired: link.quantityRequired,
-      stockItemId: link.stockItemId,
-    }));
+  listingLinksWithNames(stockItemId);
 
 const linkedStockItemsQuery = (listingId: number) =>
   from(linksTable, { stockItem: { location: {} } })
     .where({ listingId })
     .sortedBy("stockItemId")
-    .select((link) => ({
-      itemId: link.stockItemId,
-      listingId: link.listingId,
-      locationPath: link.stockItem.location.path,
-      name: link.stockItem.name,
-      quantityRequired: link.quantityRequired,
-      sku: link.stockItem.sku,
-      status: link.stockItem.status,
-      stockItemId: link.stockItemId,
-    }));
+    .select((link) => {
+      const item = link.stockItem;
+      return {
+        heightMm: item.heightMm,
+        id: link.stockItemId,
+        itemId: link.stockItemId,
+        lengthMm: item.lengthMm,
+        listingId: link.listingId,
+        locationId: item.locationId,
+        locationPath: item.location.path,
+        name: item.name,
+        quantity: item.quantity,
+        quantityRequired: link.quantityRequired,
+        sku: item.sku,
+        status: item.status,
+        stockItemId: link.stockItemId,
+        trackingMode: item.trackingMode,
+        weightG: item.weightG,
+        widthMm: item.widthMm,
+      };
+    });
 
 const attachableStockItemsQuery = (listingId: number) => {
   const linkedIds = from(linksTable)
@@ -116,13 +126,19 @@ const attachableStockItemsQuery = (listingId: number) => {
     .pick("id", "name", "sku");
 };
 
-/** Read one listing's linked stock items and attachable choices in one batch. */
+/** Read one listing's linked stock items, attachable choices, and calculated
+ *  stock summary in one primary batch. */
 export const listingStockData = async (listingId: number) => {
-  const [linkedItems, attachableItems] = await readBatchPrimary([
+  const [linkedItems, attachableItems, packedLinks] = await readBatchPrimary([
     linkedStockItemsQuery(listingId),
     attachableStockItemsQuery(listingId),
+    packedKitLinksQuery(),
   ]);
-  return { attachableItems, linkedItems };
+  return {
+    attachableItems,
+    linkedItems,
+    summary: summarizeStockCollection(linkedItems, packedLinks),
+  };
 };
 
 /** Read one item's listing links on the primary, or null when missing. */

@@ -142,5 +142,6 @@ export const operationsSections = (): GuideSection[] => [
     "warehouse_move_stock",
     "warehouse_kit_accessories",
     "warehouse_attributes_notes_images",
+    "warehouse_capacity_and_filters",
   ]),
 ];

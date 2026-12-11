@@ -153,8 +153,17 @@ describeWithEnv("stock items", { db: true }, () => {
         new RegExp(`^${LIST}/${tent!.id}\\?flash=`),
       );
       expect(await listRows(room.app, LIST)).toEqual([
-        ["TENT-01", "Tent one", "Main item", "1", "Available", "B1", "Tent"],
-        ["PEG", "Pegs", "Main item", "40", "Available", "B1", "—"],
+        [
+          "TENT-01",
+          "Tent one",
+          "Main item",
+          "1",
+          "Available",
+          "No kit",
+          "B1",
+          "Tent",
+        ],
+        ["PEG", "Pegs", "Main item", "40", "Available", "No kit", "B1", "—"],
       ]);
       const { html } = await room.app.get(`${LIST}/${tent!.id}`);
       expect(
