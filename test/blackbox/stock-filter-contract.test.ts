@@ -330,4 +330,74 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     );
     expect(skusOn(gone, ["RACK-1", "FOAM-1"])).toEqual([]);
   });
+
+  it("facets across multiple attributes, keeps active attributes named and clearable, shows measured zero load, and renders valid field errors", async () => {
+    const room = await stockRoom();
+    await room.app.submit("/admin/features/attributes", { enabled: "true" });
+    const shelf = await addLocation(room.api, ["shelf", "S8"]);
+    const power = await addStockAttribute(room, "Power", ["Mains", "Battery"]);
+    const size = await addStockAttribute(room, "Size", ["Small", "Large"]);
+    const [mainsId, batteryId] = power.optionIds;
+    const [smallId, largeId] = size.optionIds;
+    await addItem(
+      room.api,
+      itemBody(room, {
+        attribute_option_ids: [mainsId, smallId],
+        name: "Amp",
+        sku: "AMP-1",
+      }),
+    );
+    await addItem(
+      room.api,
+      itemBody(room, {
+        attribute_option_ids: [batteryId, largeId],
+        name: "Torch",
+        sku: "TORCH-1",
+      }),
+    );
+    await addItem(
+      room.api,
+      itemBody(room, {
+        location_id: shelf.id,
+        name: "Empty batch",
+        quantity: 0,
+        sku: "ZERO-1",
+        tracking_mode: "bulk",
+        weight_g: 500,
+      }),
+    );
+
+    // Selecting Power: Mains hides dead-end Size: Large and keeps Size: Small & Power: Battery.
+    const mains = (
+      await room.app.get(`${LIST}?attribute_${power.attributeId}=${mainsId}`)
+    ).html;
+    expectIncludesAll(mains, [
+      `attribute_${power.attributeId}=${batteryId}`,
+      `attribute_${size.attributeId}=${smallId}`,
+    ]);
+    expect(mains).not.toContain(`attribute_${size.attributeId}=${largeId}`);
+
+    // Switching to a location with no attributed items still names Power: Mains
+    // and keeps a clearable Power: All link (no stranded hidden input).
+    const stranded = (
+      await room.app.get(
+        `${LIST}?location_id=${shelf.id}&attribute_${power.attributeId}=${mainsId}`,
+      )
+    ).html;
+    expectIncludesAll(stranded, [
+      "<strong>Showing:</strong> S8 and inside · Power: Mains",
+      `href="${LIST}?location_id=${shelf.id}"`,
+    ]);
+
+    // Measured zero load without a limit renders "0 g · no limit", not "—".
+    const shelfPage = (await room.app.get(`/admin/stock/locations/${shelf.id}`))
+      .html;
+    expect(shelfPage).toContain("0 g · no limit");
+
+    // Refused filters keep block error notes outside <label> elements.
+    const bad = (await room.app.get(`${LIST}?min_weight_g=-5`)).html;
+    expect(bad).not.toMatch(
+      /<label[^>]*>(?:(?!<\/label>)[\s\S])*?<div class="error"/,
+    );
+  });
 });

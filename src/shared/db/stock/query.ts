@@ -3,7 +3,10 @@
  * item filtering (shared by the HTML pages and the JSON API).
  */
 
-import { getSelectedAttributesForTargets } from "#db/attributes.ts";
+import {
+  getSelectedAttributesForTargets,
+  selectableAttributes,
+} from "#db/attributes.ts";
 import { readBatch, readBatchPrimary } from "#db/read.ts";
 import {
   among,
@@ -34,7 +37,7 @@ import type {
 import { byId, compact, mapById, requiredMapValue } from "#fp";
 import {
   type AttributeFilterGroup,
-  attributeFilterGroupsFor,
+  facetedAttributeFilterGroups,
   filterByAttributes,
 } from "#shared/attribute-filter.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
@@ -188,6 +191,7 @@ const locationFilterSet = (
 };
 
 export type FilteredStockItemsResult = {
+  readonly attributeCatalog: readonly AttributeFilterGroup[];
   readonly attributeFilters: AttributeFilterGroup[];
   readonly items: StockItem[];
   readonly kitReadinessByItem: ReadonlyMap<number, KitReadinessKind>;
@@ -278,14 +282,21 @@ export const queryFilteredStockItems = async (
     locationIds,
   });
   const candidateIds = candidates.map((item) => item.id);
-  const attributesByItem = settingsRead.features.attributes
-    ? await getSelectedAttributesForTargets("stock_item", candidateIds)
-    : new Map();
-  // The bars offer the options of the rows that the other filters keep.
-  // Each option then leads to a row, and a chosen option can change.
-  const attributeFilters = attributeFilterGroupsFor(
+  const [attributesByItem, attributeCatalog] = settingsRead.features.attributes
+    ? await Promise.all([
+        getSelectedAttributesForTargets("stock_item", candidateIds),
+        filters.attributes.size > 0
+          ? selectableAttributes("stock_item")()
+          : Promise.resolve<AttributeFilterGroup[]>([]),
+      ])
+    : [new Map(), []];
+  // Each attribute bar offers options that lead to a row under every other
+  // active filter, while keeping any selected attribute clearable.
+  const attributeFilters = facetedAttributeFilterGroups(
     candidateIds,
+    filters.attributes,
     attributesByItem,
+    attributeCatalog,
   );
   const items = filterByAttributes(
     filters.attributes,
@@ -301,6 +312,7 @@ export const queryFilteredStockItems = async (
   );
 
   return {
+    attributeCatalog,
     attributeFilters,
     items,
     kitReadinessByItem,

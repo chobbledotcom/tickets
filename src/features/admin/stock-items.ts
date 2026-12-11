@@ -90,7 +90,14 @@ const stockItemListContent = async (
       rows: [],
       status: 400,
       view: {
-        bar: { ...choices, attributeFilters: [], errors, filters, params },
+        bar: {
+          ...choices,
+          attributeCatalog: [],
+          attributeFilters: [],
+          errors,
+          filters,
+          params,
+        },
         summary: null,
       },
     };
@@ -113,6 +120,7 @@ const stockItemListContent = async (
     status: 200,
     view: {
       bar: {
+        attributeCatalog: loaded.attributeCatalog,
         attributeFilters: loaded.attributeFilters,
         errors,
         filters,

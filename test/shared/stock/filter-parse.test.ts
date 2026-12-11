@@ -154,6 +154,18 @@ describe("stock item filter parser", () => {
       },
     ]);
     expect(messages("attribute_1=", false)).toEqual([]);
+    expect(messages("attribute_abc=")).toEqual([
+      "attribute_abc must name an attribute by its id",
+    ]);
+    expect(messages("attribute_1=5&attribute_01=6")).toEqual([
+      "attribute_01 must name an attribute by its id",
+    ]);
+    expect(messages("attribute_1=5&attribute_1=6", false)).toEqual([
+      "attribute filters need attributes turned on",
+    ]);
+    expect(messages("attribute_1=abc&attribute_1=def")).toEqual([
+      "attribute_1 must appear once",
+    ]);
   });
 
   it("refuses a repeated single-value parameter and lets status repeat", () => {

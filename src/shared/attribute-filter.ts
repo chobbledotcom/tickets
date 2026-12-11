@@ -144,3 +144,60 @@ export const filterByAttributes =
       return required.every((optionId) => recordOptions.has(optionId));
     })(records);
   };
+
+const withoutAttribute = (
+  selected: SelectedAttributeFilters,
+  excludedId: number,
+): SelectedAttributeFilters =>
+  new Map([...selected].filter(([id]) => id !== excludedId));
+
+/** Faceted filter groups for `recordIds` under `selected` attribute choices.
+ *  Each group offers options from records that match every other choice.
+ *  Every offered option leads to a row, and active choices stay clearable. */
+export const facetedAttributeFilterGroups = (
+  recordIds: number[],
+  selected: SelectedAttributeFilters,
+  attributesByRecord: AttributesByRecord,
+  catalog: readonly AttributeFilterGroup[] = [],
+): AttributeFilterGroup[] => {
+  if (selected.size === 0) {
+    return attributeFilterGroupsFor(recordIds, attributesByRecord);
+  }
+  const records = recordIds.map((id) => ({ id }));
+  const baseGroups = attributeFilterGroupsFor(recordIds, attributesByRecord);
+  const catalogById = new Map(catalog.map((group) => [group.id, group]));
+  const groupIds = new Set([
+    ...baseGroups.map((group) => group.id),
+    ...selected.keys(),
+  ]);
+  const facets = [...groupIds].flatMap((groupId): AttributeFilterGroup[] => {
+    const matched = filterByAttributes(
+      withoutAttribute(selected, groupId),
+      attributesByRecord,
+    )(records);
+    const matchedGroup = attributeFilterGroupsFor(
+      matched.map((row) => row.id),
+      attributesByRecord,
+    ).find((group) => group.id === groupId);
+    if (matchedGroup !== undefined) return [matchedGroup];
+    if (!selected.has(groupId)) return [];
+    const stored = catalogById.get(groupId);
+    return stored === undefined ? [] : [{ ...stored, options: [] }];
+  });
+  return facets.toSorted(bySortOrderThenId);
+};
+
+/** Format each selected attribute filter as `"Name: Option"` when found in
+ *  `groups`, or `fallback` when the attribute or option no longer exists. */
+export const selectedAttributeWords = (
+  selected: SelectedAttributeFilters,
+  groups: readonly AttributeFilterGroup[],
+  fallback: string,
+): string[] =>
+  [...selected].map(([attributeId, optionId]) => {
+    const group = groups.find((row) => row.id === attributeId);
+    const option = group?.options.find((row) => row.id === optionId);
+    return group === undefined || option === undefined
+      ? fallback
+      : `${group.name}: ${option.text}`;
+  });

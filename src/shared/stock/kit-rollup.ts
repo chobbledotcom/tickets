@@ -251,6 +251,22 @@ const readinessOf = (
     : { ...counts, blocking, kind: "incomplete" };
 };
 
+const kitRollupFrom = (
+  summary: PhysicalTotals,
+  readiness: KitReadiness,
+): KitRollup => ({
+  footprintCm2: summary.footprintCm2,
+  readiness,
+  volumeCm3: summary.volumeCm3,
+  weightG: summary.weightG,
+});
+
+/** Rollup for a page whose item is no longer present when the batch runs. */
+export const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
+  summarizeStockCollection([]),
+  NO_ACCESSORIES_READINESS,
+);
+
 /** Compute kit rollup and readiness for one assembled kit rooted at `rootId`.
  *  `reservedCountsAsReady` comes from the site's Warehouse setting. */
 export const kitRollupFor = (
@@ -282,11 +298,7 @@ export const kitRollupFor = (
       ...members.map(({ item, quantity }) => ({ ...item, quantity })),
     ],
     links,
+    "assembled",
   );
-  return {
-    footprintCm2: summary.footprintCm2,
-    readiness: readinessOf(members, reservedCountsAsReady),
-    volumeCm3: summary.volumeCm3,
-    weightG: summary.weightG,
-  };
+  return kitRollupFrom(summary, readinessOf(members, reservedCountsAsReady));
 };

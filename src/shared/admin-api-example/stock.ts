@@ -331,7 +331,7 @@ const LISTING_ROW = {
 const EXAMPLE_KIT_SUMMARY = {
   footprint_cm2: {
     measured_items: 1,
-    packed_inside: 0,
+    packed_inside: 120,
     total: 0,
     unmeasured_items: 1,
   },
@@ -345,7 +345,7 @@ const EXAMPLE_KIT_SUMMARY = {
   },
   volume_cm3: {
     measured_items: 1,
-    packed_inside: 0,
+    packed_inside: 600,
     total: 0,
     unmeasured_items: 1,
   },

@@ -14,6 +14,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import {
   type AttributeFilterGroup,
   attributeFilterParam,
+  selectedAttributeWords,
 } from "#shared/attribute-filter.ts";
 import type { FieldOption } from "#shared/forms/field.ts";
 import type { StockFilterError } from "#shared/stock/filter-parse.ts";
@@ -32,10 +33,12 @@ import {
   TrackingModeSchema,
 } from "#shared/stock/primitives.ts";
 import { renderAttributeFilterBars } from "#templates/admin/listing-attribute-filters.ts";
+import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
 
 /** What the filter form shows: the parsed filters, the faults in them, the
  *  query as the person sent it, and the choices of each control. */
 export type StockFilterBarView = {
+  readonly attributeCatalog: readonly AttributeFilterGroup[];
   readonly attributeFilters: AttributeFilterGroup[];
   readonly errors: readonly StockFilterError[];
   readonly filters: StockItemFilterState;
@@ -113,7 +116,7 @@ const FieldError = ({
 }: {
   text: string | undefined;
 }): JSX.Element | null =>
-  text === undefined ? null : <div class="error">{text}</div>;
+  text === undefined ? null : <ErrorNote>{text}</ErrorNote>;
 
 type FilterSelectSpec = {
   readonly allLabel: string;
@@ -129,18 +132,23 @@ const FilterSelect = ({
   error: string | undefined;
   spec: FilterSelectSpec;
 }): JSX.Element => (
-  <label>
-    {paramLabel(spec.name)}
-    <select name={spec.name}>
-      <option value="">{spec.allLabel}</option>
-      {spec.options.map((option) => (
-        <option selected={option.value === spec.selected} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+  <>
+    <label>
+      {paramLabel(spec.name)}
+      <select name={spec.name}>
+        <option value="">{spec.allLabel}</option>
+        {spec.options.map((option) => (
+          <option
+            selected={option.value === spec.selected}
+            value={option.value}
+          >
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
     <FieldError text={error} />
-  </label>
+  </>
 );
 
 const keyedOptions = (
@@ -225,16 +233,18 @@ const WeightInputs = ({
 }): JSX.Element => (
   <>
     {WEIGHT_PARAMS.map((name) => (
-      <label>
-        {paramLabel(name)}
-        <input
-          min="0"
-          name={name}
-          type="number"
-          value={(params.get(name) ?? "").trim()}
-        />
+      <>
+        <label>
+          {paramLabel(name)}
+          <input
+            min="0"
+            name={name}
+            type="number"
+            value={(params.get(name) ?? "").trim()}
+          />
+        </label>
         <FieldError text={errorOf(name)} />
-      </label>
+      </>
     ))}
   </>
 );
@@ -293,19 +303,10 @@ const listingWords = ({
     (listing) => listing.name,
   );
 
-const attributeWords = (view: StockFilterBarView): string[] =>
-  [...view.filters.attributes].map(([attributeId, optionId]) => {
-    const group = view.attributeFilters.find((row) => row.id === attributeId);
-    const option = group?.options.find((row) => row.id === optionId);
-    return group === undefined || option === undefined
-      ? t("stock.filter.attribute")
-      : `${group.name}: ${option.text}`;
-  });
-
 /** The active filters in words, in the order of the form. The totals below
  *  the form cover exactly the stock that these words name. */
 const showingWords = (view: StockFilterBarView): string[] => {
-  const { filters } = view;
+  const { attributeCatalog, filters } = view;
   const statuses = filters.statuses.map((status) =>
     t(`stock.item_status.${status}`),
   );
@@ -319,7 +320,11 @@ const showingWords = (view: StockFilterBarView): string[] => {
       return value === null ? null : t(`${field.prefix}.${value}`);
     }),
     weightWords(filters),
-    ...attributeWords(view),
+    ...selectedAttributeWords(
+      filters.attributes,
+      attributeCatalog,
+      t("stock.filter.attribute"),
+    ),
   ]);
 };
 
@@ -339,7 +344,7 @@ export const StockFilterBar = ({
     return stockFilterHref(basePath, { ...filters, attributes: next });
   };
   const errorByParam = new Map(
-    errors.toReversed().map((error) => [error.param, errorText(error)]),
+    errors.map((error) => [error.param, errorText(error)]),
   );
   const errorOf = (param: string): string | undefined =>
     errorByParam.get(param);
@@ -350,9 +355,7 @@ export const StockFilterBar = ({
   return (
     <section class="stock-filters">
       {looseErrors.map((error) => (
-        <div class="error" role="alert">
-          {errorText(error)}
-        </div>
+        <ErrorAlert>{errorText(error)}</ErrorAlert>
       ))}
       <form action={basePath} method="get">
         <fieldset>
@@ -372,8 +375,8 @@ export const StockFilterBar = ({
               type="search"
               value={filters.q}
             />
-            <FieldError text={errorOf("q")} />
           </label>
+          <FieldError text={errorOf("q")} />
           {selectSpecs(view).map((spec) => (
             <FilterSelect error={errorOf(spec.name)} spec={spec} />
           ))}

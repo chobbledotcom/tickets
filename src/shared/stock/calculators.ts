@@ -157,18 +157,37 @@ const packedParentsOf = (
       ]),
   );
 
-/** Split the units of `item` into loose and packed. A unit is packed only when
- *  its own parent is in the same set. Each unit of that parent holds
- *  `quantityRequired` units. */
+/** When a packed accessory sits inside its parent. `in_place` needs both
+ *  items on hand at the same location. `assembled` packs any kit accessory
+ *  whose parent is in the kit. */
+export type PackingMode = "assembled" | "in_place";
+
+const packedInParent = (
+  item: StockMeasureItem,
+  parent: StockMeasureItem,
+  packing: PackingMode,
+): boolean =>
+  packing === "assembled" ||
+  (item.locationId === parent.locationId &&
+    isStockItemOnHand(item) &&
+    isStockItemOnHand(parent));
+
+/** Split the units of `item` into loose and packed. Each unit of the parent
+ *  holds `quantityRequired` units when both satisfy `packing`. */
 const unitSplitFor = (
   item: StockMeasureItem,
   presentById: ReadonlyMap<number, StockMeasureItem>,
   packedParents: ReadonlyMap<number, PackedEdge>,
+  packing: PackingMode,
 ): UnitSplit => {
   const edge = packedParents.get(item.id);
   const parent =
     edge === undefined ? undefined : presentById.get(edge.parentItemId);
-  if (edge === undefined || parent === undefined) {
+  if (
+    edge === undefined ||
+    parent === undefined ||
+    !packedInParent(item, parent, packing)
+  ) {
     return { loose: item.quantity, packed: 0 };
   }
   const packed = Math.min(
@@ -225,6 +244,7 @@ const spatialTotal = (
 export const summarizeStockCollection = (
   items: readonly StockMeasureItem[],
   links: readonly StockKitLink[] = [],
+  packing: PackingMode = "in_place",
 ): StockCollectionSummary => {
   const uniqueItems = uniqueBy((item: StockMeasureItem) => item.id)([...items]);
   const presentById = new Map(uniqueItems.map((item) => [item.id, item]));
@@ -232,7 +252,7 @@ export const summarizeStockCollection = (
   const splitById = new Map(
     uniqueItems.map((item) => [
       item.id,
-      unitSplitFor(item, presentById, packedParents),
+      unitSplitFor(item, presentById, packedParents, packing),
     ]),
   );
   return {

@@ -2,8 +2,11 @@
 /** Reads the stock item filters from a query string and names each fault. */
 
 import * as v from "valibot";
-import { compact, mapNotNullish } from "#fp";
-import type { SelectedAttributeFilters } from "#shared/attribute-filter.ts";
+import { compact, mapNotNullish, uniqueBy } from "#fp";
+import {
+  attributeFilterParam,
+  type SelectedAttributeFilters,
+} from "#shared/attribute-filter.ts";
 import {
   type StockItemFilterState,
   StockMeasuredFilterSchema,
@@ -146,6 +149,13 @@ const readStatuses = (
 
 const ATTRIBUTE_PREFIX = "attribute_";
 
+/** Parse an `attribute_<id>` key strictly in canonical decimal form so keys
+ *  like `attribute_01` cannot alias `attribute_1`. */
+const parseCanonicalAttributeKey = (key: string): number | null => {
+  const id = parsePositiveInt(key.slice(ATTRIBUTE_PREFIX.length));
+  return id !== null && attributeFilterParam(id) === key ? id : null;
+};
+
 type AttributeEntry = {
   readonly error: StockFilterError | null;
   readonly pair: readonly [number, number] | null;
@@ -155,14 +165,16 @@ const readAttributeEntry = ([key, rawValue]: [
   string,
   string,
 ]): AttributeEntry => {
-  const attributeId = parsePositiveInt(key.slice(ATTRIBUTE_PREFIX.length));
-  const optionId = parsePositiveInt(rawValue.trim());
+  const attributeId = parseCanonicalAttributeKey(key);
   if (attributeId === null) {
     return {
       error: filterError("choice", key, "must name an attribute by its id"),
       pair: null,
     };
   }
+  const trimmed = rawValue.trim();
+  if (trimmed === "") return { error: null, pair: null };
+  const optionId = parsePositiveInt(trimmed);
   return optionId === null
     ? { error: filterError("choice", key, POSITIVE_ID_RULE), pair: null }
     : { error: null, pair: [attributeId, optionId] };
@@ -172,14 +184,17 @@ const readAttributeFilters = (
   params: URLSearchParams,
   attributesEnabled: boolean,
 ): {
+  readonly blockedByFeature: boolean;
   readonly errors: readonly StockFilterError[];
   readonly value: SelectedAttributeFilters;
 } => {
-  const entries = [...params.entries()].filter(
-    ([key, value]) => key.startsWith(ATTRIBUTE_PREFIX) && value.trim() !== "",
+  const entries = [...params.entries()].filter(([key]) =>
+    key.startsWith(ATTRIBUTE_PREFIX),
   );
-  if (entries.length > 0 && !attributesEnabled) {
+  const hasValue = entries.some(([, value]) => value.trim() !== "");
+  if (hasValue && !attributesEnabled) {
     return {
+      blockedByFeature: true,
       errors: [
         filterError(
           "attributes_off",
@@ -192,6 +207,7 @@ const readAttributeFilters = (
   }
   const read = entries.map(readAttributeEntry);
   return {
+    blockedByFeature: false,
     errors: compact(read.map((entry) => entry.error)),
     value: new Map(compact(read.map((entry) => entry.pair))),
   };
@@ -212,10 +228,14 @@ const SINGLE_VALUE_PARAMS = [
 ];
 
 /** A parameter that holds one value has no rule to pick between two. */
-const repeatedErrors = (params: URLSearchParams): StockFilterError[] => {
+const repeatedErrors = (
+  params: URLSearchParams,
+  skipAttributes: boolean,
+): StockFilterError[] => {
   const names = [...new Set(params.keys())].filter(
     (name) =>
-      SINGLE_VALUE_PARAMS.includes(name) || name.startsWith(ATTRIBUTE_PREFIX),
+      SINGLE_VALUE_PARAMS.includes(name) ||
+      (!skipAttributes && name.startsWith(ATTRIBUTE_PREFIX)),
   );
   return mapNotNullish((name: string) =>
     params.getAll(name).length > 1
@@ -271,14 +291,14 @@ export const parseStockItemFilters = (
     Object.entries(parsed).map(([key, entry]) => [key, entry.value]),
   ) as { readonly [Key in keyof typeof parsed]: (typeof parsed)[Key]["value"] };
   return {
-    errors: [
-      ...repeatedErrors(params),
+    errors: uniqueBy((error: StockFilterError) => error.param)([
+      ...repeatedErrors(params, attributes.blockedByFeature),
       ...attributes.errors,
       ...compact([
         ...Object.values(parsed).map((entry) => entry.error),
         rangeErrorOrNull(values.minWeightG, values.maxWeightG),
       ]),
-    ],
+    ]),
     filters: {
       ...values,
       attributes: attributes.value,

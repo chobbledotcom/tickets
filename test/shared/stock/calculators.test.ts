@@ -333,4 +333,47 @@ describe("stock calculators", () => {
       used: 0,
     });
   });
+
+  it("packs in place only when parent and accessory are on hand at the same location, preserving subtree additivity", () => {
+    const locations = [
+      loc(1),
+      loc(2, { parentId: 1 }),
+      loc(3, { parentId: 1 }),
+    ];
+    const tent = stockMeasureItem(1, { ...cube(200), locationId: 2 });
+    const pegsOtherBin = stockMeasureItem(2, { ...cube(100), locationId: 3 });
+    const awayTent = stockMeasureItem(3, {
+      ...cube(200),
+      locationId: 2,
+      status: "checked_out",
+    });
+    const pegsHere = stockMeasureItem(4, { ...cube(100), locationId: 2 });
+    const links = [
+      stockKitLink(1, 2, { packedInsideParent: true }),
+      stockKitLink(3, 4, { packedInsideParent: true }),
+    ];
+
+    const caps = locationCapacities(
+      locations,
+      [tent, pegsOtherBin, awayTent, pegsHere],
+      links,
+    );
+    const parentVol = caps.get(1)?.volumeCm3;
+    const binAVol = caps.get(2)?.volumeCm3;
+    const binBVol = caps.get(3)?.volumeCm3;
+    expect(binAVol?.used).toBe(9000);
+    expect(binBVol?.used).toBe(1000);
+    expect(parentVol?.used).toBe((binAVol?.used ?? 0) + (binBVol?.used ?? 0));
+    expect(parentVol?.packedInside).toBe(0);
+
+    // Filtered collections also require matching location & on-hand status in place,
+    // while assembled kit rollups pack across locations and statuses.
+    expect(
+      summarizeStockCollection([awayTent, pegsHere], links).volumeCm3,
+    ).toMatchObject({ packedInside: 0, total: 9000 });
+    expect(
+      summarizeStockCollection([tent, pegsOtherBin], links, "assembled")
+        .volumeCm3,
+    ).toMatchObject({ packedInside: 1000, total: 8000 });
+  });
 });

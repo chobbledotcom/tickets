@@ -85,7 +85,7 @@ const loadText = (
 ): string => {
   const load = measuredAmount(dimension, format(dimension.used));
   if (dimension.max === null) {
-    const empty = dimension.used === 0 && dimension.unmeasuredItems === 0;
+    const empty = dimension.measuredItems + dimension.unmeasuredItems === 0;
     return empty ? "—" : t("stock.metrics.no_limit", { load });
   }
   const limit = format(dimension.max);
@@ -102,31 +102,31 @@ const loadText = (
  *  `packedInside` is the space that it leaves out as packed. `missing` and
  *  `missingKey` name the items without that measurement. */
 type MeterKind = {
+  readonly dimension: (capacity: LocationCapacity) => CapacityDimension;
   readonly format: AmountFormat;
   readonly labelKey: string;
   readonly missing: StockMeasuredFilter;
   readonly missingKey: string;
   readonly packedInside: (capacity: LocationCapacity) => number;
-  readonly part: "volumeCm3" | "weightG";
 };
 
 /** The meters of a location, in the order that the page shows them. */
 export const CAPACITY_METERS: readonly MeterKind[] = [
   {
+    dimension: (capacity) => capacity.weightG,
     format: formatWeightG,
     labelKey: "stock.metrics.weight",
     missing: "missing_weight",
     missingKey: "stock.metrics.missing_weight",
     packedInside: () => 0,
-    part: "weightG",
   },
   {
+    dimension: (capacity) => capacity.volumeCm3,
     format: formatVolumeCm3,
     labelKey: "stock.metrics.volume",
     missing: "missing_dims",
     missingKey: "stock.metrics.missing_size",
     packedInside: (capacity) => capacity.volumeCm3.packedInside,
-    part: "volumeCm3",
   },
 ];
 
@@ -141,7 +141,7 @@ export const CapacityMeter = ({
   kind: MeterKind;
   locationId: number;
 }): JSX.Element => {
-  const dimension = capacity[kind.part];
+  const dimension = kind.dimension(capacity);
   const packed = packedInsideText(kind.packedInside(capacity), kind.format);
   return (
     <span>

@@ -8,8 +8,10 @@ import type {
 import {
   attributeFilterGroupsFor,
   attributeFilterParam,
+  facetedAttributeFilterGroups,
   filterByAttributes,
   selectedAttributeFiltersFromRequest,
+  selectedAttributeWords,
 } from "#shared/attribute-filter.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
@@ -154,5 +156,84 @@ describe("listing attribute filters", () => {
     expect(filterByAttributes(new Map(), listingAttributes())(listings)).toBe(
       listings,
     );
+  });
+
+  it("computes faceted filter groups across multiple attributes and keeps active choices clearable", () => {
+    const power = attribute(1, "Power", 1, [
+      option(1, 10, "Mains", 1),
+      option(1, 11, "Battery", 2),
+    ]);
+    const size = attribute(2, "Size", 2, [
+      option(2, 20, "Small", 1),
+      option(2, 21, "Large", 2),
+    ]);
+    const byRecord: ListingAttributesById = new Map([
+      [
+        1,
+        [
+          attribute(1, "Power", 1, [option(1, 10, "Mains", 1)]),
+          attribute(2, "Size", 2, [option(2, 20, "Small", 1)]),
+        ],
+      ],
+      [
+        2,
+        [
+          attribute(1, "Power", 1, [option(1, 11, "Battery", 2)]),
+          attribute(2, "Size", 2, [option(2, 21, "Large", 2)]),
+        ],
+      ],
+    ]);
+
+    expect(
+      facetedAttributeFilterGroups([1, 2], new Map(), byRecord).map(
+        (g) => g.id,
+      ),
+    ).toEqual([1, 2]);
+
+    const facets = facetedAttributeFilterGroups(
+      [1, 2],
+      new Map([[1, 10]]),
+      byRecord,
+      [power, size],
+    );
+    expect(facets.map((g) => [g.name, g.options.map((o) => o.text)])).toEqual([
+      ["Power", ["Mains", "Battery"]],
+      ["Size", ["Small"]],
+    ]);
+
+    // When another filter leaves no attributed rows, a selected existing attribute
+    // stays as a clearable bar while a deleted attribute id is omitted.
+    const emptyCandidates = facetedAttributeFilterGroups(
+      [3],
+      new Map([
+        [1, 10],
+        [99, 999],
+      ]),
+      byRecord,
+      [power, size],
+    );
+    expect(emptyCandidates).toEqual([{ ...power, options: [] }]);
+
+    // A non-selected group with no matching options under another selection is omitted.
+    const noSizeMatch = facetedAttributeFilterGroups(
+      [1, 2],
+      new Map([[1, 999]]),
+      byRecord,
+      [power, size],
+    );
+    expect(
+      noSizeMatch.map((g) => [g.name, g.options.map((o) => o.text)]),
+    ).toEqual([["Power", ["Mains", "Battery"]]]);
+
+    expect(
+      selectedAttributeWords(
+        new Map([
+          [1, 10],
+          [99, 999],
+        ]),
+        [power, size],
+        "Attribute filter",
+      ),
+    ).toEqual(["Power: Mains", "Attribute filter"]);
   });
 });
