@@ -1,8 +1,8 @@
 import * as v from "valibot";
 import { makeCounter } from "#shared/counter.ts";
-import { logDebug } from "#shared/logger.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
-import { formatKumaFailure, inputShape, UptimeKumaError } from "./error.ts";
+import { inputShape, UptimeKumaError } from "./error.ts";
+import { reportKumaFailure } from "./report.ts";
 
 export const SOCKET_TIMEOUT_MS = 10_000;
 
@@ -52,10 +52,8 @@ export const uptimeKumaConnectionError = (value: unknown): Error =>
 const invalidResponse = (detail: string): UptimeKumaError =>
   new UptimeKumaError("invalid_response", detail);
 
-const numericPrefix = (frame: string): string => {
-  const match = /^\d{1,4}/.exec(frame);
-  return match === null ? "none" : match[0];
-};
+const numericPrefix = (frame: string): string =>
+  /^\d{1,4}/.exec(frame)?.[0] ?? "none";
 
 const parseJson = (value: string, context: string): unknown =>
   parseJsonWith(() => {
@@ -230,7 +228,9 @@ class KumaSocket implements UptimeKumaSocket {
   }
 
   #fail(error: Error): void {
-    logDebug("UptimeKuma", `socket failed: ${formatKumaFailure(error)}`);
+    if (this.#everConnected && this.#acks.size === 0) {
+      reportKumaFailure("socket", error);
+    }
     this.#clearConnectTimer();
     this.#rejectAcks(error);
     if (!this.#everConnected) this.#emit("connect_error", error);

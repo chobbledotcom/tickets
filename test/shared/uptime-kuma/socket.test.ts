@@ -6,11 +6,11 @@ import {
   uptimeKumaConnectionError,
   uptimeKumaWebSocketFactory,
 } from "#shared/uptime-kuma/socket.ts";
-import { debugMessages, useDebugLogSpy } from "#test-utils/debug-log.ts";
+import { debugMessages, useErrorLogSpy } from "#test-utils/debug-log.ts";
 import { connect, FakeWebSocket, socketSetup } from "./socket/support.test.ts";
 
 describe("Uptime Kuma native Socket.IO transport", () => {
-  const debugSpy = useDebugLogSpy();
+  const errorSpy = useErrorLogSpy();
   it("creates a platform WebSocket for the transport URL", () => {
     const raw = new FakeWebSocket();
     const urls: string[] = [];
@@ -114,6 +114,9 @@ describe("Uptime Kuma native Socket.IO transport", () => {
     setup.raw.message('430["again"]');
 
     expect(setup.raw.closed).toBe(true);
+    expect(debugMessages(errorSpy())).toEqual([
+      '[Error] E_UPTIME_KUMA detail="socket: invalid_response (unknown_ack id=0)"',
+    ]);
   });
 
   it("delivers a pushed event once", () => {
@@ -241,9 +244,7 @@ describe("Uptime Kuma native Socket.IO transport", () => {
 
       await acknowledgement;
       expect(setup.raw.closed).toBe(true);
-      expect(debugMessages(debugSpy())).toContain(
-        `[UptimeKuma] socket failed: invalid_response (${detail})`,
-      );
+      expect(errorSpy().calls).toHaveLength(0);
     });
   }
 

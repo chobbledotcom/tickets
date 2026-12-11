@@ -11,7 +11,11 @@ import {
 import { UPTIME_KUMA_GROUP_NAME } from "#shared/uptime-kuma/monitor-input.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { uptimeKumaConnectionError } from "#shared/uptime-kuma/socket.ts";
-import { debugMessages, useDebugLogSpy } from "#test-utils/debug-log.ts";
+import {
+  debugMessages,
+  useDebugLogSpy,
+  useErrorLogSpy,
+} from "#test-utils/debug-log.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
   configuredSite,
@@ -24,6 +28,7 @@ import {
 
 describe("Uptime Kuma built-site monitor state", () => {
   const debugSpy = useDebugLogSpy();
+  const errorSpy = useErrorLogSpy();
   it("uses the required shared group name", () => {
     expect(UPTIME_KUMA_GROUP_NAME).toBe("Chobble Tickets");
   });
@@ -272,6 +277,9 @@ describe("Uptime Kuma built-site monitor state", () => {
       error: "connection refused",
       kind: "error",
     });
+    expect(debugMessages(errorSpy())).toEqual([
+      '[Error] E_UPTIME_KUMA detail="load: error"',
+    ]);
   });
 
   it("uses catalog copy for a malformed connection failure", async () => {
@@ -355,6 +363,9 @@ describe("Uptime Kuma built-site monitor state", () => {
         error: t(scenario.messageKey),
         kind: "error",
       });
+      expect(debugMessages(errorSpy())).toEqual([
+        `[Error] E_UPTIME_KUMA detail="load: ${scenario.kind}"`,
+      ]);
     });
   }
 
@@ -411,7 +422,9 @@ describe("Uptime Kuma built-site monitor state", () => {
     expect(debugMessages(debugSpy())).toEqual([
       "[UptimeKuma] connect ok",
       "[UptimeKuma] login ok",
-      "[UptimeKuma] load failed: invalid_response (monitorList 42.timeout:safe_integer(non-integer))",
+    ]);
+    expect(debugMessages(errorSpy())).toEqual([
+      '[Error] E_UPTIME_KUMA detail="load: invalid_response (monitorList 42.timeout:safe_integer(non-integer))"',
     ]);
   });
 

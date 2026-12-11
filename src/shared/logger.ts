@@ -154,6 +154,8 @@ const ERROR_DEFS = {
   // SumUp does not sign its callbacks, so an unreadable body is all its door
   // can refuse.
   SUMUP_WEBHOOK: ["E_SUMUP_WEBHOOK", "SumUp webhook could not be read"],
+  // Uptime Kuma monitor sync errors
+  UPTIME_KUMA: ["E_UPTIME_KUMA", "Uptime Kuma request failed"],
   VALIDATION_CONTENT_TYPE: [
     "E_VALIDATION_CONTENT_TYPE",
     "Invalid content type",

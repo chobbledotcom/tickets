@@ -29,11 +29,3 @@ export const inputShape = (value: unknown): string => {
   }
   return typeof value;
 };
-
-/** Format an Uptime Kuma failure for logs without payload or secret text. */
-export const formatKumaFailure = (error: unknown): string => {
-  if (!(error instanceof UptimeKumaError)) return "error";
-  return error.detail === undefined
-    ? error.kind
-    : `${error.kind} (${error.detail})`;
-};

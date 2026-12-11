@@ -12,7 +12,6 @@ import {
   getEnabledUptimeKumaConfigOrNull,
   type UptimeKumaConfig,
 } from "./config.ts";
-import { formatKumaFailure } from "./error.ts";
 import { kumaErrorMessage } from "./errors.ts";
 import {
   findRaceWinner,
@@ -29,6 +28,7 @@ import {
   siteMonitorInput,
   UPTIME_KUMA_GROUP_NAME,
 } from "./monitor-input.ts";
+import { reportKumaFailure } from "./report.ts";
 
 export type UptimeKumaMonitorState =
   | { kind: "unconfigured" }
@@ -80,7 +80,7 @@ const withConfiguredKuma = async <Value>(
   try {
     return await use(config);
   } catch (error) {
-    logDebug("UptimeKuma", `${operation} failed: ${formatKumaFailure(error)}`);
+    reportKumaFailure(operation, error);
     return failed(error);
   }
 };

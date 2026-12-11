@@ -10,7 +10,7 @@ import {
 } from "#shared/uptime-kuma/schemas.ts";
 import { safeMonitorFields } from "#test/shared/uptime-kuma/support.ts";
 
-const rawMonitor = (overrides: Record<string, unknown> = {}) => ({
+const rawMonitor = (overrides: Record<string, unknown>) => ({
   ...safeMonitorFields,
   accepted_statuscodes: ["200-299"],
   active: true,

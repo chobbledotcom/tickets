@@ -1,10 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  formatKumaFailure,
-  inputShape,
-  UptimeKumaError,
-} from "#shared/uptime-kuma/error.ts";
+import { inputShape, UptimeKumaError } from "#shared/uptime-kuma/error.ts";
 
 describe("Uptime Kuma errors", () => {
   it("carry a machine-readable kind instead of user copy", () => {
@@ -22,17 +18,5 @@ describe("Uptime Kuma errors", () => {
     expect(inputShape(Number.POSITIVE_INFINITY)).toBe("non-integer");
     expect(inputShape("secret")).toBe("string");
     expect(inputShape(undefined)).toBe("undefined");
-  });
-
-  it("formats failures without raw messages from plain errors", () => {
-    expect(formatKumaFailure(new Error("Bearer secret-token"))).toBe("error");
-    expect(formatKumaFailure(new UptimeKumaError("connection_failed"))).toBe(
-      "connection_failed",
-    );
-    expect(
-      formatKumaFailure(
-        new UptimeKumaError("invalid_response", "unknown_ack id=7"),
-      ),
-    ).toBe("invalid_response (unknown_ack id=7)");
   });
 });

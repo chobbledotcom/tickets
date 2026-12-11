@@ -107,36 +107,28 @@ export const AddResponseSchema = v.union([
 
 const MAX_LOGGED_ISSUES = 5;
 
-const safeSegment = (key: unknown, index: number, label: string): string => {
+const formatSegment = (label: string, key: unknown, index: number): string => {
   const text = String(key);
-  if (label === "monitorList" && index === 0 && !/^\d+$/.test(text)) {
-    return "<non-numeric>";
-  }
-  return text;
+  return label === "monitorList" && index === 0 && !/^\d+$/.test(text)
+    ? "<non-numeric>"
+    : text;
 };
 
-const issuePath = (issue: v.BaseIssue<unknown>, label: string): string => {
-  if (issue.path === undefined) return "<root>";
-  const segments = issue.path.map((segment, index) =>
-    safeSegment(segment.key, index, label),
-  );
-  return segments.join(".");
-};
-
-const formatIssue =
-  (label: string) =>
-  (issue: v.BaseIssue<unknown>): string =>
-    `${issuePath(issue, label)}:${issue.type}(${inputShape(issue.input)})`;
+const issuePath = (label: string, issue: v.BaseIssue<unknown>): string =>
+  issue.path === undefined
+    ? "<root>"
+    : issue.path.map((part, i) => formatSegment(label, part.key, i)).join(".");
 
 const describeIssues = (
   label: string,
   issues: readonly v.BaseIssue<unknown>[],
 ): string => {
-  const leaves = issues.flatMap((issue) =>
-    issue.issues === undefined ? [issue] : issue.issues,
-  );
-  const shown = leaves.slice(0, MAX_LOGGED_ISSUES);
-  return `${label} ${shown.map(formatIssue(label)).join(", ")}`;
+  const shown = issues
+    .flatMap((issue) => issue.issues ?? [issue])
+    .slice(0, MAX_LOGGED_ISSUES);
+  const format = (issue: v.BaseIssue<unknown>) =>
+    `${issuePath(label, issue)}:${issue.type}(${inputShape(issue.input)})`;
+  return `${label} ${shown.map(format).join(", ")}`;
 };
 
 export const parseKumaResponse = <TSchema extends v.GenericSchema>(
