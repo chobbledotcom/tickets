@@ -236,6 +236,10 @@ export const coreTables = declaredTables([
         ["filename", checked(sql`filename <> ''`)(text)],
         ["filename_thumb", checked(sql`filename_thumb <> ''`)(text)],
         ["alt_text", textStartingBlank],
+        [
+          "delete_pending",
+          checked(sql`delete_pending IN (0, 1)`)(wholeNumberStartingAtZero),
+        ],
       ],
     },
   ],

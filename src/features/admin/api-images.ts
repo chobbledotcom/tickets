@@ -15,7 +15,6 @@ import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import {
   type ImageWriteInput,
-  imageMetadata,
   imageRecord,
   uploadImageFiles,
 } from "#shared/records/images.ts";
@@ -26,9 +25,10 @@ import type {
 } from "#shared/rest/crud-api-types.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult } from "#shared/result.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image, ImageUse } from "#types";
+import { imageUploadFromJson } from "./image-upload.ts";
 
 type ImageEntry = typeof ADMIN_API_RESOURCES.images;
 
@@ -39,8 +39,8 @@ const imageExtras = (image: Image, uses: readonly ImageUse[]) => ({
     (use) => use.itemId,
     (use) => use.itemType,
   ),
-  thumb_url: getImageProxyUrl(image.filenameThumb),
-  url: getImageProxyUrl(image.filename),
+  thumb_url: image.deletePending ? "" : getImageProxyUrl(image.filenameThumb),
+  url: image.deletePending ? "" : getImageProxyUrl(image.filename),
 });
 
 const hydrateImages = (rows: readonly Image[]): Promise<HydratedRows> =>
@@ -60,16 +60,6 @@ const hydrateImageAfterWrite = async (rows: Image[]): Promise<HydratedRows> => {
   return new Map(extras);
 };
 
-/** The bytes a base64 body names. A value that is not base64 text is a bad
- *  request, so the decoder's throw becomes a refusal here. */
-const base64Bytes = (text: string): Result<Uint8Array> => {
-  try {
-    return okResult(Uint8Array.fromBase64(text));
-  } catch {
-    return errorResult("file must be base64 text");
-  }
-};
-
 /** The upload and the record one create body names. The files go up at the
  *  door because the wire carries bytes, not a form. The record then inserts
  *  the row and logs it. */
@@ -78,16 +68,11 @@ const toCreateInput: WriteMapper<
   WriteBody<ImageEntry["createBodySchema"]>,
   null
 > = async (body) => {
-  const metadata = imageMetadata(body.name, body.alt_text ?? "");
-  if (!metadata.ok) return metadata;
-  const bytes = base64Bytes(body.file);
-  if (!bytes.ok) return bytes;
-  const filenames = await uploadImageFiles({
-    bytes: bytes.value,
-    contentType: body.content_type,
-  });
+  const upload = imageUploadFromJson(body);
+  if (!upload.ok) return upload;
+  const filenames = await uploadImageFiles(upload.value.file);
   if (!filenames.ok) return filenames;
-  return okResult({ ...metadata.value, ...filenames.value });
+  return okResult({ ...upload.value.metadata, ...filenames.value });
 };
 
 /** One update's metadata and links. An absent field keeps the stored value,

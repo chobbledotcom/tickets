@@ -82,6 +82,7 @@ export const seedRowBuilders = (
   }),
   image: (id, body) => ({
     alt_text: body.alt_text as string,
+    delete_pending: false,
     id,
     items: [],
     name: body.name as string,

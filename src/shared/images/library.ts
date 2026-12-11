@@ -2,8 +2,8 @@
  * The rules both surfaces of the image library share: the order the library
  * lists its images in, and which links restrict which admin roles.
  */
-
-import { getImageUsesForImage } from "#db/images.ts";
+import type { TxScope } from "#db/client.ts";
+import { getImageUsesForImage, getImageUsesForImageOn } from "#db/images.ts";
 import {
   isSiteContentItemLinkType,
   isWarehouseItemLinkType,
@@ -24,11 +24,14 @@ export type ImageAccessBlock = "site_content" | "warehouse";
 export const imageAccessBlock = async (
   adminLevel: AdminLevel,
   imageId: number,
+  tx?: TxScope,
 ): Promise<ImageAccessBlock | null> => {
   const checkSite = !isSiteRole(adminLevel);
   const checkWarehouse = !isStaffRole(adminLevel);
   if (!checkSite && !checkWarehouse) return null;
-  const uses = await getImageUsesForImage(imageId);
+  const uses = await (tx === undefined
+    ? getImageUsesForImage(imageId)
+    : getImageUsesForImageOn(tx, imageId));
   if (
     checkSite &&
     uses.some((use) => isSiteContentItemLinkType(use.itemType))

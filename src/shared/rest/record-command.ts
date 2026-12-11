@@ -206,12 +206,12 @@ type SaveWords<Error extends string> = RefusalWords<Error> & {
   readonly transaction: WriteTransaction;
 };
 
-/** An optional per-actor guard checked before an update writes. */
-type UpdateAuthorizer<Row, Input> = (
-  stored: Row,
+type ResultUpdate<Row, Input, Error extends string> = (
+  id: number,
   input: Input,
-  actor: RecordActor | undefined,
-) => Promise<Refused | null>;
+  tx?: TxScope,
+  actor?: RecordActor,
+) => Promise<Result<Row, Error>>;
 
 /** The domain writes of a record whose create and update answer a result. */
 type ResultWritesConfig<
@@ -220,18 +220,16 @@ type ResultWritesConfig<
   Error extends string,
   Remove extends DeleteVerdict,
 > = SaveWords<Error> & {
-  readonly authorizeUpdate?: UpdateAuthorizer<Row, Input>;
   readonly create: ResultWrite<Row, [input: Input], Error>;
   /** The verb of the create line. It is "created" by default. */
   readonly createVerb?: string;
   /** A record that no form or API body edits declares none. */
-  readonly update?: ResultWrite<Row, [id: number, input: Input], Error>;
+  readonly update?: ResultUpdate<Row, Input, Error>;
   readonly remove: RemoveFromRecord<Row, Remove>;
 };
 
 /** What one save reads: the record's facts and its write words. */
 type SaveContext<Row, Input, Error extends string> = {
-  authorizeUpdate?: UpdateAuthorizer<Row, Input>;
   record: RecordWriteFacts<Input, Row>;
   words: SaveWords<Error>;
 };
@@ -316,7 +314,7 @@ const updateRow = async <
   Error extends string,
   Prepared,
 >(
-  update: ResultWrite<Row, [id: number, input: Input], Error>,
+  update: ResultUpdate<Row, Input, Error>,
   context: SaveContext<Row, Input, Error>,
   call: RowCall<Input> & {
     plan?: WritePlan<Prepared, never, Input, Row> | undefined;
@@ -324,16 +322,13 @@ const updateRow = async <
 ): Promise<WriteVerdict<Row>> => {
   const stored = await context.record.load(call.id, call.actor);
   if (stored === null) return { kind: "not-found" };
-  const refusal = context.authorizeUpdate
-    ? await context.authorizeUpdate(stored, call.input, call.actor)
-    : null;
-  if (refusal !== null) return refusal;
   const step: SaveStep<Row, Input, Error, Prepared> = {
     input: call.input,
     plan: call.plan,
     stored,
     verb: "updated",
-    write: (value: Input, tx?: TxScope) => update(call.id, value, tx),
+    write: (value: Input, tx?: TxScope) =>
+      update(call.id, value, tx, call.actor),
   };
   return saveRow(step, context);
 };
@@ -358,9 +353,6 @@ export const resultWrites =
   > =>
   (record) => {
     const context: SaveContext<Row, Input, Error> = {
-      ...(config.authorizeUpdate === undefined
-        ? {}
-        : { authorizeUpdate: config.authorizeUpdate }),
       record,
       words: config,
     };

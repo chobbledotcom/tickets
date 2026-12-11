@@ -89,6 +89,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
         (body) => {
           expect(body.image).toEqual({
             alt_text: "Alt Shared",
+            delete_pending: false,
             id: image.id,
             items: [
               { item_id: group.id, item_type: "group" },
