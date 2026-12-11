@@ -42,8 +42,11 @@ export const expectWarehouseStatuses = (site: {
   const stockAttr = site.attributes.find(
     (attr) => attr.name === PREVIEW_STOCK_ATTRIBUTE.name,
   );
-  expect(stockAttr?.scope).toBe(PREVIEW_STOCK_ATTRIBUTE.scope);
-  const options = (stockAttr?.options as { id: number; text: string }[]) ?? [];
+  expect(stockAttr).toMatchObject({ scope: PREVIEW_STOCK_ATTRIBUTE.scope });
+  const options = (stockAttr as AnyRow).options as {
+    id: number;
+    text: string;
+  }[];
   expect(options.map((opt) => opt.text)).toEqual([
     ...PREVIEW_STOCK_ATTRIBUTE.options,
   ]);

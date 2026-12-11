@@ -285,12 +285,12 @@ export const expectUploadCleanedOnConcurrentDelete = async (
   deleteRow: SqlStatement,
   uploadStatus: () => Promise<number>,
 ): Promise<void> => {
-  const storageOps: { method: string; path: string }[] = [];
+  const storageOps: { method: string | undefined; path: string }[] = [];
   await withBunnyStorageStub(
     (url, init) => {
       // single-assignment-ignore: collect storage operations to assert upload cleanup
       storageOps.push({
-        method: init?.method ?? "GET",
+        method: (init as RequestInit).method,
         path: new URL(url).pathname,
       });
       return cdnOkResponse();
