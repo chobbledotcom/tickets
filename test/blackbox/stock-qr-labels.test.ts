@@ -314,6 +314,17 @@ describeWithEnv(
       expect(
         (await room.api.get(`${LABELS_API}?source=location&id=99999`)).status,
       ).toBe(404);
+      expect(
+        (
+          await room.api.get(
+            `${LABELS_API}?source=location&id=99999&include_children=1`,
+          )
+        ).status,
+      ).toBe(404);
+      expect(
+        (await room.api.get(`${LABELS_API}?source=item&id=99999&include_kit=1`))
+          .status,
+      ).toBe(404);
     });
 
     it("hides scan and label routes when warehouse is off", async () => {

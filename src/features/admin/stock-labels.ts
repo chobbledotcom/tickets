@@ -5,7 +5,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
-import { findStockRecordByScanToken } from "#db/stock/scan.ts";
+import { findStockIdByScanToken } from "#db/stock/scan.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
@@ -21,7 +21,7 @@ import {
   STOCK_LABEL_PRESETS,
   StockScanTokenSchema,
 } from "#shared/stock/labels-and-scans.ts";
-import type { StockTargetKind } from "#shared/stock/targets.ts";
+import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import { stockLabelSheetPage } from "#templates/admin/stock/labels.tsx";
 
@@ -60,8 +60,10 @@ const scanRedirectHandler =
       if (!settingsRead.features.warehouse) return notFoundResponse();
       const token = parseOrNull(StockScanTokenSchema, params.token);
       if (token === null) return notFoundResponse();
-      const found = await findStockRecordByScanToken(kind, token);
-      return found === null ? notFoundResponse() : redirectResponse(found.path);
+      const id = await findStockIdByScanToken(kind, token);
+      return id === null
+        ? notFoundResponse()
+        : redirectResponse(`${STOCK_TARGETS[kind].basePath}/${id}`);
     });
 
 export const adminHandlers = defineAdminRoutes({

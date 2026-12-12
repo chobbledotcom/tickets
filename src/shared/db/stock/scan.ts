@@ -6,10 +6,10 @@
 
 import { pick } from "@std/collections";
 import { hmacHash } from "#crypto/hashing.ts";
-import { readBatch } from "#db/read.ts";
-import { recordsOf } from "#db/record-table.ts";
+import { readBatch, readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
+import type { Node, Where } from "#db/select/shape.ts";
+import { type TableHandle, tables } from "#db/select/tables.ts";
 import { isNullish } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
@@ -49,18 +49,50 @@ const resolveAs =
 const resolveItem = resolveAs("stock_item", "sku");
 const resolveLocation = resolveAs("stock_location", "path");
 
-/** Look up one stock item or location by its permanent QR scan token. */
-export const findStockRecordByScanToken = async (
+const oneFrom =
+  <Name extends "stock_items" | "stock_locations">(table: TableHandle<Name>) =>
+  (where: Where<Node<Name>>) =>
+    from(table).where(where).limit(1);
+
+const oneItem = oneFrom(tables.stock_items);
+const oneLocation = oneFrom(tables.stock_locations);
+
+const ITEM_SCAN_FIELDS = ["id", "name", "scanToken", "sku", "status"] as const;
+const LOCATION_SCAN_FIELDS = [
+  "id",
+  "name",
+  "path",
+  "scanToken",
+  "status",
+] as const;
+
+/** Look up only the numeric id of a stock item or location by permanent scan
+ *  token so redirect routes avoid decrypting any sealed columns. */
+export const findStockIdByScanToken = async (
+  kind: StockTargetKind,
+  token: string,
+): Promise<number | null> => {
+  const scanTokenIndex = await hmacHash(token);
+  const query =
+    kind === "stock_item"
+      ? oneItem({ scanTokenIndex }).pick("id")
+      : oneLocation({ scanTokenIndex }).pick("id");
+  return (await readOneRow(query))?.id ?? null;
+};
+
+const findStockRecordByScanToken = async (
   kind: StockTargetKind,
   token: string,
 ): Promise<ResolvedWarehouseScan | null> => {
   const scanTokenIndex = await hmacHash(token);
   return kind === "stock_item"
     ? resolveItem(
-        await recordsOf(tables.stock_items).findWhere({ scanTokenIndex }),
+        await readOneRow(oneItem({ scanTokenIndex }).pick(...ITEM_SCAN_FIELDS)),
       )
     : resolveLocation(
-        await recordsOf(tables.stock_locations).findWhere({ scanTokenIndex }),
+        await readOneRow(
+          oneLocation({ scanTokenIndex }).pick(...LOCATION_SCAN_FIELDS),
+        ),
       );
 };
 
@@ -74,12 +106,8 @@ const findStockRecordByKey = async (
 ): Promise<ResolvedWarehouseScan | null> => {
   const keyIndex = await hmacHash(stockKeyText(value));
   const [items, locations] = await readBatch([
-    from(tables.stock_items)
-      .where({ skuIndex: keyIndex })
-      .pick("id", "name", "scanToken", "sku", "status"),
-    from(tables.stock_locations)
-      .where({ pathIndex: keyIndex })
-      .pick("id", "name", "path", "scanToken", "status"),
+    oneItem({ skuIndex: keyIndex }).pick(...ITEM_SCAN_FIELDS),
+    oneLocation({ pathIndex: keyIndex }).pick(...LOCATION_SCAN_FIELDS),
   ]);
   return resolveItem(items[0]) ?? resolveLocation(locations[0]);
 };
