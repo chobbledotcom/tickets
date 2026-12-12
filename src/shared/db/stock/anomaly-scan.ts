@@ -9,6 +9,7 @@ import {
   greaterThan,
   not,
   or,
+  wholeCondition,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -18,7 +19,7 @@ import {
   type TableWithId,
   tables,
 } from "#db/select/tables.ts";
-import type { RowsStatement } from "#db/sql.ts";
+import { type RowsStatement, sql } from "#db/sql.ts";
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
@@ -175,6 +176,20 @@ const ITEM_UNIT_QUANTITY_SPEC = itemSpec("stock_unit_link_quantity", (item) => [
   ),
 ]);
 
+const MISSING_SCAN_TOKEN = wholeCondition(sql`scan_token_index = ''`);
+
+const LOCATION_MISSING_SCAN_TOKEN_SPEC: StockTableSpec<"stock_locations"> = {
+  key: "stock_missing_scan_token",
+  prefix: "stock_location",
+  table: tables.stock_locations,
+  where: () => MISSING_SCAN_TOKEN,
+};
+
+const ITEM_MISSING_SCAN_TOKEN_SPEC = itemSpec(
+  "stock_missing_scan_token",
+  () => MISSING_SCAN_TOKEN,
+);
+
 const STOCK_SCAN_BUDGET = 10_000;
 
 const graphScan =
@@ -258,16 +273,27 @@ const scanDanglingLinks = async (limit: number): Promise<SchemaAnomaly[]> => {
 export const scanStockAnomalies = async (
   limit: number,
 ): Promise<SchemaScanReport> => {
-  const [locations, kits, nonEmpty, missing, retired, quantities, dangling] =
-    await Promise.all([
-      scanLocationParents(limit),
-      scanAccessoryCycles(limit),
-      scanTableSpec(limit, LOCATION_NON_EMPTY_SPEC),
-      scanTableSpec(limit, ITEM_MISSING_LOCATION_SPEC),
-      scanTableSpec(limit, ITEM_RETIRED_LINKS_SPEC),
-      scanTableSpec(limit, ITEM_UNIT_QUANTITY_SPEC),
-      scanDanglingLinks(limit),
-    ]);
+  const [
+    locations,
+    kits,
+    nonEmpty,
+    missing,
+    retired,
+    quantities,
+    dangling,
+    missingLocTokens,
+    missingItemTokens,
+  ] = await Promise.all([
+    scanLocationParents(limit),
+    scanAccessoryCycles(limit),
+    scanTableSpec(limit, LOCATION_NON_EMPTY_SPEC),
+    scanTableSpec(limit, ITEM_MISSING_LOCATION_SPEC),
+    scanTableSpec(limit, ITEM_RETIRED_LINKS_SPEC),
+    scanTableSpec(limit, ITEM_UNIT_QUANTITY_SPEC),
+    scanDanglingLinks(limit),
+    scanTableSpec(limit, LOCATION_MISSING_SCAN_TOKEN_SPEC),
+    scanTableSpec(limit, ITEM_MISSING_SCAN_TOKEN_SPEC),
+  ]);
   return {
     anomalies: [
       ...locations.anomalies,
@@ -277,6 +303,8 @@ export const scanStockAnomalies = async (
       ...kits.anomalies,
       ...quantities,
       ...dangling,
+      ...missingLocTokens,
+      ...missingItemTokens,
     ],
     incomplete: [...locations.incomplete, ...kits.incomplete],
   };

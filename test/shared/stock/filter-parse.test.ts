@@ -1,13 +1,25 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { parseStockItemFilters } from "#shared/stock/filter-parse.ts";
+import { apiFaultText } from "#shared/param-faults.ts";
+import {
+  parseStockItemFilters,
+  type StockFilterError,
+} from "#shared/stock/filter-parse.ts";
 import { EMPTY_STOCK_FILTERS } from "#shared/stock/filters.ts";
 
 const parse = (query: string, attributesEnabled = true) =>
   parseStockItemFilters(new URLSearchParams(query), { attributesEnabled });
 
+/** Each fault as the API speaks it, beside its code and its parameter. */
+const spoken = (errors: readonly StockFilterError[]) =>
+  errors.map((error) => ({
+    code: error.code,
+    message: apiFaultText(error),
+    param: error.param,
+  }));
+
 const messages = (query: string, attributesEnabled = true): string[] =>
-  parse(query, attributesEnabled).errors.map((error) => error.message);
+  parse(query, attributesEnabled).errors.map(apiFaultText);
 
 describe("stock item filter parser", () => {
   it("parses every valid parameter and puts the statuses in their fixed order", () => {
@@ -48,9 +60,11 @@ describe("stock item filter parser", () => {
 
   it("names each refused parameter with its code and its rule", () => {
     expect(
-      parse(
-        "location_id=0&include_sublocations=true&listing_id=abc&status=bogus&item_kind=other&tracking_mode=pile&kit_state=broken&measured=partial&min_weight_g=-1&max_weight_g=1.5",
-      ).errors,
+      spoken(
+        parse(
+          "location_id=0&include_sublocations=true&listing_id=abc&status=bogus&item_kind=other&tracking_mode=pile&kit_state=broken&measured=partial&min_weight_g=-1&max_weight_g=1.5",
+        ).errors,
+      ),
     ).toEqual([
       {
         code: "choice",
@@ -122,7 +136,7 @@ describe("stock item filter parser", () => {
   });
 
   it("refuses a reversed weight range and accepts an equal one", () => {
-    expect(parse("min_weight_g=500&max_weight_g=100").errors).toEqual([
+    expect(spoken(parse("min_weight_g=500&max_weight_g=100").errors)).toEqual([
       {
         code: "range",
         message: "min_weight_g cannot be greater than max_weight_g",
@@ -146,7 +160,7 @@ describe("stock item filter parser", () => {
     expect(parse("attribute_2=abc&attribute_3=4").filters.attributes).toEqual(
       new Map([[3, 4]]),
     );
-    expect(parse("attribute_1=5", false).errors).toEqual([
+    expect(spoken(parse("attribute_1=5", false).errors)).toEqual([
       {
         code: "attributes_off",
         message: "attribute filters need attributes turned on",
@@ -170,7 +184,9 @@ describe("stock item filter parser", () => {
 
   it("refuses a repeated single-value parameter and lets status repeat", () => {
     expect(
-      parse("location_id=1&location_id=2&attribute_1=2&attribute_1=3").errors,
+      spoken(
+        parse("location_id=1&location_id=2&attribute_1=2&attribute_1=3").errors,
+      ),
     ).toEqual([
       {
         code: "repeated",

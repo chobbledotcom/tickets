@@ -55,7 +55,7 @@ import { publicApiEndpoints } from "./admin-api-example/public.ts";
 import { QUESTION_ENDPOINTS } from "./admin-api-example/questions.ts";
 import { REDIRECT_DOCS } from "./admin-api-example/redirects.ts";
 import { sitePageEndpoints } from "./admin-api-example/site-pages.ts";
-import { warehouseDocs } from "./admin-api-example/stock.ts";
+import { warehouseDocs } from "./admin-api-example/warehouse.ts";
 
 /** The running totals a listing carries. Only a booking can move them, so a
  * listing that was just created has none of each. */

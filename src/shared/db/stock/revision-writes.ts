@@ -6,6 +6,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
+import { generateSecureToken } from "#crypto/utils.ts";
 import {
   clearAttributeLinksStatement,
   saveEntityAttributeOptionsTx,
@@ -58,9 +59,18 @@ export type KeyedWrite<Name extends TableWithId, Field extends string> = {
   readonly key: string;
 };
 
+const SCAN_TOKEN_BYTES = 16;
+
+/** Mint a permanent 128-bit QR scan token and its blind index for a new row. */
+export const newScanTokenColumns = async () => {
+  const scanToken = generateSecureToken(SCAN_TOKEN_BYTES);
+  return { scanToken, scanTokenIndex: await hmacHash(scanToken) };
+};
+
 /** The save of a table that keeps one text unique. `field` holds the blind
  *  index, and `taken` is the error of a text that another row holds.
- *  `id` is null for a new row. */
+ *  `id` is null for a new row. `onCreate` supplies immutable create-only
+ *  columns such as permanent scan tokens. */
 export const keyedSave = <
   Name extends TableWithId,
   Field extends string,
@@ -69,6 +79,7 @@ export const keyedSave = <
   table: TableHandle<Name>,
   field: Field,
   taken: Taken,
+  onCreate?: () => Promise<RecordChanges<Name>>,
 ) => {
   const indexed = indexedWrites({
     columns: (write: KeyedWrite<Name, Field>) => write.columns,
@@ -80,7 +91,11 @@ export const keyedSave = <
     },
     table,
   });
-  return indexed.save;
+  return (
+    id: number | null,
+    input: KeyedWrite<Name, Field>,
+    transaction?: TxScope,
+  ) => indexed.save(id, input, transaction, onCreate);
 };
 
 /** The revision that the page of an update read. A create names none.

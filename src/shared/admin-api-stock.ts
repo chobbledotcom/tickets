@@ -35,6 +35,8 @@ import {
   KitSummarySchema,
   LocationCapacitySchema,
   StockItemSummarySchema,
+  WarehouseLabelsResponseSchema,
+  WarehouseScanResultSchema,
   WarehouseSettingsResponseSchema,
   WarehouseSettingsSchema,
 } from "#shared/stock/wire.ts";
@@ -200,6 +202,7 @@ const stockResource = <
       ...extra,
       attribute_option_ids: v.array(PositiveWholeNumber),
       revision: RevisionSchema,
+      scan_token: v.string(),
       status: spec.status,
     }),
   };
@@ -304,6 +307,16 @@ export const stockApiResources = {
   },
   warehouse: {
     custom: {
+      labels: {
+        method: "GET",
+        responseSchema: WarehouseLabelsResponseSchema,
+        subpath: "labels",
+      },
+      scan: {
+        method: "GET",
+        responseSchema: WarehouseScanResultSchema,
+        subpath: "scan",
+      },
       settings: {
         method: "GET",
         responseSchema: WarehouseSettingsResponseSchema,

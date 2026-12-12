@@ -9,7 +9,7 @@ import {
 } from "#db/attributes.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
@@ -21,19 +21,21 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
+import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
 import { imagePanelRoutes, loadItemImagesPanel } from "./item-images.ts";
 import { bindNoteRoutes, recordNoteFeature } from "./record-notes.ts";
 
 import { STOCK_EDITS } from "./stock-edit.ts";
 
-/** Build the Notes banner/routes, Images tab/routes, and Attributes tab/POST
- *  for one stock record kind (`stock_item` or `stock_location`). */
+/** Build the Notes banner/routes, Label tab, Images tab/routes, and Attributes
+ *  tab/POST for one stock record kind (`stock_item` or `stock_location`). */
 export const stockRecordExtras = <
   Row extends {
     readonly id: number;
     readonly name: string;
     readonly revision: number;
+    readonly scanToken: string;
   },
 >(
   kind: StockTargetKind,
@@ -52,6 +54,12 @@ export const stockRecordExtras = <
     recordPagePath: (id) => `${meta.basePath}/${id}`,
     route: `${meta.singular}Note`,
   });
+
+  const labelTab = panelTab<Row>("label", "entity.tab.label", (row) =>
+    Promise.resolve(
+      StockLabelPanel({ id: row.id, kind, scanToken: row.scanToken }),
+    ),
+  );
 
   const imagesTab = writeFormTab<Row>(
     "images",
@@ -114,7 +122,7 @@ export const stockRecordExtras = <
   return {
     pageConfig: {
       banner: notes.page.banner,
-      extraTabs: [imagesTab, attributesTab],
+      extraTabs: [labelTab, imagesTab, attributesTab],
       proseExtra: notes.page.noteLinkFor((row: Row) => row),
     },
     routes,

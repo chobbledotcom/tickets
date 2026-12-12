@@ -183,13 +183,13 @@ export const placeLocation = (
   });
 };
 
-/** Every location id at or below `rootId` (including `rootId`), or an empty set
- *  when no location holds `rootId`. Uses cycle-safe BFS over `parentId`. */
+/** A reader of every location id at or below `rootId` (including `rootId`).
+ *  It answers an empty set when no location holds `rootId`. It reads the tree
+ *  one time, so a caller can ask for many roots. Uses cycle-safe BFS over
+ *  `parentId`. */
 export const locationSubtreeIds = (
   locations: readonly Pick<TreeLocation, "id" | "parentId">[],
-  rootId: number,
-): ReadonlySet<number> => {
-  if (!locations.some((location) => location.id === rootId)) return new Set();
+): ((rootId: number) => ReadonlySet<number>) => {
   const childrenByParent = groupToMap<
     Pick<TreeLocation, "id" | "parentId">,
     number | null,
@@ -198,8 +198,12 @@ export const locationSubtreeIds = (
     (location) => location.parentId,
     (location) => location.id,
   )(locations);
-  return new Set([
-    rootId,
-    ...reachableFrom(rootId, (id) => childrenByParent.get(id) ?? []),
-  ]);
+  const known = new Set(locations.map((location) => location.id));
+  return (rootId) =>
+    known.has(rootId)
+      ? new Set([
+          rootId,
+          ...reachableFrom(rootId, (id) => childrenByParent.get(id) ?? []),
+        ])
+      : new Set();
 };

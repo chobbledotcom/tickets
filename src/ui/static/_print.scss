@@ -89,5 +89,58 @@
     .actions-col {
       display: none;
     }
+
+    .stock-label-toolbar,
+    body:has(.stock-label-sheet) h1,
+    body:has(.stock-label-sheet) .skip-nav {
+      display: none;
+    }
+
+    .stock-label-sheet {
+      --label-h: 37mm;
+      --label-pad: 2mm;
+      --label-qr: 28mm;
+      --label-w: 70mm;
+      display: block;
+      gap: 0;
+
+      &[data-label-preset="a4_3x8"] {
+        display: grid;
+        grid-template-columns: repeat(3, var(--label-w));
+      }
+
+      &[data-label-preset="thermal_50x25"] {
+        --label-h: 25mm;
+        --label-pad: 1.5mm;
+        --label-qr: 20mm;
+        --label-w: 50mm;
+      }
+
+      &[data-label-preset="thermal_62x29"] {
+        --label-h: 29mm;
+        --label-qr: 23mm;
+        --label-w: 62mm;
+      }
+    }
+
+    .stock-label-card {
+      border: none;
+      box-sizing: border-box;
+      break-after: page;
+      height: var(--label-h);
+      padding: var(--label-pad);
+      width: var(--label-w);
+    }
+
+    .stock-label-sheet[data-label-preset="a4_3x8"] .stock-label-card {
+      border: 0.2mm solid #ccc;
+      break-after: auto;
+      break-inside: avoid;
+    }
+
+    .stock-label-qr svg {
+      height: var(--label-qr);
+      width: var(--label-qr);
+    }
   }
 }

@@ -42,6 +42,7 @@ import { initOrderGallery } from "./admin/order-gallery.ts";
 import { initPairedControls } from "./admin/paired-controls.ts";
 import { initPaymentResultNotifier } from "./admin/payment-result.ts";
 import { initPaymentTestButtons } from "./admin/payment-test-buttons.ts";
+import { initPrintTriggers } from "./admin/print-trigger.ts";
 import { initQrRefresh } from "./admin/qr-refresh.ts";
 import { initRunningTotal } from "./admin/running-total.ts";
 import { initSchemaAtlas } from "./admin/schema-atlas.ts";
@@ -55,6 +56,7 @@ import { forEachMatch } from "./dom.ts";
 /* jscpd:ignore-start -- static admin client initializer list, not code */
 const ADMIN_INITS: readonly (() => void)[] = [
   initSelectOnClick,
+  initPrintTriggers,
   initDesktopWindowLinks,
   initShareButtons,
   initNavSelect,

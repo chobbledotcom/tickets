@@ -39,6 +39,7 @@ export const Row = v.strictObject({
   name: v.string(),
   quantity: v.number(),
   revision: v.number(),
+  scan_token: v.string(),
   sku: v.string(),
   status: v.string(),
   tracking_mode: v.string(),
