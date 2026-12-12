@@ -17,7 +17,11 @@ import {
   selectedAttributeWords,
   toggleAttributeFilter,
 } from "#shared/attribute-filter.ts";
-import type { StockFilterError } from "#shared/stock/filter-parse.ts";
+import { pageFaultText, paramLabel } from "#shared/param-faults.ts";
+import {
+  STOCK_FILTER_WORDS,
+  type StockFilterError,
+} from "#shared/stock/filter-parse.ts";
 import {
   hasActiveStockFilters,
   STOCK_PICKLIST_FILTERS,
@@ -26,7 +30,6 @@ import {
 } from "#shared/stock/filters.ts";
 import { formatWeightG } from "#shared/stock/format.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
-import { MAX_WEIGHT_G } from "#shared/stock/primitives.ts";
 import { renderAttributeFilterBars } from "#templates/admin/listing-attribute-filters.ts";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
 import {
@@ -51,38 +54,10 @@ export type StockFilterBarView = {
   readonly params: URLSearchParams;
 };
 
-/* jscpd:ignore-start -- static filter descriptor table, not code */
-/** The label of the control that each query parameter belongs to. */
-const PARAM_LABEL_KEYS: Readonly<Record<string, string>> = {
-  include_sublocations: "stock.filter.sublocations",
-  item_kind: "stock.item.kind",
-  kit_state: "stock.kit.readiness",
-  listing_id: "stock.item.listing",
-  location_id: "stock.item.location",
-  max_weight_g: "stock.filter.max_weight_g",
-  measured: "stock.filter.measured",
-  min_weight_g: "stock.filter.min_weight_g",
-  q: "stock.filter.search",
-  status: "stock.item.status",
-  tracking_mode: "stock.item.tracking_mode",
-};
-/* jscpd:ignore-end */
-
 const WEIGHT_PARAMS = ["min_weight_g", "max_weight_g"];
 const statusLabel = catalogLabel("stock.item_status");
-
-/** The label of the control of one parameter. An attribute parameter has no
- *  control in the form, so it takes one shared label. */
-const paramLabel = (param: string): string =>
-  t(PARAM_LABEL_KEYS[param] ?? "stock.filter.attribute");
-
-/** The sentence a person reads for one refused filter, in the words of the
- *  form and not of the query string. */
-const errorText = (error: StockFilterError): string =>
-  t(`stock.filter.error.${error.code}`, {
-    field: paramLabel(error.param),
-    max: MAX_WEIGHT_G,
-  });
+const filterLabel = paramLabel(STOCK_FILTER_WORDS);
+const errorText = pageFaultText(STOCK_FILTER_WORDS);
 
 const FieldError = ({
   text,
@@ -102,7 +77,7 @@ const FilterField = ({
 }): JSX.Element => (
   <div class="stock-filter-field">
     <label>
-      {paramLabel(name)}
+      {filterLabel(name)}
       {children}
     </label>
     <FieldError text={error} />
@@ -161,7 +136,7 @@ const StatusChoices = ({
   statuses: StockItemFilterState["statuses"];
 }): JSX.Element => (
   <fieldset>
-    <legend>{paramLabel("status")}</legend>
+    <legend>{filterLabel("status")}</legend>
     <div class="checkboxes">
       {StockItemStatusSchema.options.map((status) => (
         <label class="checkbox">
@@ -273,7 +248,7 @@ export const StockFilterBar = ({
   const errorOf = (param: string): string | undefined =>
     errorByParam.get(param);
   const looseErrors = errors.filter(
-    (error) => PARAM_LABEL_KEYS[error.param] === undefined,
+    (error) => STOCK_FILTER_WORDS.labelKeys[error.param] === undefined,
   );
   const words = showingWords(view);
   return (

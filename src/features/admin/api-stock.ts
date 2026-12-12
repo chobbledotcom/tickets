@@ -17,6 +17,7 @@ import {
   hydrateLocationCapacity,
   parseStockRequestFilters,
   queryFilteredStockItems,
+  wholeStockItems,
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { resolveWarehouseScan } from "#db/stock/scan.ts";
@@ -29,6 +30,7 @@ import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
+import { apiFaultText } from "#shared/param-faults.ts";
 import {
   stockItemRecord,
   stockItemStatus,
@@ -200,9 +202,12 @@ const warehouseReadRoute =
 const handleStockItemList = warehouseReadRoute(async (request) => {
   const { errors, filters } = parseStockRequestFilters(request);
   if (errors.length > 0) {
-    return apiErrorResponse(requireValue(errors[0], "filter error").message);
+    return apiErrorResponse(
+      apiFaultText(requireValue(errors[0], "filter error")),
+    );
   }
   const result = await queryFilteredStockItems(filters, {
+    columns: wholeStockItems,
     includeKitReadiness: filters.kitState !== null,
   });
   const optionIdsByItem = await ATTRIBUTE_OPTION_LINKS.stock_item.getIdsByKeys(
@@ -258,7 +263,7 @@ const warehouseSettingsApiRoutes = gatedByFeature(
       const loaded = await loadStockLabelsForParams(
         new URL(request.url).searchParams,
       );
-      if (!loaded.ok) return apiErrorResponse(loaded.error);
+      if (!loaded.ok) return apiErrorResponse(apiFaultText(loaded.error));
       if (loaded.value === null) {
         return apiErrorResponse("Stock record not found", 404);
       }
@@ -274,6 +279,16 @@ const warehouseSettingsApiRoutes = gatedByFeature(
       }
       if (lookup.kind === "not_found") {
         return apiErrorResponse("Stock record not found", 404);
+      }
+      if (lookup.kind === "ambiguous") {
+        return jsonResponse(
+          {
+            error:
+              "q names a stock item and a stock location. Send the scan token of one of them.",
+            matches: lookup.records.map(wireWarehouseScanResult),
+          },
+          409,
+        );
       }
       return jsonResponse(wireWarehouseScanResult(lookup.record));
     }),

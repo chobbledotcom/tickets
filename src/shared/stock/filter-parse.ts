@@ -6,6 +6,19 @@ import * as v from "valibot";
 import { compact } from "#fp";
 import type { SelectedAttributeFilters } from "#shared/attribute-filter.ts";
 import {
+  codedAs,
+  oneOfRule,
+  type PageFaultWords,
+  type ParamFault,
+  type ParamSpec,
+  paramFault,
+  paramSpec,
+  picklistOr,
+  readParam,
+  SingleTextParamSchema,
+  singleOr,
+} from "#shared/param-faults.ts";
+import {
   EMPTY_STOCK_FILTERS,
   type StockItemFilterState,
   StockMeasuredFilterSchema,
@@ -32,79 +45,61 @@ export type StockFilterErrorCode =
   | "repeated"
   | "weight";
 
-/** One refused filter parameter. `message` is the sentence for an API
- *  caller, in the names of the query parameters. */
-export type StockFilterError = {
-  readonly code: StockFilterErrorCode;
-  readonly message: string;
-  readonly param: string;
-};
+/** One refused filter parameter. */
+export type StockFilterError = ParamFault<StockFilterErrorCode>;
 
-type ParamSpec<Value> = {
-  readonly code: StockFilterErrorCode;
+/* jscpd:ignore-start -- static filter descriptor tables, not code */
+/** The words of a page for a refused filter: the label of the control of each
+ *  parameter, and the sentence of each kind of fault. An attribute parameter
+ *  has no control in the form, so it takes one shared label. */
+export const STOCK_FILTER_WORDS: PageFaultWords<StockFilterErrorCode> = {
+  labelKeys: {
+    include_sublocations: "stock.filter.sublocations",
+    item_kind: "stock.item.kind",
+    kit_state: "stock.kit.readiness",
+    listing_id: "stock.item.listing",
+    location_id: "stock.item.location",
+    max_weight_g: "stock.filter.max_weight_g",
+    measured: "stock.filter.measured",
+    min_weight_g: "stock.filter.min_weight_g",
+    q: "stock.filter.search",
+    status: "stock.item.status",
+    tracking_mode: "stock.item.tracking_mode",
+  },
+  looseLabelKey: "stock.filter.attribute",
+  messageKeys: {
+    attributes_off: "stock.filter.error.attributes_off",
+    choice: "stock.filter.error.choice",
+    range: "stock.filter.error.range",
+    repeated: "stock.filter.error.repeated",
+    weight: "stock.filter.error.weight",
+  },
+  values: { max: MAX_WEIGHT_G },
+};
+/* jscpd:ignore-end */
+
+/** How to read one filter, and the value that it holds when it is refused. */
+type FilterSpec<Value> = ParamSpec<Value, StockFilterErrorCode> & {
   readonly fallback: Value;
-  readonly rule: string;
-  readonly schema: v.GenericSchema<string[], Value>;
 };
-
-const filterError = (
-  code: StockFilterErrorCode,
-  param: string,
-  rule: string,
-): StockFilterError => ({ code, message: `${param} ${rule}`, param });
 
 const ATTRIBUTE_PREFIX = "attribute_";
-const POSITIVE_ID_RULE = "must be a positive whole number";
+export const POSITIVE_WHOLE_NUMBER_RULE = "must be a positive whole number";
 const WEIGHT_RULE = `must be a whole number from 0 to ${MAX_WEIGHT_G}`;
 
-type StringPicklist = v.PicklistSchema<readonly string[], undefined>;
-
-const oneOf = (schema: StringPicklist): string =>
-  `must be one of: ${schema.options.join(", ")}`;
-
-/** A parameter that can appear at most once, trimmed. */
-const SingleTextParamSchema = v.pipe(
-  v.array(v.string()),
-  v.maxLength(1),
-  v.transform((values) => (values[0] ?? "").trim()),
-);
-
-const paramSpec = <Value>(
-  schema: v.GenericSchema<string[], Value>,
+const filterSpec = <Value>(
+  spec: ParamSpec<Value, StockFilterErrorCode>,
   fallback: Value,
-  rule: string,
-  code: StockFilterErrorCode = "choice",
-): ParamSpec<Value> => ({ code, fallback, rule, schema });
+): FilterSpec<Value> => ({ ...spec, fallback });
 
-/** One optional single-value parameter. A blank value turns the filter off. */
-const optionalSingle = <Value>(
-  schema: v.GenericSchema<string, Value>,
-  rule: string,
-  code: StockFilterErrorCode = "choice",
-): ParamSpec<Value | null> =>
-  paramSpec(
-    v.pipe(
-      SingleTextParamSchema,
-      v.union([
-        v.pipe(
-          v.literal(""),
-          v.transform(() => null),
-        ),
-        schema,
-      ]),
-    ),
-    null,
-    rule,
-    code,
-  );
+/** One optional filter. A blank value turns the filter off. */
+const optional = <Value>(
+  spec: ParamSpec<Value | null, StockFilterErrorCode>,
+): FilterSpec<Value | null> => filterSpec(spec, null);
 
 const optionalPicklist = <Option extends string>(
   schema: v.PicklistSchema<readonly Option[], undefined>,
-): ParamSpec<Option | null> =>
-  optionalSingle(
-    v.custom<Option>((raw) => v.is(schema, raw)),
-    oneOf(schema),
-  );
+): FilterSpec<Option | null> => optional(picklistOr(schema, null));
 
 const StatusesParamSchema = v.pipe(
   v.array(v.string()),
@@ -131,23 +126,31 @@ const CanonicalAttributeKeySchema = v.pipe(
 );
 
 const SublocationsSchema = v.picklist(["0", "1"]);
-const PositiveIdSpec = optionalSingle(PositiveIntSchema, POSITIVE_ID_RULE);
-const WeightSpec = optionalSingle(
-  v.pipe(NonNegativeIntSchema, v.maxValue(MAX_WEIGHT_G)),
-  WEIGHT_RULE,
-  "weight",
+const PositiveIdSpec = optional(
+  singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, null),
+);
+const WeightSpec = optional(
+  codedAs("weight")(
+    singleOr(
+      v.pipe(NonNegativeIntSchema, v.maxValue(MAX_WEIGHT_G)),
+      WEIGHT_RULE,
+      null,
+    ),
+  ),
 );
 
 const PARAM_SPECS = {
   includeSublocations: [
     "include_sublocations",
-    paramSpec(
-      v.pipe(
-        optionalPicklist(SublocationsSchema).schema,
-        v.transform((value) => value !== "0"),
+    filterSpec(
+      paramSpec(
+        v.pipe(
+          picklistOr(SublocationsSchema, null).schema,
+          v.transform((value) => value !== "0"),
+        ),
+        oneOfRule(SublocationsSchema),
       ),
       EMPTY_STOCK_FILTERS.includeSublocations,
-      oneOf(SublocationsSchema),
     ),
   ],
   itemKind: ["item_kind", optionalPicklist(StockItemKindSchema)],
@@ -157,35 +160,29 @@ const PARAM_SPECS = {
   maxWeightG: ["max_weight_g", WeightSpec],
   measured: ["measured", optionalPicklist(StockMeasuredFilterSchema)],
   minWeightG: ["min_weight_g", WeightSpec],
-  q: ["q", paramSpec(SingleTextParamSchema, "", "")],
+  q: ["q", filterSpec(paramSpec(SingleTextParamSchema, ""), "")],
   statuses: [
     "status",
-    paramSpec(StatusesParamSchema, [], oneOf(StockItemStatusSchema)),
+    filterSpec(
+      paramSpec(StatusesParamSchema, oneOfRule(StockItemStatusSchema)),
+      [],
+    ),
   ],
   trackingMode: ["tracking_mode", optionalPicklist(TrackingModeSchema)],
 } as const satisfies Record<
   keyof Omit<StockItemFilterState, "attributes">,
-  readonly [string, ParamSpec<unknown>]
+  readonly [string, FilterSpec<unknown>]
 >;
 
-const readParam = <Value>(
+const readFilter = <Value>(
   params: URLSearchParams,
   param: string,
-  spec: ParamSpec<Value>,
+  spec: FilterSpec<Value>,
 ): { readonly error: StockFilterError | null; readonly value: Value } => {
-  const result = v.safeParse(spec.schema, params.getAll(param), {
-    abortPipeEarly: true,
-  });
-  if (result.success) return { error: null, value: result.output };
-  const repeated = result.issues[0].type === "max_length";
-  return {
-    error: filterError(
-      repeated ? "repeated" : spec.code,
-      param,
-      repeated ? "must appear once" : spec.rule,
-    ),
-    value: spec.fallback,
-  };
+  const read = readParam(params, param, spec);
+  return read.ok
+    ? { error: null, value: read.value }
+    : { error: read.error, value: spec.fallback };
 };
 
 const readAttributeFilters = (
@@ -201,7 +198,7 @@ const readAttributeFilters = (
   if (!attributesEnabled && entries.some(([, value]) => value.trim() !== "")) {
     return {
       errors: [
-        filterError(
+        paramFault(
           "attributes_off",
           "attribute",
           "filters need attributes turned on",
@@ -214,11 +211,11 @@ const readAttributeFilters = (
     const attributeId = parseOrNull(CanonicalAttributeKeySchema, key);
     if (attributeId === null) {
       return {
-        error: filterError("choice", key, "must name an attribute by its id"),
+        error: paramFault("choice", key, "must name an attribute by its id"),
         pair: null,
       };
     }
-    const { error, value } = readParam(params, key, PositiveIdSpec);
+    const { error, value } = readFilter(params, key, PositiveIdSpec);
     return {
       error,
       pair: value === null ? null : ([attributeId, value] as const),
@@ -248,8 +245,8 @@ export const parseStockItemFilters = (
   const attributes = readAttributeFilters(params, options.attributesEnabled);
   const parsed = mapValues(
     PARAM_SPECS,
-    ([param, spec]: readonly [string, ParamSpec<unknown>]) =>
-      readParam(params, param, spec),
+    ([param, spec]: readonly [string, FilterSpec<unknown>]) =>
+      readFilter(params, param, spec),
   );
   const values = mapValues(
     parsed,
@@ -259,7 +256,7 @@ export const parseStockItemFilters = (
     values.minWeightG !== null &&
     values.maxWeightG !== null &&
     values.minWeightG > values.maxWeightG
-      ? filterError(
+      ? paramFault(
           "range",
           "min_weight_g",
           "cannot be greater than max_weight_g",

@@ -6,13 +6,18 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { pageFaultText } from "#shared/param-faults.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import {
   DEFAULT_LABEL_PRESET,
-  labelSheetPresetHref,
+  LABELS_PER_PAGE,
+  labelPagerSteps,
+  labelSheetHref,
   STOCK_LABEL_PRESETS,
+  STOCK_LABEL_WORDS,
   type StockLabel,
-  type StockLabelPreset,
+  type StockLabelFault,
+  type StockLabelPage,
   type StockLabelPresetId,
   StockLabelPresetIdSchema,
   stockCompactScanCode,
@@ -94,32 +99,77 @@ export const StockLabelPanel = ({
   );
 };
 
+const faultText = pageFaultText(STOCK_LABEL_WORDS);
+
+type SheetView = {
+  readonly basePath: string;
+  readonly params: URLSearchParams;
+  readonly sheet: StockLabelPage;
+};
+
+const PAGER_LINK_KEYS = {
+  next: "stock.labels.next",
+  prev: "stock.labels.previous",
+} as const;
+
+/** The links between the pages of a sheet. A sheet of one page has none. */
+const LabelPager = ({
+  basePath,
+  params,
+  sheet,
+}: SheetView): JSX.Element | null => {
+  const steps = labelPagerSteps(sheet.page, sheet.pageCount);
+  if (steps.length === 0) return null;
+  return (
+    <>
+      <nav class="pagination">
+        {steps.map(({ page, rel }) =>
+          rel === null ? (
+            <span>
+              {t("stock.labels.page_of", { page, pages: sheet.pageCount })}
+            </span>
+          ) : (
+            <a
+              href={labelSheetHref(basePath, params, "page", String(page))}
+              rel={rel}
+            >
+              {t(PAGER_LINK_KEYS[rel])}
+            </a>
+          ),
+        )}
+      </nav>
+      <p>
+        <small>{t("stock.labels.paged_note", { size: LABELS_PER_PAGE })}</small>
+      </p>
+    </>
+  );
+};
+
 /** Printable QR label sheet rendered at `/admin/stock/labels`. */
 export const stockLabelSheetPage = ({
-  error,
-  labels,
+  fault,
   params,
-  preset,
   session,
+  sheet,
 }: {
-  error?: string;
-  labels: readonly StockLabel[];
+  fault: StockLabelFault | null;
   params: URLSearchParams;
-  preset: StockLabelPreset;
   session: AdminSession;
+  sheet: StockLabelPage;
 }): string => {
   const basePath = adminPath("stockLabels", {});
+  const { labels, preset } = sheet;
   return renderAdminPageSpec({
     body: (
       <>
-        {error === undefined ? null : <ErrorAlert>{error}</ErrorAlert>}
+        {fault === null ? null : <ErrorAlert>{faultText(fault)}</ErrorAlert>}
         <div class="stock-label-toolbar">
           <div class="table-action-btns">
             {StockLabelPresetIdSchema.options.map((presetId) => (
               <a
                 aria-current={presetId === preset.id ? "page" : undefined}
-                class={presetId === preset.id ? "button primary" : "button"}
-                href={labelSheetPresetHref(basePath, params, presetId)}
+                class={presetId === preset.id ? "btn" : "btn outline"}
+                href={labelSheetHref(basePath, params, "preset", presetId)}
               >
                 {t(STOCK_LABEL_PRESETS[presetId].labelKey)}
               </a>
@@ -130,10 +180,11 @@ export const stockLabelSheetPage = ({
           </div>
           <p>
             <small>
-              {t("stock.labels.count", { count: labels.length })} ·{" "}
+              {t("stock.labels.count", { count: sheet.total })} ·{" "}
               {t(preset.labelKey)}
             </small>
           </p>
+          <LabelPager basePath={basePath} params={params} sheet={sheet} />
         </div>
         {labels.length === 0 ? (
           <p>{t("stock.labels.none")}</p>

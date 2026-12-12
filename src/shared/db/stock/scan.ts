@@ -10,7 +10,7 @@ import { readBatch, readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
-import { isNullish } from "#fp";
+import { compact, isNullish } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   parseWarehouseScanInput,
@@ -96,20 +96,28 @@ const findStockRecordByScanToken = async (
       );
 };
 
+/** The answer to one scan. `ambiguous` holds the item and the location that
+ *  share one plain code. The caller must choose: the lookup never picks. */
 export type WarehouseScanLookup =
   | { readonly kind: "invalid" }
   | { readonly kind: "not_found" }
-  | { readonly kind: "found"; readonly record: ResolvedWarehouseScan };
+  | { readonly kind: "found"; readonly record: ResolvedWarehouseScan }
+  | {
+      readonly kind: "ambiguous";
+      readonly records: readonly ResolvedWarehouseScan[];
+    };
 
-const findStockRecordByKey = async (
+/** The item with this SKU and the location with this path. A plain code can
+ *  name one of each. */
+const findStockRecordsByKey = async (
   value: string,
-): Promise<ResolvedWarehouseScan | null> => {
+): Promise<ResolvedWarehouseScan[]> => {
   const keyIndex = await hmacHash(stockKeyText(value));
   const [items, locations] = await readBatch([
     oneItem({ skuIndex: keyIndex }).pick(...ITEM_SCAN_FIELDS),
     oneLocation({ pathIndex: keyIndex }).pick(...LOCATION_SCAN_FIELDS),
   ]);
-  return resolveItem(items[0]) ?? resolveLocation(locations[0]);
+  return compact([resolveItem(items[0]), resolveLocation(locations[0])]);
 };
 
 /** Parse and resolve any warehouse scan input (URL, `whi:`/`whl:` token, SKU,
@@ -119,9 +127,13 @@ export const resolveWarehouseScan = async (
 ): Promise<WarehouseScanLookup> => {
   const parsed = parseWarehouseScanInput(raw);
   if (parsed === null) return { kind: "invalid" };
-  const record =
+  const records =
     parsed.match === "token"
-      ? await findStockRecordByScanToken(parsed.kind, parsed.token)
-      : await findStockRecordByKey(parsed.value);
-  return record === null ? { kind: "not_found" } : { kind: "found", record };
+      ? compact([await findStockRecordByScanToken(parsed.kind, parsed.token)])
+      : await findStockRecordsByKey(parsed.value);
+  const [record, ...others] = records;
+  if (record === undefined) return { kind: "not_found" };
+  return others.length === 0
+    ? { kind: "found", record }
+    : { kind: "ambiguous", records };
 };

@@ -19,11 +19,21 @@ import { pageGuardAt } from "#routes/route-gates.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,
+  type StockLabelPage,
   StockScanTokenSchema,
 } from "#shared/stock/labels-and-scans.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import { stockLabelSheetPage } from "#templates/admin/stock/labels.tsx";
+
+/** The sheet that a refused request shows: no label, and the message. */
+const EMPTY_SHEET: StockLabelPage = {
+  labels: [],
+  page: 1,
+  pageCount: 1,
+  preset: STOCK_LABEL_PRESETS[DEFAULT_LABEL_PRESET],
+  total: 0,
+};
 
 const handleStockLabelsGet = (request: Request) =>
   pageGuardAt("stockLabels")(request, async (session) => {
@@ -33,11 +43,10 @@ const handleStockLabelsGet = (request: Request) =>
     if (!loaded.ok) {
       return htmlResponse(
         stockLabelSheetPage({
-          error: loaded.error,
-          labels: [],
+          fault: loaded.error,
           params,
-          preset: STOCK_LABEL_PRESETS[DEFAULT_LABEL_PRESET],
           session,
+          sheet: EMPTY_SHEET,
         }),
         400,
       );
@@ -45,10 +54,10 @@ const handleStockLabelsGet = (request: Request) =>
     if (loaded.value === null) return notFoundResponse();
     return htmlResponse(
       stockLabelSheetPage({
-        labels: loaded.value.labels,
+        fault: null,
         params,
-        preset: loaded.value.preset,
         session,
+        sheet: loaded.value,
       }),
     );
   });

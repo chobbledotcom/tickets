@@ -16,8 +16,7 @@ import {
 } from "#shared/stock/kit-rollup.ts";
 import {
   type ResolvedWarehouseScan,
-  type StockLabel,
-  type StockLabelPreset,
+  type StockLabelPage,
   StockLabelPresetIdSchema,
 } from "#shared/stock/labels-and-scans.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
@@ -153,7 +152,10 @@ export const StockLabelWireSchema = v.object({
 /** Response envelope for `GET /api/admin/warehouse/labels`. */
 export const WarehouseLabelsResponseSchema = v.object({
   labels: v.array(StockLabelWireSchema),
+  page: PositiveWholeNumber,
+  page_count: PositiveWholeNumber,
   preset: StockLabelPresetWireSchema,
+  total: NonNegativeWholeNumber,
 });
 
 /** Recursively rename every object key in a plain wire value to snake_case. */
@@ -189,9 +191,6 @@ export const wireWarehouseScanResult = serializeWire<
 >(WarehouseScanResultSchema);
 
 export const wireWarehouseLabels = serializeWire<
-  {
-    readonly labels: readonly StockLabel[];
-    readonly preset: StockLabelPreset;
-  },
+  StockLabelPage,
   typeof WarehouseLabelsResponseSchema
 >(WarehouseLabelsResponseSchema);

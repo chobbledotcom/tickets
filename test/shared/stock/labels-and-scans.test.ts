@@ -1,11 +1,17 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { apiFaultText, pageFaultText } from "#shared/param-faults.ts";
 import {
   DEFAULT_LABEL_PRESET,
-  labelSheetPresetHref,
+  LABELS_PER_PAGE,
+  labelPageCount,
+  labelPagerSteps,
+  labelSheetHref,
+  labelsOnPage,
   parseStockLabelQuery,
   parseWarehouseScanInput,
   STOCK_LABEL_PRESETS,
+  STOCK_LABEL_WORDS,
   stockCompactScanCode,
   stockScanPath,
   stockScanUrl,
@@ -13,6 +19,12 @@ import {
 
 const parseQuery = (query: string, attributesEnabled = true) =>
   parseStockLabelQuery(new URLSearchParams(query), { attributesEnabled });
+
+/** The code and the API sentence of a refused query, or null. */
+const refusal = (query: string): [string, string] | null => {
+  const parsed = parseQuery(query);
+  return parsed.ok ? null : [parsed.error.code, apiFaultText(parsed.error)];
+};
 
 describe("warehouse QR scan input parser", () => {
   const token = "AbCdEfGh12345678_-90";
@@ -104,6 +116,7 @@ describe("stock label sheet query parser", () => {
       value: {
         id: 12,
         includeRelated: true,
+        page: 1,
         preset: "thermal_50x25",
         source: "item",
       },
@@ -117,13 +130,14 @@ describe("stock label sheet query parser", () => {
       value: {
         id: 7,
         includeRelated: true,
+        page: 1,
         preset: "thermal_62x29",
         source: "location",
       },
     });
     expect(parseQuery("source=locations")).toEqual({
       ok: true,
-      value: { preset: "a4_3x8", source: "locations" },
+      value: { page: 1, preset: "a4_3x8", source: "locations" },
     });
     const filtered = parseQuery("status=available&q=tent");
     expect(filtered.ok).toBe(true);
@@ -133,40 +147,124 @@ describe("stock label sheet query parser", () => {
     }
   });
 
-  it("rejects invalid or repeated presets, sources, ids, flags, and filters", () => {
-    expect(parseQuery("preset=letter")).toEqual({
-      error: "preset must be one of: thermal_50x25, thermal_62x29, a4_3x8",
-      ok: false,
+  it("names each refused parameter with a code and the API rule, and no sentence", () => {
+    expect(refusal("preset=letter")).toEqual([
+      "choice",
+      "preset must be one of: thermal_50x25, thermal_62x29, a4_3x8",
+    ]);
+    expect(refusal("preset=a4_3x8&preset=thermal_50x25")).toEqual([
+      "repeated",
+      "preset must appear once",
+    ]);
+    expect(refusal("source=other")).toEqual([
+      "choice",
+      "source must be one of: item, location, items, locations",
+    ]);
+    expect(refusal("source=item")).toEqual([
+      "whole_number",
+      "id must be a positive whole number",
+    ]);
+    expect(refusal("source=item&id=1&id=2")).toEqual([
+      "repeated",
+      "id must appear once",
+    ]);
+    expect(refusal("source=item&id=1&include_kit=yes")).toEqual([
+      "choice",
+      "include_kit must be one of: 0, 1",
+    ]);
+    expect(refusal("source=location&id=2&include_children=yes")).toEqual([
+      "choice",
+      "include_children must be one of: 0, 1",
+    ]);
+    expect(refusal("status=bogus")).toEqual([
+      "choice",
+      "status must be one of: available, reserved, checked_out, in_transit, maintenance, damaged, missing, retired",
+    ]);
+    for (const page of ["0", "-1", "1.5", "two"]) {
+      expect(refusal(`source=locations&page=${page}`)).toEqual([
+        "whole_number",
+        "page must be a positive whole number",
+      ]);
+    }
+    expect(Object.keys(parseQuery("preset=letter"))).toEqual(["error", "ok"]);
+    const refused = parseQuery("preset=letter");
+    expect(refused.ok ? [] : Object.keys(refused.error).toSorted()).toEqual([
+      "apiRule",
+      "code",
+      "param",
+    ]);
+  });
+
+  it("words every refused parameter for a person, without a query parameter name", () => {
+    const words = (query: string): string => {
+      const parsed = parseQuery(query);
+      return parsed.ok ? "" : pageFaultText(STOCK_LABEL_WORDS)(parsed.error);
+    };
+    expect(words("preset=letter")).toBe(
+      "Label size has a value that is not in the list. Choose one from the list.",
+    );
+    expect(words("source=item")).toBe(
+      "Record number must be a whole number above 0.",
+    );
+    expect(words("source=locations&page=0")).toBe(
+      "Page must be a whole number above 0.",
+    );
+    expect(words("page=1&page=2")).toBe(
+      "Page was sent more than once. Choose one value.",
+    );
+    expect(words("location_id=abc")).toBe(
+      "Location has a value that is not in the list. Choose one from the list.",
+    );
+    expect(words("max_weight_g=-1")).toBe(
+      "Max weight (g) must be a whole number from 0 to 1000000000.",
+    );
+    expect(words("source=item&id=1&include_kit=yes")).toBe(
+      "Kit has a value that is not in the list. Choose one from the list.",
+    );
+    expect(words("source=other")).toBe(
+      "Labels to print has a value that is not in the list. Choose one from the list.",
+    );
+    expect(words("source=location&id=1&include_children=2")).toBe(
+      "Inside locations has a value that is not in the list. Choose one from the list.",
+    );
+  });
+
+  it("reads the page, and cuts a list of labels into pages of 480", () => {
+    expect(LABELS_PER_PAGE).toBe(480);
+    expect(parseQuery("source=locations&page=3")).toEqual({
+      ok: true,
+      value: { page: 3, preset: "a4_3x8", source: "locations" },
     });
-    expect(parseQuery("preset=a4_3x8&preset=thermal_50x25")).toEqual({
-      error: "preset must appear once",
-      ok: false,
+    expect(parseQuery("source=locations&page=")).toEqual({
+      ok: true,
+      value: { page: 1, preset: "a4_3x8", source: "locations" },
     });
-    expect(parseQuery("source=other")).toEqual({
-      error: "source must be one of: item, location, items, locations",
-      ok: false,
-    });
-    expect(parseQuery("source=item")).toEqual({
-      error: "id must be a positive whole number",
-      ok: false,
-    });
-    expect(parseQuery("source=item&id=1&id=2")).toEqual({
-      error: "id must appear once",
-      ok: false,
-    });
-    expect(parseQuery("source=item&id=1&include_kit=yes")).toEqual({
-      error: "include_kit must be one of: 0, 1",
-      ok: false,
-    });
-    expect(parseQuery("source=location&id=2&include_children=yes")).toEqual({
-      error: "include_children must be one of: 0, 1",
-      ok: false,
-    });
-    expect(parseQuery("status=bogus")).toEqual({
-      error:
-        "status must be one of: available, reserved, checked_out, in_transit, maintenance, damaged, missing, retired",
-      ok: false,
-    });
+    const rows = Array.from({ length: 961 }, (_, index) => index);
+    expect(labelsOnPage(rows, 1)).toEqual(rows.slice(0, 480));
+    expect(labelsOnPage(rows, 2)).toEqual(rows.slice(480, 960));
+    expect(labelsOnPage(rows, 3)).toEqual([960]);
+    expect(labelsOnPage(rows, 4)).toEqual([]);
+    expect(labelPagerSteps(1, 1)).toEqual([]);
+    expect(labelPagerSteps(1, 3)).toEqual([
+      { page: 1, rel: null },
+      { page: 2, rel: "next" },
+    ]);
+    expect(labelPagerSteps(2, 3)).toEqual([
+      { page: 1, rel: "prev" },
+      { page: 2, rel: null },
+      { page: 3, rel: "next" },
+    ]);
+    expect(labelPagerSteps(3, 3)).toEqual([
+      { page: 2, rel: "prev" },
+      { page: 3, rel: null },
+    ]);
+    expect(labelPagerSteps(9, 3)).toEqual([
+      { page: 3, rel: "prev" },
+      { page: 9, rel: null },
+    ]);
+    expect([0, 1, 480, 481, 960, 961].map(labelPageCount)).toEqual([
+      1, 1, 1, 2, 2, 3,
+    ]);
   });
 
   it("declares every printable label preset with its exact dimensions and copy key", () => {
@@ -202,21 +300,24 @@ describe("stock label sheet query parser", () => {
       value: {
         id: 12,
         includeRelated: false,
+        page: 1,
         preset: "a4_3x8",
         source: "item",
       },
     });
   });
 
-  it("switches presets while preserving existing query parameters", () => {
+  it("changes one parameter of the sheet and keeps the others", () => {
+    const params = new URLSearchParams(
+      "source=item&id=5&preset=a4_3x8&include_kit=1&page=2",
+    );
     expect(
-      labelSheetPresetHref(
-        "/admin/stock/labels",
-        new URLSearchParams("source=item&id=5&preset=a4_3x8&include_kit=1"),
-        "thermal_62x29",
-      ),
+      labelSheetHref("/admin/stock/labels", params, "preset", "thermal_62x29"),
     ).toBe(
-      "/admin/stock/labels?source=item&id=5&include_kit=1&preset=thermal_62x29",
+      "/admin/stock/labels?source=item&id=5&include_kit=1&page=2&preset=thermal_62x29",
+    );
+    expect(labelSheetHref("/admin/stock/labels", params, "page", "3")).toBe(
+      "/admin/stock/labels?source=item&id=5&preset=a4_3x8&include_kit=1&page=3",
     );
   });
 });

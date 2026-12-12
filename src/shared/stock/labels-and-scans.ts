@@ -3,10 +3,22 @@
  *  query parsing shared by the HTML print sheet, scan redirect, and JSON API. */
 
 import * as v from "valibot";
+import { compact } from "#fp";
+import {
+  codedAs,
+  type PageFaultWords,
+  type ParamFault,
+  picklistOr,
+  readParam,
+  requiredSingle,
+  singleOr,
+} from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
+  POSITIVE_WHOLE_NUMBER_RULE,
   parseStockItemFilters,
-  type StockFilterError,
+  STOCK_FILTER_WORDS,
+  type StockFilterErrorCode,
 } from "#shared/stock/filter-parse.ts";
 import type { StockItemFilterState } from "#shared/stock/filters.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
@@ -149,22 +161,34 @@ export const StockLabelSourceSchema = v.picklist([
   "items",
   "locations",
 ]);
-type StockLabelSource = v.InferOutput<typeof StockLabelSourceSchema>;
+
+/** The labels of one page of a sheet: 20 full A4 sheets of 24 labels. */
+export const LABELS_PER_PAGE = 480;
+
+/** The rows of one page. The first page is page 1. */
+export const labelsOnPage = <Row>(rows: readonly Row[], page: number): Row[] =>
+  rows.slice((page - 1) * LABELS_PER_PAGE, page * LABELS_PER_PAGE);
+
+/** The count of pages for a count of labels. No label still makes one page. */
+export const labelPageCount = (total: number): number =>
+  Math.max(1, Math.ceil(total / LABELS_PER_PAGE));
+
+type StockLabelSheet = {
+  readonly page: number;
+  readonly preset: StockLabelPresetId;
+};
 
 /** Validated request for a printable stock label sheet or JSON label list. */
-export type StockLabelQuery =
-  | {
-      readonly id: number;
-      readonly includeRelated: boolean;
-      readonly preset: StockLabelPresetId;
-      readonly source: "item" | "location";
-    }
-  | {
-      readonly filters: StockItemFilterState;
-      readonly preset: StockLabelPresetId;
-      readonly source: "items";
-    }
-  | { readonly preset: StockLabelPresetId; readonly source: "locations" };
+export type StockLabelQuery = StockLabelSheet &
+  (
+    | {
+        readonly id: number;
+        readonly includeRelated: boolean;
+        readonly source: "item" | "location";
+      }
+    | { readonly filters: StockItemFilterState; readonly source: "items" }
+    | { readonly source: "locations" }
+  );
 
 /** Shared identity of one stock item or location carrying a permanent QR token. */
 type StockScanIdentity = {
@@ -196,88 +220,125 @@ export type ResolvedWarehouseScan = StockScanIdentity & {
   readonly status: string;
 };
 
-const FlagSchema = v.picklist(["0", "1"]);
+/** The kind of fault in one label sheet parameter. */
+export type StockLabelFaultCode = StockFilterErrorCode | "whole_number";
 
-const readParam = <Value>(
-  params: URLSearchParams,
-  name: string,
-  parse: (raw: string) => Value | null,
-  message: string,
-): Result<Value, string> => {
-  const all = params.getAll(name);
-  if (all.length > 1) return errorResult(`${name} must appear once`);
-  const parsed = parse((all[0] ?? "").trim());
-  return parsed === null ? errorResult(message) : okResult(parsed);
+/** One refused label sheet parameter. */
+export type StockLabelFault = ParamFault<StockLabelFaultCode>;
+
+/* jscpd:ignore-start -- static label parameter tables, not code */
+/** The words of the label sheet for a refused parameter. The sheet reads the
+ *  stock filters too, so it holds their words. */
+export const STOCK_LABEL_WORDS: PageFaultWords<StockLabelFaultCode> = {
+  ...STOCK_FILTER_WORDS,
+  labelKeys: {
+    ...STOCK_FILTER_WORDS.labelKeys,
+    id: "stock.labels.param.id",
+    include_children: "stock.labels.param.include_children",
+    include_kit: "stock.labels.param.include_kit",
+    page: "stock.labels.param.page",
+    preset: "stock.labels.param.preset",
+    source: "stock.labels.param.source",
+  },
+  messageKeys: {
+    ...STOCK_FILTER_WORDS.messageKeys,
+    whole_number: "stock.labels.error.whole_number",
+  },
 };
+/* jscpd:ignore-end */
 
-const readChoice = <Option extends string>(
-  params: URLSearchParams,
-  name: string,
-  schema: v.PicklistSchema<readonly Option[], undefined>,
-  fallback: Option,
-): Result<Option, string> =>
-  readParam(
-    params,
-    name,
-    (raw) => (raw === "" ? fallback : parseOrNull(schema, raw)),
-    `${name} must be one of: ${schema.options.join(", ")}`,
-  );
+const asWholeNumber = codedAs("whole_number");
+const PresetSpec = picklistOr(StockLabelPresetIdSchema, DEFAULT_LABEL_PRESET);
+const SourceSpec = picklistOr(StockLabelSourceSchema, "items" as const);
+const FlagSpec = picklistOr(v.picklist(["0", "1"]), "0" as const);
+const IdSpec = asWholeNumber(
+  requiredSingle(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE),
+);
+const PageSpec = asWholeNumber(
+  singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, 1),
+);
 
 /** Parse query params for `/admin/stock/labels` and `/api/admin/warehouse/labels`. */
 export const parseStockLabelQuery = (
   params: URLSearchParams,
   options: { readonly attributesEnabled: boolean },
-): Result<StockLabelQuery, string> => {
-  const preset = readChoice(
-    params,
-    "preset",
-    StockLabelPresetIdSchema,
-    DEFAULT_LABEL_PRESET,
-  );
+): Result<StockLabelQuery, StockLabelFault> => {
+  const preset = readParam(params, "preset", PresetSpec);
   if (!preset.ok) return preset;
-  const source = readChoice<StockLabelSource>(
-    params,
-    "source",
-    StockLabelSourceSchema,
-    "items",
-  );
+  const page = readParam(params, "page", PageSpec);
+  if (!page.ok) return page;
+  const source = readParam(params, "source", SourceSpec);
   if (!source.ok) return source;
+  const sheet = { page: page.value, preset: preset.value };
   if (source.value === "locations") {
-    return okResult({ preset: preset.value, source: "locations" });
+    return okResult({ ...sheet, source: "locations" });
   }
   if (source.value === "items") {
     const { errors, filters } = parseStockItemFilters(params, options);
-    const first: StockFilterError | undefined = errors[0];
-    return first !== undefined
-      ? errorResult(first.message)
-      : okResult({ filters, preset: preset.value, source: "items" });
+    const [first] = errors;
+    return first === undefined
+      ? okResult({ ...sheet, filters, source: "items" })
+      : errorResult(first);
   }
-  const id = readParam(
-    params,
-    "id",
-    (raw) => parseOrNull(PositiveIntSchema, raw),
-    "id must be a positive whole number",
-  );
+  const id = readParam(params, "id", IdSpec);
   if (!id.ok) return id;
-  const flagName = source.value === "item" ? "include_kit" : "include_children";
-  const include = readChoice(params, flagName, FlagSchema, "0");
+  const include = readParam(
+    params,
+    source.value === "item" ? "include_kit" : "include_children",
+    FlagSpec,
+  );
   return include.ok
     ? okResult({
+        ...sheet,
         id: id.value,
         includeRelated: include.value !== "0",
-        preset: preset.value,
         source: source.value,
       })
     : include;
 };
 
-/** Build a URL carrying `basePath` plus the given query params with `preset`. */
-export const labelSheetPresetHref = (
+/** The URL of the same sheet with one parameter changed. */
+export const labelSheetHref = (
   basePath: string,
   params: URLSearchParams,
-  preset: StockLabelPresetId,
+  name: "page" | "preset",
+  value: string,
 ): string =>
   `${basePath}?${new URLSearchParams([
-    ...Array.from(params).filter(([key]) => key !== "preset"),
-    ["preset", preset],
+    ...Array.from(params).filter(([key]) => key !== name),
+    [name, value],
   ]).toString()}`;
+
+/**
+ * One page of a label sheet, with the count of labels on every page.
+ * @unread-fields external-output: serialized into label sheet API JSON by
+ * wireWarehouseLabels
+ */
+export type StockLabelPage = {
+  readonly labels: readonly StockLabel[];
+  readonly page: number;
+  readonly pageCount: number;
+  readonly preset: StockLabelPreset;
+  readonly total: number;
+};
+
+/** One part of the pager of a sheet: a link to another page, or with no
+ *  `rel` the words for this page. */
+export type LabelPagerStep = {
+  readonly page: number;
+  readonly rel: "next" | "prev" | null;
+};
+
+/** The parts of the pager, in the order of the page. A sheet of one page has
+ *  none. A page past the last one links back to the last page. */
+export const labelPagerSteps = (
+  page: number,
+  pageCount: number,
+): LabelPagerStep[] =>
+  page === 1 && pageCount === 1
+    ? []
+    : compact<LabelPagerStep>([
+        page > 1 ? { page: Math.min(page - 1, pageCount), rel: "prev" } : null,
+        { page, rel: null },
+        page < pageCount ? { page: page + 1, rel: "next" } : null,
+      ]);

@@ -60,7 +60,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
   shownFor(view)(WAREHOUSE_RESOURCE, [
     warehouseGetDoc(
       WAREHOUSE_RESOURCE.custom.scan.subpath,
-      "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=",
+      "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
       wireWarehouseScanResult({
         ...EXAMPLE_ITEM_SCAN_BASE,
         path: `/admin/stock/items/${WAREHOUSE_DOC_FIXTURES.item.id}`,
@@ -69,7 +69,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
     warehouseGetDoc(
       WAREHOUSE_RESOURCE.custom.labels.subpath,
-      "Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset thermal_50x25, thermal_62x29, or a4_3x8",
+      "Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset thermal_50x25, thermal_62x29, or a4_3x8. Each response holds up to 480 labels: ask for the next with page=2",
       wireWarehouseLabels({
         labels: [
           {
@@ -78,7 +78,10 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
             svg: generateQrSvg(EXAMPLE_ITEM_SCAN_URL),
           },
         ],
+        page: 1,
+        pageCount: 1,
         preset: STOCK_LABEL_PRESETS[DEFAULT_LABEL_PRESET],
+        total: 1,
       }),
     ),
     warehouseGetDoc(
