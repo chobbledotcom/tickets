@@ -138,8 +138,9 @@ export const readParam = <Value, Code extends string>(
     abortPipeEarly: true,
   });
   if (result.success) return okResult(result.output);
+  const [firstIssue] = result.issues;
   return errorResult(
-    result.issues[0].type === "max_length"
+    firstIssue.type === "max_length" && Array.isArray(firstIssue.input)
       ? paramFault("repeated", param, "must appear once")
       : paramFault(spec.code, param, spec.apiRule),
   );

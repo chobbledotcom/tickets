@@ -12,7 +12,15 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import { listedStockItems, queryFilteredStockItems } from "#db/stock/query.ts";
-import { byId, compact, groupToMap, sortedNumbers, unique } from "#fp";
+import {
+  byId,
+  compact,
+  fieldById,
+  groupToMap,
+  requiredMapValue,
+  sortedNumbers,
+  unique,
+} from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { reachableFrom } from "#shared/graph.ts";
 import { generateQrSvg } from "#shared/qr.ts";
@@ -55,6 +63,14 @@ const renderLabel = (
   };
 };
 
+const LOCATION_LABEL_FIELDS = [
+  "id",
+  "kind",
+  "name",
+  "path",
+  "scanToken",
+] as const;
+
 const loadItemRowsWithPath = (ids: readonly number[]) =>
   readRows(
     from(tables.stock_items)
@@ -72,10 +88,8 @@ const loadItemRowsWithPath = (ids: readonly number[]) =>
       })),
   );
 
-const labelLocationsQuery = () =>
-  from(tables.stock_locations)
-    .sortedBy("id")
-    .pick("id", "kind", "name", "parentId", "path", "scanToken");
+const locationTreeQuery = () =>
+  from(tables.stock_locations).sortedBy("id").pick("id", "parentId", "path");
 
 const kitMemberIds = async (rootId: number): Promise<number[]> => {
   const links = await readRows(allKitLinksQuery());
@@ -97,6 +111,18 @@ type LabelPage = {
   readonly total: number;
 };
 
+/** Render rows in the order of `pageIds`, skipping any row deleted since the
+ *  first read. */
+const orderedLabelPage = <Row extends { readonly id: number }>(
+  pageIds: readonly number[],
+  rowsById: ReadonlyMap<number, Row>,
+  toLabel: (row: Row) => StockLabel,
+  total: number,
+): LabelPage => ({
+  labels: compact(pageIds.map((id) => rowsById.get(id))).map(toLabel),
+  total,
+});
+
 /** The page of item labels in the order of `targetIds`. Only the items of
  *  the page are read, so only their scan tokens are opened. `mustExist`
  *  names an item that the request asks for by id. */
@@ -104,21 +130,61 @@ const itemLabelPage = async (
   domain: string,
   targetIds: readonly number[],
   page: number,
-  mustExist: number | null,
+  mustExist: number,
 ): Promise<LabelPage | null> => {
   const pageIds = labelsOnPage(targetIds, page);
   const rowsById = byId(
-    await loadItemRowsWithPath(
-      mustExist === null ? pageIds : unique([mustExist, ...pageIds]),
+    await loadItemRowsWithPath(unique([mustExist, ...pageIds])),
+  );
+  if (!rowsById.has(mustExist)) return null;
+  return orderedLabelPage(
+    pageIds,
+    rowsById,
+    (item) =>
+      renderLabel(domain, "stock_item", item.sku, item.locationPath, item),
+    targetIds.length,
+  );
+};
+
+const loadFilteredItemLabels = async (
+  domain: string,
+  query: Extract<StockLabelQuery, { readonly source: "items" }>,
+): Promise<LabelPage> => {
+  const loaded = await queryFilteredStockItems(query.filters, {
+    columns: listedStockItems,
+    includeKitReadiness: query.filters.kitState !== null,
+  });
+  const pageItems = labelsOnPage(loaded.items, query.page);
+  const tokensById = fieldById("scanToken")(
+    await readRows(
+      from(tables.stock_items)
+        .where((item) =>
+          among(
+            item.id,
+            pageItems.map((row) => row.id),
+          ),
+        )
+        .pick("id", "scanToken"),
     ),
   );
-  if (mustExist !== null && !rowsById.has(mustExist)) return null;
   return {
-    // An item deleted after the first read has no row and gets no label.
-    labels: compact(pageIds.map((id) => rowsById.get(id))).map((item) =>
-      renderLabel(domain, "stock_item", item.sku, item.locationPath, item),
-    ),
-    total: targetIds.length,
+    // An item deleted after the filter read has no token row and gets no label.
+    labels: pageItems
+      .filter((item) => tokensById.has(item.id))
+      .map((item) =>
+        renderLabel(
+          domain,
+          "stock_item",
+          item.sku,
+          requiredMapValue(loaded.locationPathById, item.locationId),
+          {
+            id: item.id,
+            name: item.name,
+            scanToken: requiredMapValue(tokensById, item.id),
+          },
+        ),
+      ),
+    total: loaded.items.length,
   };
 };
 
@@ -127,32 +193,37 @@ const loadLocationLabels = async (
   page: number,
   target: { readonly id: number; readonly includeRelated: boolean } | null,
 ): Promise<LabelPage | null> => {
-  const pageOf = (
-    chosen: readonly (LabelRecordFields & {
-      readonly kind: string;
-      readonly path: string;
-    })[],
-  ): LabelPage => ({
-    labels: labelsOnPage(chosen, page).map((loc) =>
-      renderLabel(domain, "stock_location", loc.path, loc.kind, loc),
-    ),
-    total: chosen.length,
-  });
+  const toLabel = (
+    loc: LabelRecordFields & { readonly kind: string; readonly path: string },
+  ): StockLabel =>
+    renderLabel(domain, "stock_location", loc.path, loc.kind, loc);
   if (target !== null && !target.includeRelated) {
     const found = await readOneRow(
       from(tables.stock_locations)
         .where({ id: target.id })
         .limit(1)
-        .pick("id", "kind", "name", "path", "scanToken"),
+        .pick(...LOCATION_LABEL_FIELDS),
     );
-    return found === null ? null : pageOf([found]);
+    return found === null
+      ? null
+      : { labels: labelsOnPage([found], page).map(toLabel), total: 1 };
   }
-  const locations = await readRows(labelLocationsQuery());
+  const locations = await readRows(locationTreeQuery());
   const ordered = inTreeOrder(locations);
-  if (target === null) return pageOf(ordered);
-  if (!ordered.some((loc) => loc.id === target.id)) return null;
-  const subtree = locationSubtreeIds(locations)(target.id);
-  return pageOf(ordered.filter((loc) => subtree.has(loc.id)));
+  const subtree =
+    target === null ? null : locationSubtreeIds(locations)(target.id);
+  if (subtree !== null && subtree.size === 0) return null;
+  const chosen =
+    subtree === null ? ordered : ordered.filter((loc) => subtree.has(loc.id));
+  const pageIds = labelsOnPage(chosen, page).map((loc) => loc.id);
+  const rowsById = byId(
+    await readRows(
+      from(tables.stock_locations)
+        .where((loc) => among(loc.id, pageIds))
+        .pick(...LOCATION_LABEL_FIELDS),
+    ),
+  );
+  return orderedLabelPage(pageIds, rowsById, toLabel, chosen.length);
 };
 
 /** Load one page of labels for a validated label sheet query, or null when
@@ -161,18 +232,7 @@ const loadStockLabels = async (
   query: StockLabelQuery,
 ): Promise<LabelPage | null> => {
   const domain = getEffectiveDomain();
-  if (query.source === "items") {
-    const loaded = await queryFilteredStockItems(query.filters, {
-      columns: listedStockItems,
-      includeKitReadiness: query.filters.kitState !== null,
-    });
-    return itemLabelPage(
-      domain,
-      loaded.items.map((item) => item.id),
-      query.page,
-      null,
-    );
-  }
+  if (query.source === "items") return loadFilteredItemLabels(domain, query);
   if (query.source === "locations") {
     return loadLocationLabels(domain, query.page, null);
   }

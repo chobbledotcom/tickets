@@ -309,11 +309,7 @@ export const labelSheetHref = (
     [name, value],
   ]).toString()}`;
 
-/**
- * One page of a label sheet, with the count of labels on every page.
- * @unread-fields external-output: serialized into label sheet API JSON by
- * wireWarehouseLabels
- */
+/** One page of a label sheet, with the count of labels on every page. */
 export type StockLabelPage = {
   readonly labels: readonly StockLabel[];
   readonly page: number;
