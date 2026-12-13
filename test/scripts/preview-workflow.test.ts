@@ -79,7 +79,12 @@ const SCRIPT_STEPS: [
   keys: string[],
 ][] = [
   ["deploy", "Create or complete the preview", readCopiedSecrets, BUNNY_KEYS],
-  ["deploy", "Set up the preview", readSitePlan, []],
+  [
+    "deploy",
+    "Set up the preview and add the example records",
+    readSitePlan,
+    [],
+  ],
   ["cleanup", "Delete the preview", readStripeKey, BUNNY_KEYS],
   ["reset", "Delete the preview", readStripeKey, BUNNY_KEYS],
 ];
@@ -99,36 +104,29 @@ const allowedEnv = (step: string): string[] =>
   (step.match(/--allow-env=(\S+)/)?.[1] ?? "").split(",").sort();
 
 describe("preview workflow", () => {
-  it("sets up a new preview after the deploy, and reaches only the preview", async () => {
+  it("sets up a new preview and adds its example records in one step, and reaches only the preview", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
-    const setup = stepText(deploy, "Set up the preview");
+    const setup = stepText(
+      deploy,
+      "Set up the preview and add the example records",
+    );
 
-    expect(deploy.indexOf("name: Set up the preview")).toBeGreaterThan(
+    expect(
+      deploy.indexOf("name: Set up the preview and add the example records"),
+    ).toBeGreaterThan(
       deploy.indexOf("name: Deploy the build to the existing preview"),
     );
     expectIncludesAll(setup, [
       'site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"',
       '--allow-net="$site_hosts"',
       'scripts/preview.ts configure "$SITE_URL"',
-    ]);
-    expect(setup).not.toContain("api.bunny.net");
-    expect(setup).not.toContain("BUNNY_");
-  });
-
-  it("seeds the preview after setup, and reaches only the preview", async () => {
-    const deploy = jobText(await readWorkflow(), "deploy");
-    const seed = stepText(deploy, "Add the preview example records");
-
-    expect(
-      deploy.indexOf("name: Add the preview example records"),
-    ).toBeGreaterThan(deploy.indexOf("name: Set up the preview"));
-    expectIncludesAll(seed, [
-      'site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"',
-      '--allow-net="$site_hosts"',
       'scripts/preview.ts seed "$SITE_URL"',
     ]);
-    expect(seed).not.toContain("api.bunny.net");
-    expect(seed).not.toContain("BUNNY_");
+    expect(
+      setup.indexOf('scripts/preview.ts configure "$SITE_URL"'),
+    ).toBeLessThan(setup.indexOf('scripts/preview.ts seed "$SITE_URL"'));
+    expect(setup).not.toContain("api.bunny.net");
+    expect(setup).not.toContain("BUNNY_");
   });
 
   it("deletes the Stripe webhooks when it deletes the preview", async () => {
