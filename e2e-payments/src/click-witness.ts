@@ -2,13 +2,31 @@
  * The page-side click witness for replay-safe acting: it answers whether a
  * click may have dispatched, so a failed action is replayed only when the
  * witness proves the first attempt never reached the page. The actability
- * predicate lives here too: the witnessed attempt and the DOM fallback both
- * gate on it.
+ * checks live here too: the witnessed attempt checks immediacy after an
+ * ordinary failure, and the DOM fallback waits for a lazily mounted control
+ * before acting.
  */
 
-/** Whether the control can honestly be acted on at all. */
-export const interactable = async (control: WitnessControl): Promise<boolean> =>
+/** Resolve to true when a promise succeeds, or false when it rejects. */
+const settles = (work: Promise<unknown>): Promise<boolean> =>
+  work.then(() => true).catch(() => false);
+
+/** Whether the control can honestly be acted on right now. */
+const interactable = async (control: WitnessControl): Promise<boolean> =>
   (await control.isVisible()) && (await control.isEnabled());
+
+/** Wait up to `timeoutMs` for a control to appear and be visible, then check
+ * that it is enabled. Mirrors Playwright's click auto-wait on the frame-idle
+ * DOM fallback without depending on compositor animation frames. */
+export const waitForInteractable = async (
+  control: WaitableControl,
+  timeoutMs: number,
+): Promise<boolean> => {
+  const visible = await settles(
+    control.waitFor({ state: "visible", timeout: timeoutMs }),
+  );
+  return visible && (await control.isEnabled());
+};
 
 /** The page-side shape the click witness stamps onto a control. */
 type WitnessedElement = HTMLElement & { __e2eClickSeen?: boolean };
@@ -22,6 +40,12 @@ export type WitnessControl = {
   evaluate: <R>(fn: (element: unknown) => R | Promise<R>) => Promise<R>;
 };
 
+/** What the frame-idle fallback needs from a control: a bounded visibility wait
+ * and an enabled check. */
+export type WaitableControl = Pick<WitnessControl, "isEnabled"> & {
+  waitFor: (options: { state: "visible"; timeout: number }) => Promise<void>;
+};
+
 /** Arm a page-side click witness on the control. The returned question is
  * whether the click may have dispatched — and a witness that cannot answer
  * (the element or its document is already gone, which navigation after a
@@ -29,8 +53,8 @@ export type WitnessControl = {
 const armClickWitness = async (
   control: WitnessControl,
 ): Promise<() => Promise<boolean>> => {
-  const armed = await control
-    .evaluate((element) => {
+  const armed = await settles(
+    control.evaluate((element) => {
       const witnessed = element as WitnessedElement;
       const mark = (seen: boolean): void => {
         // single-assignment-ignore: stamps click-witness flag onto browser DOM element
@@ -41,9 +65,8 @@ const armClickWitness = async (
         capture: true,
         once: true,
       });
-    })
-    .then(() => true)
-    .catch(() => false);
+    }),
+  );
   return () =>
     armed
       ? control

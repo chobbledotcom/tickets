@@ -106,12 +106,6 @@ export const submitListingForm = async (
   const template = recurring !== undefined ? "subscription" : "custom";
   await session.goto(`/admin/listing/new?template=${template}`);
   await session.fillField("name", name);
-  // The description is a rich markdown editor whose backing textarea is
-  // hidden — type into the visible editing surface like a person.
-  await session.typeInto(
-    ".md-editor .ProseMirror",
-    "End-to-end payment test listing",
-  );
   await session.fillField("maxAttendees", "100");
   await session.fillField("maxQuantity", "5");
   await session.check("fields", "email");
