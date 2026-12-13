@@ -242,8 +242,8 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     // The scanner's ticket-cache and name-search reads are record routes
     // like their scanner pages: the gate runs before the record lookup, so
     // the matrix walks them.
-    expect(roleOnly.length).toBe(71);
-    expect(recordPages.length).toBe(35);
+    expect(roleOnly.length).toBe(72);
+    expect(recordPages.length).toBe(37);
   });
 
   it("refuses a page to a role it does not declare", async () => {

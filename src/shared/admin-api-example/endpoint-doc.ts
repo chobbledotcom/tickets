@@ -3,7 +3,7 @@
  * endpoint looks like, and how its example bodies are written out.
  */
 
-import type * as v from "valibot";
+import * as v from "valibot";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiChild,
@@ -382,3 +382,33 @@ export const shownFor =
     const feature = entry.feature;
     return feature === undefined || view.features[feature] ? docs : [];
   };
+
+/** Build one documented custom route from its resource-table declaration. */
+export const customRouteDoc =
+  (resourcePath: string) =>
+  <
+    Route extends {
+      readonly bodySchema?: v.GenericSchema;
+      readonly method: EndpointDoc["method"];
+      readonly responseSchema: v.GenericSchema;
+      readonly subpath: string;
+    },
+  >(
+    route: Route,
+    description: string,
+    response: v.InferInput<Route["responseSchema"]>,
+    request?: Route["bodySchema"] extends v.GenericSchema
+      ? v.InferInput<Route["bodySchema"]>
+      : never,
+  ): EndpointDoc => ({
+    description,
+    method: route.method,
+    path: `/api/admin/${resourcePath}/${route.subpath}`,
+    response: json(v.parse(route.responseSchema, response)),
+    ...(route.bodySchema !== undefined && request !== undefined
+      ? {
+          fields: schemaRows(route.bodySchema),
+          request: json(v.parse(route.bodySchema, request)),
+        }
+      : {}),
+  });

@@ -17,6 +17,7 @@ import {
 } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
+  listedStockItems,
   parseStockRequestFilters,
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
@@ -104,6 +105,7 @@ const stockItemListContent = async (
     };
   }
   const loaded = await queryFilteredStockItems(filters, {
+    columns: listedStockItems,
     includeKitReadiness: true,
   });
   return {

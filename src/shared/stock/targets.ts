@@ -8,30 +8,41 @@ const stockTarget = <
   const Singular extends string,
   const Table extends string,
   const Scope extends string,
+  const ScanCode extends string,
 >(
   segment: Segment,
   fields: Fields,
   singular: Singular,
   table: Table,
   attributeScope: Scope,
+  scanCode: ScanCode,
 ) => ({
   apiPath: `stock-${segment}` as const,
   attributeScope,
   basePath: `/admin/stock/${segment}` as const,
   fields,
   idParam: `${fields}Id` as const,
+  scanCode,
   singular,
   table,
 });
 
 export const STOCK_TARGETS = {
-  stock_item: stockTarget("items", "item", "stockItem", "stock_items", "stock"),
+  stock_item: stockTarget(
+    "items",
+    "item",
+    "stockItem",
+    "stock_items",
+    "stock",
+    "i",
+  ),
   stock_location: stockTarget(
     "locations",
     "location",
     "stockLocation",
     "stock_locations",
     "location",
+    "l",
   ),
 };
 

@@ -40,6 +40,7 @@ export const Row = v.strictObject({
   parent_path: v.string(),
   path: v.string(),
   revision: v.number(),
+  scan_token: v.string(),
   status: v.string(),
 });
 export type Row = v.InferOutput<typeof Row>;

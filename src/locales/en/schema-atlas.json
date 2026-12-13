@@ -50,6 +50,7 @@
   "schema.check.stock_accessory_cycle": "A kit accessory link is part of a cycle. The link follows.",
   "schema.check.stock_unit_link_quantity": "A unit-tracked stock item is linked with a required quantity above 1. The record follows.",
   "schema.check.stock_dangling_link": "A warehouse kit or listing link points to a missing record. The link follows.",
+  "schema.check.stock_missing_scan_token": "A stock location or stock item is missing its permanent QR scan token. The record follows.",
   "schema.unanswered.heading": "Money nobody has answered for",
   "schema.unanswered.intro": "These SumUp checkouts may hold money that is not matched to a order or a refund. The site keeps them until they get a clear answer. Each row shows its state, its age, and its one-way code.",
   "schema.unanswered.none": "No SumUp checkout needs your attention.",

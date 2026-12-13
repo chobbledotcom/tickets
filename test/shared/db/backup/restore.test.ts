@@ -301,6 +301,55 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       expect(use?.item_type).toBe("listing");
       assert(!(await listingColumnNames()).includes("image_url"));
     });
+    it("restores pre-scan-token stock rows without colliding on blank scan_token_index and backfills tokens on boot", async () => {
+      await getDb().execute(
+        sql`DELETE FROM schema_migrations WHERE id = '2026-12-17_stock_scan_tokens'`,
+      );
+      await getDb().execute(
+        sql`UPDATE settings SET value = 'pre-scan-tokens' WHERE key = 'db_schema_hash'`,
+      );
+      const migrationsSql = await exportInSnapshot("schema_migrations");
+      const settingsSql = await exportInSnapshot("settings");
+      const legacyDump = [
+        migrationsSql,
+        settingsSql,
+        `INSERT INTO "stock_locations" ("id", "kind", "path", "path_index", "name", "notes", "status", "revision") VALUES (1, 'site', 'WH1', 'idx-wh1', 'Warehouse 1', '', 'active', 1);`,
+        `INSERT INTO "stock_locations" ("id", "kind", "path", "path_index", "name", "notes", "status", "revision") VALUES (2, 'site', 'WH2', 'idx-wh2', 'Warehouse 2', '', 'active', 1);`,
+        `INSERT INTO "stock_items" ("id", "location_id", "item_kind", "tracking_mode", "sku", "sku_index", "name", "description", "quantity", "status", "revision") VALUES (1, 1, 'primary', 'unit', 'TENT-1', 'idx-tent-1', 'Tent 1', '', 1, 'available', 1);`,
+        `INSERT INTO "stock_items" ("id", "location_id", "item_kind", "tracking_mode", "sku", "sku_index", "name", "description", "quantity", "status", "revision") VALUES (2, 2, 'primary', 'unit', 'TENT-2', 'idx-tent-2', 'Tent 2', '', 1, 'available', 1);`,
+      ].join("\n");
+
+      await restoreFromSql(legacyDump);
+      expect(
+        await queryAll<{ scan_token_index: string }>(
+          sql`SELECT scan_token_index FROM stock_locations ORDER BY id`,
+        ),
+      ).toEqual([{ scan_token_index: "" }, { scan_token_index: "" }]);
+      expect(
+        await queryAll<{ scan_token_index: string }>(
+          sql`SELECT scan_token_index FROM stock_items ORDER BY id`,
+        ),
+      ).toEqual([{ scan_token_index: "" }, { scan_token_index: "" }]);
+
+      await initDb();
+      const locTokens = await queryAll<{
+        scan_token: string;
+        scan_token_index: string;
+      }>(
+        sql`SELECT scan_token, scan_token_index FROM stock_locations ORDER BY id`,
+      );
+      const itemTokens = await queryAll<{
+        scan_token: string;
+        scan_token_index: string;
+      }>(sql`SELECT scan_token, scan_token_index FROM stock_items ORDER BY id`);
+      const all = [...locTokens, ...itemTokens];
+      expect(all).toHaveLength(4);
+      for (const row of all) {
+        expect(row.scan_token.startsWith("enc:")).toBe(true);
+        expect(row.scan_token_index).not.toBe("");
+      }
+      expect(new Set(all.map((row) => row.scan_token_index)).size).toBe(4);
+    });
   });
 
   describe("backups this build cannot replay", () => {

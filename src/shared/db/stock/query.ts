@@ -23,13 +23,14 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { RowsStatement } from "#db/sql.ts";
 import {
   allKitLinksQuery,
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
 } from "#db/stock/accessories.ts";
 import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
-import { listingChoicesQuery, type StockItem } from "#db/stock/items.ts";
+import { listingChoicesQuery } from "#db/stock/items.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
@@ -58,6 +59,7 @@ import {
 import { parseStockItemFilters } from "#shared/stock/filter-parse.ts";
 import {
   applyStockItemFilters,
+  type FilterableStockItem,
   type StockItemFilterState,
 } from "#shared/stock/filters.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
@@ -134,7 +136,9 @@ const measuredSqlConditions = (
   return null;
 };
 
-const filteredStockItemsQuery = (filters: StockItemFilterState) =>
+/** The stock items that the SQL part of the filters keeps, with no columns
+ *  chosen yet. */
+const matchingStockItems = (filters: StockItemFilterState) =>
   from(tables.stock_items)
     .where((item) =>
       compact<Condition>([
@@ -164,8 +168,18 @@ const filteredStockItemsQuery = (filters: StockItemFilterState) =>
           : null,
       ]),
     )
-    .sortedBy("id")
-    .everyColumn();
+    .sortedBy("id");
+
+type MatchingStockItems = ReturnType<typeof matchingStockItems>;
+
+/** Every column of an item. The API list sends the whole record. */
+export const wholeStockItems = (matching: MatchingStockItems) =>
+  matching.everyColumn();
+
+/** The columns that a list and its totals show. This read opens no scan
+ *  token. */
+export const listedStockItems = (matching: MatchingStockItems) =>
+  matching.pick(...STOCK_MEASURE_COLUMNS, "itemKind");
 
 const kitAccessoryMeasureItemsQuery = () =>
   from(tables.stock_items)
@@ -194,10 +208,10 @@ const locationFilterSet = (
     : new Set();
 };
 
-export type FilteredStockItemsResult = {
+export type FilteredStockItemsResult<Item> = {
   readonly attributeCatalog: readonly AttributeFilterGroup[];
   readonly attributeFilters: AttributeFilterGroup[];
-  readonly items: StockItem[];
+  readonly items: Item[];
   readonly kitReadinessByItem: ReadonlyMap<number, KitReadinessKind>;
   readonly listingNamesByItem: ReadonlyMap<number, readonly string[]>;
   readonly listings: readonly LinkOptionChoice[];
@@ -217,7 +231,7 @@ const locationChoices = (
 /** The choices of the filter form, for a page that refuses its filters and
  *  so reads no stock. */
 export const getStockFilterChoices = async (): Promise<
-  Pick<FilteredStockItemsResult, "listings" | "locations">
+  Pick<FilteredStockItemsResult<never>, "listings" | "locations">
 > => {
   const [locations, listings] = await readBatch([
     filterLocationsQuery(),
@@ -226,41 +240,144 @@ export const getStockFilterChoices = async (): Promise<
   return { listings, locations: locationChoices(locations) };
 };
 
+const EMPTY_FILTER_META = {
+  kitAccessories: [] as StockMeasureItem[],
+  kitLinks: [] as Awaited<
+    ReturnType<typeof readBatch<[ReturnType<typeof allKitLinksQuery>]>>
+  >[0],
+  listingLinks: [] as Awaited<
+    ReturnType<typeof readBatch<[ReturnType<typeof allItemListingLinksQuery>]>>
+  >[0],
+  listings: [] as LinkOptionChoice[],
+};
+
+const loadFilterInputs = async <Item>(
+  itemQuery: RowsStatement<Item>,
+  options: {
+    readonly includeKitReadiness: boolean;
+    readonly needKits: boolean;
+    readonly needListMeta: boolean;
+  },
+) => {
+  if (options.needListMeta) {
+    const [
+      sqlItems,
+      locations,
+      listings,
+      listingLinks,
+      kitLinks,
+      kitAccessories,
+    ] = await readBatch([
+      itemQuery,
+      filterLocationsQuery(),
+      listingChoicesQuery(),
+      allItemListingLinksQuery(),
+      allKitLinksQuery(),
+      kitAccessoryMeasureItemsQuery(),
+    ]);
+    return {
+      kitAccessories,
+      kitLinks,
+      listingLinks,
+      listings,
+      locations,
+      sqlItems,
+    };
+  }
+  if (options.includeKitReadiness) {
+    const [sqlItems, locations, kitLinks, kitAccessories] = await readBatch([
+      itemQuery,
+      filterLocationsQuery(),
+      allKitLinksQuery(),
+      kitAccessoryMeasureItemsQuery(),
+    ]);
+    return {
+      ...EMPTY_FILTER_META,
+      kitAccessories,
+      kitLinks,
+      locations,
+      sqlItems,
+    };
+  }
+  if (options.needKits) {
+    const [sqlItems, locations, kitLinks] = await readBatch([
+      itemQuery,
+      filterLocationsQuery(),
+      allKitLinksQuery(),
+    ]);
+    return { ...EMPTY_FILTER_META, kitLinks, locations, sqlItems };
+  }
+  const [sqlItems, locations] = await readBatch([
+    itemQuery,
+    filterLocationsQuery(),
+  ]);
+  return { ...EMPTY_FILTER_META, locations, sqlItems };
+};
+
+const loadAttributeState = async (
+  candidateIds: number[],
+  filters: StockItemFilterState,
+  needListMeta: boolean,
+) => {
+  if (
+    !settingsRead.features.attributes ||
+    (!needListMeta && filters.attributes.size === 0)
+  ) {
+    return {
+      attributeCatalog: [] as AttributeFilterGroup[],
+      attributesByItem: new Map(),
+    };
+  }
+  const [attributesByItem, attributeCatalog] = await Promise.all([
+    getSelectedAttributesForTargets("stock_item", candidateIds),
+    needListMeta
+      ? selectableAttributes("stock_item")()
+      : Promise.resolve<AttributeFilterGroup[]>([]),
+  ]);
+  return { attributeCatalog, attributesByItem };
+};
+
 /** Load and filter stock items using SQL pushdown plus pure predicates, and
  *  return the filtered rows together with their calculated summary. */
-export const queryFilteredStockItems = async (
+export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   filters: StockItemFilterState,
-  options: { readonly includeKitReadiness: boolean },
-): Promise<FilteredStockItemsResult> => {
-  const [
-    sqlItems,
-    locations,
-    listings,
-    listingLinks,
-    kitLinks,
+  options: {
+    readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
+    readonly includeKitReadiness: boolean;
+    readonly includeListMeta?: boolean;
+    readonly includeSummary?: boolean;
+  },
+): Promise<FilteredStockItemsResult<Item>> => {
+  const needListMeta = options.includeListMeta ?? true;
+  const needKits =
+    options.includeKitReadiness || (options.includeSummary ?? true);
+  const {
     kitAccessories,
-  ] = await readBatch([
-    filteredStockItemsQuery(filters),
-    filterLocationsQuery(),
-    listingChoicesQuery(),
-    allItemListingLinksQuery(),
-    allKitLinksQuery(),
-    options.includeKitReadiness
-      ? kitAccessoryMeasureItemsQuery()
-      : from(tables.stock_items)
-          .where((item) => equal(item.id, -1))
-          .pick(...STOCK_MEASURE_COLUMNS),
-  ]);
+    kitLinks,
+    listingLinks,
+    listings,
+    locations,
+    sqlItems,
+  } = await loadFilterInputs(options.columns(matchingStockItems(filters)), {
+    includeKitReadiness: options.includeKitReadiness,
+    needKits,
+    needListMeta,
+  });
 
   const locationIds = locationFilterSet(
     locations,
     filters.locationId,
     filters.includeSublocations,
   );
-  const itemsById = byId<StockMeasureItem>([...kitAccessories, ...sqlItems]);
-  const kits = kitsOf(itemsById, kitLinks, settingsRead.warehouseReservedReady);
   const kitReadinessByItem = options.includeKitReadiness
-    ? mapById((item: StockItem) => kits.readiness(item.id).kind)(sqlItems)
+    ? (() => {
+        const kits = kitsOf(
+          byId<StockMeasureItem>([...kitAccessories, ...sqlItems]),
+          kitLinks,
+          settingsRead.warehouseReservedReady,
+        );
+        return mapById((item: Item) => kits.readiness(item.id).kind)(sqlItems);
+      })()
     : new Map<number, KitReadinessKind>();
 
   const candidates = applyStockItemFilters(sqlItems, filters, {
@@ -269,14 +386,11 @@ export const queryFilteredStockItems = async (
     locationIds,
   });
   const candidateIds = candidates.map((item) => item.id);
-  const [attributesByItem, attributeCatalog] = settingsRead.features.attributes
-    ? await Promise.all([
-        getSelectedAttributesForTargets("stock_item", candidateIds),
-        filters.attributes.size > 0
-          ? selectableAttributes("stock_item")()
-          : Promise.resolve<AttributeFilterGroup[]>([]),
-      ])
-    : [new Map(), []];
+  const { attributeCatalog, attributesByItem } = await loadAttributeState(
+    candidateIds,
+    filters,
+    needListMeta,
+  );
   // Each attribute bar offers options that lead to a row under every other
   // active filter, while keeping any selected attribute clearable.
   const attributeFilters = facetedAttributeFilterGroups(

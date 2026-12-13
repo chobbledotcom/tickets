@@ -168,6 +168,12 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
           VALUES (${retiredLinked.id}, 555, 1),
                  (${pa.id}, 555, 2)`,
     );
+    await execute(
+      sql`UPDATE stock_locations SET scan_token_index = '' WHERE id = ${orphanLoc.id}`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET scan_token_index = '' WHERE id = ${missingLocItem.id}`,
+    );
 
     expect((await scanSchemaAnomalies()).anomalies).toEqual([
       {
@@ -212,6 +218,14 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
       {
         key: "stock_dangling_link",
         recordId: `stock_listing:${retiredLinked.id}->555`,
+      },
+      {
+        key: "stock_missing_scan_token",
+        recordId: `stock_location:${orphanLoc.id}`,
+      },
+      {
+        key: "stock_missing_scan_token",
+        recordId: `stock_item:${missingLocItem.id}`,
       },
     ]);
     // Verify /admin/schema renders the live check messages cleanly.

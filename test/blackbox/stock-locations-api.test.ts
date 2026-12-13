@@ -197,6 +197,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
           parent_path: "",
           path: "WH1",
           revision: 1,
+          scan_token: site.scan_token,
           status: "active",
         },
         {
@@ -211,6 +212,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
           parent_path: "WH1",
           path: "WH1/B1",
           revision: 1,
+          scan_token: bin.scan_token,
           status: "active",
         },
       ]);

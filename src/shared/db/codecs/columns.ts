@@ -209,6 +209,8 @@ export const CODECS = {
           field.kind === "privateText",
       ),
     ),
+    scan_token: sealed,
+    scan_token_index: typed<BlindIndex>(),
     sku_index: typed<BlindIndex>(),
   },
   stock_locations: {
@@ -220,6 +222,8 @@ export const CODECS = {
     ),
     path: sealed,
     path_index: typed<BlindIndex>(),
+    scan_token: sealed,
+    scan_token_index: typed<BlindIndex>(),
   },
   system_notes: { note: typed<EnvKeyEncrypted | OwnerKeyEncrypted>() },
   users: {

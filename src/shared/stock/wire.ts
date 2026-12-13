@@ -14,9 +14,22 @@ import {
   KitReadinessKindSchema,
   type KitRollup,
 } from "#shared/stock/kit-rollup.ts";
-import { StockItemStatusSchema } from "#shared/stock/machines.ts";
-import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
+import {
+  type ResolvedWarehouseScan,
+  type StockLabelPage,
+  StockLabelPresetIdSchema,
+  StockScanTokenSchema,
+} from "#shared/stock/labels-and-scans.ts";
+import {
+  StockItemStatusSchema,
+  StockLocationStatusSchema,
+} from "#shared/stock/machines.ts";
+import {
+  PositiveWholeNumber,
+  StockLocationKindSchema,
+} from "#shared/stock/primitives.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 
 const NonNegativeWholeNumber = integerAtLeast(0);
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
@@ -115,6 +128,68 @@ export const WarehouseSettingsResponseSchema = v.object({
   warehouse_settings: WarehouseSettingsSchema,
 });
 
+const STOCK_SCAN_WIRE_FIELDS = {
+  ...stringFields("code", "name", "scan_url"),
+  id: PositiveWholeNumber,
+  scan_token: StockScanTokenSchema,
+};
+
+const stockKindVariant = <
+  ItemFields extends v.ObjectEntries,
+  LocationFields extends v.ObjectEntries,
+>(
+  itemFields: ItemFields,
+  locationFields: LocationFields,
+) =>
+  v.variant("kind", [
+    v.object({
+      ...STOCK_SCAN_WIRE_FIELDS,
+      kind: v.literal("stock_item"),
+      ...itemFields,
+    }),
+    v.object({
+      ...STOCK_SCAN_WIRE_FIELDS,
+      kind: v.literal("stock_location"),
+      ...locationFields,
+    }),
+  ]);
+
+/** Wire shape of one resolved scan lookup (`GET /api/admin/warehouse/scan`). */
+export const WarehouseScanResultSchema = stockKindVariant(
+  { path: v.string(), status: StockItemStatusSchema },
+  { path: v.string(), status: StockLocationStatusSchema },
+);
+
+/** Wire shape of a 409 ambiguous scan lookup (`GET /api/admin/warehouse/scan`). */
+export const WarehouseScanConflictSchema = v.object({
+  error: NonEmptyTextSchema,
+  matches: v.pipe(v.array(WarehouseScanResultSchema), v.minLength(2)),
+});
+
+/** Wire shape of one printable label preset (`GET /api/admin/warehouse/labels`). */
+const StockLabelPresetWireSchema = v.object({
+  columns: PositiveWholeNumber,
+  height_mm: PositiveWholeNumber,
+  id: StockLabelPresetIdSchema,
+  rows: PositiveWholeNumber,
+  width_mm: PositiveWholeNumber,
+});
+
+/** Wire shape of one rendered QR label (`GET /api/admin/warehouse/labels`). */
+const StockLabelWireSchema = stockKindVariant(
+  { subtitle: v.string(), svg: v.string() },
+  { subtitle: StockLocationKindSchema, svg: v.string() },
+);
+
+/** Response envelope for `GET /api/admin/warehouse/labels`. */
+export const WarehouseLabelsResponseSchema = v.object({
+  labels: v.array(StockLabelWireSchema),
+  page: PositiveWholeNumber,
+  page_count: PositiveWholeNumber,
+  preset: StockLabelPresetWireSchema,
+  total: NonNegativeWholeNumber,
+});
+
 /** Recursively rename every object key in a plain wire value to snake_case. */
 const toWireValue = (value: unknown): unknown =>
   typeof value !== "object" || value === null
@@ -141,3 +216,21 @@ export const wireStockSummary = serializeWire<
 export const wireKitSummary = serializeWire<KitRollup, typeof KitSummarySchema>(
   KitSummarySchema,
 );
+
+export const wireWarehouseScanResult = serializeWire<
+  ResolvedWarehouseScan,
+  typeof WarehouseScanResultSchema
+>(WarehouseScanResultSchema);
+
+export const wireWarehouseScanConflict = serializeWire<
+  {
+    readonly error: string;
+    readonly matches: readonly ResolvedWarehouseScan[];
+  },
+  typeof WarehouseScanConflictSchema
+>(WarehouseScanConflictSchema);
+
+export const wireWarehouseLabels = serializeWire<
+  StockLabelPage,
+  typeof WarehouseLabelsResponseSchema
+>(WarehouseLabelsResponseSchema);

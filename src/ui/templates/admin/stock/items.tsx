@@ -18,7 +18,10 @@ import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
-import { hasActiveStockFilters } from "#shared/stock/filters.ts";
+import {
+  hasActiveStockFilters,
+  stockFilterHref,
+} from "#shared/stock/filters.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
 import type { KitReadinessKind, KitRollup } from "#shared/stock/kit-rollup.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -51,6 +54,7 @@ import {
   sectionOf,
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { idOptions } from "#templates/components/select-field.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
@@ -246,7 +250,21 @@ export const stockItemListPage = (
   error?: string,
 ): string =>
   renderAdminPageSpec({
-    actions: addButton(adminPath("stockItemNew", {}), "stock.item.add.heading"),
+    actions: (
+      <>
+        {addButton(adminPath("stockItemNew", {}), "stock.item.add.heading")}
+        {view.summary === null ? null : (
+          <ActionButton
+            href={stockFilterHref(
+              adminPath("stockLabels", {}),
+              view.bar.filters,
+            )}
+          >
+            {t("stock.labels.print_action")}
+          </ActionButton>
+        )}
+      </>
+    ),
     flash: { error, success },
     guide: true,
     list: {

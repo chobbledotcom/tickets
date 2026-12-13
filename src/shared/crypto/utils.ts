@@ -102,8 +102,8 @@ export const fromBase64Url = (s: string): Uint8Array =>
  * Generate a cryptographically secure random token
  * Uses Web Crypto API getRandomValues
  */
-export const generateSecureToken = (): string => {
-  const bytes = getRandomBytes(32);
+export const generateSecureToken = (byteLength = 32): string => {
+  const bytes = getRandomBytes(byteLength);
   // Convert to base64url encoding
   return toBase64Url(bytes);
 };

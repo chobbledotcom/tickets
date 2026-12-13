@@ -104,6 +104,8 @@ export type ResourceList<TRow> = ListPartFacet<TRow> & {
   add?: string;
   /** Empty-state markup when the list has no rows (nothing when omitted). */
   empty?: Child;
+  /** Optional extra action buttons placed beside the Add button. */
+  extraActions?: Child;
   /** The guide section that the link under the list opens. */
   guide?: GuideSectionId | true;
 };
@@ -262,9 +264,21 @@ export const defineAdminResourcePages = <
   const label = (name: PageLabel): string => pageLabel(config.resource, name);
   const newPath = `${config.basePath}/new`;
   const listPage: AdminListPage<TRow> = (rows, session, success, error) => {
-    const { add, empty, guide, ...list } = config.list as ResourceList<TRow>;
+    const { add, empty, extraActions, guide, ...list } =
+      config.list as ResourceList<TRow>;
+    const actions =
+      add !== undefined && extraActions !== undefined ? (
+        <>
+          {addButton(newPath, add)}
+          {extraActions}
+        </>
+      ) : add !== undefined ? (
+        addButton(newPath, add)
+      ) : (
+        extraActions
+      );
     return renderAdminPageSpec({
-      ...(add === undefined ? {} : { actions: addButton(newPath, add) }),
+      ...(actions === undefined ? {} : { actions }),
       flash: { error, success },
       guide,
       list: { ...list, empty, items: rows },
@@ -314,6 +328,7 @@ export const guidedFormPages =
     getColumns: () => TableColumn<ListRowOf<Shape>>[],
     words: { add: string; intro: string; none: string },
     fieldLayout?: "sections",
+    extraActions?: () => Child,
   ) =>
   (): AdminResourcePages<FullRowOf<Shape>, ListRowOf<Shape>> =>
     defineRecordPages(record, {
@@ -322,6 +337,7 @@ export const guidedFormPages =
         add: words.add,
         columns: getColumns(),
         empty: catalogParagraph(words.none),
+        ...(extraActions === undefined ? {} : { extraActions: extraActions() }),
         guide: true,
         intro: catalogParagraph(words.intro),
       },

@@ -25,8 +25,6 @@ import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
-  WarehouseSettingsResponseSchema,
-  WarehouseSettingsSchema,
   wireKitSummary,
   wireLocationCapacity,
   wireStockSummary,
@@ -34,6 +32,7 @@ import {
 import {
   childDocBase,
   childWriteDocs,
+  customRouteDoc,
   type DocsView,
   type EndpointDoc,
   json,
@@ -62,30 +61,7 @@ const stockAttachmentDocs = (
   one: string,
 ): EndpointDoc[] => {
   const { custom } = ADMIN_API_RESOURCES[path];
-  const doc = <
-    Route extends {
-      readonly bodySchema: v.GenericSchema;
-      readonly method: EndpointDoc["method"];
-      readonly responseSchema: v.GenericSchema;
-      readonly subpath: string;
-    },
-  >(
-    route: Route,
-    description: string,
-    response: v.InferInput<Route["responseSchema"]>,
-    request?: v.InferInput<Route["bodySchema"]>,
-  ): EndpointDoc => ({
-    description,
-    method: route.method,
-    path: `/api/admin/${path}/${route.subpath}`,
-    response: json(v.parse(route.responseSchema, response)),
-    ...(request === undefined
-      ? {}
-      : {
-          fields: schemaRows(route.bodySchema),
-          request: json(v.parse(route.bodySchema, request)),
-        }),
-  });
+  const doc = customRouteDoc(path);
   return [
     doc(custom.notes, `List notes on ${one}`, { notes: [STOCK_NOTE_EXAMPLE] }),
     doc(
@@ -243,6 +219,9 @@ const EXAMPLE_CAPACITY = wireLocationCapacity(
   ),
 );
 
+const EXAMPLE_LOCATION_SCAN_TOKEN = "locTokenExample000001";
+const EXAMPLE_ITEM_SCAN_TOKEN = "itmTokenExample000001";
+
 /** Example location response: a rack inside zone A of site WH1. */
 const EXAMPLE = {
   ...CREATE_BODY,
@@ -256,9 +235,10 @@ const EXAMPLE = {
   notes: "",
   parent_id: 4,
   path: "WH1/A/R03",
+  scan_token: EXAMPLE_LOCATION_SCAN_TOKEN,
 };
 
-const stockLocationDocs = stockDocs(
+export const stockLocationDocs = stockDocs(
   "stock-locations",
   STOCK_SYSTEM.machines.location,
   "a location",
@@ -277,6 +257,7 @@ const ITEM_EXAMPLE = {
   id: EXAMPLE_MEASURE_ITEM.id,
   item_kind: "primary",
   length_mm: null,
+  scan_token: EXAMPLE_ITEM_SCAN_TOKEN,
   width_mm: null,
 };
 
@@ -420,7 +401,7 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
   }),
 ];
 
-const stockItemDocs = (view: DocsView): EndpointDoc[] => {
+export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
   const base = baseStockItemDocs(view).map((endpoint) =>
     endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
       ? {
@@ -441,38 +422,8 @@ const stockItemDocs = (view: DocsView): EndpointDoc[] => {
   return [...base, ...shownFor(view)(ITEM_RESOURCE, ITEM_CHILD_ENDPOINTS)];
 };
 
-const WAREHOUSE_RESOURCE = ADMIN_API_RESOURCES.warehouse;
-const WAREHOUSE_SETTINGS_EXAMPLE = v.parse(WarehouseSettingsResponseSchema, {
-  warehouse_settings: { reserved_ready_for_kit: false },
-});
-
-const warehouseSettingsDocs = (view: DocsView): EndpointDoc[] =>
-  shownFor(view)(WAREHOUSE_RESOURCE, [
-    {
-      description: "Read warehouse settings",
-      method: "GET",
-      path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${WAREHOUSE_RESOURCE.custom.settings.subpath}`,
-      response: json(WAREHOUSE_SETTINGS_EXAMPLE),
-    },
-    {
-      description: "Update warehouse settings (owner only)",
-      fields: schemaRows(WarehouseSettingsSchema),
-      method: "PUT",
-      path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${WAREHOUSE_RESOURCE.custom.updateSettings.subpath}`,
-      request: json(
-        v.parse(WarehouseSettingsSchema, { reserved_ready_for_kit: true }),
-      ),
-      response: json(
-        v.parse(WarehouseSettingsResponseSchema, {
-          warehouse_settings: { reserved_ready_for_kit: true },
-        }),
-      ),
-    },
-  ]);
-
-/** All warehouse endpoints (stock items, stock locations, and settings). */
-export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
-  ...stockItemDocs(view),
-  ...stockLocationDocs(view),
-  ...warehouseSettingsDocs(view),
-];
+export const WAREHOUSE_DOC_FIXTURES = {
+  item: ITEM_EXAMPLE,
+  itemScanToken: EXAMPLE_ITEM_SCAN_TOKEN,
+  locationPath: EXAMPLE.path,
+} as const;

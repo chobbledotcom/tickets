@@ -87,4 +87,16 @@ describe("redactPath", () => {
   it("leaves routes that only start with the same letter alone", () => {
     expect(redactPath("/terms")).toBe("/terms");
   });
+
+  it("redacts sealed warehouse scan tokens on item and location scan routes", () => {
+    expect(redactPath("/admin/stock/scan/i/AbCdEfGh12345678_-90")).toBe(
+      "/admin/stock/scan/i/[redacted]",
+    );
+    expect(redactPath("/admin/stock/scan/l/AbCdEfGh12345678_-90")).toBe(
+      "/admin/stock/scan/l/[redacted]",
+    );
+    expect(redactPath("/admin/stock/scan/i/12345678")).toBe(
+      "/admin/stock/scan/i/[redacted]",
+    );
+  });
 });

@@ -165,6 +165,8 @@ describe("admin api resource table", () => {
       }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
+          labels: route("GET", "labels"),
+          scan: route("GET", "scan"),
           settings: route("GET", "settings"),
           updateSettings: route("PUT", "settings"),
         },

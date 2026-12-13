@@ -7,6 +7,7 @@ import type {
   StockLocation,
   StockLocationWithCapacity,
 } from "#db/stock/locations.ts";
+import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
@@ -32,6 +33,7 @@ import {
   sectionedFields,
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
@@ -118,4 +120,9 @@ export const getStockLocationPages = guidedFormPages(
     none: "stock.location.none",
   },
   "sections",
+  () => (
+    <ActionButton href={`${adminPath("stockLabels", {})}?source=locations`}>
+      {t("stock.labels.print_action")}
+    </ActionButton>
+  ),
 );

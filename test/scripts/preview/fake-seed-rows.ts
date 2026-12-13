@@ -155,6 +155,7 @@ export const seedRowBuilders = (
     id,
     name: body.name as string,
     revision: 1,
+    scan_token: `itmTokenFake${id}`,
     status: STOCK_SYSTEM.machines.item.start,
   }),
   listing: (id, body) => ({
@@ -183,6 +184,7 @@ export const seedRowBuilders = (
       parent_path: parent,
       path: parent === "" ? code : `${parent}/${code}`,
       revision: 1,
+      scan_token: `locTokenFake${id}`,
       status: STOCK_SYSTEM.machines.location.start,
     };
   },
