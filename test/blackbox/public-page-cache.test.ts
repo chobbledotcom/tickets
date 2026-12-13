@@ -37,6 +37,9 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     } finally {
       restore();
     }
+    const existing = await browse("/sitemap.xml", { "if-none-match": "*" });
+    expect(existing.status).toBe(304);
+    expect(getHeader(existing, "etag")).toBe(tag);
   });
 
   it("refreshes public content after a news write without a settings change", async () => {

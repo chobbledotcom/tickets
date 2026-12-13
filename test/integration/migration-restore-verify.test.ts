@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
-import { getDb } from "#db/client.ts";
+import { getDb, requireOnePrimary } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import type { Trigger } from "#db/migrations/schema/types.ts";
 import { assertLiveTableColumns } from "#db/migrations/schema-assertions.ts";
@@ -18,6 +18,7 @@ import {
   dropOwnedObjects,
   migrationById,
   seedSentinelListing,
+  sentinelListingExists,
   triggerExists,
 } from "#test/integration/db/migration-restore/helpers.ts";
 import {
@@ -25,9 +26,16 @@ import {
   tableRowCount,
 } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { indexExists } from "#test-utils/migrations.ts";
+import { indexExists, runUpgradeFromRelease } from "#test-utils/migrations.ts";
 
 const MIGRATIONS = await loadMigrations();
+const contentRevisionMigration = migrationById("2026-12-19_content_revision");
+const storedRevision = () =>
+  requireOnePrimary<{ counter: number; token: string }>(
+    sql`SELECT json_extract(value, '$[0]') AS token, json_extract(value, '$[1]') AS counter
+        FROM settings WHERE key = 'content_revision'`,
+  );
+
 /** The one of `listings` and `events` SQLite holds, so a rename is asserted by
  *  the name present rather than by an absent one alone. */
 const tableNames = async (): Promise<string[]> => {
@@ -96,7 +104,37 @@ describeWithEnv(
       // stock_movements to widen its kind CHECK, and it has its own migration
       // test. The stock note-entities migration recreates system_notes to
       // widen its entity_type CHECK, and it has its own migration test.
-      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 33);
+      const covered = new Set([
+        ...additiveMigrations,
+        contentRevisionMigration,
+      ]);
+      expect(covered.size).toBe(MIGRATIONS.length - 33);
+    });
+
+    it(`restores ${contentRevisionMigration.id} on a database without a revision`, async () => {
+      await seedSentinelListing();
+      await getDb().execute(
+        sql`DELETE FROM settings WHERE key = 'content_revision'`,
+      );
+      await runUpgradeFromRelease(
+        "Link stock items to multiple listings with quantities.",
+        contentRevisionMigration.id,
+      );
+
+      expect(await sentinelListingExists()).toBe(true);
+      const installed = await storedRevision();
+      expect(installed.token).toMatch(/\S/);
+      expect(installed.counter).toBeGreaterThanOrEqual(0);
+
+      await getDb().execute(
+        sql`UPDATE listings SET max_attendees = 11 WHERE name = 'sentinel-listing'`,
+      );
+      const changed = await storedRevision();
+      expect(changed.counter).toBe(installed.counter + 1);
+      expect(changed.token).not.toBe(installed.token);
+
+      await contentRevisionMigration.up();
+      expect(await storedRevision()).toEqual(changed);
     });
 
     it("restores triggers attached to a dropped table", async () => {

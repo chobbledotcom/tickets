@@ -28,7 +28,11 @@ import {
   temporaryErrorResponse,
   withCookie,
 } from "#routes/response.ts";
-import { getPrefix, settingsForPath } from "#routes/settings-bundles.ts";
+import {
+  getPrefix,
+  SYSTEM_LAYOUT_SETTINGS,
+  settingsForPath,
+} from "#routes/settings-bundles.ts";
 import { parseCookies, parseRequest } from "#routes/url.ts";
 import {
   loadEffectiveDomain,
@@ -108,6 +112,16 @@ const handleRequestInternal = defineAppRoute(
   },
 );
 
+const migrationPage = async (): Promise<Response> => {
+  try {
+    await settings.loadKeys(SYSTEM_LAYOUT_SETTINGS);
+  } catch (error) {
+    // A database that cannot supply the layout must not hide the migration notice.
+    if (!isDatabaseError(error)) throw error;
+  }
+  return migrationInProgressResponse();
+};
+
 const initializeDatabaseForPath = async (
   path: string,
 ): Promise<Response | null> => {
@@ -120,7 +134,7 @@ const initializeDatabaseForPath = async (
       return await publicPageResponse(siteNotActivatedPage, 503);
     }
     if (error instanceof MigrationInProgressError) {
-      return await migrationInProgressResponse();
+      return await migrationPage();
     }
     throw error;
   }

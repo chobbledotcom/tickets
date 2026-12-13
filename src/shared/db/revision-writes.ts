@@ -1,4 +1,9 @@
-import type { InStatement, ResultSet } from "@libsql/client";
+import {
+  type InStatement,
+  LibsqlBatchError,
+  LibsqlError,
+  type ResultSet,
+} from "@libsql/client";
 import { advanceContentRevision } from "#db/revision-sql.ts";
 import { sqlOf, writeSqlOf } from "#db/sql-text.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -7,6 +12,24 @@ export const writesRows = (statement: InStatement): boolean =>
   /^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(writeSqlOf(sqlOf(statement)));
 
 type RunBatch = (statements: InStatement[]) => Promise<ResultSet[]>;
+
+/** libsql adds the error code twice when it wraps a failed statement in a batch. */
+const rethrowWriteError = (error: unknown): never => {
+  if (
+    error instanceof LibsqlBatchError &&
+    error.statementIndex === 0 &&
+    error.cause instanceof Error
+  ) {
+    throw new LibsqlError(
+      error.cause.message,
+      error.code,
+      error.extendedCode,
+      error.rawCode,
+      error,
+    );
+  }
+  throw error;
+};
 
 /** A SELECT or a schema command stays on the native single-statement path. */
 export const executeWithRevision = async (
@@ -19,7 +42,7 @@ export const executeWithRevision = async (
   const results = await batch([
     statement,
     advanceContentRevision(token(), true),
-  ]);
+  ]).catch(rethrowWriteError);
   return requireValue(results[0], "Write result is missing");
 };
 

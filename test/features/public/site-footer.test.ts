@@ -1,3 +1,4 @@
+import { LibsqlError } from "@libsql/client";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
@@ -30,7 +31,8 @@ import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts
 import { provisionTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { withMigrationLock } from "#test-utils/db-helpers/migration-lock.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { adminGet } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
@@ -329,13 +331,35 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
       `Almost there.![FooterMigration](img#${image.id})`,
     );
     await withMigrationLock(async () => {
+      const response = await handleRequest(mockRequest("/"));
+      expect(response.headers.get("etag")).toBeNull();
       const html = await expectHtmlResponse(
-        await handleRequest(mockRequest("/")),
+        response,
         503,
         "Update In Progress",
         `<img src="/image/${image.filename}" alt="FooterMigration">`,
       );
       assert(!html.includes("img#"));
+    });
+  });
+
+  it("keeps the migration notice when the layout settings are unavailable", async () => {
+    const footer = "This footer needs the layout settings.";
+    await settings.update.siteFooter(footer);
+    await withMigrationLock(async () => {
+      using _layoutRead = aroundDbRead(
+        (query) => query.includes("FROM settings WHERE key IN (?"),
+        () => {
+          throw new LibsqlError("layout settings unavailable", "SQLITE_SCHEMA");
+        },
+      );
+      const response = await handleRequest(mockRequest("/"));
+      const html = await expectHtmlResponse(
+        response,
+        503,
+        "Update In Progress",
+      );
+      expect(html).not.toContain(footer);
     });
   });
 

@@ -64,25 +64,22 @@ describeWithEnv("public page reads", { db: true }, () => {
     await owner.submit(path, { termsAndConditions: "First terms img#8765" });
     const form = await owner.get(path);
     const visitor = createApp(inProcess);
-    const paused = Promise.withResolvers<void>();
+    const paused = Promise.withResolvers<"image read">();
     const resume = Promise.withResolvers<void>();
     using _pause = aroundDbRead(
       (sql) => /\bFROM\s+"?images\b/i.test(sql) && sql.includes("filename"),
       async (read) => {
         const rows = await read();
-        paused.resolve();
+        paused.resolve("image read");
         await resume.promise;
         return rows;
       },
     );
     const rendering = visitor.get("/terms");
     try {
-      await Promise.race([
-        paused.promise,
-        rendering.then(() => {
-          throw new Error("The terms page did not read its image.");
-        }),
-      ]);
+      expect(await Promise.race([paused.promise, rendering])).toBe(
+        "image read",
+      );
       await owner.submitPage(form, path, {
         termsAndConditions: "Replacement terms",
       });

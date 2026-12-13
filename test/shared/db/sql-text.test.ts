@@ -27,8 +27,6 @@ describe("SQL text", () => {
     "SELECT_1",
     "PRAGMA table_info(listings)",
     "EXPLAIN SELECT 1",
-    "-- comment\nSELECT 1",
-    "/* comment */ SELECT 1",
     "INSERT INTO listings VALUES (1)",
     "UPDATE listings SET id = 2",
     "DELETE FROM listings",
@@ -37,6 +35,15 @@ describe("SQL text", () => {
     it(`does not classify non-SELECT SQL as a read: ${JSON.stringify(sql)}`, () => {
       expect(isReadSql(sql)).toBe(false);
       expect(writeSqlOf(sql)).toBe(sql);
+    });
+  }
+
+  for (const comment of ["-- comment\n", "/* comment */ "]) {
+    it(`classifies reads and writes after ${JSON.stringify(comment)}`, () => {
+      expect(isReadSql(`${comment}SELECT 1`)).toBe(true);
+      const update = "UPDATE listings SET id = 2";
+      expect(writeSqlOf(comment + update)).toBe(update);
+      expect(isReadSql(comment + update)).toBe(false);
     });
   }
 

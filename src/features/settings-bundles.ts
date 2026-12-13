@@ -19,6 +19,14 @@ export const getPrefix = (path: string): string => {
   return i === -1 ? path.slice(1) : path.slice(1, i);
 };
 
+/** Settings that the system page layout needs before a route can run. */
+export const SYSTEM_LAYOUT_SETTINGS = [
+  CONFIG_KEYS.THEME,
+  CONFIG_KEYS.UNDERLINE_LINKS,
+  CONFIG_KEYS.HEADER_IMAGE_URL,
+  CONFIG_KEYS.SITE_FOOTER,
+] as const;
+
 /**
  * Keys every request needs regardless of route. Unconditional code reads these
  * entries: domain resolution, routing gates, error `Layout`, CSP rebuild,
@@ -38,12 +46,7 @@ const INFRA_SETTINGS: readonly string[] = [
   CONFIG_KEYS.BUNNY_SUBDOMAIN,
   CONFIG_KEYS.SETUP_COMPLETE,
   CONFIG_KEYS.SHOW_PUBLIC_API,
-  CONFIG_KEYS.THEME,
-  CONFIG_KEYS.UNDERLINE_LINKS,
-  CONFIG_KEYS.HEADER_IMAGE_URL,
-  // The Layout renders the site footer on every page but admin's, so the key
-  // rides with the other Layout-read settings.
-  CONFIG_KEYS.SITE_FOOTER,
+  ...SYSTEM_LAYOUT_SETTINGS,
   CONFIG_KEYS.CHOBBLE_CREDIT_ON_SITE,
   CONFIG_KEYS.PAYMENT_PROVIDER,
   CONFIG_KEYS.SQUARE_SANDBOX,
