@@ -158,7 +158,7 @@ const StatusField = ({ data }: AttendeeFormProps): JSX.Element => {
 const formHasError = (data: AttendeeFormTemplateData): boolean =>
   Boolean(
     data.saveError || data.formError || data.attendeeError || data.dateError,
-  ) || data.parsed.lines.some((line) => line.error !== null);
+  ) || data.parsed.lines.some((line) => line.fault !== null);
 
 /** The attendee's own contact fields — name, status, and the optional email,
  * phone, address, and special instructions. The form's first section. */

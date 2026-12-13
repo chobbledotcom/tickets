@@ -10,7 +10,7 @@ import {
   type ItemLinkTarget,
   itemLinkTables,
 } from "#shared/item-links/target.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result, refuse } from "#shared/result.ts";
 
 export const imageTargetExistsOn = (tx: TxScope, target: ItemLinkTarget) =>
   existsOn(tx, records[itemLinkTables[target.kind]].byId(target.id));
@@ -26,11 +26,10 @@ export const chooseItemImages = (
   imageIds: readonly number[],
 ): Promise<Result<number[], "notFound" | "unavailable">> =>
   withTransaction(async (tx) => {
-    if (!(await imageTargetExistsOn(tx, target)))
-      return errorResult("notFound");
+    if (!(await imageTargetExistsOn(tx, target))) return refuse("notFound");
     const ids = unique([...imageIds]);
     const found = await txIdSet(tx, ids, availableImageIds);
-    if (found.size !== ids.length) return errorResult("unavailable");
+    if (found.size !== ids.length) return refuse("unavailable");
     await setImagesForItem({
       imageIds: ids,
       itemId: target.id,

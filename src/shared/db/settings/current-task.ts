@@ -67,7 +67,10 @@ export const withCurrentTask = async <T>(
     const currentVersion = Number(version.rows[0]?.value);
     return expectedVersion !== undefined && expectedVersion !== currentVersion
       ? staleTask()
-      : { error: "Another task is already in progress", ok: false };
+      : {
+          error: t("settings.task_in_progress"),
+          ok: false,
+        };
   }
   syncCache((s) => {
     s.values.set(CONFIG_KEYS.CURRENT_TASK, taskName);

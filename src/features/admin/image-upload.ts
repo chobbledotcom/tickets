@@ -10,6 +10,7 @@ import { notFoundResponse, redirect } from "#routes/response.ts";
 import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import {
   type ImageFile,
   type ImageMetadata,
@@ -30,7 +31,9 @@ const base64Bytes = (text: string): Result<Uint8Array> => {
   try {
     return okResult(Uint8Array.fromBase64(text));
   } catch {
-    return errorResult("file must be base64 text");
+    return errorResult(
+      apiFaultText(paramFault("text", "file", "must be base64 text")),
+    );
   }
 };
 

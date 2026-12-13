@@ -7,7 +7,7 @@
 import * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result, refuse } from "#shared/result.ts";
 import {
   atlasMachineFrom,
   factsFromNode,
@@ -208,11 +208,11 @@ export const statusMachine = <
       command: v.InferOutput<typeof TransitionSchema>,
     ): Result<StoredStatus<Status>, "refused" | "stale"> => {
       if (revisionIsStale(stored, command.revision)) {
-        return errorResult("stale");
+        return refuse("stale");
       }
       const status = moveOrRefusal(stored.status, command.event);
       return status === "refused"
-        ? errorResult("refused")
+        ? refuse("refused")
         : okResult({ revision: stored.revision + 1, status });
     },
     /** The form sends text. The schema of the body checks the read values. */

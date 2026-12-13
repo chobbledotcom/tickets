@@ -49,6 +49,7 @@ import { ExclusiveExternalTargetSchema } from "#shared/admin-api-external-source
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { paramFault, type Refusal, refusalText } from "#shared/param-faults.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
 import { apiEntityGate, requireTextField } from "#shared/rest/crud-parsers.ts";
@@ -60,22 +61,43 @@ import {
   parsePositiveInt,
 } from "#shared/validation/number.ts";
 
+/** The kinds of fault in one external link. */
+export type LinkFaultCode =
+  | "array"
+  | "date"
+  | "link"
+  | "link_id"
+  | "link_type"
+  | "required"
+  | "text";
+
+/** A refused external link, or words that suit a person already. */
+export type ExternalLinkRefusal = Refusal<LinkFaultCode>;
+
 /** The refused link kind message names the values the picklist accepts, so the
  *  two cannot drift apart. */
 const LINK_KIND_VALUES = EXTERNAL_LINK_KINDS.join(", ");
 
 /** One link kind, from a body field or a query value. */
-const parseLinkKind = (value: unknown): Result<ExternalLinkKind> => {
+const parseLinkKind = (
+  value: unknown,
+): Result<ExternalLinkKind, ExternalLinkRefusal> => {
   const parsed = v.safeParse(ExternalLinkKindSchema, value);
   return parsed.success
     ? okResult(parsed.output)
-    : errorResult(`link_type must be one of: ${LINK_KIND_VALUES}`);
+    : errorResult(
+        paramFault(
+          "link_type",
+          "link_type",
+          `must be one of: ${LINK_KIND_VALUES}`,
+        ),
+      );
 };
 
 /** The external id a body carries: non-empty text of a bounded length. */
 export const requiredExternalId = (
   body: Record<string, unknown>,
-): Result<string> => {
+): Result<string, ExternalLinkRefusal> => {
   const externalId = requireTextField(body, "external_id");
   if (!externalId.ok) return externalId;
   return withinCaps(
@@ -94,11 +116,17 @@ export const externalLinkReference = (body: {
     return okResult(undefined);
   }
   if (externalId === undefined || sourceId === undefined) {
-    return errorResult("external_source_id and external_id go together");
+    return errorResult(
+      paramFault("link", "", "external_source_id and external_id go together"),
+    );
   }
   if (typeof sourceId !== "number" || !isPositiveSafeInteger(sourceId)) {
     return errorResult(
-      "external_source_id must be a whole number of 1 or more",
+      paramFault(
+        "link",
+        "external_source_id",
+        "must be a whole number of 1 or more",
+      ),
     );
   }
   const checked = requiredExternalId({ external_id: externalId });
@@ -107,13 +135,19 @@ export const externalLinkReference = (body: {
     : checked;
 };
 
+/** The refusal of a whole-number link id. */
+const wholeNumberLinkId = (): Result<never, ExternalLinkRefusal> =>
+  errorResult(
+    paramFault("link_id", "link_id", "must be a whole number of 1 or more"),
+  );
+
 /** One link write: the record's kind, which one, and its id at the source. An
  *  absent external id means the other system has not named the record yet. */
 const parseLinkWrite = (
   body: Record<string, unknown>,
-): Result<ExternalLinkWrite> => {
+): Result<ExternalLinkWrite, ExternalLinkRefusal> => {
   const supplied = body.external_id;
-  const externalId: Result<string | null> =
+  const externalId: Result<string | null, ExternalLinkRefusal> =
     supplied === undefined || supplied === null
       ? okResult(null)
       : requiredExternalId(body);
@@ -122,7 +156,7 @@ const parseLinkWrite = (
   if (!linkType.ok) return linkType;
   const { link_id: linkId } = body;
   if (typeof linkId !== "number" || !isPositiveSafeInteger(linkId)) {
-    return errorResult("link_id must be a whole number of 1 or more");
+    return wholeNumberLinkId();
   }
   return okResult({
     externalId: externalId.value,
@@ -134,17 +168,19 @@ const parseLinkWrite = (
 /** The one record a links read asks for. Both parts are required. */
 const parseRecordSearch = (
   params: URLSearchParams,
-): Result<ExternalLinkTarget> => {
+): Result<ExternalLinkTarget, ExternalLinkRefusal> => {
   const rawType = params.get("link_type");
   const rawId = params.get("link_id");
   if (rawType === null || rawId === null) {
-    return errorResult("link_type and link_id go together");
+    return errorResult(
+      paramFault("link", "", "link_type and link_id go together"),
+    );
   }
   const linkType = parseLinkKind(rawType);
   if (!linkType.ok) return linkType;
   const linkId = parsePositiveInt(rawId);
   if (linkId === null) {
-    return errorResult("link_id must be a whole number of 1 or more");
+    return wholeNumberLinkId();
   }
   return okResult(externalLinkTargets.of(linkType.value)(linkId));
 };
@@ -153,7 +189,7 @@ const parseRecordSearch = (
  *  at, or no filter at all. */
 const parseLinkFilter = (
   params: URLSearchParams,
-): Result<ExternalLinkFilter> => {
+): Result<ExternalLinkFilter, ExternalLinkRefusal> => {
   const externalId = params.get("external_id");
   if (externalId !== null) return okResult({ externalId, kind: "external" });
   if (params.get("link_type") === null && params.get("link_id") === null) {
@@ -227,7 +263,7 @@ const withExistingLink = (
  *  or to the links of one record. */
 const handleLinkList = underSource(async ({ request, source }) => {
   const filter = parseLinkFilter(new URL(request.url).searchParams);
-  if (!filter.ok) return apiErrorResponse(filter.error);
+  if (!filter.ok) return apiErrorResponse(refusalText(filter.error));
   const links = await listExternalSourceLinks(source.id, filter.value);
   return jsonResponse({
     links: links.map((link) => toLinkResponse(link, source.urlPattern)),
@@ -257,7 +293,7 @@ const toSourceLinkResponse = (
  *  "where else does this appear?", whatever the number of sources. */
 const handleLinkSearch = ownerRead(async (params) => {
   const target = parseRecordSearch(params);
-  if (!target.ok) return apiErrorResponse(target.error);
+  if (!target.ok) return apiErrorResponse(refusalText(target.error));
   const [links, sources] = await Promise.all([
     listExternalLinksForTarget(target.value),
     getAllExternalSources(),
@@ -313,7 +349,9 @@ const withLinkWrite = async (
   run: (write: ExternalLinkWrite) => Promise<Response>,
 ): Promise<Response> => {
   const write = parseLinkWrite(body);
-  return write.ok ? run(write.value) : apiErrorResponse(write.error);
+  return write.ok
+    ? run(write.value)
+    : apiErrorResponse(refusalText(write.error));
 };
 
 const handleLinkCreate = underSource(({ body, source }) =>

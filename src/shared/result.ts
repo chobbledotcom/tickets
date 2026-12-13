@@ -26,16 +26,34 @@ export const errorResult = <E = string>(error: E): { error: E; ok: false } => ({
   ok: false,
 });
 
+/** Refuse with one code of a closed set. The reader of the code writes the
+ *  words, so a result never holds a sentence. `paramFault` is the shape for a
+ *  refusal that names a parameter. */
+export const refuse = <Code extends string>(
+  code: Code,
+): Result<never, Code> => ({
+  error: code,
+  ok: false,
+});
+
+/** Continue a successful result with `run`, or answer the same refusal. */
+export const andThen = <Value, Output, Error>(
+  result: Result<Value, Error>,
+  run: (value: Value) => Output,
+): Result<Output, Error> => (result.ok ? okResult(run(result.value)) : result);
+
 /** Parse every item with one shared first-error traversal. The parser sees the
  * item's index, so a refusal can name its place. */
 export const parseEach =
-  <Input, Output>(parseItem: (item: Input, index: number) => Result<Output>) =>
-  (items: readonly Input[]): Result<Output[]> =>
+  <Input, Output, Error>(
+    parseItem: (item: Input, index: number) => Result<Output, Error>,
+  ) =>
+  (items: readonly Input[]): Result<Output[], Error> =>
     reduce(
       (
-        result: Result<Output[]>,
+        result: Result<Output[], Error>,
         [index, item]: readonly [number, Input],
-      ): Result<Output[]> => {
+      ): Result<Output[], Error> => {
         if (!result.ok) return result;
         const parsed = parseItem(item, index);
         if (!parsed.ok) return parsed;

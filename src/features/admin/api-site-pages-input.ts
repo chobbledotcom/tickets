@@ -26,6 +26,11 @@ import { cappedBoxText, type Field } from "#shared/forms/field.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
+import {
+  apiFaultText,
+  paramFault,
+  type Refusal,
+} from "#shared/param-faults.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
 import { parseApiBody, writeRequiredText } from "#shared/rest/crud-parsers.ts";
 import {
@@ -112,7 +117,7 @@ const pageText = (
 export const toPageWrite = (
   write: CreateSitePageBody | UpdateSitePageBody,
   existing: SitePage | null,
-): Result<SitePageWriteInput> => {
+): Result<SitePageWriteInput, Refusal> => {
   const named = writeRequiredText("name", write.name, existing?.name ?? null);
   if (!named.ok) return named;
   // The site-page record declares no FieldSpecs list, so the page's own form
@@ -200,7 +205,15 @@ export const toListingsPageUpdate = (
   categoriesEnabled: boolean,
 ): Result<ListingsPageState> => {
   if (!categoriesEnabled && body.public_listings_mode !== undefined) {
-    return errorResult("public_listings_mode needs categories turned on");
+    return errorResult(
+      apiFaultText(
+        paramFault(
+          "categories",
+          "public_listings_mode",
+          "needs categories turned on",
+        ),
+      ),
+    );
   }
   const parsed = parseFixedPage(ListingsPageBodySchema, body, stored.content);
   if (!parsed.ok) return parsed;

@@ -8,3 +8,8 @@ export type FlashFields = {
   success?: string | undefined;
   info?: string | undefined;
 };
+
+/** The words of a flash message, which the redirect wrote with `t`. This step
+ *  names the boundary for a template, so a page never prints a parser's
+ *  sentence. */
+export const flashMessage = (message: string): string => message;

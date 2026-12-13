@@ -17,13 +17,18 @@ import {
 } from "#shared/built-sites-list.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
 import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { siteHostingAccess } from "#shared/site-hosting.ts";
 import { rotateRenewalToken } from "#shared/site-renewal.ts";
-import { provisionSiteScheduler } from "#shared/site-scheduler.ts";
+import {
+  provisionSiteScheduler,
+  SCHEDULER_FAULT_KEYS,
+  type SchedulerFaultCode,
+} from "#shared/site-scheduler.ts";
 import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
 import {
   deployAndReport,
@@ -102,14 +107,20 @@ const pages = recordPages(builtSiteRecord, {
   toInput: extractBuiltSiteInput,
 });
 
+/** The words a person reads for a refused scheduled task key. */
+const schedulerFailure = (error: Refusal<SchedulerFaultCode>): string =>
+  typeof error === "string" ? error : t(SCHEDULER_FAULT_KEYS[error.code]);
+
 const handleProvisionSiteScheduler = builtSiteFormPost(
-  async (site, _session, _form, _request) =>
-    answerTab(
+  async (site, _session, _form, _request) => {
+    const result = await provisionSiteScheduler(site.id);
+    return answerTab(
       "maintenance",
       site.id,
-      await provisionSiteScheduler(site.id),
+      result.ok ? result : { error: schedulerFailure(result.error), ok: false },
       t("built_sites.maintenance_provisioned"),
-    ),
+    );
+  },
 );
 
 const handleAddUptimeMonitor = builtSiteFormPost(

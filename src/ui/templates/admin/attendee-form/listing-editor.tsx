@@ -12,6 +12,7 @@ import {
   type AttendeeFormLine,
   isPaymentLockedLine,
   isRetainedLine,
+  type LineFault,
 } from "#routes/admin/attendee-form-model.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
@@ -160,6 +161,20 @@ const listingQuantityCell = listingCell((listing, line, _data, index) => {
   );
 });
 
+/** The catalog key of each refused line. */
+const LINE_FAULT_KEYS = {
+  price_invalid: "attendee_form.price_invalid",
+  price_without_quantity: "attendee_form.price_without_quantity",
+  qty_max: "attendee_form.qty_max",
+} as const;
+
+/** The words a person reads for one refused line. */
+const lineFaultText = (fault: LineFault): string =>
+  t(
+    LINE_FAULT_KEYS[fault.code],
+    fault.code === "qty_max" ? { max: fault.max } : undefined,
+  );
+
 const listingNoticesCell = (
   line: AttendeeFormLine,
   data: AttendeeFormTemplateData,
@@ -173,7 +188,7 @@ const listingNoticesCell = (
         )}
       </div>
     ) : null}
-    {line.error ? <ErrorAlert>{line.error}</ErrorAlert> : null}
+    {line.fault ? <ErrorAlert>{lineFaultText(line.fault)}</ErrorAlert> : null}
     {(data.lineWarnings.get(line.listingId) ?? []).map((warning) => (
       <div class="warning small" role="alert">
         {warning}

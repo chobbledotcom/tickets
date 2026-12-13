@@ -195,8 +195,8 @@ describe("ListingEditor", () => {
       start_at: "2026-07-01T00:00:00Z",
     });
     const bookedLine = attendeeFormLine({
-      error: "Choose a smaller quantity.",
       existingBooking,
+      fault: { code: "qty_max", max: 3 },
       key: "1|2026-07-01",
       listing: testListingWithCount({
         active: false,
@@ -246,7 +246,7 @@ describe("ListingEditor", () => {
       '<td class="attendee-line-qty">',
       "<th></th>",
       '<label class="small">',
-      "Choose a smaller quantity.",
+      "Quantity must be at most 3.",
       "Checked in",
       "Refunded",
       "Inactive",

@@ -24,6 +24,7 @@ import {
   prepareChildEdges,
   prepareListingJoins,
 } from "#routes/admin/api-listing-joins.ts";
+import { refusalText } from "#shared/param-faults.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -129,7 +130,7 @@ const unrelatedUpdateInput = async (
     resolved,
     { adminLevel: "owner" },
   );
-  if (!result.ok) throw new Error(result.error);
+  if (!result.ok) throw new Error(refusalText(result.error));
   return { input: result.value, resolved };
 };
 
@@ -227,7 +228,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
       resolved,
       { adminLevel: "owner" },
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(refusalText(result.error));
 
     // Another operator's save adds the package after this update read its
     // membership.
@@ -277,7 +278,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
       resolved,
       { adminLevel: "owner" },
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(refusalText(result.error));
 
     await setListingGroups(listing.id, [hiddenPackage.id]);
 

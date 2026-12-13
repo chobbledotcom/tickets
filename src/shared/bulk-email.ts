@@ -47,6 +47,7 @@ import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { rewriteImageDestinations } from "#shared/markdown.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowMs } from "#shared/now.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 import { isRecord } from "#types";
@@ -126,7 +127,12 @@ const checkedText = (
   clean: (text: string) => string,
 ): { ok: true; text: string } | { ok: false; error: string } => {
   const text = clean(raw);
-  if (!text) return { error: `${field} is required`, ok: false };
+  if (!text) {
+    return {
+      error: apiFaultText(paramFault("required", field, "is required")),
+      ok: false,
+    };
+  }
   const tooLong = tooLongErrorOrNull([{ label: field, max, text }]);
   if (tooLong !== null) return { error: tooLong, ok: false };
   return { ok: true, text };

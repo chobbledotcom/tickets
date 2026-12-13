@@ -37,7 +37,7 @@ import { columnName } from "#shared/column-names.ts";
 import type { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 
 /** Name of the status seeded on first run so there is always at least one. */
 export const DEFAULT_ATTENDEE_STATUS_NAME = "Confirmed";
@@ -407,7 +407,7 @@ const deleteStatus = (
     if (blocker) return errorResult(blocker);
 
     if ((await reassignHeldAttendees(tx, id, reassignTo)) === null) {
-      return errorResult("status_in_use");
+      return refuse("status_in_use");
     }
 
     await tx.execute(deleteFrom(tables.attendee_statuses).where({ id }));

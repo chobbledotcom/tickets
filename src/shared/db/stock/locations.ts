@@ -32,7 +32,7 @@ import {
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
-import { okResult, type Result } from "#shared/result.ts";
+import { andThen, okResult, type Result } from "#shared/result.ts";
 import type { LocationCapacity } from "#shared/stock/calculators.ts";
 import type {
   StockLocationSaveFailure,
@@ -256,10 +256,8 @@ const moveStockLocation = statusCommand({
 export const transitionStockLocation = async (
   id: number,
   command: StockLocationTransition,
-): Promise<Result<StockLocation, StockLocationTransitionFailure>> => {
-  const moved = await moveStockLocation(id, command);
-  return moved.ok ? okResult(withPathParts(moved.value)) : moved;
-};
+): Promise<Result<StockLocation, StockLocationTransitionFailure>> =>
+  andThen(await moveStockLocation(id, command), withPathParts);
 
 /** Delete one location and its attributes, notes, and image uses. */
 export const deleteStockLocation = deleteStoredRow({

@@ -10,6 +10,7 @@ import {
 } from "#db/groups.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { packageGroups } from "#shared/package-membership.ts";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import type {
   CreateGroupBody,
   PackageMemberBody,
@@ -105,7 +106,7 @@ export const groupApiRoutes = recordApi(groupRecord, {
       values,
       body: CreateGroupBody | UpdateGroupBody,
       existing: Group | null,
-    ): Promise<Result<GroupInput>> => {
+    ): Promise<Result<GroupInput, Refusal>> => {
       if (body.category_ids !== undefined) {
         const closed = closedFieldErrorOrNull(
           apiClosedFields(closedFieldsFor(GROUP_WRITE_KEYS, undefined)),
@@ -118,7 +119,11 @@ export const groupApiRoutes = recordApi(groupRecord, {
       const members = body.package_members?.map(toPackageMemberInput);
       if (!existing && members !== undefined) {
         return errorResult(
-          "package_members cannot be set on create; create the group, assign listings, then update it",
+          paramFault(
+            "group",
+            "",
+            "package_members cannot be set on create; create the group, assign listings, then update it",
+          ),
         );
       }
       return okResult({

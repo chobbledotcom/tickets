@@ -8,8 +8,22 @@ import type {
   CreateAdjustment,
   CreateReceipts,
 } from "#shared/checkout-complete.ts";
+import {
+  type ParamFault,
+  paramFault,
+  type Refusal,
+} from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
+
+/** The kinds of fault in a booking money input. A page writes its own sentence
+ *  for each kind. */
+export type BookingInputCode =
+  | "amount"
+  | "array"
+  | "price"
+  | "taxable"
+  | "text";
 
 /** The per-purchase cap a booking line's quantity must respect: one line never
  *  books more places than its listing allows in a single purchase. */
@@ -30,11 +44,15 @@ export const isValidAdjustmentAmount = (amount: number): boolean =>
 export const parseLinePrice = (
   raw: unknown,
   at: string,
-): Result<number | undefined> => {
+): Result<number | undefined, ParamFault<BookingInputCode>> => {
   if (raw === undefined) return okResult(undefined);
   if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) {
     return errorResult(
-      `${at}.price must be a whole number of pence or cents from 0`,
+      paramFault(
+        "price",
+        `${at}.price`,
+        "must be a whole number of pence or cents from 0",
+      ),
     );
   }
   return okResult(raw);
@@ -50,31 +68,47 @@ const PAYMENT_SCHEMA = v.object({
 const parseAdjustment = (
   item: unknown,
   at: string,
-): Result<CreateAdjustment> => {
+): Result<CreateAdjustment, ParamFault<BookingInputCode>> => {
   if (item === null || typeof item !== "object" || Array.isArray(item)) {
-    return errorResult(`${at} must name a description and an amount`);
+    return errorResult(
+      paramFault("amount", at, "must name a description and an amount"),
+    );
   }
   const { amount, description, taxable } = item as Record<string, unknown>;
   if (typeof description !== "string" || description === "") {
-    return errorResult(`${at}.description must be text`);
+    return errorResult(paramFault("text", `${at}.description`, "must be text"));
   }
   if (description.length > ADJUSTMENT_DESCRIPTION_LIMIT) {
     return errorResult(
-      `${at}.description must be ${ADJUSTMENT_DESCRIPTION_LIMIT} characters or fewer`,
+      paramFault(
+        "text",
+        `${at}.description`,
+        `must be ${ADJUSTMENT_DESCRIPTION_LIMIT} characters or fewer`,
+      ),
     );
   }
   if (typeof amount !== "number" || !isValidAdjustmentAmount(amount)) {
     return errorResult(
-      `${at}.amount must be a whole number of pence or cents, not zero`,
+      paramFault(
+        "amount",
+        `${at}.amount`,
+        "must be a whole number of pence or cents, not zero",
+      ),
     );
   }
   if (taxable === undefined) return okResult({ amount, description });
   if (typeof taxable !== "boolean") {
-    return errorResult(`${at}.taxable must be true or false`);
+    return errorResult(
+      paramFault("taxable", `${at}.taxable`, "must be true or false"),
+    );
   }
   if (taxable && amount < 0) {
     return errorResult(
-      `${at}.taxable only applies to a charge, not a writeoff`,
+      paramFault(
+        "taxable",
+        `${at}.taxable`,
+        "only applies to a charge, not a writeoff",
+      ),
     );
   }
   return okResult({ amount, description, taxable });
@@ -82,13 +116,15 @@ const parseAdjustment = (
 
 /** Parse every element of an optional array, or the first refusal. Absent
  *  parses to an empty array. */
-export const parseEach = <T>(
+export const parseEach = <T, Code extends string>(
   raw: unknown,
   label: string,
-  parseOne: (item: unknown, at: string) => Result<T>,
-): Result<T[]> => {
+  parseOne: (item: unknown, at: string) => Result<T, Refusal<Code>>,
+): Result<T[], Refusal<Code | "array">> => {
   if (raw === undefined) return okResult([]);
-  if (!Array.isArray(raw)) return errorResult(`${label} must be an array`);
+  if (!Array.isArray(raw)) {
+    return errorResult(paramFault("array", label, "must be an array"));
+  }
   const values: T[] = [];
   for (const [index, item] of raw.entries()) {
     const parsed = parseOne(item, `${label}[${index}]`);
@@ -100,12 +136,18 @@ export const parseEach = <T>(
 
 /** The payments a create records, or the refusal. Each is one cash amount
  *  already received (minor units). Absent means nothing was collected. */
-export const parsePayments = (raw: unknown): Result<number[]> =>
+export const parsePayments = (
+  raw: unknown,
+): Result<number[], Refusal<BookingInputCode>> =>
   parseEach(raw, "payments", (item, at) => {
     const parsed = v.safeParse(PAYMENT_SCHEMA, item);
     if (!parsed.success) {
       return errorResult(
-        `${at}.amount must be a positive whole number of pence or cents`,
+        paramFault(
+          "amount",
+          `${at}.amount`,
+          "must be a positive whole number of pence or cents",
+        ),
       );
     }
     return okResult(parsed.output.amount);
@@ -114,7 +156,9 @@ export const parsePayments = (raw: unknown): Result<number[]> =>
 /** The named one-off adjustments, or the refusal. Each names an amount
  *  (signed minor units, never zero) and a description. A positive amount bills
  *  the attendee. A negative one forgives part of the debt. */
-export const parseAdjustments = (raw: unknown): Result<CreateAdjustment[]> =>
+export const parseAdjustments = (
+  raw: unknown,
+): Result<CreateAdjustment[], Refusal<BookingInputCode>> =>
   parseEach(raw, "adjustments", parseAdjustment);
 
 /** The money a body records: the payments received and the named adjustments,
@@ -122,7 +166,7 @@ export const parseAdjustments = (raw: unknown): Result<CreateAdjustment[]> =>
 export const parseReceipts = (
   rawPayments: unknown,
   rawAdjustments: unknown,
-): Result<CreateReceipts> => {
+): Result<CreateReceipts, Refusal<BookingInputCode>> => {
   const payments = parsePayments(rawPayments);
   if (!payments.ok) return payments;
   const adjustments = parseAdjustments(rawAdjustments);

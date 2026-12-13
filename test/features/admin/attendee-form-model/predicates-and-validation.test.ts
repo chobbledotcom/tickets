@@ -102,7 +102,10 @@ describe("validateParsedForm", () => {
     );
     expect(result.valid).toBe(false);
     if (!result.valid) {
-      assertStringIncludes(result.values.lines[0]!.error ?? "", "at most 5");
+      expect(result.values.lines[0]!.fault).toEqual({
+        code: "qty_max",
+        max: 5,
+      });
     }
   });
 

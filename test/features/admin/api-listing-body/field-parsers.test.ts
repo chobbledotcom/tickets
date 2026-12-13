@@ -5,6 +5,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
+import { refusalText } from "#shared/param-faults.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { describeWithAttributes } from "#test-utils/feature-suites.ts";
 
@@ -22,7 +23,7 @@ describeWithAttributes(
         }),
       );
 
-      if (!result.ok) throw new Error(result.error);
+      if (!result.ok) throw new Error(refusalText(result.error));
       expect(result.value.date).toBe("");
     });
 
@@ -50,7 +51,7 @@ describeWithAttributes(
         { adminLevel: "owner" },
       );
 
-      if (!result.ok) throw new Error(result.error);
+      if (!result.ok) throw new Error(refusalText(result.error));
       expect(result.value.attributeOptionIds).toEqual([7, 9]);
     });
 

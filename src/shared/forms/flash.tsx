@@ -1,6 +1,6 @@
 // effects: pure
 import { consumeFlash, getFlash } from "#shared/flash-context.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
+import { type FlashFields, flashMessage } from "#shared/flash-fields.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
 
 export const Flash = ({ error, success, info }: FlashFields): JSX.Element => {
@@ -17,7 +17,7 @@ export const Flash = ({ error, success, info }: FlashFields): JSX.Element => {
           {info}
         </div>
       ) : null}
-      {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+      {error ? <ErrorAlert>{flashMessage(error)}</ErrorAlert> : null}
     </>
   );
 };

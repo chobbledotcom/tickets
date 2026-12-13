@@ -27,6 +27,7 @@ import {
   validateCustomDomainImpl,
 } from "#shared/bunny-pull-zone.ts";
 import { delay } from "#shared/now.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { HostingProviderApi } from "#shared/provider-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
@@ -119,7 +120,11 @@ export const bunnyHostingProvider: HostingProviderApi = {
   },
   async setSecrets(hostingId, secrets) {
     const scriptId = Number(hostingId);
-    if (Number.isNaN(scriptId)) return errorResult("No hostingId");
+    if (Number.isNaN(scriptId)) {
+      return errorResult(
+        apiFaultText(paramFault("hosting", "", "No hostingId")),
+      );
+    }
     for (const [name, value] of secrets) {
       const r = await bunnyCdnApi.setEdgeScriptSecret(scriptId, name, value);
       if (!r.ok) return r;

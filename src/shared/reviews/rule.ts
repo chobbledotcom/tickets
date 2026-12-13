@@ -5,7 +5,7 @@
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import type { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result, refuse } from "#shared/result.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { isRating } from "#shared/validation/rating.ts";
 import { isWebAddress } from "#shared/validation/web-address.ts";
@@ -34,16 +34,16 @@ export const reviewRule = (
   input: UncheckedReview,
 ): Result<ReviewInput, ReviewRuleError> => {
   const name = input.name.trim();
-  if (name === "") return errorResult("nameRequired");
+  if (name === "") return refuse("nameRequired");
   if (input.rating !== null && !isRating(input.rating)) {
-    return errorResult("ratingInvalid");
+    return refuse("ratingInvalid");
   }
   const date = parseDateString(input.date);
-  if (date === null) return errorResult("dateInvalid");
+  if (date === null) return refuse("dateInvalid");
   const text = input.text.trim();
-  if (text === "") return errorResult("textRequired");
+  if (text === "") return refuse("textRequired");
   const url = input.url === null ? "" : input.url.trim();
-  if (url !== "" && !isWebAddress(url)) return errorResult("urlInvalid");
+  if (url !== "" && !isWebAddress(url)) return refuse("urlInvalid");
   return okResult({
     date,
     ...(input.externalLink === undefined

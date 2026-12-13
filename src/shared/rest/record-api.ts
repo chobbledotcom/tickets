@@ -21,6 +21,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   CrudApiHandlers,
@@ -289,9 +290,11 @@ export const recordApi = <
   >(
     key: Key,
     body: Record<string, unknown>,
-    toInput: (parsed: WriteBody<Entry[Key]>) => AsyncResult<InputOf<Shape>>,
+    toInput: (
+      parsed: WriteBody<Entry[Key]>,
+    ) => AsyncResult<InputOf<Shape>, Refusal>,
   ): Promise<
-    Result<{ body: WriteBody<Entry[Key]>; input: InputOf<Shape> }>
+    Result<{ body: WriteBody<Entry[Key]>; input: InputOf<Shape> }, Refusal>
   > => {
     const parsed = parseBody(key, body);
     if (!parsed.ok) return parsed;
@@ -312,7 +315,7 @@ export const recordApi = <
 
   /** Validate one write input, run the write, and answer its verdict. */
   const runValidatedWrite = <Body>(
-    raw: AsyncResult<{ body: Body; input: InputOf<Shape> }>,
+    raw: AsyncResult<{ body: Body; input: InputOf<Shape> }, Refusal>,
     write: (
       input: InputOf<Shape>,
       body: Body,

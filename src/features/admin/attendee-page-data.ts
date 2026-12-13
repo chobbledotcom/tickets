@@ -172,8 +172,8 @@ const lineForExistingRow = (
   listingsById: Map<number, ListingWithCount>,
   packagePrice: number | null,
 ): AttendeeFormLine => ({
-  error: null,
   existingBooking: existing.booking,
+  fault: null,
   key: existing.key,
   // A stored row's listing always renders: booked inactive listings are in the
   // render set, and deleting a listing deletes its rows.
@@ -196,8 +196,8 @@ const blankLine = (
   packagePrice: number | null,
   quantity: number,
 ): AttendeeFormLine => ({
-  error: null,
   existingBooking: null,
+  fault: null,
   key: "",
   listing,
   listingId: listing.id,

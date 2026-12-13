@@ -34,6 +34,7 @@ import {
   allocatedQuantityByChildId,
 } from "#shared/child-parents.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import type { ListingWithCount } from "#types";
 
@@ -272,7 +273,12 @@ export const validateAllItems = async (
       } => {
     const listing = listingsById.get(item.e);
     if (!listing) {
-      return { error: "Listing not found", item, ok: false, status: 404 };
+      return {
+        error: apiFaultText(paramFault("not_found", "", "Listing not found")),
+        item,
+        ok: false,
+        status: 404,
+      };
     }
     const name = nameFor(item, listing);
     const vp = validateListingForPayment(listing, name, item.q);

@@ -18,7 +18,7 @@ import {
   refusalVerdict,
 } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
-import { errorResult } from "#shared/result.ts";
+import { refuse } from "#shared/result.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -65,7 +65,7 @@ export const stockRecordRoutes = <
     const command = spec.status.machine.readForm(form);
     const moved = command.success
       ? await spec.status.move(row.id, command.output)
-      : errorResult("refused" as const);
+      : refuse("refused");
     if (moved.ok) {
       return adminRedirect(
         page,

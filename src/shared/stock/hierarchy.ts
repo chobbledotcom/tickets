@@ -5,7 +5,7 @@
 
 import { groupToMap, requiredMapValue } from "#fp";
 import { reachableFrom } from "#shared/graph.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import {
   STOCK_LOCATION_EMPTY_STATUSES,
   type StockLocationStatus,
@@ -96,9 +96,7 @@ const parentOf = (
   const key = locationPathKey(parentPath);
   if (key === "") return okResult(null);
   const parent = rows.find((row) => row.path === key);
-  return parent === undefined
-    ? errorResult("parent_missing")
-    : okResult(parent);
+  return parent === undefined ? refuse("parent_missing") : okResult(parent);
 };
 
 /** Why `self` cannot sit inside `parent` as `kind`, or null when it can. */
@@ -161,7 +159,7 @@ export const placeLocation = (
 ): Result<Placement, PlacementError> => {
   const code = stockKeyText(wanted.code);
   if (code === "" || code.includes(SEPARATOR)) {
-    return errorResult("code_invalid");
+    return refuse("code_invalid");
   }
   const parent = parentOf(rows, wanted.parentPath);
   if (!parent.ok) return parent;
@@ -172,7 +170,7 @@ export const placeLocation = (
       : parentRefusalOrNull(parent.value, self, wanted.kind);
   if (refusal !== null) return errorResult(refusal);
   if (self !== undefined && breaksRankBelow(rows, self.id, wanted.kind)) {
-    return errorResult("child_rank");
+    return refuse("child_rank");
   }
   const path =
     parent.value === null ? code : `${parent.value.path}${SEPARATOR}${code}`;

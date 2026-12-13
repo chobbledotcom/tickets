@@ -12,7 +12,7 @@ import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
@@ -203,7 +203,7 @@ export const pairLinkOps = <
   ): Promise<Result<void, "notFound" | Failure>> =>
     withTransaction(async (tx) => {
       const stored = await read(tx, itemId, childId);
-      if (stored === undefined) return errorResult("notFound" as const);
+      if (stored === undefined) return refuse("notFound");
       const error = refusal(stored.targetName);
       if (error !== null) return errorResult(error);
       await tx.execute(ops.remove(itemId, childId));

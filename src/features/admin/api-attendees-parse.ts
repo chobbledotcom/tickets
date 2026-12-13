@@ -17,6 +17,7 @@ import { getListingsById } from "#db/listings/records.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { requiredMapValue } from "#fp";
 import {
+  type BookingInputCode,
   parseLinePrice,
   parseReceipts,
   quantityOverCap,
@@ -30,7 +31,12 @@ import {
 } from "#shared/contact-info.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { parseArray, requireStrings } from "#shared/rest/crud-parsers.ts";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
+import {
+  type FieldFault,
+  parseArray,
+  requireStrings,
+} from "#shared/rest/crud-parsers.ts";
 import {
   errorResult,
   okResult,
@@ -51,7 +57,10 @@ import {
   type ListingWithCount,
   MAX_DURATION_DAYS,
 } from "#types";
-import { withApiAnswers } from "./api-attendee-answers.ts";
+import {
+  type AnswerFaultCode,
+  withApiAnswers,
+} from "./api-attendee-answers.ts";
 import type { AttendeeBody } from "./api-attendee-body.ts";
 import {
   type ApiExternalLink,
@@ -104,20 +113,48 @@ const LINE_SCHEMA = v.object({
   quantity: integerAtLeast(1),
 });
 
+/** The kinds of fault in a create body. A page writes its own sentence for
+ *  each kind. */
+type CreateFaultCode =
+  | AnswerFaultCode
+  | BookingInputCode
+  | FieldFault["code"]
+  | "array"
+  | "boolean"
+  | "date"
+  | "fixed"
+  | "instant"
+  | "link"
+  | "link_id"
+  | "link_type"
+  | "line"
+  | "listing"
+  | "quantity"
+  | "status"
+  | "taxable"
+  | "text";
+
+/** A refused create or update body, or words that suit a person already (a
+ *  contact rule holds catalog text). */
+export type CreateRefusal = Refusal<CreateFaultCode>;
+
 /** A text field, "" when absent. A non-text value is refused, never dropped. */
-const optionalText = (raw: unknown, label: string): Result<string> =>
+const optionalText = (
+  raw: unknown,
+  label: string,
+): Result<string, CreateRefusal> =>
   raw === undefined
     ? okResult("")
     : typeof raw === "string"
       ? okResult(raw)
-      : errorResult(`${label} must be text`);
+      : errorResult(paramFault("text", label, "must be text"));
 
 /** One contact field: parse the text, then check it by its rule. An empty
  *  value passes (the manual-add form accepts blank contact fields). */
 const contactValue = (
   body: AttendeeBody,
   key: ContactInfoKey,
-): Result<string> => {
+): Result<string, CreateRefusal> => {
   const parsed = optionalText(body[key], key);
   if (!parsed.ok) return parsed;
   const error = contactValueError(key, parsed.value);
@@ -127,7 +164,9 @@ const contactValue = (
 
 /** The contact block's refusal, or the validated contact fields. The name is
  *  required and trimmed before the rules run. */
-export const parseContact = (body: AttendeeBody): Result<ContactInfo> => {
+export const parseContact = (
+  body: AttendeeBody,
+): Result<ContactInfo, CreateRefusal> => {
   const required = requireStrings({ name: body.name }, ["name"]);
   if (!required.ok) return required;
   const checked = { ...body, ...required.value };
@@ -145,12 +184,16 @@ export const parseContact = (body: AttendeeBody): Result<ContactInfo> => {
 const standardLineRefusal = (
   line: v.InferOutput<typeof LINE_SCHEMA>,
   at: string,
-): string | null => {
+): CreateRefusal | null => {
   if (line.date !== undefined) {
-    return `${at}.date only applies to daily listings`;
+    return paramFault("date", `${at}.date`, "only applies to daily listings");
   }
   if (line.durationDays !== undefined) {
-    return `${at}.durationDays only applies to daily listings`;
+    return paramFault(
+      "date",
+      `${at}.durationDays`,
+      "only applies to daily listings",
+    );
   }
   return null;
 };
@@ -160,10 +203,12 @@ const resolveLineDate = (
   isDaily: boolean,
   line: v.InferOutput<typeof LINE_SCHEMA>,
   at: string,
-): Result<string | null> => {
+): Result<string | null, CreateRefusal> => {
   const date = line.date ?? null;
   if (isDaily && (typeof date !== "string" || !isIsoDate(date))) {
-    return errorResult(`${at}.date must be a booking day as YYYY-MM-DD`);
+    return errorResult(
+      paramFault("date", `${at}.date`, "must be a booking day as YYYY-MM-DD"),
+    );
   }
   return okResult(date);
 };
@@ -173,7 +218,7 @@ const parseLine = (
   raw: unknown,
   listingsById: Map<number, ListingWithCount>,
   index: number,
-): Result<ApiLine> => {
+): Result<ApiLine, CreateRefusal> => {
   const at = `lines[${index}]`;
   const price = parseLinePrice(
     (raw as Record<string, unknown> | null)?.price,
@@ -183,14 +228,28 @@ const parseLine = (
   const parsed = v.safeParse(LINE_SCHEMA, raw);
   if (!parsed.success) {
     return errorResult(
-      `${at} needs a positive listingId and quantity, and a whole durationDays from 1 to ${MAX_DURATION_DAYS}`,
+      paramFault(
+        "line",
+        at,
+        `needs a positive listingId and quantity, and a whole durationDays from 1 to ${MAX_DURATION_DAYS}`,
+      ),
     );
   }
   const line = parsed.output;
   const listing = listingsById.get(line.listingId);
-  if (!listing) return errorResult(`${at} references an unknown listing`);
+  if (!listing) {
+    return errorResult(
+      paramFault("listing", at, "references an unknown listing"),
+    );
+  }
   if (quantityOverCap(line.quantity, listing.maxQuantity)) {
-    return errorResult(`${at}.quantity is more than the listing allows`);
+    return errorResult(
+      paramFault(
+        "quantity",
+        `${at}.quantity`,
+        "is more than the listing allows",
+      ),
+    );
   }
   const isDaily = countsPerDate(listing.listingType);
   if (!isDaily) {
@@ -213,21 +272,29 @@ const parseLine = (
  *  instant is normalised to the canonical UTC millisecond form the clock
  *  writes, so every stored `created` sorts the same way in date-ordered
  *  lists. */
-const parseCreated = (raw: unknown): Result<string | undefined> => {
+const parseCreated = (
+  raw: unknown,
+): Result<string | undefined, CreateRefusal> => {
   if (raw === undefined) return okResult(undefined);
   return typeof raw === "string" && isInstant(raw)
     ? okResult(epochMsToIso(instantToEpochMs(raw)))
-    : errorResult("created must be a valid instant as 2026-09-01T09:00:00Z");
+    : errorResult(
+        paramFault(
+          "instant",
+          "created",
+          "must be a valid instant as 2026-09-01T09:00:00Z",
+        ),
+      );
 };
 
 /** A true-or-false field. An absent value keeps `fallback`. Only a real
  *  boolean is accepted, so a typo never flips a choice by accident. */
 export const parseFlag =
   (name: string, fallback: boolean) =>
-  (raw: unknown): Result<boolean> =>
+  (raw: unknown): Result<boolean, CreateRefusal> =>
     raw === undefined || typeof raw === "boolean"
       ? okResult(raw ?? fallback)
-      : errorResult(`${name} must be true or false`);
+      : errorResult(paramFault("boolean", name, "must be true or false"));
 
 /** Whether the booking owes its notifications. The default is true, so a
  *  typo never silences a booking. */
@@ -240,18 +307,20 @@ const parseNotifications = parseFlag("notifications", true);
 export const resolveStatusId = (
   name: string | undefined,
   statuses: AttendeeStatus[],
-): Result<number> => {
+): Result<number, CreateRefusal> => {
   if (name !== undefined) {
     const status = statuses.find((candidate) => candidate.name === name);
     return status === undefined
-      ? errorResult(`Unknown status '${name}'`)
+      ? errorResult(paramFault("status", "", `Unknown status '${name}'`))
       : okResult(status.id);
   }
   return okResult(publicDefaultStatusOf(statuses).id);
 };
 
 /** One JSON body read: the parsed value, or the field refusal. */
-type BodyRead<Parsed> = (body: AttendeeBody) => Promise<Result<Parsed>>;
+type BodyRead<Parsed> = (
+  body: AttendeeBody,
+) => Promise<Result<Parsed, CreateRefusal>>;
 
 /** The status, retry token, and notification choice a body asks for, or the
  *  refusal. */
@@ -264,14 +333,16 @@ const parseStatusAndToken: BodyRead<{
   if (!notifications.ok) return notifications;
   const status = body.status;
   if (status !== undefined && (typeof status !== "string" || status === "")) {
-    return errorResult("status must be text");
+    return errorResult(paramFault("text", "status", "must be text"));
   }
   const ticketToken = body.ticketToken;
   if (
     ticketToken !== undefined &&
     !v.is(v.pipe(v.string(), v.minLength(1)), ticketToken)
   ) {
-    return errorResult("ticketToken must be non-empty text");
+    return errorResult(
+      paramFault("text", "ticketToken", "must be non-empty text"),
+    );
   }
   // The token names the buyer's ticket page and sits inside the encrypted
   // PII blob. It shares the length cap every other create-body text field
@@ -293,29 +364,40 @@ const parseStatusAndToken: BodyRead<{
   });
 };
 
+/** A read of a body's lines: the validated lines, or the refusal. */
+type LinesRead = (
+  linesRaw: unknown[],
+) => Promise<Result<ApiLine[], CreateRefusal>>;
+
 /** Every line's refusal, or the validated lines. The listings are resolved
  * from the database once and shared across the lines. */
-const parseLines = async (linesRaw: unknown[]): Promise<Result<ApiLine[]>> => {
+const parseLines: LinesRead = async (linesRaw) => {
   const listingsById = await getListingsById();
   return parseArray("lines", (rawLine, index) =>
     parseLine(rawLine, listingsById, index),
   )(linesRaw);
 };
 
+/** A refusal of the `lines` value: the state of the booking, not one field. */
+const lineRefusal = (rule: string): Result<never, CreateRefusal> =>
+  errorResult(paramFault("line", "", rule));
+
 /** The raw lines of a body, or the refusal for a `lines` value that is not a
  *  non-empty array. */
-export const readLinesArray = (linesRaw: unknown): Result<unknown[]> => {
-  const lines = parseArray("lines", okResult)(linesRaw);
+export const readLinesArray = (
+  linesRaw: unknown,
+): Result<unknown[], CreateRefusal> => {
+  const lines = parseArray<unknown, never>("lines", (rawLine: unknown) =>
+    okResult(rawLine),
+  )(linesRaw);
   return lines.ok && lines.value.length === 0
-    ? errorResult("Add at least one booking line")
+    ? lineRefusal("Add at least one booking line")
     : lines;
 };
 
 /** The validated lines of a body whose `lines` is a non-empty array. Two
  *  lines that book the same slot are refused. */
-export const parseCheckedLines = async (
-  linesRaw: unknown[],
-): Promise<Result<ApiLine[]>> => {
+export const parseCheckedLines: LinesRead = async (linesRaw) => {
   const linesResult = await parseLines(linesRaw);
   if (!linesResult.ok) return linesResult;
   return hasDuplicateBookingSlot(
@@ -324,7 +406,7 @@ export const parseCheckedLines = async (
       listingId: line.listing.id,
     })),
   )
-    ? errorResult("Two lines book the same slot")
+    ? lineRefusal("Two lines book the same slot")
     : linesResult;
 };
 
@@ -335,7 +417,9 @@ export const parseCreateBody: BodyRead<ParsedApiCreate> = async (body) => {
   if (!contact.ok) return contact;
 
   const linesRaw = body.lines;
-  if (linesRaw === undefined) return errorResult("lines is required");
+  if (linesRaw === undefined) {
+    return errorResult(paramFault("line", "lines", "is required"));
+  }
   const linesArray = readLinesArray(linesRaw);
   if (!linesArray.ok) return linesArray;
   const statusAndToken = await parseStatusAndToken(body);

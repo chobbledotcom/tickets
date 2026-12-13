@@ -4,6 +4,12 @@ import * as v from "valibot";
 import { isNotNullish } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
+import {
+  type ParamFault,
+  paramFault,
+  type Refusal,
+  refusalText,
+} from "#shared/param-faults.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import {
@@ -29,11 +35,13 @@ export type DeleteBody = { confirm_identifier: string };
 
 /** Answer one parsed JSON body: run the handler, or its error response. */
 export const answerParsed = async <T>(
-  parsed: AsyncResult<T>,
+  parsed: AsyncResult<T, Refusal>,
   run: ResponseHandler<[value: T]>,
 ): Promise<Response> => {
   const result = await parsed;
-  return result.ok ? run(result.value) : apiErrorResponse(result.error);
+  return result.ok
+    ? run(result.value)
+    : apiErrorResponse(refusalText(result.error));
 };
 
 /**
@@ -48,39 +56,50 @@ const requireString = (
     ? body[key].trim()
     : null;
 
+/** The kinds of fault in one field of a JSON body. */
+export type FieldFault = ParamFault<"array" | "date" | "required" | "text">;
+
 /**
  * Read several required non-empty string fields from a JSON body in one call.
- * Returns the trimmed values keyed by field name, or a ready `{ ok: false }`
+ * Returns the trimmed values keyed by field, or a ready `{ ok: false }`
  * rejection naming the first missing/empty field.
  */
 export const requireStrings = <K extends string>(
   body: Record<string, unknown>,
   keys: readonly K[],
-): Result<Record<K, string>> => {
-  const parsed = parseEach((key: K): Result<readonly [K, string]> => {
-    const value = requireString(body, key);
-    return value
-      ? okResult([key, value] as const)
-      : errorResult(`${key} is required`);
-  })(keys);
+): Result<Record<K, string>, FieldFault> => {
+  const parsed = parseEach(
+    (key: K): Result<readonly [K, string], FieldFault> => {
+      const value = requireString(body, key);
+      return value
+        ? okResult([key, value] as const)
+        : errorResult(paramFault("required", key, "is required"));
+    },
+  )(keys);
   return parsed.ok
     ? okResult(Object.fromEntries(parsed.value) as Record<K, string>)
     : parsed;
 };
 
 /** Parse one cleaned-or-refused date value, naming the field. */
-const dateStringResult = (key: string, raw: string): Result<DateString> => {
+const dateStringResult = (
+  key: string,
+  raw: string,
+): Result<DateString, FieldFault> => {
   const parsed = parseDateString(raw);
   return parsed === null
-    ? errorResult(`${key} has an invalid value`)
+    ? errorResult(paramFault("date", key, "has an invalid value"))
     : okResult(parsed);
 };
 
 /** Parse one present date text: a non-string and an unusable text both
  *  answer the field-named message. */
-const presentDateString = (key: string, raw: unknown): Result<DateString> => {
+const presentDateString = (
+  key: string,
+  raw: unknown,
+): Result<DateString, FieldFault> => {
   if (typeof raw !== "string") {
-    return errorResult(`${key} has an invalid value`);
+    return errorResult(paramFault("date", key, "has an invalid value"));
   }
   return dateStringResult(key, raw);
 };
@@ -91,8 +110,8 @@ const presentDateString = (key: string, raw: unknown): Result<DateString> => {
 const readDateField = (
   body: Record<string, unknown>,
   key: string,
-  absent: (raw: unknown) => Result<DateString> | null,
-): Result<DateString> => {
+  absent: (raw: unknown) => Result<DateString, FieldFault> | null,
+): Result<DateString, FieldFault> => {
   const refusal = absent(body[key]);
   if (refusal !== null) {
     return refusal;
@@ -103,16 +122,16 @@ const readDateField = (
 /** The required read's absence answer: a missing or blank key is required. */
 const requiredDateAbsent =
   (key: string) =>
-  (raw: unknown): Result<DateString> | null =>
+  (raw: unknown): Result<DateString, FieldFault> | null =>
     raw === undefined || (typeof raw === "string" && raw.trim() === "")
-      ? errorResult(`${key} is required`)
+      ? errorResult(paramFault("required", key, "is required"))
       : null;
 
 /** The optional read's absence answer: a missing key parses the stored
  *  fallback. */
 const optionalDateAbsent =
   (key: string, fallback: string) =>
-  (raw: unknown): Result<DateString> | null => {
+  (raw: unknown): Result<DateString, FieldFault> | null => {
     if (raw !== undefined) {
       return null;
     }
@@ -128,20 +147,23 @@ const optionalDateAbsent =
 export const requireDateString = (
   body: Record<string, unknown>,
   key: string,
-): Result<DateString> => readDateField(body, key, requiredDateAbsent(key));
+): Result<DateString, FieldFault> =>
+  readDateField(body, key, requiredDateAbsent(key));
 
 /** Read one required text field from a JSON body: refuse a non-string with
  *  the field-named message, and require non-empty trimmed text. */
 export const requireTextField = (
   body: Record<string, unknown>,
   field: string,
-): Result<string> => {
+): Result<string, FieldFault> => {
   const raw = body[field];
   if (raw !== undefined && typeof raw !== "string") {
-    return errorResult(`${field} must be a string`);
+    return errorResult(paramFault("text", field, "must be a string"));
   }
   const value = requireString(body, field);
-  return value ? okResult(value) : errorResult(`${field} is required`);
+  return value
+    ? okResult(value)
+    : errorResult(paramFault("required", field, "is required"));
 };
 
 /** Read one required text that a create or an update stores: the supplied
@@ -152,9 +174,11 @@ export const writeRequiredText = (
   supplied: string | undefined,
   stored: string | null,
   clean: (text: string) => string = trimText,
-): Result<string> => {
+): Result<string, FieldFault> => {
   const text = clean(supplied ?? stored ?? "");
-  return text === "" ? errorResult(`${key} cannot be empty`) : okResult(text);
+  return text === ""
+    ? errorResult(paramFault("text", key, "cannot be empty"))
+    : okResult(text);
 };
 
 /**
@@ -168,7 +192,7 @@ export const optionalDateString = (
   body: Record<string, unknown>,
   key: string,
   fallback: string,
-): Result<DateString> =>
+): Result<DateString, FieldFault> =>
   readDateField(body, key, optionalDateAbsent(key, fallback));
 
 /** The shape the required-text readers share: the raw body in, one run with
@@ -191,11 +215,14 @@ export const withRequiredText: RequiredTextReader = (body, run) =>
  * first rejection fails the whole parse.
  */
 export const parseArray =
-  <T>(label: string, parseItem: (item: unknown, index: number) => Result<T>) =>
-  (raw: unknown): Result<T[]> =>
+  <T, Code extends string>(
+    label: string,
+    parseItem: (item: unknown, index: number) => Result<T, Refusal<Code>>,
+  ) =>
+  (raw: unknown): Result<T[], Refusal<Code | "array">> =>
     Array.isArray(raw)
       ? parseEach(parseItem)(raw)
-      : errorResult(`${label} must be an array`);
+      : errorResult(paramFault("array", label, "must be an array"));
 
 /** Parse one write body with the schema the resource table declares, so the
  *  server, the client, and the docs read one shape. The first valibot issue

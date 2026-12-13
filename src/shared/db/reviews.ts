@@ -40,7 +40,7 @@ import {
   type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
-import { errorResult, type Result } from "#shared/result.ts";
+import { type Result, refuse } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 
@@ -180,7 +180,7 @@ const withReviewLinks = async <Refusal extends string>(
       items !== null &&
       (await missingItemLinkTargets(tx, items)).length > 0
     ) {
-      return errorResult("itemsMissing");
+      return refuse("itemsMissing");
     }
     const saved = await write(tx);
     if (!saved.ok) return saved;
@@ -201,7 +201,7 @@ const createReview = async (
             .where({ id: externalLink.sourceId })
             .probe();
           if (resultRows(await tx.execute(source)).length === 0) {
-            return errorResult("externalSourceMissing");
+            return refuse("externalSourceMissing");
           }
         }
         const saved = await indexedReviewWrites.create(input, undefined, tx);
@@ -217,7 +217,7 @@ const createReview = async (
       },
     );
   } catch (error) {
-    if (error instanceof ExternalIdTaken) return errorResult("externalIdTaken");
+    if (error instanceof ExternalIdTaken) return refuse("externalIdTaken");
     throw error;
   }
 };

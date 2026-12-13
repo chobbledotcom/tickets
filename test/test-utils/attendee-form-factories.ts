@@ -7,8 +7,8 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 export const attendeeFormLine = (
   overrides: Partial<AttendeeFormLine> = {},
 ): AttendeeFormLine => ({
-  error: null,
   existingBooking: null,
+  fault: null,
   key: "",
   listing: testListingWithCount({ id: 1, maxQuantity: 5 }),
   listingId: 1,

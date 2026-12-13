@@ -13,6 +13,7 @@ import * as nonNullAssertions from "#scripts/check-non-null-assertions/rules.ts"
 import * as nulCompositeKeys from "#scripts/check-nul-composite-keys/rules.ts";
 import * as quadraticAccumulation from "#scripts/check-quadratic-accumulation/rules.ts";
 import * as rawJsonParse from "#scripts/check-raw-json-parse/rules.ts";
+import * as resultSentences from "#scripts/check-result-sentences/rules.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import * as unboundedRecursion from "#scripts/check-unbounded-recursion/rules.ts";
 
@@ -56,6 +57,12 @@ export const AST_RULES = {
     guide: '"One shared JSON boundary" in AGENTS.md',
     noun: "raw JSON.parse try/catch",
     success: "Every boundary JSON parse uses #shared/read-json.ts.",
+  },
+  "result-sentences": {
+    findIssues: resultSentences.findIssues,
+    guide: '"A result holds no sentence" in AGENTS.md',
+    noun: "sentence in a result",
+    success: "No result holds a sentence, and no template prints a raw error.",
   },
   "unbounded-recursion": {
     findIssues: unboundedRecursion.findIssues,

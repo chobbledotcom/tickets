@@ -11,6 +11,7 @@
  *  Pure: no table metadata — callers pass the valid keys in. */
 
 import { reduce } from "#fp";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Result } from "#shared/result.ts";
 
@@ -73,7 +74,13 @@ const collectColumnTag =
     const validKey = validKeys.find((candidate) => candidate === key);
     if (validKey === undefined) {
       return {
-        error: `Unknown column "${key}". Available columns: ${validKeys.join(", ")}`,
+        error: apiFaultText(
+          paramFault(
+            "column",
+            `Unknown column "${key}".`,
+            `Available columns: ${validKeys.join(", ")}`,
+          ),
+        ),
         ok: false,
       };
     }
@@ -102,7 +109,16 @@ const parseColumnTemplate =
     const { columns, filters } = collected.value;
 
     if (columns.length === 0) {
-      return { error: "Template must include at least one column", ok: false };
+      return {
+        error: apiFaultText(
+          paramFault(
+            "template",
+            "",
+            "Template must include at least one column",
+          ),
+        ),
+        ok: false,
+      };
     }
 
     return { ok: true, value: { columns, filters } };

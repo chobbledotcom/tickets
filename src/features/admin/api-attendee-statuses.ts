@@ -5,6 +5,7 @@
  */
 
 import type { AttendeeStatusWriteInput } from "#db/attendee-statuses.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { statusRecord } from "#shared/records/statuses.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
@@ -22,8 +23,8 @@ const AMOUNT_WITHOUT_RESERVATION =
  *  refused, never dropped. The record rule validates a reservation's amount. */
 const withAmountRule = (
   body: { reservation_amount?: string | undefined },
-  read: Result<AttendeeStatusWriteInput>,
-): Result<AttendeeStatusWriteInput> => {
+  read: Result<AttendeeStatusWriteInput, Refusal>,
+): Result<AttendeeStatusWriteInput, Refusal> => {
   if (!read.ok || read.value.isReservation) return read;
   return body.reservation_amount === undefined
     ? okResult({ ...read.value, reservationAmount: "0" })

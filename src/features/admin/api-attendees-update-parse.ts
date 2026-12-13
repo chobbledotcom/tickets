@@ -15,12 +15,14 @@ import { desiredLinesFromExisting } from "#db/attendees/servicing-rules.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { parseReceipts } from "#shared/booking-inputs.ts";
 import type { CreateReceipts } from "#shared/checkout-complete.ts";
+import { paramFault } from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Attendee, ContactInfo } from "#types";
 import { withApiAnswers } from "./api-attendee-answers.ts";
 import type { AttendeeBody } from "./api-attendee-body.ts";
 import { namedLines } from "./api-attendee-lines.ts";
 import {
+  type CreateRefusal,
   parseCheckedLines,
   parseContact,
   parseFlag,
@@ -56,10 +58,10 @@ const FIXED_FIELDS = ["created", "ticketToken"] as const;
 const parseStatusId = async (
   status: unknown,
   attendee: Attendee,
-): Promise<Result<number | null>> => {
+): Promise<Result<number | null, CreateRefusal>> => {
   if (status === undefined) return okResult(attendee.status_id);
   if (typeof status !== "string" || status === "") {
-    return errorResult("status must be text");
+    return errorResult(paramFault("text", "status", "must be text"));
   }
   return resolveStatusId(status, await attendeeStatuses.getAll());
 };
@@ -68,7 +70,7 @@ const parseStatusId = async (
 const parseDesiredLines = async (
   raw: unknown,
   existing: ExistingLine[],
-): Promise<Result<DesiredListingLine[]>> => {
+): Promise<Result<DesiredListingLine[], CreateRefusal>> => {
   if (raw === undefined) return okResult(desiredLinesFromExisting(existing));
   const array = readLinesArray(raw);
   if (!array.ok) return array;
@@ -81,9 +83,11 @@ const parseDesiredLines = async (
 export const parseUpdateBody = async (
   body: AttendeeBody,
   { attendee, existing }: AttendeeToUpdate,
-): Promise<Result<ParsedApiUpdate>> => {
+): Promise<Result<ParsedApiUpdate, CreateRefusal>> => {
   const fixed = FIXED_FIELDS.find((field) => body[field] !== undefined);
-  if (fixed !== undefined) return errorResult(`${fixed} cannot be changed`);
+  if (fixed !== undefined) {
+    return errorResult(paramFault("fixed", fixed, "cannot be changed"));
+  }
   const contact = parseContact({ ...attendee, ...body });
   if (!contact.ok) return contact;
   const statusId = await parseStatusId(body.status, attendee);
@@ -95,7 +99,11 @@ export const parseUpdateBody = async (
   );
   if (taxableAt >= 0) {
     return errorResult(
-      `adjustments[${taxableAt}].taxable only applies when a booking is created`,
+      paramFault(
+        "taxable",
+        `adjustments[${taxableAt}].taxable`,
+        "only applies when a booking is created",
+      ),
     );
   }
   const desired = await parseDesiredLines(body.lines, existing);

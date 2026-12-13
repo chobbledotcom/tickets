@@ -215,6 +215,16 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   If a site must stay, put
   `// single-assignment-ignore: <reason of three words or more>` on its line or
   on the line above.
+- **A result holds no sentence**: A parser returns a fault, never a sentence.
+  The API writes its sentence with `apiFaultText`, and a page writes its own
+  from the code. A refusal that names no parameter uses `refuse` with a code of
+  a closed set. A page message is a catalog message from `t`. This rule covers
+  `errorResult`, a hand-written `{ ok: false, error: ... }`, and a template
+  that prints a raw `error` or `message` value in `ErrorAlert` or `ErrorNote`.
+  `deno task check:result-sentences` fails every unmarked site. If a site must
+  stay, put `// result-sentences-ignore: <reason of three words or more>` on
+  its line or on the line above. Copy the shape from
+  `src/shared/param-faults.ts`.
 - **No NUL-delimited composite keys**: Never join interpolated values with a NUL
   byte (`\0`, `\x00`, `\u0000`) to build a map or cache key. Use a nested map
   (`groupToNestedMap`) or `JSON.stringify([a, b])` instead.
@@ -394,7 +404,9 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   re-run. Never ignore a failure.
 - **Every bug fix ships with a regression test**: Write the failing test first,
   confirm it fails for the right reason, then fix and watch it go green. The
-  test must reproduce the real bug.
+  test must reproduce the real bug. A defect class that one checker removes
+  takes the checker's own direct tests instead. A regression test for each site
+  is then redundant, and we never write a redundant test.
 - **A branch fixes the defects it introduces**: A review finding about code the
   branch adds is that branch's work. Fix it and pin it there. An issue is for a
   defect that is already on main.
@@ -488,6 +500,7 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   - `deno task check:imports`
   - `deno task check:test-internals`
   - `deno task check:comment-ste`
+  - `deno task check:result-sentences`
   - `deno task typecheck`
   - `deno task check:ste` whenever the change touches Markdown
 
@@ -823,6 +836,11 @@ automatic.
 - `deno task check:groupby-callback` — fail every bare function reference passed
   directly to `Map.groupBy` in `src/`. Wrap the callback as `(item) => fn(item)`.
   Nothing is accepted
+- `deno task check:result-sentences` — fail every string or template sentence
+  passed to `errorResult` or `refuse`, every hand-written result that holds a
+  sentence, and every raw `error` or `message` value printed in `ErrorAlert` or
+  `ErrorNote`. Use `paramFault`, `refuse`, `t`, and the page's own wording
+  function. Nothing is accepted
 - `deno task check:raw-json-parse` — fail every `JSON.parse` wrapped in
   `try/catch` outside `src/shared/read-json.ts`. Use `readJson`,
   `parseJsonOrNull`, or `parseJsonWith` from `#shared/read-json.ts` instead.

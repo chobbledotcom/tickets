@@ -32,7 +32,7 @@ it("requireStrings trims and extracts the named keys", () => {
 
 it("requireStrings names the first missing key", () => {
   expect(requireStrings({}, ["name", "start_date"])).toEqual({
-    error: "name is required",
+    error: { apiRule: "is required", code: "required", param: "name" },
     ok: false,
   });
 });
@@ -42,26 +42,34 @@ it("requireDateString trims and validates a real calendar day", () => {
     requireDateString({ start_date: " 2027-06-01 " }, "start_date"),
   ).toEqual({ ok: true, value: "2027-06-01" });
   expect(requireDateString({ start_date: "2027-6-1" }, "start_date")).toEqual({
-    error: "start_date has an invalid value",
+    error: {
+      apiRule: "has an invalid value",
+      code: "date",
+      param: "start_date",
+    },
     ok: false,
   });
   expect(requireDateString({ start_date: 42 }, "start_date")).toEqual({
-    error: "start_date has an invalid value",
+    error: {
+      apiRule: "has an invalid value",
+      code: "date",
+      param: "start_date",
+    },
     ok: false,
   });
   expect(requireDateString({}, "start_date")).toEqual({
-    error: "start_date is required",
+    error: { apiRule: "is required", code: "required", param: "start_date" },
     ok: false,
   });
 });
 
 it("requireDateString answers a blank text as required, not invalid", () => {
   expect(requireDateString({ start_date: "" }, "start_date")).toEqual({
-    error: "start_date is required",
+    error: { apiRule: "is required", code: "required", param: "start_date" },
     ok: false,
   });
   expect(requireDateString({ start_date: "   " }, "start_date")).toEqual({
-    error: "start_date is required",
+    error: { apiRule: "is required", code: "required", param: "start_date" },
     ok: false,
   });
 });
@@ -73,7 +81,14 @@ it("optionalDateString keeps the fallback when the key is absent", () => {
   });
   expect(
     optionalDateString({ start_date: 42 }, "start_date", "2026-01-01"),
-  ).toEqual({ error: "start_date has an invalid value", ok: false });
+  ).toEqual({
+    error: {
+      apiRule: "has an invalid value",
+      code: "date",
+      param: "start_date",
+    },
+    ok: false,
+  });
   expect(
     optionalDateString({ start_date: " 2027-06-01 " }, "start_date", "x"),
   ).toEqual({ ok: true, value: "2027-06-01" });
@@ -96,13 +111,14 @@ it("optionalDateString stops loudly on an unusable stored fallback", () => {
 });
 
 it("parseArray refuses an absent or non-array value", () => {
-  const parse = (raw: unknown) =>
-    parseArray("lines", (item) => okResult(item))(raw);
-  expect(parse(undefined)).toEqual({
-    error: "lines must be an array",
+  const refused = {
+    error: { apiRule: "must be an array", code: "array", param: "lines" },
     ok: false,
-  });
-  expect(parse("a")).toEqual({ error: "lines must be an array", ok: false });
+  };
+  const parse = (raw: unknown) =>
+    parseArray("lines", (item: unknown) => okResult(item))(raw);
+  expect(parse(undefined)).toEqual(refused);
+  expect(parse("a")).toEqual(refused);
   expect(parse([1])).toEqual({ ok: true, value: [1] });
 });
 
@@ -174,19 +190,19 @@ it("requireTextField trims the submitted value and refuses missing or non-string
     value: "Updated",
   });
   expect(requireTextField({ name: 123 }, "name")).toEqual({
-    error: "name must be a string",
+    error: { apiRule: "must be a string", code: "text", param: "name" },
     ok: false,
   });
   expect(requireTextField({ name: null }, "name")).toEqual({
-    error: "name must be a string",
+    error: { apiRule: "must be a string", code: "text", param: "name" },
     ok: false,
   });
   expect(requireTextField({}, "text")).toEqual({
-    error: "text is required",
+    error: { apiRule: "is required", code: "required", param: "text" },
     ok: false,
   });
   expect(requireTextField({ text: "   " }, "text")).toEqual({
-    error: "text is required",
+    error: { apiRule: "is required", code: "required", param: "text" },
     ok: false,
   });
 });
@@ -249,11 +265,11 @@ it("writeRequiredText reads the supplied or stored text", () => {
     value: "Stored",
   });
   expect(writeRequiredText("name", "  ", "Stored")).toEqual({
-    error: "name cannot be empty",
+    error: { apiRule: "cannot be empty", code: "text", param: "name" },
     ok: false,
   });
   expect(writeRequiredText("name", undefined, null)).toEqual({
-    error: "name cannot be empty",
+    error: { apiRule: "cannot be empty", code: "text", param: "name" },
     ok: false,
   });
 });
