@@ -251,6 +251,10 @@ export const StockFilterBar = ({
     (error) => STOCK_FILTER_WORDS.labelKeys[error.param] === undefined,
   );
   const words = showingWords(view);
+  const secondaryActive =
+    !filters.includeSublocations ||
+    hasActiveStockFilters({ ...filters, q: "" });
+  const open = secondaryActive || errors.some((error) => error.param !== "q");
   return (
     <section class="stock-filters">
       {looseErrors.map((error) => (
@@ -266,59 +270,69 @@ export const StockFilterBar = ({
               value={String(optionId)}
             />
           ))}
-          <div class="stock-filter-fields">
-            <FilterField error={errorOf("q")} name="q">
-              <input
-                name="q"
-                placeholder={t("stock.filter.search_placeholder")}
-                type="search"
-                value={filters.q}
+          <FilterField error={errorOf("q")} name="q">
+            <input
+              name="q"
+              placeholder={t("stock.filter.search_placeholder")}
+              type="search"
+              value={filters.q}
+            />
+          </FilterField>
+          <details open={open}>
+            <summary>{t("stock.filter.more")}</summary>
+            <div class="stock-filter-fields">
+              {selectSpecs(view).map((spec) => (
+                <FilterField error={errorOf(spec.name)} name={spec.name}>
+                  <SelectField
+                    name={spec.name}
+                    options={spec.options}
+                    value={spec.selected}
+                  />
+                </FilterField>
+              ))}
+              {WEIGHT_PARAMS.map((name) => (
+                <FilterField error={errorOf(name)} name={name}>
+                  <input
+                    min="0"
+                    name={name}
+                    type="number"
+                    value={(params.get(name) ?? "").trim()}
+                  />
+                </FilterField>
+              ))}
+            </div>
+            <StatusChoices
+              error={errorOf("status")}
+              statuses={filters.statuses}
+            />
+            {attributeFilters.length > 0 ? (
+              <Raw
+                html={renderAttributeFilterBars(
+                  attributeFilters,
+                  filters.attributes,
+                  attributeHref,
+                )}
               />
-            </FilterField>
-            {selectSpecs(view).map((spec) => (
-              <FilterField error={errorOf(spec.name)} name={spec.name}>
-                <SelectField
-                  name={spec.name}
-                  options={spec.options}
-                  value={spec.selected}
-                />
-              </FilterField>
-            ))}
-            {WEIGHT_PARAMS.map((name) => (
-              <FilterField error={errorOf(name)} name={name}>
-                <input
-                  min="0"
-                  name={name}
-                  type="number"
-                  value={(params.get(name) ?? "").trim()}
-                />
-              </FilterField>
-            ))}
-          </div>
-          <StatusChoices
-            error={errorOf("status")}
-            statuses={filters.statuses}
-          />
+            ) : null}
+          </details>
           <div class="table-action-btns">
             <button type="submit">{t("stock.filter.apply")}</button>
-            {hasActiveStockFilters(filters) || errors.length > 0 ? (
+            {secondaryActive || filters.q !== "" || errors.length > 0 ? (
               <a href={basePath}>{t("stock.filter.clear")}</a>
             ) : null}
           </div>
         </fieldset>
       </form>
-      {attributeFilters.length > 0 ? (
-        <Raw
-          html={renderAttributeFilterBars(
-            attributeFilters,
-            filters.attributes,
-            attributeHref,
-          )}
-        />
-      ) : null}
-      {errors.length === 0 ? (
+      {errors.length === 0 || words.length > 0 ? (
         <p>
-          <strong>{t("stock.filter.showing")}:</strong>{" "}
+          <strong>
+            {t(
+              errors.length === 0
+                ? "stock.filter.showing"
+                : "stock.filter.selected",
+            )}
+            :
+          </strong>{" "}
           {words.length === 0
             ? t("stock.filter.showing_all")
             : words.join(" · ")}

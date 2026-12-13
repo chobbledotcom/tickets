@@ -9,14 +9,17 @@ import type {
   StockMemberSummary,
 } from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import type { TableDefinition } from "#shared/tables/definition.ts";
+import {
+  defineTable,
+  type TableDefinition,
+} from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import { wordColumn } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
@@ -35,21 +38,32 @@ export const quantityRequiredColumn = <Row,>(
     String(quantityOf(row)),
   );
 
-/** The shared leading columns of any table of linked stock items. */
+export const stockIdentityColumns = <Row extends { name: string; sku: string }>(
+  idOf: (row: Row) => number,
+): TableColumn<Row>[] => [
+  translatedTableColumn("stock.item.sku", (row) => row.sku),
+  recordLinkColumn("common.name", "stockItem", idOf, (row) => row.name),
+];
+
+/** Linked stock shows the quantity that the parent needs. */
 export const stockMemberColumns = <
   Row extends StockMemberSummary & { readonly quantityRequired: number },
 >(): TableColumn<Row>[] => [
-  translatedTableColumn("stock.item.sku", (row) => row.sku),
-  recordLinkColumn(
-    "common.name",
-    "stockItem",
-    (row) => row.itemId,
-    (row) => row.name,
-  ),
+  ...stockIdentityColumns<Row>((row) => row.itemId),
   wordColumn("stock.item.status", "stock.item_status", "status"),
   translatedTableColumn("stock.item.location", (row) => row.locationPath),
   quantityRequiredColumn((row) => row.quantityRequired),
 ];
+
+/** A read-only relationship table retains the record links but has no Detach column. */
+export const stockLinkTable = <Row,>(
+  columns: TableColumn<Row>[],
+  detach: TableColumn<Row>,
+) => {
+  const read = defineTable(columns);
+  const write = defineTable([...columns, detach]);
+  return () => (isReadOnly() ? read : write);
+};
 
 /** One table column rendering a Detach POST form for a link row. */
 export const detachLinkColumn = <Row,>(
@@ -75,16 +89,10 @@ export type LinkSectionLabels = {
   readonly heading: string;
 };
 
-/** Labels and destination for a link section on a stock item's Edit tab. */
-export type StockItemLinkSectionLabels = LinkSectionLabels & {
-  readonly attachDestination:
-    | "stockItemAccessoryAttach"
-    | "stockItemListingAttach";
-};
-
 /** Render a linked-records table and an optional inline Attach form. */
 export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   attachAction,
+  children,
   choices,
   extraFields,
   formatChoice = (choice) => choice.name,
@@ -92,7 +100,8 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   rows,
   table,
 }: {
-  attachAction: string | null;
+  attachAction: string;
+  children?: JSX.Element;
   choices: readonly Choice[];
   extraFields?: JSX.Element;
   formatChoice?: (choice: Choice) => string;
@@ -100,10 +109,10 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   rows: readonly Row[];
   table: TableDefinition<Row>;
 }): JSX.Element => (
-  <>
-    <h2>{t(labels.heading)}</h2>
+  <Panel title={t(labels.heading)}>
+    {children}
     {rows.length === 0 ? <p>{t(labels.emptyKey)}</p> : renderTable(table, rows)}
-    {attachAction === null || choices.length === 0 ? null : (
+    {choices.length === 0 ? null : (
       <AdminPostForm action={attachAction} layout="inline">
         <label>
           {t(labels.choiceLabel)}
@@ -122,27 +131,5 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
         <SubmitButton icon="plus">{t(labels.attach)}</SubmitButton>
       </AdminPostForm>
     )}
-  </>
-);
-
-export const StockItemLinkSection = <Row, Choice extends LinkOptionChoice>({
-  item,
-  labels,
-  ...rest
-}: Omit<
-  Parameters<typeof LinkSection<Row, Choice>>[0],
-  "attachAction" | "labels"
-> & {
-  item: Pick<StockItem, "id" | "status">;
-  labels: StockItemLinkSectionLabels;
-}): JSX.Element => (
-  <LinkSection
-    {...rest}
-    attachAction={
-      STOCK_ITEM_MACHINE.deletable(item)
-        ? null
-        : adminPath(labels.attachDestination, { id: item.id })
-    }
-    labels={labels}
-  />
+  </Panel>
 );

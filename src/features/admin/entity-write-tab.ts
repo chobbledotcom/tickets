@@ -11,6 +11,7 @@ import {
   deleteActionTab,
   type EntityPage,
   type EntityPageDef,
+  overviewTab,
   type PageCtx,
   type SlotLoader,
   type TabDef,
@@ -99,8 +100,7 @@ export const panelTab: PanelTab = panelTabWithIntent();
 /** A write-form tab with a single custom section, optionally gated. */
 export const writeFormTab: PanelTab = panelTabWithIntent("write-form");
 
-/** The common named-resource page: Edit first, optional extra tabs, then the
- * standard delete-only Actions tab. */
+/** A record can open on an Overview before its Edit and Actions tabs. */
 export interface EditEntityPageDef<Entity extends { id: number; name: string }>
   extends Omit<EntityPageDef<Entity>, "tabs" | "titleOf"> {
   /** The write route the delete action leads to. */
@@ -110,6 +110,7 @@ export interface EditEntityPageDef<Entity extends { id: number; name: string }>
   edit: EditPanelLoader<Entity>;
   editSlug?: string;
   extraTabs?: readonly TabDef<Entity>[];
+  overview?: SlotLoader<Entity>;
 }
 
 export const defineEditEntityPage = <
@@ -124,12 +125,14 @@ export const defineEditEntityPage = <
     edit,
     editSlug = "edit",
     extraTabs: configuredExtraTabs,
+    overview,
     ...page
   } = config;
   const extraTabs: readonly TabDef<Entity>[] = configuredExtraTabs ?? [];
   const entityPage = defineEntityPage({
     ...page,
     tabs: [
+      ...(overview ? [overviewTab([customSection(overview)])] : []),
       writeFormTab(editSlug, "entity.tab.edit", edit),
       ...extraTabs,
       {

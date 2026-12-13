@@ -19,11 +19,11 @@ import { pageRenders } from "#templates/admin/resource-pages.tsx";
 import {
   getStockLocationForm,
   getStockLocationPages,
-  StockLocationEditPanel,
+  StockLocationOverview,
   stockLocationDeletePage,
+  stockLocationEditPanel,
 } from "#templates/admin/stock/locations.tsx";
-import { submittedValueProps } from "./entity-write-tab.ts";
-import { recordEditPage } from "./record-edit-page.ts";
+import { recordPanelPage } from "./record-edit-page.ts";
 import { revisionForm } from "./stock-form-input.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
@@ -33,15 +33,15 @@ const locationExtras = stockRecordExtras(
   stockLocationRecord.load,
 );
 
-const stockLocationPage: EditEntityPage<StockLocation> = recordEditPage(
+const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
   stockLocationRecord,
+  stockLocationEditPanel,
   {
     ...locationExtras.pageConfig,
-    edit: async (location, _ctx, rejected) =>
-      StockLocationEditPanel({
+    overview: async (location) =>
+      StockLocationOverview({
         capacity: await getStockLocationCapacity(location.id),
         location,
-        ...submittedValueProps(rejected),
       }),
   },
 );

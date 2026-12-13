@@ -3,6 +3,7 @@ import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import {
   addBulkItem,
+  addItem,
   addRetiredItem,
   itemBody,
   LIST,
@@ -11,6 +12,7 @@ import {
 } from "#test/blackbox/stock-items.ts";
 import { addLocation } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv("blackbox > stock page reads", { db: true }, () => {
   it("opens location paths for the filter bar without opening location notes", async () => {
@@ -54,5 +56,29 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
     ]) {
       expect(opened).not.toContain(unused);
     }
+  });
+
+  it("opens location choices only on Edit and skips link choices on a read-only Overview", async () => {
+    const unusedListing = "Unused hire";
+    const room = await stockRoomWithListing(unusedListing);
+    const item = await addItem(room.api, itemBody(room));
+    const spare = await addLocation(room.api, ["bin", "SPARE"]);
+    const cable = await addBulkItem(room, { location_id: spare.id });
+    const path = `${LIST}/${item.id}`;
+    const openedBy = async (url: string) => {
+      using decoded = spy(TextDecoder.prototype, "decode");
+      expect((await room.app.get(url)).status).toBe(200);
+      return decoded.calls.map((call) => call.returned);
+    };
+    const edit = await openedBy(`${path}/edit`);
+    expect(edit).toContain(spare.path);
+    expect(edit).not.toContain(unusedListing);
+    expect(edit).not.toContain(cable.sku);
+    using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
+    const overview = await openedBy(path);
+    expect(overview).toContain(room.bin.path);
+    expect(overview).not.toContain(spare.path);
+    expect(overview).not.toContain(unusedListing);
+    expect(overview).not.toContain(cable.sku);
   });
 });

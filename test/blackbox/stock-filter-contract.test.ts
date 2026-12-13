@@ -102,16 +102,27 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     expect(good.status).toBe(200);
     expect(skusOn(good.html, ["TENT-01"])).toEqual(["TENT-01"]);
     expectIncludesAll(good.html, [
-      "<strong>Items:</strong> 1",
+      '<dt>Items</dt><dd><div class="stat-value">1</div>',
       "<strong>Showing:</strong> at least 0 g",
     ]);
+    expect(good.html).toMatch(
+      /<details open[^>]*><summary>More filters<\/summary>[\s\S]*?<\/details>[\s\S]*?<strong>Showing:/,
+    );
+    const search = await room.app.get(`${LIST}?q=tent`);
+    expect(search.html).toMatch(
+      /name="q"[^>]*>[\s\S]*?<details><summary>More filters<\/summary>/,
+    );
 
     const bad = await room.app.get(
-      `${LIST}?location_id=abc&kit_state=x&min_weight_g=500&max_weight_g=100`,
+      `${LIST}?q=tent&location_id=abc&kit_state=x&min_weight_g=500&max_weight_g=100`,
     );
     expect(bad.status).toBe(400);
     expect(skusOn(bad.html, ["TENT-01"])).toEqual([]);
+    expect(bad.html).toMatch(
+      /<details open[^>]*><summary>More filters<\/summary>/,
+    );
     expectIncludesAll(bad.html, [
+      "<strong>Selected filters:</strong> search “tent”",
       "Location has a value that is not in the list. Choose one from the list.",
       "Kit has a value that is not in the list. Choose one from the list.",
       "Min weight cannot be more than max weight. Change one of them.",
@@ -121,7 +132,8 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
       'value="100"',
     ]);
     for (const absent of [
-      "<strong>Items:</strong>",
+      "<dt>Items</dt>",
+      'href="/admin/stock/labels?',
       "<strong>Showing:</strong>",
       "min_weight_g",
       "cannot be greater",

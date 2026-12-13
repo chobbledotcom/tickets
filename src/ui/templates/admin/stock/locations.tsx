@@ -1,7 +1,4 @@
-/**
- * Admin stock location page templates: the list, the create page, the Edit
- * tab with its status buttons, and the delete page.
- */
+/** The location tree, the record Overview, and the forms that change it. */
 
 import type {
   StockLocation,
@@ -19,7 +16,7 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   guidedFormPages,
-  writableNameColumn,
+  recordLinkColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
   CAPACITY_METERS,
@@ -30,6 +27,7 @@ import {
 import {
   revisionEditPanel,
   StatusPanel,
+  StockRecordSheet,
   sectionedFields,
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
@@ -57,8 +55,10 @@ const locationColumns = (): TableColumn<StockLocationWithCapacity>[] => [
       {location.code}
     </span>
   )),
-  writableNameColumn(
-    (location) => adminPath("stockLocation", { id: location.id }),
+  recordLinkColumn(
+    "common.name",
+    "stockLocation",
+    (location) => location.id,
     (location) => location.name,
   ),
   wordColumn("stock.location.kind", "stock.location_kind", "kind"),
@@ -87,27 +87,41 @@ const locationFieldValues = (location: StockLocation) =>
     parentPath: (stored) => stored.parentPath,
   });
 
-/** The Edit tab of the page of a location, with live capacity and status
- *  buttons below the form. */
-export const StockLocationEditPanel = ({
+export const stockLocationEditPanel = (
+  location: StockLocation,
+  { error, values }: SubmittedValueProps,
+): JSX.Element =>
+  revisionEditPanel("stockLocationEdit")(
+    location,
+    error,
+    values,
+    locationSections(values ?? locationFieldValues(location)),
+  );
+
+export const StockLocationOverview = ({
   capacity,
   location,
-  error,
-  values,
 }: {
   capacity: LocationCapacity;
   location: StockLocation;
-} & SubmittedValueProps): JSX.Element => (
-  <>
-    {revisionEditPanel("stockLocationEdit")(
-      location,
-      error,
-      values,
-      locationSections(values ?? locationFieldValues(location)),
-    )}
+}): JSX.Element => (
+  <StockRecordSheet
+    facts={[
+      { label: t("stock.location.path"), value: location.path },
+      {
+        label: t("stock.location.kind"),
+        value: t(`stock.location_kind.${location.kind}`),
+      },
+      {
+        label: t("stock.location.status"),
+        value: t(`stock.location_status.${location.status}`),
+      },
+    ]}
+    name={location.name}
+  >
     <LocationCapacityPanel capacity={capacity} locationId={location.id} />
     <StatusPanel kind="location" row={location} />
-  </>
+  </StockRecordSheet>
 );
 
 export const getStockLocationPages = guidedFormPages(
@@ -115,19 +129,13 @@ export const getStockLocationPages = guidedFormPages(
   () => ({ render: () => String(locationSections()) }),
   locationColumns,
   {
-    add: "stock.location.add.heading",
     intro: "stock.location.intro",
     none: "stock.location.none",
   },
   "sections",
   () => (
-    <>
-      <ActionButton href={adminPath("stockScanner", {})}>
-        {t("stock.scanner.open_action")}
-      </ActionButton>
-      <ActionButton href={`${adminPath("stockLabels", {})}?source=locations`}>
-        {t("stock.labels.print_action")}
-      </ActionButton>
-    </>
+    <ActionButton href={`${adminPath("stockLabels", {})}?source=locations`}>
+      {t("stock.labels.print_action")}
+    </ActionButton>
   ),
 );

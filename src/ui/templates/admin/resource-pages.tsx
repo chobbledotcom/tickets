@@ -318,15 +318,15 @@ export const defineAdminResourcePages = <
 };
 
 /** The list and create pages of a record whose create page draws one form,
- *  built for each request. The list links the guide. `words` holds the
- *  catalog keys of the optional Add button and intro and the note for no rows.
+ *  built for each request. The list links the guide. Its catalog keys name
+ *  the optional Add button, the intro, and the note for no rows.
  *  A form that draws its own sections names the `sections` layout. */
 export const guidedFormPages =
   <Shape extends RecordShape>(
     record: AdminRecord<Shape>,
     getForm: () => { render: () => string },
     getColumns: () => TableColumn<ListRowOf<Shape>>[],
-    words: { add: string; intro: string; none: string },
+    { intro, none, ...add }: { add?: string; intro: string; none: string },
     fieldLayout?: "sections",
     extraActions?: () => Child,
   ) =>
@@ -334,12 +334,12 @@ export const guidedFormPages =
     defineRecordPages(record, {
       ...(fieldLayout === undefined ? {} : { fieldLayout }),
       list: {
-        add: words.add,
+        ...add,
         columns: getColumns(),
-        empty: catalogParagraph(words.none),
+        empty: catalogParagraph(none),
         ...(extraActions === undefined ? {} : { extraActions: extraActions() }),
         guide: true,
-        intro: catalogParagraph(words.intro),
+        intro: catalogParagraph(intro),
       },
       renderFields: formFields(getForm),
     });

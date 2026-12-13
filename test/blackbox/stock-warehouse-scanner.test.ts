@@ -75,17 +75,21 @@ describeWithEnv(
         'data-can-edit="false"',
       ]);
       expect(scannerPage.html).not.toContain('value="retire"');
+      expect(scannerPage.html).not.toContain('href="/admin/stock/items/new"');
+      expect(scannerPage.html).not.toContain('href="/admin/stock/locations"');
 
       const doorsPage = await scanner.get("/admin/scanner");
       expect(doorsPage.status).toBe(200);
       expect(doorsPage.html).toContain(SCANNER_HTML);
 
-      expect((await room.app.get("/admin/stock/items")).html).toContain(
-        SCANNER_HTML,
-      );
-      expect((await room.app.get("/admin/stock/locations")).html).toContain(
-        SCANNER_HTML,
-      );
+      const stockMenu = (await manager.get("/admin/stock/items")).html;
+      expectIncludesAll(stockMenu, [
+        'href="/admin/stock/items/new"',
+        'href="/admin/stock/locations"',
+        `href="${SCANNER_HTML}"`,
+      ]);
+      const locations = (await manager.get("/admin/stock/locations")).html;
+      expect(locations).toContain('href="/admin/stock/locations/new"');
 
       const itemScan = `/admin/stock/scan/i/${fullItem.item.scan_token}`;
       const locScan = `/admin/stock/scan/l/${fullLoc.location.scan_token}`;

@@ -4,8 +4,10 @@
  */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
+import { existsOn } from "#db/record-table.ts";
+import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Joins, Spec } from "#db/select/shape.ts";
+import type { Joins, Query, Spec } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
@@ -14,9 +16,34 @@ import { requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
-import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
+import {
+  STOCK_ITEM_ACTIVITY_NAME,
+  UNIT_QUANTITY,
+} from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
+
+export const hasLinksFor =
+  (links: (id: number) => Query<unknown, never>) =>
+  (tx: TxScope, id: number): Promise<boolean> =>
+    existsOn(tx, links(id));
+
+/** A link that needs several units prevents a change to single-unit stock. */
+export const multiUnitLinkCheck = <
+  Row extends { quantityRequired: Expr<number> },
+  First,
+>(
+  links: () => Query<Row, First>,
+  itemId: (row: Row) => Expr<number>,
+) =>
+  hasLinksFor((id) =>
+    links().where((row) =>
+      and(
+        equal(itemId(row), id),
+        greaterThan(row.quantityRequired, UNIT_QUANTITY),
+      ),
+    ),
+  );
 
 /** Read the stock item fields that link rules check inside a transaction. */
 export const itemSummaryQuery = (id: number) =>

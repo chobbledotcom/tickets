@@ -192,13 +192,15 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
   "/admin/site/reviews/new": "/admin/site > /admin/site/reviews | sub-nav | -",
   "/admin/sms": "/admin/ | no sub-nav | sms",
   "/admin/stock/items": "/admin/stock/items | sub-nav | warehouse",
-  "/admin/stock/items/new": "/admin/stock/items | sub-nav | -",
+  "/admin/stock/items/new":
+    "/admin/stock/items > /admin/stock/items/new | sub-nav | -",
   "/admin/stock/labels": "/admin/stock/items | no sub-nav | -",
   "/admin/stock/locations":
     "/admin/stock/items > /admin/stock/locations | sub-nav | warehouse",
   "/admin/stock/locations/new":
-    "/admin/stock/items > /admin/stock/locations | sub-nav | -",
-  "/admin/stock/scanner": "/admin/stock/items | no sub-nav | warehouse",
+    "/admin/stock/items > /admin/stock/locations > /admin/stock/locations/new | sub-nav | -",
+  "/admin/stock/scanner":
+    "/admin/stock/items > /admin/stock/scanner | sub-nav | warehouse",
   "/admin/subscriptions": "/admin/subscriptions | no sub-nav | -",
   "/admin/update": "- | no sub-nav | software-updates",
   "/admin/users": "/admin/users | sub-nav | user-classes",
