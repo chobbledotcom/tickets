@@ -155,11 +155,9 @@ const encryptedRow = async (
   testAttendee({ pii_blob: await encryptSample(), ...overrides });
 
 const roundTrip = async (pii: typeof samplePii, paidListing: boolean) =>
-  decryptPiiBlob(
-    await encryptSample(pii),
-    await getTestPrivateKey(),
+  decryptPiiBlob(await encryptSample(pii), await getTestPrivateKey(), {
     paidListing,
-  );
+  });
 
 describeWithEnv("PII crypto", { db: true }, () => {
   it("decryptPiiBlob round-trips fields and exposes payment id only when paid", async () => {
@@ -172,7 +170,17 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(paid.payment_id).toBe("pay_pii");
 
     const unpaid = await roundTrip(pinned, false);
+    expect(unpaid.name).toBe("Aggie Attendee");
     expect(unpaid.payment_id).toBe("");
+
+    const defaultUnpaid = await decryptPiiBlob(
+      await encryptSample(pinned),
+      await getTestPrivateKey(),
+    );
+    expect(defaultUnpaid.name).toBe("Aggie Attendee");
+    expect(defaultUnpaid.lat).toBe("1.5");
+    expect(defaultUnpaid.lng).toBe("2.5");
+    expect(defaultUnpaid.payment_id).toBe("");
   });
 
   it("decryptPiiBlob returns empty coordinates for an unpinned blob", async () => {
@@ -186,7 +194,7 @@ describeWithEnv("PII crypto", { db: true }, () => {
     const pii = await decryptPiiBlob(
       result.encryptedPiiBlob,
       await getTestPrivateKey(),
-      true,
+      { paidListing: true },
     );
     expect(pii.lat).toBe("");
     expect(pii.lng).toBe("");

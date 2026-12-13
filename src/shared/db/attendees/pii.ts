@@ -89,12 +89,18 @@ export const encryptPiiBlob = (
   publicKeyJwk: string,
 ): Promise<OwnerKeyEncrypted> => encryptWithOwnerKey(blobJson, publicKeyJwk);
 
-/** Decrypt a PII blob and extract all contact fields */
+type DecryptPiiBlobOptions = HybridDecryptOptions & {
+  /** Include `payment_id` from the blob. Defaults to `false`, unlike
+   * `decryptAttendeeFields` and `decryptAttendees`. */
+  paidListing?: boolean;
+};
+
+/** Decrypt a PII blob and extract contact fields. Omits `payment_id` (`""`)
+ * unless `{ paidListing: true }` is set. */
 export const decryptPiiBlob = async (
   encrypted: OwnerKeyEncrypted,
   privateKey: CryptoKey,
-  paidListing: boolean,
-  options?: HybridDecryptOptions,
+  options?: DecryptPiiBlobOptions,
 ): Promise<AttendeePii> => {
   const json = await decryptWithOwnerKey(encrypted, privateKey, options);
   const blob = parsePiiBlob(json);
@@ -102,7 +108,7 @@ export const decryptPiiBlob = async (
     ...contactInfoFrom((key) => blob[CONTACT_INFO_FIELDS[key].blob]),
     lat: blob.la ?? "",
     lng: blob.lo ?? "",
-    payment_id: paidListing ? blob.pi : "",
+    payment_id: options?.paidListing ? blob.pi : "",
     ticket_token: blob.t,
   };
 };
@@ -156,7 +162,7 @@ export const decryptAttendeeFields = async <R extends RawAttendeeRow>(
   const pii = await decryptPiiBlob(
     row.pii_blob as OwnerKeyEncrypted,
     privateKey,
-    paidListing,
+    { paidListing },
   );
   return {
     ...row,
@@ -278,7 +284,7 @@ const hasEmailInAudience = (
        LIMIT ${pageSize}`,
     );
     for (const row of rows) {
-      const pii = await decryptPiiBlob(row.pii_blob, privateKey, false, {
+      const pii = await decryptPiiBlob(row.pii_blob, privateKey, {
         cache: false,
       });
       if (pii.email.trim() !== "") return { done: true, value: true };

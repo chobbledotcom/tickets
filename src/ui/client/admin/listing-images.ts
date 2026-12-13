@@ -21,6 +21,7 @@ import {
   forEachMatch,
   requiredChild,
 } from "#src/ui/client/dom.ts";
+import { createImageLibrary } from "./image-options.ts";
 import {
   clonePicker,
   fillGrid,
@@ -31,7 +32,6 @@ import {
   showPicker,
   wireUploadForm,
 } from "./image-picker-template.ts";
-import { createImageLibrary } from "./markdown-editor-image-view.ts";
 
 /** The stored image id, or a loud failure when the server value is wrong. */
 const storedId = (value: string): number => {

@@ -77,8 +77,8 @@ src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1n
 src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:0b6zj6c   # the seed inserts a public default and the status save and delete refuse to remove the last one, so no write path can make the state the message names
 
 # Attendee PII (db/attendees/pii.ts) — provably-equivalent survivors.
-src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:00b5e8b # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
-src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:00b5e8b # created is undefined or the business time that only the admin API create passes, which its parse builds with epochMsToIso, never an empty string, so `??` and `||` agree on every input
+src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:04hqesq # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
+src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:04hqesq # created is undefined or the business time that only the admin API create passes, which its parse builds with epochMsToIso, never an empty string, so `??` and `||` agree on every input
 
 # getAttendees filter/query builder (src/shared/db/attendees/select.ts) — the
 # defaulted `kind`/`join`/`owedScope` operands are string unions that never
@@ -176,7 +176,7 @@ src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || 
 
 src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:143g2p7 # read.one answers the row object or null, and every row object is truthy
 
-src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:01qrelt # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
+src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:1tirltd # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
 
 # A booking event posts its legs once, together: the store rejects adding a
 # leg to an already-posted group (replay conflict), and mapBooking always
@@ -212,7 +212,7 @@ src/shared/db/capacity.ts::buildCapacityCondition.conditionFor.excludeAttendeeId
 src/shared/db/groups/statements.ts::memberQuantityStatement.quantity~0ajbifl ??→||  audited:1qszyws   # validated package quantities are positive integers, so zero never reaches this default
 src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:1rsuobq # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:1rsuobq # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
-src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:01qrelt # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
+src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:1tirltd # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
 src/shared/db/select/expression.ts::and~0es27cz  1 → 0 audited:18f8anp # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
 src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:107v3ak # the first grouped attribute is an object or undefined, and an object is never falsy
 src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:0b6zj6c # an insert or update with a returning clause always gives back its row inside the write transaction, so requireValue never throws

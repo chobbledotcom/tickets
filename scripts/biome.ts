@@ -1,10 +1,6 @@
 #!/usr/bin/env -S deno run --allow-all
 /**
- * Biome runner that prefers the local native binary.
- *
- * If `biome` exists on PATH, use it. That keeps Nix dev shells on the native
- * package even for CI-style checks. If it is missing, fall back to the npm
- * package so hosted CI can run without a separate Biome install step.
+ * Biome runner for lint and format tasks.
  *
  * Strict mode is opt-in via `--error-on-warnings`: the read-only CI posture
  * (`lint:ci` and precommit) passes that flag, and only there are info-level
@@ -21,12 +17,9 @@
  * Usage: deno run -A scripts/biome.ts <biome args...>
  */
 
-import { resolveBiomeCommand } from "./biome-command.ts";
-
 const piped = { stderr: "piped", stdout: "piped" } as const;
-const resolved = await resolveBiomeCommand(Deno.args);
-const cmd = new Deno.Command(resolved.command, {
-  args: resolved.args,
+const cmd = new Deno.Command("biome", {
+  args: Deno.args,
   ...piped,
 });
 

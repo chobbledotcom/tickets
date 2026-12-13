@@ -60,7 +60,7 @@ export const buildCdnAssets = (
     };
   }),
   ...ASSETS.map((asset) => ({
-    bytes: readAsset(asset),
+    bytes: readAsset(asset.exportName),
     contentType: "application/wasm",
     filename: wasmFilename(asset),
   })),

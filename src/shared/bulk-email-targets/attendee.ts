@@ -36,7 +36,7 @@ export const attendeeSpec: TargetSpec<AttendeeTarget> = {
     const blob = await getAttendeePiiBlobForToken(target.token);
     if (!blob) return null;
     const email = (
-      await decryptPiiBlob(blob, privateKey, false, { cache: false })
+      await decryptPiiBlob(blob, privateKey, { cache: false })
     ).email.trim();
     return email ? { attendeeCount: 1, targetLabel: email } : null;
   },

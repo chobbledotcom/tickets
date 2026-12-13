@@ -136,7 +136,11 @@ const attendeePiiPaymentIds = async (
           row.id,
           row.piiBlob === ""
             ? ""
-            : (await decryptPiiBlob(row.piiBlob, privateKey, true)).payment_id,
+            : (
+                await decryptPiiBlob(row.piiBlob, privateKey, {
+                  paidListing: true,
+                })
+              ).payment_id,
         ],
       ),
     ),

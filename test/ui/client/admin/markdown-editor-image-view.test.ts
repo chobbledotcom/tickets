@@ -1,31 +1,19 @@
 /**
  * The rich editor's pictures
- * (`src/ui/client/admin/markdown-editor-image-view.ts`): the image library
- * that one editor reads, and the image node view that shows the picture a
- * stored address names.
+ * (`src/ui/client/admin/markdown-editor-image-view.ts`): the image node view
+ * that shows the picture a stored address names.
  */
 
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
-import * as v from "valibot";
 import { STATIC_ASSET_OUTFILES } from "#scripts/static-assets/outfiles.ts";
-import { IMAGE_LIBRARY_CHANGED } from "#shared/images/picker.ts";
-import {
-  createImageLibrary,
-  type ImageLibrary,
-} from "#src/ui/client/admin/markdown-editor-image-view.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { requireElement } from "#test-utils/happy-dom.ts";
-import {
-  cleanup,
-  enhanced,
-  installDom,
-} from "#test-utils/markdown-editor-dom.ts";
+import { cleanup, enhanced } from "#test-utils/markdown-editor-dom.ts";
 import {
   fetchStubHolder,
   flush,
-  json,
   renderEditorImage,
   restoreHeldStub,
   twoImageList,
@@ -33,71 +21,6 @@ import {
 
 afterEach(cleanup);
 afterEach(restoreHeldStub);
-
-/** The names in each library answer, in order. */
-const namesOf = (options: { name: string }[]): string[] =>
-  options.map((option) => option.name);
-
-/** A library over the two-image list, with an empty list queued behind it.
- * It comes back with the names that its first read found. */
-const readLibraryOnce = async (): Promise<{
-  library: ImageLibrary;
-  names: string[];
-}> => {
-  fetchStubHolder.stub = stubFetch(twoImageList(), json({ images: [] }));
-  const library = createImageLibrary();
-  return { library, names: namesOf(await library.load()) };
-};
-
-describe("the image library", () => {
-  it("reads the library once and keeps the answer", async () => {
-    const { library, names } = await readLibraryOnce();
-
-    expect(names).toEqual(["Alpha", "Zebra"]);
-    expect(namesOf(await library.load())).toEqual(["Alpha", "Zebra"]);
-    expect(fetchStubHolder.stub?.calls.map((call) => call.args[0])).toEqual([
-      "/admin/images/options",
-    ]);
-  });
-
-  it("reads the library again after the page announces a change", async () => {
-    installDom("");
-    const { library, names } = await readLibraryOnce();
-
-    expect(names).toEqual(["Alpha", "Zebra"]);
-    document.dispatchEvent(new Event(IMAGE_LIBRARY_CHANGED));
-    expect(await library.load()).toEqual([]);
-    expect(fetchStubHolder.stub?.calls.length).toBe(2);
-  });
-
-  it("refuses an answer that reports a failure", async () => {
-    fetchStubHolder.stub = stubFetch(new Response("down", { status: 500 }));
-
-    await expect(createImageLibrary().load()).rejects.toThrow(
-      "image options responded 500",
-    );
-  });
-
-  it("refuses an answer without an images array", async () => {
-    fetchStubHolder.stub = stubFetch(json({ ok: true }));
-
-    await expect(createImageLibrary().load()).rejects.toThrow(v.ValiError);
-  });
-
-  it("drops every library cache when the page announces an upload", async () => {
-    installDom("");
-    fetchStubHolder.stub = stubFetch(() => twoImageList());
-    const first = createImageLibrary();
-    const second = createImageLibrary();
-
-    expect(namesOf(await first.load())).toEqual(["Alpha", "Zebra"]);
-    expect(namesOf(await second.load())).toEqual(["Alpha", "Zebra"]);
-    document.dispatchEvent(new Event(IMAGE_LIBRARY_CHANGED));
-    expect(namesOf(await first.load())).toEqual(["Alpha", "Zebra"]);
-    expect(namesOf(await second.load())).toEqual(["Alpha", "Zebra"]);
-    expect(fetchStubHolder.stub?.calls.length).toBe(4);
-  });
-});
 
 describe("the editor's pictures", () => {
   it("renders each stored image address through the library", async () => {

@@ -5,7 +5,13 @@ import {
   type EquivalentAuditDeps,
   type EquivalentAuditResult,
 } from "#scripts/mutation/equivalent-audit.ts";
-import { type AuditFixture, gate, setup, source } from "./helpers.ts";
+import {
+  type AuditFixture,
+  auditResult,
+  gate,
+  setup,
+  source,
+} from "./helpers.ts";
 
 /** The audit over the one-entry fixture with gates that pass everything and
  * the case's distinguishing phase, writing back like the command does. */
@@ -16,8 +22,7 @@ const auditWithPassingGates = (
   auditEquivalentMutants(
     { ignoreFiles: [state.ignoreFile], root: state.dir.path, write: true },
     {
-      createGates: () =>
-        Promise.resolve([gate("lint", () => Promise.resolve(0))]),
+      createGates: () => [gate("lint", () => Promise.resolve(0))],
       reprove,
     },
   );
@@ -41,16 +46,9 @@ describe("the audit's distinguishing-input phase", () => {
     });
 
     expect(reproved).toEqual([1]);
-    expect(result).toEqual({
-      checked: 1,
-      killedByLint: [],
-      killedByTests: [state.entry.trimEnd()],
-      killedByTypeCheck: [],
-      missing: [],
-      retained: 0,
-      unconfirmed: [],
-      untested: [],
-    });
+    expect(result).toEqual(
+      auditResult({ checked: 1, killedByTests: [state.entry.trimEnd()] }),
+    );
     expect(await Deno.readTextFile(state.ignoreFile)).toBe(
       "# kept comment\n\n",
     );
@@ -83,13 +81,12 @@ describe("the audit's distinguishing-input phase", () => {
     let lintCalls = 0;
     let reproved = 0;
 
-    await auditEquivalentMutants(
+    const result = await auditEquivalentMutants(
       { ignoreFiles: [state.ignoreFile], root: state.dir.path, write: false },
       {
-        createGates: () =>
-          Promise.resolve([
-            gate("lint", () => Promise.resolve(lintCalls++ === 0 ? 0 : 1)),
-          ]),
+        createGates: () => [
+          gate("lint", () => Promise.resolve(lintCalls++ === 0 ? 0 : 1)),
+        ],
         reprove: () => {
           reproved += 1;
           return Promise.resolve({
@@ -101,6 +98,10 @@ describe("the audit's distinguishing-input phase", () => {
       },
     );
 
+    expect(lintCalls).toBe(2);
     expect(reproved).toBe(0);
+    expect(result).toEqual(
+      auditResult({ checked: 1, killedByLint: [state.entry.trimEnd()] }),
+    );
   });
 });

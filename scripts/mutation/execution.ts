@@ -1,8 +1,4 @@
 import { partition } from "#fp";
-import {
-  type BiomeCommand,
-  resolveBiomeCommand,
-} from "#scripts/biome-command.ts";
 import { commandExitCode } from "#scripts/deno-command.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { isFeaturePath } from "#scripts/specs/paths.ts";
@@ -82,70 +78,55 @@ export const mutantTestEnv = (
 export interface StaticGateDeps {
   commandExit(command: string, options: Deno.CommandOptions): Promise<number>;
   denoExit(args: string[], options: Deno.CommandOptions): Promise<number>;
-  resolveBiome(args: string[]): Promise<BiomeCommand>;
 }
 
 const realGateDeps: StaticGateDeps = {
   commandExit: commandExitCode,
   denoExit: denoExitCode,
-  resolveBiome: resolveBiomeCommand,
 };
 
-const quietCommandOptions = (
-  workspace: string,
-  signal: AbortSignal,
-): Deno.CommandOptions => ({
-  cwd: workspace,
-  signal,
-  stderr: "null",
-  stdout: "null",
+const staticGate = (
+  phase: StaticGate["phase"],
+  remedy: string[],
+  run: (file: string, options: Deno.CommandOptions) => Promise<number>,
+): StaticGate => ({
+  exit: (file, workspace, signal) =>
+    run(file, { cwd: workspace, signal, stderr: "null", stdout: "null" }),
+  label: phase,
+  phase,
+  remedy,
 });
 
-// Biome runs one-shot, not through `--use-server`: with Biome 2.4.16, 20 warm
-// one-file runs had a 17.3 ms median alone and 51.2 ms through the server.
-// Keep it so unless a new benchmark says otherwise.
-const createLinter = async (deps: StaticGateDeps): Promise<StaticGate> => {
-  const resolved = await deps.resolveBiome([]);
-  return {
-    exit: (file, workspace, signal) =>
-      deps.commandExit(resolved.command, {
-        args: [
-          ...resolved.args,
-          "lint",
-          "--error-on-warnings",
-          "--no-errors-on-unmatched",
-          file,
-        ],
-        ...quietCommandOptions(workspace, signal),
-      }),
-    label: "lint",
-    phase: "lint",
-    remedy: [
+export const createStaticGates = (
+  deps: StaticGateDeps = realGateDeps,
+): StaticGate[] => [
+  // Biome runs one-shot, not through `--use-server`: with Biome 2.4.16, 20 warm
+  // one-file runs had a 17.3 ms median alone and 51.2 ms through the server.
+  // Keep it so unless a new benchmark says otherwise.
+  staticGate(
+    "lint",
+    [
       "The mutation lint gate needs a lint-clean target and a working Biome.",
       "Run `deno task lint` and fix any errors, then retry.",
     ],
-  };
-};
-
-/** Catches a mutant that turns valid code into a type error, such as `+ → *`
- *  on a string concatenation, or any change that breaks a parameter or return
- *  type. */
-const createTypeChecker = (deps: StaticGateDeps): StaticGate => ({
-  exit: (file, workspace, signal) =>
-    deps.denoExit(["check", file], {
-      ...quietCommandOptions(workspace, signal),
-    }),
-  label: "type-check",
-  phase: "type-check",
-  remedy: [
-    "The mutation type-check gate needs a type-clean target and working Deno.",
-    "Run `deno task typecheck` and fix any errors, then retry.",
-  ],
-});
-
-export const createStaticGates = async (
-  deps: StaticGateDeps = realGateDeps,
-): Promise<StaticGate[]> => [await createLinter(deps), createTypeChecker(deps)];
+    (file, options) =>
+      deps.commandExit("biome", {
+        args: ["lint", "--error-on-warnings", "--no-errors-on-unmatched", file],
+        ...options,
+      }),
+  ),
+  // Catches a mutant that turns valid code into a type error, such as `+ → *`
+  // on a string concatenation, or any change that breaks a parameter or return
+  // type.
+  staticGate(
+    "type-check",
+    [
+      "The mutation type-check gate needs a type-clean target and working Deno.",
+      "Run `deno task typecheck` and fix any errors, then retry.",
+    ],
+    (file, options) => deps.denoExit(["check", file], options),
+  ),
+];
 
 const runTestBatch: TestBatchRunner = async (batch, signal, env) => {
   const [features, direct] = partition(isFeaturePath)(batch);

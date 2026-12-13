@@ -75,15 +75,15 @@ const loadMergeSource = async (
   // The token read selects only what the merge reads back: id, the queue
   // counters, bookings and the PII blob. Opening the blob directly skips the
   // attendee-shaped decrypt. That decrypt fabricates columns the read never
-  // selected. paidListing stays false: no reader wants the source's payment
-  // pointer — the target keeps its own.
+  // selected. The default paidListing: false omits payment_id: no reader wants
+  // the source's payment pointer — the target keeps its own.
   return {
     bookings: raw.bookings,
     email_owed: raw.email_owed,
     email_pending: raw.email_pending,
     id: raw.id,
     webhooks_pending: raw.webhooks_pending,
-    ...(await decryptPiiBlob(raw.pii_blob, pk, false)),
+    ...(await decryptPiiBlob(raw.pii_blob, pk)),
   };
 };
 

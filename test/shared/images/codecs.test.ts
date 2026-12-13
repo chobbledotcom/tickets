@@ -1,26 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  decodeImage,
-  encodeWebp,
-  pickEncoderBytes,
-} from "#shared/images/codecs.ts";
+import { decodeImage, encodeWebp } from "#shared/images/codecs.ts";
 import {
   expectWebpContainer,
   makeTestPng,
   orientedTestJpeg,
   testJpeg,
 } from "#test-utils/test-image.ts";
-
-describe("pickEncoderBytes", () => {
-  it("selects the SIMD build when SIMD is supported, scalar otherwise", async () => {
-    const simdBytes = await pickEncoderBytes(true);
-    const scalarBytes = await pickEncoderBytes(false);
-    expect(scalarBytes.length).toBeGreaterThan(0);
-    // The SIMD build is a distinct, larger binary — pins which arm is which.
-    expect(simdBytes.length).toBeGreaterThan(scalarBytes.length);
-  });
-});
 
 describe("decodeImage", () => {
   it("decodes PNG bytes to RGBA of the right dimensions", async () => {

@@ -371,13 +371,7 @@ export const getAttendeeNamesByIds = async (
         [
           id,
           // A stored attendee always holds owner-key ciphertext.
-          (
-            await decryptPiiBlob(
-              piiBlob as OwnerKeyEncrypted,
-              privateKey,
-              false,
-            )
-          ).name,
+          (await decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey)).name,
         ] as const,
     )(await readRows(sealedContactsOf(ids))),
   );

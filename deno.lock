@@ -112,8 +112,7 @@
     "npm:uqr@~0.1.3": "0.1.3",
     "npm:valibot@*": "1.4.1_typescript@5.9.2",
     "npm:valibot@1.4.1": "1.4.1_typescript@5.9.2",
-    "npm:valibot@^1.4.1": "1.4.1_typescript@5.9.2",
-    "npm:wasm-feature-detect@^1.8.0": "1.8.0"
+    "npm:valibot@^1.4.1": "1.4.1_typescript@5.9.2"
   },
   "jsr": {
     "@luca/esbuild-deno-loader@0.11.1": {
@@ -2455,8 +2454,7 @@
       "npm:three@0.180.0",
       "npm:typescript@5.9.2",
       "npm:uqr@~0.1.3",
-      "npm:valibot@^1.4.1",
-      "npm:wasm-feature-detect@^1.8.0"
+      "npm:valibot@^1.4.1"
     ],
     "members": {
       "e2e-payments": {

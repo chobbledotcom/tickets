@@ -91,8 +91,7 @@ const buildRemoveButton = (): HTMLButtonElement => labeledButton("Remove");
 export const buildRemovalOnly = (onRemove: () => void): HTMLElement =>
   buildStepperShell([], onRemove);
 
-/** The cart widget's scoped CSS. Kept as one string so both delivery paths in
- *  {@link applyStyles} use exactly the same rules. */
+/** The cart widget's scoped CSS. */
 const CART_STYLES = `
     .cart-button { position: fixed; right: 1rem; bottom: 1rem; padding: .75rem 1rem;
       border: 0; border-radius: 999px; background: #1a1a1a; color: #fff; cursor: pointer; }
@@ -111,29 +110,10 @@ const CART_STYLES = `
     .close { display: block; width: 100%; margin-top: .5rem; padding: .5rem; }
   `;
 
-/** True when the browser can build a stylesheet in memory (Chrome 73+,
- *  Firefox 101+, Safari 16.4+). An in-memory sheet is pure CSSOM, so a host
- *  page's Content-Security-Policy never blocks it. An injected `<style>`
- *  element is subject to `style-src`, and a strict policy without
- *  `'unsafe-inline'` refuses it. `CSSStyleSheet` also exists as a plain
- *  interface on older Safari, where `new CSSStyleSheet()` throws. The probe
- *  asks for `replaceSync`, which only the constructable version carries. */
-const canBuildStyleSheet = (): boolean =>
-  typeof CSSStyleSheet === "function" &&
-  typeof CSSStyleSheet.prototype.replaceSync === "function";
-
-/** Attach the cart's scoped styles to its shadow root. Modern browsers adopt
- *  an in-memory stylesheet, so a strict host-page CSP never blocks it. Older
- *  browsers fall back to a `<style>` element. That element works everywhere
- *  except a host page that sets a strict `style-src`. */
+/** Attach the cart's scoped styles as an in-memory stylesheet, so a strict
+ *  host-page CSP never blocks them. */
 export const applyStyles = (root: ShadowRoot): void => {
-  if (canBuildStyleSheet()) {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(CART_STYLES);
-    root.adoptedStyleSheets = [sheet];
-    return;
-  }
-  const style = document.createElement("style");
-  style.textContent = CART_STYLES;
-  root.appendChild(style);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(CART_STYLES);
+  root.adoptedStyleSheets = [sheet];
 };

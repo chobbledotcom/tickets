@@ -89,41 +89,55 @@ describe("mutation test execution", () => {
     expect(mutantTestEnv(env, false)).toEqual(env);
   });
 
-  it("resolves native Biome once for repeated static gates", async () => {
+  it("runs native Biome and Deno check for static gates", async () => {
     const biomeCalls: Deno.CommandOptions[] = [];
     const denoCalls: Array<{ args: string[]; options: Deno.CommandOptions }> =
       [];
-    let resolutions = 0;
     const deps: StaticGateDeps = {
       commandExit: (command, options) => {
         expect(command).toBe("biome");
         biomeCalls.push(options);
-        return Promise.resolve(0);
+        return Promise.resolve(biomeCalls.length === 1 ? 0 : 1);
       },
       denoExit: (args, options) => {
         denoCalls.push({ args, options });
-        return Promise.resolve(0);
-      },
-      resolveBiome: (args) => {
-        resolutions += 1;
-        return Promise.resolve({ args, command: "biome" });
+        return Promise.resolve(2);
       },
     };
     const signal = new AbortController().signal;
-    const gates = await createStaticGates(deps);
+    const gates = createStaticGates(deps);
     expect(
       await Promise.all(
         gates.map((gate) => gate.exit("source.ts", projectRoot, signal)),
       ),
-    ).toEqual([0, 0]);
-    expect(await gates[0]!.exit("second.ts", projectRoot, signal)).toBe(0);
-    expect(biomeCalls.map((options) => options.args)).toEqual([
-      ["lint", "--error-on-warnings", "--no-errors-on-unmatched", "source.ts"],
-      ["lint", "--error-on-warnings", "--no-errors-on-unmatched", "second.ts"],
+    ).toEqual([0, 2]);
+    expect(await gates[0]!.exit("second.ts", projectRoot, signal)).toBe(1);
+    expect(biomeCalls).toEqual([
+      {
+        args: [
+          "lint",
+          "--error-on-warnings",
+          "--no-errors-on-unmatched",
+          "source.ts",
+        ],
+        cwd: projectRoot,
+        signal,
+        stderr: "null",
+        stdout: "null",
+      },
+      {
+        args: [
+          "lint",
+          "--error-on-warnings",
+          "--no-errors-on-unmatched",
+          "second.ts",
+        ],
+        cwd: projectRoot,
+        signal,
+        stderr: "null",
+        stdout: "null",
+      },
     ]);
-    expect(biomeCalls.map((options) => options.cwd)).toEqual(
-      Array.from({ length: 2 }, () => projectRoot),
-    );
     expect(denoCalls).toEqual([
       {
         args: ["check", "source.ts"],
@@ -135,45 +149,9 @@ describe("mutation test execution", () => {
         },
       },
     ]);
-    expect(resolutions).toBe(1);
     expect(gates.map(({ label, phase }) => ({ label, phase }))).toEqual([
       { label: "lint", phase: "lint" },
       { label: "type-check", phase: "type-check" },
-    ]);
-  });
-
-  it("passes the resolved Biome command prefix to lint", async () => {
-    const commands: Array<{ args: string[] | undefined; command: string }> = [];
-    const deps: StaticGateDeps = {
-      commandExit: (command, options) => {
-        commands.push({ args: options.args, command });
-        return Promise.resolve(0);
-      },
-      denoExit: () => Promise.resolve(0),
-      resolveBiome: (args) =>
-        Promise.resolve({
-          args: ["run", "-A", "npm:@biomejs/biome@2.4.16", ...args],
-          command: Deno.execPath(),
-        }),
-    };
-    const gates = await createStaticGates(deps);
-    const lint = gates[0];
-    if (!lint) throw new Error("Expected lint gate");
-    await lint.exit("source.ts", projectRoot, new AbortController().signal);
-
-    expect(commands).toEqual([
-      {
-        args: [
-          "run",
-          "-A",
-          "npm:@biomejs/biome@2.4.16",
-          "lint",
-          "--error-on-warnings",
-          "--no-errors-on-unmatched",
-          "source.ts",
-        ],
-        command: Deno.execPath(),
-      },
     ]);
   });
 

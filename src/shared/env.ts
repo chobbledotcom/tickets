@@ -1,32 +1,17 @@
 // effects: pure
 /**
- * Environment variable abstraction for cross-runtime compatibility.
- * Works in both Deno (local development) and Bunny Edge (production):
- * - Deno uses Deno.env.get().
- * - Bunny Edge uses process.env (Node.js compatibility).
+ * Read environment variables across Deno and Bunny Edge.
  *
- * In Deno, process.env is a proxy over Deno.env and shares the same backing
- * store, so the test overlay (`withEnv`) updates both.
+ * Both runtimes expose environment variables through `process.env`. In Deno,
+ * `process.env` proxies `Deno.env`, so the test overlay (`withEnv`) updates
+ * it too.
  */
 
-import { requireValue } from "#shared/required-value.ts";
+declare const process: { env: Record<string, string | undefined> };
 
-declare const Deno:
-  | { env: { get(key: string): string | undefined } }
-  | undefined;
-
-/** Augment globalThis to include optional process.env (Bunny Edge runtime). */
-declare const process: { env: Record<string, string | undefined> } | undefined;
-
-/**
- * Get an environment variable value.
- * Checks process.env first (Bunny Edge), then falls back to Deno.env (local dev).
- */
+/** Return one environment variable value, or undefined if unset. */
 export function getEnv(key: string): string | undefined {
-  if (process?.env && key in process.env) {
-    return process.env[key];
-  }
-  return requireValue(Deno, "Deno runtime is unavailable").env.get(key);
+  return process.env[key];
 }
 
 /**

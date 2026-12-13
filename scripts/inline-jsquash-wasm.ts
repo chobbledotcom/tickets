@@ -53,7 +53,8 @@ export const buildModule = <Entry extends ExportAsset>(
   return lines.join(";");
 };
 
-export const buildPackageModule = (): string => buildModule(ASSETS, readAsset);
+export const buildPackageModule = (): string =>
+  buildModule(ASSETS, (asset) => readAsset(asset.exportName));
 
 export const buildRemoteModule = <Entry extends ExportAsset>(
   assets: readonly Entry[],

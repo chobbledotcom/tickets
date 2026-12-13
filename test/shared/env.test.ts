@@ -1,7 +1,7 @@
 import process from "node:process";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getEnv, requireEnv } from "#shared/env.ts";
+import { envFlag, getEnv, requireEnv } from "#shared/env.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
@@ -59,6 +59,22 @@ describeWithEnv(
 
       it("throws an error that names the missing key", () => {
         expect(() => requireEnv(KEY)).toThrow(KEY);
+      });
+    });
+
+    describe("envFlag", () => {
+      it("is true only when the variable equals 'true'", () => {
+        const flag = envFlag(KEY);
+        expect(flag()).toBe(false);
+        for (const value of ["", "false", "1", "TRUE"]) {
+          using _other = withEnv({ [KEY]: value });
+          expect(flag()).toBe(false);
+        }
+        {
+          using _enabled = withEnv({ [KEY]: "true" });
+          expect(flag()).toBe(true);
+        }
+        expect(flag()).toBe(false);
       });
     });
 
