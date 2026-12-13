@@ -46,7 +46,12 @@ type StockLocationRow = DecodedRowOf<"stock_locations">;
 
 const itemRecords = recordsOf(tables.stock_items);
 
-/** Detailed inspect payload for one stock item (used by `/admin/stock/scanner`). */
+/**
+ * Detailed inspect payload for one stock item.
+ *
+ * @unread-fields external-output: serialized into inspect JSON by
+ *   api-stock-scanner.ts
+ */
 export type InspectedStockItem = {
   readonly accessories: readonly InspectedAccessory[];
   readonly allowedEvents: readonly StockItemEvent[];
@@ -57,7 +62,12 @@ export type InspectedStockItem = {
   readonly location: Pick<StockLocationRow, "id" | "name" | "path" | "status">;
 };
 
-/** Detailed inspect payload for one stock location (also supplies audit expected items). */
+/**
+ * Detailed inspect payload for one stock location.
+ *
+ * @unread-fields external-output: serialized into inspect JSON by
+ *   api-stock-scanner.ts
+ */
 export type InspectedStockLocation = {
   readonly allowedEvents: readonly StockLocationEvent[];
   readonly capacity: LocationCapacity;
