@@ -3,14 +3,16 @@
  *  query parsing shared by the HTML print sheet, scan redirect, and JSON API. */
 
 import * as v from "valibot";
-import { compact } from "#fp";
+import { compact, requiredMapValue } from "#fp";
 import {
   codedAs,
   type PageFaultWords,
   type ParamFault,
+  paramSpec,
   picklistOr,
   readParam,
   requiredSingle,
+  SingleTextParamSchema,
   singleOr,
 } from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -21,6 +23,11 @@ import {
   type StockFilterErrorCode,
 } from "#shared/stock/filter-parse.ts";
 import type { StockItemFilterState } from "#shared/stock/filters.ts";
+import type {
+  StockItemStatus,
+  StockLocationStatus,
+} from "#shared/stock/machines.ts";
+import type { StockLocationKind } from "#shared/stock/primitives.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
@@ -34,16 +41,22 @@ export const StockScanTokenSchema = v.pipe(
   v.regex(/^[A-Za-z0-9_-]{8,64}$/),
 );
 
-const KIND_BY_SCAN_CODE: Readonly<Record<string, StockTargetKind>> =
-  Object.fromEntries(
-    (Object.keys(STOCK_TARGETS) as StockTargetKind[]).map((kind) => [
-      STOCK_TARGETS[kind].scanCode,
-      kind,
-    ]),
-  );
+const StockScanCodeSchema = v.picklist([
+  STOCK_TARGETS.stock_item.scanCode,
+  STOCK_TARGETS.stock_location.scanCode,
+]);
+type StockScanCode = v.InferOutput<typeof StockScanCodeSchema>;
+
+const KIND_BY_SCAN_CODE: ReadonlyMap<string, StockTargetKind> = new Map<
+  StockScanCode,
+  StockTargetKind
+>([
+  [STOCK_TARGETS.stock_item.scanCode, "stock_item"],
+  [STOCK_TARGETS.stock_location.scanCode, "stock_location"],
+]);
 
 /** Relative authenticated path encoded into a stock QR code. */
-export const stockScanPath = (kind: StockTargetKind, token: string): string =>
+const stockScanPath = (kind: StockTargetKind, token: string): string =>
   `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS[kind].scanCode}/${token}`;
 
 /** Full HTTPS scan URL encoded into a printed QR code. */
@@ -68,7 +81,10 @@ export type ParsedWarehouseScan =
     }
   | { readonly match: "code"; readonly value: string };
 
-const ScanPathPartsSchema = v.strictTuple([v.string(), StockScanTokenSchema]);
+const ScanPathPartsSchema = v.strictTuple([
+  StockScanCodeSchema,
+  StockScanTokenSchema,
+]);
 
 const matchScanPath = (pathname: string): ParsedWarehouseScan | null => {
   if (!pathname.startsWith(STOCK_SCAN_PATH_PREFIX)) return null;
@@ -77,12 +93,15 @@ const matchScanPath = (pathname: string): ParsedWarehouseScan | null => {
     pathname.slice(STOCK_SCAN_PATH_PREFIX.length).split("/"),
   );
   if (parts === null) return null;
-  const kind = KIND_BY_SCAN_CODE[parts[0]];
-  return kind === undefined ? null : { kind, match: "token", token: parts[1] };
+  return {
+    kind: requiredMapValue(KIND_BY_SCAN_CODE, parts[0]),
+    match: "token",
+    token: parts[1],
+  };
 };
 
 const matchCompactToken = (trimmed: string): ParsedWarehouseScan | null => {
-  const kind = KIND_BY_SCAN_CODE[trimmed.charAt(2).toLowerCase()];
+  const kind = KIND_BY_SCAN_CODE.get(trimmed.charAt(2).toLowerCase());
   if (kind === undefined) return null;
   const token = parseOrNull(StockScanTokenSchema, trimmed.slice(4));
   return token === null ? null : { kind, match: "token", token };
@@ -155,12 +174,26 @@ export const STOCK_LABEL_PRESETS: Readonly<
   thermal_62x29: labelPreset("thermal_62x29", 62, 29),
 };
 
-export const StockLabelSourceSchema = v.picklist([
+const StockLabelSourceSchema = v.picklist([
   "item",
   "location",
   "items",
   "locations",
 ]);
+
+/** Query parameter that includes related records for each single-record source. */
+export const RELATED_INCLUDE_PARAM: Readonly<
+  Record<"item" | "location", "include_kit" | "include_children">
+> = {
+  item: "include_kit",
+  location: "include_children",
+};
+
+/** Single-value query parameter spec for `GET /api/admin/warehouse/scan?q=`. */
+export const WarehouseScanQuerySpec = paramSpec(
+  SingleTextParamSchema,
+  "must appear once",
+);
 
 /** The labels of one page of a sheet: 20 full A4 sheets of 24 labels. */
 export const LABELS_PER_PAGE = 480;
@@ -191,10 +224,9 @@ export type StockLabelQuery = StockLabelSheet &
   );
 
 /** Shared identity of one stock item or location carrying a permanent QR token. */
-type StockScanIdentity = {
+export type StockScanIdentity = {
   readonly code: string;
   readonly id: number;
-  readonly kind: StockTargetKind;
   readonly name: string;
   readonly scanToken: string;
   readonly scanUrl: string;
@@ -206,9 +238,11 @@ type StockScanIdentity = {
  * wireWarehouseLabels
  */
 export type StockLabel = StockScanIdentity & {
-  readonly subtitle: string;
   readonly svg: string;
-};
+} & (
+    | { readonly kind: "stock_item"; readonly subtitle: string }
+    | { readonly kind: "stock_location"; readonly subtitle: StockLocationKind }
+  );
 
 /**
  * One resolved warehouse item or location returned by a scan lookup.
@@ -217,8 +251,10 @@ export type StockLabel = StockScanIdentity & {
  */
 export type ResolvedWarehouseScan = StockScanIdentity & {
   readonly path: string;
-  readonly status: string;
-};
+} & (
+    | { readonly kind: "stock_item"; readonly status: StockItemStatus }
+    | { readonly kind: "stock_location"; readonly status: StockLocationStatus }
+  );
 
 /** The kind of fault in one label sheet parameter. */
 export type StockLabelFaultCode = StockFilterErrorCode | "whole_number";
@@ -284,7 +320,7 @@ export const parseStockLabelQuery = (
   if (!id.ok) return id;
   const include = readParam(
     params,
-    source.value === "item" ? "include_kit" : "include_children",
+    RELATED_INCLUDE_PARAM[source.value],
     FlagSpec,
   );
   return include.ok

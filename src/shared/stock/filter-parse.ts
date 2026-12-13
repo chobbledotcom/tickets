@@ -3,7 +3,7 @@
 
 import { mapValues } from "@std/collections";
 import * as v from "valibot";
-import { compact } from "#fp";
+import { mapNotNullish, unique } from "#fp";
 import type { SelectedAttributeFilters } from "#shared/attribute-filter.ts";
 import {
   codedAs,
@@ -207,7 +207,7 @@ const readAttributeFilters = (
       value: new Map(),
     };
   }
-  const read = [...new Set(entries.map(([key]) => key))].map((key) => {
+  const read = unique(entries.map(([key]) => key)).map((key) => {
     const attributeId = parseOrNull(CanonicalAttributeKeySchema, key);
     if (attributeId === null) {
       return {
@@ -222,8 +222,10 @@ const readAttributeFilters = (
     };
   });
   return {
-    errors: compact(read.map((entry) => entry.error)),
-    value: new Map(compact(read.map((entry) => entry.pair))),
+    errors: mapNotNullish((entry: (typeof read)[number]) => entry.error)(read),
+    value: new Map(
+      mapNotNullish((entry: (typeof read)[number]) => entry.pair)(read),
+    ),
   };
 };
 
@@ -264,7 +266,9 @@ export const parseStockItemFilters = (
       : null;
   return {
     errors: [
-      ...compact(Object.values(parsed).map((entry) => entry.error)),
+      ...mapNotNullish(
+        (entry: (typeof parsed)[keyof typeof parsed]) => entry.error,
+      )(Object.values(parsed)),
       ...attributes.errors,
       ...(rangeError === null ? [] : [rangeError]),
     ],

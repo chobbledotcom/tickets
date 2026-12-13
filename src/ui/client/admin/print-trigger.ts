@@ -1,11 +1,9 @@
 // effects: pure
 /// <reference lib="dom" />
-/// <reference lib="dom.iterable" />
-/** Open the browser print dialog when a print button is clicked. */
-export const initPrintTriggers = (): void => {
-  for (const el of document.querySelectorAll<HTMLElement>(
-    "[data-print-trigger]",
-  )) {
-    el.addEventListener("click", () => window.print());
-  }
-};
+
+import { clickDelegate } from "../dom.ts";
+
+/** Open the browser print dialog when any `[data-print-trigger]` control is clicked. */
+export const initPrintTriggers = clickDelegate("[data-print-trigger]", () =>
+  window.print(),
+);

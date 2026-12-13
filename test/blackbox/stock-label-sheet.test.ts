@@ -59,6 +59,8 @@ describeWithEnv("blackbox > stock label sheet", { db: true }, () => {
       expect([query, page.status]).toEqual([query, 400]);
       expectIncludesAll(page.html, [pageWords, "No labels to print."]);
       expect(page.html).not.toContain(apiWords);
+      expect(page.html).not.toContain('aria-current="page"');
+      expect(page.html).not.toContain("0 labels");
       const answer = await room.api.get(`${LABELS_API}?${query}`);
       expect([answer.status, answer.body]).toEqual([400, { error: apiWords }]);
     }
@@ -97,6 +99,14 @@ describeWithEnv("blackbox > stock label sheet", { db: true }, () => {
       total: firstPage.total,
     }).toEqual({ codes: ["B1", "B2"], page: 1, pageCount: 1, total: 2 });
 
+    const explicitFirst = await room.api.get(
+      `${LABELS_API}?source=locations&page=1`,
+    );
+    expect([explicitFirst.status, explicitFirst.body]).toEqual([
+      200,
+      first.body,
+    ]);
+
     const past = await room.api.get(`${LABELS_API}?source=locations&page=2`);
     expect(past.status).toBe(200);
     expect(past.body).toMatchObject({
@@ -118,6 +128,8 @@ describeWithEnv("blackbox > stock label sheet", { db: true }, () => {
     ).html;
     expectIncludesAll(pastPage, [
       "2 labels",
+      'class="pagination"',
+      "Previous page",
       "Page 2 of 1",
       'href="/admin/stock/labels?source=locations&amp;preset=a4_3x8&amp;page=1" rel="prev"',
       "A page holds up to 480 labels. Print each page on its own.",
@@ -137,7 +149,7 @@ describeWithEnv("blackbox > stock label sheet", { db: true }, () => {
     expect(clash.status).toBe(409);
     const body = clash.body as { error: string; matches: ScanPayload[] };
     expect(body.error).toBe(
-      "q names a stock item and a stock location. Send the scan token of one of them.",
+      "q names a stock item and a stock location. Send the scan_url or compact token (whi:/whl:) of one of them.",
     );
     expect(body.matches.map((match) => [match.kind, match.id])).toEqual([
       ["stock_item", item.id],

@@ -27,6 +27,7 @@ const RULES: readonly (readonly [RegExp, string])[] = [
     /^\/v1\/devices\/\[redacted\]\/registrations\/([^/]+)\/[^/]+/,
     "/v1/devices/[redacted]/registrations/$1/[redacted]",
   ],
+  [/^\/admin\/stock\/scan\/([^/]+)\/[^/]+/, "/admin/stock/scan/$1/[redacted]"],
 ];
 
 /**

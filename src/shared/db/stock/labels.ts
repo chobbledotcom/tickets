@@ -6,7 +6,7 @@
 
 import { pick } from "@std/collections";
 import { readOneRow, readRows } from "#db/read.ts";
-import { among, equal } from "#db/select/expression.ts";
+import { among } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -37,6 +37,7 @@ import {
   type StockLabelQuery,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
+import type { StockLocationKind } from "#shared/stock/primitives.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 
 type LabelRecordFields = {
@@ -45,23 +46,44 @@ type LabelRecordFields = {
   readonly scanToken: string;
 };
 
-const renderLabel = (
+const baseLabel = (
   domain: string,
   kind: StockTargetKind,
   code: string,
-  subtitle: string,
   row: LabelRecordFields,
-): StockLabel => {
+) => {
   const scanUrl = stockScanUrl(domain, kind, row.scanToken);
   return {
     ...pick(row, ["id", "name", "scanToken"]),
     code,
-    kind,
     scanUrl,
-    subtitle,
     svg: generateQrSvg(scanUrl),
   };
 };
+
+const renderItemLabel = (
+  domain: string,
+  sku: string,
+  locationPath: string,
+  row: LabelRecordFields,
+): StockLabel => ({
+  ...baseLabel(domain, "stock_item", sku, row),
+  kind: "stock_item",
+  subtitle: locationPath,
+});
+
+const renderLocationLabel =
+  (domain: string) =>
+  (
+    loc: LabelRecordFields & {
+      readonly kind: StockLocationKind;
+      readonly path: string;
+    },
+  ): StockLabel => ({
+    ...baseLabel(domain, "stock_location", loc.path, loc),
+    kind: "stock_location",
+    subtitle: loc.kind,
+  });
 
 const LOCATION_LABEL_FIELDS = [
   "id",
@@ -73,11 +95,7 @@ const LOCATION_LABEL_FIELDS = [
 
 const loadItemRowsWithPath = (ids: readonly number[]) =>
   readRows(
-    from(tables.stock_items)
-      .as("item")
-      .join("location", tables.stock_locations, (item) =>
-        equal(item.locationId, item.location.id),
-      )
+    from(tables.stock_items, { location: {} })
       .where((item) => among(item.id, [...ids]))
       .select((item) => ({
         id: item.id,
@@ -140,8 +158,7 @@ const itemLabelPage = async (
   return orderedLabelPage(
     pageIds,
     rowsById,
-    (item) =>
-      renderLabel(domain, "stock_item", item.sku, item.locationPath, item),
+    (item) => renderItemLabel(domain, item.sku, item.locationPath, item),
     targetIds.length,
   );
 };
@@ -153,6 +170,8 @@ const loadFilteredItemLabels = async (
   const loaded = await queryFilteredStockItems(query.filters, {
     columns: listedStockItems,
     includeKitReadiness: query.filters.kitState !== null,
+    includeListMeta: false,
+    includeSummary: false,
   });
   const pageItems = labelsOnPage(loaded.items, query.page);
   const tokensById = fieldById("scanToken")(
@@ -172,9 +191,8 @@ const loadFilteredItemLabels = async (
     labels: pageItems
       .filter((item) => tokensById.has(item.id))
       .map((item) =>
-        renderLabel(
+        renderItemLabel(
           domain,
-          "stock_item",
           item.sku,
           requiredMapValue(loaded.locationPathById, item.locationId),
           {
@@ -193,10 +211,7 @@ const loadLocationLabels = async (
   page: number,
   target: { readonly id: number; readonly includeRelated: boolean } | null,
 ): Promise<LabelPage | null> => {
-  const toLabel = (
-    loc: LabelRecordFields & { readonly kind: string; readonly path: string },
-  ): StockLabel =>
-    renderLabel(domain, "stock_location", loc.path, loc.kind, loc);
+  const toLabel = renderLocationLabel(domain);
   if (target !== null && !target.includeRelated) {
     const found = await readOneRow(
       from(tables.stock_locations)
@@ -212,17 +227,18 @@ const loadLocationLabels = async (
   const ordered = inTreeOrder(locations);
   const subtree =
     target === null ? null : locationSubtreeIds(locations)(target.id);
-  if (subtree !== null && subtree.size === 0) return null;
   const chosen =
     subtree === null ? ordered : ordered.filter((loc) => subtree.has(loc.id));
   const pageIds = labelsOnPage(chosen, page).map((loc) => loc.id);
+  const fetchIds = target === null ? pageIds : unique([target.id, ...pageIds]);
   const rowsById = byId(
     await readRows(
       from(tables.stock_locations)
-        .where((loc) => among(loc.id, pageIds))
+        .where((loc) => among(loc.id, fetchIds))
         .pick(...LOCATION_LABEL_FIELDS),
     ),
   );
+  if (target !== null && !rowsById.has(target.id)) return null;
   return orderedLabelPage(pageIds, rowsById, toLabel, chosen.length);
 };
 

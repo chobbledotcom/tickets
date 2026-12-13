@@ -3,27 +3,25 @@
  * printable label generation, and warehouse settings.
  */
 
-import * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import {
   DEFAULT_LABEL_PRESET,
+  LABELS_PER_PAGE,
   STOCK_LABEL_PRESETS,
+  StockLabelPresetIdSchema,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
 import {
-  WarehouseSettingsResponseSchema,
-  WarehouseSettingsSchema,
   wireWarehouseLabels,
   wireWarehouseScanResult,
 } from "#shared/stock/wire.ts";
 import {
+  customRouteDoc,
   type DocsView,
   type EndpointDoc,
-  json,
   shownFor,
 } from "./endpoint-doc.ts";
-import { schemaRows } from "./field-docs.ts";
 import {
   stockItemDocs,
   stockLocationDocs,
@@ -45,21 +43,12 @@ const EXAMPLE_ITEM_SCAN_BASE = {
   scanUrl: EXAMPLE_ITEM_SCAN_URL,
 };
 
-const warehouseGetDoc = (
-  subpath: string,
-  description: string,
-  response: unknown,
-): EndpointDoc => ({
-  description,
-  method: "GET",
-  path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${subpath}`,
-  response: json(response),
-});
+const warehouseDoc = customRouteDoc(WAREHOUSE_RESOURCE.path);
 
 const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
   shownFor(view)(WAREHOUSE_RESOURCE, [
-    warehouseGetDoc(
-      WAREHOUSE_RESOURCE.custom.scan.subpath,
+    warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.scan,
       "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
       wireWarehouseScanResult({
         ...EXAMPLE_ITEM_SCAN_BASE,
@@ -67,9 +56,9 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
         status: "available",
       }),
     ),
-    warehouseGetDoc(
-      WAREHOUSE_RESOURCE.custom.labels.subpath,
-      "Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset thermal_50x25, thermal_62x29, or a4_3x8. Each response holds up to 480 labels: ask for the next with page=2",
+    warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.labels,
+      `Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset ${StockLabelPresetIdSchema.options.join(", ")}. Each response holds up to ${LABELS_PER_PAGE} labels: ask for the next with page=2`,
       wireWarehouseLabels({
         labels: [
           {
@@ -84,27 +73,17 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
         total: 1,
       }),
     ),
-    warehouseGetDoc(
-      WAREHOUSE_RESOURCE.custom.settings.subpath,
+    warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.settings,
       "Read warehouse settings",
-      v.parse(WarehouseSettingsResponseSchema, {
-        warehouse_settings: { reserved_ready_for_kit: false },
-      }),
+      { warehouse_settings: { reserved_ready_for_kit: false } },
     ),
-    {
-      description: "Update warehouse settings (owner only)",
-      fields: schemaRows(WarehouseSettingsSchema),
-      method: "PUT",
-      path: `/api/admin/${WAREHOUSE_RESOURCE.path}/${WAREHOUSE_RESOURCE.custom.updateSettings.subpath}`,
-      request: json(
-        v.parse(WarehouseSettingsSchema, { reserved_ready_for_kit: true }),
-      ),
-      response: json(
-        v.parse(WarehouseSettingsResponseSchema, {
-          warehouse_settings: { reserved_ready_for_kit: true },
-        }),
-      ),
-    },
+    warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.updateSettings,
+      "Update warehouse settings (owner only)",
+      { warehouse_settings: { reserved_ready_for_kit: true } },
+      { reserved_ready_for_kit: true },
+    ),
   ]);
 
 /** All warehouse endpoints (stock items, stock locations, scan, labels, and settings). */

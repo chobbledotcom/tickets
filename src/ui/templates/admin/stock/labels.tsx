@@ -13,6 +13,7 @@ import {
   LABELS_PER_PAGE,
   labelPagerSteps,
   labelSheetHref,
+  RELATED_INCLUDE_PARAM,
   STOCK_LABEL_PRESETS,
   STOCK_LABEL_WORDS,
   type StockLabel,
@@ -23,11 +24,16 @@ import {
   stockCompactScanCode,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
-import type { StockTargetKind } from "#shared/stock/targets.ts";
+import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import type { AdminSession } from "#types";
+
+const RELATED_BUTTON_KEYS: Readonly<Record<StockTargetKind, string>> = {
+  stock_item: "stock.labels.print_kit",
+  stock_location: "stock.labels.print_children",
+};
 
 const labelSubtitle = (label: StockLabel): string =>
   label.kind === "stock_location"
@@ -44,9 +50,7 @@ const presetHref = (
     id: String(id),
     preset,
     source,
-    ...(includeRelated
-      ? { [source === "item" ? "include_kit" : "include_children"]: "1" }
-      : {}),
+    ...(includeRelated ? { [RELATED_INCLUDE_PARAM[source]]: "1" } : {}),
   }).toString()}`;
 
 /** QR label preview and print actions shown on a stock item or location's Label tab. */
@@ -60,7 +64,7 @@ export const StockLabelPanel = ({
   scanToken: string;
 }): JSX.Element => {
   const scanUrl = stockScanUrl(getEffectiveDomain(), kind, scanToken);
-  const source = kind === "stock_item" ? "item" : "location";
+  const source = STOCK_TARGETS[kind].fields;
   const readonlyFields: readonly [string, string][] = [
     ["stock.labels.scan_url", scanUrl],
     ["stock.labels.compact_code", stockCompactScanCode(kind, scanToken)],
@@ -88,11 +92,7 @@ export const StockLabelPanel = ({
           </ActionButton>
         ))}
         <ActionButton href={presetHref(source, id, DEFAULT_LABEL_PRESET, true)}>
-          {t(
-            kind === "stock_item"
-              ? "stock.labels.print_kit"
-              : "stock.labels.print_children",
-          )}
+          {t(RELATED_BUTTON_KEYS[kind])}
         </ActionButton>
       </div>
     </article>
@@ -165,25 +165,30 @@ export const stockLabelSheetPage = ({
         {fault === null ? null : <ErrorAlert>{faultText(fault)}</ErrorAlert>}
         <div class="stock-label-toolbar">
           <div class="table-action-btns">
-            {StockLabelPresetIdSchema.options.map((presetId) => (
-              <a
-                aria-current={presetId === preset.id ? "page" : undefined}
-                class={presetId === preset.id ? "btn" : "btn outline"}
-                href={labelSheetHref(basePath, params, "preset", presetId)}
-              >
-                {t(STOCK_LABEL_PRESETS[presetId].labelKey)}
-              </a>
-            ))}
+            {StockLabelPresetIdSchema.options.map((presetId) => {
+              const active = fault === null && presetId === preset.id;
+              return (
+                <a
+                  aria-current={active ? "page" : undefined}
+                  class={active ? "btn" : "btn outline"}
+                  href={labelSheetHref(basePath, params, "preset", presetId)}
+                >
+                  {t(STOCK_LABEL_PRESETS[presetId].labelKey)}
+                </a>
+              );
+            })}
             <button data-print-trigger type="button">
               {t("stock.labels.print")}
             </button>
           </div>
-          <p>
-            <small>
-              {t("stock.labels.count", { count: sheet.total })} ·{" "}
-              {t(preset.labelKey)}
-            </small>
-          </p>
+          {fault === null ? (
+            <p>
+              <small>
+                {t("stock.labels.count", { count: sheet.total })} ·{" "}
+                {t(preset.labelKey)}
+              </small>
+            </p>
+          ) : null}
           <LabelPager basePath={basePath} params={params} sheet={sheet} />
         </div>
         {labels.length === 0 ? (

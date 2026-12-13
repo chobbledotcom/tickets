@@ -24,6 +24,7 @@ import {
   StockItemListingRowSchema,
   UpdateItemListingBodySchema,
 } from "#shared/stock/item-listings.ts";
+import { StockScanTokenSchema } from "#shared/stock/labels-and-scans.ts";
 import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
@@ -36,6 +37,7 @@ import {
   LocationCapacitySchema,
   StockItemSummarySchema,
   WarehouseLabelsResponseSchema,
+  WarehouseScanConflictSchema,
   WarehouseScanResultSchema,
   WarehouseSettingsResponseSchema,
   WarehouseSettingsSchema,
@@ -202,7 +204,7 @@ const stockResource = <
       ...extra,
       attribute_option_ids: v.array(PositiveWholeNumber),
       revision: RevisionSchema,
-      scan_token: v.string(),
+      scan_token: StockScanTokenSchema,
       status: spec.status,
     }),
   };
@@ -313,6 +315,7 @@ export const stockApiResources = {
         subpath: "labels",
       },
       scan: {
+        conflictSchema: WarehouseScanConflictSchema,
         method: "GET",
         responseSchema: WarehouseScanResultSchema,
         subpath: "scan",

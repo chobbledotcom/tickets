@@ -13,7 +13,6 @@ import {
   STOCK_LABEL_PRESETS,
   STOCK_LABEL_WORDS,
   stockCompactScanCode,
-  stockScanPath,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
 
@@ -29,9 +28,9 @@ const refusal = (query: string): [string, string] | null => {
 describe("warehouse QR scan input parser", () => {
   const token = "AbCdEfGh12345678_-90";
 
-  it("builds scan paths, URLs, and compact codes for items and locations", () => {
-    expect(stockScanPath("stock_item", token)).toBe(
-      `/admin/stock/scan/i/${token}`,
+  it("builds scan URLs and compact codes for items and locations", () => {
+    expect(stockScanUrl("tickets.example", "stock_item", token)).toBe(
+      `https://tickets.example/admin/stock/scan/i/${token}`,
     );
     expect(stockScanUrl("tickets.example", "stock_location", token)).toBe(
       `https://tickets.example/admin/stock/scan/l/${token}`,
@@ -74,17 +73,32 @@ describe("warehouse QR scan input parser", () => {
     });
   });
 
-  it("rejects blank strings and malformed scan URLs or compact prefixes", () => {
+  it("accepts exact token length bounds (8..64) and rejects out-of-range, malformed, or prototype-named scan codes", () => {
+    expect(parseWarehouseScanInput(`whi:${"a".repeat(8)}`)).toEqual({
+      kind: "stock_item",
+      match: "token",
+      token: "a".repeat(8),
+    });
+    expect(parseWarehouseScanInput(`whl:${"b".repeat(64)}`)).toEqual({
+      kind: "stock_location",
+      match: "token",
+      token: "b".repeat(64),
+    });
     for (const invalid of [
       "",
       "   ",
       "https://[bad",
       "https://tickets.example/admin/stock/items/1",
       `https://tickets.example/admin/stock/scan/x/${token}`,
+      `https://tickets.example/admin/stock/scan/constructor/${token}`,
+      `/admin/stock/scan/toString/${token}`,
       `https://tickets.example/admin/stock/scan/i/${token}/extra`,
-      "https://tickets.example/admin/stock/scan/i/short",
+      `https://tickets.example/admin/stock/scan/i/${"a".repeat(7)}`,
+      `https://tickets.example/admin/stock/scan/i/${"a".repeat(65)}`,
       "/admin/stock/scan/i/bad!token",
       "whi:",
+      `whi:${"a".repeat(7)}`,
+      `whi:${"a".repeat(65)}`,
       "whi:bad!token",
       `whx:${token}`,
     ]) {
@@ -135,19 +149,62 @@ describe("stock label sheet query parser", () => {
         source: "location",
       },
     });
+    expect(parseQuery("source=item&id=1&include_kit=0")).toEqual({
+      ok: true,
+      value: {
+        id: 1,
+        includeRelated: false,
+        page: 1,
+        preset: "a4_3x8",
+        source: "item",
+      },
+    });
+    expect(parseQuery("source=location&id=7")).toEqual({
+      ok: true,
+      value: {
+        id: 7,
+        includeRelated: false,
+        page: 1,
+        preset: "a4_3x8",
+        source: "location",
+      },
+    });
+    expect(parseQuery("source=location&id=7&include_children=0")).toEqual({
+      ok: true,
+      value: {
+        id: 7,
+        includeRelated: false,
+        page: 1,
+        preset: "a4_3x8",
+        source: "location",
+      },
+    });
     expect(parseQuery("source=locations")).toEqual({
       ok: true,
       value: { page: 1, preset: "a4_3x8", source: "locations" },
     });
-    const filtered = parseQuery("status=available&q=tent");
-    expect(filtered.ok).toBe(true);
-    if (filtered.ok && filtered.value.source === "items") {
-      expect(filtered.value.filters.statuses).toEqual(["available"]);
-      expect(filtered.value.filters.q).toBe("tent");
-    }
+    expect(parseQuery("status=available&q=tent")).toMatchObject({
+      ok: true,
+      value: {
+        filters: { q: "tent", statuses: ["available"] },
+        source: "items",
+      },
+    });
+    expect(parseQuery("attribute_1=5", false)).toEqual({
+      error: {
+        apiRule: "filters need attributes turned on",
+        code: "attributes_off",
+        param: "attribute",
+      },
+      ok: false,
+    });
   });
 
   it("names each refused parameter with a code and the API rule, and no sentence", () => {
+    expect(refusal("source=item&id=0")).toEqual([
+      "whole_number",
+      "id must be a positive whole number",
+    ]);
     expect(refusal("preset=letter")).toEqual([
       "choice",
       "preset must be one of: thermal_50x25, thermal_62x29, a4_3x8",

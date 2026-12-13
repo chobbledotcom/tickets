@@ -5,6 +5,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { renderSVG } from "uqr";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
@@ -18,6 +19,8 @@ import {
 import { addLocation } from "#test/blackbox/stock-locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import { createTestManagerSession } from "#test-utils/session.ts";
 
 const LABELS_HTML = "/admin/stock/labels";
 const LABELS_API = "/api/admin/warehouse/labels";
@@ -73,9 +76,10 @@ describeWithEnv(
       expect(loc.scan_token).toMatch(/^[A-Za-z0-9_-]{22}$/);
       expect(Object.keys(loc)).not.toContain("scan_token_index");
 
-      // Rename item SKU and location code; scan tokens stay unchanged.
+      // Rename item SKU and location code (even with forged scan_token); stored tokens stay unchanged.
       const renamedItem = await room.api.put(`${PATH}/${item.id}`, {
         revision: item.revision,
+        scan_token: "ForGedToken12345678901",
         sku: "TENT-RENAMED",
       });
       expect(renamedItem.status).toBe(200);
@@ -85,7 +89,11 @@ describeWithEnv(
 
       const renamedLoc = await room.api.put(
         `/api/admin/stock-locations/${loc.id}`,
-        { code: "B9", revision: loc.revision },
+        {
+          code: "B9",
+          revision: loc.revision,
+          scan_token: "ForGedLoc123456789012",
+        },
       );
       expect(renamedLoc.status).toBe(200);
       expect(
@@ -106,14 +114,16 @@ describeWithEnv(
         `/admin/stock/locations/${loc.id}`,
       );
 
-      // Unknown or malformed scan tokens answer 404 when signed in.
-      expect(
-        (await room.app.get("/admin/stock/scan/i/UnknownToken1234567890"))
-          .status,
-      ).toBe(404);
-      expect((await room.app.get("/admin/stock/scan/i/bad!token")).status).toBe(
-        404,
-      );
+      // Unknown, malformed, or wrong-kind scan tokens answer 404 when signed in.
+      for (const badScan of [
+        "/admin/stock/scan/i/UnknownToken1234567890",
+        "/admin/stock/scan/i/bad!token",
+        "/admin/stock/scan/l/UnknownToken1234567890",
+        "/admin/stock/scan/l/bad!token",
+        `/admin/stock/scan/l/${item.scan_token}`,
+      ]) {
+        expect((await room.app.get(badScan)).status).toBe(404);
+      }
 
       // Unauthenticated scan redirects to login identically whether the token exists or not.
       const anon = createApp(inProcess);
@@ -161,13 +171,58 @@ describeWithEnv(
       expect(byPath.status).toBe(200);
       expect(byPath.body).toMatchObject({ id: loc.id, kind: "stock_location" });
 
-      expect((await room.api.get(SCAN_API)).status).toBe(400);
-      expect((await room.api.get(`${SCAN_API}?q=`)).status).toBe(400);
-      expect((await room.api.get(`${SCAN_API}?q=whi:`)).status).toBe(400);
-      expect((await room.api.get(`${SCAN_API}?q=NOPE-99`)).status).toBe(404);
+      const invalidScanError = {
+        error:
+          "q must be a scan URL, compact token (whi:/whl:), SKU, or location path",
+      };
+      expect(await room.api.get(SCAN_API)).toEqual({
+        body: invalidScanError,
+        status: 400,
+      });
+      expect(await room.api.get(`${SCAN_API}?q=`)).toEqual({
+        body: invalidScanError,
+        status: 400,
+      });
+      expect(await room.api.get(`${SCAN_API}?q=TENT-RENAMED&q=B9`)).toEqual({
+        body: { error: "q must appear once" },
+        status: 400,
+      });
+      expect(await room.api.get(`${SCAN_API}?q=whi:`)).toEqual({
+        body: invalidScanError,
+        status: 400,
+      });
+      expect(await room.api.get(`${SCAN_API}?q=NOPE-99`)).toEqual({
+        body: { error: "Stock record not found" },
+        status: 404,
+      });
       expect(
-        (await room.api.get(`${SCAN_API}?q=whi:UnknownToken1234567890`)).status,
-      ).toBe(404);
+        await room.api.get(`${SCAN_API}?q=whi:UnknownToken1234567890`),
+      ).toEqual({ body: { error: "Stock record not found" }, status: 404 });
+      expect(
+        await room.api.get(`${SCAN_API}?q=whl:UnknownToken1234567890`),
+      ).toEqual({ body: { error: "Stock record not found" }, status: 404 });
+
+      // Role boundaries: managers may scan and print; scanners and unauthenticated callers are refused.
+      const manager = createApp(inProcess, await createTestManagerSession());
+      const scanner = createApp(
+        inProcess,
+        (await createTestScannerSession()).cookie,
+      );
+      expect((await manager.get(itemScanPath)).status).toBe(302);
+      expect((await manager.get(LABELS_HTML)).status).toBe(200);
+      expect((await manager.get(`${SCAN_API}?q=TENT-RENAMED`)).status).toBe(
+        200,
+      );
+      expect((await manager.get(LABELS_API)).status).toBe(200);
+      expect((await scanner.get(itemScanPath)).status).toBe(403);
+      expect((await scanner.get(LABELS_HTML)).status).toBe(403);
+      expect((await scanner.get(`${SCAN_API}?q=TENT-RENAMED`)).status).toBe(
+        403,
+      );
+      expect((await scanner.get(LABELS_API)).status).toBe(403);
+      expect((await anon.get(LABELS_HTML)).status).toBe(302);
+      expect((await anon.get(LABELS_API)).status).toBe(401);
+      expect((await anon.get(`${SCAN_API}?q=TENT-RENAMED`)).status).toBe(401);
     });
 
     it("renders Label tabs and batch printable sheets across all sources and presets with HTML/API parity", async () => {
@@ -237,9 +292,28 @@ describeWithEnv(
       );
       expect(singleItemApi.status).toBe(200);
       const singlePayload = singleItemApi.body as LabelApiPayload;
-      expect(singlePayload.preset.id).toBe("thermal_50x25");
-      expect(singlePayload.labels.map((l) => l.code)).toEqual(["PA-01"]);
-      expect(singlePayload.labels[0]?.svg).toContain("<svg");
+      expect(singlePayload.preset).toEqual({
+        columns: 1,
+        height_mm: 25,
+        id: "thermal_50x25",
+        rows: 1,
+        width_mm: 50,
+      });
+      const firstLabel = singlePayload.labels[0];
+      expect(singlePayload.labels).toHaveLength(1);
+      expect(firstLabel).toMatchObject({
+        code: "PA-01",
+        id: parent.id,
+        kind: "stock_item",
+        name: "PA System",
+        subtitle: "Z1",
+      });
+      expect(firstLabel?.scan_url).toBe(
+        `https://localhost/admin/stock/scan/i/${firstLabel?.scan_token}`,
+      );
+      expect(firstLabel?.svg).toBe(
+        renderSVG(firstLabel?.scan_url ?? "", { border: 1 }),
+      );
 
       const kitApi = await room.api.get(
         `${LABELS_API}?source=item&id=${parent.id}&include_kit=1`,
@@ -255,8 +329,11 @@ describeWithEnv(
       );
       expect(singleLocApi.status).toBe(200);
       expect(
-        (singleLocApi.body as LabelApiPayload).labels.map((l) => l.code),
-      ).toEqual(["Z1"]);
+        (singleLocApi.body as LabelApiPayload).labels.map((l) => [
+          l.code,
+          l.subtitle,
+        ]),
+      ).toEqual([["Z1", "zone"]]);
 
       const treeLocApi = await room.api.get(
         `${LABELS_API}?source=location&id=${zone.id}&include_children=1`,
@@ -266,7 +343,7 @@ describeWithEnv(
         (treeLocApi.body as LabelApiPayload).labels.map((l) => l.code),
       ).toEqual(["Z1", "Z1/S1"]);
 
-      // All locations sheet (HTML + API).
+      // All locations sheet (HTML + API) in exact tree order.
       const allLocsHtml = (
         await room.app.get(`${LABELS_HTML}?source=locations&preset=a4_3x8`)
       ).html;
@@ -280,10 +357,24 @@ describeWithEnv(
       const allLocsApi = await room.api.get(`${LABELS_API}?source=locations`);
       expect(allLocsApi.status).toBe(200);
       expect(
-        (allLocsApi.body as LabelApiPayload).labels.length,
-      ).toBeGreaterThanOrEqual(3);
+        (allLocsApi.body as LabelApiPayload).labels.map((l) => [
+          l.code,
+          l.subtitle,
+        ]),
+      ).toEqual([
+        ["B1", "bin"],
+        ["Z1", "zone"],
+        ["Z1/S1", "shelf"],
+      ]);
 
-      // Filtered items sheet preserves PR 4 filters from the stock list link.
+      // Filtered items sheet preserves PR 4 filters (including kit_state) from the stock list link.
+      const kitStateApi = await room.api.get(
+        `${LABELS_API}?source=items&kit_state=complete`,
+      );
+      expect(kitStateApi.status).toBe(200);
+      expect(
+        (kitStateApi.body as LabelApiPayload).labels.map((l) => l.code),
+      ).toEqual(["PA-01", "MIX-01"]);
       const filteredList = (
         await room.app.get(`${LIST}?location_id=${shelf.id}`)
       ).html;
@@ -333,6 +424,9 @@ describeWithEnv(
       expect((await app.get(LABELS_HTML)).status).toBe(404);
       expect(
         (await app.get("/admin/stock/scan/i/UnknownToken1234567890")).status,
+      ).toBe(404);
+      expect(
+        (await app.get("/admin/stock/scan/l/UnknownToken1234567890")).status,
       ).toBe(404);
       expect((await api.get(LABELS_API)).status).toBe(403);
       expect((await api.get(`${SCAN_API}?q=PA-01`)).status).toBe(403);

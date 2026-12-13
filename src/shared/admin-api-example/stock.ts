@@ -32,6 +32,7 @@ import {
 import {
   childDocBase,
   childWriteDocs,
+  customRouteDoc,
   type DocsView,
   type EndpointDoc,
   json,
@@ -60,30 +61,7 @@ const stockAttachmentDocs = (
   one: string,
 ): EndpointDoc[] => {
   const { custom } = ADMIN_API_RESOURCES[path];
-  const doc = <
-    Route extends {
-      readonly bodySchema: v.GenericSchema;
-      readonly method: EndpointDoc["method"];
-      readonly responseSchema: v.GenericSchema;
-      readonly subpath: string;
-    },
-  >(
-    route: Route,
-    description: string,
-    response: v.InferInput<Route["responseSchema"]>,
-    request?: v.InferInput<Route["bodySchema"]>,
-  ): EndpointDoc => ({
-    description,
-    method: route.method,
-    path: `/api/admin/${path}/${route.subpath}`,
-    response: json(v.parse(route.responseSchema, response)),
-    ...(request === undefined
-      ? {}
-      : {
-          fields: schemaRows(route.bodySchema),
-          request: json(v.parse(route.bodySchema, request)),
-        }),
-  });
+  const doc = customRouteDoc(path);
   return [
     doc(custom.notes, `List notes on ${one}`, { notes: [STOCK_NOTE_EXAMPLE] }),
     doc(

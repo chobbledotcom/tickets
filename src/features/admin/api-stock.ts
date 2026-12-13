@@ -30,7 +30,7 @@ import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
-import { apiFaultText } from "#shared/param-faults.ts";
+import { apiFaultText, readParam } from "#shared/param-faults.ts";
 import {
   stockItemRecord,
   stockItemStatus,
@@ -54,14 +54,14 @@ import {
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
+import { WarehouseScanQuerySpec } from "#shared/stock/labels-and-scans.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
-  WarehouseSettingsResponseSchema,
-  WarehouseSettingsSchema,
   wireStockSummary,
   wireWarehouseLabels,
+  wireWarehouseScanConflict,
   wireWarehouseScanResult,
 } from "#shared/stock/wire.ts";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
@@ -209,6 +209,7 @@ const handleStockItemList = warehouseReadRoute(async (request) => {
   const result = await queryFilteredStockItems(filters, {
     columns: wholeStockItems,
     includeKitReadiness: filters.kitState !== null,
+    includeListMeta: false,
   });
   const optionIdsByItem = await ATTRIBUTE_OPTION_LINKS.stock_item.getIdsByKeys(
     result.items.map((item) => item.id),
@@ -249,17 +250,18 @@ const stockItemApiRoutes = {
   }),
 };
 
+const WAREHOUSE_CUSTOM = ADMIN_API_RESOURCES.warehouse.custom;
+
 const warehouseSettingsPayload = () =>
-  v.parse(WarehouseSettingsResponseSchema, {
+  v.parse(WAREHOUSE_CUSTOM.settings.responseSchema, {
     warehouse_settings: {
       reserved_ready_for_kit: settingsRead.warehouseReservedReady,
     },
   });
 
-const warehouseSettingsApiRoutes = gatedByFeature(
-  ADMIN_API_RESOURCES.warehouse,
+const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
-    "GET /api/admin/warehouse/labels": warehouseReadRoute(async (request) => {
+    labels: warehouseReadRoute(async (request) => {
       const loaded = await loadStockLabelsForParams(
         new URL(request.url).searchParams,
       );
@@ -269,12 +271,17 @@ const warehouseSettingsApiRoutes = gatedByFeature(
       }
       return jsonResponse(wireWarehouseLabels(loaded.value));
     }),
-    "GET /api/admin/warehouse/scan": warehouseReadRoute(async (request) => {
-      const raw = new URL(request.url).searchParams.get("q") ?? "";
-      const lookup = await resolveWarehouseScan(raw);
+    scan: warehouseReadRoute(async (request) => {
+      const query = readParam(
+        new URL(request.url).searchParams,
+        "q",
+        WarehouseScanQuerySpec,
+      );
+      if (!query.ok) return apiErrorResponse(apiFaultText(query.error));
+      const lookup = await resolveWarehouseScan(query.value);
       if (lookup.kind === "invalid") {
         return apiErrorResponse(
-          "q must be a scan URL, token, SKU, or location path",
+          "q must be a scan URL, compact token (whi:/whl:), SKU, or location path",
         );
       }
       if (lookup.kind === "not_found") {
@@ -282,25 +289,28 @@ const warehouseSettingsApiRoutes = gatedByFeature(
       }
       if (lookup.kind === "ambiguous") {
         return jsonResponse(
-          {
+          wireWarehouseScanConflict({
             error:
-              "q names a stock item and a stock location. Send the scan token of one of them.",
-            matches: lookup.records.map(wireWarehouseScanResult),
-          },
+              "q names a stock item and a stock location. Send the scan_url or compact token (whi:/whl:) of one of them.",
+            matches: lookup.records,
+          }),
           409,
         );
       }
       return jsonResponse(wireWarehouseScanResult(lookup.record));
     }),
-    "GET /api/admin/warehouse/settings": warehouseReadRoute(() =>
+    settings: warehouseReadRoute(() =>
       jsonResponse(warehouseSettingsPayload()),
     ),
-    "PUT /api/admin/warehouse/settings": (request) =>
+    updateSettings: (request) =>
       withAuth(
         request,
         recordJsonPolicy("settingsWarehouse"),
         async (_session, body) => {
-          const parsed = parseApiBody(WarehouseSettingsSchema, body);
+          const parsed = parseApiBody(
+            WAREHOUSE_CUSTOM.updateSettings.bodySchema,
+            body,
+          );
           if (!parsed.ok) return apiErrorResponse(parsed.error);
           const { reserved_ready_for_kit: ready } = parsed.value;
           await settings.update.warehouseReservedReady(ready);
@@ -308,7 +318,21 @@ const warehouseSettingsApiRoutes = gatedByFeature(
           return jsonResponse(warehouseSettingsPayload());
         },
       ),
-  },
+  };
+
+const warehouseSettingsApiRoutes = gatedByFeature(
+  ADMIN_API_RESOURCES.warehouse,
+  Object.fromEntries(
+    (Object.keys(WAREHOUSE_CUSTOM) as (keyof typeof WAREHOUSE_CUSTOM)[]).map(
+      (key) => {
+        const route = WAREHOUSE_CUSTOM[key];
+        return [
+          `${route.method} /api/admin/${ADMIN_API_RESOURCES.warehouse.path}/${route.subpath}`,
+          warehouseHandlers[key],
+        ];
+      },
+    ),
+  ),
 );
 
 export const warehouseApiRoutes = {

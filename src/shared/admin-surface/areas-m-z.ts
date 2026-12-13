@@ -24,6 +24,7 @@ import {
   LOGISTICS_RUN_SHEET_PATH,
   SETTINGS_PAGE_DESTINATIONS,
 } from "#shared/settings/pages.ts";
+import { STOCK_SCAN_PATH_PREFIX } from "#shared/stock/labels-and-scans.ts";
 import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -274,8 +275,8 @@ export const AREAS_M_Z = {
     audience: STAFF_ADMIN_LEVELS,
     view: {
       stockLabels: "/admin/stock/labels",
-      stockScanItem: `/admin/stock/scan/${STOCK_TARGETS.stock_item.scanCode}/:token`,
-      stockScanLocation: `/admin/stock/scan/${STOCK_TARGETS.stock_location.scanCode}/:token`,
+      stockScanItem: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_item.scanCode}/:token`,
+      stockScanLocation: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_location.scanCode}/:token`,
     },
   },
   // Staff manage the places that hold stock. Only an owner deletes one.

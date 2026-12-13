@@ -59,7 +59,7 @@ export type KeyedWrite<Name extends TableWithId, Field extends string> = {
   readonly key: string;
 };
 
-const SCAN_TOKEN_BYTES = 16;
+export const SCAN_TOKEN_BYTES = 16;
 
 /** Mint a permanent 128-bit QR scan token and its blind index for a new row. */
 export const newScanTokenColumns = async () => {
