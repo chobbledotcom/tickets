@@ -1,11 +1,7 @@
 // effects: pure
-/** The strict value rules for one package member. A member carries a price
- *  override, a quantity in the package, and per-day price overrides. The page
- *  form validator and the JSON body parser share this module, so both
- *  surfaces refuse the same facts. */
+/** The value rules for a package member's price and quantity. */
 
-/** A non-negative whole minor-unit amount. The base both price rules build
- *  on. */
+/** A non-negative whole minor-unit amount. */
 const isWholeAmount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
@@ -18,34 +14,3 @@ export const isValidMemberPrice = (value: unknown): value is number | null =>
  *  one. */
 export const isValidMemberQuantity = (value: unknown): value is number =>
   isWholeAmount(value) && value >= 1;
-
-/** A day-count key in a day-price map is plain digits. `1e1`, `0x10`, and
- *  `1.5e1` are not day counts the member rules accept. */
-const WHOLE_DIGITS = /^\d+$/;
-
-/** Day-count keys are whole numbers of at least one day. Values are
- *  non-negative whole minor-unit amounts. */
-export type MemberDayPricesFault = "days" | "prices";
-
-/** Which part of a day-price map breaks the rule, or null when the whole map
- *  is well-formed. The shape check (object, not array, not null) is the
- *  caller's: the API and the page report it differently. A per-day value
- *  cannot be `null`: the map expresses no override for a day by omitting the
- *  day. */
-export const memberDayPricesFault = (
-  value: Record<string, unknown>,
-): MemberDayPricesFault | null => {
-  const entries = Object.entries(value);
-  if (
-    entries.some(
-      ([days]) =>
-        !WHOLE_DIGITS.test(days) ||
-        Number(days) < 1 ||
-        !Number.isSafeInteger(Number(days)),
-    )
-  ) {
-    return "days";
-  }
-  if (entries.some(([, price]) => !isWholeAmount(price))) return "prices";
-  return null;
-};

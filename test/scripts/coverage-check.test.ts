@@ -49,16 +49,12 @@ const cleanRecord = (source: string): string =>
 const runWithCapturedErrors = async <Result>(
   run: () => Promise<Result>,
 ): Promise<{ errors: string[]; result: Result }> => {
-  const errors = spy(console, "error");
-  try {
-    const result = await run();
-    return {
-      errors: errors.calls.map((call) => String(call.args[0])),
-      result,
-    };
-  } finally {
-    errors.restore();
-  }
+  using errors = spy(console, "error");
+  const result = await run();
+  return {
+    errors: errors.calls.map((call) => String(call.args[0])),
+    result,
+  };
 };
 
 describe("findCoverageFailures", () => {
@@ -270,12 +266,8 @@ describe("printCoverageReport", () => {
     )!;
 
   it("returns 0 and names the clean state for no failures", async () => {
-    const logged = spy(console, "log");
-    try {
-      expect(await printCoverageReport([])).toBe(0);
-    } finally {
-      logged.restore();
-    }
+    using logged = spy(console, "log");
+    expect(await printCoverageReport([])).toBe(0);
     assertStringIncludes(
       logged.calls[0]?.args[0],
       "All files have 100% line and branch coverage",

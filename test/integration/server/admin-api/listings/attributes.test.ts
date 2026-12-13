@@ -243,10 +243,12 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
         201,
       );
       const listingId = created.listing.id as number;
-      const linkRead = stub(listingAttributeOptions, "getIds", () =>
-        Promise.reject(new Error("the update must not read the stored links")),
-      );
-      try {
+      {
+        using _linkRead = stub(listingAttributeOptions, "getIds", () =>
+          Promise.reject(
+            new Error("the update must not read the stored links"),
+          ),
+        );
         await assertJson(
           apiRequest(`/api/admin/listings/${listingId}`, {
             body: { description: "Unrelated edit" },
@@ -254,8 +256,6 @@ describeWithAttributes("Admin API - Listings", { db: true }, () => {
           }),
           200,
         );
-      } finally {
-        linkRead.restore();
       }
       expect(await listingAttributeOptions.getIds(listingId)).toEqual([
         option.id,

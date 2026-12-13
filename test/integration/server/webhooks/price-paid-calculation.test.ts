@@ -29,7 +29,7 @@ const followPaymentRedirectAndGetAttendees = async (
   },
   listingId: number,
 ) => {
-  const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+  using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
     Promise.resolve(
       stubCheckoutSession({
         amount_total: session.amountTotal,
@@ -49,21 +49,17 @@ const followPaymentRedirectAndGetAttendees = async (
     ),
   );
 
-  try {
-    const redirectResponse = await handleRequest(
-      mockRequest(`/payment/success?session_id=${session.sessionId}`),
-    );
-    expect(redirectResponse.status).toBe(302);
-    const response = await followRedirect(redirectResponse, handleRequest);
-    expect(response.status).toBe(200);
+  const redirectResponse = await handleRequest(
+    mockRequest(`/payment/success?session_id=${session.sessionId}`),
+  );
+  expect(redirectResponse.status).toBe(302);
+  const response = await followRedirect(redirectResponse, handleRequest);
+  expect(response.status).toBe(200);
 
-    const { getAttendeesRaw } = await import(
-      "#test-utils/db-helpers/attendees.ts"
-    );
-    return await getAttendeesRaw(listingId);
-  } finally {
-    mockRetrieve.restore();
-  }
+  const { getAttendeesRaw } = await import(
+    "#test-utils/db-helpers/attendees.ts"
+  );
+  return await getAttendeesRaw(listingId);
 };
 
 /** Assert the sole attendee's recorded quantity/price_paid — the tail check

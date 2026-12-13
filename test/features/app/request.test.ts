@@ -231,39 +231,31 @@ describeWithEnv("request pipeline", { db: true }, () => {
     invalidateListingsCache();
     await settings.loadKeys(ALL_SETTINGS_KEYS);
     using _env = withEnv({ TEST_EXPECT_ERROR: undefined });
-    const executeStub = stub(getDb(), "execute", () => {
+    using _executeStub = stub(getDb(), "execute", () => {
       throw new Error("synthetic db failure");
     });
-    try {
-      await expect(
-        handleRequest(mockRequest("/ticket/nonexistent")),
-      ).rejects.toThrow("synthetic db failure");
-      expect(errors.contains("E_CDN_REQUEST")).toBe(true);
-    } finally {
-      executeStub.restore();
-    }
+    await expect(
+      handleRequest(mockRequest("/ticket/nonexistent")),
+    ).rejects.toThrow("synthetic db failure");
+    expect(errors.contains("E_CDN_REQUEST")).toBe(true);
   });
 
   it("turns a busy database error into the retry page", async () => {
     const { DatabaseBusyError } = await import("#db/busy-error.ts");
     const { getDb } = await import("#db/client.ts");
-    const executeStub = stub(getDb(), "execute", () => {
+    using _executeStub = stub(getDb(), "execute", () => {
       throw new DatabaseBusyError();
     });
-    try {
-      const response = await handleRequest(
-        mockRequest("/ticket/anything", { method: "HEAD" }),
-      );
-      expect(response.status).toBe(503);
-      const html = await response.text();
-      expectIncludesAll(html, [
-        "The database is too busy.",
-        'http-equiv="refresh"',
-      ]);
-      expect(errors.contains("E_DB_BUSY")).toBe(true);
-    } finally {
-      executeStub.restore();
-    }
+    const response = await handleRequest(
+      mockRequest("/ticket/anything", { method: "HEAD" }),
+    );
+    expect(response.status).toBe(503);
+    const html = await response.text();
+    expectIncludesAll(html, [
+      "The database is too busy.",
+      'http-equiv="refresh"',
+    ]);
+    expect(errors.contains("E_DB_BUSY")).toBe(true);
   });
 
   it("clears an unusable session and sends the user to login", async () => {

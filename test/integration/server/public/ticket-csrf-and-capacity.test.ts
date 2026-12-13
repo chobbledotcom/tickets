@@ -154,22 +154,18 @@ describeWithEnv(
         // Mock paymentsApi.getConfiguredProvider to return null so getActivePaymentProvider
         // returns null, while isPaymentsEnabled still returns true from the DB
         const { paymentsApi } = await import("#shared/payments.ts");
-        const mockConfigured = stub(
+        using _mockConfigured = stub(
           paymentsApi,
           "getConfiguredProvider",
           () => null,
         );
 
-        try {
-          await expectBookOneEachRejected(
-            `${listing1.slug}+${listing2.slug}`,
-            listing1.id,
-            listing2.id,
-            "Payments are not configured",
-          );
-        } finally {
-          mockConfigured.restore();
-        }
+        await expectBookOneEachRejected(
+          `${listing1.slug}+${listing2.slug}`,
+          listing1.id,
+          listing2.id,
+          "Payments are not configured",
+        );
       });
     });
   },

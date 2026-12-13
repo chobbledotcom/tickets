@@ -96,16 +96,10 @@ export const expectWebhookRejected = async (
   event: Parameters<typeof stubWebhookVerify>[0],
   message: string,
 ): Promise<void> => {
-  const verify = await stubWebhookVerify(event);
-  try {
-    await expect(
-      handleRequest(
-        mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-      ),
-    ).rejects.toThrow(message);
-  } finally {
-    verify.restore();
-  }
+  using _verify = await stubWebhookVerify(event);
+  await expect(
+    handleRequest(mockWebhookRequest({}, { "stripe-signature": "sig_valid" })),
+  ).rejects.toThrow(message);
 };
 
 /**

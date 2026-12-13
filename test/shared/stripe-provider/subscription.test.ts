@@ -76,18 +76,11 @@ const resolveSubscriptionSession = (session = subscriptionSession) =>
 /** The parameters a checkout of `intent` sends to Stripe. */
 const sentParams = async (intent: CheckoutIntent) => {
   const client = await stripeClient();
-  const create = stub(client.checkout.sessions, "create", () =>
+  using create = stub(client.checkout.sessions, "create", () =>
     Promise.resolve(stripeCheckoutSession()),
   );
-  try {
-    await stripePaymentProvider.createCheckoutSession(
-      intent,
-      "http://localhost",
-    );
-    return create.calls[0]!.args[0];
-  } finally {
-    create.restore();
-  }
+  await stripePaymentProvider.createCheckoutSession(intent, "http://localhost");
+  return create.calls[0]!.args[0];
 };
 
 /** Runs the body at the fixed time, on a site with no booking fee. The body
@@ -210,49 +203,41 @@ describeStripe("Stripe subscription checkout", () => {
   });
 
   it("reads a payment-mode session without asking for a subscription", async () => {
-    const read = stub(stripeApi, "readSubscription");
-    try {
-      const session = asSession(
-        await stripePaymentProvider.resolveWebhookSession({
-          data: {
-            object: stripeCheckoutSession({
-              metadata: subscriptionSession.metadata,
-            }),
-          },
-          id: "evt_pay",
-          type: "checkout.session.completed",
-        }),
-      );
-      expect(session.paymentReference).toBe("pi_test");
-      expect(Object.keys(session)).not.toContain("subscription");
-      expect(read.calls.length).toBe(0);
-    } finally {
-      read.restore();
-    }
+    using read = stub(stripeApi, "readSubscription");
+    const session = asSession(
+      await stripePaymentProvider.resolveWebhookSession({
+        data: {
+          object: stripeCheckoutSession({
+            metadata: subscriptionSession.metadata,
+          }),
+        },
+        id: "evt_pay",
+        type: "checkout.session.completed",
+      }),
+    );
+    expect(session.paymentReference).toBe("pi_test");
+    expect(Object.keys(session)).not.toContain("subscription");
+    expect(read.calls.length).toBe(0);
   });
 });
 
 describe("subscription session without a subscription", () => {
   it("a subscription-mode session that names none reads as a payment", async () => {
-    const read = stub(stripeApi, "readSubscription");
-    try {
-      const session = asSession(
-        await stripePaymentProvider.resolveWebhookSession({
-          data: {
-            object: {
-              ...subscriptionSession,
-              payment_intent: "pi_x",
-              subscription: null,
-            },
+    using read = stub(stripeApi, "readSubscription");
+    const session = asSession(
+      await stripePaymentProvider.resolveWebhookSession({
+        data: {
+          object: {
+            ...subscriptionSession,
+            payment_intent: "pi_x",
+            subscription: null,
           },
-          id: "evt_none",
-          type: "checkout.session.completed",
-        }),
-      );
-      expect(session.paymentReference).toBe("pi_x");
-      expect(read.calls.length).toBe(0);
-    } finally {
-      read.restore();
-    }
+        },
+        id: "evt_none",
+        type: "checkout.session.completed",
+      }),
+    );
+    expect(session.paymentReference).toBe("pi_x");
+    expect(read.calls.length).toBe(0);
   });
 });

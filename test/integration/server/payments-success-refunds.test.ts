@@ -33,7 +33,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
     it("skips refund for ticket payment when listing not found", async () => {
       await setupStripe();
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 500,
@@ -51,20 +51,15 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      const mockRefund = spy(stripeApi, "refundCharge");
+      using mockRefund = spy(stripeApi, "refundCharge");
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_multi_notfound"),
-        );
-        // Unsigned → ignored as not ours: not-recognized page, never refunded
-        // (the session may belong to a different instance sharing the provider).
-        await expectHtmlResponse(response, 400, "belongs to this site");
-        expect(mockRefund.calls.length).toBe(0);
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_multi_notfound"),
+      );
+      // Unsigned → ignored as not ours: not-recognized page, never refunded
+      // (the session may belong to a different instance sharing the provider).
+      await expectHtmlResponse(response, 400, "belongs to this site");
+      expect(mockRefund.calls.length).toBe(0);
     });
 
     it("a standalone session keeps its listing name after it joins a concealing package", async () => {
@@ -92,7 +87,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       );
       expect(await assignListingsToGroup([member.id], group.id)).toBeNull();
       await deactivateTestListing(member.id);
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -104,18 +99,13 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
           }),
         ),
       );
-      const mockRefund = stubRefundPayment("re_stale_refund", 1000);
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_stale_hidden_multi"),
-        );
-        expect(response.status).toBe(410);
-        const body = await response.text();
-        assertStringIncludes(body, "Concealed Member XYZ");
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      using _mockRefund = stubRefundPayment("re_stale_refund", 1000);
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_stale_hidden_multi"),
+      );
+      expect(response.status).toBe(410);
+      const body = await response.text();
+      assertStringIncludes(body, "Concealed Member XYZ");
     });
 
     it("a package session whose group was deleted refunds without naming members", async () => {
@@ -141,7 +131,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       await deactivateTestListing(vanished.id);
       await records.groups.delete(group.id);
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -163,22 +153,17 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
           }),
         ),
       );
-      const mockRefund = stubRefundPayment("re_stale_pkg_refund", 1000);
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_stale_pkg_group"),
-        );
-        expect(response.status).toBe(410);
-        const body = await response.text();
-        assertStringIncludes(body, "no longer accepting registrations");
-        assert(!body.includes("Vanished Member XYZ"));
-        expect(mockRefund.calls[0]!.args).toEqual([
-          stripeRefundRequestShape("pi_stale_pkg_group", 1000),
-        ]);
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      using mockRefund = stubRefundPayment("re_stale_pkg_refund", 1000);
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_stale_pkg_group"),
+      );
+      expect(response.status).toBe(410);
+      const body = await response.text();
+      assertStringIncludes(body, "no longer accepting registrations");
+      assert(!body.includes("Vanished Member XYZ"));
+      expect(mockRefund.calls[0]!.args).toEqual([
+        stripeRefundRequestShape("pi_stale_pkg_group", 1000),
+      ]);
     });
 
     it("refunds ticket payment when listing is inactive", async () => {
@@ -191,7 +176,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       });
       await deactivateTestListing(listing.id);
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 500,
@@ -211,22 +196,17 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      const mockRefund = stubRefundPayment("re_inactive_refund", 500);
+      using _mockRefund = stubRefundPayment("re_inactive_refund", 500);
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_multi_inactive"),
-        );
-        await expectHtmlResponse(
-          response,
-          410,
-          "no longer accepting registrations",
-          "refunded",
-        );
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_multi_inactive"),
+      );
+      await expectHtmlResponse(
+        response,
+        410,
+        "no longer accepting registrations",
+        "refunded",
+      );
     });
 
     it("shows refund failure message when refund fails", async () => {
@@ -234,7 +214,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
 
       const listing = await fillSoleCapacityListing();
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1000,
@@ -256,10 +236,10 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
 
       // Mock refund to fail, and the payment is not already refunded, so the
       // refund genuinely failed (→ contact-support, not an idempotent success).
-      const mockRefund = stub(stripeApi, "refundCharge", () =>
+      using _mockRefund = stub(stripeApi, "refundCharge", () =>
         Promise.resolve({ kind: "rejected", reason: "rejected" }),
       );
-      const mockIntent = stub(stripeApi, "readPaymentIntent", () =>
+      using _mockIntent = stub(stripeApi, "readPaymentIntent", () =>
         Promise.resolve({
           resource: {
             ...stripeIntentWithCharge(),
@@ -269,32 +249,26 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         }),
       );
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_refund_fail"),
-        );
-        // Kept as a quantity-0 placeholder; the refund FAILED, so the customer is
-        // told their details are saved and the refund is being arranged (HTTP 200).
-        await expectHtmlResponse(
-          response,
-          200,
-          "saved your details",
-          "refund is being arranged",
-        );
-        const { getAttendeesRaw } = await import(
-          "#test-utils/db-helpers/attendees.ts"
-        );
-        const { getNoteRows } = await import("#db/notes/queries.ts");
-        const ghost = (await getAttendeesRaw(listing.id)).find(
-          (a) => a.quantity === 0,
-        );
-        expect(ghost?.quantity).toBe(0);
-        expect(await getNoteRows("attendee", [ghost!.id])).toHaveLength(1);
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-        mockIntent.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_refund_fail"),
+      );
+      // Kept as a quantity-0 placeholder; the refund FAILED, so the customer is
+      // told their details are saved and the refund is being arranged (HTTP 200).
+      await expectHtmlResponse(
+        response,
+        200,
+        "saved your details",
+        "refund is being arranged",
+      );
+      const { getAttendeesRaw } = await import(
+        "#test-utils/db-helpers/attendees.ts"
+      );
+      const { getNoteRows } = await import("#db/notes/queries.ts");
+      const ghost = (await getAttendeesRaw(listing.id)).find(
+        (a) => a.quantity === 0,
+      );
+      expect(ghost?.quantity).toBe(0);
+      expect(await getNoteRows("attendee", [ghost!.id])).toHaveLength(1);
     });
 
     it("ticket payment capacity failure is kept as a placeholder and refunded", async () => {
@@ -306,7 +280,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         [500, 1000],
       );
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 1500,
@@ -329,33 +303,23 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      const mockRefund = stubRefundPayment("re_rollback_refund", 1500);
+      using _mockRefund = stubRefundPayment("re_rollback_refund", 1500);
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_multi_rollback"),
-        );
-        // The capacity failure no longer drops the booking: it's kept as a
-        // quantity-0 placeholder across BOTH listings and refunded (HTTP 200).
-        await expectHtmlResponse(
-          response,
-          200,
-          "saved your details",
-          "refunded",
-        );
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_multi_rollback"),
+      );
+      // The capacity failure no longer drops the booking: it's kept as a
+      // quantity-0 placeholder across BOTH listings and refunded (HTTP 200).
+      await expectHtmlResponse(response, 200, "saved your details", "refunded");
 
-        // The paid customer is never lost: a quantity-0 ghost is kept on listing1
-        // (not rolled back to nothing).
-        const { getAttendeesRaw } = await import(
-          "#test-utils/db-helpers/attendees.ts"
-        );
-        expect(
-          (await getAttendeesRaw(listing1.id)).map((a) => a.quantity),
-        ).toContain(0);
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      // The paid customer is never lost: a quantity-0 ghost is kept on listing1
+      // (not rolled back to nothing).
+      const { getAttendeesRaw } = await import(
+        "#test-utils/db-helpers/attendees.ts"
+      );
+      expect(
+        (await getAttendeesRaw(listing1.id)).map((a) => a.quantity),
+      ).toContain(0);
     });
   });
 });

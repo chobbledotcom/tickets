@@ -134,34 +134,26 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
   ] as const) {
     it(`401 without an error log on ${name}`, async () => {
       await configure();
-      const errorSpy = spy(console, "error");
-      try {
-        const res = await postWebhook(
-          { event: "sms:received", payload: {} },
-          opts(),
-        );
-        expect(res.status).toBe(401);
-        expect(await res.json()).toEqual({ error: "Invalid signature" });
-        expect(errorSpy.calls).toHaveLength(0);
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      const res = await postWebhook(
+        { event: "sms:received", payload: {} },
+        opts(),
+      );
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "Invalid signature" });
+      expect(errorSpy.calls).toHaveLength(0);
     });
   }
 
   it("timestamp at the future tolerance boundary succeeds", async () => {
     await configure();
-    const clock = new FakeTime(Date.now());
-    try {
-      const ts = String(Math.floor(Date.now() / 1000) + 300);
-      const res = await postWebhook(
-        { event: "sms:sent", payload: {} },
-        { timestamp: ts },
-      );
-      expect(res.status).toBe(200);
-    } finally {
-      clock.restore();
-    }
+    using _clock = new FakeTime(Date.now());
+    const ts = String(Math.floor(Date.now() / 1000) + 300);
+    const res = await postWebhook(
+      { event: "sms:sent", payload: {} },
+      { timestamp: ts },
+    );
+    expect(res.status).toBe(200);
   });
 
   it("400 on invalid JSON", async () => {

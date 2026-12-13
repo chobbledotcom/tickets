@@ -11,22 +11,18 @@ import { FakeTime } from "@std/testing/time";
 export const withVirtualBackoff = async <T>(
   run: () => Promise<T>,
 ): Promise<T> => {
-  const time = new FakeTime();
-  try {
-    const state = { settled: false };
-    const pending = run().finally(() => {
-      state.settled = true;
-    });
-    // Attach a no-op handler so an early rejection can't surface as an
-    // unhandled rejection while the clock is still being advanced.
-    pending.catch(() => {
-      // The real rejection re-surfaces at the final await below.
-    });
-    while (!state.settled) {
-      await time.nextAsync();
-    }
-    return await pending;
-  } finally {
-    time.restore();
+  using time = new FakeTime();
+  const state = { settled: false };
+  const pending = run().finally(() => {
+    state.settled = true;
+  });
+  // Attach a no-op handler so an early rejection can't surface as an
+  // unhandled rejection while the clock is still being advanced.
+  pending.catch(() => {
+    // The real rejection re-surfaces at the final await below.
+  });
+  while (!state.settled) {
+    await time.nextAsync();
   }
+  return await pending;
 };

@@ -126,21 +126,37 @@ export const clampDurationDays = (value: number): number => {
 
 /** Minor-unit prices keyed by booked day count for customisable-days listings. */
 export type DayPrices = Record<number, number>;
-const DayPriceKeySchema = v.pipe(
-  v.string(),
-  v.regex(/^[1-9]\d*$/),
-  v.check((value) => {
-    const days = Number(value);
-    return days >= 1 && days <= MAX_DURATION_DAYS;
-  }),
-);
-const DayPricesRecordSchema = v.record(DayPriceKeySchema, integerAtLeast(0));
+
+/** Package members also accept leading zeroes. All price maps use the same
+ * bookable range and whole minor-unit amounts. */
+export const dayPricesRecord = (
+  keys: "canonical" | "padded",
+  message?: string,
+  dayMessage = message,
+  priceMessage = message,
+) => {
+  const day = v.pipe(
+    v.string(),
+    v.regex(
+      keys === "padded" ? /^0*[1-9]\d*$/ : /^[1-9]\d*$/,
+      dayMessage ?? "day count must be a positive whole number",
+    ),
+    v.check(
+      (key) => Number(key) <= MAX_DURATION_DAYS,
+      dayMessage ?? `day count must be between 1 and ${MAX_DURATION_DAYS}`,
+    ),
+  );
+  return v.record(day, integerAtLeast(0, priceMessage), message);
+};
+
+/** Canonical day counts and minor-unit prices in JSON. */
+export const JsonDayPricesSchema = dayPricesRecord("canonical");
 
 /** Strict stored shape for per-day-count prices. */
 export const DayPricesSchema = v.pipe(
   v.intersect([
     v.custom<Record<string, unknown>>(isRecord),
-    DayPricesRecordSchema,
+    JsonDayPricesSchema,
   ]),
   v.transform((prices): DayPrices => prices),
 );

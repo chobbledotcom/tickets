@@ -25,19 +25,15 @@ describeWithEnv("db > settings > load", { db: true }, () => {
     await bumpSettingsVersion();
 
     using _env = withEnv({ DB_URL: "libsql://replica.test" });
-    const replicaRead = stub(getDb(), "execute", (statement) =>
+    using _replicaRead = stub(getDb(), "execute", (statement) =>
       Promise.resolve(
         statement.sql.startsWith("SELECT value FROM settings")
           ? staleVersionResult
           : staleReplicaResult,
       ),
     );
-    try {
-      await settings.loadKeys([CONFIG_KEYS.PAYMENT_PROVIDER]);
-      expect(settings.paymentProvider).toBe("square");
-    } finally {
-      replicaRead.restore();
-    }
+    await settings.loadKeys([CONFIG_KEYS.PAYMENT_PROVIDER]);
+    expect(settings.paymentProvider).toBe("square");
   });
 
   describe("buildSnapshot via loadKeys", () => {

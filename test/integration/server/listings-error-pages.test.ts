@@ -166,7 +166,7 @@ describeWithEnv(
 
         // The check that the row is there sees the listing. The listing goes
         // just after, so getListingWithCount returns null.
-        const readStub = aroundRowCheck(
+        using _readStub = aroundRowCheck(
           tables.listings,
           listing1.id,
           async (check) => {
@@ -176,22 +176,18 @@ describeWithEnv(
           },
         );
 
-        try {
-          // Send an update with empty name to trigger validation error
-          const { response } = await adminFormPost(
-            `/admin/listing/${listing1.id}/edit`,
-            {
-              maxAttendees: "50",
-              maxQuantity: "1",
-              name: "",
-            },
-          );
-          // requireExists sees the row (first check). Validation fails (empty name).
-          // listingErrorPage calls getListingWithCount, but listing was deleted, so returns 404.
-          expect(response.status).toBe(404);
-        } finally {
-          readStub.restore();
-        }
+        // Send an update with empty name to trigger validation error
+        const { response } = await adminFormPost(
+          `/admin/listing/${listing1.id}/edit`,
+          {
+            maxAttendees: "50",
+            maxQuantity: "1",
+            name: "",
+          },
+        );
+        // requireExists sees the row (first check). Validation fails (empty name).
+        // listingErrorPage calls getListingWithCount, but listing was deleted, so returns 404.
+        expect(response.status).toBe(404);
       });
     });
     describe("edit listing notFound race condition", () => {
@@ -205,7 +201,7 @@ describeWithEnv(
         // handleAdminListingEditPost calls getListingWithCount, then
         // updateResource.update which checks whether the row is still there.
         // The listing goes between the two.
-        const readStub2 = aroundRowCheck(
+        using _readStub2 = aroundRowCheck(
           tables.listings,
           listing.id,
           async (check) => {
@@ -214,20 +210,16 @@ describeWithEnv(
           },
         );
 
-        try {
-          const { response } = await adminFormPost(
-            `/admin/listing/${listing.id}/edit`,
-            {
-              maxAttendees: "50",
-              maxQuantity: "1",
-              name: "Updated Name",
-              slug: "updated-slug",
-            },
-          );
-          expect(response.status).toBe(404);
-        } finally {
-          readStub2.restore();
-        }
+        const { response } = await adminFormPost(
+          `/admin/listing/${listing.id}/edit`,
+          {
+            maxAttendees: "50",
+            maxQuantity: "1",
+            name: "Updated Name",
+            slug: "updated-slug",
+          },
+        );
+        expect(response.status).toBe(404);
       });
     });
   },

@@ -256,15 +256,11 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     // The first call may or may not have already cached the body (test order is
     // not fixed), so assert the invariant directly: a *subsequent* call must
     // not hit the disk again. Without the cache, every call re-reads the file.
-    const readSpy = spy(Deno, "readTextFileSync");
-    try {
-      orderWidgetBody();
-      const afterFirst = readSpy.calls.length;
-      orderWidgetBody();
-      expect(readSpy.calls.length).toBe(afterFirst);
-    } finally {
-      readSpy.restore();
-    }
+    using readSpy = spy(Deno, "readTextFileSync");
+    orderWidgetBody();
+    const afterFirst = readSpy.calls.length;
+    orderWidgetBody();
+    expect(readSpy.calls.length).toBe(afterFirst);
   });
 
   it("a non-/order.js path under the prefix is not handled (404)", async () => {

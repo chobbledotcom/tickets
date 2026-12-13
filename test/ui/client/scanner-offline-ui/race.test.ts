@@ -73,7 +73,7 @@ describe("scanner offline races", {
     // returns while that digest still waits, and the store it finds is
     // empty, so the returning connection schedules nothing. The queued
     // check-in itself must ask for the sync once it lands.
-    const fetchStub = stubFetch(
+    using fetchStub = stubFetch(
       withEmptyCache(() =>
         Response.json({
           listingName: "Standard",
@@ -85,33 +85,29 @@ describe("scanner offline races", {
         }),
       ),
     );
-    try {
-      const h = fresh({ onLine: false });
-      using fakes = cameraFakes(h);
-      fakes.ready(4);
-      const scanToken = "tokC67890";
-      using digest = await scanWaitingOnDigest(h, fakes, scanToken);
+    const h = fresh({ onLine: false });
+    using fakes = cameraFakes(h);
+    fakes.ready(4);
+    const scanToken = "tokC67890";
+    using digest = await scanWaitingOnDigest(h, fakes, scanToken);
 
-      // The connection returns while the digest still waits. The store is
-      // empty, so the returning connection schedules nothing.
-      h.stash.set("navigator", { onLine: true });
-      h.window.dispatchEvent(new h.window.Event("online"));
-      await drain();
-      expect(storedQueue(h)).toBe(null);
-      expect(askedUrls(fetchStub)).toEqual([]);
+    // The connection returns while the digest still waits. The store is
+    // empty, so the returning connection schedules nothing.
+    h.stash.set("navigator", { onLine: true });
+    h.window.dispatchEvent(new h.window.Event("online"));
+    await drain();
+    expect(storedQueue(h)).toBe(null);
+    expect(askedUrls(fetchStub)).toEqual([]);
 
-      digest.release();
-      await whenStatusShows(h.statusEl, "Queued tickets are done.");
-      expect(storedQueue(h)).toBe("[]");
-      expect(postedDeliveryHashes(fetchStub)).toEqual([
-        await digestOf(scanToken),
-      ]);
-      expect(
-        el(h.document, "scanner-queue-items").children[0]?.textContent,
-      ).toBe("Checked in");
-    } finally {
-      fetchStub.restore();
-    }
+    digest.release();
+    await whenStatusShows(h.statusEl, "Queued tickets are done.");
+    expect(storedQueue(h)).toBe("[]");
+    expect(postedDeliveryHashes(fetchStub)).toEqual([
+      await digestOf(scanToken),
+    ]);
+    expect(el(h.document, "scanner-queue-items").children[0]?.textContent).toBe(
+      "Checked in",
+    );
   });
 
   it("validates a scan against the list the switch downloaded", async () => {
@@ -120,7 +116,7 @@ describe("scanner offline races", {
     // made offline reads that stored list alone: the ticket it holds
     // queues, and a stranger the list does not hold is sent away. No test
     // hand writes the store's list.
-    const fetchStub = stubFetch(async (url) =>
+    using fetchStub = stubFetch(async (url) =>
       String(url).includes("/scan-cache")
         ? Response.json({
             entries: [savedEntry(await hmacHex(DOOR_KEY, TOKEN))],
@@ -130,42 +126,38 @@ describe("scanner offline races", {
           })
         : Response.json({}, { status: 500 }),
     );
-    try {
-      const h = fresh();
-      using fakes = cameraFakes(h);
-      fakes.ready(4);
-      await start(h);
-      el(h.document, "scanner-offline-toggle").click();
-      // The downloaded list sits in the store, written by the switch.
-      const stored = await whenStoreHolds(h, `scanner-tickets-${SCAN_PATH}`);
-      expect(JSON.parse(stored)).toEqual({
-        entries: [savedEntry(await hmacHex(DOOR_KEY, TOKEN))],
-        storedAt: expect.any(Number),
-      });
-      await whenStatusShows(
-        h.statusEl,
-        "Offline mode is on. The ticket list is saved on this device.",
-      );
+    const h = fresh();
+    using fakes = cameraFakes(h);
+    fakes.ready(4);
+    await start(h);
+    el(h.document, "scanner-offline-toggle").click();
+    // The downloaded list sits in the store, written by the switch.
+    const stored = await whenStoreHolds(h, `scanner-tickets-${SCAN_PATH}`);
+    expect(JSON.parse(stored)).toEqual({
+      entries: [savedEntry(await hmacHex(DOOR_KEY, TOKEN))],
+      storedAt: expect.any(Number),
+    });
+    await whenStatusShows(
+      h.statusEl,
+      "Offline mode is on. The ticket list is saved on this device.",
+    );
 
-      await scanFirst(fakes, TOKEN);
-      await whenStatusShows(
-        h.statusEl,
-        "Ticket looks valid. It will be checked in when you are back online.",
-      );
-      await expectOneStoredCheckIn(h, TOKEN);
+    await scanFirst(fakes, TOKEN);
+    await whenStatusShows(
+      h.statusEl,
+      "Ticket looks valid. It will be checked in when you are back online.",
+    );
+    await expectOneStoredCheckIn(h, TOKEN);
 
-      // A stranger the downloaded list does not hold: sent away, nothing kept.
-      await scanNext(fakes, "other12345", 3000);
-      await whenStatusShows(
-        h.statusEl,
-        "This ticket cannot be checked in offline. Scan it again when you are back online to see why.",
-      );
-      expect(JSON.parse(String(storedQueue(h)))).toHaveLength(1);
-      // No scan left the page: only the switch's one page request ran.
-      expect(askedUrls(fetchStub)).toEqual([`${SCAN_PATH}-cache`]);
-    } finally {
-      fetchStub.restore();
-    }
+    // A stranger the downloaded list does not hold: sent away, nothing kept.
+    await scanNext(fakes, "other12345", 3000);
+    await whenStatusShows(
+      h.statusEl,
+      "This ticket cannot be checked in offline. Scan it again when you are back online to see why.",
+    );
+    expect(JSON.parse(String(storedQueue(h)))).toHaveLength(1);
+    // No scan left the page: only the switch's one page request ran.
+    expect(askedUrls(fetchStub)).toEqual([`${SCAN_PATH}-cache`]);
   });
 
   it("queues nothing when the page holds no offline list", async () => {
@@ -197,25 +189,21 @@ describe("scanner offline races", {
     // arrives mid-run: it must not die with the run it interrupted.
     const dropped = Promise.withResolvers<Response>();
     let posts = 0;
-    const fetchStub = stubFetch(
+    using fetchStub = stubFetch(
       withEmptyCache(() => {
         posts += 1;
         return posts === 1 ? dropped.promise : settledCheckIn();
       }),
     );
-    try {
-      const h = fresh(queueSeeded());
+    const h = fresh(queueSeeded());
 
-      reconnect(h);
+    reconnect(h);
 
-      // The run's own answer dies with the connection, and the ask the
-      // returning connection made now settles the queue.
-      dropped.reject(new Error("connection dropped"));
-      await expectSyncSettled(h, whenTextShows, fetchStub, [TOKEN, TOKEN]);
-      expect(firstRow(h).textContent).toBe("Checked in");
-    } finally {
-      fetchStub.restore();
-    }
+    // The run's own answer dies with the connection, and the ask the
+    // returning connection made now settles the queue.
+    dropped.reject(new Error("connection dropped"));
+    await expectSyncSettled(h, whenTextShows, fetchStub, [TOKEN, TOKEN]);
+    expect(firstRow(h).textContent).toBe("Checked in");
   });
 
   it("replays only the check-ins still queued when the sync re-runs", async () => {
@@ -227,7 +215,7 @@ describe("scanner offline races", {
     const firstDigest = await digestOf("tok1");
     let firstPosts = 0;
     let secondPosts = 0;
-    const fetchStub = stubFetch(
+    using fetchStub = stubFetch(
       withEmptyCache((_url, init) => {
         const { token_hash } = JSON.parse(String(init?.body));
         if (token_hash === firstDigest) {
@@ -248,27 +236,23 @@ describe("scanner offline races", {
         return secondPosts === 1 ? dropped.promise : settledCheckIn();
       }),
     );
-    try {
-      const seed = await queuedItems(["tok1", "tok2"]);
-      const h = fresh({
-        seed: (store) => store.setItem("scanner-queue", seed),
-      });
+    const seed = await queuedItems(["tok1", "tok2"]);
+    const h = fresh({
+      seed: (store) => store.setItem("scanner-queue", seed),
+    });
 
-      reconnect(h);
+    reconnect(h);
 
-      // The run's own answer dies with the connection, and the ask the
-      // returning connection made settles only what is still queued.
-      dropped.reject(new Error("connection dropped"));
-      await expectSyncSettled(h, whenTextShows, fetchStub, [
-        "tok1",
-        "tok2",
-        "tok2",
-      ]);
-      // The settled row keeps the answer the page's own check-in got.
-      expect(rowWords(h)).toEqual(["Checked in", "Checked in"]);
-    } finally {
-      fetchStub.restore();
-    }
+    // The run's own answer dies with the connection, and the ask the
+    // returning connection made settles only what is still queued.
+    dropped.reject(new Error("connection dropped"));
+    await expectSyncSettled(h, whenTextShows, fetchStub, [
+      "tok1",
+      "tok2",
+      "tok2",
+    ]);
+    // The settled row keeps the answer the page's own check-in got.
+    expect(rowWords(h)).toEqual(["Checked in", "Checked in"]);
   });
 
   it("settles a scan queued while the sync is already running", async () => {
@@ -276,47 +260,40 @@ describe("scanner offline races", {
     // waits on the platform's crypto. Both gates stage the reachable order:
     // the sync starts while the scan is still digesting its token.
     const answerGate = Promise.withResolvers<void>();
-    const fetchStub = stubFetch(
+    using fetchStub = stubFetch(
       withEmptyCache(async () => {
         await answerGate.promise;
         return settledCheckIn();
       }),
     );
-    try {
-      const h = fresh({
-        onLine: false,
-        seed: (store) =>
-          store.setItem("scanner-queue", JSON.stringify([queuedItem])),
-      });
-      using fakes = cameraFakes(h);
-      fakes.ready(4);
-      // The scan's own token, not the queued one: the queue refuses a
-      // ticket it already holds.
-      const scanToken = "tokB67890";
-      using digest = await scanWaitingOnDigest(h, fakes, scanToken);
+    const h = fresh({
+      onLine: false,
+      seed: (store) =>
+        store.setItem("scanner-queue", JSON.stringify([queuedItem])),
+    });
+    using fakes = cameraFakes(h);
+    fakes.ready(4);
+    // The scan's own token, not the queued one: the queue refuses a
+    // ticket it already holds.
+    const scanToken = "tokB67890";
+    using digest = await scanWaitingOnDigest(h, fakes, scanToken);
 
-      // The connection returns and the sync starts while the scan is still
-      // digesting. The digest then comes back, and the new check-in must
-      // join the rows the running sync settles instead of a rebuild that
-      // detaches them.
-      h.stash.set("navigator", { onLine: true });
-      h.window.dispatchEvent(new h.window.Event("online"));
-      digest.release();
-      await whenStatusShows(
-        h.statusEl,
-        "Ticket looks valid. It will be checked in when you are back online.",
-      );
-      answerGate.resolve();
+    // The connection returns and the sync starts while the scan is still
+    // digesting. The digest then comes back, and the new check-in must
+    // join the rows the running sync settles instead of a rebuild that
+    // detaches them.
+    h.stash.set("navigator", { onLine: true });
+    h.window.dispatchEvent(new h.window.Event("online"));
+    digest.release();
+    await whenStatusShows(
+      h.statusEl,
+      "Ticket looks valid. It will be checked in when you are back online.",
+    );
+    answerGate.resolve();
 
-      // The running sync settles the queued check-in and the new one: both
-      // rows read their answer, the store empties, and the panel agrees.
-      await expectSyncSettled(h, whenStatusShows, fetchStub, [
-        TOKEN,
-        scanToken,
-      ]);
-      expect(rowWords(h)).toEqual(["Checked in", "Checked in"]);
-    } finally {
-      fetchStub.restore();
-    }
+    // The running sync settles the queued check-in and the new one: both
+    // rows read their answer, the store empties, and the panel agrees.
+    await expectSyncSettled(h, whenStatusShows, fetchStub, [TOKEN, scanToken]);
+    expect(rowWords(h)).toEqual(["Checked in", "Checked in"]);
   });
 });

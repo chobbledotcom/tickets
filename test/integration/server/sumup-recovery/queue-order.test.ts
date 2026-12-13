@@ -39,25 +39,21 @@ describeWithEnv("server > SumUp recovery queue order", { db: true }, () => {
       );
     }
     // SumUp can never answer for any of them, so none of them ever settles.
-    const restore = stub(sumupApi, "readCheckoutById", () =>
+    using _restore = stub(sumupApi, "readCheckoutById", () =>
       Promise.resolve({
         reason: "provider_error" as const,
         status: "unavailable" as const,
       }),
     );
-    try {
-      await runSumupRecovery();
-      const firstRound = await checkedIds();
-      expect(firstRound.length).toBe(SUMUP_RECOVERY_BATCH);
+    await runSumupRecovery();
+    const firstRound = await checkedIds();
+    expect(firstRound.length).toBe(SUMUP_RECOVERY_BATCH);
 
-      await runSumupRecovery();
-      const afterSecond = await checkedIds();
+    await runSumupRecovery();
+    const afterSecond = await checkedIds();
 
-      // The second run reached checkouts the first one never saw.
-      expect(afterSecond.length).toBeGreaterThan(firstRound.length);
-      expect(afterSecond.length).toBe(DUE_COUNT);
-    } finally {
-      restore.restore();
-    }
+    // The second run reached checkouts the first one never saw.
+    expect(afterSecond.length).toBeGreaterThan(firstRound.length);
+    expect(afterSecond.length).toBe(DUE_COUNT);
   });
 });

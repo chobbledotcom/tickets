@@ -159,21 +159,19 @@ export const customerPaysWithCode: StoryJourney<APlaceAndACode, void> =
   fromBookingPage(async (_world, browser, code) => {
     const captured: { intent: unknown } = { intent: null };
     const sessionId = "cs_discount_code";
-    const checkoutStub = stub(
-      stripePaymentProvider,
-      "createCheckoutSession",
-      (intent) => {
-        captured.intent = intent;
-        return Promise.resolve({
-          checkoutUrl: "https://spec.test/checkout",
-          sessionId,
-        });
-      },
-    );
-    try {
+    {
+      using _checkoutStub = stub(
+        stripePaymentProvider,
+        "createCheckoutSession",
+        (intent) => {
+          captured.intent = intent;
+          return Promise.resolve({
+            checkoutUrl: "https://spec.test/checkout",
+            sessionId,
+          });
+        },
+      );
       await sendWithTheCode(browser, code, "Continue");
-    } finally {
-      checkoutStub.restore();
     }
     if (captured.intent === null) {
       throw new Error("Pressing Continue never reached the payment provider");

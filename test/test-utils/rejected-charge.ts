@@ -40,16 +40,11 @@ export const withProviderSelected = async <T>(
  *  methods, so a call would leave for the provider and be counted here. */
 export const withStripeProvider = (run: () => Promise<void>): Promise<void> =>
   withProviderSelected("stripe", async () => {
-    const refundSpy = spy(stripeApi, "refundCharge");
-    const intentSpy = spy(stripeApi, "readPaymentIntent");
-    try {
-      await run();
-      expect(refundSpy.calls.length).toBe(0);
-      expect(intentSpy.calls.length).toBe(0);
-    } finally {
-      refundSpy.restore();
-      intentSpy.restore();
-    }
+    using refundSpy = spy(stripeApi, "refundCharge");
+    using intentSpy = spy(stripeApi, "readPaymentIntent");
+    await run();
+    expect(refundSpy.calls.length).toBe(0);
+    expect(intentSpy.calls.length).toBe(0);
   });
 
 /** Run `body` with Stripe's refund answering `answer`, handing back what it
@@ -65,22 +60,17 @@ export const withRefundAnswering =
   async <T>(
     body: () => Promise<T>,
   ): Promise<{ calls: unknown[][]; result: T }> => {
-    const refundStub = stub(stripeApi, "refundCharge", (request) =>
+    using refundStub = stub(stripeApi, "refundCharge", (request) =>
       Promise.resolve(answer(request)),
     );
     // The refund asks what the money has already done before sending any, so
     // the charge must read as one nothing has come back on for the refund to
     // be admitted at all.
-    const intentStub = stub(stripeApi, "readPaymentIntent", (reference) =>
+    using _intentStub = stub(stripeApi, "readPaymentIntent", (reference) =>
       Promise.resolve(foundStripeIntent(reference, capturedAmount)),
     );
-    try {
-      const result = await withProviderSelected(selectedProvider, body);
-      return { calls: refundStub.calls.map((call) => call.args), result };
-    } finally {
-      intentStub.restore();
-      refundStub.restore();
-    }
+    const result = await withProviderSelected(selectedProvider, body);
+    return { calls: refundStub.calls.map((call) => call.args), result };
   };
 
 export const withSucceedingRefundFor = (

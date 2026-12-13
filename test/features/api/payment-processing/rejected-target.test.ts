@@ -405,17 +405,15 @@ describeWithEnv("a refunded rejection's Money target", { db: true }, () => {
 
   it("releases its fence when storing the ghost fails, so redelivery retries", async () => {
     const { rejection } = await rejectionFor("pi_store_fails");
-    const broken = stub(attendeesApi, "createAttendeeAtomic", () => {
-      throw new Error("synthetic store failure");
-    });
-    try {
+    {
+      using _broken = stub(attendeesApi, "createAttendeeAtomic", () => {
+        throw new Error("synthetic store failure");
+      });
       await expect(
         withSucceedingRefundFor(CAPTURED)(() =>
           settleRejectedCharge(rejection),
         ),
       ).rejects.toThrow("synthetic store failure");
-    } finally {
-      broken.restore();
     }
     // The empty hold is gone: the next delivery claims the session at once
     // instead of waiting out the stale-reservation timer.

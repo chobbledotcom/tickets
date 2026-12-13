@@ -73,7 +73,7 @@ const renewWithPush = async (
   tokenIndex: string | undefined,
   pushSucceeds: boolean,
 ): Promise<RenewalOutcome> => {
-  const secretStub: Stub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+  using _secretStub: Stub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
     Promise.resolve(
       pushSucceeds
         ? { ok: true as const }
@@ -81,18 +81,12 @@ const renewWithPush = async (
     ),
   );
   const alerts: string[] = [];
-  const fetchStub = stubFetch((_url, init) => {
+  using _fetchStub = stubFetch((_url, init) => {
     alerts.push(String(init?.body ?? ""));
     return new Response("ok");
   });
-  const errorSpy = spy(console, "error");
-  try {
-    await applyRenewalsForEntries(entries, tokenIndex);
-  } finally {
-    errorSpy.restore();
-    fetchStub.restore();
-    secretStub.restore();
-  }
+  using errorSpy = spy(console, "error");
+  await applyRenewalsForEntries(entries, tokenIndex);
   return {
     alerts,
     logged: errorSpy.calls.map((call) => String(call.args[0])).join("\n"),

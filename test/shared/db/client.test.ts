@@ -110,15 +110,11 @@ describeWithEnv("db > client", { db: true }, () => {
     read: () => Promise<T>,
   ): Promise<{ modes: unknown[]; result: T }> => {
     const modes: unknown[] = [];
-    const batchStub = stub(getDb(), "batch", (_statements, mode) => {
+    using _batchStub = stub(getDb(), "batch", (_statements, mode) => {
       modes.push(mode);
       return Promise.resolve([emptyResultSet()]);
     });
-    try {
-      return { modes, result: await read() };
-    } finally {
-      batchStub.restore();
-    }
+    return { modes, result: await read() };
   };
 
   it("primary read scopes use remote write mode and local read mode", async () => {

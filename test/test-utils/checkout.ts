@@ -15,7 +15,7 @@ export const STUB_CHECKOUT_URL = "https://stripe.example/checkout";
  * with — the shared "inspect what checkout would have charged" fixture
  * behind every test that never actually completes a paid session. The optional
  * `sessionId` labels the captured intent (defaults to `"cs_test"`). Returns
- * `checkout` (the mock, for `restore()`), `getCaptured()` (the intent handed
+ * `checkout` (the disposable mock), `getCaptured()` (the intent handed
  * over), and `calls()` (how many times the provider was reached) so the
  * sold-out preflight case can assert it was never called. */
 export const stubCheckout = (sessionId = "cs_test") => {
@@ -47,18 +47,15 @@ export const captureCheckoutIntent = async (
   fields: Record<string, string> = {},
 ): Promise<CheckoutIntent | undefined> => {
   const { checkout, getCaptured } = stubCheckout();
-  try {
-    const response = await submitTicketForm(listing.slug, {
-      [`quantity${listing.id}`]: "1",
-      email: "buyer@example.com",
-      name: "Buyer",
-      ...fields,
-    });
-    assertArrayIncludes([302, 303], [response.status]);
-    return getCaptured();
-  } finally {
-    checkout.restore();
-  }
+  using _checkout = checkout;
+  const response = await submitTicketForm(listing.slug, {
+    [`quantity${listing.id}`]: "1",
+    email: "buyer@example.com",
+    name: "Buyer",
+    ...fields,
+  });
+  assertArrayIncludes([302, 303], [response.status]);
+  return getCaptured();
 };
 
 /** Stub the retrieved checkout session as the standard "John" buyer — the

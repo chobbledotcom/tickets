@@ -41,14 +41,13 @@ describeWithEnv(
       siteName: string,
     ): Promise<import("#db/built-sites/types.ts").BuiltSite> => {
       suite.secretStub.restore();
-      const failStub = failingRenewalUrlPush();
+      using _failStub = failingRenewalUrlPush();
       await firstRun();
       const afterFirst = (await builtSites.getAll()).find(
         (s) => s.name === siteName,
       )!;
       expect(afterFirst.renewalTokenIndex).not.toBeNull();
       expect(afterFirst.readOnlyFrom).toBe("");
-      failStub.restore();
       return afterFirst;
     };
 
@@ -65,18 +64,14 @@ describeWithEnv(
     }> => {
       const afterFirst = await runFailedFirstPush(firstRun, siteName);
       expect(afterFirst.assignedAttendeeId).not.toBeNull();
-      const okStub = stubEdgeSecretSuccess();
-      try {
-        await resend();
-        const afterResend = (await builtSites.getAll()).find(
-          (s) => s.name === siteName,
-        )!;
-        // The resend confirms the reserved token; it never mints a new one.
-        expect(afterResend.renewalToken).toBe(afterFirst.renewalToken);
-        return { afterFirst, afterResend };
-      } finally {
-        okStub.restore();
-      }
+      using _okStub = stubEdgeSecretSuccess();
+      await resend();
+      const afterResend = (await builtSites.getAll()).find(
+        (s) => s.name === siteName,
+      )!;
+      // The resend confirms the reserved token; it never mints a new one.
+      expect(afterResend.renewalToken).toBe(afterFirst.renewalToken);
+      return { afterFirst, afterResend };
     };
 
     it("the failing push stub lets every other secret through", async () => {
@@ -152,25 +147,21 @@ describeWithEnv(
         // The owner retunes the plan to 1 month, then the resend finishes
         // the unprovisioned renewal with the term the plan states today —
         // and it never mints a second token.
-        const okStub = stubEdgeSecretSuccess();
-        try {
-          await assignAndNotifyBuiltSites([
-            siteEntry({
-              attendeeId: 10,
-              initialSiteMonths: 1,
-              quantity: 3,
-            }),
-          ]);
-          const afterResend = (await builtSites.getAll()).find(
-            (s) => s.name === "Site A",
-          )!;
-          expect(afterResend.renewalToken).toBe(afterFirst.renewalToken);
-          expect(afterResend.readOnlyFrom.slice(0, 10)).toBe(
-            addMonthsIso(nowIso(), 3).slice(0, 10),
-          );
-        } finally {
-          okStub.restore();
-        }
+        using _okStub = stubEdgeSecretSuccess();
+        await assignAndNotifyBuiltSites([
+          siteEntry({
+            attendeeId: 10,
+            initialSiteMonths: 1,
+            quantity: 3,
+          }),
+        ]);
+        const afterResend = (await builtSites.getAll()).find(
+          (s) => s.name === "Site A",
+        )!;
+        expect(afterResend.renewalToken).toBe(afterFirst.renewalToken);
+        expect(afterResend.readOnlyFrom.slice(0, 10)).toBe(
+          addMonthsIso(nowIso(), 3).slice(0, 10),
+        );
       });
 
       it("two concurrent recovery resends push one reserved token", async () => {
@@ -188,22 +179,19 @@ describeWithEnv(
         // reserved token — the database and the provider cannot end up on
         // different tokens.
         const recorder = recordingRenewalUrlPush();
-        try {
-          await Promise.all([
-            assignAndNotifyBuiltSites([siteEntry()]),
-            assignAndNotifyBuiltSites([siteEntry()]),
-          ]);
+        using _push = recorder.stub;
+        await Promise.all([
+          assignAndNotifyBuiltSites([siteEntry()]),
+          assignAndNotifyBuiltSites([siteEntry()]),
+        ]);
 
-          const afterRace = (await builtSites.getAll()).find(
-            (s) => s.name === "Site A",
-          )!;
-          expect(afterRace.readOnlyFrom).not.toBe("");
-          expect(recorder.pushedUrls.length).toBeGreaterThanOrEqual(1);
-          for (const pushed of recorder.pushedUrls) {
-            assertStringIncludes(pushed, afterRace.renewalToken!);
-          }
-        } finally {
-          recorder.stub.restore();
+        const afterRace = (await builtSites.getAll()).find(
+          (s) => s.name === "Site A",
+        )!;
+        expect(afterRace.readOnlyFrom).not.toBe("");
+        expect(recorder.pushedUrls.length).toBeGreaterThanOrEqual(1);
+        for (const pushed of recorder.pushedUrls) {
+          assertStringIncludes(pushed, afterRace.renewalToken!);
         }
       });
 

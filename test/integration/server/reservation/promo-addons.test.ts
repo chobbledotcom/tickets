@@ -108,8 +108,8 @@ describeWithEnv(
         unitPrice: 0,
       });
       const addOn = await createProgrammeCharge();
-      const refund = stubRefundPayment("re_free_addon", 40);
-      const session = stubPaidSession(
+      using refund = stubRefundPayment("re_free_addon", 40);
+      using _session = stubPaidSession(
         "cs_free_addon_bad",
         {
           _origin: "localhost",
@@ -121,25 +121,20 @@ describeWithEnv(
         },
         40,
       );
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_free_addon_bad"),
-        );
-        // Signed by us → kept as a quantity-0 placeholder and refunded (HTTP 200):
-        // the reason now lives in a system note, so the customer sees the generic
-        // saved-details message rather than the specific price/total reason.
-        expect(response.status).toBe(200);
-        await expectRefundedPlaceholder(
-          listing,
-          addOn.id,
-          refund,
-          "pi_cs_free_addon_bad",
-          await response.text(),
-        );
-      } finally {
-        session.restore();
-        refund.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_free_addon_bad"),
+      );
+      // Signed by us → kept as a quantity-0 placeholder and refunded (HTTP 200):
+      // the reason now lives in a system note, so the customer sees the generic
+      // saved-details message rather than the specific price/total reason.
+      expect(response.status).toBe(200);
+      await expectRefundedPlaceholder(
+        listing,
+        addOn.id,
+        refund,
+        "pi_cs_free_addon_bad",
+        await response.text(),
+      );
     });
   },
 );

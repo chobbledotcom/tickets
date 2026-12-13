@@ -5,7 +5,6 @@ import { describe, it } from "@std/testing/bdd";
 import {
   isValidMemberPrice,
   isValidMemberQuantity,
-  memberDayPricesFault,
 } from "#shared/groups/package-member-values.ts";
 
 describe("package member value rules", () => {
@@ -34,26 +33,5 @@ describe("package member value rules", () => {
     expect(isValidMemberQuantity(1.5)).toBe(false);
     expect(isValidMemberQuantity("2")).toBe(false);
     expect(isValidMemberQuantity(Number.MAX_SAFE_INTEGER + 1)).toBe(false);
-  });
-
-  it("accepts whole day counts of one or more with whole prices", () => {
-    expect(memberDayPricesFault({ 1: 500, 2: 900 })).toBeNull();
-    expect(memberDayPricesFault({ 1: 0 })).toBeNull();
-    expect(memberDayPricesFault({})).toBeNull();
-  });
-
-  it("names the day counts as the broken part", () => {
-    expect(memberDayPricesFault({ 0: 500 })).toBe("days");
-    expect(memberDayPricesFault({ x: 500 })).toBe("days");
-    expect(memberDayPricesFault({ [`${Number.MAX_SAFE_INTEGER}0`]: 500 })).toBe(
-      "days",
-    );
-  });
-
-  it("names the prices as the broken part", () => {
-    expect(memberDayPricesFault({ 1: -500 })).toBe("prices");
-    expect(memberDayPricesFault({ 1: 5.5 })).toBe("prices");
-    expect(memberDayPricesFault({ 1: "500" })).toBe("prices");
-    expect(memberDayPricesFault({ 1: null })).toBe("prices");
   });
 });

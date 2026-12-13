@@ -95,29 +95,25 @@ describe("ticketPage (single listing)", () => {
   it("a package override makes an otherwise-free listing render the provider email", () => {
     // Square requires an email for paid checkouts; a free listing whose only
     // cost comes from a package override must still surface that field.
-    const s = stub(fieldsApi, "getSettingCached", () => "square");
-    try {
-      const free = testListingWithCount({
-        attendeeCount: 0,
-        fields: "",
-        id: 991,
-        slug: "free991",
-        unitPrice: 0,
+    using _s = stub(fieldsApi, "getSettingCached", () => "square");
+    const free = testListingWithCount({
+      attendeeCount: 0,
+      fields: "",
+      id: 991,
+      slug: "free991",
+      unitPrice: 0,
+    });
+    const render = (packagePrices?: ReadonlyMap<number, number>) =>
+      ticketPage({
+        dates: [],
+        listings: [buildTicketListing(free, false, undefined)],
+        ...(packagePrices
+          ? { packages: [pagePackage(5, [991], { prices: packagePrices })] }
+          : {}),
+        slugs: [PKG_SLUG],
       });
-      const render = (packagePrices?: ReadonlyMap<number, number>) =>
-        ticketPage({
-          dates: [],
-          listings: [buildTicketListing(free, false, undefined)],
-          ...(packagePrices
-            ? { packages: [pagePackage(5, [991], { prices: packagePrices })] }
-            : {}),
-          slugs: [PKG_SLUG],
-        });
-      assert(!render().includes('name="email"'));
-      assertStringIncludes(render(new Map([[991, 1500]])), 'name="email"');
-    } finally {
-      s.restore();
-    }
+    assert(!render().includes('name="email"'));
+    assertStringIncludes(render(new Map([[991, 1500]])), 'name="email"');
   });
 
   it("shows quantity selector when max_quantity > 1 and spots available", async () => {

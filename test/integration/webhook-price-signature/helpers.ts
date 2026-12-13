@@ -157,18 +157,13 @@ export const runWebhook = async (
   },
   body: (refund: ReturnType<typeof stubRefundOk>) => Promise<void>,
 ): Promise<void> => {
-  const refund = stubRefundOk(session.amount_total ?? 1000);
-  const mockVerify = await stubCompletedSession({
+  using refund = stubRefundOk(session.amount_total ?? 1000);
+  using _mockVerify = await stubCompletedSession({
     amount_total: session.amount_total ?? 1000,
     id: session.id,
     metadata: session.metadata,
   });
-  try {
-    await body(refund);
-  } finally {
-    mockVerify.restore();
-    refund.restore();
-  }
+  await body(refund);
 };
 
 /** Drive a mismatch (charged 1200, signed 1000) whose refund is rejected, with
@@ -179,12 +174,12 @@ export const runFailedRefund = async (
   listingId: number,
   body: (refund: ReturnType<typeof stubRefundOk>) => Promise<void>,
 ): Promise<void> => {
-  const refund = stub(stripeApi, "refundCharge", () =>
+  using refund = stub(stripeApi, "refundCharge", () =>
     Promise.resolve({ kind: "rejected", reason: "rejected" } as const),
   );
   // The refund asks what the money has already done first, so the charge must
   // state it: a refunded one has every penny back, an unrefunded one none.
-  const intent = stub(stripeApi, "readPaymentIntent", () =>
+  using _intent = stub(stripeApi, "readPaymentIntent", () =>
     Promise.resolve({
       resource: {
         ...stripeIntentWithCharge(intentRefunded ? 1200 : 0, 1200),
@@ -193,18 +188,12 @@ export const runFailedRefund = async (
       status: "found",
     } as const),
   );
-  const mockVerify = await stubCompletedSession({
+  using _mockVerify = await stubCompletedSession({
     amount_total: 1200,
     id,
     metadata: signedMeta(1000, { items: singleItem(listingId, 1, 1000) }),
   });
-  try {
-    await body(refund);
-  } finally {
-    mockVerify.restore();
-    intent.restore();
-    refund.restore();
-  }
+  await body(refund);
 };
 
 /** Assert the webhook kept the booking as a quantity-0 placeholder (with a system

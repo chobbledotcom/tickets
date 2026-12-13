@@ -44,34 +44,25 @@ describe("hasSiteDbCredentials", () => {
 
 describe("withSiteDb", () => {
   it("returns an error without ever connecting when URL is empty", async () => {
-    const createStub = stub(siteDbApi, "createClient");
-    try {
-      const result = await withSiteDb({ dbToken: "t", dbUrl: "" }, () =>
-        Promise.resolve("unused"),
-      );
-      expect(result).toEqual({
-        error: "No database URL for this site",
-        ok: false,
-      });
-      expect(createStub.calls.length).toBe(0);
-    } finally {
-      createStub.restore();
-    }
+    using createStub = stub(siteDbApi, "createClient");
+    const result = await withSiteDb({ dbToken: "t", dbUrl: "" }, () =>
+      Promise.resolve("unused"),
+    );
+    expect(result).toEqual({
+      error: "No database URL for this site",
+      ok: false,
+    });
+    expect(createStub.calls.length).toBe(0);
   });
 
   it("returns an error when opening the connection throws", async () => {
-    const createStub = stub(siteDbApi, "createClient", () => {
+    using _createStub = stub(siteDbApi, "createClient", () => {
       throw new Error("connect boom");
     });
-    try {
-      const result = await withSiteDb(
-        { dbToken: "t", dbUrl: "libsql://x" },
-        () => Promise.resolve("unused"),
-      );
-      expect(result).toEqual({ error: "connect boom", ok: false });
-    } finally {
-      createStub.restore();
-    }
+    const result = await withSiteDb({ dbToken: "t", dbUrl: "libsql://x" }, () =>
+      Promise.resolve("unused"),
+    );
+    expect(result).toEqual({ error: "connect boom", ok: false });
   });
 
   it("closes the client after a successful read", async () => {

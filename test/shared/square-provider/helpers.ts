@@ -20,7 +20,7 @@ export const withOrderAndPayment = async (
   payment: SquarePayment,
   run: () => Promise<void>,
 ): Promise<void> => {
-  const order = stub(squareApi, "readOrder", () =>
+  using _order = stub(squareApi, "readOrder", () =>
     Promise.resolve(
       squareOrderRead({
         id: orderId,
@@ -31,7 +31,7 @@ export const withOrderAndPayment = async (
       }),
     ),
   );
-  const read = stub(squareApi, "readPayment", () =>
+  using _read = stub(squareApi, "readPayment", () =>
     Promise.resolve(
       foundPayment({
         amountMoney: squareMoney(1000),
@@ -39,10 +39,5 @@ export const withOrderAndPayment = async (
       } as SquarePayment),
     ),
   );
-  try {
-    await run();
-  } finally {
-    order.restore();
-    read.restore();
-  }
+  await run();
 };

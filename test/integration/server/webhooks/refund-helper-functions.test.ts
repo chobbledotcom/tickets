@@ -39,7 +39,7 @@ describeWithEnv(
     it("rejects a paid session with a blank provider payment reference", async () => {
       await setupStripe();
 
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 1000,
         email: "john@example.com",
         items: singleItem(1, 1, 1000),
@@ -48,25 +48,21 @@ describeWithEnv(
         sessionId: "cs_null_ref",
       });
 
-      try {
-        // A paid session with no provider resource id is refused at the
-        // boundary — it would be unrefundable, so it is not persisted.
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_null_ref"),
-        );
-        await expectHtmlResponse(
-          response,
-          400,
-          "We could not find this payment session.",
-        );
-        // The rejected session must not leave a processed-payment row behind.
-        const { getProcessedPayment } = await import(
-          "#test-utils/processed-payments.ts"
-        );
-        expect(await getProcessedPayment("cs_null_ref")).toBeNull();
-      } finally {
-        mockRetrieve.restore();
-      }
+      // A paid session with no provider resource id is refused at the
+      // boundary — it would be unrefundable, so it is not persisted.
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_null_ref"),
+      );
+      await expectHtmlResponse(
+        response,
+        400,
+        "We could not find this payment session.",
+      );
+      // The rejected session must not leave a processed-payment row behind.
+      const { getProcessedPayment } = await import(
+        "#test-utils/processed-payments.ts"
+      );
+      expect(await getProcessedPayment("cs_null_ref")).toBeNull();
     });
 
     it("webhook extracts payment_intent as paymentReference", async () => {
@@ -104,7 +100,7 @@ describeWithEnv(
       // Another delivery holds this session's reservation, so the booking
       // fails without any refund attempt: refunded stays undefined.
       await reserveSession("cs_plain_error");
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 1000,
         email: "john@example.com",
         items: singleItem(listing.id, 1, 1000),
@@ -113,20 +109,16 @@ describeWithEnv(
         sessionId: "cs_plain_error",
       });
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_plain_error"),
-        );
-        expect(response.status).toBe(409);
-        const html = await response.text();
-        // The error is plain: it says the payment is being processed, and
-        // nothing about a refund.
-        assertStringIncludes(html, "Payment is being processed");
-        assert(!html.includes("refunded"));
-        assert(!html.includes("contact support for a refund"));
-      } finally {
-        mockRetrieve.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_plain_error"),
+      );
+      expect(response.status).toBe(409);
+      const html = await response.text();
+      // The error is plain: it says the payment is being processed, and
+      // nothing about a refund.
+      assertStringIncludes(html, "Payment is being processed");
+      assert(!html.includes("refunded"));
+      assert(!html.includes("contact support for a refund"));
     });
 
     it("webhook cancel page returns error when no provider", async () => {
@@ -148,7 +140,7 @@ describeWithEnv(
         name: "Create Boom",
         unitPrice: 500,
       });
-      const mockRetrieve = stubRetrieveCheckoutSession({
+      using _mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 500,
         email: "boom@example.com",
         items: JSON.stringify([{ e: listing.id, p: 500, q: 1 }]),
@@ -156,39 +148,32 @@ describeWithEnv(
         paymentIntent: "pi_create_boom",
         sessionId: "cs_create_boom",
       });
-      const mockRefund = stubRefundPayment();
+      using mockRefund = stubRefundPayment();
       const { attendeesApi } = await import("#db/attendees/api.ts");
       // The booking honour path uses createBookingAtomic; the quantity-0
       // placeholder fallback uses createAttendeeAtomic. A genuinely broken
       // create breaks both, so the error escapes instead of becoming a refund.
-      const mockBooking = stub(attendeesApi, "createBookingAtomic", () =>
+      using _mockBooking = stub(attendeesApi, "createBookingAtomic", () =>
         Promise.reject(new Error("synthetic create failure")),
       );
-      const mockAtomic = stub(attendeesApi, "createAttendeeAtomic", () =>
+      using _mockAtomic = stub(attendeesApi, "createAttendeeAtomic", () =>
         Promise.reject(new Error("synthetic create failure")),
       );
       using _env = withEnv({ TEST_EXPECT_ERROR: undefined });
-      try {
-        // A non-sold-out error is not swallowed as a refund: it propagates.
-        await expect(
-          handleRequest(
-            mockRequest("/payment/success?session_id=cs_create_boom"),
-          ),
-        ).rejects.toThrow("synthetic create failure");
-        expect(mockRefund.calls.length).toBe(0);
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-        mockBooking.restore();
-        mockAtomic.restore();
-      }
+      // A non-sold-out error is not swallowed as a refund: it propagates.
+      await expect(
+        handleRequest(
+          mockRequest("/payment/success?session_id=cs_create_boom"),
+        ),
+      ).rejects.toThrow("synthetic create failure");
+      expect(mockRefund.calls.length).toBe(0);
     });
 
     it("multi-ticket no firstAttendee returns refund error", async () => {
       await setupStripe();
 
       // Mock empty items list (edge case where items parsed but empty after filtering)
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 0,
@@ -205,18 +190,13 @@ describeWithEnv(
         ),
       );
 
-      const mockRefund = stubRefundPayment();
+      using _mockRefund = stubRefundPayment();
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_multi_empty_items"),
-        );
-        // Empty items list returns "Invalid cart session data"
-        expect(response.status).toBe(400);
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_multi_empty_items"),
+      );
+      // Empty items list returns "Invalid cart session data"
+      expect(response.status).toBe(400);
     });
   },
 );

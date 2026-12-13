@@ -90,7 +90,7 @@ const withRefundRedirect = async (
       foundCharge(alreadyRefunded ? fullyRefundedMoney() : chargeMoney()),
     ),
   );
-  const mockRetrieve = stubRetrieveCheckoutSession({
+  using _mockRetrieve = stubRetrieveCheckoutSession({
     amountTotal: 1000,
     email,
     items: singleItem(listing.id, 1, 1000),
@@ -98,14 +98,8 @@ const withRefundRedirect = async (
     paymentIntent,
     sessionId,
   });
-  try {
-    await handleRequest(
-      mockRequest(`/payment/success?session_id=${sessionId}`),
-    );
-    await assert();
-  } finally {
-    mockRetrieve.restore();
-  }
+  await handleRequest(mockRequest(`/payment/success?session_id=${sessionId}`));
+  await assert();
 };
 
 describeWithEnv("server (refund helper mutations)", { db: true }, () => {
@@ -114,7 +108,7 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
 
   it("refund logs debug when issued", async () => {
     const listing = await deactivatedListing();
-    const mockRetrieve = stubRetrieveCheckoutSession({
+    using _mockRetrieve = stubRetrieveCheckoutSession({
       amountTotal: 1000,
       email: "r@e.com",
       items: singleItem(listing.id, 1, 1000),
@@ -122,17 +116,13 @@ describeWithEnv("server (refund helper mutations)", { db: true }, () => {
       paymentIntent: "pi_refund_log",
       sessionId: "cs_refund_log",
     });
-    try {
-      await withRefundMock(refundCompletes, async () => {
-        const res = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_refund_log"),
-        );
-        await expectHtmlResponse(res, 410, "no longer accepting", "refunded");
-        expect(logLogged(debugSpy, "Refund completed")).toBe(true);
-      });
-    } finally {
-      mockRetrieve.restore();
-    }
+    await withRefundMock(refundCompletes, async () => {
+      const res = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_refund_log"),
+      );
+      await expectHtmlResponse(res, 410, "no longer accepting", "refunded");
+      expect(logLogged(debugSpy, "Refund completed")).toBe(true);
+    });
   });
 
   it("refund reports success when the money is already back", async () => {

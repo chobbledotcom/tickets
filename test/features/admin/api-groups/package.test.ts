@@ -5,7 +5,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices, groups } from "#db/groups.ts";
-import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { t } from "#i18n";
 import {
   groupWithMember,
@@ -228,35 +227,28 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  it("PUT saves a member's day_prices and GET round-trips them", async () => {
+  it("keeps saved day prices when a package update exceeds 90 days", async () => {
     const { group, listing } = await groupWithMember("DayRoundTrip");
-    await assertJson(
+    const save = (day_prices: Record<string, number>) =>
       putGroup(group.id, {
         is_package: true,
-        package_members: [
-          {
-            day_prices: { "2": 1500, "3": 0 },
-            listing_id: listing.id,
-            price: null,
-          },
-        ],
-      }),
-      200,
-      (body) => {
-        expect(body.group.is_package).toBe(true);
-      },
-    );
-    expect((await getGroupDayPrices(group.id)).get(listing.id)?.get(2)).toBe(
-      1500,
-    );
-    expect((await getGroupDayPrices(group.id)).get(listing.id)?.get(3)).toBe(0);
+        package_members: [{ day_prices, listing_id: listing.id, price: null }],
+      });
+    await assertJson(save({ "01": 1500, "90": 0 }), 200, (body) => {
+      expect(body.group.is_package).toBe(true);
+    });
+    await assertJson(save({ "91": 500 }), 400, (body) => {
+      expect(body.error).toBe(
+        "package_members day_prices keys must be positive day counts",
+      );
+    });
     await assertJson(
       apiRequest(`/api/admin/groups/${group.id}`),
       200,
       (body) => {
         expect(body.group.package_members).toEqual([
           {
-            day_prices: { "2": 1500, "3": 0 },
+            day_prices: { "1": 1500, "90": 0 },
             listing_id: listing.id,
             price: null,
             quantity: 1,
@@ -268,33 +260,28 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
 
   it("PUT rejects malformed day_prices (shape, keys, and values)", async () => {
     const { group, listing } = await groupWithMember("BadDayPrices");
-    const cases: [Record<string, unknown>, string][] = [
-      [
-        { day_prices: [1500], listing_id: listing.id, price: null },
-        "package_members day_prices must be an object",
-      ],
-      [
-        { day_prices: { "0": 1500 }, listing_id: listing.id, price: null },
-        "package_members day_prices keys must be positive day counts",
-      ],
-      [
-        { day_prices: { "2e0": 1500 }, listing_id: listing.id, price: null },
-        "package_members day_prices keys must be positive day counts",
-      ],
-      [
-        { day_prices: { "2": -1 }, listing_id: listing.id, price: null },
-        "package_members day_prices values must be non-negative integers",
-      ],
-      // A null entry would read as a free day through Number(null); the map
-      // expresses "no override for that day" by omitting the day.
-      [
-        { day_prices: { "2": null }, listing_id: listing.id, price: null },
-        "package_members day_prices values must be non-negative integers",
-      ],
+    const badKey =
+      "package_members day_prices keys must be positive day counts";
+    const badPrice =
+      "package_members day_prices values must be non-negative integers";
+    const cases: [unknown, string][] = [
+      [[1500], "package_members day_prices must be an object"],
+      [{ "0": 1500 }, badKey],
+      [{ "2e0": 1500 }, badKey],
+      [{ "2": -1 }, badPrice],
+      [{ "2": null }, badPrice],
+      [{ "2": 1.5 }, badPrice],
+      [{ "2": "500" }, badPrice],
+      [{ "2": Number.MAX_SAFE_INTEGER + 1 }, badPrice],
     ];
-    for (const [member, error] of cases) {
+    for (const [day_prices, error] of cases) {
       await assertJson(
-        putGroup(group.id, { is_package: true, package_members: [member] }),
+        putGroup(group.id, {
+          is_package: true,
+          package_members: [
+            { day_prices, listing_id: listing.id, price: null },
+          ],
+        }),
         400,
         (body) => {
           expect(body.error).toBe(error);

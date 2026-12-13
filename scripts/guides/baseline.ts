@@ -6,15 +6,13 @@
 
 import * as v from "valibot";
 import { EDGE_HASH_PATTERN } from "./edge-hash.ts";
-import { parserFor, StableIdSchema } from "./schema-parts.ts";
+import {
+  parserFor,
+  StableIdSchema,
+  type WithReadonlyValues,
+} from "./schema-parts.ts";
 
 const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
-
-export interface GuideFreshnessBaseline {
-  anchors: Readonly<Record<string, string>>;
-  recordedCommit: string;
-  schemaVersion: 2;
-}
 
 const BaselineSchema = v.strictObject({
   anchors: v.pipe(
@@ -33,6 +31,11 @@ const BaselineSchema = v.strictObject({
   ),
   schemaVersion: v.literal(2),
 });
+
+export type GuideFreshnessBaseline = WithReadonlyValues<
+  v.InferOutput<typeof BaselineSchema>,
+  "anchors"
+>;
 
 export function parseGuideFreshnessBaseline(
   input: unknown,

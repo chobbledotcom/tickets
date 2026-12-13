@@ -113,13 +113,13 @@ describeWithEnv(
       // A paid charge the boundary cannot read (fractional amount) with a
       // usable reference is refunded; a refund the provider refuses must not
       // be acked away, so the webhook answers 503 for the provider to retry.
-      const refundStub = stub(stripeApi, "refundCharge", () =>
+      using refundStub = stub(stripeApi, "refundCharge", () =>
         Promise.resolve({ kind: "rejected", reason: "rejected" } as const),
       );
-      const intentStub = stub(stripeApi, "readPaymentIntent", () =>
+      using _intentStub = stub(stripeApi, "readPaymentIntent", () =>
         Promise.resolve(foundStripeIntent("pi_malformed", 500)),
       );
-      const mockVerify = await stubWebhookVerify(
+      using _mockVerify = await stubWebhookVerify(
         oneTicketEvent({
           amountTotal: 10.5,
           buyer: "Malformed",
@@ -132,27 +132,21 @@ describeWithEnv(
         }),
       );
 
-      try {
-        expect(await postWebhookForRetry()).toBe("Refund failed");
-        // The retry is only correct if the refund was genuinely attempted on
-        // the captured charge — a 503 returned before the provider call would
-        // leave the money with Stripe and nothing asking for it back.
-        expect(refundStub.calls.map((call) => call.args)).toEqual([
-          [stripeRefundRequestShape("pi_malformed", 500)],
-        ]);
-        // Stripe retries silently, so the log is the operator's only sign
-        // that a captured charge is sitting unrefunded.
-        expect(
-          logLogged(
-            errorSpy,
-            "Webhook session rejected as malformed_charge (refunded: false)",
-          ),
-        ).toBe(true);
-      } finally {
-        mockVerify.restore();
-        intentStub.restore();
-        refundStub.restore();
-      }
+      expect(await postWebhookForRetry()).toBe("Refund failed");
+      // The retry is only correct if the refund was genuinely attempted on
+      // the captured charge — a 503 returned before the provider call would
+      // leave the money with Stripe and nothing asking for it back.
+      expect(refundStub.calls.map((call) => call.args)).toEqual([
+        [stripeRefundRequestShape("pi_malformed", 500)],
+      ]);
+      // Stripe retries silently, so the log is the operator's only sign
+      // that a captured charge is sitting unrefunded.
+      expect(
+        logLogged(
+          errorSpy,
+          "Webhook session rejected as malformed_charge (refunded: false)",
+        ),
+      ).toBe(true);
     });
 
     it("keeps a refund retryable when its provider is not configured", async () => {
@@ -174,7 +168,7 @@ describeWithEnv(
       });
       // The provider disappears after the initial webhook check but before the
       // refund attempt. The refund stays retryable when no fallback resolves.
-      const mockVerify = stub(
+      using _mockVerify = stub(
         stripePaymentProvider,
         "verifyWebhookSignature",
         async () => {
@@ -187,17 +181,10 @@ describeWithEnv(
         },
       );
 
-      try {
-        // The payment has a reference but the refund couldn't go through (no
-        // provider), so it is retryable: 5xx for the provider to re-deliver once
-        // reconfigured, rather than ack a still-charged customer.
-        assertStringIncludes(
-          await postWebhookForRetry(),
-          "no longer accepting",
-        );
-      } finally {
-        mockVerify.restore();
-      }
+      // The payment has a reference but the refund couldn't go through (no
+      // provider), so it is retryable: 5xx for the provider to re-deliver once
+      // reconfigured, rather than ack a still-charged customer.
+      assertStringIncludes(await postWebhookForRetry(), "no longer accepting");
     });
 
     it("multi-ticket webhook skips refund when second listing not found", async () => {

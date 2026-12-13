@@ -246,7 +246,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
 
       // The confirm page still loads the group. The group goes just before
       // the delete itself checks that the row is there.
-      const readStub = aroundRowCheck(
+      using _readStub = aroundRowCheck(
         tables.groups,
         group.id,
         async (check) => {
@@ -255,22 +255,16 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
         },
       );
 
-      try {
-        const response = await handleRequest(
-          mockFormRequest(
-            `/admin/groups/${group.id}/delete`,
-            { confirmIdentifier: group.name, csrfToken },
-            cookie,
-          ),
-        );
-        expect(response.status).toBe(404);
-        expect(await records.groups.find(group.id)).toBeNull();
-        expect(await wasActivityLogged("Group 'Race Group' deleted")).toBe(
-          false,
-        );
-      } finally {
-        readStub.restore();
-      }
+      const response = await handleRequest(
+        mockFormRequest(
+          `/admin/groups/${group.id}/delete`,
+          { confirmIdentifier: group.name, csrfToken },
+          cookie,
+        ),
+      );
+      expect(response.status).toBe(404);
+      expect(await records.groups.find(group.id)).toBeNull();
+      expect(await wasActivityLogged("Group 'Race Group' deleted")).toBe(false);
     });
   });
 });

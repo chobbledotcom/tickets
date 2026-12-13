@@ -22,7 +22,7 @@ const withRsaDecryptCount = async <T>(
 ): Promise<{ result: T; rsaDecryptCount: number }> => {
   const realDecrypt = crypto.subtle.decrypt.bind(crypto.subtle);
   const rsaDecrypts = makeCounter();
-  const decryptStub = stub(
+  using _decryptStub = stub(
     crypto.subtle,
     "decrypt",
     (...args: Parameters<typeof crypto.subtle.decrypt>) => {
@@ -32,11 +32,7 @@ const withRsaDecryptCount = async <T>(
       return realDecrypt(...args);
     },
   );
-  try {
-    return { result: await run(), rsaDecryptCount: rsaDecrypts.current() };
-  } finally {
-    decryptStub.restore();
-  }
+  return { result: await run(), rsaDecryptCount: rsaDecrypts.current() };
 };
 
 describeWithEnv("server bulk email > compose", { db: true }, () => {

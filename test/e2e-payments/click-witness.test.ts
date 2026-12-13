@@ -7,10 +7,12 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import {
   armWitnessedAttempt,
-  interactable,
+  type WaitableControl,
   type WitnessControl,
+  waitForInteractable,
 } from "#e2e/click-witness.ts";
 
 /** The fake page element the witness arms: the listener it registers is kept
@@ -57,21 +59,37 @@ const scriptedLocator = (
   };
 };
 
-describe("interactable", () => {
-  it("a visible, enabled control can be acted on", async () => {
-    expect(await interactable(scriptedLocator(fakeElement(), []))).toBe(true);
-  });
-
-  it("a disabled control cannot be acted on", async () => {
-    expect(
-      await interactable(scriptedLocator(fakeElement(), [], true, false)),
-    ).toBe(false);
-  });
-
-  it("an invisible control cannot be acted on", async () => {
-    expect(await interactable(scriptedLocator(fakeElement(), [], false))).toBe(
-      false,
+describe("waitForInteractable", () => {
+  it("waits for a lazily mounted control and checks enabled", async () => {
+    const waitFor = spy((_opts: { state: "visible"; timeout: number }) =>
+      Promise.resolve(),
     );
+    const isEnabled = spy(() => Promise.resolve(true));
+    const control: WaitableControl = { isEnabled, waitFor };
+
+    expect(await waitForInteractable(control, 15_000)).toBe(true);
+    expect(waitFor.calls[0]?.args).toEqual([
+      { state: "visible", timeout: 15_000 },
+    ]);
+    expect(isEnabled.calls).toHaveLength(1);
+  });
+
+  it("returns false when the control is visible but disabled", async () => {
+    const control: WaitableControl = {
+      isEnabled: () => Promise.resolve(false),
+      waitFor: () => Promise.resolve(),
+    };
+    expect(await waitForInteractable(control, 15_000)).toBe(false);
+  });
+
+  it("returns false without checking enabled on timeout", async () => {
+    const isEnabled = spy(() => Promise.resolve(true));
+    const control: WaitableControl = {
+      isEnabled,
+      waitFor: () => Promise.reject(new Error("timed out")),
+    };
+    expect(await waitForInteractable(control, 15_000)).toBe(false);
+    expect(isEnabled.calls).toHaveLength(0);
   });
 });
 
@@ -118,14 +136,19 @@ describe("armWitnessedAttempt", () => {
     expect(acted).toBe(1);
   });
 
-  it("an undispatched click on a control that is gone rethrows", async () => {
-    const element = fakeElement();
-    const attempt = await armWitnessedAttempt(
-      scriptedLocator(element, [{}, {}], false),
-    );
-    const failure = new Error("the pointer wait gave up");
-    await expect(attempt(() => Promise.reject(failure))).rejects.toBe(failure);
-  });
+  for (const [label, visible, enabled] of [
+    ["gone", false, true],
+    ["disabled", true, false],
+  ] as const) {
+    it(`an undispatched click on a ${label} control rethrows`, async () => {
+      const element = fakeElement();
+      const attempt = await armWitnessedAttempt(
+        scriptedLocator(element, [{}, {}], visible, enabled),
+      );
+      const err = new Error("the pointer wait gave up");
+      await expect(attempt(() => Promise.reject(err))).rejects.toBe(err);
+    });
+  }
 
   it("a witness that could not arm answers may-have-dispatched", async () => {
     const attempt = await armWitnessedAttempt(

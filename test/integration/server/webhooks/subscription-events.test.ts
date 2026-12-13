@@ -73,15 +73,11 @@ const postDelivery = async (
 const postAndReadText = async (
   event: WebhookEvent,
 ): Promise<{ body: string; status: number }> => {
-  const verify = await stubWebhookVerify(event);
-  try {
-    const response = await handleRequest(
-      mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-    );
-    return { body: await response.text(), status: response.status };
-  } finally {
-    verify.restore();
-  }
+  using _verify = await stubWebhookVerify(event);
+  const response = await handleRequest(
+    mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
+  );
+  return { body: await response.text(), status: response.status };
 };
 
 /** A subscriber who booked before the site took Stripe payments. With a

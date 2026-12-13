@@ -10,6 +10,11 @@ export const StableIdSchema = v.pipe(
   v.regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/, "Invalid stable id"),
 );
 
+/** Keep collection contents read-only without making the field itself read-only. */
+export type WithReadonlyValues<T, Keys extends keyof T> = {
+  [Key in keyof T]: Key extends Keys ? Readonly<T[Key]> : T[Key];
+};
+
 /** A parser for one document schema: it validates any value against it. */
 export const parserFor =
   <Schema extends v.GenericSchema>(schema: Schema) =>

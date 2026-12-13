@@ -1,6 +1,7 @@
 name: Publish Desktop apps
 
 # Create Release calls this workflow after the GitHub release succeeds.
+# Manual runs build downloadable artifacts without publishing a release.
 
 on:
   workflow_call:
@@ -8,10 +9,26 @@ on:
       release_tag:
         required: true
         type: string
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build (all builds every desktop target).
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - linux-x64
+          - linux-arm64
+          - darwin-arm64
+          - darwin-x64
+          - windows-x64
 
 concurrency:
-  group: publish-desktop-${{ inputs.release_tag }}
-  cancel-in-progress: false
+  group: >-
+    publish-desktop-${{ inputs.release_tag
+    || format('{0}-{1}', github.ref, inputs.platform || 'all') }}
+  cancel-in-progress: ${{ inputs.release_tag == '' }}
 
 permissions:
   contents: read
@@ -21,23 +38,37 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+
+    steps:
+      - name: Select build targets
+        id: targets
+        env:
+          PLATFORM: ${{ inputs.platform || 'all' }}
+        run: |
+          targets="$(jq -cn --arg p "$PLATFORM" '
+            [
+              {name: "linux-x64", os: "ubuntu-latest"},
+              {name: "linux-arm64", os: "ubuntu-24.04-arm"},
+              {name: "darwin-arm64", os: "macos-latest"},
+              {name: "darwin-x64", os: "macos-15-intel"},
+              {name: "windows-x64", os: "windows-latest"}
+            ]
+            | if $p == "all" then . else map(select(.name == $p)) end
+            | if length > 0 then . else error("unknown platform: \($p)") end
+          ')"
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+
   build:
-    # Release dispatches on other refs and forks cannot upload desktop assets.
-    if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: linux-x64
-            os: ubuntu-latest
-          - name: linux-arm64
-            os: ubuntu-24.04-arm
-          - name: darwin-arm64
-            os: macos-latest
-          - name: darwin-x64
-            os: macos-15-intel
-          - name: windows-x64
-            os: windows-latest
+        include: ${{ fromJSON(needs.plan.outputs.targets) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
 
@@ -56,9 +87,19 @@ jobs:
         uses: actions/cache@v4.3.0
         with:
           path: ~/.cache/deno-desktop
-          key: deno-desktop-${{ runner.os }}-${{ runner.arch }}-${{ steps.desktop-deno.outputs.deno-version }}-${{ hashFiles('deno.lock', 'deno.json', 'e2e-payments/deno.json') }}
-          restore-keys: |
-            deno-desktop-${{ runner.os }}-${{ runner.arch }}-${{ steps.desktop-deno.outputs.deno-version }}-
+          key: >-
+            ${{ format(
+            'deno-desktop-{0}-{1}-{2}',
+            matrix.name,
+            steps.desktop-deno.outputs.deno-version,
+            hashFiles('deno.lock', 'deno.json', 'e2e-payments/deno.json')
+            ) }}
+          restore-keys: >-
+            ${{ format(
+            'deno-desktop-{0}-{1}-',
+            matrix.name,
+            steps.desktop-deno.outputs.deno-version
+            ) }}
 
       - name: Install Deno dependencies
         run: bash scripts/ci/deno-install.sh
@@ -71,11 +112,14 @@ jobs:
         with:
           name: desktop-${{ matrix.name }}
           path: dist/desktop/release/*
+          retention-days: 7
           if-no-files-found: error
 
   upload:
     needs: build
-    if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'
+    # Manual dispatches leave inputs.release_tag empty, so they never
+    # attach files to a release.
+    if: github.ref == 'refs/heads/main' && inputs.release_tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -94,4 +138,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-        run: gh release upload "$RELEASE_TAG" desktop-artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+        run: |
+          gh release upload "$RELEASE_TAG" desktop-artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber

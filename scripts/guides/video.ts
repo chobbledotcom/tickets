@@ -26,14 +26,6 @@ const HASH_PATTERN = /^[a-f0-9]{16}$/;
 const VIDEO_PATH_PATTERN =
   /^guides\/[a-z0-9]+(?:-[a-z0-9]+)*-[a-f0-9]{16}\.mp4$/;
 
-/** The pointer object a build reads before it spends minutes rendering. It
- * names the inputs the video was made from and the object that holds it. */
-export interface GuideVideoPointer {
-  inputs: string;
-  schemaVersion: 1;
-  video: string;
-}
-
 const POINTER_COMMON_FIELDS = {
   schemaVersion: v.literal(1),
   video: v.pipe(v.string(), v.regex(VIDEO_PATH_PATTERN, "Invalid video path")),
@@ -44,17 +36,12 @@ const PointerSchema = v.strictObject({
   inputs: v.pipe(v.string(), v.regex(HASH_PATTERN, "Invalid inputs hash")),
 });
 
+/** The pointer object a build reads before it spends minutes rendering. It
+ * names the inputs the video was made from and the object that holds it. */
+export type GuideVideoPointer = v.InferOutput<typeof PointerSchema>;
+
 export const parseGuideVideoPointer: (input: unknown) => GuideVideoPointer =
   parserFor(PointerSchema);
-
-/** The object a deploy reads to find the newest footage for one guide
- * without a browser. It matches only the storyboard and pipeline that
- * produced it, so an edited storyboard never reuses an older video. */
-export interface GuideCurrentPointer {
-  schemaVersion: 1;
-  storyboard: string;
-  video: string;
-}
 
 const CurrentPointerSchema = v.strictObject({
   ...POINTER_COMMON_FIELDS,
@@ -63,6 +50,11 @@ const CurrentPointerSchema = v.strictObject({
     v.regex(HASH_PATTERN, "Invalid storyboard hash"),
   ),
 });
+
+/** The object a deploy reads to find the newest footage for one guide
+ * without a browser. It matches only the storyboard and pipeline that
+ * produced it, so an edited storyboard never reuses an older video. */
+export type GuideCurrentPointer = v.InferOutput<typeof CurrentPointerSchema>;
 
 export const parseGuideCurrentPointer: (input: unknown) => GuideCurrentPointer =
   parserFor(CurrentPointerSchema);

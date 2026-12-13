@@ -9,10 +9,7 @@ export const postExpectingNoCheckout = async (
   request: Request,
 ): Promise<{ response: Response; checkoutCalls: number }> => {
   const { checkout, calls } = stubCheckout("cs_should_not_run");
-  try {
-    const response = await handleRequest(request);
-    return { checkoutCalls: calls(), response };
-  } finally {
-    checkout.restore();
-  }
+  using _checkout = checkout;
+  const response = await handleRequest(request);
+  return { checkoutCalls: calls(), response };
 };

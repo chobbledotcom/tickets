@@ -54,7 +54,7 @@ describeWithEnv(
       });
       const promo = await createSave10Promo();
       // Full modified subtotal £9.00, deposit 10% = £0.90.
-      const session = stubPaidSession(
+      using _session = stubPaidSession(
         "cs_discount_dep",
         {
           _origin: "localhost",
@@ -66,33 +66,29 @@ describeWithEnv(
         },
         90,
       );
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_discount_dep"),
-        );
-        assertArrayIncludes([200, 302, 303], [response.status]);
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_discount_dep"),
+      );
+      assertArrayIncludes([200, 302, 303], [response.status]);
 
-        const attendee = await latestAttendee();
-        expect(attendee.remainingBalance).toBe(810);
-        expect(await modifierUsageCount(promo.id)).toBe(1);
-        expect(await modifierUsageAmount(promo.id)).toBe(100);
+      const attendee = await latestAttendee();
+      expect(attendee.remainingBalance).toBe(810);
+      expect(await modifierUsageCount(promo.id)).toBe(1);
+      expect(await modifierUsageAmount(promo.id)).toBe(100);
 
-        const summary = await getAttendeeOrderSummary(attendee.id);
-        expect(summary.depositPaid).toBe(90);
-        expect(summary.fullPrice).toBe(900);
+      const summary = await getAttendeeOrderSummary(attendee.id);
+      expect(summary.depositPaid).toBe(90);
+      expect(summary.fullPrice).toBe(900);
 
-        const token = await signBalanceToken(attendee.id);
-        const html = await (
-          await handleRequest(mockRequest(`/pay/${token}`))
-        ).text();
-        expectIncludesAll(html, [
-          "Full order price:</strong> £9",
-          "Already paid:</strong> £0.90",
-          "Balance due:</strong> £8.10",
-        ]);
-      } finally {
-        session.restore();
-      }
+      const token = await signBalanceToken(attendee.id);
+      const html = await (
+        await handleRequest(mockRequest(`/pay/${token}`))
+      ).text();
+      expectIncludesAll(html, [
+        "Full order price:</strong> £9",
+        "Already paid:</strong> £0.90",
+        "Balance due:</strong> £8.10",
+      ]);
     });
 
     it("keeps and refunds a sold-out reservation add-on as a quantity-0 placeholder", async () => {
@@ -101,8 +97,8 @@ describeWithEnv(
         reservationAmount: "10%",
       });
       const addOn = await createProgrammeCharge({ stock: 0 });
-      const refund = stubRefundPayment("re_addon", 150);
-      const session = stubPaidSession(
+      using refund = stubRefundPayment("re_addon", 150);
+      using _session = stubPaidSession(
         "cs_addon_sold",
         {
           _origin: "localhost",
@@ -114,33 +110,28 @@ describeWithEnv(
         },
         150,
       );
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_addon_sold"),
-        );
-        // Signed by us → the sold-out add-on no longer drops the booking: it is
-        // kept as a quantity-0 placeholder and refunded (HTTP 200), with the
-        // reason recorded in a system note and the generic message to the buyer.
-        expect(response.status).toBe(200);
-        await expectRefundedPlaceholder(
-          listing,
-          addOn.id,
-          refund,
-          "pi_cs_addon_sold",
-          await response.text(),
-        );
-        // The session is recorded as a terminal failure (placeholder kept, no
-        // ticket attendee): attendee_id stays null and failure_data is set.
-        const { getProcessedPayment } = await import(
-          "#test-utils/processed-payments.ts"
-        );
-        const record = await getProcessedPayment("cs_addon_sold");
-        expect(record?.attendeeId).toBeNull();
-        expect(record?.failureData).not.toBe("");
-      } finally {
-        session.restore();
-        refund.restore();
-      }
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_addon_sold"),
+      );
+      // Signed by us → the sold-out add-on no longer drops the booking: it is
+      // kept as a quantity-0 placeholder and refunded (HTTP 200), with the
+      // reason recorded in a system note and the generic message to the buyer.
+      expect(response.status).toBe(200);
+      await expectRefundedPlaceholder(
+        listing,
+        addOn.id,
+        refund,
+        "pi_cs_addon_sold",
+        await response.text(),
+      );
+      // The session is recorded as a terminal failure (placeholder kept, no
+      // ticket attendee): attendee_id stays null and failure_data is set.
+      const { getProcessedPayment } = await import(
+        "#test-utils/processed-payments.ts"
+      );
+      const record = await getProcessedPayment("cs_addon_sold");
+      expect(record?.attendeeId).toBeNull();
+      expect(record?.failureData).not.toBe("");
     });
 
     it("fails when no public-default status is configured", async () => {

@@ -11,12 +11,10 @@
 import * as v from "valibot";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import {
-  JsonDayPricesSchema,
-  RequiredTextSchema,
-} from "#shared/rest/field-kinds.ts";
+import { RequiredTextSchema } from "#shared/rest/field-kinds.ts";
 import { transferSchema } from "#shared/rest/field-values.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { JsonDayPricesSchema } from "#types";
 
 /** Bump when the format changes incompatibly. A blob at another version is
  * rejected with an intelligible message rather than mis-imported. */

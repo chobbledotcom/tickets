@@ -69,16 +69,12 @@ describe("RSA private keys", () => {
       type: "private",
       usages: ["sign"],
     };
-    const importStub = stub(crypto.subtle, "importKey", () =>
+    using _importStub = stub(crypto.subtle, "importKey", () =>
       Promise.resolve(weakKey),
     );
-    try {
-      expect(await isValidRsaPrivateKey(generateTestCerts().signingKey)).toBe(
-        false,
-      );
-    } finally {
-      importStub.restore();
-    }
+    expect(await isValidRsaPrivateKey(generateTestCerts().signingKey)).toBe(
+      false,
+    );
   });
 
   it("imports private keys as non-extractable", async () => {
@@ -240,16 +236,12 @@ describe("RSA private keys", () => {
   });
 
   it("does not hide an unexpected signing failure", async () => {
-    const signStub = stub(crypto.subtle, "sign", () =>
+    using _signStub = stub(crypto.subtle, "sign", () =>
       Promise.reject(new Error("signing unavailable")),
     );
-    try {
-      await expect(
-        isValidRsaPrivateKey(generateTestCerts().signingKey),
-      ).rejects.toThrow("signing unavailable");
-    } finally {
-      signStub.restore();
-    }
+    await expect(
+      isValidRsaPrivateKey(generateTestCerts().signingKey),
+    ).rejects.toThrow("signing unavailable");
   });
 
   it("maps Web Crypto key-data failures to invalid credentials", async () => {
@@ -264,14 +256,10 @@ describe("RSA private keys", () => {
         ),
     ];
     for (const makeStub of failureStubs) {
-      const failureStub = makeStub();
-      try {
-        expect(await isValidRsaPrivateKey(generateTestCerts().signingKey)).toBe(
-          false,
-        );
-      } finally {
-        failureStub.restore();
-      }
+      using _failureStub = makeStub();
+      expect(await isValidRsaPrivateKey(generateTestCerts().signingKey)).toBe(
+        false,
+      );
     }
   });
 });

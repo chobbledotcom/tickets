@@ -104,6 +104,29 @@ export const chargedAgain = (
         ],
   );
 
+const requestSubscription = async (
+  world: TicketsWorld,
+  name: string,
+  places: number,
+) => {
+  const client = await stripeClient();
+  const choices = { email: "member@example.com", places, who: SUBSCRIBER };
+  const sentBefore = nowSeconds();
+  using create = stub(client.checkout.sessions, "create", () =>
+    Promise.resolve(stripeCheckoutSession({ id: SESSION_ID })),
+  );
+  await visitorTriesToOrder(
+    ...oneListingOrder(listingNamed(world, name), choices),
+    choices,
+  );
+  expect(create.calls.length).toBe(1);
+  return world.things.remember("checkout", CUSTOMER, {
+    asked: create.calls[0]!.args[0],
+    sentAfter: nowSeconds(),
+    sentBefore,
+  });
+};
+
 /** The customer presses Continue on the listing's own page, then pays. The
  * checkout the site sends to Stripe is kept as the customer's checkout. */
 export const customerSubscribes = async (
@@ -111,26 +134,7 @@ export const customerSubscribes = async (
   name: string,
   places: number,
 ): Promise<void> => {
-  const client = await stripeClient();
-  const choices = { email: "member@example.com", places, who: SUBSCRIBER };
-  const sentBefore = nowSeconds();
-  const create = stub(client.checkout.sessions, "create", () =>
-    Promise.resolve(stripeCheckoutSession({ id: SESSION_ID })),
-  );
-  try {
-    await visitorTriesToOrder(
-      ...oneListingOrder(listingNamed(world, name), choices),
-      choices,
-    );
-  } finally {
-    create.restore();
-  }
-  expect(create.calls.length).toBe(1);
-  const { asked } = world.things.remember("checkout", CUSTOMER, {
-    asked: create.calls[0]!.args[0],
-    sentAfter: nowSeconds(),
-    sentBefore,
-  });
+  const { asked } = await requestSubscription(world, name, places);
   await paysForSubscription(world, asked);
 };
 

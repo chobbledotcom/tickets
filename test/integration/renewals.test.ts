@@ -64,14 +64,10 @@ const withFakeTimeAndStub = async (
   stubResult: StubResult = { ok: true as const },
 ): Promise<void> => {
   using _fakeTime = new FakeTime(nowMs);
-  const secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+  using secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
     Promise.resolve(stubResult),
   );
-  try {
-    await fn(secretStub);
-  } finally {
-    secretStub.restore();
-  }
+  await fn(secretStub);
 };
 
 const expectReadOnlyFrom = async (

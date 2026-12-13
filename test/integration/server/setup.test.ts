@@ -210,24 +210,20 @@ describeWithEnv("server (setup)", { db: true }, () => {
 
       it("health and static assets work when settings DB cannot be read", async () => {
         const { stub } = await import("@std/testing/mock");
-        const executeStub = stub(getDb(), "execute", () =>
+        using _executeStub = stub(getDb(), "execute", () =>
           Promise.reject(new Error("db unavailable")),
         );
 
-        try {
-          const health = await handleRequest(mockRequest("/health"));
-          expect(health.status).toBe(200);
-          expect(await health.text()).toBe("Up :)");
+        const health = await handleRequest(mockRequest("/health"));
+        expect(health.status).toBe(200);
+        expect(await health.text()).toBe("Up :)");
 
-          const response = await handleRequest(mockRequest("/style.css"));
-          expect(response.status).toBe(200);
-          assertStringIncludes(
-            response.headers.get("content-type") ?? "",
-            "text/css",
-          );
-        } finally {
-          executeStub.restore();
-        }
+        const response = await handleRequest(mockRequest("/style.css"));
+        expect(response.status).toBe(200);
+        assertStringIncludes(
+          response.headers.get("content-type") ?? "",
+          "text/css",
+        );
       });
 
       it("returns the temporary status page when settings DB cannot be read", async () => {
@@ -235,23 +231,19 @@ describeWithEnv("server (setup)", { db: true }, () => {
         // Drop the per-isolate "ready" cache so initDb really runs and the
         // generic DB failure propagates through initializeDatabaseForPath.
         invalidateInitDbCache();
-        const executeStub = stub(getDb(), "execute", () =>
+        using _executeStub = stub(getDb(), "execute", () =>
           Promise.reject(new Error("db unavailable")),
         );
 
-        try {
-          await withExpectedError(async () => {
-            const response = await handleRequest(mockRequest("/"));
-            await expectHtmlResponse(
-              response,
-              503,
-              "Temporary error",
-              "status.bunny.net",
-            );
-          });
-        } finally {
-          executeStub.restore();
-        }
+        await withExpectedError(async () => {
+          const response = await handleRequest(mockRequest("/"));
+          await expectHtmlResponse(
+            response,
+            503,
+            "Temporary error",
+            "status.bunny.net",
+          );
+        });
       });
 
       it("GET /setup/ bootstraps a database with no settings table", async () => {

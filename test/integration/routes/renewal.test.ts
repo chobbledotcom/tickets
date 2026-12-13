@@ -249,27 +249,24 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       const csrf = extractCsrfToken(await getResponse.text())!;
 
       const { checkout, getCaptured } = stubCheckout("cs_renew_test");
+      using _checkout = checkout;
 
-      try {
-        const response = await handleRequest(
-          mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
-            csrfToken: csrf,
-            email: "renew@example.com",
-            name: "Renewer",
-            [`quantity${tier.id}`]: "3",
-          }),
-        );
-        expect(response.status).toBe(302);
+      const response = await handleRequest(
+        mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
+          csrfToken: csrf,
+          email: "renew@example.com",
+          name: "Renewer",
+          [`quantity${tier.id}`]: "3",
+        }),
+      );
+      expect(response.status).toBe(302);
 
-        const intent = getCaptured()!;
-        expect(intent.siteToken).toBe(token);
-        expect(intent.items).toHaveLength(1);
-        expect(intent.items[0]!.listingId).toBe(tier.id);
-        expect(intent.items[0]!.quantity).toBe(3);
-        expect(intent.items[0]!.unitPrice).toBe(500);
-      } finally {
-        checkout.restore();
-      }
+      const intent = getCaptured()!;
+      expect(intent.siteToken).toBe(token);
+      expect(intent.items).toHaveLength(1);
+      expect(intent.items[0]!.listingId).toBe(tier.id);
+      expect(intent.items[0]!.quantity).toBe(3);
+      expect(intent.items[0]!.unitPrice).toBe(500);
     });
 
     it("creates a multi-item checkout when more than one tier is selected", async () => {
@@ -301,24 +298,21 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       )!;
 
       const { checkout, getCaptured } = stubCheckout("cs_multi");
+      using _checkout = checkout;
 
-      try {
-        await handleRequest(
-          mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
-            csrfToken: csrf,
-            email: "renew@example.com",
-            name: "Renewer",
-            [`quantity${monthly.id}`]: "2",
-            [`quantity${annual.id}`]: "1",
-          }),
-        );
-        const intent = getCaptured()!;
-        expect(intent.siteToken).toBe(token);
-        const ids = intent.items.map((i) => i.listingId).sort();
-        expect(ids).toEqual([monthly.id, annual.id].sort());
-      } finally {
-        checkout.restore();
-      }
+      await handleRequest(
+        mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
+          csrfToken: csrf,
+          email: "renew@example.com",
+          name: "Renewer",
+          [`quantity${monthly.id}`]: "2",
+          [`quantity${annual.id}`]: "1",
+        }),
+      );
+      const intent = getCaptured()!;
+      expect(intent.siteToken).toBe(token);
+      const ids = intent.items.map((i) => i.listingId).sort();
+      expect(ids).toEqual([monthly.id, annual.id].sort());
     });
 
     it("free renewal tier still applies the site renewal", async () => {
@@ -343,33 +337,29 @@ describeWithEnv("routes > renewal", { db: true }, () => {
         ).text(),
       )!;
 
-      const secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
+      using secretStub = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ ok: true as const }),
       );
-      try {
-        const response = await handleRequest(
-          mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
-            csrfToken: csrf,
-            email: "renew@example.com",
-            name: "Renewer",
-            [`quantity${tier.id}`]: "2",
-          }),
-        );
-        expect(response.status).toBe(302);
+      const response = await handleRequest(
+        mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
+          csrfToken: csrf,
+          email: "renew@example.com",
+          name: "Renewer",
+          [`quantity${tier.id}`]: "2",
+        }),
+      );
+      expect(response.status).toBe(302);
 
-        const updated = (await builtSites.getAll()).find(
-          (s) => s.id === site.id,
-        )!;
-        expect(updated.readOnlyFrom).toBe(
-          addMonthsIso("2030-01-01T00:00:00Z", 2),
-        );
-        const readOnlyCalls = secretStub.calls.filter(
-          (c) => c.args[1] === "READ_ONLY_FROM",
-        );
-        expect(readOnlyCalls).toHaveLength(1);
-      } finally {
-        secretStub.restore();
-      }
+      const updated = (await builtSites.getAll()).find(
+        (s) => s.id === site.id,
+      )!;
+      expect(updated.readOnlyFrom).toBe(
+        addMonthsIso("2030-01-01T00:00:00Z", 2),
+      );
+      const readOnlyCalls = secretStub.calls.filter(
+        (c) => c.args[1] === "READ_ONLY_FROM",
+      );
+      expect(readOnlyCalls).toHaveLength(1);
     });
 
     it("redirects (no checkout) when CSRF token is missing", async () => {

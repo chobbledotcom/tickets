@@ -22,7 +22,7 @@ describeWithEnv("server (setup concurrency)", { db: true }, () => {
       releaseAttempts = resolve;
     });
     const originalComplete = settings.setup.complete;
-    const completeStub = stub(
+    using _completeStub = stub(
       settings.setup,
       "complete",
       async (...args: Parameters<typeof originalComplete>) => {
@@ -33,52 +33,48 @@ describeWithEnv("server (setup concurrency)", { db: true }, () => {
       },
     );
 
-    try {
-      const getToken = async (): Promise<string> => {
-        const response = await handleRequest(mockRequest("/setup/"));
-        const token = extractCsrfToken(await response.text());
-        if (!token) throw new Error("Setup page did not include a CSRF token");
-        return token;
-      };
+    const getToken = async (): Promise<string> => {
+      const response = await handleRequest(mockRequest("/setup/"));
+      const token = extractCsrfToken(await response.text());
+      if (!token) throw new Error("Setup page did not include a CSRF token");
+      return token;
+    };
 
-      const [firstToken, secondToken] = await Promise.all([
-        getToken(),
-        getToken(),
-      ]);
-      const postSetup = (
-        username: string,
-        csrfToken: string,
-      ): Promise<Response> =>
-        handleRequest(
-          mockSetupFormRequest(
-            {
-              adminPassword: "mypassword123",
-              adminPasswordConfirm: "mypassword123",
-              adminUsername: username,
-              country: "GB",
-            },
-            csrfToken,
-          ),
-        );
-
-      const responses = await Promise.all([
-        postSetup("firstadmin", firstToken),
-        postSetup("secondadmin", secondToken),
-      ]);
-
-      expect(
-        responses.map((response) => response.headers.get("location")).sort(),
-      ).toEqual(["/", "/setup/complete"]);
-      const count = await getDb().execute(
-        sql`SELECT COUNT(*) AS n FROM users AS user`,
+    const [firstToken, secondToken] = await Promise.all([
+      getToken(),
+      getToken(),
+    ]);
+    const postSetup = (
+      username: string,
+      csrfToken: string,
+    ): Promise<Response> =>
+      handleRequest(
+        mockSetupFormRequest(
+          {
+            adminPassword: "mypassword123",
+            adminPasswordConfirm: "mypassword123",
+            adminUsername: username,
+            country: "GB",
+          },
+          csrfToken,
+        ),
       );
-      expect(Number(count.rows[0]!.n)).toBe(1);
-      const setupDone = await getDb().execute(
-        sql`SELECT value FROM settings AS setting WHERE key = ${CONFIG_KEYS.SETUP_COMPLETE}`,
-      );
-      expect(setupDone.rows.map((row) => row.value)).toEqual(["true"]);
-    } finally {
-      completeStub.restore();
-    }
+
+    const responses = await Promise.all([
+      postSetup("firstadmin", firstToken),
+      postSetup("secondadmin", secondToken),
+    ]);
+
+    expect(
+      responses.map((response) => response.headers.get("location")).sort(),
+    ).toEqual(["/", "/setup/complete"]);
+    const count = await getDb().execute(
+      sql`SELECT COUNT(*) AS n FROM users AS user`,
+    );
+    expect(Number(count.rows[0]!.n)).toBe(1);
+    const setupDone = await getDb().execute(
+      sql`SELECT value FROM settings AS setting WHERE key = ${CONFIG_KEYS.SETUP_COMPLETE}`,
+    );
+    expect(setupDone.rows.map((row) => row.value)).toEqual(["true"]);
   });
 });

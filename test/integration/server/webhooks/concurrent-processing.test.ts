@@ -124,7 +124,7 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
     );
     await reserveSessionFn("cs_multi_concurrent");
 
-    const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+    using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
       Promise.resolve(
         stubCheckoutSession({
           amount_total: 500,
@@ -144,14 +144,10 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
       ),
     );
 
-    try {
-      const response = await handleRequest(
-        mockRequest("/payment/success?session_id=cs_multi_concurrent"),
-      );
-      await expectHtmlResponse(response, 409, "being processed");
-    } finally {
-      mockRetrieve.restore();
-    }
+    const response = await handleRequest(
+      mockRequest("/payment/success?session_id=cs_multi_concurrent"),
+    );
+    await expectHtmlResponse(response, 409, "being processed");
   });
 
   it("single-ticket being processed returns 409", async () => {
@@ -163,7 +159,7 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
     );
     await reserveSessionFn("cs_single_concurrent");
 
-    const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+    using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
       Promise.resolve(
         stubCheckoutSession({
           amount_total: 1000,
@@ -183,14 +179,10 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
       ),
     );
 
-    try {
-      const response = await handleRequest(
-        mockRequest("/payment/success?session_id=cs_single_concurrent"),
-      );
-      await expectHtmlResponse(response, 409, "being processed");
-    } finally {
-      mockRetrieve.restore();
-    }
+    const response = await handleRequest(
+      mockRequest("/payment/success?session_id=cs_single_concurrent"),
+    );
+    await expectHtmlResponse(response, 409, "being processed");
   });
 
   it("returns success for already-processed multi-ticket session", async () => {

@@ -10,6 +10,7 @@ import { mapNotNullish } from "#fp";
 import { PROVIDER_TIMEOUT_MS } from "#payment/provider-fetch.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { readJson } from "#shared/read-json.ts";
+import { selectProvider } from "./select-provider.ts";
 import type { ConfigureProvider, PayHostedCheckout } from "./types.ts";
 
 /**
@@ -287,16 +288,6 @@ type ProviderStep = (
   session: BrowserSession,
   provider: ProviderName,
 ) => Promise<void>;
-
-/** Select the active payment provider via the radio form on /admin/settings. */
-export const selectProvider: ProviderStep = async (session, provider) => {
-  await session.goto("/admin/settings");
-  await session.check("paymentProvider", provider);
-  await session.clickButton(
-    await catalogWords("settings", "settings.save_payment_provider"),
-  );
-  log(`  selected payment provider: ${provider}`);
-};
 
 /**
  * Fill one provider's credentials and save them with the button the settings

@@ -283,15 +283,11 @@ describeWithEnv("db > sessions", { db: true }, () => {
     await executeWithoutCacheInvalidation(sql`DELETE FROM sessions`);
 
     using _env = withEnv({ DB_URL: "libsql://replica.test" });
-    const replicaRead = stub(getDb(), "execute", () =>
+    using _replicaRead = stub(getDb(), "execute", () =>
       Promise.resolve(staleReplicaResult),
     );
-    try {
-      resetAllCaches();
-      expect(await getSession("reset-stale")).toBeNull();
-    } finally {
-      replicaRead.restore();
-    }
+    resetAllCaches();
+    expect(await getSession("reset-stale")).toBeNull();
   });
 
   it("deleteOtherSessions keeps the current session cached", async () => {

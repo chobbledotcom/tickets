@@ -3,7 +3,7 @@ import { stub } from "@std/testing/mock";
 export const withRandomBytes =
   (bytes: readonly number[]) =>
   <T>(body: () => T): T => {
-    const randomStub = stub(
+    using _randomStub = stub(
       crypto,
       "getRandomValues",
       <A extends ArrayBufferView | null>(array: A): A => {
@@ -13,11 +13,7 @@ export const withRandomBytes =
         return array;
       },
     );
-    try {
-      return body();
-    } finally {
-      randomStub.restore();
-    }
+    return body();
   };
 
 /** Stub crypto.getRandomValues to deal each call the next counter value as a
@@ -25,7 +21,7 @@ export const withRandomBytes =
  * riding on a lucky random draw. */
 export const withCountedRandomWords = <T>(body: () => T): T => {
   let draw = 0;
-  const counted = stub(
+  using _counted = stub(
     crypto,
     "getRandomValues",
     <A extends ArrayBufferView | null>(array: A): A => {
@@ -36,9 +32,5 @@ export const withCountedRandomWords = <T>(body: () => T): T => {
       return array;
     },
   );
-  try {
-    return body();
-  } finally {
-    counted.restore();
-  }
+  return body();
 };

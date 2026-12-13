@@ -74,7 +74,7 @@ describeWithEnv(
 
       // amountTotal (800) differs from expectedPrice (1000 * 1 = 1000)
       // Price decreased after checkout was created — should refund
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve({
           amount_total: 800,
           created: 123,
@@ -99,38 +99,28 @@ describeWithEnv(
         }),
       );
 
-      const mockRefund = stubRefundPayment("re_redirect", 800);
+      using mockRefund = stubRefundPayment("re_redirect", 800);
 
-      try {
-        const response = await handleRequest(
-          mockRequest("/payment/success?session_id=cs_redirect_mismatch"),
-        );
-        // A fully-handled outcome (booking kept, money returned) renders the
-        // generic saved-details message with HTTP 200, not a retryable error
-        // status. formatPaymentError appends the automatic-refund clause.
-        await expectHtmlResponse(
-          response,
-          200,
-          "saved your details",
-          "refunded",
-        );
+      const response = await handleRequest(
+        mockRequest("/payment/success?session_id=cs_redirect_mismatch"),
+      );
+      // A fully-handled outcome (booking kept, money returned) renders the
+      // generic saved-details message with HTTP 200, not a retryable error
+      // status. formatPaymentError appends the automatic-refund clause.
+      await expectHtmlResponse(response, 200, "saved your details", "refunded");
 
-        // Signed by us, so the booking is kept as a quantity-0 placeholder (not
-        // dropped) and refunded once, with a system note recording the reason.
-        await expectKeptAsQuantityZeroAndRefunded(
-          listing.id,
-          "cs_redirect_mismatch",
-          mockRefund,
-        );
+      // Signed by us, so the booking is kept as a quantity-0 placeholder (not
+      // dropped) and refunded once, with a system note recording the reason.
+      await expectKeptAsQuantityZeroAndRefunded(
+        listing.id,
+        "cs_redirect_mismatch",
+        mockRefund,
+      );
 
-        // Verify refund was attempted exactly once
-        expect(mockRefund.calls[0]!.args).toEqual([
-          stripeRefundRequestShape("pi_redirect_mismatch", 800),
-        ]);
-      } finally {
-        mockRetrieve.restore();
-        mockRefund.restore();
-      }
+      // Verify refund was attempted exactly once
+      expect(mockRefund.calls[0]!.args).toEqual([
+        stripeRefundRequestShape("pi_redirect_mismatch", 800),
+      ]);
     });
 
     it("webhook single-ticket fails loudly when metadata email is not a string", async () => {

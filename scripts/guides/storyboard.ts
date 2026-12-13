@@ -11,7 +11,7 @@
 import * as v from "valibot";
 import { RequiredTextSchema } from "#shared/rest/field-kinds.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
-import { StableIdSchema } from "./schema-parts.ts";
+import { StableIdSchema, type WithReadonlyValues } from "./schema-parts.ts";
 
 const WHOLE_ADDRESS_PATTERN = /^\/(?!.*\{).*$/;
 
@@ -21,57 +21,8 @@ const WholeAddressSchema = v.pipe(
 );
 const WholeNumberSchema = integerAtLeast(0);
 
-export interface GuideViewport {
-  fps: number;
-  height: number;
-  width: number;
-}
-
-export type GuideAction =
-  | { kind: "open"; path: string }
-  | { kind: "click"; selector: string }
-  | { kind: "openLink"; selector: string }
-  | {
-      kind: "type";
-      selector: string;
-      text: string;
-      perCharacterMs?: number | undefined;
-    }
-  | { kind: "fill"; selector: string; value: string }
-  | { kind: "select"; selector: string; value: string }
-  | { kind: "check"; selector: string }
-  | {
-      kind: "scroll";
-      deltaY: number;
-      settleMs?: number | undefined;
-      steps?: number | undefined;
-    }
-  | {
-      kind: "focus";
-      selector: string;
-      scale?: number | undefined;
-      transitionMs?: number | undefined;
-    }
-  | { kind: "blur"; transitionMs?: number | undefined }
-  | {
-      kind: "upload";
-      selector: string;
-      name: string;
-      altText?: string | undefined;
-    }
-  | { kind: "wait"; ms: number }
-  | { kind: "evidence"; captureId: string; caseId: string };
-
-export interface GuideStoryboard {
-  actions: readonly GuideAction[];
-  fps: number;
-  setup: readonly GuideAction[];
-  slug: string;
-  title: string;
-}
-
 /* jscpd:ignore-start -- the action table is static data, one shape per action */
-const ActionSchema: v.GenericSchema<GuideAction> = v.variant("kind", [
+const ActionSchema = v.variant("kind", [
   v.strictObject({ kind: v.literal("open"), path: WholeAddressSchema }),
   v.strictObject({ kind: v.literal("click"), selector: RequiredTextSchema }),
   v.strictObject({ kind: v.literal("openLink"), selector: RequiredTextSchema }),
@@ -128,6 +79,8 @@ const ActionSchema: v.GenericSchema<GuideAction> = v.variant("kind", [
 ]);
 /* jscpd:ignore-end */
 
+export type GuideAction = v.InferOutput<typeof ActionSchema>;
+
 /* jscpd:ignore-start -- the storyboard document is static data */
 const StoryboardSchema = v.strictObject({
   actions: v.pipe(v.array(ActionSchema), v.minLength(1)),
@@ -137,6 +90,11 @@ const StoryboardSchema = v.strictObject({
   title: RequiredTextSchema,
 });
 /* jscpd:ignore-end */
+
+export type GuideStoryboard = WithReadonlyValues<
+  v.InferOutput<typeof StoryboardSchema>,
+  "actions" | "setup"
+>;
 
 /** A Cucumber capture a guide uses, and the case that makes it. */
 export interface StoryboardEvidence {
