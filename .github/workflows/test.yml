@@ -65,8 +65,8 @@ jobs:
         uses: actions/checkout@v4.4.0
         with:
           persist-credentials: false
-          # The coverage exclusion ratchet diffs its list against the merge
-          # base on origin/main, which needs the branch's history.
+          # The merge-base ratchets below diff against origin/main, which
+          # needs the branch's history.
           fetch-depth: 0
 
       - name: Set up devenv
@@ -82,9 +82,8 @@ jobs:
       - name: Typecheck
         run: deno task typecheck
 
-      # The cpd counts ratchet, the coverage exclusion ratchet and the registry
-      # checks below read the merge base on origin/main, so the checkout needs
-      # that one ref.
+      # The registry checks and test-quality gate below read the merge base on
+      # origin/main, so the checkout needs that one ref.
       - name: Fetch main for the merge-base ratchets
         run: git fetch origin main
 
@@ -148,9 +147,6 @@ jobs:
 
       - name: Check for non-null assertions
         run: deno task check:non-null-assertions
-
-      - name: Check the coverage exclusion list only shrinks
-        run: deno task check:coverage-exclusions
 
       # Fails on every weak assertion a test file the branch touches carries
       # against the merge base on origin/main (issue #2298).

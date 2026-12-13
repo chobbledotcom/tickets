@@ -273,10 +273,9 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   every file under `src/`. Coverage must be complete and deterministic. A branch
   that only a spawned subprocess reaches gets a direct in-process unit test.
   Test helpers and `scripts/` stay outside the coverage gate.
-- **Never add a coverage exclusion**: The list in
-  `scripts/check-coverage-exclusions/exclusions.ts` only ever shrinks, and
-  the ratchet (`deno task check:coverage-exclusions`) fails on an entry a
-  branch adds. Answer a coverage gap by restructuring the code. See
+- **No coverage exclusions**: Every file under `src/` must reach 100% line and
+  branch coverage. The coverage gate accepts no exclusion list. Answer a
+  coverage gap by restructuring the code. See
   docs/designing-systems.md#readable-by-the-coverage-merge.
 - **Keep tests on the public surface**: A test reaches the app through its HTTP
   handler, its forms, and its JSON API. It imports no other `src/` module,

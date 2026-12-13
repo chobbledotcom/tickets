@@ -123,16 +123,6 @@ describe("findCoverageFailures", () => {
     expect(failures?.[0]?.sourceFile).toBe("src/rel.ts");
   });
 
-  it("drops files that the gate excludes by name", () => {
-    const excluded = failingRecord(`${projectRoot}/src/skip.ts`);
-
-    expect(
-      findCoverageFailures(excluded + cleanRecord("src/ok.ts"), {
-        exclusions: ["src/skip.ts"],
-      }),
-    ).toEqual([]);
-  });
-
   it("reports a lines-only failure when branch totals are healthy", () => {
     const failures = findCoverageFailures(
       linesOf("src/lines-only.ts", [

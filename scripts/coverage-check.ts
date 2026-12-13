@@ -6,11 +6,6 @@
 import { sortedNumbers } from "#fp";
 import { escapeAnnotationValue } from "#scripts/check-report.ts";
 import { requireValue } from "#shared/required-value.ts";
-// Files excluded from coverage enforcement live in
-// ./check-coverage-exclusions/exclusions.ts. The exclusion ratchet
-// (scripts/check-coverage-exclusions.ts) owns changes to that list: a branch
-// must not add an entry.
-import { COVERAGE_EXCLUSIONS } from "./check-coverage-exclusions/exclusions.ts";
 import { projectRoot } from "./project-root.ts";
 
 export type CoverageMetricFailure = {
@@ -29,8 +24,6 @@ export type CoverageFailure = {
 export type CoverageCheckOptions = {
   /** Check every file in the lcov report instead of `src/` alone. */
   readonly allFiles?: boolean;
-  /** Path substrings excluded from enforcement. Defaults to `COVERAGE_EXCLUSIONS`. */
-  readonly exclusions?: readonly string[];
 };
 
 const SNIPPET_CONTEXT_LINES = 1;
@@ -97,9 +90,9 @@ const metricFailure = (
   return covered < total ? { covered, total, uncovered } : undefined;
 };
 
-/** Extract source path info from an lcov record, or null when out of scope or
- * excluded. The gate enforces 100% coverage on `src/` files unless `allFiles`
- * is enabled for a scoped probe. */
+/** Extract source path info from an lcov record, or null when out of scope.
+ * The gate enforces 100% coverage on `src/` files unless `allFiles` is enabled
+ * for a scoped probe. */
 const extractRecordSource = (
   record: string,
   options: CoverageCheckOptions,
@@ -110,10 +103,6 @@ const extractRecordSource = (
   );
   const file = sourceFile.replace(`${projectRoot}/`, "");
   if (!options.allFiles && !file.startsWith("src/")) {
-    return null;
-  }
-  const exclusions = options.exclusions ?? COVERAGE_EXCLUSIONS;
-  if (exclusions.some((exclusion) => file.includes(exclusion))) {
     return null;
   }
   return { file, sourceFile };
