@@ -11,6 +11,10 @@ import {
   formatBunnyError,
 } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
+import {
+  PREVIEW_CACHE_RULES,
+  PREVIEW_ZONE_SETTINGS,
+} from "#scripts/preview/cache-policy.ts";
 import { mapped } from "#scripts/preview/steps.ts";
 import {
   BUNNY_DB_STORAGE_REGION,
@@ -341,12 +345,48 @@ const issueDatabaseToken: DatabaseCall<string> = async (io, id) => {
     : errorResult(formatBunnyError("Generate database token", response));
 };
 
+const ZoneRulesSchema = v.object({
+  EdgeRules: v.array(
+    v.object({ Description: v.nullable(v.string()), Guid: v.string() }),
+  ),
+});
+
+const configureZone = async (
+  io: BunnyIo,
+  id: PullZoneId,
+): Promise<Result<void>> => {
+  const path = `/pullzone/${id}`;
+  const zone = await read(
+    io,
+    "Read preview cache rules",
+    "GET",
+    path,
+    ZoneRulesSchema,
+  );
+  if (!zone.ok) return zone;
+  // Install the privacy rules before the zone can cache any HTML.
+  for (const rule of PREVIEW_CACHE_RULES) {
+    const existing = zone.value.EdgeRules.find(
+      (entry) => entry.Description === rule.Description,
+    );
+    const body = existing ? { ...rule, Guid: existing.Guid } : rule;
+    const saved = await act(
+      io,
+      "Save preview cache rule",
+      "POST",
+      `${path}/edgerules/addOrUpdate`,
+      { body },
+    );
+    if (!saved.ok) return saved;
+  }
+  return act(io, "Configure preview pull zone", "POST", path, {
+    body: PREVIEW_ZONE_SETTINGS,
+  });
+};
+
 /** The preview calls, bound to one account key and one fetch. */
 export const previewApi = (io: BunnyIo) => ({
-  allowCookies: (pullZoneId: PullZoneId) =>
-    act(io, "Allow pull zone cookies", "POST", `/pullzone/${pullZoneId}`, {
-      body: { DisableCookies: false },
-    }),
+  configureZone: (id: PullZoneId) => configureZone(io, id),
   createDatabase: (name: string) => createDatabase(io, name),
   createScript: (name: string, code: string) => createScript(io, name, code),
   databaseNamedOrNull: (name: string) => namedOrNull(listDatabases(io), name),

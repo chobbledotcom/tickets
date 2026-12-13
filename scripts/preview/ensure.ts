@@ -117,6 +117,8 @@ export const ensurePreview = async (
     siteUrl: siteBaseUrl(defaultHostname),
   };
 
+  const configured = await api.configureZone(pullZoneId);
+  if (!configured.ok) return configured;
   const present = await api.listSecretNames(id);
   if (!present.ok) return present;
   const missing = secretSources(api, input, id).filter(
@@ -124,8 +126,6 @@ export const ensurePreview = async (
   );
   if (missing.length === 0) return okResult({ ...result, published: false });
 
-  const cookies = await api.allowCookies(pullZoneId);
-  if (!cookies.ok) return cookies;
   const written = await writeSecrets(api, id, missing);
   if (!written.ok) return written;
   const deployed = await api.deployCode(id, input.code);

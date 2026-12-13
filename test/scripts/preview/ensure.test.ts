@@ -220,7 +220,9 @@ const FAILURES: FailureCase[] = [
   ["the script list", { "GET /compute/script": 500 }],
   ["the script create", { "POST /compute/script": 500 }],
   ["the secret list", { "GET /compute/script/1/secrets": 500 }],
-  ["the cookie setting", { "POST /pullzone/1001": 500 }],
+  ["the cache rule lookup", { "GET /pullzone/1001": 500 }],
+  ["the privacy rule", { "POST /pullzone/1001/edgerules/addOrUpdate": 500 }],
+  ["the pull zone settings", { "POST /pullzone/1001": 500 }],
   ["the database list", { "GET /database/v2/databases": 500 }],
   ["the database create", { "POST /database/v2/databases": 500 }],
   ["the database read", { "GET /database/v2/databases/db-2": 500 }],
@@ -251,7 +253,7 @@ describe("ensurePreview", () => {
     expect(await run(bunny)).toEqual(siteOf(1, true));
   });
 
-  it("changes nothing and reads no database for a complete preview", async () => {
+  it("updates the same cache rules without writing secrets or reading the database", async () => {
     const bunny = fakeBunny();
     await run(bunny);
     bunny.calls.length = 0;
@@ -259,7 +261,17 @@ describe("ensurePreview", () => {
     const result = await run(bunny);
 
     expect(result).toEqual(siteOf(1, false));
-    expect(bunny.writes()).toEqual([]);
+    expect(bunny.writes().map(({ path, body }) => [path, body])).toEqual([
+      ...[
+        "Tickets: bypass private requests",
+        "Tickets: store only explicit public responses",
+        "Tickets: preserve public page variants downstream",
+      ].map((Description) => [
+        "/pullzone/1001/edgerules/addOrUpdate",
+        expect.objectContaining({ Description, Guid: expect.any(String) }),
+      ]),
+      ["/pullzone/1001", expect.objectContaining({ EnableSmartCache: false })],
+    ]);
     expect(databaseCalls(bunny)).toBe(0);
   });
 

@@ -103,17 +103,32 @@ const CHECKS: Check[] = [
   },
   {
     expected: OK,
-    name: "allows cookies on a pull zone",
-    observe: (bunny) => [bunny.scripts.get(1)?.cookiesAllowed, bunny.calls[0]],
+    name: "installs privacy rules before it permits HTML in the cache",
+    observe: (bunny) => [
+      bunny.scripts.get(1)?.cookiesAllowed,
+      bunny.writes().map((call) => call.path),
+      bunny.calls.at(-1)?.body,
+    ],
     observed: [
       true,
-      {
-        body: { DisableCookies: false },
-        method: "POST",
-        path: "/pullzone/1001",
-      },
+      [
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001",
+      ],
+      expect.objectContaining({
+        CacheControlMaxAgeOverride: -1,
+        CacheControlPublicMaxAgeOverride: -1,
+        CacheKeyHeaders: "Accept-Language",
+        DisableCookies: false,
+        EnableHostnameVary: true,
+        EnableSmartCache: false,
+        IgnoreQueryStrings: false,
+        QueryStringVaryParameters: [],
+      }),
     ],
-    run: (api) => api.allowCookies(zone(1001)),
+    run: (api) => api.configureZone(zone(1001)),
     seed: withScript,
   },
   {
@@ -296,9 +311,9 @@ describe("previewApi", () => {
     });
   });
 
-  it("refuses to allow cookies on a pull zone that Bunny does not know", async () => {
-    expect(await apiOn(fakeBunny()).allowCookies(zone(9))).toEqual({
-      error: "Allow pull zone cookies failed (404): no pull zone",
+  it("refuses to configure a pull zone that Bunny does not know", async () => {
+    expect(await apiOn(fakeBunny()).configureZone(zone(9))).toEqual({
+      error: "Read preview cache rules failed (404): no pull zone",
       ok: false,
     });
   });

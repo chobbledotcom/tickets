@@ -1,0 +1,76 @@
+// Bunny's -1 selects the origin policy rather than a fixed lifetime.
+export const PREVIEW_ZONE_SETTINGS = {
+  AddHostHeader: true,
+  CacheControlMaxAgeOverride: -1,
+  CacheControlPublicMaxAgeOverride: -1,
+  CacheErrorResponses: false,
+  CacheKeyHeaders: "Accept-Language",
+  DisableCookies: false,
+  EdgeScriptExecutionPhase: 0,
+  EnableCacheSlice: false,
+  EnableHostnameVary: true,
+  EnableQueryStringOrdering: false,
+  EnableRequestCoalescing: false,
+  EnableSmartCache: false,
+  IgnoreQueryStrings: false,
+  QueryStringVaryParameters: [],
+  UseBackgroundUpdate: false,
+  UseStaleWhileOffline: false,
+  UseStaleWhileUpdating: false,
+};
+
+const HEADER = { request: 1, response: 2 } as const;
+
+const header = (
+  side: keyof typeof HEADER,
+  name: string,
+  pattern: string,
+  exclude = false,
+) => ({
+  Parameter1: name,
+  PatternMatches: [pattern],
+  PatternMatchingType: exclude ? 2 : 0,
+  Type: HEADER[side],
+});
+
+const privateResponse = {
+  ActionParameter1: "0",
+  ActionType: 3, // Override cache time before the lookup, or reject storage after origin.
+  Enabled: true,
+  ExtraActions: [{ ActionParameter1: "private, no-store", ActionType: 25 }],
+  TriggerMatchingType: 0, // Match any trigger.
+};
+
+export const PREVIEW_CACHE_RULES = [
+  {
+    ...privateResponse,
+    Description: "Tickets: bypass private requests",
+    OrderIndex: -30,
+    Triggers: [
+      ...["Cookie", "Authorization", "Proxy-Authorization"].map((name) =>
+        header("request", name, "pattern:.+"),
+      ),
+      { PatternMatches: ["GET"], PatternMatchingType: 2, Type: 9 },
+    ],
+  },
+  {
+    ...privateResponse,
+    Description: "Tickets: store only explicit public responses",
+    OrderIndex: -20,
+    Triggers: [
+      header("response", "Cache-Control", "*public*", true),
+      header("response", "Set-Cookie", "pattern:.+"),
+    ],
+  },
+  {
+    ActionParameter1: "Vary",
+    ActionParameter2:
+      "Accept-Encoding, Accept-Language, Cookie, Authorization, Proxy-Authorization",
+    ActionType: 5,
+    Description: "Tickets: preserve public page variants downstream",
+    Enabled: true,
+    OrderIndex: -10,
+    TriggerMatchingType: 0,
+    Triggers: [header("response", "ETag", '*"p1.*')],
+  },
+];
