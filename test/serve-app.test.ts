@@ -58,6 +58,7 @@ describeWithEnv("serve-app", { db: true }, () => {
         new Request("http://localhost/scheduled", { method: "POST" }),
       );
 
+      expect(response.headers.get("x-tickets-origin-cache")).toBe("no-store");
       await expectScheduledResponse(response, 404);
       expect(fetchStub.calls.length).toBe(0);
     });
@@ -174,6 +175,17 @@ describeWithEnv("serve-app", { db: true }, () => {
         logSpy.restore();
         setSuppressDebugLogs(true);
       }
+    });
+
+    it("keeps the origin policy distinct from Bunny's browser cache header", async () => {
+      const privatePage = await serveFromBunny(request("/listings?probe=1"));
+      const asset = await serveFromBunny(request("/style.css?ts=1"));
+      expect(privatePage.headers.get("x-tickets-origin-cache")).toBe(
+        "private, no-store",
+      );
+      expect(asset.headers.get("x-tickets-origin-cache")).toBe(
+        "public, max-age=31536000, immutable",
+      );
     });
 
     it("boot puts the N+1 guard into notify-only mode", async () => {

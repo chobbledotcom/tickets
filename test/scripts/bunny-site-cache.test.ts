@@ -62,7 +62,7 @@ const privateRequests = [
 ];
 const privateResponses = [
   {
-    Parameter1: "Cache-Control",
+    Parameter1: "X-Tickets-Origin-Cache",
     PatternMatches: ["*public*"],
     PatternMatchingType: 2,
     Type: 2,
@@ -88,17 +88,29 @@ describe("existing Bunny site cache", () => {
     expect(bunny.calls()).toEqual([["GET", "/compute/script/42", undefined]]);
   });
 
-  it("refuses a choice between linked zones", async () => {
-    const bunny = provider({
-      DefaultHostname: "site.bunny.run",
-      LinkedPullZones: [{ Id: 1 }, { Id: 66 }],
+  for (const [reason, DefaultHostname, LinkedPullZones, error] of [
+    [
+      "a choice between linked zones",
+      "site.bunny.run",
+      [{ Id: 1 }, { Id: 66 }],
+      "exactly one linked pull zone",
+    ],
+    [
+      "a hostname outside the Bunny domain",
+      "site.bunny.run.example.org",
+      [{ Id: 66 }],
+      "Script 42 did not return a Bunny default hostname.",
+    ],
+  ] as const) {
+    it(`refuses ${reason}`, async () => {
+      const bunny = provider({ DefaultHostname, LinkedPullZones });
+      expect(await readCacheTarget(bunny.io, 42)).toEqual({
+        error: expect.stringContaining(error),
+        ok: false,
+      });
+      expect(bunny.calls()).toEqual([["GET", "/compute/script/42", undefined]]);
     });
-    expect(await readCacheTarget(bunny.io, 42)).toEqual({
-      error: expect.stringContaining("exactly one linked pull zone"),
-      ok: false,
-    });
-    expect(bunny.calls()).toEqual([["GET", "/compute/script/42", undefined]]);
-  });
+  }
 
   it("reads the rules without writes in a dry run", async () => {
     const bunny = provider(zoneWith(scriptRule, existing));
@@ -106,17 +118,26 @@ describe("existing Bunny site cache", () => {
     expect(bunny.calls()).toEqual([getZone]);
   });
 
-  for (const rule of [
-    { ...scriptRule, ActionType: 10, ReadOnly: false },
-    { ...scriptRule, ActionType: 10 },
-    { ...scriptRule, ExtraActions: [{ ActionType: 5 }] },
-    { ...scriptRule, ReadOnly: false },
-  ]) {
+  for (const [rule, label] of [
+    [
+      {
+        ...scriptRule,
+        ActionType: 10,
+        Description: null,
+        Guid: null,
+        ReadOnly: false,
+      },
+      "unnamed rule",
+    ],
+    [{ ...scriptRule, ActionType: 10 }, "Linked script"],
+    [{ ...scriptRule, ExtraActions: [{ ActionType: 5 }] }, "Linked script"],
+    [{ ...scriptRule, ReadOnly: false }, "Linked script"],
+  ] as const) {
     it(`refuses an unmanaged active rule before any write: ${JSON.stringify(rule)}`, async () => {
       for (const apply of [false, true]) {
         const bunny = provider(zoneWith(existing, rule));
         expect(await configureSiteCache(bunny.io, 66, apply)).toEqual({
-          error: expect.stringContaining('active rule "Linked script"'),
+          error: expect.stringContaining(`active rule "${label}"`),
           ok: false,
         });
         expect(bunny.calls()).toEqual([getZone]);
@@ -134,6 +155,35 @@ describe("existing Bunny site cache", () => {
     });
     expect(bunny.calls()).toEqual([getZone]);
   });
+
+  for (const [reason, zone, error] of [
+    [
+      "a disabled rule at a reserved position",
+      zoneWith({
+        ...scriptRule,
+        Description: null,
+        Enabled: false,
+        Guid: "custom-id",
+        OrderIndex: -30,
+        ReadOnly: false,
+      }),
+      'rule "custom-id" uses cache rule position -30',
+    ],
+    [
+      "an invalid existing cache key header",
+      { ...zoneWith(existing), CacheKeyHeaders: "Accept-Language,X Theme" },
+      "Pull zone 66 has an invalid cache key header.",
+    ],
+  ] as const) {
+    it(`refuses ${reason} before any write`, async () => {
+      const bunny = provider(zone);
+      expect(await configureSiteCache(bunny.io, 66, true)).toEqual({
+        error: expect.stringContaining(error),
+        ok: false,
+      });
+      expect(bunny.calls()).toEqual([getZone]);
+    });
+  }
 
   for (const [status, error] of [
     [200, "Read cache rules returned an invalid response"],
@@ -163,7 +213,7 @@ describe("existing Bunny site cache", () => {
     const bunny = provider(zoneWith(scriptRule, disabled, existing));
     expect(await configureSiteCache(bunny.io, 66, true)).toEqual(ok);
 
-    const save = (fields: object) => [
+    const save = (fields: Record<string, unknown>) => [
       "POST",
       `${zonePath}/edgerules/addOrUpdate`,
       expect.objectContaining(fields),

@@ -59,7 +59,7 @@ const guards = [
     headerDescription: "Tickets: mark non-public responses private downstream",
     OrderIndex: -20,
     Triggers: [
-      header("response", "Cache-Control", "*public*", true),
+      header("response", "X-Tickets-Origin-Cache", "*public*", true),
       header("response", "Set-Cookie", "*"),
     ],
   },

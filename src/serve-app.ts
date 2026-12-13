@@ -116,12 +116,21 @@ const serveHandler = async (
   }
 };
 
+// Bunny can replace Cache-Control before its response rules inspect it.
+const keepOriginCachePolicy = (response: Response): Response => {
+  response.headers.set(
+    "x-tickets-origin-cache",
+    response.headers.get("cache-control") ?? "private, no-store",
+  );
+  return response;
+};
+
 /** Bunny gives the handler only the request. The Bunny CDN puts the client
  * address in `x-real-ip`, so a request without it is a platform fault. */
 export const bunnyServeHandler = (request: Request): Promise<Response> => {
   const ip = request.headers.get("x-real-ip");
   if (!ip) throw new Error("Bunny request has no x-real-ip header");
-  return serveHandler(request, ip);
+  return serveHandler(request, ip).then(keepOriginCachePolicy);
 };
 
 /** Deno gives the client address of the TCP connection. */

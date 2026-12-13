@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
-import { runSiteCache } from "#scripts/site-cache.ts";
+import { runSiteCache } from "#scripts/site-cache-lib.ts";
 import { type FakeBunnyOptions, fakeBunny } from "./preview/fake-bunny.ts";
 
 const HOST = "site-2.b-cdn.net";
