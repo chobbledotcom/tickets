@@ -8,7 +8,7 @@
  * cart state and the storage behind it.
  */
 
-import { createButton } from "./dom.ts";
+import { createButton, labeledButton } from "./dom.ts";
 
 /** Set an element's text content if the element exists (escaping-safe). */
 export const setText = (el: Element | null, text: string): void => {
@@ -25,16 +25,6 @@ export const buildButton = (onOpen: () => void): HTMLButtonElement => {
   label.textContent = "Cart ";
   button.append(label, count);
   button.addEventListener("click", onOpen);
-  return button;
-};
-
-/** A typed button showing `label`. The builders wire the behaviour. */
-export const labeledButton = (
-  label: string,
-  className = "",
-): HTMLButtonElement => {
-  const button = createButton(className);
-  button.textContent = label;
   return button;
 };
 

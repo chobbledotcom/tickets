@@ -28,10 +28,9 @@ import {
   buildCloseButton,
   buildRemovalOnly,
   buildStepper,
-  labeledButton,
   setText,
 } from "./cart-dom.ts";
-import { forEachMatch } from "./dom.ts";
+import { forEachMatch, labeledButton } from "./dom.ts";
 
 // Injected by the server immediately above this module body.
 declare const CATALOG: Catalog;

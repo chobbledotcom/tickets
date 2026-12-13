@@ -15,6 +15,17 @@ export const createButton = (className: string): HTMLButtonElement => {
   return button;
 };
 
+/** Create a `<button type="button">` showing `label`. */
+export const labeledButton = (
+  label: string,
+  className = "",
+): HTMLButtonElement => {
+  const button = createButton(className);
+  // single-assignment-ignore: fresh DOM button label
+  button.textContent = label;
+  return button;
+};
+
 /** Create a hidden form input carrying its name and value. */
 export const createHiddenInput = (
   name: string,

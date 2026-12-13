@@ -23,7 +23,7 @@ import type {
   WarehouseScanConflictSchema,
   WarehouseScanResultSchema,
 } from "#shared/stock/wire.ts";
-import { labeledButton } from "#src/ui/client/cart-dom.ts";
+import { labeledButton } from "#src/ui/client/dom.ts";
 
 /**
  * @unread-fields schema-driven: Valibot response shape parsed from

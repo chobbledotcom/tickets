@@ -10,6 +10,7 @@ import {
   createThumbnail,
   csrfTokenFor,
   forEachMatch,
+  labeledButton,
   postJson,
   requiredAttribute,
   requiredChild,
@@ -29,15 +30,24 @@ describe("client dom helpers", () => {
     return event;
   };
 
-  it("createButton and createHiddenInput make their elements", () => {
+  it("createButton, labeledButton, and createHiddenInput make their elements", () => {
     dom.installDom("");
     const button = createButton("cart-add");
+    const plain = labeledButton("Remove");
+    const styled = labeledButton("Close", "close");
     const input = createHiddenInput("csrfToken", "page-token");
     expect([button.tagName, button.type, button.className]).toEqual([
       "BUTTON",
       "button",
       "cart-add",
     ]);
+    expect([
+      plain.type,
+      plain.className,
+      plain.textContent,
+      styled.className,
+      styled.textContent,
+    ]).toEqual(["button", "", "Remove", "close", "Close"]);
     expect([input.tagName, input.type, input.name, input.value]).toEqual([
       "INPUT",
       "hidden",
