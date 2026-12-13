@@ -24,16 +24,12 @@ export const bookPaidReservation = async (
   metadata: Record<string, string>,
   amountPaid: number,
 ): Promise<BookedAttendee> => {
-  const session = stubPaidSession(sessionId, metadata, amountPaid);
-  try {
-    const response = await handleRequest(
-      mockRequest(`/payment/success?session_id=${sessionId}`),
-    );
-    assertArrayIncludes([200, 302, 303], [response.status]);
-    return await latestAttendee();
-  } finally {
-    session.restore();
-  }
+  using _session = stubPaidSession(sessionId, metadata, amountPaid);
+  const response = await handleRequest(
+    mockRequest(`/payment/success?session_id=${sessionId}`),
+  );
+  assertArrayIncludes([200, 302, 303], [response.status]);
+  return await latestAttendee();
 };
 
 /** Place a plain buyer order that completes without a payment provider, then

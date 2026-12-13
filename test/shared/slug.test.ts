@@ -13,12 +13,8 @@ import {
 /** Feed a fixed sequence of Math.random() values, in order, to the body. */
 const withRandomSequence = <T>(values: number[], body: () => T): T => {
   let index = 0;
-  const randomStub = stub(Math, "random", () => values[index++]!);
-  try {
-    return body();
-  } finally {
-    randomStub.restore();
-  }
+  using _randomStub = stub(Math, "random", () => values[index++]!);
+  return body();
 };
 
 describe("slug", () => {

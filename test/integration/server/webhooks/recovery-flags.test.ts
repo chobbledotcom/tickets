@@ -32,6 +32,7 @@ describeWithEnv("paid booking lost-result recovery flags", { db: true }, () => {
       "Recovery Flags Site",
       "recovery-flags.b-cdn.net",
     );
+    using _edgeSecretCalls = edgeSecretCalls;
     await execute(
       sql`UPDATE listings SET webhook_url = ${await encrypt("https://registration.example.com/hook")} WHERE id = ${listing.id}`,
     );
@@ -45,7 +46,7 @@ describeWithEnv("paid booking lost-result recovery flags", { db: true }, () => {
       }),
       1000,
     );
-    const loseResult = stubLostCreate();
+    using _loseResult = stubLostCreate();
     const runLostWebhook = async (id: string): Promise<void> => {
       await runWebhook({ amount_total: 1000, id, metadata }, async () => {
         await assertJson(webhookRequest(), 200, (json) => {
@@ -53,39 +54,34 @@ describeWithEnv("paid booking lost-result recovery flags", { db: true }, () => {
         });
       });
     };
-    try {
-      await runLostWebhook("cs_recovery_flags");
-      const [attendee] = await getAttendeesRaw(listing.id);
-      expect(await readPendingNotificationFlags(attendee!.id)).toEqual({
-        email: 0,
-        webhooks: 0,
-      });
+    await runLostWebhook("cs_recovery_flags");
+    const [attendee] = await getAttendeesRaw(listing.id);
+    expect(await readPendingNotificationFlags(attendee!.id)).toEqual({
+      email: 0,
+      webhooks: 0,
+    });
 
-      // The refused replay of a second lost create leaves both flags up.
-      fetchSpy.reply(() => new Response("", { status: 500 }));
-      await runLostWebhook("cs_recovery_flags_refused");
-      // The listing's attendee rows read newest first; the second booking's
-      // attendee is the one the accepted phase did not already read.
-      const refusedAttendee = (await getAttendeesRaw(listing.id)).find(
-        (one) => one.id !== attendee!.id,
-      )!;
-      expect(await readPendingNotificationFlags(refusedAttendee.id)).toEqual({
-        email: 1,
-        webhooks: 1,
-      });
+    // The refused replay of a second lost create leaves both flags up.
+    fetchSpy.reply(() => new Response("", { status: 500 }));
+    await runLostWebhook("cs_recovery_flags_refused");
+    // The listing's attendee rows read newest first; the second booking's
+    // attendee is the one the accepted phase did not already read.
+    const refusedAttendee = (await getAttendeesRaw(listing.id)).find(
+      (one) => one.id !== attendee!.id,
+    )!;
+    expect(await readPendingNotificationFlags(refusedAttendee.id)).toEqual({
+      email: 1,
+      webhooks: 1,
+    });
 
-      // The finalized session's send-free replay changes nothing.
-      await execute(
-        sql`DELETE FROM processed_payments WHERE payment_session_id = ${"cs_recovery_flags"}`,
-      );
-      await runLostWebhook("cs_recovery_flags");
-      expect(await readPendingNotificationFlags(attendee!.id)).toEqual({
-        email: 0,
-        webhooks: 0,
-      });
-    } finally {
-      edgeSecretCalls.restore();
-      loseResult.restore();
-    }
+    // The finalized session's send-free replay changes nothing.
+    await execute(
+      sql`DELETE FROM processed_payments WHERE payment_session_id = ${"cs_recovery_flags"}`,
+    );
+    await runLostWebhook("cs_recovery_flags");
+    expect(await readPendingNotificationFlags(attendee!.id)).toEqual({
+      email: 0,
+      webhooks: 0,
+    });
   });
 });

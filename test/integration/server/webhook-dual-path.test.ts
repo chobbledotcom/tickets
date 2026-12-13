@@ -115,17 +115,14 @@ const expectDualPathRefused = async (
   group: Group,
   stubs: Awaited<ReturnType<typeof paidSession>>,
 ): Promise<void> => {
-  try {
-    await expectSavedAndRefunded();
-    await expectPathRows(listing.id, [
-      [0, 0],
-      [group.id, 0],
-    ]);
-    expect(stubs.mockRefund.calls.length).toBe(1);
-  } finally {
-    stubs.mockVerify.restore();
-    stubs.mockRefund.restore();
-  }
+  using mockRefund = stubs.mockRefund;
+  using _mockVerify = stubs.mockVerify;
+  await expectSavedAndRefunded();
+  await expectPathRows(listing.id, [
+    [0, 0],
+    [group.id, 0],
+  ]);
+  expect(mockRefund.calls.length).toBe(1);
 };
 
 /** POST the webhook and expect the saved-and-refunded terminal outcome. */
@@ -177,25 +174,22 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
       "stale@example.com",
       "Stale Buyer",
     );
+    using mockRefund = stubs.mockRefund;
+    using _mockVerify = stubs.mockVerify;
     await records.groups.update(group.id, { hidePackageListings: true });
 
-    try {
-      await assertJson(
-        handleRequest(
-          mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-        ),
-        200,
-        (json) => expect(json.processed).toBe(true),
-      );
-      await expectPathRows(listing.id, [
-        [0, 1],
-        [group.id, 1],
-      ]);
-      expect(stubs.mockRefund.calls.length).toBe(0);
-    } finally {
-      stubs.mockVerify.restore();
-      stubs.mockRefund.restore();
-    }
+    await assertJson(
+      handleRequest(
+        mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
+      ),
+      200,
+      (json) => expect(json.processed).toBe(true),
+    );
+    await expectPathRows(listing.id, [
+      [0, 1],
+      [group.id, 1],
+    ]);
+    expect(mockRefund.calls.length).toBe(0);
   });
 
   it("a non-first line deleted mid-checkout keeps a ghost for EVERY signed line", async () => {
@@ -211,7 +205,7 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
       name: "Doomed Extra",
       unitPrice: 500,
     });
-    const { mockRefund, mockVerify } = await paidSession(
+    const stubs = await paidSession(
       "ghost_lines",
       1500,
       {
@@ -223,6 +217,8 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
       "ghost@example.com",
       "Ghost Buyer",
     );
+    using mockRefund = stubs.mockRefund;
+    using _mockVerify = stubs.mockVerify;
     // The SECOND line's listing vanishes while the buyer pays. The stored
     // operator record must keep one quantity-0 ghost per signed line — the
     // bundle line under its package id and the deleted line under its own id —
@@ -230,31 +226,26 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     const { deleteListing } = await import("#db/listings/delete.ts");
     await deleteListing(doomed.id);
 
-    try {
-      await expectSavedAndRefunded();
-      const rows = await queryAll<{
-        listing_id: number;
-        package_group_id: number;
-        quantity: number;
-      }>(
-        sql`SELECT listing_id, package_group_id, quantity FROM listing_attendees
+    await expectSavedAndRefunded();
+    const rows = await queryAll<{
+      listing_id: number;
+      package_group_id: number;
+      quantity: number;
+    }>(
+      sql`SELECT listing_id, package_group_id, quantity FROM listing_attendees
           WHERE listing_id IN (${listing.id}, ${doomed.id}) ORDER BY listing_id ASC`,
-      );
-      expect(
-        rows.map((row) => [
-          Number(row.listing_id),
-          Number(row.package_group_id),
-          row.quantity,
-        ]),
-      ).toEqual([
-        [listing.id, group.id, 0],
-        [doomed.id, 0, 0],
-      ]);
-      expect(mockRefund.calls.length).toBe(1);
-    } finally {
-      mockVerify.restore();
-      mockRefund.restore();
-    }
+    );
+    expect(
+      rows.map((row) => [
+        Number(row.listing_id),
+        Number(row.package_group_id),
+        row.quantity,
+      ]),
+    ).toEqual([
+      [listing.id, group.id, 0],
+      [doomed.id, 0, 0],
+    ]);
+    expect(mockRefund.calls.length).toBe(1);
   });
 
   it("a paid order folding a child AND buying its surplus standalone books both paths", async () => {
@@ -275,7 +266,7 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     });
     const { listingChildren } = await import("#db/listing-parents.ts");
     await listingChildren.setIds(parent.id, [addon.id]);
-    const { mockRefund, mockVerify } = await paidSession(
+    const stubs = await paidSession(
       "legit_surplus",
       1900,
       {
@@ -290,39 +281,36 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
       "legit@example.com",
       "Legit Buyer",
     );
+    using mockRefund = stubs.mockRefund;
+    using _mockVerify = stubs.mockVerify;
 
-    try {
-      // One addon unit folds under the parent, two book standalone — a
-      // legitimate combination with stock for all of it. The webhook's drift
-      // walk must account for the aggregated line's standalone surplus and
-      // BOOK the order, never refund it.
-      await assertJson(
-        handleRequest(
-          mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-        ),
-        200,
-        (json) => {
-          expect(json.received).toBe(true);
-        },
-      );
-      const rows = await queryAll<{
-        parent_listing_id: number;
-        quantity: number;
-      }>(
-        sql`SELECT parent_listing_id, quantity FROM listing_attendees
+    // One addon unit folds under the parent, two book standalone — a
+    // legitimate combination with stock for all of it. The webhook's drift
+    // walk must account for the aggregated line's standalone surplus and
+    // BOOK the order, never refund it.
+    await assertJson(
+      handleRequest(
+        mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
+      ),
+      200,
+      (json) => {
+        expect(json.received).toBe(true);
+      },
+    );
+    const rows = await queryAll<{
+      parent_listing_id: number;
+      quantity: number;
+    }>(
+      sql`SELECT parent_listing_id, quantity FROM listing_attendees
           WHERE listing_id = ${addon.id} ORDER BY parent_listing_id ASC`,
-      );
-      expect(
-        rows.map((row) => [Number(row.parent_listing_id), row.quantity]),
-      ).toEqual([
-        [0, 2],
-        [parent.id, 1],
-      ]);
-      expect(mockRefund.calls.length).toBe(0);
-    } finally {
-      mockVerify.restore();
-      mockRefund.restore();
-    }
+    );
+    expect(
+      rows.map((row) => [Number(row.parent_listing_id), row.quantity]),
+    ).toEqual([
+      [0, 2],
+      [parent.id, 1],
+    ]);
+    expect(mockRefund.calls.length).toBe(0);
   });
 
   it("surplus standalone units of a folded child fail closed when its flag clears", async () => {
@@ -352,7 +340,7 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     await setGroupPackageMembers(group.id, [
       { listingId: parent.id, price: 1000 },
     ]);
-    const { mockRefund, mockVerify } = await paidSession(
+    const stubs = await paidSession(
       "surplus_child",
       1900,
       {
@@ -367,6 +355,8 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
       "surplus@example.com",
       "Surplus Buyer",
     );
+    using mockRefund = stubs.mockRefund;
+    using _mockVerify = stubs.mockVerify;
     // One addon unit folds under the bundle's parent; two more ride standalone
     // on the SAME aggregated line. The operator clears "can be booked by
     // itself" mid-payment: those standalone units now lead to a 404 page, so
@@ -374,15 +364,10 @@ describeWithEnv("server (webhooks) — dual booking paths", { db: true }, () => 
     // exempt the line's surplus from the stale check.
     await updateListing(addon.id, { bookableAlone: false });
 
-    try {
-      await expectSavedAndRefunded();
-      // The addon keeps exactly one quantity-0 placeholder for its aggregated
-      // line — a plain (package-less) slot.
-      await expectPathRows(addon.id, [[0, 0]]);
-      expect(mockRefund.calls.length).toBe(1);
-    } finally {
-      mockVerify.restore();
-      mockRefund.restore();
-    }
+    await expectSavedAndRefunded();
+    // The addon keeps exactly one quantity-0 placeholder for its aggregated
+    // line — a plain (package-less) slot.
+    await expectPathRows(addon.id, [[0, 0]]);
+    expect(mockRefund.calls.length).toBe(1);
   });
 });

@@ -94,9 +94,8 @@ describeWithEnv(
         // edited is corrected by hand from the payment record.
         await settings.update.businessEmail("biz@example.com");
         using _build = forbidBuildDuringAssignment();
-        const errorSpy = silencedErrors();
-
-        try {
+        {
+          using _errorSpy = silencedErrors();
           await assignAndNotifyBuiltSites([
             siteEntry({
               attendeeId: 10,
@@ -104,8 +103,6 @@ describeWithEnv(
               quantity: 3,
             }),
           ]);
-        } finally {
-          errorSpy.restore();
         }
 
         await insertBuiltSite("Site A", "a.test.net", "", "", true, "2001");

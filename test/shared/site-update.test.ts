@@ -62,22 +62,18 @@ const runDeployAndReport = (
   });
 
 it("deployAndReport keeps the update task name and full failure context", async () => {
-  const taskStub = stubTaskLockBypass();
+  using taskStub = stubTaskLockBypass();
   const { calls, io } = recordingUpdateGuard();
-  try {
-    const response = await runDeployAndReport(
-      () => Promise.reject(new Error("provider down")),
-      io,
-    );
-    expect(taskStub.calls[0]?.args[0]).toBe("update");
-    expect(response.status).toBe(500);
-    expect(await response.text()).toBe("Update failed: provider down");
-    // The deploy failed after the flag was set, so the flag stays set by
-    // design and the caller's error carries the operator instruction.
-    expect(calls).toEqual(["set:1", "fetch"]);
-  } finally {
-    taskStub.restore();
-  }
+  const response = await runDeployAndReport(
+    () => Promise.reject(new Error("provider down")),
+    io,
+  );
+  expect(taskStub.calls[0]?.args[0]).toBe("update");
+  expect(response.status).toBe(500);
+  expect(await response.text()).toBe("Update failed: provider down");
+  // The deploy failed after the flag was set, so the flag stays set by
+  // design and the caller's error carries the operator instruction.
+  expect(calls).toEqual(["set:1", "fetch"]);
 });
 
 describeWithEnv("deployAndReport success", { db: true }, () => {
@@ -88,29 +84,25 @@ describeWithEnv("deployAndReport success", { db: true }, () => {
   });
 
   it("reports success when the activity-log write fails", async () => {
-    const taskStub = stubTaskLockBypass();
-    try {
-      // A public key that is not key material makes the log write's
-      // encryption throw, so logActivity rejects.
-      settings.setForTest({ public_key: "not valid key material" });
-      const { io } = recordingUpdateGuard();
-      const response = await runDeployAndReport(
-        () =>
-          Promise.resolve({
-            name: "2099-01-01 - Big Update",
-            tagName: LATEST_TAG,
-          }),
-        io,
-      );
+    using _taskStub = stubTaskLockBypass();
+    // A public key that is not key material makes the log write's
+    // encryption throw, so logActivity rejects.
+    settings.setForTest({ public_key: "not valid key material" });
+    const { io } = recordingUpdateGuard();
+    const response = await runDeployAndReport(
+      () =>
+        Promise.resolve({
+          name: "2099-01-01 - Big Update",
+          tagName: LATEST_TAG,
+        }),
+      io,
+    );
 
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe(
-        "Updated to 2099-01-01 - Big Update — the new version will be active shortly",
-      );
-      expect(errorSpy.contains("activity-log write failed")).toBe(true);
-    } finally {
-      taskStub.restore();
-    }
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(
+      "Updated to 2099-01-01 - Big Update — the new version will be active shortly",
+    );
+    expect(errorSpy.contains("activity-log write failed")).toBe(true);
   });
 });
 

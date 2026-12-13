@@ -18,30 +18,28 @@ describeWithEnv("backup import batches", { db: true }, () => {
     const sizes: number[] = [];
     let schemaObjects: string[] | null = null;
     let importing = false;
-    const batchStub = stub(client, "batch", (async (
-      statements: SqlStatement[],
-      mode?: TransactionMode,
-    ) => {
-      const sqls = statements.map((statement) => statement.sql);
-      if (sqls.includes("DELETE FROM settings")) {
-        importing = true;
-        const result = await client.execute(
-          sql`SELECT name FROM sqlite_master WHERE name LIKE 'idx_%' OR name LIKE 'trg_%'`,
-        );
-        schemaObjects = result.rows.map(({ name }) => String(name));
-        sizes.push(statements.length);
+    {
+      using _batchStub = stub(client, "batch", (async (
+        statements: SqlStatement[],
+        mode?: TransactionMode,
+      ) => {
+        const sqls = statements.map((statement) => statement.sql);
+        if (sqls.includes("DELETE FROM settings")) {
+          importing = true;
+          const result = await client.execute(
+            sql`SELECT name FROM sqlite_master WHERE name LIKE 'idx_%' OR name LIKE 'trg_%'`,
+          );
+          schemaObjects = result.rows.map(({ name }) => String(name));
+          sizes.push(statements.length);
+          return originalBatch(statements, mode);
+        }
+        if (importing && !sqls[0]!.includes(" INDEX IF NOT EXISTS ")) {
+          sizes.push(statements.length);
+        }
         return originalBatch(statements, mode);
-      }
-      if (importing && !sqls[0]!.includes(" INDEX IF NOT EXISTS ")) {
-        sizes.push(statements.length);
-      }
-      return originalBatch(statements, mode);
-    }) as never);
+      }) as never);
 
-    try {
       await restoreFromSql(dump);
-    } finally {
-      batchStub.restore();
     }
     return { schemaObjects, sizes };
   };

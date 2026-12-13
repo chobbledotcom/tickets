@@ -87,28 +87,24 @@ describe("scanner offline sync", {
   };
 
   it("settles a queued check-in on the next page load", async () => {
-    const fetchStub = stubFetch(settledCheckIn);
-    try {
-      const h = fresh(queueSeeded());
-      const summary = el(h.document, "scanner-queue-summary");
-      await whenTextShows(summary, "0 queued check-ins");
+    using fetchStub = stubFetch(settledCheckIn);
+    const h = fresh(queueSeeded());
+    const summary = el(h.document, "scanner-queue-summary");
+    await whenTextShows(summary, "0 queued check-ins");
 
-      // The replay carried the queued delivery to the door it was scanned
-      // at: the digest it stored, the delivery id it answers by, and the
-      // person it admits.
-      const scanCall = fetchStub.calls.find(
-        (call) => String(call.args[0]) === SCAN_PATH,
-      );
-      expect(JSON.parse(String(scanCall?.args[1]?.body))).toEqual({
-        operation_id: queuedItem.operationId,
-        quantity: 1,
-        token_hash: queuedItem.tokenHash,
-      });
-      expect(storedQueue(h)).toBe("[]");
-      expect(firstRow(h).textContent).toBe("Checked in");
-    } finally {
-      fetchStub.restore();
-    }
+    // The replay carried the queued delivery to the door it was scanned
+    // at: the digest it stored, the delivery id it answers by, and the
+    // person it admits.
+    const scanCall = fetchStub.calls.find(
+      (call) => String(call.args[0]) === SCAN_PATH,
+    );
+    expect(JSON.parse(String(scanCall?.args[1]?.body))).toEqual({
+      operation_id: queuedItem.operationId,
+      quantity: 1,
+      token_hash: queuedItem.tokenHash,
+    });
+    expect(storedQueue(h)).toBe("[]");
+    expect(firstRow(h).textContent).toBe("Checked in");
   });
 
   it("settles the queue when the door turns offline mode off", async () => {
@@ -282,7 +278,7 @@ describe("scanner offline sync", {
 
   it("shows each settled answer on its own row", async () => {
     const seed = await queuedItems(["tok1", "tok2", "tok3"]);
-    const fetchStub = stubFetch(
+    using fetchStub = stubFetch(
       await answerEachToken({
         tok1: {
           listingName: "Standard",
@@ -295,25 +291,21 @@ describe("scanner offline sync", {
         tok3: { status: "not_found" },
       }),
     );
-    try {
-      const h = fresh({
-        seed: (store) => store.setItem("scanner-queue", seed),
-      });
-      await expectSyncSettled(h, whenTextShows, fetchStub, [
-        "tok1",
-        "tok2",
-        "tok3",
-      ]);
+    const h = fresh({
+      seed: (store) => store.setItem("scanner-queue", seed),
+    });
+    await expectSyncSettled(h, whenTextShows, fetchStub, [
+      "tok1",
+      "tok2",
+      "tok3",
+    ]);
 
-      // Each row carries its own answer's words, oldest queue item first.
-      expect(rowWords(h)).toEqual([
-        "Was already checked in",
-        "Refunded — not checked in",
-        "This ticket was not found. Check that it is for this listing.",
-      ]);
-    } finally {
-      fetchStub.restore();
-    }
+    // Each row carries its own answer's words, oldest queue item first.
+    expect(rowWords(h)).toEqual([
+      "Was already checked in",
+      "Refunded — not checked in",
+      "This ticket was not found. Check that it is for this listing.",
+    ]);
   });
 
   it("rides the ID check on the same delivery and answers once", async () => {
@@ -438,7 +430,7 @@ describe("scanner offline sync", {
       operationId: "018f3c2e-1b7d-7f31-9d4a-2f5c8e6a9b90",
       queuedAt: Date.now() - 8 * 24 * 60 * 60 * 1000,
     };
-    const fetchStub = stubFetch(
+    using fetchStub = stubFetch(
       await answerEachToken({
         [TOKEN]: {
           listingName: "Standard",
@@ -450,24 +442,20 @@ describe("scanner offline sync", {
         },
       }),
     );
-    try {
-      const h = fresh({
-        seed: (store) =>
-          store.setItem("scanner-queue", JSON.stringify([stale, queuedItem])),
-      });
+    const h = fresh({
+      seed: (store) =>
+        store.setItem("scanner-queue", JSON.stringify([stale, queuedItem])),
+    });
 
-      await whenTextShows(h.statusEl, "Queued tickets are done.");
-      // The stale row's words tell the door what to do; the fresh row
-      // carries its answer. The store holds neither.
-      expect(rowWords(h)).toEqual([
-        "This queued check-in is too old to send. Scan the ticket again while you are online.",
-        "Checked in",
-      ]);
-      expect(storedQueue(h)).toBe("[]");
-      // One delivery left the page: the fresh check-in's own.
-      expect(postedDeliveryHashes(fetchStub)).toEqual([await digestOf(TOKEN)]);
-    } finally {
-      fetchStub.restore();
-    }
+    await whenTextShows(h.statusEl, "Queued tickets are done.");
+    // The stale row's words tell the door what to do; the fresh row
+    // carries its answer. The store holds neither.
+    expect(rowWords(h)).toEqual([
+      "This queued check-in is too old to send. Scan the ticket again while you are online.",
+      "Checked in",
+    ]);
+    expect(storedQueue(h)).toBe("[]");
+    // One delivery left the page: the fresh check-in's own.
+    expect(postedDeliveryHashes(fetchStub)).toEqual([await digestOf(TOKEN)]);
   });
 });

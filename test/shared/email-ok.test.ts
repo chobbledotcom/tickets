@@ -17,13 +17,7 @@ describe("sendEmailOk", () => {
       Promise.resolve(new Response("Forbidden", { status: 403 })),
     );
 
-    const errorSpy = spy(console, "error");
-    try {
-      expect(await sendEmailOk(testEmailConfig, minimalEmailMessage)).toBe(
-        false,
-      );
-    } finally {
-      errorSpy.restore();
-    }
+    using _errorSpy = spy(console, "error");
+    expect(await sendEmailOk(testEmailConfig, minimalEmailMessage)).toBe(false);
   });
 });

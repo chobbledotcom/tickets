@@ -89,51 +89,47 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       const { stripePaymentProvider } = await import(
         "#shared/stripe-provider.ts"
       );
-      const refundSpy = stubRefundPayment("re_unusable", 500);
-      try {
-        await withMocks(
-          () =>
-            stub(stripePaymentProvider, "retrieveSession", () =>
-              Promise.resolve({
-                metadata: signedMeta(
-                  { email: "a@example.com", items: "[]", name: "A" },
-                  500,
-                ),
-                paymentReference: "pi_unusable",
-                provider: "stripe",
-                reason: "malformed_charge",
-                refundable: true,
-                sessionId: "cs_rejected",
-              }),
-            ),
-          async () => {
-            const response = await handleRequest(
-              mockRequest("/payment/cancel?session_id=cs_rejected"),
-            );
-            // The buyer really was charged, so "not found" would leave them
-            // waiting for a ticket or paying a second time.
-            await expectHtmlResponse(
-              response,
-              400,
-              "We have sent your money back",
-            );
-          },
-        );
-        expect(refundSpy.calls.length).toBe(1);
-        expect(refundSpy.calls[0]?.args).toEqual([
-          stripeRefundRequestShape("pi_unusable", 500),
-        ]);
-        // The buyer's page does not name the session, so the log is the
-        // operator's only record of which one was refused.
-        expect(
-          logLogged(
-            errorSpy,
-            "Session rejected as malformed_charge (session=cs_rejected, refunded: true)",
+      using refundSpy = stubRefundPayment("re_unusable", 500);
+      await withMocks(
+        () =>
+          stub(stripePaymentProvider, "retrieveSession", () =>
+            Promise.resolve({
+              metadata: signedMeta(
+                { email: "a@example.com", items: "[]", name: "A" },
+                500,
+              ),
+              paymentReference: "pi_unusable",
+              provider: "stripe",
+              reason: "malformed_charge",
+              refundable: true,
+              sessionId: "cs_rejected",
+            }),
           ),
-        ).toBe(true);
-      } finally {
-        refundSpy.restore();
-      }
+        async () => {
+          const response = await handleRequest(
+            mockRequest("/payment/cancel?session_id=cs_rejected"),
+          );
+          // The buyer really was charged, so "not found" would leave them
+          // waiting for a ticket or paying a second time.
+          await expectHtmlResponse(
+            response,
+            400,
+            "We have sent your money back",
+          );
+        },
+      );
+      expect(refundSpy.calls.length).toBe(1);
+      expect(refundSpy.calls[0]?.args).toEqual([
+        stripeRefundRequestShape("pi_unusable", 500),
+      ]);
+      // The buyer's page does not name the session, so the log is the
+      // operator's only record of which one was refused.
+      expect(
+        logLogged(
+          errorSpy,
+          "Session rejected as malformed_charge (session=cs_rejected, refunded: true)",
+        ),
+      ).toBe(true);
     });
 
     // The page itself, and which page it offers to try again, are covered

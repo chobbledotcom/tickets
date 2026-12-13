@@ -25,6 +25,7 @@ import {
   denoServeHandler,
   devServerPort,
 } from "#src/serve-app.ts";
+import { expectDeferredError } from "#test-utils/captured-console.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { serveFromBunny } from "#test-utils/entry.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -180,22 +181,13 @@ describeWithEnv("serve-app", { db: true }, () => {
       // Crossing the guard threshold after a production boot must REPORT, not
       // throw — a real request is never killed by the guard (dev/test default
       // is to throw, so a false here fails loudly).
-      const errorSpy = stub(console, "error");
-      try {
-        await withRequestContext(async () => {
+      await expectDeferredError("N+1 query detected", () =>
+        withRequestContext(async () => {
           for (let i = 0; i < N_PLUS_ONE_THRESHOLD + 1; i++) {
             await trackSql("SELECT 1", () => Promise.resolve("ok"));
           }
-        });
-        // Let the fire-and-forget dynamic import + logError settle.
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        const reported = errorSpy.calls.some((call) =>
-          call.args.some((arg) => String(arg).includes("N+1 query detected")),
-        );
-        expect(reported).toBe(true);
-      } finally {
-        errorSpy.restore();
-      }
+        }),
+      );
     });
   });
 

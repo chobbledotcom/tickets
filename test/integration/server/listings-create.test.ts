@@ -116,25 +116,24 @@ describeWithEnv("server listings > create", { db: true }, () => {
       // create path uses must still find it.
       const db = getDb();
       const realExecute = db.execute.bind(db);
-      const readStub = stub(db, "execute", async (...args) => {
-        const result = await realExecute(
-          ...(args as Parameters<typeof realExecute>),
-        );
-        if (!/\bFROM listings\b/.test(String(sqlText(args[0])))) return result;
-        const rows = result.rows.filter((row) => row.id !== 1);
-        return {
-          ...result,
-          rows,
-          toJSON: () => ({ ...result.toJSON(), rows }),
-        };
-      });
-      try {
+      {
+        using _readStub = stub(db, "execute", async (...args) => {
+          const result = await realExecute(
+            ...(args as Parameters<typeof realExecute>),
+          );
+          if (!/\bFROM listings\b/.test(String(sqlText(args[0]))))
+            return result;
+          const rows = result.rows.filter((row) => row.id !== 1);
+          return {
+            ...result,
+            rows,
+            toJSON: () => ({ ...result.toJSON(), rows }),
+          };
+        });
         const { response } = await submitListingCreate({
           name: "Lagged Listing",
         });
         await expectFlashRedirect("/admin", "Listing created")(response);
-      } finally {
-        readStub.restore();
       }
 
       // The row really was written (the stub only affected the replica read path).

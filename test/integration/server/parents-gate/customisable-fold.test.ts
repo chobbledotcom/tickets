@@ -97,25 +97,22 @@ describeWithEnv(
       // (£10) — so a missing dayCount on the intent is caught.
       const { checkout, getCaptured } =
         await stubCheckoutIntent("cs_custom_child");
+      using _checkout = checkout;
 
       const { parent, child } = await makeCustomisableDailyParent();
 
       const date = await firstBookableDate(parent.id);
 
-      try {
-        const res = await bookParent(parent.slug, {
-          date,
-          ...parentField(parent, "1"),
-        });
-        expect(res.status).toBe(302);
-        // The folded order is customisable, so the chosen span is serialized on the
-        // intent (the webhook reprices the child for the inherited 3-day span).
-        expect(getCaptured()?.dayCount).toBe(3);
-        // The child is priced for the inherited 3 days (£30), never its 1-day £10.
-        expectCapturedItemPriced(getCaptured(), child, 3000);
-      } finally {
-        checkout.restore();
-      }
+      const res = await bookParent(parent.slug, {
+        date,
+        ...parentField(parent, "1"),
+      });
+      expect(res.status).toBe(302);
+      // The folded order is customisable, so the chosen span is serialized on the
+      // intent (the webhook reprices the child for the inherited 3-day span).
+      expect(getCaptured()?.dayCount).toBe(3);
+      // The child is priced for the inherited 3 days (£30), never its 1-day £10.
+      expectCapturedItemPriced(getCaptured(), child, 3000);
     });
 
     it("two customisable lines sharing one inherited duration price once, not doubled", async () => {

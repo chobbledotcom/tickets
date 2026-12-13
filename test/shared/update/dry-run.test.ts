@@ -101,14 +101,12 @@ describeWithEnv(
       const { bunnyCdnApi } = await import("#shared/bunny-cdn.ts");
       const { deployRelease } = await import("#shared/update.ts");
       let deployedCode = "";
-      const deployStub = stub(bunnyCdnApi, "deployScriptCode", (code) => {
-        deployedCode = code;
-        return Promise.resolve({ ok: true as const });
-      });
-      try {
+      {
+        using _deployStub = stub(bunnyCdnApi, "deployScriptCode", (code) => {
+          deployedCode = code;
+          return Promise.resolve({ ok: true as const });
+        });
         await deployRelease("https://example.com/asset.ts", "9001");
-      } finally {
-        deployStub.restore();
       }
 
       expect(_fetch.calls[0]!.args[0]).toBe("https://example.com/asset.ts");

@@ -192,22 +192,18 @@ describe("scanner offline store", {
 
   it("settles each queued check-in on its own and empties the store", async () => {
     const seed = await queuedItems(["tok1", "tok2"]);
-    const fetchStub = stubFetch(withEmptyCache(settledCheckIn));
-    try {
-      const h = fresh({
-        seed: (store) => store.setItem("scanner-queue", seed),
-      });
+    using fetchStub = stubFetch(withEmptyCache(settledCheckIn));
+    const h = fresh({
+      seed: (store) => store.setItem("scanner-queue", seed),
+    });
 
-      await whenTextShows(h.statusEl, "Queued tickets are done.");
+    await whenTextShows(h.statusEl, "Queued tickets are done.");
 
-      expect(postedDeliveryHashes(fetchStub)).toEqual([
-        await digestOf("tok1"),
-        await digestOf("tok2"),
-      ]);
-      expect(storedQueue(h)).toBe("[]");
-    } finally {
-      fetchStub.restore();
-    }
+    expect(postedDeliveryHashes(fetchStub)).toEqual([
+      await digestOf("tok1"),
+      await digestOf("tok2"),
+    ]);
+    expect(storedQueue(h)).toBe("[]");
   });
 
   it("sends a check-in inside the replay window and retires one past it", async () => {
@@ -221,19 +217,15 @@ describe("scanner offline store", {
       operationId: "018f3c2e-1b7d-7f31-9d4a-2f5c8e6a9b02",
       queuedAt: Date.now() - 8 * DAY_MS,
     };
-    const fetchStub = stubFetch(withEmptyCache(settledCheckIn));
-    try {
-      fresh({
-        seed: (store) =>
-          store.setItem("scanner-queue", JSON.stringify([past, inside])),
-      });
-      await drain();
+    using fetchStub = stubFetch(withEmptyCache(settledCheckIn));
+    fresh({
+      seed: (store) =>
+        store.setItem("scanner-queue", JSON.stringify([past, inside])),
+    });
+    await drain();
 
-      expect(
-        postedScanBodies(fetchStub).map((body) => body.operation_id),
-      ).toEqual([inside.operationId]);
-    } finally {
-      fetchStub.restore();
-    }
+    expect(
+      postedScanBodies(fetchStub).map((body) => body.operation_id),
+    ).toEqual([inside.operationId]);
   });
 });

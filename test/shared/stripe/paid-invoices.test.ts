@@ -14,14 +14,10 @@ const readAnswering = async (
   invoices: ReturnType<typeof stripePaidInvoice>[],
 ) => {
   const client = await stripeClient();
-  const list = stub(client.invoices, "listPaid", () =>
+  using _list = stub(client.invoices, "listPaid", () =>
     Promise.resolve(invoices),
   );
-  try {
-    return await stripeApi.readPaidInvoices("sub_1");
-  } finally {
-    list.restore();
-  }
+  return await stripeApi.readPaidInvoices("sub_1");
 };
 
 describeWithEnv("Stripe paid invoices", { db: true }, () => {

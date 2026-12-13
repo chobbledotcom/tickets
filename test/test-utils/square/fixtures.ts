@@ -49,14 +49,10 @@ export const withSquareClient = async <Result>(
   body: (mock: SquareMock) => Result | Promise<Result>,
 ): Promise<Result> => {
   const mock = createMockClient(impls);
-  const client = stub(squareApi, "getSquareClient", () =>
+  using _client = stub(squareApi, "getSquareClient", () =>
     Promise.resolve(mock.client),
   );
-  try {
-    return await body(mock);
-  } finally {
-    client.restore();
-  }
+  return await body(mock);
 };
 
 /**

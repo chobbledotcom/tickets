@@ -55,20 +55,12 @@ describeWithEnv(
       const { reference, sessionId } =
         await stageSignedSumupCheckout(CHECKOUT_ID);
       await makeSumupCheckoutDue(CHECKOUT_ID);
-      const restore = withSumupCheckoutStatus(reference, "PAID", "txn_race");
+      using _restore = withSumupCheckoutStatus(reference, "PAID", "txn_race");
       const attemptResponses = attempts.map((attempt) => attempt(sessionId));
-      try {
-        await Promise.all([
-          callback(),
-          runSumupRecovery(),
-          ...attemptResponses,
-        ]);
-        // The attempts raced above; this second await only reads their
-        // settled answers.
-        return await Promise.all(attemptResponses);
-      } finally {
-        restore.restore();
-      }
+      await Promise.all([callback(), runSumupRecovery(), ...attemptResponses]);
+      // The attempts raced above; this second await only reads their
+      // settled answers.
+      return await Promise.all(attemptResponses);
     };
 
     it("books exactly once when the callback and the check run together", async () => {

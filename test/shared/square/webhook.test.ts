@@ -54,20 +54,16 @@ describeSquare(() => {
     it("returns error when webhook signature key not configured", async () => {
       await resetDb();
       await createTestDb();
-      const errorSpy = spy(console, "error");
-      try {
-        await expectInvalid(
-          '{"test": true}',
-          "somesig",
-          "Webhook signature key not configured",
-        );
-        expect(errorSpy.calls).toHaveLength(1);
-        expect(errorSpy.calls[0]!.args[0]).toBe(
-          '[Error] E_CONFIG_MISSING detail="Square webhook signature key"',
-        );
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      await expectInvalid(
+        '{"test": true}',
+        "somesig",
+        "Webhook signature key not configured",
+      );
+      expect(errorSpy.calls).toHaveLength(1);
+      expect(errorSpy.calls[0]!.args[0]).toBe(
+        '[Error] E_CONFIG_MISSING detail="Square webhook signature key"',
+      );
     });
 
     it("returns error for invalid signature", async () => {
@@ -78,26 +74,22 @@ describeSquare(() => {
           TEST_NOTIFICATION_URL,
         );
       const receivedSignature = "mismatched-sig";
-      const errorSpy = spy(console, "error");
-      try {
-        await expectInvalid(
-          payload,
-          receivedSignature,
-          "Signature verification failed",
-        );
-        expect(errorSpy.calls).toHaveLength(1);
-        expect(errorSpy.calls[0]!.args[0]).toBe(
-          `[Error] E_SQUARE_SIGNATURE detail="mismatch: notificationUrl=${TEST_NOTIFICATION_URL}, receivedLength=${receivedSignature.length}, expectedLength=${expectedSignature.length}, receivedPrefix=${receivedSignature.slice(
-            0,
-            8,
-          )}..., expectedPrefix=${expectedSignature.slice(
-            0,
-            8,
-          )}..., bodyLength=${toBytes(payload).length}"`,
-        );
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      await expectInvalid(
+        payload,
+        receivedSignature,
+        "Signature verification failed",
+      );
+      expect(errorSpy.calls).toHaveLength(1);
+      expect(errorSpy.calls[0]!.args[0]).toBe(
+        `[Error] E_SQUARE_SIGNATURE detail="mismatch: notificationUrl=${TEST_NOTIFICATION_URL}, receivedLength=${receivedSignature.length}, expectedLength=${expectedSignature.length}, receivedPrefix=${receivedSignature.slice(
+          0,
+          8,
+        )}..., expectedPrefix=${expectedSignature.slice(
+          0,
+          8,
+        )}..., bodyLength=${toBytes(payload).length}"`,
+      );
     });
 
     it("does not log an error for a valid signature", async () => {
@@ -106,16 +98,12 @@ describeSquare(() => {
         TEST_SECRET,
         TEST_NOTIFICATION_URL,
       );
-      const errorSpy = spy(console, "error");
-      try {
-        expect(await verify(payload, signature)).toEqual({
-          listing: TEST_EVENT,
-          valid: true,
-        });
-        expect(errorSpy.calls).toHaveLength(0);
-      } finally {
-        errorSpy.restore();
-      }
+      using errorSpy = spy(console, "error");
+      expect(await verify(payload, signature)).toEqual({
+        listing: TEST_EVENT,
+        valid: true,
+      });
+      expect(errorSpy.calls).toHaveLength(0);
     });
 
     it("returns error for invalid JSON payload with valid signature", async () => {

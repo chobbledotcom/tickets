@@ -232,20 +232,15 @@ describeWithEnv(
             reason: "capacity_exceeded" as const,
             success: false as const,
           });
-        const mockCreate = stub(attendeesApi, "createAttendeeAtomic", failure);
-        const mockBooking = stub(attendeesApi, "createBookingAtomic", failure);
+        using _mockCreate = stub(attendeesApi, "createAttendeeAtomic", failure);
+        using _mockBooking = stub(attendeesApi, "createBookingAtomic", failure);
 
-        try {
-          await expectBookOneEachRejected(
-            `${listing1.slug}+${listing2.slug}`,
-            listing1.id,
-            listing2.id,
-            "no longer has enough spots",
-          );
-        } finally {
-          mockCreate.restore();
-          mockBooking.restore();
-        }
+        await expectBookOneEachRejected(
+          `${listing1.slug}+${listing2.slug}`,
+          listing1.id,
+          listing2.id,
+          "no longer has enough spots",
+        );
       });
 
       it("ticket free registration succeeds for both listings", async () => {

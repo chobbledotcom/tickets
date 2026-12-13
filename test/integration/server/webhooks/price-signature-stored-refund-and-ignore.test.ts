@@ -167,31 +167,27 @@ describeWithEnv(
       // the thrown error answers the provider 503 — it redelivers and the whole
       // booking is tried again. No money is refunded on a guess.
       const { attendeesApi } = await import("#db/attendees/api.ts");
-      const boom = stub(attendeesApi, "createBookingAtomic", () =>
+      using _boom = stub(attendeesApi, "createBookingAtomic", () =>
         Promise.reject(new Error("synthetic create failure")),
       );
       using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
-      try {
-        await runWebhook(
-          {
-            id: "cs_crash_store",
-            metadata: signedMeta(1000, {
-              items: singleItem(listing.id, 1, 1000),
-            }),
-          },
-          async (refund) => {
-            // The 503 body is an error page, not JSON: check the status only.
-            expect((await webhookRequest()).status).toBe(503);
-            expect(await getAttendeesRaw(listing.id)).toEqual([]);
-            expect(refund.calls.length).toBe(0);
-            // The reservation was released, so the redelivery starts fresh.
-            const record = await getProcessedPayment("cs_crash_store");
-            expect(record).toBeNull();
-          },
-        );
-      } finally {
-        boom.restore();
-      }
+      await runWebhook(
+        {
+          id: "cs_crash_store",
+          metadata: signedMeta(1000, {
+            items: singleItem(listing.id, 1, 1000),
+          }),
+        },
+        async (refund) => {
+          // The 503 body is an error page, not JSON: check the status only.
+          expect((await webhookRequest()).status).toBe(503);
+          expect(await getAttendeesRaw(listing.id)).toEqual([]);
+          expect(refund.calls.length).toBe(0);
+          // The reservation was released, so the redelivery starts fresh.
+          const record = await getProcessedPayment("cs_crash_store");
+          expect(record).toBeNull();
+        },
+      );
     });
 
     it("a signed session for a since-deleted listing is kept as a ghost and refunded", async () => {
@@ -314,21 +310,16 @@ describeWithEnv(
         _origin: "other-instance.example.test",
         price_proof: `1000.${"A".repeat(44)}`,
       };
-      const refund = stubRefundOk();
-      const retrieve = stubRetrieveCheckoutSession({
+      using refund = stubRefundOk();
+      using _retrieve = stubRetrieveCheckoutSession({
         amountTotal: 1000,
         metadata,
         paymentIntent: "pi_cs_foreign_redirect",
         sessionId: "cs_foreign_redirect",
       });
-      try {
-        const response = await redirectRequest("cs_foreign_redirect");
-        assertStringIncludes(await response.text(), "belongs to this site");
-        expect(refund.calls.length).toBe(0);
-      } finally {
-        retrieve.restore();
-        refund.restore();
-      }
+      const response = await redirectRequest("cs_foreign_redirect");
+      assertStringIncludes(await response.text(), "belongs to this site");
+      expect(refund.calls.length).toBe(0);
     });
 
     // ---- failed-refund behaviour for a stored booking -------------------------

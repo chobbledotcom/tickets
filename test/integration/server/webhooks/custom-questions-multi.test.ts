@@ -81,7 +81,7 @@ describeWithEnv(
         text: "Size?",
       });
 
-      const mockVerify = await stubWebhookVerify(
+      using _mockVerify = await stubWebhookVerify(
         checkoutSessionEvent({
           amountTotal: 500,
           eventId: "evt_answer",
@@ -101,26 +101,22 @@ describeWithEnv(
         }),
       );
 
-      try {
-        const response = await handleRequest(
-          mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-        );
-        expect(response.status).toBe(200);
+      const response = await handleRequest(
+        mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
+      );
+      expect(response.status).toBe(200);
 
-        // Verify answers were saved for the created attendee
-        const { getAttendeesRaw } = await import(
-          "#test-utils/db-helpers/attendees.ts"
-        );
-        const attendees = await getAttendeesRaw(listing1.id);
-        expect(attendees.length).toBe(1);
-        const answerMap = await getAttendeeAnswersBatch([attendees[0]!.id], {
-          texts: false,
-        });
-        const attendeeAnswers = answerMap.get(attendees[0]!.id) ?? [];
-        expect(attendeeAnswers).toEqual([a.id]);
-      } finally {
-        mockVerify.restore();
-      }
+      // Verify answers were saved for the created attendee
+      const { getAttendeesRaw } = await import(
+        "#test-utils/db-helpers/attendees.ts"
+      );
+      const attendees = await getAttendeesRaw(listing1.id);
+      expect(attendees.length).toBe(1);
+      const answerMap = await getAttendeeAnswersBatch([attendees[0]!.id], {
+        texts: false,
+      });
+      const attendeeAnswers = answerMap.get(attendees[0]!.id) ?? [];
+      expect(attendeeAnswers).toEqual([a.id]);
     });
 
     it("saves custom question answers for paid multi-ticket checkout", async () => {

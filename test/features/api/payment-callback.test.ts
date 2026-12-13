@@ -50,13 +50,9 @@ const settleStaged = async (
   checkoutId: string,
   reference: string,
 ): Promise<CallbackOutcome> => {
-  const restore = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
-  try {
-    const { resolved } = await resolveSumupCheckoutById(checkoutId, "Webhook");
-    return await settlePaymentCallback(resolved);
-  } finally {
-    restore.restore();
-  }
+  using _restore = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
+  const { resolved } = await resolveSumupCheckoutById(checkoutId, "Webhook");
+  return await settlePaymentCallback(resolved);
 };
 
 /** Settle a staged checkout the way the released build did: it named a SumUp
@@ -65,20 +61,16 @@ const settleAsReleasedBuild = async (
   checkoutId: string,
   reference: string,
 ): Promise<CallbackOutcome> => {
-  const restore = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
-  try {
-    const { resolved } = await resolveSumupCheckoutById(checkoutId, "Webhook");
-    if (
-      resolved === null ||
-      typeof resolved === "string" ||
-      !("paymentStatus" in resolved)
-    ) {
-      throw new Error("The staged checkout did not resolve to a session");
-    }
-    return await settlePaymentCallback({ ...resolved, id: reference });
-  } finally {
-    restore.restore();
+  using _restore = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
+  const { resolved } = await resolveSumupCheckoutById(checkoutId, "Webhook");
+  if (
+    resolved === null ||
+    typeof resolved === "string" ||
+    !("paymentStatus" in resolved)
+  ) {
+    throw new Error("The staged checkout did not resolve to a session");
   }
+  return await settlePaymentCallback({ ...resolved, id: reference });
 };
 
 describeWithEnv("settlePaymentCallback", { db: true }, () => {

@@ -96,11 +96,12 @@ describeWithEnv(
       // Capture the real form submission, then use the production sealer.
       const { stubCheckout } = await import("#test-utils/checkout.ts");
       const { checkout, getCaptured } = stubCheckout("cs_round_trip");
-      const { expectCheckoutRedirect } = await import(
-        "#test-utils/assertions.ts"
-      );
-      const { submitTicketForm } = await import("#test-utils/csrf.ts");
-      try {
+      {
+        using _checkout = checkout;
+        const { expectCheckoutRedirect } = await import(
+          "#test-utils/assertions.ts"
+        );
+        const { submitTicketForm } = await import("#test-utils/csrf.ts");
         expectCheckoutRedirect(
           await submitTicketForm(listing.slug, {
             email: "rt@example.com",
@@ -108,8 +109,6 @@ describeWithEnv(
             [`question${question.id}`]: "Step-free entrance",
           }),
         );
-      } finally {
-        checkout.restore();
       }
 
       expect(getCaptured()!.textAnswers).toEqual({

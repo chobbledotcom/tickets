@@ -58,7 +58,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         unitPrice: 500,
       });
 
-      const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
+      using _mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve(
           stubCheckoutSession({
             amount_total: 500,
@@ -78,28 +78,24 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
         ),
       );
 
-      try {
-        // Process payment to get redirect with token, then render the page
-        const { redirectResponse, response, html } =
-          await renderPaymentSuccess("cs_token_verify");
-        const location = expectRedirect(redirectResponse);
-        expect(response.status).toBe(200);
+      // Process payment to get redirect with token, then render the page
+      const { redirectResponse, response, html } =
+        await renderPaymentSuccess("cs_token_verify");
+      const location = expectRedirect(redirectResponse);
+      expect(response.status).toBe(200);
 
-        // Should have ticket link with verified token
-        expectIncludesAll(html, [
-          "View your order",
-          'target="_blank"',
-          "/t/",
-          // Should have thank_you_url for single-listing purchase
-          "https://example.com/verified-thanks",
-        ]);
+      // Should have ticket link with verified token
+      expectIncludesAll(html, [
+        "View your order",
+        'target="_blank"',
+        "/t/",
+        // Should have thank_you_url for single-listing purchase
+        "https://example.com/verified-thanks",
+      ]);
 
-        // Token in the link should match the one in the redirect URL
-        const tokenFromUrl = decodeURIComponent(location.split("tokens=")[1]!);
-        assertStringIncludes(html, `/t/${tokenFromUrl}`);
-      } finally {
-        mockRetrieve.restore();
-      }
+      // Token in the link should match the one in the redirect URL
+      const tokenFromUrl = decodeURIComponent(location.split("tokens=")[1]!);
+      assertStringIncludes(html, `/t/${tokenFromUrl}`);
     });
 
     it("shows email notice on payment success when email configured", async () => {

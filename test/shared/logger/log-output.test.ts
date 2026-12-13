@@ -120,13 +120,9 @@ describe("createRequestTimer", () => {
     // Drive performance.now() deterministically so the elapsed value is the
     // exact difference (subtraction), not now/start (which would round to ~1).
     let clock = 1000;
-    const perfStub = stub(performance, "now", () => clock);
-    try {
-      const getElapsed = createRequestTimer(); // start = 1000
-      clock = 1500;
-      expect(getElapsed()).toBe(500);
-    } finally {
-      perfStub.restore();
-    }
+    using _perfStub = stub(performance, "now", () => clock);
+    const getElapsed = createRequestTimer(); // start = 1000
+    clock = 1500;
+    expect(getElapsed()).toBe(500);
   });
 });

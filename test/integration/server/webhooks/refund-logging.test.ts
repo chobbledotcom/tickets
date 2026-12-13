@@ -90,7 +90,7 @@ describeWithEnv("server webhooks > refund logging", { db: true }, () => {
   it("automatic refund logs to activity log for price mismatch", async () => {
     const listing = await createStripeTestListing();
 
-    const mockVerify = await stubWebhookVerify(
+    using _mockVerify = await stubWebhookVerify(
       checkoutSessionEvent({
         amountTotal: 500,
         eventId: "evt_refund_activity",
@@ -107,19 +107,14 @@ describeWithEnv("server webhooks > refund logging", { db: true }, () => {
       }),
     );
 
-    const mockRefund = stubRefundPayment("re_activity", 500);
+    using _mockRefund = stubRefundPayment("re_activity", 500);
 
-    try {
-      const response = await handleRequest(
-        mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-      );
-      expect(response.status).toBe(200);
+    const response = await handleRequest(
+      mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
+    );
+    expect(response.status).toBe(200);
 
-      const refundEntry = await findRefundActivityEntry(listing.id);
-      assertStringIncludes(refundEntry.message, "price");
-    } finally {
-      mockVerify.restore();
-      mockRefund.restore();
-    }
+    const refundEntry = await findRefundActivityEntry(listing.id);
+    assertStringIncludes(refundEntry.message, "price");
   });
 });

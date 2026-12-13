@@ -129,17 +129,10 @@ describe("Apple Wallet signing", () => {
   });
 
   it("imports both signing keys as non-extractable", async () => {
-    const importSpy = spy(crypto.subtle, "importKey");
-    try {
-      await sign("{}");
-      expect(importSpy.calls.length).toBe(2);
-      expect(importSpy.calls.map(({ args }) => args[3])).toEqual([
-        false,
-        false,
-      ]);
-    } finally {
-      importSpy.restore();
-    }
+    using importSpy = spy(crypto.subtle, "importKey");
+    await sign("{}");
+    expect(importSpy.calls.length).toBe(2);
+    expect(importSpy.calls.map(({ args }) => args[3])).toEqual([false, false]);
   });
 
   it("signs with an unencrypted PKCS#8 RSA key", async () => {
@@ -207,15 +200,11 @@ describe("Apple Wallet signing", () => {
   });
 
   it("does not turn a signing failure into a credential mismatch", async () => {
-    const signStub = stub(crypto.subtle, "sign", () =>
+    using _signStub = stub(crypto.subtle, "sign", () =>
       Promise.reject(new Error("crypto unavailable")),
     );
-    try {
-      await expect(
-        isValidAppleSigningPair(creds.signingCert, creds.signingKey),
-      ).rejects.toThrow("crypto unavailable");
-    } finally {
-      signStub.restore();
-    }
+    await expect(
+      isValidAppleSigningPair(creds.signingCert, creds.signingKey),
+    ).rejects.toThrow("crypto unavailable");
   });
 });

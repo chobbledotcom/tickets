@@ -234,17 +234,13 @@ describeStripe("Stripe webhook cleanup", () => {
             }),
         },
       } as StripeClient;
-      const createStub = stub(stripeClientRuntime, "create", () => client);
+      using createStub = stub(stripeClientRuntime, "create", () => client);
 
-      try {
-        await cleanupOldWebhookEndpoints("sk_test_key", webhookUrl, "we_keep", [
-          "we_stale",
-          "we_keep",
-          "we_stale",
-        ]);
-      } finally {
-        createStub.restore();
-      }
+      await cleanupOldWebhookEndpoints("sk_test_key", webhookUrl, "we_keep", [
+        "we_stale",
+        "we_keep",
+        "we_stale",
+      ]);
 
       expect(deleted).toEqual(["we_stale"]);
       // Cleanup must not retry network requests: a slow retry loop would
@@ -269,12 +265,10 @@ describeStripe("Stripe webhook cleanup", () => {
           }) as StripeClient["webhookEndpoints"]["list"],
         } as StripeClient["webhookEndpoints"],
       } as StripeClient;
-      const createStub = stub(stripeClientRuntime, "create", () => client);
+      {
+        using _createStub = stub(stripeClientRuntime, "create", () => client);
 
-      try {
         await cleanupOldWebhookEndpoints("sk_test_old", null, null, ["we_old"]);
-      } finally {
-        createStub.restore();
       }
 
       expect(listCalls).toBe(0);

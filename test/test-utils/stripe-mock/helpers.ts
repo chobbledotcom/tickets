@@ -100,13 +100,9 @@ const withDenoMethodStub = async <
   body: () => Promise<void>,
 ): Promise<void> => {
   const original = Deno[method];
-  const methodStub = stub(Deno, method, replacement(original) as never);
+  using _methodStub = stub(Deno, method, replacement(original) as never);
 
-  try {
-    await body();
-  } finally {
-    methodStub.restore();
-  }
+  await body();
 };
 
 export const withLockRemovedDuringRead = async (

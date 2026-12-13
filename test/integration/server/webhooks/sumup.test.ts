@@ -60,20 +60,14 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   it("processes an unsigned SumUp webhook end to end, idempotently", async () => {
     const { reference } = await stageSumupCheckout();
-    const restore = withSumupCheckoutStatus(reference, "PAID", "txn_e2e");
-    try {
-      const response = await handleRequest(
-        mockWebhookRequest(sumupWebhookEvent),
-      );
-      expect(response.status).toBe(200);
-      expect((await response.json()).processed).toBe(true);
+    using _restore = withSumupCheckoutStatus(reference, "PAID", "txn_e2e");
+    const response = await handleRequest(mockWebhookRequest(sumupWebhookEvent));
+    expect(response.status).toBe(200);
+    expect((await response.json()).processed).toBe(true);
 
-      // A retried webhook resolves to the already-created attendee
-      const retry = await handleRequest(mockWebhookRequest(sumupWebhookEvent));
-      expect((await retry.json()).processed).toBe(true);
-    } finally {
-      restore.restore();
-    }
+    // A retried webhook resolves to the already-created attendee
+    const retry = await handleRequest(mockWebhookRequest(sumupWebhookEvent));
+    expect((await retry.json()).processed).toBe(true);
   });
 
   it("acknowledges a verified pending webhook without decrypting its order", async () => {
@@ -81,14 +75,10 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     await execute(
       sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
     );
-    const restore = withSumupCheckoutStatus(reference, "PENDING", "");
-    try {
-      const response = await postSumupWebhook();
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ status: "pending" });
-    } finally {
-      restore.restore();
-    }
+    using _restore = withSumupCheckoutStatus(reference, "PENDING", "");
+    const response = await postSumupWebhook();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "pending" });
   });
 
   it("keeps typed answers sealed until the callback writes a receipt", async () => {
@@ -156,14 +146,14 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     });
 
     await configureTestEmail();
-    const mail = stubFetch((url) => {
+    using mail = stubFetch((url) => {
       expect(url).toBe("https://api.resend.com/emails");
       return new Response();
     });
     const emails = (): string[] =>
       mail.calls.map(({ args: [, init] }) => String(init?.body));
-    const paid = withSumupCheckoutStatus(reference, "PAID", "txn_sealed");
-    try {
+    using _paid = withSumupCheckoutStatus(reference, "PAID", "txn_sealed");
+    {
       const first = await postSumupWebhook();
       expect(first.status).toBe(200);
       expect(await first.json()).toMatchObject({ processed: true });
@@ -199,9 +189,6 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
         "Call my parent",
         "Ask for Ava",
       ]);
-    } finally {
-      paid.restore();
-      mail.restore();
     }
   });
 
@@ -211,22 +198,18 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
    * a log or acknowledged. */
   const expectRefusedLocally = async (id: string) => {
     await stageSumupCheckout();
-    const fetchStub = stub(sumupApi, "readCheckoutById", () =>
+    using fetchStub = stub(sumupApi, "readCheckoutById", () =>
       Promise.resolve({ status: "missing" as const }),
     );
-    try {
-      const response = await handleRequest(
-        mockWebhookRequest({ event_type: "CHECKOUT_STATUS_CHANGED", id }),
-      );
-      expect(response.status).toBe(503);
-      expect(response.headers.get("content-type")).toBe(
-        "text/plain; charset=utf-8",
-      );
-      expect(await response.text()).toBe("Payment verification failed");
-      expect(fetchStub.calls.length).toBe(0);
-    } finally {
-      fetchStub.restore();
-    }
+    const response = await handleRequest(
+      mockWebhookRequest({ event_type: "CHECKOUT_STATUS_CHANGED", id }),
+    );
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toBe(
+      "text/plain; charset=utf-8",
+    );
+    expect(await response.text()).toBe("Payment verification failed");
+    expect(fetchStub.calls.length).toBe(0);
   };
 
   it("refuses an oversized SumUp checkout id with the fixed response", () =>
@@ -238,40 +221,32 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   it("shows the cancel page when a SumUp payment fails", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
-    const restore = withSumupCheckoutStatus(reference, "FAILED", "");
-    try {
-      const response = await handleRequest(paymentReturn(sessionId));
-      await expectHtmlResponse(response, 200, "Payment Cancelled");
-    } finally {
-      restore.restore();
-    }
+    using _restore = withSumupCheckoutStatus(reference, "FAILED", "");
+    const response = await handleRequest(paymentReturn(sessionId));
+    await expectHtmlResponse(response, 200, "Payment Cancelled");
   });
 
   it("renders the waiting page when the return lands before payment confirms", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
-    const restore = withSumupCheckoutStatus(reference, "PENDING", "");
-    try {
-      const response = await handleRequest(paymentReturn(sessionId));
+    using _restore = withSumupCheckoutStatus(reference, "PENDING", "");
+    const response = await handleRequest(paymentReturn(sessionId));
 
-      expect(response.status).toBe(200);
-      // The page's copy and link contract live with the classify and
-      // template tests; this route-level leg proves the staged row opened,
-      // the reload scheduled itself, and no error was paged.
-      assertStringIncludes(
-        await response.text(),
-        "30;url=/payment/success?session_id=",
-      );
-      expect(logLogged(debugSpy, "not confirmed yet")).toBe(true);
-      expect(errors.contains("E_PAYMENT_SESSION")).toBe(false);
-    } finally {
-      restore.restore();
-    }
+    expect(response.status).toBe(200);
+    // The page's copy and link contract live with the classify and
+    // template tests; this route-level leg proves the staged row opened,
+    // the reload scheduled itself, and no error was paged.
+    assertStringIncludes(
+      await response.text(),
+      "30;url=/payment/success?session_id=",
+    );
+    expect(logLogged(debugSpy, "not confirmed yet")).toBe(true);
+    expect(errors.contains("E_PAYMENT_SESSION")).toBe(false);
   });
 
   it("the same return books successfully once the callback completes it", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
     let status: "PAID" | "PENDING" = "PENDING";
-    const restore = stub(sumupApi, "readCheckoutById", () =>
+    using _restore = stub(sumupApi, "readCheckoutById", () =>
       Promise.resolve({
         resource: {
           amountMinor: 1000,
@@ -283,34 +258,27 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
         status: "found" as const,
       }),
     );
-    try {
-      const waiting = await handleRequest(paymentReturn(sessionId));
-      // Nothing booked yet: the payment is unconfirmed, so the buyer is
-      // still waiting rather than holding a ticket.
-      expect(waiting.status).toBe(200);
-      assert(!(await waiting.text()).includes('data-payment-result="success"'));
+    const waiting = await handleRequest(paymentReturn(sessionId));
+    // Nothing booked yet: the payment is unconfirmed, so the buyer is
+    // still waiting rather than holding a ticket.
+    expect(waiting.status).toBe(200);
+    assert(!(await waiting.text()).includes('data-payment-result="success"'));
 
-      status = "PAID";
-      const booked = await handleRequest(mockWebhookRequest(sumupWebhookEvent));
-      expect((await booked.json()).processed).toBe(true);
-      await expectBookedExactlyOnce();
+    status = "PAID";
+    const booked = await handleRequest(mockWebhookRequest(sumupWebhookEvent));
+    expect((await booked.json()).processed).toBe(true);
+    await expectBookedExactlyOnce();
 
-      // Re-checking the exact same return now books for the browser: it
-      // redirects to the ticket tokens and the success page behind them.
-      const returned = await handleRequest(paymentReturn(sessionId));
-      expect(returned.status).toBe(302);
-      const tokensLocation = returned.headers.get("location") ?? "";
-      assertStringIncludes(tokensLocation, "/payment/success?tokens=");
-      const success = await handleRequest(mockRequest(tokensLocation));
-      expect(success.status).toBe(200);
-      assertStringIncludes(
-        await success.text(),
-        'data-payment-result="success"',
-      );
-      await expectBookedExactlyOnce();
-    } finally {
-      restore.restore();
-    }
+    // Re-checking the exact same return now books for the browser: it
+    // redirects to the ticket tokens and the success page behind them.
+    const returned = await handleRequest(paymentReturn(sessionId));
+    expect(returned.status).toBe(302);
+    const tokensLocation = returned.headers.get("location") ?? "";
+    assertStringIncludes(tokensLocation, "/payment/success?tokens=");
+    const success = await handleRequest(mockRequest(tokensLocation));
+    expect(success.status).toBe(200);
+    assertStringIncludes(await success.text(), 'data-payment-result="success"');
+    await expectBookedExactlyOnce();
   });
 
   /** Keep the provider's charge observation stale until the test makes the
@@ -433,7 +401,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   ] as const) {
     it(`does not repeat a keyless refund after crashing ${name}`, async () => {
       const { reference } = await stageSumupCheckout();
-      const checkout = withSumupCheckoutStatus(
+      using _checkout = withSumupCheckoutStatus(
         reference,
         "PAID",
         `txn_crash_${providerCallLanded}`,
@@ -442,12 +410,12 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       let returned = false;
       let attempts = 0;
       let providerCalls = 0;
-      const read = stub(sumupPaymentProvider, "readCharge", () =>
+      using _read = stub(sumupPaymentProvider, "readCharge", () =>
         Promise.resolve(
           foundCharge(returned ? fullyRefundedMoney() : chargeMoney()),
         ),
       );
-      const refund = stub(sumupPaymentProvider, "refundCharge", () => {
+      using _refund = stub(sumupPaymentProvider, "refundCharge", () => {
         attempts += 1;
         if (providerCallLanded) providerCalls += 1;
         if (attempts === 1) {
@@ -458,26 +426,20 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
           reason: "network_error" as const,
         });
       });
-      try {
-        await expect(postSumupWebhook()).rejects.toThrow(
-          `simulated crash ${name}`,
-        );
-        expect((await postSumupWebhook()).status).toBe(503);
-        expect(attempts).toBe(1);
-        expect(providerCalls).toBe(providerCallLanded ? 1 : 0);
+      await expect(postSumupWebhook()).rejects.toThrow(
+        `simulated crash ${name}`,
+      );
+      expect((await postSumupWebhook()).status).toBe(503);
+      expect(attempts).toBe(1);
+      expect(providerCalls).toBe(providerCallLanded ? 1 : 0);
 
-        returned = true;
-        const settled = await postSumupWebhook();
-        expect({
-          body: await settled.text(),
-          status: settled.status,
-        }).toMatchObject({ status: 200 });
-        expect(attempts).toBe(1);
-      } finally {
-        refund.restore();
-        read.restore();
-        checkout.restore();
-      }
+      returned = true;
+      const settled = await postSumupWebhook();
+      expect({
+        body: await settled.text(),
+        status: settled.status,
+      }).toMatchObject({ status: 200 });
+      expect(attempts).toBe(1);
     });
   }
 });

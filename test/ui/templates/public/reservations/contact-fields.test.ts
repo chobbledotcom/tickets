@@ -21,12 +21,8 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 /** Run `fn` as though Square is the payment provider, the only provider that
  * imposes an email field on a paid order. */
 const underSquare = <T>(fn: () => T): T => {
-  const s = stub(fieldsApi, "getSettingCached", () => "square");
-  try {
-    return fn();
-  } finally {
-    s.restore();
-  }
+  using _s = stub(fieldsApi, "getSettingCached", () => "square");
+  return fn();
 };
 
 /** A listing on the page, carrying the fields its row names. */

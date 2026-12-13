@@ -23,53 +23,45 @@ describeWithEnv("server > SumUp callback after recovery", { db: true }, () => {
     // callback must not be trying to make one.
     const { reference } = await stageSignedSumupCheckout(CHECKOUT_ID);
     await makeSumupCheckoutDue(CHECKOUT_ID);
-    const restore = withSumupCheckoutStatus(reference, "PAID", "txn_late");
-    try {
-      await runSumupRecovery();
-      expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("finished");
-      expect(await tableRowCount("attendees")).toBe(1);
+    using _restore = withSumupCheckoutStatus(reference, "PAID", "txn_late");
+    await runSumupRecovery();
+    expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("finished");
+    expect(await tableRowCount("attendees")).toBe(1);
 
-      const response = await handleRequest(
-        mockWebhookRequest({
-          event_type: "CHECKOUT_STATUS_CHANGED",
-          id: CHECKOUT_ID,
-        }),
-      );
+    const response = await handleRequest(
+      mockWebhookRequest({
+        event_type: "CHECKOUT_STATUS_CHANGED",
+        id: CHECKOUT_ID,
+      }),
+    );
 
-      // The callback is answered, not refused: the booking it names exists.
-      expect(response.status).toBe(200);
-      expect((await response.json()).processed).toBe(true);
-      await expectBookedExactlyOnce();
-      // The callback path raises no recovery event, so a closed row stays
-      // closed rather than being asked for a move it refuses.
-      expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("finished");
-    } finally {
-      restore.restore();
-    }
+    // The callback is answered, not refused: the booking it names exists.
+    expect(response.status).toBe(200);
+    expect((await response.json()).processed).toBe(true);
+    await expectBookedExactlyOnce();
+    // The callback path raises no recovery event, so a closed row stays
+    // closed rather than being asked for a move it refuses.
+    expect((await sumupRecoveryRow(CHECKOUT_ID)).state).toBe("finished");
   });
 
   it("the buyer returning to the page after the check sees their booking", async () => {
     const { reference, sessionId } =
       await stageSignedSumupCheckout("co_late_return");
     await makeSumupCheckoutDue("co_late_return");
-    const restore = withSumupCheckoutStatus(reference, "PAID", "txn_return");
-    try {
-      await runSumupRecovery();
+    using _restore = withSumupCheckoutStatus(reference, "PAID", "txn_return");
+    await runSumupRecovery();
 
-      const response = await handleRequest(
-        new Request(
-          `https://example.com/payment/success?session_id=${encodeURIComponent(sessionId)}`,
-        ),
-      );
+    const response = await handleRequest(
+      new Request(
+        `https://example.com/payment/success?session_id=${encodeURIComponent(sessionId)}`,
+      ),
+    );
 
-      // The success page redirects to the ticket it already has, rather than
-      // trying to book it again.
-      expect(response.status).toBe(302);
-      await expectBookedExactlyOnce();
-      // The return raises no recovery event, so the closed row stays closed.
-      expect((await sumupRecoveryRow("co_late_return")).state).toBe("finished");
-    } finally {
-      restore.restore();
-    }
+    // The success page redirects to the ticket it already has, rather than
+    // trying to book it again.
+    expect(response.status).toBe(302);
+    await expectBookedExactlyOnce();
+    // The return raises no recovery event, so the closed row stays closed.
+    expect((await sumupRecoveryRow("co_late_return")).state).toBe("finished");
   });
 });

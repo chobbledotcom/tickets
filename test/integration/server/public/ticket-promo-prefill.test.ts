@@ -147,17 +147,14 @@ describeWithEnv(
 
       // And a paid submit carries the matched promo into the checkout intent.
       const { checkout, getCaptured } = stubCheckout("cs_promo_prefill");
-      try {
-        const response = await submitTicketForm(listing.slug, {
-          email: "john@example.com",
-          name: "John Doe",
-          promoCode: sent ?? "",
-        });
-        expect(response.status).toBe(302);
-        expect(capturedModifierQuantity(getCaptured(), promo.id)).toBe(1);
-      } finally {
-        checkout.restore();
-      }
+      using _checkout = checkout;
+      const response = await submitTicketForm(listing.slug, {
+        email: "john@example.com",
+        name: "John Doe",
+        promoCode: sent ?? "",
+      });
+      expect(response.status).toBe(302);
+      expect(capturedModifierQuantity(getCaptured(), promo.id)).toBe(1);
     });
   },
 );

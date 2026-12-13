@@ -22,33 +22,29 @@ import { describeWithEnv } from "#test-utils/db.ts";
 describeWithEnv("square link expiry run", { db: true }, () => {
   it("a run ends due links by what Square answered", async () => {
     await stageDue("sq_run_end", "link_run_end");
-    const read = stub(squareApi, "endLink", () =>
-      Promise.resolve(
-        theAnswer(
-          200,
-          `{"id":"link_run_end","cancelled_order_id":"order_run_end"}`,
+    {
+      using read = stub(squareApi, "endLink", () =>
+        Promise.resolve(
+          theAnswer(
+            200,
+            `{"id":"link_run_end","cancelled_order_id":"order_run_end"}`,
+          ),
         ),
-      ),
-    );
-    try {
+      );
       expect(await runSquareLinkExpiry()).toBe(false);
-    } finally {
-      read.restore();
+      // The stub saw the sealed row's own link id, decrypted only at the send.
+      expect(read.calls[0]?.args[0]).toBe("link_run_end");
     }
-    // The stub saw the sealed row's own link id, decrypted only at the send.
-    expect(read.calls[0]?.args[0]).toBe("link_run_end");
     expect(await storedRow("sq_run_end")).toBeNull();
   });
 
   it("a failed send waits out the failure retry and stays loud", async () => {
     await stageDue("sq_run_fail");
-    const read = stub(squareApi, "endLink", () => {
-      throw new Error("Square could not be reached");
-    });
-    try {
+    {
+      using _read = stub(squareApi, "endLink", () => {
+        throw new Error("Square could not be reached");
+      });
       await runSquareLinkExpiry();
-    } finally {
-      read.restore();
     }
     const stored = await storedRow("sq_run_fail");
     expect(stored?.state).toBe("pending");
@@ -61,13 +57,11 @@ describeWithEnv("square link expiry run", { db: true }, () => {
     for (let index = 0; index < SQUARE_LINK_EXPIRY_BATCH; index++) {
       await stageDue(`sq_full_${index}`);
     }
-    const read = stub(squareApi, "endLink", () =>
-      Promise.resolve(theAnswer(404, `{"errors":[]}`)),
-    );
-    try {
+    {
+      using _read = stub(squareApi, "endLink", () =>
+        Promise.resolve(theAnswer(404, `{"errors":[]}`)),
+      );
       expect(await runSquareLinkExpiry()).toBe(true);
-    } finally {
-      read.restore();
     }
     for (let index = 0; index < SQUARE_LINK_EXPIRY_BATCH; index++) {
       expect(await storedRow(`sq_full_${index}`)).toBeNull();
@@ -81,15 +75,13 @@ describeWithEnv("square link expiry run", { db: true }, () => {
     // The lease passes without an answer.
     await backdateAttempt("sq_run_lease");
 
-    const read = stub(squareApi, "endLink", () => {
-      throw new Error("an expired lease must not reach Square");
-    });
-    try {
+    {
+      using read = stub(squareApi, "endLink", () => {
+        throw new Error("an expired lease must not reach Square");
+      });
       await runSquareLinkExpiry();
-    } finally {
-      read.restore();
+      expect(read.calls).toHaveLength(0);
     }
-    expect(read.calls).toHaveLength(0);
     await expectBackToQueue("sq_run_lease");
   });
 
@@ -98,21 +90,19 @@ describeWithEnv("square link expiry run", { db: true }, () => {
     await stageDue("sq_run_stolen");
 
     let stolen = false;
-    const read = stub(squareApi, "endLink", async () => {
-      if (!stolen) {
-        stolen = true;
-        // While this row is being asked, another runner claims every other
-        // due row, so this run's own claim on them loses.
-        for (const due of await dueRows()) {
-          if (due.state === "pending") await claimSquareLinkEnd(due);
+    {
+      using _read = stub(squareApi, "endLink", async () => {
+        if (!stolen) {
+          stolen = true;
+          // While this row is being asked, another runner claims every other
+          // due row, so this run's own claim on them loses.
+          for (const due of await dueRows()) {
+            if (due.state === "pending") await claimSquareLinkEnd(due);
+          }
         }
-      }
-      return theAnswer(404, `{"errors":[]}`);
-    });
-    try {
+        return theAnswer(404, `{"errors":[]}`);
+      });
       await runSquareLinkExpiry();
-    } finally {
-      read.restore();
     }
 
     // The asked row ended on its 404; the stolen row stays with its runner.

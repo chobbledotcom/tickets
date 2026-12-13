@@ -55,22 +55,18 @@ describeWithEnv(
         const { stripePaymentProvider } = await import(
           "#shared/stripe-provider.ts"
         );
-        const mockCreate = stub(
+        using _mockCreate = stub(
           stripePaymentProvider,
           "createCheckoutSession",
           () => Promise.resolve(null),
         );
 
-        try {
-          await expectBookOneEachRejected(
-            `${listing1.slug}+${listing2.slug}`,
-            listing1.id,
-            listing2.id,
-            "Failed to create payment session",
-          );
-        } finally {
-          mockCreate.restore();
-        }
+        await expectBookOneEachRejected(
+          `${listing1.slug}+${listing2.slug}`,
+          listing1.id,
+          listing2.id,
+          "Failed to create payment session",
+        );
       });
 
       it("ticket paid flow shows validation error from checkout session", async () => {
@@ -84,22 +80,18 @@ describeWithEnv(
         const { stripePaymentProvider } = await import(
           "#shared/stripe-provider.ts"
         );
-        const mockCreate = stub(
+        using _mockCreate = stub(
           stripePaymentProvider,
           "createCheckoutSession",
           () => Promise.resolve({ error: "Invalid phone number format" }),
         );
 
-        try {
-          await expectBookOneEachRejected(
-            `${listing1.slug}+${listing2.slug}`,
-            listing1.id,
-            listing2.id,
-            "Invalid phone number format",
-          );
-        } finally {
-          mockCreate.restore();
-        }
+        await expectBookOneEachRejected(
+          `${listing1.slug}+${listing2.slug}`,
+          listing1.id,
+          listing2.id,
+          "Invalid phone number format",
+        );
       });
 
       it("skips sold-out listings in quantity parsing", async () => {
@@ -148,20 +140,16 @@ describeWithEnv(
         // Mock checkBatchAvailability via attendeesApi to return false,
         // simulating a race condition where listing sells out between page load and check
         const { attendeesApi } = await import("#db/attendees/api.ts");
-        const mockBatch = stub(attendeesApi, "checkBatchAvailability", () =>
+        using _mockBatch = stub(attendeesApi, "checkBatchAvailability", () =>
           Promise.resolve(false),
         );
 
-        try {
-          await expectBookOneEachRejected(
-            `${listing1.slug}+${listing2.slug}`,
-            listing1.id,
-            listing2.id,
-            "some tickets are no longer available",
-          );
-        } finally {
-          mockBatch.restore();
-        }
+        await expectBookOneEachRejected(
+          `${listing1.slug}+${listing2.slug}`,
+          listing1.id,
+          listing2.id,
+          "some tickets are no longer available",
+        );
       });
     });
 
