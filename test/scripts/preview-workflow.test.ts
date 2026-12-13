@@ -2,7 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { unique } from "#fp";
 import { readCopiedSecrets } from "#scripts/preview/copied-secrets.ts";
-import { readSitePlan, readStripeKey } from "#scripts/preview/site-plan.ts";
+import {
+  readOwner,
+  readSitePlan,
+  readStripeKey,
+} from "#scripts/preview/site-plan.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const WORKFLOW_PATH = ".github/workflows/preview.yml";
@@ -61,6 +65,44 @@ const stepText = (job: string, name: string): string => {
   return step;
 };
 
+/** One `deno run` command of a step: the flags that it passes, in order, and
+ *  the script that it runs. */
+type RunCommand = { flags: string[]; script: string };
+
+/** The `deno run` commands of one step, in order. Each command starts at the
+ *  start of a line and continues with `\` to the script that it runs. */
+const runCommands = (step: string): RunCommand[] =>
+  step
+    .split(/^ {10}deno run \\\n/m)
+    .slice(1)
+    .map((block) => {
+      const lines = block
+        .split("\n")
+        .map((line) => line.trim().replace(/\\$/, "").trim())
+        .filter((line) => line !== "");
+      const script = lines.find((line) => line.startsWith("scripts/"));
+      if (script === undefined) {
+        throw new Error("A deno run command of the step names no script.");
+      }
+      return {
+        flags: lines.filter((line) => line.startsWith("--")),
+        script,
+      };
+    });
+
+/** The command of a step that runs the named subcommand of the preview
+ *  script. */
+const commandIn = (step: string, subcommand: string): RunCommand => {
+  const wanted = `scripts/preview.ts ${subcommand} `;
+  const command = runCommands(step).find(({ script }) =>
+    script.startsWith(wanted),
+  );
+  if (command === undefined) {
+    throw new Error(`The step runs no ${subcommand} command.`);
+  }
+  return command;
+};
+
 /** Variables the preview scripts read that are not secrets. The libsql
  *  package reads its build flag when it loads. */
 const NON_SECRET_ENV = ["LIBSQL_JS_DEV"];
@@ -70,18 +112,37 @@ const BUNNY_KEYS = ["BUNNY_ACCESS_KEY", "BUNNY_API_KEY"];
 
 type ReadNames = (getEnv: (key: string) => string | undefined) => unknown;
 
-/** A step that runs a preview script: its job, its name, the reader of its
- * variables, and the variables that the reader does not ask for. */
-const SCRIPT_STEPS: [
+/** The step that completes the setup of a new preview and adds its example
+ *  records, in one devenv shell. */
+const SETUP_STEP = "Set up the preview and add the example records";
+
+/** A `deno run` command of the workflow: the job and step that run it, the
+ *  subcommand of the preview script that it names, the reader of the variables
+ *  that its code asks for, and the variables that the reader does not ask
+ *  for. A final `true` says that the command reads every variable, because the
+ *  app modules that it loads read the app environment. A step that runs
+ *  several commands lists each one. */
+type ScriptCommand = [
   job: string,
-  name: string,
+  step: string,
+  subcommand: string,
   readNames: ReadNames,
   keys: string[],
-][] = [
-  ["deploy", "Create or complete the preview", readCopiedSecrets, BUNNY_KEYS],
-  ["deploy", "Set up the preview", readSitePlan, []],
-  ["cleanup", "Delete the preview", readStripeKey, BUNNY_KEYS],
-  ["reset", "Delete the preview", readStripeKey, BUNNY_KEYS],
+  readsAllEnv?: true,
+];
+
+const SCRIPT_COMMANDS: ScriptCommand[] = [
+  [
+    "deploy",
+    "Create or complete the preview",
+    "ensure",
+    readCopiedSecrets,
+    BUNNY_KEYS,
+  ],
+  ["deploy", SETUP_STEP, "configure", readSitePlan, []],
+  ["deploy", SETUP_STEP, "seed", readOwner, [], true],
+  ["cleanup", "Delete the preview", "remove", readStripeKey, BUNNY_KEYS],
+  ["reset", "Delete the preview", "remove", readStripeKey, BUNNY_KEYS],
 ];
 
 /** The variable names that a reader asks for. */
@@ -94,41 +155,39 @@ const requestedBy = (read: ReadNames): string[] => {
   return asked;
 };
 
-/** The sorted variable names that a step lets `deno run` read. */
-const allowedEnv = (step: string): string[] =>
-  (step.match(/--allow-env=(\S+)/)?.[1] ?? "").split(",").sort();
-
 describe("preview workflow", () => {
-  it("sets up a new preview after the deploy, and reaches only the preview", async () => {
+  it("sets up a new preview and adds its example records in one step, after the deploy", async () => {
     const deploy = jobText(await readWorkflow(), "deploy");
-    const setup = stepText(deploy, "Set up the preview");
+    const setup = stepText(deploy, SETUP_STEP);
 
-    expect(deploy.indexOf("name: Set up the preview")).toBeGreaterThan(
+    expect(deploy.indexOf(`name: ${SETUP_STEP}`)).toBeGreaterThan(
       deploy.indexOf("name: Deploy the build to the existing preview"),
     );
-    expectIncludesAll(setup, [
+    expect(setup).toContain(
       'site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"',
-      '--allow-net="$site_hosts"',
+    );
+    expect(runCommands(setup).map(({ script }) => script)).toEqual([
       'scripts/preview.ts configure "$SITE_URL"',
-    ]);
-    expect(setup).not.toContain("api.bunny.net");
-    expect(setup).not.toContain("BUNNY_");
-  });
-
-  it("seeds the preview after setup, and reaches only the preview", async () => {
-    const deploy = jobText(await readWorkflow(), "deploy");
-    const seed = stepText(deploy, "Add the preview example records");
-
-    expect(
-      deploy.indexOf("name: Add the preview example records"),
-    ).toBeGreaterThan(deploy.indexOf("name: Set up the preview"));
-    expectIncludesAll(seed, [
-      'site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"',
-      '--allow-net="$site_hosts"',
       'scripts/preview.ts seed "$SITE_URL"',
     ]);
-    expect(seed).not.toContain("api.bunny.net");
-    expect(seed).not.toContain("BUNNY_");
+  });
+
+  it("reaches only the preview from each command of the setup step", async () => {
+    const deploy = jobText(await readWorkflow(), "deploy");
+    const setup = stepText(deploy, SETUP_STEP);
+
+    expect(runCommands(setup)).toHaveLength(2);
+    for (const { flags } of runCommands(setup)) {
+      expect(flags.slice(1)).toEqual([
+        "--allow-read",
+        '--allow-net="$site_hosts"',
+        "--allow-sys",
+        "--allow-ffi",
+      ]);
+    }
+    expect(setup.match(/update-mode-hosts\.ts/g) ?? []).toHaveLength(1);
+    expect(setup).not.toContain("api.bunny.net");
+    expect(setup).not.toContain("BUNNY_");
   });
 
   it("deletes the Stripe webhooks when it deletes the preview", async () => {
@@ -291,14 +350,27 @@ describe("preview workflow", () => {
     expect(text).not.toMatch(/scripts\/preview\.ts \w+ "?\$\{\{/);
   });
 
-  for (const [job, name, readNames, keys] of SCRIPT_STEPS) {
-    it(`lets "${name}" read exactly the variables that its code asks for`, async () => {
+  for (const [
+    job,
+    name,
+    subcommand,
+    readNames,
+    keys,
+    readsAllEnv,
+  ] of SCRIPT_COMMANDS) {
+    it(`lets the ${subcommand} command of "${name}" read exactly the variables that its code asks for`, async () => {
       const step = stepText(jobText(await readWorkflow(), job), name);
+      const flags = commandIn(step, subcommand).flags;
+      const envFlag = flags[0] ?? "";
       const asked = requestedBy(readNames);
 
-      expect(allowedEnv(step)).toEqual(
-        [...keys, ...NON_SECRET_ENV, ...asked].sort(),
-      );
+      if (readsAllEnv === true) {
+        expect(envFlag).toEqual("--allow-env");
+      } else {
+        expect(envFlag.slice("--allow-env=".length).split(",").sort()).toEqual(
+          [...keys, ...NON_SECRET_ENV, ...asked].sort(),
+        );
+      }
       for (const variable of asked) {
         expect(step).toContain(
           `          ${variable}: ${githubValue(`secrets.${variable}`)}\n`,
