@@ -41,6 +41,37 @@ const runSetupScript = async (
   };
 };
 
+const runPlanScript = async (
+  platform: string,
+): Promise<{ code: number; output: string }> => {
+  const workflow = await Deno.readTextFile(desktopWorkflowPath);
+  const block = workflow.match(
+    /id: targets[\s\S]*?run: \|\n([\s\S]*?)\n\n {2}build:/,
+  )?.[1];
+  expect(typeof block).toBe("string");
+  const script = (block ?? "")
+    .split("\n")
+    .map((line) => line.slice(10))
+    .join("\n");
+  const temp = await Deno.makeTempDir();
+  try {
+    const outFile = `${temp}/out`;
+    await Deno.writeTextFile(outFile, "");
+    const result = await new Deno.Command("bash", {
+      args: ["-e", "-c", script],
+      env: { GITHUB_OUTPUT: outFile, PLATFORM: platform },
+      stderr: "piped",
+      stdout: "piped",
+    }).output();
+    return {
+      code: result.code,
+      output: await Deno.readTextFile(outFile),
+    };
+  } finally {
+    await Deno.remove(temp, { recursive: true });
+  }
+};
+
 describe("desktop artifact layout", () => {
   it("validates supported target triples and rejects unknown ones", () => {
     for (const target of Object.keys(DESKTOP_TARGETS)) {
@@ -51,7 +82,7 @@ describe("desktop artifact layout", () => {
     );
   });
 
-  it("stages product-named packages and emits platform-tagged release names", () => {
+  it("stages product-named packages with platform release names", () => {
     expect(
       releaseOutputs("x86_64-unknown-linux-gnu", "dist/desktop", "out"),
     ).toEqual({
@@ -110,7 +141,7 @@ describe("desktop artifact layout", () => {
 });
 
 describe("desktop release workflow and pins", () => {
-  it("pins a version and SHA-256 checksum for every supported desktop target", async () => {
+  it("pins a version and SHA-256 hash for every desktop target", async () => {
     const pin = JSON.parse(await Deno.readTextFile(pinPath));
     expect(pin.version).toMatch(/^2\.\d+\.\d+$/);
     expect(Object.keys(pin.targets).toSorted()).toEqual(
@@ -135,7 +166,7 @@ describe("desktop release workflow and pins", () => {
     expect(flake).toContain(`nixpkgs.url = "${devenvRev}";`);
   });
 
-  it("calls publish-desktop only from Create Release after the release succeeds", async () => {
+  it("calls publish-desktop only from Create Release", async () => {
     const release = await Deno.readTextFile(releaseWorkflowPath);
     expectIncludesAll(release, [
       [
@@ -157,23 +188,50 @@ describe("desktop release workflow and pins", () => {
     expect(callers).toEqual([releaseWorkflowPath]);
   });
 
-  it("restricts desktop publication to workflow_call on main and covers all targets", async () => {
+  it("builds ad-hoc artifacts and limits release upload to main", async () => {
     const workflow = await Deno.readTextFile(desktopWorkflowPath);
+    const dispatchBlock = workflow.match(
+      /workflow_dispatch:\n([\s\S]*?)(?=^\S)/m,
+    )?.[1];
+    expect(dispatchBlock).toContain("platform:");
+    expect(dispatchBlock).not.toContain("release_tag");
     expectIncludesAll(workflow, [
       "workflow_call:",
-      "if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'",
+      "workflow_dispatch:",
+      `cancel-in-progress: ${githubExpr("inputs.release_tag == ''")}`,
+      `include: ${githubExpr("fromJSON(needs.plan.outputs.targets)")}`,
+      `runs-on: ${githubExpr("matrix.os")}`,
       `ref: ${githubExpr("github.sha")}`,
       "persist-credentials: false",
       "bash scripts/ci/setup-desktop-deno.sh",
       "bash scripts/ci/deno-install.sh",
       "deno task build:desktop --release",
+      `name: desktop-${githubExpr("matrix.name")}`,
+      "path: dist/desktop/release/*",
+      "if: github.ref == 'refs/heads/main' && inputs.release_tag != ''",
       "gh release upload",
-      "linux-x64",
-      "linux-arm64",
-      "darwin-arm64",
-      "darwin-x64",
-      "windows-x64",
     ]);
+  });
+
+  it("plans all targets or a single platform in publish-desktop", async () => {
+    const all = await runPlanScript("all");
+    expect(all.code).toBe(0);
+    expect(JSON.parse(all.output.replace(/^targets=/, ""))).toEqual([
+      { name: "linux-x64", os: "ubuntu-latest" },
+      { name: "linux-arm64", os: "ubuntu-24.04-arm" },
+      { name: "darwin-arm64", os: "macos-latest" },
+      { name: "darwin-x64", os: "macos-15-intel" },
+      { name: "windows-x64", os: "windows-latest" },
+    ]);
+
+    const win = await runPlanScript("windows-x64");
+    expect(win.code).toBe(0);
+    expect(JSON.parse(win.output.replace(/^targets=/, ""))).toEqual([
+      { name: "windows-x64", os: "windows-latest" },
+    ]);
+
+    const unknown = await runPlanScript("plan9");
+    expect(unknown.code).not.toBe(0);
   });
 
   it("rejects unsupported platforms in setup-desktop-deno.sh", async () => {
@@ -190,7 +248,7 @@ describe("desktop release workflow and pins", () => {
     }
   });
 
-  it("verifies checksums when RUNNER_TEMP contains backslashes", async () => {
+  it("verifies checksums and extracts via PowerShell on Windows", async () => {
     const temp = await Deno.makeTempDir();
     try {
       const payload = new TextEncoder().encode("fake-deno-archive");
@@ -207,15 +265,32 @@ describe("desktop release workflow and pins", () => {
       );
       await writeExecutable(
         `${temp}/uname`,
-        '#!/bin/sh\nif [ "$1" = "-s" ]; then echo MINGW64_NT-10.0; else echo x86_64; fi\n',
+        [
+          "#!/bin/sh",
+          'if [ "$1" = "-s" ]; then echo MINGW64_NT-10.0; else echo x86_64; fi',
+        ].join("\n"),
       );
       await writeExecutable(
         `${temp}/curl`,
-        '#!/bin/sh\nwhile [ "$1" != "--output" ]; do shift; done\nprintf "fake-deno-archive" > "$2"\n',
+        [
+          "#!/bin/sh",
+          'while [ "$1" != "--output" ]; do shift; done',
+          'printf "fake-deno-archive" > "$2"',
+        ].join("\n"),
       );
       await writeExecutable(
-        `${temp}/unzip`,
-        '#!/bin/sh\nwhile [ "$1" != "-d" ]; do shift; done\nprintf "#!/bin/sh\\necho deno 2.9.9\\n" > "$2/deno.exe"\n',
+        `${temp}/cygpath`,
+        '#!/bin/sh\nprintf "WIN:%s\\n" "$2"\n',
+      );
+      await writeExecutable(
+        `${temp}/powershell.exe`,
+        [
+          "#!/bin/sh",
+          `log="${temp}/ps.log"`,
+          'printf "%s|%s|%s\\n" "$ARCHIVE_PATH" "$DEST_DIR" "$*" > "$log"',
+          'dest="$(printf "%s" "$DEST_DIR" | cut -c5-)"',
+          'printf "#!/bin/sh\\necho deno 2.9.9\\n" > "$dest/deno.exe"',
+        ].join("\n"),
       );
       const output = await runSetupScript(temp, {
         DESKTOP_DENO_PIN_FILE: pinFile,
@@ -226,6 +301,9 @@ describe("desktop release workflow and pins", () => {
         RUNNER_TEMP: `${temp}/a\\b`,
       });
       expect(output).toEqual({ code: 0, stderr: "" });
+      const psLog = await Deno.readTextFile(`${temp}/ps.log`);
+      expect(psLog).toContain("WIN:");
+      expect(psLog).toContain("Expand-Archive");
       expect(await Deno.readTextFile(`${temp}/out`)).toContain(
         "target=x86_64-pc-windows-msvc\n",
       );
