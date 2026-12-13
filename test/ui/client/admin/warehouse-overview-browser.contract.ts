@@ -14,6 +14,7 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       await page.setViewportSize({ height: 844, width: 390 });
       await page.goto("/admin/stock/items");
       const search = page.getByRole("searchbox");
+      // single-assignment-ignore: Playwright fills a text box, not an array.
       await search.fill(body.sku);
       await search.press("Enter");
       await page.getByRole("link", { exact: true, name: body.name }).click();
