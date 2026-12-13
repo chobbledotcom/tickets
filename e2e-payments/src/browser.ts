@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { lazyRef } from "#fp";
 import { browserLaunchOptions } from "#scripts/browser-options.ts";
-import { armWitnessedAttempt, interactable } from "./click-witness.ts";
+import { armWitnessedAttempt, waitForInteractable } from "./click-witness.ts";
 import { config } from "./config.ts";
 import { log } from "./log.ts";
 import { artifactsRoot } from "./server.ts";
@@ -45,8 +45,8 @@ export interface BrowserSession {
   select: (name: string, value: string) => Promise<void>;
   /** Click an arbitrary control and wait for the navigation it causes. */
   submitLocator: (locator: Locator) => Promise<void>;
-  /** Type into a visible rich-text editing surface, like the listing
-   * description's markdown editor (whose backing textarea is hidden). */
+  /** Type into a visible rich-text editing surface, such as a custom
+   * question's markdown editor (whose backing textarea is hidden). */
   typeInto: (selector: string, text: string) => Promise<void>;
 }
 
@@ -182,14 +182,15 @@ const frameProbeOf = (page: Page): (() => Promise<boolean>) => {
   return framesAreLive;
 };
 
-/** Act through the page's own DOM APIs (see actThroughDom), but only for a
- * control that is genuinely visible and enabled. */
+/** Act through the page's own DOM APIs (see actThroughDom), waiting up to
+ * the normal action timeout for a lazily mounted control to become visible
+ * before checking that it is enabled. */
 const throughDomIfInteractable = async (
   page: Page,
   control: Locator,
   options: DomActOptions = {},
 ): Promise<void> => {
-  if (!(await interactable(control))) {
+  if (!(await waitForInteractable(control, config.actionTimeoutMs))) {
     throw new Error(`control is not visible or enabled at ${page.url()}`);
   }
   await actThroughDom(control, options);
