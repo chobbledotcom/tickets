@@ -5,6 +5,10 @@ import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { adminBrowser, browserOf } from "#test/specs/support/browser.ts";
 import {
+  linePlacesOnPage,
+  openAttendeeEditor,
+} from "#test/specs/support/e2e-actions.ts";
+import {
   listingIdNamed,
   rememberListingById,
 } from "#test/specs/support/listings.ts";
@@ -12,7 +16,6 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
-import { linePlacesOnPage, openAttendeeEditor } from "#test-utils/e2e.ts";
 import { ALL_CHECKBOXES } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 

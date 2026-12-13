@@ -9,15 +9,13 @@ import { stub } from "@std/testing/mock";
 import type { AttendeeInput } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { Attendee } from "#types";
+import { bookedAttendee } from "./attendee-payments.ts";
 
 /** Create one attendee and return it; a refused create throws. */
 export const createAttendeeOrThrow = async (
   input: AttendeeInput,
-): Promise<Attendee> => {
-  const created = await attendeesApi.createAttendeeAtomic(input);
-  if (!created.success) throw new Error(`create refused: ${created.reason}`);
-  return created.attendees[0]!;
-};
+): Promise<Attendee> =>
+  bookedAttendee(await attendeesApi.createAttendeeAtomic(input));
 
 /** Both requests see a free external id. The winner commits before the loser writes. */
 export const raceAttendeeCreates = async (

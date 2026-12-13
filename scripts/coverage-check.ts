@@ -3,15 +3,47 @@
  * (scripts/run-tests.ts) and the scoped runner (scripts/cov-files.ts).
  */
 
+import { pathToFileURL } from "node:url";
 import { sortedNumbers } from "#fp";
 import { escapeAnnotationValue } from "#scripts/check-report.ts";
+import { escapeRegExp } from "#shared/regexp.ts";
 import { requireValue } from "#shared/required-value.ts";
-// Files excluded from coverage enforcement live in
-// ./check-coverage-exclusions/exclusions.ts. The exclusion ratchet
-// (scripts/check-coverage-exclusions.ts) owns changes to that list: a branch
-// must not add an entry.
-import { COVERAGE_EXCLUSIONS } from "./check-coverage-exclusions/exclusions.ts";
 import { projectRoot } from "./project-root.ts";
+
+/** Directory trees that require 100% line and branch coverage. */
+const COVERED_PREFIXES: readonly string[] = [
+  "src/",
+  "cli/",
+  "scripts/",
+  "test/blackbox/",
+  "test/specs/support/",
+  "test/test-utils/",
+];
+
+/**
+ * The single harness file skipped under `test/test-utils/`.
+ *
+ * Inside a harness run every test isolate takes the prebuilt-snapshot arm, and
+ * outside one only the standalone build arm runs, so no single coverage run
+ * can reach both. Its round-trip behaviour is unit-tested in
+ * `test/test-utils/test-state.test.ts`.
+ *
+ * Do not add any more files to this skip. Answer a coverage gap by fixing or
+ * restructuring the code instead.
+ */
+const SKIPPED_HARNESS_FILE = "test/test-utils/test-state.ts";
+
+const isEnforcedCoverageFile = (file: string): boolean =>
+  file !== SKIPPED_HARNESS_FILE &&
+  COVERED_PREFIXES.some((prefix) => file.startsWith(prefix));
+
+/** Build the `--include` regex for `deno coverage` from the enforced coverage
+ * scope. */
+export const coverageIncludePattern = (root = projectRoot): string => {
+  const base = escapeRegExp(pathToFileURL(root).href.replace(/\/$/, ""));
+  const prefixes = COVERED_PREFIXES.map((prefix) => escapeRegExp(prefix));
+  return `^${base}/(?:${prefixes.join("|")})`;
+};
 
 export type CoverageMetricFailure = {
   covered: number;
@@ -24,6 +56,12 @@ export type CoverageFailure = {
   sourceFile: string;
   lines?: CoverageMetricFailure;
   branches?: CoverageMetricFailure;
+};
+
+export type CoverageCheckOptions = {
+  /** Check every file in the lcov report instead of the enforced scope
+   * alone. */
+  readonly allFiles?: boolean;
 };
 
 const SNIPPET_CONTEXT_LINES = 1;
@@ -90,26 +128,29 @@ const metricFailure = (
   return covered < total ? { covered, total, uncovered } : undefined;
 };
 
-/** Extract source path info from an lcov record, or null if excluded. */
+/** Extract source path info from an lcov record, or null when out of scope.
+ * The gate enforces 100% coverage on production code, scripts, and core test
+ * infrastructure unless `allFiles` is enabled for a scoped probe. */
 const extractRecordSource = (
   record: string,
+  options: CoverageCheckOptions,
 ): { file: string; sourceFile: string } | null => {
   const sourceFile = requireValue(
     record.match(/SF:(.*)/)?.[1],
     "lcov record without an SF: line",
   );
   const file = sourceFile.replace(`${projectRoot}/`, "");
-  if (COVERAGE_EXCLUSIONS.some((exclusion) => file.includes(exclusion))) {
+  if (!options.allFiles && !isEnforcedCoverageFile(file)) {
     return null;
   }
   return { file, sourceFile };
 };
 
 /** Check both line and branch coverage for a single lcov record */
-const checkRecord = (record: string): CoverageFailure | undefined => {
-  const source = extractRecordSource(record);
-  if (!source) return;
-
+const checkRecord = (
+  record: string,
+  source: { file: string; sourceFile: string },
+): CoverageFailure | undefined => {
   const lines = metricFailure(
     record,
     "LH",
@@ -133,16 +174,21 @@ const checkRecord = (record: string): CoverageFailure | undefined => {
 /** Parse lcov records and return coverage failures */
 export const findCoverageFailures = (
   lcov: string,
+  options: CoverageCheckOptions = {},
 ): CoverageFailure[] | null => {
-  const records = lcov.split("end_of_record").filter((r) => r.includes("SF:"));
-  if (records.length === 0) return null;
+  const scoped = lcov
+    .split("end_of_record")
+    .filter((record) => record.includes("SF:"))
+    .flatMap((record) => {
+      const source = extractRecordSource(record, options);
+      return source === null ? [] : [{ record, source }];
+    });
+  if (scoped.length === 0) return null;
 
-  const failures: CoverageFailure[] = [];
-  for (const record of records) {
-    const failure = checkRecord(record);
-    if (failure) failures.push(failure);
-  }
-  return failures;
+  return scoped.flatMap(({ record, source }) => {
+    const failure = checkRecord(record, source);
+    return failure ? [failure] : [];
+  });
 };
 
 const snippetLineNumbers = (failure: CoverageFailure): number[] =>

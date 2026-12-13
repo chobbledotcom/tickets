@@ -103,11 +103,11 @@ export const disableFeature = async (key: AdminFeatureKey): Promise<void> => {
 };
 
 export const settingValue = async (key: string): Promise<string> => {
+  const { requireValue } = await import("#shared/required-value.ts");
   const row = await queryOne<{ value: string }>(
     sql`SELECT value FROM settings WHERE key = ${key}`,
   );
-  if (!row) throw new Error(`Setting ${key} was not stored`);
-  return row.value;
+  return requireValue(row, `Setting ${key} was not stored`).value;
 };
 
 export const storedFeatureEnabled = async (

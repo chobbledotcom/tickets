@@ -4,6 +4,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
   resolveTestGroupIds,
@@ -163,10 +164,10 @@ export const updateTestListing = async (
     groupIds?: number[];
   },
 ): Promise<Listing> => {
-  const existing = await getListingWithCount(listingId);
-  if (!existing) {
-    throw new Error(`Listing not found: ${listingId}`);
-  }
+  const existing = requireValue(
+    await getListingWithCount(listingId),
+    `Listing not found: ${listingId}`,
+  );
   const { setListingGroups } = await import("#db/groups.ts");
   const { listingGroups } = await import("#db/groups/table.ts");
   // The real edit form carries membership as pre-checked group_ids checkboxes;
@@ -195,10 +196,10 @@ export const updateTestListing = async (
 const changeListingStatus =
   (action: "deactivate" | "reactivate") =>
   async (listingId: number): Promise<void> => {
-    const listing = await getListingWithCount(listingId);
-    if (!listing) {
-      throw new Error(`Listing not found: ${listingId}`);
-    }
+    const listing = requireValue(
+      await getListingWithCount(listingId),
+      `Listing not found: ${listingId}`,
+    );
     return doAuthenticatedFormRequest(
       `/admin/listing/${listingId}/${action}`,
       { confirmIdentifier: listing.name },

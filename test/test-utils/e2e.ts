@@ -1,54 +1,13 @@
 /**
- * Shared end-to-end (TestBrowser) harness: cache invalidation and the
- * fresh-install setup+login flow — so each e2e spec calls these instead of
- * re-spelling the same boilerplate.
+ * Shared TestBrowser admin login helpers used by both direct tests and
+ * Cucumber stories.
  */
 
-import { groups } from "#db/groups.ts";
-import { holidays } from "#db/holidays.ts";
-import { invalidateListingsCache } from "#db/listings/records.ts";
-import { settings } from "#db/settings.ts";
-import { invalidateUsersCache } from "#db/users.ts";
-import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
-import { attendeeLineIndex } from "#test-utils/assertions.ts";
 import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
-import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import { TestBrowser } from "#test-utils/test-browser.ts";
-
-/** Invalidate every in-process cache after a fresh-install / destructive DB write. */
-export const invalidateAllCaches = (): void => {
-  settings.invalidateCache();
-  settings.setup.clearCache();
-  invalidateUsersCache();
-  invalidateListingsCache();
-  groups.invalidate();
-  holidays.invalidate();
-  invalidateCachesForWrite("sessions", { updatedColumns: null });
-};
-
-/** Run the setup wizard and log in, landing on the admin dashboard. */
-export const setupAndLogin = async (browser: TestBrowser): Promise<void> => {
-  await browser.visit("/setup/");
-  await browser.submitForm(
-    {
-      acceptAgreement: "yes",
-      adminPassword: "password",
-      adminPasswordConfirm: "password",
-      adminUsername: "admin",
-      country: "GB",
-    },
-    "Complete setup",
-  );
-  invalidateAllCaches();
-  await browser.clickLink("Log in");
-  await browser.submitForm(
-    { password: "password", username: "admin" },
-    "Login",
-  );
-};
 
 /** Fill in the login form the browser is looking at as the seeded admin. */
 export const logInAsTestAdmin = (browser: TestBrowser): Promise<void> =>
@@ -65,106 +24,3 @@ export const loggedInAdminBrowser = async (): Promise<TestBrowser> => {
   await logInAsTestAdmin(browser);
   return browser;
 };
-
-// ---------------------------------------------------------------------------
-// Common admin actions — composable building blocks for e2e flows.
-// ---------------------------------------------------------------------------
-
-/** Open a listing's detail page from the dashboard via its name link and return
- * its numeric id (read from the resulting `/admin/listing/<id>` URL). Starts from
- * `/admin/` so it works regardless of the current page. */
-export const gotoListing = async (
-  browser: TestBrowser,
-  name: string,
-): Promise<string> => {
-  await browser.visit("/admin/");
-  await browser.clickLink(name);
-  // The listing name links to the Overview tab; these flows work with the
-  // roster (attendees, check-in, edit links), so land on the Attendees tab.
-  const id = browser.currentUrl.split("/").pop()!;
-  await browser.visit(`/admin/listing/${id}/attendees`);
-  return id;
-};
-
-/** Create a listing and return its numeric id, landing on its detail page.
- * Defaults to a free, multi-quantity listing; override any field (e.g.
- * `unit_price`). `name` is required and is used to open the new listing. Starts
- * from `/admin/` so back-to-back creates work without manual navigation. */
-export const createListing = async (
-  browser: TestBrowser,
-  fields: Record<string, string> & { name: string },
-): Promise<string> => {
-  await browser.visit("/admin/listing/new?template=custom");
-  await browser.submitForm(
-    { maxAttendees: "50", maxQuantity: "5", unitPrice: "0", ...fields },
-    "Create Listing",
-  );
-  return gotoListing(browser, fields.name);
-};
-
-/** Add an attendee via the quick-add form, which lives on the listing's
- * Attendees tab. Navigates there from the current listing URL first. Defaults
- * to quantity 1; pass `quantity` (and any other field) to override. */
-export const addAttendee = async (
-  browser: TestBrowser,
-  fields: Record<string, string> & { name: string },
-): Promise<void> => {
-  const id = browser.currentUrl.match(/\/admin\/listing\/(\d+)/)?.[1];
-  if (id) await browser.visit(`/admin/listing/${id}/attendees`);
-  await browser.submitForm({ quantity: "1", ...fields }, "Add Customer");
-};
-
-/** Follow the first attendee-edit link on the current page to its editor. */
-export const openAttendeeEditor = async (
-  browser: TestBrowser,
-): Promise<void> => {
-  // A numeric id specifically — the admin nav's own "Add Customer" link
-  // (/admin/attendees/new) also matches a bare "/admin/attendees/" substring.
-  const link = browser.links.find((l) =>
-    /\/admin\/attendees\/\d+/.test(l.href),
-  );
-  if (!link) throw new Error("no attendee edit link on the current page");
-  await browser.visit(link.href);
-  // The form lives on the Edit tab of the attendee entity page; the strip
-  // always links it, so follow it like an operator would.
-  const editTab = browser.links.find((l) =>
-    /\/admin\/attendees\/\d+\/edit$/.test(l.href),
-  )!;
-  await browser.visit(editTab.href);
-};
-
-/** The attendee editor's line index for a listing on the CURRENT page — the
- * row-per-path editor names its per-line fields (`qty<i>`, `noqty<i>`) by
- * line position, not listing id, so drivers resolve the index from the
- * rendered form before each submit (a save re-orders the lines). */
-export const lineIndexOnPage = (
-  browser: TestBrowser,
-  listingId: string | number,
-): string => {
-  const index = attendeeLineIndex(browser.currentHtml, Number(listingId));
-  if (index === null) {
-    throw new Error(`no editor line for listing ${listingId} on this page`);
-  }
-  return index;
-};
-
-/** One field's value as the CURRENT page would submit it, or throw when the
- * page has no such control. */
-export const fieldValueOnPage = (
-  browser: TestBrowser,
-  field: string,
-): string => {
-  const entry = extractFormEntries(browser.page).find(
-    ([name]) => name === field,
-  );
-  if (!entry) throw new Error(`no ${field} control on this page`);
-  return entry[1];
-};
-
-/** The places the attendee editor holds for one listing's line. Read from that
- * line's own box, so a place dropped or moved to another line is caught. */
-export const linePlacesOnPage = (
-  browser: TestBrowser,
-  listingId: string | number,
-): string =>
-  fieldValueOnPage(browser, `qty${lineIndexOnPage(browser, listingId)}`);

@@ -8,6 +8,10 @@ import {
   resetScenarioBrowser,
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
+import {
+  invalidateAllCaches,
+  setupAndLogin,
+} from "#test/specs/support/e2e-actions.ts";
 import { sessionCookie } from "#test/specs/support/evidence.ts";
 import { rememberListing } from "#test/specs/support/listings.ts";
 import {
@@ -17,7 +21,6 @@ import {
 import { setupTestStorage, teardownTestStorage } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { invalidateAllCaches, setupAndLogin } from "#test-utils/e2e.ts";
 
 const LISTING = "Summer Concert";
 const CUSTOMER = "Jane Doe";

@@ -3,9 +3,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
-import { COVERAGE_EXCLUSIONS } from "#scripts/check-coverage-exclusions/exclusions.ts";
 import {
   type CoverageFailure,
+  coverageIncludePattern,
   findCoverageFailures,
   printCoverageReport,
   printFailureSummary,
@@ -57,6 +57,44 @@ const runWithCapturedErrors = async <Result>(
   };
 };
 
+describe("coverageIncludePattern", () => {
+  it("matches enforced production, script, and test-infrastructure trees", () => {
+    const pattern = new RegExp(coverageIncludePattern());
+    const rootUrl = `file://${projectRoot}`;
+
+    for (const file of [
+      "src/routes/index.ts",
+      "cli/run.ts",
+      "scripts/coverage-check.ts",
+      "test/blackbox/driver.ts",
+      "test/test-utils/factories.ts",
+      "test/test-utils/test-browser/page.ts",
+      "test/specs/support/form-controls.ts",
+      "test/specs/support/memory.ts",
+    ]) {
+      assert(pattern.test(`${rootUrl}/${file}`), `Expected match for ${file}`);
+    }
+
+    for (const file of [
+      "test/features/admin/helper.ts",
+      "test/scripts/helper.ts",
+      "e2e-payments/src/flow.ts",
+    ]) {
+      assert(
+        !pattern.test(`${rootUrl}/${file}`),
+        `Expected no match for ${file}`,
+      );
+    }
+  });
+
+  it("escapes special characters in a custom root path", () => {
+    const pattern = new RegExp(coverageIncludePattern("/tmp/repo+1"));
+
+    assert(pattern.test("file:///tmp/repo+1/scripts/tool.ts"));
+    assert(!pattern.test("file:///tmp/repo11/scripts/tool.ts"));
+  });
+});
+
 describe("findCoverageFailures", () => {
   it("returns null when no record names a source file", () => {
     expect(findCoverageFailures("end_of_record\nDA:1,0\nend_of_record\n")).toBe(
@@ -64,12 +102,70 @@ describe("findCoverageFailures", () => {
     );
   });
 
-  it("reports uncovered lines and branches with their line numbers", () => {
-    const failures = findCoverageFailures(failingRecord("/tmp/probe.ts"))!;
+  it("returns null when no record is in the enforced coverage scope", () => {
+    expect(
+      findCoverageFailures(
+        failingRecord(`${projectRoot}/test/features/admin/helper.ts`) +
+          failingRecord(`${projectRoot}/test/test-utils/test-state.ts`) +
+          failingRecord(`${projectRoot}/e2e-payments/src/flow.ts`),
+      ),
+    ).toBe(null);
+  });
 
-    expect(failures.length).toBe(1);
-    const failure: CoverageFailure = failures[0]!;
-    expect(failure.file).toBe("/tmp/probe.ts");
+  it("ignores uncovered files outside the enforced scope and test-state.ts by default", () => {
+    const lcov =
+      failingRecord(`${projectRoot}/test/features/admin/helper.ts`) +
+      failingRecord(`${projectRoot}/test/test-utils/test-state.ts`) +
+      failingRecord(`${projectRoot}/e2e-payments/src/flow.ts`) +
+      cleanRecord(`${projectRoot}/src/ok.ts`) +
+      cleanRecord(`${projectRoot}/cli/ok.ts`) +
+      cleanRecord(`${projectRoot}/scripts/ok.ts`) +
+      cleanRecord(`${projectRoot}/test/blackbox/driver.ts`) +
+      cleanRecord(`${projectRoot}/test/specs/support/memory.ts`) +
+      cleanRecord(`${projectRoot}/test/test-utils/env.ts`);
+
+    expect(findCoverageFailures(lcov)).toEqual([]);
+  });
+
+  it("enforces coverage on cli, scripts, blackbox, specs support, and test-utils", () => {
+    const failures = findCoverageFailures(
+      failingRecord(`${projectRoot}/cli/run.ts`) +
+        failingRecord(`${projectRoot}/scripts/tool.ts`) +
+        failingRecord(`${projectRoot}/test/blackbox/driver.ts`) +
+        failingRecord(`${projectRoot}/test/specs/support/form-controls.ts`) +
+        failingRecord(`${projectRoot}/test/test-utils/factories.ts`),
+    );
+
+    expect(failures?.map((failure) => failure.file)).toEqual([
+      "cli/run.ts",
+      "scripts/tool.ts",
+      "test/blackbox/driver.ts",
+      "test/specs/support/form-controls.ts",
+      "test/test-utils/factories.ts",
+    ]);
+  });
+
+  it("checks files outside the enforced scope when allFiles is enabled", () => {
+    const failures = findCoverageFailures(
+      failingRecord(`${projectRoot}/test/features/admin/helper.ts`) +
+        failingRecord(`${projectRoot}/test/test-utils/test-state.ts`),
+      { allFiles: true },
+    );
+
+    expect(failures?.map((failure) => failure.file)).toEqual([
+      "test/features/admin/helper.ts",
+      "test/test-utils/test-state.ts",
+    ]);
+  });
+
+  it("reports uncovered lines and branches with their line numbers", () => {
+    const failures = findCoverageFailures(
+      failingRecord(`${projectRoot}/src/probe.ts`),
+    );
+
+    expect(failures?.length).toBe(1);
+    const failure: CoverageFailure = failures![0]!;
+    expect(failure.file).toBe("src/probe.ts");
     expect(failure.lines).toEqual({
       covered: 2,
       total: 4,
@@ -86,23 +182,15 @@ describe("findCoverageFailures", () => {
   it("keeps a relative SF path as the file name", () => {
     const failures = findCoverageFailures(
       linesOf("src/rel.ts", ["DA:1,0", "LF:1", "LH:0"]),
-    )!;
-
-    expect(failures[0]?.file).toBe("src/rel.ts");
-    expect(failures[0]?.sourceFile).toBe("src/rel.ts");
-  });
-
-  it("drops files that the gate excludes by name", () => {
-    const excluded = failingRecord(`${projectRoot}/${COVERAGE_EXCLUSIONS[0]}`);
-
-    expect(findCoverageFailures(excluded + cleanRecord("src/ok.ts"))).toEqual(
-      [],
     );
+
+    expect(failures?.[0]?.file).toBe("src/rel.ts");
+    expect(failures?.[0]?.sourceFile).toBe("src/rel.ts");
   });
 
   it("reports a lines-only failure when branch totals are healthy", () => {
     const failures = findCoverageFailures(
-      linesOf("/tmp/lines-only.ts", [
+      linesOf("src/lines-only.ts", [
         "DA:1,4",
         "DA:2,0",
         "LF:2",
@@ -110,15 +198,15 @@ describe("findCoverageFailures", () => {
         "BRF:1",
         "BRH:1",
       ]),
-    )!;
+    );
 
-    expect(failures[0]?.lines?.uncovered).toEqual([2]);
-    expect(failures[0]?.branches).toBe(undefined);
+    expect(failures?.[0]?.lines?.uncovered).toEqual([2]);
+    expect(failures?.[0]?.branches).toBe(undefined);
   });
 
   it("counts fewer hits than found lines as gaps with no line numbers", () => {
     const failures = findCoverageFailures(
-      linesOf("/tmp/unknown-lines.ts", [
+      linesOf("src/unknown-lines.ts", [
         "DA:1,9",
         "DA:4,8",
         "LF:3",
@@ -126,31 +214,35 @@ describe("findCoverageFailures", () => {
         "BRF:1",
         "BRH:1",
       ]),
-    )!;
+    );
 
-    expect(failures[0]?.lines).toEqual({ covered: 2, total: 3, uncovered: [] });
+    expect(failures?.[0]?.lines).toEqual({
+      covered: 2,
+      total: 3,
+      uncovered: [],
+    });
   });
 
   it("reports a branches-only failure when line totals are missing", () => {
     const failures = findCoverageFailures(
-      linesOf("/tmp/branches-only.ts", ["BRDA:5,0,0,0", "BRF:2", "BRH:1"]),
-    )!;
+      linesOf("src/branches-only.ts", ["BRDA:5,0,0,0", "BRF:2", "BRH:1"]),
+    );
 
-    expect(failures[0]?.branches).toEqual({
+    expect(failures?.[0]?.branches).toEqual({
       covered: 1,
       total: 2,
       uncovered: [5],
     });
-    expect(failures[0]?.lines).toBe(undefined);
+    expect(failures?.[0]?.lines).toBe(undefined);
   });
 
   it("reports nothing for records whose metrics are complete", () => {
     const failures = findCoverageFailures(
-      cleanRecord("src/clean.ts") + failingRecord("/x.ts"),
-    )!;
+      cleanRecord("src/clean.ts") + failingRecord("src/x.ts"),
+    );
 
-    expect(failures.length).toBe(1);
-    expect(failures[0]?.file).toBe("/x.ts");
+    expect(failures?.length).toBe(1);
+    expect(failures?.[0]?.file).toBe("src/x.ts");
   });
 });
 
@@ -262,7 +354,7 @@ describe("printFailureSummary", () => {
 describe("printCoverageReport", () => {
   const withLinesFailing = (): CoverageFailure[] =>
     findCoverageFailures(
-      linesOf("/tmp/x.ts", ["DA:1,0", "LF:1", "LH:0", "BRF:0", "BRH:0"]),
+      linesOf("src/x.ts", ["DA:1,0", "LF:1", "LH:0", "BRF:0", "BRH:0"]),
     )!;
 
   it("returns 0 and names the clean state for no failures", async () => {
@@ -303,14 +395,14 @@ describe("printCoverageReport", () => {
       (_, i) => `BRDA:${i + 1},0,0,0`,
     );
     const failure = findCoverageFailures(
-      linesOf("/tmp/many.ts", [
+      linesOf("src/many.ts", [
         "DA:1,0",
         "LF:1",
         "LH:0",
         ...entries,
         "BRF:101",
         "BRH:0",
-      ]) + linesOf("/tmp/branch-only.ts", ["BRDA:2,0,0,0", "BRF:1", "BRH:0"]),
+      ]) + linesOf("src/branch-only.ts", ["BRDA:2,0,0,0", "BRF:1", "BRH:0"]),
     );
 
     const { errors } = await withEnvironment({ GITHUB_ACTIONS: "1" }, () =>

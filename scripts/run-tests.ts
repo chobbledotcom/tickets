@@ -7,7 +7,11 @@
  * harness once the run completes.
  */
 
-import { findCoverageFailures, printCoverageReport } from "./coverage-check.ts";
+import {
+  coverageIncludePattern,
+  findCoverageFailures,
+  printCoverageReport,
+} from "./coverage-check.ts";
 import { COVERAGE_OUTPUT_DIR } from "./coverage-output.ts";
 import { splitFlagValues } from "./flag-values.ts";
 import { extractNameFilter } from "./name-filter.ts";
@@ -21,11 +25,19 @@ const coverageCommand = (
   extraArgs: string[],
   io: Partial<Deno.CommandOptions>,
 ): Deno.Command =>
-  denoCommand(["coverage", COVERAGE_OUTPUT_DIR, ...extraArgs], {
-    cwd: projectRoot,
-    stderr: "inherit",
-    ...io,
-  });
+  denoCommand(
+    [
+      "coverage",
+      `--include=${coverageIncludePattern()}`,
+      COVERAGE_OUTPUT_DIR,
+      ...extraArgs,
+    ],
+    {
+      cwd: projectRoot,
+      stderr: "inherit",
+      ...io,
+    },
+  );
 
 /** Print the coverage table, parse lcov, and enforce 100% line and branch
  *  coverage. */

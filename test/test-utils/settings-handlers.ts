@@ -1,6 +1,7 @@
 import type { ErrorPageFn } from "#routes/admin/settings/helpers.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import type { MockOf } from "#test-utils/mock-fn.ts";
@@ -13,10 +14,10 @@ export const formFrom = (data: Record<string, string>): FormParams =>
 /** A null AuthSession for handlers that never read the session. */
 export const nullSession: AuthSession = null as never;
 
-/** The most recent activity-log message, or "" when the log is empty. */
+/** The most recent activity-log message. */
 export const lastLogMessage = async (): Promise<string> => {
   const logs = await getAllActivityLog(10);
-  return logs[0]?.message ?? "";
+  return requireValue(logs[0], "Expected an activity log entry").message;
 };
 
 /** A fresh spy ErrorPageFn that renders `error: <msg>` as a bad request. */

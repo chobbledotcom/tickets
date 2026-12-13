@@ -15,10 +15,10 @@ import {
   keepsWhatTheOrganiserSaw,
   openAdminPage,
 } from "#test/specs/support/browser.ts";
+import { lineIndexOnPage } from "#test/specs/support/e2e-actions.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
-import { lineIndexOnPage } from "#test-utils/e2e.ts";
 
 /** Change one listing's quantity on a booking through the real Edit tab. */
 export const setBookingPlaces = (

@@ -10,6 +10,13 @@ export type FetchResponder = (
 
 export type FetchReply = Error | FetchResponder | Response;
 
+export const urlFromFetchInput = (input: string | URL | Request): string =>
+  typeof input === "string"
+    ? input
+    : input instanceof URL
+      ? input.toString()
+      : input.url;
+
 /**
  * Stub fetch for the current `using` scope. One reply repeats; two or more are
  * used in order. An Error rejects the request, while a responder can inspect it.
@@ -29,13 +36,7 @@ export const stubFetch = (
     if (!reply) throw new Error(`No fetch reply queued for call ${index + 1}`);
     if (reply instanceof Error) throw reply;
     if (typeof reply !== "function") return reply;
-    const url =
-      typeof input === "string"
-        ? input
-        : input instanceof URL
-          ? input.toString()
-          : input.url;
-    return await reply(url, init);
+    return await reply(urlFromFetchInput(input), init);
   }) as typeof globalThis.fetch);
 };
 
@@ -99,24 +100,6 @@ export const requestLines = (fetchStub: Stub): string[] =>
     const init: RequestInit | undefined = call.args[1];
     return `${init?.method ?? "GET"} ${String(call.args[0])}`;
   });
-
-/** Stub `globalThis.fetch` to a 200-OK, run `body`, then assert on the
- *  recorded calls (default: zero calls were made). Returns the stub's calls
- *  for custom assertions. Unifies the "stub fetch then assert it wasn't
- *  called" scaffold from the scheduled-tasks and migration-error tests. */
-export const expectFetchSilent = async (
-  body: () => Promise<void>,
-  assert?: (calls: Stub["calls"]) => void,
-): Promise<void> => {
-  using fetchStub = stubFetch(new Response("ok"));
-  await body();
-  (
-    assert ??
-    ((calls) => {
-      expect(calls.length).toBe(0);
-    })
-  )(fetchStub.calls);
-};
 
 export const MOCK_RELEASE = {
   assets: [

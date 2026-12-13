@@ -72,7 +72,6 @@
     "check:merged-tree": "deno run --allow-run --allow-read --allow-write --allow-env scripts/check-merged-tree.ts",
     "check:required-checks":
       "env -u LD_LIBRARY_PATH deno run --allow-read=scripts/required-checks --allow-run=gh scripts/required-checks/check.ts",
-    "check:coverage-exclusions": "env -u LD_LIBRARY_PATH deno run --allow-read=. --allow-sys --allow-run=git scripts/check-coverage-exclusions.ts",
     "check:test-quality": "env -u LD_LIBRARY_PATH deno run --allow-read=. --allow-env=GITHUB_ACTIONS --allow-run=git scripts/check-test-quality.ts",
     "check:test-internals": "env -u LD_LIBRARY_PATH deno run --allow-read=. --allow-write=scripts/check-test-internals/registry.json --allow-sys --allow-ffi --allow-env --allow-run=git scripts/counts-check.ts test-internals",
     "check:presence-assertions": "deno run --allow-read=test,scripts scripts/check-presence-assertions.ts",

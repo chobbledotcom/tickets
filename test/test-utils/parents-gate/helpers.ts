@@ -153,9 +153,7 @@ export const selectOptionsFromHtml = (
 ): string => {
   const needle = `<select name="${selectName}"`;
   const start = html.indexOf(needle);
-  if (start === -1) {
-    throw new Error(`No <select name="${selectName}"> found in HTML`);
-  }
+  assert(start !== -1, `No <select name="${selectName}"> found in HTML`);
   const select = html.slice(start);
   return select.slice(0, select.indexOf("</select>"));
 };

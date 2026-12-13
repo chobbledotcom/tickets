@@ -6,6 +6,7 @@
  * generation in every test isolate.
  */
 
+import { assert } from "@std/assert";
 import type { SigningCredentials } from "#shared/apple-wallet.ts";
 import type { GoogleWalletCredentials } from "#shared/google-wallet.ts";
 
@@ -76,9 +77,7 @@ export const getTestPrivateKey = async (): Promise<CryptoKey> => {
   const dataKey = await getOwnerDataKey();
   /* jscpd:ignore-end */
   const wrappedPrivateKey = settings.wrappedPrivateKey;
-  if (!wrappedPrivateKey) {
-    throw new Error("Test setup failed: no wrapped private key");
-  }
+  assert(wrappedPrivateKey !== "", "Test setup failed: no wrapped private key");
   const privateKeyJwk = await decryptWithKey(wrappedPrivateKey, dataKey);
   return importPrivateKey(privateKeyJwk);
 };

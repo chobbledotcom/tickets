@@ -12,6 +12,7 @@ import {
   scenarioBrowser,
   submitRenderedAdminForm,
 } from "#test/specs/support/browser.ts";
+import { openAttendeeEditor } from "#test/specs/support/e2e-actions.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import {
@@ -31,7 +32,6 @@ import {
 import { type TicketsWorld, theBooking } from "#test/specs/support/world.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
-import { openAttendeeEditor } from "#test-utils/e2e.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 /** A rate typed as "20" or "17.51" into the site's tax-rate box, in basis

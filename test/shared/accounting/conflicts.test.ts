@@ -9,12 +9,8 @@ import { allTransfers, transfersByEventGroup } from "#accounting/queries.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
-import {
-  rejection,
-  saleAndPayment,
-  tx,
-  useTransactionalDb,
-} from "#test-utils/ledger.ts";
+import { rejectedError } from "#test-utils/errors.ts";
+import { saleAndPayment, tx, useTransactionalDb } from "#test-utils/ledger.ts";
 
 describe("db > accounting > conflicts", () => {
   useTransactionalDb();
@@ -22,7 +18,7 @@ describe("db > accounting > conflicts", () => {
   describe("replay divergence", () => {
     it("rejects a replay whose leg changed financial facts", async () => {
       await postTransfers([tx({ amount: 5000, reference: "sale-1" })]);
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([tx({ amount: 9999, reference: "sale-1" })]),
       );
       expect(error).toBeInstanceOf(LedgerConflictError);
@@ -33,7 +29,7 @@ describe("db > accounting > conflicts", () => {
 
     it("names each fact that the replayed leg changed", async () => {
       await postTransfers([tx({ amount: 5000, reference: "sale-1" })]);
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           tx({
             amount: 9999,
@@ -50,7 +46,7 @@ describe("db > accounting > conflicts", () => {
 
     it("rejects a replay that adds a leg to a posted event", async () => {
       await postTransfers(saleAndPayment());
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           ...saleAndPayment(),
           tx({
@@ -65,7 +61,7 @@ describe("db > accounting > conflicts", () => {
 
     it("rejects a replay that drops a leg from a posted event", async () => {
       await postTransfers(saleAndPayment());
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           tx({ reference: "sale-1", source: account("attendee", 1) }),
         ]),
@@ -155,7 +151,7 @@ describe("db > accounting > conflicts", () => {
 
     it("rejects a reverses_id that refers to no transfer", async () => {
       assertStringIncludes(
-        (await rejection(postTransfers([voidLeg({ reversesId: 9999 })])))
+        (await rejectedError(postTransfers([voidLeg({ reversesId: 9999 })])))
           .message,
         "refers to no transfer",
       );
@@ -163,7 +159,7 @@ describe("db > accounting > conflicts", () => {
 
     it("rejects a reversal whose amount differs from the original", async () => {
       await postSale();
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           voidLeg({ amount: 4000, reversesId: await storedSaleId() }),
         ]),
@@ -173,7 +169,7 @@ describe("db > accounting > conflicts", () => {
 
     it("rejects a reversal that does not swap the accounts", async () => {
       await postSale();
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           voidLeg({
             destination: account("revenue", 1),

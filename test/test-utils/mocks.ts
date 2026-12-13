@@ -7,6 +7,7 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { urlFromFetchInput } from "#test-utils/fetch-stub.ts";
 import { withTempDir } from "#test-utils/files.ts";
 import {
   appendTestFormValues,
@@ -149,13 +150,6 @@ export const mockTicketFormRequest = (
     csrfToken,
   });
 
-export const urlFromFetchInput = (input: string | URL | Request): string =>
-  typeof input === "string"
-    ? input
-    : input instanceof URL
-      ? input.toString()
-      : input.url;
-
 export const withExpectedError = bracket(
   // Overlay-scoped so the flag stays inside this worker: written to the real
   // process env it would make every parallel test worker swallow its errors.
@@ -179,7 +173,6 @@ export const withMocks = async <
 >(
   setup: () => T,
   body: (mocks: T) => void | Promise<void>,
-  cleanup?: () => void | Promise<void>,
 ): Promise<void> => {
   const mocks = setup();
   try {
@@ -192,7 +185,6 @@ export const withMocks = async <
         mock.restore?.();
       }
     }
-    await cleanup?.();
   }
 };
 
@@ -280,6 +272,17 @@ const withStorageFetchMock = (
   return withConfig ? runWithStorageConfig(TEST_STORAGE_ZONE, run) : run();
 };
 
+const matchHosts =
+  (
+    hosts: readonly string[],
+    handle: (url: string, init?: RequestInit) => Promise<Response> | null,
+  ) =>
+  (url: string, init?: RequestInit): Promise<Response> | null =>
+    hosts.some((host) => url.includes(host)) ? handle(url, init) : null;
+
+const BUNNY_STORAGE_HOSTS = ["storage.bunnycdn.com"] as const;
+const BUNNY_ALL_HOSTS = ["storage.bunnycdn.com", "b-cdn.net"] as const;
+
 /** Run `body` under the standard test zone config with a fetch mock that
  * answers every Bunny storage URL via `respond` (other URLs fall through). */
 export const withBunnyStorageStub = (
@@ -287,10 +290,9 @@ export const withBunnyStorageStub = (
   body: () => Promise<void>,
 ): Promise<void> =>
   withStorageFetchMock(
-    (url, init) =>
-      url.includes("storage.bunnycdn.com")
-        ? Promise.resolve(respond(url, init))
-        : null,
+    matchHosts(BUNNY_STORAGE_HOSTS, (url, init) =>
+      Promise.resolve(respond(url, init)),
+    ),
     body,
   );
 
@@ -306,18 +308,14 @@ export const withBunnyDeleteCapture = (
   } = {},
 ): Promise<void> => {
   const deletedUrls: string[] = [];
+  const captureDelete = matchHosts(BUNNY_STORAGE_HOSTS, (url) => {
+    deletedUrls.push(url);
+    return Promise.resolve(
+      new Response(JSON.stringify({ HttpCode: 200 }), { status: 200 }),
+    );
+  });
   return withStorageFetchMock(
-    (url) => {
-      const extra = opts.extraHandler?.(url);
-      if (extra) return extra;
-      if (url.includes("storage.bunnycdn.com")) {
-        deletedUrls.push(url);
-        return Promise.resolve(
-          new Response(JSON.stringify({ HttpCode: 200 }), { status: 200 }),
-        );
-      }
-      return null;
-    },
+    (url) => opts.extraHandler?.(url) ?? captureDelete(url),
     () => body(deletedUrls),
     opts.withConfig !== false,
   );
@@ -366,11 +364,6 @@ export const awaitTestRequest = (
 export const testPageHtml = async (path: string): Promise<string> =>
   (await awaitTestRequest(path)).text();
 
-export const errorResponse =
-  (status: number) =>
-  (error: string): Response =>
-    new Response(error, { status });
-
 export const cdnOkResponse = (): Response =>
   new Response(null, { status: 201 });
 
@@ -378,13 +371,13 @@ export const withStorageMock = (
   fn: (fetchCalls: string[]) => Promise<void>,
 ): Promise<void> => {
   const fetchCalls: string[] = [];
+  const answerStorage = matchHosts(BUNNY_ALL_HOSTS, () =>
+    Promise.resolve(cdnOkResponse()),
+  );
   return withStorageFetchMock(
     (url) => {
       fetchCalls.push(url);
-      if (url.includes("storage.bunnycdn.com") || url.includes("b-cdn.net")) {
-        return Promise.resolve(cdnOkResponse());
-      }
-      return null;
+      return answerStorage(url);
     },
     () => fn(fetchCalls),
   );
@@ -394,10 +387,7 @@ const withCdnFetch = (
   handle: (url: string) => Promise<Response> | null,
   fn: () => Promise<void>,
 ): Promise<void> =>
-  withStorageFetchMock(
-    (url) => (url.includes("storage.bunnycdn.com") ? handle(url) : null),
-    fn,
-  );
+  withStorageFetchMock(matchHosts(BUNNY_STORAGE_HOSTS, handle), fn);
 
 export const withCdnProxy = (
   respond: () => Response,
@@ -430,13 +420,3 @@ export const mockProviderType = (
 
 export const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
-
-export const randomString = (length: number): string => {
-  const chars =
-    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let result = "";
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
-};

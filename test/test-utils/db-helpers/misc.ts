@@ -1,6 +1,7 @@
 import { assertExists, assertStringIncludes } from "@std/assert";
 import type { NewsPostWriteInput } from "#db/news-posts.ts";
 import type { SitePageWriteInput } from "#db/site-pages.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import type { NewsPost, SitePage } from "#types";
 
@@ -14,16 +15,24 @@ export const createTestInvite = async (
     cookie,
     data: { adminLevel, csrfToken, username },
   });
-  const location = inviteResponse.headers.get("location") ?? "";
+  const location = requireValue(
+    inviteResponse.headers.get("location"),
+    `Failed to create invite for ${username}: ${inviteResponse.status}`,
+  );
   const url = new URL(location, "http://localhost");
-  const inviteLink = url.searchParams.get("invite") ?? "";
-  const codeMatch = inviteLink.match(/\/join\/([A-Za-z0-9_-]+)/);
-  if (!codeMatch?.[1]) {
-    throw new Error(
-      `Failed to create invite for ${username}: ${inviteResponse.status} ${location}`,
-    );
-  }
-  return { cookie, csrfToken, inviteCode: codeMatch[1] };
+  const inviteLink = requireValue(
+    url.searchParams.get("invite"),
+    `Failed to create invite for ${username}: ${inviteResponse.status} ${location}`,
+  );
+  const codeMatch = requireValue(
+    inviteLink.match(/\/join\/([A-Za-z0-9_-]+)/),
+    `Failed to create invite for ${username}: ${inviteResponse.status} ${location}`,
+  );
+  const inviteCode = requireValue(
+    codeMatch[1],
+    `Failed to create invite for ${username}: ${inviteResponse.status} ${location}`,
+  );
+  return { cookie, csrfToken, inviteCode };
 };
 
 const verifyAdminPassword = async (

@@ -1,3 +1,4 @@
+import { assert } from "@std/assert";
 import { beforeEach } from "@std/testing/bdd";
 import type {
   AttendeePii,
@@ -24,9 +25,10 @@ import { createTestListing } from "./listings.ts";
  * shape it hopes for.
  */
 export const bookedAttendee = (result: CreateAttendeeResult): Attendee => {
-  if (!result.success) {
-    throw new Error(`Failed to create the attendee: ${result.reason}`);
-  }
+  assert(
+    result.success,
+    `Failed to create the attendee: ${JSON.stringify(result)}`,
+  );
   return result.attendees[0]!;
 };
 

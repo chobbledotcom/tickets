@@ -21,6 +21,7 @@ import {
   takesDownFromOwnPage,
   withAdminPage,
 } from "#test/specs/support/browser.ts";
+import { lineIndexOnPage } from "#test/specs/support/e2e-actions.ts";
 import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
@@ -37,7 +38,6 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
-import { lineIndexOnPage } from "#test-utils/e2e.ts";
 import {
   controlsIn,
   isDisabled,

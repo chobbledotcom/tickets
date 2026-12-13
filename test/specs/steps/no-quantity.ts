@@ -1,6 +1,7 @@
 import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import { loadExistingLines } from "#db/attendees/atomic-update.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
 import {
   listingIdNamed,
@@ -14,12 +15,22 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   type AttendeeLineInput,
   createTestAttendeeDirect,
-  existingAttendeeLines,
   submitAttendeeEdit,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { testCookie } from "#test-utils/session.ts";
+
+const existingAttendeeLines = async (
+  attendeeId: number,
+): Promise<AttendeeLineInput[]> =>
+  (await loadExistingLines(attendeeId)).map(({ key, booking }) => ({
+    eventId: booking.listing_id,
+    key,
+    noQuantity: booking.quantity === 0,
+    packageGroupId: 0,
+    quantity: booking.quantity,
+  }));
 
 const WORKSHOP = "Workshop";
 const REAL_SHOW = "RealShow";
@@ -217,7 +228,11 @@ When(
     const attendeeId = requiredWorldValue(this.attendeeId, "attendee id");
     await saveLines(this, [
       ...(await existingAttendeeLines(attendeeId)),
-      { eventId: listingIdNamed(this, GHOST_SHOW), noQuantity: true },
+      {
+        eventId: listingIdNamed(this, GHOST_SHOW),
+        noQuantity: true,
+        quantity: 0,
+      },
     ]);
   },
 );

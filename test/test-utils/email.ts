@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { type Stub, stub } from "@std/testing/mock";
+import type { Stub } from "@std/testing/mock";
 import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
@@ -10,19 +10,21 @@ import {
   hostEmail,
   sendEmail,
 } from "#shared/email.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type EnvScope, withEnv } from "./env.ts";
+import { type FetchReply, stubFetch } from "./fetch-stub.ts";
 
 /**
  * Brand a known-valid address as ValidEmail for tests. Throws when the literal
  * is not actually valid, so a typo in a fixture surfaces immediately rather than
  * silently producing a bad value.
  */
-export const validEmail = (address: string): ValidEmail => {
-  const parsed = parseEmail(address);
-  if (!parsed) throw new Error(`Test fixture is not a valid email: ${address}`);
-  return parsed;
-};
+export const validEmail = (address: string): ValidEmail =>
+  requireValue(
+    parseEmail(address),
+    `Test fixture is not a valid email: ${address}`,
+  );
 
 export const testEmailConfig: EmailConfig = {
   apiKey: "re_test_key",
@@ -95,14 +97,10 @@ export const emailTestSandbox = () => {
     envScope = withEnv(env);
   };
 
-  /** Install a `fetch` stub delegating to `impl`. Replaces any prior stub. */
-  const stubFetch = (
-    impl: (url: string, init?: RequestInit) => Promise<Response>,
-  ): void => {
+  /** Install a `fetch` stub delegating to `reply`. Replaces any prior stub. */
+  const installFetchStub = (reply: FetchReply): void => {
     fetchStub?.restore();
-    fetchStub = stub(globalThis, "fetch", (input, init) =>
-      impl(String(input), init),
-    );
+    fetchStub = stubFetch(reply);
   };
 
   /** Stub `fetch` with a 200-OK handler that captures the next request's URL
@@ -114,7 +112,7 @@ export const emailTestSandbox = () => {
     url: string;
   } => {
     const captured = { body: {} as Record<string, unknown>, url: "" };
-    stubFetch((url, init) => {
+    installFetchStub((url, init) => {
       captured.url = url;
       captured.body = JSON.parse(String(init?.body));
       return Promise.resolve(new Response(null, { status }));
@@ -142,7 +140,7 @@ export const emailTestSandbox = () => {
       return fetchStub;
     },
     setEnv,
-    stubFetch,
+    stubFetch: installFetchStub,
     teardown,
   };
 };
@@ -150,15 +148,11 @@ export const emailTestSandbox = () => {
 /** Stub fetch to reject, call `sendFn`, and assert it returned `false` with
  *  zero fetch calls. Used by contact-form and support-message tests that
  *  verify a noop path (no provider configured, no business email, etc.). */
-export function rejectedFetch(): Promise<Response> {
-  return Promise.reject(new Error("should not be called"));
-}
-
 export const expectSendNoop = async (
   sandbox: ReturnType<typeof emailTestSandbox>,
   sendFn: () => Promise<boolean>,
 ): Promise<void> => {
-  sandbox.stubFetch(rejectedFetch);
+  sandbox.stubFetch(new Error("should not be called"));
   expect(await sendFn()).toBe(false);
   expect(sandbox.fetchStub?.calls.length).toBe(0);
 };
