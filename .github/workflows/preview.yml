@@ -28,9 +28,9 @@ name: Branch preview
 # run of the pull request for the branch makes the new preview.
 #
 # The deploy job publishes the branch guide videos to the staging CDN before
-# The build bakes their URLs into the create-listing page. A single step then
-# completes the setup and adds the example records with all admin features on.
-# A separate step would start a second devenv shell.
+# the build. The build bakes their URLs into the create-listing page. One step
+# then completes the setup and adds the example records with all admin features
+# on, so the deploy starts one devenv shell for both commands.
 
 on:
   pull_request:
