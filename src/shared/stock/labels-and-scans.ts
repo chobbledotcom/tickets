@@ -223,7 +223,11 @@ export type StockLabelQuery = StockLabelSheet &
     | { readonly source: "locations" }
   );
 
-/** Shared identity of one stock item or location carrying a permanent QR token. */
+/**
+ * Shared identity of one stock item or location carrying a permanent QR token.
+ * @unread-fields external-output: serialized into scan and label API JSON by
+ * wireWarehouseScanResult and wireWarehouseLabels
+ */
 export type StockScanIdentity = {
   readonly code: string;
   readonly id: number;
@@ -232,11 +236,7 @@ export type StockScanIdentity = {
   readonly scanUrl: string;
 };
 
-/**
- * One label rendered on a sheet or returned by the labels API.
- * @unread-fields external-output: serialized into label sheet API JSON by
- * wireWarehouseLabels
- */
+/** One label rendered on a sheet or returned by the labels API. */
 export type StockLabel = StockScanIdentity & {
   readonly svg: string;
 } & (
