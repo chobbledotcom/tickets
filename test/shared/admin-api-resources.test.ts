@@ -146,6 +146,13 @@ describe("admin api resource table", () => {
         serves: { create: true, delete: true, list: true },
       }),
       reviews: declared("Review", "reviews"),
+      settings: declared("Settings", "settings", {
+        custom: {
+          appearance: route("GET", "appearance"),
+          updateAppearance: route("PUT", "appearance"),
+        },
+        serves: {},
+      }),
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
       }),

@@ -54,6 +54,7 @@ import { IMAGE_ENDPOINTS } from "./admin-api-example/images.ts";
 import { publicApiEndpoints } from "./admin-api-example/public.ts";
 import { QUESTION_ENDPOINTS } from "./admin-api-example/questions.ts";
 import { REDIRECT_DOCS } from "./admin-api-example/redirects.ts";
+import { settingsDocs } from "./admin-api-example/settings.ts";
 import { sitePageEndpoints } from "./admin-api-example/site-pages.ts";
 import { warehouseDocs } from "./admin-api-example/warehouse.ts";
 
@@ -465,6 +466,7 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       EXTERNAL_SOURCE_ENDPOINTS,
     ),
     ...warehouseDocs(view),
+    ...settingsDocs(),
     ...IMAGE_ENDPOINTS,
     ...recordDocs("reviews", "a review", REVIEW_DOCS).map((doc) =>
       doc.method === "POST"

@@ -23,3 +23,26 @@ export const resourceTableRow = <
     [K in Lowercase<Label>]: Row;
   }),
 });
+
+/** Read and update custom routes for one settings subpath. */
+export const readWriteCustomRoutes = <
+  const Subpath extends string,
+  ResponseSchema extends v.GenericSchema,
+  BodySchema extends v.GenericSchema,
+>(
+  subpath: Subpath,
+  responseSchema: ResponseSchema,
+  bodySchema: BodySchema,
+) => ({
+  get: {
+    method: "GET" as const,
+    responseSchema,
+    subpath,
+  },
+  put: {
+    bodySchema,
+    method: "PUT" as const,
+    responseSchema,
+    subpath,
+  },
+});

@@ -6,7 +6,10 @@
 
 import * as v from "valibot";
 import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
-import { resourceTableRow } from "#shared/admin-api-table-row.ts";
+import {
+  readWriteCustomRoutes,
+  resourceTableRow,
+} from "#shared/admin-api-table-row.ts";
 import {
   apiBodyPair,
   fieldViews,
@@ -285,6 +288,12 @@ export const stockItemApi = {
   updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
 } as const;
 
+const warehouseSettingsRoutes = readWriteCustomRoutes(
+  "settings",
+  WarehouseSettingsResponseSchema,
+  WarehouseSettingsSchema,
+);
+
 /** The stock resources share their machine, path, and request declarations. */
 export const stockApiResources = {
   [STOCK_SYSTEM.targets.stock_item.apiPath]: {
@@ -320,17 +329,8 @@ export const stockApiResources = {
         responseSchema: WarehouseScanResultSchema,
         subpath: "scan",
       },
-      settings: {
-        method: "GET",
-        responseSchema: WarehouseSettingsResponseSchema,
-        subpath: "settings",
-      },
-      updateSettings: {
-        bodySchema: WarehouseSettingsSchema,
-        method: "PUT",
-        responseSchema: WarehouseSettingsResponseSchema,
-        subpath: "settings",
-      },
+      settings: warehouseSettingsRoutes.get,
+      updateSettings: warehouseSettingsRoutes.put,
     },
     feature: STOCK_SYSTEM.feature,
     label: "Warehouse",
