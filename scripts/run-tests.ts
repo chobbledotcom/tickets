@@ -7,6 +7,9 @@
  * harness once the run completes.
  */
 
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { escapeRegExp } from "#shared/regexp.ts";
 import { findCoverageFailures, printCoverageReport } from "./coverage-check.ts";
 import { COVERAGE_OUTPUT_DIR } from "./coverage-output.ts";
 import { splitFlagValues } from "./flag-values.ts";
@@ -17,15 +20,27 @@ import { readSlowTestsReport } from "./test-durations.ts";
 import { parseShard } from "./test-groups.ts";
 import { runSuiteWithHarness } from "./test-harness.ts";
 
+const SRC_COVERAGE_INCLUDE = `^${escapeRegExp(
+  pathToFileURL(join(projectRoot, "src")).href.replace(/\/$/, ""),
+)}/`;
+
 const coverageCommand = (
   extraArgs: string[],
   io: Partial<Deno.CommandOptions>,
 ): Deno.Command =>
-  denoCommand(["coverage", COVERAGE_OUTPUT_DIR, ...extraArgs], {
-    cwd: projectRoot,
-    stderr: "inherit",
-    ...io,
-  });
+  denoCommand(
+    [
+      "coverage",
+      `--include=${SRC_COVERAGE_INCLUDE}`,
+      COVERAGE_OUTPUT_DIR,
+      ...extraArgs,
+    ],
+    {
+      cwd: projectRoot,
+      stderr: "inherit",
+      ...io,
+    },
+  );
 
 /** Print the coverage table, parse lcov, and enforce 100% line and branch
  *  coverage. */

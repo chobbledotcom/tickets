@@ -321,9 +321,9 @@ Then finish the job:
 - Delete the old test in the same change. Two paths for one behaviour must not
   merge.
 - Run the whole gate **after** the last edit, including
-  `deno task
-  test:coverage`. Deleting a test often orphans a helper (see
-  [Coverage traps](#coverage-traps-when-deleting-tests)).
+  `deno task test:coverage`. Every production line and branch under `src/` must
+  keep 100% coverage from direct Deno tests (see
+  [Coverage rules when you delete tests](#coverage-rules-when-you-delete-tests)).
 - Add the story's id to the catalog test and check `deno task specs:check`.
 
 ## Pitfalls that keep coming up
@@ -429,32 +429,25 @@ A default that happens to equal the value the scenario asserts is worse than no
 default: the setup can stop reading the feature's own number and the story stays
 green. Use `requiredWorldValue`.
 
-### Coverage traps when deleting tests
+### Coverage rules when you delete tests
 
-Coverage measures everything the direct suite loads, and Cucumber runs do
-**not** count towards it. Two consequences bite regularly:
+The coverage gate measures every file under `src/` that the direct suite loads.
+Cucumber runs do **not** count towards it. Test helpers under `test/` stay
+outside the coverage gate, so a deleted test does not fail coverage on an
+unused helper.
 
-- **Deleting a test can orphan a helper.** If the only remaining caller of a
-  shared test-util is a story, its lines are now uncovered. Either move the
-  helper to the story's own support directory (where it is not measured), or
-  keep a direct test for it. Prefer moving it — it belongs with its only user.
-- **Adding a direct test to a story-support module pulls that whole module into
-  the gate**, so everything in it that only stories reach turns red. Keep pure,
-  directly-testable rules in their own module and leave the browser-driving
-  shell with the stories.
+A story must never be the only cover of a production line or branch under
+`src/`.
 
-And the rule that catches both: a story must never be the only cover of a
-production line or branch.
-
-**A green coverage number does not mean the contract survived.** Coverage counts
-lines, and a technical contract is usually about _conditions_, not lines. A
-direct test of two simultaneous multi-day bookings was replaced by a story, and
-coverage stayed at 100% because other tests walked the same lines — but nothing
+**A green coverage number does not mean that the contract survived.** Coverage
+counts lines, and a technical contract is usually about _conditions_, not
+lines. A direct test of two simultaneous multi-day bookings moved into a story,
+and coverage stayed at 100% because other tests walked the same lines. Nothing
 directly exercised the dated range-capacity check under a race any more. When
-the test you are deleting is about concurrency, a query budget, an exact stored
-shape, or an ordering guarantee, keep a direct test for it _and_ write the
-story. Say in a comment which story it sits beside, so nobody deletes it again
-as a duplicate.
+you delete a test about concurrency, a query budget, an exact stored shape, or
+an ordering guarantee, keep a direct test for it _and_ write the story. State in
+a comment which story it sits beside, so nobody deletes it again as a
+duplicate.
 
 ### Say what the product actually does
 

@@ -269,8 +269,10 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   never restate a name. If a comment grows, fix the tangle it explains. The same
   bar applies to commit messages and PR prose.
 - **Zero code duplication**: See [Code Duplication](#code-duplication).
-- **100% test coverage**: Coverage must be complete and deterministic. A branch
+- **100% test coverage**: Coverage enforces 100% line and branch coverage on
+  every file under `src/`. Coverage must be complete and deterministic. A branch
   that only a spawned subprocess reaches gets a direct in-process unit test.
+  Test helpers and `scripts/` stay outside the coverage gate.
 - **Never add a coverage exclusion**: The list in
   `scripts/check-coverage-exclusions/exclusions.ts` only ever shrinks, and
   the ratchet (`deno task check:coverage-exclusions`) fails on an entry a

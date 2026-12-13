@@ -101,7 +101,9 @@ const main = async (): Promise<void> => {
   const testCode = await withTestHarness(() => runTests(testArgs, true));
   if (testCode !== 0) Deno.exit(testCode);
 
-  const failures = findCoverageFailures(await lcovOfRun());
+  const failures = findCoverageFailures(await lcovOfRun(), {
+    allFiles: only.length > 0,
+  });
   if (failures === null) {
     console.error("No coverage data was collected for this run.");
     Deno.exit(1);

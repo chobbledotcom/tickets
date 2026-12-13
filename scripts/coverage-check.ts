@@ -26,6 +26,13 @@ export type CoverageFailure = {
   branches?: CoverageMetricFailure;
 };
 
+export type CoverageCheckOptions = {
+  /** Check every file in the lcov report instead of `src/` alone. */
+  readonly allFiles?: boolean;
+  /** Path substrings excluded from enforcement. Defaults to `COVERAGE_EXCLUSIONS`. */
+  readonly exclusions?: readonly string[];
+};
+
 const SNIPPET_CONTEXT_LINES = 1;
 const MAX_SNIPPET_LINES_PER_FILE = 18;
 const MAX_GITHUB_ANNOTATIONS = 100;
@@ -90,26 +97,33 @@ const metricFailure = (
   return covered < total ? { covered, total, uncovered } : undefined;
 };
 
-/** Extract source path info from an lcov record, or null if excluded. */
+/** Extract source path info from an lcov record, or null when out of scope or
+ * excluded. The gate enforces 100% coverage on `src/` files unless `allFiles`
+ * is enabled for a scoped probe. */
 const extractRecordSource = (
   record: string,
+  options: CoverageCheckOptions,
 ): { file: string; sourceFile: string } | null => {
   const sourceFile = requireValue(
     record.match(/SF:(.*)/)?.[1],
     "lcov record without an SF: line",
   );
   const file = sourceFile.replace(`${projectRoot}/`, "");
-  if (COVERAGE_EXCLUSIONS.some((exclusion) => file.includes(exclusion))) {
+  if (!options.allFiles && !file.startsWith("src/")) {
+    return null;
+  }
+  const exclusions = options.exclusions ?? COVERAGE_EXCLUSIONS;
+  if (exclusions.some((exclusion) => file.includes(exclusion))) {
     return null;
   }
   return { file, sourceFile };
 };
 
 /** Check both line and branch coverage for a single lcov record */
-const checkRecord = (record: string): CoverageFailure | undefined => {
-  const source = extractRecordSource(record);
-  if (!source) return;
-
+const checkRecord = (
+  record: string,
+  source: { file: string; sourceFile: string },
+): CoverageFailure | undefined => {
   const lines = metricFailure(
     record,
     "LH",
@@ -133,16 +147,21 @@ const checkRecord = (record: string): CoverageFailure | undefined => {
 /** Parse lcov records and return coverage failures */
 export const findCoverageFailures = (
   lcov: string,
+  options: CoverageCheckOptions = {},
 ): CoverageFailure[] | null => {
-  const records = lcov.split("end_of_record").filter((r) => r.includes("SF:"));
-  if (records.length === 0) return null;
+  const scoped = lcov
+    .split("end_of_record")
+    .filter((record) => record.includes("SF:"))
+    .flatMap((record) => {
+      const source = extractRecordSource(record, options);
+      return source === null ? [] : [{ record, source }];
+    });
+  if (scoped.length === 0) return null;
 
-  const failures: CoverageFailure[] = [];
-  for (const record of records) {
-    const failure = checkRecord(record);
-    if (failure) failures.push(failure);
-  }
-  return failures;
+  return scoped.flatMap(({ record, source }) => {
+    const failure = checkRecord(record, source);
+    return failure ? [failure] : [];
+  });
 };
 
 const snippetLineNumbers = (failure: CoverageFailure): number[] =>
