@@ -115,12 +115,15 @@ const CHECKS: Check[] = [
         "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001",
       ],
       expect.objectContaining({
         CacheControlMaxAgeOverride: -1,
         CacheControlPublicMaxAgeOverride: -1,
-        CacheKeyHeaders: "Accept-Language",
+        CacheKeyHeaders:
+          "Accept-Language,Cookie,Authorization,Proxy-Authorization",
         DisableCookies: false,
         EnableHostnameVary: true,
         EnableSmartCache: false,
@@ -313,7 +316,7 @@ describe("previewApi", () => {
 
   it("refuses to configure a pull zone that Bunny does not know", async () => {
     expect(await apiOn(fakeBunny()).configureZone(zone(9))).toEqual({
-      error: "Read preview cache rules failed (404): no pull zone",
+      error: "Read cache rules failed (404): no pull zone",
       ok: false,
     });
   });

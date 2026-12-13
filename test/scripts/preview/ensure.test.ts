@@ -264,7 +264,9 @@ describe("ensurePreview", () => {
     expect(bunny.writes().map(({ path, body }) => [path, body])).toEqual([
       ...[
         "Tickets: bypass private requests",
+        "Tickets: mark private requests private downstream",
         "Tickets: store only explicit public responses",
+        "Tickets: mark non-public responses private downstream",
         "Tickets: preserve public page variants downstream",
       ].map((Description) => [
         "/pullzone/1001/edgerules/addOrUpdate",

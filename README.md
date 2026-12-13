@@ -57,6 +57,29 @@ costs one primary database read instead of a full render. Maintenance can add
 work when due. A write or a registration deadline can expire the tag.
 The browser must revalidate.
 The CDN can reuse a fresh response for up to one minute.
+On a cache hit, Bunny can answer without the script. After expiry, Bunny can
+send the stored ETag to the script. On a cold miss, Bunny does not forward the
+visitor's `If-None-Match` header. That request needs a render.
+
+#### Apply the policy to an existing site
+
+Deploy the build that sends public page ETags first. Use a key for the
+site's Bunny account in `BUNNY_ACCESS_KEY`. Do not put the key on the command line.
+
+1. Run `deno task cache:site <script-id>` to inspect the target without a write.
+2. Check the reported script hostname and pull zone ID against the site in Bunny.
+3. Run `deno task cache:site <script-id> --apply <reported-hostname>` for that site only.
+
+The command installs rules that bypass private requests before it enables HTML caching.
+It does not change the database, upload code, or purge a cache.
+If the zone already forces HTML into the cache, disable caching and clear those old entries before rollout.
+If the command reports a conflicting rule, review that rule before you change the zone.
+Preview deploys apply the same policy without a manual command.
+
+To turn HTML caching off, set the zone's cache expiration time to **Do not cache**.
+Keep the privacy rules in place.
+
+#### Manual configuration
 
 Before you enable shared HTML caching on the pull zone:
 

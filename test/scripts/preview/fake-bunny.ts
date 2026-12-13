@@ -31,7 +31,7 @@ export type FakeBunnyOptions = {
   pageSize?: number;
 };
 
-type Body = Record<string, string | boolean | null> | undefined;
+type Body = Record<string, unknown> | undefined;
 
 /** What one route handler reads: the body, the path captures, the query. */
 type Request = { body: Body; captures: string[]; query: URLSearchParams };
@@ -64,7 +64,7 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
   const calls: Call[] = [];
   const scripts = new Map<number, FakeScript>();
   const pullZones = new Set<number>();
-  const rules = new Map<number, Map<string, string>>();
+  const rules = new Map<number, Map<string, NonNullable<Body>>>();
   const databases = new Map<string, FakeDatabase>();
   const pageSize = options.pageSize ?? 100;
   let nextId = 1;
@@ -207,10 +207,8 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
         const id = Number(captures[0]);
         return pullZones.has(id)
           ? answer(200, {
-              EdgeRules: Array.from(
-                rules.get(id) ?? [],
-                ([Guid, Description]) => ({ Description, Guid }),
-              ),
+              CacheKeyHeaders: null,
+              EdgeRules: Array.from(rules.get(id)?.values() ?? []),
             })
           : NOT_FOUND("pull zone");
       },
@@ -220,12 +218,15 @@ export const fakeBunny = (options: FakeBunnyOptions = {}) => {
       /^\/pullzone\/(\d+)\/edgerules\/addOrUpdate$/,
       ({ captures, body }) => {
         const id = Number(captures[0]);
-        const entries = rules.get(id) ?? new Map<string, string>();
+        const entries = rules.get(id) ?? new Map<string, NonNullable<Body>>();
+        const Guid = String(body?.Guid ?? crypto.randomUUID());
         // single-assignment-ignore: Record the provider rule for the next deployment.
-        entries.set(
-          String(body?.Guid ?? crypto.randomUUID()),
-          String(body?.Description),
-        );
+        entries.set(Guid, {
+          ExtraActions: null,
+          ...body,
+          Guid,
+          ReadOnly: false,
+        });
         // single-assignment-ignore: Keep each preview zone separate.
         rules.set(id, entries);
         return answer(201, "");
