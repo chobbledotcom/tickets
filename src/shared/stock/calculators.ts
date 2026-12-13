@@ -100,10 +100,10 @@ export type StockCollectionSummary = PhysicalTotals & {
 };
 
 /** Live subtree capacity of one warehouse location. */
-export type LocationCapacity = {
-  readonly footprintCm2: SpatialTotal;
-  readonly itemCount: number;
-  readonly totalQuantity: number;
+export type LocationCapacity = Pick<
+  StockCollectionSummary,
+  "footprintCm2" | "itemCount" | "totalQuantity"
+> & {
   readonly volumeCm3: CapacityDimension & Pick<SpatialTotal, "packedInside">;
   readonly weightG: CapacityDimension;
 };

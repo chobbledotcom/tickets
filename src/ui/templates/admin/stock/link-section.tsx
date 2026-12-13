@@ -38,7 +38,9 @@ export const quantityRequiredColumn = <Row,>(
     String(quantityOf(row)),
   );
 
-export const stockIdentityColumns = <Row extends { name: string; sku: string }>(
+export const stockIdentityColumns = <
+  Row extends Pick<StockMemberSummary, "name" | "sku">,
+>(
   idOf: (row: Row) => number,
 ): TableColumn<Row>[] => [
   translatedTableColumn("stock.item.sku", (row) => row.sku),
