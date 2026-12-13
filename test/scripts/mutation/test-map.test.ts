@@ -305,4 +305,88 @@ describe("mutation test map", () => {
 
     expect(map.get("src/shared/a.ts")).toEqual(["test/shared/a.test.ts"]);
   });
+
+  it("selects the migration-restore tests when a migration source changes", () => {
+    expect(
+      selectMutationTests(
+        ["src/shared/db/migrations/2026-07-19_maintenance_checkpoint.ts"],
+        [
+          "test/integration/db/migration-restore/chain.test.ts",
+          "test/integration/db/migration-restore/helpers.ts",
+          "test/integration/db/migration-restore/restore-a.test.ts",
+          "test/integration/unchanged.test.ts",
+        ],
+        [],
+      ),
+    ).toEqual([
+      "test/integration/db/migration-restore/chain.test.ts",
+      "test/integration/db/migration-restore/restore-a.test.ts",
+    ]);
+  });
+
+  it("leaves the migration-restore tests out when no migration source changes", () => {
+    expect(
+      selectMutationTests(
+        ["src/shared/a.ts"],
+        [
+          "test/shared/a.test.ts",
+          "test/integration/db/migration-restore/chain.test.ts",
+        ],
+        [],
+      ),
+    ).toEqual(["test/shared/a.test.ts"]);
+  });
+
+  it("pairs migration sources with the migration-restore suite as direct tests", () => {
+    const result = buildMutationTestMap(
+      [
+        "src/shared/db/migrations/2026-07-19_maintenance_checkpoint.ts",
+        "src/shared/a.ts",
+      ],
+      [
+        "test/shared/a.test.ts",
+        "test/integration/db/migration-restore/metadata.test.ts",
+        "test/integration/db/migration-restore/chain.test.ts",
+        "test/blackbox/logout.test.ts",
+      ],
+    );
+    expect(result).toEqual({
+      integrationTestFiles: ["test/blackbox/logout.test.ts"],
+      targets: [
+        {
+          directTestFiles: [
+            "test/integration/db/migration-restore/metadata.test.ts",
+            "test/integration/db/migration-restore/chain.test.ts",
+          ],
+          sourceFile:
+            "src/shared/db/migrations/2026-07-19_maintenance_checkpoint.ts",
+        },
+        {
+          directTestFiles: ["test/shared/a.test.ts"],
+          sourceFile: "src/shared/a.ts",
+        },
+      ],
+    });
+  });
+
+  it("keeps migration-restore tests in the integration stage when no migration source is targeted", () => {
+    const result = buildMutationTestMap(
+      ["src/shared/a.ts"],
+      [
+        "test/shared/a.test.ts",
+        "test/integration/db/migration-restore/chain.test.ts",
+      ],
+    );
+    expect(result).toEqual({
+      integrationTestFiles: [
+        "test/integration/db/migration-restore/chain.test.ts",
+      ],
+      targets: [
+        {
+          directTestFiles: ["test/shared/a.test.ts"],
+          sourceFile: "src/shared/a.ts",
+        },
+      ],
+    });
+  });
 });

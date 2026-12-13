@@ -23,15 +23,21 @@ import {
   LATEST_DB_UPDATE_KEY,
 } from "#db/migrations/schema/version.ts";
 import { initDb, LATEST_UPDATE, SCHEMA_HASH } from "#db/migrations.ts";
+import { sql, sqlName } from "#db/sql.ts";
 import {
   assertPopulatedFixtureSurvived,
+  seedPopulatedMigrationFixture,
+} from "#test/integration/db/migration-restore/fixture.ts";
+import {
+  executeSql,
   MIGRATIONS,
   markAppliedThrough,
   markSchemaMarkersStale,
   migrationBoundaries,
+  migrationById,
   migrationsAfter,
+  queryRows,
   restoreSchemaBeforeMigrations,
-  seedPopulatedMigrationFixture,
   verifyMigratedSchema,
 } from "#test/integration/db/migration-restore/helpers.ts";
 import { seedPreDropLedgerColumns } from "#test-utils/db/migration-test-helpers.ts";
@@ -48,6 +54,7 @@ const PRISTINE_BOUNDARY_IDS = [
   "2026-06-14_attendee_statuses",
   "2026-06-16_modifiers",
   "2026-06-17_modifier_aggregates",
+  "2026-06-18_contact_preferences",
   "2026-07-18_drop_built_sites_last_pruned",
   "2026-08-18_sumup_recovery_state",
   "2026-09-30_checked_in_count",
@@ -61,8 +68,6 @@ const seedBoundaryId = migrationBoundaries[0]!.id;
 const seededThrough = MIGRATIONS.indexOf(migrationBoundaries[0]!);
 /** The index in `migrationBoundaries` of the last start point. */
 const lastBoundaryIndex = migrationBoundaries.length - 1;
-/** The id of that last start point. */
-const lastBoundaryId = migrationBoundaries[lastBoundaryIndex]!.id;
 /**
  * The walk's progress: the index in `MIGRATIONS` of the last applied
  * migration, and the count the walk applied since it seeded the first
@@ -107,20 +112,20 @@ const prepareBoundary = async (boundaryId: string): Promise<void> => {
   await markSchemaMarkersStale();
 };
 
+/** The last migration in the chain. */
+const finalMigrationId = MIGRATIONS.at(-1)!.id;
+
 /** Run the pending migrations through the real boot path and check the result. */
-const finishChain = async (
-  seedBoundary: string,
-  boundaryId: string,
-): Promise<void> => {
+const finishChain = async (seedBoundary: string): Promise<void> => {
   await initDb();
   await verifyMigratedSchema();
-  await assertPopulatedFixtureSurvived(seedBoundary, boundaryId);
+  await assertPopulatedFixtureSurvived(seedBoundary, finalMigrationId);
 };
 
 /** Migrate one populated boundary to the current schema through `initDb()`. */
 const migrateFromBoundary = async (boundaryId: string): Promise<void> => {
   await prepareBoundary(boundaryId);
-  await finishChain(boundaryId, boundaryId);
+  await finishChain(boundaryId);
 };
 
 /** Apply every migration between the walk's position and `boundaryIndex`. */
@@ -171,7 +176,7 @@ describe("db > migration chain", () => {
 
   it("finishes the chain with the last migration and seals the markers", async () => {
     await walkTo(lastBoundaryIndex);
-    await finishChain(seedBoundaryId, lastBoundaryId);
+    await finishChain(seedBoundaryId);
     // The production `finished` batch writes both schema markers.
     expect(await settingsValueOrNull(LATEST_DB_UPDATE_KEY)).toBe(LATEST_UPDATE);
     expect(await settingsValueOrNull(DB_SCHEMA_HASH_KEY)).toBe(SCHEMA_HASH);
@@ -187,4 +192,43 @@ describe("db > migration chain", () => {
       });
     }
   });
+
+  describeWithEnv(
+    "legacy checkout stage revision cleanup",
+    { db: true, triggers: true },
+    () => {
+      const cleanup = migrationById("2026-07-16_drop_checkout_stage_revisions");
+      const legacyTriggers = [
+        ["trg_checkout_stages_revision_insert", sql`INSERT`],
+        ["trg_checkout_stages_revision_update", sql`UPDATE`],
+        ["trg_checkout_stages_revision_delete", sql`DELETE`],
+      ] as const;
+
+      it("removes legacy checkout stage revision storage and verifies absence", async () => {
+        await executeSql(
+          sql`CREATE TABLE checkout_stage_revisions (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL)`,
+        );
+        for (const [name, action] of legacyTriggers) {
+          await executeSql(
+            sql`CREATE TRIGGER ${sqlName(name)} AFTER ${action} ON checkout_stages BEGIN SELECT 1; END`,
+          );
+        }
+        await expect(cleanup.verify()).rejects.toThrow(
+          "Migration verification failed: legacy table checkout_stage_revisions still present",
+        );
+
+        await cleanup.up();
+        await cleanup.up();
+        await cleanup.verify();
+
+        const legacyObjects = await queryRows(
+          sql`SELECT name FROM sqlite_master
+            WHERE name = 'checkout_stage_revisions'
+               OR name LIKE 'trg_checkout_stages_revision_%'
+            ORDER BY name`,
+        );
+        expect(legacyObjects).toEqual([]);
+      });
+    },
+  );
 });

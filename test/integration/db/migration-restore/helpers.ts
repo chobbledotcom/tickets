@@ -143,148 +143,25 @@ export const seedSentinelListing = (): Promise<unknown> =>
     sql`INSERT INTO listings (created, max_attendees, name) VALUES ('2024-01-01T00:00:00Z', 10, 'sentinel-listing')`,
   );
 
+export const executeSql = (statement: SqlStatement): Promise<unknown> =>
+  getDb().execute(statement);
+
+export const executeWriteBatch = (
+  statements: SqlStatement[],
+): Promise<unknown> => getDb().batch(statements, "write");
+
+export const queryRows = async (
+  statement: SqlStatement,
+): Promise<Record<string, unknown>[]> =>
+  (await getDb().execute(statement)).rows;
+
 export const scalar = async (statement: SqlStatement): Promise<unknown> => {
   const result = await getDb().execute(statement);
   return result.rows[0]?.value;
 };
 
-export const seedPopulatedMigrationFixture = () =>
-  getDb().batch(
-    [
-      sql`INSERT INTO groups (id, slug, slug_index, name, description, max_attendees)
-       VALUES (901, 'migration-group', 'group-index', 'Migration Group', 'historic group', 50)`,
-      sql`INSERT INTO listings (id, created, max_attendees, name, slug, slug_index, unit_price, max_quantity, listing_type, date, location, customisable_days, uses_logistics)
-       VALUES (902, '2024-01-01T00:00:00Z', 25, 'migration-listing', 'migration-listing', 'listing-index', 1200, 4, 'standard', '2024-02-01', 'Town Hall', 1, 1)`,
-      sql`INSERT INTO attendees (id, created, checked_in, ticket_token_index, pii_blob, status_id, split_logistics_agents, phone_index)
-       VALUES (903, '2024-01-02T00:00:00Z', '', 'ticket-index', '{"name":"Migration Guest"}', 1, 1, 'phone-index')`,
-      sql`INSERT INTO listing_attendees (id, listing_id, attendee_id, start_at, end_at, quantity, checked_in, start_agent_id, end_agent_id, start_time, end_time, start_done, end_done)
-       VALUES (904, 902, 903, '2024-02-01T10:00:00Z', '2024-02-01T12:00:00Z', 2, 1, NULL, NULL, '10:00', '12:00', 1, 0)`,
-      sql`INSERT INTO processed_payments (payment_session_id, attendee_id, processed_at, ticket_tokens, failure_data)
-       VALUES ('payment-session', 903, '2024-01-02T00:10:00Z', 'ticket-token', '{"code":"card_declined"}')`,
-      sql`INSERT INTO activity_log (id, created, listing_id, message, attendee_id)
-       VALUES (905, '2024-01-02T00:15:00Z', 902, 'fixture activity', 903)`,
-      sql`INSERT INTO sumup_checkouts (reference_index, wrapped_key, metadata, sumup_id, created_at)
-       VALUES ('sumup-reference', 'wrapped', '{"attendeeId":903}', 'sumup-id', '2024-01-02T00:20:00Z')`,
-      sql`INSERT INTO questions (id, text, sort_order, display_type, assign_all)
-       VALUES (906, 'Meal choice?', 7, 'select', 1)`,
-      sql`INSERT INTO modifiers (id, name, calc_kind, calc_value, direction, active, trigger, code, code_index, scope, stock, max_per_order, min_subtotal, min_visits)
-       VALUES (907, 'VIP uplift', 'fixed', 5, 'increase', 1, 'answer', '', NULL, 'listing', 20, 2, 1000, 1)`,
-      sql`INSERT INTO answers (id, question_id, text, sort_order, modifier_id)
-       VALUES (908, 906, 'Vegetarian', 3, 907)`,
-      sql`INSERT INTO listing_questions (id, listing_id, question_id, sort_order)
-       VALUES (909, 902, 906, 4)`,
-      sql`INSERT INTO attendee_answers (id, attendee_id, answer_id, question_id)
-       VALUES (910, 903, 908, 906)`,
-      sql`INSERT INTO modifier_listings (modifier_id, listing_id)
-       VALUES (907, 902)`,
-      sql`INSERT INTO modifier_groups (modifier_id, group_id)
-       VALUES (907, 901)`,
-      sql`INSERT INTO modifier_usages (id, modifier_id, attendee_id, quantity, amount_applied, created)
-       VALUES (911, 907, 903, 2, 500, '2024-01-02T00:25:00Z')`,
-      sql`INSERT INTO holidays (id, name, start_date, end_date)
-       VALUES (912, 'Fixture holiday', '2024-03-01', '2024-03-03')`,
-      sql`INSERT INTO built_sites (id, site_data, assignable, assigned_attendee_id, assigned_listing_id, created, renewal_token_index, read_only_from)
-       VALUES (913, '{"site":"fixture"}', 1, 903, 902, '2024-01-03T00:00:00Z', 'renewal-index', '')`,
-      sql`INSERT INTO email_templates (id, subject, body)
-       VALUES (914, 'Fixture subject', 'Fixture body')`,
-      sql`INSERT INTO sms_messages (id, attendee_id, listing_id, provider_id, created)
-       VALUES (915, 903, 902, 'provider-message', '2024-01-03T00:05:00Z')`,
-      sql`INSERT INTO processed_sms_inbound (webhook_id, created)
-       VALUES ('sms-webhook', '2024-01-03T00:06:00Z')`,
-      sql`INSERT INTO contact_preferences (contact_hash, unsubscribed, visits, stats_blob, last_activity)
-       VALUES ('contact-hash', 1, 5, '{}', 1700000000)`,
-    ],
-    "write",
-  );
-
-const migrationIndex = (id: string): number =>
+export const migrationIndex = (id: string): number =>
   MIGRATIONS.findIndex((migration) => migration.id === id);
-
-/** Assert that a query finds the one fixture row it looks for. */
-const expectFixtureRow = async (statement: SqlStatement): Promise<void> => {
-  expect(await scalar(statement)).toBe(1);
-};
-
-/**
- * Check the fixture rows at `boundaryId` against a fixture seeded at
- * `seedBoundaryId`.
- *
- * Two kinds of claim wait on a migration:
- * - a value that a migration computes from other rows is checked from the
- *   boundary where that migration ran;
- * - a value that only a migration's column holds is checked from the boundary
- *   where the column already existed when the fixture was written. A walk from
- *   an early boundary drops that column, so the value cannot come back.
- */
-export const assertPopulatedFixtureSurvived = async (
-  seedBoundaryId: string,
-  boundaryId = seedBoundaryId,
-): Promise<void> => {
-  /** This boundary is at or after the migration. */
-  const ran = (id: string): boolean =>
-    migrationIndex(boundaryId) >= migrationIndex(id);
-  /** The fixture was written at or after the migration. */
-  const kept = (id: string): boolean =>
-    migrationIndex(seedBoundaryId) >= migrationIndex(id);
-
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM listings WHERE id = 902 AND name = 'migration-listing'`,
-  );
-  if (ran("2026-06-16_listing_aggregates")) {
-    await expectFixtureRow(
-      sql`SELECT COUNT(*) AS value FROM listings WHERE id = 902 AND booked_quantity = 2 AND tickets_count = 1`,
-    );
-  }
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM listing_attendees WHERE id = 904 AND listing_id = 902 AND attendee_id = 903 AND quantity = 2`,
-  );
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM attendees WHERE id = 903 AND ticket_token_index = 'ticket-index'`,
-  );
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM activity_log WHERE id = 905 AND listing_id = 902 AND message = 'fixture activity'`,
-  );
-  if (kept("2026-06-14_attendee_statuses")) {
-    await expectFixtureRow(
-      sql`SELECT COUNT(*) AS value FROM activity_log WHERE id = 905 AND attendee_id = 903`,
-    );
-  }
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM groups WHERE id = 901 AND slug_index = 'group-index'`,
-  );
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM built_sites WHERE id = 913 AND assigned_listing_id = 902 AND assigned_attendee_id = 903`,
-  );
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM questions WHERE id = 906 AND text = 'Meal choice?'`,
-  );
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM answers WHERE id = 908 AND question_id = 906`,
-  );
-  if (ran("2026-06-19_answer_aggregates")) {
-    await expectFixtureRow(
-      sql`SELECT COUNT(*) AS value FROM answers WHERE id = 908 AND times_selected = 1`,
-    );
-  }
-  await expectFixtureRow(
-    sql`SELECT COUNT(*) AS value FROM attendee_answers WHERE id = 910 AND attendee_id = 903 AND answer_id = 908`,
-  );
-
-  if (kept("2026-06-16_modifiers")) {
-    await expectFixtureRow(
-      sql`SELECT COUNT(*) AS value FROM modifier_usages WHERE id = 911 AND modifier_id = 907 AND attendee_id = 903`,
-    );
-  }
-  if (kept("2026-06-17_modifier_aggregates")) {
-    // total_revenue is no longer a stored column — a modifier's revenue
-    // projects from the transfers ledger as balanceOf(modifier:M). The
-    // fixture posts no modifier ledger legs, so only the count aggregates
-    // (trigger-maintained) survive here.
-    await expectFixtureRow(
-      sql`SELECT COUNT(*) AS value FROM modifiers WHERE id = 907 AND total_uses = 2 AND usage_count = 1`,
-    );
-  }
-};
 
 export const sentinelListingExists = async (): Promise<boolean> => {
   const result = await getDb().execute(
