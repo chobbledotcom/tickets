@@ -4,9 +4,11 @@ import type { Client } from "@libsql/client";
 const SQL_PARTS =
   /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|[()]|[\w$\u0080-\uffff]+/g;
 const COMMAND = /^(?:SELECT|INSERT|UPDATE|DELETE|REPLACE)$/i;
+const LEADING_COMMENTS = /^\s*(?:(?:--[^\r\n]*|\/\*[\s\S]*?\*\/)\s*)+/;
 
 /** Read the final statement after a CTE for write detection and safe read retries. */
-export const writeSqlOf = (sql: string): string => {
+export const writeSqlOf = (statement: string): string => {
+  const sql = statement.replace(LEADING_COMMENTS, "");
   if (!/^\s*WITH\b/i.test(sql)) return sql;
   // The SDK has no SQL parser. Ignore quoted text and comments, and count
   // parentheses so a nested SELECT cannot hide the final write command.

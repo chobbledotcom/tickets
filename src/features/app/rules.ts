@@ -48,8 +48,7 @@ const shouldRunOrganicMaintenance = (
   status: number,
 ): boolean =>
   (method === "GET" || method === "HEAD") &&
-  status >= 200 &&
-  status < 300 &&
+  ((status >= 200 && status < 300) || status === 304) &&
   !ORGANIC_UNSAFE_PREFIXES.some((prefix) => isPathUnder(path, prefix));
 
 const [getNextOrganicWake, setNextOrganicWake] = lazyRef(() => 0);

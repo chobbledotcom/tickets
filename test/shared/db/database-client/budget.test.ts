@@ -76,6 +76,8 @@ describe("primary pipeline budget and retries", () => {
       executeBatch([sql`INSERT INTO listings VALUES (1)`]),
     ).rejects.toMatchObject({ code: "SERVER_ERROR" });
     expect(remote.requests).toHaveLength(1);
-    expect(remote.requests[0]).toEqual(["store_sql", "batch", "close"]);
+    expect(
+      remote.requests[0]!.filter((request) => request !== "store_sql"),
+    ).toEqual(["batch", "close"]);
   });
 });

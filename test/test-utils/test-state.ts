@@ -35,6 +35,7 @@ import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "#db/migrations/schema/version.ts";
 import { fullSchemaCreateStatements } from "#db/migrations/schema-sql.ts";
 import { LATEST_UPDATE, SCHEMA_HASH } from "#db/migrations.ts";
+import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { lazyRef, once } from "#fp";
@@ -127,6 +128,7 @@ const buildTestSchemaStatements = once(async (): Promise<SqlStatement[]> => {
   return [
     ...fullSchemaCreateStatements(),
     ...TRIGGERS.map((trigger) => trigger.sql),
+    INSTALL_CONTENT_REVISION,
     sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('latest_db_update', ${sqlLiteral(LATEST_UPDATE)})`,
     sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('db_schema_hash', ${sqlLiteral(SCHEMA_HASH)})`,
     ...migrations.map(

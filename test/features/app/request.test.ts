@@ -56,7 +56,9 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("cache-control")).toBe(
+      "public, max-age=0, s-maxage=60, must-revalidate",
+    );
   });
 
   it("keeps ticket pages embeddable inside the request scopes", async () => {
@@ -115,8 +117,16 @@ describeWithEnv("request pipeline", { db: true }, () => {
   });
 
   it("serves the migration page while another request owns the lock", async () => {
+    await enablePublicSite();
+    // Let due maintenance commit before this test records the revision.
+    await handleRequest(mockRequest("/", { headers: { cookie: "visit=1" } }));
+    const before = await handleRequest(mockRequest("/"));
+    const headers = { "if-none-match": getHeader(before, "etag") };
+    expect((await handleRequest(mockRequest("/", { headers }))).status).toBe(
+      304,
+    );
     await withMigrationLock(async () => {
-      const response = await handleRequest(mockRequest("/"));
+      const response = await handleRequest(mockRequest("/", { headers }));
       expect(response.status).toBe(503);
       assertStringIncludes(await response.text(), "Update In Progress");
     });

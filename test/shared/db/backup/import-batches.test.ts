@@ -57,7 +57,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
       settingsDump(Array.from({ length: 51 }, (_, index) => String(index))),
     );
 
-    expect(sizes).toEqual([50, 4]);
+    expect(sizes).toEqual([50, 5]);
     expect(
       await queryAll<{ count: number }>(
         sql`SELECT COUNT(*) AS count FROM settings WHERE key LIKE 'large_%'`,
@@ -70,7 +70,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
       settingsDump(["a".repeat(300_000), "b".repeat(300_000)]),
     );
 
-    expect(sizes).toEqual([4, 1]);
+    expect(sizes).toEqual([4, 2]);
   });
 
   it("keeps data checks while deferring derived database work", async () => {

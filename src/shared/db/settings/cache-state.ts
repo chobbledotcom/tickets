@@ -5,8 +5,8 @@
  * `settings.version`) never pull in the database client.
  */
 
+import { publicPageRef } from "#db/public-page-reads.ts";
 import { recordSettingRead } from "#db/settings-audit.ts";
-import { lazyRef } from "#fp";
 import { registerCache } from "#shared/cache-registry.ts";
 
 export type CacheState = {
@@ -15,7 +15,7 @@ export type CacheState = {
   version: number;
 };
 
-const [getCacheState, setCacheState] = lazyRef<CacheState>(() => ({
+const [getCacheState, setCacheState] = publicPageRef<CacheState>(() => ({
   loaded: new Set(),
   values: new Map(),
   version: -1,

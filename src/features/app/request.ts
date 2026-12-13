@@ -54,11 +54,13 @@ import {
   logRequest,
 } from "#shared/logger.ts";
 import { reportMaintenanceFailure } from "#shared/maintenance/report.ts";
+import { publicPageVariantOrNull } from "#shared/public-page-etag.ts";
 import { redactPath } from "#shared/redact-path.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
 import { SessionKeyError } from "#shared/session-private-key.ts";
 import { getRethrowErrors } from "#shared/test-overrides.ts";
 import { siteNotActivatedPage } from "#templates/public/errors.tsx";
+import { type PipelineResult, servePublicPage } from "./public-cache.ts";
 import { defineAppRoute, routeMainApp, servesBodyRequests } from "./routes.ts";
 import {
   bufferRequestIfNeeded,
@@ -183,12 +185,19 @@ const runOrganicMaintenanceAfterResponse = (
     }
   });
 
-const routeAndFinalize = async (
+type RequestStep<T> = (
   request: Request,
   url: URL,
   path: string,
   method: string,
-): Promise<Response> => {
+) => Promise<T>;
+
+const routeAndFinalize: RequestStep<Response> = async (
+  request,
+  url,
+  path,
+  method,
+) => {
   const consumedFlashId = applyFlashFromCookie(request, url);
   const response = await handleRequestInternal(request, path, method);
 
@@ -237,84 +246,87 @@ const handleRoutingError = async (
   return await temporaryErrorResponse(method);
 };
 
-type PipelineResult = {
-  maintain: boolean;
-  response: Response;
+const runRequestPipeline: RequestStep<PipelineResult> = async (
+  request,
+  url,
+  path,
+  method,
+) => {
+  // A body-bearing request to a path no route serves is a bot probe. 404 it
+  // before the body read: the read waits out the connection and reports a
+  // CDN error for a scanner.
+  if (method !== "GET" && method !== "HEAD" && !servesBodyRequests(path)) {
+    return {
+      maintain: false,
+      response: new Response(null, { status: 404 }),
+    };
+  }
+
+  const bufferedRequest = await bufferRequestIfNeeded(request);
+
+  const staticResponse = await (await loadStaticRoutes())(
+    bufferedRequest,
+    path,
+    method,
+  );
+  if (staticResponse) {
+    return {
+      maintain: false,
+      response: await applySecurityHeaders(staticResponse, path),
+    };
+  }
+
+  const cleanLocation = trackingRedirectLocation(url, method);
+  if (cleanLocation) {
+    return {
+      maintain: false,
+      response: new Response(null, {
+        headers: { location: cleanLocation },
+        status: 301,
+      }),
+    };
+  }
+
+  if (shouldPrefetchSettings(path)) settings.prefetchVersion();
+
+  const unavailable = await initializeDatabaseForPath(path);
+  if (unavailable) return { maintain: false, response: unavailable };
+
+  await prepareRequestEnvironment(url, path, method);
+
+  if (!isValidContentType(bufferedRequest, path)) {
+    return {
+      maintain: false,
+      response: contentTypeRejectionResponse(),
+    };
+  }
+
+  const response = await routeAndFinalize(bufferedRequest, url, path, method);
+  assertSettingsReadsDeclared(`${method} ${path}`);
+  return { maintain: true, response };
 };
 
-const runRequestPipeline = async (
-  request: Request,
-  url: URL,
-  path: string,
-  method: string,
-  finish: (response: Response) => Response,
-): Promise<PipelineResult> => {
+const routeWithCache: RequestStep<PipelineResult> = async (
+  request,
+  url,
+  path,
+  method,
+) => {
+  seedEffectiveDomainHost(url);
   try {
-    // Seed the request's own host before anything reads a domain. The static
-    // path applies security headers, so isSecureMode must answer from this
-    // request's host, never another request's.
-    seedEffectiveDomainHost(url);
-
-    // A body-bearing request to a path no route serves is a bot probe. 404 it
-    // before the body read: the read waits out the connection and reports a
-    // CDN error for a scanner.
-    if (method !== "GET" && method !== "HEAD" && !servesBodyRequests(path)) {
-      return {
-        maintain: false,
-        response: finish(new Response(null, { status: 404 })),
-      };
-    }
-
-    const bufferedRequest = await bufferRequestIfNeeded(request);
-
-    const staticResponse = await (await loadStaticRoutes())(
-      bufferedRequest,
+    const variant = publicPageVariantOrNull(request, url);
+    const render = () => runRequestPipeline(request, url, path, method);
+    if (variant === null) return await render();
+    return await servePublicPage(
+      variant,
       path,
-      method,
+      request.headers.get("if-none-match"),
+      render,
     );
-    if (staticResponse) {
-      return {
-        maintain: false,
-        response: finish(await applySecurityHeaders(staticResponse, path)),
-      };
-    }
-
-    const cleanLocation = trackingRedirectLocation(url, method);
-    if (cleanLocation) {
-      return {
-        maintain: false,
-        response: finish(
-          new Response(null, {
-            headers: { location: cleanLocation },
-            status: 301,
-          }),
-        ),
-      };
-    }
-
-    if (shouldPrefetchSettings(path)) settings.prefetchVersion();
-
-    const unavailable = await initializeDatabaseForPath(path);
-    if (unavailable) return { maintain: false, response: finish(unavailable) };
-
-    await prepareRequestEnvironment(url, path, method);
-
-    if (!isValidContentType(bufferedRequest, path)) {
-      return {
-        maintain: false,
-        response: finish(contentTypeRejectionResponse()),
-      };
-    }
-
-    const response = finish(
-      await routeAndFinalize(bufferedRequest, url, path, method),
-    );
-    assertSettingsReadsDeclared(`${method} ${path}`);
-    return { maintain: true, response };
   } catch (error) {
     return {
       maintain: true,
-      response: finish(await handleRoutingError(error, method, path)),
+      response: await handleRoutingError(error, method, path),
     };
   }
 };
@@ -326,20 +338,13 @@ const processRequest = async (request: Request): Promise<Response> => {
   detectIframeMode(url);
   clearSavedFormData();
 
-  const finish = (response: Response): Response =>
-    logAndReturn(
-      ensureCustomCssResponse(path, response),
-      method,
-      path,
-      getElapsed,
-    );
-
-  const { maintain, response } = await runRequestPipeline(
-    request,
-    url,
-    path,
+  const result = await routeWithCache(request, url, path, method);
+  const { maintain } = result;
+  const response = logAndReturn(
+    ensureCustomCssResponse(path, result.response),
     method,
-    finish,
+    path,
+    getElapsed,
   );
   if (maintain) {
     await runOrganicMaintenanceAfterResponse(method, path, response);

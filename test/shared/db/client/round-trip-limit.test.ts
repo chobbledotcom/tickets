@@ -191,6 +191,23 @@ describeWithEnv("db > client round-trip limit", { db: true }, () => {
     await tx.rollback();
   });
 
+  it("stamps writes without a second database call", async () => {
+    const save = sql`INSERT INTO maintenance_tasks (name, next_run_at)
+      VALUES ('revision-budget', 1)`;
+    const remove = sql`DELETE FROM maintenance_tasks WHERE name = 'revision-budget'`;
+    await runWithSubrequestBudget(async () => {
+      await rawDbClient().execute(save);
+      expect(getSubrequestUsage().database).toBe(1);
+      await rawDbClient().batch([remove, save], "write");
+      expect(getSubrequestUsage().database).toBe(2);
+      await withTransaction(async (tx) => {
+        await tx.execute(remove);
+        await tx.batch([save, remove]);
+      });
+      expect(getSubrequestUsage().database).toBe(6);
+    });
+  });
+
   // A write transaction begins and commits with two database calls, so an
   // allowance of two is exactly enough for the work and nothing else.
   const BEGIN_AND_COMMIT = 2;

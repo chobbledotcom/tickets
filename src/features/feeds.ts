@@ -131,15 +131,11 @@ const itemScheduleLines = (item: {
     item.location ? `LOCATION:${escapeIcs(item.location)}` : null,
   ]);
 
-const buildVListing = (
-  item: FeedItem,
-  domain: string,
-  dtstamp: string,
-): string =>
+const buildVListing = (item: FeedItem, domain: string): string =>
   [
     "BEGIN:VLISTING",
     `UID:${item.uid}@${domain}`,
-    `DTSTAMP:${dtstamp}`,
+    ...(item.created ? [`DTSTAMP:${formatIcsDate(item.created)}`] : []),
     `SUMMARY:${escapeIcs(item.name)}`,
     `URL:https://${domain}/ticket/${item.slug}`,
     ...(item.description ? [`DESCRIPTION:${escapeIcs(item.description)}`] : []),
@@ -149,10 +145,7 @@ const buildVListing = (
 
 /** Build the full ICS calendar document */
 const buildIcs = ({ items, domain, title }: FeedData): string => {
-  const dtstamp = formatIcsDate(nowIso());
-  const vlistings = pipe(
-    map((e: FeedItem) => buildVListing(e, domain, dtstamp)),
-  )(items);
+  const vlistings = items.map((item) => buildVListing(item, domain));
 
   return [
     "BEGIN:VCALENDAR",

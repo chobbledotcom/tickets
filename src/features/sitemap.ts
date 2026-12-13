@@ -19,10 +19,8 @@ import { hasReviews } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { sitePages } from "#db/site-pages.ts";
 import { loadDecidedGroups } from "#routes/public/group-liveness.ts";
-import {
-  loadPublicDomain,
-  publicCacheResponse,
-} from "#routes/public-origin.ts";
+import { loadPublicDomain } from "#routes/public-origin.ts";
+import { encodeBody } from "#routes/response.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { SLUG_PARAM_SERVES } from "#shared/route-pattern.ts";
@@ -160,5 +158,7 @@ export const handleSitemapXml = async (request: Request): Promise<Response> => {
     "</urlset>",
     "",
   ].join("\n");
-  return publicCacheResponse(body, SITEMAP_CONTENT_TYPE);
+  return new Response(encodeBody(body), {
+    headers: { "content-type": SITEMAP_CONTENT_TYPE },
+  });
 };

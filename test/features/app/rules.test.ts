@@ -59,7 +59,14 @@ describe("request rules", () => {
     await runOrganicMaintenanceWhenDue("POST", "/", 200, run("post"), 120_000);
     await runOrganicMaintenanceWhenDue("GET", "/", 199, run("early"), 120_000);
     await runOrganicMaintenanceWhenDue("GET", "/", 404, run("error"), 120_000);
-    expect(calls).toEqual(["get", "head"]);
+    await runOrganicMaintenanceWhenDue(
+      "GET",
+      "/terms",
+      304,
+      run("cached"),
+      120_000,
+    );
+    expect(calls).toEqual(["get", "head", "cached"]);
   });
 
   it("excludes checkout, payment, webhook, and setup paths", async () => {
@@ -93,10 +100,10 @@ describe("request rules", () => {
     const run = (time: number) => () => {
       calls.push(time);
     };
-    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(120_000), 120_000);
-    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(179_999), 179_999);
-    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(180_000), 180_000);
-    expect(calls).toEqual([120_000, 180_000]);
+    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(240_000), 240_000);
+    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(299_999), 299_999);
+    await runOrganicMaintenanceWhenDue("GET", "/", 200, run(300_000), 300_000);
+    expect(calls).toEqual([240_000, 300_000]);
   });
 
   it("recognizes only the setup path family", () => {

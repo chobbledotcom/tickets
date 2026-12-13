@@ -45,6 +45,7 @@ import {
   dumpMigrationState,
   legacyColumnRestores,
 } from "#db/restore-legacy-columns.ts";
+import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import { type SqlStatement, sql, sqlFromDump, sqlName } from "#db/sql.ts";
 import { compact, reduce, sum } from "#fp";
 import { utf8ByteLength } from "#shared/bytes.ts";
@@ -443,6 +444,7 @@ export const restoreFromSql = async (
       ),
       ...(migrations.hasPending ? legacyColumnRestores(statements) : []),
       ...replay,
+      INSTALL_CONTENT_REVISION,
     ];
     for (const batch of restoreBatches(restoreStatements)) {
       await executeBatch(batch);

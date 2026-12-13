@@ -50,6 +50,29 @@ secrets. Configure an external monitor using the
 [CONFIG_KEYS reference](https://chobbledotcom.github.io/tickets/doc.ts/~/CONFIG_KEYS.html)
 for all optional variables.
 
+### Cache public pages on Bunny
+
+Anonymous public pages and feeds send an `ETag`. After expiry, a matching tag
+costs one primary database read instead of a full render. Maintenance can add
+work when due. A write or a registration deadline can expire the tag.
+The browser must revalidate.
+The CDN can reuse a fresh response for up to one minute.
+
+Before you enable shared HTML caching on the pull zone:
+
+1. Leave **Run script before cache** off.
+2. Set **Cache expiration time** to **Respect origin Cache-Control**. Do not force a lifetime for HTML.
+3. Enable **Requested Hostname**, **Forward Host Header**, and **URL Query String**.
+4. Vary the cache by `Accept-Language`. Bypass requests with `Cookie`, `Authorization`, or `Proxy-Authorization`.
+5. Keep stale delivery off. Cache only responses that the origin marks `public`. Never override `private` or `no-store`.
+
+[Smart Cache](https://bunny.net/docs/cdn/smart-cache) excludes HTML and XML.
+Leave it on until you configure the [cache variants](https://bunny.net/docs/cdn/vary-cache) above.
+If your zone cannot enforce these rules, leave Smart Cache on.
+Otherwise, disable Smart Cache and test the rules on a preview site.
+Request the same anonymous page twice. Check for `CDN-Cache: HIT` on the second
+request. Repeat with a cookie. The request with a cookie must bypass the cached page.
+
 ---
 
 ## Features
@@ -271,7 +294,7 @@ code.
   `X-Robots-Tag: noindex, nofollow`.
 - Visible children of a hidden page appear at the top menu level.
 - Fixed pages do not have this checkbox.
-- Cached sitemap documents can show the previous state for up to five minutes.
+- A fresh CDN copy of the sitemap can show the previous state for up to one minute.
 
 ### Public JSON API
 

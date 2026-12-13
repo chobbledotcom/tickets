@@ -11,6 +11,7 @@ import { exportTable, snapshotReader } from "#db/backup-snapshot.ts";
 import { getDb, queryAll, queryOne, withReadSnapshot } from "#db/client.ts";
 import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import { initDb } from "#db/migrations.ts";
+import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { zipSync } from "#shared/zip.ts";
@@ -66,9 +67,16 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
   it("preserves stored listing totals while replaying booking rows", async () => {
     const listing = await createTestListing({ name: "Stored totals" });
     await bookTestAttendee([listing.id]);
+    const revision = () =>
+      queryAll<{ value: string }>(
+        sql`SELECT json_extract(value, '$[0]') AS value FROM settings WHERE key = ${CONTENT_REVISION_KEY}`,
+      );
+    const [archived] = await revision();
     const zip = await createBackupZip();
 
     await restoreFromZip(zip);
+    const [restored] = await revision();
+    expect(restored!.value).not.toBe(archived!.value);
 
     await expectOneBookedTicket(listing.id);
   });

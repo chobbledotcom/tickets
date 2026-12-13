@@ -3,12 +3,17 @@
  */
 
 import { nowMs } from "#shared/now.ts";
+import {
+  publicPageNow,
+  reachedPublicPageCutoff,
+} from "#shared/public-page-deadline.ts";
 
-/** Check if a listing's registration period closed */
+/** Registration stays open through the stored millisecond. */
 export const isRegistrationClosed = (listing: {
   closesAt: string | null;
 }): boolean =>
-  listing.closesAt !== null && new Date(listing.closesAt).getTime() < nowMs();
+  listing.closesAt !== null &&
+  reachedPublicPageCutoff(publicPageNow(), Date.parse(listing.closesAt) + 1);
 
 /** Format a countdown to a future closing date, for example "3 days and 5 hours" */
 export const formatCountdown = (closesAt: string): string => {
