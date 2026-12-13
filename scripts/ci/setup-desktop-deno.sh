@@ -42,22 +42,26 @@ if [ "$actual" != "$expected" ]; then
   exit 1
 fi
 
-unzip -q -o "$archive" -d "$tools/bin"
+tools_bin="$tools/bin"
+deno_bin="$tools_bin/$binary"
+cache_dir="$HOME/.cache/deno-desktop"
+if [ "$target" = "x86_64-pc-windows-msvc" ]; then
+  archive_win="$(cygpath -w "$archive")"
+  tools_bin="$(cygpath -w "$tools_bin")"
+  deno_bin="$(cygpath -w "$deno_bin")"
+  cache_dir="$(cygpath -w "$cache_dir")"
+  ARCHIVE_PATH="$archive_win" DEST_DIR="$tools_bin" \
+    powershell.exe -NoProfile -NonInteractive -Command \
+      'Expand-Archive -LiteralPath $env:ARCHIVE_PATH -DestinationPath $env:DEST_DIR -Force'
+else
+  unzip -q -o "$archive" -d "$tools/bin"
+fi
 chmod +x "$tools/bin/$binary"
 
 installed="$("$tools/bin/$binary" --version | head -n 1 | tr -d '\r' | cut -d ' ' -f 2)"
 if [ "$installed" != "$version" ]; then
   echo "The installed desktop Deno is $installed, expected $version." >&2
   exit 1
-fi
-
-tools_bin="$tools/bin"
-deno_bin="$tools_bin/$binary"
-cache_dir="$HOME/.cache/deno-desktop"
-if command -v cygpath >/dev/null 2>&1; then
-  tools_bin="$(cygpath -w "$tools_bin")"
-  deno_bin="$(cygpath -w "$deno_bin")"
-  cache_dir="$(cygpath -w "$cache_dir")"
 fi
 
 echo "$tools_bin" >>"${GITHUB_PATH:?GITHUB_PATH must name the path file}"

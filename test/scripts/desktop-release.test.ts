@@ -190,7 +190,7 @@ describe("desktop release workflow and pins", () => {
     }
   });
 
-  it("verifies checksums when RUNNER_TEMP contains backslashes", async () => {
+  it("verifies backslash-path checksums and extracts via powershell.exe on Windows", async () => {
     const temp = await Deno.makeTempDir();
     try {
       const payload = new TextEncoder().encode("fake-deno-archive");
@@ -214,8 +214,17 @@ describe("desktop release workflow and pins", () => {
         '#!/bin/sh\nwhile [ "$1" != "--output" ]; do shift; done\nprintf "fake-deno-archive" > "$2"\n',
       );
       await writeExecutable(
-        `${temp}/unzip`,
-        '#!/bin/sh\nwhile [ "$1" != "-d" ]; do shift; done\nprintf "#!/bin/sh\\necho deno 2.9.9\\n" > "$2/deno.exe"\n',
+        `${temp}/cygpath`,
+        '#!/bin/sh\nprintf "WIN:%s\\n" "$2"\n',
+      );
+      await writeExecutable(
+        `${temp}/powershell.exe`,
+        [
+          "#!/bin/sh",
+          `printf "%s|%s|%s\\n" "$ARCHIVE_PATH" "$DEST_DIR" "$*" > "${temp}/ps.log"`,
+          'dest="$(printf "%s" "$DEST_DIR" | cut -c5-)"',
+          'printf "#!/bin/sh\\necho deno 2.9.9\\n" > "$dest/deno.exe"',
+        ].join("\n"),
       );
       const output = await runSetupScript(temp, {
         DESKTOP_DENO_PIN_FILE: pinFile,
@@ -226,6 +235,9 @@ describe("desktop release workflow and pins", () => {
         RUNNER_TEMP: `${temp}/a\\b`,
       });
       expect(output).toEqual({ code: 0, stderr: "" });
+      const psLog = await Deno.readTextFile(`${temp}/ps.log`);
+      expect(psLog).toContain("WIN:");
+      expect(psLog).toContain("Expand-Archive");
       expect(await Deno.readTextFile(`${temp}/out`)).toContain(
         "target=x86_64-pc-windows-msvc\n",
       );
