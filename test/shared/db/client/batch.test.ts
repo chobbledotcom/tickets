@@ -18,6 +18,7 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { settingsValueOrNull } from "#test-utils/migrations.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 /**
@@ -142,12 +143,7 @@ describeWithEnv("db > client batch", { db: true }, () => {
     });
   });
 
-  const sequence = async (): Promise<number> => {
-    const [row] = await queryAllPrimary<{ n: number }>(
-      sql`SELECT json_extract(value, '$[1]') AS n FROM settings WHERE key = ${CONTENT_REVISION_KEY}`,
-    );
-    return row!.n;
-  };
+  const revision = () => settingsValueOrNull(CONTENT_REVISION_KEY);
 
   const addTask = sql`INSERT INTO maintenance_tasks (name, next_run_at)
     VALUES ('revision-test', 0) RETURNING rowid AS id`;
@@ -157,11 +153,11 @@ describeWithEnv("db > client batch", { db: true }, () => {
     const db = getDb();
     const cacheVersion = sql`SELECT value FROM settings WHERE key = 'settings_version'`;
     const oldCacheVersion = await queryAllPrimary(cacheVersion);
-    const before = await sequence();
+    const before = await revision();
     await withTransaction((tx) => tx.execute(sql`SELECT 1`));
     await db.execute(clearTask);
     await db.batch([sql`SELECT 2`, clearTask], "write");
-    expect(await sequence()).toBe(before);
+    expect(await revision()).toBe(before);
 
     const inserted =
       await db.execute(sql`INSERT INTO maintenance_tasks (name, next_run_at)
@@ -172,7 +168,8 @@ describeWithEnv("db > client batch", { db: true }, () => {
         sql`SELECT rowid AS id FROM maintenance_tasks WHERE name = 'revision-test'`,
       ),
     ).toEqual([{ id: Number(inserted.lastInsertRowid) }]);
-    expect(await sequence()).toBe(before + 1);
+    const insertedRevision = await revision();
+    expect(insertedRevision).not.toBe(before);
 
     const results = await db.batch(
       [
@@ -188,20 +185,26 @@ describeWithEnv("db > client batch", { db: true }, () => {
       [{ id }],
       [{ id, n: 1 }],
     ]);
-    expect(await sequence()).toBe(before + 2);
+    const batchedRevision = await revision();
+    expect(batchedRevision).not.toBe(insertedRevision);
     await db.execute(sql`/* maintenance */ WITH due AS (SELECT 'revision-test' AS name)
       DELETE FROM maintenance_tasks WHERE name IN (SELECT name FROM due)`);
-    expect(await sequence()).toBe(before + 3);
+    expect(await revision()).not.toBe(batchedRevision);
     expect(await queryAllPrimary(cacheVersion)).toEqual(oldCacheVersion);
   });
 
   it("publishes one revision per transaction and none on rollback", async () => {
-    const before = await sequence();
-    await withTransaction(async (tx) => {
+    const before = await revision();
+    const committed = await withTransaction(async (tx) => {
       await tx.execute(addTask);
+      const first = await tx.execute(
+        sql`SELECT value FROM settings WHERE key = ${CONTENT_REVISION_KEY}`,
+      );
       await tx.batch([clearTask, addTask]);
+      return first.rows[0]?.value;
     });
-    expect(await sequence()).toBe(before + 1);
+    expect(committed).not.toBe(before);
+    expect(await revision()).toBe(committed);
 
     await expect(
       withTransaction(async (tx) => {
@@ -213,7 +216,7 @@ describeWithEnv("db > client batch", { db: true }, () => {
       getDb().batch([clearTask, addTask, addTask], "write"),
     ).rejects.toThrow("UNIQUE");
 
-    expect(await sequence()).toBe(before + 1);
+    expect(await revision()).toBe(committed);
     expect(
       await queryAllPrimary(
         sql`SELECT name FROM maintenance_tasks WHERE name = 'revision-test'`,

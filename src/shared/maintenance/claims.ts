@@ -11,7 +11,7 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import { sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 
 const DATABASE_NOW_MS = valued<number>(
@@ -63,6 +63,11 @@ const nextDueTaskName = (allowedNames: readonly string[]) =>
     .sortedBy("nextRunAt", "name")
     .limit(1)
     .values((candidate) => candidate.name);
+
+/** A missing task needs its first run. A live lease belongs to another request. */
+export const maintenanceDue = (names: readonly string[]) =>
+  sql`EXISTS (${nextDueTaskName(names)}) OR
+    (SELECT COUNT(*) FROM maintenance_tasks WHERE name IN (${sqlList(names)})) < ${names.length}`;
 
 export const claimNextMaintenanceTask = async (
   allowedNames: readonly string[],

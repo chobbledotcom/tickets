@@ -3,6 +3,7 @@ import { hmacHashSync } from "#crypto/hashing.ts";
 import { constantTimeEqual } from "#crypto/utils.ts";
 import { once } from "#fp";
 import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
+import { hasCredentials } from "#shared/cache-headers.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { getEnv } from "#shared/env.ts";
@@ -47,14 +48,7 @@ export const publicPageVariantOrNull = (
   request: Request,
   url: URL,
 ): string | null => {
-  if (
-    request.method !== "GET" ||
-    request.headers.has("cookie") ||
-    request.headers.has("authorization") ||
-    request.headers.has("proxy-authorization")
-  ) {
-    return null;
-  }
+  if (request.method !== "GET" || hasCredentials(request)) return null;
   const field = dateFieldForPage(normalizePath(url.pathname));
   if (field === undefined) return null;
   const page = `${url.origin}${url.pathname}`;
@@ -83,6 +77,7 @@ export const publicPageTagContext = (
     isDemoMode(),
     isBotpoisonEnabled(),
     getEnv("GUIDE_VIDEOS"),
+    getEnv("I18N_REPLACEMENTS"),
     getEnv("READ_ONLY_FROM"),
     isUpdateInProgress(),
   ]);

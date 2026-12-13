@@ -1,3 +1,11 @@
+import { uniqueBy } from "#fp";
+import {
+  CREDENTIAL_HEADERS,
+  ORIGIN_CACHE_HEADER,
+  PRIVATE_IMMUTABLE,
+  PUBLIC_PAGE_HEADERS,
+} from "#shared/cache-headers.ts";
+
 // Bunny's -1 selects the origin policy rather than a fixed lifetime.
 const ZONE_SETTINGS = {
   AddHostHeader: true,
@@ -32,8 +40,6 @@ const header = (
   Type: HEADER[side],
 });
 
-const CREDENTIAL_HEADERS = ["Cookie", "Authorization", "Proxy-Authorization"];
-const KEY_HEADERS = ["Accept-Language", ...CREDENTIAL_HEADERS];
 const PRIVATE = "private, no-store";
 
 const privateResponse = {
@@ -59,54 +65,63 @@ const guards = [
     headerDescription: "Tickets: mark non-public responses private downstream",
     OrderIndex: -20,
     Triggers: [
-      header("response", "X-Tickets-Origin-Cache", "*public*", true),
+      header("response", ORIGIN_CACHE_HEADER, "*public*", true),
       header("response", "Set-Cookie", "*"),
     ],
   },
 ];
+
+const downstream = {
+  ActionParameter1: "Cache-Control",
+  ActionParameter2: PRIVATE,
+  ActionType: 5,
+  Enabled: true,
+  ExtraActions: [],
+  TriggerMatchingType: 0,
+};
 
 const cacheRules = (vary: string) => [
   ...guards.flatMap(
     ({ headerDescription, Description, OrderIndex, Triggers }) => [
       { ...privateResponse, Description, OrderIndex, Triggers },
       {
-        ActionParameter1: "Cache-Control",
-        ActionParameter2: PRIVATE,
-        ActionType: 5,
+        ...downstream,
         Description: headerDescription,
-        Enabled: true,
-        ExtraActions: [],
         OrderIndex: OrderIndex + 1,
-        TriggerMatchingType: 0,
         Triggers,
       },
     ],
   ),
   {
+    ...downstream,
     ActionParameter1: "Vary",
     ActionParameter2: vary,
-    ActionType: 5,
     Description: "Tickets: preserve public page variants downstream",
-    Enabled: true,
-    ExtraActions: [],
     OrderIndex: -10,
-    TriggerMatchingType: 0,
     Triggers: [header("response", "ETag", '*"p1.*')],
+  },
+  {
+    ...downstream,
+    ActionParameter2: PRIVATE_IMMUTABLE,
+    Description: "Tickets: keep immutable assets in the browser",
+    OrderIndex: -9,
+    Triggers: [header("response", ORIGIN_CACHE_HEADER, PRIVATE_IMMUTABLE)],
   },
 ];
 
-const DOWNSTREAM_HEADERS = ["Accept-Encoding", ...KEY_HEADERS];
+const DOWNSTREAM_HEADERS = ["Accept-Encoding", ...PUBLIC_PAGE_HEADERS];
 
 /** Header names are case-insensitive at both caches. */
-const withHeaders = (first: string[], others: string[]): string[] => {
-  const keys = new Set(first.map((name) => name.toLowerCase()));
-  return [...first, ...others.filter((name) => !keys.has(name.toLowerCase()))];
-};
+const uniqueHeaders = uniqueBy((name: string) => name.toLowerCase());
 
 export const siteCachePolicy = (headers: string[]) => ({
-  rules: cacheRules(withHeaders(DOWNSTREAM_HEADERS, headers).join(", ")),
+  rules: cacheRules(
+    uniqueHeaders([...DOWNSTREAM_HEADERS, ...headers]).join(", "),
+  ),
   settings: {
     ...ZONE_SETTINGS,
-    CacheKeyHeaders: withHeaders(headers, KEY_HEADERS).join(","),
+    CacheKeyHeaders: uniqueHeaders([...headers, ...PUBLIC_PAGE_HEADERS]).join(
+      ",",
+    ),
   },
 });

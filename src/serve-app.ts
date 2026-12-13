@@ -16,6 +16,12 @@ import { once } from "#fp";
 import { handleRequest } from "#routes";
 import { temporaryErrorResponse } from "#routes/response.ts";
 import { validateBootChecks } from "#shared/boot-checks.ts";
+import {
+  hasCredentials,
+  ORIGIN_CACHE_HEADER,
+  PRIVATE_IMMUTABLE,
+  PUBLIC_IMMUTABLE,
+} from "#shared/cache-headers.ts";
 import { seedEffectiveDomainHost } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import {
@@ -118,12 +124,19 @@ const serveHandler = async (
 
 // Bunny can replace Cache-Control before its response rules inspect it.
 const keepOriginCachePolicy = async (
+  request: Request,
   pending: Promise<Response>,
 ): Promise<Response> => {
   const response = await pending;
+  const policy = response.headers.get("cache-control") ?? "private, no-store";
+  const browserOnly =
+    policy === PUBLIC_IMMUTABLE &&
+    request.method === "GET" &&
+    hasCredentials(request) &&
+    !response.headers.has("set-cookie");
   response.headers.set(
-    "x-tickets-origin-cache",
-    response.headers.get("cache-control") ?? "private, no-store",
+    ORIGIN_CACHE_HEADER,
+    browserOnly ? PRIVATE_IMMUTABLE : policy,
   );
   return response;
 };
@@ -133,7 +146,7 @@ const keepOriginCachePolicy = async (
 export const bunnyServeHandler = (request: Request): Promise<Response> => {
   const ip = request.headers.get("x-real-ip");
   if (!ip) throw new Error("Bunny request has no x-real-ip header");
-  return keepOriginCachePolicy(serveHandler(request, ip));
+  return keepOriginCachePolicy(request, serveHandler(request, ip));
 };
 
 /** Deno gives the client address of the TCP connection. */

@@ -24,7 +24,7 @@
     "bench:cold-start": "deno run -A scripts/bench/cold-start/first-request.ts",
     "build:deploy": "deno run --allow-env --allow-read --allow-write --allow-run --allow-net scripts/build-deploy.ts",
     "deploy:edge": "deno run --env-file --allow-env --allow-read --allow-write --allow-run --allow-net scripts/deploy-edge.ts",
-    "cache:site": "deno run --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY --allow-net=api.bunny.net scripts/site-cache.ts",
+    "cache:site": "deno run --env-file --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY --allow-net=api.bunny.net scripts/site-cache.ts",
     "test": "deno run --v8-flags=--expose-gc -A scripts/run-tests.ts",
     "test:coverage": "deno run --v8-flags=--expose-gc -A scripts/run-tests.ts --coverage",
     "check:coverage": "deno run -A scripts/run-tests.ts --check-coverage-only",

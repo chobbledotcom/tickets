@@ -188,6 +188,20 @@ describeWithEnv("serve-app", { db: true }, () => {
       );
     });
 
+    it("permits browser reuse only for immutable assets on private requests", async () => {
+      const policy = async (path: string) => {
+        const req = request(path);
+        req.headers.set("cookie", "session=test");
+        const response = await serveFromBunny(req);
+        return response.headers.get("x-tickets-origin-cache");
+      };
+      expect(await policy("/custom.css?v=1")).toBe(
+        "private, max-age=31536000, immutable",
+      );
+      expect(await policy("/listings")).toBe("private, no-store");
+      expect(await policy("/admin/scanner-sw.js")).toBe("no-cache");
+    });
+
     it("boot puts the N+1 guard into notify-only mode", async () => {
       await serveFromBunny(request("/health"));
       // Crossing the guard threshold after a production boot must REPORT, not

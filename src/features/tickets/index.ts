@@ -26,6 +26,7 @@ import {
 } from "#routes/tickets/token-utils.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
 import { signAttachmentUrl } from "#shared/attachment-url.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import { addedTaxByOrder } from "#shared/tax/added.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
@@ -143,16 +144,13 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
   );
 });
 
-/** One year in seconds — SVG tickets never change so cache aggressively */
-const ONE_YEAR = 365 * 24 * 60 * 60;
-
 /** Handle GET /t/:token/svg — serve QR code SVG for CDN caching */
 const handleTicketSvg = (token: string): Promise<Response> =>
   withResolvedTokenEntries([token], async () => {
     const svg = await generateQrSvg(buildCheckinUrl(token));
     return new Response(svg, {
       headers: {
-        "cache-control": `public, max-age=${ONE_YEAR}, immutable`,
+        "cache-control": PUBLIC_IMMUTABLE,
         "content-type": "image/svg+xml",
       },
     });

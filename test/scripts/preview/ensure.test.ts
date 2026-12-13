@@ -268,6 +268,7 @@ describe("ensurePreview", () => {
         "Tickets: store only explicit public responses",
         "Tickets: mark non-public responses private downstream",
         "Tickets: preserve public page variants downstream",
+        "Tickets: keep immutable assets in the browser",
       ].map((Description) => [
         "/pullzone/1001/edgerules/addOrUpdate",
         expect.objectContaining({ Description, Guid: expect.any(String) }),

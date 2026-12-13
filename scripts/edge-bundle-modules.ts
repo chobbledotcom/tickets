@@ -9,6 +9,7 @@
  * assertions on the finished bundle text.
  */
 
+import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import type { PublishedStaticAssets } from "./static-cdn.ts";
 
@@ -89,7 +90,7 @@ export const buildAssetsModule = (
       : [`const v${i} = ${JSON.stringify(staticAssets[filename])};`],
   );
 
-  const cacheHeader = `const CACHE_HEADERS = { "cache-control": "public, max-age=31536000, immutable" };`;
+  const cacheHeader = `const CACHE_HEADERS = { "cache-control": "${PUBLIC_IMMUTABLE}" };`;
   const freshHeader = `const FRESH_HEADERS = { "cache-control": "no-cache" };`;
 
   const handlerLines = assetDefs.map(

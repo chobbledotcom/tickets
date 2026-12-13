@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
-import { getDb, requireOnePrimary } from "#db/client.ts";
+import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import type { Trigger } from "#db/migrations/schema/types.ts";
 import { assertLiveTableColumns } from "#db/migrations/schema-assertions.ts";
@@ -26,15 +26,15 @@ import {
   tableRowCount,
 } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { indexExists, runUpgradeFromRelease } from "#test-utils/migrations.ts";
+import {
+  indexExists,
+  runUpgradeFromRelease,
+  settingsValueOrNull,
+} from "#test-utils/migrations.ts";
 
 const MIGRATIONS = await loadMigrations();
 const contentRevisionMigration = migrationById("2026-12-19_content_revision");
-const storedRevision = () =>
-  requireOnePrimary<{ counter: number; token: string }>(
-    sql`SELECT json_extract(value, '$[0]') AS token, json_extract(value, '$[1]') AS counter
-        FROM settings WHERE key = 'content_revision'`,
-  );
+const storedRevision = () => settingsValueOrNull("content_revision");
 
 /** The one of `listings` and `events` SQLite holds, so a rename is asserted by
  *  the name present rather than by an absent one alone. */
@@ -123,15 +123,14 @@ describeWithEnv(
 
       expect(await sentinelListingExists()).toBe(true);
       const installed = await storedRevision();
-      expect(installed.token).toMatch(/\S/);
-      expect(installed.counter).toBeGreaterThanOrEqual(0);
+      expect(installed).toMatch(/\S/);
 
       await getDb().execute(
         sql`UPDATE listings SET max_attendees = 11 WHERE name = 'sentinel-listing'`,
       );
       const changed = await storedRevision();
-      expect(changed.counter).toBe(installed.counter + 1);
-      expect(changed.token).not.toBe(installed.token);
+      expect(changed).toMatch(/\S/);
+      expect(changed).not.toBe(installed);
 
       await contentRevisionMigration.up();
       expect(await storedRevision()).toEqual(changed);

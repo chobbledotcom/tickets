@@ -47,7 +47,7 @@ const existing = {
   ReadOnly: false,
 };
 const zoneWith = (...EdgeRules: object[]) => ({
-  CacheKeyHeaders: "X-Theme, ACCEPT-LANGUAGE",
+  CacheKeyHeaders: "X-Theme, ACCEPT-LANGUAGE, x-theme",
   EdgeRules,
 });
 
@@ -251,6 +251,19 @@ describe("existing Bunny site cache", () => {
           {
             Parameter1: "ETag",
             PatternMatches: ['*"p1.*'],
+            PatternMatchingType: 0,
+            Type: 2,
+          },
+        ],
+      }),
+      save({
+        ActionParameter1: "Cache-Control",
+        ActionParameter2: "private, max-age=31536000, immutable",
+        ActionType: 5,
+        Triggers: [
+          {
+            Parameter1: "X-Tickets-Origin-Cache",
+            PatternMatches: ["private, max-age=31536000, immutable"],
             PatternMatchingType: 0,
             Type: 2,
           },

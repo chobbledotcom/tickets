@@ -16,7 +16,6 @@ import {
   resetDatabase,
   SCHEMA_HASH,
 } from "#db/migrations.ts";
-import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { sql } from "#db/sql.ts";
 import { sqlOf } from "#db/sql-text.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
@@ -153,24 +152,6 @@ describeWithEnv("db > migrations", { db: true }, () => {
             sql.includes("SELECT id FROM schema_migrations"),
         ),
       ).toEqual([]);
-    });
-
-    it("installs a public revision on a site from the previous release", async () => {
-      const db = getDb();
-      await db.execute(
-        sql`DELETE FROM settings WHERE key = ${CONTENT_REVISION_KEY}`,
-      );
-      await runUpgrade(
-        "Link stock items to multiple listings with quantities.",
-        "2026-12-19_content_revision",
-      );
-      const before = await settingsValueOrNull(CONTENT_REVISION_KEY);
-      await db.execute(
-        sql`INSERT INTO maintenance_tasks (name, next_run_at) VALUES ('after-upgrade', 0)`,
-      );
-      const after = await settingsValueOrNull(CONTENT_REVISION_KEY);
-      expect(before).not.toBeNull();
-      expect(after).not.toBe(before);
     });
 
     it("runs a schema-hash-neutral data migration on a site upgrading from the previous release", async () => {

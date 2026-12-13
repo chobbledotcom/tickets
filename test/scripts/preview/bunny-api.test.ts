@@ -117,6 +117,7 @@ const CHECKS: Check[] = [
         "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001/edgerules/addOrUpdate",
+        "/pullzone/1001/edgerules/addOrUpdate",
         "/pullzone/1001",
       ],
       expect.objectContaining({

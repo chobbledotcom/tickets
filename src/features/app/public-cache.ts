@@ -1,5 +1,7 @@
 import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
+import { canWakeOnRevalidation } from "#routes/app/rules.ts";
+import { PUBLIC_PAGE_HEADERS } from "#shared/cache-headers.ts";
 import { nowMs } from "#shared/now.ts";
 import { beginPublicPageDeadline } from "#shared/public-page-deadline.ts";
 import {
@@ -12,6 +14,7 @@ import { getCurrentCsrfToken, getLocale } from "#shared/request-context.ts";
 export type PipelineResult = { maintain: boolean; response: Response };
 
 type PageValidator = { tag: string; deadline: number };
+const VARY = PUBLIC_PAGE_HEADERS.join(", ");
 
 const setCachePolicy = (
   response: Response,
@@ -26,10 +29,7 @@ const setCachePolicy = (
     "cache-control",
     `public, max-age=0, s-maxage=${seconds}, must-revalidate`,
   );
-  response.headers.append(
-    "vary",
-    "Accept-Language, Cookie, Authorization, Proxy-Authorization",
-  );
+  response.headers.append("vary", VARY);
   return response;
 };
 
@@ -42,13 +42,15 @@ export const servePublicPage = async (
   condition: string | null,
   render: () => Promise<PipelineResult>,
 ): Promise<PipelineResult> => {
-  const revision = await readPublicPageRevisionOrNull();
-  if (revision === null) return runWithPublicPageReads(render);
-  const context = publicPageTagContext(variant, getLocale(), revision);
+  const state = await readPublicPageRevisionOrNull(
+    condition !== null && canWakeOnRevalidation(path),
+  );
+  if (state === null) return runWithPublicPageReads(render);
+  const context = publicPageTagContext(variant, getLocale(), state.revision);
   const matched = matchingPublicPageTagOrNull(condition, context, nowMs());
   if (matched) {
     return {
-      maintain: path !== "/sitemap.xml",
+      maintain: state.maintain === 1,
       response: notModified(matched),
     };
   }
@@ -63,7 +65,8 @@ export const servePublicPage = async (
     )
       return result;
     // A concurrent write can mix two revisions in one page.
-    if (revision !== (await readPublicPageRevisionOrNull())) return result;
+    const after = await readPublicPageRevisionOrNull();
+    if (state.revision !== after?.revision) return result;
     const deadline = clock.until;
     const validator = { deadline, tag: publicPageTag(context, deadline) };
     return {

@@ -12,6 +12,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { encodeBody } from "#routes/response.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 
 export const CSS_CONTENT_TYPE = "text/css; charset=utf-8";
 
@@ -21,7 +22,7 @@ export const handleCustomCss = (): Response =>
   // bodies, so all text responses go out as Uint8Array (see encodeBody).
   new Response(encodeBody(settingsRead.customCss), {
     headers: {
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": PUBLIC_IMMUTABLE,
       "content-type": CSS_CONTENT_TYPE,
     },
   });

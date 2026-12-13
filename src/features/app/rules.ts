@@ -53,6 +53,11 @@ const shouldRunOrganicMaintenance = (
 
 const [getNextOrganicWake, setNextOrganicWake] = lazyRef(() => 0);
 
+export const canWakeOnRevalidation = (path: string): boolean =>
+  path !== "/sitemap.xml" &&
+  Date.now() >= getNextOrganicWake() &&
+  shouldRunOrganicMaintenance("GET", path, 304);
+
 const claimOrganicMaintenanceWake = (time = Date.now()): boolean => {
   if (time < getNextOrganicWake()) return false;
   setNextOrganicWake(time + ORGANIC_MAINTENANCE_THROTTLE_MS);

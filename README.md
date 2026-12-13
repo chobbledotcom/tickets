@@ -54,8 +54,9 @@ for all optional variables.
 
 Anonymous public pages and feeds send an `ETag`. After expiry, a matching tag
 costs one primary database read instead of a full render. Maintenance can add
-work when due. A write or a registration deadline can expire the tag.
-The browser must revalidate.
+work when due. A write, a change to `I18N_REPLACEMENTS`, or a registration deadline can expire the tag.
+The browser must revalidate public pages. For requests with cookies, Bunny skips the shared cache.
+The browser can still reuse immutable files such as the versioned stylesheet.
 The CDN can reuse a fresh response for up to one minute.
 On a cache hit, Bunny can answer without the script. After expiry, Bunny can
 send the stored ETag to the script. On a cold miss, Bunny does not forward the
@@ -63,8 +64,9 @@ visitor's `If-None-Match` header. That request needs a render.
 
 #### Apply the policy to an existing site
 
-Deploy the build that sends public page ETags first. Use a key for the
-site's Bunny account in `BUNNY_ACCESS_KEY`. Do not put the key on the command line.
+Deploy the build that sends public page ETags first.
+Set `BUNNY_ACCESS_KEY` for the site's Bunny account in `.env` or the environment.
+Do not put the key on the command line.
 
 1. Run `deno task cache:site <script-id>` to inspect the target without a write.
 2. Check the reported script hostname and pull zone ID against the site in Bunny.
@@ -697,6 +699,7 @@ deno task build:desktop  # Build the desktop app (pass --release for packaged ou
 deno task start:desktop  # Build and open the desktop app locally
 nix build .#default      # Build the desktop package from source via flake.nix
 deno task deploy:edge <script-id> # Build, upload, and publish to Bunny Edge using BUNNY_ACCESS_KEY from .env
+deno task cache:site <script-id> # Check the Bunny cache policy. Add --apply <reported-hostname> to install it.
 deno task backup         # Dump the database out-of-band (uploads to storage; --out <path> for a local .zip)
 deno task restore <backup.zip> # Restore the database at DB_URL from a local backup using DB_TOKEN from .env
 deno task snapshot --out <path.sqlite> # Copy the complete remote database to a local SQLite file
