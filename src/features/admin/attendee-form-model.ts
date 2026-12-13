@@ -55,6 +55,12 @@ export const ATTENDEE_FORM_ID = "attendee-form";
 // Domain types
 // ---------------------------------------------------------------------------
 
+/** Why a form line is refused. The form words the fault for the reader. */
+export type LineFault =
+  | "price_invalid"
+  | "price_without_quantity"
+  | { readonly code: "qty_max"; readonly max: number };
+
 /** One row of the listing editor, and its quantity. The row is one booking
  * PATH of a listing: its own standalone row, one package's row, or an
  * existing folded-child row. */
@@ -86,8 +92,8 @@ export type AttendeeFormLine = {
   existingBooking: ListingAttendeeRow | null;
   /** Stable key of the existing row (`${listingId}|${startAt}`). Empty when new. */
   key: string;
-  /** Line-level validation error (set by validateParsedForm). */
-  error: string | null;
+  /** Line-level refusal (set by validateParsedForm). */
+  fault: LineFault | null;
 };
 
 /** A form line whose listing resolved (booked or no-quantity sentinel). */

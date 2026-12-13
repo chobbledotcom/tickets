@@ -19,6 +19,7 @@ import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { getDefaultDbProvider } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { DatabaseCredentials } from "#shared/provider-types.ts";
 import { errorResult, type Outcome } from "#shared/result.ts";
 import { generateScheduledTaskKey } from "#shared/scheduled-keys.ts";
@@ -272,7 +273,13 @@ const buildSiteOnProvider = async (
     retainedId = await retain(prepared);
   } catch (error) {
     return {
-      error: `Failed to retain site: ${errorMessage(error)}`,
+      error: apiFaultText(
+        paramFault(
+          "retain_failed",
+          "Failed to retain site:",
+          errorMessage(error),
+        ),
+      ),
       ok: false,
     };
   }
@@ -287,7 +294,13 @@ const buildSiteOnProvider = async (
       await records.built_sites.delete(retainedId);
     } catch (deleteError) {
       return {
-        error: `${failed.error}; the retained record could not be deleted: ${errorMessage(deleteError)}`,
+        error: apiFaultText(
+          paramFault(
+            "retain_cleanup_failed",
+            `${failed.error};`,
+            `the retained record could not be deleted: ${errorMessage(deleteError)}`,
+          ),
+        ),
         ok: false,
       };
     }

@@ -1,6 +1,7 @@
 // effects: pure
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
+import { t } from "#i18n";
 import { getDecimalPlaces } from "#shared/currency.ts";
 import { moneySchema, nonNegativeMinorUnitsOr } from "./money-schema.ts";
 import { parserFor } from "./parse.ts";
@@ -96,20 +97,20 @@ export const validatePrice = (
   if (!raw) {
     return minPrice === 0
       ? { ok: true, price: 0 }
-      : { error: "Please enter a price", ok: false };
+      : { error: t("fields.validation.price_required"), ok: false };
   }
   const priceMinor = parseNonNegativeMinorUnits(raw);
   if (priceMinor === null) {
-    return { error: "Please enter a valid price", ok: false };
+    return { error: t("fields.validation.price_invalid"), ok: false };
   }
   if (priceMinor < minPrice) {
     return {
-      error: "Price must be at least the minimum ticket price",
+      error: t("fields.validation.price_at_least_min"),
       ok: false,
     };
   }
   if (priceMinor > maxPrice) {
-    return { error: "Price exceeds the maximum allowed", ok: false };
+    return { error: t("fields.validation.price_max"), ok: false };
   }
   return { ok: true, price: priceMinor };
 };

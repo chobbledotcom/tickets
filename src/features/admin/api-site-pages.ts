@@ -27,6 +27,7 @@ import {
   type FixedPageMethod,
   fixedPageRouteTable,
 } from "#shared/admin-api-site-pages.ts";
+import { refusalText } from "#shared/param-faults.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
@@ -124,7 +125,7 @@ const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
         },
         settings.features.categories,
       );
-      if (!parsed.ok) return apiErrorResponse(parsed.error);
+      if (!parsed.ok) return apiErrorResponse(refusalText(parsed.error));
       await settings.update.listingsIntroText(parsed.value.content);
       await settings.update.listingMode(parsed.value.listingMode);
       if (settings.features.categories) {

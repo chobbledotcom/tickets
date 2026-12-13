@@ -61,7 +61,7 @@ import {
   resultWrites,
 } from "#shared/rest/record-command.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import {
   IMAGE_ERROR_MESSAGES,
   isStorageEnabled,
@@ -164,7 +164,7 @@ const insertUploadedImage = async (
 ): Promise<Result<Image>> => {
   const stored = await withTransaction(async (tx) => {
     if (target !== undefined && !(await imageTargetExistsOn(tx, target))) {
-      return errorResult("notFound");
+      return refuse("notFound");
     }
     const row = await insertImageRecord(input, tx);
     if (target !== undefined) await appendImageToItem(row.id, target, tx);
@@ -252,7 +252,7 @@ const withAuthorisedImageOn = async <Value, Failure extends string>(
   const [image] = resultRows(
     await tx.execute(records.images.byId(id).everyColumn()),
   );
-  if (image === undefined) return errorResult("notFound");
+  if (image === undefined) return refuse("notFound");
   if (actor !== undefined) {
     const block = await imageAccessBlock(
       actor.session.adminLevel,
@@ -338,8 +338,7 @@ const updateImage = (
 const claimImageDeletion = (id: number, actor: RecordActor | undefined) =>
   withTransaction((tx) =>
     withAuthorisedImageOn(tx, id, actor, async (stored) => {
-      if (!isStorageEnabled())
-        return errorResult("images.storage_off" as const);
+      if (!isStorageEnabled()) return refuse("images.storage_off");
       if (!stored.deletePending) {
         await updateImageRecord(id, { deletePending: true }, tx);
       }
@@ -358,11 +357,11 @@ const destroyImage = async (
   try {
     await deleteImageStorageFilesStrict(claim.value);
   } catch {
-    return errorResult("images.delete.storage_failed");
+    return refuse("images.delete.storage_failed");
   }
   return (await deleteImageRecord(image.id))
     ? okResult(undefined)
-    : errorResult("notFound");
+    : refuse("notFound");
 };
 
 export const imageRecord = defineNamedRowRecord<

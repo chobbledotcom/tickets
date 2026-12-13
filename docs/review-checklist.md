@@ -147,6 +147,14 @@ the state or input that exposes the problem, its effect, and the preferred fix.
 40. **Keep display vocabulary in step with behaviour.** Do the form, refusal,
     and guide use the same name for the same fact? Check variants, not just the
     default case.
+41. **Keep a sentence out of a result.** Does a parser return a hand-written
+    sentence that a page can print? Return a fault from
+    `src/shared/param-faults.ts` and let each door word it: `apiFaultText` for
+    the API, the page's own function for a page. A refusal that names no
+    parameter is a code of a closed set from `refuse`. A page message is
+    `t`. Does a template print a raw `error` or `message` value in
+    `ErrorAlert` or `ErrorNote`? Word it there. `deno task
+    check:result-sentences` pins the class.
 
 ## Evidence and regression tests
 

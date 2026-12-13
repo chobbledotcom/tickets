@@ -10,6 +10,7 @@
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { defineApiClient } from "#shared/api-client.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { ADDRESS_LOOKUP_PROVIDER_META } from "./meta.ts";
 import type { AddressLookupProviderDefinition, AddressMatch } from "./types.ts";
@@ -70,7 +71,15 @@ export const fetchEasypostcodesAddresses = async (
       { notFound: [] },
     );
   } catch (error) {
-    return errorResult(`EasyPostcodes lookup failed: ${String(error)}`);
+    return errorResult(
+      apiFaultText(
+        paramFault(
+          "lookup",
+          "EasyPostcodes lookup",
+          `failed: ${String(error)}`,
+        ),
+      ),
+    );
   }
   return found.ok ? okResult(mapNotNullish(entryMatch)(found.value)) : found;
 };

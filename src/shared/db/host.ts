@@ -3,6 +3,8 @@
  * Who runs a database, worked out from its address alone. This module is pure:
  * callers pass a URL, it never reads the environment.
  */
+
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 export type DatabaseHost = "bunny" | "turso" | "local" | "other";
@@ -51,5 +53,13 @@ export const requireListedDatabase = (
   const found = listed.value.find((database) => database.host === host);
   return found
     ? okResult(found)
-    : errorResult(`No ${providerName} database has the address ${host}.`);
+    : errorResult(
+        apiFaultText(
+          paramFault(
+            "missing",
+            `No ${providerName} database`,
+            `has the address ${host}.`,
+          ),
+        ),
+      );
 };

@@ -168,6 +168,24 @@ A new system must arrive as a small directory of single-purpose files, not one
 grab-bag module — and not as fragments scattered through unrelated existing
 files.
 
+## A result holds no sentence
+
+A parser that returns a hand-written sentence lets a page print the words of
+the API. The set of words then depends on which door reads the result, and
+nothing stops a page from reading API words.
+
+A parser returns a fault instead: `src/shared/param-faults.ts` gives it a code,
+the name of the thing, and the rule in API words. It holds no sentence. The API
+writes its sentence with `apiFaultText`. A page writes its own from the code.
+A refusal that names no parameter is a code of a closed set, built with
+`refuse`. A sentence that is already right for a person is a catalog message
+from `t`. A template words the value that it prints. It never prints a raw
+`error` or `message` value.
+
+`deno task check:result-sentences` pins the class. The checker cannot prove
+that no sentence reaches a page, so the rule is the shape: a result holds no
+sentence.
+
 ## Well-named files
 
 The filename states the concept, and the concept fills the file.

@@ -14,8 +14,9 @@ import { dryRunOrFetchText } from "#shared/builder-dry-run.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { type FetchResult, parseApiError } from "#shared/fetch.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
-import type { Result } from "#shared/result.ts";
+import { errorResult, type Result } from "#shared/result.ts";
 
 const BUNNY_API_BASE = "https://api.bunny.net";
 
@@ -65,10 +66,12 @@ export const bunnyClientFor = (
     fetchImpl,
     headers: () => ({ AccessKey: keyOf() }),
     parseError: parseBunnyError,
-    unreadableError: (label) => ({
-      error: `${label} returned an invalid response`,
-      ok: false,
-    }),
+    unreadableError: (label) =>
+      errorResult(
+        apiFaultText(
+          paramFault("unreadable", label, "returned an invalid response"),
+        ),
+      ),
   });
 };
 

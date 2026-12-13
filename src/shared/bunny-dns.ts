@@ -17,6 +17,7 @@ import {
   getBunnyDnsZoneId,
 } from "#shared/config.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { Failure } from "#shared/result.ts";
 
 const BunnyDnsRecordSchema = v.object({
@@ -186,7 +187,12 @@ const registerSubdomainFlow = async (
   const availCheck = await deps.checkSubdomainAvailable(subdomain);
   if (!availCheck.ok) return availCheck;
   if (!availCheck.available) {
-    return { error: `Subdomain "${subdomain}" is already taken`, ok: false };
+    return {
+      error: apiFaultText(
+        paramFault("taken", `Subdomain "${subdomain}"`, "is already taken"),
+      ),
+      ok: false,
+    };
   }
   const fullDomain = availCheck.fullDomain;
 

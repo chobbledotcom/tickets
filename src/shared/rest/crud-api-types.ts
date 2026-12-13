@@ -10,6 +10,7 @@ import type {
   AdminApiCustomRoute,
   AdminApiResource,
 } from "#shared/admin-api-resources.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import type { AsyncResult, Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 
@@ -81,7 +82,7 @@ export type WriteMapper<Input, Body, Existing> = (
   body: Body,
   existing: Existing,
   session?: AdminSession,
-) => Result<Input> | Promise<Result<Input>>;
+) => Result<Input, Refusal> | Promise<Result<Input, Refusal>>;
 
 /** The handlers a record supplies for one declared child surface. Every
  *  declared verb is required: a child without all three is a compile error. */

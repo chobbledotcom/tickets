@@ -5,6 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
+import { refusalText } from "#shared/param-faults.ts";
 import { editorSession, requestAs } from "#test-utils/api/admin-json.ts";
 import { expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -42,7 +43,7 @@ describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
       { adminLevel: "owner" },
     );
 
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(refusalText(result.error));
     expect(result.value.active).toBe(false);
   });
 

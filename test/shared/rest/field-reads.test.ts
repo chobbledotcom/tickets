@@ -4,6 +4,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { Holiday, HolidayInput } from "#db/holidays.ts";
+import { type Refusal, refusalText } from "#shared/param-faults.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
@@ -21,10 +22,15 @@ import {
   type ClosedFields,
   closedFieldErrorOrNull,
 } from "#shared/rest/field-specs.ts";
+import type { Result } from "#shared/result.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /** No field is closed to this writer. */
 const NONE: ClosedFields = new Map();
+
+/** The API sentence of a refused read, or null when it succeeds. */
+const refusalOf = (result: Result<unknown, Refusal>): string | null =>
+  result.ok ? null : refusalText(result.error);
 
 /** A listing create body read with its required fields filled in. */
 const listingCreate = (body: Record<string, unknown>) =>
@@ -101,7 +107,7 @@ describe("field reads", () => {
       ],
     ];
     for (const [body, error] of refusals) {
-      expect(toCreateInput(body)).toEqual({ error, ok: false });
+      expect(refusalOf(toCreateInput(body))).toBe(error);
     }
   });
 
@@ -147,14 +153,12 @@ describe("field reads", () => {
   });
 
   it("an update refuses an unusable value it supplies", () => {
-    expect(toUpdateInput({ start_date: "2027-02-30" }, stored)).toEqual({
-      error: "start_date has an invalid value",
-      ok: false,
-    });
-    expect(toUpdateInput({ name: "  " }, stored)).toEqual({
-      error: "name cannot be empty",
-      ok: false,
-    });
+    expect(refusalOf(toUpdateInput({ start_date: "2027-02-30" }, stored))).toBe(
+      "start_date has an invalid value",
+    );
+    expect(refusalOf(toUpdateInput({ name: "  " }, stored))).toBe(
+      "name cannot be empty",
+    );
   });
 
   it("a switch and a text default on create and keep on update", () => {
@@ -242,13 +246,15 @@ describe("field reads", () => {
 
   it("an API create refuses a required field it leaves out or sends as null", () => {
     expect([
-      readBody(LISTING_FIELDS, { name: "Listing" }, null, NONE),
-      readBody(LISTING_FIELDS, { max_attendees: 5, name: null }, null, NONE),
-      readOpenBody(GROUP_FIELDS, {}, null),
+      refusalOf(readBody(LISTING_FIELDS, { name: "Listing" }, null, NONE)),
+      refusalOf(
+        readBody(LISTING_FIELDS, { max_attendees: 5, name: null }, null, NONE),
+      ),
+      refusalOf(readOpenBody(GROUP_FIELDS, {}, null)),
     ]).toEqual([
-      { error: "max_attendees is required", ok: false },
-      { error: "name is required", ok: false },
-      { error: "name is required", ok: false },
+      "max_attendees is required",
+      "name is required",
+      "name is required",
     ]);
   });
 
@@ -256,9 +262,9 @@ describe("field reads", () => {
     const storedNamed = { ...storedGroup, name: "Stored" };
     const kept = readOpenBody(GROUP_FIELDS, {}, storedNamed);
     expect([
-      readOpenBody(GROUP_FIELDS, { name: 5 }, storedNamed),
+      refusalOf(readOpenBody(GROUP_FIELDS, { name: 5 }, storedNamed)),
       kept.ok && kept.value.name,
-    ]).toEqual([{ error: "name must be a string", ok: false }, "Stored"]);
+    ]).toEqual(["name must be a string", "Stored"]);
   });
 
   it("an API read refuses a field the writer cannot set, before any value check", () => {

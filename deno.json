@@ -66,6 +66,7 @@
     "check:nul-composite-keys": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/ast-check.ts nul-composite-keys",
     "check:groupby-callback": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/ast-check.ts groupby-callback",
     "check:raw-json-parse": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/ast-check.ts raw-json-parse",
+    "check:result-sentences": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/ast-check.ts result-sentences",
     "check:quadratic-accumulation": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/ast-check.ts quadratic-accumulation",
     "check:unbounded-recursion": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/ast-check.ts unbounded-recursion",
     "check:non-null-assertions": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/ast-check.ts non-null-assertions",

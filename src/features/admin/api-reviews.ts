@@ -18,6 +18,7 @@ import {
   updateReviewInput,
 } from "#shared/admin-api-reviews.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
@@ -44,10 +45,14 @@ const withExternalLink = (
   input: ReviewInput,
   link: { readonly externalId: string; readonly sourceId: number },
   session?: AdminSession,
-): Result<ReviewInput> => {
+): Result<ReviewInput, Refusal> => {
   if (session?.adminLevel !== "owner") {
     return errorResult(
-      "Only the owner can link a review to an external source.",
+      paramFault(
+        "owner",
+        "",
+        "Only the owner can link a review to an external source.",
+      ),
     );
   }
   if (!settingsRead.features.externalSources) {
@@ -60,7 +65,7 @@ const inputForCreate = (
   body: CreateReviewBody,
   _existing: null,
   session?: AdminSession,
-): Result<ReviewInput> => {
+): Result<ReviewInput, Refusal> => {
   const input = createReviewInput(body, targetsOf(body.items));
   const link = externalLinkReference({
     external_id: body.external_id,

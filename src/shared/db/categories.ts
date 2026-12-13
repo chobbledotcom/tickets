@@ -39,7 +39,7 @@ import {
 } from "#shared/category-tree.ts";
 import type { CategoryInput } from "#shared/records/category-fields.ts";
 import type { ChangeOrder, MoveOutcome } from "#shared/reorder.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import type { Category } from "#types";
 
 /** Every category, keyed by id and by slug index. */
@@ -435,7 +435,7 @@ export const deleteCategory = (
         from(tables.categories).where({ parentCategoryId: id }),
       )
     ) {
-      return errorResult("has_children");
+      return refuse("has_children");
     }
     await tx.batch([
       deleteFrom(tables.category_listings).where({ categoryId: id }),

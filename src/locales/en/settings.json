@@ -26,6 +26,7 @@
   "settings.summary.terms": "Write terms that customers must agree to before ordering.",
   "settings.summary.warehouse": "Choose how warehouse kit readiness treats reserved accessories.",
   "settings.tax": "Tax",
+  "settings.task_in_progress": "Another task is already in progress",
   "settings.tax_hint": "Choose how tax applies to listed prices. The rate uses up to two decimal places (0.01%); 0% is valid. This affects new orders and orders when you explicitly save a customer. Changing this setting does not change existing money automatically. A customer save explains any tax or total change before you accept it and does not charge or refund a payment provider.",
   "settings.tax_none": "No tax",
   "settings.tax_add": "Add tax to listed prices",

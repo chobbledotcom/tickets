@@ -6,6 +6,7 @@ import { columnName } from "#shared/column-names.ts";
 import { normalizeDatetime } from "#shared/dates.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import {
   optionalDateString,
   requireDateString,
@@ -47,7 +48,7 @@ type BodyRead = (
   field: FieldSpec,
   body: Record<string, unknown>,
   stored: unknown,
-) => Result<unknown>;
+) => Result<unknown, Refusal>;
 
 /** Read one required text. An update without a text keeps the stored one. */
 const requiredTextRead: BodyRead = (field, body, stored) => {
@@ -55,7 +56,7 @@ const requiredTextRead: BodyRead = (field, body, stored) => {
   const text = body[key];
   return text === undefined || typeof text === "string"
     ? writeRequiredText(key, text, stored as string | null, textClean(field))
-    : errorResult(`${key} must be a string`);
+    : errorResult(paramFault("text", key, "must be a string"));
 };
 
 /** The value a field keeps when the body gives none. An update keeps the
@@ -171,11 +172,11 @@ type BodyWrite = readonly [
 const fieldOfBody = (
   field: FieldSpec,
   ...[body, stored]: BodyWrite
-): Result<unknown> => {
+): Result<unknown, Refusal> => {
   if (stored === null) {
     const key = columnName(field.key);
     return field.required && (body[key] ?? null) === null
-      ? errorResult(`${key} is required`)
+      ? errorResult(paramFault("required", key, "is required"))
       : bodyRead(field)(field, body, null);
   }
   // A stored row holds a field for each of its declared fields.
@@ -192,7 +193,7 @@ export const readBody = <Fields extends FieldSpecs>(
   body: Record<string, unknown>,
   stored: object | null,
   closed: ClosedFields,
-): Result<FieldsInput<Fields>> => {
+): Result<FieldsInput<Fields>, Refusal> => {
   const supplied = Object.entries(body)
     .filter(([, value]) => value !== undefined)
     .map(([key]) => key);
@@ -216,7 +217,8 @@ const NOTHING_CLOSED: ClosedFields = new Map();
 export const readOpenBody = <const Fields extends readonly OpenField[]>(
   fields: Fields,
   ...write: BodyWrite
-): Result<FieldsInput<Fields>> => readBody(fields, ...write, NOTHING_CLOSED);
+): Result<FieldsInput<Fields>, Refusal> =>
+  readBody(fields, ...write, NOTHING_CLOSED);
 
 /** The create and update mappers a record's JSON API takes. */
 export const bodyMappers = <const Fields extends readonly OpenField[]>(
@@ -244,12 +246,12 @@ export const sluggedBodyMappers = <
     values: FieldsInput<Fields> & { slug: string },
     body: Body,
     existing: Row | null,
-  ) => AsyncResult<Input>,
+  ) => AsyncResult<Input, Refusal>,
 ) => {
   const map = async (
     body: Body,
     existing: Row | null,
-  ): Promise<Result<Input>> => {
+  ): Promise<Result<Input, Refusal>> => {
     const read = readOpenBody(fields, body, existing);
     if (!read.ok) return read;
     const slug =

@@ -1,6 +1,7 @@
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { compact } from "#fp";
+import { t } from "#i18n";
 import type {
   GroupData,
   ListingData,
@@ -74,9 +75,10 @@ export const membershipSpec = (
   return supplied.length === 0
     ? okResult({ dayPrices: {}, packagePrice: null, quantity: 1 })
     : errorResult(
-        `Only a package group can hold ${supplied.join(", ")}. Remove ${
-          supplied.length === 1 ? "it" : "them"
-        } or make the group a package.`,
+        t("catalog_transfer.error.overrides_need_package", {
+          fields: supplied.join(", "),
+          pronoun: supplied.length === 1 ? "it" : "them",
+        }),
       );
 };
 

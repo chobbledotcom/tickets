@@ -73,9 +73,7 @@ describe("money validation", () => {
         );
         expect(result.valid).toBe(false);
         if (!result.valid) {
-          expect(result.values.lines[0]!.error).toBe(
-            "Enter the agreed price as an amount such as 12.50, or leave it blank.",
-          );
+          expect(result.values.lines[0]!.fault).toBe("price_invalid");
         }
       }
     }
@@ -93,9 +91,7 @@ describe("money validation", () => {
       );
       expect(result.valid).toBe(false);
       if (!result.valid) {
-        expect(result.values.lines[0]!.error).toBe(
-          "A price needs a quantity on the same row.",
-        );
+        expect(result.values.lines[0]!.fault).toBe("price_without_quantity");
       }
     }
   });

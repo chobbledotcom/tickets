@@ -1,5 +1,6 @@
 import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
 import { findBuiltSiteByIdPrimary } from "#db/built-sites.ts";
+import { t } from "#i18n";
 import { fetchText } from "#shared/fetch.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { SCHEDULED_TASK_KEY_ENV } from "#shared/scheduled-keys.ts";
@@ -29,9 +30,9 @@ const verifyScheduledKey = async (
     });
     return result.status === 204 && result.text === ""
       ? okResult(undefined)
-      : errorResult("The child did not accept the scheduled task key.");
+      : errorResult(t("built_sites.scheduler_not_accepted"));
   } catch {
-    return errorResult("The child could not verify the scheduled task key.");
+    return errorResult(t("built_sites.scheduler_not_verified"));
   }
 };
 
@@ -50,8 +51,7 @@ export const provisionSiteScheduler = async (
     if (!listed.ok) return listed;
     if (listed.value.includes(SCHEDULED_TASK_KEY_ENV)) {
       return {
-        error:
-          "The child already has a scheduled task key that this site cannot read.",
+        error: t("built_sites.scheduler_already_set"),
         ok: false,
       };
     }

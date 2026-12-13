@@ -23,6 +23,7 @@ import {
 } from "#db/questions/line-answers.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { requiredMapValue, sum } from "#fp";
+import { t } from "#i18n";
 import { resolveDayCount } from "#routes/public/booking-dates.ts";
 import {
   type AnswerInfo,
@@ -107,7 +108,7 @@ export const prepareOrder = async (
   );
   const totalQuantity = sum(Array.from(pageQuantities.values()));
   if (totalQuantity === 0) {
-    return { error: "Please select at least one ticket", ok: false };
+    return { error: t("public.ticket.select_one"), ok: false };
   }
 
   // Resolve the order's date and day-count *before* folding children, so the

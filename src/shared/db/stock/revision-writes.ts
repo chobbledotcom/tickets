@@ -36,7 +36,7 @@ import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 import type {
   StatusDeleteFailure,
@@ -255,7 +255,7 @@ const onStoredStatus = <Status extends string, Value, Failure extends string>(
       tx,
       rows.byId(id).pick("revision", "status"),
     );
-    return stored === undefined ? errorResult("notFound") : work(tx, stored);
+    return stored === undefined ? refuse("notFound") : work(tx, stored);
   });
 
 /** The one row that a guarded write gives back. The write runs in the
@@ -288,7 +288,7 @@ export const deleteStoredRow =
   }) =>
   (id: number): Promise<Result<null, StatusDeleteFailure>> =>
     onStoredStatus(spec.rows, id, async (tx, row) => {
-      if (!spec.machine.deletable(row)) return errorResult("not_retired");
+      if (!spec.machine.deletable(row)) return refuse("not_retired");
       await tx.batch(spec.before(id));
       await writtenRowOn(
         tx,

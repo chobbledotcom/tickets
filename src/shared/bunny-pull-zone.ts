@@ -11,6 +11,7 @@ import {
   reported,
 } from "#shared/bunny-api.ts";
 import { getBunnyScriptId } from "#shared/config.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { toStableHostname } from "#shared/site-address.ts";
 
 const HOSTNAME_ALREADY_REGISTERED = "pullzone.hostname_already_registered";
@@ -64,7 +65,13 @@ export const findPullZoneIdImpl =
       const zone = data.LinkedPullZones[0];
       if (!zone) {
         return {
-          error: `Edge script ${getBunnyScriptId()} has no linked pull zones`,
+          error: apiFaultText(
+            paramFault(
+              "pull_zone",
+              `Edge script ${getBunnyScriptId()}`,
+              "has no linked pull zones",
+            ),
+          ),
           ok: false,
         };
       }

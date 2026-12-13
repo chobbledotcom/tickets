@@ -6,7 +6,7 @@
  * turns each code into the message a person reads.
  */
 
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result, refuse } from "#shared/result.ts";
 import {
   decodeUriComponentOrNull,
   hasControlCharacter,
@@ -66,11 +66,11 @@ export const checkRedirectFrom = (
   raw: string,
 ): Result<string, RedirectFromError> => {
   const address = raw.trim();
-  if (!address.startsWith("/")) return errorResult("not_a_path");
-  if (/[?#]/.test(address)) return errorResult("has_query");
-  if (escapesTheSite(address)) return errorResult("unsafe");
+  if (!address.startsWith("/")) return refuse("not_a_path");
+  if (/[?#]/.test(address)) return refuse("has_query");
+  if (escapesTheSite(address)) return refuse("unsafe");
   const key = redirectKeyOfRequest(new URL(address, BASE).pathname);
-  return redirectsServe(key) ? okResult(key) : errorResult("reserved");
+  return redirectsServe(key) ? okResult(key) : refuse("reserved");
 };
 
 /** The saved form of a "to" address, or the reason it cannot be saved. The
@@ -80,21 +80,21 @@ export const checkRedirectTo = (
   raw: string,
 ): Result<string, RedirectToError> => {
   const address = raw.trim();
-  if (hasControlCharacter(address)) return errorResult("unsafe");
+  if (hasControlCharacter(address)) return refuse("unsafe");
   if (address.startsWith("/")) {
-    if (escapesTheSite(pathPart(address))) return errorResult("unsafe");
+    if (escapesTheSite(pathPart(address))) return refuse("unsafe");
     const local = new URL(address, BASE);
     return okResult(`${local.pathname}${local.search}${local.hash}`);
   }
-  if (!URL.canParse(address)) return errorResult("not_http");
+  if (!URL.canParse(address)) return refuse("not_http");
   const url = new URL(address);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return errorResult("not_http");
+    return refuse("not_http");
   }
   // A name and password in front of the host disguise where the link goes.
   return url.username === "" && url.password === ""
     ? okResult(url.href)
-    : errorResult("unsafe");
+    : refuse("unsafe");
 };
 
 /** The key of the page that a saved "to" address names, or null when it
