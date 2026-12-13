@@ -6,6 +6,7 @@ import {
   type KeyedCacheConfig,
 } from "#db/keyed-cache.ts";
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
+import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 
 /** A minimal cached row: a numeric id and a secondary string key. */
 type Row = { id: number; key: string };
@@ -197,6 +198,18 @@ describe("db > keyed-cache", () => {
     cache.invalidate();
     await cache.getAll();
     expect(calls.all).toBe(2);
+  });
+
+  it("drops a public render's whole-set cache after invalidation", async () => {
+    const { base, store } = makeFetchers([row(1)]);
+    const cache = createKeyedCache({ ...base, ttlMs: 1000 });
+    await runWithPublicPageReads(async () => {
+      expect(await cache.getAll()).toEqual([row(1)]);
+      // single-assignment-ignore: Model deletion in the backing store.
+      store.clear();
+      cache.invalidate("write");
+      expect(await cache.getAll()).toEqual([]);
+    });
   });
 
   it("invalidate clears single-record entries so the next getById re-fetches", async () => {

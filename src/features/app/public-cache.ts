@@ -1,10 +1,7 @@
 import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
 import { nowMs } from "#shared/now.ts";
-import {
-  beginPublicPageDeadline,
-  publicPageDeadline,
-} from "#shared/public-page-deadline.ts";
+import { beginPublicPageDeadline } from "#shared/public-page-deadline.ts";
 import {
   matchingPublicPageTagOrNull,
   publicPageTag,
@@ -56,7 +53,7 @@ export const servePublicPage = async (
     };
   }
   return runWithPublicPageReads(async () => {
-    beginPublicPageDeadline();
+    const clock = beginPublicPageDeadline();
     const result = await render();
     const { response } = result;
     if (
@@ -67,7 +64,7 @@ export const servePublicPage = async (
       return result;
     // A concurrent write can mix two revisions in one page.
     if (revision !== (await readPublicPageRevisionOrNull())) return result;
-    const deadline = publicPageDeadline();
+    const deadline = clock.until;
     const validator = { deadline, tag: publicPageTag(context, deadline) };
     return {
       maintain: result.maintain,

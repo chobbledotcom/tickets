@@ -250,23 +250,26 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(errors.contains("E_CDN_REQUEST")).toBe(true);
   });
 
-  it("turns a busy database error into the retry page", async () => {
-    const { DatabaseBusyError } = await import("#db/busy-error.ts");
-    const { getDb } = await import("#db/client.ts");
-    using _executeStub = stub(getDb(), "execute", () => {
-      throw new DatabaseBusyError();
+  for (const [path, method, operation] of [
+    ["/ticket/anything", "HEAD", "execute"],
+    ["/", "GET", "batch"],
+  ] as const) {
+    it(`turns a busy database error on ${method} ${path} into the retry page`, async () => {
+      const { DatabaseBusyError } = await import("#db/busy-error.ts");
+      const { getDb } = await import("#db/client.ts");
+      using _read = stub(getDb(), operation, () => {
+        throw new DatabaseBusyError();
+      });
+      const response = await handleRequest(mockRequest(path, { method }));
+      expect(response.status).toBe(503);
+      const html = await response.text();
+      expectIncludesAll(html, [
+        "The database is too busy.",
+        'http-equiv="refresh"',
+      ]);
+      expect(errors.contains("E_DB_BUSY")).toBe(true);
     });
-    const response = await handleRequest(
-      mockRequest("/ticket/anything", { method: "HEAD" }),
-    );
-    expect(response.status).toBe(503);
-    const html = await response.text();
-    expectIncludesAll(html, [
-      "The database is too busy.",
-      'http-equiv="refresh"',
-    ]);
-    expect(errors.contains("E_DB_BUSY")).toBe(true);
-  });
+  }
 
   it("clears an unusable session and sends the user to login", async () => {
     await deleteSetting(CONFIG_KEYS.WRAPPED_PRIVATE_KEY);

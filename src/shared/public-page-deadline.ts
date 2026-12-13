@@ -12,17 +12,17 @@ export interface PublicPageClock {
 }
 
 /** Start only for a response that can carry a public validator. */
-export const beginPublicPageDeadline = (): void =>
+export const beginPublicPageDeadline = (): PublicPageClock => {
+  const clock = { at: Date.now(), until: Number.POSITIVE_INFINITY };
   withRequestStore((store) => {
     // single-assignment-ignore: The request owns this clock.
-    store.publicPageClock = { at: Date.now(), until: Number.POSITIVE_INFINITY };
+    store.publicPageClock = clock;
   });
+  return clock;
+};
 
 export const publicPageClock = (): PublicPageClock | undefined =>
   currentRequestStore()?.publicPageClock;
-
-/** Return the first instant at which the rendered answer can change. */
-export const publicPageDeadline = (): number => publicPageClock()?.until ?? 0;
 
 /** The page must see one instant even when a database read spans a cutoff. */
 export const publicPageNow = (): number => publicPageClock()?.at ?? Date.now();

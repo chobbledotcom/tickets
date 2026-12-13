@@ -343,15 +343,29 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     });
   });
 
+  const failLayoutRead = (error: Error) =>
+    aroundDbRead(
+      (query) => query.includes("FROM settings WHERE key IN (?"),
+      () => {
+        throw error;
+      },
+    );
+
+  it("does not hide an unexpected migration layout error", async () => {
+    await withMigrationLock(async () => {
+      using _layoutRead = failLayoutRead(new Error("Invalid layout data"));
+      await expect(handleRequest(mockRequest("/"))).rejects.toThrow(
+        "Invalid layout data",
+      );
+    });
+  });
+
   it("keeps the migration notice when the layout settings are unavailable", async () => {
     const footer = "This footer needs the layout settings.";
     await settings.update.siteFooter(footer);
     await withMigrationLock(async () => {
-      using _layoutRead = aroundDbRead(
-        (query) => query.includes("FROM settings WHERE key IN (?"),
-        () => {
-          throw new LibsqlError("layout settings unavailable", "SQLITE_SCHEMA");
-        },
+      using _layoutRead = failLayoutRead(
+        new LibsqlError("layout settings unavailable", "SQLITE_SCHEMA"),
       );
       const response = await handleRequest(mockRequest("/"));
       const html = await expectHtmlResponse(
