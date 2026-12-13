@@ -1,0 +1,223 @@
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
+import {
+  configureSiteCache,
+  readCacheTarget,
+} from "#scripts/bunny-site-cache.ts";
+import { answer } from "./preview/fake-bunny.ts";
+
+const zonePath = "/pullzone/66";
+const getZone = ["GET", zonePath, undefined];
+const ok = { ok: true, value: undefined };
+
+const provider = (body: unknown, status = 200) => {
+  const fetchText = spy((_url: string, init: RequestInit) =>
+    Promise.resolve(
+      init.method === "GET" ? answer(status, body) : answer(204, ""),
+    ),
+  );
+  return {
+    calls: () =>
+      fetchText.calls.map(({ args: [url, init] }) => [
+        init.method,
+        new URL(url).pathname,
+        typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+      ]),
+    io: { accessKey: "test", fetchText },
+  };
+};
+
+const scriptRule = {
+  ActionType: 21,
+  Description: "Linked script",
+  Enabled: true,
+  ExtraActions: null,
+  Guid: "link",
+  OrderIndex: 0,
+  ReadOnly: true,
+};
+const bypass = "Tickets: bypass private requests";
+const existing = {
+  ...scriptRule,
+  ActionType: 3,
+  Description: bypass,
+  Guid: "original",
+  OrderIndex: -30,
+  ReadOnly: false,
+};
+const zoneWith = (...EdgeRules: object[]) => ({
+  CacheKeyHeaders: "X-Theme, ACCEPT-LANGUAGE",
+  EdgeRules,
+});
+
+const privateRequests = [
+  ...["Cookie", "Authorization", "Proxy-Authorization"].map((Parameter1) => ({
+    Parameter1,
+    PatternMatches: ["*"],
+    PatternMatchingType: 0,
+    Type: 1,
+  })),
+  { PatternMatches: ["GET"], PatternMatchingType: 2, Type: 9 },
+];
+const privateResponses = [
+  {
+    Parameter1: "Cache-Control",
+    PatternMatches: ["*public*"],
+    PatternMatchingType: 2,
+    Type: 2,
+  },
+  {
+    Parameter1: "Set-Cookie",
+    PatternMatches: ["*"],
+    PatternMatchingType: 0,
+    Type: 2,
+  },
+];
+
+describe("existing Bunny site cache", () => {
+  it("gets only the named script and returns its canonical CDN hostname", async () => {
+    const bunny = provider({
+      DefaultHostname: "https://SITE.bunny.run/",
+      LinkedPullZones: [{ Id: 66 }],
+    });
+    expect(await readCacheTarget(bunny.io, 42)).toEqual({
+      ok: true,
+      value: { hostname: "site.b-cdn.net", zoneId: 66 },
+    });
+    expect(bunny.calls()).toEqual([["GET", "/compute/script/42", undefined]]);
+  });
+
+  it("refuses a choice between linked zones", async () => {
+    const bunny = provider({
+      DefaultHostname: "site.bunny.run",
+      LinkedPullZones: [{ Id: 1 }, { Id: 66 }],
+    });
+    expect(await readCacheTarget(bunny.io, 42)).toEqual({
+      error: expect.stringContaining("exactly one linked pull zone"),
+      ok: false,
+    });
+    expect(bunny.calls()).toEqual([["GET", "/compute/script/42", undefined]]);
+  });
+
+  it("reads the rules without writes in a dry run", async () => {
+    const bunny = provider(zoneWith(scriptRule, existing));
+    expect(await configureSiteCache(bunny.io, 66, false)).toEqual(ok);
+    expect(bunny.calls()).toEqual([getZone]);
+  });
+
+  for (const rule of [
+    { ...scriptRule, ActionType: 10, ReadOnly: false },
+    { ...scriptRule, ActionType: 10 },
+    { ...scriptRule, ExtraActions: [{ ActionType: 5 }] },
+    { ...scriptRule, ReadOnly: false },
+  ]) {
+    it(`refuses an unmanaged active rule before any write: ${JSON.stringify(rule)}`, async () => {
+      for (const apply of [false, true]) {
+        const bunny = provider(zoneWith(existing, rule));
+        expect(await configureSiteCache(bunny.io, 66, apply)).toEqual({
+          error: expect.stringContaining('active rule "Linked script"'),
+          ok: false,
+        });
+        expect(bunny.calls()).toEqual([getZone]);
+      }
+    });
+  }
+
+  it("does not guess which duplicate rule to update", async () => {
+    const bunny = provider(
+      zoneWith(existing, { ...existing, Guid: "duplicate" }),
+    );
+    expect(await configureSiteCache(bunny.io, 66, true)).toEqual({
+      error: expect.stringContaining(bypass),
+      ok: false,
+    });
+    expect(bunny.calls()).toEqual([getZone]);
+  });
+
+  for (const [status, error] of [
+    [200, "Read cache rules returned an invalid response"],
+    [500, "Read cache rules failed (500): No Bunny error message."],
+  ] as const) {
+    it(`does not disclose zone secrets in an invalid ${status} response`, async () => {
+      const bunny = provider(
+        { EdgeRules: [], ZoneSecurityKey: "sensitive" },
+        status,
+      );
+      expect(await configureSiteCache(bunny.io, 66, true)).toEqual({
+        error,
+        ok: false,
+      });
+      expect(bunny.calls()).toEqual([getZone]);
+    });
+  }
+
+  it("repairs the existing rule and creates missing guards before it changes the cache key", async () => {
+    const disabled = {
+      ...scriptRule,
+      ActionType: 10,
+      Enabled: false,
+      OrderIndex: 1,
+      ReadOnly: false,
+    };
+    const bunny = provider(zoneWith(scriptRule, disabled, existing));
+    expect(await configureSiteCache(bunny.io, 66, true)).toEqual(ok);
+
+    const save = (fields: object) => [
+      "POST",
+      `${zonePath}/edgerules/addOrUpdate`,
+      expect.objectContaining(fields),
+    ];
+    const ttl = {
+      ActionParameter1: "0",
+      ActionType: 3,
+      Enabled: true,
+      TriggerMatchingType: 0,
+    };
+    const privateHeader = {
+      ActionParameter1: "Cache-Control",
+      ActionParameter2: "private, no-store",
+      ActionType: 5,
+      Enabled: true,
+      TriggerMatchingType: 0,
+    };
+    expect(bunny.calls()).toEqual([
+      getZone,
+      save({
+        ...ttl,
+        Description: bypass,
+        Guid: "original",
+        Triggers: privateRequests,
+      }),
+      save({ ...privateHeader, Triggers: privateRequests }),
+      save({ ...ttl, Triggers: privateResponses }),
+      save({ ...privateHeader, Triggers: privateResponses }),
+      save({
+        ActionParameter1: "Vary",
+        ActionParameter2:
+          "Accept-Encoding, Accept-Language, Cookie, Authorization, Proxy-Authorization, X-Theme",
+        ActionType: 5,
+        Triggers: [
+          {
+            Parameter1: "ETag",
+            PatternMatches: ['*"p1.*'],
+            PatternMatchingType: 0,
+            Type: 2,
+          },
+        ],
+      }),
+      [
+        "POST",
+        zonePath,
+        expect.objectContaining({
+          CacheKeyHeaders:
+            "X-Theme,ACCEPT-LANGUAGE,Cookie,Authorization,Proxy-Authorization",
+          EnableSmartCache: false,
+        }),
+      ],
+    ]);
+    for (const [, , body] of bunny.calls().slice(2, -1)) {
+      expect(body).not.toHaveProperty("Guid");
+    }
+  });
+});
