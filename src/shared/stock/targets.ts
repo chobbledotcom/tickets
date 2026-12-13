@@ -65,3 +65,9 @@ export const stockOptionLabel = ({
   readonly code: string;
   readonly name: string;
 }): string => `${code} — ${name}`;
+
+/** Compact scan token form (`whi:<token>` or `whl:<token>`). */
+export const stockCompactScanCode = (
+  kind: StockTargetKind,
+  token: string,
+): string => `wh${STOCK_TARGETS[kind].scanCode}:${token}`;

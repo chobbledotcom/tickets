@@ -121,8 +121,13 @@ export const getStockLocationPages = guidedFormPages(
   },
   "sections",
   () => (
-    <ActionButton href={`${adminPath("stockLabels", {})}?source=locations`}>
-      {t("stock.labels.print_action")}
-    </ActionButton>
+    <>
+      <ActionButton href={adminPath("stockScanner", {})}>
+        {t("stock.scanner.open_action")}
+      </ActionButton>
+      <ActionButton href={`${adminPath("stockLabels", {})}?source=locations`}>
+        {t("stock.labels.print_action")}
+      </ActionButton>
+    </>
   ),
 );

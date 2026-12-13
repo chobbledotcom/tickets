@@ -158,6 +158,7 @@ describe("admin api resource table", () => {
           ...warehouseRoutes("itemId"),
           accessories: route("GET", ":itemId/accessories"),
           listings: route("GET", ":itemId/listings"),
+          move: route("POST", ":itemId/move"),
         },
       }),
       "stock-locations": declared("Location", "stock-locations", {
@@ -165,6 +166,7 @@ describe("admin api resource table", () => {
       }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
+          inspect: route("GET", "inspect"),
           labels: route("GET", "labels"),
           scan: route("GET", "scan"),
           settings: route("GET", "settings"),

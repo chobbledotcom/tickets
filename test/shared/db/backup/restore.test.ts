@@ -350,6 +350,36 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       }
       expect(new Set(all.map((row) => row.scan_token_index)).size).toBe(4);
     });
+
+    it("restores pre-idempotency stock_movements rows with NULL idempotency_key and applies migration cleanly", async () => {
+      await getDb().execute(
+        sql`DELETE FROM schema_migrations WHERE id = '2026-12-18_stock_movement_idempotency'`,
+      );
+      await getDb().execute(
+        sql`UPDATE settings SET value = 'pre-movement-idempotency' WHERE key = 'db_schema_hash'`,
+      );
+      const migrationsSql = await exportInSnapshot("schema_migrations");
+      const settingsSql = await exportInSnapshot("settings");
+      const legacyDump = [
+        migrationsSql,
+        settingsSql,
+        `INSERT INTO "stock_locations" ("id", "kind", "path", "path_index", "name", "notes", "status", "revision", "scan_token", "scan_token_index") VALUES (1, 'site', 'WH1', 'idx-wh1', 'Warehouse 1', '', 'active', 1, 'enc:l1', 'tok-l1');`,
+        `INSERT INTO "stock_items" ("id", "location_id", "item_kind", "tracking_mode", "sku", "sku_index", "name", "description", "quantity", "status", "revision", "scan_token", "scan_token_index") VALUES (1, 1, 'primary', 'unit', 'TENT-1', 'idx-tent-1', 'Tent 1', '', 1, 'available', 1, 'enc:i1', 'tok-i1');`,
+        `INSERT INTO "stock_movements" ("id", "created", "stock_item_id", "kind", "to_status", "to_location_id") VALUES (1, '2026-12-17T10:00:00Z', 1, 'receive', 'available', 1);`,
+        `INSERT INTO "stock_movements" ("id", "created", "stock_item_id", "kind", "to_status", "to_location_id") VALUES (2, '2026-12-17T10:05:00Z', 1, 'receive', 'available', 1);`,
+      ].join("\n");
+
+      await restoreFromSql(legacyDump);
+      await initDb();
+      expect(
+        await queryAll<{ id: number; idempotency_key: string | null }>(
+          sql`SELECT id, idempotency_key FROM stock_movements ORDER BY id`,
+        ),
+      ).toEqual([
+        { id: 1, idempotency_key: null },
+        { id: 2, idempotency_key: null },
+      ]);
+    });
   });
 
   describe("backups this build cannot replay", () => {

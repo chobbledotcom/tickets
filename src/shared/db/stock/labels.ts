@@ -12,19 +12,11 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import { listedStockItems, queryFilteredStockItems } from "#db/stock/query.ts";
-import {
-  byId,
-  compact,
-  fieldById,
-  groupToMap,
-  requiredMapValue,
-  sortedNumbers,
-  unique,
-} from "#fp";
+import { byId, compact, fieldById, requiredMapValue, unique } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { reachableFrom } from "#shared/graph.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import { okResult, type Result } from "#shared/result.ts";
+import { kitDescendantIds } from "#shared/stock/accessories.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
 import {
   labelPageCount,
@@ -111,16 +103,7 @@ const locationTreeQuery = () =>
 
 const kitMemberIds = async (rootId: number): Promise<number[]> => {
   const links = await readRows(allKitLinksQuery());
-  const outgoing = groupToMap(
-    (link: (typeof links)[number]) => link.parentItemId,
-    (link) => link.accessoryItemId,
-  )(links);
-  return [
-    rootId,
-    ...sortedNumbers([
-      ...reachableFrom(rootId, (id) => outgoing.get(id) ?? []),
-    ]),
-  ];
+  return [rootId, ...kitDescendantIds(links, rootId)];
 };
 
 /** The labels of one page, and the count of labels on every page. */

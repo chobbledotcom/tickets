@@ -34,6 +34,25 @@ export const reachableFrom = <Node>(
   );
 };
 
+/** The chain from `start` up to its root, `start` first. `parentOf` answers
+ *  null for a root and undefined for a node it does not hold. The chain
+ *  leaves out a node it does not hold, and stops at a repeated node. */
+export const parentChain = <Node>(
+  start: Node,
+  parentOf: (node: Node) => Node | null | undefined,
+): Node[] => {
+  const seen = new Set<Node>();
+  return iterateUntil<Node | null, Node[]>(start, (current) => {
+    const parent = current === null ? undefined : parentOf(current);
+    if (current === null || parent === undefined || seen.has(current)) {
+      return { done: true, value: [...seen] };
+    }
+    // single-assignment-ignore: records visited chain nodes in O(1)
+    seen.add(current);
+    return { done: false, next: parent };
+  });
+};
+
 type Visit<Node> = { readonly node: Node; readonly finished: boolean };
 type Neighbours<Node> = (node: Node) => readonly Node[];
 

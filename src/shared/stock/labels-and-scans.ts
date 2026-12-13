@@ -27,19 +27,18 @@ import type {
   StockItemStatus,
   StockLocationStatus,
 } from "#shared/stock/machines.ts";
-import type { StockLocationKind } from "#shared/stock/primitives.ts";
+import {
+  type StockLabelPresetId,
+  StockLabelPresetIdSchema,
+  type StockLocationKind,
+  StockScanTokenSchema,
+} from "#shared/stock/primitives.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 
 /** Base path prefix shared by item and location QR scan URLs. */
 export const STOCK_SCAN_PATH_PREFIX = "/admin/stock/scan/";
-
-/** Strict base64url token shape for permanent 128-bit scan tokens. */
-export const StockScanTokenSchema = v.pipe(
-  v.string(),
-  v.regex(/^[A-Za-z0-9_-]{8,64}$/),
-);
 
 const StockScanCodeSchema = v.picklist([
   STOCK_TARGETS.stock_item.scanCode,
@@ -65,12 +64,6 @@ export const stockScanUrl = (
   kind: StockTargetKind,
   token: string,
 ): string => `https://${domain}${stockScanPath(kind, token)}`;
-
-/** Compact scan token form (`whi:<token>` or `whl:<token>`). */
-export const stockCompactScanCode = (
-  kind: StockTargetKind,
-  token: string,
-): string => `wh${STOCK_TARGETS[kind].scanCode}:${token}`;
 
 /** Normalized meaning of one raw scanned or typed warehouse input. */
 export type ParsedWarehouseScan =
@@ -128,13 +121,6 @@ export const parseWarehouseScanInput = (
   if (/^wh[a-z]:/i.test(trimmed)) return matchCompactToken(trimmed);
   return { match: "code", value: trimmed };
 };
-
-export const StockLabelPresetIdSchema = v.picklist([
-  "thermal_50x25",
-  "thermal_62x29",
-  "a4_3x8",
-]);
-export type StockLabelPresetId = v.InferOutput<typeof StockLabelPresetIdSchema>;
 
 export const DEFAULT_LABEL_PRESET: StockLabelPresetId = "a4_3x8";
 

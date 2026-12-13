@@ -14,13 +14,3 @@ export const askedAsKey = (
   path: string,
   sending: RequestInit = {},
 ): Promise<Response> => handleRequest(requestAsApiKey(path, carrying, sending));
-
-/** How a story sends a JSON write: its body, the content type, and any
- * headers the caller adds beside them. */
-export const jsonWrite = (
-  body: Record<string, unknown>,
-  headers: Record<string, string> = {},
-): RequestInit => ({
-  body: JSON.stringify(body),
-  headers: { "content-type": "application/json", ...headers },
-});

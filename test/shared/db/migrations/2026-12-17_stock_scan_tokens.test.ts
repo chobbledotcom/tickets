@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { sql } from "#db/sql.ts";
-import { StockScanTokenSchema } from "#shared/stock/labels-and-scans.ts";
+import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
 import { addLocation } from "#test/blackbox/stock-locations.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";

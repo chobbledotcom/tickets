@@ -299,7 +299,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     messageGroupsFor: messageGroupsBySegment({
       groups: ["check-in", "groups"],
       listing: ["attendees", "check-in", "listing-qr"],
-      scanner: ["check-in"],
+      scanner: ["check-in", "stock"],
     }),
   },
   schemaAtlas: area(
@@ -365,6 +365,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#routes/admin/stock-locations.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
+  stockScanner: area(() => import("#routes/admin/stock-scanner.ts"), ["stock"]),
   subscriptions: area(
     () => import("#routes/admin/subscriptions.ts"),
     ["subscriptions"],

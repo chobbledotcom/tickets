@@ -76,6 +76,11 @@ it("ASSET_DEFS describes every embedded and published browser asset", () => {
       "application/javascript; charset=utf-8",
       "SCANNER_JS_PATH",
     ],
+    "stock-scanner.js": [
+      "handleStockScannerJs",
+      "application/javascript; charset=utf-8",
+      "STOCK_SCANNER_JS_PATH",
+    ],
     "style.css": ["handleStyleCss", "text/css; charset=utf-8", "CSS_PATH"],
   });
 });

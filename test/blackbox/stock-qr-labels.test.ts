@@ -202,7 +202,8 @@ describeWithEnv(
         await room.api.get(`${SCAN_API}?q=whl:UnknownToken1234567890`),
       ).toEqual({ body: { error: "Stock record not found" }, status: 404 });
 
-      // Role boundaries: managers may scan and print; scanners and unauthenticated callers are refused.
+      // Role boundaries: managers may scan and print; scanners reach scan routes
+      // (redirecting into the warehouse scanner) while label sheets stay staff-only.
       const manager = createApp(inProcess, await createTestManagerSession());
       const scanner = createApp(
         inProcess,
@@ -214,10 +215,14 @@ describeWithEnv(
         200,
       );
       expect((await manager.get(LABELS_API)).status).toBe(200);
-      expect((await scanner.get(itemScanPath)).status).toBe(403);
+      const scannerRedirect = await scanner.get(itemScanPath);
+      expect(scannerRedirect.status).toBe(302);
+      expect(scannerRedirect.headers.get("location")).toBe(
+        `/admin/stock/scanner?q=${encodeURIComponent(`whi:${item.scan_token}`)}`,
+      );
       expect((await scanner.get(LABELS_HTML)).status).toBe(403);
       expect((await scanner.get(`${SCAN_API}?q=TENT-RENAMED`)).status).toBe(
-        403,
+        200,
       );
       expect((await scanner.get(LABELS_API)).status).toBe(403);
       expect((await anon.get(LABELS_HTML)).status).toBe(302);

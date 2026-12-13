@@ -24,18 +24,26 @@ import {
   StockItemListingRowSchema,
   UpdateItemListingBodySchema,
 } from "#shared/stock/item-listings.ts";
-import { StockScanTokenSchema } from "#shared/stock/labels-and-scans.ts";
 import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
-import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
+import {
+  PositiveWholeNumber,
+  StockScanTokenSchema,
+} from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
+  inspectResponseSchema,
+  itemWriteResponseSchema,
   KitSummarySchema,
   LocationCapacitySchema,
+  MOVE_RESPONSE_FIELDS,
+  StockItemMoveBodySchema,
   StockItemSummarySchema,
+  StockItemTransitionBodySchema,
+  StockLocationOverloadConflictSchema,
   WarehouseLabelsResponseSchema,
   WarehouseScanConflictSchema,
   WarehouseScanResultSchema,
@@ -244,6 +252,24 @@ const itemWriteBody = <Entries extends v.ObjectEntries>(
 /** One stock item as the admin API answers with it. An update sends the
  *  `revision` that it read. */
 export const StockItemRowSchema = itemResource.row;
+/** Response envelope for `POST /api/admin/stock-items/:itemId/move`. */
+export const StockItemMoveResponseSchema = itemWriteResponseSchema(
+  StockItemRowSchema,
+  MOVE_RESPONSE_FIELDS,
+);
+
+/** Response envelope for `POST /api/admin/stock-items/:itemId/transition`. */
+export const StockItemTransitionResponseSchema = itemWriteResponseSchema(
+  StockItemRowSchema,
+  {},
+);
+
+/** Response envelope for `GET /api/admin/warehouse/inspect`. */
+export const WarehouseInspectResponseSchema = inspectResponseSchema(
+  StockItemRowSchema,
+  StockLocationRowSchema,
+);
+
 export const stockItemApi = {
   ...itemResource.api,
   children: {
@@ -281,9 +307,27 @@ export const stockItemApi = {
       }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/listings`,
     },
+    move: {
+      bodySchema: StockItemMoveBodySchema,
+      conflictSchema: StockLocationOverloadConflictSchema,
+      method: "POST",
+      responseSchema: StockItemMoveResponseSchema,
+      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/move`,
+    },
+    transition: {
+      bodySchema: StockItemTransitionBodySchema,
+      method: "POST",
+      responseSchema: StockItemTransitionResponseSchema,
+      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/transition`,
+    },
   },
   updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
 } as const;
+
+const warehouseGetRoute = <Schema extends v.GenericSchema>(
+  subpath: string,
+  responseSchema: Schema,
+) => ({ method: "GET" as const, responseSchema, subpath });
 
 /** The stock resources share their machine, path, and request declarations. */
 export const stockApiResources = {
@@ -309,22 +353,13 @@ export const stockApiResources = {
   },
   warehouse: {
     custom: {
-      labels: {
-        method: "GET",
-        responseSchema: WarehouseLabelsResponseSchema,
-        subpath: "labels",
-      },
+      inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),
+      labels: warehouseGetRoute("labels", WarehouseLabelsResponseSchema),
       scan: {
+        ...warehouseGetRoute("scan", WarehouseScanResultSchema),
         conflictSchema: WarehouseScanConflictSchema,
-        method: "GET",
-        responseSchema: WarehouseScanResultSchema,
-        subpath: "scan",
       },
-      settings: {
-        method: "GET",
-        responseSchema: WarehouseSettingsResponseSchema,
-        subpath: "settings",
-      },
+      settings: warehouseGetRoute("settings", WarehouseSettingsResponseSchema),
       updateSettings: {
         bodySchema: WarehouseSettingsSchema,
         method: "PUT",
