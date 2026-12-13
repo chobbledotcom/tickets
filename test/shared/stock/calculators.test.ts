@@ -238,8 +238,8 @@ describe("stock calculators", () => {
       stockMeasureItem(4, { locationId: 1, weightG: null }),
     ];
 
-    expect([...locationSubtreeIds(locations, 999)]).toEqual([]);
-    expect([...locationSubtreeIds(locations, 1)].toSorted()).toEqual([1, 2, 3]);
+    expect([...locationSubtreeIds(locations)(999)]).toEqual([]);
+    expect([...locationSubtreeIds(locations)(1)].toSorted()).toEqual([1, 2, 3]);
 
     const caps = locationCapacities(locations, items, []);
     expect(caps.get(1)).toEqual({

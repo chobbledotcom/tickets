@@ -287,19 +287,25 @@ const capacityDimension = (
   used: measured.total,
 });
 
-/** Compute live subtree capacity for every location in one pass. Only on-hand
- *  items occupy warehouse space. */
+/** Compute live subtree capacity for every location. Only on-hand items
+ *  occupy warehouse space. It reads the tree and the place of each item one
+ *  time: the work grows with the sizes of the subtrees. */
 export const locationCapacities = (
   locations: readonly StockCapacityLocation[],
   items: readonly StockMeasureItem[],
   links: readonly StockKitLink[],
 ): ReadonlyMap<number, LocationCapacity> => {
-  const onHand = items.filter(isStockItemOnHand);
+  const onHandByLocation = Map.groupBy(
+    items.filter(isStockItemOnHand),
+    (item) => item.locationId,
+  );
+  const subtreeOf = locationSubtreeIds(locations);
   const packedParents = packedParentsOf(links);
   return mapById((location: StockCapacityLocation): LocationCapacity => {
-    const subtree = locationSubtreeIds(locations, location.id);
     const summary = summarizeWithPackedParents(
-      onHand.filter((item) => subtree.has(item.locationId)),
+      [...subtreeOf(location.id)].flatMap(
+        (id) => onHandByLocation.get(id) ?? [],
+      ),
       packedParents,
       "in_place",
     );

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { byId } from "#fp";
-import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import { kitRollupFor, kitsOf } from "#shared/stock/kit-rollup.ts";
 import {
   stockKitLink,
   stockMeasureItem,
@@ -244,5 +244,56 @@ describe("stock kit rollup", () => {
     expect(() =>
       kitRollupFor(1, onlyRoot, [stockKitLink(1, 2)], false),
     ).toThrow();
+  });
+
+  it("answers many kits from one grouping of the links, with the readiness that each single rollup gives", () => {
+    // 40 kits of one parent and five accessories, and 200 items with no kit.
+    const kitCount = 40;
+    const parentIds = Array.from({ length: kitCount }, (_, kit) => kit * 6 + 1);
+    const pairs = parentIds.flatMap((parentId) =>
+      [1, 2, 3, 4, 5].map((offset) => [parentId, parentId + offset] as const),
+    );
+    const soloIds = Array.from({ length: 200 }, (_, index) => 1000 + index);
+    const items = byId(
+      [...parentIds, ...pairs.map(([, id]) => id), ...soloIds].map((id) =>
+        stockMeasureItem(id, {
+          status: id % 6 === 3 ? "reserved" : "available",
+        }),
+      ),
+    );
+    const reads = { parent: 0 };
+    const links = pairs.map(([parentId, accessoryId]) => {
+      const link = stockKitLink(parentId, accessoryId);
+      return {
+        ...link,
+        get parentItemId() {
+          // single-assignment-ignore: counts reads of the link's parent
+          reads.parent += 1;
+          return link.parentItemId;
+        },
+      };
+    });
+
+    const kits = kitsOf(items, links, false);
+    const kinds = [...items.keys()].map((id) => kits.readiness(id).kind);
+    const readsForAll = reads.parent;
+
+    // One pass groups the links. The work does not grow with the items.
+    expect(readsForAll).toBe(links.length);
+    expect(kinds.filter((kind) => kind === "incomplete")).toHaveLength(
+      kitCount,
+    );
+    expect(kinds.filter((kind) => kind === "no_accessories")).toHaveLength(
+      items.size - kitCount,
+    );
+    for (const id of [1, 2, 7, 1000]) {
+      expect(kits.readiness(id)).toEqual(
+        kitRollupFor(id, items, links, false).readiness,
+      );
+      expect(kits.rollup(id)).toEqual(kitRollupFor(id, items, links, false));
+    }
+    expect(kits.readiness(999_999)).toEqual(
+      kitRollupFor(999_999, items, links, false).readiness,
+    );
   });
 });
