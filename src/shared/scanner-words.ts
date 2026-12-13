@@ -50,6 +50,26 @@ export const defineWordTable = <const Table extends Record<string, WordSpec>>(
   return { of, Schema, translate };
 };
 
+type LabelWord = { readonly holes: readonly []; readonly key: string };
+
+/** One word with no hole for each id: the label of the id in the catalog.
+ *  The name of a word is `prefix` and the id. Its key is `keyParent`, a
+ *  dot, and the id. */
+export const labelWords = <
+  const Prefix extends string,
+  const Id extends string,
+>(
+  prefix: Prefix,
+  keyParent: string,
+  ids: readonly Id[],
+) =>
+  Object.fromEntries(
+    ids.map((id): [string, LabelWord] => [
+      `${prefix}${id}`,
+      { holes: [], key: `${keyParent}.${id}` },
+    ]),
+  ) as { [Name in Id as `${Prefix}${Name}`]: LabelWord };
+
 /* jscpd:ignore-start -- static data, not code */
 export const SCANNER_WORDS = {
   alreadyCheckedIn: {

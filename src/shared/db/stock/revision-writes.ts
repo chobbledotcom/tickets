@@ -320,16 +320,19 @@ export const deleteStoredRow =
       return okResult(null);
     });
 
+/** The row that a status command answers. `replayed` says that an earlier
+ *  command with the same replay key wrote the row. */
 type StatusCommandRow<Row> = Row & {
   attributeOptionIds: number[];
-  replayed?: true;
+  replayed: boolean;
 };
 
-/** The status command of one stock record. `machine.plan` checks the live
- *  revision and the table of moves. `check` runs an optional rule before the
- *  write. The SQL update checks the live revision and status again. `written`
- *  runs after the write, on the same transaction, and the activity line
- *  commits with it. `rows` is `recordsOf` of the table. */
+/** The status command of one stock record. `replay` answers the row that an
+ *  earlier command with the same replay key wrote, or null. `machine.plan`
+ *  checks the live revision and the table of moves. `check` runs an optional
+ *  rule before the write. The SQL update checks the live revision and status
+ *  again. `written` runs after the write, on the same transaction, and the
+ *  activity line commits with it. `rows` is `recordsOf` of the table. */
 export const statusCommand = <
   Status extends string,
   Row extends { readonly id: number; readonly name: string },
@@ -352,7 +355,10 @@ export const statusCommand = <
     tx: TxScope,
     id: number,
     command: Command,
-  ) => Promise<Result<StatusCommandRow<Row>, ExtraFailure | "notFound"> | null>;
+  ) => Promise<Result<
+    Row & { attributeOptionIds: number[] },
+    ExtraFailure
+  > | null>;
   rows: StatusRecords<Status, Row>;
   target: StockTargetKind;
   written?: (
@@ -362,16 +368,24 @@ export const statusCommand = <
     command: Command,
   ) => Promise<unknown>;
 }) => {
-  const commitOn = async (
+  type Outcome = Result<
+    StatusCommandRow<Row>,
+    ExtraFailure | "refused" | "stale"
+  >;
+
+  const writeOn = async (
     tx: TxScope,
     id: number,
     stored: StoredStatus<Status>,
-    next: StoredStatus<Status>,
     command: Command,
-  ) => {
+  ): Promise<Outcome> => {
+    const planned = spec.machine.plan(stored, command);
+    if (!planned.ok) return planned;
+    const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
+    if (refused !== null) return errorResult(refused);
     const row = await writtenRowOn(
       tx,
-      await spec.rows.updateStatement(id, next, (live) =>
+      await spec.rows.updateStatement(id, planned.value, (live) =>
         and(
           equal(live.revision, stored.revision),
           equal(live.status, stored.status),
@@ -382,23 +396,13 @@ export const statusCommand = <
     await spec.written?.(tx, row, stored, command);
     await logNameActivity(spec.activityName)(
       row.name,
-      `moved to ${next.status}`,
+      `moved to ${planned.value.status}`,
       tx,
     );
-    return okResult(await stockSnapshotOn(tx, spec.target, row));
-  };
-
-  const executeOn = async (tx: TxScope, id: number, command: Command) => {
-    const stored = await firstRowOn(
-      tx,
-      spec.rows.byId(id).pick("revision", "status"),
-    );
-    if (stored === undefined) return errorResult("notFound" as const);
-    const planned = spec.machine.plan(stored, command);
-    if (!planned.ok) return planned;
-    const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
-    if (refused !== null) return errorResult(refused);
-    return commitOn(tx, id, stored, planned.value, command);
+    return okResult({
+      ...(await stockSnapshotOn(tx, spec.target, row)),
+      replayed: false,
+    });
   };
 
   return (
@@ -407,8 +411,15 @@ export const statusCommand = <
   ): Promise<
     Result<StatusCommandRow<Row>, ExtraFailure | StatusTransitionFailure>
   > =>
-    withTransaction(
-      async (tx) =>
-        (await spec.replay?.(tx, id, command)) ?? executeOn(tx, id, command),
-    );
+    onStoredStatus<
+      Status,
+      StatusCommandRow<Row>,
+      ExtraFailure | "refused" | "stale"
+    >(spec.rows, id, async (tx, stored): Promise<Outcome> => {
+      const earlier = (await spec.replay?.(tx, id, command)) ?? null;
+      if (earlier === null) return writeOn(tx, id, stored, command);
+      return earlier.ok
+        ? okResult({ ...earlier.value, replayed: true })
+        : earlier;
+    });
 };

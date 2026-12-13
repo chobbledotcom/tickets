@@ -9,28 +9,19 @@ import { recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  allKitLinksQuery,
-  packedKitLinksQuery,
-} from "#db/stock/accessories.ts";
+import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
   recordMovement,
   replayStockItemByKeyOn,
   type StockItem,
 } from "#db/stock/items.ts";
-import {
-  locationCapacityQuery,
-  onHandMeasureItemsQuery,
-} from "#db/stock/query.ts";
+import { capacityReads, getLocationCapacityMap } from "#db/stock/query.ts";
 import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
 import { byId, mapSequential, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import {
-  type LocationCapacity,
-  locationCapacities,
-} from "#shared/stock/calculators.ts";
+import type { LocationCapacity } from "#shared/stock/calculators.ts";
 import { itemIsMovable, locationTakes } from "#shared/stock/items.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
@@ -38,44 +29,21 @@ import {
   findMoveOverload,
   type MovableAccessoryCandidate,
   planAccessoryMoves,
-  type SkippedAccessory,
-  type StockLocationOverload,
 } from "#shared/stock/scanner.ts";
+import type {
+  MovedAccessory,
+  MoveStockItemCommand,
+  SkippedAccessory,
+  StockLocationOverload,
+} from "#shared/stock/wire.ts";
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
 
-/** Input command to `moveStockItem`. */
-export type MoveStockItemCommand = {
-  readonly allowOverload: boolean;
-  readonly idempotencyKey?: string | undefined;
-  readonly includeAccessories: boolean;
-  readonly locationId: number;
-  readonly revision: number;
-};
-
-/**
- * One accessory moved atomically alongside its parent item.
- *
- * @unread-fields external-output: serialized into move response JSON by
- *   api-stock-scanner.ts
- */
-export type MovedAccessorySummary = {
-  readonly id: number;
-  readonly name: string;
-  readonly revision: number;
-  readonly sku: string;
-};
-
-/**
- * Successful move outcome (fresh write, no-op already-there, or idempotent replay).
- *
- * @unread-fields external-output: serialized into move response JSON by
- *   api-stock-scanner.ts
- */
+/** Successful move outcome (fresh write, no-op already-there, or idempotent replay). */
 export type MoveStockItemSuccess = {
   readonly item: StockItem & { readonly attributeOptionIds: number[] };
   readonly locationCapacity: LocationCapacity;
-  readonly movedAccessories: readonly MovedAccessorySummary[];
+  readonly movedAccessories: readonly MovedAccessory[];
   readonly replayed: boolean;
   readonly skippedAccessories: readonly SkippedAccessory[];
 };
@@ -93,6 +61,8 @@ export type MoveStockItemError =
     }
   | { readonly kind: "overloaded"; readonly overload: StockLocationOverload };
 
+type MoveOutcome = Result<MoveStockItemSuccess, MoveStockItemError>;
+
 const itemRecords = recordsOf(tables.stock_items);
 
 const moveFailure = (
@@ -100,23 +70,29 @@ const moveFailure = (
 ): Result<never, MoveStockItemError> =>
   errorResult({ failure, kind: "failure" });
 
-const readCapacityInputsOn = (tx: TxScope) =>
-  readBatchOn(tx, [
-    locationCapacityQuery(),
-    onHandMeasureItemsQuery(),
-    packedKitLinksQuery(),
-  ]);
-
 const capacityOfLocationOn = async (
   tx: TxScope,
   locationId: number,
-): Promise<LocationCapacity> => {
-  const [locations, items, packedLinks] = await readCapacityInputsOn(tx);
-  return requiredMapValue(
-    locationCapacities(locations, items, packedLinks),
+): Promise<LocationCapacity> =>
+  requiredMapValue(
+    await getLocationCapacityMap((reads) => readBatchOn(tx, reads)),
     locationId,
   );
-};
+
+/** The answer of a move that changed no accessory. */
+const plainMoveOn = async (
+  tx: TxScope,
+  item: MoveStockItemSuccess["item"],
+  locationId: number,
+  replayed: boolean,
+): Promise<MoveOutcome> =>
+  okResult({
+    item,
+    locationCapacity: await capacityOfLocationOn(tx, locationId),
+    movedAccessories: [],
+    replayed,
+    skippedAccessories: [],
+  });
 
 const moveRowOn = async (
   tx: TxScope,
@@ -151,36 +127,33 @@ const replayMoveOn = async (
   tx: TxScope,
   id: number,
   command: MoveStockItemCommand,
-): Promise<Result<MoveStockItemSuccess, MoveStockItemError> | null> => {
-  const replayed = await replayStockItemByKeyOn(
+): Promise<MoveOutcome | null> => {
+  const earlier = await replayStockItemByKeyOn(
     tx,
     id,
     command.idempotencyKey,
     (prior) =>
       prior.kind === "move" && prior.toLocationId === command.locationId,
   );
-  if (replayed === null) return null;
-  if (!replayed.ok) return moveFailure(replayed.error);
-  const { replayed: _flag, ...item } = replayed.value;
-  return okResult({
-    item,
-    locationCapacity: await capacityOfLocationOn(tx, command.locationId),
-    movedAccessories: [],
-    replayed: true,
-    skippedAccessories: [],
-  });
+  if (earlier === null) return null;
+  return earlier.ok
+    ? plainMoveOn(tx, earlier.value, command.locationId, true)
+    : moveFailure(earlier.error);
 };
+
+type AccessoryMovePlan = ReturnType<
+  typeof planAccessoryMoves<
+    MovableAccessoryCandidate & { readonly revision: number }
+  >
+>;
+
+const NO_ACCESSORY_MOVES: AccessoryMovePlan = { skipped: [], toMove: [] };
 
 const accessoryMovePlanOn = async (
   tx: TxScope,
   stored: Pick<StockItem, "id" | "locationId">,
   destination: Pick<StockLocationRow, "id" | "status">,
-): Promise<{
-  readonly skipped: readonly SkippedAccessory[];
-  readonly toMove: readonly (MovableAccessoryCandidate & {
-    readonly revision: number;
-  })[];
-}> => {
+): Promise<AccessoryMovePlan> => {
   const [kitLinks, allItems] = await readBatchOn(tx, [
     allKitLinksQuery(),
     from(tables.stock_items).pick(
@@ -206,22 +179,13 @@ const applyPlannedMoveOn = async (
   stored: StockItem,
   destination: Pick<StockLocationRow, "id" | "path" | "status">,
   command: MoveStockItemCommand,
-): Promise<Result<MoveStockItemSuccess, MoveStockItemError>> => {
+): Promise<MoveOutcome> => {
   const accessoryPlan = command.includeAccessories
     ? await accessoryMovePlanOn(tx, stored, destination)
-    : {
-        skipped: [] as readonly SkippedAccessory[],
-        toMove: [] as readonly (MovableAccessoryCandidate & {
-          readonly revision: number;
-        })[],
-      };
-  const [locations, onHandItems, packedLinks] = await readCapacityInputsOn(tx);
-  const movingIds = [stored.id, ...accessoryPlan.toMove.map((acc) => acc.id)];
+    : NO_ACCESSORY_MOVES;
   const { after, overload } = findMoveOverload(
-    locations,
-    onHandItems,
-    packedLinks,
-    movingIds,
+    ...(await readBatchOn(tx, capacityReads())),
+    [stored.id, ...accessoryPlan.toMove.map((acc) => acc.id)],
     destination.id,
   );
   if (overload !== null && !command.allowOverload) {
@@ -236,8 +200,8 @@ const applyPlannedMoveOn = async (
   );
   const movedAccessories = await mapSequential(
     async (
-      acc: (typeof accessoryPlan.toMove)[number],
-    ): Promise<MovedAccessorySummary> => {
+      acc: AccessoryMovePlan["toMove"][number],
+    ): Promise<MovedAccessory> => {
       const moved = await moveRowOn(tx, acc, destination.id, null);
       return {
         id: moved.id,
@@ -265,7 +229,7 @@ const moveOutcomeOn = async (
   tx: TxScope,
   stored: StockItem,
   command: MoveStockItemCommand,
-): Promise<Result<MoveStockItemSuccess, MoveStockItemError>> => {
+): Promise<MoveOutcome> => {
   const destination = await firstRowOn(
     tx,
     from(tables.stock_locations)
@@ -274,13 +238,12 @@ const moveOutcomeOn = async (
   );
   if (destination === undefined) return moveFailure("location_missing");
   if (stored.locationId === destination.id) {
-    return okResult({
-      item: await stockSnapshotOn(tx, "stock_item", stored),
-      locationCapacity: await capacityOfLocationOn(tx, destination.id),
-      movedAccessories: [],
-      replayed: false,
-      skippedAccessories: [],
-    });
+    return plainMoveOn(
+      tx,
+      await stockSnapshotOn(tx, "stock_item", stored),
+      destination.id,
+      false,
+    );
   }
   if (!itemIsMovable(stored)) return moveFailure("not_movable");
   if (!locationTakes(destination, stored.status)) {
@@ -294,7 +257,7 @@ const moveOutcomeOn = async (
 export const moveStockItem = (
   id: number,
   command: MoveStockItemCommand,
-): Promise<Result<MoveStockItemSuccess, MoveStockItemError>> =>
+): Promise<MoveOutcome> =>
   withTransaction(async (tx) => {
     const replayed = await replayMoveOn(tx, id, command);
     if (replayed !== null) return replayed;

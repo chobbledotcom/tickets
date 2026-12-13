@@ -10,9 +10,8 @@ import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import { STOCK_SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/request-context.ts";
 import {
+  canSendItemEvent,
   STOCK_ITEM_MACHINE,
-  type StockItemEvent,
-  StockItemStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
   STOCK_SCAN_MODES,
@@ -20,24 +19,10 @@ import {
 } from "#shared/stock/scanner.ts";
 import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";
+import { ConfirmOverlay } from "#templates/admin/scanner.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { Layout } from "#templates/layout.tsx";
-import { type AdminSession, STAFF_ADMIN_LEVELS } from "#types";
-
-const statusEventLabels = (
-  events: readonly StockItemEvent[],
-): Record<string, string> =>
-  Object.fromEntries(
-    events.map((event) => [event, t(`stock.item.event.${event}`)]),
-  );
-
-const statusLabels = (): Record<string, string> =>
-  Object.fromEntries(
-    StockItemStatusSchema.options.map((status) => [
-      status,
-      t(`stock.item_status.${status}`),
-    ]),
-  );
+import { type AdminSession, isStaffRole } from "#types";
 
 export const stockScannerPage = ({
   initialQuery,
@@ -46,11 +31,9 @@ export const stockScannerPage = ({
   readonly initialQuery: string;
   readonly session: AdminSession;
 }): string => {
-  const isStaff = (STAFF_ADMIN_LEVELS as readonly string[]).includes(
-    session.adminLevel,
-  );
+  const isStaff = isStaffRole(session.adminLevel);
   const selectableEvents = STOCK_ITEM_MACHINE.EventSchema.options.filter(
-    (event: StockItemEvent) => isStaff || event !== "retire",
+    (event) => canSendItemEvent(isStaff, event),
   );
 
   return String(
@@ -70,11 +53,7 @@ export const stockScannerPage = ({
       <article>
         <div
           data-can-edit={isStaff ? "true" : "false"}
-          data-event-labels={JSON.stringify(
-            statusEventLabels(STOCK_ITEM_MACHINE.EventSchema.options),
-          )}
           data-initial-query={initialQuery}
-          data-status-labels={JSON.stringify(statusLabels())}
           data-words={JSON.stringify(
             STOCK_SCANNER_WORD_TABLE.translate(tWithHoles),
           )}
@@ -191,25 +170,10 @@ export const stockScannerPage = ({
           <div class="hidden" id="stock-scanner-ambiguous"></div>
           <div id="stock-scanner-panel"></div>
 
-          <div class="scanner-overlay hidden" id="scanner-confirm">
-            <div class="scanner-overlay-backdrop"></div>
-            <div class="scanner-overlay-box">
-              <p id="scanner-confirm-message"></p>
-              <div class="scanner-confirm-actions">
-                {(
-                  [
-                    ["primary", "scanner-confirm-yes", "confirm_yes"],
-                    ["secondary", "scanner-confirm-no", "confirm_no"],
-                    ["hidden", "scanner-confirm-close", "confirm_no"],
-                  ] as const
-                ).map(([cls, id, label]) => (
-                  <button class={cls} id={id} type="button">
-                    {t(`stock.scanner.${label}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          {ConfirmOverlay(
+            t("stock.scanner.confirm_yes"),
+            t("stock.scanner.confirm_no"),
+          )}
         </div>
       </article>
       {guideFooter(guideOf("stockScanner"), session.adminLevel)}

@@ -6,10 +6,8 @@ import type {
   StockMeasureItem,
 } from "#shared/stock/calculators.ts";
 import {
-  ancestorIds,
   computeAuditDiff,
   findMoveOverload,
-  IdempotencyKeySchema,
   type MovableAccessoryCandidate,
   type OverloadCheckLocation,
   planAccessoryMoves,
@@ -69,48 +67,9 @@ const makeCandidate = (
 });
 
 describe("shared > stock > scanner", () => {
-  it("validates idempotency keys and scan modes strictly", () => {
-    const nonString = v.safeParse(IdempotencyKeySchema, 123);
-    expect(nonString.success).toBe(false);
-    expect(nonString.issues?.[0]?.message).toBe("idempotency_key must be text");
-
-    const tooShort = v.safeParse(IdempotencyKeySchema, "1234567");
-    expect(tooShort.success).toBe(false);
-    expect(tooShort.issues?.[0]?.message).toBe(
-      "idempotency_key must be 8 to 64 URL-safe characters",
-    );
-
-    expect(v.safeParse(IdempotencyKeySchema, "12345678").success).toBe(true);
-    expect(v.safeParse(IdempotencyKeySchema, "a".repeat(64)).success).toBe(
-      true,
-    );
-    expect(v.safeParse(IdempotencyKeySchema, "a".repeat(65)).success).toBe(
-      false,
-    );
-    expect(v.safeParse(IdempotencyKeySchema, "bad key!").success).toBe(false);
-    expect(v.safeParse(IdempotencyKeySchema, "ok_Key-09").success).toBe(true);
-
+  it("declares the four scan modes in tab order", () => {
     expect(STOCK_SCAN_MODES).toEqual(["inspect", "putaway", "status", "audit"]);
-    for (const mode of STOCK_SCAN_MODES) {
-      expect(v.safeParse(StockScanModeSchema, mode).success).toBe(true);
-    }
     expect(v.safeParse(StockScanModeSchema, "other").success).toBe(false);
-  });
-
-  it("walks ancestorIds safely including missing ids and cycles", () => {
-    const locations = [
-      makeLoc(1, { parentId: null, path: "Z1" }),
-      makeLoc(2, { parentId: 1, path: "Z1/S1" }),
-      makeLoc(3, { parentId: 2, path: "Z1/S1/B1" }),
-    ];
-    expect(ancestorIds(locations, 3)).toEqual([3, 2, 1]);
-    expect(ancestorIds(locations, 999)).toEqual([]);
-
-    const cyclic = [
-      makeLoc(10, { parentId: 11 }),
-      makeLoc(11, { parentId: 10 }),
-    ];
-    expect(ancestorIds(cyclic, 10)).toEqual([10, 11]);
   });
 
   it("detects new weight or volume overloads without false-triggering sibling moves under an overloaded zone", () => {

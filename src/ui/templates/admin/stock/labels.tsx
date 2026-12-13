@@ -19,14 +19,17 @@ import {
   type StockLabel,
   type StockLabelFault,
   type StockLabelPage,
-  stockCompactScanCode,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
 import {
   type StockLabelPresetId,
   StockLabelPresetIdSchema,
 } from "#shared/stock/primitives.ts";
-import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
+import {
+  STOCK_TARGETS,
+  type StockTargetKind,
+  stockCompactScanCode,
+} from "#shared/stock/targets.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";

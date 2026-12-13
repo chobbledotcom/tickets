@@ -113,6 +113,7 @@
   "stock.item.error.not_retired": "Retire this stock item before you delete it.",
   "stock.item.error.idempotency_conflict": "This scan key was already used for another change. Scan again to send a new change.",
   "stock.item.error.location_overloaded": "Moving this item would put {path} over its limit.",
+  "stock.item.error.staff_only_event": "Only an owner or a manager can do this.",
   "stock.item.status": "Status",
   "stock.item_status.available": "Available",
   "stock.item_status.reserved": "Reserved",
@@ -297,5 +298,14 @@
   "stock.scanner.status_updated": "{sku} is now {status}.",
   "stock.scanner.status_updated_replayed": "{sku} was already moved to {status}.",
   "stock.scanner.volume_over": "volume {projected} of {max}",
-  "stock.scanner.weight_over": "weight {projected} of {max}"
+  "stock.scanner.weight_over": "weight {projected} of {max}",
+  "stock.scanner.attributes_label": "Attributes",
+  "stock.scanner.audit_heading": "Audit: {path}",
+  "stock.scanner.audit_matched_heading": "Matched ({count})",
+  "stock.scanner.audit_missing_heading": "Missing ({count})",
+  "stock.scanner.audit_none": "None",
+  "stock.scanner.audit_unexpected_heading": "Unexpected ({count})",
+  "stock.scanner.capacity_items": "{count} item(s)",
+  "stock.scanner.kit_ready": "{ready} of {total} ready",
+  "stock.scanner.on_hand_here": "On hand here"
 }

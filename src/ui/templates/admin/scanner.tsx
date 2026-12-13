@@ -70,6 +70,35 @@ const OverlayActions = (
     {OverlayButton(cancelId, cancelLabel)}
   </div>
 );
+
+/** The confirm overlay that `showConfirm` of the browser opens. A scanner
+ *  page holds one, with its own words on the two answers. */
+export const ConfirmOverlay = (
+  yesLabel: string,
+  noLabel: string,
+): JSX.Element =>
+  ScannerOverlay({
+    children: (
+      <>
+        <button
+          aria-label={t("common.close")}
+          id="scanner-confirm-close"
+          type="button"
+        >
+          &times;
+        </button>
+        <p id="scanner-confirm-message"></p>
+        {OverlayActions(
+          "scanner-confirm-yes",
+          yesLabel,
+          "scanner-confirm-no",
+          noLabel,
+        )}
+      </>
+    ),
+    name: "confirm",
+  });
+
 /** The shell both scanner pages wrap: the admin nav over the page's title.
  * The camera page adds its own script through `headExtra`. */
 const scannerShell = (
@@ -142,27 +171,7 @@ export const adminScannerPage = (
             <p aria-live="polite" id="scanner-queue-summary"></p>
             <ul id="scanner-queue-items"></ul>
           </div>
-          {ScannerOverlay({
-            children: (
-              <>
-                <button
-                  aria-label={t("common.close")}
-                  id="scanner-confirm-close"
-                  type="button"
-                >
-                  &times;
-                </button>
-                <p id="scanner-confirm-message"></p>
-                {OverlayActions(
-                  "scanner-confirm-yes",
-                  t("common.yes"),
-                  "scanner-confirm-no",
-                  t("common.no"),
-                )}
-              </>
-            ),
-            name: "confirm",
-          })}
+          {ConfirmOverlay(t("common.yes"), t("common.no"))}
           {ScannerOverlay({
             children: (
               <>

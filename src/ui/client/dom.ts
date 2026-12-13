@@ -97,6 +97,25 @@ export const postForJson = async (
   return res.json();
 };
 
+/** How a JSON write goes out: its body, the content type, and any headers
+ *  the caller adds beside them. */
+export const jsonWrite = (
+  body: unknown,
+  headers: Record<string, string> = {},
+): RequestInit => ({
+  body: JSON.stringify(body),
+  headers: { "content-type": "application/json", ...headers },
+});
+
+/** The request of one JSON POST that carries the page's CSRF token. */
+export const jsonPostInit = (
+  csrfToken: string,
+  body: unknown,
+): RequestInit => ({
+  ...jsonWrite(body, { "x-csrf-token": csrfToken }),
+  method: "POST",
+});
+
 /** The server answered, but not in JSON: its temporary error page, say.
  *  The answer carries no decision the page can read. */
 export class UnreadableAnswerError extends Error {}
@@ -122,13 +141,7 @@ const sendForJsonAnswer =
 export const postJson = (path: string, csrfToken: string, body: unknown) =>
   postForJson(
     path,
-    {
-      body: JSON.stringify(body),
-      headers: {
-        "content-type": "application/json",
-        "x-csrf-token": csrfToken,
-      },
-    },
+    jsonPostInit(csrfToken, body),
     sendForJsonAnswer(fetchOrNetworkError),
   );
 

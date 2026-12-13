@@ -6,8 +6,10 @@
  */
 
 import * as v from "valibot";
+import { compact } from "#fp";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import type { StockScanMode } from "#shared/stock/scanner.ts";
+import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
   ScannerInspectItemSchema,
   ScannerInspectLocationSchema,
@@ -17,10 +19,10 @@ import {
   StockLocationOverloadConflictSchema,
 } from "#shared/stock/wire.ts";
 import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
+import { jsonPostInit } from "#src/ui/client/dom.ts";
 import type { QrCameraLoop } from "#src/ui/client/qr-camera.ts";
-import type { StatusType } from "#src/ui/client/scanner-messages.ts";
+import type { Say } from "#src/ui/client/scanner-messages.ts";
 import {
-  ApiErrorBodySchema,
   type AuditWireItem,
   formatOverloadDetails,
   type InspectViewOptions,
@@ -31,33 +33,20 @@ const INSPECT_API = "/api/admin/warehouse/inspect";
 
 export type HttpResult = { readonly body: unknown; readonly status: number };
 
-export type JsonCallResult =
-  | (HttpResult & { readonly kind: "http" })
-  | { readonly kind: "network" };
-
-const fetchOrNull = async (
-  url: string,
-  init: RequestInit,
-): Promise<Response | null> => {
-  try {
-    return await fetch(url, { credentials: "same-origin", ...init });
-  } catch {
-    return null;
-  }
-};
-
+/** One request and its JSON answer, or null when no answer came. A lost
+ *  connection and a server fault both give null: the page offers a retry. */
 export const requestJson = async (
   url: string,
-  init: RequestInit,
-): Promise<JsonCallResult> => {
-  const res = await fetchOrNull(url, init);
-  if (res === null || res.status >= 500) return { kind: "network" };
-  return {
-    body: parseJsonOrNull(await res.text()),
-    kind: "http",
-    status: res.status,
-  };
+  init?: RequestInit,
+): Promise<HttpResult | null> => {
+  // A fetch that rejects never reached the server.
+  const res = await fetch(url, init).catch(() => null);
+  return res === null || res.status >= 500
+    ? null
+    : { body: parseJsonOrNull(await res.text()), status: res.status };
 };
+
+const ApiErrorBodySchema = v.object({ error: v.string() });
 
 export const apiErrorText = (body: unknown, fallback: string): string => {
   const parsed = v.safeParse(ApiErrorBodySchema, body);
@@ -94,24 +83,24 @@ export type ScannerContext = InspectViewOptions & {
   readonly putawayClearBtn: HTMLButtonElement;
   readonly putawayTargetEl: HTMLElement;
   readonly renderAudit: () => void;
-  readonly say: (text: string, type: StatusType) => void;
+  readonly say: Say;
   readonly state: ScannerState;
 };
 
 export const sendTracked = async (
   ctx: ScannerContext,
-  call: () => Promise<JsonCallResult>,
+  call: () => Promise<HttpResult | null>,
   retry: () => Promise<void>,
 ): Promise<(HttpResult & { readonly seq: number }) | null> => {
   const seq = ctx.nextSeq();
   ctx.clearRetry();
   const res = await call();
   if (!ctx.isCurrent(seq)) return null;
-  if (res.kind === "network") {
+  if (res === null) {
     ctx.offerRetry(retry);
     return null;
   }
-  return { body: res.body, seq, status: res.status };
+  return { ...res, seq };
 };
 
 export const parseOkOrSayError = <Schema extends v.GenericSchema>(
@@ -126,32 +115,25 @@ export const parseOkOrSayError = <Schema extends v.GenericSchema>(
 
 const fetchInspect = async <Schema extends v.GenericSchema>(
   ctx: ScannerContext,
-  kind: "stock_item" | "stock_location",
+  kind: StockTargetKind,
   id: number,
   schema: Schema,
   retry: () => Promise<void>,
 ): Promise<v.InferOutput<Schema> | null> => {
-  const url = `${INSPECT_API}?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(String(id))}`;
-  const res = await sendTracked(
-    ctx,
-    () => requestJson(url, { method: "GET" }),
-    retry,
-  );
+  const url = `${INSPECT_API}?kind=${kind}&id=${id}`;
+  const res = await sendTracked(ctx, () => requestJson(url), retry);
   return res === null ? null : parseOkOrSayError(ctx, res, schema);
 };
 
 export const loadInspect = (
   ctx: ScannerContext,
-  kind: "stock_item" | "stock_location",
+  kind: StockTargetKind,
   id: number,
   retry: () => Promise<void>,
 ) => fetchInspect(ctx, kind, id, ScannerInspectResponseSchema, retry);
 
 const inspectKind =
-  <Schema extends v.GenericSchema>(
-    kind: "stock_item" | "stock_location",
-    schema: Schema,
-  ) =>
+  <Schema extends v.GenericSchema>(kind: StockTargetKind, schema: Schema) =>
   (ctx: ScannerContext, id: number, retry: () => Promise<void>) =>
     fetchInspect(ctx, kind, id, schema, retry);
 
@@ -171,14 +153,10 @@ const postStockItemAction = (
   sendTracked(
     ctx,
     () =>
-      requestJson(`/api/admin/stock-items/${itemId}/${action}`, {
-        body: JSON.stringify(body),
-        headers: new Headers([
-          ["content-type", "application/json"],
-          ["x-csrf-token", ctx.csrfToken],
-        ]),
-        method: "POST",
-      }),
+      requestJson(
+        `/api/admin/stock-items/${itemId}/${action}`,
+        jsonPostInit(ctx.csrfToken, body),
+      ),
     retry,
   );
 
@@ -188,26 +166,22 @@ const moveMessage = (
   sku: string,
   locationPath: string,
 ): string =>
-  [
+  compact([
     ctx.wording.format(parsed.replayed ? "movedReplayed" : "movedOk", {
       path: locationPath,
       sku,
     }),
-    ...(parsed.moved_accessories.length > 0
-      ? [
-          ctx.wording.format("accessoriesMoved", {
-            count: parsed.moved_accessories.length,
-          }),
-        ]
-      : []),
-    ...(parsed.skipped_accessories.length > 0
-      ? [
-          ctx.wording.format("accessoriesSkipped", {
-            count: parsed.skipped_accessories.length,
-          }),
-        ]
-      : []),
-  ].join(" ");
+    parsed.moved_accessories.length > 0
+      ? ctx.wording.format("accessoriesMoved", {
+          count: parsed.moved_accessories.length,
+        })
+      : null,
+    parsed.skipped_accessories.length > 0
+      ? ctx.wording.format("accessoriesSkipped", {
+          count: parsed.skipped_accessories.length,
+        })
+      : null,
+  ]).join(" ");
 
 export const parseConflict =
   <Schema extends v.GenericSchema>(schema: Schema) =>
@@ -239,10 +213,7 @@ export const itemCommandOf = (item: {
   sku: item.sku,
 });
 
-type ActionSchema = v.GenericSchema<
-  unknown,
-  { readonly replayed?: boolean | undefined }
->;
+type ActionSchema = v.GenericSchema<unknown, { readonly replayed: boolean }>;
 
 type ActionSuccess<Schema extends ActionSchema> = (
   parsed: v.InferOutput<Schema>,
@@ -366,7 +337,7 @@ export const runTransition = defineItemAction(
         parsed.replayed ? "statusUpdatedReplayed" : "statusUpdated",
         {
           sku: parsed.item.sku,
-          status: ctx.statusLabels[parsed.item.status],
+          status: ctx.wording.word(`itemStatus_${parsed.item.status}`),
         },
       ),
   }),

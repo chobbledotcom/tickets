@@ -36,9 +36,10 @@ import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   inspectResponseSchema,
+  itemWriteResponseSchema,
   KitSummarySchema,
   LocationCapacitySchema,
-  moveResponseSchema,
+  MOVE_RESPONSE_FIELDS,
   StockItemMoveBodySchema,
   StockItemSummarySchema,
   StockItemTransitionBodySchema,
@@ -252,8 +253,16 @@ const itemWriteBody = <Entries extends v.ObjectEntries>(
  *  `revision` that it read. */
 export const StockItemRowSchema = itemResource.row;
 /** Response envelope for `POST /api/admin/stock-items/:itemId/move`. */
-export const StockItemMoveResponseSchema =
-  moveResponseSchema(StockItemRowSchema);
+export const StockItemMoveResponseSchema = itemWriteResponseSchema(
+  StockItemRowSchema,
+  MOVE_RESPONSE_FIELDS,
+);
+
+/** Response envelope for `POST /api/admin/stock-items/:itemId/transition`. */
+export const StockItemTransitionResponseSchema = itemWriteResponseSchema(
+  StockItemRowSchema,
+  {},
+);
 
 /** Response envelope for `GET /api/admin/warehouse/inspect`. */
 export const WarehouseInspectResponseSchema = inspectResponseSchema(
@@ -308,6 +317,7 @@ export const stockItemApi = {
     transition: {
       bodySchema: StockItemTransitionBodySchema,
       method: "POST",
+      responseSchema: StockItemTransitionResponseSchema,
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/transition`,
     },
   },

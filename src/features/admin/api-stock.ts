@@ -22,8 +22,9 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { resolveWarehouseScan } from "#db/stock/scan.ts";
 import { requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
+import { type AuthSession, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
@@ -55,50 +56,55 @@ import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import { WarehouseScanQuerySpec } from "#shared/stock/labels-and-scans.ts";
+import { canSendItemEvent } from "#shared/stock/machines.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
-  StockItemTransitionBodySchema,
+  StockItemTransitionCommandSchema,
   wireStockSummary,
   wireWarehouseLabels,
   wireWarehouseScanConflict,
   wireWarehouseScanResult,
 } from "#shared/stock/wire.ts";
+import { isStaffRole } from "#types";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
 import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
 import {
   handleStockItemMove,
   handleWarehouseInspect,
-  isStaffSession,
   STOCK_PRIVATE_KEYS,
 } from "./api-stock-scanner.ts";
 import { STOCK_EDITS } from "./stock-edit.ts";
 
-type ReplayableRow = { readonly id: number; readonly replayed?: true };
+/** The row that a status command answers. `replayed` says that an earlier
+ *  command with the same replay key wrote it. */
+type MovedRow = { readonly id: number; readonly replayed: boolean };
 
 /** The route that moves one row to the status that the event of the body
  *  names. The write reads the row on the primary inside its transaction, so
  *  a replica behind the primary does not answer 404. A refused body still
- *  answers 404 when no row holds the id on the primary. */
+ *  answers 404 when no row holds the id on the primary. `forbid` answers the
+ *  refusal of a command that this session must not send. */
 const transitionRoute = <
-  Row extends ReplayableRow,
+  Row extends MovedRow,
   Schema extends v.GenericSchema,
   Failure extends string,
 >(
   record: RecordSurface & { readonly api: { readonly label: string } },
   spec: {
     exists: (id: number) => Promise<boolean>;
-    forbid?: (
-      parsed: v.InferOutput<Schema>,
-      session: Parameters<Parameters<typeof withAuth>[2]>[0],
-    ) => Response | null;
+    forbid?:
+      | ((
+          command: v.InferOutput<Schema>,
+          session: AuthSession,
+        ) => string | null)
+      | undefined;
     hydrateAfterWrite?:
       | ((rows: readonly Row[]) => Promise<HydratedRows>)
       | undefined;
-    mapCommand?: (parsed: v.InferOutput<Schema>) => unknown;
-    move: StatusMove<never, Row, Failure>;
-    policy?: ReturnType<typeof recordJsonPolicy>;
+    move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
+    policy: ReturnType<typeof recordJsonPolicy>;
     refusals: RefusalWords<NoInfer<Failure>>;
     schema: Schema;
     stripKeys: readonly string[];
@@ -110,13 +116,12 @@ const transitionRoute = <
       exists: spec.exists,
       idParam: adminApiIdParam(record.api.label),
       label: record.api.label,
-      policy: spec.policy ?? recordJsonPolicy(record.list),
+      policy: spec.policy,
       schema: spec.schema,
     },
-    async (id, parsed, _params, session) => {
-      const forbidden = spec.forbid?.(parsed, session) ?? null;
-      if (forbidden !== null) return forbidden;
-      const command = (spec.mapCommand?.(parsed) ?? parsed) as never;
+    async (id, command, _params, session) => {
+      const forbidden = spec.forbid?.(command, session) ?? null;
+      if (forbidden !== null) return apiErrorResponse(forbidden, 403);
       const moved = await spec.move(id, command);
       if (!moved.ok) {
         return apiFailureResponse(
@@ -133,7 +138,7 @@ const transitionRoute = <
           ...recordWireRow(row, spec.stripKeys),
           ...(extra ?? {}),
         },
-        ...(replayed ? { replayed: true } : {}),
+        replayed,
       });
     },
   );
@@ -141,12 +146,13 @@ const transitionRoute = <
 
 /** The options of the JSON API of one stock record: the status route, the
  *  private keys to leave out, and the revision-checked body reads. `kind`
- *  names the fields, so `update` must take their input. The machine of
- *  `status` gives the schema of the body, so its `move` must take the
- *  command of that machine. */
+ *  names the fields, so `update` must take their input. `status.schema`
+ *  reads the body, so `status.move` must take the command that it gives.
+ *  `status.policy` names who can send a status command, when that is not
+ *  the audience of the record. */
 const stockApiOptions = <
   Kind extends StockTargetKind,
-  Row extends ReplayableRow & { name: string },
+  Row extends MovedRow & { name: string },
   Schema extends v.GenericSchema,
   Failure extends string,
 >(
@@ -155,9 +161,14 @@ const stockApiOptions = <
     readonly api: { readonly label: string };
   },
   status: {
-    readonly machine: { readonly TransitionSchema: Schema };
+    readonly forbid?: (
+      command: v.InferOutput<Schema>,
+      session: AuthSession,
+    ) => string | null;
     readonly move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
+    readonly policy?: ReturnType<typeof recordJsonPolicy>;
     readonly refusals: RefusalWords<NoInfer<Failure>>;
+    readonly schema: Schema;
   },
   hydrateAfterWrite?: (rows: readonly Row[]) => Promise<HydratedRows>,
 ) => {
@@ -168,10 +179,12 @@ const stockApiOptions = <
       ...stockAttachmentApi(kind),
       transition: transitionRoute(record, {
         exists: stockRowExistsPrimary(tables[meta.table]),
+        forbid: status.forbid,
         hydrateAfterWrite,
-        move: status.move as StatusMove<never, Row, Failure>,
+        move: status.move,
+        policy: status.policy ?? recordJsonPolicy(record.list),
         refusals: status.refusals,
-        schema: status.machine.TransitionSchema,
+        schema: status.schema,
         stripKeys,
       }),
     },
@@ -193,7 +206,10 @@ const stockLocationApiRoutes = recordApi(
     ...stockApiOptions(
       "stock_location",
       stockLocationRecord,
-      stockLocationStatus,
+      {
+        ...stockLocationStatus,
+        schema: stockLocationStatus.machine.TransitionSchema,
+      },
       hydrateLocationWrite,
     ),
     hydrate: hydrateLocationRead,
@@ -201,11 +217,18 @@ const stockLocationApiRoutes = recordApi(
   },
 );
 
-const itemOptions = stockApiOptions(
-  "stock_item",
-  stockItemRecord,
-  stockItemStatus,
-);
+/** Door staff send the status commands of an item from the scanner. Only
+ *  staff send a staff-only event. */
+const itemOptions = stockApiOptions("stock_item", stockItemRecord, {
+  forbid: (command, session) =>
+    canSendItemEvent(isStaffRole(session.adminLevel), command.event)
+      ? null
+      : t("stock.item.error.staff_only_event"),
+  move: stockItemStatus.move,
+  policy: recordJsonPolicy("stockScanner"),
+  refusals: stockItemStatus.refusals,
+  schema: StockItemTransitionCommandSchema,
+});
 
 const warehouseReadRoute =
   (
@@ -259,31 +282,6 @@ const stockItemApiRoutes = {
         ...itemOptions.customHandlers,
         ...stockItemLinkApi.customHandlers,
         move: handleStockItemMove,
-        transition: transitionRoute(stockItemRecord, {
-          exists: stockRowExistsPrimary(tables.stock_items),
-          forbid: (parsed, session) =>
-            parsed.event === "retire" && !isStaffSession(session)
-              ? apiErrorResponse("Only staff can retire a stock item", 403)
-              : null,
-          mapCommand: ({ idempotency_key, ...rest }) => ({
-            ...rest,
-            idempotencyKey: idempotency_key,
-          }),
-          move: stockItemStatus.move as StatusMove<
-            never,
-            Awaited<ReturnType<typeof stockItemStatus.move>> extends {
-              readonly ok: true;
-              readonly value: infer Row;
-            }
-              ? Row
-              : never,
-            Parameters<typeof stockItemStatus.refusals.status>[0]
-          >,
-          policy: recordJsonPolicy("stockScanner"),
-          refusals: stockItemStatus.refusals,
-          schema: StockItemTransitionBodySchema,
-          stripKeys: STOCK_PRIVATE_KEYS.stock_item,
-        }),
       },
     },
   ),

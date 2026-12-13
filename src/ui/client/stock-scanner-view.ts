@@ -6,14 +6,16 @@
  * `createElement` only — zero `innerHTML`), and independently unit-testable.
  */
 
-import * as v from "valibot";
+import type * as v from "valibot";
 import { compact } from "#fp";
 import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
-import type {
-  StockItemEvent,
-  StockItemStatus,
-} from "#shared/stock/machines.ts";
 import type { AuditDiff, stockScannerWording } from "#shared/stock/scanner.ts";
+import {
+  STOCK_TARGETS,
+  type StockTargetKind,
+  stockCompactScanCode,
+  stockOptionLabel,
+} from "#shared/stock/targets.ts";
 import type {
   LocationCapacitySchema,
   ScannerInspectResponseSchema,
@@ -21,6 +23,7 @@ import type {
   WarehouseScanConflictSchema,
   WarehouseScanResultSchema,
 } from "#shared/stock/wire.ts";
+import { labeledButton } from "#src/ui/client/cart-dom.ts";
 
 /**
  * @unread-fields schema-driven: Valibot response shape parsed from
@@ -56,8 +59,6 @@ type WireLocationCapacity = v.InferOutput<typeof LocationCapacitySchema>;
 export type AuditWireItem = InspectWireLocation["expected_items"][number];
 export type StockWording = ReturnType<typeof stockScannerWording>;
 
-export const ApiErrorBodySchema = v.object({ error: v.string() });
-
 const el = <Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,
   text?: string,
@@ -75,36 +76,51 @@ const el = <Tag extends keyof HTMLElementTagNameMap>(
   return node;
 };
 
-const actionButton = (
+/** One button that the page's click delegate reads through `attrs`. */
+export const actionButton = (
   label: string,
   attrs: Readonly<Record<string, string>>,
   className = "btn outline",
 ): HTMLButtonElement => {
-  const button = el("button", label, className);
-  // single-assignment-ignore: fresh DOM element construction
-  button.type = "button";
+  const button = labeledButton(label, className);
   for (const [key, value] of Object.entries(attrs)) {
     button.setAttribute(key, value);
   }
   return button;
 };
 
-/** Format capacity line for a location meter. */
-export const formatCapacityLine = (cap: WireLocationCapacity): string => {
-  const parts: string[] = [
-    `${cap.item_count} item(s)`,
-    cap.weight_g.max !== null
-      ? `Weight ${formatWeightG(cap.weight_g.used)} / ${formatWeightG(cap.weight_g.max)}`
-      : `Weight ${formatWeightG(cap.weight_g.used)}`,
-  ];
-  if (cap.volume_cm3.max !== null) {
-    // single-assignment-ignore: bounded local display parts list
-    parts.push(
-      `Volume ${formatVolumeCm3(cap.volume_cm3.used)} / ${formatVolumeCm3(cap.volume_cm3.max)}`,
-    );
-  }
-  return parts.join(" · ");
-};
+/** One measure of a capacity line: its label, its load, and its limit. */
+const capacityMeasure = (
+  label: string,
+  used: string,
+  max: string | null,
+  wording: StockWording,
+): string =>
+  `${label} ${max === null ? used : wording.format("ofLimit", { limit: max, load: used })}`;
+
+/** Format capacity line for a location meter. A volume with no limit is
+ *  left out. */
+export const formatCapacityLine = (
+  cap: WireLocationCapacity,
+  wording: StockWording,
+): string =>
+  compact([
+    wording.format("capacityItems", { count: cap.item_count }),
+    capacityMeasure(
+      wording.word("weightLabel"),
+      formatWeightG(cap.weight_g.used),
+      cap.weight_g.max === null ? null : formatWeightG(cap.weight_g.max),
+      wording,
+    ),
+    cap.volume_cm3.max === null
+      ? null
+      : capacityMeasure(
+          wording.word("volumeLabel"),
+          formatVolumeCm3(cap.volume_cm3.used),
+          formatVolumeCm3(cap.volume_cm3.max),
+          wording,
+        ),
+  ]).join(" · ");
 
 const overDimension = (
   projected: number,
@@ -139,33 +155,35 @@ export const formatOverloadDetails = (
     ),
   ]).join(", ");
 
+const KIND_LABEL_WORDS = {
+  stock_item: "itemLabel",
+  stock_location: "locationLabel",
+} as const satisfies Record<StockTargetKind, string>;
+
 /** Render `409` ambiguous scan choices into `container`. */
 export const renderAmbiguousChoices = (
   container: HTMLElement,
   matches: ScanWireConflict["matches"],
   wording: StockWording,
 ): void => {
-  const prompt = el("p", wording.word("ambiguousPick"));
   const group = el("div", undefined, "btn-group");
   for (const match of matches) {
-    const kindLabel =
-      match.kind === "stock_item"
-        ? wording.word("itemLabel")
-        : wording.word("locationLabel");
-    const compactCode = `${match.kind === "stock_item" ? "whi" : "whl"}:${match.scan_token}`;
     group.append(
-      actionButton(`${kindLabel}: ${match.code} — ${match.name}`, {
-        "data-pick-scan": compactCode,
-      }),
+      actionButton(
+        `${wording.word(KIND_LABEL_WORDS[match.kind])}: ${stockOptionLabel(match)}`,
+        {
+          "data-pick-scan": stockCompactScanCode(match.kind, match.scan_token),
+        },
+      ),
     );
   }
-  container.replaceChildren(prompt, group);
+  container.replaceChildren(el("p", wording.word("ambiguousPick")), group);
   container.classList.remove("hidden");
 };
 
-const detailList = (
-  rows: readonly (readonly [string, string])[],
-): HTMLElement => {
+type DetailRow = readonly [label: string, value: string];
+
+const detailList = (rows: readonly DetailRow[]): HTMLElement => {
   const dl = el("dl");
   for (const [label, value] of rows) {
     dl.append(el("dt", label), el("dd", value));
@@ -175,120 +193,139 @@ const detailList = (
 
 export type InspectViewOptions = {
   readonly canEdit: boolean;
-  readonly eventLabels: Readonly<Record<StockItemEvent, string>>;
-  readonly statusLabels: Readonly<Record<StockItemStatus, string>>;
   readonly wording: StockWording;
 };
 
-const renderInspectCard = (
+/** What one inspect card shows. */
+type InspectCard = {
+  readonly buttons: readonly HTMLElement[];
+  readonly id: number;
+  readonly rows: (DetailRow | null)[];
+  readonly title: string;
+};
+
+const attributesRow = (
+  data: InspectWireItem,
+  wording: StockWording,
+): DetailRow | null =>
+  data.attributes.length === 0
+    ? null
+    : [
+        wording.word("attributesLabel"),
+        data.attributes
+          .map((a) => `${a.attribute_name}: ${a.option_text}`)
+          .join(", "),
+      ];
+
+const kitRow = (
+  data: InspectWireItem,
+  wording: StockWording,
+): DetailRow | null =>
+  data.accessories.length === 0
+    ? null
+    : [
+        wording.word("kitLabel"),
+        `${wording.format("kitReady", data.kit_summary.readiness)} (${data.accessories
+          .map((a) => `${a.sku} [${wording.word(`itemStatus_${a.status}`)}]`)
+          .join(", ")})`,
+      ];
+
+/** The card of a stock item, with its quick transition buttons. */
+const itemCard = (
+  data: InspectWireItem,
+  wording: StockWording,
+): InspectCard => ({
+  buttons: data.allowed_events.map((event) =>
+    actionButton(wording.word(`itemEvent_${event}`), {
+      "data-inspect-event": event,
+      "data-item-id": String(data.item.id),
+      "data-item-revision": String(data.item.revision),
+      "data-item-sku": data.item.sku,
+    }),
+  ),
+  id: data.item.id,
+  rows: [
+    [
+      wording.word("statusLabel"),
+      wording.word(`itemStatus_${data.item.status}`),
+    ],
+    [
+      wording.word("locationLabel"),
+      `${data.location.path} (${data.location.name})`,
+    ],
+    [wording.word("quantityLabel"), String(data.item.quantity)],
+    data.item.weight_g === null
+      ? null
+      : [wording.word("weightLabel"), formatWeightG(data.item.weight_g)],
+    attributesRow(data, wording),
+    kitRow(data, wording),
+  ],
+  title: stockOptionLabel({ code: data.item.sku, name: data.item.name }),
+});
+
+/** The card of a location, with its live capacity and its count of stock. */
+const locationCard = (
+  data: InspectWireLocation,
+  wording: StockWording,
+): InspectCard => ({
+  buttons: [],
+  id: data.location.id,
+  rows: [
+    [
+      wording.word("statusLabel"),
+      wording.word(`locationStatus_${data.location.status}`),
+    ],
+    [wording.word("capacityLabel"), formatCapacityLine(data.capacity, wording)],
+    [wording.word("onHandHere"), String(data.expected_items.length)],
+  ],
+  title: stockOptionLabel({
+    code: data.location.path,
+    name: data.location.name,
+  }),
+});
+
+/** Render the card of an inspected stock item or location. */
+export const renderInspected = (
   panel: HTMLElement,
-  spec: {
-    readonly buttons?: readonly HTMLElement[];
-    readonly canEdit: boolean;
-    readonly editHref: string;
-    readonly rows: readonly (readonly [string, string])[];
-    readonly title: string;
-    readonly wording: StockWording;
-  },
+  data: InspectWireItem | InspectWireLocation,
+  options: InspectViewOptions,
 ): void => {
+  const card =
+    data.kind === "stock_item"
+      ? itemCard(data, options.wording)
+      : locationCard(data, options.wording);
   const actions = el("div", undefined, "btn-group");
-  for (const btn of spec.buttons ?? []) actions.append(btn);
-  if (spec.canEdit) {
-    const link = el("a", spec.wording.word("editRecord"), "btn outline");
+  actions.append(...card.buttons);
+  if (options.canEdit) {
+    const link = el("a", options.wording.word("editRecord"), "btn outline");
     // single-assignment-ignore: fresh DOM link element
-    link.href = spec.editHref;
+    link.href = `${STOCK_TARGETS[data.kind].basePath}/${card.id}`;
     actions.append(link);
   }
   panel.replaceChildren(
-    el("h2", spec.title),
-    detailList(spec.rows),
+    el("h2", card.title),
+    detailList(compact(card.rows)),
     ...(actions.childElementCount > 0 ? [actions] : []),
   );
 };
 
-/** Render an inspected stock item card and its quick transition buttons. */
-export const renderInspectedItem = (
-  panel: HTMLElement,
-  data: InspectWireItem,
-  options: InspectViewOptions,
-): void =>
-  renderInspectCard(panel, {
-    buttons: data.allowed_events.map((event) =>
-      actionButton(options.eventLabels[event], {
-        "data-inspect-event": event,
-        "data-item-id": String(data.item.id),
-        "data-item-revision": String(data.item.revision),
-        "data-item-sku": data.item.sku,
-      }),
-    ),
-    canEdit: options.canEdit,
-    editHref: `/admin/stock/items/${data.item.id}`,
-    rows: [
-      ["Status", options.statusLabels[data.item.status]],
-      ["Location", `${data.location.path} (${data.location.name})`],
-      ["Quantity", String(data.item.quantity)],
-      ...(data.item.weight_g !== null
-        ? ([["Weight", formatWeightG(data.item.weight_g)]] as const)
-        : []),
-      ...(data.attributes.length > 0
-        ? ([
-            [
-              "Attributes",
-              data.attributes
-                .map((a) => `${a.attribute_name}: ${a.option_text}`)
-                .join(", "),
-            ],
-          ] as const)
-        : []),
-      ...(data.accessories.length > 0
-        ? ([
-            [
-              "Kit",
-              `${data.kit_summary.readiness.ready} / ${data.kit_summary.readiness.total} ready (${data.accessories
-                .map((a) => `${a.sku} [${a.status}]`)
-                .join(", ")})`,
-            ],
-          ] as const)
-        : []),
-    ],
-    title: `${data.item.sku} — ${data.item.name}`,
-    wording: options.wording,
-  });
-
-/** Render an inspected location card with live capacity and on-hand stock count. */
-export const renderInspectedLocation = (
-  panel: HTMLElement,
-  data: InspectWireLocation,
-  options: Pick<InspectViewOptions, "canEdit" | "wording">,
-): void =>
-  renderInspectCard(panel, {
-    canEdit: options.canEdit,
-    editHref: `/admin/stock/locations/${data.location.id}`,
-    rows: [
-      ["Status", data.location.status],
-      ["Capacity", formatCapacityLine(data.capacity)],
-      ["On hand here", String(data.expected_items.length)],
-    ],
-    title: `${data.location.path} — ${data.location.name}`,
-    wording: options.wording,
-  });
-
 const auditSection = (
   heading: string,
   items: readonly AuditWireItem[],
+  wording: StockWording,
   buildAction?: (item: AuditWireItem) => HTMLButtonElement,
 ): HTMLElement => {
   const section = el("section");
-  section.append(el("h3", `${heading} (${items.length})`));
+  section.append(el("h3", heading));
   if (items.length === 0) {
-    section.append(el("p", "None"));
+    section.append(el("p", wording.word("auditNone")));
     return section;
   }
   const list = el("ul");
   for (const item of items) {
     const li = el(
       "li",
-      `${item.sku} — ${item.name} (${item.location_path}, ${item.status}) `,
+      `${stockOptionLabel({ code: item.sku, name: item.name })} (${item.location_path}, ${wording.word(`itemStatus_${item.status}`)}) `,
     );
     if (buildAction !== undefined) li.append(buildAction(item));
     list.append(li);
@@ -315,19 +352,37 @@ export const renderAuditPanel = (
   diff: AuditDiff<AuditWireItem>,
   wording: StockWording,
 ): void => {
-  const heading = el("h2", `Audit: ${locationPath}`);
+  const heading = (
+    word:
+      | "auditMatchedHeading"
+      | "auditMissingHeading"
+      | "auditUnexpectedHeading",
+    items: readonly AuditWireItem[],
+  ): string => wording.format(word, { count: items.length });
   panel.replaceChildren(
-    heading,
-    auditSection("Matched", diff.matched),
-    auditSection("Unexpected", diff.unexpected, (item) =>
-      auditActionButton(wording.word("moveHere"), "data-audit-move", item),
+    el("h2", wording.format("auditHeading", { path: locationPath })),
+    auditSection(
+      heading("auditMatchedHeading", diff.matched),
+      diff.matched,
+      wording,
     ),
-    auditSection("Missing", diff.missing, (item) =>
-      auditActionButton(
-        wording.word("reportMissing"),
-        "data-audit-missing",
-        item,
-      ),
+    auditSection(
+      heading("auditUnexpectedHeading", diff.unexpected),
+      diff.unexpected,
+      wording,
+      (item) =>
+        auditActionButton(wording.word("moveHere"), "data-audit-move", item),
+    ),
+    auditSection(
+      heading("auditMissingHeading", diff.missing),
+      diff.missing,
+      wording,
+      (item) =>
+        auditActionButton(
+          wording.word("reportMissing"),
+          "data-audit-missing",
+          item,
+        ),
     ),
   );
 };

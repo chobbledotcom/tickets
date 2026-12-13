@@ -6,7 +6,6 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { findStockIdByScanToken } from "#db/stock/scan.ts";
-import { isStaffSession } from "#routes/admin/api-stock-scanner.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
@@ -18,12 +17,15 @@ import {
 } from "#routes/response.ts";
 import { pageGuardAt } from "#routes/route-gates.ts";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
-import { stockCompactScanCode } from "#shared/stock/labels-and-scans.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
-import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
+import {
+  STOCK_TARGETS,
+  type StockTargetKind,
+  stockCompactScanCode,
+} from "#shared/stock/targets.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import { stockScannerPage } from "#templates/admin/stock/scanner.tsx";
-import type { AdminSession } from "#types";
+import { type AdminSession, isStaffRole } from "#types";
 
 /** Guard a warehouse admin page, answering 404 when warehouse is off. */
 export const warehousePageGuard =
@@ -64,7 +66,7 @@ const scanRedirectHandler = (
       if (token === null) return notFoundResponse();
       const id = await findStockIdByScanToken(kind, token);
       if (id === null) return notFoundResponse();
-      if (isStaffSession(session)) {
+      if (isStaffRole(session.adminLevel)) {
         return redirectResponse(`${STOCK_TARGETS[kind].basePath}/${id}`);
       }
       const q = encodeURIComponent(stockCompactScanCode(kind, token));

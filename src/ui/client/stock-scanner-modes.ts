@@ -5,8 +5,9 @@
  * `/admin/stock/scanner`.
  */
 
-import { pick } from "@std/collections/pick";
+import { pick } from "@std/collections";
 import { computeAuditDiff, type StockScanMode } from "#shared/stock/scanner.ts";
+import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
   WarehouseScanConflictSchema,
   WarehouseScanResultSchema,
@@ -31,8 +32,7 @@ import {
   type InspectWireLocation,
   renderAmbiguousChoices,
   renderAuditPanel,
-  renderInspectedItem,
-  renderInspectedLocation,
+  renderInspected,
   type ScanWireResult,
 } from "#src/ui/client/stock-scanner-view.ts";
 
@@ -73,7 +73,7 @@ const showLockedTarget = (
 
 export const inspectAndShow = async (
   ctx: ScannerContext,
-  kind: "stock_item" | "stock_location",
+  kind: StockTargetKind,
   id: number,
 ): Promise<void> => {
   const inspected = await loadInspect(ctx, kind, id, () =>
@@ -81,19 +81,7 @@ export const inspectAndShow = async (
     inspectAndShow(ctx, kind, id),
   );
   if (inspected === null) return;
-  if (inspected.kind === "stock_item") {
-    renderInspectedItem(ctx.panelEl, inspected, {
-      canEdit: ctx.canEdit,
-      eventLabels: ctx.eventLabels,
-      statusLabels: ctx.statusLabels,
-      wording: ctx.wording,
-    });
-  } else {
-    renderInspectedLocation(ctx.panelEl, inspected, {
-      canEdit: ctx.canEdit,
-      wording: ctx.wording,
-    });
-  }
+  renderInspected(ctx.panelEl, inspected, ctx);
 };
 
 const warnWord = (
@@ -146,7 +134,7 @@ const handlePutawayScan = locationFirstMode({
       },
       (moved) => {
         // single-assignment-ignore: refresh locked bin capacity meter
-        ctx.putawayTargetEl.textContent = `${target.path} (${formatCapacityLine(moved.location_capacity)})`;
+        ctx.putawayTargetEl.textContent = `${target.path} (${formatCapacityLine(moved.location_capacity, ctx.wording)})`;
       },
     );
   },
@@ -157,7 +145,7 @@ const handlePutawayScan = locationFirstMode({
       ctx,
       ctx.putawayTargetEl,
       ctx.putawayClearBtn,
-      `${loc.location.path} (${formatCapacityLine(loc.capacity)})`,
+      `${loc.location.path} (${formatCapacityLine(loc.capacity, ctx.wording)})`,
       ctx.wording.format("putawayLocked", { path: loc.location.path }),
     );
   },
@@ -244,10 +232,7 @@ export const scanRawInput = async (
   ctx.clearAmbiguous();
   const res = await sendTracked(
     ctx,
-    () =>
-      requestJson(`${SCAN_API}?q=${encodeURIComponent(trimmed)}`, {
-        method: "GET",
-      }),
+    () => requestJson(`${SCAN_API}?q=${encodeURIComponent(trimmed)}`),
     // recursion-ignore: user-triggered retry button callback
     () => scanRawInput(ctx, trimmed),
   );

@@ -1,10 +1,13 @@
 /**
- * Single-batch warehouse scanner inspect reads for stock items and stock
- * locations (also supplies expected on-hand items for bin audit).
+ * Warehouse scanner inspect reads for stock items and stock locations. The
+ * location read also supplies the expected on-hand items of a bin audit.
  */
 
 import { pick } from "@std/collections";
-import { getSelectedAttributesForTargets } from "#db/attributes.ts";
+import {
+  getSelectedAttributesForTargets,
+  type ListingAttributesById,
+} from "#db/attributes.ts";
 import { readBatch } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, and, equal } from "#db/select/expression.ts";
@@ -15,13 +18,9 @@ import {
   allKitLinksQuery,
   kitItemChoicesQuery,
   kitMembersOf,
-  packedKitLinksQuery,
 } from "#db/stock/accessories.ts";
 import type { StockItem } from "#db/stock/items.ts";
-import {
-  locationCapacityQuery,
-  onHandMeasureItemsQuery,
-} from "#db/stock/query.ts";
+import { capacityReads } from "#db/stock/query.ts";
 import { byId, requiredMapValue } from "#fp";
 import {
   type LocationCapacity,
@@ -36,47 +35,29 @@ import {
   type StockItemEvent,
   type StockLocationEvent,
 } from "#shared/stock/machines.ts";
-import type { AuditItemSummary } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
+import type {
+  AuditItemSummary,
+  InspectedAccessory,
+  InspectedAttribute,
+} from "#shared/stock/wire.ts";
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
 
 const itemRecords = recordsOf(tables.stock_items);
 
-/**
- * Detailed inspect payload for one stock item (used by `/admin/stock/scanner`).
- *
- * @unread-fields external-output: serialized into inspect response JSON by
- *   api-stock-scanner.ts
- */
+/** Detailed inspect payload for one stock item (used by `/admin/stock/scanner`). */
 export type InspectedStockItem = {
-  readonly accessories: readonly {
-    readonly accessoryItemId: number;
-    readonly locationPath: string;
-    readonly name: string;
-    readonly packedInsideParent: boolean;
-    readonly quantityRequired: number;
-    readonly requiredInKit: boolean;
-    readonly sku: string;
-    readonly status: StockItem["status"];
-  }[];
+  readonly accessories: readonly InspectedAccessory[];
   readonly allowedEvents: readonly StockItemEvent[];
-  readonly attributes: readonly {
-    readonly attributeName: string;
-    readonly optionText: string;
-  }[];
+  readonly attributes: readonly InspectedAttribute[];
   readonly item: StockItem & { readonly attributeOptionIds: number[] };
   readonly kind: "stock_item";
   readonly kitRollup: KitRollup;
   readonly location: Pick<StockLocationRow, "id" | "name" | "path" | "status">;
 };
 
-/**
- * Detailed inspect payload for one stock location (also supplies audit expected items).
- *
- * @unread-fields external-output: serialized into inspect response JSON by
- *   api-stock-scanner.ts
- */
+/** Detailed inspect payload for one stock location (also supplies audit expected items). */
 export type InspectedStockLocation = {
   readonly allowedEvents: readonly StockLocationEvent[];
   readonly capacity: LocationCapacity;
@@ -93,6 +74,8 @@ export type InspectedWarehouseRecord =
   | InspectedStockItem
   | InspectedStockLocation;
 
+const NO_ATTRIBUTES: ListingAttributesById = new Map();
+
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
@@ -104,21 +87,15 @@ const inspectStockItem = async (
   ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;
-  const location = requiredMapValue(byId(locations), stored.locationId);
   const selectedByItem = settingsRead.features.attributes
     ? await getSelectedAttributesForTargets("stock_item", [id])
-    : new Map();
-  const attributeGroups = selectedByItem.get(id) ?? [];
-  const attributes = attributeGroups.flatMap(
-    (group: { name: string; options: readonly { text: string }[] }) =>
-      group.options.map((opt) => ({
-        attributeName: group.name,
-        optionText: opt.text,
-      })),
-  );
-  const attributeOptionIds = attributeGroups.flatMap(
-    (group: { options: readonly { id: number }[] }) =>
-      group.options.map((opt) => opt.id),
+    : NO_ATTRIBUTES;
+  const options = (selectedByItem.get(id) ?? []).flatMap((group) =>
+    group.options.map((option) => ({
+      attributeName: group.name,
+      id: option.id,
+      optionText: option.text,
+    })),
   );
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
   return {
@@ -134,11 +111,11 @@ const inspectStockItem = async (
         "status",
       ]),
     ),
-    allowedEvents: Object.keys(
-      STOCK_ITEM_MACHINE.moves[stored.status],
-    ) as StockItemEvent[],
-    attributes,
-    item: { ...stored, attributeOptionIds },
+    allowedEvents: STOCK_ITEM_MACHINE.eventsFrom(stored.status),
+    attributes: options.map((option) =>
+      pick(option, ["attributeName", "optionText"]),
+    ),
+    item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
     kind: "stock_item",
     kitRollup: kitRollupFor(
       id,
@@ -146,63 +123,52 @@ const inspectStockItem = async (
       links,
       settingsRead.warehouseReservedReady,
     ),
-    location,
+    location: requiredMapValue(byId(locations), stored.locationId),
   };
 };
 
 const inspectStockLocation = async (
   id: number,
 ): Promise<InspectedStockLocation | null> => {
-  const [
-    locationRows,
-    capLocations,
-    onHandItems,
-    packedLinks,
-    binItems,
-    optionRows,
-  ] = await readBatch([
-    recordsOf(tables.stock_locations).byId(id).everyColumn(),
-    locationCapacityQuery(),
-    onHandMeasureItemsQuery(),
-    packedKitLinksQuery(),
-    from(tables.stock_items)
-      .where((item) =>
-        and(
-          equal(item.locationId, id),
-          among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
+  const [locationRows, binItems, optionRows, ...capacityRows] = await readBatch(
+    [
+      recordsOf(tables.stock_locations).byId(id).everyColumn(),
+      from(tables.stock_items)
+        .where((item) =>
+          and(
+            equal(item.locationId, id),
+            among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
+          ),
+        )
+        .pick(
+          "id",
+          "locationId",
+          "name",
+          "quantity",
+          "revision",
+          "sku",
+          "status",
         ),
-      )
-      .pick(
-        "id",
-        "locationId",
-        "name",
-        "quantity",
-        "revision",
-        "sku",
-        "status",
-      ),
-    from(tables.attribute_option_links)
-      .where((link) =>
-        and(equal(link.entityType, "stock_location"), equal(link.entityId, id)),
-      )
-      .sortedBy("optionId")
-      .pick("optionId"),
-  ]);
+      from(tables.attribute_option_links)
+        .where((link) =>
+          and(
+            equal(link.entityType, "stock_location"),
+            equal(link.entityId, id),
+          ),
+        )
+        .sortedBy("optionId")
+        .pick("optionId"),
+      ...capacityReads(),
+    ],
+  );
   const location = locationRows[0];
   if (location === undefined) return null;
-  const capacities = locationCapacities(capLocations, onHandItems, packedLinks);
-  const expectedItems: AuditItemSummary[] = binItems
-    .toSorted((a, b) => a.sku.localeCompare(b.sku))
-    .map((item) => ({
-      ...item,
-      locationPath: location.path,
-    }));
   return {
-    allowedEvents: Object.keys(
-      STOCK_LOCATION_MACHINE.moves[location.status],
-    ) as StockLocationEvent[],
-    capacity: requiredMapValue(capacities, id),
-    expectedItems,
+    allowedEvents: STOCK_LOCATION_MACHINE.eventsFrom(location.status),
+    capacity: requiredMapValue(locationCapacities(...capacityRows), id),
+    expectedItems: binItems
+      .toSorted((a, b) => a.sku.localeCompare(b.sku))
+      .map((item) => ({ ...item, locationPath: location.path })),
     kind: "stock_location",
     location: {
       ...location,
@@ -213,7 +179,8 @@ const inspectStockLocation = async (
   };
 };
 
-/** Single-batch detail read for one warehouse item or location. */
+/** The detail of one warehouse item or location, or null when no row holds
+ *  the id. */
 export const inspectWarehouseRecord = (
   kind: StockTargetKind,
   id: number,

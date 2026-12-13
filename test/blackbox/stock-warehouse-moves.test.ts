@@ -18,7 +18,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 type MoveResponse = {
   item: { id: number; location_id: number; revision: number; sku: string };
   moved_accessories: Array<{ id: number; sku: string }>;
-  replayed?: boolean;
+  replayed: boolean;
   skipped_accessories: Array<{ id: number; reason: string; sku: string }>;
 };
 
@@ -218,6 +218,24 @@ describeWithEnv(
       );
       const other = await addItem(room.api, itemBody(room, { sku: "OTHER-1" }));
 
+      const moveWithKey = (idempotency_key: unknown) =>
+        room.api.post(`${PATH}/${item.id}/move`, {
+          idempotency_key,
+          location_id: bin2.id,
+          revision: 1,
+        });
+      const shape = "idempotency_key must be 8 to 64 URL-safe characters";
+      for (const [key, error] of [
+        [123, "idempotency_key must be text"],
+        ["1234567", shape],
+        ["a".repeat(65), shape],
+        ["bad key!", shape],
+      ] as const) {
+        const refused = await moveWithKey(key);
+        expect(refused.status).toBe(400);
+        expect(refused.body).toEqual({ error });
+      }
+
       const move1 = await room.api.post(`${PATH}/${item.id}/move`, {
         idempotency_key: "move-idem-key-001",
         location_id: bin2.id,
@@ -271,6 +289,7 @@ describeWithEnv(
         revision: revAfterMove,
       });
       expect(tr1.status).toBe(200);
+      expect(tr1.body).toMatchObject({ replayed: false });
       const revAfterTrans = (tr1.body as { item: { revision: number } }).item
         .revision;
 

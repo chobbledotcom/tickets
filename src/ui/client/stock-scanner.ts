@@ -6,13 +6,10 @@
  * and delegated dynamic buttons to `stock-scanner-modes.ts`.
  */
 
+import { mapValues } from "@std/collections";
 import * as v from "valibot";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  STOCK_ITEM_MACHINE,
-  StockItemStatusSchema,
-} from "#shared/stock/machines.ts";
 import {
   STOCK_SCAN_MODES,
   type StockScanMode,
@@ -20,7 +17,6 @@ import {
   StockScannerWordsSchema,
   stockScannerWording,
 } from "#shared/stock/scanner.ts";
-import { stringFields } from "#shared/validation/string.ts";
 import {
   clickDelegate,
   requiredAttribute,
@@ -50,6 +46,7 @@ import {
   toAuditItem,
   upsertById,
 } from "#src/ui/client/stock-scanner-modes.ts";
+import { actionButton } from "#src/ui/client/stock-scanner-view.ts";
 
 const syncModeTabs = (root: HTMLElement, nextMode: StockScanMode): void => {
   for (const mode of STOCK_SCAN_MODES) {
@@ -63,12 +60,6 @@ const syncModeTabs = (root: HTMLElement, nextMode: StockScanMode): void => {
     tab.className = active ? "btn" : "btn outline";
   }
 };
-
-const parseLabelMap = <const Key extends string>(
-  keys: readonly Key[],
-  raw: string,
-): Record<Key, string> =>
-  v.parse(v.object(stringFields(...keys)), parseJsonOrNull(raw));
 
 const readButtonCommand = (btn: HTMLButtonElement, idAttr: string) =>
   itemCommandOf({
@@ -144,78 +135,65 @@ const wireDelegatedActions = (
   })();
 };
 
-/* jscpd:ignore-start -- a list of strings, not code */
-const SCANNER_DOM_SUFFIXES = [
-  "video",
-  "camera-start",
-  "camera-stop",
-  "form",
-  "input",
-  "putaway-bar",
-  "putaway-target",
-  "putaway-clear",
-  "include-accessories",
-  "status-bar",
-  "event",
-  "audit-bar",
-  "audit-target",
-  "audit-clear",
-  "status",
-  "retry-bar",
-  "ambiguous",
-  "panel",
-] as const;
+/* jscpd:ignore-start -- static data, not code */
+/** Each element of the page that the script reads, by the end of its id,
+ *  with the tag that the template gives it. */
+const SCANNER_DOM = {
+  ambiguous: "div",
+  "audit-bar": "div",
+  "audit-clear": "button",
+  "audit-target": "p",
+  "camera-start": "button",
+  "camera-stop": "button",
+  event: "select",
+  form: "form",
+  "include-accessories": "input",
+  input: "input",
+  panel: "div",
+  "putaway-bar": "div",
+  "putaway-clear": "button",
+  "putaway-target": "p",
+  "retry-bar": "div",
+  status: "div",
+  "status-bar": "div",
+  video: "video",
+} as const;
 /* jscpd:ignore-end */
 
-const readScannerDom = () =>
-  SCANNER_DOM_SUFFIXES.map((suffix) =>
+type ScannerDom = {
+  [Suffix in keyof typeof SCANNER_DOM]: HTMLElementTagNameMap[(typeof SCANNER_DOM)[Suffix]];
+};
+
+const readScannerDom = (): ScannerDom =>
+  mapValues(SCANNER_DOM, (_tag, suffix) =>
     requiredById(`stock-scanner-${suffix}`),
-  ) as [
-    HTMLVideoElement,
-    HTMLButtonElement,
-    HTMLButtonElement,
-    HTMLFormElement,
-    HTMLInputElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLButtonElement,
-    HTMLInputElement,
-    HTMLElement,
-    HTMLSelectElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLButtonElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-  ];
+  ) as ScannerDom;
 
 /** Initialize `/admin/stock/scanner`. Exported for direct DOM tests. */
 export const initStockScanner = (): void => {
   const root = document.getElementById("stock-scanner-root");
   if (root === null) return;
 
-  const [
-    video,
-    startBtn,
-    stopBtn,
+  const {
+    ambiguous: ambiguousEl,
+    "audit-bar": auditBar,
+    "audit-clear": auditClearBtn,
+    "audit-target": auditTargetEl,
+    "camera-start": startBtn,
+    "camera-stop": stopBtn,
+    event: eventSelect,
     form,
+    "include-accessories": includeAccessoriesEl,
     input,
-    putawayBar,
-    putawayTargetEl,
-    putawayClearBtn,
-    includeAccessoriesEl,
-    statusBar,
-    eventSelect,
-    auditBar,
-    auditTargetEl,
-    auditClearBtn,
-    statusEl,
-    retryBar,
-    ambiguousEl,
-    panelEl,
-  ] = readScannerDom();
+    panel: panelEl,
+    "putaway-bar": putawayBar,
+    "putaway-clear": putawayClearBtn,
+    "putaway-target": putawayTargetEl,
+    "retry-bar": retryBar,
+    status: statusEl,
+    "status-bar": statusBar,
+    video,
+  } = readScannerDom();
 
   const wording = stockScannerWording(
     v.parse(
@@ -257,10 +235,6 @@ export const initStockScanner = (): void => {
       document,
       'meta[name="csrf-token"]',
     ).content,
-    eventLabels: parseLabelMap(
-      STOCK_ITEM_MACHINE.EventSchema.options,
-      requiredAttribute(root, "data-event-labels"),
-    ),
     eventSelect,
     includeAccessoriesEl,
     isCurrent: (seq) => seq === state.requestSeq,
@@ -272,15 +246,13 @@ export const initStockScanner = (): void => {
     offerRetry: (retry) => {
       // single-assignment-ignore: store retry action with stable idempotency key
       state.pendingRetry = retry;
-      const btn = document.createElement("button");
-      // single-assignment-ignore: fresh DOM button setup
-      btn.type = "button";
-      // single-assignment-ignore: fresh DOM button setup
-      btn.className = "btn";
-      // single-assignment-ignore: fresh DOM button setup
-      btn.textContent = wording.word("retryAction");
-      btn.setAttribute("data-scanner-retry", "1");
-      retryBar.replaceChildren(btn);
+      retryBar.replaceChildren(
+        actionButton(
+          wording.word("retryAction"),
+          { "data-scanner-retry": "1" },
+          "btn",
+        ),
+      );
       retryBar.classList.remove("hidden");
       say(wording.word("networkError"), "error");
     },
@@ -290,10 +262,6 @@ export const initStockScanner = (): void => {
     renderAudit: () => renderActiveAudit(ctx),
     say,
     state,
-    statusLabels: parseLabelMap(
-      StockItemStatusSchema.options,
-      requiredAttribute(root, "data-status-labels"),
-    ),
     wording,
   };
 

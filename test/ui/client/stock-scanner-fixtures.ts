@@ -1,49 +1,27 @@
 /// <reference lib="dom" />
 
 import { encode } from "uqr";
-import {
-  STOCK_ITEM_MACHINE,
-  StockItemStatusSchema,
-} from "#shared/stock/machines.ts";
 import { STOCK_SCANNER_WORDS } from "#shared/stock/scanner.ts";
 import type { FetchResponder } from "#test-utils/fetch-stub.ts";
 import { fireEvent } from "#test-utils/happy-dom.ts";
 
-const EVENT_LABELS_JSON = JSON.stringify(
-  Object.fromEntries(
-    STOCK_ITEM_MACHINE.EventSchema.options.map((event) => [
-      event,
-      event === "check_out"
-        ? "Check out"
-        : event === "report_missing"
-          ? "Report missing"
-          : event,
-    ]),
-  ),
-);
-
-const STATUS_LABELS_JSON = JSON.stringify(
-  Object.fromEntries(
-    StockItemStatusSchema.options.map((status) => [
-      status,
-      status === "checked_out"
-        ? "Checked out"
-        : status === "available"
-          ? "Available"
-          : status === "missing"
-            ? "Missing"
-            : status,
-    ]),
-  ),
-);
+/** The labels that the tests read. Every other word shows its own name. */
+const LABELS: Record<string, string> = {
+  itemEvent_check_out: "Check out",
+  itemEvent_report_missing: "Report missing",
+  itemStatus_available: "Available",
+  itemStatus_checked_out: "Checked out",
+  itemStatus_missing: "Missing",
+};
 
 const WORDS_JSON = JSON.stringify(
   Object.fromEntries(
     Object.entries(STOCK_SCANNER_WORDS).map(([name, spec]) => [
       name,
-      spec.holes.length === 0
-        ? name
-        : `${name}:${spec.holes.map((h) => `{${h}}`).join(",")}`,
+      LABELS[name] ??
+        (spec.holes.length === 0
+          ? name
+          : `${name}:${spec.holes.map((h) => `{${h}}`).join(",")}`),
     ]),
   ),
 );
@@ -248,9 +226,7 @@ export const pageHtml = (initialQuery = "", canEdit = true): string => `
   <meta name="csrf-token" content="csrf-123" />
   <div id="stock-scanner-root"
        data-can-edit="${canEdit ? "true" : "false"}"
-       data-event-labels='${EVENT_LABELS_JSON}'
        data-initial-query="${initialQuery}"
-       data-status-labels='${STATUS_LABELS_JSON}'
        data-words='${WORDS_JSON}'>
     <button data-scan-mode="inspect" type="button">Inspect</button>
     <button data-scan-mode="putaway" type="button">Put away</button>

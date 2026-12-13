@@ -65,12 +65,6 @@ export const stockScanUrl = (
   token: string,
 ): string => `https://${domain}${stockScanPath(kind, token)}`;
 
-/** Compact scan token form (`whi:<token>` or `whl:<token>`). */
-export const stockCompactScanCode = (
-  kind: StockTargetKind,
-  token: string,
-): string => `wh${STOCK_TARGETS[kind].scanCode}:${token}`;
-
 /** Normalized meaning of one raw scanned or typed warehouse input. */
 export type ParsedWarehouseScan =
   | {

@@ -4,7 +4,7 @@
  *  accessory can be packed inside at most one parent at a time. */
 
 import * as v from "valibot";
-import { groupToMap } from "#fp";
+import { groupToMap, sortedNumbers } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { reachableFrom } from "#shared/graph.ts";
 import { okResult, type Result } from "#shared/result.ts";
@@ -152,6 +152,23 @@ const ancestorsOf = (
   return new Set([
     startId,
     ...reachableFrom(startId, (id) => parents.get(id) ?? []),
+  ]);
+};
+
+const accessoriesByParent = groupToMap<KitEdge, number, number>(
+  (edge) => edge.parentItemId,
+  (edge) => edge.accessoryItemId,
+);
+
+/** The id of every item below `rootId` in the kit graph, in ascending
+ *  order. It leaves out `rootId`. */
+export const kitDescendantIds = (
+  edges: readonly KitEdge[],
+  rootId: number,
+): number[] => {
+  const accessories = accessoriesByParent(edges);
+  return sortedNumbers([
+    ...reachableFrom(rootId, (id) => accessories.get(id) ?? []),
   ]);
 };
 

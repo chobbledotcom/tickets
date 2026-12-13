@@ -150,11 +150,12 @@ const stockDocs =
         method: "POST",
         path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
         request: json(transitionRequest),
-        response: json(
-          v.parse(resource.singleSchema, {
+        response: json({
+          ...v.parse(resource.singleSchema, {
             [responseKey]: { ...startRow, ...moved },
           }),
-        ),
+          replayed: false,
+        }),
       },
       ...stockAttachmentDocs(path, one),
     ]);

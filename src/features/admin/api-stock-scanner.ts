@@ -1,10 +1,9 @@
 /**
  * Warehouse scanner JSON API handlers: atomic idempotent stock item moves
- * (`POST /api/admin/stock-items/:itemId/move`) and single-batch inspect reads
+ * (`POST /api/admin/stock-items/:itemId/move`) and inspect reads
  * (`GET /api/admin/warehouse/inspect`). Accessible to `DOOR_ADMIN_LEVELS`.
  */
 
-import * as v from "valibot";
 import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { inspectWarehouseRecord } from "#db/stock/scanner-inspect.ts";
@@ -34,31 +33,25 @@ import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
 import { refusalVerdict } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { POSITIVE_WHOLE_NUMBER_RULE } from "#shared/stock/filter-parse.ts";
-import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
+import { canSendItemEvent } from "#shared/stock/machines.ts";
 import {
-  StockItemMoveBodySchema,
+  type StockTargetKind,
+  StockTargetKindSchema,
+} from "#shared/stock/targets.ts";
+import {
+  StockItemMoveCommandSchema,
   serializeWire,
   wireKitSummary,
   wireLocationCapacity,
   wireMoveOverloadConflict,
 } from "#shared/stock/wire.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
-import { type AdminSession, STAFF_ADMIN_LEVELS } from "#types";
+import { type AdminSession, isStaffRole } from "#types";
 
 export const STOCK_PRIVATE_KEYS = {
   stock_item: ["scan_token_index", "sku_index"],
   stock_location: ["path_index", "scan_token_index"],
 } as const;
-
-/** Whether `session` belongs to staff (`owner` or `manager`). */
-export const isStaffSession = (
-  session: Pick<AdminSession, "adminLevel">,
-): boolean =>
-  (STAFF_ADMIN_LEVELS as readonly string[]).includes(session.adminLevel);
-
-const StockTargetKindSchema = v.picklist(
-  Object.keys(STOCK_TARGETS) as [StockTargetKind, ...StockTargetKind[]],
-);
 
 const InspectKindSpec = requiredSingle(
   StockTargetKindSchema,
@@ -94,12 +87,12 @@ const wireInspectedRecord = (
   session: Pick<AdminSession, "adminLevel">,
 ) => {
   if (inspected.kind === "stock_item") {
-    const staff = isStaffSession(session);
+    const staff = isStaffRole(session.adminLevel);
     return wireInspectResponse({
       accessories: inspected.accessories,
-      allowedEvents: staff
-        ? inspected.allowedEvents
-        : inspected.allowedEvents.filter((event) => event !== "retire"),
+      allowedEvents: inspected.allowedEvents.filter((event) =>
+        canSendItemEvent(staff, event),
+      ),
       attributes: inspected.attributes,
       item: recordWireRow(inspected.item, STOCK_PRIVATE_KEYS.stock_item),
       kind: "stock_item",
@@ -127,16 +120,10 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
     idParam: adminApiIdParam(stockItemRecord.api.label),
     label: stockItemRecord.api.label,
     policy: recordJsonPolicy("stockScanner"),
-    schema: StockItemMoveBodySchema,
+    schema: StockItemMoveCommandSchema,
   },
-  async (id, parsed) => {
-    const moved = await moveStockItem(id, {
-      allowOverload: parsed.allow_overload ?? false,
-      idempotencyKey: parsed.idempotency_key,
-      includeAccessories: parsed.include_accessories ?? false,
-      locationId: parsed.location_id,
-      revision: parsed.revision,
-    });
+  async (id, command) => {
+    const moved = await moveStockItem(id, command);
     if (!moved.ok) {
       if (moved.error.kind === "overloaded") {
         return jsonResponse(

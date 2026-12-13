@@ -365,8 +365,8 @@ export const replayStockItemByKeyOn = async (
     >,
   ) => boolean,
 ): Promise<Result<
-  StockItem & { attributeOptionIds: number[]; replayed: true },
-  "idempotency_conflict" | "notFound"
+  StockItem & { attributeOptionIds: number[] },
+  "idempotency_conflict"
 > | null> => {
   if (idempotencyKey === undefined) return null;
   const prior = await findMovementByIdempotencyKey(tx, idempotencyKey);
@@ -375,10 +375,7 @@ export const replayStockItemByKeyOn = async (
     return errorResult("idempotency_conflict");
   }
   const current = await readCheckedRowOn(table)(tx, id);
-  return okResult({
-    ...(await stockSnapshotOn(tx, "stock_item", current)),
-    replayed: true,
-  });
+  return okResult(await stockSnapshotOn(tx, "stock_item", current));
 };
 
 const replayTransitionOn = (
@@ -393,19 +390,21 @@ const replayTransitionOn = (
       "status_change movement missing from_status",
     );
     return (
-      STOCK_ITEM_MACHINE.moves[fromStatus][command.event] === prior.toStatus
+      STOCK_ITEM_MACHINE.moveOrRefusal(fromStatus, command.event) ===
+      prior.toStatus
     );
   });
 
 /** Move one item to another status. The change and its row of history
  *  commit together. Retiring an item that still holds kit or listing links
- *  is refused. */
+ *  is refused. A command that repeats a replay key answers the row and
+ *  writes nothing. */
 export const transitionStockItem: (
   id: number,
   command: StockItemTransition,
 ) => Promise<
   Result<
-    StockItem & { attributeOptionIds: number[]; replayed?: true },
+    StockItem & { attributeOptionIds: number[]; replayed: boolean },
     StockItemTransitionFailure
   >
 > = statusCommand({

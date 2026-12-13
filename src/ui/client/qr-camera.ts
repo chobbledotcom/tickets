@@ -11,16 +11,15 @@ import { FADE_DELAY_MS, type Say } from "#src/ui/client/scanner-messages.ts";
 
 /** What the bundle reads from one decoded QR code. */
 const DecodedSchema = v.nullable(v.object({ data: v.string() }));
-const DecoderSchema = v.function();
+
+/** The types of the package describe a default export, but its CommonJS
+ *  build exports the decoder itself. The bundle checks what it got, one time. */
+const decoder = v.parse(v.function(), jsQRModule);
 
 /** The text of the QR code in one frame, or null when it holds none. */
-export const decodeQrOrNull = (image: ImageData): string | null => {
-  const decoder = v.parse(DecoderSchema, jsQRModule);
-  return (
-    v.parse(DecodedSchema, decoder(image.data, image.width, image.height))
-      ?.data ?? null
-  );
-};
+export const decodeQrOrNull = (image: ImageData): string | null =>
+  v.parse(DecodedSchema, decoder(image.data, image.width, image.height))
+    ?.data ?? null;
 
 export const QR_CAMERA_COOLDOWN_MS = 2000;
 export const QR_CAMERA_INTERVAL_MS = 150;

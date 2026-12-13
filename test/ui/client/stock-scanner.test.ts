@@ -64,6 +64,7 @@ describe("ui > client > stock-scanner", () => {
                 status: "checked_out",
                 weight_g: 500,
               },
+              replayed: false,
             }),
         ],
       ]),
@@ -74,7 +75,7 @@ describe("ui > client > stock-scanner", () => {
     const panel = document.getElementById("stock-scanner-panel")!;
     expect(panel.textContent).toContain("SPK-1 — Speaker");
     expect(panel.textContent).toContain("Colour: Black");
-    expect(panel.textContent).toContain("CAB-1 [available]");
+    expect(panel.textContent).toContain("CAB-1 [Available]");
 
     panel
       .querySelector<HTMLButtonElement>('[data-inspect-event="check_out"]')!
