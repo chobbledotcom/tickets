@@ -77,8 +77,8 @@ src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1n
 src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:0b6zj6c   # the seed inserts a public default and the status save and delete refuse to remove the last one, so no write path can make the state the message names
 
 # Attendee PII (db/attendees/pii.ts) — provably-equivalent survivors.
-src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:00b5e8b # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
-src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:00b5e8b # created is undefined or the business time that only the admin API create passes, which its parse builds with epochMsToIso, never an empty string, so `??` and `||` agree on every input
+src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:00zwaaj # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
+src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:00zwaaj # created is undefined or the business time that only the admin API create passes, which its parse builds with epochMsToIso, never an empty string, so `??` and `||` agree on every input
 
 # getAttendees filter/query builder (src/shared/db/attendees/select.ts) — the
 # defaulted `kind`/`join`/`owedScope` operands are string unions that never

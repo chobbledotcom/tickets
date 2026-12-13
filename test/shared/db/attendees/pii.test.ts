@@ -173,6 +173,12 @@ describeWithEnv("PII crypto", { db: true }, () => {
 
     const unpaid = await roundTrip(pinned, false);
     expect(unpaid.payment_id).toBe("");
+
+    const defaultUnpaid = await decryptPiiBlob(
+      await encryptSample(pinned),
+      await getTestPrivateKey(),
+    );
+    expect(defaultUnpaid.payment_id).toBe("");
   });
 
   it("decryptPiiBlob returns empty coordinates for an unpinned blob", async () => {

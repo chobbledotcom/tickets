@@ -23,8 +23,8 @@ src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1 → 0 audited:189
 
 # buildButton's initial values are overwritten by the constructor's render
 # before the button is exposed.
-src/ui/client/cart-dom.ts::buildButton.button%2ehidden~054o62q  true → false audited:1c9un2x # constructor render immediately sets hidden from the cart count
-src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" audited:1c9un2x # constructor render immediately writes the current numeric count
+src/ui/client/cart-dom.ts::buildButton.button%2ehidden~054o62q  true → false audited:17s1ba3 # constructor render immediately sets hidden from the cart count
+src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" audited:17s1ba3 # constructor render immediately writes the current numeric count
 
 # The widget owns this global registry: before init it is undefined, afterwards
 # it is an object. Both are mapped to the same object by these operators.
@@ -115,8 +115,8 @@ src/ui/client/order.ts::CartController.reconcile~0sfsfu1  0→-1 audited:1uojevh
 src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1→-1 audited:1uojevh # every call site passes parseAddQuantity()'s positive integer, so add()'s default parameter never applies
 src/ui/client/order.ts::CartController.add.quantity~0o3iajo  1→2 audited:1uojevh # the default is unreachable: the one call site always passes a positive integer
 src/ui/client/order.ts::CartController.continueUrl~0mcdhcj  0→-1 audited:1uojevh # continueUrl is read only by buildContinue, which renderBody appends only when lines.length > 0
-src/ui/client/cart-dom.ts::buildStepper~0x8lb2z  0→-1  audited:1c9un2x # the remove button's setQuantity(slug, n) removes for any n <= 0
-src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0→"0 mutated"  audited:1c9un2x # the constructor's render() rewrites the count text from the live total before anything reads it
+src/ui/client/cart-dom.ts::buildStepper~0x8lb2z  0→-1  audited:17s1ba3 # the remove button's setQuantity(slug, n) removes for any n <= 0
+src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0→"0 mutated"  audited:17s1ba3 # the constructor's render() rewrites the count text from the live total before anything reads it
 
 # --- Embed loader additions -----------------------------------------------------
 src/ui/client/embed.ts::initEmbed.iframe%2esrc~0smhe0c  =→+= audited:12lmnd9 # fresh iframe has no src attribute; the getter returns ""

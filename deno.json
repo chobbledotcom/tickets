@@ -211,8 +211,7 @@
     "three": "npm:three@0.180.0",
     "typescript": "npm:typescript@5.9.2",
     "uqr": "npm:uqr@^0.1.3",
-    "valibot": "npm:valibot@^1.4.1",
-    "wasm-feature-detect": "npm:wasm-feature-detect@^1.8.0"
+    "valibot": "npm:valibot@^1.4.1"
   },
   "compilerOptions": {
     "strict": true,

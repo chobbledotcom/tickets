@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import * as v from "valibot";
 import { STATIC_ASSET_OUTFILES } from "#scripts/static-assets/outfiles.ts";
@@ -50,6 +50,10 @@ const readLibraryOnce = async (): Promise<{
 };
 
 describe("the image library", () => {
+  beforeEach(() => {
+    installDom("");
+  });
+
   it("reads the library once and keeps the answer", async () => {
     const { library, names } = await readLibraryOnce();
 
@@ -61,7 +65,6 @@ describe("the image library", () => {
   });
 
   it("reads the library again after the page announces a change", async () => {
-    installDom("");
     const { library, names } = await readLibraryOnce();
 
     expect(names).toEqual(["Alpha", "Zebra"]);
@@ -85,7 +88,6 @@ describe("the image library", () => {
   });
 
   it("drops every library cache when the page announces an upload", async () => {
-    installDom("");
     fetchStubHolder.stub = stubFetch(() => twoImageList());
     const first = createImageLibrary();
     const second = createImageLibrary();

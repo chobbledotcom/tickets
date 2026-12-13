@@ -188,18 +188,12 @@ export const shadow = (h: Harness): ShadowQueryable =>
 export const cartButton = (h: Harness): QueryNode =>
   shadow(h).querySelector(".cart-button") as QueryNode;
 
-/** The scoped CSS the widget adopted as an in-memory stylesheet (the CSP-safe
- *  path used when the browser supports constructable stylesheets). */
+/** The scoped CSS the widget adopted as an in-memory stylesheet. */
 export const adoptedCss = (h: Harness): string =>
   Array.from(shadow(h).adoptedStyleSheets)
     .flatMap((sheet) => Array.from(sheet.cssRules))
     .map((rule) => rule.cssText)
     .join("\n");
-
-/** The `<style>` element the widget appends when the browser can't build an
- *  in-memory stylesheet (the fallback path), or null when it adopted one. */
-export const styleEl = (h: Harness): QueryNode | null =>
-  shadow(h).querySelector("style") as QueryNode | null;
 
 export const dialogEl = (h: Harness): QueryNode =>
   shadow(h).querySelector("dialog") as QueryNode;

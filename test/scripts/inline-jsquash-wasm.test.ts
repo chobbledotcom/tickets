@@ -25,7 +25,7 @@ type ResolveCallback = Parameters<PluginBuild["onResolve"]>[1];
 type LoadCallback = Parameters<PluginBuild["onLoad"]>[1];
 type GeneratedModule = {
   jpegDec: () => Uint8Array | Promise<Uint8Array>;
-  webpEnc: () => Uint8Array | Promise<Uint8Array>;
+  webpEncSimd: () => Uint8Array | Promise<Uint8Array>;
 };
 
 const importGeneratedModule = (source: string): Promise<GeneratedModule> =>
@@ -95,7 +95,7 @@ describe("isBytesImport", () => {
 describe("buildModule", () => {
   it("builds working base64-backed exports from supplied bytes", async () => {
     const source = buildModule(
-      [{ exportName: "jpegDec" }, { exportName: "webpEnc" }] as const,
+      [{ exportName: "jpegDec" }, { exportName: "webpEncSimd" }] as const,
       (asset) =>
         asset.exportName === "jpegDec"
           ? new Uint8Array([1, 2, 3])
@@ -104,12 +104,12 @@ describe("buildModule", () => {
     expectIncludesAll(source, [
       'const jpegDecBytes = b64ToBytes("AQID");',
       "export const jpegDec = () => jpegDecBytes;",
-      'const webpEncBytes = b64ToBytes("BAU=");',
-      "export const webpEnc = () => webpEncBytes;",
+      'const webpEncSimdBytes = b64ToBytes("BAU=");',
+      "export const webpEncSimd = () => webpEncSimdBytes;",
     ]);
     const generated = await importGeneratedModule(source);
     expect([...(await generated.jpegDec())]).toEqual([1, 2, 3]);
-    expect([...(await generated.webpEnc())]).toEqual([4, 5]);
+    expect([...(await generated.webpEncSimd())]).toEqual([4, 5]);
   });
 
   it("builds the real jSquash module with every expected export", () => {
@@ -124,36 +124,37 @@ describe("buildModule", () => {
 describe("buildRemoteModule", () => {
   it("builds checked fetch-backed exports for published wasm", async () => {
     const source = buildRemoteModule(
-      [{ exportName: "jpegDec" }, { exportName: "webpEnc" }] as const,
+      [{ exportName: "jpegDec" }, { exportName: "webpEncSimd" }] as const,
       {
         "jpegDec.wasm": "https://assets.example.com/release/jpegDec.wasm",
-        "webpEnc.wasm": "https://assets.example.com/release/webpEnc.wasm",
+        "webpEncSimd.wasm":
+          "https://assets.example.com/release/webpEncSimd.wasm",
       },
     );
     using fetchStub = stubFetch(new Response(new Uint8Array([4, 5])));
     const generated = await importGeneratedModule(source);
-    expect([...(await generated.webpEnc())]).toEqual([4, 5]);
+    expect([...(await generated.webpEncSimd())]).toEqual([4, 5]);
     expect(fetchStub.calls.map((call) => String(call.args[0]))).toEqual([
-      "https://assets.example.com/release/webpEnc.wasm",
+      "https://assets.example.com/release/webpEncSimd.wasm",
     ]);
   });
 
   it("reports the URL and status when published wasm cannot load", async () => {
-    const url = "https://assets.example.com/release/webpEnc.wasm";
-    const source = buildRemoteModule([{ exportName: "webpEnc" }] as const, {
-      "webpEnc.wasm": url,
+    const url = "https://assets.example.com/release/webpEncSimd.wasm";
+    const source = buildRemoteModule([{ exportName: "webpEncSimd" }] as const, {
+      "webpEncSimd.wasm": url,
     });
     using _fetch = stubFetch(new Response(null, { status: 503 }));
     const generated = await importGeneratedModule(source);
-    await expect(generated.webpEnc()).rejects.toThrow(
+    await expect(generated.webpEncSimd()).rejects.toThrow(
       `Failed to load image codec ${url}: HTTP 503`,
     );
   });
 
   it("aborts a stalled published wasm request after 30 seconds", async () => {
     using time = new FakeTime();
-    const source = buildRemoteModule([{ exportName: "webpEnc" }] as const, {
-      "webpEnc.wasm": "https://assets.example.com/release/webpEnc.wasm",
+    const source = buildRemoteModule([{ exportName: "webpEncSimd" }] as const, {
+      "webpEncSimd.wasm": "https://assets.example.com/release/webpEncSimd.wasm",
     });
     const originalFetch = globalThis.fetch;
     let error: unknown;
@@ -169,7 +170,7 @@ describe("buildRemoteModule", () => {
     };
     try {
       const generated = await importGeneratedModule(source);
-      const observed = Promise.resolve(generated.webpEnc())
+      const observed = Promise.resolve(generated.webpEncSimd())
         .catch((caught: unknown) => {
           error = caught;
         })

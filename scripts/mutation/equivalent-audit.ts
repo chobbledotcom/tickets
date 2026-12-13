@@ -65,7 +65,7 @@ export interface EquivalentAuditResult {
 }
 
 export interface EquivalentAuditDeps {
-  createGates(): Promise<StaticGate[]>;
+  createGates(): StaticGate[];
   /** Run each gate survivor against its mapped direct tests. */
   reprove?(
     entries: ResolvedEntry[],
@@ -146,7 +146,7 @@ export const auditEquivalentMutants = async (
     await readEquivalentRegistry(options);
   const signal = options.signal ?? new AbortController().signal;
   signal.throwIfAborted();
-  const gates = resolved.length === 0 ? [] : await deps.createGates();
+  const gates = resolved.length === 0 ? [] : deps.createGates();
   const staticResult = await auditEntries(resolved, {
     gates,
     signal,

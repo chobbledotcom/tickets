@@ -93,7 +93,6 @@ it("buildCdnAssets publishes the complete site-independent release", () => {
       "jpegDec.wasm",
       "pngDec.wasm",
       "webpDec.wasm",
-      "webpEnc.wasm",
       "webpEncSimd.wasm",
     ].toSorted(),
   );
@@ -107,7 +106,7 @@ it("buildCdnAssets publishes the complete site-independent release", () => {
     assets
       .filter(({ filename }) => filename.endsWith(".wasm"))
       .map(({ contentType }) => contentType),
-  ).toEqual(Array(5).fill("application/wasm"));
+  ).toEqual(Array(4).fill("application/wasm"));
 });
 
 it("buildCdnAssets fails when a publishable browser asset is missing", () => {

@@ -35,11 +35,9 @@ const fetchImageOptions = async (): Promise<ImageOption[]> => {
 
 export const createImageLibrary = (): ImageLibrary => {
   let options: Promise<ImageOption[]> | null = null;
-  if (typeof document !== "undefined") {
-    document.addEventListener(IMAGE_LIBRARY_CHANGED, () => {
-      options = null;
-    });
-  }
+  document.addEventListener(IMAGE_LIBRARY_CHANGED, () => {
+    options = null;
+  });
   return {
     load: () => {
       options ??= fetchImageOptions().catch((error) => {

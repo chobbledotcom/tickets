@@ -8,8 +8,8 @@
  * so the ~1MB of codec wasm compiles lazily and once per isolate. A transient
  * CDN failure stays retryable.
  *
- * The SIMD build is chosen when the runtime reports SIMD support. This mirrors
- * jSquash's own selection so the glue code and the wasm module always agree.
+ * Every target runtime (Deno 2.5.6, Bunny Edge, Deno Deploy) runs V8 with WASM
+ * SIMD, so the encoder ships only the SIMD module.
  */
 
 import * as jpegDecode from "@jsquash/jpeg/decode.js";
@@ -17,32 +17,17 @@ import * as pngDecode from "@jsquash/png/decode.js";
 import * as pngEncode from "@jsquash/png/encode.js";
 import * as webpDecode from "@jsquash/webp/decode.js";
 import * as webpEncode from "@jsquash/webp/encode.js";
-import { simd } from "wasm-feature-detect";
 import { onceSuccessful } from "#shared/once-successful.ts";
 import { applyExifOrientation, readJpegOrientation } from "./exif.ts";
 import type { DecodableMime } from "./formats.ts";
 import type { RawImage } from "./types.ts";
-import {
-  jpegDec,
-  pngDec,
-  webpDec,
-  webpEnc,
-  webpEncSimd,
-} from "./wasm-bytes.ts";
+import { jpegDec, pngDec, webpDec, webpEncSimd } from "./wasm-bytes.ts";
 
 /** Compile package codec bytes into a WebAssembly.Module. */
 const compileWasm = async (
   bytes: Uint8Array | Promise<Uint8Array>,
 ): Promise<WebAssembly.Module> =>
   WebAssembly.compile((await bytes) as BufferSource);
-
-/** Pick the WebP encoder build matching the runtime's WASM SIMD support. The
- * SIMD build is meaningfully faster where available. The scalar build is the
- * portable fallback. Split out so both arms are unit-testable without needing
- * to force `simd()`'s result. */
-export const pickEncoderBytes = async (
-  useSimd: boolean,
-): Promise<Uint8Array> => (useSimd ? webpEncSimd() : webpEnc());
 
 /** One encoder over RGBA pixels. The PNG encoder ignores the quality option. */
 type PixelEncoder = (
@@ -59,12 +44,11 @@ interface Codecs {
 
 /** Compile all codec modules and hand each to its jSquash init once successfully. */
 const ensureCodecs = onceSuccessful(async (): Promise<Codecs> => {
-  const encBytes = await pickEncoderBytes(await simd());
   const [pngMod, jpegMod, webpDecMod, webpEncMod] = await Promise.all([
     compileWasm(pngDec()),
     compileWasm(jpegDec()),
     compileWasm(webpDec()),
-    compileWasm(encBytes),
+    compileWasm(webpEncSimd()),
   ]);
   await Promise.all([
     pngDecode.init(pngMod),

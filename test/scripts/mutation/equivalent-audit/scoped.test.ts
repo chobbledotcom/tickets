@@ -24,7 +24,7 @@ const setupEdited = async (edited = `${source}// An unrelated edit.\n`) => {
 const renewalToken = async (state: AuditFixture): Promise<string> => {
   const report = await auditEquivalentMutants(
     { ...optionsFor(state), write: false },
-    { createGates: () => Promise.resolve([]) },
+    { createGates: () => [] },
   );
   const [review] = report.unconfirmed;
   if (!review) throw new Error("Expected a proof to review.");
@@ -55,12 +55,11 @@ describe("scoped equivalent-mutant maintenance", () => {
       auditEquivalentMutants(
         { ...optionsFor(state), sources: ["source.ts", "gone.ts"], write },
         {
-          createGates: () =>
-            Promise.resolve([
-              gate("lint", async (file) =>
-                (await Deno.readTextFile(file)).includes("||") ? 1 : 0,
-              ),
-            ]),
+          createGates: () => [
+            gate("lint", async (file) =>
+              (await Deno.readTextFile(file)).includes("||") ? 1 : 0,
+            ),
+          ],
         },
       );
 

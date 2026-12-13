@@ -11,6 +11,7 @@ import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import {
   type DecryptedAttendeeRow,
   decryptAttendees,
+  decryptPiiBlob,
 } from "#db/attendees/pii.ts";
 import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
@@ -31,7 +32,7 @@ import {
   getRequestPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
-import type { Attendee, Group } from "#types";
+import type { Group } from "#types";
 import {
   decideScan,
   listingHasDoor,
@@ -108,23 +109,6 @@ const resolveTokenEntries = async (
 ): Promise<TokenEntry[]> => {
   const entries = await resolveEntries([awb]);
   return entries.length === 0 ? [] : decryptTokenEntries(entries, privateKey);
-};
-
-/** Get the attendee name from decrypted entries, falling back to raw decrypt */
-const resolveAttendeeName = async (
-  allEntries: TokenEntry[],
-  awb: AttendeeWithBookings,
-  privateKey: CryptoKey,
-): Promise<string> => {
-  // One token belongs to one attendee, so every entry names the same person.
-  // The first entry answers, and an empty entry list falls back to the blob.
-  const fromEntry = allEntries[0]?.attendee.name;
-  if (fromEntry) return fromEntry;
-  const decrypted = await decryptAttendees(
-    [{ pii_blob: awb.pii_blob } as Attendee],
-    privateKey,
-  );
-  return requireValue(decrypted[0], "Attendee decrypt returned no row").name;
 };
 
 /** Perform one scan's whole admission as one transaction: every unit's
@@ -242,7 +226,7 @@ const scanBy = async (
   const awb = await load();
   if (!awb) return jsonResponse({ status: "not_found" }, 404);
   const allEntries = await resolveTokenEntries(awb, privateKey);
-  const attendeeName = await resolveAttendeeName(allEntries, awb, privateKey);
+  const attendeeName = (await decryptPiiBlob(awb.pii_blob, privateKey)).name;
   // A delivery the ledger already took is a retry of one that landed. It
   // answers that landing here, before any fresh decision runs. A fresh
   // decision picks the next tier, or asks again for an ID check the first

@@ -5,7 +5,6 @@ import {
   jpegDec,
   pngDec,
   webpDec,
-  webpEnc,
   webpEncSimd,
 } from "#shared/images/wasm-bytes.ts";
 
@@ -15,7 +14,6 @@ const EXPECTED_EXPORTS: ExportName[] = [
   "jpegDec",
   "pngDec",
   "webpDec",
-  "webpEnc",
   "webpEncSimd",
 ];
 
@@ -23,7 +21,6 @@ const EXPECTED_SPECIFIERS = [
   "@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm",
   "@jsquash/png/codec/pkg/squoosh_png_bg.wasm",
   "@jsquash/webp/codec/dec/webp_dec.wasm",
-  "@jsquash/webp/codec/enc/webp_enc.wasm",
   "@jsquash/webp/codec/enc/webp_enc_simd.wasm",
 ];
 
@@ -51,7 +48,6 @@ describe("jSquash wasm sidecars", () => {
       jpegDec,
       pngDec,
       webpDec,
-      webpEnc,
       webpEncSimd,
     };
     for (const asset of ASSETS) {

@@ -93,7 +93,7 @@ export const encryptPiiBlob = (
 export const decryptPiiBlob = async (
   encrypted: OwnerKeyEncrypted,
   privateKey: CryptoKey,
-  paidListing: boolean,
+  paidListing = false,
   options?: HybridDecryptOptions,
 ): Promise<AttendeePii> => {
   const json = await decryptWithOwnerKey(encrypted, privateKey, options);

@@ -42,7 +42,7 @@ export const gate = (
 ): StaticGate => ({ exit, label, phase: label, remedy: [] });
 
 export const deps = (gates: StaticGate[]): EquivalentAuditDeps => ({
-  createGates: () => Promise.resolve(gates),
+  createGates: () => gates,
 });
 
 export const auditSetup = (

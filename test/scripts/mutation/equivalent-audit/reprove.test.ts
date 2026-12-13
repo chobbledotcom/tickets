@@ -16,8 +16,7 @@ const auditWithPassingGates = (
   auditEquivalentMutants(
     { ignoreFiles: [state.ignoreFile], root: state.dir.path, write: true },
     {
-      createGates: () =>
-        Promise.resolve([gate("lint", () => Promise.resolve(0))]),
+      createGates: () => [gate("lint", () => Promise.resolve(0))],
       reprove,
     },
   );
@@ -86,10 +85,9 @@ describe("the audit's distinguishing-input phase", () => {
     await auditEquivalentMutants(
       { ignoreFiles: [state.ignoreFile], root: state.dir.path, write: false },
       {
-        createGates: () =>
-          Promise.resolve([
-            gate("lint", () => Promise.resolve(lintCalls++ === 0 ? 0 : 1)),
-          ]),
+        createGates: () => [
+          gate("lint", () => Promise.resolve(lintCalls++ === 0 ? 0 : 1)),
+        ],
         reprove: () => {
           reproved += 1;
           return Promise.resolve({

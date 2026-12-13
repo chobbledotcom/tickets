@@ -1,6 +1,6 @@
 // effects: pure
 type Asset = {
-  exportName: "jpegDec" | "pngDec" | "webpDec" | "webpEnc" | "webpEncSimd";
+  exportName: "jpegDec" | "pngDec" | "webpDec" | "webpEncSimd";
   specifier: string;
 };
 
@@ -17,10 +17,6 @@ export const ASSETS = [
   {
     exportName: "webpDec",
     specifier: "@jsquash/webp/codec/dec/webp_dec.wasm",
-  },
-  {
-    exportName: "webpEnc",
-    specifier: "@jsquash/webp/codec/enc/webp_enc.wasm",
   },
   {
     exportName: "webpEncSimd",

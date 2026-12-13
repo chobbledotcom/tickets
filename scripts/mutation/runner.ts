@@ -342,7 +342,7 @@ const runMutants = async (opts: RunMutantsOptions): Promise<number> => {
     opts.ignoreList,
     new Map(plans.map((plan) => [rel(plan.file), shortHash(plan.original)])),
   );
-  const gates = await createStaticGates();
+  const gates = createStaticGates();
   console.log(
     dim(`Using up to ${opts.staticJobs} concurrent static gate job(s).`),
   );
