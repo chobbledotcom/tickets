@@ -267,15 +267,13 @@ export const defineAdminResourcePages = <
     const { add, empty, extraActions, guide, ...list } =
       config.list as ResourceList<TRow>;
     const actions =
-      add !== undefined && extraActions !== undefined ? (
+      add === undefined ? (
+        extraActions
+      ) : (
         <>
           {addButton(newPath, add)}
           {extraActions}
         </>
-      ) : add !== undefined ? (
-        addButton(newPath, add)
-      ) : (
-        extraActions
       );
     return renderAdminPageSpec({
       ...(actions === undefined ? {} : { actions }),
