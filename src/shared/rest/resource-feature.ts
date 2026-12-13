@@ -3,7 +3,7 @@
  * feature answers the same refusal on every route while that feature is off.
  */
 
-import { mapValues } from "@std/collections";
+import { mapEntries, mapValues } from "@std/collections";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -56,10 +56,8 @@ export const customResourceRoutes = <
 ): Record<string, RouteHandlerFn> =>
   gatedByFeature(
     entry,
-    Object.fromEntries(
-      Object.entries(entry.custom).map(([key, route]) => [
-        `${route.method} /api/admin/${entry.path}/${route.subpath}`,
-        handlers[key as keyof Custom],
-      ]),
-    ),
+    mapEntries(entry.custom, ([key, route]) => [
+      `${route.method} /api/admin/${entry.path}/${route.subpath}`,
+      handlers[key as keyof Custom],
+    ]),
   );

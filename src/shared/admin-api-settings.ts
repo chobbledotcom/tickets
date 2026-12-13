@@ -13,8 +13,7 @@ const ThemeSchema = v.picklist(
   "theme must be light or dark",
 );
 
-/** Appearance settings shape in admin API responses. */
-export const AppearanceSettingsSchema = v.object({
+const AppearanceSettingsSchema = v.object({
   custom_css: v.string(),
   custom_css_bunny_fonts: v.boolean(),
   site_footer: v.string(),
@@ -22,13 +21,11 @@ export const AppearanceSettingsSchema = v.object({
   underline_links: v.boolean(),
 });
 
-/** Response envelope for `GET` and `PUT /api/admin/settings/appearance`. */
-export const AppearanceSettingsResponseSchema = v.object({
+const AppearanceSettingsResponseSchema = v.object({
   appearance: AppearanceSettingsSchema,
 });
 
-/** Request body for `PUT /api/admin/settings/appearance`. */
-export const UpdateAppearanceSettingsBodySchema = v.object({
+const UpdateAppearanceSettingsBodySchema = v.object({
   custom_css: v.optional(v.string("custom_css must be a string")),
   site_footer: v.optional(v.string("site_footer must be a string")),
   theme: v.optional(ThemeSchema),

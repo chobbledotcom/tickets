@@ -26,6 +26,10 @@ const SETTINGS_RESOURCE = ADMIN_API_RESOURCES.settings;
 const SETTINGS_CUSTOM = SETTINGS_RESOURCE.custom;
 const APPEARANCE_POLICY = recordJsonPolicy("settingsAppearance");
 
+type AppearanceResponse = v.InferOutput<
+  typeof SETTINGS_CUSTOM.appearance.responseSchema
+>;
+
 type AppearanceUpdate = {
   customCss: string | undefined;
   siteFooter: string | undefined;
@@ -33,7 +37,7 @@ type AppearanceUpdate = {
   underlineLinks: boolean | undefined;
 };
 
-const appearancePayload = () =>
+const appearancePayload = (): AppearanceResponse =>
   v.parse(SETTINGS_CUSTOM.appearance.responseSchema, {
     appearance: {
       custom_css: settingsRead.customCss,
@@ -76,9 +80,13 @@ const parseAppearanceUpdate = (
   );
 };
 
+const hasAppearanceChange = (update: AppearanceUpdate): boolean =>
+  Object.values(update).some((value) => value !== undefined);
+
 const saveAppearanceUpdate = async (
   update: AppearanceUpdate,
 ): Promise<void> => {
+  if (!hasAppearanceChange(update)) return;
   if (update.theme !== undefined) await settings.update.theme(update.theme);
   if (update.underlineLinks !== undefined) {
     await settings.update.underlineLinks(update.underlineLinks);

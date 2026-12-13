@@ -1,44 +1,133 @@
 /**
  * Black-box tests for GET and PUT /api/admin/settings/appearance:
- * owner-only access, partial updates, Bunny Fonts CSP sync, validation, and
- * live HTML / stylesheet rendering.
+ * owner-only access, partial updates, Bunny Fonts CSP sync, response headers,
+ * cache-busting, boundary validation, and live HTML / stylesheet rendering.
  */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { AppearanceSettingsResponseSchema } from "#shared/admin-api-settings.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import { activityLog, loggedIn } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestManagerSession } from "#test-utils/session.ts";
+import {
+  createTestEditorSession,
+  createTestManagerSession,
+  loginAsAdmin,
+} from "#test-utils/session.ts";
 
 const APPEARANCE_PATH = "/api/admin/settings/appearance";
+const AppearanceResponseSchema =
+  ADMIN_API_RESOURCES.settings.custom.appearance.responseSchema;
+type Appearance = v.InferOutput<typeof AppearanceResponseSchema>["appearance"];
+
+const DEFAULT_APPEARANCE: Appearance = {
+  custom_css: "",
+  custom_css_bunny_fonts: false,
+  site_footer: "",
+  theme: "light",
+  underline_links: false,
+};
+
 const BUNNY_CSS =
   '@import url("https://fonts.bunny.net/css?family=marcellus:400");\nbody { background: #EAE2D0; }';
 
-const requestWithCookie = (
+const expectAppearance = (
+  body: unknown,
+  overrides: Partial<Appearance> = {},
+): void => {
+  expect(v.parse(AppearanceResponseSchema, body)).toEqual({
+    appearance: { ...DEFAULT_APPEARANCE, ...overrides },
+  });
+};
+
+const jsonRequest = (
   method: "GET" | "PUT",
-  cookie?: string,
-  body?: Record<string, unknown>,
+  opts: {
+    body?: Record<string, unknown>;
+    cookie?: string;
+    csrfToken?: string;
+  } = {},
 ): Promise<Response> =>
   inProcess(
     new Request(`http://localhost${APPEARANCE_PATH}`, {
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
       headers: {
-        ...(body !== undefined ? { "content-type": "application/json" } : {}),
-        ...(cookie !== undefined ? { cookie } : {}),
+        ...(opts.body !== undefined
+          ? { "content-type": "application/json" }
+          : {}),
+        ...(opts.cookie !== undefined ? { cookie: opts.cookie } : {}),
+        ...(opts.csrfToken !== undefined
+          ? { "x-csrf-token": opts.csrfToken }
+          : {}),
         host: "localhost",
       },
       method,
     }),
   );
 
+const customCssVersion = (html: string): number => {
+  const match = html.match(/\/custom\.css\?v=(\d+)/);
+  if (!match) throw new Error("Missing /custom.css?v= link in HTML");
+  return Number(match[1]);
+};
+
 describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
-  it("reads and updates appearance settings, syncs Bunny Fonts CSP, and enforces owner-only access", async () => {
+  it("enforces owner-only access on valid requests and lets owners read and write", async () => {
+    const app = await loggedIn();
+    const { cookie: ownerCookie, csrfToken: ownerCsrf } = await loginAsAdmin();
+    const managerCookie = await createTestManagerSession();
+    const { cookie: editorCookie } = await createTestEditorSession();
+
+    // Unauthenticated requests answer 401.
+    expect((await jsonRequest("GET")).status).toBe(401);
+    expect((await jsonRequest("PUT", { body: { theme: "dark" } })).status).toBe(
+      401,
+    );
+
+    // Valid manager and editor sessions with valid CSRF tokens hit the role gate (403 Forbidden).
+    for (const [cookie, csrfToken] of [
+      [managerCookie, "mgr-csrf"],
+      [editorCookie, "editor-csrf"],
+    ] as const) {
+      const getResp = await jsonRequest("GET", { cookie });
+      expect(getResp.status).toBe(403);
+      expect(await getResp.json()).toEqual({ error: "Forbidden" });
+
+      const putResp = await jsonRequest("PUT", {
+        body: { theme: "dark" },
+        cookie,
+        csrfToken,
+      });
+      expect(putResp.status).toBe(403);
+      expect(await putResp.json()).toEqual({ error: "Forbidden" });
+    }
+
+    // The same request shape succeeds for an owner session with valid CSRF.
+    const ownerGet = await jsonRequest("GET", { cookie: ownerCookie });
+    expect(ownerGet.status).toBe(200);
+    expect(ownerGet.headers.get("content-type")).toContain("application/json");
+    expect(ownerGet.headers.get("cache-control")).toBe("private, no-store");
+    expectAppearance(await ownerGet.json());
+
+    const ownerPut = await jsonRequest("PUT", {
+      body: { theme: "dark" },
+      cookie: ownerCookie,
+      csrfToken: ownerCsrf,
+    });
+    expect(ownerPut.status).toBe(200);
+    expect(ownerPut.headers.get("content-type")).toContain("application/json");
+    expect(ownerPut.headers.get("cache-control")).toBe("private, no-store");
+    expectAppearance(await ownerPut.json(), { theme: "dark" });
+
+    expect(await activityLog(app)).toContain("Appearance settings updated");
+  });
+
+  it("updates appearance settings, syncs Bunny Fonts CSP, busts stylesheet cache, and skips no-op writes", async () => {
     const app = await loggedIn();
     const api = await openApi(app, "AppearanceOwner");
     const listing = await addListing(api, {
@@ -47,54 +136,34 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
     });
     const publicPath = `/ticket/${listing.slug}`;
 
-    // Unauthenticated requests answer 401.
-    expect((await requestWithCookie("GET")).status).toBe(401);
-    expect(
-      (await requestWithCookie("PUT", undefined, { theme: "dark" })).status,
-    ).toBe(401);
-
-    // Manager cannot read or update appearance settings (403).
-    const managerCookie = await createTestManagerSession();
-    expect((await requestWithCookie("GET", managerCookie)).status).toBe(403);
-    expect(
-      (await requestWithCookie("PUT", managerCookie, { theme: "dark" })).status,
-    ).toBe(403);
-
-    // Defaults start clean.
-    const initial = await api.get(APPEARANCE_PATH);
-    expect(initial.status).toBe(200);
-    expect(v.parse(AppearanceSettingsResponseSchema, initial.body)).toEqual({
-      appearance: {
-        custom_css: "",
-        custom_css_bunny_fonts: false,
-        site_footer: "",
-        theme: "light",
-        underline_links: false,
-      },
+    // Empty body and read-only keys write nothing and log no activity.
+    const noop = await api.put(APPEARANCE_PATH, {
+      custom_css_bunny_fonts: true,
     });
+    expect(noop.status).toBe(200);
+    expectAppearance(noop.body);
+    expect(await activityLog(app)).not.toContain("Appearance settings updated");
 
-    // Save custom CSS referencing fonts.bunny.net; other fields keep defaults.
+    const versionBefore = customCssVersion((await app.get(publicPath)).html);
+
+    // Save custom CSS referencing fonts.bunny.net; omitted fields keep defaults.
     const putCss = await api.put(APPEARANCE_PATH, {
       custom_css: `  ${BUNNY_CSS}  `,
     });
     expect(putCss.status).toBe(200);
-    expect(v.parse(AppearanceSettingsResponseSchema, putCss.body)).toEqual({
-      appearance: {
-        custom_css: BUNNY_CSS,
-        custom_css_bunny_fonts: true,
-        site_footer: "",
-        theme: "light",
-        underline_links: false,
-      },
+    expectAppearance(putCss.body, {
+      custom_css: BUNNY_CSS,
+      custom_css_bunny_fonts: true,
     });
 
-    // Public /custom.css serves the saved stylesheet and public CSP allows fonts.bunny.net.
+    // Public /custom.css serves the stylesheet with CSS content type, and CSP allows fonts.bunny.net.
     const cssResp = await inProcess(
       new Request("http://localhost/custom.css", {
         headers: { host: "localhost" },
       }),
     );
     expect(cssResp.status).toBe(200);
+    expect(cssResp.headers.get("content-type")).toBe("text/css; charset=utf-8");
     expect(await cssResp.text()).toBe(BUNNY_CSS);
 
     const publicResp = await inProcess(
@@ -103,6 +172,8 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
       }),
     );
     expect(publicResp.status).toBe(200);
+    const versionAfter = customCssVersion(await publicResp.text());
+    expect(versionAfter).toBeGreaterThan(versionBefore);
     const cspWithFonts =
       publicResp.headers.get("content-security-policy") ?? "";
     expectIncludesAll(cspWithFonts, [
@@ -117,14 +188,12 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
       underline_links: true,
     });
     expect(putTheme.status).toBe(200);
-    expect(v.parse(AppearanceSettingsResponseSchema, putTheme.body)).toEqual({
-      appearance: {
-        custom_css: BUNNY_CSS,
-        custom_css_bunny_fonts: true,
-        site_footer: "  Doors **7.30pm**",
-        theme: "dark",
-        underline_links: true,
-      },
+    expectAppearance(putTheme.body, {
+      custom_css: BUNNY_CSS,
+      custom_css_bunny_fonts: true,
+      site_footer: "  Doors **7.30pm**",
+      theme: "dark",
+      underline_links: true,
     });
 
     const styledPage = await app.get(publicPath);
@@ -136,18 +205,13 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
       "<strong>7.30pm</strong>",
     ]);
 
-    // Clearing custom_css removes Bunny Fonts from CSP.
-    const cleared = await api.put(APPEARANCE_PATH, { custom_css: "   " });
-    expect(cleared.status).toBe(200);
-    expect(v.parse(AppearanceSettingsResponseSchema, cleared.body)).toEqual({
-      appearance: {
-        custom_css: "",
-        custom_css_bunny_fonts: false,
-        site_footer: "  Doors **7.30pm**",
-        theme: "dark",
-        underline_links: true,
-      },
+    // Explicit clears remove custom_css (and Bunny Fonts CSP) and site_footer.
+    const cleared = await api.put(APPEARANCE_PATH, {
+      custom_css: "   ",
+      site_footer: "",
     });
+    expect(cleared.status).toBe(200);
+    expectAppearance(cleared.body, { theme: "dark", underline_links: true });
 
     const afterClear = await inProcess(
       new Request(`http://localhost${publicPath}`, {
@@ -158,37 +222,54 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
     expect(
       afterClear.headers.get("content-security-policy") ?? "",
     ).not.toContain("https://fonts.bunny.net");
+    expect(await afterClear.text()).not.toContain(
+      '<footer class="site-footer">',
+    );
 
-    // Activity log records the change.
     expect(await activityLog(app)).toContain("Appearance settings updated");
   });
 
-  it("refuses invalid types, unknown themes, and over-length text", async () => {
+  it("enforces type, picklist, and exact length boundaries", async () => {
     const app = await loggedIn();
     const api = await openApi(app, "AppearanceValidate");
 
-    for (const badBody of [
-      { theme: "sepia" },
-      { underline_links: "yes" },
-      { custom_css: 42 },
-      { site_footer: true },
-      { custom_css: "a".repeat(MAX_TEXTAREA_LENGTH + 1) },
-      { site_footer: "b".repeat(MAX_TEXTAREA_LENGTH + 1) },
-    ]) {
+    const invalidCases: readonly [Record<string, unknown>, string][] = [
+      [{ theme: "sepia" }, "theme must be light or dark"],
+      [{ underline_links: "yes" }, "underline_links must be a boolean"],
+      [{ custom_css: 42 }, "custom_css must be a string"],
+      [{ site_footer: true }, "site_footer must be a string"],
+      [
+        { custom_css: "a".repeat(MAX_TEXTAREA_LENGTH + 1) },
+        `custom_css must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+      ],
+      [
+        { site_footer: "b".repeat(MAX_TEXTAREA_LENGTH + 1) },
+        `site_footer must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+      ],
+    ];
+
+    for (const [badBody, expectedError] of invalidCases) {
       const response = await api.put(APPEARANCE_PATH, badBody);
       expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: expectedError });
     }
 
-    // None of the refused writes changed the stored settings.
+    // Refused writes left the stored settings and activity log untouched.
     const afterBad = await api.get(APPEARANCE_PATH);
-    expect(v.parse(AppearanceSettingsResponseSchema, afterBad.body)).toEqual({
-      appearance: {
-        custom_css: "",
-        custom_css_bunny_fonts: false,
-        site_footer: "",
-        theme: "light",
-        underline_links: false,
-      },
+    expectAppearance(afterBad.body);
+    expect(await activityLog(app)).not.toContain("Appearance settings updated");
+
+    // Exact maximum length succeeds for both text fields.
+    const maxCss = "a".repeat(MAX_TEXTAREA_LENGTH);
+    const maxFooter = "b".repeat(MAX_TEXTAREA_LENGTH);
+    const atLimit = await api.put(APPEARANCE_PATH, {
+      custom_css: maxCss,
+      site_footer: maxFooter,
+    });
+    expect(atLimit.status).toBe(200);
+    expectAppearance(atLimit.body, {
+      custom_css: maxCss,
+      site_footer: maxFooter,
     });
   });
 });
