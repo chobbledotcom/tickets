@@ -61,8 +61,8 @@ const scriptedLocator = (
 
 describe("waitForInteractable", () => {
   it("waits for a lazily mounted control and checks enabled", async () => {
-    const waitFor = spy(
-      (_opts: { state: "visible"; timeout: number }) => Promise.resolve(),
+    const waitFor = spy((_opts: { state: "visible"; timeout: number }) =>
+      Promise.resolve(),
     );
     const isEnabled = spy(() => Promise.resolve(true));
     const control: WaitableControl = { isEnabled, waitFor };
