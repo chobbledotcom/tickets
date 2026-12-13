@@ -117,7 +117,10 @@ const serveHandler = async (
 };
 
 // Bunny can replace Cache-Control before its response rules inspect it.
-const keepOriginCachePolicy = (response: Response): Response => {
+const keepOriginCachePolicy = async (
+  pending: Promise<Response>,
+): Promise<Response> => {
+  const response = await pending;
   response.headers.set(
     "x-tickets-origin-cache",
     response.headers.get("cache-control") ?? "private, no-store",
@@ -130,7 +133,7 @@ const keepOriginCachePolicy = (response: Response): Response => {
 export const bunnyServeHandler = (request: Request): Promise<Response> => {
   const ip = request.headers.get("x-real-ip");
   if (!ip) throw new Error("Bunny request has no x-real-ip header");
-  return serveHandler(request, ip).then(keepOriginCachePolicy);
+  return keepOriginCachePolicy(serveHandler(request, ip));
 };
 
 /** Deno gives the client address of the TCP connection. */
