@@ -4,7 +4,11 @@
 
 import { mapValues } from "@std/collections";
 import * as v from "valibot";
-import { snakeCaseKeys } from "#shared/column-names.ts";
+import {
+  type CamelCasedDeep,
+  snakeCaseKeys,
+  type WireInput,
+} from "#shared/column-names.ts";
 import type {
   LocationCapacity,
   StockCollectionSummary,
@@ -14,20 +18,25 @@ import {
   KitReadinessKindSchema,
   type KitRollup,
 } from "#shared/stock/kit-rollup.ts";
-import {
-  type ResolvedWarehouseScan,
-  type StockLabelPage,
-  StockLabelPresetIdSchema,
-  StockScanTokenSchema,
+import type {
+  ResolvedWarehouseScan,
+  StockLabelPage,
 } from "#shared/stock/labels-and-scans.ts";
 import {
+  STOCK_ITEM_MACHINE,
+  STOCK_LOCATION_MACHINE,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
+  IdempotencyKeySchema,
   PositiveWholeNumber,
+  SkippedAccessoryReasonSchema,
+  StockLabelPresetIdSchema,
   StockLocationKindSchema,
+  StockScanTokenSchema,
 } from "#shared/stock/primitives.ts";
+import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 
@@ -86,14 +95,20 @@ export const StockItemSummarySchema = v.object({
   weight_g: MeasuredTotalSchema,
 });
 
+/** A wire shape that names one stock item: its name, its SKU, and `extra`. */
+const stockItemRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
+  v.object({ ...stringFields("name", "sku"), ...extra });
+
+/** A wire shape that names one stock item by its id as well. */
+const stockItemIdRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
+  stockItemRefSchema({ id: PositiveWholeNumber, ...extra });
+
 /** Wire shape of one required accessory blocking a kit from being ready. */
-export const KitBlockerSchema = v.object({
+export const KitBlockerSchema = stockItemRefSchema({
   available_quantity: NonNegativeWholeNumber,
   item_id: PositiveWholeNumber,
-  name: v.string(),
   reason: KitBlockerReasonSchema,
   required_quantity: PositiveWholeNumber,
-  sku: v.string(),
   status: StockItemStatusSchema,
 });
 
@@ -134,6 +149,18 @@ const STOCK_SCAN_WIRE_FIELDS = {
   scan_token: StockScanTokenSchema,
 };
 
+const stockTargetVariant = <
+  ItemEntries extends v.ObjectEntries,
+  LocationEntries extends v.ObjectEntries,
+>(
+  itemEntries: ItemEntries,
+  locationEntries: LocationEntries,
+) =>
+  v.variant("kind", [
+    v.object({ kind: v.literal("stock_item"), ...itemEntries }),
+    v.object({ kind: v.literal("stock_location"), ...locationEntries }),
+  ]);
+
 const stockKindVariant = <
   ItemFields extends v.ObjectEntries,
   LocationFields extends v.ObjectEntries,
@@ -141,18 +168,10 @@ const stockKindVariant = <
   itemFields: ItemFields,
   locationFields: LocationFields,
 ) =>
-  v.variant("kind", [
-    v.object({
-      ...STOCK_SCAN_WIRE_FIELDS,
-      kind: v.literal("stock_item"),
-      ...itemFields,
-    }),
-    v.object({
-      ...STOCK_SCAN_WIRE_FIELDS,
-      kind: v.literal("stock_location"),
-      ...locationFields,
-    }),
-  ]);
+  stockTargetVariant(
+    { ...STOCK_SCAN_WIRE_FIELDS, ...itemFields },
+    { ...STOCK_SCAN_WIRE_FIELDS, ...locationFields },
+  );
 
 /** Wire shape of one resolved scan lookup (`GET /api/admin/warehouse/scan`). */
 export const WarehouseScanResultSchema = stockKindVariant(
@@ -190,6 +209,195 @@ export const WarehouseLabelsResponseSchema = v.object({
   total: NonNegativeWholeNumber,
 });
 
+/** Request body for `POST /api/admin/stock-items/:itemId/transition`. */
+export const StockItemTransitionBodySchema = v.object({
+  ...STOCK_ITEM_MACHINE.TransitionSchema.entries,
+  idempotency_key: v.optional(IdempotencyKeySchema),
+});
+
+/** The status command that the transition body gives. */
+export const StockItemTransitionCommandSchema = v.pipe(
+  StockItemTransitionBodySchema,
+  v.transform(({ idempotency_key, ...command }) => ({
+    ...command,
+    idempotencyKey: idempotency_key,
+  })),
+);
+
+/** Request body for `POST /api/admin/stock-items/:itemId/move`. */
+export const StockItemMoveBodySchema = v.object({
+  allow_overload: v.optional(v.boolean("allow_overload must be true or false")),
+  idempotency_key: v.optional(IdempotencyKeySchema),
+  include_accessories: v.optional(
+    v.boolean("include_accessories must be true or false"),
+  ),
+  location_id: integerAtLeast(1, "location_id must be a positive whole number"),
+  [REVISION_FIELD]: RevisionSchema,
+});
+
+/** The move command that the move body gives. A flag that the body leaves
+ *  out is off. */
+export const StockItemMoveCommandSchema = v.pipe(
+  StockItemMoveBodySchema,
+  v.transform((body) => ({
+    allowOverload: body.allow_overload ?? false,
+    idempotencyKey: body.idempotency_key,
+    includeAccessories: body.include_accessories ?? false,
+    locationId: body.location_id,
+    revision: body.revision,
+  })),
+);
+export type MoveStockItemCommand = v.InferOutput<
+  typeof StockItemMoveCommandSchema
+>;
+
+/** One overloaded location reported by a `409 location_overloaded` move refusal. */
+export const StockLocationOverloadSchema = v.object({
+  location_id: PositiveWholeNumber,
+  location_path: v.string(),
+  max_volume_cm3: v.nullable(NonNegativeWholeNumber),
+  max_weight_g: v.nullable(NonNegativeWholeNumber),
+  projected_volume_cm3: NonNegativeWholeNumber,
+  projected_weight_g: NonNegativeWholeNumber,
+});
+/** One location whose weight or volume limit a move pushes further over. */
+export type StockLocationOverload = CamelCasedDeep<
+  v.InferOutput<typeof StockLocationOverloadSchema>
+>;
+
+/** Wire shape of a `409 location_overloaded` move conflict. */
+export const StockLocationOverloadConflictSchema = v.object({
+  code: v.literal("location_overloaded"),
+  error: NonEmptyTextSchema,
+  overload: StockLocationOverloadSchema,
+});
+
+/* jscpd:ignore-start -- static data, not code */
+/** One accessory moved atomically alongside its parent item. */
+export const MovedAccessoryWireSchema = stockItemIdRefSchema({
+  revision: RevisionSchema,
+});
+export type MovedAccessory = CamelCasedDeep<
+  v.InferOutput<typeof MovedAccessoryWireSchema>
+>;
+
+/** One reachable accessory that stayed behind during a parent move. */
+export const SkippedAccessoryWireSchema = stockItemIdRefSchema({
+  reason: SkippedAccessoryReasonSchema,
+});
+export type SkippedAccessory = CamelCasedDeep<
+  v.InferOutput<typeof SkippedAccessoryWireSchema>
+>;
+
+/** One stock item snapshot compared in a warehouse bin audit. */
+export const AuditItemWireSchema = stockItemIdRefSchema({
+  location_id: PositiveWholeNumber,
+  location_path: v.string(),
+  quantity: NonNegativeWholeNumber,
+  revision: RevisionSchema,
+  status: StockItemStatusSchema,
+});
+export type AuditItemSummary = CamelCasedDeep<
+  v.InferOutput<typeof AuditItemWireSchema>
+>;
+
+export const InspectAccessoryWireSchema = stockItemRefSchema({
+  accessory_item_id: PositiveWholeNumber,
+  location_path: v.string(),
+  packed_inside_parent: v.boolean(),
+  quantity_required: PositiveWholeNumber,
+  required_in_kit: v.boolean(),
+  status: StockItemStatusSchema,
+});
+export type InspectedAccessory = CamelCasedDeep<
+  v.InferOutput<typeof InspectAccessoryWireSchema>
+>;
+
+export const InspectAttributeWireSchema = v.object({
+  attribute_name: v.string(),
+  option_text: v.string(),
+});
+export type InspectedAttribute = CamelCasedDeep<
+  v.InferOutput<typeof InspectAttributeWireSchema>
+>;
+/* jscpd:ignore-end */
+
+const LOCATION_REF_FIELDS = {
+  ...stringFields("name", "path"),
+  id: PositiveWholeNumber,
+  status: StockLocationStatusSchema,
+};
+
+export const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
+
+/** What a move response holds beside the item and the replay flag. */
+export const MOVE_RESPONSE_FIELDS = {
+  location_capacity: LocationCapacitySchema,
+  moved_accessories: v.array(MovedAccessoryWireSchema),
+  skipped_accessories: v.array(SkippedAccessoryWireSchema),
+};
+
+/** The response of one item write: the item as `itemSchema` gives it, whether
+ *  the write was a replay, and `extra`. A transition has no extra field. */
+export const itemWriteResponseSchema = <
+  ItemSchema extends v.GenericSchema,
+  Extra extends v.ObjectEntries,
+>(
+  itemSchema: ItemSchema,
+  extra: Extra,
+) => v.object({ item: itemSchema, replayed: v.boolean(), ...extra });
+
+/** Inspect response envelope around `itemSchema` and `locationSchema`. */
+export const inspectResponseSchema = <
+  ItemSchema extends v.GenericSchema,
+  LocationSchema extends v.GenericSchema,
+>(
+  itemSchema: ItemSchema,
+  locationSchema: LocationSchema,
+) =>
+  stockTargetVariant(
+    {
+      accessories: v.array(InspectAccessoryWireSchema),
+      allowed_events: v.array(STOCK_ITEM_MACHINE.EventSchema),
+      attributes: v.array(InspectAttributeWireSchema),
+      item: itemSchema,
+      kit_summary: KitSummarySchema,
+      location: InspectLocationRefWireSchema,
+    },
+    {
+      allowed_events: v.array(STOCK_LOCATION_MACHINE.EventSchema),
+      capacity: LocationCapacitySchema,
+      expected_items: v.array(AuditItemWireSchema),
+      location: locationSchema,
+    },
+  );
+
+/** Browser-pure item/location wire projections for `/stock-scanner.js`. */
+const ScannerItemWireSchema = v.looseObject({
+  id: PositiveWholeNumber,
+  name: v.string(),
+  quantity: NonNegativeWholeNumber,
+  revision: RevisionSchema,
+  sku: v.string(),
+  status: StockItemStatusSchema,
+  weight_g: v.nullable(NonNegativeWholeNumber),
+});
+
+export const ScannerMoveResponseSchema = itemWriteResponseSchema(
+  ScannerItemWireSchema,
+  MOVE_RESPONSE_FIELDS,
+);
+export const ScannerTransitionResponseSchema = itemWriteResponseSchema(
+  ScannerItemWireSchema,
+  {},
+);
+export const ScannerInspectResponseSchema = inspectResponseSchema(
+  ScannerItemWireSchema,
+  v.looseObject(LOCATION_REF_FIELDS),
+);
+export const [ScannerInspectItemSchema, ScannerInspectLocationSchema] =
+  ScannerInspectResponseSchema.options;
+
 /** Recursively rename every object key in a plain wire value to snake_case. */
 const toWireValue = (value: unknown): unknown =>
   typeof value !== "object" || value === null
@@ -198,39 +406,47 @@ const toWireValue = (value: unknown): unknown =>
       ? value.map(toWireValue)
       : mapValues(snakeCaseKeys(value), toWireValue);
 
-const serializeWire =
-  <Input, Schema extends v.GenericSchema>(schema: Schema) =>
+/** A serializer of one wire shape. It takes the value under the names of
+ *  the code or of the wire, and answers it under the names of the wire. */
+export const serializeWire =
+  <Schema extends v.GenericSchema, Input = WireInput<v.InferInput<Schema>>>(
+    schema: Schema,
+  ) =>
   (value: Input): v.InferOutput<Schema> =>
     v.parse(schema, toWireValue(value));
 
+export const wireMoveOverloadConflict = serializeWire(
+  StockLocationOverloadConflictSchema,
+);
+
 export const wireLocationCapacity = serializeWire<
-  LocationCapacity,
-  typeof LocationCapacitySchema
+  typeof LocationCapacitySchema,
+  LocationCapacity
 >(LocationCapacitySchema);
 
 export const wireStockSummary = serializeWire<
-  StockCollectionSummary,
-  typeof StockItemSummarySchema
+  typeof StockItemSummarySchema,
+  StockCollectionSummary
 >(StockItemSummarySchema);
 
-export const wireKitSummary = serializeWire<KitRollup, typeof KitSummarySchema>(
+export const wireKitSummary = serializeWire<typeof KitSummarySchema, KitRollup>(
   KitSummarySchema,
 );
 
 export const wireWarehouseScanResult = serializeWire<
-  ResolvedWarehouseScan,
-  typeof WarehouseScanResultSchema
+  typeof WarehouseScanResultSchema,
+  ResolvedWarehouseScan
 >(WarehouseScanResultSchema);
 
 export const wireWarehouseScanConflict = serializeWire<
+  typeof WarehouseScanConflictSchema,
   {
     readonly error: string;
     readonly matches: readonly ResolvedWarehouseScan[];
-  },
-  typeof WarehouseScanConflictSchema
+  }
 >(WarehouseScanConflictSchema);
 
 export const wireWarehouseLabels = serializeWire<
-  StockLabelPage,
-  typeof WarehouseLabelsResponseSchema
+  typeof WarehouseLabelsResponseSchema,
+  StockLabelPage
 >(WarehouseLabelsResponseSchema);

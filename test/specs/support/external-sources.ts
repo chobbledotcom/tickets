@@ -6,7 +6,8 @@
 // jscpd:ignore-start
 import { expect } from "@std/expect";
 import { t } from "#i18n";
-import { askedAsKey, jsonWrite } from "#test/specs/support/api-request.ts";
+import { jsonWrite } from "#src/ui/client/dom.ts";
+import { askedAsKey } from "#test/specs/support/api-request.ts";
 import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
 import {
   listingIdNamed,

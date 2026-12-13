@@ -1,8 +1,15 @@
-import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
+import { readBatchPrimary } from "#db/read.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import {
+  attachStockItemAccessory,
+  directKitLinks,
+  kitLinkOps,
+} from "#db/stock/accessories.ts";
 import {
   deleteStockItem,
-  getStockItem,
-  stockItemEditData,
+  itemMovementsQuery,
+  shownMovement,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
@@ -122,25 +129,28 @@ const placeName = (place: MovementPlace): string =>
  *  `none` denotes no row of history, no status, or no location. A location
  *  is its path. */
 const stored = async (id: number) => {
-  const row = await getStockItem(id);
-  const {
-    accessories,
-    choices,
-    movements: rows,
-    parents,
-  } = await stockItemEditData(id);
+  const [[row], links, history] = await readBatchPrimary([
+    from(tables.stock_items, { location: {} })
+      .where({ id })
+      .select((item) => ({
+        location: item.location.path,
+        revision: item.revision,
+        status: item.status,
+      })),
+    directKitLinks(id).probe(),
+    itemMovementsQuery(id),
+  ]);
+  const newest = history[0] && shownMovement(history[0]);
   return {
-    linked: accessories.length > 0 || parents.length > 0,
-    location:
-      choices.locations.find((location) => location.id === row?.locationId)
-        ?.path ?? "none",
-    newestFrom: rows[0]?.fromStatus ?? "none",
-    newestFromLocation: placeName(rows[0]?.fromPlace ?? "none"),
-    newestKind: rows[0]?.kind ?? "none",
-    newestTo: rows[0]?.toStatus ?? "none",
-    newestToLocation: placeName(rows[0]?.toPlace ?? "none"),
+    linked: links.length > 0,
+    location: row?.location ?? "none",
+    newestFrom: newest?.fromStatus ?? "none",
+    newestFromLocation: placeName(newest?.fromPlace ?? "none"),
+    newestKind: newest?.kind ?? "none",
+    newestTo: newest?.toStatus ?? "none",
+    newestToLocation: placeName(newest?.toPlace ?? "none"),
     revision: row?.revision ?? 0,
-    rows: rows.length,
+    rows: history.length,
     status: row?.status ?? ("absent" as const),
   };
 };

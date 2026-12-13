@@ -96,11 +96,11 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
       [
         "CBL-XLR",
         "XLR Cables",
-        "Accessory",
-        "12",
-        "Available",
-        "No kit",
         "B1",
+        "Available",
+        "12",
+        "Accessory",
+        "No kit",
         "Tent, Festival Hire",
       ],
     ]);

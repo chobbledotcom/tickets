@@ -16,18 +16,23 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
-  allKitLinksQuery,
   hasKitLinks,
   hasMultiUnitAccessoryLink,
-  kitItemChoicesQuery,
+  itemKitReads,
   kitMembersOf,
+  type StockItemKitMember,
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
   hasListingLinks,
   hasMultiUnitListingLink,
   itemListingsQuery,
+  type StockItemListingMember,
 } from "#db/stock/item-listings.ts";
+import type {
+  LinkOptionChoice,
+  LocationPathRow,
+} from "#db/stock/link-writes.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -43,7 +48,7 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
-import { byId } from "#fp";
+import { byId, requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -64,7 +69,7 @@ import {
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
-import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
@@ -88,10 +93,13 @@ const allRows = requestCachedTable(table, "id");
 /** Every stock item row. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
 
+const itemLinkOptionsQuery = () =>
+  from(table).sortedBy("id").pick("id", "name", "sku", "status");
+
 /** Narrow item fields for image link pickers. */
 export const getStockItemLinkOptions = (): Promise<
   Pick<StockItem, "id" | "name" | "sku" | "status">[]
-> => readRows(from(table).sortedBy("id").pick("id", "name", "sku", "status"));
+> => readRows(itemLinkOptionsQuery());
 
 /** The id and the name of each listing, for a list of choices. */
 export const listingChoicesQuery = () =>
@@ -100,8 +108,12 @@ export const listingChoicesQuery = () =>
 const locationChoicesQuery = () =>
   from(tables.stock_locations).pick("id", "path");
 
+export type StockItemChoices = {
+  readonly locations: readonly LocationPathRow[];
+};
+
 /** Read just the location paths on the primary, not a cache of the catalogue. */
-export const stockItemChoices = async () => ({
+export const stockItemChoices = async (): Promise<StockItemChoices> => ({
   locations: inTreeOrder(await queryAllPrimary(locationChoicesQuery())),
 });
 
@@ -205,7 +217,7 @@ const movementColumns = columnsNamed([
 
 /** The history of one item, newest first. Each row reads the path of each
  *  location that it names in the same statement. */
-const itemMovementsQuery = (id: number) =>
+export const itemMovementsQuery = (id: number) =>
   from(tables.stock_movements, { fromLocation: {}, toLocation: {} })
     .where({ stockItemId: id })
     .orderBy((movement) => [desc(movement.id)])
@@ -218,7 +230,7 @@ const itemMovementsQuery = (id: number) =>
 /** One stored row of history as the page shows it. Each location becomes
  *  the place that the page names. The table refuses a status change with no
  *  status before it, so such a row is a fault. */
-const shownMovement = ({
+export const shownMovement = ({
   fromLocationId,
   fromPath,
   fromStatus,
@@ -248,41 +260,68 @@ const shownMovement = ({
     : { ...shown, fromStatus, kind };
 };
 
-/** Read choices, kit links, listing links, and history in one primary batch. */
-export const stockItemEditData = async (id: number) => {
-  const [listings, locations, movements, items, links, linkedListings] =
-    await readBatchPrimary([
-      listingChoicesQuery(),
-      locationChoicesQuery(),
-      itemMovementsQuery(id),
-      kitItemChoicesQuery(),
-      allKitLinksQuery(),
-      itemListingsQuery(id),
-    ]);
-  const linkedListingIds = new Set(
-    linkedListings.map((link) => link.listingId),
-  );
+/** The identity and task data shown beside an item. */
+export type StockItemOverview = {
+  readonly accessories: readonly StockItemKitMember[];
+  readonly attachableChoices: readonly Pick<StockItem, "id" | "name" | "sku">[];
+  readonly attachableListings: readonly LinkOptionChoice[];
+  readonly kitRollup: KitRollup;
+  readonly linkedListings: readonly StockItemListingMember[];
+  readonly location: LocationPathRow;
+  readonly movements: readonly StockMovement[];
+  readonly parents: readonly StockItemKitMember[];
+};
+
+/** Only a writable, non-retired item offers new kit and listing links. */
+export const stockItemOverviewData = async (
+  item: StockItem,
+  writable: boolean,
+): Promise<StockItemOverview> => {
+  const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
+  const choiceReads = canAttach
+    ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
+    : ([] as const);
+  const [
+    items,
+    links,
+    locations,
+    linkedListings,
+    movements,
+    listings,
+    choices,
+  ] = await readBatchPrimary([
+    ...itemKitReads(item.id, canAttach),
+    itemListingsQuery(item.id),
+    itemMovementsQuery(item.id),
+    ...choiceReads,
+  ]);
+  const itemById = byId(items);
+  const locationId = requiredMapValue(itemById, item.id).locationId;
   return {
-    ...kitMembersOf(links, items, locations, id),
-    attachableChoices: attachableAccessoryChoices(id, items, links),
-    attachableListings: attachableListingChoices(
-      listings.toReversed(),
-      linkedListingIds,
-    ),
-    choices: { locations: inTreeOrder(locations) },
+    ...kitMembersOf(links, items, locations, item.id),
+    attachableChoices: choices
+      ? attachableAccessoryChoices(item.id, choices, links)
+      : [],
+    attachableListings: listings
+      ? attachableListingChoices(
+          listings.toReversed(),
+          new Set(linkedListings.map((link) => link.listingId)),
+        )
+      : [],
     kitRollup: kitRollupFor(
-      id,
-      byId(items),
+      item.id,
+      itemById,
       links,
       settingsRead.warehouseReservedReady,
     ),
     linkedListings,
+    location: requiredMapValue(byId(locations), locationId),
     movements: movements.map(shownMovement),
   };
 };
 
 /** Add one row to the history of an item, on the transaction of its write. */
-const recordMovement = (
+export const recordMovement = (
   tx: TxScope,
   item: Pick<StockItem, "id" | "status">,
   movement: SavedMovement,
@@ -292,6 +331,7 @@ const recordMovement = (
       created: nowIso(),
       fromLocationId: movement.fromLocationId,
       fromStatus: movement.fromStatus,
+      idempotencyKey: movement.idempotencyKey ?? null,
       kind: movement.kind,
       stockItemId: item.id,
       toLocationId: movement.toLocationId,
@@ -339,13 +379,74 @@ export const stockItemWrites = revisionWrites({
   },
 });
 
+/** Look up an existing movement row by client idempotency key on an open tx. */
+export const findMovementByIdempotencyKey = (
+  tx: TxScope,
+  idempotencyKey: string,
+) =>
+  firstRowOn(
+    tx,
+    from(tables.stock_movements)
+      .where({ idempotencyKey })
+      .pick("fromStatus", "kind", "stockItemId", "toLocationId", "toStatus"),
+  );
+
+/** Check whether `idempotencyKey` already recorded a movement inside `tx`.
+ *  Returns `null` when unseen, `errorResult("idempotency_conflict")` when
+ *  reused for a different item/command, or the live item snapshot to replay. */
+export const replayStockItemByKeyOn = async (
+  tx: TxScope,
+  id: number,
+  idempotencyKey: string | undefined,
+  matches: (
+    prior: NonNullable<
+      Awaited<ReturnType<typeof findMovementByIdempotencyKey>>
+    >,
+  ) => boolean,
+): Promise<Result<
+  StockItem & { attributeOptionIds: number[] },
+  "idempotency_conflict"
+> | null> => {
+  if (idempotencyKey === undefined) return null;
+  const prior = await findMovementByIdempotencyKey(tx, idempotencyKey);
+  if (prior === undefined) return null;
+  if (prior.stockItemId !== id || !matches(prior)) {
+    return errorResult("idempotency_conflict");
+  }
+  const current = await readCheckedRowOn(table)(tx, id);
+  return okResult(await stockSnapshotOn(tx, "stock_item", current));
+};
+
+const replayTransitionOn = (
+  tx: TxScope,
+  id: number,
+  command: StockItemTransition,
+) =>
+  replayStockItemByKeyOn(tx, id, command.idempotencyKey, (prior) => {
+    if (prior.kind !== "status_change") return false;
+    const fromStatus = requireValue(
+      prior.fromStatus,
+      "status_change movement missing from_status",
+    );
+    return (
+      STOCK_ITEM_MACHINE.moveOrRefusal(fromStatus, command.event) ===
+      prior.toStatus
+    );
+  });
+
 /** Move one item to another status. The change and its row of history
  *  commit together. Retiring an item that still holds kit or listing links
- *  is refused. */
+ *  is refused. A command that repeats a replay key answers the row and
+ *  writes nothing. */
 export const transitionStockItem: (
   id: number,
   command: StockItemTransition,
-) => Promise<Result<StockItem, StockItemTransitionFailure>> = statusCommand({
+) => Promise<
+  Result<
+    StockItem & { attributeOptionIds: number[]; replayed: boolean },
+    StockItemTransitionFailure
+  >
+> = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
   check: async (tx, id, next) => {
     if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
@@ -353,10 +454,11 @@ export const transitionStockItem: (
     return (await hasListingLinks(tx, id)) ? "has_listing_links" : null;
   },
   machine: STOCK_ITEM_MACHINE,
+  replay: replayTransitionOn,
   rows: recordsOf(table),
   target: "stock_item",
-  written: (tx, item, stored) =>
-    recordMovement(tx, item, statusChangeOf(stored)),
+  written: (tx, item, stored, command) =>
+    recordMovement(tx, item, statusChangeOf(stored, command.idempotencyKey)),
 });
 
 /** Delete one item, its history, and its attributes, notes, and image uses. */

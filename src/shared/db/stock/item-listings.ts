@@ -7,21 +7,16 @@
 
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { existsOn, recordsOf } from "#db/record-table.ts";
-import {
-  among,
-  and,
-  equal,
-  greaterThan,
-  not,
-  notInQuery,
-} from "#db/select/expression.ts";
+import { recordsOf } from "#db/record-table.ts";
+import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { packedKitLinksQuery } from "#db/stock/accessories.ts";
 import {
   commitLinkWrite,
+  hasLinksFor,
   itemSummaryQuery,
+  multiUnitLinkCheck,
   pairLinkOps,
   requireAttachPair,
   type StockMemberSummary,
@@ -35,14 +30,13 @@ import {
   updateItemListingRefusalOrNull,
 } from "#shared/stock/item-listings.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
-import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 
 const linksTable = tables.stock_item_listings;
 const itemsTable = tables.stock_items;
 
 export type StockItemListing = DecodedRowOf<"stock_item_listings">;
 
-/** One linked listing shown on a stock item's Edit tab. */
+/** One linked listing on a stock item Overview. */
 export type StockItemListingMember = StockItemListing & {
   readonly listingName: string;
 };
@@ -51,23 +45,15 @@ export type StockItemListingMember = StockItemListing & {
 export type ListingStockMember = StockItemListing & StockMemberSummary;
 
 /** Whether a stock item is linked to any listing. */
-export const hasListingLinks = (tx: TxScope, id: number): Promise<boolean> =>
-  existsOn(tx, from(linksTable).where({ stockItemId: id }));
+export const hasListingLinks = hasLinksFor((stockItemId) =>
+  from(linksTable).where({ stockItemId }),
+);
 
 /** Whether any listing link requires more than 1 unit of this stock item. */
-export const hasMultiUnitListingLink = (
-  tx: TxScope,
-  id: number,
-): Promise<boolean> =>
-  existsOn(
-    tx,
-    from(linksTable).where((link) =>
-      and(
-        equal(link.stockItemId, id),
-        greaterThan(link.quantityRequired, UNIT_QUANTITY),
-      ),
-    ),
-  );
+export const hasMultiUnitListingLink = multiUnitLinkCheck(
+  () => from(linksTable),
+  (link) => link.stockItemId,
+);
 
 const listingLinksWithNames = (stockItemId?: number) => {
   const base = from(linksTable, { listing: {} });
@@ -83,7 +69,7 @@ const listingLinksWithNames = (stockItemId?: number) => {
 /** Every item-to-listing name pair for the stock list table. */
 export const allItemListingLinksQuery = () => listingLinksWithNames();
 
-/** One item's linked listings for its Edit tab. */
+/** The listings that one item supplies. */
 export const itemListingsQuery = (stockItemId: number) =>
   listingLinksWithNames(stockItemId);
 

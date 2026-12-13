@@ -52,6 +52,7 @@ describe("CLI describe", () => {
       "questions",
       "redirects",
       "reviews",
+      "settings",
       "site-pages",
       "stock-items",
       "stock-locations",

@@ -26,6 +26,7 @@ export const STATIC_ASSET_OUTFILES = {
   order: `${STATIC_DIR}/order.js`,
   scanner: `${STATIC_DIR}/scanner.js`,
   scannerSw: `${STATIC_DIR}/scanner-sw.js`,
+  stockScanner: `${STATIC_DIR}/stock-scanner.js`,
 } as const;
 
 /** Source SCSS stylesheet compiled to {@link STATIC_ASSET_OUTFILES.css}. */

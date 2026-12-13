@@ -270,13 +270,11 @@ export const AREAS_M_Z = {
       stockItemListingDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings/:listingId/detach`,
     },
   ),
-  // Staff print QR label sheets and open records by permanent scan token.
+  // Staff print QR label sheets.
   stockLabels: {
     audience: STAFF_ADMIN_LEVELS,
     view: {
       stockLabels: "/admin/stock/labels",
-      stockScanItem: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_item.scanCode}/:token`,
-      stockScanLocation: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_location.scanCode}/:token`,
     },
   },
   // Staff manage the places that hold stock. Only an owner deletes one.
@@ -285,6 +283,15 @@ export const AREAS_M_Z = {
     STOCK_TARGETS.stock_location.singular,
     STOCK_TARGETS.stock_location.basePath,
   ),
+  // Door staff run the warehouse QR scanner and open scan links.
+  stockScanner: {
+    audience: DOOR_ADMIN_LEVELS,
+    view: {
+      stockScanItem: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_item.scanCode}/:token`,
+      stockScanLocation: `${STOCK_SCAN_PATH_PREFIX}${STOCK_TARGETS.stock_location.scanCode}/:token`,
+      stockScanner: "/admin/stock/scanner",
+    },
+  },
   support: {
     audience: OWNER_AUDIENCE,
     view: {

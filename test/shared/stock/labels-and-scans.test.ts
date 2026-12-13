@@ -12,9 +12,9 @@ import {
   parseWarehouseScanInput,
   STOCK_LABEL_PRESETS,
   STOCK_LABEL_WORDS,
-  stockCompactScanCode,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
+import { stockCompactScanCode } from "#shared/stock/targets.ts";
 
 const parseQuery = (query: string, attributesEnabled = true) =>
   parseStockLabelQuery(new URLSearchParams(query), { attributesEnabled });

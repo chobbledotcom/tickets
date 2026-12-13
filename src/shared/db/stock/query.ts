@@ -82,6 +82,7 @@ const locationCapacityQuery = () =>
     "maxVolumeCm3",
     "maxWeightG",
     "parentId",
+    "path",
   );
 
 const onHandMeasureItemsQuery = () =>
@@ -89,25 +90,31 @@ const onHandMeasureItemsQuery = () =>
     .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
     .pick(...STOCK_MEASURE_COLUMNS);
 
-/** Compute live subtree capacities for all warehouse locations in one batch. */
-export const getLocationCapacityMap = async (
-  primary = false,
-): Promise<ReadonlyMap<number, LocationCapacity>> => {
-  const reader = primary ? readBatchPrimary : readBatch;
-  const [locations, items, packedLinks] = await reader([
+/** The three reads that `locationCapacities` takes: the locations, the
+ *  items on hand, and the packed kit links. */
+export const capacityReads = () =>
+  [
     locationCapacityQuery(),
     onHandMeasureItemsQuery(),
     packedKitLinksQuery(),
-  ]);
-  return locationCapacities(locations, items, packedLinks);
-};
+  ] as const;
+
+/** Compute live subtree capacities for all warehouse locations in one batch.
+ *  `read` names where the batch runs: a replica, the primary, or an open
+ *  transaction. */
+export const getLocationCapacityMap = async (
+  read: typeof readBatch = readBatch,
+): Promise<ReadonlyMap<number, LocationCapacity>> =>
+  locationCapacities(...(await read(capacityReads())));
 
 /** Hydrate snake_case `capacity` onto stock location JSON API rows. */
 export const hydrateLocationCapacity =
   (primary = false) =>
   async (rows: readonly { readonly id: number }[]): Promise<HydratedRows> => {
     if (rows.length === 0) return new Map();
-    const capacities = await getLocationCapacityMap(primary);
+    const capacities = await getLocationCapacityMap(
+      primary ? readBatchPrimary : readBatch,
+    );
     return mapById((row: { readonly id: number }) => ({
       capacity: wireLocationCapacity(requiredMapValue(capacities, row.id)),
     }))(rows);

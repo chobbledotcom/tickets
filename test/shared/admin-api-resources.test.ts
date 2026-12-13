@@ -146,6 +146,13 @@ describe("admin api resource table", () => {
         serves: { create: true, delete: true, list: true },
       }),
       reviews: declared("Review", "reviews"),
+      settings: declared("Settings", "settings", {
+        custom: {
+          appearance: route("GET", "appearance"),
+          updateAppearance: route("PUT", "appearance"),
+        },
+        serves: {},
+      }),
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
       }),
@@ -158,6 +165,7 @@ describe("admin api resource table", () => {
           ...warehouseRoutes("itemId"),
           accessories: route("GET", ":itemId/accessories"),
           listings: route("GET", ":itemId/listings"),
+          move: route("POST", ":itemId/move"),
         },
       }),
       "stock-locations": declared("Location", "stock-locations", {
@@ -165,6 +173,7 @@ describe("admin api resource table", () => {
       }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
+          inspect: route("GET", "inspect"),
           labels: route("GET", "labels"),
           scan: route("GET", "scan"),
           settings: route("GET", "settings"),

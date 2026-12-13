@@ -181,8 +181,15 @@ export const stockTables = declaredTables([
             sql`(kind = 'receive' AND from_status IS NULL AND from_location_id IS NULL) OR (kind = 'status_change' AND from_status IS NOT NULL AND from_status <> to_status AND from_location_id IS NULL AND to_location_id IS NULL) OR (kind = 'move' AND from_status IS NOT NULL AND from_status = to_status AND from_location_id IS NOT NULL AND to_location_id IS NOT NULL AND from_location_id <> to_location_id)`,
           )(wholeNumberStartingAtNull),
         ],
+        ["idempotency_key", textStartingAtNull],
       ],
-      indexes: [plainIndex("idx_stock_movements_item", "stock_item_id")],
+      indexes: [
+        plainIndex("idx_stock_movements_item", "stock_item_id"),
+        {
+          ...uniqueIndex("idx_stock_movements_idempotency", "idempotency_key"),
+          where: sql`idempotency_key IS NOT NULL`,
+        },
+      ],
     },
   ],
   [

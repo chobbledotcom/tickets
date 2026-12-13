@@ -1,14 +1,10 @@
-/**
- * Linked listings panel on a stock item Edit tab and linked stock panel on a
- * listing's Stock tab.
- */
+/** Linked listings on a stock item Overview and linked stock on a listing. */
 
 import type {
   ListingStockMember,
   StockItemListingMember,
 } from "#db/stock/item-listings.ts";
-import type { StockItem } from "#db/stock/items.ts";
-import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
+import type { StockItemOverview } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
@@ -22,16 +18,14 @@ import {
   type LinkSectionLabels,
   quantityRequiredColumn,
   type StockItemChoice,
-  StockItemLinkSection,
-  type StockItemLinkSectionLabels,
+  stockLinkTable,
   stockMemberColumns,
 } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 
 /* jscpd:ignore-start -- static data, not code */
-const LISTING_LINK_LABELS: StockItemLinkSectionLabels = {
+const LISTING_LINK_LABELS: LinkSectionLabels = {
   attach: "stock.listings.attach",
-  attachDestination: "stockItemListingAttach",
   choiceFieldName: "listingId",
   choiceLabel: "stock.item.listing",
   choosePrompt: "stock.listings.choose_listing",
@@ -63,38 +57,38 @@ const detachListingColumn = <
     fromSide,
   );
 
-const linkedListingsTable = defineTable<StockItemListingMember>([
-  recordLinkColumn(
-    "stock.item.listing",
-    "listing",
-    (row) => row.listingId,
-    (row) => row.listingName,
-  ),
-  quantityRequiredColumn((row) => row.quantityRequired),
+const linkedListingsTable = stockLinkTable<StockItemListingMember>(
+  [
+    recordLinkColumn(
+      "stock.item.listing",
+      "listing",
+      (row) => row.listingId,
+      (row) => row.listingName,
+    ),
+    quantityRequiredColumn((row) => row.quantityRequired),
+  ],
   detachListingColumn(),
-]);
+);
 
 const listingStockTable = defineTable<ListingStockMember>([
   ...stockMemberColumns<ListingStockMember>(),
   detachListingColumn("listing"),
 ]);
 
-/** The linked listings section rendered on one stock item's Edit tab. */
+/** The linked listings on a stock item Overview. */
 export const StockItemListingsPanel = ({
   attachableListings,
-  item,
+  itemId,
   linkedListings,
-}: {
-  attachableListings: readonly LinkOptionChoice[];
-  item: Pick<StockItem, "id" | "status">;
-  linkedListings: readonly StockItemListingMember[];
+}: Pick<StockItemOverview, "attachableListings" | "linkedListings"> & {
+  itemId: number;
 }): JSX.Element => (
-  <StockItemLinkSection
+  <LinkSection
+    attachAction={adminPath("stockItemListingAttach", { id: itemId })}
     choices={attachableListings}
-    item={item}
     labels={LISTING_LINK_LABELS}
     rows={linkedListings}
-    table={linkedListingsTable}
+    table={linkedListingsTable()}
   />
 );
 

@@ -1,16 +1,11 @@
-/**
- * Admin stock item page templates: the list, the create page, the Edit tab
- * with its status buttons and history, and the delete page.
- */
+/** Stock collection, item Overview, and record forms. */
 
-import type { StockItemKitMember } from "#db/stock/accessories.ts";
-import type { StockItemListingMember } from "#db/stock/item-listings.ts";
 import type {
   StockItem,
+  StockItemChoices,
+  StockItemOverview,
   StockMovement,
-  stockItemChoices,
 } from "#db/stock/items.ts";
-import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
@@ -23,7 +18,7 @@ import {
   stockFilterHref,
 } from "#shared/stock/filters.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
-import type { KitReadinessKind, KitRollup } from "#shared/stock/kit-rollup.ts";
+import type { KitReadinessKind } from "#shared/stock/kit-rollup.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -34,10 +29,8 @@ import {
   recordName,
 } from "#templates/admin/delete-page.tsx";
 import {
-  addButton,
   catalogParagraph,
   defineRecordPages,
-  editNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
 import {
@@ -45,16 +38,18 @@ import {
   type StockFilterBarView,
 } from "#templates/admin/stock/filter-bar.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
+import { stockIdentityColumns } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
+  StockRecordSheet,
   sectionedFields,
   sectionOf,
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { idOptions } from "#templates/components/select-field.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
@@ -66,9 +61,6 @@ import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
-
-/** The locations that an item names by id, shown by path. */
-export type StockItemChoices = Awaited<ReturnType<typeof stockItemChoices>>;
 
 /** The box of one field. `locationId` becomes a list of location paths. */
 const boxWithChoices =
@@ -134,15 +126,14 @@ const kitReadinessWord = catalogLabel("stock.kit.state");
 /** The columns of the list. A row names its location by the path, its kit
  *  readiness, and its linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
-  translatedTableColumn("stock.item.sku", (item) => item.sku),
-  editNameColumn("stockItem"),
-  wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
-  translatedTableColumn("stock.item.quantity", (item) => item.quantity),
+  ...stockIdentityColumns<StockItemListRow>((item) => item.id),
+  translatedTableColumn("stock.item.location", (item) => item.locationPath),
   wordColumn("stock.item.status", "stock.item_status", "status"),
+  translatedTableColumn("stock.item.quantity", (item) => item.quantity),
+  wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
   translatedTableColumn("stock.kit.readiness", (item) =>
     kitReadinessWord(item.kitReadiness),
   ),
-  translatedTableColumn("stock.item.location", (item) => item.locationPath),
   translatedTableColumn("stock.item.listings", (item) =>
     item.listingNames.length === 0 ? "—" : item.listingNames.join(", "),
   ),
@@ -189,57 +180,49 @@ const movementTable = defineTable<StockMovement>([
   translatedTableColumn("stock.movement.to", movementEnd(1)),
 ]);
 
-/** The Edit tab of the page of an item, with the status, its linked listings,
- *  its kit links, and the history below the form. */
 export const StockItemEditPanel = ({
-  accessories,
-  attachableChoices,
-  attachableListings,
   choices,
   item,
-  kitRollup,
-  linkedListings,
-  movements,
-  parents,
   error,
   values,
 }: {
-  accessories: readonly StockItemKitMember[];
-  attachableChoices: readonly StockItemChoice[];
-  attachableListings: readonly LinkOptionChoice[];
   choices: StockItemChoices;
   item: StockItem;
-  kitRollup: KitRollup;
-  linkedListings: readonly StockItemListingMember[];
-  movements: readonly StockMovement[];
-  parents: readonly StockItemKitMember[];
-} & SubmittedValueProps): JSX.Element => (
-  <>
-    {revisionEditPanel("stockItemEdit")(
-      item,
-      error,
-      values,
-      itemSections(
-        choices,
-        values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
-      ),
-    )}
+} & SubmittedValueProps): JSX.Element =>
+  revisionEditPanel("stockItemEdit")(
+    item,
+    error,
+    values,
+    itemSections(
+      choices,
+      values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
+    ),
+  );
+
+export const StockItemOverviewPanel = (
+  item: StockItem,
+  overview: StockItemOverview,
+): JSX.Element => (
+  <StockRecordSheet
+    facts={[
+      { label: t("stock.item.sku"), value: item.sku },
+      {
+        href: adminPath("stockLocation", { id: overview.location.id }),
+        label: t("stock.item.location"),
+        value: overview.location.path,
+      },
+      { label: t("stock.item.status"), value: statusWord(item.status) },
+      { label: t("stock.item.quantity"), value: item.quantity },
+    ]}
+    name={item.name}
+  >
     <StatusPanel kind="item" row={item} />
-    <StockItemListingsPanel
-      attachableListings={attachableListings}
-      item={item}
-      linkedListings={linkedListings}
-    />
-    <StockItemKitPanel
-      accessories={accessories}
-      attachableChoices={attachableChoices}
-      item={item}
-      kitRollup={kitRollup}
-      parents={parents}
-    />
-    <h2>{t("stock.movement.heading")}</h2>
-    {renderTable(movementTable, movements)}
-  </>
+    <StockItemKitPanel {...overview} itemId={item.id} />
+    <StockItemListingsPanel {...overview} itemId={item.id} />
+    <Panel title={t("stock.movement.heading")}>
+      {renderTable(movementTable, overview.movements)}
+    </Panel>
+  </StockRecordSheet>
 );
 
 export const stockItemListPage = (
@@ -250,20 +233,12 @@ export const stockItemListPage = (
   error?: string,
 ): string =>
   renderAdminPageSpec({
-    actions: (
-      <>
-        {addButton(adminPath("stockItemNew", {}), "stock.item.add.heading")}
-        {view.summary === null ? null : (
-          <ActionButton
-            href={stockFilterHref(
-              adminPath("stockLabels", {}),
-              view.bar.filters,
-            )}
-          >
-            {t("stock.labels.print_action")}
-          </ActionButton>
-        )}
-      </>
+    actions: view.summary !== null && (
+      <ActionButton
+        href={stockFilterHref(adminPath("stockLabels", {}), view.bar.filters)}
+      >
+        {t("stock.labels.print_action")}
+      </ActionButton>
     ),
     flash: { error, success },
     guide: true,

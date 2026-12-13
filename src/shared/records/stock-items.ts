@@ -33,7 +33,7 @@ import {
 
 /** The answers of an item command that writes nothing. The save, the status
  *  command, and the delete all read them. */
-const stockItemRefusals = stockRefusals<StockItemFailure>(
+export const stockItemRefusals = stockRefusals<StockItemFailure>(
   "stock.item.error",
   STOCK_ITEM_FAILURE_STATUS,
 );

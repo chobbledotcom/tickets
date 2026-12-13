@@ -28,8 +28,9 @@ name: Branch preview
 # run of the pull request for the branch makes the new preview.
 #
 # The deploy job publishes the branch guide videos to the staging CDN before
-# the build. The build bakes their URLs into the create-listing page. After the
-# setup, the deploy adds the example records with all admin features on.
+# the build. The build bakes their URLs into the create-listing page. One step
+# then completes the setup and adds the example records with all admin features
+# on, so the deploy starts one devenv shell for both commands.
 
 on:
   pull_request:
@@ -177,10 +178,11 @@ jobs:
           build_tag: ${{ steps.build.outputs.build_tag }}
 
       # A new preview shows the "Not Activated" page until its setup is done.
-      # This step completes /setup with the shared owner login and saves the
-      # sandbox payment keys. A site that is already set up is left as it is.
-      # The step may reach the preview only.
-      - name: Set up the preview
+      # This step completes /setup with the shared owner login, saves the
+      # sandbox payment keys, then adds the example records with all admin
+      # features on. A site that is already set up is left as it is. The step
+      # may reach the preview only.
+      - name: Set up the preview and add the example records
         shell: devenv --profile ci shell bash -- -e {0}
         env:
           SITE_URL: ${{ steps.preview.outputs.site_url }}
@@ -200,15 +202,6 @@ jobs:
             --allow-sys \
             --allow-ffi \
             scripts/preview.ts configure "$SITE_URL"
-
-      - name: Add the preview example records
-        shell: devenv --profile ci shell bash -- -e {0}
-        env:
-          SITE_URL: ${{ steps.preview.outputs.site_url }}
-          PREVIEW_OWNER_USERNAME: ${{ secrets.PREVIEW_OWNER_USERNAME }}
-          PREVIEW_OWNER_PASSWORD: ${{ secrets.PREVIEW_OWNER_PASSWORD }}
-        run: |
-          site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"
           deno run \
             --allow-env \
             --allow-read \

@@ -26,6 +26,11 @@ import {
 } from "#shared/stock/format.ts";
 import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
 import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
+import {
+  Panel,
+  type StatItem,
+  StatStrip,
+} from "#templates/components/dashboard.tsx";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
 type AmountFormat = (amount: number) => string;
@@ -170,41 +175,28 @@ export const CapacityMeter = ({
   );
 };
 
-const ItemCountSummary = ({
-  itemCount,
-  labelKey,
-  totalQuantity,
-}: {
-  itemCount: number;
-  labelKey: string;
-  totalQuantity: number;
-}): JSX.Element => (
-  <>
-    <strong>{t(labelKey)}:</strong> {itemCount} (
-    {t("stock.metrics.total_quantity", { count: totalQuantity })})
-  </>
-);
+const itemCountStat = (
+  {
+    itemCount,
+    totalQuantity,
+  }: Pick<StockCollectionSummary, "itemCount" | "totalQuantity">,
+  labelKey: string,
+): StatItem => ({
+  detail: t("stock.metrics.total_quantity", { count: totalQuantity }),
+  label: t(labelKey),
+  value: itemCount,
+});
 
-const MeasuredTotalsInline = ({
-  totals,
-}: {
-  totals: PhysicalTotals;
-}): JSX.Element => {
+const measuredStats = (totals: PhysicalTotals): StatItem[] => {
   const parts: readonly (readonly [string, MeasuredTotal, AmountFormat])[] = [
     ["stock.metrics.weight", totals.weightG, formatWeightG],
     ["stock.metrics.volume", totals.volumeCm3, formatVolumeCm3],
     ["stock.metrics.footprint", totals.footprintCm2, formatAreaCm2],
   ];
-  return (
-    <>
-      {parts.map(([labelKey, total, format], index) => (
-        <>
-          {index > 0 ? " · " : null}
-          <strong>{t(labelKey)}:</strong> {formatMeasuredText(total, format)}
-        </>
-      ))}
-    </>
-  );
+  return parts.map(([labelKey, total, format]) => ({
+    label: t(labelKey),
+    value: formatMeasuredText(total, format),
+  }));
 };
 
 /** Summary totals for a set of stock items (filtered list or listing tab). */
@@ -213,19 +205,15 @@ export const StockSummaryBanner = ({
 }: {
   summary: StockCollectionSummary;
 }): JSX.Element => (
-  <section class="stock-summary">
-    <p>
-      <ItemCountSummary
-        itemCount={summary.itemCount}
-        labelKey="stock.metrics.items"
-        totalQuantity={summary.totalQuantity}
-      />{" "}
-      · <MeasuredTotalsInline totals={summary} />
-    </p>
-  </section>
+  <StatStrip
+    items={[
+      itemCountStat(summary, "stock.metrics.items"),
+      ...measuredStats(summary),
+    ]}
+  />
 );
 
-/** Subtree capacity panel rendered on a location's Edit tab. */
+/** Capacity of this location and its children. */
 export const LocationCapacityPanel = ({
   capacity,
   locationId,
@@ -233,34 +221,33 @@ export const LocationCapacityPanel = ({
   capacity: LocationCapacity;
   locationId: number;
 }): JSX.Element => (
-  <section class="stock-summary">
-    <h2>{t("stock.location.capacity_heading")}</h2>
-    <p>
-      <ItemCountSummary
-        itemCount={capacity.itemCount}
-        labelKey="stock.metrics.on_hand"
-        totalQuantity={capacity.totalQuantity}
-      />{" "}
-      ·{" "}
-      <a href={locationStockHref(locationId)}>
-        {t("stock.location.view_stock")}
-      </a>
-    </p>
-    {CAPACITY_METERS.map((kind) => (
-      <p>
-        <strong>{t(kind.labelKey)}:</strong>{" "}
-        <CapacityMeter
-          capacity={capacity}
-          kind={kind}
-          locationId={locationId}
-        />
-      </p>
-    ))}
-    <p>
-      <strong>{t("stock.metrics.footprint")}:</strong>{" "}
-      {formatMeasuredText(capacity.footprintCm2, formatAreaCm2)}
-    </p>
-  </section>
+  <Panel
+    action={{
+      href: locationStockHref(locationId),
+      label: t("stock.location.view_stock"),
+    }}
+    title={t("stock.location.capacity_heading")}
+  >
+    <StatStrip
+      items={[
+        itemCountStat(capacity, "stock.metrics.on_hand"),
+        ...CAPACITY_METERS.map((kind) => ({
+          label: t(kind.labelKey),
+          value: (
+            <CapacityMeter
+              capacity={capacity}
+              kind={kind}
+              locationId={locationId}
+            />
+          ),
+        })),
+        {
+          label: t("stock.metrics.footprint"),
+          value: formatMeasuredText(capacity.footprintCm2, formatAreaCm2),
+        },
+      ]}
+    />
+  </Panel>
 );
 
 const kitReadinessLabel = catalogLabel("stock.kit.state");
@@ -285,7 +272,7 @@ const kitCountNotes = (readiness: KitRollup["readiness"]): string[] =>
       : t("stock.kit.optional_count", { count: readiness.optionalCount }),
   ]);
 
-/** Kit rollup and readiness summary rendered on a stock item's Edit tab. */
+/** Required accessories determine kit readiness. */
 export const KitSummaryPanel = ({
   kitRollup,
 }: {
@@ -298,13 +285,13 @@ export const KitSummaryPanel = ({
     ...kitCountNotes(readiness),
   ].join(" · ");
   return (
-    <section class="stock-summary">
-      <p>
-        <strong>{t("stock.kit.readiness")}:</strong> {headline}
-      </p>
-      <p>
-        <MeasuredTotalsInline totals={kitRollup} />
-      </p>
+    <>
+      <StatStrip
+        items={[
+          { label: t("stock.kit.readiness"), value: headline },
+          ...measuredStats(kitRollup),
+        ]}
+      />
       {readiness.kind === "incomplete" ? (
         <ul>
           {readiness.blocking.map((blocker) => (
@@ -317,6 +304,6 @@ export const KitSummaryPanel = ({
           ))}
         </ul>
       ) : null}
-    </section>
+    </>
   );
 };

@@ -21,6 +21,10 @@ describeWithBrowser("the add location form", { db: true }, (contract) => {
         .getByRole("button", { exact: true, name: "Create location" })
         .click();
       await page.waitForURL((url) => url.pathname === `${LIST}/1`);
+      expect(await page.getByRole("definition").allTextContents()).toContain(
+        "WH1",
+      );
+      await page.getByRole("link", { exact: true, name: "Edit" }).click();
       expect(await page.getByLabel("Code").inputValue()).toBe("WH1");
     });
   });

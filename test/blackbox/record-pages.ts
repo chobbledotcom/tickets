@@ -3,6 +3,7 @@
  * error that a page shows, and the fieldsets of its form.
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { cellText, pageText } from "#test-utils/test-browser/parsing.ts";
@@ -17,6 +18,24 @@ export const recordRows = (scope: PageScope) =>
 /** Cell text keeps adjacent inline fragments together, as in a unit of measure. */
 export const listRows = async (app: App, path: string): Promise<string[][]> =>
   recordRows(await app.get(path)).map(({ cells }) => cells.map(cellText));
+
+/** The labelled facts in the record rail, apart from its task panels. */
+export const recordFacts = (scope: PageScope): Record<string, string> =>
+  Object.fromEntries(
+    Array.from(pageRoot(scope).querySelectorAll("aside dt"), (label) => [
+      pageText(label),
+      pageText(label.nextElementSibling!),
+    ]),
+  );
+
+/** The task panel with this heading on the served page. */
+export const recordPanel = (scope: PageScope, title: string) =>
+  requireValue(
+    [...pageRoot(scope).querySelectorAll("section.panel")].find(
+      (panel) => panel.querySelector("header h3")?.textContent === title,
+    ),
+    `The record does not show ${title}`,
+  );
 
 /** The first error that a page shows. Undefined when it shows none. */
 export const errorOn = (page: Page): string | undefined => {
@@ -52,5 +71,5 @@ export const recordForms = (list: string) => ({
   remove: (app: App, id: number, confirmIdentifier: string): Promise<Page> =>
     app.submit(`${list}/${id}/delete`, { confirmIdentifier }),
   save: (app: App, id: number, fields: Fields): Promise<Page> =>
-    app.submit(`${list}/${id}`, fields, `${list}/${id}/edit`),
+    app.submit(`${list}/${id}/edit`, fields),
 });

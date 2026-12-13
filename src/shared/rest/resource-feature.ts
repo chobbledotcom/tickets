@@ -3,12 +3,15 @@
  * feature answers the same refusal on every route while that feature is off.
  */
 
-import { mapValues } from "@std/collections";
+import { mapEntries, mapValues } from "@std/collections";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import type { AdminApiResource } from "#shared/admin-api-resources.ts";
+import type {
+  AdminApiCustomRoute,
+  AdminApiResource,
+} from "#shared/admin-api-resources.ts";
 import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
@@ -43,3 +46,18 @@ export const gatedByFeature = (
           : featureOffResponse(feature),
   );
 };
+
+/** Build the feature-gated route map for one resource with custom routes. */
+export const customResourceRoutes = <
+  Custom extends Record<string, AdminApiCustomRoute>,
+>(
+  entry: AdminApiResource & { readonly custom: Custom },
+  handlers: Record<keyof Custom, RouteHandlerFn>,
+): Record<string, RouteHandlerFn> =>
+  gatedByFeature(
+    entry,
+    mapEntries(entry.custom, ([key, route]) => [
+      `${route.method} /api/admin/${entry.path}/${route.subpath}`,
+      handlers[key as keyof Custom],
+    ]),
+  );

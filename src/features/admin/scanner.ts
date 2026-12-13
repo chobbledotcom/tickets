@@ -1,6 +1,7 @@
 import { getAllGroupNames, getGroupById } from "#db/groups.ts";
 import { getListingPickerNames } from "#db/listings/catalog.ts";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "#db/processed-scan-operations.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sortedByString } from "#fp-strings";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { pageGuardFor } from "#routes/auth.ts";
@@ -103,7 +104,12 @@ const loadDoors = async (): Promise<{
 /** Handle GET /admin/scanner - the doors list a scanner login lands on */
 const handleDoorsGet: RequestRoute = (request) =>
   pageGuardFor(adminDestination("doors"))(request, async (session) =>
-    htmlResponse(adminScannerDoorsPage(session, await loadDoors())),
+    htmlResponse(
+      adminScannerDoorsPage(session, {
+        ...(await loadDoors()),
+        warehouseEnabled: settingsRead.features.warehouse,
+      }),
+    ),
   );
 
 /** Handle POST /admin/{listing,groups}/:id/scan — the JSON check-in API over

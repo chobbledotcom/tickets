@@ -16,6 +16,7 @@ import {
   handleMarkdownEditorJs,
   handleScannerJs,
   handleScannerSwJs,
+  handleStockScannerJs,
   handleStyleCss,
 } from "#routes/assets.ts";
 import { handleLocalGuideVideo } from "#routes/local-guide-videos.ts";
@@ -42,6 +43,7 @@ const staticRoutes = defineRoutes({
   "GET /robots.txt": handleRobotsTxt,
   "GET /scanner.js": handleScannerJs,
   "GET /sitemap.xml": handleSitemapXml,
+  "GET /stock-scanner.js": handleStockScannerJs,
   "GET /style.css": handleStyleCss,
 });
 /* jscpd:ignore-end */
