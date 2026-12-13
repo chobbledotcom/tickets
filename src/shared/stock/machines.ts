@@ -179,6 +179,14 @@ export type StockItemEvent = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.EventSchema
 >;
 
+const STAFF_ONLY_ITEM_EVENTS: readonly StockItemEvent[] = ["retire"];
+
+/** Whether this role can send the event. Only staff send some events. */
+export const canSendItemEvent = (
+  isStaff: boolean,
+  event: StockItemEvent,
+): boolean => isStaff || !STAFF_ONLY_ITEM_EVENTS.includes(event);
+
 /** The statuses in which a stock item occupies its warehouse location. */
 export const STOCK_ITEM_ON_HAND_STATUSES = STOCK_ITEM_MACHINE.statusesWhere(
   (node) => node.movable,

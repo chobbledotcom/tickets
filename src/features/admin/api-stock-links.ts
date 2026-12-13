@@ -23,7 +23,7 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
+import { type AuthSession, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { DeleteBodySchema } from "#shared/admin-api-resources.ts";
@@ -101,11 +101,12 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
     id: number,
     parsed: v.InferOutput<Schema>,
     params: RouteParams,
+    session: AuthSession,
   ) => Response | Promise<Response>,
 ): RouteHandlerFn => {
   const missing = () => apiFailureResponse(spec.label, { kind: "not-found" });
   return (request, params) =>
-    withAuth(request, spec.policy, async (_session, body) => {
+    withAuth(request, spec.policy, async (session, body) => {
       const id = params[spec.idParam] as number;
       const parsed = parseApiBody(spec.schema, body);
       if (!parsed.ok) {
@@ -113,7 +114,7 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
           ? apiErrorResponse(parsed.error)
           : missing();
       }
-      return await run(id, parsed.value, params);
+      return await run(id, parsed.value, params, session);
     });
 };
 

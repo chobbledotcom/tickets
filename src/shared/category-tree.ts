@@ -4,7 +4,7 @@
  *  order. */
 
 import { iterateUntil } from "#fp";
-import { reachableFrom } from "#shared/graph.ts";
+import { parentChain, reachableFrom } from "#shared/graph.ts";
 import { compareByName } from "#shared/name-order.ts";
 import type { Category } from "#types";
 
@@ -86,15 +86,7 @@ export const categoryAncestorIds: CategoryIdLookup = (all, id) => {
   const parentById = new Map(
     all.map((category) => [category.id, category.parentCategoryId]),
   );
-  const seen = new Set<number>();
-  return iterateUntil<number | null, ReadonlySet<number>>(id, (current) => {
-    if (current === null || !parentById.has(current) || seen.has(current)) {
-      return { done: true, value: seen };
-    }
-    // single-assignment-ignore: records visited ancestor ids in O(1)
-    seen.add(current);
-    return { done: false, next: parentById.get(current) ?? null };
-  });
+  return new Set(parentChain(id, (current) => parentById.get(current)));
 };
 
 /** Every category id below `id`, at any depth. */

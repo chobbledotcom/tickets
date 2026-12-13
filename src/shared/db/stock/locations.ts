@@ -9,7 +9,7 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { readRows } from "#db/read.ts";
+import { readBatchPrimary, readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -106,7 +106,7 @@ export const getAllStockLocations = async (): Promise<
 export const getStockLocationCapacity = async (
   id: number,
 ): Promise<LocationCapacity> =>
-  requiredMapValue(await getLocationCapacityMap(true), id);
+  requiredMapValue(await getLocationCapacityMap(readBatchPrimary), id);
 
 /** The JSON list includes the choices stored with each location revision. */
 export const getStockLocationSnapshots = async (id?: number) =>
@@ -262,7 +262,12 @@ const moveStockLocation = statusCommand({
 export const transitionStockLocation = async (
   id: number,
   command: StockLocationTransition,
-): Promise<Result<StockLocation, StockLocationTransitionFailure>> => {
+): Promise<
+  Result<
+    StockLocation & { readonly replayed: boolean },
+    StockLocationTransitionFailure
+  >
+> => {
   const moved = await moveStockLocation(id, command);
   return moved.ok ? okResult(withPathParts(moved.value)) : moved;
 };

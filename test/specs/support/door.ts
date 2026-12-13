@@ -15,7 +15,7 @@ import {
   type RosterOption,
   SearchAnswerSchema,
 } from "#shared/roster-option.ts";
-import { jsonWrite } from "#test/specs/support/api-request.ts";
+import { jsonWrite } from "#src/ui/client/dom.ts";
 import { personBookedOnListing } from "#test/specs/support/booked-person.ts";
 import {
   definedFields,

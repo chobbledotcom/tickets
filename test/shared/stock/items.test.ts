@@ -171,6 +171,7 @@ const STATUSES = {
   accessory_quantity_unit: 400,
   has_kit_links: 409,
   has_listing_links: 409,
+  idempotency_conflict: 409,
   listing_quantity_unit: 400,
   location_closed: 409,
   location_missing: 400,
@@ -235,6 +236,14 @@ describe("stock item rules", () => {
     expect(statusChangeOf({ status: "reserved" })).toEqual({
       fromLocationId: null,
       fromStatus: "reserved",
+      idempotencyKey: null,
+      kind: "status_change",
+      toLocationId: null,
+    });
+    expect(statusChangeOf({ status: "reserved" }, "key-1")).toEqual({
+      fromLocationId: null,
+      fromStatus: "reserved",
+      idempotencyKey: "key-1",
       kind: "status_change",
       toLocationId: null,
     });

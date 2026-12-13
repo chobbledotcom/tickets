@@ -37,6 +37,7 @@ export const handleLogisticsMapCss = staticHandler("logistics-map.css", CSS);
 export const handleLogisticsMapJs = staticHandler("logistics-map.js", JS);
 export const handleMarkdownEditorJs = staticHandler("markdown-editor.js", JS);
 export const handleScannerJs = staticHandler("scanner.js", JS);
+export const handleStockScannerJs = staticHandler("stock-scanner.js", JS);
 /** The service worker must revalidate on every scanner page load, so an
  * updated worker registers instead of a year-old cached one. */
 export const handleScannerSwJs = staticHandler("scanner-sw.js", JS, {

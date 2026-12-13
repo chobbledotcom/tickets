@@ -75,6 +75,12 @@ export const STATIC_JS_BUNDLES: StaticBundle[] = [
     STATIC_ASSET_OUTFILES.scannerSw,
   ),
   browserBundle(
+    "Stock scanner",
+    "./src/ui/client/stock-scanner.ts",
+    STATIC_ASSET_OUTFILES.stockScanner,
+    { format: "esm" },
+  ),
+  browserBundle(
     "Admin",
     "./src/ui/client/admin.ts",
     STATIC_ASSET_OUTFILES.admin,

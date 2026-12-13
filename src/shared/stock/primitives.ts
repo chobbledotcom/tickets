@@ -70,6 +70,41 @@ export const StockMovementKindSchema = v.picklist([
 ]);
 export type StockMovementKind = v.InferOutput<typeof StockMovementKindSchema>;
 
+/** Text of 8 to 64 URL-safe characters. `textMessage` and `shapeMessage`
+ *  name the field in a refusal. */
+const urlSafeToken = (textMessage?: string, shapeMessage?: string) =>
+  v.pipe(v.string(textMessage), v.regex(/^[A-Za-z0-9_-]{8,64}$/, shapeMessage));
+
+/** Strict base64url token shape for permanent 128-bit scan tokens. */
+export const StockScanTokenSchema = urlSafeToken();
+
+/** Client-supplied replay identity for idempotent stock move and transition writes. */
+export const IdempotencyKeySchema = urlSafeToken(
+  "idempotency_key must be text",
+  "idempotency_key must be 8 to 64 URL-safe characters",
+);
+
+/* jscpd:ignore-start -- static data, not code */
+/** Why one reachable kit accessory was not moved alongside its parent item. */
+export const SkippedAccessoryReasonSchema = v.picklist([
+  "already_there",
+  "different_location",
+  "location_closed",
+  "not_movable",
+]);
+export type SkippedAccessoryReason = v.InferOutput<
+  typeof SkippedAccessoryReasonSchema
+>;
+
+/** Printable QR label sheet preset identifiers. */
+export const StockLabelPresetIdSchema = v.picklist([
+  "thermal_50x25",
+  "thermal_62x29",
+  "a4_3x8",
+]);
+export type StockLabelPresetId = v.InferOutput<typeof StockLabelPresetIdSchema>;
+/* jscpd:ignore-end */
+
 /** The words the activity log uses for a stock item. */
 export const STOCK_ITEM_ACTIVITY_NAME = "Stock item";
 

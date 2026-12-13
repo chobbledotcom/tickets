@@ -1,29 +1,19 @@
 /**
- * Admin QR label sheet and authenticated scan redirect routes for warehouse
- * stock items and locations.
+ * Admin QR label sheet route for warehouse stock items and locations.
  */
 
-import { settingsRead } from "#db/settings/read.ts";
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
-import { findStockIdByScanToken } from "#db/stock/scan.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
-import {
-  htmlResponse,
-  notFoundResponse,
-  redirectResponse,
-} from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
+import { warehousePageGuard } from "#routes/admin/stock-scanner.ts";
+import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,
   type StockLabelPage,
-  StockScanTokenSchema,
 } from "#shared/stock/labels-and-scans.ts";
-import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
 import { stockLabelSheetPage } from "#templates/admin/stock/labels.tsx";
 
 /** The sheet that a refused request shows: no label, and the message. */
@@ -35,9 +25,9 @@ const EMPTY_SHEET: StockLabelPage = {
   total: 0,
 };
 
-const handleStockLabelsGet = (request: Request) =>
-  pageGuardAt("stockLabels")(request, async (session) => {
-    if (!settingsRead.features.warehouse) return notFoundResponse();
+const handleStockLabelsGet = warehousePageGuard(
+  "stockLabels",
+  async (request, session) => {
     const params = new URL(request.url).searchParams;
     const loaded = await loadStockLabelsForParams(params);
     if (!loaded.ok) {
@@ -60,29 +50,11 @@ const handleStockLabelsGet = (request: Request) =>
         sheet: loaded.value,
       }),
     );
-  });
-
-const scanRedirectHandler =
-  (kind: StockTargetKind, route: "stockScanItem" | "stockScanLocation") =>
-  (request: Request, params: { readonly token: string }) =>
-    pageGuardAt(route)(request, async () => {
-      if (!settingsRead.features.warehouse) return notFoundResponse();
-      const token = parseOrNull(StockScanTokenSchema, params.token);
-      if (token === null) return notFoundResponse();
-      const id = await findStockIdByScanToken(kind, token);
-      return id === null
-        ? notFoundResponse()
-        : redirectResponse(`${STOCK_TARGETS[kind].basePath}/${id}`);
-    });
+  },
+);
 
 export const adminHandlers = defineAdminRoutes({
   ...destinationRoutes({
     stockLabels: { get: handleStockLabelsGet },
-    stockScanItem: {
-      get: scanRedirectHandler("stock_item", "stockScanItem"),
-    },
-    stockScanLocation: {
-      get: scanRedirectHandler("stock_location", "stockScanLocation"),
-    },
   }),
 });

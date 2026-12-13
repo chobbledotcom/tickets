@@ -9,9 +9,9 @@ import {
   DEFAULT_LABEL_PRESET,
   LABELS_PER_PAGE,
   STOCK_LABEL_PRESETS,
-  StockLabelPresetIdSchema,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
+import { StockLabelPresetIdSchema } from "#shared/stock/primitives.ts";
 import {
   wireWarehouseLabels,
   wireWarehouseScanResult,
@@ -55,6 +55,27 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
         path: `/admin/stock/items/${WAREHOUSE_DOC_FIXTURES.item.id}`,
         status: "available",
       }),
+    ),
+    warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.inspect,
+      "Inspect one stock item or location (?kind=stock_item|stock_location&id=) for warehouse scanning and bin audits",
+      {
+        accessories: [],
+        allowed_events: [
+          "check_out",
+          "dispatch_transfer",
+          "report_damaged",
+          "report_missing",
+          "reserve",
+          "retire",
+          "start_maintenance",
+        ],
+        attributes: [],
+        item: WAREHOUSE_DOC_FIXTURES.item,
+        kind: "stock_item",
+        kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
+        location: WAREHOUSE_DOC_FIXTURES.location,
+      },
     ),
     warehouseDoc(
       WAREHOUSE_RESOURCE.custom.labels,
