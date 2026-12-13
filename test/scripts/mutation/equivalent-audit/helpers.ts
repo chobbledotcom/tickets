@@ -3,6 +3,7 @@ import { shortHash } from "#scripts/checksum.ts";
 import {
   auditEquivalentMutants,
   type EquivalentAuditDeps,
+  type EquivalentAuditResult,
 } from "#scripts/mutation/equivalent-audit.ts";
 import type { StaticGate } from "#scripts/mutation/execution.ts";
 import { generateMutants } from "#scripts/mutation/generate.ts";
@@ -54,3 +55,17 @@ export const auditSetup = (
     { ignoreFiles: [state.ignoreFile], root: state.dir.path, write },
     deps(gates),
   );
+
+export const auditResult = (
+  overrides: Partial<EquivalentAuditResult> = {},
+): EquivalentAuditResult => ({
+  checked: 0,
+  killedByLint: [],
+  killedByTests: [],
+  killedByTypeCheck: [],
+  missing: [],
+  retained: 0,
+  unconfirmed: [],
+  untested: [],
+  ...overrides,
+});

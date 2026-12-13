@@ -140,13 +140,13 @@ src/ui/client/admin/sortable.ts::postMove.path~1l7v88b  path → ""  audited:1tn
 src/ui/client/admin/sortable.ts::startDrag.item~1jcpfmq  sortable item → ""  audited:1tn6vg4   # the handle is found among the list's own handles, so a direct child of the list always holds it
 
 # --- Listing images field (src/ui/client/admin/listing-images.ts) ---------------
-src/ui/client/admin/listing-images.ts::cardId~0vtm44n  card image id → ""  audited:15y3c6o   # the server renders data-image-id on every card and chosenItem sets it on each card it builds, so requireValue never throws
+src/ui/client/admin/listing-images.ts::cardId~0vtm44n  card image id → ""  audited:0e4yrss   # the server renders data-image-id on every card and chosenItem sets it on each card it builds, so requireValue never throws
 # A card is a newly created li and its remove control a newly created button. The
 # DOM default of className and textContent is "", and createButton sets neither text.
 # find gives an image object or undefined, and served.get gives an element or
 # undefined. An object is never falsy, so both operators give the same value.
-src/ui/client/admin/listing-images.ts::setUpListingImages.reload.draft~06jz6of  ?? → ||  audited:15y3c6o   # find gives an option object or undefined, and an object is never falsy
-src/ui/client/admin/listing-images.ts::setUpListingImages.render~1gqg28i  ?? → ||  audited:15y3c6o   # served.get gives an element or undefined, and an element is never falsy
+src/ui/client/admin/listing-images.ts::setUpListingImages.reload.draft~06jz6of  ?? → ||  audited:0e4yrss   # find gives an option object or undefined, and an object is never falsy
+src/ui/client/admin/listing-images.ts::setUpListingImages.render~1gqg28i  ?? → ||  audited:0e4yrss   # served.get gives an element or undefined, and an element is never falsy
 src/ui/client/scan-flow.ts::ANSWER_WORDS.other~1tcdw7w  ?? → || audited:0wyvero   # the schema reads error as undefined or a non-empty string, so ?? and || pick the same side
 
 # The dom helpers and the scanner service worker.

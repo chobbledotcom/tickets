@@ -1,9 +1,8 @@
 // effects: pure
 /// <reference lib="dom" />
 /**
- * The rich editor's pictures: the image library that one editor reads, and
- * the image node view that shows the picture a stored address names. The
- * document keeps the short form (`img#7`), so the markdown serializes back
+ * The rich editor's image node view: shows the picture a stored address names.
+ * The document keeps the short form (`img#7`), so the markdown serializes back
  * unchanged.
  */
 
@@ -11,44 +10,8 @@ import type { Node } from "prosemirror-model";
 import type { NodeView } from "prosemirror-view";
 import * as v from "valibot";
 import { bindFirst } from "#shared/fp-bind.ts";
-import {
-  IMAGE_LIBRARY_CHANGED,
-  type ImageOption,
-  ImageOptionsReplySchema,
-} from "#shared/images/picker.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
-
-/** The site's image library as one editor reads it: fetched on first use,
- * then cached. The page's library-changed event drops the cache, so the next
- * read fetches again. */
-export interface ImageLibrary {
-  load: () => Promise<ImageOption[]>;
-}
-
-const fetchImageOptions = async (): Promise<ImageOption[]> => {
-  const response = await fetch("/admin/images/options");
-  if (!response.ok) {
-    throw new Error(`image options responded ${response.status}`);
-  }
-  return v.parse(ImageOptionsReplySchema, await response.json()).images;
-};
-
-export const createImageLibrary = (): ImageLibrary => {
-  let options: Promise<ImageOption[]> | null = null;
-  document.addEventListener(IMAGE_LIBRARY_CHANGED, () => {
-    options = null;
-  });
-  return {
-    load: () => {
-      options ??= fetchImageOptions().catch((error) => {
-        // A failed load must not poison every later open in this session.
-        options = null;
-        throw error;
-      });
-      return options;
-    },
-  };
-};
+import type { ImageLibrary } from "./image-options.ts";
 
 /** The address the rich editor shows for a stored image source. A
  * short-form address resolves through the library, and any other address

@@ -7,6 +7,7 @@ import { generateMutants } from "#scripts/mutation/generate.ts";
 import { tempDir } from "#test-utils/files.ts";
 import {
   type AuditFixture,
+  auditResult,
   auditSetup,
   deps,
   gate,
@@ -30,16 +31,9 @@ describe("equivalent-mutant static audit", () => {
       }),
     ]);
 
-    expect(result).toEqual({
-      checked: 1,
-      killedByLint: [state.entry.trimEnd()],
-      killedByTests: [],
-      killedByTypeCheck: [],
-      missing: [],
-      retained: 0,
-      unconfirmed: [],
-      untested: [],
-    });
+    expect(result).toEqual(
+      auditResult({ checked: 1, killedByLint: [state.entry.trimEnd()] }),
+    );
     expect(calls).toEqual([source, "type-check", source.replace("??", "||")]);
     expect(await Deno.readTextFile(state.sourceFile)).toBe(source);
   });
@@ -77,16 +71,7 @@ describe("equivalent-mutant static audit", () => {
       true,
     );
 
-    expect(result).toEqual({
-      checked: 1,
-      killedByLint: [],
-      killedByTests: [],
-      killedByTypeCheck: [],
-      missing: [],
-      retained: 1,
-      unconfirmed: [],
-      untested: [],
-    });
+    expect(result).toEqual(auditResult({ checked: 1, retained: 1 }));
     expect(await Deno.readTextFile(state.ignoreFile)).toBe(originalIgnore);
   });
 
@@ -172,16 +157,7 @@ describe("equivalent-mutant static audit", () => {
     using _dir = state.dir;
     await Deno.writeTextFile(state.ignoreFile, "");
 
-    expect(await auditSetup(state)).toEqual({
-      checked: 0,
-      killedByLint: [],
-      killedByTests: [],
-      killedByTypeCheck: [],
-      missing: [],
-      retained: 0,
-      unconfirmed: [],
-      untested: [],
-    });
+    expect(await auditSetup(state)).toEqual(auditResult());
   });
 
   it("rejects malformed catalog entries", async () => {
@@ -307,16 +283,9 @@ describe("equivalent-mutant static audit", () => {
       gate("type-check", () => Promise.resolve(typeCheckCalls++ === 0 ? 0 : 1)),
     ]);
 
-    expect(result).toEqual({
-      checked: 1,
-      killedByLint: [],
-      killedByTests: [],
-      killedByTypeCheck: [state.entry.trimEnd()],
-      missing: [],
-      retained: 0,
-      unconfirmed: [],
-      untested: [],
-    });
+    expect(result).toEqual(
+      auditResult({ checked: 1, killedByTypeCheck: [state.entry.trimEnd()] }),
+    );
   });
 
   it("refuses to overwrite a catalog changed during the audit", async () => {

@@ -16,16 +16,13 @@ import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { ImageChoice } from "#shared/images/picker.ts";
 import { shortFormImageAddress } from "#shared/images/short-form.ts";
-import {
-  createImageLibrary,
-  type ImageLibrary,
-  imageNodeView,
-} from "#src/ui/client/admin/markdown-editor-image-view.ts";
+import { imageNodeView } from "#src/ui/client/admin/markdown-editor-image-view.ts";
 import { createToolbarButton } from "#src/ui/client/admin/markdown-editor-toolbar.ts";
 import {
   closeAdminModal,
   isAdminModalOpen,
 } from "#src/ui/client/admin/modal.ts";
+import { createImageLibrary, type ImageLibrary } from "./image-options.ts";
 import {
   clonePicker,
   fillGrid,
