@@ -158,8 +158,8 @@ export { jsx as jsxDEV, jsx as jsxs };
 /**
  * Fragment - just renders children without wrapper
  */
-export const Fragment = ({ children }: Props): SafeHtml | string =>
-  isSafeHtml(children) ? children : renderChild(children);
+export const Fragment = ({ children }: Props): SafeHtml =>
+  isSafeHtml(children) ? children : new SafeHtml(renderChild(children));
 
 /**
  * Raw HTML insertion (use sparingly, bypasses escaping)

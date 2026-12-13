@@ -25,7 +25,9 @@ const pinAttendee = async (
 const piiOfToken = async (token: string) => {
   const [row] = await getAttendeesByTokens([token]);
   if (!row) throw new Error("The merged attendee's token no longer resolves");
-  return decryptPiiBlob(row.pii_blob, await getTestPrivateKey(), true);
+  return decryptPiiBlob(row.pii_blob, await getTestPrivateKey(), {
+    paidListing: true,
+  });
 };
 
 /** The number of contact records stored for one contact hash. */

@@ -66,14 +66,15 @@ describeWithEnv(
       it("is true only when the variable equals 'true'", () => {
         const flag = envFlag(KEY);
         expect(flag()).toBe(false);
-        {
-          using _empty = withEnv({ [KEY]: "" });
+        for (const value of ["", "false", "1", "TRUE"]) {
+          using _other = withEnv({ [KEY]: value });
           expect(flag()).toBe(false);
         }
         {
           using _enabled = withEnv({ [KEY]: "true" });
           expect(flag()).toBe(true);
         }
+        expect(flag()).toBe(false);
       });
     });
 

@@ -39,7 +39,7 @@ describe("jSquash wasm sidecars", () => {
 
   it("reads every declared sidecar through Deno package resolution", () => {
     for (const asset of ASSETS) {
-      expectWasm(readAsset(asset));
+      expectWasm(readAsset(asset.exportName));
     }
   });
 
@@ -51,7 +51,7 @@ describe("jSquash wasm sidecars", () => {
       webpEncSimd,
     };
     for (const asset of ASSETS) {
-      expect(getters[asset.exportName]().length).toBe(readAsset(asset).length);
+      expect(getters[asset.exportName]()).toEqual(readAsset(asset.exportName));
     }
   });
 });

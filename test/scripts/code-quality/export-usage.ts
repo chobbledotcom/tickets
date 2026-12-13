@@ -81,6 +81,16 @@ export const importedSymbolsOf = (
   return symbols;
 };
 
+/** The JSX runtime module that TypeScript's react-jsx transform imports from. */
+const JSX_RUNTIME_FILE = /(?:^|\/)src\/shared\/jsx\/jsx-runtime\.ts$/;
+
+/** Whether any .tsx file uses JSX fragment shorthand (<>), which TypeScript
+ * compiles to an implicit Fragment import from the JSX runtime module. */
+const usesJsxFragment = (tsxContents: Map<string, string>): boolean =>
+  [...codeOnlyCorpus(tsxContents).values()].some((content) =>
+    content.includes("<>"),
+  );
+
 /**
  * Whether `symbolName` (exported from `sourceFile`) is used anywhere in
  * production code.
@@ -95,6 +105,9 @@ export const isUsedInProductionCode = (
   const sourceContent = srcContents.get(sourceFile)!;
   if (isUsedInSameFile(symbolName, sourceContent)) return true;
   return (
+    (symbolName === "Fragment" &&
+      JSX_RUNTIME_FILE.test(sourceFile) &&
+      usesJsxFragment(tsxContents)) ||
     importedSymbolsOf(srcContents).has(symbolName) ||
     importedSymbolsOf(tsxContents).has(symbolName) ||
     productionEntryContents.some((contents) =>

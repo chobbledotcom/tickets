@@ -4,6 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   Fragment,
   jsx,
+  jsxs,
   Raw,
   SafeHtml,
   VOID_ELEMENTS,
@@ -126,6 +127,7 @@ describe("jsx-runtime", () => {
     it("renders component that returns string", () => {
       const Component = () => "<p>test</p>";
       const result = jsx(Component, null);
+      expect(result).toBeInstanceOf(SafeHtml);
       expect(result.toString()).toBe("<p>test</p>");
     });
 
@@ -151,17 +153,47 @@ describe("jsx-runtime", () => {
   describe("Fragment", () => {
     it("renders children without wrapper", () => {
       const result = Fragment({ children: "hello" });
+      expect(result).toBeInstanceOf(SafeHtml);
       expect(result.toString()).toBe("hello");
     });
 
     it("renders array children without wrapper", () => {
       const result = Fragment({ children: ["a", "b", "c"] });
+      expect(result).toBeInstanceOf(SafeHtml);
       expect(result.toString()).toBe("abc");
     });
 
-    it("escapes text in fragment", () => {
-      const result = Fragment({ children: "<script>" });
-      expect(result.toString()).toBe("&lt;script&gt;");
+    it("escapes text in fragment without double-escaping when nested", () => {
+      const direct = Fragment({ children: "<script>" });
+      expect(direct).toBeInstanceOf(SafeHtml);
+      expect(direct.toString()).toBe("&lt;script&gt;");
+      expect(jsx("div", { children: direct }).toString()).toBe(
+        "<div>&lt;script&gt;</div>",
+      );
+
+      const viaJsx = jsx(Fragment, { children: "<script>" });
+      expect(viaJsx).toBeInstanceOf(SafeHtml);
+      expect(jsx("div", { children: viaJsx }).toString()).toBe(
+        "<div>&lt;script&gt;</div>",
+      );
+    });
+
+    it("renders mixed SafeHtml and text children through jsxs without double-escaping", () => {
+      const children = [new SafeHtml("<b>ok</b>"), "<x>"];
+      const viaJsxs = jsxs(Fragment, { children });
+      expect(viaJsxs).toBeInstanceOf(SafeHtml);
+      expect(jsx("div", { children: viaJsxs }).toString()).toBe(
+        "<div><b>ok</b>&lt;x&gt;</div>",
+      );
+      expect(jsx("div", { children: Fragment({ children }) }).toString()).toBe(
+        "<div><b>ok</b>&lt;x&gt;</div>",
+      );
+    });
+
+    it("renders empty SafeHtml for null props through jsx", () => {
+      const result = jsx(Fragment, null);
+      expect(result).toBeInstanceOf(SafeHtml);
+      expect(result.toString()).toBe("");
     });
 
     it("passes through single SafeHtml child without re-wrapping", () => {

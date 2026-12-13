@@ -216,6 +216,63 @@ describe("isUsedInProductionCode", () => {
       ),
     ).toBe(false);
   });
+
+  it("true for Fragment in jsx-runtime.ts when a .tsx template uses JSX fragment shorthand", () => {
+    expect(
+      isUsedInProductionCode(
+        "Fragment",
+        "src/shared/jsx/jsx-runtime.ts",
+        mapOf([
+          [
+            "src/shared/jsx/jsx-runtime.ts",
+            "export const Fragment = () => '';",
+          ],
+        ]),
+        mapOf([["t.tsx", "export const View = () => <>hi</>;"]]),
+      ),
+    ).toBe(true);
+  });
+
+  it("false for Fragment when no .tsx template uses JSX fragment shorthand", () => {
+    expect(
+      isUsedInProductionCode(
+        "Fragment",
+        "src/shared/jsx/jsx-runtime.ts",
+        mapOf([
+          [
+            "src/shared/jsx/jsx-runtime.ts",
+            "export const Fragment = () => '';",
+          ],
+        ]),
+        mapOf([
+          ["t.tsx", 'export const View = () => <p>{"<>"}</p>;'],
+          ["c.tsx", "// <> in a comment\nexport const X = () => <p />;"],
+        ]),
+      ),
+    ).toBe(false);
+  });
+
+  it("false for Fragment exported outside jsx-runtime.ts", () => {
+    expect(
+      isUsedInProductionCode(
+        "Fragment",
+        "src/features/other.ts",
+        mapOf([["src/features/other.ts", "export const Fragment = () => '';"]]),
+        mapOf([["t.tsx", "export const View = () => <>hi</>;"]]),
+      ),
+    ).toBe(false);
+  });
+
+  it("does not credit unrelated exports for JSX fragment shorthand", () => {
+    expect(
+      isUsedInProductionCode(
+        "Other",
+        "src/shared/jsx/jsx-runtime.ts",
+        mapOf([["src/shared/jsx/jsx-runtime.ts", "export const Other = 1;"]]),
+        mapOf([["t.tsx", "export const View = () => <>hi</>;"]]),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("isUsedInTests", () => {

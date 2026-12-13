@@ -75,9 +75,7 @@ export const resolveRecipientEmails: TargetReader<string[]> = async (
   const emails = await mapConcurrent(
     CRYPTO_CONCURRENCY,
     async (blob: OwnerKeyEncrypted) => {
-      const pii = await decryptPiiBlob(blob, privateKey, false, {
-        cache: false,
-      });
+      const pii = await decryptPiiBlob(blob, privateKey, { cache: false });
       return pii.email;
     },
   )(blobs);

@@ -22,7 +22,6 @@ import { requiredMapValue, sumOf, unique } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import {
-  decryptTokenEntries,
   resolveEntries,
   type TokenEntry,
 } from "#routes/tickets/token-utils.ts";
@@ -101,15 +100,6 @@ export const groupScope = async (group: Group): Promise<ScanScope> => ({
       .map((listing) => listing.id),
   ),
 });
-
-/** Resolve an attendee's booking rows to decrypted entries */
-const resolveTokenEntries = async (
-  awb: AttendeeWithBookings,
-  privateKey: CryptoKey,
-): Promise<TokenEntry[]> => {
-  const entries = await resolveEntries([awb]);
-  return entries.length === 0 ? [] : decryptTokenEntries(entries, privateKey);
-};
 
 /** Perform one scan's whole admission as one transaction: every unit's
  * admit, and one activity row per listing that really admitted tickets.
@@ -225,8 +215,9 @@ const scanBy = async (
 ): Promise<Response> => {
   const awb = await load();
   if (!awb) return jsonResponse({ status: "not_found" }, 404);
-  const allEntries = await resolveTokenEntries(awb, privateKey);
-  const attendeeName = (await decryptPiiBlob(awb.pii_blob, privateKey)).name;
+  const allEntries = await resolveEntries([awb]);
+  const readAttendeeName = async (): Promise<string> =>
+    (await decryptPiiBlob(awb.pii_blob, privateKey)).name;
   // A delivery the ledger already took is a retry of one that landed. It
   // answers that landing here, before any fresh decision runs. A fresh
   // decision picks the next tier, or asks again for an ID check the first
@@ -234,7 +225,12 @@ const scanBy = async (
   if (delivery) {
     const landed = await foundDelivery(delivery);
     if (landed) {
-      return acknowledgedAnswer(allEntries, attendeeName, landed, delivery);
+      return acknowledgedAnswer(
+        allEntries,
+        await readAttendeeName(),
+        landed,
+        delivery,
+      );
     }
   }
   const decision = decideScan(
@@ -243,10 +239,18 @@ const scanBy = async (
     controls.idVerified,
     controls.count,
   );
-  if (refuseWrongListing && decision.kind === "wrong_listing") {
+  if (
+    decision.kind === "not_found" ||
+    (refuseWrongListing && decision.kind === "wrong_listing")
+  ) {
     return jsonResponse({ status: "not_found" }, 404);
   }
-  return scanDecisionResponse(decision, allEntries, attendeeName, delivery);
+  return scanDecisionResponse(
+    decision,
+    allEntries,
+    await readAttendeeName(),
+    delivery,
+  );
 };
 
 /** Answer one scan's decision: the shared responses a camera read and a
@@ -254,14 +258,12 @@ const scanBy = async (
  * already answered its retry before this point, and the admission claims
  * its id-and-digest pair inside the write. */
 const scanDecisionResponse = async (
-  decision: ScanDecision,
+  decision: Exclude<ScanDecision, { kind: "not_found" }>,
   allEntries: TokenEntry[],
   attendeeName: string,
   delivery?: QueuedDelivery,
 ): Promise<Response> => {
   switch (decision.kind) {
-    case "not_found":
-      return jsonResponse({ status: "not_found" }, 404);
     case "wrong_listing":
       return wrongListingResponse(allEntries, attendeeName);
     case "refunded":

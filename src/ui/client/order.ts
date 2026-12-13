@@ -161,7 +161,6 @@ class CartController {
     this.save();
     const host = document.createElement("div");
     host.setAttribute("data-chobble-order", "");
-    document.body.appendChild(host);
     this.root = host.attachShadow({ mode: "open" });
     applyStyles(this.root);
     this.button = buildButton(() => this.open());
@@ -171,6 +170,7 @@ class CartController {
     this.dialog.appendChild(this.bodyEl);
     this.root.append(this.button, this.dialog);
     this.render();
+    document.body.appendChild(host);
   }
 
   /** Read the stored cart. A storage *access* failure flips to memory-only,
