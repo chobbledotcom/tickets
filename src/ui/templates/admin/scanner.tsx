@@ -5,9 +5,10 @@
 
 import { t, tWithHoles } from "#i18n";
 import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/request-context.ts";
-import { SCANNER_WORDS, type ScannerWords } from "#shared/scanner-words.ts";
+import { SCANNER_WORD_TABLE } from "#shared/scanner-words.ts";
 import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
@@ -30,16 +31,6 @@ export const ticketCountText = (count: number): string =>
       : "admin.scanner.ticket_count_other",
     { count },
   );
-
-/** Every word the page's browser code shows, filled from the catalog with
- * each hole left as `{hole}`. */
-const scannerWords = (): ScannerWords =>
-  Object.fromEntries(
-    Object.entries(SCANNER_WORDS).map(([name, { holes, key }]) => [
-      name,
-      tWithHoles(key, ...holes),
-    ]),
-  ) as ScannerWords;
 
 /** One centered overlay above the camera: backdrop, box, and the page's own
  * body. The confirm and the quantity asks share it, so both overlays keep the
@@ -139,7 +130,7 @@ export const adminScannerPage = (
           )}
           data-scan-path={paths.scan}
           data-scan-search-path={paths.search}
-          data-words={JSON.stringify(scannerWords())}
+          data-words={JSON.stringify(SCANNER_WORD_TABLE.translate(tWithHoles))}
           id="scanner-container"
         >
           <aside class="hidden" id="scanner-offline-banner" role="status">
@@ -272,10 +263,24 @@ const doorsSection = (
  *  asking for a link. */
 export const adminScannerDoorsPage = (
   session: AdminSession,
-  doors: { groupDoors: ScannerDoor[]; listingDoors: ScannerDoor[] },
+  doors: {
+    groupDoors: ScannerDoor[];
+    listingDoors: ScannerDoor[];
+    warehouseEnabled?: boolean;
+  },
 ): string => {
+  const warehouseDoors: ScannerDoor[] = doors.warehouseEnabled
+    ? [
+        {
+          name: t("stock.scanner.title"),
+          path: adminPath("stockScanner", {}),
+        },
+      ]
+    : [];
   const empty =
-    doors.groupDoors.length === 0 && doors.listingDoors.length === 0;
+    doors.groupDoors.length === 0 &&
+    doors.listingDoors.length === 0 &&
+    warehouseDoors.length === 0;
   return scannerShell(
     session,
     { title: t("admin.scanner.doors_title") },
@@ -293,6 +298,7 @@ export const adminScannerDoorsPage = (
         <>
           {doorsSection(t("terms.listings"), doors.listingDoors)}
           {doorsSection(t("terms.groups"), doors.groupDoors)}
+          {doorsSection(t("nav.warehouse"), warehouseDoors)}
         </>
       )}
     </>,

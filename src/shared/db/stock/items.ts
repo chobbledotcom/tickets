@@ -282,7 +282,7 @@ export const stockItemEditData = async (id: number) => {
 };
 
 /** Add one row to the history of an item, on the transaction of its write. */
-const recordMovement = (
+export const recordMovement = (
   tx: TxScope,
   item: Pick<StockItem, "id" | "status">,
   movement: SavedMovement,
@@ -292,6 +292,7 @@ const recordMovement = (
       created: nowIso(),
       fromLocationId: movement.fromLocationId,
       fromStatus: movement.fromStatus,
+      idempotencyKey: movement.idempotencyKey ?? null,
       kind: movement.kind,
       stockItemId: item.id,
       toLocationId: movement.toLocationId,
@@ -339,13 +340,75 @@ export const stockItemWrites = revisionWrites({
   },
 });
 
+/** Look up an existing movement row by client idempotency key on an open tx. */
+export const findMovementByIdempotencyKey = (
+  tx: TxScope,
+  idempotencyKey: string,
+) =>
+  firstRowOn(
+    tx,
+    from(tables.stock_movements)
+      .where({ idempotencyKey })
+      .pick("fromStatus", "kind", "stockItemId", "toLocationId", "toStatus"),
+  );
+
+/** Check whether `idempotencyKey` already recorded a movement inside `tx`.
+ *  Returns `null` when unseen, `errorResult("idempotency_conflict")` when
+ *  reused for a different item/command, or the live item snapshot to replay. */
+export const replayStockItemByKeyOn = async (
+  tx: TxScope,
+  id: number,
+  idempotencyKey: string | undefined,
+  matches: (
+    prior: NonNullable<
+      Awaited<ReturnType<typeof findMovementByIdempotencyKey>>
+    >,
+  ) => boolean,
+): Promise<Result<
+  StockItem & { attributeOptionIds: number[]; replayed: true },
+  "idempotency_conflict" | "notFound"
+> | null> => {
+  if (idempotencyKey === undefined) return null;
+  const prior = await findMovementByIdempotencyKey(tx, idempotencyKey);
+  if (prior === undefined) return null;
+  if (prior.stockItemId !== id || !matches(prior)) {
+    return errorResult("idempotency_conflict");
+  }
+  const current = await readCheckedRowOn(table)(tx, id);
+  return okResult({
+    ...(await stockSnapshotOn(tx, "stock_item", current)),
+    replayed: true,
+  });
+};
+
+const replayTransitionOn = (
+  tx: TxScope,
+  id: number,
+  command: StockItemTransition,
+) =>
+  replayStockItemByKeyOn(tx, id, command.idempotencyKey, (prior) => {
+    if (prior.kind !== "status_change") return false;
+    const fromStatus = requireValue(
+      prior.fromStatus,
+      "status_change movement missing from_status",
+    );
+    return (
+      STOCK_ITEM_MACHINE.moves[fromStatus][command.event] === prior.toStatus
+    );
+  });
+
 /** Move one item to another status. The change and its row of history
  *  commit together. Retiring an item that still holds kit or listing links
  *  is refused. */
 export const transitionStockItem: (
   id: number,
   command: StockItemTransition,
-) => Promise<Result<StockItem, StockItemTransitionFailure>> = statusCommand({
+) => Promise<
+  Result<
+    StockItem & { attributeOptionIds: number[]; replayed?: true },
+    StockItemTransitionFailure
+  >
+> = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
   check: async (tx, id, next) => {
     if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
@@ -353,10 +416,11 @@ export const transitionStockItem: (
     return (await hasListingLinks(tx, id)) ? "has_listing_links" : null;
   },
   machine: STOCK_ITEM_MACHINE,
+  replay: replayTransitionOn,
   rows: recordsOf(table),
   target: "stock_item",
-  written: (tx, item, stored) =>
-    recordMovement(tx, item, statusChangeOf(stored)),
+  written: (tx, item, stored, command) =>
+    recordMovement(tx, item, statusChangeOf(stored, command.idempotencyKey)),
 });
 
 /** Delete one item, its history, and its attributes, notes, and image uses. */

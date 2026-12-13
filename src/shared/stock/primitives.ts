@@ -70,6 +70,20 @@ export const StockMovementKindSchema = v.picklist([
 ]);
 export type StockMovementKind = v.InferOutput<typeof StockMovementKindSchema>;
 
+/** Strict base64url token shape for permanent 128-bit scan tokens. */
+export const StockScanTokenSchema = v.pipe(
+  v.string(),
+  v.regex(/^[A-Za-z0-9_-]{8,64}$/),
+);
+
+/** Printable QR label sheet preset identifiers. */
+export const StockLabelPresetIdSchema = v.picklist([
+  "thermal_50x25",
+  "thermal_62x29",
+  "a4_3x8",
+]);
+export type StockLabelPresetId = v.InferOutput<typeof StockLabelPresetIdSchema>;
+
 /** The words the activity log uses for a stock item. */
 export const STOCK_ITEM_ACTIVITY_NAME = "Stock item";
 

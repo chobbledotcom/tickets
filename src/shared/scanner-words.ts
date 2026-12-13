@@ -8,7 +8,47 @@ import * as v from "valibot";
 import { stringFields } from "#shared/validation/string.ts";
 
 /** One word the browser shows: its catalog key and the holes it fills. */
-type WordSpec = { holes: readonly string[]; key: string };
+type WordSpec = {
+  readonly holes: readonly string[];
+  readonly key: string;
+};
+
+/** Build a schema and typed hole-filling helper from one word table. */
+export const defineWordTable = <const Table extends Record<string, WordSpec>>(
+  table: Table,
+) => {
+  type Name = keyof Table & string;
+  type HoleOf<K extends Name> = Table[K]["holes"][number];
+  type Plain = {
+    [K in Name]: HoleOf<K> extends never ? K : never;
+  }[Name];
+  type Words = Record<Name, string>;
+  const names = Object.keys(table) as Name[];
+  const Schema = v.object(stringFields(...names));
+  const of = (words: Words) => {
+    const format = <K extends Name>(
+      name: K,
+      values: Record<HoleOf<K>, number | string>,
+    ): string =>
+      words[name].replace(/\{(\w+)\}/g, (_, hole: string) =>
+        String(values[hole as keyof typeof values]),
+      );
+    return {
+      format,
+      word: (name: Plain): string => words[name],
+    };
+  };
+  const translate = (
+    tWithHoles: (key: string, ...holes: string[]) => string,
+  ): Words =>
+    Object.fromEntries(
+      Object.entries(table).map(([name, { holes, key }]) => [
+        name,
+        tWithHoles(key, ...holes),
+      ]),
+    ) as Words;
+  return { of, Schema, translate };
+};
 
 /* jscpd:ignore-start -- static data, not code */
 export const SCANNER_WORDS = {
@@ -149,10 +189,10 @@ export type PlainWord = {
  * as `{hole}`. */
 export type ScannerWords = Record<WordName, string>;
 
-const WORD_NAMES = Object.keys(SCANNER_WORDS) as WordName[];
+export const SCANNER_WORD_TABLE = defineWordTable(SCANNER_WORDS);
 
 /** The words a scanner page sends. The browser parses them once. */
-export const ScannerWordsSchema = v.object(stringFields(...WORD_NAMES));
+export const ScannerWordsSchema = SCANNER_WORD_TABLE.Schema;
 
 /** The words one page shows, with each hole filled from typed values. A
  * word's holes are the keys its values must carry. */
@@ -167,14 +207,11 @@ export type Wording = {
 
 /** The wording for one page's words. */
 export const wordingOf = (words: ScannerWords): Wording => {
-  const fill: Wording["fill"] = (name, values) =>
-    words[name].replace(/\{(\w+)\}/g, (_, hole: string) =>
-      String(values[hole as keyof typeof values]),
-    );
+  const { format, word } = SCANNER_WORD_TABLE.of(words);
   return {
-    fill,
+    fill: format,
     ticketCount: (count) =>
-      fill(count === 1 ? "ticketCountOne" : "ticketCountOther", { count }),
-    word: (name) => words[name],
+      format(count === 1 ? "ticketCountOne" : "ticketCountOther", { count }),
+    word,
   };
 };

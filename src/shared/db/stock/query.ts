@@ -73,7 +73,7 @@ export const parseStockRequestFilters = (request: Request) =>
     attributesEnabled: settingsRead.features.attributes,
   });
 
-const locationCapacityQuery = () =>
+export const locationCapacityQuery = () =>
   from(tables.stock_locations).pick(
     "id",
     "innerHeightMm",
@@ -82,9 +82,10 @@ const locationCapacityQuery = () =>
     "maxVolumeCm3",
     "maxWeightG",
     "parentId",
+    "path",
   );
 
-const onHandMeasureItemsQuery = () =>
+export const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
     .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
     .pick(...STOCK_MEASURE_COLUMNS);

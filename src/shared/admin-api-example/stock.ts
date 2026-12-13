@@ -401,6 +401,25 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
   }),
 ];
 
+const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
+  ITEM_RESOURCE.custom.move,
+  "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries and returns 409 location_overloaded unless allow_overload is true",
+  {
+    item: { ...ITEM_EXAMPLE, location_id: 7, revision: 2, status: "available" },
+    location_capacity: EXAMPLE_CAPACITY,
+    moved_accessories: [],
+    replayed: false,
+    skipped_accessories: [],
+  },
+  {
+    allow_overload: false,
+    idempotency_key: "move-tent-01-wh1-a-r03",
+    include_accessories: true,
+    location_id: 7,
+    revision: 1,
+  },
+);
+
 export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
   const base = baseStockItemDocs(view).map((endpoint) =>
     endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
@@ -419,11 +438,21 @@ export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
         }
       : endpoint,
   );
-  return [...base, ...shownFor(view)(ITEM_RESOURCE, ITEM_CHILD_ENDPOINTS)];
+  return [
+    ...base,
+    ...shownFor(view)(ITEM_RESOURCE, [ITEM_MOVE_DOC, ...ITEM_CHILD_ENDPOINTS]),
+  ];
 };
 
 export const WAREHOUSE_DOC_FIXTURES = {
-  item: ITEM_EXAMPLE,
+  item: { ...ITEM_EXAMPLE, revision: 1, status: "available" as const },
   itemScanToken: EXAMPLE_ITEM_SCAN_TOKEN,
+  kitSummary: EXAMPLE_KIT_SUMMARY,
+  location: {
+    id: EXAMPLE.id,
+    name: EXAMPLE.name,
+    path: EXAMPLE.path,
+    status: "active" as const,
+  },
   locationPath: EXAMPLE.path,
 } as const;

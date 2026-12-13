@@ -59,6 +59,7 @@ import type { StatusMove } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
+  StockItemTransitionBodySchema,
   wireStockSummary,
   wireWarehouseLabels,
   wireWarehouseScanConflict,
@@ -66,24 +67,38 @@ import {
 } from "#shared/stock/wire.ts";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
 import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
+import {
+  handleStockItemMove,
+  handleWarehouseInspect,
+  isStaffSession,
+  STOCK_PRIVATE_KEYS,
+} from "./api-stock-scanner.ts";
 import { STOCK_EDITS } from "./stock-edit.ts";
+
+type ReplayableRow = { readonly id: number; readonly replayed?: true };
 
 /** The route that moves one row to the status that the event of the body
  *  names. The write reads the row on the primary inside its transaction, so
  *  a replica behind the primary does not answer 404. A refused body still
  *  answers 404 when no row holds the id on the primary. */
 const transitionRoute = <
-  Row extends { readonly id: number },
+  Row extends ReplayableRow,
   Schema extends v.GenericSchema,
   Failure extends string,
 >(
   record: RecordSurface & { readonly api: { readonly label: string } },
   spec: {
     exists: (id: number) => Promise<boolean>;
+    forbid?: (
+      parsed: v.InferOutput<Schema>,
+      session: Parameters<Parameters<typeof withAuth>[2]>[0],
+    ) => Response | null;
     hydrateAfterWrite?:
       | ((rows: readonly Row[]) => Promise<HydratedRows>)
       | undefined;
-    move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
+    mapCommand?: (parsed: v.InferOutput<Schema>) => unknown;
+    move: StatusMove<never, Row, Failure>;
+    policy?: ReturnType<typeof recordJsonPolicy>;
     refusals: RefusalWords<NoInfer<Failure>>;
     schema: Schema;
     stripKeys: readonly string[];
@@ -95,34 +110,34 @@ const transitionRoute = <
       exists: spec.exists,
       idParam: adminApiIdParam(record.api.label),
       label: record.api.label,
-      policy: recordJsonPolicy(record.list),
+      policy: spec.policy ?? recordJsonPolicy(record.list),
       schema: spec.schema,
     },
-    async (id, parsed) => {
-      const moved = await spec.move(id, parsed);
+    async (id, parsed, _params, session) => {
+      const forbidden = spec.forbid?.(parsed, session) ?? null;
+      if (forbidden !== null) return forbidden;
+      const command = (spec.mapCommand?.(parsed) ?? parsed) as never;
+      const moved = await spec.move(id, command);
       if (!moved.ok) {
         return apiFailureResponse(
           record.api.label,
           refusalVerdict(spec.refusals, moved.error),
         );
       }
+      const { replayed, ...row } = moved.value;
       const extra = (await spec.hydrateAfterWrite?.([moved.value]))?.get(
         moved.value.id,
       );
       return jsonResponse({
         [responseKey]: {
-          ...recordWireRow(moved.value, spec.stripKeys),
+          ...recordWireRow(row, spec.stripKeys),
           ...(extra ?? {}),
         },
+        ...(replayed ? { replayed: true } : {}),
       });
     },
   );
 };
-
-const STOCK_PRIVATE_KEYS = {
-  stock_item: ["scan_token_index", "sku_index"],
-  stock_location: ["path_index", "scan_token_index"],
-} as const;
 
 /** The options of the JSON API of one stock record: the status route, the
  *  private keys to leave out, and the revision-checked body reads. `kind`
@@ -131,7 +146,7 @@ const STOCK_PRIVATE_KEYS = {
  *  command of that machine. */
 const stockApiOptions = <
   Kind extends StockTargetKind,
-  Row extends { readonly id: number; name: string },
+  Row extends ReplayableRow & { name: string },
   Schema extends v.GenericSchema,
   Failure extends string,
 >(
@@ -154,7 +169,7 @@ const stockApiOptions = <
       transition: transitionRoute(record, {
         exists: stockRowExistsPrimary(tables[meta.table]),
         hydrateAfterWrite,
-        move: status.move,
+        move: status.move as StatusMove<never, Row, Failure>,
         refusals: status.refusals,
         schema: status.machine.TransitionSchema,
         stripKeys,
@@ -193,11 +208,12 @@ const itemOptions = stockApiOptions(
 );
 
 const warehouseReadRoute =
-  (run: (request: Request) => Response | Promise<Response>): RouteHandlerFn =>
+  (
+    run: (request: Request) => Response | Promise<Response>,
+    destination: Parameters<typeof recordJsonPolicy>[0] = stockItemRecord.list,
+  ): RouteHandlerFn =>
   (request) =>
-    withAuth(request, recordJsonPolicy(stockItemRecord.list), () =>
-      run(request),
-    );
+    withAuth(request, recordJsonPolicy(destination), () => run(request));
 
 const handleStockItemList = warehouseReadRoute(async (request) => {
   const { errors, filters } = parseStockRequestFilters(request);
@@ -242,6 +258,32 @@ const stockItemApiRoutes = {
       customHandlers: {
         ...itemOptions.customHandlers,
         ...stockItemLinkApi.customHandlers,
+        move: handleStockItemMove,
+        transition: transitionRoute(stockItemRecord, {
+          exists: stockRowExistsPrimary(tables.stock_items),
+          forbid: (parsed, session) =>
+            parsed.event === "retire" && !isStaffSession(session)
+              ? apiErrorResponse("Only staff can retire a stock item", 403)
+              : null,
+          mapCommand: ({ idempotency_key, ...rest }) => ({
+            ...rest,
+            idempotencyKey: idempotency_key,
+          }),
+          move: stockItemStatus.move as StatusMove<
+            never,
+            Awaited<ReturnType<typeof stockItemStatus.move>> extends {
+              readonly ok: true;
+              readonly value: infer Row;
+            }
+              ? Row
+              : never,
+            Parameters<typeof stockItemStatus.refusals.status>[0]
+          >,
+          policy: recordJsonPolicy("stockScanner"),
+          refusals: stockItemStatus.refusals,
+          schema: StockItemTransitionBodySchema,
+          stripKeys: STOCK_PRIVATE_KEYS.stock_item,
+        }),
       },
     },
   ),
@@ -261,6 +303,7 @@ const warehouseSettingsPayload = () =>
 
 const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
+    inspect: handleWarehouseInspect,
     labels: warehouseReadRoute(async (request) => {
       const loaded = await loadStockLabelsForParams(
         new URL(request.url).searchParams,
@@ -298,7 +341,7 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
         );
       }
       return jsonResponse(wireWarehouseScanResult(lookup.record));
-    }),
+    }, "stockScanner"),
     settings: warehouseReadRoute(() =>
       jsonResponse(warehouseSettingsPayload()),
     ),

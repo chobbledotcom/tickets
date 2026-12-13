@@ -253,6 +253,9 @@ export const stockItemListPage = (
     actions: (
       <>
         {addButton(adminPath("stockItemNew", {}), "stock.item.add.heading")}
+        <ActionButton href={adminPath("stockScanner", {})}>
+          {t("stock.scanner.open_action")}
+        </ActionButton>
         {view.summary === null ? null : (
           <ActionButton
             href={stockFilterHref(

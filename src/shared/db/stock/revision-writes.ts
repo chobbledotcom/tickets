@@ -275,7 +275,7 @@ const onStoredStatus = <Status extends string, Value, Failure extends string>(
 
 /** The one row that a guarded write gives back. The write runs in the
  *  transaction that read the row, so a write that gives no row is a fault. */
-const writtenRowOn = async <Row>(
+export const writtenRowOn = async <Row>(
   tx: TxScope,
   write: RowsStatement<Row>,
   id: number,
@@ -320,71 +320,95 @@ export const deleteStoredRow =
       return okResult(null);
     });
 
+type StatusCommandRow<Row> = Row & {
+  attributeOptionIds: number[];
+  replayed?: true;
+};
+
 /** The status command of one stock record. `machine.plan` checks the live
  *  revision and the table of moves. `check` runs an optional rule before the
  *  write. The SQL update checks the live revision and status again. `written`
  *  runs after the write, on the same transaction, and the activity line
  *  commits with it. `rows` is `recordsOf` of the table. */
-export const statusCommand =
-  <
-    Status extends string,
-    Row extends { readonly id: number; readonly name: string },
-    Command,
-    ExtraFailure extends string = never,
-  >(spec: {
-    activityName: string;
-    check?: (
-      tx: TxScope,
-      id: number,
-      next: StoredStatus<Status>,
-    ) => Promise<ExtraFailure | null>;
-    machine: {
-      readonly plan: (
-        stored: StoredStatus<Status>,
-        command: Command,
-      ) => Result<StoredStatus<Status>, "refused" | "stale">;
-    };
-    rows: StatusRecords<Status, Row>;
-    target: StockTargetKind;
-    written?: (
-      tx: TxScope,
-      row: Row,
+export const statusCommand = <
+  Status extends string,
+  Row extends { readonly id: number; readonly name: string },
+  Command,
+  ExtraFailure extends string = never,
+>(spec: {
+  activityName: string;
+  check?: (
+    tx: TxScope,
+    id: number,
+    next: StoredStatus<Status>,
+  ) => Promise<ExtraFailure | null>;
+  machine: {
+    readonly plan: (
       stored: StoredStatus<Status>,
-    ) => Promise<unknown>;
-  }) =>
-  (
+      command: Command,
+    ) => Result<StoredStatus<Status>, "refused" | "stale">;
+  };
+  replay?: (
+    tx: TxScope,
+    id: number,
+    command: Command,
+  ) => Promise<Result<StatusCommandRow<Row>, ExtraFailure | "notFound"> | null>;
+  rows: StatusRecords<Status, Row>;
+  target: StockTargetKind;
+  written?: (
+    tx: TxScope,
+    row: Row,
+    stored: StoredStatus<Status>,
+    command: Command,
+  ) => Promise<unknown>;
+}) => {
+  const commitOn = async (
+    tx: TxScope,
+    id: number,
+    stored: StoredStatus<Status>,
+    next: StoredStatus<Status>,
+    command: Command,
+  ) => {
+    const row = await writtenRowOn(
+      tx,
+      await spec.rows.updateStatement(id, next, (live) =>
+        and(
+          equal(live.revision, stored.revision),
+          equal(live.status, stored.status),
+        ),
+      ),
+      id,
+    );
+    await spec.written?.(tx, row, stored, command);
+    await logNameActivity(spec.activityName)(
+      row.name,
+      `moved to ${next.status}`,
+      tx,
+    );
+    return okResult(await stockSnapshotOn(tx, spec.target, row));
+  };
+
+  const executeOn = async (tx: TxScope, id: number, command: Command) => {
+    const stored = await firstRowOn(
+      tx,
+      spec.rows.byId(id).pick("revision", "status"),
+    );
+    if (stored === undefined) return errorResult("notFound" as const);
+    const planned = spec.machine.plan(stored, command);
+    if (!planned.ok) return planned;
+    const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
+    if (refused !== null) return errorResult(refused);
+    return commitOn(tx, id, stored, planned.value, command);
+  };
+
+  return (
     id: number,
     command: Command,
   ): Promise<
-    Result<
-      Row & { attributeOptionIds: number[] },
-      ExtraFailure | StatusTransitionFailure
-    >
+    Result<StatusCommandRow<Row>, ExtraFailure | StatusTransitionFailure>
   > =>
-    onStoredStatus<
-      Status,
-      Row & { attributeOptionIds: number[] },
-      ExtraFailure | "refused" | "stale"
-    >(spec.rows, id, async (tx, stored) => {
-      const planned = spec.machine.plan(stored, command);
-      if (!planned.ok) return planned;
-      const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
-      if (refused !== null) return errorResult(refused);
-      const row = await writtenRowOn(
-        tx,
-        await spec.rows.updateStatement(id, planned.value, (live) =>
-          and(
-            equal(live.revision, stored.revision),
-            equal(live.status, stored.status),
-          ),
-        ),
-        id,
-      );
-      await spec.written?.(tx, row, stored);
-      await logNameActivity(spec.activityName)(
-        row.name,
-        `moved to ${planned.value.status}`,
-        tx,
-      );
-      return okResult(await stockSnapshotOn(tx, spec.target, row));
-    });
+    withTransaction(
+      async (tx) =>
+        (await spec.replay?.(tx, id, command)) ?? executeOn(tx, id, command),
+    );
+};

@@ -121,8 +121,8 @@ const runBundleOnce = (): void => {
           .replace(/([\w$]+)\s+as\s+([\w$]+)/g, "$2: $1")}};`,
     )
     .replace(
-      /let ([\w$]+)=[\w$]+\.default;if\(typeof \1!="function"\)/,
-      'let $1=globalThis.__scannerJsqr||(()=>null);if(typeof $1!="function")',
+      /let ([\w$]+)=[\w$]+\([\w$]+,[\w$]+\.default\);return ([\w$]+)\(([\w$]+),\1\(([\w$]+)\.data,\4\.width,\4\.height\)\)/,
+      "let $1=globalThis.__scannerJsqr||(()=>null);return $2($3,$1($4.data,$4.width,$4.height))",
     );
   new Function(bundle)();
 };

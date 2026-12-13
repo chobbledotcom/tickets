@@ -1,63 +1,47 @@
 // effects: pure
 /// <reference lib="dom" />
 // Browser-only code - bundled with jsQR by scripts/build-static-assets.ts
-import jsQRModule from "jsqr";
 import * as v from "valibot";
 import {
   ScannerWordsSchema,
   type Wording,
   wordingOf,
 } from "#shared/scanner-words.ts";
-import { initManualCheckin } from "./admin/manual-checkin.ts";
-import { showConfirm } from "./confirm-dialog.ts";
-import { requiredAttribute, requiredById, requiredChild } from "./dom.ts";
+import { initManualCheckin } from "#src/ui/client/admin/manual-checkin.ts";
+import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
+import {
+  requiredAttribute,
+  requiredById,
+  requiredChild,
+} from "#src/ui/client/dom.ts";
+import { bindCameraStart, startQrCamera } from "#src/ui/client/qr-camera.ts";
 import {
   CAMERA_ASKS,
   type Given,
   QUEUE_ASKS,
   type Settled,
   settleScan,
-} from "./scan-asks.ts";
+} from "#src/ui/client/scan-asks.ts";
 import {
   browserDialogs,
   failLoudly,
   postScanBody,
   sayAnswer,
   settleLiveScan,
-} from "./scan-flow.ts";
-import { FADE_DELAY_MS, type Say, showStatus } from "./scanner-messages.ts";
+} from "#src/ui/client/scan-flow.ts";
+import { type Say, showStatus } from "#src/ui/client/scanner-messages.ts";
 import {
   isSyncing,
   offlineModeActive,
   type QueuedCheckIn,
   UnreadableQueueError,
-} from "./scanner-offline.ts";
+} from "#src/ui/client/scanner-offline.ts";
 import {
   initOfflineScanner,
   offlinePeople,
   offlineScan,
   type QueuePanel,
-} from "./scanner-offline-ui.ts";
-
-/** What the bundle reads from one decoded QR code. */
-const DecodedSchema = v.nullable(v.object({ data: v.string() }));
-
-/** The text of the QR code in one frame, or null when it holds none. The
- * package's types describe a default export, but its CommonJS build
- * exports the decoder itself, so the bundle checks what it got. */
-const decodeQrOrNull = (image: ImageData): string | null => {
-  const decoder: unknown = jsQRModule;
-  if (typeof decoder !== "function") {
-    throw new Error("The jsqr package exports no decoder function");
-  }
-  return (
-    v.parse(DecodedSchema, decoder(image.data, image.width, image.height))
-      ?.data ?? null
-  );
-};
-
-const COOLDOWN_MS = 2000;
-const SCAN_INTERVAL_MS = 150;
+} from "#src/ui/client/scanner-offline-ui.ts";
 
 const CHECKIN_PATH = /^\/checkin\/([^/]+)$/;
 const RAW_TOKEN = /^[A-Za-z0-9_-]{8,}$/;
@@ -124,55 +108,12 @@ const settleToken = (page: CameraPage, token: string): Promise<unknown> => {
 /** The camera loop: decode a frame, settle a new token, and wait. A token
  * scanned again within the fade window is the same scan. */
 const startScanner = (video: HTMLVideoElement, page: CameraPage): void => {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (ctx === null) throw new Error("The canvas gives no 2d context");
-  const state = {
-    forgetTimer: 0,
-    lastScanTime: 0,
-    lastToken: "",
-    processing: false,
-  };
-  const again = () => setTimeout(scan, SCAN_INTERVAL_MS);
-
-  /** The token of the frame the camera shows, or null when it holds none. */
-  const frameCodeOrNull = (): string | null => {
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    ctx.drawImage(video, 0, 0);
-    return decodeQrOrNull(ctx.getImageData(0, 0, canvas.width, canvas.height));
-  };
-
-  const scan = (): void => {
-    const cooling = Date.now() - state.lastScanTime < COOLDOWN_MS;
-    const waiting = video.readyState < video.HAVE_ENOUGH_DATA;
-    const code =
-      waiting || state.processing || cooling ? null : frameCodeOrNull();
-    if (code === null) return void again();
-    const token = extractToken(code);
-    if (token === null) {
-      state.lastScanTime = Date.now();
-      page.say(page.wording.word("invalidQr"), "error");
-      return void again();
-    }
-    if (token === state.lastToken) return void again();
-    state.lastScanTime = Date.now();
-    state.processing = true;
-    state.lastToken = token;
-    // Each new token restarts the window in which a rescan is the same scan.
-    clearTimeout(state.forgetTimer);
-    state.forgetTimer = setTimeout(() => {
-      state.lastToken = "";
-    }, FADE_DELAY_MS);
-    settleToken(page, token)
-      .catch(page.reportFailure)
-      .finally(() => {
-        state.processing = false;
-        again();
-      });
-  };
-
-  scan();
+  startQrCamera(video, {
+    extract: extractToken,
+    onCode: (token) => settleToken(page, token),
+    onError: page.reportFailure,
+    onInvalid: () => page.say(page.wording.word("invalidQr"), "error"),
+  });
 };
 
 /** Start the page's offline side, or answer null after `sayUnreadable`
@@ -249,36 +190,20 @@ const init = (): void => {
     wording,
   });
 
-  // Release the camera when the door leaves the page, bfcache included.
-  document.addEventListener("pagehide", () => {
-    for (const track of (video.srcObject as MediaStream | null)?.getTracks() ??
-      []) {
-      track.stop();
-    }
-  });
-
-  startBtn.addEventListener("click", async () => {
-    try {
-      video.srcObject = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+  bindCameraStart(video, startBtn, {
+    deniedText: wording.word("cameraDenied"),
+    onStarted: () => {
+      startScanner(video, {
+        csrfToken,
+        panel,
+        reportFailure,
+        say,
+        scanPath,
+        wording,
       });
-    } catch {
-      // A refused or missing camera is the door's own setting to change.
-      say(wording.word("cameraDenied"), "error");
-      return;
-    }
-    await video.play();
-    startBtn.classList.add("hidden");
-    video.classList.remove("hidden");
-    say(wording.word("scanning"), "success");
-    startScanner(video, {
-      csrfToken,
-      panel,
-      reportFailure,
-      say,
-      scanPath,
-      wording,
-    });
+    },
+    say,
+    scanningText: wording.word("scanning"),
   });
 };
 
