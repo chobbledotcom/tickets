@@ -35,6 +35,7 @@ import {
   ReviewRowSchema,
   UpdateReviewBodySchema,
 } from "#shared/admin-api-reviews.ts";
+import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import {
   CreateSitePageBodySchema,
   FIXED_PAGE_ROUTES,
@@ -467,6 +468,7 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Review", "reviews", ReviewRowSchema),
     updateBodySchema: UpdateReviewBodySchema,
   },
+  settings: settingsApiResource,
   "site-pages": {
     createBodySchema: CreateSitePageBodySchema,
     custom: FIXED_PAGE_ROUTES,

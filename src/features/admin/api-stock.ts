@@ -54,7 +54,10 @@ import {
 } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
-import { gatedByFeature } from "#shared/rest/resource-feature.ts";
+import {
+  customResourceRoutes,
+  gatedByFeature,
+} from "#shared/rest/resource-feature.ts";
 import { WarehouseScanQuerySpec } from "#shared/stock/labels-and-scans.ts";
 import { canSendItemEvent } from "#shared/stock/machines.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
@@ -361,19 +364,9 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
       ),
   };
 
-const warehouseSettingsApiRoutes = gatedByFeature(
+const warehouseSettingsApiRoutes = customResourceRoutes(
   ADMIN_API_RESOURCES.warehouse,
-  Object.fromEntries(
-    (Object.keys(WAREHOUSE_CUSTOM) as (keyof typeof WAREHOUSE_CUSTOM)[]).map(
-      (key) => {
-        const route = WAREHOUSE_CUSTOM[key];
-        return [
-          `${route.method} /api/admin/${ADMIN_API_RESOURCES.warehouse.path}/${route.subpath}`,
-          warehouseHandlers[key],
-        ];
-      },
-    ),
-  ),
+  warehouseHandlers,
 );
 
 export const warehouseApiRoutes = {

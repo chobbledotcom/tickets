@@ -25,6 +25,7 @@ import { imageApiRoutes } from "#routes/admin/api-images.ts";
 import { questionApiRoutes } from "#routes/admin/api-questions.ts";
 import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
 import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
+import { settingsApiRoutes } from "#routes/admin/api-settings.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
 import { warehouseApiRoutes } from "#routes/admin/api-stock.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -257,6 +258,7 @@ export const adminApiRoutes = {
   ...redirectApiRoutes,
   ...listingApiRoutes,
   ...reviewApiRoutes,
+  ...settingsApiRoutes,
   ...warehouseApiRoutes,
   ...sitePageApiRoutes,
 };
