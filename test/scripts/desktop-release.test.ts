@@ -157,16 +157,29 @@ describe("desktop release workflow and pins", () => {
     expect(callers).toEqual([releaseWorkflowPath]);
   });
 
-  it("restricts desktop publication to workflow_call on main and covers all targets", async () => {
+  it("supports ad-hoc artifact builds and restricts release upload to main workflow calls", async () => {
     const workflow = await Deno.readTextFile(desktopWorkflowPath);
+    const dispatchBlock = workflow.match(
+      /workflow_dispatch:\n([\s\S]*?)(?=^\S)/m,
+    )?.[1];
+    expect(dispatchBlock).toContain("platform:");
+    expect(dispatchBlock).not.toContain("release_tag");
     expectIncludesAll(workflow, [
       "workflow_call:",
-      "if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'",
+      "workflow_dispatch:",
+      `group: publish-desktop-${githubExpr("inputs.release_tag || format('{0}-{1}', github.ref, inputs.platform || 'all')")}`,
+      `cancel-in-progress: ${githubExpr("inputs.release_tag == ''")}`,
+      "if: github.repository == 'chobbledotcom/tickets' && (inputs.release_tag == '' || github.ref == 'refs/heads/main')",
+      "if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main' && inputs.release_tag != ''",
+      `name: ${githubExpr('fromJSON(inputs.platform != \'\' && inputs.platform != \'all\' && format(\'["{0}"]\', inputs.platform) || \'["linux-x64","linux-arm64","darwin-arm64","darwin-x64","windows-x64"]\')')}`,
+      `runs-on: ${githubExpr('fromJSON(\'{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","darwin-arm64":"macos-latest","darwin-x64":"macos-15-intel","windows-x64":"windows-latest"}\')[matrix.name]')}`,
       `ref: ${githubExpr("github.sha")}`,
       "persist-credentials: false",
       "bash scripts/ci/setup-desktop-deno.sh",
       "bash scripts/ci/deno-install.sh",
       "deno task build:desktop --release",
+      `name: desktop-${githubExpr("matrix.name")}`,
+      "path: dist/desktop/release/*",
       "gh release upload",
       "linux-x64",
       "linux-arm64",

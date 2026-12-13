@@ -1,6 +1,7 @@
 name: Publish Desktop apps
 
 # Create Release calls this workflow after the GitHub release succeeds.
+# Manual dispatches build downloadable workflow artifacts without publishing a release.
 
 on:
   workflow_call:
@@ -8,10 +9,24 @@ on:
       release_tag:
         required: true
         type: string
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build (all builds every desktop target).
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - linux-x64
+          - linux-arm64
+          - darwin-arm64
+          - darwin-x64
+          - windows-x64
 
 concurrency:
-  group: publish-desktop-${{ inputs.release_tag }}
-  cancel-in-progress: false
+  group: publish-desktop-${{ inputs.release_tag || format('{0}-{1}', github.ref, inputs.platform || 'all') }}
+  cancel-in-progress: ${{ inputs.release_tag == '' }}
 
 permissions:
   contents: read
@@ -22,23 +37,16 @@ defaults:
 
 jobs:
   build:
-    # Release dispatches on other refs and forks cannot upload desktop assets.
-    if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'
+    # Forks never run this workflow. Release calls run only on main; manual
+    # dispatches build downloadable artifacts from any branch.
+    if: github.repository == 'chobbledotcom/tickets' && (inputs.release_tag == '' || github.ref == 'refs/heads/main')
     strategy:
       fail-fast: false
+      # GitHub expands a matrix after it evaluates a job-level `if`. Choose the
+      # matrix from the input instead, so `matrix` stays out of that `if`.
       matrix:
-        include:
-          - name: linux-x64
-            os: ubuntu-latest
-          - name: linux-arm64
-            os: ubuntu-24.04-arm
-          - name: darwin-arm64
-            os: macos-latest
-          - name: darwin-x64
-            os: macos-15-intel
-          - name: windows-x64
-            os: windows-latest
-    runs-on: ${{ matrix.os }}
+        name: ${{ fromJSON(inputs.platform != '' && inputs.platform != 'all' && format('["{0}"]', inputs.platform) || '["linux-x64","linux-arm64","darwin-arm64","darwin-x64","windows-x64"]') }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","darwin-arm64":"macos-latest","darwin-x64":"macos-15-intel","windows-x64":"windows-latest"}')[matrix.name] }}
     timeout-minutes: 30
 
     steps:
@@ -71,11 +79,13 @@ jobs:
         with:
           name: desktop-${{ matrix.name }}
           path: dist/desktop/release/*
+          retention-days: 7
           if-no-files-found: error
 
   upload:
     needs: build
-    if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main'
+    # Manual dispatches leave inputs.release_tag empty, so they never touch a release.
+    if: github.repository == 'chobbledotcom/tickets' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
