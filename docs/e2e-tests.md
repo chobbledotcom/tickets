@@ -431,10 +431,10 @@ green. Use `requiredWorldValue`.
 
 ### Coverage rules when you delete tests
 
-The coverage gate measures every file under `src/` that the direct suite loads.
-Cucumber runs do **not** count towards it. Test helpers under `test/` stay
-outside the coverage gate, so a deleted test does not fail coverage on an
-unused helper.
+The coverage gate measures `src/`, `cli/`, `scripts/`, and the core test
+infrastructure listed in `scripts/coverage-check.ts`. Cucumber runs do **not**
+count towards it. Feature test fixtures and story wrappers stay outside the
+coverage gate, so a deleted test does not fail coverage on a fixture helper.
 
 A story must never be the only cover of a production line or branch under
 `src/`.

@@ -5,6 +5,7 @@ import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import {
   type CoverageFailure,
+  coverageIncludePattern,
   findCoverageFailures,
   printCoverageReport,
   printFailureSummary,
@@ -56,6 +57,51 @@ const runWithCapturedErrors = async <Result>(
   };
 };
 
+describe("coverageIncludePattern", () => {
+  it("matches enforced production, script, and core test-infrastructure files", () => {
+    const pattern = new RegExp(coverageIncludePattern());
+    const rootUrl = `file://${projectRoot}`;
+
+    for (const file of [
+      "src/routes/index.ts",
+      "cli/run.ts",
+      "scripts/coverage-check.ts",
+      "test/blackbox/driver.ts",
+      "test/test-utils/assertions.ts",
+      "test/test-utils/assertions/html.ts",
+      "test/test-utils/test-browser.ts",
+      "test/test-utils/test-browser/page.ts",
+      "test/test-utils/stripe-mock/ports.ts",
+      "test/test-utils/env.ts",
+      "test/specs/support/form-controls.ts",
+      "test/specs/support/form-controls/rules.ts",
+      "test/specs/support/memory.ts",
+    ]) {
+      assert(pattern.test(`${rootUrl}/${file}`), `Expected match for ${file}`);
+    }
+
+    for (const file of [
+      "test/test-utils/factories.ts",
+      "test/test-utils/env-extra.ts",
+      "test/test-utils/test-state.ts",
+      "test/specs/support/preview.ts",
+      "e2e-payments/src/flow.ts",
+    ]) {
+      assert(
+        !pattern.test(`${rootUrl}/${file}`),
+        `Expected no match for ${file}`,
+      );
+    }
+  });
+
+  it("escapes special characters in a custom root path", () => {
+    const pattern = new RegExp(coverageIncludePattern("/tmp/repo+1"));
+
+    assert(pattern.test("file:///tmp/repo+1/scripts/tool.ts"));
+    assert(!pattern.test("file:///tmp/repo11/scripts/tool.ts"));
+  });
+});
+
 describe("findCoverageFailures", () => {
   it("returns null when no record names a source file", () => {
     expect(findCoverageFailures("end_of_record\nDA:1,0\nend_of_record\n")).toBe(
@@ -63,33 +109,56 @@ describe("findCoverageFailures", () => {
     );
   });
 
-  it("returns null when no record is under src/", () => {
+  it("returns null when no record is in the enforced coverage scope", () => {
     expect(
       findCoverageFailures(
-        failingRecord(`${projectRoot}/test/test-utils/helper.ts`) +
-          failingRecord(`${projectRoot}/scripts/tool.ts`),
+        failingRecord(`${projectRoot}/test/test-utils/factories.ts`) +
+          failingRecord(`${projectRoot}/test/specs/support/preview.ts`) +
+          failingRecord(`${projectRoot}/e2e-payments/src/flow.ts`),
       ),
     ).toBe(null);
   });
 
-  it("ignores uncovered files outside src/ by default", () => {
+  it("ignores uncovered files outside the enforced scope by default", () => {
     const lcov =
-      failingRecord(`${projectRoot}/test/test-utils/helper.ts`) +
-      failingRecord(`${projectRoot}/scripts/tool.ts`) +
+      failingRecord(`${projectRoot}/test/test-utils/factories.ts`) +
+      failingRecord(`${projectRoot}/test/specs/support/preview.ts`) +
       failingRecord(`${projectRoot}/e2e-payments/src/flow.ts`) +
-      cleanRecord(`${projectRoot}/src/ok.ts`);
+      cleanRecord(`${projectRoot}/src/ok.ts`) +
+      cleanRecord(`${projectRoot}/cli/ok.ts`) +
+      cleanRecord(`${projectRoot}/scripts/ok.ts`) +
+      cleanRecord(`${projectRoot}/test/blackbox/driver.ts`) +
+      cleanRecord(`${projectRoot}/test/test-utils/env.ts`);
 
     expect(findCoverageFailures(lcov)).toEqual([]);
   });
 
-  it("checks files outside src/ when allFiles is enabled", () => {
+  it("enforces coverage on scripts, cli, and core test infrastructure", () => {
     const failures = findCoverageFailures(
-      failingRecord(`${projectRoot}/scripts/tool.ts`),
+      failingRecord(`${projectRoot}/cli/run.ts`) +
+        failingRecord(`${projectRoot}/scripts/tool.ts`) +
+        failingRecord(`${projectRoot}/test/blackbox/driver.ts`) +
+        failingRecord(`${projectRoot}/test/test-utils/env.ts`) +
+        failingRecord(`${projectRoot}/test/specs/support/form-controls.ts`),
+    );
+
+    expect(failures?.map((failure) => failure.file)).toEqual([
+      "cli/run.ts",
+      "scripts/tool.ts",
+      "test/blackbox/driver.ts",
+      "test/test-utils/env.ts",
+      "test/specs/support/form-controls.ts",
+    ]);
+  });
+
+  it("checks files outside the enforced scope when allFiles is enabled", () => {
+    const failures = findCoverageFailures(
+      failingRecord(`${projectRoot}/test/test-utils/factories.ts`),
       { allFiles: true },
     );
 
     expect(failures?.map((failure) => failure.file)).toEqual([
-      "scripts/tool.ts",
+      "test/test-utils/factories.ts",
     ]);
   });
 

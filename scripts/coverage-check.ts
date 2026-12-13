@@ -3,10 +3,71 @@
  * (scripts/run-tests.ts) and the scoped runner (scripts/cov-files.ts).
  */
 
+import { pathToFileURL } from "node:url";
 import { sortedNumbers } from "#fp";
 import { escapeAnnotationValue } from "#scripts/check-report.ts";
+import { escapeRegExp } from "#shared/regexp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { projectRoot } from "./project-root.ts";
+
+/** Directory trees that require 100% line and branch coverage. */
+const COVERED_PREFIXES: readonly string[] = [
+  "src/",
+  "cli/",
+  "scripts/",
+  "test/blackbox/",
+  "test/test-utils/assertions/",
+  "test/test-utils/stripe-mock/",
+  "test/test-utils/test-browser/",
+  "test/specs/support/form-controls/",
+];
+
+/** Core test-infrastructure modules that require 100% line and branch
+ * coverage. */
+/* jscpd:ignore-start -- static data, not code */
+const COVERED_FILES: ReadonlySet<string> = new Set([
+  "test/specs/support/form-controls.ts",
+  "test/specs/support/memory.ts",
+  "test/specs/support/world.ts",
+  "test/test-utils/assertions.ts",
+  "test/test-utils/checkout-failure.ts",
+  "test/test-utils/cli-table.ts",
+  "test/test-utils/db-client.ts",
+  "test/test-utils/env.ts",
+  "test/test-utils/errors.ts",
+  "test/test-utils/fetch-stub.ts",
+  "test/test-utils/files.ts",
+  "test/test-utils/form-values.ts",
+  "test/test-utils/git-stub.ts",
+  "test/test-utils/happy-dom.ts",
+  "test/test-utils/hrana.ts",
+  "test/test-utils/login-redirect.ts",
+  "test/test-utils/machine-graph.ts",
+  "test/test-utils/payment-seam.ts",
+  "test/test-utils/record-queries.ts",
+  "test/test-utils/sentry.ts",
+  "test/test-utils/temp-db-files.ts",
+  "test/test-utils/test-browser.ts",
+  "test/test-utils/test-name-filter.ts",
+  "test/test-utils/typed-array-equality.ts",
+  "test/test-utils/webhooks/stripe.ts",
+]);
+/* jscpd:ignore-end */
+
+const isEnforcedCoverageFile = (file: string): boolean =>
+  COVERED_PREFIXES.some((prefix) => file.startsWith(prefix)) ||
+  COVERED_FILES.has(file);
+
+/** Build the `--include` regex for `deno coverage` from the enforced coverage
+ * scope. */
+export const coverageIncludePattern = (root = projectRoot): string => {
+  const base = escapeRegExp(pathToFileURL(root).href.replace(/\/$/, ""));
+  const entries = [
+    ...COVERED_PREFIXES.map((prefix) => escapeRegExp(prefix)),
+    ...[...COVERED_FILES].map((file) => `${escapeRegExp(file)}$`),
+  ];
+  return `^${base}/(?:${entries.join("|")})`;
+};
 
 export type CoverageMetricFailure = {
   covered: number;
@@ -22,7 +83,8 @@ export type CoverageFailure = {
 };
 
 export type CoverageCheckOptions = {
-  /** Check every file in the lcov report instead of `src/` alone. */
+  /** Check every file in the lcov report instead of the enforced scope
+   * alone. */
   readonly allFiles?: boolean;
 };
 
@@ -91,8 +153,8 @@ const metricFailure = (
 };
 
 /** Extract source path info from an lcov record, or null when out of scope.
- * The gate enforces 100% coverage on `src/` files unless `allFiles` is enabled
- * for a scoped probe. */
+ * The gate enforces 100% coverage on production code, scripts, and core test
+ * infrastructure unless `allFiles` is enabled for a scoped probe. */
 const extractRecordSource = (
   record: string,
   options: CoverageCheckOptions,
@@ -102,7 +164,7 @@ const extractRecordSource = (
     "lcov record without an SF: line",
   );
   const file = sourceFile.replace(`${projectRoot}/`, "");
-  if (!options.allFiles && !file.startsWith("src/")) {
+  if (!options.allFiles && !isEnforcedCoverageFile(file)) {
     return null;
   }
   return { file, sourceFile };

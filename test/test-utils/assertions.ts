@@ -12,6 +12,7 @@ import { assert, assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
+import { rejectedError } from "#test-utils/errors.ts";
 import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
 import { expectIncludesAll } from "./assertions/html.ts";
 import { expectAdminRedirect } from "./assertions/redirect.ts";
@@ -217,14 +218,7 @@ export const expectAttendeeCounts = async (
  *  message (Deno's `rejects.toThrow` doesn't return the message). */
 export const rejectionMessage = async (
   promise: Promise<unknown>,
-): Promise<string> => {
-  try {
-    await promise;
-  } catch (error) {
-    return (error as Error).message;
-  }
-  return "";
-};
+): Promise<string> => (await rejectedError(promise)).message;
 
 export const matchGroup = (text: string, pattern: RegExp, group = 1): string =>
   text.match(pattern)![group]!;

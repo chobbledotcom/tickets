@@ -100,24 +100,6 @@ export const requestLines = (fetchStub: Stub): string[] =>
     return `${init?.method ?? "GET"} ${String(call.args[0])}`;
   });
 
-/** Stub `globalThis.fetch` to a 200-OK, run `body`, then assert on the
- *  recorded calls (default: zero calls were made). Returns the stub's calls
- *  for custom assertions. Unifies the "stub fetch then assert it wasn't
- *  called" scaffold from the scheduled-tasks and migration-error tests. */
-export const expectFetchSilent = async (
-  body: () => Promise<void>,
-  assert?: (calls: Stub["calls"]) => void,
-): Promise<void> => {
-  using fetchStub = stubFetch(new Response("ok"));
-  await body();
-  (
-    assert ??
-    ((calls) => {
-      expect(calls.length).toBe(0);
-    })
-  )(fetchStub.calls);
-};
-
 export const MOCK_RELEASE = {
   assets: [
     {

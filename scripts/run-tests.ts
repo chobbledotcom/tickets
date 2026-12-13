@@ -7,10 +7,11 @@
  * harness once the run completes.
  */
 
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { escapeRegExp } from "#shared/regexp.ts";
-import { findCoverageFailures, printCoverageReport } from "./coverage-check.ts";
+import {
+  coverageIncludePattern,
+  findCoverageFailures,
+  printCoverageReport,
+} from "./coverage-check.ts";
 import { COVERAGE_OUTPUT_DIR } from "./coverage-output.ts";
 import { splitFlagValues } from "./flag-values.ts";
 import { extractNameFilter } from "./name-filter.ts";
@@ -20,10 +21,6 @@ import { readSlowTestsReport } from "./test-durations.ts";
 import { parseShard } from "./test-groups.ts";
 import { runSuiteWithHarness } from "./test-harness.ts";
 
-const SRC_COVERAGE_INCLUDE = `^${escapeRegExp(
-  pathToFileURL(join(projectRoot, "src")).href.replace(/\/$/, ""),
-)}/`;
-
 const coverageCommand = (
   extraArgs: string[],
   io: Partial<Deno.CommandOptions>,
@@ -31,7 +28,7 @@ const coverageCommand = (
   denoCommand(
     [
       "coverage",
-      `--include=${SRC_COVERAGE_INCLUDE}`,
+      `--include=${coverageIncludePattern()}`,
       COVERAGE_OUTPUT_DIR,
       ...extraArgs,
     ],
