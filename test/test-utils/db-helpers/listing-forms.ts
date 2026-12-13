@@ -1,3 +1,4 @@
+import { assert } from "@std/assert";
 import { settings } from "#db/settings.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
@@ -86,11 +87,10 @@ export const buildCreateListingForm = (
   const hidden = Object.keys(boxes).filter(
     (key) => !(key in shown) && !isUntouched(boxes[key]!),
   );
-  if (hidden.length > 0) {
-    throw new Error(
-      `The listing page hides ${hidden.join(", ")}. Turn its feature on first.`,
-    );
-  }
+  assert(
+    hidden.length === 0,
+    `The listing page hides ${hidden.join(", ")}. Turn its feature on first.`,
+  );
   return shown;
 };
 
@@ -139,7 +139,7 @@ const createListingBoxes = (
     name: input.name,
     ...checked("nonTransferable", input.nonTransferable),
     ...checked("purchaseOnly", input.purchaseOnly),
-    thankYouUrl: input.thankYouUrl ?? "",
+    thankYouUrl: formatOptional(input.thankYouUrl, ""),
     unitPrice: toMajorUnits(input.unitPrice ?? 0),
     ...checked("useDefaults", input.useDefaults),
     webhookUrl: input.webhookUrl ?? "",

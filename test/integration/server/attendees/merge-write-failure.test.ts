@@ -11,7 +11,8 @@ import {
 } from "#test-utils/attendees/merge.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
-import { postListingSale, rejection } from "#test-utils/ledger.ts";
+import { rejectedError } from "#test-utils/errors.ts";
+import { postListingSale } from "#test-utils/ledger.ts";
 import {
   finalizeProcessedPayment,
   taggedPaymentReference,
@@ -143,7 +144,7 @@ describeWithEnv(
         );
         return response;
       };
-      await withFault(pair.target.id)(() => rejection(submit()));
+      await withFault(pair.target.id)(() => rejectedError(submit()));
       const after = await mergeRowState(pair.target.id, pair.source.id);
       return { after, before, source: pair.source };
     };

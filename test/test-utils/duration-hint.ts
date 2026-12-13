@@ -3,6 +3,7 @@
  * exactly as the message catalog words it, so tests never hardcode copy.
  */
 
+import { assert } from "@std/assert";
 import { t } from "#i18n";
 
 /** The length note as the site words it for one length of booking. */
@@ -16,9 +17,10 @@ export const sharedStartOfPhrases = (one: string, two: string): string => {
   let shared = 0;
   while (shared < one.length && one[shared] === two[shared]) shared++;
   const start = one.slice(0, shared);
-  if (start.trim() === "") {
-    throw new Error(`"${one}" and "${two}" share no wording to check by`);
-  }
+  assert(
+    start.trim() !== "",
+    `"${one}" and "${two}" share no wording to check by`,
+  );
   return start;
 };
 

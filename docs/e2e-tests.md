@@ -431,13 +431,16 @@ green. Use `requiredWorldValue`.
 
 ### Coverage rules when you delete tests
 
-The coverage gate measures `src/`, `cli/`, `scripts/`, and the core test
-infrastructure listed in `scripts/coverage-check.ts`. Cucumber runs do **not**
-count towards it. Feature test fixtures and story wrappers stay outside the
-coverage gate, so a deleted test does not fail coverage on a fixture helper.
+The coverage gate measures `src/`, `cli/`, `scripts/`, `test/blackbox/`,
+`test/specs/support/`, and `test/test-utils/` (apart from
+`test/test-utils/test-state.ts`). Cucumber runs do **not** count towards it.
 
-A story must never be the only cover of a production line or branch under
-`src/`.
+- **Deleting a test can orphan a helper under `test/test-utils/`.** When the
+  only remaining caller of a shared helper is a story, move it to
+  `test/specs/support/` (where Deno tests do not load it) or keep a direct test
+  for it.
+- **A story must never be the only cover of a production line or branch under
+  `src/`.**
 
 **A green coverage number does not mean that the contract survived.** Coverage
 counts lines, and a technical contract is usually about _conditions_, not

@@ -2,6 +2,15 @@ import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
+  addAttendee,
+  createListing,
+  fieldValueOnPage,
+  gotoListing,
+  lineIndexOnPage,
+  linePlacesOnPage,
+  openAttendeeEditor,
+} from "#test/specs/support/e2e-actions.ts";
+import {
   listingIdNamed,
   rememberListing,
   rememberListingById,
@@ -12,15 +21,6 @@ import {
 } from "#test/specs/support/world.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import {
-  addAttendee,
-  createListing,
-  fieldValueOnPage,
-  gotoListing,
-  lineIndexOnPage,
-  linePlacesOnPage,
-  openAttendeeEditor,
-} from "#test-utils/e2e.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 const ART_CLASS = "Art Class";

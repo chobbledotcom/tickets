@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
-import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
 import {
   awaitTestRequest,
@@ -10,16 +10,14 @@ import {
   testPageHtml,
 } from "#test-utils/mocks.ts";
 
-export const extractCsrfToken = (html: string | null): string | null => {
-  if (!html) return null;
-  return extractInputValue(html, "csrfToken");
-};
+export const extractCsrfToken = (html: string): string | null =>
+  extractInputValue(html, "csrfToken");
 
 export const extractInputValue = (
   html: string,
   name: string,
 ): string | null => {
-  const tags = html.match(/<input\b[^>]*>/gi) ?? [];
+  const tags = Array.from(html.matchAll(/<input\b[^>]*>/gi), (m) => m[0]);
   const needle = `name="${name}"`;
   const tag = tags.find((t) => t.includes(needle));
   return tag?.match(/\bvalue="([^"]*)"/)?.[1] ?? null;
@@ -36,18 +34,21 @@ export const inputTagWithValue = (
   value: string,
   name?: string,
 ): string =>
-  (html.match(/<input\b[^>]*>/g) ?? []).find(
-    (tag) =>
-      tag.includes(`value="${value}"`) &&
-      (name === undefined || tag.includes(`name="${name}"`)),
-  ) ?? "";
+  requireValue(
+    Array.from(html.matchAll(/<input\b[^>]*>/g), (m) => m[0]).find(
+      (tag) =>
+        tag.includes(`value="${value}"`) &&
+        (name === undefined || tag.includes(`name="${name}"`)),
+    ),
+    `No input tag with value "${value}"`,
+  );
 
 export const hasCheckedInput = (
   html: string,
   name: string,
   value: string,
 ): boolean => {
-  const tags = html.match(/<input\b[^>]*>/gi) ?? [];
+  const tags = Array.from(html.matchAll(/<input\b[^>]*>/gi), (m) => m[0]);
   const needle = `name="${name}"`;
   return tags.some(
     (t) =>
@@ -58,17 +59,17 @@ export const hasCheckedInput = (
 };
 
 export const hasSelectedOption = (html: string, value: string): boolean => {
-  const tags = html.match(/<option\b[^>]*>/gi) ?? [];
+  const tags = Array.from(html.matchAll(/<option\b[^>]*>/gi), (m) => m[0]);
   return tags.some(
     (t) => t.includes(`value="${value}"`) && /\bselected(?=[\s/>])/.test(t),
   );
 };
 
-export const requireJoinCsrfToken = (html: string | null): string => {
-  const token = extractCsrfToken(html);
-  if (!token) throw new Error("Failed to get CSRF token for join flow");
-  return token;
-};
+export const requireJoinCsrfToken = (html: string): string =>
+  requireValue(
+    extractCsrfToken(html),
+    "Failed to get CSRF token for join flow",
+  );
 
 export const csrfTokenOrSignedFallback = async (
   html: string,
@@ -83,26 +84,11 @@ export const getPageWithCsrf = async (
   path: string,
 ): Promise<{ csrfToken: string; html: string }> => {
   const html = await testPageHtml(path);
-  const csrfToken = extractCsrfToken(html);
-  if (!csrfToken) throw new Error(`Failed to get CSRF token from ${path}`);
-  return { csrfToken, html };
-};
-
-export const getPageCsrfToken = async (path: string): Promise<string> =>
-  (await getPageWithCsrf(path)).csrfToken;
-
-export const getCsrfTokenFromCookie = async (
-  cookie: string,
-): Promise<string | null> => {
-  const { getSession } = await import("#db/sessions.ts");
-  const sessionMatch = cookie.match(
-    new RegExp(`${getSessionCookieName()}=([^;]+)`),
+  const csrfToken = requireValue(
+    extractCsrfToken(html),
+    `Failed to get CSRF token from ${path}`,
   );
-  if (!sessionMatch?.[1]) return null;
-
-  const sessionToken = sessionMatch[1];
-  const session = await getSession(sessionToken);
-  return session?.csrfToken ?? null;
+  return { csrfToken, html };
 };
 
 export const submitJoinForm = async (

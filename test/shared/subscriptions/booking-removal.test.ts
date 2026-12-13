@@ -23,7 +23,7 @@ import {
   statusOf,
   subscribe,
 } from "#test-utils/db-helpers/subscriptions.ts";
-import { rejection } from "#test-utils/ledger.ts";
+import { rejectedError } from "#test-utils/errors.ts";
 import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
 
 const LIVE_REFUSAL =
@@ -49,7 +49,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
 
   it("refuses to delete an attendee with a live subscription", async () => {
     const ada = await subscribe("Ada", MONTHLY);
-    expect((await rejection(deleteAttendee(ada.attendeeId))).message).toBe(
+    expect((await rejectedError(deleteAttendee(ada.attendeeId))).message).toBe(
       LIVE_REFUSAL,
     );
     expect(await attendeeStillThere(ada.attendeeId)).toBe(true);
@@ -93,7 +93,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
       subscriptionStatus: "trialing",
     });
     expect(await getSubscribedRowOrNull(await bookingIdOf(plain))).toBe(null);
-    expect((await rejection(deleteAttendee(ada.attendeeId))).message).toBe(
+    expect((await rejectedError(deleteAttendee(ada.attendeeId))).message).toBe(
       LIVE_REFUSAL,
     );
   });

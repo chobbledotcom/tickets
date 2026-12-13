@@ -31,13 +31,12 @@ export const pricedLine = (
  *  assessment's total is the order's listed total, the number a reservation's
  *  unpaid balance reads, so it stays derived from the lines' list prices. */
 export const pricedOrder = (
-  overrides: Partial<PricedOrder> = {},
+  overrides: Partial<PricedOrder> & { lines: PricedOrder["lines"] },
 ): PricedOrder => {
-  const lines = overrides.lines ?? [];
+  const { lines } = overrides;
   const modifierApplications = overrides.modifierApplications ?? [];
   return {
     extras: [],
-    lines,
     modifierApplications,
     tax: assessTax(
       {

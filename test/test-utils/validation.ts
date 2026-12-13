@@ -27,10 +27,3 @@ export const expectInvalid =
     expect(result.valid).toBe(false);
     if (!result.valid) expect(result.error).toBe(expectedError);
   };
-
-export const expectInvalidForm = (
-  fields: readonly Field[],
-  data: TestFormValues,
-): void => {
-  expect(validateFormData(fields, data).valid).toBe(false);
-};

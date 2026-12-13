@@ -8,7 +8,8 @@ export const withRandomBytes =
       "getRandomValues",
       <A extends ArrayBufferView | null>(array: A): A => {
         if (array instanceof Uint8Array) {
-          for (let i = 0; i < array.length; i++) array[i] = bytes[i] ?? 0;
+          array.fill(0);
+          array.set(bytes.slice(0, array.length));
         }
         return array;
       },

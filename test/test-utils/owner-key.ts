@@ -7,6 +7,8 @@
  * key for a *new* user — a manager, an agent, a session — starts here.
  */
 
+import { requireValue } from "#shared/required-value.ts";
+
 export const getOwnerDataKey = async (): Promise<CryptoKey> => {
   const { deriveKEKFromPassword, unwrapKey } = await import("#crypto/keys.ts");
   const { getUserByUsername, verifyUserPassword } = await import(
@@ -15,11 +17,15 @@ export const getOwnerDataKey = async (): Promise<CryptoKey> => {
   const { TEST_ADMIN_PASSWORD, TEST_ADMIN_USERNAME } = await import(
     "#test-utils/internal.ts"
   );
-  const owner = await getUserByUsername(TEST_ADMIN_USERNAME);
-  if (!owner?.wrappedDataKey) {
-    throw new Error("Test owner has no wrapped data key");
-  }
+  const owner = requireValue(
+    await getUserByUsername(TEST_ADMIN_USERNAME),
+    "Test owner not found",
+  );
+  const wrappedDataKey = requireValue(
+    owner.wrappedDataKey,
+    "Test owner has no wrapped data key",
+  );
   const ownerHash = (await verifyUserPassword(owner, TEST_ADMIN_PASSWORD))!;
   const kek = await deriveKEKFromPassword(TEST_ADMIN_PASSWORD, ownerHash);
-  return unwrapKey(owner.wrappedDataKey, kek);
+  return unwrapKey(wrappedDataKey, kek);
 };

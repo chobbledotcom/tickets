@@ -27,7 +27,7 @@ import {
   type TestBooking,
 } from "#test-utils/db-helpers/subscriptions.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
-import { rejection } from "#test-utils/ledger.ts";
+import { rejectedError } from "#test-utils/errors.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import {
   stripePaidInvoice,
@@ -361,7 +361,7 @@ describeWithEnv("subscription status check", { db: true }, () => {
         END`,
         "test_subscription_status_fault",
         async () => {
-          expect((await rejection(runCheck())).message).toContain(
+          expect((await rejectedError(runCheck())).message).toContain(
             "subscription status write refused",
           );
         },

@@ -3,6 +3,7 @@
  * listings, and a form that carries quantity selections.
  */
 
+import { assert } from "@std/assert";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import { packageQuantityFieldName, quantityFieldName } from "#booking/tree.ts";
@@ -81,7 +82,7 @@ export const prepareTestOrder = async (
   form: FormParams,
 ): Promise<Extract<PrepareResult, { ok: true }>> => {
   const result = await prepareOrder(ctx, form);
-  if (!result.ok) throw new Error(`prepareOrder refused: ${result.error}`);
+  assert(result.ok, `prepareOrder refused: ${JSON.stringify(result)}`);
   return result;
 };
 

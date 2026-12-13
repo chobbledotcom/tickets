@@ -58,7 +58,7 @@ const runWithCapturedErrors = async <Result>(
 };
 
 describe("coverageIncludePattern", () => {
-  it("matches enforced production, script, and core test-infrastructure files", () => {
+  it("matches enforced production, script, and test-infrastructure trees", () => {
     const pattern = new RegExp(coverageIncludePattern());
     const rootUrl = `file://${projectRoot}`;
 
@@ -67,24 +67,17 @@ describe("coverageIncludePattern", () => {
       "cli/run.ts",
       "scripts/coverage-check.ts",
       "test/blackbox/driver.ts",
-      "test/test-utils/assertions.ts",
-      "test/test-utils/assertions/html.ts",
-      "test/test-utils/test-browser.ts",
+      "test/test-utils/factories.ts",
       "test/test-utils/test-browser/page.ts",
-      "test/test-utils/stripe-mock/ports.ts",
-      "test/test-utils/env.ts",
       "test/specs/support/form-controls.ts",
-      "test/specs/support/form-controls/rules.ts",
       "test/specs/support/memory.ts",
     ]) {
       assert(pattern.test(`${rootUrl}/${file}`), `Expected match for ${file}`);
     }
 
     for (const file of [
-      "test/test-utils/factories.ts",
-      "test/test-utils/env-extra.ts",
-      "test/test-utils/test-state.ts",
-      "test/specs/support/preview.ts",
+      "test/features/admin/helper.ts",
+      "test/scripts/helper.ts",
       "e2e-payments/src/flow.ts",
     ]) {
       assert(
@@ -112,53 +105,56 @@ describe("findCoverageFailures", () => {
   it("returns null when no record is in the enforced coverage scope", () => {
     expect(
       findCoverageFailures(
-        failingRecord(`${projectRoot}/test/test-utils/factories.ts`) +
-          failingRecord(`${projectRoot}/test/specs/support/preview.ts`) +
+        failingRecord(`${projectRoot}/test/features/admin/helper.ts`) +
+          failingRecord(`${projectRoot}/test/test-utils/test-state.ts`) +
           failingRecord(`${projectRoot}/e2e-payments/src/flow.ts`),
       ),
     ).toBe(null);
   });
 
-  it("ignores uncovered files outside the enforced scope by default", () => {
+  it("ignores uncovered files outside the enforced scope and test-state.ts by default", () => {
     const lcov =
-      failingRecord(`${projectRoot}/test/test-utils/factories.ts`) +
-      failingRecord(`${projectRoot}/test/specs/support/preview.ts`) +
+      failingRecord(`${projectRoot}/test/features/admin/helper.ts`) +
+      failingRecord(`${projectRoot}/test/test-utils/test-state.ts`) +
       failingRecord(`${projectRoot}/e2e-payments/src/flow.ts`) +
       cleanRecord(`${projectRoot}/src/ok.ts`) +
       cleanRecord(`${projectRoot}/cli/ok.ts`) +
       cleanRecord(`${projectRoot}/scripts/ok.ts`) +
       cleanRecord(`${projectRoot}/test/blackbox/driver.ts`) +
+      cleanRecord(`${projectRoot}/test/specs/support/memory.ts`) +
       cleanRecord(`${projectRoot}/test/test-utils/env.ts`);
 
     expect(findCoverageFailures(lcov)).toEqual([]);
   });
 
-  it("enforces coverage on scripts, cli, and core test infrastructure", () => {
+  it("enforces coverage on cli, scripts, blackbox, specs support, and test-utils", () => {
     const failures = findCoverageFailures(
       failingRecord(`${projectRoot}/cli/run.ts`) +
         failingRecord(`${projectRoot}/scripts/tool.ts`) +
         failingRecord(`${projectRoot}/test/blackbox/driver.ts`) +
-        failingRecord(`${projectRoot}/test/test-utils/env.ts`) +
-        failingRecord(`${projectRoot}/test/specs/support/form-controls.ts`),
+        failingRecord(`${projectRoot}/test/specs/support/form-controls.ts`) +
+        failingRecord(`${projectRoot}/test/test-utils/factories.ts`),
     );
 
     expect(failures?.map((failure) => failure.file)).toEqual([
       "cli/run.ts",
       "scripts/tool.ts",
       "test/blackbox/driver.ts",
-      "test/test-utils/env.ts",
       "test/specs/support/form-controls.ts",
+      "test/test-utils/factories.ts",
     ]);
   });
 
   it("checks files outside the enforced scope when allFiles is enabled", () => {
     const failures = findCoverageFailures(
-      failingRecord(`${projectRoot}/test/test-utils/factories.ts`),
+      failingRecord(`${projectRoot}/test/features/admin/helper.ts`) +
+        failingRecord(`${projectRoot}/test/test-utils/test-state.ts`),
       { allFiles: true },
     );
 
     expect(failures?.map((failure) => failure.file)).toEqual([
-      "test/test-utils/factories.ts",
+      "test/features/admin/helper.ts",
+      "test/test-utils/test-state.ts",
     ]);
   });
 

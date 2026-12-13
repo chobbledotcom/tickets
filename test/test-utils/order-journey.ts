@@ -33,12 +33,13 @@ import {
 import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { openAttendeeEditor } from "#test/specs/support/e2e-actions.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { loggedInAdminBrowser, openAttendeeEditor } from "#test-utils/e2e.ts";
+import { loggedInAdminBrowser } from "#test-utils/e2e.ts";
 import { mockWebhookRequest } from "#test-utils/mocks.ts";
 import {
   enablePublicSite,

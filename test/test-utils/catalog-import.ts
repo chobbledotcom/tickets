@@ -5,12 +5,14 @@
  * union's shape by hand.
  */
 
+import { assert } from "@std/assert";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { loadCatalogNameIndex } from "#db/name-registry.ts";
 import type { ImportedBundle } from "#routes/admin/catalog-transfer/bundle-plan.ts";
 import { CatalogExportError } from "#routes/admin/catalog-transfer/export.ts";
 import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
 import type { ImportedEntity } from "#routes/admin/catalog-transfer/import-listing.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
 import { adminMultipartPost } from "#test-utils/session.ts";
 import type { AdminLevel, ListingWithCount } from "#types";
@@ -39,9 +41,11 @@ export const importUpload = (blob: unknown): Promise<Response> =>
 /** Unwrap a successful export, failing if it returned null or an
  * (unexpected-in-these-tests) {@link CatalogExportError}. */
 export const unwrapExport = <T>(blob: T | CatalogExportError | null): T => {
-  if (blob instanceof CatalogExportError) throw new Error(blob.message);
-  if (blob === null) throw new Error("export returned null");
-  return blob;
+  assert(
+    !(blob instanceof CatalogExportError),
+    "export returned CatalogExportError",
+  );
+  return requireValue(blob as T | null, "export returned null");
 };
 
 /** Unwrap a successful import of ONE listing or group. A bundle import —
@@ -50,9 +54,10 @@ export const requireEntityImport = (
   result: Result<ImportedEntity | ImportedBundle>,
 ): ImportedEntity => {
   const imported = requireSuccess(result);
-  if (imported.kind === "bundle") {
-    throw new Error("Expected one imported listing or group, got a bundle");
-  }
+  assert(
+    imported.kind !== "bundle",
+    "Expected one imported listing or group, got a bundle",
+  );
   return imported;
 };
 
@@ -61,9 +66,10 @@ export const requireBundleImport = (
   result: Result<ImportedEntity | ImportedBundle>,
 ): ImportedBundle => {
   const imported = requireSuccess(result);
-  if (imported.kind !== "bundle") {
-    throw new Error("Expected a bundle import with created counts");
-  }
+  assert(
+    imported.kind === "bundle",
+    "Expected a bundle import with created counts",
+  );
   return imported;
 };
 
@@ -71,9 +77,11 @@ const storedCatalogIdOf =
   (kind: "group" | "listing") =>
   async (name: string): Promise<number> => {
     const index = await loadCatalogNameIndex();
-    const match = index[kind].get(name.trim().toLowerCase())?.[0];
-    if (match === undefined) throw new Error(`no ${kind} named ${name}`);
-    return match;
+    const ids = requireValue(
+      index[kind].get(name.trim().toLowerCase()),
+      `no ${kind} named ${name}`,
+    );
+    return firstOf(ids, `no ${kind} named ${name}`)[0];
   };
 
 /** The id of the one stored listing the name index resolves. */

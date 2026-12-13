@@ -17,12 +17,8 @@ import { withTransaction } from "#db/client.ts";
 import { account } from "#shared/ledger/account.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
-import {
-  rejection,
-  saleAndPayment,
-  tx,
-  useTransactionalDb,
-} from "#test-utils/ledger.ts";
+import { rejectedError } from "#test-utils/errors.ts";
+import { saleAndPayment, tx, useTransactionalDb } from "#test-utils/ledger.ts";
 
 describe("db > accounting > store", () => {
   useTransactionalDb();
@@ -61,7 +57,7 @@ describe("db > accounting > store", () => {
         { ...original[0]!, amount: original[0]!.amount + 1 },
         original[1]!,
       ];
-      const error = await rejection(postTransfers(tampered));
+      const error = await rejectedError(postTransfers(tampered));
       expect(error).toBeInstanceOf(LedgerConflictError);
       expect((await allTransfers()).length).toBe(2); // the original legs, untouched
     });
@@ -69,7 +65,7 @@ describe("db > accounting > store", () => {
     it("rejects a reversal whose original transfer is absent", async () => {
       // A reverses_id pointing at no stored transfer must be refused before the
       // insert, so it never uses up the unique one-void-per-original slot.
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           tx({
             eventGroup: "orphan-void",
@@ -84,7 +80,7 @@ describe("db > accounting > store", () => {
     });
 
     it("rejects duplicate references within one post", async () => {
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           tx({ reference: "dup" }),
           tx({
@@ -107,7 +103,7 @@ describe("db > accounting > store", () => {
       // evt-b reuses evt-a's reference for one leg and adds a fresh leg. The
       // collision is caught before inserting, so the fresh leg is never written
       // (a post-insert check would leave it behind as a partial event).
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           tx({ eventGroup: "evt-b", reference: "shared" }),
           tx({
@@ -122,7 +118,7 @@ describe("db > accounting > store", () => {
     });
 
     it("rejects an invalid transfer before writing anything", async () => {
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([tx({ amount: 0, reference: "bad" })]),
       );
       assertStringIncludes(error.message, "non_positive_amount");
@@ -130,7 +126,7 @@ describe("db > accounting > store", () => {
     });
 
     it("rejects legs that span more than one event group", async () => {
-      const error = await rejection(
+      const error = await rejectedError(
         postTransfers([
           tx({ eventGroup: "evt-a", reference: "a" }),
           tx({ eventGroup: "evt-b", reference: "b" }),
@@ -164,7 +160,7 @@ describe("db > accounting > store", () => {
       // The whole point of the tx-scoped variant: a later failure in the same
       // transaction undoes the ledger legs, so a booking and its legs are
       // all-or-nothing.
-      const error = await rejection(
+      const error = await rejectedError(
         withTransaction(async (t) => {
           await postTransfersTx(t, saleAndPayment());
           throw new Error("surrounding work failed");
@@ -177,7 +173,7 @@ describe("db > accounting > store", () => {
     it("rejects an invalid transfer before writing anything", async () => {
       // The pre-DB validation is part of this path's contract too, not just
       // the batch poster's: a malformed leg must abort the whole transaction.
-      const error = await rejection(
+      const error = await rejectedError(
         withTransaction((t) =>
           postTransfersTx(t, [tx({ amount: -5, reference: "bad" })]),
         ),
@@ -201,7 +197,7 @@ describe("db > accounting > store", () => {
       await withTransaction((t) =>
         postTransfersTx(t, [tx({ eventGroup: "e1", reference: "shared" })]),
       );
-      const error = await rejection(
+      const error = await rejectedError(
         withTransaction((t) =>
           postTransfersTx(t, [tx({ eventGroup: "e2", reference: "shared" })]),
         ),
@@ -239,7 +235,7 @@ describe("db > accounting > store", () => {
     it("rejects an in-tx reversal whose original does not exist", async () => {
       // selectById returns null for an unknown id; the void then refers to no
       // transfer and is refused before any write.
-      const error = await rejection(
+      const error = await rejectedError(
         withTransaction((t) =>
           postTransfersTx(t, [
             tx({ eventGroup: "void", reference: "void", reversesId: 9999 }),
@@ -290,7 +286,7 @@ describe("db > accounting > store", () => {
     it("rejects a changed leg on an already-stored event, writing nothing", async () => {
       await postTransferGroups([event("evt-a", 1)]);
       const [sale, pay] = event("evt-a", 1);
-      const error = await rejection(
+      const error = await rejectedError(
         postTransferGroups([[{ ...sale!, amount: 9999 }, pay!]]),
       );
       expect(error).toBeInstanceOf(LedgerConflictError);
@@ -300,7 +296,7 @@ describe("db > accounting > store", () => {
 
     it("rejects a reference that already belongs to a different event", async () => {
       await postTransfers([tx({ eventGroup: "evt-a", reference: "shared" })]);
-      const error = await rejection(
+      const error = await rejectedError(
         postTransferGroups([
           [tx({ eventGroup: "evt-b", reference: "shared" })],
         ]),
@@ -323,7 +319,7 @@ describe("db > accounting > store", () => {
     });
 
     it("rejects a duplicate reference across two groups in the batch", async () => {
-      const error = await rejection(
+      const error = await rejectedError(
         postTransferGroups([
           [tx({ eventGroup: "evt-a", reference: "dup" })],
           [
@@ -346,7 +342,7 @@ describe("db > accounting > store", () => {
       // Each group is meant to be one event; two sharing a group would both plan
       // against the same snapshot and merge into one event's legs, breaking a
       // later idempotent replay of either.
-      const error = await rejection(
+      const error = await rejectedError(
         postTransferGroups([
           [tx({ eventGroup: "evt-shared", reference: "a" })],
           [
@@ -366,7 +362,7 @@ describe("db > accounting > store", () => {
     });
 
     it("validates every group up front, rejecting the whole batch before any write", async () => {
-      const error = await rejection(
+      const error = await rejectedError(
         postTransferGroups([
           event("evt-a", 1),
           [tx({ amount: 0, eventGroup: "evt-b", reference: "bad" })],
@@ -405,7 +401,7 @@ describe("db > accounting > store", () => {
     });
 
     it("rejects a reversal whose original is missing", async () => {
-      const error = await rejection(
+      const error = await rejectedError(
         postTransferGroups([
           [
             tx({

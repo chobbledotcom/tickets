@@ -7,6 +7,7 @@ import { handleRequest } from "#routes";
 import type { AuthSession } from "#routes/auth.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { setCachedSession } from "#shared/session-context.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
@@ -38,19 +39,20 @@ export const loginAsAdmin = async (
   cookie: string;
   csrfToken: string;
 }> => {
-  const loginCsrfToken = extractCsrfToken(await testPageHtml("/admin/"));
-
-  if (!loginCsrfToken) {
-    throw new Error("Failed to get CSRF token for admin login");
-  }
+  const loginCsrfToken = requireValue(
+    extractCsrfToken(await testPageHtml("/admin/")),
+    "Failed to get CSRF token for admin login",
+  );
 
   const loginResponse = await handleRequest(
     await mockAdminLoginRequest({ password, username }, loginCsrfToken),
   );
-  const cookie = loginResponse.headers
-    .getSetCookie()
-    .find((c) => c.startsWith(`${getSessionCookieName()}=`));
-  if (!cookie) throw new Error("No session cookie in login response");
+  const cookie = requireValue(
+    loginResponse.headers
+      .getSetCookie()
+      .find((c) => c.startsWith(`${getSessionCookieName()}=`)),
+    "No session cookie in login response",
+  );
   const csrfToken = await signCsrfToken();
 
   return { cookie, csrfToken };
@@ -90,8 +92,10 @@ export const getTestAuthSession = async (): Promise<AuthSession> => {
   const token = cookie.match(
     new RegExp(`${getSessionCookieName()}=([^;]+)`),
   )![1]!;
-  const session = await getSession(token);
-  if (!session) throw new Error("Test admin session row not found");
+  const session = requireValue(
+    await getSession(token),
+    "Test admin session row not found",
+  );
   return {
     adminLevel: "owner",
     token,

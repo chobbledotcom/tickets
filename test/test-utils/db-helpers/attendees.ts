@@ -1,3 +1,4 @@
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -9,11 +10,9 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { handleRequest } from "#routes";
-import { parseFlashValue } from "#shared/cookies.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
-import { extractCsrfToken } from "#test-utils/csrf.ts";
+import { csrfTokenOrSignedFallback } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import {
   awaitTestRequest,
@@ -113,7 +112,7 @@ export const createTestAttendee = async (
   extraFields: Record<string, string> = {},
 ): Promise<Attendee> => {
   const pageHtml = await testPageHtml(`/ticket/${listingSlug}`);
-  const csrfToken = extractCsrfToken(pageHtml) ?? (await signCsrfToken());
+  const csrfToken = await csrfTokenOrSignedFallback(pageHtml);
 
   const response = await handleRequest(
     mockTicketFormRequest(
@@ -129,24 +128,14 @@ export const createTestAttendee = async (
     ),
   );
 
-  if (response.status !== 302 && response.status !== 303) {
-    const body = await response.text();
-    throw new Error(
-      `Failed to create attendee: ${response.status} - ${body.slice(0, 200)}`,
-    );
-  }
-
-  const flashCookie = response.headers
-    .getSetCookie()
-    .find((c) => c.startsWith("flash_"));
-  if (flashCookie) {
-    const cookiePart = flashCookie.split(";")[0]!;
-    const value = cookiePart.split("=").slice(1).join("=");
-    const parsed = parseFlashValue(value);
-    if (parsed.error) {
-      throw new Error(`Failed to create attendee: ${parsed.error}`);
-    }
-  }
+  assert(
+    [302, 303].includes(response.status),
+    `Failed to create attendee: status ${response.status}`,
+  );
+  assert(
+    !response.headers.getSetCookie().join(";").includes("flash_"),
+    "Failed to create attendee: unexpected flash cookie",
+  );
 
   return (await getAttendeesRaw(listingId))[0] as Attendee;
 };
@@ -212,10 +201,10 @@ export const createTestAttendeeDirect = async (
     special_instructions,
   });
 
-  if (!result.success) {
-    throw new Error(`Failed to create attendee: ${result.reason}`);
-  }
-
+  assert(
+    result.success,
+    `Failed to create attendee: ${JSON.stringify(result)}`,
+  );
   const attendee = result.attendees[0]!;
   const { logActivity } = await import("#db/activity-log.ts");
   await logActivity(`Attendee '${name}' created`, listingId, attendee.id);
@@ -241,7 +230,7 @@ export const createTestAttendeeDirect = async (
 /** One editor line for {@link attendeeLineFields}. */
 export type AttendeeLineInput = {
   eventId: number;
-  quantity?: number;
+  quantity: number;
   /** Omit to book as a new line; pass the existing key to keep/move it. */
   key?: string;
   /** The package path a NEW line books through (existing rows carry
@@ -262,13 +251,6 @@ const attendeeLineInput = ({
   quantity: booking.quantity,
 });
 
-export const existingAttendeeLines = async (
-  attendeeId: number,
-): Promise<AttendeeLineInput[]> => {
-  const { loadExistingLines } = await import("#db/attendees/atomic-update.ts");
-  return (await loadExistingLines(attendeeId)).map(attendeeLineInput);
-};
-
 /** The indexed editor-line fields (`lineListing<i>` + `qty<i>` + …) for a
  * set of lines — the admin attendee form's wire shape. Spread into a POST
  * body: `{ name: "X", ...attendeeLineFields([{ eventId: 5, quantity: 1 }]) }`. */
@@ -278,7 +260,7 @@ export const attendeeLineFields = (
   const fields: Record<string, string> = {};
   for (const [index, line] of lines.entries()) {
     fields[`lineListing${index}`] = String(line.eventId);
-    fields[`qty${index}`] = String(line.quantity ?? 1);
+    fields[`qty${index}`] = String(line.quantity);
     fields[`lineKey${index}`] = line.key ?? "";
     if (line.noQuantity) fields[`noqty${index}`] = "1";
     if ((line.packageGroupId ?? 0) > 0 && !line.key) {
@@ -291,7 +273,7 @@ export const attendeeLineFields = (
 export const buildAttendeeEditForm = async (
   attendeeId: number,
   overrides: {
-    name?: string;
+    name: string;
     email?: string;
     phone?: string;
     address?: string;
@@ -302,7 +284,7 @@ export const buildAttendeeEditForm = async (
     lines?: AttendeeLineInput[];
     /** Extra fields to merge in (e.g. `question<id>`). */
     extra?: Record<string, string>;
-  } = {},
+  },
 ): Promise<Record<string, string>> => {
   const { resolveSharedDates } = await import(
     "#routes/admin/attendee-form-dates.ts"
@@ -315,7 +297,7 @@ export const buildAttendeeEditForm = async (
     address: overrides.address ?? "",
     dayCount: String(overrides.dayCount ?? shared.dayCount),
     email: overrides.email ?? "",
-    name: overrides.name ?? "",
+    name: overrides.name,
     phone: overrides.phone ?? "",
     specialInstructions: overrides.specialInstructions ?? "",
     startDate: overrides.startDate ?? shared.startDate,

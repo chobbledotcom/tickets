@@ -10,6 +10,13 @@ export type FetchResponder = (
 
 export type FetchReply = Error | FetchResponder | Response;
 
+export const urlFromFetchInput = (input: string | URL | Request): string =>
+  typeof input === "string"
+    ? input
+    : input instanceof URL
+      ? input.toString()
+      : input.url;
+
 /**
  * Stub fetch for the current `using` scope. One reply repeats; two or more are
  * used in order. An Error rejects the request, while a responder can inspect it.
@@ -29,13 +36,7 @@ export const stubFetch = (
     if (!reply) throw new Error(`No fetch reply queued for call ${index + 1}`);
     if (reply instanceof Error) throw reply;
     if (typeof reply !== "function") return reply;
-    const url =
-      typeof input === "string"
-        ? input
-        : input instanceof URL
-          ? input.toString()
-          : input.url;
-    return await reply(url, init);
+    return await reply(urlFromFetchInput(input), init);
   }) as typeof globalThis.fetch);
 };
 

@@ -270,14 +270,15 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   bar applies to commit messages and PR prose.
 - **Zero code duplication**: See [Code Duplication](#code-duplication).
 - **100% test coverage**: Coverage enforces 100% line and branch coverage on
-  `src/`, `cli/`, `scripts/`, and the core test infrastructure listed in
-  `scripts/coverage-check.ts`. Coverage must be complete and deterministic. A
-  branch that only a spawned subprocess reaches gets a direct in-process unit
-  test. Feature test fixtures and story wrappers stay outside the coverage gate.
+  `src/`, `cli/`, `scripts/`, `test/blackbox/`, `test/specs/support/`, and
+  `test/test-utils/` (apart from `test/test-utils/test-state.ts`, as documented
+  in `scripts/coverage-check.ts`). Coverage must be complete and deterministic.
+  A branch that only a spawned subprocess reaches gets a direct in-process unit
+  test.
 - **No coverage exclusions**: Every file in the enforced coverage scope must
-  reach 100% line and branch coverage. The coverage gate accepts no exclusion
-  list. Answer a coverage gap by restructuring the code. See
-  docs/designing-systems.md#readable-by-the-coverage-merge.
+  reach 100% line and branch coverage. Do not add entries to the single harness
+  skip in `scripts/coverage-check.ts`. Answer a coverage gap by restructuring
+  the code. See docs/designing-systems.md#readable-by-the-coverage-merge.
 - **Keep tests on the public surface**: A test reaches the app through its HTTP
   handler, its forms, and its JSON API. It imports no other `src/` module,
   except a module that carries the `// effects: pure` line. Write new tests in

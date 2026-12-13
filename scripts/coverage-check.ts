@@ -16,57 +16,33 @@ const COVERED_PREFIXES: readonly string[] = [
   "cli/",
   "scripts/",
   "test/blackbox/",
-  "test/test-utils/assertions/",
-  "test/test-utils/stripe-mock/",
-  "test/test-utils/test-browser/",
-  "test/specs/support/form-controls/",
+  "test/specs/support/",
+  "test/test-utils/",
 ];
 
-/** Core test-infrastructure modules that require 100% line and branch
- * coverage. */
-/* jscpd:ignore-start -- static data, not code */
-const COVERED_FILES: ReadonlySet<string> = new Set([
-  "test/specs/support/form-controls.ts",
-  "test/specs/support/memory.ts",
-  "test/specs/support/world.ts",
-  "test/test-utils/assertions.ts",
-  "test/test-utils/checkout-failure.ts",
-  "test/test-utils/cli-table.ts",
-  "test/test-utils/db-client.ts",
-  "test/test-utils/env.ts",
-  "test/test-utils/errors.ts",
-  "test/test-utils/fetch-stub.ts",
-  "test/test-utils/files.ts",
-  "test/test-utils/form-values.ts",
-  "test/test-utils/git-stub.ts",
-  "test/test-utils/happy-dom.ts",
-  "test/test-utils/hrana.ts",
-  "test/test-utils/login-redirect.ts",
-  "test/test-utils/machine-graph.ts",
-  "test/test-utils/payment-seam.ts",
-  "test/test-utils/record-queries.ts",
-  "test/test-utils/sentry.ts",
-  "test/test-utils/temp-db-files.ts",
-  "test/test-utils/test-browser.ts",
-  "test/test-utils/test-name-filter.ts",
-  "test/test-utils/typed-array-equality.ts",
-  "test/test-utils/webhooks/stripe.ts",
-]);
-/* jscpd:ignore-end */
+/**
+ * The single harness file skipped under `test/test-utils/`.
+ *
+ * Inside a harness run every test isolate takes the prebuilt-snapshot arm, and
+ * outside one only the standalone build arm runs, so no single coverage run
+ * can reach both. Its round-trip behaviour is unit-tested in
+ * `test/test-utils/test-state.test.ts`.
+ *
+ * Do not add any more files to this skip. Answer a coverage gap by fixing or
+ * restructuring the code instead.
+ */
+const SKIPPED_HARNESS_FILE = "test/test-utils/test-state.ts";
 
 const isEnforcedCoverageFile = (file: string): boolean =>
-  COVERED_PREFIXES.some((prefix) => file.startsWith(prefix)) ||
-  COVERED_FILES.has(file);
+  file !== SKIPPED_HARNESS_FILE &&
+  COVERED_PREFIXES.some((prefix) => file.startsWith(prefix));
 
 /** Build the `--include` regex for `deno coverage` from the enforced coverage
  * scope. */
 export const coverageIncludePattern = (root = projectRoot): string => {
   const base = escapeRegExp(pathToFileURL(root).href.replace(/\/$/, ""));
-  const entries = [
-    ...COVERED_PREFIXES.map((prefix) => escapeRegExp(prefix)),
-    ...[...COVERED_FILES].map((file) => `${escapeRegExp(file)}$`),
-  ];
-  return `^${base}/(?:${entries.join("|")})`;
+  const prefixes = COVERED_PREFIXES.map((prefix) => escapeRegExp(prefix));
+  return `^${base}/(?:${prefixes.join("|")})`;
 };
 
 export type CoverageMetricFailure = {

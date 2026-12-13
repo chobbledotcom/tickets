@@ -1,3 +1,4 @@
+import { assert } from "@std/assert";
 import { postWriteoffAdjustmentTx } from "#accounting/adjustments.ts";
 import { asOrderLegs, mapBooking, mapRefund } from "#accounting/mappers.ts";
 import { transfersByEventGroup } from "#accounting/queries.ts";
@@ -7,6 +8,7 @@ import { getDb, queryOne, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { account } from "#shared/ledger/account.ts";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { useEachCleanup } from "#test-utils/bdd.ts";
 import { setupTransactionalTestDb } from "#test-utils/db.ts";
 import { tx } from "#test-utils/transfer-factory.ts";
@@ -160,23 +162,19 @@ export const refundBookedOrder = async (
   attendeeId: number,
   listingId: number,
 ): Promise<void> => {
-  const stamped = await queryOne<{
-    ledger_event_group: string;
-    order_count: number;
-  }>(
-    sql`SELECT ledger_event_group, COUNT(DISTINCT ledger_event_group) AS order_count FROM listing_attendees WHERE attendee_id = ${attendeeId} AND listing_id = ${listingId} AND ledger_event_group != ''`,
+  const stamped = requireValue(
+    await queryOne<{
+      ledger_event_group: string;
+      order_count: number;
+    }>(
+      sql`SELECT ledger_event_group, COUNT(DISTINCT ledger_event_group) AS order_count FROM listing_attendees WHERE attendee_id = ${attendeeId} AND listing_id = ${listingId} AND ledger_event_group != ''`,
+    ),
+    `Attendee ${attendeeId} has no booked order on listing ${listingId} to refund`,
   );
-  if (stamped === null || stamped.order_count === 0) {
-    throw new Error(
-      `Attendee ${attendeeId} has no booked order on listing ${listingId} to refund`,
-    );
-  }
-  if (stamped.order_count > 1) {
-    throw new Error(
-      `Attendee ${attendeeId} holds more than one order on listing ${listingId}` +
-        " — reverse the event group you mean, not a guessed one",
-    );
-  }
+  assert(
+    stamped.order_count === 1,
+    `Attendee ${attendeeId} expected 1 booked order on listing ${listingId}, found ${stamped.order_count}`,
+  );
   await postTransfers(
     await mapRefund({
       occurredAt: BOOKING_OCCURRED_AT,
@@ -225,16 +223,6 @@ export const postAttendeeRefund = async ({
       orderLegs: asOrderLegs(bookingInputs),
     }),
   );
-};
-
-/** Run a promise expected to reject and return the thrown error. */
-export const rejection = async (promise: Promise<unknown>): Promise<Error> => {
-  try {
-    await promise;
-  } catch (error) {
-    return error as Error;
-  }
-  throw new Error("expected the promise to reject, but it resolved");
 };
 
 /** Stamp one booking leg's ledger order and refund it, the way the admin
