@@ -28,7 +28,13 @@ describe("control styles", () => {
     ]);
     expectIncludesAll(await partial("_admin-tables.scss"), [
       '.stock-filter-field input[type="number"] {\n  max-width: 100%;\n  width: 16ch;\n}',
-      '.stock-filter-field :is(input[type="search"], select) {\n    field-sizing: content;',
+    ]);
+  });
+
+  it("keeps the stock search wide and fits each list to its choices", async () => {
+    expectIncludesAll(await partial("_admin-tables.scss"), [
+      '.stock-filter-field input[type="search"] {\n  max-width: 100%;\n  width: 28rem;\n}',
+      ".stock-filter-field select {\n    field-sizing: content;\n    width: auto;",
     ]);
   });
 });

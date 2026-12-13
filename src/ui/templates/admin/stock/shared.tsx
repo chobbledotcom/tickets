@@ -1,10 +1,12 @@
 /** The parts that the stock location pages and the stock item pages share. */
 
 import { t } from "#i18n";
+import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import type { AdminRecordDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { Field } from "#shared/forms/field.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   StockItemStatus,
@@ -17,8 +19,34 @@ import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import {
+  type KeyValueItem,
+  KeyValueList,
+  Panel,
+  RecordSheet,
+} from "#templates/components/dashboard.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
+
+export const StockRecordSheet = ({
+  children,
+  facts,
+  name,
+}: {
+  children: Child;
+  facts: readonly KeyValueItem[];
+  name: string;
+}): JSX.Element => (
+  <RecordSheet
+    document={children}
+    sidebar={
+      <>
+        <h2>{name}</h2>
+        <KeyValueList items={facts} />
+      </>
+    }
+  />
+);
 
 /** The section of a stock field. Each stock field names one. */
 export const sectionOf = (field: Field): string =>
@@ -83,30 +111,28 @@ const STATUS_PANEL = {
  *  that takes no event shows no form. */
 export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
   const { kind, row } = props;
+  if (isReadOnly()) return new SafeHtml("");
   const route = STATUS_PANEL[kind].route;
   const events: readonly string[] =
     props.kind === "item"
       ? STATUS_PANEL.item.eventsFrom(props.row.status)
       : STATUS_PANEL.location.eventsFrom(props.row.status);
+  if (events.length === 0) return new SafeHtml("");
   return (
-    <>
-      <h2>{t(`stock.${kind}.status`)}</h2>
-      <p>{t(`stock.${kind}_status.${row.status}`)}</p>
-      {events.length === 0 ? null : (
-        <AdminPostForm
-          action={adminPath(route, { id: row.id })}
-          class="actions"
-          layout="inline"
-        >
-          <RevisionInput revision={row.revision} />
-          {events.map((event) => (
-            <SubmitButton icon="arrow-right" name="event" value={event}>
-              {t(`stock.${kind}.event.${event}`)}
-            </SubmitButton>
-          ))}
-        </AdminPostForm>
-      )}
-    </>
+    <Panel title={t(`stock.${kind}.status`)}>
+      <AdminPostForm
+        action={adminPath(route, { id: row.id })}
+        class="actions"
+        layout="inline"
+      >
+        <RevisionInput revision={row.revision} />
+        {events.map((event) => (
+          <SubmitButton icon="arrow-right" name="event" value={event}>
+            {t(`stock.${kind}.event.${event}`)}
+          </SubmitButton>
+        ))}
+      </AdminPostForm>
+    </Panel>
   );
 };
 

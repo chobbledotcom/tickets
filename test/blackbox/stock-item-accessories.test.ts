@@ -363,7 +363,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     ).toBe(200);
   });
 
-  it("attaches and detaches accessories from both sides on the HTML edit page and filters invalid choices", async () => {
+  it("attaches and detaches accessories from both sides on Overview and filters invalid choices", async () => {
     const room = await stockRoom();
     const pa = await addItem(
       room.api,
@@ -435,8 +435,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       t("stock.item.error.accessory_already_attached"),
     );
 
-    // Accessory edit page shows PA Speaker under "Used as an accessory for"
-    // and omits PA Speaker from the attach dropdown (would create a cycle).
+    // Overview links to the parent but does not offer it as an accessory.
     const cablePath = `${LIST}/${cable.id}`;
     const cablePage = await room.app.get(cablePath);
     expect(cablePage.html).toContain(t("stock.kit.parents_heading"));

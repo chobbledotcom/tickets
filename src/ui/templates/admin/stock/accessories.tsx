@@ -1,23 +1,19 @@
-/**
- * Kit link panels on a stock item Edit tab. Shows accessories in this kit and
- * parent items that use this item.
- */
+/** Kit readiness, accessories, and parent items on a stock item Overview. */
 
 import type { StockItemKitMember } from "#db/stock/accessories.ts";
-import type { StockItem } from "#db/stock/items.ts";
+import type { StockItemOverview } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import type { KitRollup } from "#shared/stock/kit-rollup.ts";
-import { defineTable } from "#shared/tables/definition.ts";
 import {
   detachLinkColumn,
   formatStockItemChoice,
-  type StockItemChoice,
-  StockItemLinkSection,
-  type StockItemLinkSectionLabels,
+  LinkSection,
+  type LinkSectionLabels,
+  stockLinkTable,
   stockMemberColumns,
 } from "#templates/admin/stock/link-section.tsx";
 import { KitSummaryPanel } from "#templates/admin/stock/metrics.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
@@ -25,9 +21,8 @@ const yesNoText = (flag: boolean): string =>
   flag ? t("common.yes") : t("common.no");
 
 /* jscpd:ignore-start -- static data, not code */
-const KIT_LINK_LABELS: StockItemLinkSectionLabels = {
+const KIT_LINK_LABELS: LinkSectionLabels = {
   attach: "stock.kit.attach",
-  attachDestination: "stockItemAccessoryAttach",
   choiceFieldName: "accessoryItemId",
   choiceLabel: "stock.kit.accessory",
   choosePrompt: "stock.kit.choose_accessory",
@@ -37,14 +32,16 @@ const KIT_LINK_LABELS: StockItemLinkSectionLabels = {
 /* jscpd:ignore-end */
 
 const kitMemberTable = (fromSide: "accessory" | "parent") =>
-  defineTable<StockItemKitMember>([
-    ...stockMemberColumns<StockItemKitMember>(),
-    translatedTableColumn("stock.kit.required_in_kit", (row) =>
-      yesNoText(row.requiredInKit),
-    ),
-    translatedTableColumn("stock.kit.packed_inside", (row) =>
-      yesNoText(row.packedInsideParent),
-    ),
+  stockLinkTable<StockItemKitMember>(
+    [
+      ...stockMemberColumns<StockItemKitMember>(),
+      translatedTableColumn("stock.kit.required_in_kit", (row) =>
+        yesNoText(row.requiredInKit),
+      ),
+      translatedTableColumn("stock.kit.packed_inside", (row) =>
+        yesNoText(row.packedInsideParent),
+      ),
+    ],
     detachLinkColumn(
       (row) =>
         adminPath("stockItemAccessoryDetach", {
@@ -53,28 +50,27 @@ const kitMemberTable = (fromSide: "accessory" | "parent") =>
         }),
       fromSide,
     ),
-  ]);
+  );
 
 const accessoriesTable = kitMemberTable("parent");
 const parentsTable = kitMemberTable("accessory");
 
-/** The kit sections rendered on one stock item's Edit tab. */
+/** The kit and each parent that uses this item. */
 export const StockItemKitPanel = ({
   accessories,
   attachableChoices,
-  item,
+  itemId,
   kitRollup,
   parents,
-}: {
-  accessories: readonly StockItemKitMember[];
-  attachableChoices: readonly StockItemChoice[];
-  item: Pick<StockItem, "id" | "status">;
-  kitRollup: KitRollup;
-  parents: readonly StockItemKitMember[];
+}: Pick<
+  StockItemOverview,
+  "accessories" | "attachableChoices" | "kitRollup" | "parents"
+> & {
+  itemId: number;
 }): JSX.Element => (
   <>
-    <KitSummaryPanel kitRollup={kitRollup} />
-    <StockItemLinkSection
+    <LinkSection
+      attachAction={adminPath("stockItemAccessoryAttach", { id: itemId })}
       choices={attachableChoices}
       extraFields={
         <>
@@ -89,16 +85,16 @@ export const StockItemKitPanel = ({
         </>
       }
       formatChoice={formatStockItemChoice}
-      item={item}
       labels={KIT_LINK_LABELS}
       rows={accessories}
-      table={accessoriesTable}
-    />
+      table={accessoriesTable()}
+    >
+      <KitSummaryPanel kitRollup={kitRollup} />
+    </LinkSection>
     {parents.length === 0 ? null : (
-      <>
-        <h2>{t("stock.kit.parents_heading")}</h2>
-        {renderTable(parentsTable, parents)}
-      </>
+      <Panel title={t("stock.kit.parents_heading")}>
+        {renderTable(parentsTable(), parents)}
+      </Panel>
     )}
   </>
 );

@@ -14,7 +14,7 @@ import {
 } from "#shared/stock/items.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
-import { listRows } from "#test/blackbox/record-pages.ts";
+import { recordPanel, recordRows } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import {
   addLocation,
@@ -22,6 +22,7 @@ import {
   openWarehouse,
 } from "#test/blackbox/stock-locations.ts";
 import { withStockMovementFault } from "#test-utils/db-fault.ts";
+import { cellText } from "#test-utils/test-browser/parsing.ts";
 
 export const PATH = "/api/admin/stock-items";
 export const LIST = "/admin/stock/items";
@@ -156,8 +157,11 @@ export const addRetiredItem = async (
 
 /** The History table of one item, with the newest row first: what
  *  happened, and the value before and after. */
-export const historyOf = async (app: App, id: number): Promise<string[][]> =>
-  (await listRows(app, `${LIST}/${id}`)).map(([, ...row]) => row);
+export const historyOf = async (app: App, id: number): Promise<string[][]> => {
+  const page = await app.get(`${LIST}/${id}`);
+  const rows = recordRows(recordPanel(page, t("stock.movement.heading")));
+  return rows.map(({ cells: [, ...ends] }) => ends.map(cellText));
+};
 
 /** Send one write while the history refuses each new row of `kind`. The
  *  write must fail, and the new item of the first bin must stay as it was. */

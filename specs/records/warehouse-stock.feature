@@ -33,16 +33,23 @@ Feature: The owner keeps stock in the warehouse
 
   @rule:warehouse.item-status-history
   @surface:admin
-  Rule: Each status change of a stock item adds a row to its history
-    The owner changes an item's status from its page and sees every change
-    listed in the History table.
+  Rule: Overview shows where an item is and how it got there
+    The owner sees the item's current location and status. History keeps each
+    change, with its old and new values.
 
     @case:warehouse.status-moves-record-history
-    Scenario: The owner reserves and checks out a stock item
+    Scenario: The owner reserves a speaker, puts it away and checks it out
       Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      And the owner creates a warehouse bin named "B2"
       When the owner changes the status of "PA Speaker" with "Reserve"
+      And the owner puts away "PA-01" in "B2" with the warehouse scanner
       And the owner changes the status of "PA Speaker" with "Check out"
-      Then "PA Speaker" has status "Checked out" and its history records "Available" to "Reserved" then "Reserved" to "Checked out"
+      Then Overview shows "PA Speaker" with SKU "PA-01" in "B2" as "Checked out"
+      And History shows these changes, newest first:
+        | Status changed | Reserved  | Checked out |
+        | Moved          | B1        | B2          |
+        | Status changed | Available | Reserved    |
+        | Added          | —         | B1          |
 
   @rule:warehouse.item-kit-accessories
   @surface:admin

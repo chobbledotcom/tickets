@@ -1,8 +1,4 @@
-/**
- * Admin stock item routes: the record pages, and the button that moves an
- * item to another status. Each page that shows the form or the list reads
- * the listings and the locations that an item can name.
- */
+/** Stock item pages, status changes, and relationship commands. */
 
 import { pick } from "@std/collections";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
@@ -13,7 +9,7 @@ import {
 import {
   type StockItem,
   stockItemChoices,
-  stockItemEditData,
+  stockItemOverviewData,
 } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
@@ -31,6 +27,7 @@ import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";
 import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
@@ -48,6 +45,7 @@ import {
   StockItemEditPanel,
   type StockItemListRow,
   type StockItemListView,
+  StockItemOverviewPanel,
   stockItemDeletePage,
   stockItemListPage,
   stockItemNewPage,
@@ -69,10 +67,15 @@ const stockItemPage = recordEditPage(stockItemRecord, {
   ...itemExtras.pageConfig,
   edit: async (item, _ctx, rejected) =>
     StockItemEditPanel({
-      ...(await stockItemEditData(item.id)),
+      choices: await stockItemChoices(),
       item,
       ...submittedValueProps(rejected),
     }),
+  overview: async (item) =>
+    StockItemOverviewPanel(
+      item,
+      await stockItemOverviewData(item, !isReadOnly()),
+    ),
 });
 
 /** The rows and totals of the list, or none of either when the page refuses

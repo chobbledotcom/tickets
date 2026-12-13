@@ -27,6 +27,7 @@ type ScanPayload = { id: number; kind: string; scan_token: string };
 describeWithEnv("blackbox > stock label sheet", { db: true }, () => {
   it("words a refused sheet for a person, and keeps the API words on the API", async () => {
     const room = await stockRoom();
+    const item = await addItem(room.api, itemBody(room));
     const refused: readonly (readonly [string, string, string])[] = [
       [
         "location_id=abc",
@@ -58,6 +59,7 @@ describeWithEnv("blackbox > stock label sheet", { db: true }, () => {
       const page = await room.app.get(`${LABELS_HTML}?${query}`);
       expect([query, page.status]).toEqual([query, 400]);
       expectIncludesAll(page.html, [pageWords, "No labels to print."]);
+      expect(page.html).not.toContain(item.sku);
       expect(page.html).not.toContain(apiWords);
       expect(page.html).not.toContain('aria-current="page"');
       expect(page.html).not.toContain("0 labels");

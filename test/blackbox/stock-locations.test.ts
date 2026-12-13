@@ -11,6 +11,7 @@ import {
   errorOn,
   fieldsetsOf,
   listRows,
+  recordFacts,
   recordForms,
 } from "#test/blackbox/record-pages.ts";
 import {
@@ -32,8 +33,11 @@ import {
   warehouseOwner,
   warehouseWith,
 } from "#test/blackbox/stock-locations.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 const ADD = { action: LIST, field: "code", page: `${LIST}/new` };
 
@@ -102,17 +106,8 @@ const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
   [{ code: "" }, "Code is required"],
 ];
 
-/** A save of the site's page that is refused: the fields, and the message. */
-const REFUSED_SAVES: readonly (readonly [Fields, string])[] = [
-  [
-    { parentPath: "WH1/A" },
-    "A location cannot sit inside itself. Choose a different location.",
-  ],
-  [
-    { name: "Late", revision: "0" },
-    "This location changed after you opened it. Open it again, then make your changes.",
-  ],
-];
+const STALE =
+  "This location changed after you opened it. Open it again, then make your changes.";
 /* jscpd:ignore-end */
 
 /** The owner sends the add form, the Edit tab, or the delete form. */
@@ -148,14 +143,19 @@ describeWithEnv("stock locations", { db: true }, () => {
 
     it("the guide says what the warehouse is, and the empty list says what a location is", async () => {
       const app = await warehouseOwner();
-      const pages = `${(await app.get("/admin/guide")).html}${(await app.get(LIST)).html}`;
-      const said = [
-        "guide.q.what_is_the_warehouse",
-        "guide.q.warehouse_add_location",
-        "stock.location.none",
-        "stock.location.intro",
-      ].filter((key) => pages.includes(t(key)));
-      expect(said).toHaveLength(4);
+      const list = await app.get(LIST);
+      const actions = pageRoot(list).querySelectorAll("p.actions a");
+      expect(Array.from(actions, (link) => link.getAttribute("href"))).toEqual([
+        "/admin/stock/labels?source=locations",
+      ]);
+      expectIncludesAll((await app.get("/admin/guide")).html, [
+        t("guide.q.what_is_the_warehouse"),
+        t("guide.q.warehouse_add_location"),
+      ]);
+      expectIncludesAll(list.html, [
+        t("stock.location.none"),
+        t("stock.location.intro"),
+      ]);
     });
   });
 
@@ -168,10 +168,26 @@ describeWithEnv("stock locations", { db: true }, () => {
       );
     });
 
-    it("a save lands on the page of the new location, which shows what is saved", async () => {
+    it("opens on the bin's identity and capacity, with its saved fields on Edit", async () => {
       const { app, rows } = await typedTree();
       const bin = rows.find((row) => row.kind === "bin")!;
-      const { html } = await app.get(`${LIST}/${bin.id}`);
+      const path = `${LIST}/${bin.id}`;
+      const overview = await app.get(path);
+      expect(recordFacts(overview)).toMatchObject({
+        "Full path": "WH1/A/B1",
+        Kind: "Bin",
+        Status: "In use",
+      });
+      expectIncludesAll(overview.html, [
+        "Small parts",
+        "0 g of 5 kg (0%)",
+        "View stock here",
+        `href="${path}/edit"`,
+      ]);
+      expect(overview.html).not.toContain(`action="${path}/edit"`);
+      const { html } = await app.get(`${path}/edit`);
+      expect(html).not.toContain(`action="${path}/status"`);
+      expect(html).not.toContain("View stock here");
       expect(BIN_BOXES.map(([box]) => [box, boxText(html, box!)])).toEqual(
         BIN_BOXES,
       );
@@ -184,7 +200,7 @@ describeWithEnv("stock locations", { db: true }, () => {
     it("the add form and the edit form hold their boxes in two fieldsets", async () => {
       const { app, rows } = await typedTree();
       const pages = await inTurn(
-        [`${LIST}/new`, `${LIST}/${rows[0]!.id}`],
+        [`${LIST}/new`, `${LIST}/${rows[0]!.id}/edit`],
         (page) => app.get(page),
       );
       const fieldsets = pages.map(fieldsetsOf);
@@ -202,6 +218,24 @@ describeWithEnv("stock locations", { db: true }, () => {
         ],
       ];
       expect(fieldsets).toEqual([expected, expected]);
+    });
+
+    it("keeps the bin and its on-hand stock reachable when writes are off", async () => {
+      const { app, rows } = await warehouseWith([["bin", "B1"]]);
+      const path = `${LIST}/${rows[0]!.id}`;
+      using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+      expect((await app.get(LIST)).html).toContain(`href="${path}"`);
+      const overview = await app.get(path);
+      expect(overview.status).toBe(200);
+      expect(recordFacts(overview).Status).toBe("In use");
+      const stock = [...pageRoot(overview).querySelectorAll("a")].find(
+        (link) => link.textContent === "View stock here",
+      )!;
+      expect((await app.get(stock.getAttribute("href")!)).html).toContain(
+        "B1 and inside",
+      );
+      expect(overview.html).not.toContain(`action="${path}/status"`);
+      expect(overview.html).not.toContain(`href="${path}/edit"`);
     });
 
     it("each refusal says why, and adds nothing", async () => {
@@ -258,14 +292,24 @@ describeWithEnv("stock locations", { db: true }, () => {
     it("a refused save says why, keeps what the owner typed, and writes nothing", async () => {
       const { api, app, rows } = await warehouseWith(TREE);
       const site = rows[0]!;
-      await changeLocation(api, site.id, { name: "First", revision: 1 });
-      const refused = await inTurn(REFUSED_SAVES, async ([fields]) => {
-        const page = await save(app, site.id, { name: "Late", ...fields });
-        return [page.status, errorOn(page), boxText(page.html, "name")];
-      });
-      expect(refused).toEqual(
-        REFUSED_SAVES.map(([, message]) => [400, message, "Late"]),
+      const path = `${LIST}/${site.id}/edit`;
+      const old = await app.get(path);
+      const invalid = await app.submitPage(old, path, { parentPath: "WH1/A" });
+      expect(errorOn(invalid)).toBe(
+        "A location cannot sit inside itself. Choose a different location.",
       );
+      expect(boxText(invalid.html, "parentPath")).toBe("WH1/A");
+      await changeLocation(api, site.id, {
+        name: "First",
+        revision: site.revision,
+      });
+      const refused = await app.submitPage(old, path, { name: "Late" });
+      expect([
+        refused.status,
+        errorOn(refused),
+        boxText(refused.html, "name"),
+      ]).toEqual([400, STALE, "Late"]);
+      expect(boxText(refused.html, "revision")).toBe(String(site.revision));
       expect((await listed(api)).map((row) => row.name)).toContain("First");
     });
   });

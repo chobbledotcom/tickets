@@ -193,6 +193,13 @@ describeWithEnv(
         await room.app.get(`/admin/stock/locations/${shelf.id}`)
       ).html;
       expectIncludesAll(shelfHtml, ["Capacity", "14 kg of 20 kg (70%)"]);
+      const stockHref = shelfHtml.match(
+        /href="([^"]+)">View stock here<\/a>/,
+      )?.[1];
+      if (!stockHref) throw new Error("Expected the shelf stock link.");
+      const shelfStock = await room.app.get(stockHref.replaceAll("&amp;", "&"));
+      expectIncludesAll(shelfStock.html, ["<td>AMP-1</td>", "<td>CBL-H</td>"]);
+      expect(shelfStock.html).not.toContain("<td>LOAN-1</td>");
       const listingStockHtml = (
         await room.app.get(`/admin/listing/${listingId}/stock`)
       ).html;

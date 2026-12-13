@@ -11,6 +11,7 @@ import {
   errorOn,
   fieldsetsOf,
   listRows,
+  recordFacts,
   recordForms,
 } from "#test/blackbox/record-pages.ts";
 import {
@@ -24,6 +25,7 @@ import {
   addItem,
   addRetiredItem,
   changeItem,
+  historyOf,
   itemBody,
   LIST,
   listedItems,
@@ -36,6 +38,7 @@ import {
   warehouseOwner,
 } from "#test/blackbox/stock-locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 import { optionValue } from "#test-utils/test-browser/forms.ts";
 import type { PageScope } from "#test-utils/test-browser/page.ts";
@@ -121,18 +124,22 @@ describeWithEnv("stock items", { db: true }, () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
       const pages = await inTurn(
-        [`${LIST}/new`, `${LIST}/${tent.id}`],
+        [`${LIST}/new`, `${LIST}/${tent.id}/edit`, `${LIST}/${tent.id}`],
         (page) => room.app.get(page),
       );
-      expect(pages.map(fieldsetsOf)).toEqual([FIELDSETS, FIELDSETS]);
+      expect(pages.map(fieldsetsOf)).toEqual([FIELDSETS, FIELDSETS, []]);
       expect(choicesOf(pages[0]!, "locationId")).toEqual([
         ["", "Choose a location"],
         [String(room.bin.id), "B1"],
       ]);
-      expect(choicesOf(pages[1]!, "listingId")).toEqual([
+      expect(choicesOf(pages[2]!, "listingId")).toEqual([
         ["", "Choose a listing"],
         [String(room.listing.id), "Tent"],
       ]);
+      const edit = pages[1]!.html;
+      expect(edit).not.toContain(`action="${LIST}/${tent.id}/status"`);
+      expect(edit).not.toContain('name="listingId"');
+      expect(edit).not.toContain(`>${t("stock.movement.heading")}</h3>`);
     });
 
     it("a save lands on the page of the new item, and the list shows it", async () => {
@@ -156,16 +163,43 @@ describeWithEnv("stock items", { db: true }, () => {
         [
           "TENT-01",
           "Tent one",
-          "Main item",
-          "1",
-          "Available",
-          "No kit",
           "B1",
+          "Available",
+          "1",
+          "Main item",
+          "No kit",
           "Tent",
         ],
-        ["PEG", "Pegs", "Main item", "40", "Available", "No kit", "B1", "—"],
+        ["PEG", "Pegs", "B1", "Available", "40", "Main item", "No kit", "—"],
       ]);
-      const { html } = await room.app.get(`${LIST}/${tent!.id}`);
+      const overview = await room.app.get(`${LIST}/${tent!.id}`);
+      const identity = pageRegion(
+        overview,
+        ".record-sheet-sidebar h2",
+        "stock name",
+      );
+      expect(pageText(identity)).toBe("Tent one");
+      expect(recordFacts(overview)).toEqual({
+        Location: "B1",
+        Quantity: "1",
+        SKU: "TENT-01",
+        Status: "Available",
+      });
+      const tasks = pageRegion(
+        overview,
+        ".record-sheet-document",
+        "stock tasks",
+      );
+      expect(
+        Array.from(tasks.querySelectorAll(".panel-header h3"), pageText),
+      ).toEqual([
+        "Status",
+        "Accessories in this kit",
+        "Linked listings",
+        "History",
+      ]);
+      expect(overview.html).not.toContain(`action="${LIST}/${tent!.id}/edit"`);
+      const { html } = await room.app.get(`${LIST}/${tent!.id}/edit`);
       expect(
         ["sku", "name", "quantity", "weightG", "lengthMm"].map((box) =>
           boxText(html, box),
@@ -249,7 +283,7 @@ describeWithEnv("stock items", { db: true }, () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
       const path = `${LIST}/${tent.id}`;
-      const page = await room.app.get(path);
+      const page = await room.app.get(`${path}/edit`);
       await changeItem(room.api, tent.id, { revision: 1, weight_g: 500 });
       const error = await room.app.submitPage(page, `${path}/edit`, {
         lengthMm: "1.5",
@@ -325,6 +359,48 @@ describeWithEnv("stock items", { db: true }, () => {
       );
       expect(page.html).toContain(t("error.listing_has_stock"));
     });
+  });
+
+  it("keeps the kit and listing links readable without offering writes in read-only mode", async () => {
+    const room = await stockRoom();
+    const tent = await addItem(room.api, itemBody(room));
+    const pegs = await addItem(
+      room.api,
+      itemBody(room, { name: "Pegs", sku: "PEG" }),
+    );
+    const apiItem = `/api/admin/stock-items/${tent.id}`;
+    await room.api.post(`${apiItem}/accessories`, {
+      accessory_item_id: pegs.id,
+    });
+    await room.api.post(`${apiItem}/listings`, { listing_id: room.listing.id });
+    using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
+    const path = `${LIST}/${tent.id}`;
+    const list = await room.app.get(LIST);
+    const nameLink = pageRegion(
+      list,
+      `tbody a[href="${path}"]`,
+      "stock item link",
+    );
+    expect(pageText(nameLink)).toBe(tent.name);
+    const overview = await room.app.get(nameLink.getAttribute("href")!);
+    const tasks = pageRegion(
+      overview,
+      ".record-sheet-document",
+      "stock overview",
+    );
+    expect(
+      Array.from(tasks.querySelectorAll("a"), (link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual([`${LIST}/${pegs.id}`, `/admin/listing/${room.listing.id}`]);
+    expect(tasks.querySelectorAll("form")).toHaveLength(0);
+    expect(overview.html).not.toContain(`href="${path}/edit"`);
+    expect(await historyOf(room.app, tent.id)).toEqual([["Added", "—", "B1"]]);
+    const accessory = await room.app.get(`${LIST}/${pegs.id}`);
+    expect(accessory.html).toContain(`href="${path}"`);
+    expect(accessory.html).not.toContain(
+      `action="${path}/accessories/${pegs.id}/detach"`,
+    );
   });
 
   describe("a manager", () => {

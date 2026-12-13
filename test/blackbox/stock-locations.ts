@@ -15,6 +15,7 @@ import {
 import { LocationCapacitySchema } from "#shared/stock/wire.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App, Fields } from "#test/blackbox/driver.ts";
+import { recordFacts } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 
@@ -199,7 +200,7 @@ export const statusShown = async (
   id: number,
 ): Promise<[string, string[]]> => {
   const { html } = await app.get(`${list}/${id}`);
-  const status = /<h2>Status<\/h2><p>([^<]*)<\/p>/.exec(html)![1]!;
+  const status = recordFacts(html).Status!;
   const [, form = ""] = html.split(`action="${list}/${id}/status"`);
   const buttons = form
     .split("</form>")[0]!

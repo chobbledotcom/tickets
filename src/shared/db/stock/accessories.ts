@@ -9,16 +9,18 @@
 
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { existsOn, recordsOf } from "#db/record-table.ts";
-import { and, equal, greaterThan, or } from "#db/select/expression.ts";
+import { recordsOf } from "#db/record-table.ts";
+import { equal, inQuery, inStatement, or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
 import {
   commitLinkWrite,
+  hasLinksFor,
   itemSummaryQuery,
   type LocationPathRow,
+  multiUnitLinkCheck,
   pairLinkOps,
   requireAttachPair,
   type StockChoiceItem,
@@ -36,40 +38,28 @@ import {
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
 import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
-import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 
 const linksTable = tables.stock_item_accessories;
 const itemsTable = tables.stock_items;
 
 export type StockItemAccessory = DecodedRowOf<"stock_item_accessories">;
 
-/** One linked item shown in a kit table on a stock item's Edit tab. */
+/** One linked item on a stock item Overview. */
 export type StockItemKitMember = StockItemAccessory & StockMemberSummary;
 
-const linkExists = (
-  tx: TxScope,
-  where: Parameters<
-    ReturnType<typeof from<"stock_item_accessories">>["where"]
-  >[0],
-): Promise<boolean> => existsOn(tx, from(linksTable).where(where));
-
-/** Whether an item appears as a parent or accessory in any kit link. */
-export const hasKitLinks = (tx: TxScope, id: number): Promise<boolean> =>
-  linkExists(tx, (link) =>
+/** Links in either direction for one stock item. */
+export const directKitLinks = (id: number) =>
+  from(linksTable).where((link) =>
     or(equal(link.parentItemId, id), equal(link.accessoryItemId, id)),
   );
 
+export const hasKitLinks = hasLinksFor(directKitLinks);
+
 /** Whether any parent link requires more than 1 unit of this accessory. */
-export const hasMultiUnitAccessoryLink = (
-  tx: TxScope,
-  id: number,
-): Promise<boolean> =>
-  linkExists(tx, (link) =>
-    and(
-      equal(link.accessoryItemId, id),
-      greaterThan(link.quantityRequired, UNIT_QUANTITY),
-    ),
-  );
+export const hasMultiUnitAccessoryLink = multiUnitLinkCheck(
+  () => from(linksTable),
+  (link) => link.accessoryItemId,
+);
 
 /** Narrow columns read by stock measurement calculators and kit rollups. */
 export const STOCK_MEASURE_COLUMNS = [
@@ -86,14 +76,56 @@ export const STOCK_MEASURE_COLUMNS = [
   "widthMm",
 ] as const;
 
-/** Minimal item rows (with measurement columns) for kit panels, rollups, and
- *  the Attach accessory dropdown. */
+/** Item measurements and labels for kit rollups. */
 export const kitItemChoicesQuery = () =>
   from(itemsTable)
     .sortedBy("id")
     .pick(...STOCK_MEASURE_COLUMNS);
 
-/** Every link for the kit panels and Attach accessory choices. */
+/** The root and every item that its kit reaches in one direction. */
+const kitIds = (id: number, direction: "parents" | "accessories") => {
+  const parent = sql`link.parent_item_id`;
+  const accessory = sql`link.accessory_item_id`;
+  const up = direction === "parents";
+  return sql`WITH RECURSIVE kit(id) AS (
+    VALUES (${id})
+    UNION
+    SELECT ${up ? parent : accessory} FROM stock_item_accessories AS link
+    JOIN kit ON ${up ? accessory : parent} = kit.id
+  ) SELECT id FROM kit`;
+};
+
+/** The kit rollup needs descendants. The tables also show direct parents.
+ *  Only the Attach form needs ancestors to exclude cycles from its choices. */
+export const itemKitReads = (id: number, canAttach: boolean) => {
+  const descendants = kitIds(id, "accessories");
+  const parents = from(linksTable)
+    .where({ accessoryItemId: id })
+    .values((link) => link.parentItemId);
+  const related = from(itemsTable).where((item) =>
+    or(inStatement(item.id, descendants), inQuery(item.id, parents)),
+  );
+  const links = from(linksTable).where((link) =>
+    or(
+      inStatement(link.parentItemId, descendants),
+      canAttach
+        ? inStatement(link.accessoryItemId, kitIds(id, "parents"))
+        : equal(link.accessoryItemId, id),
+    ),
+  );
+  const locations = from(tables.stock_locations).where((location) =>
+    inQuery(
+      location.id,
+      related.values((item) => item.locationId),
+    ),
+  );
+  return [
+    related.pick(...STOCK_MEASURE_COLUMNS),
+    links.everyColumn(),
+    locations.pick("id", "path"),
+  ] as const;
+};
+
 export const allKitLinksQuery = () => from(linksTable).everyColumn();
 
 /** Only packed-inside kit links, for location and listing rollups. */
@@ -242,13 +274,7 @@ export const attachStockItemAccessory = (
         [
           itemSummaryQuery(parentId),
           itemSummaryQuery(input.accessoryItemId),
-          sql`WITH RECURSIVE ancestor(id) AS (
-            VALUES (${parentId})
-            UNION
-            SELECT link.parent_item_id FROM ancestor
-            JOIN stock_item_accessories AS link ON link.accessory_item_id = ancestor.id
-          )
-          SELECT 1 FROM ancestor WHERE id = ${input.accessoryItemId} LIMIT 1`,
+          sql`SELECT 1 WHERE ${input.accessoryItemId} IN (${kitIds(parentId, "parents")})`,
           from(linksTable)
             .where({
               accessoryItemId: input.accessoryItemId,

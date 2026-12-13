@@ -2,6 +2,7 @@ import { type DataTable, Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
+import { recordFacts, recordPanel } from "#test/blackbox/record-pages.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
   choicesOffered,
@@ -9,7 +10,6 @@ import {
 } from "#test/specs/support/form-controls/reading.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 const stockRowCells = (row: HTMLTableRowElement) =>
   Array.from(row.children, (cell) => cell.textContent);
@@ -101,7 +101,7 @@ Then(
   "the location is still In use and the page says why it cannot retire",
   function (this: TicketsWorld) {
     const browser = scenarioBrowser(this);
-    expect(browser.currentHtml).toContain("<h2>Status</h2><p>In use</p>");
+    expect(recordFacts(browser.page).Status).toBe("In use");
     expect(browser.pageText).toContain(
       "This location still has locations or stock inside it.",
     );
@@ -115,28 +115,6 @@ When(
     await browser.clickLink("Warehouse");
     await browser.clickLink(name);
     await browser.submitForm({}, button);
-  },
-);
-
-Then(
-  "{string} has status {string} and its history records {string} to {string} then {string} to {string}",
-  async function (
-    this: TicketsWorld,
-    name: string,
-    status: string,
-    firstFrom: string,
-    firstTo: string,
-    secondFrom: string,
-    secondTo: string,
-  ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(name);
-    expect(browser.currentHtml).toContain(`<h2>Status</h2><p>${status}</p>`);
-    expectIncludesAll(browser.currentHtml, [
-      `<td>Status changed</td><td>${secondFrom}</td><td>${secondTo}</td>`,
-      `<td>Status changed</td><td>${firstFrom}</td><td>${firstTo}</td>`,
-    ]);
   },
 );
 
@@ -189,12 +167,7 @@ Then(
     const browser = await adminBrowser(this);
     await browser.clickLink("Warehouse");
     await browser.clickLink(accessoryName);
-    const table = requireValue(
-      [...pageRoot(browser.page).querySelectorAll("h2")].find(
-        (heading) => heading.textContent === t("stock.kit.parents_heading"),
-      )?.nextElementSibling,
-      "The item page does not show its parent table",
-    );
+    const table = recordPanel(browser.page, t("stock.kit.parents_heading"));
     const parents = rowsOnList(table, /^\/admin\/stock\/items\/(\d+)$/);
     expect(parents.map(({ name }) => name)).toEqual(expected.raw().flat());
   },
@@ -204,7 +177,7 @@ Then(
   "the item cannot retire while kit links remain",
   function (this: TicketsWorld) {
     const browser = scenarioBrowser(this);
-    expect(browser.currentHtml).toContain("<h2>Status</h2><p>Available</p>");
+    expect(recordFacts(browser.page).Status).toBe("Available");
     expect(browser.pageText).toContain(
       "This item is still linked to another item in a kit.",
     );
