@@ -65,12 +65,12 @@ const isBookedDaily = (line: AttendeeFormLine): boolean =>
  * the top of the page, not buried in the quantity table. */
 const validateLine = (line: AttendeeFormLine): LineFault | null => {
   if (line.priceRaw !== "" && parseOptionalMinorUnits(line.priceRaw) === null) {
-    return "price_invalid";
+    return { code: "price_invalid" };
   }
   // A price on a row that books nothing is a mistake worth refusing: the
   // operator probably meant the quantity on this row.
   if (!isBookedLine(line)) {
-    return line.priceRaw === "" ? null : "price_without_quantity";
+    return line.priceRaw === "" ? null : { code: "price_without_quantity" };
   }
   // isBookedLine already guarantees an integer quantity ≥ 1. The only quantity
   // error left is exceeding the listing's per-booking maximum.

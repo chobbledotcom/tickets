@@ -73,8 +73,12 @@ describeWithEnv(
       const result = await provisionSiteScheduler(child.id);
 
       expect(result).toEqual({
-        error:
-          "The child already has a scheduled task key that this site cannot read.",
+        error: {
+          apiRule:
+            "The child already has a scheduled task key that this site cannot read.",
+          code: "already_set",
+          param: "",
+        },
         ok: false,
       });
       expect((await findBuiltSiteById(child.id))?.scheduledTaskKey).toBeNull();
@@ -153,7 +157,11 @@ describeWithEnv(
       const result = await provisionSiteScheduler(child.id);
 
       expect(result).toEqual({
-        error: "The child did not accept the scheduled task key.",
+        error: {
+          apiRule: "The child did not accept the scheduled task key.",
+          code: "not_accepted",
+          param: "",
+        },
         ok: false,
       });
       const [url, init] = fetchStub.calls[0]!.args as [string, RequestInit];
@@ -171,7 +179,11 @@ describeWithEnv(
       using _fetch = stubFetch(new Error("network down"));
 
       expect(await provisionSiteScheduler(child.id)).toEqual({
-        error: "The child could not verify the scheduled task key.",
+        error: {
+          apiRule: "The child could not verify the scheduled task key.",
+          code: "not_verified",
+          param: "",
+        },
         ok: false,
       });
     });

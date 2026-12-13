@@ -82,7 +82,7 @@ describe("attendee form panel", () => {
       { saveError: "The server refused the save." },
       {
         parsed: parsed({
-          lines: [attendeeFormLine({ fault: "price_invalid" })],
+          lines: [attendeeFormLine({ fault: { code: "price_invalid" } })],
         }),
       },
     ] as Partial<AttendeeFormTemplateData>[];

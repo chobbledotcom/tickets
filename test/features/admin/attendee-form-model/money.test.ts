@@ -73,7 +73,9 @@ describe("money validation", () => {
         );
         expect(result.valid).toBe(false);
         if (!result.valid) {
-          expect(result.values.lines[0]!.fault).toBe("price_invalid");
+          expect(result.values.lines[0]!.fault).toEqual({
+            code: "price_invalid",
+          });
         }
       }
     }
@@ -91,7 +93,9 @@ describe("money validation", () => {
       );
       expect(result.valid).toBe(false);
       if (!result.valid) {
-        expect(result.values.lines[0]!.fault).toBe("price_without_quantity");
+        expect(result.values.lines[0]!.fault).toEqual({
+          code: "price_without_quantity",
+        });
       }
     }
   });

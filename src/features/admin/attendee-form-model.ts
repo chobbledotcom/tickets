@@ -57,8 +57,8 @@ export const ATTENDEE_FORM_ID = "attendee-form";
 
 /** Why a form line is refused. The form words the fault for the reader. */
 export type LineFault =
-  | "price_invalid"
-  | "price_without_quantity"
+  | { readonly code: "price_invalid" }
+  | { readonly code: "price_without_quantity" }
   | { readonly code: "qty_max"; readonly max: number };
 
 /** One row of the listing editor, and its quantity. The row is one booking
