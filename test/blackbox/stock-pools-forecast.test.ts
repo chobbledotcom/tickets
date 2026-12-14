@@ -289,11 +289,14 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     const order = `/admin/attendees/${buyer.id}`;
     const line = bookingLine(await owner.get(`${order}/stock`));
     await allocations(api).reserve(line, item);
+    const range = `?from=${day}&to=${day}`;
+    const before = await owner.get(FORECAST_PAGE + range);
+    expect(before.html).toContain(t("stock.forecast.ready"));
+    expect(before.html).not.toContain("forecast-alerts");
     const refund = await owner.submit(`${order}/refund`, {
       confirmIdentifier: buyer.name,
     });
     expect(refund.status).toBe(302);
-    const range = `?from=${day}&to=${day}`;
     const { days } = await forecast(api, range);
     expect(days[0]?.alerts).toEqual([
       {

@@ -43,7 +43,7 @@ const forecastBookings = (start: DateString, end: DateString) =>
             greaterThan(line.endAt, `${start}T00:00:00Z`),
           ),
         ),
-        and(equal(line.startAt, null), notEqual(line.listing.date, "")),
+        and(equal(line.startAt, null), notEqual<string>(line.listing.date, "")),
         HOLDS_ACTIVE_ALLOCATIONS,
       ),
     ])

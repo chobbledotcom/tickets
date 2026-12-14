@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockPoolRow } from "#shared/stock/pools.ts";
 import { followed, redirectOf } from "#test/blackbox/settings.ts";
@@ -21,6 +22,7 @@ import {
 } from "#test/blackbox/stock-locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv(
@@ -95,6 +97,18 @@ describeWithEnv(
       const readOnly = await app.get(`${POOLS_LIST}/${mixed.id}`);
       expect(readOnly.status).toBe(200);
       expect(readOnly.html).not.toContain("/edit");
+    });
+
+    it("returns 404 if another owner deletes the pool after confirmation", async () => {
+      const { api } = await openWarehouse();
+      const { id, name } = await addPool(api, "Gone");
+      using _removed = writeBeforeTransaction(
+        sql`DELETE FROM stock_pools WHERE id = ${id}`,
+      );
+      const status = await api.statusOf("DELETE", `${POOLS_PATH}/${id}`, {
+        confirm_identifier: name,
+      });
+      expect(status).toBe(404);
     });
 
     it("serialises two deletes and a concurrent rename and delete", async () => {
