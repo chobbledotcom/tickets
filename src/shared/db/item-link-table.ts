@@ -31,8 +31,8 @@ type LinkStatements = (
 
 /** The links one owner or many owners hold, in item order. The caller picks
  *  the columns. */
-export const itemLinksOfOwner = (
-  table: TableHandle,
+export const itemLinksOfOwner = <Name extends TableName>(
+  table: TableHandle<Name>,
   ownerTable: TableHandle<TableWithId>,
   ownerIds: number | readonly number[],
 ) => {

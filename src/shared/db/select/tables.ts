@@ -30,24 +30,36 @@ type Declared = (typeof TYPED_SCHEMA)[number];
 /** The name of a declared table. */
 export type TableName = Declared[0];
 
-type ColumnOf<Name extends TableName> = Extract<
-  Declared,
-  readonly [Name, unknown]
->[1]["columns"][number];
+type ColumnsByTable = {
+  [Table in Declared as Table[0]]: Table[1]["columns"][number];
+};
 
 type StoredIn<Kind> =
   Kind extends ColumnKind<infer Stored, Filling> ? Stored : never;
 
 /** The columns of a table that a new row can leave out. */
-type OptionalColumnOf<Name extends TableName> = {
-  [Each in ColumnOf<Name> as Each[1] extends ColumnKind<unknown, "optional">
-    ? Each[0]
-    : never]: true;
+type OptionalColumnOf<Name extends TableName> = Extract<
+  ColumnsByTable[Name],
+  readonly [string, ColumnKind<unknown, "optional">]
+>[0];
+
+/** Resolve each table on its own before a query can name several tables. */
+type DeclaredRows = {
+  [Name in TableName]: {
+    [Each in ColumnsByTable[Name] as Each[0]]: StoredIn<Each[1]>;
+  };
 };
 
-/** The row of a table as its column types alone give it. */
+/** For a union of tables, take the value from each row that has the column. */
+type ValueOfColumn<Row, Column> = Row extends unknown
+  ? StoredAt<Row, Column>
+  : never;
+
 export type DeclaredRow<Name extends TableName> = {
-  [Each in ColumnOf<Name> as Each[0]]: StoredIn<Each[1]>;
+  [Column in ColumnsByTable[Name][0]]: ValueOfColumn<
+    DeclaredRows[Name],
+    Column
+  >;
 };
 
 /** The codecs of one table, or none. */
@@ -105,7 +117,7 @@ type FillableFields<
   Optional extends boolean,
 > = CamelCased<{
   [Column in keyof StoredColumns<Name> as (
-    Column extends keyof OptionalColumnOf<Name>
+    Column extends OptionalColumnOf<Name>
       ? true
       : false
   ) extends Optional
