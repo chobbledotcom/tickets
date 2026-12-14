@@ -188,4 +188,24 @@ describe("validateForm settings controls", () => {
       valid: false,
     });
   });
+
+  it("lets a field validator report its own error before falling back to maxlength", () => {
+    const fields: readonly Field[] = [
+      {
+        label: "Code",
+        maxlength: 5,
+        name: "code",
+        type: "text",
+        validate: (v) => (v.startsWith("bad") ? "Custom error" : null),
+      },
+    ];
+    expect(validateForm(new FormParams({ code: "bad123" }), fields)).toEqual({
+      error: "Custom error",
+      valid: false,
+    });
+    expect(validateForm(new FormParams({ code: "ok1234" }), fields)).toEqual({
+      error: "Code must be 5 characters or fewer",
+      valid: false,
+    });
+  });
 });

@@ -93,6 +93,7 @@ const cappedTextFor = (
   form: FormParams,
   field: Field,
 ): readonly CappedText[] => {
+  if (field.validate !== undefined) return [];
   const text = readSubmittedText(form, field);
   return field.secret && isMaskSentinel(text) ? [] : cappedBoxText(field, text);
 };
@@ -105,7 +106,7 @@ const validateFieldText = (field: Field, value: string): string | null => {
   if (value && isStrictChoiceField(field) && hasInvalidChoice(field, value)) {
     return invalidFieldMessage(field);
   }
-  return null;
+  return tooLongErrorOrNull(cappedBoxText(field, value));
 };
 
 const directFieldResult = (
