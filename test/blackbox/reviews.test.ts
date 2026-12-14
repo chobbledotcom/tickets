@@ -2,7 +2,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -14,25 +14,12 @@ import {
   addReview,
   deleteReview,
   fields,
-  follow,
   saveRedirect,
   withReviews,
 } from "./reviews-support.ts";
-import { loggedIn } from "./settings.ts";
+import { followed, loggedIn } from "./settings.ts";
 
 describeWithEnv("the reviews page", { db: true }, () => {
-  it("refuses a save with no redirect address", () => {
-    const page: Page = {
-      headers: new Headers(),
-      html: "",
-      location: null,
-      status: 302,
-    };
-    expect(() => follow(createApp(inProcess), page)).toThrow(
-      "The save named no address.",
-    );
-  });
-
   it("starts with no reviews", () =>
     withReviews(async (app) => {
       const list = await app.get("/admin/site/reviews");
@@ -137,7 +124,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       const publicPage = await app.get("/reviews");
       expectIncludesAll(publicPage.html, ["A new reviewer", "A new review."]);
 
-      const edited = await follow(
+      const edited = await followed(
         app,
         await app.submit(
           "/admin/site/reviews/1/edit",
@@ -158,7 +145,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
   it("saves reviews with no rating and no URL", () =>
     withReviews(async (app) => {
       for (const name of ["First bare reviewer", "Second bare reviewer"]) {
-        const saved = await follow(
+        const saved = await followed(
           app,
           await app.submit(
             "/admin/site/reviews/new",
@@ -187,7 +174,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
         "First reviewer",
         "https://example.com/reviews/same",
       );
-      const refused = await follow(
+      const refused = await followed(
         app,
         await app.submit(
           "/admin/site/reviews/new",
@@ -205,7 +192,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
 
   it("refuses a review URL that is not a web address", () =>
     withReviews(async (app) => {
-      const refused = await follow(
+      const refused = await followed(
         app,
         await app.submit(
           "/admin/site/reviews/new",
@@ -220,7 +207,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
 
   it("saves a review text longer than a one-line box holds", () =>
     withReviews(async (app) => {
-      const saved = await follow(
+      const saved = await followed(
         app,
         await app.submit(
           "/admin/site/reviews/new",
@@ -238,7 +225,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       const max = Number(box?.match(/maxlength="(\d+)"/)?.[1]);
       expect(max).toBeGreaterThan(250);
 
-      const refused = await follow(
+      const refused = await followed(
         app,
         await app.submit(
           "/admin/site/reviews/new",
@@ -262,7 +249,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
         "Second reviewer",
         "https://example.com/reviews/second",
       );
-      const refused = await follow(
+      const refused = await followed(
         app,
         await app.submit(
           "/admin/site/reviews/1/edit",

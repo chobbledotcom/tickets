@@ -5,15 +5,13 @@
  */
 
 import * as v from "valibot";
-import { requireValue } from "#shared/required-value.ts";
-import type { Answer, Api } from "#test/blackbox/api.ts";
+import { type Answer, type Api, expectJson } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import {
   addListing,
   childId,
   createdId,
-  loggedInWithFeatures,
-  openApi,
+  openShop,
   type SeededListing,
 } from "#test/blackbox/seed.ts";
 
@@ -40,15 +38,6 @@ export const AttributeListEnvelope = v.object({
   attributes: v.array(AttributeRow),
 });
 
-/** Extract the numeric attribute id from an admin attribute redirect URL. */
-export const attributeIdFrom = (location: string): number =>
-  Number(
-    requireValue(
-      /\/admin\/attributes\/(\d+)/.exec(location),
-      "attribute redirect id",
-    )[1],
-  );
-
 const ErrorAnswer = v.object({ error: v.string() });
 
 /** An attribute with its one option. */
@@ -56,12 +45,6 @@ export interface SeededAttribute {
   id: number;
   optionId: number;
 }
-
-/** A shop with every feature on, and a key for its API. */
-export const openShop = async (): Promise<{ api: Api; app: App }> => {
-  const app = await loggedInWithFeatures();
-  return { api: await openApi(app), app };
-};
 
 /** One attribute with one option. Without `scope`, the attribute gets the
  *  scope of a new attribute. */
@@ -101,9 +84,10 @@ const fieldOf = async (
   record: string,
   field: string,
 ): Promise<unknown> =>
-  v.parse(
+  expectJson(
+    await api.get(path),
+    200,
     v.object({ [record]: v.record(v.string(), v.unknown()) }),
-    (await api.get(path)).body,
   )[record]![field];
 
 /** The scope that the API answers for one attribute. */

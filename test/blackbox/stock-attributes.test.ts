@@ -308,8 +308,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
       );
       expect(narrowedBefore.status).toBe(400);
 
-      // single-assignment-ignore: the API client sends a DELETE request
-      await room.api.delete(`/api/admin/stock-items/${tent.id}`, {
+      await room.api.del(`/api/admin/stock-items/${tent.id}`, {
         confirm_identifier: "Tent renamed",
       });
       const narrowedAfter = await room.api.put(
@@ -331,8 +330,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
             (await room.app.get(`/admin/attributes/${locAttr.id}`)).html,
           ).toContain(`class="muted" href="/admin/stock/locations/${loc.id}"`);
         }
-        // single-assignment-ignore: the API client sends a DELETE request
-        const deleted = await room.api.delete(
+        const deleted = await room.api.del(
           `/api/admin/stock-locations/${loc.id}`,
           { confirm_identifier: loc.name },
         );

@@ -9,20 +9,24 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import * as v from "valibot";
-import { createSessionApi } from "#test/blackbox/api.ts";
+import { expectApiDeleteOk, expectJson } from "#test/blackbox/api.ts";
 import {
   ADMIN_ATTRIBUTES,
   ATTRIBUTES,
   AttributeEnvelope,
   AttributeListEnvelope,
-  openShop,
   selectionOf,
 } from "#test/blackbox/attributes.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
-import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
-import { addListing } from "#test/blackbox/seed.ts";
-import { activityLog, followed, formToken } from "#test/blackbox/settings.ts";
+import {
+  expectChildNotFound,
+  expectRefusedApiWrites,
+} from "#test/blackbox/record-pages.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
+import {
+  activityLog,
+  followed,
+  openSessionApi,
+} from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -35,18 +39,22 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     expect([empty.status, empty.body]).toEqual([200, { attributes: [] }]);
 
     // Create attributes sequentially -> default scope "listing", empty options, increasing sort_order.
-    const firstRes = await api.post(ATTRIBUTES, { name: "Difficulty" });
-    expect(firstRes.status).toBe(201);
-    const first = v.parse(AttributeEnvelope, firstRes.body).attribute;
+    const first = expectJson(
+      await api.post(ATTRIBUTES, { name: "Difficulty" }),
+      201,
+      AttributeEnvelope,
+    ).attribute;
     expect(first).toMatchObject({
       name: "Difficulty",
       options: [],
       scope: "listing",
     });
 
-    const secondRes = await api.post(ATTRIBUTES, { name: "Format" });
-    expect(secondRes.status).toBe(201);
-    const second = v.parse(AttributeEnvelope, secondRes.body).attribute;
+    const second = expectJson(
+      await api.post(ATTRIBUTES, { name: "Format" }),
+      201,
+      AttributeEnvelope,
+    ).attribute;
     expect(second.sort_order).toBeGreaterThan(first.sort_order);
 
     // Create refusals leave collection unchanged.
@@ -67,11 +75,11 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     );
 
     // Option create appends in order with exact snake-cased option shape; blank/missing refused.
-    const opt1Res = await api.post(`${ATTRIBUTES}/${first.id}/options`, {
-      text: "Easy",
-    });
-    expect(opt1Res.status).toBe(201);
-    const afterOpt1 = v.parse(AttributeEnvelope, opt1Res.body).attribute;
+    const afterOpt1 = expectJson(
+      await api.post(`${ATTRIBUTES}/${first.id}/options`, { text: "Easy" }),
+      201,
+      AttributeEnvelope,
+    ).attribute;
     expect(afterOpt1.options).toEqual([
       {
         attribute_id: first.id,
@@ -81,23 +89,22 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       },
     ]);
 
-    const opt2Res = await api.post(`${ATTRIBUTES}/${first.id}/options`, {
-      text: "Hard",
-    });
-    expect(opt2Res.status).toBe(201);
-    const afterOpt2 = v.parse(AttributeEnvelope, opt2Res.body).attribute;
+    const afterOpt2 = expectJson(
+      await api.post(`${ATTRIBUTES}/${first.id}/options`, { text: "Hard" }),
+      201,
+      AttributeEnvelope,
+    ).attribute;
     expect(afterOpt2.options.map((o) => [o.text, o.sort_order])).toEqual([
       ["Easy", 0],
       ["Hard", 1],
     ]);
     const [easy, hard] = [afterOpt2.options[0]!, afterOpt2.options[1]!];
 
-    const otherOptRes = await api.post(`${ATTRIBUTES}/${second.id}/options`, {
-      text: "Online",
-    });
-    expect(otherOptRes.status).toBe(201);
-    const otherOpt = v.parse(AttributeEnvelope, otherOptRes.body).attribute
-      .options[0]!;
+    const otherOpt = expectJson(
+      await api.post(`${ATTRIBUTES}/${second.id}/options`, { text: "Online" }),
+      201,
+      AttributeEnvelope,
+    ).attribute.options[0]!;
 
     await expectRefusedApiWrites(
       api,
@@ -111,21 +118,23 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     );
 
     // List and single GET return full snake-cased rows in display order.
-    const listed = await api.get(ATTRIBUTES);
-    expect(listed.status).toBe(200);
     expect(
-      v
-        .parse(AttributeListEnvelope, listed.body)
-        .attributes.map((a) => [a.name, a.options.map((o) => o.text)]),
+      expectJson(
+        await api.get(ATTRIBUTES),
+        200,
+        AttributeListEnvelope,
+      ).attributes.map((a) => [a.name, a.options.map((o) => o.text)]),
     ).toEqual([
       ["Difficulty", ["Easy", "Hard"]],
       ["Format", ["Online"]],
     ]);
-    const single = await api.get(`${ATTRIBUTES}/${first.id}`);
-    expect(single.status).toBe(200);
-    expect(v.parse(AttributeEnvelope, single.body).attribute).toEqual(
-      afterOpt2,
-    );
+    expect(
+      expectJson(
+        await api.get(`${ATTRIBUTES}/${first.id}`),
+        200,
+        AttributeEnvelope,
+      ).attribute,
+    ).toEqual(afterOpt2);
 
     // Rename attribute while a listing selects its options (omitting scope) succeeds and preserves links/options.
     const listing = await addListing(api, {
@@ -133,11 +142,13 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       max_attendees: 5,
       name: "Climb",
     });
-    const renamedRes = await api.put(`${ATTRIBUTES}/${first.id}`, {
-      name: "Skill Level",
-    });
-    expect(renamedRes.status).toBe(200);
-    expect(v.parse(AttributeEnvelope, renamedRes.body).attribute).toEqual({
+    expect(
+      expectJson(
+        await api.put(`${ATTRIBUTES}/${first.id}`, { name: "Skill Level" }),
+        200,
+        AttributeEnvelope,
+      ).attribute,
+    ).toEqual({
       ...afterOpt2,
       name: "Skill Level",
     });
@@ -163,13 +174,14 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     );
 
     // Option PUT renames and returns full snake-cased attribute; blank/missing refused.
-    const optRenamed = await api.put(
-      `${ATTRIBUTES}/${first.id}/options/${easy.id}`,
-      { text: "Beginner" },
-    );
-    expect(optRenamed.status).toBe(200);
     expect(
-      v.parse(AttributeEnvelope, optRenamed.body).attribute.options,
+      expectJson(
+        await api.put(`${ATTRIBUTES}/${first.id}/options/${easy.id}`, {
+          text: "Beginner",
+        }),
+        200,
+        AttributeEnvelope,
+      ).attribute.options,
     ).toEqual([
       { attribute_id: first.id, id: easy.id, sort_order: 0, text: "Beginner" },
       { attribute_id: first.id, id: hard.id, sort_order: 1, text: "Hard" },
@@ -186,76 +198,43 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     );
 
     // Missing or cross-attribute option ID under an existing attribute returns 404 "Attribute option not found".
-    for (const wrongOptId of [otherOpt.id, 999_999]) {
-      expect(
-        await api.put(`${ATTRIBUTES}/${first.id}/options/${wrongOptId}`, {
-          text: "Nope",
-        }),
-      ).toEqual({ body: { error: "Attribute option not found" }, status: 404 });
-      // single-assignment-ignore: API DELETE request, not a Map
-      const missingDel = await api.delete(
-        `${ATTRIBUTES}/${first.id}/options/${wrongOptId}`,
-        { confirm_identifier: "Online" },
-      );
-      expect(missingDel).toEqual({
-        body: { error: "Attribute option not found" },
-        status: 404,
-      });
-    }
-    expect(
-      v
-        .parse(
-          AttributeEnvelope,
-          (await api.get(`${ATTRIBUTES}/${second.id}`)).body,
-        )
-        .attribute.options.map((o) => o.text),
-    ).toEqual(["Online"]);
+    await expectChildNotFound(api, {
+      childSegment: "options",
+      error: "Attribute option not found",
+      foreignChildId: otherOpt.id,
+      otherParentPath: `${ATTRIBUTES}/${second.id}`,
+      parentPath: `${ATTRIBUTES}/${first.id}`,
+      putBody: { text: "Nope" },
+    });
 
     // Deleting one option removes only that option and its listing link, keeping sibling options.
-    // single-assignment-ignore: API DELETE request, not a Map
-    const deletedOpt = await api.delete(
+    await expectApiDeleteOk(
+      api,
       `${ATTRIBUTES}/${first.id}/options/${easy.id}`,
-      { confirm_identifier: "Beginner" },
+      "Beginner",
     );
-    expect([deletedOpt.status, deletedOpt.body]).toEqual([
-      200,
-      { status: "ok" },
-    ]);
     expect(await selectionOf(api, listing)).toEqual([hard.id]);
     expect(
-      v
-        .parse(
-          AttributeEnvelope,
-          (await api.get(`${ATTRIBUTES}/${first.id}`)).body,
-        )
-        .attribute.options.map((o) => o.text),
+      expectJson(
+        await api.get(`${ATTRIBUTES}/${first.id}`),
+        200,
+        AttributeEnvelope,
+      ).attribute.options.map((o) => o.text),
     ).toEqual(["Hard"]);
 
     // Deleting an attribute cascades its options and listing links.
-    // single-assignment-ignore: API DELETE request, not a Map
-    const deletedAttr = await api.delete(`${ATTRIBUTES}/${first.id}`, {
-      confirm_identifier: "Skill Level",
-    });
-    expect([deletedAttr.status, deletedAttr.body]).toEqual([
-      200,
-      { status: "ok" },
-    ]);
+    await expectApiDeleteOk(api, `${ATTRIBUTES}/${first.id}`, "Skill Level");
     expect((await api.get(`${ATTRIBUTES}/${first.id}`)).status).toBe(404);
     expect(await selectionOf(api, listing)).toEqual([]);
 
     // Owner cookie+CSRF auth works on GET, POST attribute, and POST option; HTML create is visible via API.
-    const sessionApi = createSessionApi(
-      inProcess,
-      app.cookieHeader(),
-      await formToken(app),
-    );
+    const sessionApi = await openSessionApi(app);
     expect((await sessionApi.get(ATTRIBUTES)).status).toBe(200);
-    const cookieAttr = await sessionApi.post(ATTRIBUTES, {
-      name: "Cookie Attr",
-    });
-    expect(cookieAttr.status).toBe(201);
-    const cookieAttrId = v.parse(AttributeEnvelope, cookieAttr.body).attribute
-      .id;
+    const cookieAttrId = expectJson(
+      await sessionApi.post(ATTRIBUTES, { name: "Cookie Attr" }),
+      201,
+      AttributeEnvelope,
+    ).attribute.id;
     expect(
       (
         await sessionApi.post(`${ATTRIBUTES}/${cookieAttrId}/options`, {
@@ -264,12 +243,11 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       ).status,
     ).toBe(201);
     expect(
-      v
-        .parse(
-          AttributeEnvelope,
-          (await api.get(`${ATTRIBUTES}/${cookieAttrId}`)).body,
-        )
-        .attribute.options.map((o) => o.text),
+      expectJson(
+        await api.get(`${ATTRIBUTES}/${cookieAttrId}`),
+        200,
+        AttributeEnvelope,
+      ).attribute.options.map((o) => o.text),
     ).toEqual(["Cookie Opt"]);
 
     const htmlCreated = await followed(
@@ -282,9 +260,11 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     );
     expect(htmlCreated.html).toContain("Attribute created");
     expect(
-      v
-        .parse(AttributeListEnvelope, (await api.get(ATTRIBUTES)).body)
-        .attributes.map((a) => a.name),
+      expectJson(
+        await api.get(ATTRIBUTES),
+        200,
+        AttributeListEnvelope,
+      ).attributes.map((a) => a.name),
     ).toContain("HTML Parity");
 
     expectIncludesAll(await activityLog(app), [

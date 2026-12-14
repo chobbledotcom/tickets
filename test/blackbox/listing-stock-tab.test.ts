@@ -46,8 +46,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       room.app.submitPage(page, path, { stockItemId: String(item.id) });
 
     await moveItem(room.api, item.id, "retire", item.revision);
-    // single-assignment-ignore: the API client sends a DELETE request
-    const removed = await room.api.delete(`${PATH}/${item.id}`, {
+    const removed = await room.api.del(`${PATH}/${item.id}`, {
       confirm_identifier: item.name,
     });
     expect(removed.status).toBe(200);
@@ -58,8 +57,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     expect(notice.status).toBe(200);
     expect(notice.html).toContain(t("stock.listing_stock.item_missing"));
 
-    // single-assignment-ignore: the API client sends a DELETE request
-    await room.api.delete(`/api/admin/listings/${room.listing.id}`, {
+    await room.api.del(`/api/admin/listings/${room.listing.id}`, {
       confirm_identifier: "Tent",
     });
     expect((await submit()).status).toBe(404);

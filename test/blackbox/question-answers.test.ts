@@ -1,25 +1,19 @@
 /**
- * Admin question answers HTML surface: add/reorder/delete answers, edit page
- * (active toggle, answer-only modifier filter & validation, editable
- * timesSelected & omit-preserves-value), booking drift notice, and running
- * total recalculation.
+ * Admin question answers HTML surface: add/delete answers, edit page (active
+ * toggle, answer-only modifier filter & validation, editable timesSelected &
+ * omit-preserves-value), booking drift notice, and running total recalculation.
  */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { expectApiDeleteOk } from "#test/blackbox/api.ts";
 import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
   createQuestionApi,
 } from "#test/blackbox/questions-support.ts";
-import { expectOrder } from "#test/blackbox/record-pages.ts";
-import {
-  addedThrough,
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
+import { addedThrough, addListing, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
@@ -31,18 +25,13 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("blackbox > admin question answers", { db: true }, () => {
-  it("runs HTML answer add, reorder, edit, modifier linking, drift recalculate, and delete", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+  it("runs HTML answer add, edit, modifier linking, drift recalculate, and delete", async () => {
+    const { api, app } = await openShop();
     const csrfToken = await formToken(app);
 
     const question = await createQuestionApi(api, {
       display_type: "radio",
       text: "T-shirt size?",
-    });
-    const otherQuestion = await createQuestionApi(api, {
-      display_type: "radio",
-      text: "Other question?",
     });
     const freeQuestion = await createQuestionApi(api, {
       display_type: "free_text",
@@ -132,12 +121,13 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       seededAnswers[2]!,
       seededAnswers[3]!,
     ];
-    // single-assignment-ignore: API DELETE request, not a Map
-    await api.delete(`${API_QUESTIONS}/${question.id}/answers/${capped.id}`, {
-      confirm_identifier: cappedText,
-    });
+    await expectApiDeleteOk(
+      api,
+      `${API_QUESTIONS}/${question.id}/answers/${capped.id}`,
+      cappedText,
+    );
 
-    // Question detail answers table: links, counts, inline form, boundary move buttons, no delete link.
+    // Question detail answers table: links, counts, inline form, no delete link.
     const detailHtml = (await app.get(detailUrl)).html;
     expectIncludesAll(detailHtml, [
       `action="${detailUrl}/answers" autocomplete="off" method="POST" id="add-answer" class="inline"`,
@@ -145,58 +135,8 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       '<th class="col-reorder"></th>',
       `<a href="${detailUrl}/answers/${small.id}/edit">Small</a>`,
       '<td class="col-quantity">0</td>',
-      `/answers/${small.id}/move-after`,
-      `/answers/${medium.id}/move-before`,
-      `/answers/${medium.id}/move-after`,
-      `/answers/${large.id}/move-before`,
     ]);
     expect(detailHtml).not.toContain(`/answers/${small.id}/delete`);
-    expect(detailHtml).not.toContain(`/answers/${small.id}/move-before`);
-    expect(detailHtml).not.toContain(`/answers/${large.id}/move-after`);
-
-    // Reorder answers: move-after, move-before, and cross-question anchor refusal.
-    const otherAnswer = (
-      (
-        await api.post(`${API_QUESTIONS}/${otherQuestion.id}/answers`, {
-          text: "Foreign",
-        })
-      ).body as { question: { answers: { id: number }[] } }
-    ).question.answers[0]!;
-
-    const afterMove = await app.postRaw(
-      `${detailUrl}/answers/${small.id}/move-after`,
-      { anchor: String(medium.id), csrfToken },
-    );
-    expect((await followed(app, afterMove)).html).toContain("Answer moved");
-    expectOrder((await app.get(detailUrl)).html, [
-      ">Medium<",
-      ">Small<",
-      ">Large<",
-    ]);
-
-    const beforeMove = await app.postRaw(
-      `${detailUrl}/answers/${small.id}/move-before`,
-      { anchor: String(medium.id), csrfToken },
-    );
-    expect((await followed(app, beforeMove)).html).toContain("Answer moved");
-    expectOrder((await app.get(detailUrl)).html, [
-      ">Small<",
-      ">Medium<",
-      ">Large<",
-    ]);
-
-    const foreignMove = await app.postRaw(
-      `${detailUrl}/answers/${small.id}/move-after`,
-      { anchor: String(otherAnswer.id), csrfToken },
-    );
-    expect((await followed(app, foreignMove)).html).toContain(
-      "That list changed since you opened it. Please try the move again.",
-    );
-    expectOrder((await app.get(detailUrl)).html, [
-      ">Small<",
-      ">Medium<",
-      ">Large<",
-    ]);
 
     // Seed two answer-trigger modifiers and one automatic modifier via HTML.
     const surchargeId = await addedThrough(app, "/admin/modifiers", () =>

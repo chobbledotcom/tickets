@@ -9,7 +9,7 @@ import {
   enablePublicSite,
   setReviewsPageEnabled,
 } from "#test-utils/settings.ts";
-import { loggedIn } from "./settings.ts";
+import { followed, loggedIn } from "./settings.ts";
 
 export const fields = (name: string, url: string, text = "A new review.") => ({
   date: "2026-11-24",
@@ -18,12 +18,6 @@ export const fields = (name: string, url: string, text = "A new review.") => ({
   text,
   url,
 });
-
-export const follow = (app: App, page: Page): Promise<Page> => {
-  expect(page.status).toBe(302);
-  if (page.location === null) throw new Error("The save named no address.");
-  return app.get(page.location);
-};
 
 /** Send one form and require its redirect. */
 export const saveRedirect = async (
@@ -42,7 +36,7 @@ export const addReview = async (
   name: string,
   url: string,
 ): Promise<Page> =>
-  follow(
+  followed(
     app,
     await app.submit(
       "/admin/site/reviews/new",
@@ -57,7 +51,7 @@ export const addLinkedReview = async (
   url: string,
   item: string,
 ): Promise<Page> =>
-  follow(
+  followed(
     app,
     await app.submit(
       "/admin/site/reviews/new",
@@ -79,7 +73,7 @@ export const linkedProduct = async (
 };
 
 export const deleteReview = async (app: App, name: string): Promise<Page> =>
-  follow(
+  followed(
     app,
     await app.submit("/admin/site/reviews/1/delete", {
       confirmIdentifier: name,

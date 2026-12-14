@@ -166,9 +166,7 @@ export const removeLocation = (
   api: Api,
   id: number,
   confirm_identifier: string,
-): Promise<Answer> =>
-  // single-assignment-ignore: the API client sends a DELETE request
-  api.delete(`${PATH}/${id}`, { confirm_identifier });
+): Promise<Answer> => api.del(`${PATH}/${id}`, { confirm_identifier });
 
 /** What each of several writes answered when they ran together, in a fixed
  *  order. */

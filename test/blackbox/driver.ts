@@ -43,6 +43,8 @@ export interface App {
   get(path: string): Promise<Page>;
   /** Log in as the owner through the login form. */
   logIn(username?: string, password?: string): Promise<Page>;
+  /** Send a multipart form POST straight to `path`, preserving session and flash cookies. */
+  postMultipart(path: string, body: FormData): Promise<Page>;
   /** Send a form POST straight to `path` without loading a page first. Carries
    * the visitor's cookies, remembers response cookies, and sends same-origin. */
   postRaw(path: string, fields?: Fields): Promise<Page>;
@@ -152,6 +154,13 @@ export const createApp = (target: Target, cookie = ""): App => {
 
   const get = (path: string): Promise<Page> => send(path);
 
+  const postMultipart = (path: string, body: FormData): Promise<Page> =>
+    send(path, {
+      body,
+      headers: { origin: "http://localhost" },
+      method: "POST",
+    });
+
   const postRaw = (path: string, fields: Fields = {}): Promise<Page> => {
     const entries = Object.entries(fields).flatMap(([name, value]) =>
       fieldEntries(name, value),
@@ -186,6 +195,7 @@ export const createApp = (target: Target, cookie = ""): App => {
     get,
     logIn: (username = TEST_ADMIN_USERNAME, password = TEST_ADMIN_PASSWORD) =>
       submit("/admin/", { password, username }, "/admin/login"),
+    postMultipart,
     postRaw,
     submit,
     submitPage,

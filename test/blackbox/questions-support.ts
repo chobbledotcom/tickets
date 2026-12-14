@@ -3,10 +3,8 @@
  * questions tests.
  */
 
-import { expect } from "@std/expect";
 import * as v from "valibot";
-import { requireValue } from "#shared/required-value.ts";
-import type { Answer, Api } from "#test/blackbox/api.ts";
+import { type Api, expectJson } from "#test/blackbox/api.ts";
 
 export const ADMIN_QUESTIONS = "/admin/questions";
 export const API_QUESTIONS = "/api/admin/questions";
@@ -60,33 +58,13 @@ export const QuestionBookingsEnvelope = v.object({
 export type QuestionWire = v.InferOutput<typeof QuestionRow>;
 export type QuestionAnswerWire = v.InferOutput<typeof QuestionAnswerRow>;
 
-/** Assert status 200 and parse the response body against `schema`. */
-export const okJson = <Schema extends v.GenericSchema>(
-  res: Answer,
-  schema: Schema,
-): v.InferOutput<Schema> => {
-  expect(res.status).toBe(200);
-  return v.parse(schema, res.body);
-};
-
-/** Extract the numeric question id from an admin question redirect URL. */
-export const questionIdFrom = (location: string): number =>
-  Number(
-    requireValue(
-      /\/admin\/questions\/(\d+)/.exec(location),
-      "question redirect id",
-    )[1],
-  );
-
 /** Create a question through the admin JSON API and return its wire row. */
 export const createQuestionApi = async (
   api: Api,
   body: Record<string, unknown>,
-): Promise<QuestionWire> => {
-  const res = await api.post(API_QUESTIONS, body);
-  expect(res.status).toBe(201);
-  return v.parse(QuestionEnvelope, res.body).question;
-};
+): Promise<QuestionWire> =>
+  expectJson(await api.post(API_QUESTIONS, body), 201, QuestionEnvelope)
+    .question;
 
 /** Add one answer to a question through the admin JSON API and return the
  *  updated question wire row. */
@@ -94,10 +72,9 @@ export const addAnswerApi = async (
   api: Api,
   questionId: number,
   text: string,
-): Promise<QuestionWire> => {
-  const res = await api.post(`${API_QUESTIONS}/${questionId}/answers`, {
-    text,
-  });
-  expect(res.status).toBe(201);
-  return v.parse(QuestionEnvelope, res.body).question;
-};
+): Promise<QuestionWire> =>
+  expectJson(
+    await api.post(`${API_QUESTIONS}/${questionId}/answers`, { text }),
+    201,
+    QuestionEnvelope,
+  ).question;

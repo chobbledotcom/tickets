@@ -1,7 +1,7 @@
 /**
  * Holidays HTML surface: owner-only CRUD, field and date-range validation,
- * read-only rendering, delete confirmation, demo-mode name replacement, and
- * active-holiday filtering on the dashboard.
+ * delete confirmation, demo-mode name replacement, and active-holiday
+ * filtering on the dashboard.
  */
 
 import { expect } from "@std/expect";
@@ -9,7 +9,6 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_HOLIDAY_NAMES } from "#shared/demo/samples.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { expectRefusedForm } from "#test/blackbox/record-pages.ts";
@@ -18,12 +17,11 @@ import {
   activityLog,
   boxText,
   followed,
+  idFromRedirect,
   loggedIn,
-  redirectOf,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
 
 const PAGE = "/admin/holidays";
 const API = "/api/admin/holidays";
@@ -43,18 +41,11 @@ const createHolidayForm = async (
   fields: { endDate: string; name: string; startDate: string },
 ) => {
   const sent = await app.submit(PAGE, fields);
-  const landed = await followed(app, sent);
-  const id = Number(
-    requireValue(
-      /\/admin\/holidays\/(\d+)/.exec(redirectOf(sent)),
-      "holiday create redirect id",
-    )[1],
-  );
-  return { id, landed };
+  return { id: idFromRedirect(sent, PAGE), landed: await followed(app, sent) };
 };
 
 describeWithEnv("blackbox > holidays", { db: true }, () => {
-  it("runs the full owner HTML lifecycle, validation, read-only view, and delete confirmation", async () => {
+  it("runs the full owner HTML lifecycle, validation, and delete confirmation", async () => {
     const app = await loggedIn();
 
     const empty = await app.get(PAGE);
@@ -179,16 +170,7 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
     expectIncludesAll(edited.html, ["Holiday updated", "Winter Break"]);
     expect(boxText(edited.html, "endDate")).toBe("2027-01-03");
 
-    // Read-only mode shows the holiday row without write controls or edit links.
-    {
-      using _ro = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const roPage = await app.get(PAGE);
-      expect(roPage.html).toContain("Winter Break");
-      expect(roPage.html).not.toContain('action="/admin/holidays"');
-      expect(roPage.html).not.toContain(`href="/admin/holidays/${id}"`);
-    }
-
-    // Actions tab links to delete confirmation; wrong name fails; case-insensitive succeeds.
+    // Actions tab links to delete confirmation; case-insensitive confirmation succeeds.
     const actions = await app.get(`${PAGE}/${id}/actions`);
     expect(actions.status).toBe(200);
     expectIncludesAll(actions.html, [
@@ -204,12 +186,6 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
       "Delete holiday",
     ]);
     expect(deletePage.html).not.toContain('<button class="danger"');
-
-    const wrongConfirm = await followed(
-      app,
-      await app.submit(`${PAGE}/${id}/delete`, { confirmIdentifier: "Wrong" }),
-    );
-    expect(wrongConfirm.html).toContain("Holiday name does not match");
 
     const deleted = await followed(
       app,

@@ -5,9 +5,10 @@
 
 import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
-import type { Api } from "#test/blackbox/api.ts";
+import { type Api, expectApiError } from "#test/blackbox/api.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
-import { boxText } from "#test/blackbox/settings.ts";
+import { boxText, followTo } from "#test/blackbox/settings.ts";
+import { optionValue } from "#test-utils/test-browser/forms.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { cellText, pageText } from "#test-utils/test-browser/parsing.ts";
 
@@ -131,3 +132,122 @@ export const expectOrder = (html: string, labels: readonly string[]): void => {
     if (index > 0) expect(positions[index - 1]).toBeLessThan(position);
   }
 };
+
+/** Submit invalid PRG form cases, asserting each redirects to `redirectPath` with its flash message. */
+export const expectFlashRefusals = async (
+  app: App,
+  formPath: string,
+  redirectPath: string,
+  cases: readonly (readonly [Fields, string])[],
+  action?: string,
+): Promise<void> => {
+  for (const [fields, flash] of cases) {
+    await followTo(
+      app,
+      await app.submit(formPath, fields, action),
+      redirectPath,
+      flash,
+      "error",
+    );
+  }
+};
+
+/** Verify missing and cross-parent child IDs return 404 on PUT and DELETE without altering either parent. */
+export const expectChildNotFound = async (
+  api: Api,
+  {
+    childSegment,
+    error,
+    foreignChildId,
+    otherParentPath,
+    parentPath,
+    putBody,
+  }: {
+    childSegment: string;
+    error: string;
+    foreignChildId: number;
+    otherParentPath: string;
+    parentPath: string;
+    putBody: Record<string, unknown>;
+  },
+): Promise<void> => {
+  const beforeParent = (await api.get(parentPath)).body;
+  const beforeOther = (await api.get(otherParentPath)).body;
+  for (const badId of [999999, foreignChildId]) {
+    const childPath = `${parentPath}/${childSegment}/${badId}`;
+    expectApiError(await api.put(childPath, putBody), 404, error);
+    expectApiError(
+      await api.del(childPath, { confirm_identifier: "Nope" }),
+      404,
+      error,
+    );
+  }
+  expect((await api.get(parentPath)).body).toEqual(beforeParent);
+  expect((await api.get(otherParentPath)).body).toEqual(beforeOther);
+};
+
+/** Values of all checkboxes named `name`, and which ones carry `checked`. */
+export const checkboxValues = (
+  scope: PageScope,
+  name: string,
+): { all: string[]; checked: string[] } => {
+  const boxes = Array.from(
+    pageRoot(scope).querySelectorAll(`input[type="checkbox"][name="${name}"]`),
+  );
+  const boxValue = (el: Element): string =>
+    requireValue(el.getAttribute("value"), `Checkbox "${name}" has no value.`);
+  return {
+    all: boxes.map(boxValue),
+    checked: boxes.filter((el) => el.hasAttribute("checked")).map(boxValue),
+  };
+};
+
+/** Selected option value of `<select name="…">`, or null when no option carries `selected`. */
+export const selectedValue = (
+  scope: PageScope,
+  name: string,
+): string | null => {
+  const select = requireValue(
+    pageRoot(scope).querySelector(`select[name="${name}"]`),
+    `The page shows no select "${name}".`,
+  );
+  const selected = select.querySelector("option[selected]");
+  return selected ? optionValue(selected) : null;
+};
+
+/** `[value, label]` pairs of `<select name="…">`. */
+export const selectChoices = (
+  scope: PageScope,
+  name: string,
+): [string, string][] =>
+  Array.from(
+    requireValue(
+      pageRoot(scope).querySelector(`select[name="${name}"]`),
+      `The page shows no select "${name}".`,
+    ).querySelectorAll("option"),
+    (opt) => [optionValue(opt), pageText(opt)],
+  );
+
+/** Assert every `name -> value` entry matches `boxText(html, name)`. */
+export const expectBoxes = (
+  html: string,
+  expected: Record<string, string>,
+): void => {
+  for (const [name, value] of Object.entries(expected)) {
+    expect(boxText(html, name)).toBe(value);
+  }
+};
+
+/** Assert none of `absent` appear in `text`. */
+export const expectAbsentAll = (
+  text: string,
+  absent: readonly string[],
+): void => {
+  for (const needle of absent) expect(text).not.toContain(needle);
+};
+
+/** Decoded plain-text message cell of each row on `/admin/log`, newest first. */
+export const activityLogEntries = async (app: App): Promise<string[]> =>
+  (await listRows(app, "/admin/log")).map((row) =>
+    requireValue(row[1], "Activity log row has no message cell."),
+  );

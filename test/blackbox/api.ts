@@ -5,6 +5,8 @@
  * database. Get a key with `openApi` in `seed.ts`.
  */
 
+import { expect } from "@std/expect";
+import * as v from "valibot";
 import type { Target } from "#test/blackbox/driver.ts";
 
 /** What the API answered: the status, and the JSON body (null when empty). */
@@ -14,7 +16,7 @@ export interface Answer {
 }
 
 export interface Api {
-  delete(path: string, body?: unknown): Promise<Answer>;
+  del(path: string, body?: unknown): Promise<Answer>;
   get(path: string): Promise<Answer>;
   post(path: string, body: unknown): Promise<Answer>;
   put(path: string, body: unknown): Promise<Answer>;
@@ -75,7 +77,7 @@ const apiClient = (
   target: Target,
   authHeaders: Record<string, string>,
 ): Api => ({
-  delete: (path, body) => send(target, authHeaders, "DELETE", path, body),
+  del: (path, body) => send(target, authHeaders, "DELETE", path, body),
   get: (path) => send(target, authHeaders, "GET", path),
   post: (path, body) => send(target, authHeaders, "POST", path, body),
   put: (path, body) => send(target, authHeaders, "PUT", path, body),
@@ -99,3 +101,32 @@ export const createSessionApi = (
     origin: "http://localhost",
     ...(csrfToken === undefined ? {} : { "x-csrf-token": csrfToken }),
   });
+
+/** Assert exact HTTP status and parse the response body against `schema`. */
+export const expectJson = <Schema extends v.GenericSchema>(
+  answer: Answer,
+  status: number,
+  schema: Schema,
+): v.InferOutput<Schema> => {
+  expect(answer.status).toBe(status);
+  return v.parse(schema, answer.body);
+};
+
+/** Assert an API call failed with `[status, { error }]`. */
+export const expectApiError = (
+  answer: Answer,
+  status: number,
+  error: string,
+): void => {
+  expect([answer.status, answer.body]).toEqual([status, { error }]);
+};
+
+/** Assert a confirmed API DELETE returned `[200, { status: "ok" }]`. */
+export const expectApiDeleteOk = async (
+  api: Api,
+  path: string,
+  confirm_identifier: string,
+): Promise<void> => {
+  const answer = await api.del(path, { confirm_identifier });
+  expect([answer.status, answer.body]).toEqual([200, { status: "ok" }]);
+};

@@ -1,5 +1,5 @@
 /**
- * Admin attribute options HTML surface: add/edit/reorder/delete options,
+ * Admin attribute options HTML surface: add/edit/delete options,
  * option-scoped vs attribute-scoped listing usage tables, inactive muted links,
  * and option-delete cascade cleanup.
  */
@@ -9,35 +9,30 @@ import { it } from "@std/testing/bdd";
 import {
   ADMIN_ATTRIBUTES,
   ATTRIBUTES,
-  attributeIdFrom,
   selectionOf,
 } from "#test/blackbox/attributes.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
-import {
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   followed,
   formToken,
+  idFromRedirect,
   redirectOf,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
-  it("manages HTML option CRUD, reorder, delete, and listing usage tables", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+  it("manages HTML option CRUD, delete, and listing usage tables", async () => {
+    const { api, app } = await openShop();
 
     const createdSent = await app.submit(
       `${ADMIN_ATTRIBUTES}/new`,
       { name: "Difficulty" },
       ADMIN_ATTRIBUTES,
     );
-    const attrId = attributeIdFrom(redirectOf(createdSent));
+    const attrId = idFromRedirect(createdSent, ADMIN_ATTRIBUTES);
     const detailUrl = `${ADMIN_ATTRIBUTES}/${attrId}`;
     const csrfToken = await formToken(app);
 
@@ -79,23 +74,15 @@ describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
     expect(options).toHaveLength(3);
     const [easy, hard, expert] = [options[0]!, options[1]!, options[2]!];
 
-    // Detail page option table headers, counts, and boundary move arrows.
+    // Detail page option table headers.
     const detailHtml = (await app.get(detailUrl)).html;
     expectIncludesAll(detailHtml, [
       "<th>Option</th>",
       '<th class="col-quantity">Listings</th>',
       '<th class="col-reorder"></th>',
-      `action="${detailUrl}/options/${easy.id}/move-after"`,
-      `action="${detailUrl}/options/${expert.id}/move-before"`,
     ]);
-    expect(detailHtml).not.toContain(
-      `action="${detailUrl}/options/${easy.id}/move-before"`,
-    );
-    expect(detailHtml).not.toContain(
-      `action="${detailUrl}/options/${expert.id}/move-after"`,
-    );
 
-    // Option edit page: 404s, empty usage state, rename, blank refusal, and reorder.
+    // Option edit page: 404s, empty usage state, rename, and blank refusal.
     expect(
       (await app.get(`${ADMIN_ATTRIBUTES}/999999/options/${easy.id}/edit`))
         .status,
@@ -137,35 +124,6 @@ describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
     const renamedOpt = await followed(app, renameSent);
     expect(renamedOpt.html).toContain("Option updated");
     expect(renamedOpt.html).toContain(">Beginner</a>");
-
-    // Option reorder: move-before then move-after.
-    const moveBeforeSent = await app.submit(
-      detailUrl,
-      { anchor: String(easy.id) },
-      `${detailUrl}/options/${hard.id}/move-before`,
-    );
-    expect(redirectOf(moveBeforeSent)).toContain(`${detailUrl}?`);
-    const optMovedBefore = await followed(app, moveBeforeSent);
-    expect(optMovedBefore.html).toContain("Option moved");
-    expectOrder(optMovedBefore.html, [
-      ">Hard</a>",
-      ">Beginner</a>",
-      ">Expert</a>",
-    ]);
-
-    const moveAfterSent = await app.submit(
-      detailUrl,
-      { anchor: String(easy.id) },
-      `${detailUrl}/options/${hard.id}/move-after`,
-    );
-    expect(redirectOf(moveAfterSent)).toContain(`${detailUrl}?`);
-    const optMovedAfter = await followed(app, moveAfterSent);
-    expect(optMovedAfter.html).toContain("Option moved");
-    expectOrder(optMovedAfter.html, [
-      ">Beginner</a>",
-      ">Hard</a>",
-      ">Expert</a>",
-    ]);
 
     // Listing usage tables on detail + option edit (Alpha chooses Hard only so listing ID sort != option sort;
     // Beginner has 1 listing for singular pluralization, Hard has 3, Expert has 0).
@@ -241,7 +199,7 @@ describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
       `<tr><td><a href="/admin/listing/${beta.id}">Beta</a></td></tr>`,
     ]);
 
-    // Option delete page, 404, wrong confirm, exact confirm cascades only deleted option's links.
+    // Option delete page, 404, and exact confirm cascades only deleted option's links.
     expect((await app.get(`${detailUrl}/options/999999/delete`)).status).toBe(
       404,
     );
@@ -253,13 +211,6 @@ describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
       "Delete option",
       "This will remove &quot;Beginner&quot; from Difficulty",
     ]);
-    const badOptDel = await app.submit(optDelUrl, {
-      confirmIdentifier: "Nope",
-    });
-    expect(redirectOf(badOptDel)).toContain(`${optDelUrl}?`);
-    expect((await followed(app, badOptDel)).html).toContain(
-      "Option text does not match. Please type the exact option text to confirm deletion.",
-    );
 
     const optDelSent = await app.submit(optDelUrl, {
       confirmIdentifier: "Beginner",

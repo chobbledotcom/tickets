@@ -12,18 +12,21 @@ import * as v from "valibot";
 import { UpdateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { objectEntries } from "#shared/rest/api-body-fields.ts";
-import { type Api, createSessionApi } from "#test/blackbox/api.ts";
+import {
+  type Api,
+  createSessionApi,
+  expectApiDeleteOk,
+  expectApiError,
+  expectJson,
+} from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
-import {
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   followed,
   formToken,
+  openSessionApi,
   redirectOf,
 } from "#test/blackbox/settings.ts";
 import {
@@ -41,22 +44,20 @@ const FixedPageEnvelope = v.object({
   page: v.object({ content: v.string(), name: v.string() }),
 });
 
-const getPage = async (api: Api, id: number) => {
-  const answer = await api.get(`${API_SITE_PAGES}/${id}`);
-  expect(answer.status).toBe(200);
-  return v.parse(SitePageEnvelope, answer.body).page;
-};
+const getPage = async (api: Api, id: number) =>
+  expectJson(await api.get(`${API_SITE_PAGES}/${id}`), 200, SitePageEnvelope)
+    .page;
 
-const putPage = async (api: Api, id: number, body: Record<string, unknown>) => {
-  const answer = await api.put(`${API_SITE_PAGES}/${id}`, body);
-  expect(answer.status).toBe(200);
-  return v.parse(SitePageEnvelope, answer.body).page;
-};
+const putPage = async (api: Api, id: number, body: Record<string, unknown>) =>
+  expectJson(
+    await api.put(`${API_SITE_PAGES}/${id}`, body),
+    200,
+    SitePageEnvelope,
+  ).page;
 
 describeWithEnv("blackbox > site pages api", { db: true }, () => {
   it("supports content-page JSON CRUD, text cleaning, hidden toggle, parent moves, validation, and cookie+CSRF auth", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+    const { api, app } = await openShop();
 
     // Create full payload (preserving markdown 4-space indent while trimming SEO), minimal defaults, and 250-char slug cap.
     const full = await addSitePageApi(api, {
@@ -102,11 +103,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
       Object.hasOwn((single.body as { page: object }).page, "slug_index"),
     ).toBe(false);
 
-    const sessionApi = createSessionApi(
-      inProcess,
-      app.cookieHeader(),
-      await formToken(app),
-    );
+    const sessionApi = await openSessionApi(app);
     expect(await getPage(sessionApi, full.id)).toEqual(full);
 
     // Partial update preserves hidden: true and untouched fields; full edit updates all fields; clearing writes "".
@@ -275,11 +272,11 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
     );
 
     // Delete promotes nested child c1 back to top-level and logs activity.
-    // single-assignment-ignore: API DELETE request, not a Map
-    const deleted = await api.delete(`${API_SITE_PAGES}/${full.id}`, {
-      confirm_identifier: "Visit Renamed",
-    });
-    expect([deleted.status, deleted.body]).toEqual([200, { status: "ok" }]);
+    await expectApiDeleteOk(
+      api,
+      `${API_SITE_PAGES}/${full.id}`,
+      "Visit Renamed",
+    );
     expect((await api.get(`${API_SITE_PAGES}/${full.id}`)).status).toBe(404);
     expect((await getPage(api, c1.id)).parent).toBeNull();
 
@@ -291,8 +288,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
   });
 
   it("supports fixed pages, barred fields, form-to-API parity, listings log, and editor writes", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+    const { api, app } = await openShop();
 
     // Fixed pages GET/PUT persist, silent {} preserves content, and activity log records updates.
     for (const [slug, text] of [
@@ -302,26 +298,35 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
     ] as const) {
       const path = `${API_SITE_PAGES}/${slug}`;
       expect(
-        v.parse(FixedPageEnvelope, (await api.get(path)).body).page.name,
+        expectJson(await api.get(path), 200, FixedPageEnvelope).page.name,
       ).toBe(slug);
-      const saved = await api.put(path, { content: text });
-      expect(saved.status).toBe(200);
-      expect(v.parse(FixedPageEnvelope, saved.body).page).toEqual({
+      expect(
+        expectJson(
+          await api.put(path, { content: text }),
+          200,
+          FixedPageEnvelope,
+        ).page,
+      ).toEqual({ content: text, name: slug });
+      expect(
+        expectJson(await api.get(path), 200, FixedPageEnvelope).page,
+      ).toEqual({
         content: text,
         name: slug,
       });
-      expect(
-        v.parse(FixedPageEnvelope, (await api.get(path)).body).page,
-      ).toEqual({ content: text, name: slug });
     }
-    const silentHome = await api.put(`${API_SITE_PAGES}/home`, {});
-    expect(silentHome.status).toBe(200);
-    expect(v.parse(FixedPageEnvelope, silentHome.body).page.content).toBe(
-      "Welcome **home**",
-    );
     expect(
-      v.parse(FixedPageEnvelope, (await api.get(`${API_SITE_PAGES}/home`)).body)
-        .page.content,
+      expectJson(
+        await api.put(`${API_SITE_PAGES}/home`, {}),
+        200,
+        FixedPageEnvelope,
+      ).page.content,
+    ).toBe("Welcome **home**");
+    expect(
+      expectJson(
+        await api.get(`${API_SITE_PAGES}/home`),
+        200,
+        FixedPageEnvelope,
+      ).page.content,
     ).toBe("Welcome **home**");
 
     // Listings fixed-page PUT also logs `"Page 'listings' updated"`.
@@ -331,18 +336,16 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
     ).toBe(200);
 
     // Fixed pages cannot be created, deleted, or given barred/invalid fields (even alongside valid content).
-    expect(await api.post(`${API_SITE_PAGES}/home`, { content: "x" })).toEqual({
-      body: { error: "fixed pages cannot be created" },
-      status: 400,
-    });
-    // single-assignment-ignore: API DELETE request, not a Map
-    const fixedDelete = await api.delete(`${API_SITE_PAGES}/home`, {
-      confirm_identifier: "home",
-    });
-    expect(fixedDelete).toEqual({
-      body: { error: "fixed pages cannot be deleted" },
-      status: 400,
-    });
+    expectApiError(
+      await api.post(`${API_SITE_PAGES}/home`, { content: "x" }),
+      400,
+      "fixed pages cannot be created",
+    );
+    expectApiError(
+      await api.del(`${API_SITE_PAGES}/home`, { confirm_identifier: "home" }),
+      400,
+      "fixed pages cannot be deleted",
+    );
     const barredFields = Object.keys(
       requireValue(
         objectEntries(UpdateSitePageBodySchema),
