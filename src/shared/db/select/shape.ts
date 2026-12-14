@@ -117,14 +117,20 @@ type Child<Name extends TableName, Key, Joined, Nullable extends boolean> =
       ? Node<TargetOf<Name, Key>, Joined, Or<Nullable, IsOptional<Name, Key>>>
       : never;
 
+/** Two alternative joins can have no keys in common. Check each one. */
+type JoinKeys<Joined> = Joined extends unknown ? keyof Joined : never;
+
 /** A table in a read: its columns and its joined nodes. */
 export type Node<
   Name extends TableName,
   Joined = None,
   Nullable extends boolean = false,
-> = Fields<Name, Nullable> & {
-  readonly [Key in keyof Joined]: Child<Name, Key, Joined[Key], Nullable>;
-};
+> =
+  JoinKeys<Joined> extends never
+    ? Fields<Name, Nullable>
+    : Fields<Name, Nullable> & {
+        readonly [Key in keyof Joined]: Child<Name, Key, Joined[Key], Nullable>;
+      };
 
 /** What a read gives for each row: a name for each value. */
 export type Selection = { readonly [name: string]: Expr<unknown> };

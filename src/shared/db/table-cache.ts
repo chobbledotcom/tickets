@@ -69,7 +69,7 @@ export const requestCachedRows = <Name extends TableName, Row>(
 ) =>
   tableCache(
     table,
-    requestCache(() => readRows(read(from(table)))),
+    requestCache(() => readRows(read(from<Name>(table)))),
   );
 
 /** Every column of every row of the table, in the order of `columns`, cached
