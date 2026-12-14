@@ -110,7 +110,7 @@ export const FixedPageBodySchema = apiBodyPair({
 /** The body `PUT /api/admin/site-pages/listings` accepts: intro content,
  *  listing card mode, and (when Categories is on) category menu links. */
 export const ListingsPageBodySchema = v.object({
-  content: FixedPageBodySchema.entries.content,
+  content: v.optional(sitePageFields.content.update),
   listing_mode: v.optional(
     v.picklist(
       choiceValues(CONFIG_KEYS.LISTING_MODE),

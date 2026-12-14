@@ -70,19 +70,14 @@ type Unfit = {
   [Name in keyof typeof CODECS]: UnfitIn<Name>;
 }[keyof typeof CODECS];
 
-/** A row of a table, with each column read through `Through`. A codec that
- *  does not fit its column leaves every row with no type. */
-type RowThrough<Name extends TableName, Stored extends boolean> = [
-  Unfit,
-] extends [never]
-  ? {
-      [Column in ColumnsByTable[Name][0]]: Column extends keyof CodecsOf<Name>
-        ? Stored extends true
-          ? StoredOf<CodecsOf<Name>[Column]>
-          : AppOf<CodecsOf<Name>[Column]>
-        : DeclaredRow<Name>[Column];
-    }
-  : never;
+/** A row of a table, with each column read through its codec when present. */
+type RowThrough<Name extends TableName, Stored extends boolean> = {
+  [Column in ColumnsByTable[Name][0]]: Column extends keyof CodecsOf<Name>
+    ? Stored extends true
+      ? StoredOf<CodecsOf<Name>[Column]>
+      : AppOf<CodecsOf<Name>[Column]>
+    : DeclaredRow<Name>[Column];
+};
 
 /** The row a table stores, under its column names. Only SQL text and the
  *  codecs name a column this way. */
@@ -255,10 +250,11 @@ const handleOf = ([name, table]: (typeof TYPED_SCHEMA)[number]): [
   TableHandle,
 ] => [name, { columns: table.columns, name, singular: SINGULAR[name] }];
 
-/** Every declared table, by name. */
+/** Every declared table, by name. Fails compilation when any codec stores a
+ *  value that its declared column cannot hold. */
 export const tables = Object.fromEntries(TYPED_SCHEMA.map(handleOf)) as {
   readonly [Name in TableName]: TableHandle<Name>;
-};
+} satisfies [Unfit] extends [never] ? unknown : Unfit;
 
 /** The declared references, for a table that code names by text. */
 const REFERENCES_BY_TABLE: Readonly<
@@ -306,7 +302,13 @@ export const tableNamed = (name: string): TableHandle => {
   return tables[name as TableName];
 };
 
+/** The tables among `Among` that declare the stored column `Column`. */
+export type TableWithColumn<
+  Column extends string,
+  Among extends TableName = TableName,
+> = {
+  [Name in Among]: Column extends ColumnsByTable[Name][0] ? Name : never;
+}[Among];
+
 /** The tables whose rows have an `id` column. */
-export type TableWithId = {
-  [Name in TableName]: "id" extends keyof RowOf<Name> ? Name : never;
-}[TableName];
+export type TableWithId = TableWithColumn<"id">;

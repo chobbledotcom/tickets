@@ -35,7 +35,7 @@ const table = tables.logistics_agents;
 
 const widgetRecord = (
   overrides: Partial<
-    Omit<RecordSpec<RecordShapeOf<IdNameRow, IdNameInput>>, "api">
+    Omit<RecordSpec<RecordShapeOf<IdNameRow, IdNameInput>>, "api" | "table">
   > = {},
 ) =>
   defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()({
@@ -367,7 +367,9 @@ describeWithEnv("the admin record write path", { db: true }, () => {
 
 describe("the record read defaults", () => {
   type Widget = RecordShapeOf<IdNameRow, IdNameInput>;
-  const bareRecord = (spec: Partial<Omit<RecordSpec<Widget>, "api">> = {}) =>
+  const bareRecord = (
+    spec: Partial<Omit<RecordSpec<Widget>, "api" | "table">> = {},
+  ) =>
     defineRecord<Widget>()({
       activityName: "Widget",
       logName: (input) => input.name,
@@ -394,7 +396,7 @@ describe("the record read defaults", () => {
       path: "holidays",
       singleSchema: v.unknown(),
     };
-    const unnamed = (spec: Partial<RecordSpec<Widget>> = {}) =>
+    const unnamed = (spec: Partial<Omit<RecordSpec<Widget>, "table">> = {}) =>
       defineRecord<Widget>()({
         logName: (input) => input.name,
         nameOf: (row) => row.name,

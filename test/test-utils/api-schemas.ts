@@ -29,9 +29,41 @@ import { DayPricesSchema, MAX_DURATION_DAYS } from "#types";
  * fails the parse. JSON object keys are strings, so `dayPrices` is keyed by
  * string here. `entriesFromList` groups same-typed fields to keep it compact.
  */
+type PublicListingBase = {
+  availableDates?: string[] | undefined;
+  canPayMore: boolean;
+  date: string | null;
+  description: string;
+  fields: string;
+  imageAltText: string | null;
+  imageUrl: string | null;
+  isClosed: boolean;
+  isSoldOut: boolean;
+  listingType: string;
+  location: string | null;
+  maxPrice: number;
+  maxPurchasable: number;
+  name: string;
+  nonTransferable: boolean;
+  purchaseOnly: boolean;
+  slug: string;
+  unitPrice: number;
+};
+
+type PublicListingOutput =
+  | (PublicListingBase & { customisableDays: false })
+  | (PublicListingBase & {
+      customisableDays: true;
+      dayPrices: Record<string, number>;
+    });
+
+type PublicListingDetailOutput = PublicListingOutput & {
+  children?: PublicListingOutput[] | undefined;
+};
+
 /** The dates something is free on, as every surface builds them: a calendar
  * walked once, so no date is offered twice. */
-const OfferedDates = v.pipe(
+const OfferedDates: v.GenericSchema<unknown, string[]> = v.pipe(
   v.array(IsoDateSchema),
   v.check((dates) => new Set(dates).size === dates.length),
 );
@@ -104,18 +136,25 @@ const publicListing = <E extends v.ObjectEntries>(
 
 /** A listing as a browsing caller sees it: the list endpoint never asks for
  * the dates a listing is free on. */
-export const PublicListingSchema = publicListing({}, "never");
+export const PublicListingSchema: v.GenericSchema<
+  unknown,
+  PublicListingOutput
+> = publicListing({}, "never");
 
 /** A listing on a page of its own, or an add-on published under one: sold by
  * the day means the dates come with it. */
-const DatedListingSchema = publicListing({}, "whenDaily");
+const DatedListingSchema: v.GenericSchema<unknown, PublicListingOutput> =
+  publicListing({}, "whenDaily");
 
 /**
  * A listing as the API returns it on its own page, where a parent also carries
  * the add-ons a buyer must choose from. An add-on cannot itself have add-ons —
  * the app does not offer two levels of nesting — so this shape is one deep.
  */
-export const PublicListingDetailSchema = publicListing(
+export const PublicListingDetailSchema: v.GenericSchema<
+  unknown,
+  PublicListingDetailOutput
+> = publicListing(
   {
     // Left out entirely when a listing has no add-ons, rather than sent empty.
     children: v.optional(v.pipe(v.array(DatedListingSchema), v.nonEmpty())),
@@ -131,7 +170,7 @@ export const PublicListingDetailSchema = publicListing(
  * unexpected key, which is what keeps the internal `slug_index` out of every
  * admin response.
  */
-export const AdminListingSchema = v.strictObject({
+export const AdminListingSchema: v.GenericSchema = v.strictObject({
   ...v.entriesFromList(
     [
       "attachment_name",
@@ -204,15 +243,24 @@ export const AdminListingSchema = v.strictObject({
   group_ids: v.array(v.number()),
 });
 
-const NonEmpty = v.pipe(v.string(), v.trim(), v.nonEmpty());
-const Slug = v.pipe(v.string(), v.slug());
-const AtLeastOne = v.pipe(v.number(), v.integer(), v.minValue(1));
+const NonEmpty: v.GenericSchema<string, string> = v.pipe(
+  v.string(),
+  v.trim(),
+  v.nonEmpty(),
+);
+const Slug: v.GenericSchema<string, string> = v.pipe(v.string(), v.slug());
+const wholeNumberAtLeast = (min: number): v.GenericSchema<number, number> =>
+  v.pipe(v.number(), v.integer(), v.minValue(min));
+const AtLeastOne = wholeNumberAtLeast(1);
 /** A number of days somebody could really book, as the stored day prices are
  * bounded to. */
-const BookableDays = v.pipe(AtLeastOne, v.maxValue(MAX_DURATION_DAYS));
+const BookableDays: v.GenericSchema<number, number> = v.pipe(
+  AtLeastOne,
+  v.maxValue(MAX_DURATION_DAYS),
+);
 /** A price in minor units. Zero is a real price — a free item is a thing the
  * system sells — so only a negative one is wrong. */
-const Price = v.pipe(v.number(), v.integer(), v.minValue(0));
+const Price = wholeNumberAtLeast(0);
 
 /** A bundle lists each of its parts once: a listing can only be in a group
  * once, and two listings cannot share a slug. */
@@ -224,23 +272,24 @@ const oneEntryPerSlug = <T extends { slug: string }>(entries: T[]): boolean =>
  * listing, plus the values a caller has to be able to act on: a name and slug
  * to choose it by, a price, and room to actually book it.
  */
-const PublishedChildSchema = v.intersect([
-  DatedListingSchema,
-  v.object({
-    // An add-on may be sold without a description, like the bundle itself.
-    description: v.string(),
-    // An empty list is the real "name and email only" setting.
-    fields: v.string(),
-    listingType: NonEmpty,
-    maxPrice: Price,
-    // Room for none is real: a sold-out add-on is published with a capacity of
-    // zero. The add-on a booking chooses is checked for room separately.
-    maxPurchasable: v.pipe(v.number(), v.integer(), v.minValue(0)),
-    name: NonEmpty,
-    slug: Slug,
-    unitPrice: Price,
-  }),
-]);
+const PublishedChildSchema: v.GenericSchema<unknown, { slug: string }> =
+  v.intersect([
+    DatedListingSchema,
+    v.object({
+      // An add-on may be sold without a description, like the bundle itself.
+      description: v.string(),
+      // An empty list is the real "name and email only" setting.
+      fields: v.string(),
+      listingType: NonEmpty,
+      maxPrice: Price,
+      // Room for none is real: a sold-out add-on is published with a capacity of
+      // zero. The add-on a booking chooses is checked for room separately.
+      maxPurchasable: v.pipe(v.number(), v.integer(), v.minValue(0)),
+      name: NonEmpty,
+      slug: Slug,
+      unitPrice: Price,
+    }),
+  ]);
 
 /**
  * One member of a package bundle as `GET /api/packages/:slug` returns it. The
@@ -249,28 +298,30 @@ const PublishedChildSchema = v.intersect([
  */
 const uniqueBySlugList = <T extends v.GenericSchema<unknown, { slug: string }>>(
   item: T,
-) => v.optional(v.pipe(v.array(item), v.nonEmpty(), v.check(oneEntryPerSlug)));
+): v.OptionalSchema<v.GenericSchema, undefined> =>
+  v.optional(v.pipe(v.array(item), v.nonEmpty(), v.check(oneEntryPerSlug)));
 
 const uniqueByField = <T>(
   item: v.GenericSchema<unknown, T>,
   key: (value: T) => unknown,
-) =>
+): v.GenericSchema =>
   v.pipe(
     v.array(item),
     v.check((items) => new Set(items.map(key)).size === items.length),
   );
 
-const PackageMemberSchema = v.strictObject({
-  children: uniqueBySlugList(PublishedChildSchema),
-  name: NonEmpty,
-  quantity: AtLeastOne,
-  slug: Slug,
-});
+const PackageMemberSchema: v.GenericSchema<unknown, { slug: string }> =
+  v.strictObject({
+    children: uniqueBySlugList(PublishedChildSchema),
+    name: NonEmpty,
+    quantity: AtLeastOne,
+    slug: Slug,
+  });
 
 /** The questions a bundle asks, as the endpoint merges them: known names only,
  * always in the same order. Reading it back through the merge is how we know
  * this is a list it could have produced. */
-const MergedContactFields = v.pipe(
+const MergedContactFields: v.GenericSchema<string, string> = v.pipe(
   v.string(),
   v.check(
     (fields) => mergeListingFields([storedListingFields(fields)]) === fields,
@@ -302,7 +353,7 @@ const packageBundleEntries = {
  * number of days — so a response showing both, or neither, would leave a
  * caller unable to say what the bundle costs.
  */
-export const PackageResponseSchema = v.union([
+export const PackageResponseSchema: v.GenericSchema = v.union([
   v.strictObject({ ...packageBundleEntries, priceMinor: Price }),
   v.strictObject({
     ...packageBundleEntries,
@@ -345,7 +396,7 @@ const exampleEntry = (field: {
  * through the app's own email schema, because the documented package asks
  * for one.
  */
-export const PackageBookRequestSchema = v.strictObject({
+export const PackageBookRequestSchema: v.GenericSchema = v.strictObject({
   ...mapValues(PACKAGE_BOOKING_FIELDS, exampleEntry),
   email: EmailSchema,
 });
@@ -381,7 +432,7 @@ const AdminPackageMemberSchema = v.strictObject({
  * list when no member has an override — so the two shapes are told apart by
  * the flag itself.
  */
-export const AdminGroupSchema = v.union([
+export const AdminGroupSchema: v.GenericSchema = v.union([
   v.strictObject({ ...groupEntries, is_package: v.literal(false) }),
   v.strictObject({
     ...groupEntries,
@@ -400,24 +451,40 @@ const publicCategoryBaseEntries = {
   url: v.pipe(v.string(), v.startsWith("/category/")),
 };
 
-const PublicCategoryBaseSchema = v.strictObject(publicCategoryBaseEntries);
+const PublicCategoryBaseSchema: v.GenericSchema = v.strictObject(
+  publicCategoryBaseEntries,
+);
 
 /** One category in `GET /api/categories` — tree order, no internal IDs. */
-export const PublicCategorySummarySchema = v.strictObject({
+export const PublicCategorySummarySchema: v.GenericSchema = v.strictObject({
   ...publicCategoryBaseEntries,
   depth: Price,
   parentSlug: v.nullable(Slug),
 });
 
-const PublicCategoryGroupSchema = v.strictObject({
+const PublicCategoryGroupSchema: v.GenericSchema = v.strictObject({
   description: v.string(),
   name: NonEmpty,
   slug: Slug,
   url: v.pipe(v.string(), v.startsWith("/ticket/")),
 });
 
+type PublicCategoryDetailOutput = {
+  children: unknown[];
+  description: string;
+  groups: unknown[];
+  listings: PublicListingOutput[];
+  name: string;
+  parentSlug: string | null;
+  slug: string;
+  url: string;
+};
+
 /** One category in `GET /api/categories/:slug` with children, groups, and listings. */
-export const PublicCategoryDetailSchema = v.strictObject({
+export const PublicCategoryDetailSchema: v.GenericSchema<
+  unknown,
+  PublicCategoryDetailOutput
+> = v.strictObject({
   ...publicCategoryBaseEntries,
   children: v.array(PublicCategoryBaseSchema),
   groups: v.array(PublicCategoryGroupSchema),

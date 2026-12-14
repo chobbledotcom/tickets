@@ -1,4 +1,4 @@
-// @ts-types="npm:@types/three@0.180.0"
+// @ts-types="./three-surface.d.ts"
 import * as THREE from "three";
 import {
   cameraStateAt,

@@ -24,7 +24,7 @@ import {
   aggregateRepairs,
 } from "#db/common-schema.ts";
 import { linkTableSide } from "#db/link-table.ts";
-import { everyColumnPicked } from "#db/picked-columns.ts";
+import { pickedColumns } from "#db/picked-columns.ts";
 import type { ListsByIds } from "#db/query.ts";
 import { readRows } from "#db/read.ts";
 import { namesByIds } from "#db/record-table.ts";
@@ -79,7 +79,7 @@ export type ModifierInput = {
 const MODIFIER_ROW = tableNode(tables.modifiers, "modifiers");
 
 /** Every stored modifier column, which the client decodes. */
-const STORED_COLUMNS = everyColumnPicked(tables.modifiers, "modifiers");
+const STORED_COLUMNS = pickedColumns(MODIFIER_ROW);
 
 /**
  * Subquery projecting a modifier's revenue from the ledger: the modifier

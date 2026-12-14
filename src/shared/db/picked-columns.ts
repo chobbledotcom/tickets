@@ -6,9 +6,7 @@
  */
 
 import { pick } from "@std/collections";
-import { tableNode } from "#db/select/query.ts";
 import { withSources } from "#db/select/sources.ts";
-import type { TableHandle, TableName } from "#db/select/tables.ts";
 import { type SqlStatement, sqlAliased } from "#db/sql.ts";
 
 /** The picked columns of a hand-written read. */
@@ -30,13 +28,6 @@ export const pickedColumns = (
     list: sqlAliased(entries),
   };
 };
-
-/** Every field of `table` under `word`, for a hand-written read of whole rows
- *  with values worked out beside them. */
-export const everyColumnPicked = (
-  table: TableHandle<TableName>,
-  word: string,
-): PickedColumns => pickedColumns(tableNode(table, word));
 
 /** The columns of a builder read that these keys of its node name. */
 export const columnsNamed =

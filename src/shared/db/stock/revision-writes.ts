@@ -213,7 +213,7 @@ export const readCheckedRowOn =
 
 /** Whether a stock row exists on the primary, without decrypting any column. */
 export const stockRowExistsPrimary =
-  (table: TableHandle<StockTableName>) =>
+  <Name extends StockTableName>(table: TableHandle<Name>) =>
   async (id: number): Promise<boolean> =>
     (await queryOnePrimary(recordsOf(table).byId(id).probe())) !== null;
 

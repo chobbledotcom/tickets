@@ -17,27 +17,35 @@ const QUANTITY_FORMAT = "Quantity must be a whole number of 1 or more";
 
 /** A positive safe integer sent as a JSON number or as its digits ("2"). A
  *  number reads through its digits too, so `1.5` and `1e21` are refused. */
-export const ApiQuantitySchema = v.pipe(
-  v.union([v.number(), v.string()], QUANTITY_FORMAT),
-  v.transform(String),
-  v.trim(),
-  v.digits(QUANTITY_FORMAT),
-  v.transform(Number),
-  v.safeInteger(QUANTITY_FORMAT),
-  v.minValue(1, "Quantity must be at least 1"),
-);
+export const ApiQuantitySchema: v.GenericSchema<number | string, number> =
+  v.pipe(
+    v.union([v.number(), v.string()], QUANTITY_FORMAT),
+    v.transform(String),
+    v.trim(),
+    v.digits(QUANTITY_FORMAT),
+    v.transform(Number),
+    v.safeInteger(QUANTITY_FORMAT),
+    v.minValue(1, "Quantity must be at least 1"),
+  );
 
 /** One `children` entry of a booking body. A NaN or negative `customPrice` is
  *  a parse error, never a stored price. */
 const childSelectionEntries = {
-  customPrice: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0))),
+  customPrice: v.optional(
+    v.pipe(v.number(), v.finite(), v.minValue(0)) as v.GenericSchema<
+      number,
+      number
+    >,
+  ),
   quantity: ApiQuantitySchema,
   slug: NonEmptyTextSchema,
 };
 
-export type ApiChildSelection = v.InferOutput<
-  ReturnType<typeof v.object<typeof childSelectionEntries>>
->;
+export type ApiChildSelection = {
+  customPrice?: number | undefined;
+  quantity: number;
+  slug: string;
+};
 
 /** A package entry also names `parent`, the member that it chooses an add-on
  *  for. */
@@ -46,6 +54,8 @@ const packageChildEntries = {
   parent: NonEmptyTextSchema,
 };
 
+type PackageChildSelection = ApiChildSelection & { parent: string };
+
 /** A `children` list whose entries carry these keys. An absent list is an
  *  empty selection: the fold auto-fills a sole child, or refuses a parent
  *  that needs more. */
@@ -53,11 +63,16 @@ const childrenListSchema = <Entries extends v.ObjectEntries>(
   entries: Entries,
 ) => v.nullish(v.array(v.object(entries)), []);
 
-export const PackageChildrenSchema = childrenListSchema(packageChildEntries);
+export const PackageChildrenSchema: v.GenericSchema<
+  unknown,
+  PackageChildSelection[]
+> = childrenListSchema(packageChildEntries);
 
 /** The value `schema` reads, or null when the value is unusable. The route
  *  decides whether a null matters: a listing without dates ignores `date`. */
-const unusableAsNull = <Schema extends v.GenericSchema>(schema: Schema) =>
+const unusableAsNull = <Schema extends v.GenericSchema>(
+  schema: Schema,
+): v.GenericSchema<unknown, v.InferOutput<Schema> | null> =>
   v.fallback(
     v.pipe(
       schema,

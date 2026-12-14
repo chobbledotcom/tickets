@@ -78,27 +78,27 @@ export type Write<Name extends TableName> = SqlStatement & {
  *  keeps the stored row. `take` copies the named columns from the new row.
  *  `set` works out other changes from the stored row and the new one. The
  *  stored row changes only where `where` holds. */
-export type Conflict<Name extends TableName> = Readonly<
-  { on?: readonly ColumnName<Name>[] } & (
-    | { nothing: true }
-    | {
-        nothing?: never;
-        take?: readonly ColumnName<Name>[];
-        set?: (row: Node<Name>, excluded: Node<Name>) => Changes<Name>;
-        where?: (row: Node<Name>, excluded: Node<Name>) => Condition;
-      }
-  )
->;
+export type Conflict<Name extends TableName> = {
+  readonly on?: readonly ColumnName<Name>[];
+} & (
+  | { readonly nothing: true }
+  | {
+      readonly nothing?: never;
+      readonly take?: readonly ColumnName<Name>[];
+      readonly set?: (row: Node<Name>, excluded: Node<Name>) => Changes<Name>;
+      readonly where?: (row: Node<Name>, excluded: Node<Name>) => Condition;
+    }
+);
 
 /** How an insert goes beyond plain new rows. */
-export type InsertOptions<Name extends TableName> = Readonly<{
+export type InsertOptions<Name extends TableName> = {
   /** SQLite's own answer to any broken rule: skip the row, or replace the
    *  stored row. */
-  or?: "IGNORE" | "REPLACE";
-  onConflict?: Conflict<Name>;
+  readonly or?: "IGNORE" | "REPLACE";
+  readonly onConflict?: Conflict<Name>;
   /** Add the one row only where this holds. */
-  when?: Condition;
-}>;
+  readonly when?: Condition;
+};
 
 /** The node of a table under its own name: the columns of a write. */
 const nodeOfWrite = <Name extends TableName>(
@@ -307,10 +307,10 @@ const conditionsOf = <Name extends TableName>(
 };
 
 /** A write that waits for the rows it changes. */
-type Scoped<Name extends TableName> = Readonly<{
-  where: (where: WriteWhere<Name>) => Write<Name>;
-  everyRow: () => Write<Name>;
-}>;
+type Scoped<Name extends TableName> = {
+  readonly where: (where: WriteWhere<Name>) => Write<Name>;
+  readonly everyRow: () => Write<Name>;
+};
 
 const scoped = <Name extends TableName>(
   table: TableHandle<Name>,
@@ -347,3 +347,11 @@ export const update = <Name extends TableName>(
 export const deleteFrom = <Name extends TableName>(
   table: TableHandle<Name>,
 ): Scoped<Name> => scoped(table, sql`DELETE FROM ${sqlName(table.name)}`);
+
+/** Remove the rows of any table that `condition` keeps, for code over a
+ *  table handle whose concrete table is chosen at runtime. */
+export const deleteWhere = (
+  table: TableHandle<string>,
+  condition: Condition | readonly Condition[],
+): SqlStatement =>
+  sql`DELETE FROM ${sqlName(table.name)}${whereTail([condition].flat())}`;

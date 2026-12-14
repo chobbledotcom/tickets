@@ -8,10 +8,7 @@ import type { StripeClient } from "#shared/stripe/client.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import { sanitizeStripeError } from "#shared/stripe/runtime.ts";
 import type { StripeWebhookEndpoint } from "#shared/stripe/schemas.ts";
-import {
-  type StripeWebhookEvent,
-  verifyWebhookSignature,
-} from "#shared/stripe/webhook.ts";
+import { verifyWebhookSignature } from "#shared/stripe/webhook.ts";
 import { detectStripeKeyMode, stripeApi } from "#shared/stripe.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { activateStripe } from "#test-utils/settings.ts";
@@ -198,7 +195,7 @@ describeStripe("stripe", () => {
   describe("webhook signing", () => {
     it("creates valid payload and signature pair", async () => {
       const secret = "whsec_test_construction";
-      const listing: StripeWebhookEvent = {
+      const listing = {
         data: {
           object: {
             amount: 1000,

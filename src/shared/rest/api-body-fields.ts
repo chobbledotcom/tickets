@@ -6,6 +6,7 @@
 
 import * as v from "valibot";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import { requiredTextSchema } from "#shared/validation/string.ts";
 
 /** One field's two views: the complete value a create takes, and the value an
  *  update takes. An update view is optional, so an absent key keeps the stored
@@ -47,19 +48,43 @@ const picklistMessage = (field: string, refusedMessage: string) =>
 /** One view for both a create and an update. */
 export const sameViews = <View>(view: View) => ({ create: view, update: view });
 
+type FieldPair<Create, Update = Create> = {
+  create: Create;
+  update: Update;
+};
+
+type OptionalValueSchema<T> = v.OptionalSchema<
+  v.GenericSchema<T, T>,
+  undefined
+>;
+
 /** An optional list of positive integer ids. A non-array answers the label's
  *  own message. A bad entry fails closed rather than being dropped. */
 export const idListField = (
   label: string,
   arrayMessage = `${label} must be an array`,
   entryMessage = `${label} must contain only positive integer ids`,
-) =>
+): FieldPair<OptionalValueSchema<number[]>> =>
   sameViews(
     v.optional(v.array(positiveIntegerSchema(entryMessage), arrayMessage)),
   );
 
 /** Text without the white space around it. */
 export const trimText = (text: string): string => text.trim();
+
+const requiredStringField = (
+  createMessage: (issue: v.BaseIssue<unknown>) => string,
+  clean: (text: string) => string,
+  emptyMessage: string,
+  updateMessage: string,
+): FieldPair<v.GenericSchema<string, string>> => ({
+  create: v.pipe(
+    v.string(createMessage),
+    v.transform(clean),
+    v.nonEmpty(emptyMessage),
+  ),
+  update: v.string(updateMessage),
+});
 
 /** One required text field's two views. A create stores the text that its
  *  clean gives, then requires text. An empty result answers `emptyMessage`,
@@ -70,43 +95,45 @@ export const textField = (
   requiredMessage = `${field} is required`,
   clean: (text: string) => string = trimText,
   emptyMessage = requiredMessage,
-) => ({
-  create: v.pipe(
-    v.string(fieldTypeMessage(field, "string", requiredMessage)),
-    v.transform(clean),
-    v.nonEmpty(emptyMessage),
-  ),
-  update: v.string(`${field} must be a string`),
-});
+): FieldPair<v.GenericSchema<string, string>> =>
+  requiredStringField(
+    fieldTypeMessage(field, "string", requiredMessage),
+    clean,
+    emptyMessage,
+    `${field} must be a string`,
+  );
 
 /** A required text field where any value that is not text answers the caller's
  *  message. The image file fields use it. */
-export const nonEmptyTextField = (_field: string, message: string) =>
-  v.pipe(v.string(message), v.trim(), v.nonEmpty(message));
+export const nonEmptyTextField = (
+  _field: string,
+  message: string,
+): v.GenericSchema<string, string> => requiredTextSchema(message);
 
 /** An optional text field. */
-export const optionalTextField = (field: string) => ({
-  create: v.optional(v.string(`${field} must be a string`)),
-  update: v.optional(v.string(`${field} must be a string`)),
-});
+export const optionalTextField = (
+  field: string,
+): FieldPair<OptionalValueSchema<string>> =>
+  sameViews(v.optional(v.string(`${field} must be a string`)));
 
 /** An optional boolean switch. */
-export const switchField = (field: string) => ({
-  create: v.optional(v.boolean(`${field} must be a boolean`)),
-  update: v.optional(v.boolean(`${field} must be a boolean`)),
-});
+export const switchField = (
+  field: string,
+): FieldPair<OptionalValueSchema<boolean>> =>
+  sameViews(v.optional(v.boolean(`${field} must be a boolean`)));
 
 /** A required date text. The create view is non-empty and trimmed. The update
  *  view leaves an empty value to the date reader. A value of the wrong type
  *  answers the field's invalid-value message on both views. */
-export const dateField = (field: string) => ({
-  create: v.pipe(
-    v.string(dateMessage(field)),
-    v.trim(),
-    v.nonEmpty(`${field} is required`),
-  ),
-  update: v.string(`${field} has an invalid value`),
-});
+export const dateField = (
+  field: string,
+): FieldPair<v.GenericSchema<string, string>> =>
+  requiredStringField(
+    dateMessage(field),
+    trimText,
+    `${field} is required`,
+    `${field} has an invalid value`,
+  );
 
 /** A required picklist. The create view answers "is required" for a missing
  *  value, and the rule's own message for any other refusal. The update view
@@ -115,7 +142,10 @@ export const picklistField = <const Options extends readonly string[]>(
   field: string,
   options: Options,
   refusedMessage: string,
-) => ({
+): FieldPair<
+  v.GenericSchema<Options[number], Options[number]>,
+  OptionalValueSchema<Options[number]>
+> => ({
   create: v.picklist(options, picklistMessage(field, refusedMessage)),
   update: v.optional(v.picklist(options, refusedMessage)),
 });
@@ -150,10 +180,53 @@ type ViewEntries<
   Only extends Record<string, v.GenericSchema>,
 > = { [Key in keyof Fields]: Fields[Key][View] } & Only;
 
-/** The same entries with every key optional, which is the update body. */
-type OptionalEntries<Entries extends Record<string, v.GenericSchema>> = {
-  [Key in keyof Entries]: v.OptionalSchema<Entries[Key], undefined>;
+/** The keys whose entry schema marks the property optional. */
+type OptionalEntryKeys<Entries extends Record<string, v.GenericSchema>> = {
+  [Key in keyof Entries]: Entries[Key] extends v.OptionalSchema<
+    v.GenericSchema,
+    undefined
+  >
+    ? Key
+    : never;
+}[keyof Entries];
+
+/** The input or output value of one entry schema. */
+type SchemaSide<
+  Schema extends v.GenericSchema,
+  Side extends "input" | "output",
+> = Side extends "input" ? v.InferInput<Schema> : v.InferOutput<Schema>;
+
+/** Object shape of `Entries` for one side, preserving optional keys without
+ *  exporting the nested valibot `ObjectSchema` AST to every consumer. */
+type EntriesShape<
+  Entries extends Record<string, v.GenericSchema>,
+  Side extends "input" | "output",
+> = {
+  [Key in Exclude<keyof Entries, OptionalEntryKeys<Entries>>]: SchemaSide<
+    Entries[Key],
+    Side
+  >;
+} & {
+  [Key in OptionalEntryKeys<Entries>]?: SchemaSide<Entries[Key], Side>;
 };
+
+type ObjectBodySide<
+  Entries extends Record<string, v.GenericSchema>,
+  Side extends "input" | "output",
+  Mode extends "exact" | "idRow" | "partial",
+> = Mode extends "partial"
+  ? { [Key in keyof Entries]?: SchemaSide<Entries[Key], Side> | undefined }
+  : Mode extends "idRow"
+    ? EntriesShape<Entries, Side> & { id: number; [key: string]: unknown }
+    : EntriesShape<Entries, Side>;
+
+type ObjectBodySchema<
+  Entries extends Record<string, v.GenericSchema>,
+  Mode extends "exact" | "idRow" | "partial" = "exact",
+> = v.GenericSchema<
+  ObjectBodySide<Entries, "input", Mode>,
+  ObjectBodySide<Entries, "output", Mode>
+>;
 
 /** One resource's create and update bodies, from one field declaration. The
  *  update view makes every field optional, so an absent key keeps the stored
@@ -171,25 +244,22 @@ export const apiBodyPair = <
 >(
   fields: Fields,
   extra: { createOnly?: CreateOnly; updateOnly?: UpdateOnly } = {},
-): {
-  create: v.ObjectSchema<ViewEntries<Fields, "create", CreateOnly>, undefined>;
-  update: v.ObjectSchema<
-    OptionalEntries<ViewEntries<Fields, "update", UpdateOnly>>,
-    undefined
-  >;
-} => {
-  // The entries are the field views, so each schema's output is the body
-  // type above.
-  const createEntries: ViewEntries<Fields, "create", CreateOnly> = {
+): FieldPair<
+  ObjectBodySchema<ViewEntries<Fields, "create", CreateOnly>>,
+  ObjectBodySchema<ViewEntries<Fields, "update", UpdateOnly>, "partial">
+> => {
+  const createEntries = {
     ...fieldViews(fields, "create"),
     ...(extra.createOnly ?? ({} as CreateOnly)),
   };
-  const updateEntries: ViewEntries<Fields, "update", UpdateOnly> = {
+  const updateEntries = {
     ...fieldViews(fields, "update"),
     ...(extra.updateOnly ?? ({} as UpdateOnly)),
   };
   return {
-    create: v.object(createEntries),
+    create: v.object(createEntries) as ObjectBodySchema<
+      ViewEntries<Fields, "create", CreateOnly>
+    >,
     update: v.object(
       // Each update field is optional, so an absent key keeps the stored
       // value.
@@ -198,8 +268,8 @@ export const apiBodyPair = <
           key,
           v.optional(schema),
         ]),
-      ) as OptionalEntries<ViewEntries<Fields, "update", UpdateOnly>>,
-    ),
+      ),
+    ) as ObjectBodySchema<ViewEntries<Fields, "update", UpdateOnly>, "partial">,
   };
 };
 
@@ -212,4 +282,8 @@ export const UPDATE_SLUG_FIELD = {
  *  The row stays open, because the server owns the rest of the stored row. */
 export const idRow = <const Entries extends Record<string, v.GenericSchema>>(
   entries: Entries,
-) => v.looseObject({ ...entries, id: v.number() });
+): ObjectBodySchema<Entries, "idRow"> =>
+  v.looseObject({ ...entries, id: v.number() }) as ObjectBodySchema<
+    Entries,
+    "idRow"
+  >;

@@ -4,6 +4,7 @@
 
 import { fromFileUrl, resolve } from "@std/path";
 import * as esbuild from "esbuild";
+// @ts-types="./sass-surface.d.ts"
 import * as sass from "sass";
 import { projectRoot } from "./project-root.ts";
 import { withStaticAssetBuildLock } from "./static-assets/build-lock.ts";

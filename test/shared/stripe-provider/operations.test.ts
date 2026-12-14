@@ -3,7 +3,6 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { sanitizeStripeError } from "#shared/stripe/runtime.ts";
-import type { StripeWebhookEvent } from "#shared/stripe/webhook.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { expectClosedCheckoutFailure } from "#test-utils/checkout-failure.ts";
@@ -26,7 +25,7 @@ describeStripe("stripe-provider", () => {
       const TEST_SECRET = "whsec_provider_verify_test";
       await activateStripe(TEST_SECRET, "we_provider_test");
 
-      const listing: StripeWebhookEvent = {
+      const listing = {
         data: { object: { id: "cs_test" } },
         id: "evt_provider",
         type: "checkout.session.completed",

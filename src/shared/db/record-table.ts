@@ -27,9 +27,9 @@ import type { Node, Query, Where } from "#db/select/shape.ts";
 import {
   type DecodedRowOf,
   type RequiredFieldsOf,
-  type RowOf,
   type TableHandle,
   type TableName,
+  type TableWithColumn,
   type TableWithId,
   tables,
 } from "#db/select/tables.ts";
@@ -37,7 +37,7 @@ import { type Read, type RowsStatement, typedSql } from "#db/sql.ts";
 import {
   type Changes,
   type ColumnName,
-  deleteFrom,
+  deleteWhere,
   type InsertOptions,
   insertInto,
   type NewValues,
@@ -127,15 +127,10 @@ const findRow = findRowWith(readOneRow);
  *  row back uses this, because a replica can lag behind the write. */
 const findRowPrimary = findRowWith(queryOnePrimary);
 
-/** The tables among `Among` whose rows have the column `Column`. */
-type TableWith<Column extends string, Among extends TableName = TableName> = {
-  [Name in Among]: Column extends keyof RowOf<Name> ? Name : never;
-}[Among];
-
 /** The name of each row with one of these ids, by id. The read opens only the
  *  name, so a label never loads the whole row. */
 export const namesByIds =
-  (table: TableHandle<TableWith<"name", TableWithId>>) =>
+  (table: TableHandle<TableWithColumn<"name", TableWithId>>) =>
   async (ids: readonly number[]): Promise<Map<number, string>> =>
     fieldById("name")(await readRows(rowsById(table, ids).pick("id", "name")));
 
@@ -168,10 +163,11 @@ const hasRow: ByRowId<"exists"> = (table, id) =>
 
 /** Remove every row of the table made before `cutoffIso`. */
 export const pruneRowsBefore =
-  (table: TableHandle<TableWith<"created">>) =>
+  (table: TableHandle<TableWithColumn<"created">>) =>
   async (cutoffIso: string): Promise<void> => {
     await execute(
-      deleteFrom(table).where(() =>
+      deleteWhere(
+        table,
         lessThan(named<string>(`${table.name}.created`), cutoffIso),
       ),
     );
@@ -248,7 +244,7 @@ const updateRow = firstRowOf(updateRowStatement, () => null);
 
 /** Remove the row with this id. */
 const deleteRow: ByRowId<"removed"> = async (table, id) => {
-  await execute(deleteFrom(table).where(withId(table.name, id)));
+  await execute(deleteWhere(table, withId(table.name, id)()));
 };
 
 /** The row values that a record input names: each input key that is a field
@@ -297,28 +293,30 @@ type RowUpdate<Name extends TableWithId, Result> = (
 ) => Promise<Result>;
 
 /** The reads and writes of one row of a table with an `id`, by its id. */
-export type Records<Name extends TableWithId> = Readonly<{
+export interface Records<Name extends TableWithId> {
   /** The read of the row with this id, or of the rows with these ids. */
-  byId: (ids: Ids) => Query<Node<Name>>;
-  delete: (id: number) => Promise<void>;
+  readonly byId: (ids: Ids) => Query<Node<Name>>;
+  readonly delete: (id: number) => Promise<void>;
   /** The row with this id, or null when there is none. */
-  find: (id: number) => Promise<DecodedRowOf<Name> | null>;
+  readonly find: (id: number) => Promise<DecodedRowOf<Name> | null>;
   /** The row with this id, read on the primary. A write that reads its own
    *  row back uses this, because a replica can lag behind the write. */
-  findPrimary: (id: number) => Promise<DecodedRowOf<Name> | null>;
+  readonly findPrimary: (id: number) => Promise<DecodedRowOf<Name> | null>;
   /** The first whole row that `where` keeps, or null when it keeps none. */
-  findWhere: (where: Where<Node<Name>>) => Promise<DecodedRowOf<Name> | null>;
-  has: (id: number) => Promise<boolean>;
+  readonly findWhere: (
+    where: Where<Node<Name>>,
+  ) => Promise<DecodedRowOf<Name> | null>;
+  readonly has: (id: number) => Promise<boolean>;
   /** Add one row and give back the row that the table holds. */
-  insert: RowInsert<Name, DecodedRowOf<Name>>;
+  readonly insert: RowInsert<Name, DecodedRowOf<Name>>;
   /** The insert of one row that gives back the row it wrote. */
-  insertStatement: RowInsert<Name, RowsStatement<DecodedRowOf<Name>>>;
+  readonly insertStatement: RowInsert<Name, RowsStatement<DecodedRowOf<Name>>>;
   /** Change the row with this id, and give back the row that the table now
    *  holds. Null when there is no such row. `guard` must hold too. */
-  update: RowUpdate<Name, DecodedRowOf<Name> | null>;
+  readonly update: RowUpdate<Name, DecodedRowOf<Name> | null>;
   /** The update of the row with this id that gives back the row it wrote. */
-  updateStatement: RowUpdate<Name, RowsStatement<DecodedRowOf<Name>>>;
-}>;
+  readonly updateStatement: RowUpdate<Name, RowsStatement<DecodedRowOf<Name>>>;
+}
 
 /** The one-row reads and writes of `table`. Code over any table holds the
  *  table as a handle, and reaches its rows through this. */
@@ -346,23 +344,15 @@ type RecordsByTable = { readonly [Name in TableWithId]: Records<Name> };
 const hasId = (table: TableHandle): table is TableHandle<TableWithId> =>
   table.columns.some(([column]) => column === "id");
 
-/** Some of the one-row reads and writes, by the name of their table. */
-type SomeRecords<Names extends TableWithId> = {
-  -readonly [Name in Names]?: Records<Name>;
-};
-
-/** Adds the one-row reads and writes of `table` under its name. */
-const addRecordsOf = <Name extends TableWithId>(
-  byTable: SomeRecords<Name>,
+/** Build one entry of `records` without expanding `Records<TableWithId>` across
+ *  all tables at the reduce site. */
+const recordsEntry = <Name extends TableWithId>(
   table: TableHandle<Name>,
-): SomeRecords<Name> => {
-  byTable[table.name] = recordsOf(table);
-  return byTable;
-};
+): readonly [string, unknown] => [table.name, recordsOf(table)];
 
 /** The one-row reads and writes of each table with an `id`. The test that
  *  `hasId` makes at run time is the test that `TableWithId` makes on the
  *  types, so each name has its entry. */
-export const records = Object.values<TableHandle>(tables)
-  .filter(hasId)
-  .reduce<SomeRecords<TableWithId>>(addRecordsOf, {}) as RecordsByTable;
+export const records = Object.fromEntries(
+  Object.values<TableHandle>(tables).filter(hasId).map(recordsEntry),
+) as RecordsByTable;

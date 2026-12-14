@@ -79,15 +79,15 @@ type Agree<A, B> = [Pick<A, SharedKeys<A, B>>] extends [
     : false
   : false;
 
-/** The tables that a generated write of this record can change. The decoded
- * row of such a table agrees with the row of the record on each shared
- * column. The row of the record holds each column that a new row must give.
- * A record's row can hold values that its reads add, and leave out columns
- * that the table fills. */
-export type RecordTableOf<Shape extends RecordShape> = {
-  [Name in TableWithId]: RequiredFieldsOf<Name> extends keyof RowOf<Shape>
-    ? Agree<DecodedRowOf<Name>, RowOf<Shape>> extends true
-      ? Name
-      : never
-    : never;
-}[TableWithId];
+/** Whether `Name` can back a generated write of `Shape`. Its decoded row
+ * agrees with the record's row on each shared column, and the record's row
+ * holds each column that a new row must give. A record's row can hold values
+ * that its reads add, and leave out columns that the table fills. */
+export type TableFitsRecord<
+  Name extends TableWithId,
+  Shape extends RecordShape,
+> = Name extends TableWithId
+  ? RequiredFieldsOf<Name> extends keyof RowOf<Shape>
+    ? Agree<DecodedRowOf<Name>, RowOf<Shape>>
+    : false
+  : false;

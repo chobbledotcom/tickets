@@ -353,7 +353,7 @@ const bareRead = <Root>(table: TableHandle<string>): Listing<Root> => ({
 export const from = <Name extends TableName, const Joined extends Spec = None>(
   table: TableHandle<Name>,
   spec: Joins<Name, Joined> = NO_JOINS,
-): Query<Node<Name, Joined>> => query(table, spec, bareRead(table));
+): Query<Node<Name, Joined>, Node<Name>> => query(table, spec, bareRead(table));
 
 /** A join of the rows of `table` whose reference `edge` points at the parent. */
 export const via = <
