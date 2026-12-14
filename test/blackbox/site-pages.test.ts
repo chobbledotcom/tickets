@@ -8,7 +8,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedForm } from "#test/blackbox/record-pages.ts";
-import { loggedInWithFeatures, openApi } from "#test/blackbox/seed.ts";
+import {
+  addListing,
+  loggedInWithFeatures,
+  openApi,
+} from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
@@ -20,6 +24,7 @@ import {
   ADMIN_SITE_PAGES,
   addSitePageApi,
   createSitePageForm,
+  expectOrder,
 } from "#test/blackbox/site-pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -58,12 +63,27 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
     expect(newPage.html).not.toContain("Public link");
     expect(newPage.html).not.toContain('href="/page/');
 
-    // Create refusals redirect back to /new with flash and write nothing.
+    // Create refusals (missing, omitted, reserved, over-cap name/slug) redirect to /new and write nothing.
+    const noSlugSent = await app.postRaw(ADMIN_SITE_PAGES, {
+      csrfToken: boxText(newPage.html, "csrfToken"),
+      name: "No Slug",
+    });
+    expect(redirectOf(noSlugSent)).toContain(`${ADMIN_SITE_PAGES}/new?`);
+    expect((await followed(app, noSlugSent)).html).toContain(
+      "Slug is required",
+    );
     for (const [fields, error] of [
-      [{ name: "No Slug", slug: "" }, "Slug is required"],
       [
         { name: "Contact", slug: "contact" },
         "That slug is reserved — please choose another.",
+      ],
+      [
+        { name: "n".repeat(251), slug: "long-name" },
+        "Page Name must be 250 characters or fewer",
+      ],
+      [
+        { name: "Long Slug", slug: "a".repeat(251) },
+        "Slug must be 250 characters or fewer",
       ],
     ] as const) {
       const sent = await app.submit(
@@ -111,18 +131,23 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
     expect(boxText(landed.html, "content")).toBe("Welcome **all**.");
     expect(boxTicked(landed.html, "hidden")).toBe(false);
 
-    // Duplicate slug on create is refused; bare /:id opens edit; missing id 404s.
-    const dupCreate = await followed(
-      app,
-      await app.submit(
+    // Duplicate slug on create (both page-owned and listing-owned) redirects to /new and stores nothing.
+    const slugOwner = await addListing(api, {
+      max_attendees: 5,
+      name: "Owned By Listing",
+    });
+    for (const clashSlug of ["about", slugOwner.slug]) {
+      const dupSent = await app.submit(
         `${ADMIN_SITE_PAGES}/new`,
-        { name: "Other", slug: "about" },
+        { name: "Other", slug: clashSlug },
         ADMIN_SITE_PAGES,
-      ),
-    );
-    expect(dupCreate.html).toContain(
-      "already in use by a listing, group, or page",
-    );
+      );
+      expect(redirectOf(dupSent)).toContain(`${ADMIN_SITE_PAGES}/new?`);
+      expect((await followed(app, dupSent)).html).toContain(
+        "That slug is already in use by a listing, group, or page.",
+      );
+    }
+    expect((await app.get(ADMIN_SITE_PAGES)).html).not.toContain("Other");
 
     const bare = await app.get(`${ADMIN_SITE_PAGES}/${id}`);
     expect(bare.status).toBe(200);
@@ -167,7 +192,21 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       }),
     );
     expectIncludesAll(edited.html, ["Page updated", 'href="/page/about-us"']);
-    expect(boxTicked(edited.html, "hidden")).toBe(true);
+    expect([
+      boxText(edited.html, "name"),
+      boxText(edited.html, "slug"),
+      boxText(edited.html, "metaTitle"),
+      boxText(edited.html, "metaDescription"),
+      boxText(edited.html, "content"),
+      boxTicked(edited.html, "hidden"),
+    ]).toEqual([
+      "About Us",
+      "about-us",
+      "New title",
+      "New desc",
+      "Updated body",
+      true,
+    ]);
     const visitor = createApp(inProcess);
     expect((await visitor.get("/page/about")).status).toBe(404);
     expect((await visitor.get("/page/about-us")).status).toBe(200);
@@ -209,7 +248,16 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
     expect([
       boxText(unchanged.html, "name"),
       boxText(unchanged.html, "slug"),
-    ]).toEqual(["About Us", "about-us"]);
+      boxText(unchanged.html, "metaTitle"),
+      boxText(unchanged.html, "metaDescription"),
+      boxText(unchanged.html, "content"),
+    ]).toEqual([
+      "About Us",
+      "about-us",
+      "New title",
+      "New desc",
+      "Updated body",
+    ]);
 
     // Nest `taken` under `id`, check Actions tab -> delete page -> wrong confirm -> exact confirm promotes child.
     expect(
@@ -217,6 +265,7 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
         .status,
     ).toBe(200);
     const actions = await app.get(`${ADMIN_SITE_PAGES}/${id}/actions`);
+    expect(actions.status).toBe(200);
     expect(actions.html).toContain(`href="${ADMIN_SITE_PAGES}/${id}/delete"`);
 
     const delPage = await app.get(`${ADMIN_SITE_PAGES}/${id}/delete`);
@@ -298,15 +347,19 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       ),
     );
     expect(afterBefore.html).toContain("Order updated");
-    expect(afterBefore.html.indexOf("Second")).toBeLessThan(
-      afterBefore.html.indexOf("First"),
-    );
+    expectOrder(afterBefore.html, ["Second", "First", "Third"]);
 
-    await app.submit(
-      ADMIN_SITE_PAGES,
-      { anchor: String(r3.id) },
-      `${ADMIN_SITE_PAGES}/${r1.id}/move-after`,
+    const afterMoveAfter = await followed(
+      app,
+      await app.submit(
+        ADMIN_SITE_PAGES,
+        { anchor: String(r3.id) },
+        `${ADMIN_SITE_PAGES}/${r1.id}/move-after`,
+      ),
     );
+    expect(afterMoveAfter.html).toContain("Order updated");
+    expectOrder(afterMoveAfter.html, ["Second", "Third", "First"]);
+
     const jumped = await followed(
       app,
       await app.submit(
@@ -315,28 +368,34 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
         `${ADMIN_SITE_PAGES}/${r1.id}/move-before`,
       ),
     );
-    expect(jumped.html.indexOf("First")).toBeLessThan(
-      jumped.html.indexOf("Second"),
-    );
-    expect(jumped.html.indexOf("Second")).toBeLessThan(
-      jumped.html.indexOf("Third"),
-    );
+    expect(jumped.html).toContain("Order updated");
+    expectOrder(jumped.html, ["First", "Second", "Third"]);
 
-    // Nest one child -> Nested pages section renders with parent name and delete link.
-    const child = await addSitePageApi(api, { name: "Sub", slug: "sub" });
+    // Create with hidden ticked via HTML form stores hidden: true.
+    const hiddenCreated = await createSitePageForm(app, {
+      hidden: "1",
+      name: "Sub",
+      slug: "sub",
+    });
+    expect(boxTicked(hiddenCreated.landed.html, "hidden")).toBe(true);
+
+    // Nest `Sub` under `r1` -> Nested pages section renders with parent name and delete link.
     expect(
-      (await api.put(`/api/admin/site-pages/${child.id}`, { parent: r1.id }))
-        .status,
+      (
+        await api.put(`/api/admin/site-pages/${hiddenCreated.id}`, {
+          parent: r1.id,
+        })
+      ).status,
     ).toBe(200);
     const withNested = await app.get(ADMIN_SITE_PAGES);
     expectIncludesAll(withNested.html, [
       "<h2>Nested pages</h2>",
       "<th>Name</th><th>Under</th><th></th>",
-      `<a href="${ADMIN_SITE_PAGES}/${child.id}/edit">Sub</a></td><td>First</td>`,
-      `href="${ADMIN_SITE_PAGES}/${child.id}/delete"`,
+      `<a href="${ADMIN_SITE_PAGES}/${hiddenCreated.id}/edit">Sub</a></td><td>First</td>`,
+      `href="${ADMIN_SITE_PAGES}/${hiddenCreated.id}/delete"`,
     ]);
 
-    // Read-only mode shows page names without edit/delete/add/reorder controls and 404s /items.
+    // Read-only mode shows page names without edit/delete/add/reorder controls and redirects /items to /read-only.
     using _ro = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const ro = await app.get(ADMIN_SITE_PAGES);
     expect(ro.html).toContain("<span>First</span>");

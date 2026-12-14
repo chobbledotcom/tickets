@@ -316,7 +316,7 @@
   "test/features/admin/settings-tax.test.ts": 3,
   "test/features/admin/settings-wallets.test.ts": 1,
   "test/features/admin/site-content-page.test.ts": 2,
-  "test/features/admin/site-pages/items.test.ts": 1,
+  "test/features/admin/site-pages/items.test.ts": 2,
   "test/features/admin/site/contact.test.ts": 1,
   "test/features/admin/site/home.test.ts": 1,
   "test/features/admin/site/order.test.ts": 1,

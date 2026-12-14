@@ -21,6 +21,7 @@ import {
 import {
   ADMIN_SITE_PAGES,
   addSitePageApi,
+  expectOrder,
 } from "#test/blackbox/site-pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -249,16 +250,24 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
       );
       expect(refused.html).toContain(message);
     }
+    expect(
+      (await app.get(itemsA)).html.match(/<td>Used Listing<\/td>/g) ?? [],
+    ).toHaveLength(1);
     expect((await app.get(itemsB)).html).toContain(
       "This page has no listings, groups, or sub-pages yet.",
     );
 
-    // Reorder markup on Page A: first has move-after only, middle has both + sortable attrs, last has move-before only.
+    // Reorder markup on Page A: first has move-after only, middle has both + composite anchors + sortable attrs, last has move-before only.
     const firstKey = `listing:${usedListing.id}`;
     const midKey = `group:${usedGroupId}`;
+    const thirdKey = `page:${subPage.id}`;
     const lastKey = `listing:${retired.id}`;
     expectIncludesAll(aHtml, [
       `action="${itemsA}/listing/${usedListing.id}/move-after"`,
+      `action="${itemsA}/group/${usedGroupId}/move-before"`,
+      `<input name="anchor" type="hidden" value="${firstKey}">`,
+      `action="${itemsA}/group/${usedGroupId}/move-after"`,
+      `<input name="anchor" type="hidden" value="${thirdKey}">`,
       `data-sortable-anchor="${midKey}" data-sortable-handle data-sortable-path="${itemsA}/group/${usedGroupId}"`,
       `action="${itemsA}/listing/${retired.id}/move-before"`,
       `action="${itemsA}/listing/${retired.id}/remove"`,
@@ -279,9 +288,12 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
       }),
     );
     expect(movedBefore.html).toContain("Order updated");
-    expect(movedBefore.html.indexOf("UsedG")).toBeLessThan(
-      movedBefore.html.indexOf("Used Listing"),
-    );
+    expectOrder(movedBefore.html, [
+      "<td>UsedG</td>",
+      "<td>Used Listing</td>",
+      "<td>Child</td>",
+      "<td>Retired Listing</td>",
+    ]);
 
     const movedAfter = await followed(
       app,
@@ -290,9 +302,13 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
         csrfToken,
       }),
     );
-    expect(movedAfter.html.indexOf("Retired Listing")).toBeLessThan(
-      movedAfter.html.indexOf("Used Listing"),
-    );
+    expect(movedAfter.html).toContain("Order updated");
+    expectOrder(movedAfter.html, [
+      "<td>UsedG</td>",
+      "<td>Child</td>",
+      "<td>Retired Listing</td>",
+      "<td>Used Listing</td>",
+    ]);
 
     const removed = await followed(
       app,
@@ -302,6 +318,11 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
     );
     expect(removed.html).toContain("Removed from page");
     expect(removed.html).not.toContain("<td>Retired Listing</td>");
+    expectOrder(removed.html, [
+      "<td>UsedG</td>",
+      "<td>Child</td>",
+      "<td>Used Listing</td>",
+    ]);
 
     // 404s on bogus item types and missing pages.
     expect(

@@ -16,6 +16,7 @@ import { putJson } from "#test-utils/api/admin-json.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { describeWithSitePages } from "#test-utils/feature-suites.ts";
+import { settingsAsStored } from "#test-utils/settings.ts";
 
 describeWithSitePages(
   "Admin API - Site Pages technical invariants",
@@ -61,11 +62,14 @@ describeWithSitePages(
       const existing = "y".repeat(MAX_TEXTAREA_LENGTH + 1);
       await settings.update.terms(existing);
 
-      await assertJson<{ page: { content: string } }>(
+      await assertJson<{ page: { content: string; name: string } }>(
         putJson("/api/admin/site-pages/terms", {}),
         200,
-        (body) => expect(body.page.content).toBe(existing),
+        (body) =>
+          expect(body.page).toEqual({ content: existing, name: "terms" }),
       );
+      await settingsAsStored();
+      expect(settings.terms).toBe(existing);
     });
   },
 );

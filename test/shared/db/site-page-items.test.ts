@@ -41,7 +41,10 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
     expect(await addPageItem(a.id, "page", b.id)).toBe(true);
     expect(await addPageItem(c.id, "page", b.id)).toBe(false);
     expect(await addPageItem(b.id, "page", a.id)).toBe(false);
-    expect(await getItemsForPage(b.id)).toEqual([]);
+    expect(await getAllPageItems()).toEqual([
+      { itemId: 7, itemType: "listing", pageId: a.id, sortOrder: 0 },
+      { itemId: b.id, itemType: "page", pageId: a.id, sortOrder: 1 },
+    ]);
   });
 
   it("removes directly by composite key and arranges per page while skipping gone items", async () => {
@@ -50,6 +53,10 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
     await addPageItem(p.id, "listing", 5);
     await addPageItem(p.id, "group", 5);
     await addPageItem(q.id, "listing", 5);
+    expect(await getItemsForPage(p.id)).toEqual([
+      { itemId: 5, itemType: "listing", pageId: p.id, sortOrder: 0 },
+      { itemId: 5, itemType: "group", pageId: p.id, sortOrder: 1 },
+    ]);
 
     await sitePageItemOrder.arrange({
       keys: [
@@ -65,7 +72,11 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
     ]);
     expect((await getItemsForPage(q.id))[0]?.sortOrder).toBe(0);
 
-    await removePageItem(p.id, "listing", 5);
+    await withRequestContext(async () => {
+      expect((await getAllPageItems()).length).toBe(3);
+      await removePageItem(p.id, "listing", 5);
+      expect((await getAllPageItems()).length).toBe(2);
+    });
     expect((await getItemsForPage(p.id)).map((i) => i.itemType)).toEqual([
       "group",
     ]);

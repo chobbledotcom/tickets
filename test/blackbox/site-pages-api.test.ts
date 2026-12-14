@@ -9,6 +9,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { UpdateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
 import { type Api, createSessionApi } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
@@ -106,32 +107,40 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
     );
     expect(await getPage(sessionApi, full.id)).toEqual(full);
 
-    // Partial update preserves hidden: true and untouched fields; clearing strings writes "".
+    // Partial update preserves hidden: true and untouched fields; full edit updates all fields; clearing writes "".
     expect(await putPage(api, full.id, { content: "New text" })).toEqual({
       ...full,
       content: "New text",
     });
 
+    const renamed = {
+      content: "Renamed body",
+      hidden: false,
+      meta_description: "Renamed summary",
+      meta_title: "Renamed title",
+      name: "Visit Renamed",
+      slug: "visit-us",
+    };
+    expect(await putPage(api, full.id, renamed)).toMatchObject(renamed);
+    expect(await getPage(api, full.id)).toMatchObject(renamed);
+
     expect(
       await putPage(api, full.id, {
         content: "",
-        hidden: false,
         meta_description: "",
         meta_title: "",
-        slug: "visit-us",
       }),
     ).toMatchObject({
       content: "",
-      hidden: false,
       meta_description: "",
       meta_title: "",
-      slug: "visit-us",
     });
     const visitor = createApp(inProcess);
     expect((await visitor.get("/page/visit")).status).toBe(404);
     expect((await visitor.get("/page/visit-us")).status).toBe(200);
 
-    // Flipping hidden false -> true hides the page from public nav.
+    // Flipping hidden false -> true removes a previously visible page from public nav.
+    expect((await visitor.get("/")).html).toContain('href="/page/visit-us"');
     await putPage(api, full.id, { hidden: true });
     expect((await visitor.get("/")).html).not.toContain(
       'href="/page/visit-us"',
@@ -257,7 +266,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
           { parent: 99_999_999, slug: "bare" },
           "That item can't be added to this page.",
         ],
-        [{ parent: "visit" }, "parent must be a page id or null"],
+        [{ parent: "1" }, "parent must be a page id or null"],
         [{ parent: 1.5 }, "parent must be a page id or null"],
       ],
       `${API_SITE_PAGES}/${full.id}`,
@@ -266,7 +275,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
     // Delete promotes nested child c1 back to top-level and logs activity.
     // single-assignment-ignore: API DELETE request, not a Map
     const deleted = await api.delete(`${API_SITE_PAGES}/${full.id}`, {
-      confirm_identifier: "Visit",
+      confirm_identifier: "Visit Renamed",
     });
     expect([deleted.status, deleted.body]).toEqual([200, { status: "ok" }]);
     expect((await api.get(`${API_SITE_PAGES}/${full.id}`)).status).toBe(404);
@@ -274,8 +283,8 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
 
     expectIncludesAll(await activityLog(app), [
       "Page 'Visit' created",
-      "Page 'Visit' updated",
-      "Page 'Visit' deleted",
+      "Page 'Visit Renamed' updated",
+      "Page 'Visit Renamed' deleted",
     ]);
   });
 
@@ -303,11 +312,14 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
         v.parse(FixedPageEnvelope, (await api.get(path)).body).page,
       ).toEqual({ content: text, name: slug });
     }
+    const silentHome = await api.put(`${API_SITE_PAGES}/home`, {});
+    expect(silentHome.status).toBe(200);
+    expect(v.parse(FixedPageEnvelope, silentHome.body).page.content).toBe(
+      "Welcome **home**",
+    );
     expect(
-      v.parse(
-        FixedPageEnvelope,
-        (await api.put(`${API_SITE_PAGES}/home`, {})).body,
-      ).page.content,
+      v.parse(FixedPageEnvelope, (await api.get(`${API_SITE_PAGES}/home`)).body)
+        .page.content,
     ).toBe("Welcome **home**");
 
     // Listings fixed-page PUT also logs `"Page 'listings' updated"`.
@@ -316,7 +328,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
         .status,
     ).toBe(200);
 
-    // Fixed pages cannot be created, deleted, or given barred/invalid fields.
+    // Fixed pages cannot be created, deleted, or given barred/invalid fields (even alongside valid content).
     expect(await api.post(`${API_SITE_PAGES}/home`, { content: "x" })).toEqual({
       body: { error: "fixed pages cannot be created" },
       status: 400,
@@ -329,20 +341,18 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
       body: { error: "fixed pages cannot be deleted" },
       status: 400,
     });
+    const barredFields = Object.keys(UpdateSitePageBodySchema.entries)
+      .filter((key) => key !== "content")
+      .map((field): readonly [Record<string, unknown>, string] => [
+        { content: "Should not save", [field]: 1 },
+        `${field} cannot change on a fixed page`,
+      ]);
     await expectRefusedApiWrites(
       api,
       "PUT",
       `${API_SITE_PAGES}/home`,
       [
-        [{ hidden: true }, "hidden cannot change on a fixed page"],
-        [
-          { meta_description: "d" },
-          "meta_description cannot change on a fixed page",
-        ],
-        [{ meta_title: "t" }, "meta_title cannot change on a fixed page"],
-        [{ name: "Other" }, "name cannot change on a fixed page"],
-        [{ parent: 1 }, "parent cannot change on a fixed page"],
-        [{ slug: "other" }, "slug cannot change on a fixed page"],
+        ...barredFields,
         [{ content: 5 }, "content must be a string"],
         [
           { content: "x".repeat(10_241) },
@@ -355,7 +365,12 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
       api,
       "PUT",
       `${API_SITE_PAGES}/terms`,
-      [[{ parent: null }, "parent cannot change on a fixed page"]],
+      [
+        [
+          { content: "New rules", parent: null },
+          "parent cannot change on a fixed page",
+        ],
+      ],
       `${API_SITE_PAGES}/terms`,
     );
 
@@ -374,7 +389,9 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
       app,
       await app.submit("/admin/site", { homepageText: "x".repeat(10_241) }),
     );
-    expect(overCapHome.html).toContain("Homepage text");
+    expect(overCapHome.html).toContain(
+      "Homepage text must be 10240 characters or fewer",
+    );
     expect(
       v.parse(FixedPageEnvelope, (await api.get(`${API_SITE_PAGES}/home`)).body)
         .page.content,
@@ -435,15 +452,17 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
         )
       ).status,
     ).toBe(302);
+    expect((await editorApi.get(`${API_SITE_PAGES}/home`)).status).toBe(200);
+    const editorHome = await editorApi.put(`${API_SITE_PAGES}/home`, {
+      content: "Editor Home",
+    });
+    expect(editorHome.status).toBe(200);
+    expect(v.parse(FixedPageEnvelope, editorHome.body).page.content).toBe(
+      "Editor Home",
+    );
     expect(
-      v.parse(
-        FixedPageEnvelope,
-        (
-          await editorApi.put(`${API_SITE_PAGES}/home`, {
-            content: "Editor Home",
-          })
-        ).body,
-      ).page.content,
+      v.parse(FixedPageEnvelope, (await api.get(`${API_SITE_PAGES}/home`)).body)
+        .page.content,
     ).toBe("Editor Home");
 
     expectIncludesAll(await activityLog(app), [

@@ -20,6 +20,7 @@ import { formToken } from "#test/blackbox/settings.ts";
 import {
   ADMIN_SITE_PAGES,
   addSitePageApi,
+  expectOrder,
 } from "#test/blackbox/site-pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -110,7 +111,7 @@ describeWithEnv(
         "img#",
         'class="page-items"',
         'class="admin-subnav"',
-        'aria-label="Page About Us"',
+        'aria-label="About Us"',
         'href="/admin/login"',
       ]) {
         expect(customPage.html).not.toContain(absent);
@@ -369,24 +370,25 @@ describeWithEnv(
         await withSetting({ contact_page_text: "Write to us" }, async () => {
           const homeOn = (await visit("/")).html;
           const desktop = homeOn.slice(0, homeOn.indexOf("admin-nav--mobile"));
-          expect(desktop).toContain('href="/contact"');
-          expect(desktop.indexOf('href="/listings"')).toBeLessThan(
-            desktop.indexOf('href="/page/services"'),
-          );
-          expect(desktop.indexOf('href="/page/services"')).toBeLessThan(
-            desktop.indexOf(`href="/page/${secondRoot.slug}"`),
-          );
-          expect(
-            desktop.indexOf(`href="/page/${secondRoot.slug}"`),
-          ).toBeLessThan(desktop.indexOf('href="/contact"'));
+          expectOrder(desktop, [
+            'href="/listings"',
+            'href="/page/services"',
+            `href="/page/${secondRoot.slug}"`,
+            'href="/contact"',
+          ]);
         });
       });
 
       // Fixed /listings has root links and no subnav; /order (when enabled) also shows root links.
       const listingsHtml = (await visit("/listings")).html;
       expect(listingsHtml).toContain('href="/page/services"');
-      expect(listingsHtml).not.toContain('class="admin-subnav"');
-      expect(listingsHtml).not.toContain('aria-label="Page ');
+      for (const absent of [
+        'class="admin-subnav"',
+        'aria-label="Services"',
+        'aria-label="Cleaning"',
+      ]) {
+        expect(listingsHtml).not.toContain(absent);
+      }
 
       await withSetting({ order_enabled: true }, async () => {
         expect((await visit("/order")).html).toContain('href="/page/services"');

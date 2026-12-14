@@ -77,10 +77,12 @@ describeWithEnv("db > site-pages", { db: true }, () => {
         name: "First",
       });
       const second = await createTestSitePage("o-b");
+      const third = await createTestSitePage("o-c");
       expect(first.sortOrder).toBeLessThan(second.sortOrder);
+      expect(second.sortOrder).toBeLessThan(third.sortOrder);
       assertArrayIncludes(
         (await sitePages.getAll()).map((r) => r.slug),
-        ["o-a", "o-b"],
+        ["o-a", "o-b", "o-c"],
       );
       expect(await records.site_pages.find(first.id)).toEqual(first);
       expect(await isSlugTaken("o-a")).toBe(true);
@@ -99,6 +101,15 @@ describeWithEnv("db > site-pages", { db: true }, () => {
       slug: "after-move",
     });
     expect(updated.ok).toBe(true);
+    if (updated.ok) {
+      expect(updated.value).toMatchObject({
+        content: "new",
+        metaDescription: "new",
+        metaTitle: "new",
+        name: "New",
+        slug: "after-move",
+      });
+    }
     expect(
       (await getSitePageBySlugIndex(await hmacHash("after-move")))?.id,
     ).toBe(created.id);

@@ -1,7 +1,8 @@
 /**
  * Holidays JSON API: owner CRUD, date-range and shape validation, partial
  * updates, and cookie+CSRF authentication. Role-gate enforcement is covered
- * across all routes by `admin-api-roles.test.ts`.
+ * across all routes by `admin-api-roles.test.ts` (JSON API) and
+ * `test/integration/admin-role-matrix.test.ts` (HTML admin routes).
  */
 
 import { expect } from "@std/expect";
