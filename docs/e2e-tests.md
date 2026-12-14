@@ -149,7 +149,10 @@ The full list, with what each writes where, is in
 ## Black-box tests
 
 A black-box test knows the app only through its addresses, its pages, and its
-forms. It lives in `test/blackbox/` and uses the driver in
+forms. It lives in a domain folder under `test/blackbox/` (for example
+`test/blackbox/stock/` or `test/blackbox/contracts/`) with a short file name
+that does not repeat its folder name. The shared harness modules stay at the
+root of `test/blackbox/`, and every test uses the driver in
 `test/blackbox/driver.ts`. It imports no `src/` module except a module that
 carries the `// effects: pure` line. Two modules are free for every test: the
 request handler (`#routes`) and the message catalog (`#i18n`).

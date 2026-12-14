@@ -9,8 +9,8 @@ import {
   moveItem,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock-items.ts";
-import { addLocation } from "#test/blackbox/stock-locations.ts";
+} from "#test/blackbox/stock/items.ts";
+import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { indexExists, runUpgradeFromRelease } from "#test-utils/migrations.ts";
 import { runWrite } from "#test-utils/raw-db.ts";

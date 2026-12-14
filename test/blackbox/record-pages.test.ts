@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { createApi } from "#test/blackbox/api.ts";
+import { labelsOfKind } from "#test/blackbox/contracts/record-labels-faces.ts";
 import { createApp } from "#test/blackbox/driver.ts";
-import { labelsOfKind } from "#test/blackbox/record-labels-faces.ts";
 import {
   activityLogEntries,
   checkboxValues,
@@ -18,7 +18,7 @@ import {
   selectChoices,
   selectedValue,
 } from "#test/blackbox/record-pages.ts";
-import { idOf } from "#test/blackbox/redirects.ts";
+import { idOf } from "#test/blackbox/redirects/support.ts";
 import { idFromRedirect } from "#test/blackbox/settings.ts";
 
 describe("the records a page shows", () => {

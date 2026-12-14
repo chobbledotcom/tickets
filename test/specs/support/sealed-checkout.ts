@@ -7,12 +7,12 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   type FakeCheckout,
   type FakeStripe,
   startFakeStripe,
-} from "#test/blackbox/fake-stripe.ts";
+} from "#test/blackbox/bookings/fake-stripe.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   type BooksTwoTickets,
   ticketAnswerEntries,
