@@ -4,7 +4,6 @@ import { describe, it } from "@std/testing/bdd";
 import {
   ensureMessageGroups,
   getRegisteredLocales,
-  IntlMessageFormat,
   parseAcceptLanguage,
   resetI18nForTest,
   t,
@@ -17,6 +16,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { allEnglishMessages, withColdMessages } from "#test-utils/i18n.ts";
+import { IntlMessageFormat } from "#test-utils/intl-messageformat.ts";
 
 const en = await allEnglishMessages();
 

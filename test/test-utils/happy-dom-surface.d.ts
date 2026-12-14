@@ -3,20 +3,20 @@
 
 /** Narrow `happy-dom` surface used by client DOM unit tests. */
 
-export interface HappyDOM {
+interface HappyDOM {
   abort(): Promise<void>;
   close(): Promise<void>;
   waitUntilComplete(): Promise<void>;
 }
 
-export interface WindowSettings {
+interface WindowSettings {
   disableCSSFileLoading?: boolean;
   disableIframePageLoading?: boolean;
   disableJavaScriptEvaluation?: boolean;
   disableJavaScriptFileLoading?: boolean;
 }
 
-export interface WindowOptions {
+interface WindowOptions {
   settings?: WindowSettings;
   url?: string;
 }

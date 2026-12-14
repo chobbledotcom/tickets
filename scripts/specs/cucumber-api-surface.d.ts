@@ -8,11 +8,11 @@ export interface IRunConfiguration {
   readonly support?: unknown;
 }
 
-export interface IRunEnvironment {
+interface IRunEnvironment {
   cwd?: string;
 }
 
-export interface ILoadConfigurationOptions {
+interface ILoadConfigurationOptions {
   file?: false | string;
   provided?: {
     format?: string[];
@@ -27,7 +27,7 @@ export interface ILoadConfigurationOptions {
   };
 }
 
-export interface ILoadSupportOptions {
+interface ILoadSupportOptions {
   sources: {
     defaultDialect: string;
     names: string[];
@@ -40,17 +40,17 @@ export interface ILoadSupportOptions {
   };
 }
 
-export function loadConfiguration(
+export declare function loadConfiguration(
   options?: ILoadConfigurationOptions,
   environment?: IRunEnvironment,
 ): Promise<{ runConfiguration: IRunConfiguration }>;
 
-export function loadSupport(
+export declare function loadSupport(
   options: ILoadSupportOptions,
   environment?: IRunEnvironment,
 ): Promise<object>;
 
-export function runCucumber(
+export declare function runCucumber(
   configuration: IRunConfiguration,
   environment?: IRunEnvironment,
   onMessage?: (message: Envelope) => void,

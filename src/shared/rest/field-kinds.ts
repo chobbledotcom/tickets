@@ -62,15 +62,15 @@ import {
  * so a typo ("fax") is a field error rather than a silently-dropped entry.
  * The parse matches the booking form's own read of the same string. */
 const contactFieldsSchema = (
-  message?: string,
-): v.GenericSchema<string, string> =>
+  message = "must be a known contact field",
+): v.GenericSchema<string> =>
   v.pipe(
     v.string(),
     v.transform(commaParts),
     v.array(
       v.custom<string>(
         (value) => typeof value === "string" && isContactField(value),
-        message ?? "must be a known contact field",
+        message,
       ),
     ),
     v.transform((parts) => parts.join(",")),
@@ -88,7 +88,7 @@ const noneOr = <Value>(
   base: v.GenericSchema<Value>,
   check: (value: Value) => boolean,
   message: string | undefined,
-): v.GenericSchema<Value | null, Value | null> =>
+): v.GenericSchema<Value | null> =>
   v.nullable(v.pipe(base, v.check(check, message)));
 
 /** The clean one text field takes. Markdown keeps the indentation of its
@@ -333,7 +333,7 @@ export const FIELD_KINDS = {
     }),
     refusal: (key) =>
       `${key} must be a whole number from 1 to ${MAX_DURATION_DAYS}`,
-    value: (message): v.GenericSchema<number, number> =>
+    value: (message): v.GenericSchema<number> =>
       v.pipe(
         integerAtLeast(1, message),
         v.maxValue(
@@ -351,7 +351,7 @@ export const FIELD_KINDS = {
   name: REQUIRED_TEXT,
   optionalCount: {
     ...optionalWholeNumber((field) => ({ max: largestCount(field), min: 0 })),
-    value: (message, field): v.GenericSchema<number | null, number | null> =>
+    value: (message, field): v.GenericSchema<number | null> =>
       v.nullable(
         v.pipe(
           integerAtLeast(0, message),

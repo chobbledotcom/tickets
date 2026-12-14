@@ -4,6 +4,7 @@
  *  message its route answers. Valibot names a missing object key itself, so
  *  parseApiBody fills every declared key in before it parses. */
 
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
 import { requiredTextSchema } from "#shared/validation/string.ts";
@@ -53,10 +54,7 @@ type FieldPair<Create, Update = Create> = {
   update: Update;
 };
 
-type OptionalValueSchema<T> = v.OptionalSchema<
-  v.GenericSchema<T, T>,
-  undefined
->;
+type OptionalValueSchema<T> = v.OptionalSchema<v.GenericSchema<T>, undefined>;
 
 /** An optional list of positive integer ids. A non-array answers the label's
  *  own message. A bad entry fails closed rather than being dropped. */
@@ -77,7 +75,7 @@ const requiredStringField = (
   clean: (text: string) => string,
   emptyMessage: string,
   updateMessage: string,
-): FieldPair<v.GenericSchema<string, string>> => ({
+): FieldPair<v.GenericSchema<string>> => ({
   create: v.pipe(
     v.string(createMessage),
     v.transform(clean),
@@ -95,7 +93,7 @@ export const textField = (
   requiredMessage = `${field} is required`,
   clean: (text: string) => string = trimText,
   emptyMessage = requiredMessage,
-): FieldPair<v.GenericSchema<string, string>> =>
+): FieldPair<v.GenericSchema<string>> =>
   requiredStringField(
     fieldTypeMessage(field, "string", requiredMessage),
     clean,
@@ -108,7 +106,7 @@ export const textField = (
 export const nonEmptyTextField = (
   _field: string,
   message: string,
-): v.GenericSchema<string, string> => requiredTextSchema(message);
+): v.GenericSchema<string> => requiredTextSchema(message);
 
 /** An optional text field. */
 export const optionalTextField = (
@@ -125,9 +123,7 @@ export const switchField = (
 /** A required date text. The create view is non-empty and trimmed. The update
  *  view leaves an empty value to the date reader. A value of the wrong type
  *  answers the field's invalid-value message on both views. */
-export const dateField = (
-  field: string,
-): FieldPair<v.GenericSchema<string, string>> =>
+export const dateField = (field: string): FieldPair<v.GenericSchema<string>> =>
   requiredStringField(
     dateMessage(field),
     trimText,
@@ -143,7 +139,7 @@ export const picklistField = <const Options extends readonly string[]>(
   options: Options,
   refusedMessage: string,
 ): FieldPair<
-  v.GenericSchema<Options[number], Options[number]>,
+  v.GenericSchema<Options[number]>,
   OptionalValueSchema<Options[number]>
 > => ({
   create: v.picklist(options, picklistMessage(field, refusedMessage)),
@@ -226,7 +222,11 @@ type ObjectBodySchema<
 > = v.GenericSchema<
   ObjectBodySide<Entries, "input", Mode>,
   ObjectBodySide<Entries, "output", Mode>
->;
+> & {
+  /** Declared object entries, kept flat so callers do not expand the nested
+   *  valibot schema AST. */
+  readonly entries: Readonly<Record<string, v.GenericSchema>>;
+};
 
 /** One resource's create and update bodies, from one field declaration. The
  *  update view makes every field optional, so an absent key keeps the stored
@@ -263,12 +263,7 @@ export const apiBodyPair = <
     update: v.object(
       // Each update field is optional, so an absent key keeps the stored
       // value.
-      Object.fromEntries(
-        Object.entries(updateEntries).map(([key, schema]) => [
-          key,
-          v.optional(schema),
-        ]),
-      ),
+      mapValues(updateEntries, (schema) => v.optional(schema)),
     ) as ObjectBodySchema<ViewEntries<Fields, "update", UpdateOnly>, "partial">,
   };
 };

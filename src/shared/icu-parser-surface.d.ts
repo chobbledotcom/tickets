@@ -1,11 +1,11 @@
 /** Narrow `@formatjs/icu-messageformat-parser` surface used by rebrand.ts. */
 
-/** @unread-fields provider-input: Deno ts-types binds LiteralElement in rebrand.ts. */
+/** @unread-fields provider-input: ts-types binds LiteralElement in rebrand.ts. */
 interface LiteralElement {
   value: string;
 }
 
-/** @unread-fields provider-input: Deno ts-types binds BranchElement in rebrand.ts. */
+/** @unread-fields provider-input: ts-types binds BranchElement in rebrand.ts. */
 interface BranchElement {
   options: Record<string, { value: MessageFormatElement[] }>;
 }
@@ -16,14 +16,19 @@ export type MessageFormatElement =
   | BranchElement
   | { readonly type: number };
 
-export function isLiteralElement(
+export declare function isLiteralElement(
   el: MessageFormatElement,
 ): el is LiteralElement;
 
-export function isPluralElement(el: MessageFormatElement): el is BranchElement;
-export function isSelectElement(el: MessageFormatElement): el is BranchElement;
+export declare function isPluralElement(
+  el: MessageFormatElement,
+): el is BranchElement;
 
-export function parse(
+export declare function isSelectElement(
+  el: MessageFormatElement,
+): el is BranchElement;
+
+export declare function parse(
   message: string,
   options?: { ignoreTag?: boolean },
 ): MessageFormatElement[];

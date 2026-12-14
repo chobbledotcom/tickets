@@ -22,7 +22,7 @@ interface DenoClientOptions {
   transport?: ((options: BaseTransportOptions) => Transport) | undefined;
 }
 
-/** @unread-fields provider-input: Deno @ts-types binds DenoClient in sentry-sdk.ts. */
+/** @unread-fields provider-input: ts-types binds DenoClient in sentry-sdk.ts. */
 export declare class DenoClient {
   constructor(options: DenoClientOptions);
   emit(
@@ -51,26 +51,26 @@ interface CaptureContext {
   tags?: Record<string, string> | undefined;
 }
 
-export function breadcrumbsIntegration(options?: {
+export declare function breadcrumbsIntegration(options?: {
   console?: boolean;
   fetch?: boolean;
   sentry?: boolean;
 }): Integration;
 
-export function captureException(
+export declare function captureException(
   exception: unknown,
   hint?: ((scope: Scope) => Scope) | CaptureContext,
 ): string;
 
-export function captureMessage(
+export declare function captureMessage(
   message: string,
   captureContext?: (scope: Scope) => Scope,
 ): string;
 
-export function flush(timeout?: number): Promise<boolean>;
-export function getClient(): DenoClient | undefined;
-export function getCurrentScope(): Scope;
-export function getGlobalScope(): Scope;
-export function getIsolationScope(): Scope;
-export function isInitialized(): boolean;
-export function linkedErrorsIntegration(): Integration;
+export declare function flush(timeout?: number): Promise<boolean>;
+export declare function getClient(): DenoClient | undefined;
+export declare function getCurrentScope(): Scope;
+export declare function getGlobalScope(): Scope;
+export declare function getIsolationScope(): Scope;
+export declare function isInitialized(): boolean;
+export declare function linkedErrorsIntegration(): Integration;

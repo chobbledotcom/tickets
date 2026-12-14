@@ -20,6 +20,8 @@ import { byFieldKey } from "#shared/rest/field-specs.ts";
 import { fieldValueSchema } from "#shared/rest/field-values.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { EmailSchema } from "#shared/validation/email.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { RequiredTextSchema } from "#shared/validation/string.ts";
 import { DayPricesSchema, MAX_DURATION_DAYS } from "#types";
 
 /**
@@ -243,24 +245,17 @@ export const AdminListingSchema: v.GenericSchema = v.strictObject({
   group_ids: v.array(v.number()),
 });
 
-const NonEmpty: v.GenericSchema<string, string> = v.pipe(
-  v.string(),
-  v.trim(),
-  v.nonEmpty(),
-);
-const Slug: v.GenericSchema<string, string> = v.pipe(v.string(), v.slug());
-const wholeNumberAtLeast = (min: number): v.GenericSchema<number, number> =>
-  v.pipe(v.number(), v.integer(), v.minValue(min));
-const AtLeastOne = wholeNumberAtLeast(1);
+const Slug: v.GenericSchema<string> = v.pipe(v.string(), v.slug());
+const AtLeastOne = integerAtLeast(1);
 /** A number of days somebody could really book, as the stored day prices are
  * bounded to. */
-const BookableDays: v.GenericSchema<number, number> = v.pipe(
+const BookableDays: v.GenericSchema<number> = v.pipe(
   AtLeastOne,
   v.maxValue(MAX_DURATION_DAYS),
 );
 /** A price in minor units. Zero is a real price — a free item is a thing the
  * system sells — so only a negative one is wrong. */
-const Price = wholeNumberAtLeast(0);
+const Price = integerAtLeast(0);
 
 /** A bundle lists each of its parts once: a listing can only be in a group
  * once, and two listings cannot share a slug. */
@@ -280,12 +275,12 @@ const PublishedChildSchema: v.GenericSchema<unknown, { slug: string }> =
       description: v.string(),
       // An empty list is the real "name and email only" setting.
       fields: v.string(),
-      listingType: NonEmpty,
+      listingType: RequiredTextSchema,
       maxPrice: Price,
       // Room for none is real: a sold-out add-on is published with a capacity of
       // zero. The add-on a booking chooses is checked for room separately.
-      maxPurchasable: v.pipe(v.number(), v.integer(), v.minValue(0)),
-      name: NonEmpty,
+      maxPurchasable: Price,
+      name: RequiredTextSchema,
       slug: Slug,
       unitPrice: Price,
     }),
@@ -313,7 +308,7 @@ const uniqueByField = <T>(
 const PackageMemberSchema: v.GenericSchema<unknown, { slug: string }> =
   v.strictObject({
     children: uniqueBySlugList(PublishedChildSchema),
-    name: NonEmpty,
+    name: RequiredTextSchema,
     quantity: AtLeastOne,
     slug: Slug,
   });
@@ -321,7 +316,7 @@ const PackageMemberSchema: v.GenericSchema<unknown, { slug: string }> =
 /** The questions a bundle asks, as the endpoint merges them: known names only,
  * always in the same order. Reading it back through the merge is how we know
  * this is a list it could have produced. */
-const MergedContactFields: v.GenericSchema<string, string> = v.pipe(
+const MergedContactFields: v.GenericSchema<string> = v.pipe(
   v.string(),
   v.check(
     (fields) => mergeListingFields([storedListingFields(fields)]) === fields,
@@ -340,7 +335,7 @@ const packageBundleEntries = {
   // The members' minimums' whole-bundle floor: with `maxPurchasable` it is
   // the whole valid range, so a caller never posts a count the fold refuses.
   minimum: AtLeastOne,
-  name: NonEmpty,
+  name: RequiredTextSchema,
   slug: Slug,
 };
 
@@ -375,7 +370,7 @@ type PackageBookingForm =
 const EXAMPLE_VALUES: Record<PackageBookingForm, v.GenericSchema> = {
   date: IsoDateSchema,
   list_of: v.array(v.unknown()),
-  text: NonEmpty,
+  text: RequiredTextSchema,
   whole_number: ApiQuantitySchema,
 };
 
@@ -421,9 +416,9 @@ const AdminPackageMemberSchema = v.strictObject({
       v.check((spans) => Object.keys(spans).length > 0),
     ),
   ),
-  listing_id: v.pipe(v.number(), v.integer(), v.minValue(1)),
-  price: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
-  quantity: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  listing_id: AtLeastOne,
+  price: v.nullable(Price),
+  quantity: AtLeastOne,
 });
 
 /**
@@ -446,7 +441,7 @@ export const AdminGroupSchema: v.GenericSchema = v.union([
 
 const publicCategoryBaseEntries = {
   description: v.string(),
-  name: NonEmpty,
+  name: RequiredTextSchema,
   slug: Slug,
   url: v.pipe(v.string(), v.startsWith("/category/")),
 };
@@ -464,7 +459,7 @@ export const PublicCategorySummarySchema: v.GenericSchema = v.strictObject({
 
 const PublicCategoryGroupSchema: v.GenericSchema = v.strictObject({
   description: v.string(),
-  name: NonEmpty,
+  name: RequiredTextSchema,
   slug: Slug,
   url: v.pipe(v.string(), v.startsWith("/ticket/")),
 });

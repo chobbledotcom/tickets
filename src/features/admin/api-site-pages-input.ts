@@ -27,8 +27,6 @@ import { withinCaps } from "#shared/forms/text-cap.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { objectEntries } from "#shared/rest/api-body-fields.ts";
 import { parseApiBody, writeRequiredText } from "#shared/rest/crud-parsers.ts";
 import {
   errorResult,
@@ -136,17 +134,8 @@ export const toPageWrite = (
 /** The content-page write fields a fixed page does not carry: every update
  *  body key outside the fixed-page body, in name order. A body that names
  *  one gets the field-named refusal. */
-const sitePageUpdateEntries = requireValue(
-  objectEntries(UpdateSitePageBodySchema),
-  "UpdateSitePageBodySchema has no entries",
-);
-const fixedPageUpdateEntries = requireValue(
-  objectEntries(FixedPageBodySchema),
-  "FixedPageBodySchema has no entries",
-);
-
-const FIXED_PAGE_BARRED_FIELDS = Object.keys(sitePageUpdateEntries)
-  .filter((key) => !(key in fixedPageUpdateEntries))
+const FIXED_PAGE_BARRED_FIELDS = Object.keys(UpdateSitePageBodySchema.entries)
+  .filter((key) => !(key in FixedPageBodySchema.entries))
   .toSorted();
 
 const barredFieldError = (body: Record<string, unknown>): string | null => {

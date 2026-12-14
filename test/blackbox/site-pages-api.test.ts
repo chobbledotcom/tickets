@@ -10,8 +10,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { UpdateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { objectEntries } from "#shared/rest/api-body-fields.ts";
 import {
   type Api,
   createSessionApi,
@@ -346,12 +344,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
       400,
       "fixed pages cannot be deleted",
     );
-    const barredFields = Object.keys(
-      requireValue(
-        objectEntries(UpdateSitePageBodySchema),
-        "UpdateSitePageBodySchema has no entries",
-      ),
-    )
+    const barredFields = Object.keys(UpdateSitePageBodySchema.entries)
       .filter((key) => key !== "content")
       .map((field): readonly [Record<string, unknown>, string] => [
         { content: "Should not save", [field]: 1 },

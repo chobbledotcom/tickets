@@ -33,7 +33,7 @@ export const OptionalNullableStringSchema = v.optional(NullableStringSchema);
 export const optionalStringThat = (
   passes: (value: string) => boolean,
   message?: string,
-): v.OptionalSchema<v.GenericSchema<string, string>, undefined> =>
+): v.OptionalSchema<v.GenericSchema<string>, undefined> =>
   v.optional(v.pipe(v.string(), v.check(passes, message)));
 
 type NonEmptyLiteral<T extends string> = T extends "" ? never : T;

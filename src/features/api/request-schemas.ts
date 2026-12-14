@@ -4,6 +4,7 @@ import type { ExtraField } from "#shared/admin-api-example/field-docs.ts";
 import { listOfObjects, TEXT } from "#shared/admin-api-example/value-forms.ts";
 import { fieldViews } from "#shared/rest/api-body-fields.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
+import { NonNegativeNumberSchema } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 /**
@@ -31,12 +32,7 @@ export const ApiQuantitySchema: v.GenericSchema<number | string, number> =
 /** One `children` entry of a booking body. A NaN or negative `customPrice` is
  *  a parse error, never a stored price. */
 const childSelectionEntries = {
-  customPrice: v.optional(
-    v.pipe(v.number(), v.finite(), v.minValue(0)) as v.GenericSchema<
-      number,
-      number
-    >,
-  ),
+  customPrice: v.optional(NonNegativeNumberSchema),
   quantity: ApiQuantitySchema,
   slug: NonEmptyTextSchema,
 };

@@ -4,8 +4,6 @@ import { Liquid } from "liquidjs";
 import { once } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 
-export { Liquid };
-
 /** Create a Liquid engine with the application's shared filters. Pass
  * `outputEscape: "escape"` where the output is HTML, so every `{{ }}`
  * interpolation of user data renders HTML-escaped while template markup stays

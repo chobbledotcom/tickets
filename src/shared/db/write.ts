@@ -343,15 +343,17 @@ export const update = <Name extends TableName>(
   );
 };
 
+const deleteHead = (table: TableHandle<string>): SqlStatement =>
+  sql`DELETE FROM ${sqlName(table.name)}`;
+
 /** Remove the rows that `where` keeps. */
 export const deleteFrom = <Name extends TableName>(
   table: TableHandle<Name>,
-): Scoped<Name> => scoped(table, sql`DELETE FROM ${sqlName(table.name)}`);
+): Scoped<Name> => scoped(table, deleteHead(table));
 
 /** Remove the rows of any table that `condition` keeps, for code over a
  *  table handle whose concrete table is chosen at runtime. */
 export const deleteWhere = (
   table: TableHandle<string>,
   condition: Condition | readonly Condition[],
-): SqlStatement =>
-  sql`DELETE FROM ${sqlName(table.name)}${whereTail([condition].flat())}`;
+): SqlStatement => sql`${deleteHead(table)}${whereTail([condition].flat())}`;

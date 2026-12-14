@@ -6,23 +6,20 @@ import type { Buffer } from "node:buffer";
 import type { ClosableBrowser } from "#e2e/stop-browser.ts";
 import type { BrowserTimeoutTarget } from "#scripts/browser-options.ts";
 
-export type DomNode = HTMLElement | SVGElement;
-export type MouseButton = "left" | "middle" | "right";
-export type ClockTime = number | string | Date;
-export type SelectOptionValue =
-  | string
-  | string[]
-  | { label?: string; value?: string };
+type DomNode = HTMLElement | SVGElement;
+type MouseButton = "left" | "middle" | "right";
+type ClockTime = number | string | Date;
+type SelectOptionValue = string | string[] | { label?: string; value?: string };
 
-export interface TimeoutOptions {
+interface TimeoutOptions {
   timeout?: number;
 }
 
-export interface ForceOptions extends TimeoutOptions {
+interface ForceOptions extends TimeoutOptions {
   force?: boolean;
 }
 
-export interface DelayOptions extends TimeoutOptions {
+interface DelayOptions extends TimeoutOptions {
   delay?: number;
 }
 
@@ -38,7 +35,6 @@ export interface BrowserContextOptions {
   baseURL?: string;
   colorScheme?: "dark" | "light" | "no-preference" | null;
   deviceScaleFactor?: number;
-  ignoreHTTPSErrors?: boolean;
   locale?: string;
   reducedMotion?: "no-preference" | "reduce" | null;
   serviceWorkers?: "allow" | "block";
@@ -59,25 +55,23 @@ export interface CDPSession {
   send(method: string, params?: Record<string, unknown>): Promise<unknown>;
 }
 
-export interface BoundingBox {
+interface BoundingBox {
   height: number;
   width: number;
   x: number;
   y: number;
 }
 
-export interface LocatorFilterOptions {
+interface LocatorFilterOptions {
   has?: Locator;
-  hasNot?: Locator;
-  hasNotText?: string | RegExp;
   hasText?: string | RegExp;
 }
 
-export interface ExactTextOptions {
+interface ExactTextOptions {
   exact?: boolean;
 }
 
-export interface ScreenshotOptions extends TimeoutOptions {
+interface ScreenshotOptions extends TimeoutOptions {
   animations?: "allow" | "disabled";
   caret?: "hide" | "initial";
   clip?: BoundingBox;
@@ -87,15 +81,15 @@ export interface ScreenshotOptions extends TimeoutOptions {
   type?: "jpeg" | "png";
 }
 
-export interface NavigationOptions extends TimeoutOptions {
+interface NavigationOptions extends TimeoutOptions {
   waitUntil?: "commit" | "domcontentloaded" | "load" | "networkidle";
 }
 
-export interface ScreenshotTarget {
+interface ScreenshotTarget {
   screenshot(options?: ScreenshotOptions): Promise<Buffer>;
 }
 
-export interface EvaluateMethod<Node> {
+interface EvaluateMethod<Node> {
   <R>(pageFunction: (node: Node) => R | Promise<R>): Promise<R>;
   <R, Arg>(
     pageFunction: (node: Node, arg: Arg) => R | Promise<R>,
@@ -103,7 +97,7 @@ export interface EvaluateMethod<Node> {
   ): Promise<R>;
 }
 
-export interface LocatorRoot {
+interface LocatorRoot {
   getByLabel(text: string | RegExp, options?: ExactTextOptions): Locator;
   getByRole(
     role: string,
@@ -114,7 +108,7 @@ export interface LocatorRoot {
   locator(selector: string, options?: LocatorFilterOptions): Locator;
 }
 
-export interface FrameLocator extends LocatorRoot {
+interface FrameLocator extends LocatorRoot {
   frameLocator(selector: string): FrameLocator;
 }
 
@@ -123,21 +117,16 @@ export interface Frame extends LocatorRoot {
   url(): string;
 }
 
-export interface ElementHandle {
+interface ElementHandle {
   evaluate: EvaluateMethod<DomNode>;
 }
 
-export type LocatorStateChecks = Record<
-  | "isChecked"
-  | "isDisabled"
-  | "isEditable"
-  | "isEnabled"
-  | "isHidden"
-  | "isVisible",
+type LocatorStateChecks = Record<
+  "isChecked" | "isEnabled" | "isVisible",
   (options?: TimeoutOptions) => Promise<boolean>
 >;
 
-export interface InputFilePayload {
+interface InputFilePayload {
   buffer: Uint8Array;
   mimeType: string;
   name: string;
@@ -153,7 +142,6 @@ export interface Locator
   click(
     options?: ForceOptions & {
       button?: MouseButton;
-      modifiers?: string[];
       noWaitAfter?: boolean;
       position?: { x: number; y: number };
     },
@@ -197,27 +185,26 @@ export interface Locator
   ): Promise<void>;
 }
 
-export interface PlaywrightRequest {
+interface PlaywrightRequest {
   headers(): Record<string, string>;
   method(): string;
   postData(): string | null;
-  postDataJSON(): unknown;
   url(): string;
 }
 
-export interface HttpRequestOptions {
+interface HttpRequestOptions {
   headers?: Record<string, string>;
   maxRedirects?: number;
   method?: string;
 }
 
-export interface RouteRequestOptions extends HttpRequestOptions {
+interface RouteRequestOptions extends HttpRequestOptions {
   postData?: string | Uint8Array;
   url?: string;
 }
 
-export type RouteUrlMatcher = string | RegExp | ((url: URL) => boolean);
-export type RouteHandler = (
+type RouteUrlMatcher = string | RegExp | ((url: URL) => boolean);
+type RouteHandler = (
   route: Route,
   request: PlaywrightRequest,
 ) => Promise<void> | void;
@@ -237,7 +224,7 @@ export interface Route {
   request(): PlaywrightRequest;
 }
 
-export interface APIResponse {
+interface APIResponse {
   body(): Promise<Uint8Array>;
   headers(): Record<string, string>;
   json(): Promise<unknown>;
@@ -246,24 +233,24 @@ export interface APIResponse {
   text(): Promise<string>;
 }
 
-export interface APIRequestOptions extends HttpRequestOptions {
+interface APIRequestOptions extends HttpRequestOptions {
   data?: unknown;
   form?: Record<string, string | number | boolean>;
 }
 
-export type APIRequestContext = Record<
+type APIRequestContext = Record<
   "fetch" | "get" | "post",
   (url: string, options?: APIRequestOptions) => Promise<APIResponse>
 >;
 
-export interface Keyboard {
+interface Keyboard {
   down(key: string): Promise<void>;
   press(key: string, options?: { delay?: number }): Promise<void>;
   type(text: string, options?: { delay?: number }): Promise<void>;
   up(key: string): Promise<void>;
 }
 
-export interface Mouse {
+interface Mouse {
   click(
     x: number,
     y: number,
@@ -275,28 +262,25 @@ export interface Mouse {
   wheel(deltaX: number, deltaY: number): Promise<void>;
 }
 
-export interface Clock {
-  fastForward(ticks: number | string): Promise<void>;
+interface Clock {
   install(options?: { time?: ClockTime }): Promise<void>;
   pauseAt(time: ClockTime): Promise<void>;
   resume(): Promise<void>;
-  runFor(ticks: number | string): Promise<void>;
-  setFixedTime(time: ClockTime): Promise<void>;
 }
 
-export interface ConsoleMessage {
+interface ConsoleMessage {
   text(): string;
   type(): string;
 }
 
-export interface Dialog {
+interface Dialog {
   accept(promptText?: string): Promise<void>;
   dismiss(): Promise<void>;
   message(): string;
   type(): string;
 }
 
-export interface PageEventMap {
+interface PageEventMap {
   console: ConsoleMessage;
   dialog: Dialog;
   framenavigated: Frame;
@@ -361,7 +345,7 @@ export interface Page
       | string
       | ((arg: Arg extends ElementHandle ? DomNode : Arg) => R),
     arg?: Arg,
-    options?: TimeoutOptions & { polling?: number | "raf" },
+    options?: TimeoutOptions,
   ): Promise<unknown>;
   waitForLoadState(
     state?: "domcontentloaded" | "load" | "networkidle",
@@ -379,11 +363,8 @@ export interface BrowserContext extends BrowserTimeoutTarget {
     cookies: {
       domain?: string;
       expires?: number;
-      httpOnly?: boolean;
       name: string;
       path?: string;
-      sameSite?: "Lax" | "None" | "Strict";
-      secure?: boolean;
       url?: string;
       value: string;
     }[],
@@ -402,6 +383,6 @@ export interface Browser extends ClosableBrowser {
   newPage(options?: BrowserContextOptions): Promise<Page>;
 }
 
-export const chromium: {
+export declare const chromium: {
   launch(options?: LaunchOptions): Promise<Browser>;
 };

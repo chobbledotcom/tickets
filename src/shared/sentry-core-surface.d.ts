@@ -1,23 +1,23 @@
 /** Narrow `@sentry/core` surface used by the server error reporter. */
 
-/** @unread-fields provider-input: Deno @ts-types binds Breadcrumb in sentry-sdk.ts. */
+/** @unread-fields provider-input: ts-types binds Breadcrumb in sentry-sdk.ts. */
 interface Breadcrumb {
   message?: string | undefined;
 }
 
-/** @unread-fields provider-input: Deno @ts-types binds ErrorEvent in sentry-sdk.ts. */
+/** @unread-fields provider-input: ts-types binds ErrorEvent in sentry-sdk.ts. */
 export interface ErrorEvent {
   breadcrumbs?: Breadcrumb[] | undefined;
   event_id?: string | undefined;
   tags?: Record<string, unknown> | undefined;
 }
 
-/** @unread-fields provider-input: Deno @ts-types binds Integration in sentry-sdk.ts. */
+/** @unread-fields provider-input: ts-types binds Integration in sentry-sdk.ts. */
 export interface Integration {
   name: string;
 }
 
-/** @unread-fields provider-input: Deno @ts-types binds Scope in sentry-sdk.ts. */
+/** @unread-fields provider-input: ts-types binds Scope in sentry-sdk.ts. */
 export interface Scope {
   setClient(client: unknown): void;
   setExtras(extras: Record<string, unknown>): void;
@@ -49,7 +49,7 @@ type Envelope = [
   [Record<string, unknown>, Record<string, unknown>][],
 ];
 
-/** @unread-fields provider-input: Deno @ts-types binds Transport in sentry-sdk.ts. */
+/** @unread-fields provider-input: ts-types binds Transport in sentry-sdk.ts. */
 export interface Transport {
   send(envelope: Envelope): PromiseLike<TransportMakeRequestResponse>;
 }
@@ -57,13 +57,15 @@ export interface Transport {
 type StackLineParser = readonly [number, (line: string) => unknown];
 export type StackParser = (stack: string) => unknown[];
 
-export function createStackParser(...parsers: StackLineParser[]): StackParser;
+export declare function createStackParser(
+  ...parsers: StackLineParser[]
+): StackParser;
 
-export function createTransport(
+export declare function createTransport(
   options: BaseTransportOptions,
   makeRequest: (
     request: TransportRequest,
   ) => PromiseLike<TransportMakeRequestResponse>,
 ): Transport;
 
-export function nodeStackLineParser(): StackLineParser;
+export declare function nodeStackLineParser(): StackLineParser;

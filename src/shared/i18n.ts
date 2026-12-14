@@ -9,9 +9,6 @@
 // @ts-types="./intl-messageformat-surface.d.ts"
 import { IntlMessageFormat } from "intl-messageformat";
 import { lazyRef } from "#fp";
-
-export { IntlMessageFormat };
-
 import {
   ENGLISH_MESSAGE_LOADERS,
   type Messages,

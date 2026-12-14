@@ -6,7 +6,7 @@ import {
   renderEditableTemplate,
   validateEditableTemplate,
 } from "#shared/editable-template.ts";
-import { Liquid } from "#shared/liquid-engine.ts";
+import { Liquid } from "#test-utils/liquid.ts";
 
 describe("renderEditableTemplate", () => {
   it("renders the operator's template with the data it is given", async () => {

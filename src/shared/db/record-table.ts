@@ -78,12 +78,10 @@ type Ids = number | readonly number[];
 /** The condition that keeps the row with this id, or with one of these ids. A
  *  type parameter cannot name the `id` column of its node, so the condition
  *  names it by text. */
-const withId =
-  (word: string, ids: Ids): (() => Condition) =>
-  () =>
-    typeof ids === "number"
-      ? equal(named<number>(`${word}.id`), ids)
-      : among(named<number>(`${word}.id`), [...ids]);
+const idCondition = (word: string, ids: Ids): Condition =>
+  typeof ids === "number"
+    ? equal(named<number>(`${word}.id`), ids)
+    : among(named<number>(`${word}.id`), [...ids]);
 
 /** The read of every column of each row that `query` keeps. A type parameter
  *  hides the camelCase fields of the table, so the row type comes from its
@@ -97,7 +95,7 @@ const wholeRows = <Name extends TableName>(
 const rowsById = <Name extends TableWithId>(
   table: TableHandle<Name>,
   ids: Ids,
-) => from(table).where(withId(table.singular, ids));
+) => from(table).where(() => idCondition(table.singular, ids));
 
 /** What one operation on the row with an id gives back, by its kind. */
 type RowAnswer<Name extends TableName> = {
@@ -219,7 +217,7 @@ const updateRowStatement = async <Name extends TableWithId>(
         update(
           table,
           await storedValues<Name, Changes<Name>>(table, changes),
-        ).where((row) => [withId(table.name, id)(), guard(row)]),
+        ).where((row) => [idCondition(table.name, id), guard(row)]),
       );
 
 /** Run the statement that `build` makes, and give back the first row that it
@@ -244,7 +242,7 @@ const updateRow = firstRowOf(updateRowStatement, () => null);
 
 /** Remove the row with this id. */
 const deleteRow: ByRowId<"removed"> = async (table, id) => {
-  await execute(deleteWhere(table, withId(table.name, id)()));
+  await execute(deleteWhere(table, idCondition(table.name, id)));
 };
 
 /** The row values that a record input names: each input key that is a field

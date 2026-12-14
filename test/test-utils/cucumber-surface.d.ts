@@ -23,26 +23,26 @@ export interface ITestCaseHookParameter {
   result?: { status: string };
 }
 
-export interface IDefineTestCaseHookOptions {
+interface IDefineTestCaseHookOptions {
   tags?: string;
   timeout?: number;
 }
 
-export interface StepDefinitionOptions {
+interface StepDefinitionOptions {
   timeout?: number;
 }
 
-export type HookCode<TWorld = unknown> = (
+type HookCode<TWorld = unknown> = (
   this: TWorld,
   arg: ITestCaseHookParameter,
 ) => unknown;
 
-export type StepCode<TWorld = unknown, Args extends unknown[] = never[]> = (
+type StepCode<TWorld = unknown, Args extends unknown[] = never[]> = (
   this: TWorld,
   ...args: Args
 ) => unknown;
 
-export interface HookDefiner {
+interface HookDefiner {
   <TWorld = unknown>(code: HookCode<TWorld>): void;
   <TWorld = unknown>(
     options: IDefineTestCaseHookOptions,
@@ -50,7 +50,7 @@ export interface HookDefiner {
   ): void;
 }
 
-export interface StepDefiner {
+interface StepDefiner {
   <TWorld = unknown, Args extends unknown[] = never[]>(
     pattern: string | RegExp,
     code: StepCode<TWorld, Args>,
@@ -62,8 +62,8 @@ export interface StepDefiner {
   ): void;
 }
 
-export const After: HookDefiner;
-export const Before: HookDefiner;
-export const Given: StepDefiner;
-export const Then: StepDefiner;
-export const When: StepDefiner;
+export declare const After: HookDefiner;
+export declare const Before: HookDefiner;
+export declare const Given: StepDefiner;
+export declare const Then: StepDefiner;
+export declare const When: StepDefiner;

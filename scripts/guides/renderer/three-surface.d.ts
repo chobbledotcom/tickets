@@ -1,20 +1,20 @@
 /** Narrow Three.js surface used by the guide video renderer. */
 
-export const SRGBColorSpace: string;
-export const LinearFilter: number;
+export declare const SRGBColorSpace: string;
+export declare const LinearFilter: number;
 
-export class Color {
+export declare class Color {
   constructor(r: number, g: number, b: number);
 }
 
-export class Vector2 {
+export declare class Vector2 {
   x: number;
   y: number;
   constructor(x?: number, y?: number);
   set(x: number, y: number): this;
 }
 
-export class Vector4 {
+export declare class Vector4 {
   x: number;
   y: number;
   z: number;
@@ -23,14 +23,14 @@ export class Vector4 {
   set(x: number, y: number, z: number, w: number): this;
 }
 
-export class Object3D {
+declare class Object3D {
   position: { x: number; y: number; z: number };
   add(...objects: Object3D[]): this;
 }
 
-export class Scene extends Object3D {}
+export declare class Scene extends Object3D {}
 
-export class OrthographicCamera extends Object3D {
+export declare class OrthographicCamera extends Object3D {
   zoom: number;
   constructor(
     left: number,
@@ -43,15 +43,15 @@ export class OrthographicCamera extends Object3D {
   updateProjectionMatrix(): void;
 }
 
-export class PlaneGeometry {
+export declare class PlaneGeometry {
   constructor(width?: number, height?: number);
 }
 
-export class Material {
+export declare class Material {
   needsUpdate: boolean;
 }
 
-export class Texture {
+export declare class Texture {
   colorSpace: string;
   image: unknown;
   magFilter: number;
@@ -59,12 +59,12 @@ export class Texture {
   dispose(): void;
 }
 
-export class MeshBasicMaterial extends Material {
+export declare class MeshBasicMaterial extends Material {
   map: Texture | null;
   constructor(parameters?: { toneMapped?: boolean });
 }
 
-export class ShaderMaterial extends Material {
+export declare class ShaderMaterial extends Material {
   uniforms: Record<string, { value: unknown }>;
   constructor(parameters?: {
     depthTest?: boolean;
@@ -76,11 +76,11 @@ export class ShaderMaterial extends Material {
   });
 }
 
-export class Mesh extends Object3D {
+export declare class Mesh extends Object3D {
   constructor(geometry?: PlaneGeometry, material?: Material);
 }
 
-export class TextureLoader {
+export declare class TextureLoader {
   load(
     url: string,
     onLoad?: (data: Texture) => void,
@@ -89,7 +89,7 @@ export class TextureLoader {
   ): Texture;
 }
 
-export class WebGLRenderer {
+export declare class WebGLRenderer {
   constructor(parameters?: {
     alpha?: boolean;
     antialias?: boolean;

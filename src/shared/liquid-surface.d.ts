@@ -7,7 +7,7 @@ interface LiquidOptions {
   strictVariables?: boolean;
 }
 
-/** @unread-fields provider-input: Deno @ts-types binds Liquid in liquid-engine.ts. */
+/** @unread-fields provider-input: ts-types binds Liquid in liquid-engine.ts. */
 export declare class Liquid {
   constructor(options?: LiquidOptions);
   filters: Record<string, unknown>;

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { IntlMessageFormat } from "#i18n";
 import { buildReplacer } from "#shared/rebrand.ts";
+import { IntlMessageFormat } from "#test-utils/intl-messageformat.ts";
 
 describe("buildReplacer", () => {
   it("is an identity replacer when unset", () => {
