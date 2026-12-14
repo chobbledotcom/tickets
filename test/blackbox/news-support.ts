@@ -1,12 +1,7 @@
 /** Shared black-box helpers for the admin and public news test suites. */
 
 import { requireValue } from "#shared/required-value.ts";
-import {
-  type App,
-  createApp,
-  type Fields,
-  inProcess,
-} from "#test/blackbox/driver.ts";
+import type { App, Fields } from "#test/blackbox/driver.ts";
 import { boxText, followed, redirectOf } from "#test/blackbox/settings.ts";
 
 export const ADMIN_NEWS = "/admin/site/news";
@@ -22,33 +17,4 @@ export const createNewsPostForm = async (app: App, fields: Fields) => {
     )[1],
   );
   return { id, landed, slug: boxText(landed.html, "slug") };
-};
-
-/** Send a raw authenticated POST to a path with no live form, preserving cookies. */
-export const postRawForm = async (
-  app: App,
-  path: string,
-  csrfToken: string,
-  fields: Record<string, string>,
-) => {
-  const response = await inProcess(
-    new Request(`http://localhost${path}`, {
-      body: new URLSearchParams({ csrfToken, ...fields }),
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        cookie: app.cookieHeader(),
-        host: "localhost",
-        origin: "http://localhost",
-      },
-      method: "POST",
-    }),
-  );
-  const flashCookies = response.headers
-    .getSetCookie()
-    .map((line) => line.split(";")[0]);
-  const followApp = createApp(
-    inProcess,
-    [app.cookieHeader(), ...flashCookies].filter(Boolean).join("; "),
-  );
-  return { followApp, response };
 };

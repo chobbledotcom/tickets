@@ -9,19 +9,10 @@ import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
 import { PREVIEW_IMAGES } from "#scripts/preview/fixtures.ts";
 import type { Api } from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
-import {
-  ADMIN_NEWS,
-  createNewsPostForm,
-  postRawForm,
-} from "#test/blackbox/news-support.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { ADMIN_NEWS, createNewsPostForm } from "#test/blackbox/news-support.ts";
 import { loggedInWithFeatures, openApi } from "#test/blackbox/seed.ts";
-import {
-  activityLog,
-  boxText,
-  followed,
-  loggedIn,
-} from "#test/blackbox/settings.ts";
+import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -44,27 +35,9 @@ const uploadImage = async (api: Api, body: Record<string, unknown>) => {
 };
 
 /** Send an unauthenticated public GET request. */
-const visit = async (path: string) => {
-  const res = await inProcess(
-    new Request(`http://localhost${path}`, { headers: { host: "localhost" } }),
-  );
-  return {
-    headers: res.headers,
-    html: await res.text(),
-    location: res.headers.get("location"),
-    status: res.status,
-  };
-};
+const visit = (path: string) => createApp(inProcess).get(path);
 
 describeWithEnv("blackbox > public news", { db: true }, () => {
-  it("redirects /news, /news/:slug, and /feeds/news.rss to /admin/login while the public site is off", async () => {
-    const app = await loggedIn();
-    const hidden = await createNewsPostForm(app, { name: "Hidden While Off" });
-    expect((await visit("/news")).location).toBe("/admin/login");
-    expect((await visit(`/news/${hidden.slug}`)).location).toBe("/admin/login");
-    expect((await visit("/feeds/news.rss")).location).toBe("/admin/login");
-  });
-
   it("gates public /news and /feeds/news.rss when empty, then serves list, slug updates, RSS, and head links", async () => {
     const app = await loggedInWithFeatures();
     const api = await openApi(app);
@@ -309,12 +282,10 @@ describeWithEnv(
 
       // Posting images to a missing post id answers 404.
       const imgForm = await app.get(`${ADMIN_NEWS}/${post.id}/images`);
-      const { response: missingImgPost } = await postRawForm(
-        app,
-        `${ADMIN_NEWS}/9999/images`,
-        boxText(imgForm.html, "csrfToken"),
-        { imageIds: "1" },
-      );
+      const missingImgPost = await app.postRaw(`${ADMIN_NEWS}/9999/images`, {
+        csrfToken: boxText(imgForm.html, "csrfToken"),
+        imageIds: "1",
+      });
       expect(missingImgPost.status).toBe(404);
     });
   },

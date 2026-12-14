@@ -1,5 +1,12 @@
+/**
+ * Technical database invariants for `site_page_items`: in-transaction integrity
+ * guards, direct (no-tx) removal, page-scoped composite-key arrange with stale
+ * ids, atomic cascade delete keeping library images, and request-cache
+ * invalidation.
+ */
+
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
@@ -13,7 +20,6 @@ import {
   removePageItem,
   sitePageItemOrder,
 } from "#db/site-page-items.ts";
-
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -21,171 +27,74 @@ import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describeWithEnv("db > site-page-items", { db: true }, () => {
-  describe("page items", () => {
-    it("addPageItem appends with the next sort_order and includes page_id", async () => {
-      const p = await createTestSitePage("host");
-      await addPageItem(p.id, "listing", 100);
-      await addPageItem(p.id, "group", 200);
-      const items = await getItemsForPage(p.id);
-      expect(items).toEqual([
-        { itemId: 100, itemType: "listing", pageId: p.id, sortOrder: 0 },
-        { itemId: 200, itemType: "group", pageId: p.id, sortOrder: 1 },
-      ]);
-    });
+  it("enforces missing-page, duplicate, single-parent, self-loop, and ancestor-cycle guards in transaction", async () => {
+    const a = await createTestSitePage("anc-a");
+    const b = await createTestSitePage("anc-b");
+    const c = await createTestSitePage("anc-c");
 
-    it("the same item cannot be added to one page twice (unique key)", async () => {
-      const p = await createTestSitePage("dupe");
-      expect(await addPageItem(p.id, "listing", 7)).toBe(true);
-      // A repeat is reported as a conflict (false), not inserted a second time.
-      expect(await addPageItem(p.id, "listing", 7)).toBe(false);
-      expect((await getItemsForPage(p.id)).length).toBe(1);
-    });
+    expect(await addPageItem(9999, "listing", 1)).toBe(false);
+    expect(await addPageItem(a.id, "page", 9999)).toBe(false);
+    expect(await addPageItem(a.id, "page", a.id)).toBe(false);
+    expect(await addPageItem(a.id, "listing", 7)).toBe(true);
+    expect(await addPageItem(a.id, "listing", 7)).toBe(false);
 
-    it("a page cannot be nested under two parents (single-parent guard)", async () => {
-      const parentA = await createTestSitePage("pa");
-      const parentB = await createTestSitePage("pb");
-      const child = await createTestSitePage("child");
-      await addPageItem(parentA.id, "page", child.id);
-      expect(await addPageItem(parentB.id, "page", child.id)).toBe(false);
-      // Only the first parent's edge exists.
-      const edges = (await getAllPageItems()).filter(
-        (e) => e.itemType === "page" && e.itemId === child.id,
-      );
-      expect(edges).toEqual([
-        {
-          itemId: child.id,
-          itemType: "page",
-          pageId: parentA.id,
-          sortOrder: 0,
-        },
-      ]);
-    });
-
-    it("an add is rejected when the host or child page is missing", async () => {
-      const p = await createTestSitePage("existing");
-      // Host page vanished (stale add racing a delete): no dangling edge.
-      expect(await addPageItem(9999, "listing", 1)).toBe(false);
-      // Child page vanished: the page edge would dangle, so it is rejected.
-      expect(await addPageItem(p.id, "page", 9999)).toBe(false);
-      expect(await getAllPageItems()).toEqual([]);
-    });
-
-    it("a page cannot be nested inside itself (N4 self-loop)", async () => {
-      const p = await createTestSitePage("self");
-      expect(await addPageItem(p.id, "page", p.id)).toBe(false);
-      expect(await getItemsForPage(p.id)).toEqual([]);
-    });
-
-    it("a page cannot be nested under its own descendant (N4 cycle)", async () => {
-      // A contains B; nesting A under B would close an A→B→A loop.
-      const a = await createTestSitePage("anc-a");
-      const b = await createTestSitePage("anc-b");
-      await addPageItem(a.id, "page", b.id);
-      expect(await addPageItem(b.id, "page", a.id)).toBe(false);
-      expect(await getItemsForPage(b.id)).toEqual([]);
-    });
-
-    it("removePageItem drops one edge by composite key", async () => {
-      const p = await createTestSitePage("rm");
-      await addPageItem(p.id, "listing", 1);
-      await addPageItem(p.id, "group", 1); // same numeric id, different type
-      await removePageItem(p.id, "listing", 1);
-      expect((await getItemsForPage(p.id)).map((i) => i.itemType)).toEqual([
-        "group",
-      ]);
-    });
-
-    it("sitePageItemOrder arranges by full composite key", async () => {
-      const p = await createTestSitePage("swap");
-      const q = await createTestSitePage("swap-other");
-      await addPageItem(p.id, "listing", 5);
-      await addPageItem(p.id, "group", 5);
-      await addPageItem(q.id, "listing", 5); // same type+id on ANOTHER page
-      await sitePageItemOrder.arrange({
-        keys: [
-          ["group", 5],
-          ["listing", 5],
-        ],
-        scope: p.id,
-      });
-      const items = await getItemsForPage(p.id);
-      expect(items).toEqual([
-        { itemId: 5, itemType: "group", pageId: p.id, sortOrder: 0 },
-        { itemId: 5, itemType: "listing", pageId: p.id, sortOrder: 1 },
-      ]);
-      // page_id is part of the match: the other page's row is untouched.
-      expect((await getItemsForPage(q.id))[0]?.sortOrder).toBe(0);
-    });
-
-    it("sitePageItemOrder skips an item that is gone", async () => {
-      const p = await createTestSitePage("noop");
-      await addPageItem(p.id, "listing", 1);
-      await sitePageItemOrder.arrange({
-        keys: [
-          ["group", 999],
-          ["listing", 1],
-        ],
-        scope: p.id,
-      });
-      expect((await getItemsForPage(p.id))[0]?.sortOrder).toBe(1);
-    });
+    expect(await addPageItem(a.id, "page", b.id)).toBe(true);
+    expect(await addPageItem(c.id, "page", b.id)).toBe(false);
+    expect(await addPageItem(b.id, "page", a.id)).toBe(false);
+    expect(await getItemsForPage(b.id)).toEqual([]);
   });
 
-  describe("cascade delete + edge cleanup", () => {
-    it("deleteSitePageWithEdges removes the row, its items, and edges naming it", async () => {
-      const parent = await createTestSitePage("parent");
-      const child = await createTestSitePage("kid");
-      await addPageItem(parent.id, "page", child.id);
-      await addPageItem(child.id, "listing", 42);
+  it("removes directly by composite key and arranges per page while skipping gone items", async () => {
+    const p = await createTestSitePage("swap");
+    const q = await createTestSitePage("swap-other");
+    await addPageItem(p.id, "listing", 5);
+    await addPageItem(p.id, "group", 5);
+    await addPageItem(q.id, "listing", 5);
 
+    await sitePageItemOrder.arrange({
+      keys: [
+        ["group", 999],
+        ["group", 5],
+        ["listing", 5],
+      ],
+      scope: p.id,
+    });
+    expect(await getItemsForPage(p.id)).toEqual([
+      { itemId: 5, itemType: "group", pageId: p.id, sortOrder: 1 },
+      { itemId: 5, itemType: "listing", pageId: p.id, sortOrder: 2 },
+    ]);
+    expect((await getItemsForPage(q.id))[0]?.sortOrder).toBe(0);
+
+    await removePageItem(p.id, "listing", 5);
+    expect((await getItemsForPage(p.id)).map((i) => i.itemType)).toEqual([
+      "group",
+    ]);
+  });
+
+  it("cascades row, incoming/outgoing edges, and image uses while keeping library images and clearing cache", async () => {
+    const parent = await createTestSitePage("parent");
+    const child = await createTestSitePage("kid");
+    const image = await makeImage("Page hero");
+    await addPageItem(parent.id, "page", child.id);
+    await addPageItem(child.id, "listing", 42);
+    await appendImageToItem(image.id, { id: child.id, kind: "page" });
+
+    await withRequestContext(async () => {
+      expect((await getAllPageItems()).length).toBe(2);
       await deleteSitePageWithEdges(child.id);
-      invalidatePageItemsCache();
-
-      expect(await records.site_pages.find(child.id)).toBeNull();
-      const edges = await getAllPageItems();
-      // No edge references the deleted child (as parent OR as page item).
-      expect(edges.some((e) => e.pageId === child.id)).toBe(false);
-      expect(
-        edges.some((e) => e.itemType === "page" && e.itemId === child.id),
-      ).toBe(false);
+      expect(await getAllPageItems()).toEqual([]);
     });
+    expect(await records.site_pages.find(child.id)).toBeNull();
+    expect(await getImagesForItem("page", child.id)).toEqual([]);
+    expect(await records.images.find(image.id)).not.toBeNull();
 
-    it("deleteSitePageWithEdges prunes the page's image uses but keeps the images", async () => {
-      const page = await createTestSitePage("with-image");
-      const image = await makeImage("Page hero");
-      await appendImageToItem(image.id, { id: page.id, kind: "page" });
-      expect((await getImagesForItem("page", page.id)).length).toBe(1);
-
-      await deleteSitePageWithEdges(page.id);
-
-      // The link is gone, but the image itself stays in the library.
-      expect(await getImagesForItem("page", page.id)).toEqual([]);
-      expect(await records.images.find(image.id)).not.toBeNull();
-    });
-
-    it("a page-item write clears the request-scoped edge cache", async () => {
-      const p = await createTestSitePage("cachebust");
-      await addPageItem(p.id, "listing", 1); // seed one edge (outside the scope)
-      await withRequestContext(async () => {
-        expect((await getAllPageItems()).length).toBe(1); // warm the cache
-        await removePageItem(p.id, "listing", 1); // write auto-invalidates it
-        expect(await getAllPageItems()).toEqual([]); // must re-fetch fresh
-      });
-    });
-
-    it("clearItemEdgesStatement removes every edge pointing at a listing/group", async () => {
-      const p1 = await createTestSitePage("h1");
-      const p2 = await createTestSitePage("h2");
-      await addPageItem(p1.id, "listing", 50);
-      await addPageItem(p2.id, "listing", 50);
-      await executeBatch([
-        clearItemEdgesStatement(sitePageItemTargets.of("listing")(50)),
-      ]);
-      invalidatePageItemsCache();
-      const edges = await getAllPageItems();
-      expect(
-        edges.some((e) => e.itemType === "listing" && e.itemId === 50),
-      ).toBe(false);
-    });
+    const other = await createTestSitePage("h2");
+    await addPageItem(parent.id, "listing", 50);
+    await addPageItem(other.id, "listing", 50);
+    await executeBatch([
+      clearItemEdgesStatement(sitePageItemTargets.of("listing")(50)),
+    ]);
+    invalidatePageItemsCache();
+    expect(await getAllPageItems()).toEqual([]);
   });
 });
