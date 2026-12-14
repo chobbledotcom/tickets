@@ -1,10 +1,5 @@
-/**
- * Admin JSON API routes for booking stock allocations
- * (`/api/admin/stock-allocations*`) and the future-day stock forecast
- * (`GET /api/admin/warehouse/forecast`).
- */
+/** Admin API for stock allocations and the warehouse forecast. */
 
-import { omit } from "@std/collections";
 import * as v from "valibot";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -16,7 +11,6 @@ import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts"
 import {
   type AllocateStockError,
   allocateStockToBooking,
-  type StockAllocation,
 } from "#db/stock/allocations.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { respondStockForecast } from "#routes/admin/stock-forecast.ts";
@@ -24,7 +18,6 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   StockAllocationKitConflictSchema,
   stockAllocationApi,
@@ -33,12 +26,8 @@ import {
   wireStockAllocationTransition,
   wireStockForecast,
 } from "#shared/admin-api-stock-allocations.ts";
-import {
-  apiFaultText,
-  oneOfRule,
-  readParam,
-  singleOr,
-} from "#shared/param-faults.ts";
+import type { SnakeWord } from "#shared/column-names.ts";
+import { apiFaultText } from "#shared/param-faults.ts";
 import {
   formatAllocateError,
   stockAllocationRefusals,
@@ -49,77 +38,34 @@ import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { refusalVerdict } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
-import {
-  errorResult,
-  okResult,
-  type Result,
-  requireSuccess,
-} from "#shared/result.ts";
 import { allocationCreateFromWire } from "#shared/stock/allocation-wire.ts";
-import { POSITIVE_WHOLE_NUMBER_RULE } from "#shared/stock/filter-parse.ts";
-import { StockAllocationStatusSchema } from "#shared/stock/machines.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { readStockFilters } from "#shared/stock/filter-parse.ts";
 import { stockRowBodyRoute } from "./api-stock-links.ts";
 
-const ALLOCATION_RESOURCE = ADMIN_API_RESOURCES["stock-allocations"];
 const allocationPolicy = recordJsonPolicy("stockItems");
 const forecastPolicy = recordJsonPolicy("stockForecast");
 const allocationExistsPrimary = stockRowExistsPrimary(tables.stock_allocations);
 
-const OptionalPositiveIntSpec = singleOr(
-  PositiveIntSchema,
-  POSITIVE_WHOLE_NUMBER_RULE,
-  null,
-);
-const OptionalStatusSpec = singleOr(
-  StockAllocationStatusSchema,
-  oneOfRule(StockAllocationStatusSchema),
-  null,
-);
-
-const wireAllocation = (row: StockAllocation) =>
-  wireStockAllocation(omit(row, ["idempotencyKey"]));
-
-const FILTER_INT_KEYS = [
-  ["attendee_id", "attendeeId"],
-  ["listing_attendee_id", "listingAttendeeId"],
-  ["stock_item_id", "stockItemId"],
-] as const;
-
-const parseAllocationListFilters = (
-  params: URLSearchParams,
-): Result<StockAllocationListFilters, string> => {
-  const ints = FILTER_INT_KEYS.map(
-    ([wire, key]) =>
-      [key, readParam(params, wire, OptionalPositiveIntSpec)] as const,
-  );
-  const badInt = ints.find(([, res]) => !res.ok);
-  if (badInt !== undefined && !badInt[1].ok) {
-    return errorResult(apiFaultText(badInt[1].error));
-  }
-  const status = readParam(params, "status", OptionalStatusSpec);
-  if (!status.ok) return errorResult(apiFaultText(status.error));
-  const idFilters = Object.fromEntries(
-    ints.map(([key, res]) => [key, requireSuccess(res) ?? undefined]),
-  ) as Pick<
-    StockAllocationListFilters,
-    "attendeeId" | "listingAttendeeId" | "stockItemId"
-  >;
-  return okResult({
-    ...idFilters,
-    status: status.value ?? undefined,
-  });
+const filters = stockAllocationApi.filters satisfies {
+  [K in keyof StockAllocationListFilters]-?: readonly [
+    SnakeWord<K>,
+    {
+      readonly schema: v.GenericSchema<string[], StockAllocationListFilters[K]>;
+    },
+  ];
 };
 
 const handleListAllocations: RouteHandlerFn = (request) =>
   withAuth(request, allocationPolicy, async () => {
-    const parsed = parseAllocationListFilters(
-      new URL(request.url).searchParams,
-    );
-    if (!parsed.ok) return apiErrorResponse(parsed.error);
-    const rows = await listStockAllocations(parsed.value);
+    const params = new URL(request.url).searchParams;
+    const {
+      errors: [fault],
+      values,
+    } = readStockFilters(params, filters);
+    if (fault) return apiErrorResponse(apiFaultText(fault));
+    const rows = await listStockAllocations(values);
     return jsonResponse({
-      "stock-allocations": rows.map(wireAllocation),
+      [stockAllocationApi.path]: rows.map(wireStockAllocation),
     });
   });
 
@@ -127,41 +73,28 @@ const handleGetAllocation: RouteHandlerFn = (request, params) =>
   withAuth(request, allocationPolicy, async () => {
     const row = await getStockAllocation(params.allocationId as number);
     return row === null
-      ? apiFailureResponse(ALLOCATION_RESOURCE.label, { kind: "not-found" })
-      : jsonResponse({ allocation: wireAllocation(row) });
+      ? apiFailureResponse(stockAllocationApi.label, { kind: "not-found" })
+      : jsonResponse({ allocation: wireStockAllocation(row) });
   });
 
 const allocationCreateErrorResponse = (
   failure: AllocateStockError,
 ): Response => {
+  const { code } = failure;
   const error = formatAllocateError(failure);
-  if (failure.code === "kit_blocked") {
-    return jsonResponse(
-      v.parse(StockAllocationKitConflictSchema, {
-        blockers: requireValue(
-          failure.blockers,
-          "kit_blocked missing blockers",
-        ),
-        code: "kit_blocked",
-        error,
-      }),
-      409,
-    );
-  }
-  return jsonResponse(
-    {
-      ...(failure.available !== undefined
-        ? { available: failure.available }
-        : {}),
-      code: failure.code,
-      ...(failure.conflictDay ? { conflict_day: failure.conflictDay } : {}),
-      error,
-      ...(failure.requested !== undefined
-        ? { requested: failure.requested }
-        : {}),
-    },
-    stockAllocationRefusals.status(failure.code),
-  );
+  const shortage = code === "insufficient_quantity" ? failure : undefined;
+  const day = "conflictDay" in failure ? failure.conflictDay : null;
+  const body =
+    code === "kit_blocked"
+      ? v.parse(StockAllocationKitConflictSchema, { ...failure, error })
+      : {
+          available: shortage?.available,
+          code,
+          conflict_day: day ?? undefined,
+          error,
+          requested: shortage?.requested,
+        };
+  return jsonResponse(body, stockAllocationRefusals.status(code));
 };
 
 const handleCreateAllocation: RouteHandlerFn = (request) =>
@@ -173,12 +106,7 @@ const handleCreateAllocation: RouteHandlerFn = (request) =>
     );
     if (!result.ok) return allocationCreateErrorResponse(result.error);
     return jsonResponse(
-      wireStockAllocationCreate({
-        accessoryAllocations:
-          result.value.accessoryAllocations.map(wireAllocation),
-        allocation: wireAllocation(result.value.allocation),
-        replayed: result.value.replayed,
-      }),
+      wireStockAllocationCreate(result.value),
       result.value.replayed ? 200 : 201,
     );
   });
@@ -187,7 +115,7 @@ const handleTransitionAllocation: RouteHandlerFn = stockRowBodyRoute(
   {
     exists: allocationExistsPrimary,
     idParam: "allocationId",
-    label: ALLOCATION_RESOURCE.label,
+    label: stockAllocationApi.label,
     policy: allocationPolicy,
     schema: stockAllocationApi.custom.transition.bodySchema,
   },
@@ -198,7 +126,7 @@ const handleTransitionAllocation: RouteHandlerFn = stockRowBodyRoute(
     });
     if (!moved.ok) {
       return apiFailureResponse(
-        ALLOCATION_RESOURCE.label,
+        stockAllocationApi.label,
         refusalVerdict(stockAllocationRefusals, moved.error.code),
       );
     }
@@ -208,7 +136,7 @@ const handleTransitionAllocation: RouteHandlerFn = stockRowBodyRoute(
     );
     return jsonResponse(
       wireStockAllocationTransition({
-        allocation: wireAllocation(updated),
+        allocation: updated,
         warnings: moved.value.warnings,
       }),
     );
@@ -216,7 +144,7 @@ const handleTransitionAllocation: RouteHandlerFn = stockRowBodyRoute(
 );
 
 /** Admin JSON API routes for `/api/admin/stock-allocations*`. */
-export const stockAllocationApiRoutes = gatedByFeature(ALLOCATION_RESOURCE, {
+export const stockAllocationApiRoutes = gatedByFeature(stockAllocationApi, {
   "GET /api/admin/stock-allocations": handleListAllocations,
   "GET /api/admin/stock-allocations/:allocationId": handleGetAllocation,
   "POST /api/admin/stock-allocations": handleCreateAllocation,

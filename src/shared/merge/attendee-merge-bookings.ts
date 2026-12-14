@@ -58,14 +58,13 @@ export const mergeBookingWrites = (
     move: bookingMoveOf(item, copiesSource),
     row: item.sourceBooking,
   }));
-  const kinds = moves.map(({ move }) => move);
   const replaced = moves.filter(({ move }) => move === "replaced");
   const copied = moves.filter(({ move }) => move !== "skipped");
   const movedSlots = copied.map(({ row }) => slotOfRow(row));
   return {
-    bookingsMoved: kinds.filter((kind) => kind === "moved").length,
+    bookingsMoved: copied.length - replaced.length,
     bookingsReplacedTarget: replaced.length,
-    bookingsSkipped: kinds.filter((kind) => kind === "skipped").length,
+    bookingsSkipped: items.length - copied.length,
     copiedRows: new Set(movedSlots.map((slot) => bookingSlotKey(...slot))),
     rowStatements: [
       moveRemovedLineAnswerHistory(sourceId, targetId),

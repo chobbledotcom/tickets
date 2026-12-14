@@ -2,6 +2,8 @@
 /** Wire schemas and HTML form readers for stock allocations. */
 
 import * as v from "valibot";
+import { isNotNullish } from "#fp";
+import { camelCaseKeys } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { AllocationCoreFields } from "#shared/stock/allocations.ts";
@@ -20,10 +22,10 @@ import {
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
-import { parseSignedInt } from "#shared/validation/number.ts";
+import { parsePositiveInt, parseSignedInt } from "#shared/validation/number.ts";
 
 /* jscpd:ignore-start -- static schema declarations */
-/** One stock allocation row as the admin API returns it. */
+/** Only these fields can leave the API. The replay key stays private. */
 export const StockAllocationRowSchema = v.object({
   created: v.string(),
   id: PositiveWholeNumber,
@@ -86,21 +88,11 @@ export type AllocationTransitionTarget = {
   readonly revision: number;
 };
 
-/** Convert a validated wire allocation create payload to camelCase input. */
 export const allocationCreateFromWire = (
   body: v.InferOutput<typeof CreateStockAllocationBodySchema>,
-) => ({
-  ...(body.idempotency_key === undefined
-    ? {}
-    : { idempotencyKey: body.idempotency_key }),
-  includeKit: body.include_kit,
-  listingAttendeeId: body.listing_attendee_id,
-  quantity: body.quantity,
-  status: body.status,
-  stockItemId: body.stock_item_id,
-});
+) => camelCaseKeys(body);
 
-/** Read and validate the HTML Allocate Stock form against the API body schema. */
+/** A blank box uses the same default as an omitted JSON field. */
 export const readAllocateStockForm = (
   form: FormParams,
 ): Result<
@@ -109,15 +101,13 @@ export const readAllocateStockForm = (
   },
   "booking_missing" | "item_missing" | "quantity_invalid" | "status_invalid"
 > => {
-  const statusRaw = form.getString("status").trim();
-  const quantityRaw = form.getString("quantity").trim();
+  const includeKit = form.getString("includeKit");
+  const quantity = form.getString("quantity");
   const parsed = v.safeParse(CreateStockAllocationBodySchema, {
-    include_kit:
-      form.getString("includeKit") === "true" ||
-      form.getString("includeKit") === "1",
+    include_kit: includeKit === "true" || includeKit === "1" ? true : undefined,
     listing_attendee_id: parseSignedInt(form.getString("listingAttendeeId")),
-    quantity: quantityRaw === "" ? UNIT_QUANTITY : parseSignedInt(quantityRaw),
-    status: statusRaw === "" ? ALLOCATION_CREATE_STATUSES[0] : statusRaw,
+    quantity: quantity === "" ? undefined : parseSignedInt(quantity),
+    status: form.getString("status") || undefined,
     stock_item_id: parseSignedInt(form.getString("stockItemId")),
   });
   if (!parsed.success) {
@@ -135,14 +125,12 @@ export const readAllocateStockForm = (
 const parseTargetPair = (raw: string): AllocationTransitionTarget | null => {
   const sep = raw.indexOf(":");
   if (sep === -1) return null;
-  const id = parseSignedInt(raw.slice(0, sep));
-  const revision = parseSignedInt(raw.slice(sep + 1));
-  if (id === null || id < 1 || revision === null || revision < 1) return null;
-  return { id, revision };
+  const id = parsePositiveInt(raw.slice(0, sep));
+  const revision = parsePositiveInt(raw.slice(sep + 1));
+  return id === null || revision === null ? null : { id, revision };
 };
 
-/** Read one or many `id:revision` allocation targets and one event from a
- *  transition form submission. */
+/** A bulk form gives one `id:revision` pair per target. */
 export const readAllocationTransitionForm = (
   form: FormParams,
 ): Result<
@@ -162,14 +150,8 @@ export const readAllocationTransitionForm = (
     rawTargets.length > 0
       ? rawTargets
       : [`${form.getString("allocationId")}:${form.getString(REVISION_FIELD)}`];
-  const parsed = candidates.map(parseTargetPair);
-  if (parsed.some((entry) => entry === null)) {
-    return errorResult("invalid_targets");
-  }
-  return okResult({
-    event: eventParsed.output,
-    targets: parsed.filter(
-      (entry): entry is AllocationTransitionTarget => entry !== null,
-    ),
-  });
+  const targets = candidates.map(parseTargetPair);
+  return targets.every(isNotNullish)
+    ? okResult({ event: eventParsed.output, targets })
+    : errorResult("invalid_targets");
 };

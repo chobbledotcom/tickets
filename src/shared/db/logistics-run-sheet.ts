@@ -29,6 +29,7 @@ import {
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
+import { itemAt } from "#shared/required-value.ts";
 
 /** Which leg of a delivery a run-sheet entry represents. */
 export type DeliveryLegKind = "start" | "end";
@@ -100,40 +101,23 @@ const runSheetLegWhere = (
         AND ${column("quantity")} > 0`;
 };
 
-/** Collapse the identical legs a multi-path booking yields (a listing booked
- *  * through a package beside its standalone or second-package row is several
- *  * `listing_attendees` rows) into ONE run-sheet entry: the agents, dates and
- *  * times are written per listing and {@link setLegDone} completes every path
- *  * row together, so the paths are one physical drop-off/collection. A
- *  * collapsed leg reads done only when EVERY path row is done — a path added
- *  * after the run was ticked resurfaces as outstanding. */
+/** All paths to the same listing share a leg. A new path can reopen it. */
 const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] => {
-  const byIdentity = new Map<string, AgentRunLeg>();
-  for (const leg of legs) {
-    const key = [
+  const groups = Map.groupBy(legs, (leg) =>
+    JSON.stringify([
       leg.attendeeId,
       leg.listingId,
       leg.kind,
       leg.agentId,
       leg.date,
       leg.time,
-    ].join("|");
-    const seen = byIdentity.get(key);
-    byIdentity.set(
-      key,
-      seen === undefined
-        ? leg
-        : {
-            ...seen,
-            done: seen.done && leg.done,
-            listingAttendeeIds: [
-              ...seen.listingAttendeeIds,
-              ...leg.listingAttendeeIds,
-            ],
-          },
-    );
-  }
-  return [...byIdentity.values()];
+    ]),
+  );
+  return Array.from(groups.values(), (paths) => ({
+    ...itemAt(paths, 0, "A delivery leg must have a path"),
+    done: paths.every((leg) => leg.done),
+    listingAttendeeIds: paths.flatMap((leg) => leg.listingAttendeeIds),
+  }));
 };
 
 /**

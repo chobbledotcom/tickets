@@ -1,187 +1,137 @@
-/** Pure unit tests for future-day stock forecast computation. */
-
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { AllocationCoreFields } from "#shared/stock/allocations.ts";
 import { computeStockForecast } from "#shared/stock/forecast.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { stockKitLink } from "#test/shared/stock/stock-measure-fixtures.ts";
+import { testDate } from "#test-utils/dates.ts";
 
-const day = (text: string) => parseDateStringOrThrow(text, "test day");
+type ForecastInput = Parameters<typeof computeStockForecast>[0];
+type ForecastBooking = ForecastInput["bookings"][number];
+type ForecastItem = ForecastInput["items"][number];
+
+const today = testDate("2026-06-12");
+const sat = testDate("2026-06-13");
+const sun = testDate("2026-06-14");
+const thursday = { endDay: today, startDay: testDate("2026-06-11") };
+
+const booking = (
+  attendeeId: number,
+  attendeeName: string,
+  listingAttendeeId: number,
+  overrides: Partial<ForecastBooking> = {},
+): ForecastBooking => ({
+  attendeeId,
+  attendeeName,
+  listingAttendeeId,
+  listingId: 1,
+  listingName: "Bell Tent",
+  quantity: 1,
+  refunded: false,
+  window: { endDay: sun, startDay: sat },
+  ...overrides,
+});
+
+const allocation = (
+  listingAttendeeId: number,
+  stockItemId: number,
+  status: AllocationCoreFields["status"],
+  quantity = 1,
+): AllocationCoreFields => ({
+  listingAttendeeId,
+  quantity,
+  status,
+  stockItemId,
+});
+
+const item = (
+  id: number,
+  name: string,
+  sku: string,
+  overrides: Partial<ForecastItem>,
+): ForecastItem => ({
+  id,
+  name,
+  poolId: null,
+  quantity: 1,
+  sku,
+  status: "available",
+  trackingMode: "unit",
+  ...overrides,
+});
+
+const itemLink = (
+  listingId: number,
+  stockItemId: number,
+  quantityRequired = 1,
+) => ({ listingId, quantityRequired, stockItemId });
+
+const unassigned = (
+  attendeeId: number,
+  attendeeName: string,
+  listingAttendeeId: number,
+  listingName: string,
+  unassignedCount: number,
+) => ({
+  attendeeId,
+  attendeeName,
+  listingAttendeeId,
+  listingName,
+  unassignedCount,
+});
+
+const paHire = { listingId: 10, listingName: "PA Hire" };
+const paBooking = booking(10, "Alice Full", 201, paHire);
 
 describe("stock forecast pure rules", () => {
-  it("computes pool and standalone shortages with zero double-counting and raises alerts", () => {
+  it("counts each booking once across days and keeps stock held after a refund", () => {
     const forecast = computeStockForecast({
       allocations: [
-        // Alice has TENT-01 reserved for Sat (pool 1) -> counts once (max(2, 1) = 2, 1 unassigned).
-        {
-          listingAttendeeId: 101,
-          quantity: 1,
-          status: "reserved",
-          stockItemId: 10,
-        },
-        // Bob has TENT-03 (currently in maintenance!) reserved for Sat -> out_of_service_assigned alert!
-        {
-          listingAttendeeId: 102,
-          quantity: 1,
-          status: "reserved",
-          stockItemId: 12,
-        },
-        // Refunded booking still holding 5 chairs on Sat -> refunded_with_stock alert!
-        {
-          listingAttendeeId: 103,
-          quantity: 5,
-          status: "reserved",
-          stockItemId: 20,
-        },
-        // Late return from Thursday still checked_out -> overdue_return alert on Fri & Sat!
-        {
-          listingAttendeeId: 104,
-          quantity: 1,
-          status: "checked_out",
-          stockItemId: 11,
-        },
-        // Undated booking holding 2 chairs -> counted in undatedActiveAllocations only.
-        {
-          listingAttendeeId: 105,
-          quantity: 2,
-          status: "reserved",
-          stockItemId: 20,
-        },
+        allocation(101, 10, "reserved"),
+        allocation(102, 12, "reserved"),
+        allocation(103, 20, "reserved", 5),
+        allocation(104, 11, "checked_out"),
+        allocation(105, 20, "reserved", 2),
       ],
       bookings: [
-        // Alice: Sat-Sun daily booking for 2 Bell Tents (pool 1) + 10 chairs (item 20) + 10 pegs (kit accessory 21).
-        {
-          attendeeId: 1,
-          attendeeName: "Alice",
-          listingAttendeeId: 101,
-          listingId: 1,
-          listingName: "Bell Tent",
+        booking(1, "Alice", 101, {
           quantity: 2,
-          refunded: false,
-          window: { endDay: day("2026-06-15"), startDay: day("2026-06-13") },
-        },
-        // Bob: Sat single-day booking for 1 Bell Tent.
-        {
-          attendeeId: 2,
-          attendeeName: "Bob",
-          listingAttendeeId: 102,
-          listingId: 1,
-          listingName: "Bell Tent",
-          quantity: 1,
-          refunded: false,
-          window: { endDay: day("2026-06-14"), startDay: day("2026-06-13") },
-        },
-        // Carol: Refunded booking on Sat.
-        {
-          attendeeId: 3,
-          attendeeName: "Carol",
-          listingAttendeeId: 103,
-          listingId: 1,
-          listingName: "Bell Tent",
-          quantity: 1,
-          refunded: true,
-          window: { endDay: day("2026-06-14"), startDay: day("2026-06-13") },
-        },
-        // Late return from Thursday.
-        {
-          attendeeId: 4,
-          attendeeName: "Late Dave",
-          listingAttendeeId: 104,
-          listingId: 1,
-          listingName: "Bell Tent",
-          quantity: 1,
-          refunded: false,
-          window: { endDay: day("2026-06-12"), startDay: day("2026-06-11") },
-        },
-        // Undated booking.
-        {
-          attendeeId: 5,
-          attendeeName: "Undated Eve",
-          listingAttendeeId: 105,
+          window: { endDay: testDate("2026-06-15"), startDay: sat },
+        }),
+        booking(2, "Bob", 102),
+        booking(3, "Carol", 103, { refunded: true }),
+        booking(4, "Late Dave", 104, { window: thursday }),
+        booking(5, "Undated Eve", 105, {
           listingId: 2,
           listingName: "Open Voucher",
-          quantity: 1,
-          refunded: false,
           window: null,
-        },
+        }),
       ],
-      days: [day("2026-06-12"), day("2026-06-13"), day("2026-06-14")],
-      itemLinks: [{ listingId: 1, quantityRequired: 5, stockItemId: 20 }],
+      days: [today, sat, sun],
+      itemLinks: [itemLink(1, 20, 5)],
       items: [
-        {
-          id: 10,
-          name: "Tent 1",
-          poolId: 1,
-          quantity: 1,
-          sku: "TENT-01",
-          status: "reserved",
-          trackingMode: "unit",
-        },
-        {
-          id: 11,
-          name: "Tent 2",
-          poolId: 1,
-          quantity: 1,
-          sku: "TENT-02",
-          status: "checked_out",
-          trackingMode: "unit",
-        },
-        {
-          id: 12,
-          name: "Tent 3",
-          poolId: 1,
-          quantity: 1,
-          sku: "TENT-03",
-          status: "maintenance",
-          trackingMode: "unit",
-        },
-        {
-          id: 13,
-          name: "Tent 4",
-          poolId: 1,
-          quantity: 1,
-          sku: "TENT-04",
-          status: "retired",
-          trackingMode: "unit",
-        },
-        {
-          id: 20,
-          name: "Folding Chairs",
-          poolId: null,
+        item(10, "Tent 1", "TENT-01", { poolId: 1, status: "reserved" }),
+        item(11, "Tent 2", "TENT-02", { poolId: 1, status: "checked_out" }),
+        item(12, "Tent 3", "TENT-03", { poolId: 1, status: "maintenance" }),
+        item(13, "Tent 4", "TENT-04", { poolId: 1, status: "retired" }),
+        item(20, "Folding Chairs", "CHAIR-FOLD", {
           quantity: 20,
-          sku: "CHAIR-FOLD",
-          status: "available",
           trackingMode: "bulk",
-        },
-        {
-          id: 21,
-          name: "Chair Bags",
-          poolId: null,
+        }),
+        item(21, "Chair Bags", "CHAIR-BAG", {
           quantity: 10,
-          sku: "CHAIR-BAG",
-          status: "available",
           trackingMode: "bulk",
-        },
+        }),
       ],
-      kitLinks: [
-        {
-          accessoryItemId: 21,
-          packedInsideParent: false,
-          parentItemId: 20,
-          quantityRequired: 1,
-          requiredInKit: true,
-        },
-      ],
+      kitLinks: [stockKitLink(20, 21)],
       poolLinks: [{ listingId: 1, poolId: 1, quantityRequired: 1 }],
       pools: [{ id: 1, name: "3m Bell Tent" }],
-      today: day("2026-06-12"),
+      today,
     });
 
-    // Supply for Pool 1: TENT-01 (reserved) + TENT-02 (checked_out) = 2 usable; TENT-03 (maintenance) = 1 out of service; TENT-04 (retired) excluded.
+    expect(forecast.alertCount).toBe(4);
     expect(forecast.outOfServiceItems).toBe(1);
     expect(forecast.undatedActiveAllocations).toBe(1);
-    // Saturday is short on Pool 1 (needed 3 vs usable 2) and Chair Bags (needed 15 vs usable 10); Sunday has Alice (needed 2 vs usable 2 -> ready!).
     expect(forecast.shortageDays).toBe(1);
-    // Alice (101) and Bob (102) need stock (Alice across Sat+Sun counted once!).
     expect(forecast.bookingsNeedingStock).toBe(2);
 
     const [friday, saturday, sunday] = forecast.days;
@@ -243,134 +193,41 @@ describe("stock forecast pure rules", () => {
       "refunded_with_stock",
       "overdue_return",
     ]);
+    const alice = unassigned(1, "Alice", 101, "Bell Tent", 21);
     expect(saturday?.unassignedBookings).toEqual([
-      {
-        attendeeId: 1,
-        attendeeName: "Alice",
-        listingAttendeeId: 101,
-        listingName: "Bell Tent",
-        unassignedCount: 21,
-      },
-      {
-        attendeeId: 2,
-        attendeeName: "Bob",
-        listingAttendeeId: 102,
-        listingName: "Bell Tent",
-        unassignedCount: 10,
-      },
+      alice,
+      unassigned(2, "Bob", 102, "Bell Tent", 10),
     ]);
     expect(sunday?.alerts).toEqual([]);
     expect(sunday?.resources[0]?.shortage).toBe(0);
+    expect(sunday?.unassignedBookings).toEqual([alice]);
   });
 
-  it("handles empty pools, standalone out-of-service items, single-resource bookings, and dangling references", () => {
-    const today = day("2026-06-12");
-    const sat = day("2026-06-13");
-    const sun = day("2026-06-14");
-    const alice = {
-      attendeeId: 10,
-      attendeeName: "Alice Full",
-      listingAttendeeId: 201,
-      listingId: 10,
-      listingName: "PA Hire",
-      quantity: 1,
-      refunded: false,
-      window: { endDay: sun, startDay: sat },
-    };
-    const pa = {
-      id: 50,
-      name: "Active PA",
-      poolId: null,
-      quantity: 1,
-      sku: "PA-01",
-      status: "checked_out" as const,
-      trackingMode: "unit" as const,
-    };
+  it("reports empty pools and broken items but skips missing links", () => {
     const forecast = computeStockForecast({
       allocations: [
-        {
-          listingAttendeeId: 201,
-          quantity: 1,
-          status: "checked_out",
-          stockItemId: 50,
-        },
-        {
-          listingAttendeeId: 201,
-          quantity: 1,
-          status: "reserved",
-          stockItemId: 997,
-        },
-        {
-          listingAttendeeId: 202,
-          quantity: 1,
-          status: "checked_out",
-          stockItemId: 997,
-        },
-        {
-          listingAttendeeId: 999,
-          quantity: 1,
-          status: "checked_out",
-          stockItemId: 50,
-        },
+        allocation(201, 50, "checked_out"),
+        allocation(201, 997, "reserved"),
+        allocation(202, 997, "checked_out"),
+        allocation(999, 50, "checked_out"),
       ],
       bookings: [
-        alice,
-        {
-          ...alice,
-          attendeeId: 11,
-          attendeeName: "Late Missing Item",
-          listingAttendeeId: 202,
-          window: { endDay: today, startDay: day("2026-06-11") },
-        },
-        {
-          ...alice,
-          attendeeId: 12,
-          attendeeName: "Unlinked Listing Guest",
-          listingAttendeeId: 203,
-          listingId: 99,
-        },
-        {
-          ...alice,
-          attendeeId: 13,
-          attendeeName: "Single Pool Guest",
-          listingAttendeeId: 204,
+        paBooking,
+        booking(11, "Late Missing Item", 202, { ...paHire, window: thursday }),
+        booking(12, "Unlinked Listing Guest", 203, { listingId: 99 }),
+        booking(13, "Single Pool Guest", 204, {
           listingId: 11,
           listingName: "Solo Pool Listing",
-        },
+        }),
       ],
       days: [today, sat, sun],
-      itemLinks: [
-        { listingId: 10, quantityRequired: 1, stockItemId: 50 },
-        { listingId: 10, quantityRequired: 1, stockItemId: 51 },
-        { listingId: 10, quantityRequired: 1, stockItemId: 999 },
-      ],
+      itemLinks: [itemLink(10, 50), itemLink(10, 51), itemLink(10, 999)],
       items: [
-        pa,
-        {
-          ...pa,
-          id: 51,
-          name: "Broken Sub",
-          sku: "SUB-01",
-          status: "maintenance",
-        },
-        {
-          ...pa,
-          id: 52,
-          name: "Solo Mic",
-          poolId: 8,
-          sku: "MIC-01",
-          status: "available",
-        },
+        item(50, "Active PA", "PA-01", { status: "checked_out" }),
+        item(51, "Broken Sub", "SUB-01", { status: "maintenance" }),
+        item(52, "Solo Mic", "MIC-01", { poolId: 8 }),
       ],
-      kitLinks: [
-        {
-          accessoryItemId: 998,
-          packedInsideParent: false,
-          parentItemId: 50,
-          quantityRequired: 1,
-          requiredInKit: true,
-        },
-      ],
+      kitLinks: [stockKitLink(50, 998)],
       poolLinks: [
         { listingId: 10, poolId: 9, quantityRequired: 1 },
         { listingId: 11, poolId: 8, quantityRequired: 1 },
@@ -381,9 +238,10 @@ describe("stock forecast pure rules", () => {
       ],
       today,
     });
+    const [friday, saturday] = forecast.days;
     expect(forecast.outOfServiceItems).toBe(1);
     expect(forecast.shortageDays).toBe(1);
-    expect(forecast.days[0]?.alerts).toEqual([
+    expect(friday?.alerts).toEqual([
       {
         attendeeId: 11,
         attendeeName: "Late Missing Item",
@@ -394,46 +252,26 @@ describe("stock forecast pure rules", () => {
       },
     ]);
     expect(
-      forecast.days[1]?.resources.map((r) => [
-        r.name,
-        r.usableSupply,
-        r.shortage,
-      ]),
+      saturday?.resources.map((r) => [r.name, r.usableSupply, r.shortage]),
     ).toEqual([
       ["Solo Pool", 1, 0],
       ["Empty Pool", 0, 1],
       ["Active PA", 1, 0],
       ["Broken Sub", 0, 1],
     ]);
-    expect(forecast.days[1]?.unassignedBookings).toEqual([
-      {
-        attendeeId: 10,
-        attendeeName: "Alice Full",
-        listingAttendeeId: 201,
-        listingName: "PA Hire",
-        unassignedCount: 2,
-      },
-      {
-        attendeeId: 13,
-        attendeeName: "Single Pool Guest",
-        listingAttendeeId: 204,
-        listingName: "Solo Pool Listing",
-        unassignedCount: 1,
-      },
+    expect(saturday?.unassignedBookings).toEqual([
+      unassigned(10, "Alice Full", 201, "PA Hire", 2),
+      unassigned(13, "Single Pool Guest", 204, "Solo Pool Listing", 1),
     ]);
+  });
+
+  it("omits a fully assigned booking from the count and the daily list", () => {
     const fullyAssigned = computeStockForecast({
-      allocations: [
-        {
-          listingAttendeeId: 201,
-          quantity: 1,
-          status: "reserved",
-          stockItemId: 50,
-        },
-      ],
-      bookings: [alice],
+      allocations: [allocation(201, 50, "reserved")],
+      bookings: [paBooking],
       days: [sat],
-      itemLinks: [{ listingId: 10, quantityRequired: 1, stockItemId: 50 }],
-      items: [{ ...pa, status: "available" }],
+      itemLinks: [itemLink(10, 50)],
+      items: [item(50, "Active PA", "PA-01", { status: "available" })],
       kitLinks: [],
       poolLinks: [],
       pools: [],

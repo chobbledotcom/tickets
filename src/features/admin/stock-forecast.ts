@@ -18,20 +18,16 @@ import {
   type DateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
-import { stockForecastPage } from "#templates/admin/stock/forecast.tsx";
+import {
+  type StockForecastPageView,
+  stockForecastPage,
+} from "#templates/admin/stock/forecast.tsx";
 
 const RANGE_ERROR_KEYS = {
   invalid_date: "stock.forecast.error.invalid_date",
   range_inverted: "stock.forecast.error.range_inverted",
   range_too_long: "stock.forecast.error.range_too_long",
 } as const;
-
-type ForecastRequestError = {
-  readonly error: string;
-  readonly fromRaw: string;
-  readonly toRaw: string;
-  readonly today: DateString;
-};
 
 type ForecastRequestSuccess = {
   readonly forecast: StockForecast;
@@ -44,7 +40,9 @@ type ForecastRequestSuccess = {
 export const respondStockForecast = async (
   request: Request,
   handlers: {
-    readonly onError: (failed: ForecastRequestError) => Response;
+    readonly onError: (
+      failed: StockForecastPageView & { error: string },
+    ) => Response;
     readonly onOk: (loaded: ForecastRequestSuccess) => Response;
   },
 ): Promise<Response> => {
@@ -59,23 +57,18 @@ export const respondStockForecast = async (
   if (!range.ok) {
     return handlers.onError({
       error: t(RANGE_ERROR_KEYS[range.error]),
-      fromRaw: fromRaw ?? "",
+      forecast: null,
+      from: fromRaw ?? "",
+      to: toRaw ?? "",
       today,
-      toRaw: toRaw ?? "",
     });
   }
+  const requestRange = { ...range.value, today };
   const forecast = await loadStockForecastData({
-    from: range.value.from,
+    ...requestRange,
     privateKey: await requireRequestPrivateKey(),
-    to: range.value.to,
-    today,
   });
-  return handlers.onOk({
-    forecast,
-    from: range.value.from,
-    to: range.value.to,
-    today,
-  });
+  return handlers.onOk({ ...requestRange, forecast });
 };
 
 const handleStockForecastGet = (request: Request): Promise<Response> =>
@@ -83,31 +76,8 @@ const handleStockForecastGet = (request: Request): Promise<Response> =>
     warehouseFeatureGate(() =>
       respondStockForecast(request, {
         onError: (loaded) =>
-          htmlResponse(
-            stockForecastPage(
-              {
-                error: loaded.error,
-                forecast: null,
-                from: loaded.fromRaw,
-                to: loaded.toRaw,
-                today: loaded.today,
-              },
-              session,
-            ),
-            400,
-          ),
-        onOk: (loaded) =>
-          htmlResponse(
-            stockForecastPage(
-              {
-                forecast: loaded.forecast,
-                from: loaded.from,
-                to: loaded.to,
-                today: loaded.today,
-              },
-              session,
-            ),
-          ),
+          htmlResponse(stockForecastPage(loaded, session), 400),
+        onOk: (loaded) => htmlResponse(stockForecastPage(loaded, session)),
       }),
     ),
   );

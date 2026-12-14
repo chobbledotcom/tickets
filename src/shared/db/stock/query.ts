@@ -29,7 +29,10 @@ import {
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
 } from "#db/stock/accessories.ts";
-import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
+import {
+  itemListingLinks,
+  type StockItemListingMember,
+} from "#db/stock/item-listings.ts";
 import { listingChoicesQuery } from "#db/stock/items.ts";
 import type {
   LinkOptionChoice,
@@ -53,6 +56,7 @@ import {
   type LocationCapacity,
   locationCapacities,
   type StockCollectionSummary,
+  type StockKitLink,
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
@@ -249,12 +253,8 @@ export const getStockFilterChoices = async (): Promise<
 
 const EMPTY_FILTER_META = {
   kitAccessories: [] as StockMeasureItem[],
-  kitLinks: [] as Awaited<
-    ReturnType<typeof readBatch<[ReturnType<typeof allKitLinksQuery>]>>
-  >[0],
-  listingLinks: [] as Awaited<
-    ReturnType<typeof readBatch<[ReturnType<typeof allItemListingLinksQuery>]>>
-  >[0],
+  kitLinks: [] as StockKitLink[],
+  listingLinks: [] as StockItemListingMember[],
   listings: [] as LinkOptionChoice[],
 };
 
@@ -278,7 +278,7 @@ const loadFilterInputs = async <Item>(
       itemQuery,
       filterLocationsQuery(),
       listingChoicesQuery(),
-      allItemListingLinksQuery(),
+      itemListingLinks.withNames(),
       allKitLinksQuery(),
       kitAccessoryMeasureItemsQuery(),
     ]);

@@ -5,7 +5,6 @@ import type { StockItemOverview, StockMovement } from "#db/stock/item-reads.ts";
 import type { StockItem, StockItemChoices } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
@@ -46,6 +45,8 @@ import {
 } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
+  allocationDateText,
+  itemStatusWord,
   revisionEditPanel,
   StatusPanel,
   StockRecordSheet,
@@ -61,7 +62,6 @@ import {
   datetimeColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
 
@@ -143,16 +143,12 @@ const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
     : "stock.item.none";
 };
 
-const kitReadinessWord = catalogLabel("stock.kit.state");
-
 /** The columns of the list. A row names its location by the path, its kit
  *  readiness, and its linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
   ...stockItemSummaryColumns<StockItemListRow>(),
   wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
-  translatedTableColumn("stock.kit.readiness", (item) =>
-    kitReadinessWord(item.kitReadiness),
-  ),
+  wordColumn("stock.kit.readiness", "stock.kit.state", "kitReadiness"),
   translatedTableColumn("stock.item.listings", (item) =>
     item.listingNames.length === 0 ? "—" : item.listingNames.join(", "),
   ),
@@ -167,8 +163,6 @@ const placeText = (place: MovementPlace): string => {
     : place.path;
 };
 
-const statusWord = catalogLabel("stock.item_status");
-
 /** What the From and To cells of each kind of row show. A change of status
  *  shows the two statuses. A move shows the two locations. A new item shows
  *  a dash and the location that it arrived at. */
@@ -181,7 +175,10 @@ const movementEnds = (
     case "receive":
       return ["—", placeText(movement.toPlace)];
     case "status_change":
-      return [statusWord(movement.fromStatus), statusWord(movement.toStatus)];
+      return [
+        itemStatusWord(movement.fromStatus),
+        itemStatusWord(movement.toStatus),
+      ];
   }
 };
 
@@ -226,10 +223,9 @@ const itemAllocationsTable = (returnTo: string) =>
       </a>
     )),
     translatedTableColumn("terms.listing", (row) => row.listingName),
-    translatedTableColumn("stock.allocation.dates", (row) =>
-      row.startAt
-        ? formatDateRangeLabel(row.startAt, row.endAt)
-        : row.listingDate || "—",
+    translatedTableColumn(
+      "stock.allocation.dates",
+      (row) => allocationDateText(row) || "—",
     ),
     translatedTableColumn("stock.item.quantity", (row) => row.quantity),
     translatedTableColumn("stock.item.status", (row) =>
@@ -259,7 +255,7 @@ export const StockItemOverviewPanel = (
               label: t("stock.item.pool"),
               value: overview.pool.name,
             },
-        { label: t("stock.item.status"), value: statusWord(item.status) },
+        { label: t("stock.item.status"), value: itemStatusWord(item.status) },
         { label: t("stock.item.quantity"), value: item.quantity },
       ]}
       name={item.name}

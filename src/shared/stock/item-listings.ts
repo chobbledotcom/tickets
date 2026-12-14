@@ -56,22 +56,27 @@ export const UpdateItemListingBodySchema = v.object({
 /** Shared Admin API child contract for parent-to-listing link endpoints. */
 export const listingLinkChildApi = <RowSchema extends v.GenericSchema>(
   rowSchema: RowSchema,
-): {
-  readonly createBodySchema: typeof AttachItemListingBodySchema;
-  readonly idParam: "listingId";
-  readonly path: "listings";
-  readonly responseSchema: v.LooseObjectSchema<
-    { readonly listing: RowSchema },
-    undefined
-  >;
-  readonly updateBodySchema: typeof UpdateItemListingBodySchema;
-} => ({
-  createBodySchema: AttachItemListingBodySchema,
-  idParam: "listingId",
-  path: "listings",
-  responseSchema: v.looseObject({ listing: rowSchema }),
-  updateBodySchema: UpdateItemListingBodySchema,
-});
+) =>
+  ({
+    createBodySchema: AttachItemListingBodySchema,
+    idParam: "listingId",
+    path: "listings",
+    responseSchema: v.looseObject({ listing: rowSchema }),
+    updateBodySchema: UpdateItemListingBodySchema,
+  }) as const;
+
+export const listingLinkListApi = <
+  const Id extends string,
+  Row extends v.GenericSchema,
+>(
+  id: Id,
+  row: Row,
+) =>
+  ({
+    method: "GET",
+    responseSchema: v.object({ listings: v.array(row) }),
+    subpath: `:${id}/listings`,
+  }) as const;
 
 /** Use the API rules for the selected record and the optional quantity. */
 export const readLinkTargetForm =

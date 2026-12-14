@@ -23,7 +23,7 @@ import {
   withAllocationAttendeeNames,
 } from "#db/stock/allocation-reads.ts";
 import {
-  itemListingsQuery,
+  itemListingLinks,
   type StockItemListingMember,
 } from "#db/stock/item-listings.ts";
 import {
@@ -161,13 +161,13 @@ export const stockItemOverviewData = async (
     choices,
   ] = await readBatchPrimary([
     ...itemKitReads(item.id, canAttach),
-    itemListingsQuery(item.id),
+    itemListingLinks.withNames(item.id),
     itemMovementsQuery(item.id),
     itemActiveAllocationRowsQuery(item.id),
     itemAllocationsQuery(item.id),
-    item.poolId === null
-      ? from(tables.stock_pools).where({ id: -1 }).pick("id", "name")
-      : from(tables.stock_pools).where({ id: item.poolId }).pick("id", "name"),
+    from(tables.stock_pools)
+      .where({ id: item.poolId ?? -1 })
+      .pick("id", "name"),
     ...choiceReads,
   ]);
   const itemById = byId(items);

@@ -1,11 +1,11 @@
-/**
- * The doc entries for stock pools (`/api/admin/stock-pools`), booking stock
- * allocations (`/api/admin/stock-allocations`), and the future-day forecast
- * (`GET /api/admin/warehouse/forecast`).
- */
+/** Stock pool, allocation, and forecast examples for the admin API. */
 
 import * as v from "valibot";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { adminApiIdParam } from "#shared/admin-api-resources.ts";
+import {
+  stockAllocationApi,
+  stockPoolApi,
+} from "#shared/admin-api-stock-allocations.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import type { StockAllocationRowSchema } from "#shared/stock/allocation-wire.ts";
 import type { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
@@ -14,7 +14,6 @@ import type {
   StockPoolRowSchema,
 } from "#shared/stock/pools.ts";
 import {
-  childDocBase,
   childWriteDocs,
   customRouteDoc,
   type DocsView,
@@ -26,8 +25,8 @@ import {
 import { schemaRows } from "./field-docs.ts";
 import { WAREHOUSE_DOC_FIXTURES } from "./stock.ts";
 
-const POOL_RESOURCE = ADMIN_API_RESOURCES["stock-pools"];
-const ALLOCATION_RESOURCE = ADMIN_API_RESOURCES["stock-allocations"];
+const allocationPath = `/api/admin/${stockAllocationApi.path}`;
+const forecastDay = "2026-06-13";
 
 /* jscpd:ignore-start -- static API doc example data */
 const POOL_CREATE_BODY = { name: "3m Bell Tents" };
@@ -42,23 +41,24 @@ const POOL_LISTING_ROW = {
   quantity_required: 2,
 } satisfies v.InferOutput<typeof StockPoolListingRowSchema>;
 
-const ALLOCATION_CREATE_BODY = {
-  idempotency_key: "alloc-booking-42-tent-01",
-  include_kit: true,
+const ALLOCATION_FIELDS = {
   listing_attendee_id: 42,
   quantity: 1,
-  status: "reserved" as const,
+  status: "reserved",
   stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
-};
+} as const;
+
+const ALLOCATION_CREATE_BODY = {
+  ...ALLOCATION_FIELDS,
+  idempotency_key: "alloc-booking-42-tent-01",
+  include_kit: true,
+} satisfies v.InferInput<typeof stockAllocationApi.createBodySchema>;
 
 const ALLOCATION_EXAMPLE = {
+  ...ALLOCATION_FIELDS,
   created: "2026-06-12T17:30:00.000Z",
   id: 19,
-  listing_attendee_id: ALLOCATION_CREATE_BODY.listing_attendee_id,
-  quantity: ALLOCATION_CREATE_BODY.quantity,
   revision: 1,
-  status: "reserved" as const,
-  stock_item_id: ALLOCATION_CREATE_BODY.stock_item_id,
   updated_at: "2026-06-12T17:30:00.000Z",
 } satisfies v.InferOutput<typeof StockAllocationRowSchema>;
 
@@ -68,13 +68,12 @@ export const FORECAST_EXAMPLE = {
   days: [
     {
       alerts: [],
-      date: "2026-06-13",
+      date: forecastDay,
       resources: [
         {
           allocated: 1,
-          id: POOL_EXAMPLE.id,
+          ...POOL_EXAMPLE,
           kind: "pool" as const,
-          name: POOL_EXAMPLE.name,
           needed: 2,
           out_of_service: 0,
           shortage: 0,
@@ -88,24 +87,24 @@ export const FORECAST_EXAMPLE = {
         {
           attendee_id: 9,
           attendee_name: "Alice Smith",
-          listing_attendee_id: 42,
+          listing_attendee_id: ALLOCATION_FIELDS.listing_attendee_id,
           listing_name: "Weekend camping",
           unassigned_count: 1,
         },
       ],
     },
   ],
-  from: "2026-06-13",
+  from: forecastDay,
   out_of_service_items: 0,
   shortage_days: 0,
-  to: "2026-06-14",
+  to: forecastDay,
   undated_active_allocations: 0,
 } satisfies v.InferOutput<typeof StockForecastResponseSchema>;
 /* jscpd:ignore-end */
 
 export const stockPoolDocs = (view: DocsView): EndpointDoc[] =>
-  shownFor(view)(POOL_RESOURCE, [
-    ...recordDocsFor(view.access)("stock-pools", "a stock pool", {
+  shownFor(view)(stockPoolApi, [
+    ...recordDocsFor(view.access)(stockPoolApi.path, "a stock pool", {
       createBody: POOL_CREATE_BODY,
       deleteBody: {
         confirm_identifier: POOL_CREATE_BODY.name,
@@ -113,17 +112,12 @@ export const stockPoolDocs = (view: DocsView): EndpointDoc[] =>
       example: POOL_EXAMPLE,
       updateBody: { name: "3m Bell Tents (Standard)" },
     }),
-    {
-      description: "List listings linked to a stock pool",
-      method: "GET",
-      path: childDocBase(POOL_RESOURCE, "listings"),
-      response: json(
-        v.parse(POOL_RESOURCE.custom.listings.responseSchema, {
-          listings: [POOL_LISTING_ROW],
-        }),
-      ),
-    },
-    ...childWriteDocs([POOL_RESOURCE, "listings"], {
+    customRouteDoc(stockPoolApi.path)(
+      stockPoolApi.custom.listings,
+      "List listings linked to a stock pool",
+      { listings: [POOL_LISTING_ROW] },
+    ),
+    ...childWriteDocs([stockPoolApi, "listings"], {
       createBody: {
         listing_id: POOL_LISTING_ROW.listing_id,
         quantity_required: POOL_LISTING_ROW.quantity_required,
@@ -143,25 +137,24 @@ export const stockPoolDocs = (view: DocsView): EndpointDoc[] =>
   ]);
 
 export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
-  const doc = customRouteDoc(ALLOCATION_RESOURCE.path);
-  return shownFor(view)(ALLOCATION_RESOURCE, [
+  const filters = Object.values(stockAllocationApi.filters).map(([key]) => key);
+  return shownFor(view)(stockAllocationApi, [
     {
-      description:
-        "List stock allocations with optional filters (attendee_id, listing_attendee_id, stock_item_id, status)",
+      description: `List stock allocations with optional filters (${filters.join(", ")})`,
       method: "GET",
-      path: "/api/admin/stock-allocations",
+      path: allocationPath,
       response: json(
-        v.parse(ALLOCATION_RESOURCE.listSchema, {
-          "stock-allocations": [ALLOCATION_EXAMPLE],
+        v.parse(stockAllocationApi.listSchema, {
+          [stockAllocationApi.path]: [ALLOCATION_EXAMPLE],
         }),
       ),
     },
     {
       description: "Read one stock allocation",
       method: "GET",
-      path: "/api/admin/stock-allocations/:allocationId",
+      path: `${allocationPath}/:${adminApiIdParam(stockAllocationApi.label)}`,
       response: json(
-        v.parse(ALLOCATION_RESOURCE.singleSchema, {
+        v.parse(stockAllocationApi.singleSchema, {
           allocation: ALLOCATION_EXAMPLE,
         }),
       ),
@@ -169,18 +162,22 @@ export const stockAllocationDocs = (view: DocsView): EndpointDoc[] => {
     {
       description:
         "Assign a stock item (and optionally its required kit accessories) to a customer order line as reserved or checked_out. Supports idempotency_key for safe retries and returns 409 on date overlap, physical checkout lock, insufficient quantity, or blocked kit accessories",
-      fields: schemaRows(ALLOCATION_RESOURCE.createBodySchema),
+      fields: schemaRows(stockAllocationApi.createBodySchema),
       method: "POST",
-      path: "/api/admin/stock-allocations",
-      request: json(ALLOCATION_CREATE_BODY),
-      response: json({
-        accessory_allocations: [],
-        allocation: ALLOCATION_EXAMPLE,
-        replayed: false,
-      }),
+      path: allocationPath,
+      request: json(
+        v.parse(stockAllocationApi.createBodySchema, ALLOCATION_CREATE_BODY),
+      ),
+      response: json(
+        v.parse(stockAllocationApi.createResponseSchema, {
+          accessory_allocations: [],
+          allocation: ALLOCATION_EXAMPLE,
+          replayed: false,
+        }),
+      ),
     },
-    doc(
-      ALLOCATION_RESOURCE.custom.transition,
+    customRouteDoc(stockAllocationApi.path)(
+      stockAllocationApi.custom.transition,
       "Move a stock allocation through check_out, return, mark_lost, or cancel. Requires the allocation's current revision",
       {
         allocation: {

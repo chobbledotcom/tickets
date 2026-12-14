@@ -11,22 +11,20 @@
  * HTML, so a template never builds a form itself.
  */
 
+import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { formatRunSheetStockSkus } from "#shared/stock/allocations.ts";
-import type { StockAllocationStatus } from "#shared/stock/machines.ts";
-import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   DEFAULT_RUN_SHEET_BODY,
   DEFAULT_RUN_SHEET_HEADING,
 } from "#templates/admin/deliveries/run-sheet-defaults.ts";
 import {
-  AllocationBulkButton,
+  allocationActions,
   allocationStatusWord,
 } from "#templates/admin/stock/allocation-actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -45,18 +43,6 @@ export type DeliveryLegView = {
   done: boolean;
 };
 
-/** One active warehouse stock item assigned to a booking on the run sheet. */
-export type DeliveryStockAllocationView = {
-  readonly date: string;
-  readonly id: number;
-  readonly itemName: string;
-  readonly locationPath: string;
-  readonly quantity: number;
-  readonly revision: number;
-  readonly sku: string;
-  readonly status: StockAllocationStatus;
-};
-
 /** One booking on the run sheet, with its jobs for the day grouped together.
  * A driver then sees the same listing's legs side by side, not as two
  * unrelated rows. A servicing event is a booking here too. It carries a name
@@ -73,7 +59,7 @@ export type DeliveryBookingView = {
   /** The jobs (drop-off and/or collection) for this booking on this day. */
   legs: DeliveryLegView[];
   /** Active warehouse stock assigned to this booking (empty when warehouse is off). */
-  stockAllocations?: readonly DeliveryStockAllocationView[] | undefined;
+  stockAllocations?: readonly ActiveBookingAllocation[] | undefined;
 };
 
 /** One run-sheet day: its calendar date and the bookings on it. */
@@ -193,30 +179,11 @@ const legData = (
   time: escapeHtml(leg.time),
 });
 
-const stockActionForm = (item: DeliveryStockAllocationView): string => {
-  if (isReadOnly()) return "";
-  const event = item.status === "reserved" ? "check_out" : "return";
-  return String(
-    <AdminPostForm
-      action="/admin/deliveries/stock"
-      class="delivery-stock-action"
-      layout="inline"
-    >
-      <input name="date" type="hidden" value={item.date} />
-      <input name="allocationId" type="hidden" value={String(item.id)} />
-      <input
-        name={REVISION_FIELD}
-        type="hidden"
-        value={String(item.revision)}
-      />
-      <input name="event" type="hidden" value={event} />
-      <button type="submit">{t(`stock.allocation.event.${event}`)}</button>
-    </AdminPostForm>,
-  );
-};
-
-const stockData = (item: DeliveryStockAllocationView): RunSheetStockData => ({
-  action_form: stockActionForm(item),
+const stockData = (
+  item: ActiveBookingAllocation,
+  date: DateString,
+): RunSheetStockData => ({
+  action_form: String(allocationActions({ date }, item)),
   location: escapeHtml(item.locationPath),
   name: escapeHtml(item.itemName),
   quantity: item.quantity,
@@ -225,39 +192,11 @@ const stockData = (item: DeliveryStockAllocationView): RunSheetStockData => ({
   status_label: escapeHtml(allocationStatusWord(item.status)),
 });
 
-const stockBulkForm = (
-  items: readonly DeliveryStockAllocationView[],
-): string => {
-  const firstDate = items[0]?.date;
-  if (!firstDate || isReadOnly()) return "";
-  const reserved = items.filter((item) => item.status === "reserved");
-  const checkedOut = items.filter((item) => item.status === "checked_out");
-  if (reserved.length < 2 && checkedOut.length < 2) return "";
-  const dateField = <input name="date" type="hidden" value={firstDate} />;
-  return String(
-    <>
-      <AllocationBulkButton
-        action="/admin/deliveries/stock"
-        allocations={reserved}
-        event="check_out"
-        extraFields={dateField}
-        label={t("stock.allocation.checkout_all", { count: reserved.length })}
-      />
-      <AllocationBulkButton
-        action="/admin/deliveries/stock"
-        allocations={checkedOut}
-        event="return"
-        extraFields={dateField}
-        label={t("stock.allocation.return_all", { count: checkedOut.length })}
-      />
-    </>,
-  );
-};
-
 /** One booking's display data. Maps and phone links are the site's own
  * fragments. Every value the customer or the staff typed is escaped. */
 const bookingData = (
   booking: DeliveryBookingView,
+  date: DateString,
   phonePrefix: string,
 ): RunSheetBookingData => {
   const allocations = booking.stockAllocations ?? [];
@@ -277,8 +216,8 @@ const bookingData = (
         : String(
             <PhoneLinks phone={booking.phone} phonePrefix={phonePrefix} />,
           ),
-    stock: allocations.map(stockData),
-    stock_bulk_form: stockBulkForm(allocations),
+    stock: allocations.map((item) => stockData(item, date)),
+    stock_bulk_form: String(allocationActions({ date }, allocations)),
     stock_skus: escapeHtml(formatRunSheetStockSkus(allocations)),
     token: escapeHtml(booking.ticketToken),
   };
@@ -310,7 +249,7 @@ const renderDay = async (
   const dateLabel = escapeHtml(formatDateLabel(group.date));
   const day = {
     bookings: group.bookings.map((booking) =>
-      bookingData(booking, options.phonePrefix),
+      bookingData(booking, group.date, options.phonePrefix),
     ),
     date: group.date,
     date_label: dateLabel,

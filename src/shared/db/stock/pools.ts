@@ -24,20 +24,17 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
-import { sumOf } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
 import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
 import {
-  isStockItemOutOfService,
-  isStockItemUsable,
-  type StockItemStatus,
-} from "#shared/stock/machines.ts";
-import {
   attachPoolListingRefusalOrNull,
   groupItemsByPool,
+  type PoolSupplyCounts,
+  type PoolSupplyItem,
+  poolSupplyCounts,
   type StockPoolDeleteFailure,
   type StockPoolSaveFailure,
 } from "#shared/stock/pools.ts";
@@ -50,7 +47,7 @@ const table = tables.stock_pools;
 const linksTable = tables.stock_pool_listings;
 
 /** Transactional read, attach, update, and detach surface for `stock_pool_listings`. */
-export const poolListingLinks = listingLinkResource(linksTable, {
+export const poolListingLinks = listingLinkResource.stock_pool_listings({
   checkAttach: (_pool, alreadyAttached) =>
     attachPoolListingRefusalOrNull({ alreadyAttached }),
   parentQuery: (id) => from(table).where({ id }).pick("id", "name"),
@@ -68,25 +65,10 @@ export const getAllStockPools = (): Promise<StockPool[]> => allRows.getAll();
 
 /** One stock pool row with member, usable, and out-of-service counts.
  *  @unread-fields dynamic-read: counts read by propertyColumns. */
-export type StockPoolListRow = StockPool & {
-  readonly memberCount: number;
-  readonly outOfServiceCount: number;
-  readonly usableCount: number;
-};
-
-type PoolSupplyItem = {
-  readonly quantity: number;
-  readonly status: StockItemStatus;
-};
-
-const poolSupplyCounts = (members: readonly PoolSupplyItem[]) => ({
-  outOfServiceCount: sumOf((item: PoolSupplyItem) =>
-    isStockItemOutOfService(item) ? item.quantity : 0,
-  )(members),
-  usableCount: sumOf((item: PoolSupplyItem) =>
-    isStockItemUsable(item) ? item.quantity : 0,
-  )(members),
-});
+export type StockPoolListRow = StockPool &
+  PoolSupplyCounts & {
+    readonly memberCount: number;
+  };
 
 /** Every stock pool with live member and supply counts in one batch. */
 export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
@@ -167,19 +149,16 @@ export type StockPoolListingMember = StockPoolListing & {
 
 /** One pool linked to a listing on `/admin/listing/:id/stock`.
  *  @unread-fields dynamic-read: supply counts rendered via propertyColumns. */
-export type ListingPoolMember = StockPoolListing & {
-  readonly outOfServiceCount: number;
-  readonly poolName: string;
-  readonly usableCount: number;
-};
+export type ListingPoolMember = StockPoolListing &
+  PoolSupplyCounts & {
+    readonly poolName: string;
+  };
 
 /** Identity, members, and linked listings shown on a stock pool Overview page. */
-export type StockPoolOverview = {
+export type StockPoolOverview = PoolSupplyCounts & {
   readonly attachableListings: readonly LinkOptionChoice[];
   readonly linkedListings: readonly StockPoolListingMember[];
   readonly members: readonly StockPoolItemMember[];
-  readonly outOfServiceCount: number;
-  readonly usableCount: number;
 };
 
 /** Read one pool's member items, supply counts, and linked listings in one batch. */
@@ -229,12 +208,7 @@ export const listingPoolReads = (listingId: number) =>
 
 /** Resolve live usable/out-of-service supply counts onto a listing's linked pools. */
 export const withPoolSupplyCounts = (
-  links: readonly {
-    readonly listingId: number;
-    readonly poolId: number;
-    readonly poolName: string;
-    readonly quantityRequired: number;
-  }[],
+  links: readonly (StockPoolListing & { readonly poolName: string })[],
   items: readonly (PoolSupplyItem & { readonly poolId: number | null })[],
 ): ListingPoolMember[] => {
   const byPool = groupItemsByPool(items);

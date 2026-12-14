@@ -1,18 +1,15 @@
-/**
- * Shared transactional helpers for stock item link tables (`stock_item_accessories`
- * and `stock_item_listings`).
- */
+/** Transactional writes for kit and listing links. */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { existsOn } from "#db/record-table.ts";
 import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Joins, Query, Spec } from "#db/select/shape.ts";
+import type { Joins, Matching, Node, Query, Spec } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
-import { deleteFrom, update } from "#db/write.ts";
+import { type ColumnName, deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -175,40 +172,42 @@ type LinkTableName =
   | "stock_item_accessories"
   | "stock_item_listings"
   | "stock_pool_listings";
-type LinkUpdate<Name extends LinkTableName> = (
-  itemId: number,
-  childId: number,
-  changes: Parameters<typeof update<Name>>[1],
-) => ReturnType<ReturnType<typeof update<Name>>["where"]>;
 
 const bindLinkTable = <
   Name extends LinkTableName,
   const JoinSpec extends Spec,
-  ParentKey extends string,
-  ChildKey extends string,
+  ParentKey extends ColumnName<Name>,
+  ChildKey extends ColumnName<Name>,
 >(
   table: TableHandle<Name>,
   joins: Joins<Name, JoinSpec>,
   keys: readonly [ParentKey, ChildKey],
 ) => {
   const [parentKey, childKey] = keys;
+  const links = from(table);
   const where = (itemId: number, childId: number) =>
-    ({ [childKey]: childId, [parentKey]: itemId }) as Parameters<
-      ReturnType<typeof deleteFrom<Name>>["where"]
-    >[0] &
-      Parameters<ReturnType<typeof from<Name, JoinSpec>>["where"]>[0];
+    ({ [childKey]: childId, [parentKey]: itemId }) as Matching<Node<Name>> &
+      Matching<Node<Name, JoinSpec>>;
   return {
     joined: (itemId: number, childId: number) =>
       from(table, joins).where(where(itemId, childId)),
+    links,
+    parentKey,
+    probe: (itemId: number, childId: number) =>
+      links.where(where(itemId, childId)).probe(),
     remove: (itemId: number, childId: number) =>
       deleteFrom(table).where(where(itemId, childId)),
-    update: ((itemId, childId, changes) =>
-      update(table, changes).where(where(itemId, childId))) as LinkUpdate<Name>,
+    table,
+    update: (
+      itemId: number,
+      childId: number,
+      changes: Parameters<typeof update<Name>>[1],
+    ) => update(table, changes).where(where(itemId, childId)),
   };
 };
 
 /* jscpd:ignore-start -- static data, not code */
-const linkTableOps = {
+export const linkTableOps = {
   stock_item_accessories: bindLinkTable(
     tables.stock_item_accessories,
     { accessoryItem: {}, parentItem: {} },
@@ -302,6 +301,6 @@ export const pairLinkOps = <
     ): Promise<Result<void, "notFound" | "confirmation_mismatch">> =>
       runDetach(itemId, childId, confirmLinkDetach(confirmation)),
     read,
-    update: ops.update as LinkUpdate<Name>,
+    update: ops.update as (typeof linkTableOps)[Name]["update"],
   };
 };

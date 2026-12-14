@@ -4,6 +4,12 @@
  *  listing can demand a quantity from the pool without naming one serial. */
 
 import * as v from "valibot";
+import { sumOf } from "#fp";
+import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
+import {
+  isStockItemOutOfService,
+  isStockItemUsable,
+} from "#shared/stock/machines.ts";
 import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 
 /** Why a stock pool save writes nothing. */
@@ -58,13 +64,28 @@ export const attachPoolListingRefusalOrNull = (facts: {
 }): StockPoolListingFailure | null =>
   facts.alreadyAttached ? "listing_already_attached" : null;
 
-/** Group stock items by non-null `poolId` for supply counts and forecasts. */
+/** The null group holds standalone items. */
 export const groupItemsByPool = <
   Item extends { readonly poolId: number | null },
 >(
   items: readonly Item[],
-): ReadonlyMap<number, readonly Item[]> =>
-  Map.groupBy(
-    items.filter((item) => item.poolId !== null),
-    (item) => item.poolId as number,
-  );
+) => Map.groupBy(items, (item) => item.poolId);
+
+export type PoolSupplyItem = Pick<StockItemCoreFields, "quantity" | "status">;
+
+export type PoolSupplyCounts = {
+  readonly outOfServiceCount: number;
+  readonly usableCount: number;
+};
+
+/** Retired stock contributes to neither count. */
+export const poolSupplyCounts = (
+  members: readonly PoolSupplyItem[],
+): PoolSupplyCounts => ({
+  outOfServiceCount: sumOf((item: PoolSupplyItem) =>
+    isStockItemOutOfService(item) ? item.quantity : 0,
+  )(members),
+  usableCount: sumOf((item: PoolSupplyItem) =>
+    isStockItemUsable(item) ? item.quantity : 0,
+  )(members),
+});

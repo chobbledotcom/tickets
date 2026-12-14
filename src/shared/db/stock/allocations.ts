@@ -1,26 +1,22 @@
-/**
- * Authoritative transactional write command for creating date-aware booking
- * stock allocations (`stock_allocations`).
- */
+/** Reserve or check out the root item and its required kit in one transaction. */
 
 import { logActivity } from "#db/activity-log.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import {
-  type AllocationLiveState,
   activeAllocationsForItemsOn,
-  bookingLineBaseSelect,
+  customerBookingFields,
+  customerBookingRows,
   type LiveAllocationItem,
   readAllocationItemsOn,
   syncUnitItemStatusOn,
 } from "#db/stock/allocation-guards.ts";
 import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
-import { insertInto } from "#db/write.ts";
-import { mapSequential, requiredMapValue } from "#fp";
+import { mapNotNullish, mapSequential, requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -34,7 +30,6 @@ import {
   checkNewAllocationForItem,
   type PlannedAllocationItem,
   planAllocationItems,
-  type StockAllocationFailure,
 } from "#shared/stock/allocations.ts";
 import type { AllocationCreateStatus } from "#shared/stock/machines.ts";
 import {
@@ -43,6 +38,7 @@ import {
 } from "#shared/stock/primitives.ts";
 
 const allocTable = tables.stock_allocations;
+const allocRecords = recordsOf(allocTable);
 
 export type StockAllocation = DecodedRowOf<"stock_allocations">;
 
@@ -58,10 +54,19 @@ export type AllocateStockSuccess = {
   readonly replayed: boolean;
 };
 
-export type AllocateStockError = Omit<AllocationCheckFailure, "code"> & {
-  readonly blockers?: readonly StockAllocationBlocker[] | undefined;
-  readonly code: StockAllocationFailure;
-};
+export type AllocateStockError =
+  | AllocationCheckFailure
+  | {
+      readonly blockers: readonly StockAllocationBlocker[];
+      readonly code: "kit_blocked";
+    }
+  | {
+      readonly code:
+        | "booking_missing"
+        | "booking_no_quantity"
+        | "idempotency_conflict"
+        | "item_missing";
+    };
 
 const checkIdempotentReplayOn = async (
   tx: TxScope,
@@ -87,15 +92,11 @@ const checkIdempotentReplayOn = async (
 const loadTargetBookingOn = async (tx: TxScope, listingAttendeeId: number) => {
   const booking = await firstRowOn(
     tx,
-    from(tables.listing_attendees, { attendee: {}, listing: {} })
+    customerBookingRows()
       .where({ id: listingAttendeeId })
-      .select((line) => ({
-        ...bookingLineBaseSelect(line),
-        attendeeId: line.attendeeId,
-        attendeeKind: line.attendee.kind,
-      })),
+      .select(customerBookingFields),
   );
-  if (booking === undefined || booking.attendeeKind !== ATTENDEE_KIND) {
+  if (booking === undefined) {
     return errorResult<AllocateStockError>({ code: "booking_missing" });
   }
   if (booking.quantity <= 0) {
@@ -104,35 +105,19 @@ const loadTargetBookingOn = async (tx: TxScope, listingAttendeeId: number) => {
   return okResult(booking);
 };
 
-const accessoryBlockerOrNull = (
-  entry: PlannedAllocationItem,
-  state: AllocationLiveState,
-  targetStatus: AllocationCreateStatus,
-  targetWindow: BookingWindow,
-): StockAllocationBlocker | null => {
-  const item = requiredMapValue(state.itemsById, entry.itemId);
-  const check = checkNewAllocationForItem({
-    existingActive: state.activeByItem.get(item.id) ?? [],
-    item,
-    requestedQuantity: entry.quantity,
-    targetStatus,
-    targetWindow,
-  });
-  if (check.ok) return null;
-  return {
-    ...(check.error.available === undefined
-      ? {}
-      : { available: check.error.available }),
-    ...(check.error.conflictDay === undefined
-      ? {}
-      : { conflict_day: check.error.conflictDay }),
-    item_id: item.id,
-    name: item.name,
-    reason: check.error.code,
-    requested: entry.quantity,
-    sku: item.sku,
-  };
-};
+const accessoryBlocker = (
+  item: LiveAllocationItem,
+  requested: number,
+  failure: AllocationCheckFailure,
+): StockAllocationBlocker => ({
+  ...("available" in failure ? { available: failure.available } : {}),
+  ...("conflictDay" in failure ? { conflict_day: failure.conflictDay } : {}),
+  item_id: item.id,
+  name: item.name,
+  reason: failure.code,
+  requested,
+  sku: item.sku,
+});
 
 const nextStatusAfterCreate = (
   item: LiveAllocationItem,
@@ -151,33 +136,22 @@ const insertPlannedRowOn = async (
   tx: TxScope,
   entry: PlannedAllocationItem,
   itemsById: ReadonlyMap<number, LiveAllocationItem>,
-  bookingId: number,
   input: AllocateStockInput,
   now: string,
 ): Promise<StockAllocation> => {
   const item = requiredMapValue(itemsById, entry.itemId);
   const allocation = await writtenRowOn(
     tx,
-    insertInto(allocTable, {
+    await allocRecords.insertStatement({
       created: now,
       idempotencyKey: entry.isAccessory ? null : (input.idempotencyKey ?? null),
-      listingAttendeeId: bookingId,
+      listingAttendeeId: input.listingAttendeeId,
       quantity: entry.quantity,
       revision: 1,
       status: input.status,
       stockItemId: item.id,
       updatedAt: now,
-    }).returning(
-      "created",
-      "id",
-      "idempotencyKey",
-      "listingAttendeeId",
-      "quantity",
-      "revision",
-      "status",
-      "stockItemId",
-      "updatedAt",
-    ),
+    }),
     item.id,
   );
   const nextStatus = nextStatusAfterCreate(item, input.status);
@@ -207,34 +181,31 @@ const validatePlannedAllocationsOn = async (
   const rootItem = itemsById.get(input.stockItemId);
   if (rootItem === undefined) return errorResult({ code: "item_missing" });
   const activeByItem = await activeAllocationsForItemsOn(tx, itemIds, timezone);
-  const rootCheck = checkNewAllocationForItem({
-    existingActive: activeByItem.get(rootItem.id) ?? [],
-    item: rootItem,
-    requestedQuantity: input.quantity,
-    targetStatus: input.status,
-    targetWindow,
-  });
-  if (!rootCheck.ok) return errorResult(rootCheck.error);
-
-  const blockers = planned
-    .filter((entry) => entry.isAccessory)
-    .flatMap((entry) => {
-      const blocker = accessoryBlockerOrNull(
-        entry,
-        { activeByItem, itemsById },
-        input.status,
-        targetWindow,
-      );
-      return blocker === null ? [] : [blocker];
+  const check = (item: LiveAllocationItem, requestedQuantity: number) =>
+    checkNewAllocationForItem({
+      existingActive: activeByItem.get(item.id) ?? [],
+      item,
+      requestedQuantity,
+      targetStatus: input.status,
+      targetWindow,
     });
+  const rootCheck = check(rootItem, input.quantity);
+  if (!rootCheck.ok) return rootCheck;
+
+  const blockers = mapNotNullish((entry: PlannedAllocationItem) => {
+    if (!entry.isAccessory) return null;
+    const item = requiredMapValue(itemsById, entry.itemId);
+    const result = check(item, entry.quantity);
+    return result.ok
+      ? null
+      : accessoryBlocker(item, entry.quantity, result.error);
+  })(planned);
   if (blockers.length > 0) {
     return errorResult({ blockers, code: "kit_blocked" });
   }
   return okResult({ itemsById, rootItem });
 };
 
-/** Allocate one stock item (plus optional required kit DAG accessories) to a
- *  customer booking line inside a single write transaction. */
 export const allocateStockToBooking = (
   input: AllocateStockInput,
 ): Promise<Result<AllocateStockSuccess, AllocateStockError>> =>
@@ -250,12 +221,7 @@ export const allocateStockToBooking = (
     const booking = bookingResult.value;
 
     const timezone = settingsRead.timezone;
-    const targetWindow = bookingWindowOf({
-      endAt: booking.endAt,
-      listingDate: booking.listingDate,
-      startAt: booking.startAt,
-      timezone,
-    });
+    const targetWindow = bookingWindowOf(booking, timezone);
     const kitLinks = input.includeKit
       ? resultRows(await tx.execute(allKitLinksQuery()))
       : [];
@@ -277,7 +243,7 @@ export const allocateStockToBooking = (
 
     const now = nowIso();
     const inserted = await mapSequential((entry: PlannedAllocationItem) =>
-      insertPlannedRowOn(tx, entry, itemsById, booking.id, input, now),
+      insertPlannedRowOn(tx, entry, itemsById, input, now),
     )(planned);
     const [rootAllocation, ...accessoryAllocations] = inserted;
     const savedRoot = requireValue(

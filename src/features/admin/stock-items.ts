@@ -3,10 +3,7 @@
 import { pick } from "@std/collections";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
 import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
-import {
-  attachStockItemListing,
-  listingLinkOps,
-} from "#db/stock/item-listings.ts";
+import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
 import { type StockItem, stockItemChoices } from "#db/stock/items.ts";
 import {
@@ -255,8 +252,8 @@ const accessoryHandlers = itemLinkHandlers("accessory", {
 
 const listingHandlers = itemLinkHandlers("listing", {
   attach: (stockItemId, { id, quantityRequired }) =>
-    attachStockItemListing(stockItemId, id, quantityRequired),
-  detach: listingLinkOps.detach,
+    itemListingLinks.attach(stockItemId, id, quantityRequired),
+  detach: itemListingLinks.ops.detach,
   detachReturnPath: (item, form, listingId) =>
     form.getString("from") === "listing"
       ? adminPath("listingStock", { id: listingId })

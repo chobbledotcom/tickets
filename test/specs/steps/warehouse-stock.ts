@@ -36,23 +36,26 @@ Given(
   },
 );
 
+const selectedChoice = (form: Element, field: string, text: string) =>
+  requireValue(
+    choicesOffered(form, field).find(({ label }) => label === text),
+    `The form does not offer ${text}`,
+  ).value;
+
 const addStockInWarehouse = async (
   world: TicketsWorld,
   location: string,
   fields: Record<string, string>,
+  pool?: string,
 ) => {
   const browser = await adminBrowser(world);
   await browser.clickLink("Warehouse");
   await browser.clickLink("Add stock");
-  const selected = browser.selectForm("Create stock item", ["locationId"]);
-  const choice = requireValue(
-    choicesOffered(selected.form, "locationId").find(
-      ({ label }) => label === location,
-    ),
-    `The form does not offer ${location}`,
-  );
+  const keys = pool ? ["locationId", "poolId"] : ["locationId"];
+  const selected = browser.selectForm("Create stock item", keys);
   await browser.sendSelectedForm(selected, {
-    locationId: choice.value,
+    locationId: selectedChoice(selected.form, "locationId", location),
+    ...(pool ? { poolId: selectedChoice(selected.form, "poolId", pool) } : {}),
     ...fields,
   });
 };
@@ -61,6 +64,19 @@ When(
   "the owner adds stock named {string} with SKU {string} to {string}",
   function (this: TicketsWorld, name: string, sku: string, location: string) {
     return addStockInWarehouse(this, location, { name, sku });
+  },
+);
+
+Given(
+  "the owner adds stock named {string} with SKU {string} to {string} in pool {string}",
+  function (
+    this: TicketsWorld,
+    name: string,
+    sku: string,
+    location: string,
+    pool: string,
+  ) {
+    return addStockInWarehouse(this, location, { name, sku }, pool);
   },
 );
 
@@ -215,29 +231,32 @@ Given(
   },
 );
 
-When(
-  "the owner links {string} to listing {string} with needed quantity {string}",
+const linkStockToListing = (pool: boolean) =>
   async function (
     this: TicketsWorld,
-    itemName: string,
-    listingName: string,
+    name: string,
+    listing: string,
     quantityRequired: string,
   ) {
     const browser = await adminBrowser(this);
     await browser.clickLink("Warehouse");
-    await browser.clickLink(itemName);
+    if (pool) await browser.clickLink("Pools");
+    await browser.clickLink(name);
     const selected = browser.selectForm("Link listing", ["listingId"]);
-    const choice = requireValue(
-      choicesOffered(selected.form, "listingId").find(
-        ({ label }) => label === listingName,
-      ),
-      `The form does not offer listing ${listingName}`,
-    );
     await browser.sendSelectedForm(selected, {
-      listingId: choice.value,
+      listingId: selectedChoice(selected.form, "listingId", listing),
       quantityRequired,
     });
-  },
+  };
+
+When(
+  "the owner links {string} to listing {string} with needed quantity {string}",
+  linkStockToListing(false),
+);
+
+Given(
+  "the owner links pool {string} to listing {string} with needed quantity {string}",
+  linkStockToListing(true),
 );
 
 Then(

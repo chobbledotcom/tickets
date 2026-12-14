@@ -1,5 +1,3 @@
-/** Pure rules and wire schemas for stock pools and pool listing links. */
-
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
@@ -25,32 +23,19 @@ describe("stock pool rules", () => {
     });
   });
 
-  it("refuses attaching a listing already linked to the pool", () => {
-    expect(attachPoolListingRefusalOrNull({ alreadyAttached: false })).toBe(
-      null,
-    );
-    expect(attachPoolListingRefusalOrNull({ alreadyAttached: true })).toBe(
-      "listing_already_attached",
-    );
+  it("refuses a second link from the same listing to a pool", () => {
+    const refusal = (alreadyAttached: boolean) =>
+      attachPoolListingRefusalOrNull({ alreadyAttached });
+    expect(refusal(false)).toBe(null);
+    expect(refusal(true)).toBe("listing_already_attached");
   });
 
-  it("validates pool and pool-listing wire shapes", () => {
-    expect(
-      v.parse(StockPoolRowSchema, { id: 3, name: "3m Bell Tent" }),
-    ).toEqual({ id: 3, name: "3m Bell Tent" });
-    expect(
-      v.parse(StockPoolListingRowSchema, {
-        listing_id: 7,
-        pool_id: 3,
-        quantity_required: 2,
-      }),
-    ).toEqual({ listing_id: 7, pool_id: 3, quantity_required: 2 });
-    expect(
-      v.safeParse(StockPoolListingRowSchema, {
-        listing_id: 7,
-        pool_id: 3,
-        quantity_required: 0,
-      }).success,
-    ).toBe(false);
+  it("requires a positive quantity on each pool link", () => {
+    const pool = { id: 3, name: "3m Bell Tent" };
+    const link = { listing_id: 7, pool_id: 3, quantity_required: 2 };
+    expect(v.parse(StockPoolRowSchema, pool)).toEqual(pool);
+    expect(v.parse(StockPoolListingRowSchema, link)).toEqual(link);
+    const quantity = StockPoolListingRowSchema.entries.quantity_required;
+    expect(v.is(quantity, 0)).toBe(false);
   });
 });

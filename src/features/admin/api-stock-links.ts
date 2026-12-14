@@ -12,12 +12,7 @@ import {
   kitLinkOps,
   updateStockItemAccessory,
 } from "#db/stock/accessories.ts";
-import {
-  attachStockItemListing,
-  getStockItemListings,
-  listingLinkOps,
-  updateStockItemListing,
-} from "#db/stock/item-listings.ts";
+import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
@@ -46,7 +41,7 @@ import { wireKitSummary } from "#shared/stock/wire.ts";
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
 const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
 
-export const wireStockLink = <Row extends Record<string, unknown>>(
+const wireStockLink = <Row extends Record<string, unknown>>(
   link: Row,
 ): Record<string, unknown> => recordWireRow(link, []);
 
@@ -110,18 +105,6 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
         run(params[parent.idParam] as number, params, body),
       );
 
-  const withBody = <Schema extends v.GenericSchema>(
-    schema: Schema,
-    run: (
-      parentId: number,
-      params: RouteParams,
-      parsed: v.InferOutput<Schema>,
-    ) => Promise<Response>,
-  ): RouteHandlerFn =>
-    stockRowBodyRoute({ ...parent, schema }, (parentId, parsed, params) =>
-      run(parentId, params, parsed),
-    );
-
   const childHandlers = <
     CreateSchema extends v.GenericSchema,
     UpdateSchema extends v.GenericSchema,
@@ -147,9 +130,9 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
       parsed: v.InferOutput<UpdateSchema>,
     ) => Promise<Result<Row, Failure>>;
   }) => ({
-    create: withBody(
-      spec.childSpec.createBodySchema,
-      async (parentId, _params, parsed) =>
+    create: stockRowBodyRoute(
+      { ...parent, schema: spec.childSpec.createBodySchema },
+      async (parentId, parsed) =>
         childAnswer(
           spec.responseKey,
           spec.refusals,
@@ -169,9 +152,9 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
         ? apiErrorResponse(identifierMismatchMessage(spec.label))
         : childFailure(spec.refusals, detached.error, parentId);
     }),
-    update: withBody(
-      spec.childSpec.updateBodySchema,
-      async (parentId, params, parsed) =>
+    update: stockRowBodyRoute(
+      { ...parent, schema: spec.childSpec.updateBodySchema },
+      async (parentId, parsed, params) =>
         childAnswer(
           spec.responseKey,
           spec.refusals,
@@ -198,34 +181,35 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
         : jsonResponse(v.parse(responseSchema, format(loaded)));
     });
 
-  const listingChildHandlers = <
-    CreateSchema extends v.GenericSchema<
-      unknown,
-      { readonly listing_id: number; readonly quantity_required: number }
-    >,
-    UpdateSchema extends v.GenericSchema<
-      unknown,
-      { readonly quantity_required: number }
-    >,
+  const listingRoutes = <
     Row extends Record<string, unknown>,
     Failure extends string,
   >(
-    childSpec: {
-      readonly createBodySchema: CreateSchema;
-      readonly idParam: string;
-      readonly updateBodySchema: UpdateSchema;
+    api: {
+      children: {
+        listings: Omit<typeof stockItemApi.children.listings, "responseSchema">;
+      };
+      custom: { listings: { responseSchema: v.GenericSchema } };
     },
     links: {
       readonly attach: ListingLinkWrite<Row, Failure>;
+      readonly getLinks: (parentId: number) => Promise<Row[] | null>;
       readonly ops: {
         readonly detachConfirmed: DetachConfirmedFn<Failure>;
       };
       readonly update: ListingLinkWrite<Row, Failure>;
     },
     refusals: RefusalWords<Failure>,
-  ) =>
-    childHandlers({
-      childSpec,
+  ) => ({
+    list: listRoute(
+      api.custom.listings.responseSchema,
+      links.getLinks,
+      (listings) => ({
+        listings: listings.map(wireStockLink),
+      }),
+    ),
+    write: childHandlers({
+      childSpec: api.children.listings,
       create: (parentId, parsed) =>
         links.attach(parentId, parsed.listing_id, parsed.quantity_required),
       detach: links.ops.detachConfirmed,
@@ -234,9 +218,10 @@ export const stockParentLinkApi = (parent: StockParentSpec) => {
       responseKey: "listing",
       update: (parentId, listingId, parsed) =>
         links.update(parentId, listingId, parsed.quantity_required),
-    });
+    }),
+  });
 
-  return { childHandlers, listingChildHandlers, listRoute };
+  return { childHandlers, listingRoutes, listRoute };
 };
 
 /** Parse a stock row JSON body under `policy`. Answers 404 when the stock
@@ -281,10 +266,10 @@ const handleAccessoryList = itemLinks.listRoute(
   }),
 );
 
-const handleListingList = itemLinks.listRoute(
-  stockItemApi.custom.listings.responseSchema,
-  getStockItemListings,
-  (listings) => ({ listings: listings.map(wireStockLink) }),
+const listingRoutes = itemLinks.listingRoutes(
+  stockItemApi,
+  itemListingLinks,
+  stockItemListingRefusals,
 );
 
 /** Child link write handlers and custom list handlers for stock items. */
@@ -308,18 +293,10 @@ export const stockItemLinkApi = {
           kitOptionsFromWire(parsed),
         ),
     }),
-    listings: itemLinks.listingChildHandlers(
-      stockItemApi.children.listings,
-      {
-        attach: attachStockItemListing,
-        ops: listingLinkOps,
-        update: updateStockItemListing,
-      },
-      stockItemListingRefusals,
-    ),
+    listings: listingRoutes.write,
   },
   customHandlers: {
     accessories: handleAccessoryList,
-    listings: handleListingList,
+    listings: listingRoutes.list,
   },
 };

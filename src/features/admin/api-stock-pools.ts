@@ -14,14 +14,14 @@ import {
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { stockParentLinkApi, wireStockLink } from "./api-stock-links.ts";
+import { stockParentLinkApi } from "./api-stock-links.ts";
 
 const poolLinks = stockParentLinkApi({
   exists: stockRowExistsPrimary(tables.stock_pools),
   idParam: "poolId",
   label: stockPoolRecord.api.label,
   policy: recordJsonPolicy(stockPoolRecord.list),
-});
+}).listingRoutes(stockPoolApi, poolListingLinks, stockPoolListingRefusals);
 
 /** Admin JSON API routes for `/api/admin/stock-pools*`. */
 export const stockPoolApiRoutes = recordApi(
@@ -31,20 +31,8 @@ export const stockPoolApiRoutes = recordApi(
   },
   {
     ...bodyMappers(STOCK_SYSTEM.fields.pool),
-    childHandlers: {
-      listings: poolLinks.listingChildHandlers(
-        stockPoolApi.children.listings,
-        poolListingLinks,
-        stockPoolListingRefusals,
-      ),
-    },
-    customHandlers: {
-      listings: poolLinks.listRoute(
-        stockPoolApi.custom.listings.responseSchema,
-        poolListingLinks.getLinks,
-        (listings) => ({ listings: listings.map(wireStockLink) }),
-      ),
-    },
+    childHandlers: { listings: poolLinks.write },
+    customHandlers: { listings: poolLinks.list },
     stripKeys: ["name_index"],
   },
 );

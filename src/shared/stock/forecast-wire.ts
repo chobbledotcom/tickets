@@ -2,7 +2,7 @@
 /** Query range parsing, presets, and wire schema for the stock forecast. */
 
 import * as v from "valibot";
-import { addDays, dateRange } from "#shared/dates.ts";
+import { addDays, wholeDaysBetween } from "#shared/dates.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 import {
@@ -22,40 +22,31 @@ export type ForecastRangeFailure =
   | "range_inverted"
   | "range_too_long";
 
-/** Validate and expand `[from, to]` forecast date query parameters. When both
- *  are absent, defaults to `[today, today + 13]`. */
+type ForecastRange = { readonly from: DateString; readonly to: DateString };
+
+/** Check the inclusive limit before the loader builds the list of days. */
 export const parseForecastRange = (
   fromRaw: string | null,
   toRaw: string | null,
   today: DateString,
-): Result<
-  {
-    readonly days: readonly DateString[];
-    readonly from: DateString;
-    readonly to: DateString;
-  },
-  ForecastRangeFailure
-> => {
+): Result<ForecastRange, ForecastRangeFailure> => {
   const fromText = fromRaw?.trim() ?? "";
   const toText = toRaw?.trim() ?? "";
   const from = fromText === "" ? today : parseDateString(fromText);
+  if (from === null) return errorResult("invalid_date");
   const to =
     toText === ""
-      ? from === null
-        ? null
-        : addDays(from, DEFAULT_FORECAST_DAYS - 1)
+      ? addDays(from, DEFAULT_FORECAST_DAYS - 1)
       : parseDateString(toText);
-  if (from === null || to === null) return errorResult("invalid_date");
+  if (to === null) return errorResult("invalid_date");
   if (from > to) return errorResult("range_inverted");
-  const days = dateRange(from, to);
-  if (days.length > MAX_FORECAST_DAYS) return errorResult("range_too_long");
-  return okResult({ days, from, to });
+  return wholeDaysBetween(from, to) >= MAX_FORECAST_DAYS
+    ? errorResult("range_too_long")
+    : okResult({ from, to });
 };
 
 /** Compute the upcoming weekend `(Saturday, Sunday)` preset from `today`. */
-export const upcomingWeekendRange = (
-  today: DateString,
-): { readonly from: DateString; readonly to: DateString } => {
+export const upcomingWeekendRange = (today: DateString): ForecastRange => {
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   if (weekday === 0) return { from: today, to: today };
   const daysToSat = 6 - weekday;

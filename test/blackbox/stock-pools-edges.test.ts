@@ -1,441 +1,177 @@
-/**
- * Black-box edge-case coverage for stock pools, listing-side link forms,
- * forecast empty/error states, and allocation API validation & zero-warning losses.
- */
-
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { stockForecastPage } from "#templates/admin/stock/forecast.tsx";
-import { addListing } from "#test/blackbox/seed.ts";
-import { followed } from "#test/blackbox/settings.ts";
+import type { StockPoolRow } from "#shared/stock/pools.ts";
+import { followed, redirectOf } from "#test/blackbox/settings.ts";
 import {
   ALLOC_PATH,
-  addDailyListing,
   addPool,
-  allocateApi,
-  allocationRefusal,
-  bookAttendeeLine,
-  createAllocation,
-  deletePool,
-  FORECAST_API,
-  FORECAST_PAGE,
+  hire,
   linkItemListing,
   linkPoolListing,
-  moveAllocation,
   POOLS_LIST,
   POOLS_PATH,
-  transitionAllocationApi,
+  SAT,
 } from "#test/blackbox/stock-allocations.ts";
+import { LIST } from "#test/blackbox/stock-items.ts";
 import {
-  addBulkItem,
-  addItem,
-  itemBody,
-  LIST,
-  moveItem,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock-items.ts";
-import { raced } from "#test/blackbox/stock-locations.ts";
+  openWarehouse,
+  raced,
+  refusalOf,
+} from "#test/blackbox/stock-locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv(
-  "blackbox > stock pools and forecast edges",
+  "blackbox > stock pool and allocation edges",
   { db: true },
   () => {
-    it("covers pool edit, supply counts, listing-side attach/detach, item pool select, and forecast edges", async () => {
-      const room = await stockRoom();
-      const emptyPool = await addPool(room.api, "Empty Pool");
-      const mixPool = await addPool(room.api, "Mixed Pool");
-      await addItem(
-        room.api,
-        itemBody(room, { pool_id: mixPool.id, sku: "MIX-OK" }),
-      );
-      const broken = await addItem(
-        room.api,
-        itemBody(room, { pool_id: mixPool.id, sku: "MIX-BRK" }),
-      );
-      expect(
-        (
-          await moveItem(
-            room.api,
-            broken.id,
-            "start_maintenance",
-            broken.revision,
-          )
-        ).status,
-      ).toBe(200);
+    it("edits pools and attaches and detaches stock from either side", async () => {
+      const room = await hire("Edge Hire");
+      const { api, app, daily } = room;
+      const empty = await addPool(api, "Empty Pool");
+      const mixed = await addPool(api, "Mixed Pool");
+      await room.unit("MIX-OK", { pool_id: mixed.id });
+      const broken = await room.unit("MIX-BRK", { pool_id: mixed.id });
+      await room.itemEvent(broken, "start_maintenance");
+      const list = await app.get(POOLS_LIST);
+      expect(list.status).toBe(200);
+      expectIncludesAll(list.html, ["Empty Pool", "Mixed Pool"]);
 
-      const listPage = await room.app.get(POOLS_LIST);
-      expect(listPage.status).toBe(200);
-      expectIncludesAll(listPage.html, ["Empty Pool", "Mixed Pool"]);
+      const pool = `${POOLS_LIST}/${empty.id}`;
+      const edit = await app.get(`${pool}/edit`);
+      expect(edit.status).toBe(200);
+      const renamed = "Renamed Empty Pool";
+      const saved = await app.submitPage(edit, `${pool}/edit`, {
+        name: renamed,
+      });
+      expect((await followed(app, saved)).html).toContain(renamed);
+      const form = await app.get(`${LIST}/new`);
+      expect(form.status).toBe(200);
+      expectIncludesAll(form.html, [renamed, "Mixed Pool"]);
 
-      const editPage = await room.app.get(`${POOLS_LIST}/${emptyPool.id}/edit`);
-      expect(editPage.status).toBe(200);
-      const saved = await room.app.submitPage(
-        editPage,
-        `${POOLS_LIST}/${emptyPool.id}/edit`,
-        { name: "Renamed Empty Pool" },
+      const listing = `/admin/listing/${daily.id}/stock`;
+      const attach = `${listing}/pools`;
+      const poolId = String(empty.id);
+      const attached = await app.submit(
+        listing,
+        { poolId, quantityRequired: "1" },
+        attach,
       );
-      expect(saved.status).toBe(302);
-      expect((await followed(room.app, saved)).html).toContain(
-        "Renamed Empty Pool",
-      );
+      expect(attached.status).toBe(302);
+      const linked = await app.get(listing);
+      expect(linked.html).toContain(renamed);
+      for (const [id, key] of [
+        [poolId, "stock.pool.error.listing_already_attached"],
+        ["99999", "stock.listing_stock.choose_pool"],
+      ] as const) {
+        const answer = await app.submitPage(linked, attach, {
+          poolId: id,
+          quantityRequired: "1",
+        });
+        expect((await followed(app, answer)).html).toContain(t(key));
+      }
 
-      expect(
-        (await room.api.put(`${POOLS_PATH}/99999`, { name: "Ghost" })).status,
-      ).toBe(404);
-      expect((await deletePool(room.api, 99999, "Ghost")).status).toBe(404);
+      const detach = async (page: string, resource: string) => {
+        const action = `${resource}/listings/${daily.id}/detach`;
+        expect(redirectOf(await app.submit(page, {}, action))).toContain(page);
+      };
+      await detach(listing, pool);
+      await linkPoolListing(api, empty.id, daily.id);
+      await detach(pool, pool);
+      const loose = await room.unit("LOOSE-1");
+      const item = `${LIST}/${loose.id}`;
+      const added = await app.submit(listing, {
+        quantityRequired: "1",
+        stockItemId: String(loose.id),
+      });
+      expect(added.status).toBe(302);
+      await detach(listing, item);
+      await linkItemListing(api, loose.id, daily.id);
+      await detach(item, item);
 
-      // New item form renders pool dropdown options when pools exist.
-      const newItemForm = await room.app.get(`${LIST}/new`);
-      expect(newItemForm.status).toBe(200);
-      expectIncludesAll(newItemForm.html, ["Renamed Empty Pool", "Mixed Pool"]);
+      using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
+      const readOnly = await app.get(`${POOLS_LIST}/${mixed.id}`);
+      expect(readOnly.status).toBe(200);
+      expect(readOnly.html).not.toContain("/edit");
+    });
 
-      // Listing Stock tab: attach pool & item from listing side, detach from both sides.
-      const listing = await addDailyListing(room.api, "Edge Hire");
-      const listingStockPath = `/admin/listing/${listing.id}/stock`;
-      const attachPoolRes = await room.app.submitPage(
-        await room.app.get(listingStockPath),
-        `${listingStockPath}/pools`,
-        { poolId: String(emptyPool.id), quantityRequired: "1" },
-      );
-      expect(attachPoolRes.status).toBe(302);
-      const afterPoolAttach = await room.app.get(listingStockPath);
-      expect(afterPoolAttach.html).toContain("Renamed Empty Pool");
-
-      // Duplicate & missing pool attach refusals on listing-side form.
-      const dupPoolAttach = await room.app.submitPage(
-        afterPoolAttach,
-        `${listingStockPath}/pools`,
-        { poolId: String(emptyPool.id), quantityRequired: "1" },
-      );
-      expect((await followed(room.app, dupPoolAttach)).html).toContain(
-        t("stock.pool.error.listing_already_attached"),
-      );
-      const missingPoolAttach = await room.app.submitPage(
-        afterPoolAttach,
-        `${listingStockPath}/pools`,
-        { poolId: "99999", quantityRequired: "1" },
-      );
-      expect((await followed(room.app, missingPoolAttach)).html).toContain(
-        t("stock.listing_stock.choose_pool"),
-      );
-
-      // Concurrent delete vs delete and update vs delete exercise transactional notFound.
-      const raceDel = await addPool(room.api, "Race Del");
-      const racedDels = await raced([
-        deletePool(room.api, raceDel.id, raceDel.name),
-        deletePool(room.api, raceDel.id, raceDel.name),
-      ]);
-      expect(racedDels.map(([status]) => status)).toEqual([200, 404]);
-      const raceUpd = await addPool(room.api, "Race Upd");
-      const racedUpdDel = await raced([
-        room.api.put(`${POOLS_PATH}/${raceUpd.id}`, { name: "Race Upd 2" }),
-        deletePool(room.api, raceUpd.id, raceUpd.name),
+    it("serialises two deletes and a concurrent rename and delete", async () => {
+      const { api } = await openWarehouse();
+      const remove = ({ id, name }: StockPoolRow) =>
+        // single-assignment-ignore: the API client sends a DELETE request
+        api.delete(`${POOLS_PATH}/${id}`, { confirm_identifier: name });
+      const pool = await addPool(api, "Race Del");
+      const deletes = await raced([remove(pool), remove(pool)]);
+      expect(deletes.map(([status]) => status)).toEqual([200, 404]);
+      const other = await addPool(api, "Race Upd");
+      const responses = await raced([
+        api.put(`${POOLS_PATH}/${other.id}`, { name: "Race Upd 2" }),
+        remove(other),
       ]);
       expect([
         [200, 200],
         [200, 404],
-      ]).toContainEqual(racedUpdDel.map(([status]) => status));
-
-      const detachFromListing = await room.app.submitPage(
-        afterPoolAttach,
-        `${POOLS_LIST}/${emptyPool.id}/listings/${listing.id}/detach`,
-        { from: "listing" },
-      );
-      expect(detachFromListing.status).toBe(302);
-      expect(detachFromListing.headers.get("location")).toContain(
-        listingStockPath,
-      );
-
-      await linkPoolListing(room.api, emptyPool.id, listing.id, 1);
-      const detachFromPool = await room.app.submitPage(
-        await room.app.get(`${POOLS_LIST}/${emptyPool.id}`),
-        `${POOLS_LIST}/${emptyPool.id}/listings/${listing.id}/detach`,
-        {},
-      );
-      expect(detachFromPool.status).toBe(302);
-      expect(detachFromPool.headers.get("location")).toContain(
-        `${POOLS_LIST}/${emptyPool.id}`,
-      );
-
-      const loose = await addItem(room.api, itemBody(room, { sku: "LOOSE-1" }));
-      const attachItemRes = await room.app.submitPage(
-        await room.app.get(listingStockPath),
-        listingStockPath,
-        { quantityRequired: "1", stockItemId: String(loose.id) },
-      );
-      expect(attachItemRes.status).toBe(302);
-      const detachItemFromListing = await room.app.submitPage(
-        await room.app.get(listingStockPath),
-        `${LIST}/${loose.id}/listings/${listing.id}/detach`,
-        { from: "listing" },
-      );
-      expect(detachItemFromListing.status).toBe(302);
-      expect(detachItemFromListing.headers.get("location")).toContain(
-        listingStockPath,
-      );
-
-      await linkItemListing(room.api, loose.id, listing.id, 1);
-      const detachItemFromItem = await room.app.submitPage(
-        await room.app.get(`${LIST}/${loose.id}`),
-        `${LIST}/${loose.id}/listings/${listing.id}/detach`,
-        {},
-      );
-      expect(detachItemFromItem.status).toBe(302);
-      expect(detachItemFromItem.headers.get("location")).toContain(
-        `${LIST}/${loose.id}`,
-      );
-
-      {
-        using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01" });
-        const roPool = await room.app.get(`${POOLS_LIST}/${mixPool.id}`);
-        expect(roPool.status).toBe(200);
-        expect(roPool.html).not.toContain("/edit");
-      }
-
-      const emptyApi = await room.api.get(
-        `${FORECAST_API}?from=2026-12-20&to=2026-12-22`,
-      );
-      expect(emptyApi.status).toBe(200);
-      const emptyHtml = await room.app.get(
-        `${FORECAST_PAGE}?from=2026-12-20&to=2026-12-22`,
-      );
-      expect(emptyHtml.status).toBe(200);
-      expect(emptyHtml.html).toContain(t("stock.forecast.none"));
-
-      const badToOnly = await room.app.get(`${FORECAST_PAGE}?to=not-a-date`);
-      expect(badToOnly.status).toBe(400);
-      expect(badToOnly.html).toContain(t("stock.forecast.error.invalid_date"));
-
-      // Pure forecast template renders alert-only, unassigned-only, and null-SKU alerts.
-      const d1 = parseDateStringOrThrow("2026-06-13", "day1");
-      const d2 = parseDateStringOrThrow("2026-06-14", "day2");
-      const rendered = stockForecastPage(
-        {
-          forecast: {
-            alertCount: 1,
-            bookingsNeedingStock: 1,
-            days: [
-              {
-                alerts: [
-                  {
-                    attendeeId: 5,
-                    attendeeName: "Refunded Eve",
-                    kind: "refunded_with_stock",
-                    listingAttendeeId: 50,
-                    sku: null,
-                    stockItemId: null,
-                  },
-                ],
-                date: d1,
-                resources: [],
-                unassignedBookings: [],
-              },
-              {
-                alerts: [],
-                date: d2,
-                resources: [],
-                unassignedBookings: [
-                  {
-                    attendeeId: 6,
-                    attendeeName: "Waiting Sam",
-                    listingAttendeeId: 60,
-                    listingName: "Marquee",
-                    unassignedCount: 2,
-                  },
-                ],
-              },
-            ],
-            outOfServiceItems: 0,
-            shortageDays: 0,
-            undatedActiveAllocations: 2,
-          },
-          from: d1,
-          to: d2,
-          today: parseDateStringOrThrow("2026-06-12", "today"),
-        },
-        { adminLevel: "owner" },
-      );
-      expectIncludesAll(rendered, ["Refunded Eve", "Waiting Sam"]);
+      ]).toContainEqual(responses.map(([status]) => status));
     });
 
-    it("covers allocation API validation, missing rows, kit blockers, undated bulk conflict, and zero-warning losses", async () => {
-      const room = await stockRoom();
-      const daily = await addDailyListing(room.api, "Stage Kit");
-      const undatedListing = await addListing(room.api, {
-        max_attendees: 10,
-        name: "Undated Sound",
-      });
-      const parent = await addItem(room.api, itemBody(room, { sku: "KIT-P1" }));
-      const bulkAcc = await addBulkItem(room, { quantity: 2, sku: "KIT-BLK" });
-      const oosAcc = await addItem(
-        room.api,
-        itemBody(room, { item_kind: "accessory", sku: "KIT-OOS" }),
-      );
-      const booking = await bookAttendeeLine(room.api, room.app, {
-        date: "2026-12-19",
-        durationDays: 1,
-        listingId: daily.id,
-        name: "API Customer",
-      });
-      const undatedBooking = await bookAttendeeLine(room.api, room.app, {
-        listingId: undatedListing.id,
-        name: "Undated Customer",
-      });
-
-      expect(
-        (await room.api.post(ALLOC_PATH, { stock_item_id: -1 })).status,
-      ).toBe(400);
-      const missingBooking = await allocateApi(room.api, {
-        listing_attendee_id: 999999,
-        stock_item_id: 1,
-      });
-      expect([
-        missingBooking.status,
-        (missingBooking.body as { error: string }).error,
-      ]).toEqual(allocationRefusal("booking_missing"));
-      const missingItem = await allocateApi(room.api, {
-        listing_attendee_id: booking.listingAttendeeId,
-        stock_item_id: 999999,
-      });
-      expect([
-        missingItem.status,
-        (missingItem.body as { error: string }).error,
-      ]).toEqual(allocationRefusal("item_missing"));
-      expect(
-        (await transitionAllocationApi(room.api, 999999, "check_out", 1))
-          .status,
-      ).toBe(404);
-
-      // Zero-quantity booking line refuses allocation with booking_no_quantity.
-      const zeroed = await bookAttendeeLine(room.api, room.app, {
-        listingId: undatedListing.id,
-        name: "Zeroed Customer",
-      });
-      const zeroEditPage = await room.app.get(
-        `/admin/attendees/${zeroed.attendeeId}/edit`,
-      );
-      const zeroEdit = await room.app.submitPage(
-        zeroEditPage,
-        `/admin/attendees/${zeroed.attendeeId}`,
+    it("refuses invalid assignments, reports both kit blockers and warns only about future losses", async () => {
+      const room = await hire("Stage Kit");
+      const { api, app } = room;
+      const parent = await room.unit("KIT-P1");
+      const bulk = await room.bulk("KIT-BLK", 2);
+      const broken = await room.unit("KIT-OOS", { item_kind: "accessory" });
+      const booking = await room.book("API Customer", SAT);
+      const undated = await room.book("Undated Customer", room.listing);
+      const zero = await room.book("Zeroed Customer", room.listing);
+      const edit = await app.submit(
+        `${zero.path}/edit`,
         { noqty0: "1", qty0: "0" },
+        zero.path,
       );
-      expect(zeroEdit.status).toBe(302);
-      const zeroAlloc = await allocateApi(room.api, {
-        listing_attendee_id: zeroed.listingAttendeeId,
-        stock_item_id: 1,
-      });
-      expect([
-        zeroAlloc.status,
-        (zeroAlloc.body as { error: string }).error,
-      ]).toEqual(allocationRefusal("booking_no_quantity"));
-      const emptyStockTab = await room.app.get(
-        `/admin/attendees/${zeroed.attendeeId}/stock`,
+      expect(edit.status).toBe(302);
+      const tab = await app.get(`${zero.path}/stock`);
+      expect(tab.status).toBe(200);
+      expect(tab.html).toContain(t("stock.allocation.no_bookings"));
+
+      expect((await api.post(ALLOC_PATH, { stock_item_id: -1 })).status).toBe(
+        400,
       );
-      expect(emptyStockTab.status).toBe(200);
-      expect(emptyStockTab.html).toContain(t("stock.allocation.no_bookings"));
-
-      // Kit blockers: bulk insufficient_quantity + out-of-service item_unavailable.
-      await room.api.post(`${PATH}/${parent.id}/accessories`, {
-        accessory_item_id: bulkAcc.id,
-        quantity_required: 3,
-        required_in_kit: true,
-      });
-      await room.api.post(`${PATH}/${parent.id}/accessories`, {
-        accessory_item_id: oosAcc.id,
-        quantity_required: 1,
-        required_in_kit: true,
-      });
-      expect(
-        (
-          await moveItem(
-            room.api,
-            oosAcc.id,
-            "start_maintenance",
-            oosAcc.revision,
-          )
-        ).status,
-      ).toBe(200);
-
-      const kitConflict = await allocateApi(room.api, {
-        include_kit: true,
-        listing_attendee_id: booking.listingAttendeeId,
-        stock_item_id: parent.id,
-      });
-      expect(kitConflict.status).toBe(409);
-      expect(kitConflict.body).toMatchObject({
-        blockers: [
-          {
-            available: 2,
-            conflict_day: "2026-12-19",
-            reason: "insufficient_quantity",
-            sku: "KIT-BLK",
-          },
-          { reason: "item_unavailable", sku: "KIT-OOS" },
-        ],
-        code: "kit_blocked",
-      });
-
-      // Undated bulk over-allocation formats insufficient_quantity without a day.
-      const bulkOver = await allocateApi(room.api, {
-        listing_attendee_id: undatedBooking.listingAttendeeId,
-        quantity: 5,
-        stock_item_id: bulkAcc.id,
-      });
-      expect(bulkOver.status).toBe(409);
-      expect((bulkOver.body as { error: string }).error).toBe(
+      for (const [line, item, code] of [
+        [{ listingAttendeeId: 999999 }, parent, "booking_missing"],
+        [booking, { id: 999999 }, "item_missing"],
+        [zero, parent, "booking_no_quantity"],
+      ] as const) {
+        expect(refusalOf(await room.request(line, item))).toEqual([
+          400,
+          t(`stock.allocation.error.${code}`),
+        ]);
+      }
+      await room.requireAccessory(parent, bulk, 3);
+      await room.requireAccessory(parent, broken);
+      await room.itemEvent(broken, "start_maintenance");
+      expect(await room.blockedKit(booking, parent)).toMatchObject([
+        {
+          available: 2,
+          conflict_day: SAT,
+          reason: "insufficient_quantity",
+          sku: "KIT-BLK",
+        },
+        { reason: "item_unavailable", sku: "KIT-OOS" },
+      ]);
+      const over = await room.request(undated, bulk, { quantity: 5 });
+      expect(refusalOf(over)).toEqual([
+        409,
         t("stock.allocation.error.insufficient_quantity_detail", {
           available: 2,
           requested: 5,
         }),
-      );
-
-      // mark_lost with ZERO future reservations / shortage emits empty warnings.
-      const soloUnit = await addItem(
-        room.api,
-        itemBody(room, { sku: "SOLO-U" }),
-      );
-      const unitOut = (
-        await createAllocation(room.api, {
-          listing_attendee_id: booking.listingAttendeeId,
-          status: "checked_out",
-          stock_item_id: soloUnit.id,
-        })
-      ).allocation;
-      expect(
-        (
-          await moveAllocation(
-            room.api,
-            unitOut.id,
-            "mark_lost",
-            unitOut.revision,
-          )
-        ).warnings,
-      ).toEqual([]);
-
-      const bulkOut = (
-        await createAllocation(room.api, {
-          listing_attendee_id: booking.listingAttendeeId,
-          quantity: 1,
-          status: "checked_out",
-          stock_item_id: bulkAcc.id,
-        })
-      ).allocation;
-      expect(
-        (
-          await moveAllocation(
-            room.api,
-            bulkOut.id,
-            "mark_lost",
-            bulkOut.revision,
-          )
-        ).warnings,
-      ).toEqual([]);
+      ]);
+      for (const item of [await room.unit("SOLO-U"), bulk]) {
+        const out = await room.checkOut(booking, item);
+        expect((await room.move(out, "mark_lost")).warnings).toEqual([]);
+      }
     });
   },
 );

@@ -31,6 +31,7 @@ import {
 import { formatWeightG } from "#shared/stock/format.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
 import { renderAttributeFilterBars } from "#templates/admin/listing-attribute-filters.ts";
+import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
 import {
   idOptions,
@@ -55,7 +56,6 @@ export type StockFilterBarView = {
 };
 
 const WEIGHT_PARAMS = ["min_weight_g", "max_weight_g"];
-const statusLabel = catalogLabel("stock.item_status");
 const filterLabel = paramLabel(STOCK_FILTER_WORDS);
 const errorText = pageFaultText(STOCK_FILTER_WORDS);
 
@@ -146,7 +146,7 @@ const StatusChoices = ({
             type="checkbox"
             value={status}
           />
-          {statusLabel(status)}
+          {itemStatusWord(status)}
         </label>
       ))}
     </div>
@@ -212,7 +212,7 @@ const showingWords = ({
     ),
     filters.statuses.length === 0
       ? null
-      : filters.statuses.map(statusLabel).join(", "),
+      : filters.statuses.map(itemStatusWord).join(", "),
     ...STOCK_PICKLIST_FILTERS.map((field) => {
       const value = filters[field.key];
       return value === null ? null : catalogLabel(field.prefix)(value);

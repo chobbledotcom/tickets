@@ -41,16 +41,13 @@ const resourceHref = (row: ForecastResourceRow): string =>
     : adminPath("stockItem", { id: row.id });
 
 /* jscpd:ignore-start -- static data, not code */
-const FORECAST_COUNT_COLUMNS: readonly (readonly [
-  string,
-  "allocated" | "needed" | "outOfService" | "unassigned" | "usableSupply",
-])[] = [
+const FORECAST_COUNT_COLUMNS = [
   ["stock.forecast.col_needed", "needed"],
   ["stock.forecast.col_allocated", "allocated"],
   ["stock.forecast.col_unassigned", "unassigned"],
   ["stock.forecast.col_usable", "usableSupply"],
   ["stock.forecast.col_out_of_service", "outOfService"],
-];
+] as const;
 /* jscpd:ignore-end */
 
 const forecastResourceTable = defineTable<ForecastResourceRow>([
@@ -61,7 +58,7 @@ const forecastResourceTable = defineTable<ForecastResourceRow>([
   )),
   ...propertyColumns<
     ForecastResourceRow,
-    "allocated" | "needed" | "outOfService" | "unassigned" | "usableSupply"
+    (typeof FORECAST_COUNT_COLUMNS)[number][1]
   >(FORECAST_COUNT_COLUMNS),
   translatedTableColumn("stock.item.status", (row) =>
     row.shortage > 0 ? (

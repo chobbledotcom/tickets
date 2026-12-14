@@ -62,12 +62,14 @@ export type BookingWindow = {
 /** Derive the effective half-open calendar-day window of a booking line.
  *  Daily rows read `start_at` and `end_at`. Dated standard listings read one
  *  day from `listings.date` in the site timezone. Undated rows return `null`. */
-export const bookingWindowOf = (input: {
-  readonly endAt: string | null;
-  readonly listingDate: string;
-  readonly startAt: string | null;
-  readonly timezone: string;
-}): BookingWindow => {
+export const bookingWindowOf = (
+  input: {
+    readonly endAt: string | null;
+    readonly listingDate: string;
+    readonly startAt: string | null;
+  },
+  timezone: string,
+): BookingWindow => {
   if (input.startAt !== null && input.startAt !== "") {
     const startDay = parseDateStringOrThrow(
       input.startAt.slice(0, 10),
@@ -86,7 +88,7 @@ export const bookingWindowOf = (input: {
   }
   if (input.listingDate !== "") {
     const day = parseDateStringOrThrow(
-      utcToZoned(input.listingDate, input.timezone).toPlainDate().toString(),
+      utcToZoned(input.listingDate, timezone).toPlainDate().toString(),
       "a stored listing date",
     );
     return { endDay: addDays(day, 1), startDay: day };
@@ -199,18 +201,15 @@ export const checkedOutQuantityOf = (
     row.status === "checked_out" ? row.quantity : 0,
   )(allocations);
 
-/** Structured detail for an item-level allocation refusal. */
-export type AllocationCheckFailure = {
-  readonly available?: number | undefined;
-  readonly code:
-    | "date_conflict"
-    | "insufficient_quantity"
-    | "item_checked_out"
-    | "item_unavailable"
-    | "quantity_unit";
-  readonly conflictDay?: DateString | null | undefined;
-  readonly requested?: number | undefined;
-};
+export type AllocationCheckFailure =
+  | { readonly code: "item_checked_out" | "item_unavailable" | "quantity_unit" }
+  | { readonly code: "date_conflict"; readonly conflictDay: DateString | null }
+  | {
+      readonly available: number;
+      readonly code: "insufficient_quantity";
+      readonly conflictDay: DateString | null;
+      readonly requested: number;
+    };
 
 const itemStatusAllowsCreate = (
   item: Pick<StockItemCoreFields, "status" | "trackingMode">,
@@ -302,14 +301,8 @@ export const checkOutTransitionRefusal = (input: {
   | null => {
   const { allocationQuantity, existingActive, item } = input;
   const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
-  if (isUnit) {
-    if (item.status === "checked_out") return "item_checked_out";
-    if (item.status !== "available" && item.status !== "reserved") {
-      return "item_unavailable";
-    }
-  } else if (item.status !== "available") {
-    return "item_unavailable";
-  }
+  if (isUnit && item.status === "checked_out") return "item_checked_out";
+  if (!itemStatusAllowsCreate(item, "checked_out")) return "item_unavailable";
   const checkedOut = checkedOutQuantityOf(existingActive);
   if (checkedOut + allocationQuantity > item.quantity) {
     return isUnit ? "item_checked_out" : "insufficient_quantity";
@@ -324,9 +317,7 @@ export type PlannedAllocationItem = {
   readonly quantity: number;
 };
 
-/** Expand a root allocation request into the ordered list of items to allocate.
- *  When `includeKit` is true, appends all required kit DAG descendants with
- *  their cumulative required quantity multiplied by `quantity`. */
+/** The root comes first. Each required accessory takes its share per root. */
 export const planAllocationItems = (input: {
   readonly includeKit: boolean;
   readonly kitLinks: readonly StockKitLink[];
@@ -339,7 +330,7 @@ export const planAllocationItems = (input: {
     quantity: input.quantity,
   };
   if (!input.includeKit) return [root];
-  const accessories = requiredKitAccessories(input.rootItemId, input.kitLinks);
+  const accessories = requiredKitAccessories(input.kitLinks)(input.rootItemId);
   return [
     root,
     ...accessories.map(({ itemId, quantityRequired }) => ({

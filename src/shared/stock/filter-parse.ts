@@ -87,7 +87,7 @@ const ATTRIBUTE_PREFIX = "attribute_";
 export const POSITIVE_WHOLE_NUMBER_RULE = "must be a positive whole number";
 const WEIGHT_RULE = `must be a whole number from 0 to ${MAX_WEIGHT_G}`;
 
-const filterSpec = <Value>(
+export const filterSpec = <Value>(
   spec: ParamSpec<Value, StockFilterErrorCode>,
   fallback: Value,
 ): FilterSpec<Value> => ({ ...spec, fallback });
@@ -229,10 +229,23 @@ const readAttributeFilters = (
   };
 };
 
-type ParsedFilterValues = {
-  readonly [Key in keyof typeof PARAM_SPECS]: v.InferOutput<
-    (typeof PARAM_SPECS)[Key][1]["schema"]
-  >;
+type FilterEntry = readonly [string, FilterSpec<unknown>];
+
+/** Both the item page and the allocation API use the declared parameter order. */
+export const readStockFilters = <Specs extends Record<string, FilterEntry>>(
+  params: URLSearchParams,
+  specs: Specs,
+) => {
+  const parsed = mapValues(specs, ([key, spec]: FilterEntry) =>
+    readFilter(params, key, spec),
+  );
+  const values = mapValues(parsed, (entry) => entry.value) as {
+    [Key in keyof Specs]: v.InferOutput<Specs[Key][1]["schema"]>;
+  };
+  const errors = mapNotNullish(
+    (entry: (typeof parsed)[keyof typeof parsed]) => entry.error,
+  )(Object.values(parsed));
+  return { errors, values };
 };
 
 /** Parse all declared stock filter query parameters. Returns the parsed
@@ -245,15 +258,7 @@ export const parseStockItemFilters = (
   readonly filters: StockItemFilterState;
 } => {
   const attributes = readAttributeFilters(params, options.attributesEnabled);
-  const parsed = mapValues(
-    PARAM_SPECS,
-    ([param, spec]: readonly [string, FilterSpec<unknown>]) =>
-      readFilter(params, param, spec),
-  );
-  const values = mapValues(
-    parsed,
-    (entry) => entry.value,
-  ) as ParsedFilterValues;
+  const { errors, values } = readStockFilters(params, PARAM_SPECS);
   const rangeError =
     values.minWeightG !== null &&
     values.maxWeightG !== null &&
@@ -266,9 +271,7 @@ export const parseStockItemFilters = (
       : null;
   return {
     errors: [
-      ...mapNotNullish(
-        (entry: (typeof parsed)[keyof typeof parsed]) => entry.error,
-      )(Object.values(parsed)),
+      ...errors,
       ...attributes.errors,
       ...(rangeError === null ? [] : [rangeError]),
     ],

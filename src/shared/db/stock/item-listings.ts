@@ -28,7 +28,7 @@ import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 const linksTable = tables.stock_item_listings;
 const itemsTable = tables.stock_items;
 
-const itemListingResource = listingLinkResource(linksTable, {
+export const itemListingLinks = listingLinkResource.stock_item_listings({
   checkAttach: (item, alreadyAttached, quantityRequired) =>
     attachItemListingRefusalOrNull({ alreadyAttached, item, quantityRequired }),
   checkUpdate: (stored, quantityRequired) =>
@@ -62,13 +62,6 @@ export const hasMultiUnitListingLink = multiUnitLinkCheck(
   (link) => link.stockItemId,
 );
 
-/** Every item-to-listing name pair for the stock list table. */
-export const allItemListingLinksQuery = () => itemListingResource.withNames();
-
-/** The listings that one item supplies. */
-export const itemListingsQuery = (stockItemId: number) =>
-  itemListingResource.withNames(stockItemId);
-
 const linkedStockItemsQuery = (listingId: number) =>
   from(linksTable, { stockItem: { location: {} } })
     .where({ listingId })
@@ -99,7 +92,7 @@ const attachableStockItemsQuery = (listingId: number) =>
   from(itemsTable)
     .where((item) => [
       not(among(item.status, STOCK_ITEM_MACHINE.deletableStatuses)),
-      notInQuery(item.id, itemListingResource.linkedParentIds(listingId)),
+      notInQuery(item.id, itemListingLinks.linkedParentIds(listingId)),
     ])
     .sortedBy("id")
     .pick("id", "name", "sku");
@@ -128,15 +121,3 @@ export const listingStockData = async (listingId: number) => {
     summary: summarizeStockCollection(linkedItems, packedLinks),
   };
 };
-
-/** Read one item's listing links on the primary, or null when missing. */
-export const getStockItemListings = itemListingResource.getLinks;
-
-/** Transactional reader, updater, and detachers for `stock_item_listings`. */
-export const listingLinkOps = itemListingResource.ops;
-
-/** Link `listingId` to `stockItemId` inside a write transaction. */
-export const attachStockItemListing = itemListingResource.attach;
-
-/** Update the required quantity of an existing listing link. */
-export const updateStockItemListing = itemListingResource.update;

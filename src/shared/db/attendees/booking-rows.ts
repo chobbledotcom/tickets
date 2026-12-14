@@ -5,8 +5,8 @@ import type {
   BookingSlotColumns,
   BookingSlotValues,
 } from "#db/attendees/booking-slot.ts";
-import { type Condition, equal, whereTail } from "#db/select/expression.ts";
-import { tableNode } from "#db/select/query.ts";
+import { and, type Condition, equal, or } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlRows } from "#db/sql.ts";
@@ -31,6 +31,19 @@ export const inBookingSlot =
     equal(row.startAt, booking.start_at),
   ];
 
+export const matchingBookingListingIds = (
+  attendeeId: number,
+  bookings: readonly BookingSlotColumns[],
+  predicate: Condition,
+): SqlStatement => {
+  const read = from(tables.listing_attendees).where((row) => {
+    const matches = (booking: BookingSlotColumns) =>
+      and(...inBookingSlot(attendeeId, booking)(row));
+    return [predicate, or(...bookings.map(matches))];
+  });
+  return read.columns((row) => sql`DISTINCT ${row.listingId}`);
+};
+
 /** The delete of the attendee's row in the slot of `booking`, and of no other
  *  row. */
 export const bookingRowDelete = (
@@ -41,30 +54,19 @@ export const bookingRowDelete = (
     inBookingSlot(attendeeId, booking),
   );
 
-/** Build the `WHERE ...` clause targeting one booking slot on `listingAttendee`. */
-export const bookingSlotWhere = (
-  attendeeId: number,
-  booking: BookingSlotColumns,
-  extra?: (row: Node<"listing_attendees">) => Condition,
-): SqlStatement => {
-  const row = tableNode(tables.listing_attendees, "listingAttendee");
-  const base = inBookingSlot(attendeeId, booking)(row);
-  return whereTail(extra === undefined ? base : [...base, extra(row)]);
-};
-
 /** Batch guard statement that breaks NOT NULL on `listing_attendees` when the
  *  targeted booking slot satisfies `condition`. */
 export const bookingRowAbortGuard = (
   attendeeId: number,
   booking: BookingSlotColumns,
   condition: (row: Node<"listing_attendees">) => Condition,
-): SqlStatement =>
-  sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
-    SELECT NULL, NULL, 1 FROM listing_attendees AS listingAttendee${bookingSlotWhere(
-      attendeeId,
-      booking,
-      condition,
-    )}`;
+): SqlStatement => {
+  const rows = from(tables.listing_attendees)
+    .where(inBookingSlot(attendeeId, booking))
+    .where(condition);
+  return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
+    ${rows.columns(() => sql`NULL, NULL, 1`)}`;
+};
 
 /** Curried builder that repoints child rows from copied source booking slots
  *  onto merged target rows. */

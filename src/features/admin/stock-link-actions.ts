@@ -5,7 +5,8 @@
 
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { attachStockItemListing } from "#db/stock/item-listings.ts";
+import { itemListingLinks } from "#db/stock/item-listings.ts";
+import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pools.ts";
 import { t } from "#i18n";
 import { createIdEntityHandler } from "#routes/entity.ts";
@@ -66,46 +67,37 @@ export const runLinkAttachForm = async <Input, Failure extends string>(spec: {
   );
 };
 
-const readStockItemLinkForm = readLinkTargetForm("stockItemId", "item_missing");
-const readStockPoolLinkForm = readLinkTargetForm("poolId", "pool_missing");
-
 const listingStockAttachHandler = <Failure extends string>(spec: {
-  readonly attach: (
-    targetId: number,
-    listingId: number,
-    quantityRequired: number,
-  ) => Promise<Result<unknown, Failure>>;
+  readonly attach: ListingLinkWrite<unknown, Failure>;
   readonly destination: "listingStock" | "listingStockPoolAttach";
-  readonly missingKey: keyof typeof LINK_FORM_ERRORS;
-  readonly read: (
-    form: FormParams,
-  ) => Result<
-    { readonly id: number; readonly quantityRequired: number },
-    LinkFormError
-  >;
+  readonly missingKey: "item_missing" | "pool_missing";
+  readonly field: "stockItemId" | "poolId";
   readonly refusals: Pick<RefusalWords<Failure>, "message">;
   readonly successKey: string;
-}) =>
-  createIdEntityHandler(records.listings.find)(formGuardAt(spec.destination))(
-    (listing, _session, form) =>
-      warehouseFeatureGate(() =>
-        runLinkAttachForm({
-          attach: ({ id, quantityRequired }) =>
-            spec.attach(id, listing.id, quantityRequired),
-          form,
-          read: spec.read,
-          refusals: {
-            message: (error) =>
-              error === "notFound"
-                ? t(LINK_FORM_ERRORS[spec.missingKey])
-                : spec.refusals.message(error),
-            notFound: "listing_missing" as Failure,
-          },
-          returnPath: adminPath("listingStock", { id: listing.id }),
-          successKey: spec.successKey,
-        }),
-      ),
+}) => {
+  const read = readLinkTargetForm(spec.field, spec.missingKey);
+  return createIdEntityHandler(records.listings.find)(
+    formGuardAt(spec.destination),
+  )((listing, _session, form) =>
+    warehouseFeatureGate(() =>
+      runLinkAttachForm({
+        attach: ({ id, quantityRequired }) =>
+          spec.attach(id, listing.id, quantityRequired),
+        form,
+        read,
+        refusals: {
+          message: (error) =>
+            error === "notFound"
+              ? t(LINK_FORM_ERRORS[spec.missingKey])
+              : spec.refusals.message(error),
+          notFound: "listing_missing" as Failure,
+        },
+        returnPath: adminPath("listingStock", { id: listing.id }),
+        successKey: spec.successKey,
+      }),
+    ),
   );
+};
 
 /** Run `run` when the warehouse feature is enabled. Otherwise answer 404. */
 export const warehouseFeatureGate = (
@@ -126,10 +118,10 @@ export const warehouseFormGuardAt =
 
 /** Attach a stock item to a listing from the listing's Stock tab. */
 export const listingStockAttach = listingStockAttachHandler({
-  attach: attachStockItemListing,
+  attach: itemListingLinks.attach,
   destination: "listingStock",
+  field: "stockItemId",
   missingKey: "item_missing",
-  read: readStockItemLinkForm,
   refusals: stockItemListingRefusals,
   successKey: "stock.listing_stock.attached",
 });
@@ -138,8 +130,8 @@ export const listingStockAttach = listingStockAttachHandler({
 export const listingStockPoolAttach = listingStockAttachHandler({
   attach: poolListingLinks.attach,
   destination: "listingStockPoolAttach",
+  field: "poolId",
   missingKey: "pool_missing",
-  read: readStockPoolLinkForm,
   refusals: stockPoolListingRefusals,
   successKey: "stock.listing_stock.pool_attached",
 });

@@ -291,10 +291,10 @@ export type AllocationCreateStatus = v.InferOutput<
 >;
 
 /** The allocation transitions a delivery agent can trigger on a run sheet. */
-export const DELIVERY_ALLOCATION_EVENTS = ["check_out", "return"] as const;
-export const DeliveryAllocationEventSchema = v.picklist(
-  DELIVERY_ALLOCATION_EVENTS,
-);
+export const DeliveryAllocationEventSchema = v.picklist([
+  "check_out",
+  "return",
+]);
 export type DeliveryAllocationEvent = v.InferOutput<
   typeof DeliveryAllocationEventSchema
 >;

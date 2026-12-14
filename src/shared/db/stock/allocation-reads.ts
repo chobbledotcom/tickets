@@ -33,14 +33,13 @@ import {
   stockItemsWithLocationsQuery,
 } from "#db/stock/listing-links.ts";
 import { findStockRow } from "#db/stock/revision-writes.ts";
-import { byId, requiredMapValue, sumOf } from "#fp";
+import { byId, requiredMapValue, sumByKey, unique } from "#fp";
 import {
   bookingWindowOf,
   peakOverlappingQuantity,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
-import type { StockResourceAllocation } from "#shared/stock/forecast.ts";
-import { requiredKitAccessories } from "#shared/stock/kit-rollup.ts";
+import type { ForecastResourceRow } from "#shared/stock/forecast.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   isAllocationActive,
@@ -86,18 +85,20 @@ export const listStockAllocations = (
 /** One active allocation summary for attendee tabs and run sheets. Uses only
  *  DB-key-sealed item and location fields (zero owner-key PII).
  *  @unread-fields dynamic-read: read by propertyColumns. */
-export type ActiveBookingAllocation = {
-  readonly id: number;
+export type ActiveBookingAllocation = Pick<
+  StockAllocation,
+  | "id"
+  | "listingAttendeeId"
+  | "quantity"
+  | "revision"
+  | "status"
+  | "stockItemId"
+> & {
   readonly itemName: string;
   readonly itemStatus: StockItemStatus;
-  readonly listingAttendeeId: number;
   readonly locationPath: string;
   readonly poolId: number | null;
-  readonly quantity: number;
-  readonly revision: number;
   readonly sku: string;
-  readonly status: StockAllocationStatus;
-  readonly stockItemId: number;
 };
 
 type AllocationJoinNode = Node<
@@ -128,17 +129,19 @@ const bookingAllocationsQuery = (
     ? scoped.orderBy((alloc) => [desc(alloc.id)])
     : scoped.sortedBy("id");
   return ordered.select((alloc) => ({
-    id: alloc.id,
+    ...pick(alloc, [
+      "id",
+      "listingAttendeeId",
+      "quantity",
+      "revision",
+      "status",
+      "stockItemId",
+    ]),
     itemName: alloc.stockItem.name,
     itemStatus: alloc.stockItem.status,
-    listingAttendeeId: alloc.listingAttendeeId,
     locationPath: alloc.stockItem.location.path,
     poolId: alloc.stockItem.poolId,
-    quantity: alloc.quantity,
-    revision: alloc.revision,
     sku: alloc.stockItem.sku,
-    status: alloc.status,
-    stockItemId: alloc.stockItemId,
   }));
 };
 
@@ -195,13 +198,14 @@ export const itemAllocationsQuery = (stockItemId: number) =>
       revision: alloc.revision,
     }));
 
-/** Enrich item allocation rows with decrypted attendee names for staff view. */
-export const withAllocationAttendeeNames = async (
-  rows: readonly Omit<ItemAllocationView, "attendeeName">[],
+/** Decrypt each customer name once, after the query selects the visible rows. */
+export const withAllocationAttendeeNames = async <
+  Row extends { attendeeId: number },
+>(
+  rows: readonly Row[],
   privateKey: CryptoKey,
-): Promise<ItemAllocationView[]> => {
-  if (rows.length === 0) return [];
-  const ids = [...new Set(rows.map((row) => row.attendeeId))];
+) => {
+  const ids = unique(rows.map((row) => row.attendeeId));
   const names = await getAttendeeNamesByIds(ids, privateKey);
   return rows.map((row) => ({
     ...row,
@@ -219,7 +223,10 @@ export type BookingPickerCandidate = Omit<StockItemCoreFields, "quantity"> & {
 };
 
 /** One requirement row (from a pool or a direct item link) for a booking line. */
-export type BookingStockRequirement = StockResourceAllocation & {
+export type BookingStockRequirement = Pick<
+  ForecastResourceRow,
+  "id" | "kind" | "name" | "allocated"
+> & {
   readonly required: number;
 };
 
@@ -302,20 +309,16 @@ export const loadAttendeeStockTabData = async (
     allActive,
     timezone,
   );
+  // Every required path starts with a required edge.
   const itemsWithKit = new Set(
-    allItems
-      .filter((item) => requiredKitAccessories(item.id, kitLinks).length > 0)
-      .map((item) => item.id),
+    kitLinks
+      .filter((link) => link.requiredInKit)
+      .map((link) => link.parentItemId),
   );
   const usableItems = allItems.filter((item) => isStockItemUsable(item));
 
   return lines.map((line) => {
-    const window = bookingWindowOf({
-      endAt: line.endAt,
-      listingDate: line.listingDate,
-      startAt: line.startAt,
-      timezone,
-    });
+    const window = bookingWindowOf(line, timezone);
     const lineAllocs = allocsByLine.get(line.id) ?? [];
     const activeLineAllocs = lineAllocs.filter((alloc) =>
       isAllocationActive(alloc),
@@ -325,15 +328,16 @@ export const loadAttendeeStockTabData = async (
     const reqPoolIds = new Set(reqPools.map((link) => link.poolId));
     const reqItemIds = new Set(reqItems.map((link) => link.stockItemId));
 
-    const allocatedMatching = (
-      match: (alloc: ActiveBookingAllocation) => boolean,
-    ): number =>
-      sumOf((alloc: ActiveBookingAllocation) => alloc.quantity)(
-        activeLineAllocs.filter(match),
-      );
+    const allocatedBy = (key: "stockItemId" | "poolId") =>
+      sumByKey(
+        (row: ActiveBookingAllocation) => row[key],
+        (row) => row.quantity,
+      )(activeLineAllocs);
+    const byPool = allocatedBy("poolId");
+    const byItem = allocatedBy("stockItemId");
     const requirements: BookingStockRequirement[] = [
       ...reqPools.map((link) => ({
-        allocated: allocatedMatching((alloc) => alloc.poolId === link.poolId),
+        allocated: byPool.get(link.poolId) ?? 0,
         id: link.poolId,
         kind: "pool" as const,
         name: requiredMapValue(poolById, link.poolId).name,
@@ -342,9 +346,7 @@ export const loadAttendeeStockTabData = async (
       ...reqItems.map((link): BookingStockRequirement => {
         const item = requiredMapValue(itemById, link.stockItemId);
         return {
-          allocated: allocatedMatching(
-            (alloc) => alloc.stockItemId === link.stockItemId,
-          ),
+          allocated: byItem.get(item.id) ?? 0,
           id: item.id,
           kind: "item" as const,
           name: `${item.sku} — ${item.name}`,
@@ -366,15 +368,17 @@ export const loadAttendeeStockTabData = async (
           (item.poolId !== null && reqPoolIds.has(item.poolId));
         return [
           {
+            ...pick(item, [
+              "id",
+              "locationPath",
+              "name",
+              "sku",
+              "status",
+              "trackingMode",
+            ]),
             freeQuantity,
             hasRequiredKit: itemsWithKit.has(item.id),
-            id: item.id,
-            locationPath: item.locationPath,
-            name: item.name,
             recommended,
-            sku: item.sku,
-            status: item.status,
-            trackingMode: item.trackingMode,
           },
         ];
       })

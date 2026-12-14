@@ -1,5 +1,4 @@
-/** Refusal messages and warning formatting for stock allocations across admin
- *  pages, the delivery run sheet, and the JSON API. */
+/** Stock allocation messages for admin pages, run sheets, and the API. */
 
 import type { AllocateStockError } from "#db/stock/allocations.ts";
 import { t } from "#i18n";
@@ -18,24 +17,21 @@ export const stockAllocationRefusals = stockRefusals<StockAllocationFailure>(
 
 /** Format a detailed human-readable refusal message for an allocate error. */
 export const formatAllocateError = (error: AllocateStockError): string => {
-  if (error.code === "kit_blocked" && error.blockers) {
+  if (error.code === "kit_blocked") {
     const skus = error.blockers.map((b) => b.sku).join(", ");
     return t("stock.allocation.error.kit_blocked_detail", { skus });
   }
-  if (
-    error.code === "insufficient_quantity" &&
-    error.available !== undefined &&
-    error.requested !== undefined
-  ) {
-    return error.conflictDay
+  if (error.code === "insufficient_quantity") {
+    const { available, conflictDay, requested } = error;
+    return conflictDay
       ? t("stock.allocation.error.insufficient_quantity_day", {
-          available: error.available,
-          day: error.conflictDay,
-          requested: error.requested,
+          available,
+          day: conflictDay,
+          requested,
         })
       : t("stock.allocation.error.insufficient_quantity_detail", {
-          available: error.available,
-          requested: error.requested,
+          available,
+          requested,
         });
   }
   if (error.code === "date_conflict" && error.conflictDay) {
@@ -46,20 +42,11 @@ export const formatAllocateError = (error: AllocateStockError): string => {
   return stockAllocationRefusals.message(error.code);
 };
 
-/** Format non-blocking loss warnings into one flash suffix (empty when none). */
 export const formatAllocationWarnings = (
   warnings: readonly StockAllocationWarning[],
 ): string =>
   warnings
-    .map((warning) =>
-      warning.kind === "unit_future_reservations"
-        ? t("stock.allocation.warning.unit_future_reservations", {
-            count: warning.affected_count,
-            sku: warning.sku,
-          })
-        : t("stock.allocation.warning.bulk_future_shortage", {
-            count: warning.affected_count,
-            sku: warning.sku,
-          }),
+    .map(({ affected_count, kind, sku }) =>
+      t(`stock.allocation.warning.${kind}`, { count: affected_count, sku }),
     )
     .join(" ");

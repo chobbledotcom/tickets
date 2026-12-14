@@ -1,4 +1,4 @@
-import { pick } from "@std/collections";
+import * as v from "valibot";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 
 /**
@@ -48,7 +48,10 @@ import { stockAllocationRefusals } from "#shared/records/stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
-import { DELIVERY_ALLOCATION_EVENTS } from "#shared/stock/machines.ts";
+import {
+  type DeliveryAllocationEvent,
+  DeliveryAllocationEventSchema,
+} from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
@@ -59,7 +62,6 @@ import {
 import {
   type DeliveryBookingView,
   type DeliveryDayGroup,
-  type DeliveryStockAllocationView,
   renderRunSheetDays,
 } from "#templates/admin/deliveries/run-sheet.tsx";
 import {
@@ -98,26 +100,8 @@ const toDeliveryLegView = (
   time: leg.time,
 });
 
-const toBookingStockViews = (
-  bookingLegs: readonly AgentRunLeg[],
-  date: string,
-  lookups: LegLookups,
-): DeliveryStockAllocationView[] =>
-  unique(bookingLegs.flatMap((leg) => leg.listingAttendeeIds)).flatMap(
-    (rowId) =>
-      (lookups.allocationsByBookingRow.get(rowId) ?? []).map((alloc) => ({
-        ...pick(alloc, [
-          "id",
-          "itemName",
-          "locationPath",
-          "quantity",
-          "revision",
-          "sku",
-          "status",
-        ]),
-        date,
-      })),
-  );
+const bookingRowIds = (legs: readonly AgentRunLeg[]) =>
+  unique(legs.flatMap((leg) => leg.listingAttendeeIds));
 
 const toBookingView = (
   bookingLegs: readonly AgentRunLeg[],
@@ -135,7 +119,9 @@ const toBookingView = (
     listingId: first.listingId,
     listingName: requiredMapValue(lookups.listingNameById, first.listingId),
     phone: attendee.phone,
-    stockAllocations: toBookingStockViews(bookingLegs, first.date, lookups),
+    stockAllocations: bookingRowIds(bookingLegs).flatMap(
+      (id) => lookups.allocationsByBookingRow.get(id) ?? [],
+    ),
     ticketToken: attendee.ticket_token,
   };
 };
@@ -188,17 +174,14 @@ const loadLegLookups = async (
   privateKey: CryptoKey,
 ): Promise<LegLookups> => {
   const attendeeIds = unique(legs.map((leg) => leg.attendeeId));
-  const bookingRowIds = unique(legs.flatMap((leg) => leg.listingAttendeeIds));
   const [rawAttendees, listings, agents, allocationsByBookingRow] =
     await Promise.all([
       getAttendeesByIds(attendeeIds, "attendee-or-servicing"),
       getAllListings(),
       logisticsAgents.getAll(),
       settingsRead.features[STOCK_SYSTEM.feature]
-        ? activeAllocationsForBookingRowIds(bookingRowIds)
-        : Promise.resolve(
-            new Map<number, readonly ActiveBookingAllocation[]>(),
-          ),
+        ? activeAllocationsForBookingRowIds(bookingRowIds(legs))
+        : new Map<number, readonly ActiveBookingAllocation[]>(),
     ]);
   const decrypted = await decryptAttendees(rawAttendees, privateKey);
   const attendeeById = byId(
@@ -226,6 +209,12 @@ const buildDateNav = async (
   return { availableDates, selected, today, viewMonth };
 };
 
+const deliveryToday = () =>
+  parseDateStringOrThrow(
+    todayInTz(settingsRead.timezone),
+    "the configured timezone's clock",
+  );
+
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
  * pin for agents and the calendar picker for staff. */
 const handleDeliveriesGet = deliveryPage(async (session, request) => {
@@ -246,10 +235,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     );
   }
 
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = deliveryToday();
   // Only staff can open a different date. An agent's date and month params
   // are ignored, so a driver always sees just today and tomorrow.
   const selected = staff ? getDateFilter(request) : null;
@@ -293,10 +279,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
  * the query's per-day scoping (and agent ownership) to police. */
 const markDateAllowed = (session: AuthSession, date: string): boolean => {
   if (isStaffRole(session.adminLevel)) return true;
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = deliveryToday();
   return date === today || date === addDays(today, 1);
 };
 
@@ -348,63 +331,38 @@ const handleDeliveriesMark = deliveryFormPost(async (session, form) => {
   );
 });
 
-const parseDeliveryStockCommand = (session: AuthSession, form: FormParams) => {
-  const date = parseDateString(form.getString("date"));
-  const read = readAllocationTransitionForm(form);
-  if (date === null || !markDateAllowed(session, date) || !read.ok) {
-    return {
-      ok: false as const,
-      response: deliveriesRedirect(false, t("deliveries.invalid_request")),
-    };
-  }
-  const allowed = (DELIVERY_ALLOCATION_EVENTS as readonly string[]).includes(
-    read.value.event,
-  );
-  if (!allowed) {
-    return {
-      ok: false as const,
-      response: deliveriesRedirect(false, t("deliveries.not_yours")),
-    };
-  }
-  return { date, ok: true as const, transition: read.value };
+const STOCK_SUCCESS: Record<DeliveryAllocationEvent, string> = {
+  check_out: "deliveries.stock_checked_out",
+  return: "deliveries.stock_returned",
 };
 
-const deliveryStockOutcome = (
-  moved: Awaited<ReturnType<typeof transitionStockAllocations>>,
-  event: string,
-): Response => {
-  if (!moved.ok) {
-    const message =
-      moved.error.code === "not_yours"
-        ? t("deliveries.not_yours")
-        : stockAllocationRefusals.message(moved.error.code);
-    return deliveriesRedirect(false, message);
-  }
-  return deliveriesRedirect(
-    true,
-    t(
-      event === "check_out"
-        ? "deliveries.stock_checked_out"
-        : "deliveries.stock_returned",
-    ),
-  );
-};
-
-/** Handle POST /admin/deliveries/stock — check out or return active warehouse
- *  stock assigned to one of the driver's run-sheet jobs on an allowed day. */
 const handleDeliveriesStock = deliveryFormPost((session, form) =>
   warehouseFeatureGate(async () => {
-    const parsed = parseDeliveryStockCommand(session, form);
-    if (!parsed.ok) return parsed.response;
+    const date = parseDateString(form.getString("date"));
+    const read = readAllocationTransitionForm(form);
+    if (date === null || !markDateAllowed(session, date) || !read.ok) {
+      return deliveriesRedirect(false, t("deliveries.invalid_request"));
+    }
+    const { event, targets } = read.value;
+    if (!v.is(DeliveryAllocationEventSchema, event)) {
+      return deliveriesRedirect(false, t("deliveries.not_yours"));
+    }
     const moved = await transitionStockAllocations({
       deliveryScope: {
         allowedAgentIds: await userAgents.getIds(session.userId),
-        date: parsed.date,
+        date,
       },
-      event: parsed.transition.event,
-      targets: parsed.transition.targets,
+      event,
+      targets,
     });
-    return deliveryStockOutcome(moved, parsed.transition.event);
+    if (moved.ok) return deliveriesRedirect(true, t(STOCK_SUCCESS[event]));
+    const { code } = moved.error;
+    return deliveriesRedirect(
+      false,
+      code === "not_yours"
+        ? t("deliveries.not_yours")
+        : stockAllocationRefusals.message(code),
+    );
   }),
 );
 

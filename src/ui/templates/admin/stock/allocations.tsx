@@ -7,9 +7,9 @@ import type {
   AttendeeStockLineView,
   BookingPickerCandidate,
 } from "#db/stock/allocation-reads.ts";
+import { partition } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   isAllocationActive,
@@ -17,12 +17,17 @@ import {
 } from "#shared/stock/machines.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { defineTable } from "#shared/tables/definition.ts";
+import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import {
-  AllocationBulkButton,
+  allocationActions,
   allocationActionsColumn,
   allocationStatusWord,
 } from "#templates/admin/stock/allocation-actions.tsx";
 import { TableOrEmpty } from "#templates/admin/stock/link-section.tsx";
+import {
+  allocationDateText,
+  itemStatusWord,
+} from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
@@ -31,31 +36,23 @@ import {
   propertyColumns,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
-const itemStatusWord = catalogLabel("stock.item_status");
-
-const allocationBaseColumns = <
-  Row extends Pick<
+const activeSummaryTable = defineTable<ActiveBookingAllocation>([
+  recordLinkColumn(
+    "stock.item.sku",
+    "stockItem",
+    (row) => row.stockItemId,
+    (row) => row.sku,
+  ),
+  ...propertyColumns<
     ActiveBookingAllocation,
-    | "itemName"
-    | "itemStatus"
-    | "locationPath"
-    | "quantity"
-    | "sku"
-    | "status"
-    | "stockItemId"
-  >,
->() => [
-  translatedTableColumn<Row>("stock.item.sku", (row) => (
-    <a href={adminPath("stockItem", { id: row.stockItemId })}>{row.sku}</a>
-  )),
-  ...propertyColumns<Row, "itemName" | "locationPath" | "quantity">([
+    "itemName" | "locationPath" | "quantity"
+  >([
     ["common.name", "itemName"],
     ["stock.item.location", "locationPath"],
     ["stock.item.quantity", "quantity"],
   ]),
-  translatedTableColumn<Row>("stock.item.status", (row) => (
+  translatedTableColumn("stock.item.status", (row) => (
     <>
       {allocationStatusWord(row.status)}
       {isAllocationActive(row) &&
@@ -64,11 +61,7 @@ const allocationBaseColumns = <
       ) : null}
     </>
   )),
-];
-
-const activeSummaryTable = defineTable<ActiveBookingAllocation>(
-  allocationBaseColumns<ActiveBookingAllocation>(),
-);
+]);
 
 /** Compact active stock summary shared by Attendee Overview and Logistics tabs. */
 export const AttendeeStockSummaryPanel = ({
@@ -104,12 +97,6 @@ const formatCandidateLabel = (item: BookingPickerCandidate): string => {
   return `${item.sku} — ${item.name} (${item.locationPath}${freePart}${kitPart})`;
 };
 
-const lineAllocationTable = (returnTo: string) =>
-  defineTable<AttendeeStockLineView["allocations"][number]>([
-    ...allocationBaseColumns<AttendeeStockLineView["allocations"][number]>(),
-    allocationActionsColumn(returnTo),
-  ]);
-
 const LogisticsStrip = ({
   line,
   logisticsHref,
@@ -130,10 +117,8 @@ const LogisticsStrip = ({
     time: string,
     done: boolean,
   ): string => {
-    const parts = [agent ?? "—", time].filter((part) => part !== "");
-    return done
-      ? `${parts.join(" · ")} (${t("stock.allocation.leg_done")})`
-      : parts.join(" · ");
+    const text = [agent ?? "—", time].filter((part) => part !== "").join(" · ");
+    return done ? `${text} (${t("stock.allocation.leg_done")})` : text;
   };
   return (
     <p class="small">
@@ -175,8 +160,9 @@ const AllocateForm = ({
   if (line.candidates.length === 0) {
     return <p class="small">{t("stock.allocation.no_candidates")}</p>;
   }
-  const recommended = line.candidates.filter((item) => item.recommended);
-  const others = line.candidates.filter((item) => !item.recommended);
+  const [recommended, others] = partition(
+    (item: BookingPickerCandidate) => item.recommended,
+  )(line.candidates);
   const defaultIncludeKit = line.candidates[0]?.hasRequiredKit === true;
   const selectId = `alloc-item-${line.listingAttendeeId}`;
   const qtyId = `alloc-qty-${line.listingAttendeeId}`;
@@ -244,15 +230,7 @@ const BookingStockLinePanel = ({
   logisticsEnabled: boolean;
   returnTo: string;
 }): JSX.Element => {
-  const dateText = line.startAt
-    ? formatDateRangeLabel(line.startAt, line.endAt)
-    : line.listingDate || t("stock.allocation.undated");
-  const reserved = line.allocations.filter(
-    (alloc) => alloc.status === "reserved",
-  );
-  const checkedOut = line.allocations.filter(
-    (alloc) => alloc.status === "checked_out",
-  );
+  const dateText = allocationDateText(line) || t("stock.allocation.undated");
   return (
     <Panel title={`${line.listingName} ×${line.quantity} — ${dateText}`}>
       {logisticsEnabled ? (
@@ -274,30 +252,14 @@ const BookingStockLinePanel = ({
           ))}
         </ul>
       ) : null}
-      {reserved.length >= 2 || checkedOut.length >= 2 ? (
-        <div class="actions">
-          <AllocationBulkButton
-            allocations={reserved}
-            event="check_out"
-            label={t("stock.allocation.checkout_all", {
-              count: reserved.length,
-            })}
-            returnTo={returnTo}
-          />
-          <AllocationBulkButton
-            allocations={checkedOut}
-            event="return"
-            label={t("stock.allocation.return_all", {
-              count: checkedOut.length,
-            })}
-            returnTo={returnTo}
-          />
-        </div>
-      ) : null}
+      {allocationActions({ returnTo }, line.allocations)}
       <TableOrEmpty
         emptyKey="stock.allocation.none_for_line"
         rows={line.allocations}
-        table={lineAllocationTable(returnTo)}
+        table={defineTable<ActiveBookingAllocation>([
+          ...activeSummaryTable.columns,
+          allocationActionsColumn(returnTo),
+        ])}
       />
       <AllocateForm
         action={adminPath("attendeeStockAllocate", { attendeeId })}

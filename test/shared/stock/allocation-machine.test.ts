@@ -1,5 +1,3 @@
-/** Exhaustive conformance and graph checks for STOCK_ALLOCATION_MACHINE. */
-
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
@@ -32,58 +30,62 @@ const EXPECTED_MOVES = {
   returned: {},
 } as const;
 
+const ACTIVE = ["reserved", "checked_out"] as const;
+const TERMINAL = ["returned", "cancelled", "lost"] as const;
 const EXPECTED_REACHABLE: Readonly<
   Record<StockAllocationStatus, readonly StockAllocationStatus[]>
 > = {
   cancelled: ["cancelled"],
   checked_out: ["checked_out", "returned", "lost"],
   lost: ["lost"],
-  reserved: ["reserved", "checked_out", "returned", "cancelled", "lost"],
+  reserved: [...ACTIVE, ...TERMINAL],
   returned: ["returned"],
 };
 /* jscpd:ignore-end */
 
 describe("stock allocation machine", () => {
+  const { events, moves, nodes, StatusSchema } = STOCK_ALLOCATION_MACHINE;
   const spec = {
-    events: STOCK_ALLOCATION_MACHINE.events,
-    moves: STOCK_ALLOCATION_MACHINE.moves,
+    events,
+    moves,
     nodeOf: (state: { readonly status: StockAllocationStatus }) => state.status,
-    nodes: STOCK_ALLOCATION_MACHINE.nodes,
+    nodes,
   };
   const graph = machineGraph({
-    events: STOCK_ALLOCATION_MACHINE.events,
+    events,
     label: "stock allocation",
-    nodes: STOCK_ALLOCATION_MACHINE.nodes,
-    targets: movesIn(STOCK_ALLOCATION_MACHINE.moves).targets,
+    nodes,
+    targets: movesIn(moves).targets,
   });
 
   registerConformanceSweep({ ...spec, moves: EXPECTED_MOVES });
   registerTableChecks(spec, { events: 4, nodes: 5, shapes: 5 });
 
-  it("declares the machine on STOCK_SYSTEM and partitions active vs deletable", () => {
+  it("partitions the allocation statuses into active and deletable", () => {
     expect(STOCK_SYSTEM.machines.allocation).toBe(STOCK_ALLOCATION_MACHINE);
-    expect(ACTIVE_ALLOCATION_STATUSES).toEqual(["reserved", "checked_out"]);
-    expect(ALLOCATION_CREATE_STATUSES).toEqual(["reserved", "checked_out"]);
-    expect(STOCK_ALLOCATION_MACHINE.deletableStatuses).toEqual([
-      "returned",
-      "cancelled",
-      "lost",
-    ]);
-    for (const status of STOCK_ALLOCATION_MACHINE.StatusSchema.options) {
+    expect(ACTIVE_ALLOCATION_STATUSES).toEqual(ACTIVE);
+    expect(ALLOCATION_CREATE_STATUSES).toEqual(ACTIVE);
+    expect(STOCK_ALLOCATION_MACHINE.deletableStatuses).toEqual(TERMINAL);
+    for (const status of StatusSchema.options) {
       expect(isAllocationActive({ status })).toBe(
         !STOCK_ALLOCATION_MACHINE.deletable({ status }),
       );
     }
   });
 
-  it("is strictly acyclic and every state reaches a terminal state", () => {
+  it("has no cycles and reaches the expected states from each status", () => {
     const terminals = new Set(terminalNodeIds(spec));
-    expect(terminals).toEqual(new Set(["returned", "cancelled", "lost"]));
-    expect(graph.reachableFrom("reserved")).toEqual(
-      new Set(["reserved", "checked_out", "returned", "cancelled", "lost"]),
-    );
-    for (const status of STOCK_ALLOCATION_MACHINE.StatusSchema.options) {
+    expect(terminals).toEqual(new Set(TERMINAL));
+    const all = StatusSchema.options;
+    expect(all).toEqual(EXPECTED_REACHABLE.reserved);
+    for (const status of all) {
+      const expected = EXPECTED_REACHABLE[status];
+      const actual = all.filter((to) =>
+        isAllocationStatusReachable(status, to),
+      );
+      expect(actual).toEqual(expected);
       const reachable = graph.reachableFrom(status);
+      expect(reachable).toEqual(new Set(expected));
       expect([...reachable].some((node) => terminals.has(node))).toBe(true);
       for (const next of graph.successors(status)) {
         expect(graph.reachableFrom(next).has(status)).toBe(false);
@@ -91,38 +93,25 @@ describe("stock allocation machine", () => {
     }
   });
 
-  it("computes reachability accurately for all 25 status pairs", () => {
-    const all = STOCK_ALLOCATION_MACHINE.StatusSchema.options;
-    for (const from of all) {
-      const actual = all.filter((to) => isAllocationStatusReachable(from, to));
-      expect(actual).toEqual(EXPECTED_REACHABLE[from]);
+  it("classifies usable and out-of-service stock", () => {
+    const cases = [
+      [isStockItemUsable, ["available", "reserved", "checked_out"]],
+      [
+        isStockItemOutOfService,
+        ["in_transit", "maintenance", "damaged", "missing"],
+      ],
+    ] as const;
+    const statuses = STOCK_ITEM_MACHINE.StatusSchema.options;
+    for (const [matches, expected] of cases) {
+      const actual = statuses.filter((status) => matches({ status }));
+      expect(actual).toEqual(expected);
     }
   });
 
-  it("classifies stock item usability and out-of-service facts cleanly", () => {
-    const usable = STOCK_ITEM_MACHINE.StatusSchema.options.filter((status) =>
-      isStockItemUsable({ status }),
-    );
-    const outOfService = STOCK_ITEM_MACHINE.StatusSchema.options.filter(
-      (status) => isStockItemOutOfService({ status }),
-    );
-    expect(usable).toEqual(["available", "reserved", "checked_out"]);
-    expect(outOfService).toEqual([
-      "in_transit",
-      "maintenance",
-      "damaged",
-      "missing",
-    ]);
-  });
-
-  it("builds the schema atlas with all five states and both facts", () => {
+  it("lists all five states in the schema atlas", () => {
     expect(stockAllocationAtlas.id).toBe("stock_allocations");
-    expect(stockAllocationAtlas.states.map((state) => state.id)).toEqual([
-      "reserved",
-      "checked_out",
-      "returned",
-      "cancelled",
-      "lost",
-    ]);
+    expect(stockAllocationAtlas.states.map((state) => state.id)).toEqual(
+      EXPECTED_REACHABLE.reserved,
+    );
   });
 });

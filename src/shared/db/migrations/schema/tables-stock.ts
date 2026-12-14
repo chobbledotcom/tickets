@@ -46,6 +46,43 @@ const optionalLimit = <const Name extends string>(name: Name) =>
     ),
   ] as const;
 
+const scanTokenColumns = [
+  ["scan_token", textStartingBlank],
+  ["scan_token_index", textStartingBlank],
+] as const;
+
+const scanTokenIndex = (name: string) => ({
+  ...uniqueIndex(name, "scan_token_index"),
+  where: sql`scan_token_index <> ''`,
+});
+
+const requiredQuantity = [
+  "quantity_required",
+  checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
+] as const;
+
+const listingLinks = <
+  Name extends "stock_item_listings" | "stock_pool_listings",
+  Parent extends "stock_item_id" | "pool_id",
+>(
+  name: Name,
+  parent: Parent,
+) =>
+  [
+    name,
+    {
+      columns: [
+        [parent, wholeNumber],
+        ["listing_id", wholeNumber],
+        requiredQuantity,
+      ],
+      indexes: [
+        uniqueIndex(`idx_${name}_pair`, parent, "listing_id"),
+        plainIndex(`idx_${name}_listing`, "listing_id"),
+      ],
+    },
+  ] as const;
+
 /* jscpd:ignore-start -- static table schema data, not code */
 export const stockTables = declaredTables([
   [
@@ -83,16 +120,12 @@ export const stockTables = declaredTables([
         optionalLimit("inner_height_mm"),
         optionalLimit("max_volume_cm3"),
         ["revision", wholeNumberStartingAtOne],
-        ["scan_token", textStartingBlank],
-        ["scan_token_index", textStartingBlank],
+        ...scanTokenColumns,
       ],
       indexes: [
         plainIndex("idx_stock_locations_parent", "parent_id"),
         uniqueIndex("idx_stock_locations_path", "path_index"),
-        {
-          ...uniqueIndex("idx_stock_locations_scan_token", "scan_token_index"),
-          where: sql`scan_token_index <> ''`,
-        },
+        scanTokenIndex("idx_stock_locations_scan_token"),
       ],
     },
   ],
@@ -157,18 +190,14 @@ export const stockTables = declaredTables([
           )(defaulted(text, STOCK_ITEM_MACHINE.start)),
         ],
         ["revision", wholeNumberStartingAtOne],
-        ["scan_token", textStartingBlank],
-        ["scan_token_index", textStartingBlank],
+        ...scanTokenColumns,
         ["pool_id", wholeNumberStartingAtNull],
       ],
       indexes: [
         plainIndex("idx_stock_items_location", "location_id"),
         plainIndex("idx_stock_items_pool", "pool_id"),
         uniqueIndex("idx_stock_items_sku", "sku_index"),
-        {
-          ...uniqueIndex("idx_stock_items_scan_token", "scan_token_index"),
-          where: sql`scan_token_index <> ''`,
-        },
+        scanTokenIndex("idx_stock_items_scan_token"),
       ],
     },
   ],
@@ -223,10 +252,7 @@ export const stockTables = declaredTables([
           "accessory_item_id",
           checked(sql`accessory_item_id <> parent_item_id`)(wholeNumber),
         ],
-        [
-          "quantity_required",
-          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
-        ],
+        requiredQuantity,
         [
           "packed_inside_parent",
           checked(sql`packed_inside_parent IN (0, 1)`)(
@@ -255,51 +281,8 @@ export const stockTables = declaredTables([
       ],
     },
   ],
-  [
-    // One link between a stock item and a listing that it fulfills. One item
-    // can fulfill many listings, and one listing can draw from many items.
-    // `quantity_required` is how many units one booking of the listing needs.
-    "stock_item_listings",
-    {
-      columns: [
-        ["stock_item_id", wholeNumber],
-        ["listing_id", wholeNumber],
-        [
-          "quantity_required",
-          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
-        ],
-      ],
-      indexes: [
-        uniqueIndex(
-          "idx_stock_item_listings_pair",
-          "stock_item_id",
-          "listing_id",
-        ),
-        plainIndex("idx_stock_item_listings_listing", "listing_id"),
-      ],
-    },
-  ],
-  [
-    // One link between a stock pool and a listing that draws from it. One pool
-    // can supply many listings, and one listing can draw from many pools.
-    // `quantity_required` is how many items from the pool one booked place
-    // needs.
-    "stock_pool_listings",
-    {
-      columns: [
-        ["pool_id", wholeNumber],
-        ["listing_id", wholeNumber],
-        [
-          "quantity_required",
-          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
-        ],
-      ],
-      indexes: [
-        uniqueIndex("idx_stock_pool_listings_pair", "pool_id", "listing_id"),
-        plainIndex("idx_stock_pool_listings_listing", "listing_id"),
-      ],
-    },
-  ],
+  listingLinks("stock_item_listings", "stock_item_id"),
+  listingLinks("stock_pool_listings", "pool_id"),
   [
     // One concrete assignment of a stock item to a customer booking line.
     // Active rows hold `reserved` or `checked_out`. Terminal rows hold

@@ -26,6 +26,7 @@ import {
 import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
 import {
   listingLinkChildApi,
+  listingLinkListApi,
   StockItemListingRowSchema,
 } from "#shared/stock/item-listings.ts";
 import {
@@ -298,13 +299,10 @@ export const stockItemApi = {
       }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/accessories`,
     },
-    listings: {
-      method: "GET",
-      responseSchema: v.object({
-        listings: v.array(StockItemListingRowSchema),
-      }),
-      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/listings`,
-    },
+    listings: listingLinkListApi(
+      STOCK_SYSTEM.targets.stock_item.idParam,
+      StockItemListingRowSchema,
+    ),
     move: {
       bodySchema: StockItemMoveBodySchema,
       conflictSchema: StockLocationOverloadConflictSchema,

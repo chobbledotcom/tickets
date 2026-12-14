@@ -6,7 +6,6 @@ import { pick } from "@std/collections";
 import * as v from "valibot";
 import {
   addToTotal,
-  groupToMap,
   iterateUntil,
   mapNotNullish,
   requiredMapValue,
@@ -93,11 +92,6 @@ type DagState = {
   readonly qtyByNode: Map<number, number>;
   readonly requiredByNode: Map<number, number>;
 };
-
-const outgoingByParent = groupToMap<StockKitLink, number, StockKitLink>(
-  (link) => link.parentItemId,
-  (link) => link,
-);
 
 /** How many of these kit links point at each item of the kit. */
 const buildInDegrees = (
@@ -251,13 +245,18 @@ const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
   NO_ACCESSORIES_READINESS,
 );
 
-const descendantIdsOf = (
-  rootId: number,
-  outgoing: ReadonlyMap<number, readonly StockKitLink[]>,
-): ReadonlySet<number> =>
-  reachableFrom(rootId, (id) =>
-    (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
-  );
+const kitDemandOf = (links: readonly StockKitLink[]) => {
+  const outgoing = Map.groupBy(links, (link) => link.parentItemId);
+  return (rootId: number) => {
+    const ids = reachableFrom(rootId, (id) =>
+      (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
+    );
+    return {
+      ids: sortedNumbers([...ids]),
+      ...propagateKitDemand(rootId, ids, outgoing),
+    };
+  };
+};
 
 /** The kits of one set of items and links. It groups the links one time, so
  *  a caller can ask for many kits. `reservedCountsAsReady` comes from the
@@ -269,15 +268,10 @@ export const kitsOf = (
   links: readonly StockKitLink[],
   reservedCountsAsReady: boolean,
 ) => {
-  const outgoing = outgoingByParent(links);
+  const demandOf = kitDemandOf(links);
   const membersOf = (rootId: number): KitMember[] => {
-    const descendantIds = descendantIdsOf(rootId, outgoing);
-    const { qtyByNode, requiredByNode } = propagateKitDemand(
-      rootId,
-      descendantIds,
-      outgoing,
-    );
-    return sortedNumbers([...descendantIds]).map((id) => ({
+    const { ids, qtyByNode, requiredByNode } = demandOf(rootId);
+    return ids.map((id) => ({
       item: requiredMapValue(itemsById, id),
       quantity: requiredMapValue(qtyByNode, id),
       requiredQuantity: requiredByNode.get(id) ?? 0,
@@ -306,23 +300,18 @@ export const kitsOf = (
   return { readiness, rollup };
 };
 
-/** Required descendant accessories for one unit of `rootId`, sorted by item id. */
-export const requiredKitAccessories = (
-  rootId: number,
-  links: readonly StockKitLink[],
-): { readonly itemId: number; readonly quantityRequired: number }[] => {
-  const outgoing = outgoingByParent(links);
-  const descendantIds = descendantIdsOf(rootId, outgoing);
-  if (descendantIds.size === 0) return [];
-  const { requiredByNode } = propagateKitDemand(
-    rootId,
-    descendantIds,
-    outgoing,
-  );
-  return mapNotNullish((itemId: number) => {
-    const quantityRequired = requiredByNode.get(itemId) ?? 0;
-    return quantityRequired > 0 ? { itemId, quantityRequired } : null;
-  })(sortedNumbers([...descendantIds]));
+/** Only paths of required edges add to a reservation. */
+export const requiredKitAccessories = (links: readonly StockKitLink[]) => {
+  const demandOf = kitDemandOf(links);
+  return (rootId: number) => {
+    const { ids, requiredByNode } = demandOf(rootId);
+    return mapNotNullish((itemId: number) => {
+      const quantityRequired = requiredByNode.get(itemId);
+      return quantityRequired === undefined
+        ? null
+        : { itemId, quantityRequired };
+    })(ids);
+  };
 };
 
 /** The rollup of one assembled kit rooted at `rootId`. */

@@ -1,7 +1,4 @@
-/**
- * Capacity is enforced twice: read-only preflight plus per-write CAPACITY_GUARD
- * in the atomic batch. "Remove every line" is rejected up front.
- */
+/** Preflight names the lines that fail. The batch checks them again at write time. */
 
 import type {
   AttendeePii,
@@ -12,8 +9,13 @@ import {
   bookingRowAbortGuard,
   bookingRowDelete,
   inBookingSlot,
+  matchingBookingListingIds,
 } from "#db/attendees/booking-rows.ts";
-import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
+import {
+  bookingSlotKey,
+  hasDuplicateBookingSlot,
+  slotOfRow,
+} from "#db/attendees/booking-slot.ts";
 import {
   buildCapacityCheckedInsert,
   unfitListingIds,
@@ -24,19 +26,15 @@ import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
-import { among, or, valued } from "#db/select/expression.ts";
+import { among, type Condition, or, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import {
-  activeAllocationGuardForBooking,
-  allocatedListingIdsForBookings,
   clearTerminalAllocationsForBookingRow,
   HOLDS_ACTIVE_ALLOCATIONS,
-  listingIdsForBookingsWhere,
-  stockGuardedBookingsForEdit,
 } from "#db/stock/allocation-guards.ts";
 import { type Changes, update } from "#db/write.ts";
-import { partition, requiredMapValue, unique } from "#fp";
+import { mapNotNullish, partition, requiredMapValue, unique } from "#fp";
 import {
   CANCELLABLE_STATUSES,
   isCancellable,
@@ -65,8 +63,7 @@ const noQuantityResetColumns = (
       }
     : {};
 
-/** The booking shape `checkLineCapacity` and `buildCapacityCheckedInsert`
- * expect, projected from a desired line. */
+/** New lines can belong to a package but never to a parent. */
 const lineBooking = (line: DesiredListingLine) => ({
   date: line.date,
   durationDays: line.durationDays,
@@ -74,14 +71,8 @@ const lineBooking = (line: DesiredListingLine) => ({
   packageGroupId: line.packageGroupId ?? 0,
   quantity: line.quantity,
 });
-const lineRange = (line: DesiredListingLine) =>
-  dateToStartEnd(line.date, line.durationDays);
 
-/** Result of an atomic attendee update. Failures carry `listingIds`, naming
- *  the SPECIFIC listings that failed the capacity preflight. That lets callers
- *  report what actually sold out instead of a bare reason string. Empty when
- *  no specific listing is to blame, such as a duplicate booking slot (see
- *  {@link applyAttendeeAtomicEdit}) or a `no_lines` rejection. */
+/** A failure names the listings at fault, if any. */
 export type UpdateAttendeeAtomicResult =
   | { success: true }
   | {
@@ -120,96 +111,76 @@ export const loadExistingLines = async (
   }));
 };
 
-/** Build the canonical line key from a stored booking row. Matches the form's
- * hidden `${listingId}|${startAt}|${parentListingId}|${packageGroupId}` field.
- * The `parent_listing_id` part separates rows when one child is booked under
- * two parents. The `package_group_id` part separates rows when one listing is
- * booked through two packages, or a package plus a standalone row. */
+/** The form keeps the original slot key even when the date changes. */
 export const lineKeyFromBooking = (booking: ListingAttendeeRow): string =>
-  `${booking.listing_id}|${
-    booking.start_at ?? ""
-  }|${booking.parent_listing_id}|${booking.package_group_id}`;
+  bookingSlotKey(...slotOfRow(booking));
 
-/**
- * Read-only preflight: the listing ids among `desired` that do NOT fit. Uses
- * the same self-excluding capacity expression as the write guards. Each line
- * targets a distinct listing/date slot and excludes the attendee's own rows.
- * An empty result means the whole edit fits. The per-line `CAPACITY_GUARD` in
- * the write batch closes the narrow window between preflight and commit.
- */
-const unfitLineListingIds = (
-  attendeeId: number,
-  desired: DesiredListingLine[],
-): Promise<number[]> => unfitListingIds(desired.map(lineBooking), attendeeId);
-
-/** The preflight capacity rejection, or null when every *changed* line fits
- *  (unchanged no-op preserves are excluded — see {@link isUnchangedLine}) or
- *  overbooking skips the preflight entirely. Split out of {@link
- *  applyAttendeeAtomicEdit} to keep that function's branching flat. */
-const preflightCapacityFailure = async (
-  attendeeId: number,
-  desired: DesiredListingLine[],
-  existingByKey: Map<string, ListingAttendeeRow>,
-  allowOverbook: boolean,
-): Promise<{
-  success: false;
-  reason: "capacity_exceeded";
-  listingIds: number[];
-} | null> => {
-  if (allowOverbook) return null;
-  const changed = changedLinesForPreflight(desired, existingByKey);
-  if (changed.length === 0) return null;
-  const listingIds = await unfitLineListingIds(attendeeId, changed);
-  return listingIds.length > 0
-    ? { listingIds, reason: "capacity_exceeded", success: false }
-    : null;
+type PlannedLine = {
+  line: DesiredListingLine;
+  guarded: boolean;
+  change: {
+    booking: ListingAttendeeRow;
+    range: { startAt: string | null; endAt: string | null };
+    stockGuard: ListingAttendeeRow | null;
+  } | null;
 };
 
-/** True when a desired line preserves an existing booking unchanged (same slot,
- *  date range, and quantity). Unchanged lines add no capacity, so `active = 1`
- *  guards must not strand them on deactivated listings. A line with the same
- *  key that moves its date or changes quantity IS changed and must be
- *  capacity-checked. */
+/** A positive quantity change needs capacity but can keep its stock. */
+const bookingChange = (
+  line: DesiredListingLine,
+  booking: ListingAttendeeRow,
+) => {
+  const range = dateToStartEnd(line.date, line.durationDays);
+  const moved =
+    booking.start_at !== range.startAt || booking.end_at !== range.endAt;
+  return {
+    booking,
+    range,
+    stockGuard: moved || line.quantity === 0 ? booking : null,
+    unchanged: !moved && booking.quantity === line.quantity,
+  };
+};
+
 export const isUnchangedLine = (
   line: DesiredListingLine,
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
 ): boolean => {
-  const existing = existingByKey.get(line.key);
-  if (!existing || existing.quantity !== line.quantity) return false;
-  const { startAt, endAt } = lineRange(line);
-  return existing.start_at === startAt && existing.end_at === endAt;
+  const booking = existingByKey.get(line.key);
+  return booking !== undefined && bookingChange(line, booking).unchanged;
 };
 
-/** The lines whose capacity impact must be preflight-checked: new or
- *  quantity-changed lines, excluding unchanged preserves. */
-const changedLinesForPreflight = (
-  desired: DesiredListingLine[],
-  existingByKey: Map<string, ListingAttendeeRow>,
-): DesiredListingLine[] =>
-  desired.filter((line) => !isUnchangedLine(line, existingByKey));
-
-/** The existing row's start_at, parent_listing_id, and package_group_id for
- *  the UPDATE pin. Ensures an attendee with two rows for the same daily
- *  listing (different dates, parents, or packages) updates only the target. */
-const oldPinOf = (
+const planLine = (
   line: DesiredListingLine,
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
-): {
-  startAt: string | null;
-  parentListingId: number;
-  packageGroupId: number;
-} => {
-  const row = requiredMapValue(existingByKey, line.key);
-  return {
-    packageGroupId: row.package_group_id,
-    parentListingId: row.parent_listing_id,
-    startAt: row.start_at,
-  };
+  allowOverbook: boolean,
+): PlannedLine => {
+  const change = line.exists
+    ? bookingChange(line, requiredMapValue(existingByKey, line.key))
+    : null;
+  // Unchanged lines can stay on inactive listings.
+  return { change, guarded: !allowOverbook && !change?.unchanged, line };
 };
 
-/** The UPDATE statement for one existing line. Unconditional (no capacity
- *  guard) when the caller opted into overbooking OR the line is an unchanged
- *  no-op preserve. Capacity-checked and guarded otherwise. */
+type EditPlan = {
+  lines: PlannedLine[];
+  stock: ListingAttendeeRow[];
+};
+
+const stockChanges = mapNotNullish(
+  (edit: PlannedLine) => edit.change?.stockGuard,
+);
+
+const planLines = (
+  desired: readonly DesiredListingLine[],
+  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
+  allowOverbook: boolean,
+): EditPlan => {
+  const lines = desired.map((line) =>
+    planLine(line, existingByKey, allowOverbook),
+  );
+  return { lines, stock: stockChanges(lines) };
+};
+
 export const updateStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
@@ -219,8 +190,8 @@ export const updateStatementFor = (
     packageGroupId: number;
   },
   skipCapacityGuard: boolean,
+  { startAt, endAt } = dateToStartEnd(line.date, line.durationDays),
 ): SqlStatement => {
-  const { startAt, endAt } = lineRange(line);
   // A smaller quantity also lowers the admitted count, so it never exceeds it.
   const changes = update(tables.listing_attendees, (row) => ({
     checkedIn: valued<number>(sql`MIN(${row.checkedIn}, ${line.quantity})`),
@@ -241,35 +212,30 @@ export const updateStatementFor = (
   ]);
 };
 
-/** One desired line's write statement, and whether the batch must follow it
- * with CAPACITY_GUARD: a capacity-checked write can affect zero rows, an
- * unconditional one cannot. */
+const writeLine = (
+  attendeeId: number,
+  { change, guarded, line }: PlannedLine,
+): SqlStatement => {
+  if (!change) {
+    return buildCapacityCheckedInsert(lineBooking(line), attendeeId, !guarded);
+  }
+  const { booking, range } = change;
+  const pin = {
+    packageGroupId: booking.package_group_id,
+    parentListingId: booking.parent_listing_id,
+    startAt: booking.start_at,
+  };
+  return updateStatementFor(line, attendeeId, pin, !guarded, range);
+};
+
 export const lineStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
   allowOverbook: boolean,
-): { guarded: boolean; statement: SqlStatement } => {
-  if (!line.exists) {
-    return {
-      guarded: !allowOverbook,
-      statement: buildCapacityCheckedInsert(
-        lineBooking(line),
-        attendeeId,
-        allowOverbook,
-      ),
-    };
-  }
-  const skipGuard = allowOverbook || isUnchangedLine(line, existingByKey);
-  return {
-    guarded: !skipGuard,
-    statement: updateStatementFor(
-      line,
-      attendeeId,
-      oldPinOf(line, existingByKey),
-      skipGuard,
-    ),
-  };
+) => {
+  const edit = planLine(line, existingByKey, allowOverbook);
+  return { guarded: edit.guarded, statement: writeLine(attendeeId, edit) };
 };
 
 /** The stored rows the desired line set no longer names. */
@@ -278,9 +244,9 @@ const removedLines = (
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
 ): ListingAttendeeRow[] => {
   const desiredKeys = new Set(desired.map((line) => line.key));
-  return [...existingByKey.values()].filter(
-    (row) => !desiredKeys.has(lineKeyFromBooking(row)),
-  );
+  return mapNotNullish(([key, row]: [string, ListingAttendeeRow]) =>
+    desiredKeys.has(key) ? null : row,
+  )(existingByKey);
 };
 
 /** What an edit does with the answers of a line that it removes. A removed
@@ -298,10 +264,7 @@ const HOLDS_ANSWERS = valued<boolean>(
     WHERE answer.booking_row_id = listingAttendee.id)`,
 );
 
-/** A guard that aborts the batch while a removed booking row must stay.
- * Triggers when the row has a live subscription or protected answers. Its row
- * with no listing breaks NOT NULL. It tests the current row, not changes(), so
- * an absent ordinary row stays a no-op. */
+/** Check the live slot, not changes(): an absent ordinary row stays a no-op. */
 const removedRowGuard = (
   attendeeId: number,
   booking: ListingAttendeeRow,
@@ -315,46 +278,46 @@ const removedRowGuard = (
     ),
   );
 
-const existingAndNewLines = partition(
-  (line: DesiredListingLine) => line.exists,
-);
+const existingAndNewLines = partition((edit: PlannedLine) => edit.line.exists);
 
-/** Each removed line has a guard before its delete. Capacity-checked writes
- * have CAPACITY_GUARD after them. */
+/** Move existing rows before new lines take their slots. */
+const editStatements = (
+  attendeeId: number,
+  removed: readonly ListingAttendeeRow[],
+  { lines, stock }: EditPlan,
+  answers: RemovedLineAnswers,
+): SqlStatement[] => {
+  const statements = [
+    ...stock.map((booking) =>
+      bookingRowAbortGuard(attendeeId, booking, () => HOLDS_ACTIVE_ALLOCATIONS),
+    ),
+    ...removed.flatMap((booking) => [
+      removedRowGuard(attendeeId, booking, answers),
+      clearTerminalAllocationsForBookingRow(attendeeId, booking),
+      bookingRowDelete(attendeeId, booking),
+    ]),
+  ];
+  for (const group of existingAndNewLines(lines)) {
+    for (const edit of group) {
+      statements.push(writeLine(attendeeId, edit));
+      if (edit.guarded) statements.push(CAPACITY_GUARD);
+    }
+  }
+  return statements;
+};
+
 export const buildAttendeeEditBatch = (
   attendeeId: number,
   desired: readonly DesiredListingLine[],
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
   { allowOverbook, removedLineAnswers }: EditRules,
-): SqlStatement[] => {
-  const removed = removedLines(desired, existingByKey);
-  const changedStockGuards = stockGuardedBookingsForEdit(
-    desired,
-    existingByKey,
-    [],
-  ).map((booking) => activeAllocationGuardForBooking(attendeeId, booking));
-  const statements: SqlStatement[] = [
-    ...changedStockGuards,
-    ...removed.flatMap((booking): SqlStatement[] => [
-      removedRowGuard(attendeeId, booking, removedLineAnswers),
-      clearTerminalAllocationsForBookingRow(attendeeId, booking),
-      bookingRowDelete(attendeeId, booking),
-    ]),
-  ];
-  for (const lines of existingAndNewLines(desired)) {
-    for (const line of lines) {
-      const { guarded, statement } = lineStatementFor(
-        line,
-        attendeeId,
-        existingByKey,
-        allowOverbook,
-      );
-      statements.push(statement);
-      if (guarded) statements.push(CAPACITY_GUARD);
-    }
-  }
-  return statements;
-};
+): SqlStatement[] =>
+  editStatements(
+    attendeeId,
+    removedLines(desired, existingByKey),
+    planLines(desired, existingByKey, allowOverbook),
+    removedLineAnswers,
+  );
 
 /** How an edit treats capacity and the answers of removed lines. */
 type EditRules = {
@@ -368,16 +331,37 @@ export type AttendeeEditOptions = Partial<EditRules> & {
   work?: AttendeeEditWork;
 };
 
-/** The listings among these rows that hold answers. */
+const listingIdsForBookingsWhere =
+  (predicate: Condition) =>
+  async (
+    attendeeId: number,
+    bookings: readonly ListingAttendeeRow[],
+  ): Promise<number[]> => {
+    if (bookings.length === 0) return [];
+    const rows = await queryAll<{ listing_id: number }>(
+      matchingBookingListingIds(attendeeId, bookings, predicate),
+    );
+    return rows.map((found) => found.listing_id);
+  };
+
+const allocatedListingIdsForBookings = listingIdsForBookingsWhere(
+  HOLDS_ACTIVE_ALLOCATIONS,
+);
 export const answeredListingIds = listingIdsForBookingsWhere(HOLDS_ANSWERS);
 
-/**
- * Apply a desired final-state line set to an existing attendee atomically.
- *
- * - `attendeeId` — the attendee being edited.
- * - `pii` — all PII facts, encrypted inside the same transaction.
- * - `desired` — the desired final-state line set.
- */
+const refused = (
+  reason: AttendeeUpdateFailureReason,
+  listingIds: number[] = [],
+): UpdateAttendeeAtomicResult => ({ listingIds, reason, success: false });
+
+const capacityLines = mapNotNullish((edit: PlannedLine) =>
+  edit.guarded ? edit.line : null,
+);
+
+const livePlanIds = mapNotNullish((booking: ListingAttendeeRow) =>
+  isCancellable(booking.subscription_status) ? booking.listing_id : null,
+);
+
 export const applyAttendeeAtomicEdit = async (
   attendeeId: number,
   pii: AttendeePii,
@@ -388,76 +372,43 @@ export const applyAttendeeAtomicEdit = async (
     work = { after: [], before: [] },
   }: AttendeeEditOptions = {},
 ): Promise<UpdateAttendeeAtomicResult> => {
-  if (desired.length === 0) {
-    return { listingIds: [], reason: "no_lines", success: false };
-  }
-
-  // Reject duplicate booking slots up front. Two desired lines on the same
-  // slot will collide on the unique index. Not a capacity shortfall, so no
-  // specific listing is named.
-  if (hasDuplicateBookingSlot(desired)) {
-    return { listingIds: [], reason: "capacity_exceeded", success: false };
-  }
+  if (desired.length === 0) return refused("no_lines");
+  if (hasDuplicateBookingSlot(desired)) return refused("capacity_exceeded");
 
   const existing = await loadExistingLines(attendeeId);
   const existingByKey = new Map(existing.map((e) => [e.key, e.booking]));
 
-  // A removed line loses its row, and a row with a running subscription must
-  // stay until the owner cancels it.
+  // A removed subscription takes precedence over other refusals.
   const removed = removedLines(desired, existingByKey);
-  const lostPlans = removed.filter((booking) =>
-    isCancellable(booking.subscription_status),
-  );
-  if (lostPlans.length > 0) {
-    return {
-      listingIds: lostPlans.map((booking) => booking.listing_id),
-      reason: "subscription_live",
-      success: false,
-    };
-  }
-  const stockBlocked = await allocatedListingIdsForBookings(
-    attendeeId,
-    stockGuardedBookingsForEdit(desired, existingByKey, removed),
-  );
-  if (stockBlocked.length > 0) {
-    return {
-      listingIds: stockBlocked,
-      reason: "stock_allocated",
-      success: false,
-    };
-  }
+  const lostPlans = livePlanIds(removed);
+  if (lostPlans.length > 0) return refused("subscription_live", lostPlans);
+
+  const plan = planLines(desired, existingByKey, allowOverbook);
+  const stockBlocked = await allocatedListingIdsForBookings(attendeeId, [
+    ...removed,
+    ...plan.stock,
+  ]);
+  if (stockBlocked.length > 0) return refused("stock_allocated", stockBlocked);
+
   const answered =
     removedLineAnswers === "refuse"
       ? await answeredListingIds(attendeeId, removed)
       : [];
-  if (answered.length > 0) {
-    return { listingIds: answered, reason: "answers_held", success: false };
+  if (answered.length > 0) return refused("answers_held", answered);
+
+  if (!allowOverbook) {
+    const unfit = await unfitListingIds(capacityLines(plan.lines), attendeeId);
+    if (unfit.length > 0) return refused("capacity_exceeded", unfit);
   }
 
-  const preflightFailure = await preflightCapacityFailure(
-    attendeeId,
-    desired,
-    existingByKey,
-    allowOverbook,
-  );
-  if (preflightFailure) return preflightFailure;
-
-  // Build one batch that runs as a single ACID transaction. Each
-  // capacity-checked write is immediately followed by CAPACITY_GUARD, which
-  // aborts (and rolls back) the whole batch if that write affected no rows.
   const statements: SqlStatement[] = [
     ...work.before,
     ...(await attendeePiiWriteStatements(attendeeId, pii)),
-    ...buildAttendeeEditBatch(attendeeId, desired, existingByKey, {
-      allowOverbook,
-      removedLineAnswers,
-    }),
+    ...editStatements(attendeeId, removed, plan, removedLineAnswers),
     ...work.after,
   ];
 
-  // A concurrent capacity change or live plan can refuse the batch after
-  // preflight. Its guard throws a database error and rolls back every write.
-  // A retry reads the current bookings and repeats the preflight.
+  // A race after preflight must abort the whole batch, including PII writes.
   await executeBatchWithResults(statements);
 
   return { success: true };

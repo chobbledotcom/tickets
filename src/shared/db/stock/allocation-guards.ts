@@ -1,32 +1,24 @@
-/**
- * Transactional allocation reads and cross-entity SQL guards shared across
- * stock items, attendees, attendee merge, and listings.
- */
+/** Stock checks for edits to items, bookings and listings. */
 
 import { pick } from "@std/collections";
-import type {
-  DesiredListingLine,
-  ListingAttendeeRow,
-} from "#db/attendee-types.ts";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
-  bookingRowAbortGuard,
-  bookingSlotWhere,
   inBookingSlot,
   repointMergedBookingRows,
 } from "#db/attendees/booking-rows.ts";
-import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
-import { queryAll, resultRows, type TxScope } from "#db/client.ts";
+import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
 import { type RecordChanges, recordsOf } from "#db/record-table.ts";
 import {
   among,
-  and,
   type Condition,
-  or,
+  equal,
+  inQuery,
+  not,
   valued,
-  whereTail,
 } from "#db/select/expression.ts";
-import { from, tableNode } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import { from } from "#db/select/query.ts";
+import type { Node, Where } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
   type RowsStatement,
@@ -39,11 +31,11 @@ import {
   sameRevisionAndStatus,
   writtenRowOn,
 } from "#db/stock/revision-writes.ts";
-import { byId, requiredMapValue } from "#fp";
+import { deleteFrom } from "#db/write.ts";
+import { byId, groupToMap } from "#fp";
 import {
   type ActiveAllocationInterval,
   bookingWindowOf,
-  checkedOutQuantityOf,
   peakOverlappingQuantity,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
@@ -85,11 +77,11 @@ export const allocationWindowSelect = (
   status: alloc.status,
 });
 
-/** Base query scoped to active (`reserved` or `checked_out`) stock allocations. */
+const activeAllocation = (alloc: Node<"stock_allocations">) =>
+  among(alloc.status, ACTIVE_ALLOCATION_STATUSES);
+
 export const activeAllocationRowsQuery = () =>
-  from(tables.stock_allocations).where((alloc) =>
-    among(alloc.status, ACTIVE_ALLOCATION_STATUSES),
-  );
+  from(tables.stock_allocations).where(activeAllocation);
 
 /** Query active allocations with their booking window date columns, optionally
  *  scoped to `itemIds`. */
@@ -99,7 +91,7 @@ export const activeAllocationsWithWindowsQuery = (
   from(tables.stock_allocations, { listingAttendee: { listing: {} } })
     .where((alloc): readonly Condition[] => [
       itemIds === undefined || among(alloc.stockItemId, itemIds),
-      among(alloc.status, ACTIVE_ALLOCATION_STATUSES),
+      activeAllocation(alloc),
     ])
     .select((alloc) => ({
       ...allocationWindowSelect(alloc),
@@ -119,25 +111,27 @@ export const bookingLineBaseSelect = (
   listingName: line.listing.name,
 });
 
+export const customerBookingRows = () =>
+  from(tables.listing_attendees, { attendee: {}, listing: {} }).where((line) =>
+    equal(line.attendee.kind, ATTENDEE_KIND),
+  );
+
+export const customerBookingFields = (
+  line: Parameters<typeof bookingLineBaseSelect>[0],
+) => ({ ...bookingLineBaseSelect(line), attendeeId: line.attendeeId });
+
 /** Resolve booking date windows onto active allocation rows and group by item. */
 export const groupActiveAllocationsByItem = (
   rows: readonly ActiveAllocationWindowRow[],
   timezone: string,
 ): ReadonlyMap<number, readonly ActiveAllocationWithWindow[]> =>
-  new Map(
-    [...Map.groupBy(rows, (row) => row.stockItemId).entries()].map(
-      ([itemId, group]) => [
-        itemId,
-        group.map((row) => ({
-          ...pick(row, ["id", "quantity", "status"]),
-          window: bookingWindowOf({
-            ...pick(row, ["endAt", "listingDate", "startAt"]),
-            timezone,
-          }),
-        })),
-      ],
-    ),
-  );
+  groupToMap(
+    (row: ActiveAllocationWindowRow) => row.stockItemId,
+    (row) => ({
+      ...pick(row, ["id", "quantity", "status"]),
+      window: bookingWindowOf(row, timezone),
+    }),
+  )(rows);
 
 const mapRowsForIdsOn = async <Row, Value>(
   tx: TxScope,
@@ -179,13 +173,8 @@ export const itemAllocationFactsOn = async (
     (await activeAllocationsForItemsOn(tx, [stockItemId], timezone)).get(
       stockItemId,
     ) ?? [];
-  const checkedOutCount = active.filter(
-    (row) => row.status === "checked_out",
-  ).length;
-  const reservedCount = active.filter(
-    (row) => row.status === "reserved",
-  ).length;
-  const checkedOutQuantity = checkedOutQuantityOf(active);
+  const { checkedOutCount, checkedOutQuantity, reservedCount } =
+    summarizeActiveAllocations(active);
   const peak = peakOverlappingQuantity(active, null).peak;
   return {
     activeCount: active.length,
@@ -202,103 +191,43 @@ export const HOLDS_ACTIVE_ALLOCATIONS = valued<boolean>(
       AND stockAllocation.status IN (${sqlList(ACTIVE_ALLOCATION_STATUSES)}))`,
 );
 
-/** Batch guard statement that aborts an attendee atomic edit when a targeted
- *  booking slot holds any active stock allocation. */
-export const activeAllocationGuardForBooking = (
-  attendeeId: number,
-  booking: ListingAttendeeRow,
-): SqlStatement =>
-  bookingRowAbortGuard(attendeeId, booking, () => HOLDS_ACTIVE_ALLOCATIONS);
+const clearTerminalAllocations = (
+  where: Where<Node<"listing_attendees">>,
+): SqlStatement => {
+  const ids = from(tables.listing_attendees)
+    .where(where)
+    .values((line) => line.id);
+  return deleteFrom(tables.stock_allocations).where((alloc) => [
+    inQuery(alloc.listingAttendeeId, ids),
+    not(activeAllocation(alloc)),
+  ]);
+};
 
-/** Delete terminal stock allocations on one booking slot right before the
- *  booking row itself is deleted. */
 export const clearTerminalAllocationsForBookingRow = (
   attendeeId: number,
   booking: ListingAttendeeRow,
+): SqlStatement => clearTerminalAllocations(inBookingSlot(attendeeId, booking));
+
+export const deleteAllocationsForListingStatement = (
+  listingId: number,
+): SqlStatement => clearTerminalAllocations({ listingId });
+
+const activeAllocationProbe = (
+  matches: (line: Node<"listing_attendees">) => Condition,
 ): SqlStatement =>
-  sql`DELETE FROM stock_allocations
-    WHERE listing_attendee_id IN (
-      SELECT listingAttendee.id FROM listing_attendees AS listingAttendee${bookingSlotWhere(
-        attendeeId,
-        booking,
-      )}
-    )
-    AND status NOT IN (${sqlList(ACTIVE_ALLOCATION_STATUSES)})`;
+  from(tables.stock_allocations, { listingAttendee: {} })
+    .where((alloc) => [activeAllocation(alloc), matches(alloc.listingAttendee)])
+    .probe();
 
-/** Existing bookings that an edit removes, zeroes, or moves to new dates.
- *  Each must fail while active stock stays assigned. */
-export const stockGuardedBookingsForEdit = (
-  desired: readonly DesiredListingLine[],
-  existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
-  removed: readonly ListingAttendeeRow[],
-): ListingAttendeeRow[] => {
-  const changed = desired.flatMap((line): readonly ListingAttendeeRow[] => {
-    if (!line.exists) return [];
-    const existing = requiredMapValue(existingByKey, line.key);
-    const { endAt, startAt } = dateToStartEnd(line.date, line.durationDays);
-    return line.quantity === 0 ||
-      existing.start_at !== startAt ||
-      existing.end_at !== endAt
-      ? [existing]
-      : [];
-  });
-  return [...removed, ...changed];
-};
-
-/** Preflight read: listing ids among `bookings` that satisfy `predicate`. */
-export const listingIdsForBookingsWhere =
-  (predicate: Condition) =>
-  async (
-    attendeeId: number,
-    bookings: readonly ListingAttendeeRow[],
-  ): Promise<number[]> => {
-    if (bookings.length === 0) return [];
-    const row = tableNode(tables.listing_attendees, "listingAttendee");
-    const rows = await queryAll<{ listing_id: number }>(
-      sql`SELECT DISTINCT listingAttendee.listing_id
-        FROM listing_attendees AS listingAttendee${whereTail([
-          predicate,
-          or(
-            ...bookings.map((booking) =>
-              and(...inBookingSlot(attendeeId, booking)(row)),
-            ),
-          ),
-        ])}`,
-    );
-    return rows.map((found) => found.listing_id);
-  };
-
-/** Preflight read: listing ids among `bookings` that currently hold active
- *  stock allocations. */
-export const allocatedListingIdsForBookings = listingIdsForBookingsWhere(
-  HOLDS_ACTIVE_ALLOCATIONS,
-);
-
-/** Probe whether any of `attendeeIds` hold active stock allocations (used by
- *  `payment-admit-move.ts` to gate attendee delete and merge). */
 export const attendeeActiveAllocationsStatement = (
   attendeeIds: readonly number[],
 ): SqlStatement =>
-  sql`SELECT 1 AS has_active
-        FROM stock_allocations AS stockAllocation
-        INNER JOIN listing_attendees AS listingAttendee
-          ON listingAttendee.id = stockAllocation.listing_attendee_id
-       WHERE listingAttendee.attendee_id IN (${sqlList(attendeeIds)})
-         AND stockAllocation.status IN (${sqlList(ACTIVE_ALLOCATION_STATUSES)})
-       LIMIT 1`;
+  activeAllocationProbe((line) => among(line.attendeeId, attendeeIds));
 
-/** Probe statement checking whether `listingId` has any active stock allocation. */
 export const listingActiveAllocationsProbe = (
   listingId: number,
 ): SqlStatement =>
-  from(tables.stock_allocations, { listingAttendee: {} })
-    .where((alloc) => [
-      and(
-        among(alloc.status, ACTIVE_ALLOCATION_STATUSES),
-        valued<boolean>(sql`listingAttendee.listing_id = ${listingId}`),
-      ),
-    ])
-    .probe();
+  activeAllocationProbe((line) => equal(line.listingId, listingId));
 
 /** Probe whether a listing currently has any active stock allocation on its
  *  bookings inside `tx` (guards listing delete and `listings.date` edits). */
@@ -312,19 +241,6 @@ export const listingHasActiveAllocationsOn = async (
   return rows.length > 0;
 };
 
-/** Delete terminal stock allocations of one listing's booking rows right before
- *  `deleteListing` removes those booking rows. */
-export const deleteAllocationsForListingStatement = (
-  listingId: number,
-): SqlStatement =>
-  sql`DELETE FROM stock_allocations
-      WHERE listing_attendee_id IN (
-        SELECT listingAttendee.id
-          FROM listing_attendees AS listingAttendee
-         WHERE listingAttendee.listing_id = ${listingId}
-      )
-      AND status NOT IN (${sqlList(ACTIVE_ALLOCATION_STATUSES)})`;
-
 /** Repoint terminal stock allocations from copied source booking rows onto the
  *  newly inserted target booking rows during attendee merge. */
 export const repointMergedAllocations = repointMergedBookingRows(() => [
@@ -333,15 +249,8 @@ export const repointMergedAllocations = repointMergedBookingRows(() => [
   sql`allocation.listing_attendee_id = source_line.id`,
 ]);
 
-/** Counts of active allocations grouped by status (`reserved` vs `checked_out`)
- *  for one stock item on a read batch (used by scanner inspect & item page). */
 export const itemActiveAllocationRowsQuery = (stockItemId: number) =>
-  from(tables.stock_allocations)
-    .where((alloc) => [
-      among(alloc.status, ACTIVE_ALLOCATION_STATUSES),
-      valued<boolean>(sql`stockAllocation.stock_item_id = ${stockItemId}`),
-    ])
-    .pick("quantity", "status");
+  activeAllocationRowsQuery().where({ stockItemId }).pick("quantity", "status");
 
 /** Live item fields needed during allocation creates and transitions. */
 export type LiveAllocationItem = StockItemCoreFields & {
@@ -414,10 +323,7 @@ export const readAllocationItemsOn = (
 
 /** Summarise active allocation rows from `itemActiveAllocationRowsQuery`. */
 export const summarizeActiveAllocations = (
-  rows: readonly {
-    readonly quantity: number;
-    readonly status: StockAllocationStatus;
-  }[],
+  rows: readonly Pick<ActiveAllocationInterval, "quantity" | "status">[],
 ): {
   readonly allocatedQuantity: number;
   readonly checkedOutCount: number;

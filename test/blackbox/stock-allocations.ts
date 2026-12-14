@@ -1,258 +1,326 @@
-/**
- * Shared helpers for stock pool, allocation, forecast, and delivery black-box
- * tests. Every helper reaches the app through its admin JSON API or HTML forms.
- */
-
+/** Stock for a hire, through the admin API and the forms that the site offers. */
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
 import {
-  STOCK_ALLOCATION_FAILURE_STATUS,
-  type StockAllocationFailure,
-} from "#shared/stock/allocations.ts";
-import type {
-  AllocationCreateStatus,
-  StockAllocationEvent,
-} from "#shared/stock/machines.ts";
+  StockAllocationCreateResponseSchema,
+  StockAllocationKitConflictSchema,
+  StockAllocationTransitionResponseSchema,
+} from "#shared/admin-api-stock-allocations.ts";
+import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import {
+  type AllocationTransitionTarget,
+  type CreateStockAllocationBodySchema,
+  StockAllocationRowSchema,
+} from "#shared/stock/allocation-wire.ts";
+import type { StockAllocationEvent } from "#shared/stock/machines.ts";
+import { StockPoolRowSchema } from "#shared/stock/pools.ts";
+import { todayInTz } from "#shared/timezone.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import type { Answer, Api } from "#test/blackbox/api.ts";
-import type { App } from "#test/blackbox/driver.ts";
+import {
+  type App,
+  createApp,
+  type Fields,
+  inProcess,
+  type Page,
+} from "#test/blackbox/driver.ts";
 import {
   addedThrough,
   addListing,
   type SeededListing,
 } from "#test/blackbox/seed.ts";
-import { type StockRoom, stockRoom } from "#test/blackbox/stock-items.ts";
+import { boxText } from "#test/blackbox/settings.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  moveItem,
+  PATH,
+  type Row,
+  savedItem,
+  stockRoom,
+} from "#test/blackbox/stock-items.ts";
 import { listedRows } from "#test/blackbox/stock-locations.ts";
-import { pageRegion } from "#test-utils/test-browser/parsing.ts";
+import { createTestAgentSession } from "#test-utils/session.ts";
+import { selectForm } from "#test-utils/test-browser/pressing.ts";
 
 export const POOLS_PATH = "/api/admin/stock-pools";
 export const POOLS_LIST = "/admin/stock/pools";
 export const ALLOC_PATH = "/api/admin/stock-allocations";
-export const FORECAST_API = "/api/admin/warehouse/forecast";
-export const FORECAST_PAGE = "/admin/stock/forecast";
 export const ALLOC_TRANSITION_HTML = "/admin/stock/allocations/transition";
+export const SHEET = "/admin/deliveries";
+export const SAT = "2026-12-19";
+export const SUN = "2026-12-20";
+export const today = () => parseDateStringOrThrow(todayInTz("UTC"), "today");
 
-export const PoolRow = v.strictObject({
-  id: v.number(),
-  name: v.string(),
-});
-export type PoolRow = v.InferOutput<typeof PoolRow>;
-
-export const AllocationRow = v.strictObject({
-  created: v.string(),
-  id: v.number(),
-  listing_attendee_id: v.number(),
-  quantity: v.number(),
-  revision: v.number(),
-  status: v.string(),
-  stock_item_id: v.number(),
-  updated_at: v.string(),
-});
-export type AllocationRow = v.InferOutput<typeof AllocationRow>;
-
-const PoolAnswer = v.object({ pool: PoolRow });
-const AllocationCreateAnswer = v.object({
-  accessory_allocations: v.array(AllocationRow),
-  allocation: AllocationRow,
-  replayed: v.boolean(),
-});
-const AllocationTransitionAnswer = v.object({
-  allocation: AllocationRow,
-  warnings: v.array(v.looseObject({ kind: v.string() })),
-});
-
-export const listedPools = listedRows(POOLS_PATH, "stock-pools", PoolRow);
-
-export const listedAllocations = (
-  api: Api,
-  query = "",
-): Promise<AllocationRow[]> =>
-  listedRows(`${ALLOC_PATH}${query}`, "stock-allocations", AllocationRow)(api);
-
-/** Add one stock pool through the admin API. */
-export const addPool = async (api: Api, name: string): Promise<PoolRow> => {
-  const answer = await api.post(POOLS_PATH, { name });
-  expect([answer.status, answer.body]).toEqual([201, answer.body]);
-  return v.parse(PoolAnswer, answer.body).pool;
+/** Compare with the raw body too. A schema can discard private fields. */
+export const wireAnswer = <Schema extends v.GenericSchema>(
+  answer: Answer,
+  schema: Schema,
+  status = 200,
+): v.InferOutput<Schema> => {
+  expect(answer.status).toBe(status);
+  const result = v.parse(schema, answer.body);
+  expect(answer.body).toEqual(result);
+  return result;
 };
 
-/** Delete one stock pool through the admin API. */
-export const deletePool = (
-  api: Api,
-  id: number,
-  confirm_identifier: string,
-): Promise<Answer> =>
-  // single-assignment-ignore: the API client sends a DELETE request
-  api.delete(`${POOLS_PATH}/${id}`, { confirm_identifier });
+// Keep the public keys independent of additions to the production schemas.
+const poolRow = v.strictObject(
+  v.pick(StockPoolRowSchema, ["id", "name"]).entries,
+);
+const allocationRow = v.strictObject(
+  v.pick(StockAllocationRowSchema, [
+    "created",
+    "id",
+    "listing_attendee_id",
+    "quantity",
+    "revision",
+    "status",
+    "stock_item_id",
+    "updated_at",
+  ]).entries,
+);
+export const listedPools = listedRows(POOLS_PATH, "stock-pools", poolRow);
 
-/** Link one stock pool to one listing with a required quantity. */
-export const linkPoolListing = async (
-  api: Api,
-  poolId: number,
-  listingId: number,
-  quantity_required = 1,
-): Promise<Answer> =>
-  api.post(`${POOLS_PATH}/${poolId}/listings`, {
-    listing_id: listingId,
-    quantity_required,
-  });
+export const addPool = async (api: Api, name: string) =>
+  wireAnswer(
+    await api.post(POOLS_PATH, { name }),
+    v.object({ pool: poolRow }),
+    201,
+  ).pool;
 
-/** Link one stock item directly to one listing with a required quantity. */
-export const linkItemListing = async (
-  api: Api,
-  itemId: number,
-  listingId: number,
-  quantity_required = 1,
-): Promise<Answer> =>
-  api.post(`/api/admin/stock-items/${itemId}/listings`, {
-    listing_id: listingId,
-    quantity_required,
-  });
+const linkListing =
+  (base: string) =>
+  (api: Api, id: number, listing_id: number, quantity_required = 1) =>
+    api.post(`${base}/${id}/listings`, { listing_id, quantity_required });
 
-/** Add a daily hire listing through the admin API. */
-export const addDailyListing = (
-  api: Api,
-  name: string,
-  extra: Record<string, unknown> = {},
-): Promise<SeededListing> =>
-  addListing(api, {
-    bookable_days: [
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-      "Sunday",
-    ],
+export const linkPoolListing = linkListing(POOLS_PATH);
+export const linkItemListing = linkListing(PATH);
+
+type Line = { listingAttendeeId: number };
+type Item = Pick<Row, "id">;
+type Options = Omit<
+  v.InferInput<typeof CreateStockAllocationBodySchema>,
+  "listing_attendee_id" | "stock_item_id"
+>;
+
+export const bookingLine = (page: Page): Line => {
+  expect(page.status).toBe(200);
+  const listingAttendeeId = Number(boxText(page.html, "listingAttendeeId"));
+  expect(listingAttendeeId).toBeGreaterThan(0);
+  return { listingAttendeeId };
+};
+
+const orders = (api: Api, app: App, daily: SeededListing) => {
+  const order = async (
+    name: string,
+    when: string | SeededListing,
+    {
+      email,
+      quantity = 1,
+      durationDays = 1,
+    }: {
+      email?: string;
+      quantity?: number;
+      durationDays?: number;
+    } = {},
+  ) => {
+    const line =
+      typeof when === "string"
+        ? { date: when, durationDays, listingId: daily.id }
+        : { listingId: when.id };
+    const answer = await api.post("/api/admin/attendees", {
+      email: email ?? `${name.toLowerCase().replace(/\s+/g, ".")}@example.test`,
+      lines: [{ ...line, quantity }],
+      name,
+    });
+    expect(answer.status).toBe(201);
+    const { attendee } = v.parse(
+      v.object({
+        attendee: v.object({ id: v.number(), ticket_token: v.string() }),
+      }),
+      answer.body,
+    );
+    const path = `/admin/attendees/${attendee.id}`;
+    return {
+      attendeeId: attendee.id,
+      path,
+      ticketToken: attendee.ticket_token,
+    };
+  };
+  const book = async (...args: Parameters<typeof order>) => {
+    const customer = await order(...args);
+    const line = bookingLine(await app.get(`${customer.path}/stock`));
+    return { ...customer, ...line };
+  };
+  return { book, order };
+};
+
+export const allocations = (api: Api) => {
+  const request = (line: Line, item: Item, options: Options = {}) =>
+    api.post(ALLOC_PATH, {
+      listing_attendee_id: line.listingAttendeeId,
+      stock_item_id: item.id,
+      ...options,
+    } satisfies v.InferInput<typeof CreateStockAllocationBodySchema>);
+  const create = async (
+    line: Line,
+    item: Item,
+    options?: Options,
+    replay = false,
+  ) => {
+    const result = wireAnswer(
+      await request(line, item, options),
+      StockAllocationCreateResponseSchema,
+      replay ? 200 : 201,
+    );
+    expect(result.replayed).toBe(replay);
+    v.parse(allocationRow, result.allocation);
+    for (const row of result.accessory_allocations) v.parse(allocationRow, row);
+    return result;
+  };
+  const transition = (
+    { id, revision }: AllocationTransitionTarget,
+    event: StockAllocationEvent,
+  ) => api.post(`${ALLOC_PATH}/${id}/transition`, { event, revision });
+  const move = async (...args: Parameters<typeof transition>) => {
+    const result = wireAnswer(
+      await transition(...args),
+      StockAllocationTransitionResponseSchema,
+    );
+    v.parse(allocationRow, result.allocation);
+    return result;
+  };
+  return {
+    blockedKit: async (line: Line, item: Item) => {
+      const result = wireAnswer(
+        await request(line, item, { include_kit: true }),
+        StockAllocationKitConflictSchema,
+        409,
+      );
+      expect(result.code).toBe("kit_blocked");
+      return result.blockers;
+    },
+    checkOut: async (line: Line, item: Item, quantity = 1) =>
+      (await create(line, item, { quantity, status: "checked_out" }))
+        .allocation,
+    create,
+    list: (query = "") =>
+      listedRows(
+        `${ALLOC_PATH}${query}`,
+        "stock-allocations",
+        allocationRow,
+      )(api),
+    move,
+    request,
+    reserve: async (line: Line, item: Item, quantity = 1) =>
+      (await create(line, item, { quantity, status: "reserved" })).allocation,
+    transition,
+  };
+};
+
+export const hire = async (name: string, logistics = false) => {
+  const room = await stockRoom();
+  const { api, app } = room;
+  if (logistics)
+    await app.submit("/admin/features/logistics", { enabled: "true" });
+  const daily = await addListing(api, {
+    bookable_days: VALID_DAY_NAMES,
     listing_type: "daily",
     max_attendees: 10,
     max_quantity: 5,
     maximum_days_after: 365,
     minimum_days_before: 0,
     name,
-    ...extra,
+    ...(logistics ? { uses_logistics: true } : {}),
   });
+  const current = async ({ id }: Item) =>
+    savedItem(await api.get(`${PATH}/${id}`));
+  return {
+    ...room,
+    ...orders(api, app, daily),
+    ...allocations(api),
+    bulk: (sku: string, quantity: number) =>
+      addBulkItem(room, { quantity, sku }),
+    current,
+    daily,
+    itemEvent: async (item: Item, event: Parameters<typeof moveItem>[2]) => {
+      const { revision } = await current(item);
+      const answer = await moveItem(api, item.id, event, revision);
+      expect(answer.status).toBe(200);
+      return savedItem(answer);
+    },
+    requireAccessory: async (
+      parent: Item,
+      accessory: Item,
+      quantity_required = 1,
+    ) => {
+      const answer = await api.post(`${PATH}/${parent.id}/accessories`, {
+        accessory_item_id: accessory.id,
+        quantity_required,
+        required_in_kit: true,
+      });
+      expect(answer.status).toBe(201);
+    },
+    unit: (
+      sku: string,
+      extra: Partial<Pick<Row, "name" | "pool_id" | "item_kind">> = {},
+    ) => addItem(api, itemBody(room, { sku, ...extra })),
+  };
+};
 
-/** Book one attendee line through the admin API and read its booking line id
- *  from the Attendee Stock tab form. */
-export const bookAttendeeLine = async (
-  api: Api,
+export const deliveryRoom = async (listing: string, van: string) => {
+  const room = await hire(listing, true);
+  const { app } = room;
+  const addVan = (name: string) =>
+    addedThrough(app, "/admin/logistics", () =>
+      app.submit("/admin/logistics", { name }),
+    );
+  const vanId = await addVan(van);
+  const session = await createTestAgentSession({
+    agentIds: [vanId],
+    username: "driver1",
+  });
+  const assign = async (
+    { path }: { path: string },
+    id = vanId,
+    end = "18:00",
+  ) => {
+    const result = await app.submit(`${path}/logistics`, {
+      logisticsEnd: end ? String(id) : "",
+      logisticsEndTime: end,
+      logisticsStart: String(id),
+      logisticsStartTime: "08:30",
+    });
+    expect(result.status).toBe(302);
+  };
+  return {
+    ...room,
+    addVan,
+    assign,
+    driver: createApp(inProcess, session.cookie),
+  };
+};
+
+/** Several buttons post to the same address. Keep the selected form's hidden fields. */
+export const pressStock = (
   app: App,
-  input: {
-    readonly date?: string;
-    readonly durationDays?: number;
-    readonly email?: string;
-    readonly listingId: number;
-    readonly name: string;
-    readonly quantity?: number;
-  },
-): Promise<{
-  readonly attendeeId: number;
-  readonly listingAttendeeId: number;
-  readonly ticketToken: string;
-}> => {
-  const answer = await api.post("/api/admin/attendees", {
-    email:
-      input.email ??
-      `${input.name.toLowerCase().replace(/\s+/g, ".")}@example.test`,
-    lines: [
-      {
-        ...(input.date === undefined ? {} : { date: input.date }),
-        ...(input.durationDays === undefined
-          ? {}
-          : { durationDays: input.durationDays }),
-        listingId: input.listingId,
-        quantity: input.quantity ?? 1,
-      },
-    ],
-    name: input.name,
+  page: Page,
+  label: string,
+  fields: Fields = {},
+  names: string[] = [],
+) => {
+  const { action, button, form } = selectForm(page, label, names);
+  const pressed = button?.name
+    ? { [button.name]: button.getAttribute("value") }
+    : {};
+  return app.submitPage({ ...page, html: form.outerHTML }, action, {
+    ...pressed,
+    ...fields,
   });
-  expect([answer.status, answer.body]).toEqual([201, answer.body]);
-  const { attendee } = v.parse(
-    v.object({
-      attendee: v.looseObject({ id: v.number(), ticket_token: v.string() }),
-    }),
-    answer.body,
-  );
-  const attendeeId = attendee.id;
-  const page = await app.get(`/admin/attendees/${attendeeId}/stock`);
-  expect(page.status).toBe(200);
-  const inputEl = pageRegion(
-    page,
-    'input[name="listingAttendeeId"]',
-    "booking line id input",
-  );
-  const listingAttendeeId = Number(inputEl.getAttribute("value"));
-  expect(listingAttendeeId).toBeGreaterThan(0);
-  return { attendeeId, listingAttendeeId, ticketToken: attendee.ticket_token };
 };
 
-/** Post one allocation create body to the admin API. */
-export const allocateApi = (
-  api: Api,
-  body: {
-    readonly idempotency_key?: string;
-    readonly include_kit?: boolean;
-    readonly listing_attendee_id: number;
-    readonly quantity?: number;
-    readonly status?: AllocationCreateStatus;
-    readonly stock_item_id: number;
-  },
-): Promise<Answer> => api.post(ALLOC_PATH, body);
-
-/** Create one allocation through the admin API and assert 201. */
-export const createAllocation = async (
-  api: Api,
-  body: Parameters<typeof allocateApi>[1],
-): Promise<v.InferOutput<typeof AllocationCreateAnswer>> => {
-  const answer = await allocateApi(api, body);
-  expect([answer.status, answer.body]).toEqual([201, answer.body]);
-  return v.parse(AllocationCreateAnswer, answer.body);
-};
-
-/** Fire one allocation status event through the admin API. */
-export const transitionAllocationApi = (
-  api: Api,
-  allocationId: number,
-  event: StockAllocationEvent,
-  revision: number,
-): Promise<Answer> =>
-  api.post(`${ALLOC_PATH}/${allocationId}/transition`, { event, revision });
-
-/** Fire one allocation status event and assert 200. */
-export const moveAllocation = async (
-  api: Api,
-  allocationId: number,
-  event: StockAllocationEvent,
-  revision: number,
-): Promise<v.InferOutput<typeof AllocationTransitionAnswer>> => {
-  const answer = await transitionAllocationApi(
-    api,
-    allocationId,
-    event,
-    revision,
-  );
-  expect([answer.status, answer.body]).toEqual([200, answer.body]);
-  return v.parse(AllocationTransitionAnswer, answer.body);
-};
-
-/** Status code and translated error for one allocation refusal key. */
-export const allocationRefusal = (
-  key: Exclude<StockAllocationFailure, "notFound" | "kit_blocked">,
-): [number, string] => [
-  STOCK_ALLOCATION_FAILURE_STATUS[key],
-  t(`stock.allocation.error.${key}`),
-];
-
-/** Open a stock room with logistics enabled and create one logistics agent. */
-export const stockRoomWithVan = async (
-  vanName: string,
-): Promise<{ readonly room: StockRoom; readonly vanId: number }> => {
-  const room = await stockRoom();
-  await room.app.submit("/admin/features/logistics", { enabled: "true" });
-  const vanId = await addedThrough(room.app, "/admin/logistics", () =>
-    room.app.submit("/admin/logistics", { name: vanName }),
-  );
-  return { room, vanId };
-};
+export const markDone = (driver: App, page: Page) =>
+  pressStock(driver, page, t("deliveries.mark_done"));

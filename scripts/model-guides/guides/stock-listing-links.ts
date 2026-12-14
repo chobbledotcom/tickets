@@ -64,11 +64,7 @@ export const stockListingLinks: ModelGuide = {
       what: "Both listings exist. Neither has a link yet. The producer reads the initial rows and the rows after each call. With no other writer, that result also supplies the next call's first snapshot. The command verdict comes from the call itself.",
     },
     {
-      code: [
-        { path: itemLinks, symbol: "attachStockItemListing" },
-        { path: itemLinks, symbol: "updateStockItemListing" },
-        { path: itemLinks, symbol: "listingLinkOps" },
-      ],
+      code: [{ path: itemLinks, symbol: "itemListingLinks" }],
       rules: ["Row", "Units", "LinkVerdict", "WrittenUnits"],
       title: "Change one pair",
       values: [

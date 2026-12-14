@@ -91,7 +91,7 @@ const dayStartMs = (dateStr: string): number =>
 
 /** Whole days from one YYYY-MM-DD day to another (negative when `to` is
  * earlier). Both days are read at midnight UTC, so the division is exact. */
-const wholeDaysBetween = (from: string, to: string): number =>
+export const wholeDaysBetween = (from: string, to: string): number =>
   Math.round((dayStartMs(to) - dayStartMs(from)) / DAY_MS);
 
 /** Get the day name for a YYYY-MM-DD date string */
