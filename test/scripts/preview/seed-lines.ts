@@ -14,11 +14,8 @@ import {
   PREVIEW_STOCK_POOLS,
 } from "#scripts/preview/fixtures.ts";
 import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
-import {
-  planStatusTrail,
-  stockLinkLine,
-  warehouseRecordLine,
-} from "#scripts/preview/warehouse.ts";
+import { warehouseRecordLine } from "#scripts/preview/records.ts";
+import { planStatusTrail, stockLinkLine } from "#scripts/preview/warehouse.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { AnyRow } from "./fake-seed-rows.ts";

@@ -12,11 +12,13 @@ import {
   PREVIEW_STOCK_POOLS,
 } from "#scripts/preview/fixtures.ts";
 import { hireUnitStatuses } from "#scripts/preview/hires.ts";
-import type {
-  Ensured,
-  KeyedRow,
-  RootItem,
-  RootSeeder,
+import {
+  type Ensured,
+  type KeyedRow,
+  type RootItem,
+  type RootSeeder,
+  recordLines,
+  warehouseRecordLine,
 } from "#scripts/preview/records.ts";
 import { foldInOrder, mapInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
@@ -75,19 +77,6 @@ export const planStatusTrail = <Status extends string, Event extends string>(
   return { status: end.current.status, trail: end.trail };
 };
 
-/** The report line for one seeded warehouse record. */
-export const warehouseRecordLine = (
-  noun: string,
-  key: string,
-  created: boolean,
-  movedTo: string | null,
-): string => {
-  if (!created) return `${noun} ${key} kept.`;
-  return movedTo === null
-    ? `${noun} ${key} created.`
-    : `${noun} ${key} created and set to ${movedTo}.`;
-};
-
 /** The warning for a kept record whose status differs from the example. */
 export const keptStatusLine = (
   noun: string,
@@ -99,11 +88,6 @@ export const keptStatusLine = (
   actual === "retired"
     ? `Warning: ${noun} ${key} is retired. Delete the record in the warehouse. The next deploy creates it again.`
     : `Warning: ${noun} ${key} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`;
-
-const pendingLines = (noun: string, key: string) => ({
-  created: warehouseRecordLine(noun, key, true, null),
-  kept: warehouseRecordLine(noun, key, false, null),
-});
 
 const field =
   <Key extends string>(key: Key) =>
@@ -149,7 +133,7 @@ const stockKindFor =
           return {
             body: bodyOf(item),
             key,
-            lines: pendingLines(noun, key),
+            lines: recordLines(noun, key),
           };
         }),
       );
@@ -321,10 +305,7 @@ const ensureStockAttribute = async (
       scope: PREVIEW_STOCK_ATTRIBUTE.scope,
     },
     key: PREVIEW_STOCK_ATTRIBUTE.name,
-    lines: {
-      created: `Attribute ${PREVIEW_STOCK_ATTRIBUTE.name} created.`,
-      kept: `Attribute ${PREVIEW_STOCK_ATTRIBUTE.name} kept.`,
-    },
+    lines: recordLines("Attribute", PREVIEW_STOCK_ATTRIBUTE.name),
   });
   const finalAttribute = await foldInOrder(
     PREVIEW_STOCK_ATTRIBUTE.options,
@@ -393,7 +374,7 @@ export const ensureWarehouse = async ({
     PREVIEW_STOCK_POOLS.map((pool) => ({
       body: pool,
       key: pool.name,
-      lines: pendingLines("Stock pool", pool.name),
+      lines: recordLines("Stock pool", pool.name),
     })),
   );
   const poolIdByName = new Map(pools.map((pool) => [pool.row.name, pool.id]));

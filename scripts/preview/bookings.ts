@@ -3,7 +3,7 @@ import { requiredMapValue } from "#fp";
 import { assignTourVan, ensureTourVan } from "#scripts/preview/deliveries.ts";
 import { PREVIEW_ATTENDEES } from "#scripts/preview/fixtures.ts";
 import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
-import { ensureRecords } from "#scripts/preview/records.ts";
+import { ensureRecords, recordLines } from "#scripts/preview/records.ts";
 import {
   formEntriesOrNull,
   type SiteClient,
@@ -52,10 +52,7 @@ const customer = (
       })
     ).attendee,
   key: contact.name,
-  lines: {
-    created: `Customer ${contact.name} created.`,
-    kept: `Customer ${contact.name} kept.`,
-  },
+  lines: recordLines("Customer", contact.name),
 });
 
 export const ensureAttendees = (

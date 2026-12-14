@@ -21,6 +21,26 @@ export type KeyedRow<Key extends string = "name"> = {
 
 export type SeedLines = { readonly created: string; readonly kept: string };
 
+/** The report line for one seeded record. A created record names the status
+ *  that the seed then set it to, when it set one. */
+export const warehouseRecordLine = (
+  noun: string,
+  key: string,
+  created: boolean,
+  movedTo: string | null,
+): string => {
+  if (!created) return `${noun} ${key} kept.`;
+  return movedTo === null
+    ? `${noun} ${key} created.`
+    : `${noun} ${key} created and set to ${movedTo}.`;
+};
+
+/** The report lines one record makes on its first run and on a later run. */
+export const recordLines = (noun: string, key: string): SeedLines => ({
+  created: warehouseRecordLine(noun, key, true, null),
+  kept: warehouseRecordLine(noun, key, false, null),
+});
+
 export type Ensured<Row extends { readonly id: number }> = {
   readonly created: boolean;
   readonly id: number;

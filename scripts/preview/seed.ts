@@ -21,7 +21,11 @@ import {
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
-import { type RootSeeder, rootSeeder } from "#scripts/preview/records.ts";
+import {
+  type RootSeeder,
+  recordLines,
+  rootSeeder,
+} from "#scripts/preview/records.ts";
 import {
   csrfTokenOrNull,
   formEntriesOrNull,
@@ -161,10 +165,7 @@ const ensureImages = async (
     PREVIEW_IMAGES.map(({ body }) => ({
       body,
       key: body.name,
-      lines: {
-        created: `Image ${body.name} created.`,
-        kept: `Image ${body.name} kept.`,
-      },
+      lines: recordLines("Image", body.name),
     })),
   );
   return mapInOrder(
@@ -288,10 +289,7 @@ const seedSignedIn = async (
     PREVIEW_LISTINGS.map((spec, index) => ({
       body: index === 0 ? { ...spec, group_ids: [group.id] } : spec,
       key: spec.name,
-      lines: {
-        created: `Listing ${spec.name} created.`,
-        kept: `Listing ${spec.name} kept.`,
-      },
+      lines: recordLines("Listing", spec.name),
     })),
   );
   const seededListings = PREVIEW_LISTINGS.map((spec, index) => ({
