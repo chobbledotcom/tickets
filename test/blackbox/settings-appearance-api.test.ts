@@ -9,6 +9,7 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { createSessionApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import { activityLog, loggedIn } from "#test/blackbox/settings.ts";
@@ -89,22 +90,17 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
       401,
     );
 
-    // Valid manager and editor sessions with valid CSRF tokens hit the role gate (403 Forbidden).
-    for (const [cookie, csrfToken] of [
-      [managerCookie, "mgr-csrf"],
-      [editorCookie, "editor-csrf"],
-    ] as const) {
-      const getResp = await jsonRequest("GET", { cookie });
-      expect(getResp.status).toBe(403);
-      expect(await getResp.json()).toEqual({ error: "Forbidden" });
-
-      const putResp = await jsonRequest("PUT", {
-        body: { theme: "dark" },
-        cookie,
-        csrfToken,
+    // Valid manager and editor sessions with a real signed CSRF token hit the role gate (403 Forbidden).
+    for (const cookie of [managerCookie, editorCookie]) {
+      const roleApi = createSessionApi(inProcess, cookie, ownerCsrf);
+      expect(await roleApi.get(APPEARANCE_PATH)).toEqual({
+        body: { error: "Forbidden" },
+        status: 403,
       });
-      expect(putResp.status).toBe(403);
-      expect(await putResp.json()).toEqual({ error: "Forbidden" });
+      expect(await roleApi.put(APPEARANCE_PATH, { theme: "dark" })).toEqual({
+        body: { error: "Forbidden" },
+        status: 403,
+      });
     }
 
     // The same request shape succeeds for an owner session with valid CSRF.

@@ -74,18 +74,14 @@ export const sendWithWrongToken = (
 export const sendLoggedOut = (
   form: SettingsForm,
   value: string,
-): Promise<Response> =>
-  inProcess(
-    new Request(`http://localhost${form.action}`, {
-      body: new URLSearchParams({ [form.field]: value }).toString(),
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        host: "localhost",
-        origin: "http://localhost",
-      },
-      method: "POST",
-    }),
-  );
+): Promise<Page> =>
+  createApp(inProcess).postRaw(form.action, { [form.field]: value });
+
+/** Read a live signed CSRF token from a form on `path`. */
+export const formToken = async (
+  app: App,
+  path = "/admin/settings/payment",
+): Promise<string> => boxText((await app.get(path)).html, "csrfToken");
 
 /** The page after the owner sends the form with these fields and follows the
  * redirect. The message of the save shows on it. */

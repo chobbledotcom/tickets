@@ -12,17 +12,25 @@ export interface MutationTestMap {
   targets: SourceTestTarget[];
 }
 
+const isTestFile = (path: string): boolean => /\.test\.tsx?$/.test(path);
+
 /** The black-box tree: tests that know the app only through the driver. */
 const isBlackboxFolder = inProjectFolders(["test/blackbox"]);
 
 /** A black-box test file. The folder also holds the driver and its seeding
  * helpers, which are not tests. */
 export const isBlackboxTest = (path: string): boolean =>
-  isBlackboxFolder(path) && /\.test\.tsx?$/.test(path);
+  isBlackboxFolder(path) && isTestFile(path);
 
 const isIntegrationTest = (path: string): boolean =>
   isBlackboxFolder(path) ||
   inProjectFolders(["specs", "test/e2e", "test/integration"])(path);
+const isMigrationSource = inProjectFolders(["src/shared/db/migrations"]);
+const isMigrationRestoreFolder = inProjectFolders([
+  "test/integration/db/migration-restore",
+]);
+const isMigrationRestoreTest = (path: string): boolean =>
+  isMigrationRestoreFolder(path) && isTestFile(path);
 const isSharedSpecCode = inProjectFolders([
   "test/specs/steps",
   "test/specs/support",
@@ -48,7 +56,8 @@ const ownsTest = (prefix: string, testFile: string): boolean => {
 
 /** Select every direct test for the changed sources, plus broad integration
  * tests changed on this branch. Changed shared Cucumber code selects every
- * Feature because any story may use it.
+ * Feature because any story may use it. Changed database migrations select the
+ * migration-restore suite, which exercises the full chain and restore contract.
  *
  * Selection is by the mirror path alone: a source whose test sits elsewhere is
  * reported as missing its direct suite (see `requireDirectMutationTests`) so
@@ -68,6 +77,9 @@ export const selectMutationTests = (
   )(allTestFiles);
   const changedIntegration = filter(isIntegrationTest)(changedTestFiles);
   const blackbox = filter(isBlackboxTest)(allTestFiles);
+  const migrationRestore = sourceFiles.some(isMigrationSource)
+    ? filter(isMigrationRestoreTest)(allTestFiles)
+    : [];
   const affectedFeatures = changedTestFiles.some(isSharedSpecCode)
     ? filter(isFeaturePath)(allTestFiles)
     : [];
@@ -75,6 +87,7 @@ export const selectMutationTests = (
     ...direct,
     ...changedIntegration,
     ...blackbox,
+    ...migrationRestore,
     ...affectedFeatures,
   ]);
 };
@@ -109,7 +122,9 @@ const ownedTest =
   });
 
 /** Pair selected sources with their mirrored tests. Only explicit
- * integration/e2e/Cucumber paths may remain unmatched. */
+ * integration/e2e/Cucumber paths may remain unmatched. Database migrations
+ * treat the migration-restore suite as direct tests so their mutants run
+ * against the chain and restore harness before falling back to black-box tests. */
 export const buildMutationTestMap = (
   sourceFiles: string[],
   testFiles: string[],
@@ -127,14 +142,23 @@ export const buildMutationTestMap = (
         `specs/, test/integration/, or test/e2e/:\n${map(relativeToProject)(misplaced).join("\n")}`,
     );
   }
+  const hasMigrationSource = sources.some(isMigrationSource);
+  const migrationRestoreTests = hasMigrationSource
+    ? filter(isMigrationRestoreTest)(tests)
+    : [];
   return {
     integrationTestFiles: chooseTestFiles(
-      ({ owner, testFile }) => owner === null && isIntegrationTest(testFile),
+      ({ testFile }) =>
+        isIntegrationTest(testFile) &&
+        !(hasMigrationSource && isMigrationRestoreTest(testFile)),
     )(ownedTests),
     targets: map((sourceFile: string) => ({
-      directTestFiles: chooseTestFiles(
-        ({ owner }) => owner === testPrefix(sourceFile),
-      )(ownedTests),
+      directTestFiles: unique([
+        ...chooseTestFiles(({ owner }) => owner === testPrefix(sourceFile))(
+          ownedTests,
+        ),
+        ...(isMigrationSource(sourceFile) ? migrationRestoreTests : []),
+      ]),
       sourceFile,
     }))(sources),
   };

@@ -3,8 +3,11 @@
  * error that a page shows, and the fieldsets of its form.
  */
 
+import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
+import type { Api } from "#test/blackbox/api.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
+import { boxText } from "#test/blackbox/settings.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { cellText, pageText } from "#test-utils/test-browser/parsing.ts";
 
@@ -73,3 +76,49 @@ export const recordForms = (list: string) => ({
   save: (app: App, id: number, fields: Fields): Promise<Page> =>
     app.submit(`${list}/${id}/edit`, fields),
 });
+
+/** Submit invalid form fields, assert 400 with `message` (and optional extra
+ *  text), and confirm every non-empty submitted box stays populated. */
+export const expectRefusedForm = async (
+  app: App,
+  path: string,
+  fields: Record<string, string>,
+  message: string,
+  options: { action?: string; alsoContains?: string } = {},
+): Promise<Page> => {
+  const bad = await app.submit(path, fields, options.action);
+  expect(bad.status).toBe(400);
+  expect(bad.html).toContain(message);
+  if (options.alsoContains !== undefined) {
+    expect(bad.html).toContain(options.alsoContains);
+  }
+  for (const [name, value] of Object.entries(fields)) {
+    if (value !== "") expect(boxText(bad.html, name)).toBe(value);
+  }
+  return bad;
+};
+
+/** Send invalid API write bodies, assert `[400, { error }]` for each, and
+ *  optionally verify `GET unchangedPath` still matches the pre-refusal body. */
+export const expectRefusedApiWrites = async (
+  api: Api,
+  method: "POST" | "PUT",
+  path: string,
+  cases: readonly (readonly [Record<string, unknown>, string])[],
+  unchangedPath?: string,
+): Promise<void> => {
+  const before =
+    unchangedPath === undefined
+      ? undefined
+      : (await api.get(unchangedPath)).body;
+  for (const [body, error] of cases) {
+    const res =
+      method === "POST"
+        ? await api.post(path, body)
+        : await api.put(path, body);
+    expect([res.status, res.body]).toEqual([400, { error }]);
+  }
+  if (unchangedPath !== undefined) {
+    expect((await api.get(unchangedPath)).body).toEqual(before);
+  }
+};

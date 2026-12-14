@@ -43,6 +43,9 @@ export interface App {
   get(path: string): Promise<Page>;
   /** Log in as the owner through the login form. */
   logIn(username?: string, password?: string): Promise<Page>;
+  /** Send a form POST straight to `path` without loading a page first. Carries
+   * the visitor's cookies, remembers response cookies, and sends same-origin. */
+  postRaw(path: string, fields?: Fields): Promise<Page>;
   /** Open `path`, fill the form that the page offers, and send it. `form`
    * names the form by its action, and defaults to `path`. */
   submit(path: string, fields?: Fields, form?: string): Promise<Page>;
@@ -149,6 +152,20 @@ export const createApp = (target: Target, cookie = ""): App => {
 
   const get = (path: string): Promise<Page> => send(path);
 
+  const postRaw = (path: string, fields: Fields = {}): Promise<Page> => {
+    const entries = Object.entries(fields).flatMap(([name, value]) =>
+      fieldEntries(name, value),
+    );
+    return send(path, {
+      body: new URLSearchParams(entries).toString(),
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        origin: "http://localhost",
+      },
+      method: "POST",
+    });
+  };
+
   const submitPage = async (
     page: Page,
     action: string,
@@ -169,6 +186,7 @@ export const createApp = (target: Target, cookie = ""): App => {
     get,
     logIn: (username = TEST_ADMIN_USERNAME, password = TEST_ADMIN_PASSWORD) =>
       submit("/admin/", { password, username }, "/admin/login"),
+    postRaw,
     submit,
     submitPage,
     target,

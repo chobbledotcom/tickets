@@ -27,6 +27,7 @@ const owner = (made: Page, pages: Record<string, string>) => {
     cookieHeader: () => "",
     get: (path) => Promise.resolve(page(200, pages[path] ?? "")),
     logIn: () => Promise.resolve(page(302)),
+    postRaw: () => Promise.resolve(made),
     submit: () => Promise.resolve(made),
     submitPage: () => Promise.resolve(made),
     target,
