@@ -252,7 +252,7 @@ describeWithEnv(
       });
 
       // Attach targets while still offerable, then flip dead states.
-      for (const [itemType, itemId] of [
+      const pageItems: readonly (readonly ["listing" | "group", number])[] = [
         ["listing", standalone.id],
         ["listing", liveParent.id],
         ["listing", starvedParent.id],
@@ -263,7 +263,8 @@ describeWithEnv(
         ["group", liveGroupId],
         ["group", emptyGroupId],
         ["group", brokenPkgId],
-      ] as const) {
+      ];
+      for (const [itemType, itemId] of pageItems) {
         await app.postRaw(itemsUrl, {
           csrfToken,
           itemId: String(itemId),
@@ -303,12 +304,13 @@ describeWithEnv(
       ]);
 
       // Dead items render as plain <span> without /ticket/ links.
-      for (const [name, slug] of [
+      const deadListings: readonly (readonly [string, string])[] = [
         ["Starved Parent", starvedParent.slug],
         ["Inactive Listing", inactive.slug],
         ["Turned Tier", renewalTier.slug],
         ["Becomes Child", becomesChild.slug],
-      ] as const) {
+      ];
+      for (const [name, slug] of deadListings) {
         expect(html).toContain(`<span>${name}</span>`);
         expect(html).not.toContain(`href="/ticket/${slug}"`);
       }
