@@ -213,10 +213,13 @@ export const stockLinkLine = (
 ): string =>
   `${noun} ${source} -> ${target} ${attached ? "attached" : "kept"}.`;
 
-const linkedIds = <T>(
-  schema: v.GenericSchema<unknown, T>,
-  select: (body: T) => number[],
-) => v.parser(v.pipe(schema, v.transform(select)));
+const linkedIds =
+  <S extends v.GenericSchema>(
+    schema: S,
+    select: (body: v.InferOutput<S>) => number[],
+  ) =>
+  (raw: unknown) =>
+    select(v.parse(schema, raw));
 
 const listingKind = (
   entry: typeof ITEMS | typeof POOLS,
