@@ -11,7 +11,7 @@ import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createListingWithDriftedTotals } from "#test-utils/db-helpers/listing-totals.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { getTestSession } from "#test-utils/session.ts";
 
 const recalculatePath = (listingId: number): string =>

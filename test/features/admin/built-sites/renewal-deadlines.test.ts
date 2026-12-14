@@ -5,14 +5,14 @@ import type { BuiltSite } from "#db/built-sites/types.ts";
 import { builtSites } from "#db/built-sites.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestBuiltSite,
   provisionTestBuiltSite,
 } from "#test-utils/db-helpers/built-sites.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { renewalSuiteHelpers, reSyncDeadlineSecrets } from "./renewal-setup.ts";
 

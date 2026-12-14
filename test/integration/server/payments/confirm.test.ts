@@ -4,19 +4,17 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { handleRequest } from "#routes";
-import {
-  expectHtmlResponse,
-  expectRedirect,
-  followRedirect,
-} from "#test-utils/assertions.ts";
+import { followRedirect } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { johnCheckoutSession } from "#test-utils/checkout.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signMeta, singleItem } from "#test-utils/factories.ts";
-import { mockRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 

@@ -10,10 +10,8 @@ import { getImagesForItem } from "#db/images.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { listingWithImages } from "#test-utils/admin-images.ts";
-import {
-  expectRedirect,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildCreateListingForm } from "#test-utils/db-helpers/listing-forms.ts";
 import { testListingInput } from "#test-utils/factories.ts";

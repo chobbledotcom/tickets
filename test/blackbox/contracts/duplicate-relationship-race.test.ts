@@ -4,7 +4,10 @@ import { sql } from "#db/sql.ts";
 import { createApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing } from "#test/blackbox/seed.ts";
-import { expectErrorFlash, expectFlash } from "#test-utils/assertions.ts";
+import {
+  expectErrorFlash,
+  expectFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { listingEditPageHtml } from "#test-utils/parents.ts";

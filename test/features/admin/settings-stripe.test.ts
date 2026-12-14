@@ -6,9 +6,11 @@ import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
-  assertJson,
   expectErrorFlash,
   expectFlash,
+} from "#test-utils/assertions/redirect.ts";
+import {
+  assertJson,
   expectHtml,
   expectRedirect,
   redirectFormId,

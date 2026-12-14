@@ -1,4 +1,11 @@
-import type { Browser } from "playwright";
+/** Minimal browser handle needed to close Chromium cleanly or via CDP. */
+export interface ClosableBrowser {
+  close(): Promise<void>;
+  isConnected(): boolean;
+  newBrowserCDPSession(): Promise<{
+    send(method: "Browser.close"): Promise<unknown>;
+  }>;
+}
 
 type Outcome<T> =
   | { kind: "completed"; value: T }
@@ -35,7 +42,9 @@ const closeSaid = (graceful: Outcome<unknown>): string => {
 
 /** Playwright exposes no process handle.
  * A browser that survives must fail cleanup. */
-export const stopScratchBrowser = async (browser: Browser): Promise<void> => {
+export const stopScratchBrowser = async (
+  browser: ClosableBrowser,
+): Promise<void> => {
   const graceful = await bounded(browser.close(), 10_000);
   if (browser.isConnected()) {
     const cdp = await bounded(browser.newBrowserCDPSession(), 5_000);

@@ -22,8 +22,8 @@ import {
   bookableStartDates,
   createDailyTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 import type { ListingWithCount } from "#types";
 

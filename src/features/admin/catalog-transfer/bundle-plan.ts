@@ -9,7 +9,7 @@
  * on the site. A name is therefore an unambiguous key.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { compact } from "#fp";
 import type { GroupBody } from "#shared/catalog-transfer/schema.ts";
 import { listingInputToEdge } from "#shared/listing-edge.ts";

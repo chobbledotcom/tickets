@@ -1,11 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  expectFlash,
-  expectIncludesAll,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";

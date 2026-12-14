@@ -11,6 +11,17 @@ import { parseOrNull } from "#shared/validation/parse.ts";
  */
 
 /**
+ * A validated and normalized email address (trimmed, lowercased, with a
+ * non-empty host containing at least one dot).
+ *
+ * The brand lets host-extraction code require this type instead of a bare
+ * string. The compiler guarantees a host is present, so callers need no
+ * missing-host fallback. Values come only from `parseEmail`, which runs
+ * validation.
+ */
+export type ValidEmail = string & v.Brand<"ValidEmail">;
+
+/**
  * Canonical email schema used across the app: `local@host.tld`. valibot's
  * `email` action guarantees a non-empty local part and a host containing at
  * least one dot. The input is trimmed and lowercased before validation, and the
@@ -18,7 +29,7 @@ import { parseOrNull } from "#shared/validation/parse.ts";
  * validation. All email validation that needs a normalized, carry-onward value
  * goes through this (see isValidEmail / parseEmail).
  */
-export const EmailSchema = v.pipe(
+export const EmailSchema: v.GenericSchema<string, ValidEmail> = v.pipe(
   v.string(),
   v.trim(),
   v.toLowerCase(),
@@ -32,17 +43,6 @@ export const EmailSchema = v.pipe(
  * (see validateEmail in #templates/fields.ts).
  */
 export const EmailFormatSchema = v.pipe(v.string(), v.email());
-
-/**
- * A validated and normalized email address (trimmed, lowercased, with a
- * non-empty host containing at least one dot).
- *
- * The brand lets host-extraction code require this type instead of a bare
- * string. The compiler guarantees a host is present, so callers need no
- * missing-host fallback. Values come only from `parseEmail`, which runs
- * validation.
- */
-export type ValidEmail = v.InferOutput<typeof EmailSchema>;
 
 /** Whether a string is a valid email (trimmed) per EmailSchema. */
 export function isValidEmail(email: string): boolean {

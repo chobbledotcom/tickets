@@ -5,7 +5,7 @@
  * two tools cannot drift into photographing different sites.
  */
 
-import type { Page } from "playwright";
+import type { Page } from "#scripts/playwright.ts";
 
 export const SCREENSHOT_USERNAME = "screenshots";
 export const SCREENSHOT_PASSWORD = "screenshots-password";

@@ -9,7 +9,7 @@ import { setBuildTimestampForTest } from "#shared/update.ts";
 import { updateBuildTagMeta } from "#shared/update-page-markers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { jsonRequest, mockRequest } from "#test-utils/mocks.ts";
+import { jsonRequest, mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 /** POST a urlencoded form body to `path` (defaults to a trivial field). */

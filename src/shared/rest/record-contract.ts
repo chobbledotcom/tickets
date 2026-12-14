@@ -7,7 +7,7 @@
 
 import type { TransactionStateReader, TxScope } from "#db/client.ts";
 import type { OrderedCollection } from "#db/ordered-collection.ts";
-import type { TableHandle } from "#db/select/tables.ts";
+import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type {
@@ -26,7 +26,6 @@ import type {
   ListRowOf,
   RecordShape,
   RecordShapeSource,
-  RecordTableOf,
   RowOf,
   StateOf,
 } from "#shared/rest/record-shape.ts";
@@ -40,9 +39,9 @@ export type {
   RecordShape,
   RecordShapeOf,
   RecordShapeSource,
-  RecordTableOf,
   RowOf,
   StateOf,
+  TableFitsRecord,
 } from "#shared/rest/record-shape.ts";
 export {
   jsonAudienceFor,
@@ -299,6 +298,7 @@ export interface RecordSpec<
     | undefined = keyof FullRowOf<Shape> & string,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
   Entry extends AdminApiResource | undefined = AdminApiResource | undefined,
+  Table extends TableWithId = TableWithId,
 > extends AfterCommitConfig {
   /** The words the activity log uses for this record. A record with an API
    * entry that names it the same way leaves this out: the entry's label is
@@ -384,7 +384,7 @@ export interface RecordSpec<
    * its audience, or the route ids of a record outside a record area. */
   readonly surface: Surface;
   /** The table that the generated writes change. */
-  readonly table?: TableHandle<RecordTableOf<Shape>>;
+  readonly table?: TableHandle<Table>;
   /** A record whose writes go through a domain boundary rather than its table
    * statement gives its three commands here. Each command applies `rule`
    * itself, so the one rule still holds at both doors. Commands built from
@@ -418,7 +418,14 @@ export interface AdminRecord<
     | (keyof FullRowOf<Shape> & string)
     | undefined,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
-> extends RecordSpec<Shape, NameField, Surface>,
+  Table extends TableWithId = TableWithId,
+> extends RecordSpec<
+      Shape,
+      NameField,
+      Surface,
+      AdminApiResource | undefined,
+      Table
+    >,
     RecordShapeSource<Shape>,
     RecordSurface {
   /** The words the activity log uses: the declared name, else the label of

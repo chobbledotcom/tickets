@@ -30,24 +30,22 @@ type Declared = (typeof TYPED_SCHEMA)[number];
 /** The name of a declared table. */
 export type TableName = Declared[0];
 
-type ColumnOf<Name extends TableName> = Extract<
-  Declared,
-  readonly [Name, unknown]
->[1]["columns"][number];
+type ColumnsByTable = {
+  [Table in Declared as Table[0]]: Table[1]["columns"][number];
+};
 
 type StoredIn<Kind> =
   Kind extends ColumnKind<infer Stored, Filling> ? Stored : never;
 
 /** The columns of a table that a new row can leave out. */
-type OptionalColumnOf<Name extends TableName> = {
-  [Each in ColumnOf<Name> as Each[1] extends ColumnKind<unknown, "optional">
-    ? Each[0]
-    : never]: true;
-};
+type OptionalColumnOf<Name extends TableName> = Extract<
+  ColumnsByTable[Name],
+  readonly [string, ColumnKind<unknown, "optional">]
+>[0];
 
-/** The row of a table as its column types alone give it. */
+/** A column can have a different stored type on each table in a query. */
 export type DeclaredRow<Name extends TableName> = {
-  [Each in ColumnOf<Name> as Each[0]]: StoredIn<Each[1]>;
+  [Each in ColumnsByTable[Name] as Each[0]]: StoredIn<Each[1]>;
 };
 
 /** The codecs of one table, or none. */
@@ -72,19 +70,14 @@ type Unfit = {
   [Name in keyof typeof CODECS]: UnfitIn<Name>;
 }[keyof typeof CODECS];
 
-/** A row of a table, with each column read through `Through`. A codec that
- *  does not fit its column leaves every row with no type. */
-type RowThrough<Name extends TableName, Stored extends boolean> = [
-  Unfit,
-] extends [never]
-  ? {
-      [Column in keyof DeclaredRow<Name>]: Column extends keyof CodecsOf<Name>
-        ? Stored extends true
-          ? StoredOf<CodecsOf<Name>[Column]>
-          : AppOf<CodecsOf<Name>[Column]>
-        : StoredAt<DeclaredRow<Name>, Column>;
-    }
-  : never;
+/** A row of a table, with each column read through its codec when present. */
+type RowThrough<Name extends TableName, Stored extends boolean> = {
+  [Column in ColumnsByTable[Name][0]]: Column extends keyof CodecsOf<Name>
+    ? Stored extends true
+      ? StoredOf<CodecsOf<Name>[Column]>
+      : AppOf<CodecsOf<Name>[Column]>
+    : DeclaredRow<Name>[Column];
+};
 
 /** The row a table stores, under its column names. Only SQL text and the
  *  codecs name a column this way. */
@@ -105,13 +98,19 @@ type FillableFields<
   Optional extends boolean,
 > = CamelCased<{
   [Column in keyof StoredColumns<Name> as (
-    Column extends keyof OptionalColumnOf<Name>
+    Column extends OptionalColumnOf<Name>
       ? true
       : false
   ) extends Optional
     ? Column
     : never]: StoredColumns<Name>[Column];
 }>;
+
+/** The fields that a new row must supply. */
+export type RequiredFieldsOf<Name extends TableName> = keyof FillableFields<
+  Name,
+  false
+>;
 
 /** A new row of a table: every field that the database cannot fill, and any
  *  of the others. */
@@ -254,10 +253,11 @@ const handleOf = ([name, table]: (typeof TYPED_SCHEMA)[number]): [
   TableHandle,
 ] => [name, { columns: table.columns, name, singular: SINGULAR[name] }];
 
-/** Every declared table, by name. */
+/** Every declared table, by name. Fails compilation when any codec stores a
+ *  value that its declared column cannot hold. */
 export const tables = Object.fromEntries(TYPED_SCHEMA.map(handleOf)) as {
   readonly [Name in TableName]: TableHandle<Name>;
-};
+} satisfies [Unfit] extends [never] ? unknown : Unfit;
 
 /** The declared references, for a table that code names by text. */
 const REFERENCES_BY_TABLE: Readonly<
@@ -305,7 +305,13 @@ export const tableNamed = (name: string): TableHandle => {
   return tables[name as TableName];
 };
 
+/** The tables among `Among` that declare the stored column `Column`. */
+export type TableWithColumn<
+  Column extends string,
+  Among extends TableName = TableName,
+> = {
+  [Name in Among]: Column extends ColumnsByTable[Name][0] ? Name : never;
+}[Among];
+
 /** The tables whose rows have an `id` column. */
-export type TableWithId = {
-  [Name in TableName]: "id" extends keyof RowOf<Name> ? Name : never;
-}[TableName];
+export type TableWithId = TableWithColumn<"id">;

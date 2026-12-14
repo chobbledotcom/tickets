@@ -1,9 +1,4 @@
 import { join } from "node:path";
-import {
-  type IRunConfiguration,
-  loadConfiguration,
-  runCucumber,
-} from "@cucumber/cucumber/api";
 import type { Envelope } from "@cucumber/messages";
 import {
   environmentTasks,
@@ -11,6 +6,11 @@ import {
 } from "#scripts/environment-values.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readSpecCatalog } from "./catalog.ts";
+import {
+  type IRunConfiguration,
+  loadConfiguration,
+  runCucumber,
+} from "./cucumber-api.ts";
 import { failureSummaries, messageIssues } from "./messages.ts";
 import { shouldCheckUnusedSteps } from "./options.ts";
 import { specWorkerCount } from "./parallel.ts";

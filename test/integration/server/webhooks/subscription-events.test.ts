@@ -16,7 +16,8 @@ import {
   subscribe,
   type TestBooking,
 } from "#test-utils/db-helpers/subscriptions.ts";
-import { mockWebhookRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import { stripePaidInvoice } from "#test-utils/stripe/fixtures.ts";
 import { withStripeRenewals } from "#test-utils/stripe/subscription-checkout.ts";

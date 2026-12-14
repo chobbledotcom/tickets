@@ -7,6 +7,7 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -20,11 +21,7 @@ import {
   makeVan,
   markRequest,
 } from "#test-utils/deliveries.ts";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { createTestAgentSession, testCookie } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 

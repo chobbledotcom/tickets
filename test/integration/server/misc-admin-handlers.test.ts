@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ActionHandlerConfig } from "#routes/admin/actions.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
@@ -11,7 +11,7 @@ import {
   mockFormRequest,
   mockMultipartRequest,
   mockRequest,
-} from "#test-utils/mocks.ts";
+} from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (misc: admin handlers)", { db: true }, () => {

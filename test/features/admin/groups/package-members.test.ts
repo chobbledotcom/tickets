@@ -6,7 +6,7 @@ import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { t } from "#i18n";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

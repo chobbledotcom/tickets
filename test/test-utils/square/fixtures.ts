@@ -14,7 +14,8 @@ import type { CheckoutIntent, WebhookEvent } from "#shared/payments.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { mockWebhookRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { createMockClient } from "#test-utils/square/harness.ts";
 import {
   squareOrderRead,

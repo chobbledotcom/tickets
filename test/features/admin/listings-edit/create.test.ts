@@ -18,7 +18,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { buildCreateListingForm } from "#test-utils/db-helpers/listing-forms.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
-import { mockMultipartRequest } from "#test-utils/mocks.ts";
+import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   adminMultipartPost,
   createTestEditorSession,

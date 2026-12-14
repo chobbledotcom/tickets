@@ -4,7 +4,7 @@ import type { SessionMetadata } from "#shared/payments.ts";
 import { expectSessionFailed } from "#test-utils/processed-payments.ts";
 import type { Attendee } from "#types";
 import { assertJson } from "./assertions.ts";
-import { mockWebhookRequest } from "./mocks.ts";
+import { mockWebhookRequest } from "./request.ts";
 import { stubWebhookVerify } from "./settings.ts";
 
 /**

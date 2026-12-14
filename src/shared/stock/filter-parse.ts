@@ -1,7 +1,7 @@
 // effects: pure
 /** Reads the stock item filters from a query string and names each fault. */
 
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { mapNotNullish, unique } from "#fp";
 import type { SelectedAttributeFilters } from "#shared/attribute-filter.ts";

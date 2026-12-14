@@ -14,7 +14,7 @@ import {
 } from "#test/integration/balance-helpers.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCsrfToken } from "#test-utils/session.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 

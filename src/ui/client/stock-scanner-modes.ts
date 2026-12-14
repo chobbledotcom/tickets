@@ -5,7 +5,7 @@
  * `/admin/stock/scanner`.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { computeAuditDiff, type StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {

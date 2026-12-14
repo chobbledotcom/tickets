@@ -4,7 +4,7 @@ import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describeWithEnv("server webhooks > signature validation", { db: true }, () => {

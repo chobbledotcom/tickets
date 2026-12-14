@@ -4,7 +4,7 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { getSmsGatewayConfig } from "#shared/sms/gateway.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 

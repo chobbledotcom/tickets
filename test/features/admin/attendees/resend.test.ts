@@ -14,10 +14,8 @@ import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import {
-  expectIncludesAll,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   emptyBookingLine,
   setupListingAndAttendee,

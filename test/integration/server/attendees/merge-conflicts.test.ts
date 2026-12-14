@@ -2,11 +2,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import {
-  expectFlash,
-  expectHtmlResponse,
-  expectRedirect,
-} from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import {
   createDualPackageAttendee,
   dualPackageRows,

@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { ownerLastTold } from "#test/specs/support/buyer-questions.ts";
 import {
@@ -9,6 +8,7 @@ import {
 } from "#test/specs/support/listing-details.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given(
   "the owner keeps a detail called {word} worded {string} or {string}",

@@ -16,7 +16,7 @@ import {
 import { from } from "#db/select/query.ts";
 import type { TableHandle, TableName, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { deleteFrom, insertInto, type Write } from "#db/write.ts";
+import { deleteWhere, insertInto } from "#db/write.ts";
 import {
   type ItemLinkTarget,
   itemLinkTargets,
@@ -31,8 +31,8 @@ type LinkStatements = (
 
 /** The links one owner or many owners hold, in item order. The caller picks
  *  the columns. */
-export const itemLinksOfOwner = (
-  table: TableHandle,
+export const itemLinksOfOwner = <Name extends TableName>(
+  table: TableHandle<Name>,
   ownerTable: TableHandle<TableWithId>,
   ownerIds: number | readonly number[],
 ) => {
@@ -68,7 +68,7 @@ export type ItemLinkReplaceWith = (
 /** The link steps one table shares with its owner reads and writes. */
 export type ItemLinkTable = {
   /** Delete every link that points at one record. */
-  clearForItemStatement: (target: ItemLinkTarget) => Write<TableName>;
+  clearForItemStatement: (target: ItemLinkTarget) => SqlStatement;
   clearStatement: (ownerId: number) => SqlStatement;
   linkStatement: (
     ownerId: number,
@@ -79,9 +79,12 @@ export type ItemLinkTable = {
   replaceWith: ItemLinkReplaceWith;
 };
 
-export const defineItemLinkTable = (
-  table: TableHandle,
-  ownerTable: TableHandle<TableWithId>,
+export const defineItemLinkTable = <
+  Table extends TableName,
+  Owner extends TableWithId,
+>(
+  table: TableHandle<Table>,
+  ownerTable: TableHandle<Owner>,
   ownerAvailable: (ownerId: number) => Condition = (ownerId) =>
     recordsOf(ownerTable).byId(ownerId).exists(),
 ): ItemLinkTable => {
@@ -89,7 +92,8 @@ export const defineItemLinkTable = (
   const ownerField = `${ownerTable.singular}Id`;
 
   const clearStatement = (ownerId: number): SqlStatement =>
-    deleteFrom(table).where(() =>
+    deleteWhere(
+      table,
       equal(named<number>(`${table.name}.${ownerColumn}`), ownerId),
     );
 

@@ -1,7 +1,7 @@
 import { dirname, fromFileUrl, join, resolve } from "@std/path";
-import { chromium, type Page } from "playwright";
 import * as v from "valibot";
 import { reduce } from "#fp";
+import { chromium, type Page } from "#scripts/playwright.ts";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_LISTING,

@@ -30,13 +30,13 @@ import {
   type RecordShape,
   type RecordSpec,
   type RecordSurface,
-  type RecordTableOf,
   type RecordWrites,
   type Refused,
   type RowOf,
   recordFieldsOrNull,
   recordSurfaceOf,
   type StateOf,
+  type TableFitsRecord,
   type UpdateCommand,
   type WritePlan,
   type WriteVerdict,
@@ -107,18 +107,29 @@ type SpecNameField<
     : undefined;
 
 /** The spec shape a record definer accepts, minus the fields it fills itself. */
-type RecordSpecInput<
+export type RecordSpecInput<
   Shape extends RecordShape,
   Filled extends keyof RecordSpec<Shape>,
+  Table extends TableWithId = TableWithId,
 > = Omit<
   RecordSpec<
     Shape,
     (keyof FullRowOf<Shape> & string) | undefined,
     RecordAreaId | RecordSurface,
-    AdminApiResource | undefined
+    AdminApiResource | undefined,
+    Table
   >,
   Filled
 >;
+
+/** Allow `Table` only when its decoded row fits `Shape`. */
+type CheckedTable<Shape extends RecordShape, Table extends TableWithId> = [
+  Table,
+] extends [never]
+  ? never
+  : TableFitsRecord<Table, Shape> extends true
+    ? Table
+    : never;
 
 /** The surface declared on a record spec. */
 type SpecSurface<Spec> = Spec extends {
@@ -135,14 +146,23 @@ type SpecSurface<Spec> = Spec extends {
 export type RecordDefiner<
   Shape extends RecordShape,
   Filled extends keyof RecordSpec<Shape> = never,
-> = <const Spec extends RecordSpecInput<Shape, Filled>>(
-  spec: Spec,
+> = <
+  Table extends TableWithId = never,
+  const Spec extends RecordSpecInput<
+    Shape,
+    Filled,
+    CheckedTable<Shape, NoInfer<Table>>
+  > = RecordSpecInput<Shape, Filled, CheckedTable<Shape, NoInfer<Table>>>,
+>(
+  spec: Spec &
+    Pick<RecordSpec<Shape, never, RecordSurface, undefined, Table>, "table">,
 ) => Omit<
   AdminRecord<
     Shape,
     AnswersOf<Shape, Spec>,
     SpecNameField<Shape, Filled, Spec>,
-    SpecSurface<Spec>
+    SpecSurface<Spec>,
+    Table
   >,
   "api"
 > &
@@ -164,13 +184,17 @@ export const defineRecord = <
  * `defineRecord` narrows them from the declaration: a domain write answers
  * what its commands answer, and a table delete refuses only through
  * `deleteRefusal`, which `removeRow` reads. */
-const buildRecord = <
+export const buildRecord = <
   Shape extends RecordShape,
   const Surface extends RecordAreaId | RecordSurface =
     | RecordAreaId
     | RecordSurface,
 >(
-  spec: RecordSpec<Shape, keyof FullRowOf<Shape> & string, Surface>,
+  spec: RecordSpec<
+    Shape,
+    (keyof FullRowOf<Shape> & string) | undefined,
+    Surface
+  >,
 ): AdminRecord<
   Shape,
   RecordAnswers<FullRowOf<Shape>>,
@@ -181,7 +205,6 @@ const buildRecord = <
   type Input = InputOf<Shape>;
   type FullRow = FullRowOf<Shape>;
   type State = StateOf<Shape>;
-  type RecordTable = TableHandle<RecordTableOf<Shape>>;
   const surface = recordSurfaceOf(spec.surface);
   const fields = recordFieldsOrNull(spec) ?? [];
   const rule = spec.rule ?? acceptInput;
@@ -206,7 +229,7 @@ const buildRecord = <
     spec.storedValues ? spec.storedValues(row) : row;
 
   /** The table a generated write needs. A command record can omit it. */
-  const requireTable = (): RecordTable => {
+  const requireTable = (): TableHandle<TableWithId> => {
     if (spec.table === undefined) {
       throw new Error(`The record for ${surface.list} declares no table`);
     }

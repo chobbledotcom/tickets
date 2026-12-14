@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
-import type { Browser, BrowserContext, Page } from "playwright";
 import { withCleanup } from "#scripts/cleanup.ts";
 import type { LoopbackServer } from "#scripts/loopback-server.ts";
+import type { Browser, BrowserContext, Page } from "#scripts/playwright.ts";
 import {
   SCREENSHOT_PROFILES,
   screenshotContextOptions,

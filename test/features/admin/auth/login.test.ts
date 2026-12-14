@@ -7,17 +7,24 @@ import { handleRequest } from "#routes";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { setSkipLoginDelay } from "#shared/test-overrides.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   assertAdminHtml,
   assertPublicHtml,
-  expectAdminLoginSuccess,
-  expectFlashRedirect,
-  expectHtmlResponse,
-  expectIncludesAll,
+} from "#test-utils/assertions/html.ts";
+import {
   expectRedirectWithFlash,
   FLASH_TEST_ID,
   flashCookieHeader,
   followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
+import {
+  expectAdminLoginSuccess,
+  expectFlashRedirect,
+} from "#test-utils/assertions/requests.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -29,12 +36,8 @@ import {
   expectLoginRedirectWithReturn,
   landedAt,
 } from "#test-utils/login-redirect.ts";
-import {
-  awaitTestRequest,
-  mockAdminLoginRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
 /** POST a wrong-password login from the given client IP, then assert it is

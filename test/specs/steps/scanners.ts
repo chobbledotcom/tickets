@@ -1,7 +1,5 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-
 import { t } from "#i18n";
 import { overAdmissionNoteText } from "#routes/admin/scan-reply.ts";
 import {
@@ -22,6 +20,7 @@ import {
 } from "#test/specs/support/scanners.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given(
   "the owner invites {word} to work a door",

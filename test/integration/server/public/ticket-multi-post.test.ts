@@ -3,16 +3,16 @@ import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { handleRequest } from "#routes";
 import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import {
-  expectAttendeeCounts,
-  expectFlash,
   expectHtmlResponse,
   expectReservedRedirectWithTokens,
 } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv(
   "server public > ticket multi-slug POST",
@@ -91,7 +91,7 @@ describeWithEnv(
 
       it("renders flashed 'select at least one ticket' error after redirect", async () => {
         const { FLASH_TEST_ID, flashCookieHeader } = await import(
-          "#test-utils/assertions.ts"
+          "#test-utils/assertions/redirect.ts"
         );
         const listing1 = await createTestListing({
           maxAttendees: 50,

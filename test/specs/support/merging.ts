@@ -19,7 +19,7 @@ import {
   theBooking,
   theListing,
 } from "#test/specs/support/world.ts";
-import { parseFlashCookie } from "#test-utils/assertions.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -27,7 +27,7 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie } from "#test-utils/session.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 import {

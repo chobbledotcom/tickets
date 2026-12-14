@@ -1,8 +1,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import type { RefundUncertaintyReason } from "#payment/refund-attempt.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
-import { providerDetail, transportError } from "#payment/transport-error.ts";
+import {
+  type ProviderTransportError,
+  providerDetail,
+  transportError,
+} from "#payment/transport-error.ts";
+import type { StripeRefund } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { withMocks } from "#test-utils/mocks.ts";
@@ -24,11 +30,15 @@ describeStripe("Stripe refund outcomes", () => {
     });
   });
 
-  for (const [status, expected] of [
+  const acceptedRefunds: readonly (readonly [
+    NonNullable<StripeRefund["status"]>,
+    "completed" | "accepted",
+  ])[] = [
     ["succeeded", "completed"],
     ["pending", "accepted"],
     ["requires_action", "accepted"],
-  ] as const) {
+  ];
+  for (const [status, expected] of acceptedRefunds) {
     it(`maps ${status} to ${expected}`, async () => {
       const client = await stripeClient();
       await withMocks(
@@ -124,7 +134,10 @@ describeStripe("Stripe refund outcomes", () => {
     });
   });
 
-  for (const [refund, reason] of [
+  const invalidRefunds: readonly (readonly [
+    StripeRefund,
+    RefundUncertaintyReason,
+  ])[] = [
     [
       stripeRefund({ amount: 999, payment_intent: "pi_refund" }),
       "mismatched_money",
@@ -142,7 +155,8 @@ describeStripe("Stripe refund outcomes", () => {
       stripeRefund({ payment_intent: "pi_refund", status: null }),
       "unsupported_status",
     ],
-  ] as const) {
+  ];
+  for (const [refund, reason] of invalidRefunds) {
     it(`refuses a refund answer with ${reason}`, async () => {
       const client = await stripeClient();
       await withMocks(
@@ -156,7 +170,10 @@ describeStripe("Stripe refund outcomes", () => {
     });
   }
 
-  for (const [error, reason] of [
+  const transportFailures: readonly (readonly [
+    ProviderTransportError,
+    RefundUncertaintyReason,
+  ])[] = [
     [stripeApiError(408), "timeout"],
     [stripeApiError(409), "provider_error"],
     [stripeApiError(429), "rate_limited"],
@@ -168,7 +185,8 @@ describeStripe("Stripe refund outcomes", () => {
     ],
     [transportError.unreachable(providerDetail.stripe(), "timeout"), "timeout"],
     [transportError.unusable(providerDetail.stripe()), "malformed_response"],
-  ] as const) {
+  ];
+  for (const [error, reason] of transportFailures) {
     it(`classifies an uncertain ${reason} answer`, async () => {
       const client = await stripeClient();
       await withMocks(

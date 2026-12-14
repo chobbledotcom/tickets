@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -24,6 +23,7 @@ import {
 import { ownerLastTold } from "#test/specs/support/buyer-questions.ts";
 import { copyLoaded } from "#test/specs/support/copy.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The page of everything for sale, as the customer last saw it. */

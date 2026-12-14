@@ -179,21 +179,25 @@ const UPDATE_READS_REVISION = {
 };
 
 /** The wire row, write bodies, feature, and status route of one stock
- *  resource. `param` names the id of the row in the status route. */
+ *  resource. `target` names the target whose id param the status route uses. */
 const stockResource = <
   Views extends Parameters<typeof apiBodyPair>[0],
   Status extends v.GenericSchema,
-  const Param extends string,
+  const Target extends keyof typeof STOCK_SYSTEM.targets,
   Extra extends v.ObjectEntries = Record<never, never>,
+  ExtraBody extends Parameters<typeof apiBodyPair>[0] = Record<never, never>,
 >(spec: {
+  extraBodyFields?: ExtraBody;
   extraRow?: Extra;
   fields: Views;
-  param: Param;
   status: Status;
+  target: Target;
 }) => {
+  const param = STOCK_SYSTEM.targets[spec.target].idParam;
   const bodies = apiBodyPair(
     {
       ...spec.fields,
+      ...(spec.extraBodyFields ?? ({} as ExtraBody)),
       attribute_option_ids: idListField("attribute_option_ids"),
     },
     UPDATE_READS_REVISION,
@@ -203,10 +207,10 @@ const stockResource = <
     api: {
       createBodySchema: bodies.create,
       custom: {
-        ...stockAttachmentRoutes(spec.param),
+        ...stockAttachmentRoutes(param),
         transition: {
           method: "POST",
-          subpath: `:${spec.param}/transition`,
+          subpath: `:${param}/transition`,
         },
       },
       feature: STOCK_SYSTEM.feature,
@@ -226,8 +230,8 @@ const stockResource = <
 const locationResource = stockResource({
   extraRow: { capacity: LocationCapacitySchema, path: v.string() },
   fields: apiFieldsOf(STOCK_SYSTEM.fields.location),
-  param: STOCK_SYSTEM.targets.stock_location.idParam,
   status: StockLocationStatusSchema,
+  target: "stock_location",
 });
 
 /** One location as the admin API answers with it. `path` is the code of each
@@ -236,23 +240,20 @@ const locationResource = stockResource({
 export const StockLocationRowSchema = locationResource.row;
 export const stockLocationApi = locationResource.api;
 
-const itemResource = stockResource({
-  fields: apiFieldsOf(STOCK_SYSTEM.fields.item),
-  param: STOCK_SYSTEM.targets.stock_item.idParam,
-  status: StockItemStatusSchema,
-});
+const FORBIDDEN_LISTING_ID_MESSAGE =
+  "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";
 
-const itemWriteBody = <Entries extends v.ObjectEntries>(
-  schema: v.ObjectSchema<Entries, undefined>,
-) =>
-  v.object({
-    ...schema.entries,
-    listing_id: v.optional(
-      v.never(
-        "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.",
-      ),
-    ),
-  });
+const itemResource = stockResource({
+  extraBodyFields: {
+    listing_id: {
+      create: v.optional(v.never(FORBIDDEN_LISTING_ID_MESSAGE)),
+      update: v.never(FORBIDDEN_LISTING_ID_MESSAGE),
+    },
+  },
+  fields: apiFieldsOf(STOCK_SYSTEM.fields.item),
+  status: StockItemStatusSchema,
+  target: "stock_item",
+});
 
 /** One stock item as the admin API answers with it. An update sends the
  *  `revision` that it read. */
@@ -287,7 +288,6 @@ export const stockItemApi = {
     },
     listings: listingLinkChildApi(StockItemListingRowSchema),
   },
-  createBodySchema: itemWriteBody(itemResource.api.createBodySchema),
   custom: {
     ...itemResource.api.custom,
     accessories: {
@@ -317,7 +317,6 @@ export const stockItemApi = {
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/transition`,
     },
   },
-  updateBodySchema: itemWriteBody(itemResource.api.updateBodySchema),
 } as const;
 
 const warehouseSettingsRoutes = readWriteCustomRoutes(

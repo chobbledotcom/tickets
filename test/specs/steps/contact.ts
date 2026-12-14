@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
@@ -20,6 +19,7 @@ import {
   whatVisitorWasTold,
 } from "#test/specs/support/contact.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { CONTACT_OWNER_EMAIL } from "#test-utils/settings.ts";
 
 Given("the owner takes messages", function (this: TicketsWorld): Promise<void> {

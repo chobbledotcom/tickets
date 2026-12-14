@@ -4,9 +4,10 @@ import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { feedDiscoveryTag } from "#templates/public/shared.tsx";
-import { assertPublicHtml, expectRedirect } from "#test-utils/assertions.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv(

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
-import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /**
  * Every small static-file route (favicon.ico, style.css, admin.js, the embed

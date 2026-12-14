@@ -4,7 +4,7 @@
  * Shared by the HTML print sheet and the JSON API.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { readOneRow, readRows } from "#db/read.ts";
 import { among } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";

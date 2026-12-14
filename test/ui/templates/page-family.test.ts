@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
-import { Window } from "happy-dom";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
@@ -16,6 +15,7 @@ import {
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
+import { Window } from "#test-utils/happy-dom.ts";
 import { navKey, navPage } from "#test-utils/site-pages/nav-fixtures.ts";
 
 /** Which surface each page family covers: admin pages and public pages that

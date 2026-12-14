@@ -185,12 +185,13 @@ describe("product catalog parse", () => {
     // A supplied container that is no list (a scalar, or a mapping) must
     // stop the import: reading it as no entries would import the product
     // without the field and stamp the file.
-    for (const [field, malformed] of [
+    const malformedLists: readonly (readonly [string, string])[] = [
       ["categories", "categories/fun-days.md"],
       ["features", "Public liability insurance included"],
       ["specs", "3"],
       ["filter_attributes", "hello"],
-    ] as const) {
+    ];
+    for (const [field, malformed] of malformedLists) {
       expect(() =>
         parseProductFile(
           "a.md",
@@ -227,12 +228,13 @@ describe("product catalog parse", () => {
   it("rejects option, spec, and filter entries that are not records", () => {
     // A scalar or null entry is malformed external data: it must stop the
     // import naming the file and the field, not read as an absent entry.
-    for (const [field, malformed] of [
+    const malformedEntries: readonly (readonly [string, string])[] = [
       ["options", "  - 1 Day"],
       ["options", "  -"],
       ["specs", "  - just text"],
       ["filter_attributes", "  - 7"],
-    ] as const) {
+    ];
+    for (const [field, malformed] of malformedEntries) {
       expect(() =>
         parseProductFile(
           "a.md",

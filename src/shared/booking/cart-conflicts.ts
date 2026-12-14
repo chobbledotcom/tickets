@@ -8,7 +8,7 @@
  * plain "nothing available" copy.
  */
 
-import { intersect } from "@std/collections";
+import { intersect } from "@std/collections/intersect";
 import { t } from "#i18n";
 import { nameList } from "#shared/name-list.ts";
 import { allReasons, type Reason } from "#shared/reasons.ts";

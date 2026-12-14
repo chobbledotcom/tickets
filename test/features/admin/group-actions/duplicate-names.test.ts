@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import { expectErrorFlash } from "#test-utils/assertions.ts";
+import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

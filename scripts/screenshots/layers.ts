@@ -1,5 +1,5 @@
-import type { Page } from "playwright";
 import { withCleanup } from "#scripts/cleanup.ts";
+import type { Page } from "#scripts/playwright.ts";
 import { addScreenshotStyle } from "#scripts/screenshots/style.ts";
 
 export const SCREENSHOT_LAYER_NAMES = [

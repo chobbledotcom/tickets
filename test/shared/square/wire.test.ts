@@ -24,6 +24,8 @@ const expectRefused = (read: () => unknown): void => {
   expect(error.facts).toEqual({ malformed: true, statusCode: undefined });
 };
 
+type InvalidAnswers = readonly (readonly [string, Record<string, unknown>])[];
+
 describe("squareAnswer", () => {
   describe("payment", () => {
     it("reads the fields the money boundary judges a payment by", () => {
@@ -90,20 +92,21 @@ describe("squareAnswer", () => {
       expect(squareAnswer.payment({})).toEqual({ payment: null });
     });
 
-    for (const [name, payment] of [
+    const payments: InvalidAnswers = [
       ["no id", { status: "COMPLETED" }],
       ["a blank id", { id: "", status: "COMPLETED" }],
       ["an id with a space in it", { id: "pay 1", status: "COMPLETED" }],
       ["no status", { id: "pay_1" }],
       ["a blank status", { id: "pay_1", status: "" }],
       ["a blank order id", { id: "pay_1", order_id: "", status: "PAID" }],
-    ] as const) {
+    ];
+    for (const [name, payment] of payments) {
       it(`refuses a payment with ${name}`, () => {
         expectRefused(() => squareAnswer.payment({ payment }));
       });
     }
 
-    for (const [name, money] of [
+    const amounts: InvalidAnswers = [
       ["only a currency", { currency: "GBP" }],
       ["only an amount", { amount: 100 }],
       ["a blank currency", { amount: 100, currency: "" }],
@@ -114,7 +117,8 @@ describe("squareAnswer", () => {
         "an amount past whole-number range",
         { amount: Number.MAX_SAFE_INTEGER + 1, currency: "GBP" },
       ],
-    ] as const) {
+    ];
+    for (const [name, money] of amounts) {
       it(`refuses money stated as ${name}`, () => {
         expectRefused(() =>
           squareAnswer.payment({
@@ -194,7 +198,7 @@ describe("squareAnswer", () => {
       expect(squareAnswer.order({})).toEqual({ order: null });
     });
 
-    for (const [name, order] of [
+    const orders: InvalidAnswers = [
       ["no id", { state: "OPEN" }],
       ["a blank id", { id: "" }],
       [
@@ -207,7 +211,8 @@ describe("squareAnswer", () => {
         "a total with no currency",
         { id: "ord_1", total_money: { amount: 750 } },
       ],
-    ] as const) {
+    ];
+    for (const [name, order] of orders) {
       it(`refuses an order with ${name}`, () => {
         expectRefused(() => squareAnswer.order({ order }));
       });
@@ -254,7 +259,7 @@ describe("squareAnswer", () => {
       });
     });
 
-    for (const [name, body] of [
+    const links: InvalidAnswers = [
       ["names no link at all", {}],
       ["names no order", { payment_link: { url: "https://square.link/s" } }],
       ["names no address", { payment_link: { order_id: "ord_1" } }],
@@ -294,7 +299,8 @@ describe("squareAnswer", () => {
           },
         },
       ],
-    ] as const) {
+    ];
+    for (const [name, body] of links) {
       it(`refuses an answer that ${name}`, () => {
         expectRefused(() => squareAnswer.paymentLink(body));
       });
@@ -339,7 +345,7 @@ describe("squareAnswer", () => {
       });
     });
 
-    for (const [name, body] of [
+    const refunds: InvalidAnswers = [
       ["names no refund", {}],
       [
         "gives the refund no money",
@@ -366,7 +372,8 @@ describe("squareAnswer", () => {
           },
         },
       ],
-    ] as const) {
+    ];
+    for (const [name, body] of refunds) {
       it(`refuses an answer that ${name}`, () => {
         expectRefused(() => squareAnswer.refund(body));
       });

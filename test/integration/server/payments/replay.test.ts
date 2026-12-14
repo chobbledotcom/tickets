@@ -16,9 +16,10 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { singleItem } from "#test-utils/factories.ts";
-import { mockRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
 import { chargeMoney, foundCharge } from "#test-utils/payment-state.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
   stubRefundPayment,

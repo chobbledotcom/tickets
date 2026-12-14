@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import type { Browser, Page } from "playwright";
 import sharp from "sharp";
 import { startGuideRenderServer } from "#scripts/guides/render/server.ts";
 import { GUIDE_DEVICE_SCALE_FACTOR } from "#scripts/guides/video.ts";
+import type { Browser, Page } from "#scripts/playwright.ts";
 import { launchScreenshotBrowser } from "#test/scripts/screenshots-browser-helpers.ts";
 import {
   closeGuideBrowser,

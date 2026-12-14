@@ -22,7 +22,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describe("EMPTY_QR_VALUES", () => {

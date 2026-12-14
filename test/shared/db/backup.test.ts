@@ -2,7 +2,6 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { unzipSync, zipSync } from "fflate";
 import {
   type BackupManifest,
   backupBudget,
@@ -28,6 +27,7 @@ import {
   runWithSubrequestBudget,
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
+import { unzipSync, zipSync } from "#shared/zip.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestListing,

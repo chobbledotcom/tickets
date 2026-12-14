@@ -134,7 +134,7 @@ export const dayPricesRecord = (
   message?: string,
   dayMessage = message,
   priceMessage = message,
-) => {
+): v.GenericSchema<Record<string, unknown>, Record<string, number>> => {
   const day = v.pipe(
     v.string(),
     v.regex(
@@ -150,10 +150,16 @@ export const dayPricesRecord = (
 };
 
 /** Canonical day counts and minor-unit prices in JSON. */
-export const JsonDayPricesSchema = dayPricesRecord("canonical");
+export const JsonDayPricesSchema: v.GenericSchema<
+  Record<string, unknown>,
+  Record<string, number>
+> = dayPricesRecord("canonical");
 
 /** Strict stored shape for per-day-count prices. */
-export const DayPricesSchema = v.pipe(
+export const DayPricesSchema: v.GenericSchema<
+  Record<string, unknown>,
+  DayPrices
+> = v.pipe(
   v.intersect([
     v.custom<Record<string, unknown>>(isRecord),
     JsonDayPricesSchema,

@@ -14,7 +14,7 @@ import {
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
 import { signedMeta } from "#test-utils/factories.ts";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import {
   checkoutSessionEvent,

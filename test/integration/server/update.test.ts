@@ -16,18 +16,21 @@ import {
   stubUpdateFetch,
   useLocalStoragePath,
 } from "#test-utils/_shared-site-update.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
+  FLASH_TEST_ID,
+  flashCookieHeader,
+} from "#test-utils/assertions/redirect.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,
-  FLASH_TEST_ID,
-  flashCookieHeader,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubReleaseFetch } from "#test-utils/fetch-stub.ts";
-import { awaitTestRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 

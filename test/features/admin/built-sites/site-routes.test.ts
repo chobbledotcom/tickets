@@ -2,14 +2,17 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { findBuiltSiteById } from "#db/built-sites.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
-  expectFlashRedirect,
+  FLASH_TEST_ID,
+  flashCookieHeader,
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  FLASH_TEST_ID,
-  flashCookieHeader,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -18,7 +21,6 @@ import {
   updateTestBuiltSite,
 } from "#test-utils/db-helpers/built-sites.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,

@@ -7,20 +7,19 @@ import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
-  assertFormRedirect,
   expectDatabaseResetRedirect,
   expectFlash,
+} from "#test-utils/assertions/redirect.ts";
+import { assertFormRedirect } from "#test-utils/assertions/requests.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
   redirectFormId,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import {
-  mockFormRequest,
-  mockRequest,
-  withBunnyDeleteCapture,
-} from "#test-utils/mocks.ts";
+import { withBunnyDeleteCapture } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
   adminGet,

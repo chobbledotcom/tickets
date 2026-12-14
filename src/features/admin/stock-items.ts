@@ -1,6 +1,6 @@
 /** Stock item pages, status changes, and relationship commands. */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
 import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";

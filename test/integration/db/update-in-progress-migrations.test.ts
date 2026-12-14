@@ -18,7 +18,7 @@ import {
   sentinelListingExists,
 } from "#test/integration/db/migration-restore/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 const MIGRATIONS = await loadMigrations();
 

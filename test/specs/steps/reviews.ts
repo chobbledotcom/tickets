@@ -1,6 +1,5 @@
 /** The visitor's side of the reviews page. */
 
-import { Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import {
@@ -10,6 +9,7 @@ import {
 } from "#test/specs/support/browser.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 When(
   "a visitor opens the reviews page",

@@ -14,17 +14,14 @@ import {
 } from "#test/features/admin/settings-domains/support.ts";
 import {
   expectErrorFlash,
-  expectFlashRedirect,
-  expectIncludesAll,
   expectRedirectWithFlash,
   followRedirectWithFlash,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  mockFormRequest,
-  mockRequestWithHost,
-  withMockBunnyCdnApi,
-} from "#test-utils/mocks.ts";
+import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequestWithHost } from "#test-utils/request.ts";
 import {
   adminFormPost,
   testCookie,

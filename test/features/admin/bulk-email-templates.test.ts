@@ -9,9 +9,9 @@ import { getDb } from "#db/client.ts";
 import { sql, sqlCommas } from "#db/sql.ts";
 import { MAX_EMAIL_TEMPLATES } from "#shared/limits.ts";
 import { seedTemplate } from "#test/integration/server/bulk-email/helpers.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlash,
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,

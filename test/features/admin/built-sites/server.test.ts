@@ -3,10 +3,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import { findBuiltSiteById } from "#db/built-sites.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectActivityLogShows,
-  expectFlash,
   expectFlashRedirect,
+} from "#test-utils/assertions/requests.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,

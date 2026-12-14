@@ -60,9 +60,15 @@ import type {
   StockTargetKind,
 } from "#shared/stock/targets.ts";
 
+/** The stock tables that carry a revision and a status machine. */
+type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
+
+/** Every stock table addressed by integer `id`. */
+type StockIdTableName = StockTableName | "stock_allocations" | "stock_pools";
+
 /** Curried single-row primary finder shared by stock tables. */
 export const findStockRow =
-  <Name extends TableWithId>(table: TableHandle<Name>) =>
+  <Name extends StockIdTableName>(table: TableHandle<Name>) =>
   (id: number): Promise<DecodedRowOf<Name> | null> =>
     recordsOf(table).findPrimary(id);
 
@@ -86,9 +92,6 @@ export const readLocationSummaryOn = (tx: TxScope, locationId: number) =>
       .where({ id: locationId })
       .pick("id", "path", "status"),
   );
-
-/** The stock tables that carry a revision and a status machine. */
-type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
 
 /** The columns one save writes, and the text that its blind index covers. */
 export type KeyedWrite<Name extends TableWithId, Field extends string> = {
@@ -250,7 +253,7 @@ export const readCheckedRowOn =
 
 /** Whether a stock row exists on the primary, without decrypting any column. */
 export const stockRowExistsPrimary =
-  <Name extends TableWithId>(table: TableHandle<Name>) =>
+  <Name extends StockIdTableName>(table: TableHandle<Name>) =>
   async (id: number): Promise<boolean> =>
     (await queryOnePrimary(recordsOf(table).byId(id).probe())) !== null;
 

@@ -1,10 +1,10 @@
-import { Given } from "@cucumber/cucumber";
 import { requiredMapValue } from "#fp";
 import {
   buyPaidPlaceThroughPublicPage,
   type RefundStoryProvider,
 } from "#test/specs/support/refund-safety/journeys.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given } from "#test-utils/cucumber.ts";
 
 const PUBLIC_PAYMENT_PROVIDERS = new Map<string, RefundStoryProvider>([
   ["Stripe", "stripe"],

@@ -9,7 +9,7 @@ import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { expectAreaRoutes } from "#test-utils/area-routes.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { adminFormPost } from "#test-utils/session.ts";

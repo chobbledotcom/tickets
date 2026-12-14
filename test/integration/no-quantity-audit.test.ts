@@ -18,6 +18,7 @@ import { hasActiveBookingLine } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
 import { getAgentRunSheet, setLegDone } from "#db/logistics-run-sheet.ts";
 import { sql } from "#db/sql.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   type AggregateRows,
   seedAggregateRows,
@@ -25,7 +26,6 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 
 /** Make the attendee's single line a quantity-0 sentinel (price 0, invariant). */
 const ghostLine = (attendeeId: number): Promise<unknown> =>

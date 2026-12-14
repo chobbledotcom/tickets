@@ -5,11 +5,11 @@ import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   expectPackageBookingAccepted,
   submitPackageBooking,
 } from "#test-utils/packages.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
   bookingRows,

@@ -4,7 +4,7 @@ import { spy } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import { expectAttendeeCounts } from "#test-utils/assertions.ts";
+import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, webhookMeta } from "#test-utils/factories.ts";

@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   configureAppleWallet,
   generateTestCerts,
@@ -17,7 +17,7 @@ import {
   rsaPrivateKey,
 } from "#test-utils/der.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 /** Reuse cached certs for all wallet configuration */

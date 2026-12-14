@@ -4,8 +4,8 @@
 // generates the same cases.
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import * as fc from "fast-check";
 import { sql, sqlList } from "#db/sql.ts";
+import * as fc from "#test-utils/fast-check.ts";
 
 const seedArgs = { numRuns: 200, seed: 20261114 } as const;
 

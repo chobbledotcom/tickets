@@ -1,4 +1,3 @@
-import { Then } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { t } from "#i18n";
 import {
@@ -22,6 +21,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Then } from "#test-utils/cucumber.ts";
 
 Then(
   "a visitor on the list sees the {word} and the picture in the footer",

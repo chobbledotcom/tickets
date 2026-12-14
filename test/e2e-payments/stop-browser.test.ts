@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import type { Browser, CDPSession } from "playwright";
 import { stopScratchBrowser } from "#e2e/stop-browser.ts";
+import type { Browser, CDPSession } from "#scripts/playwright.ts";
 
 type Stage = "close" | "session" | "send";
 type Settlement = "resolve" | "reject";

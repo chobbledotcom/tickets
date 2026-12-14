@@ -5,8 +5,8 @@
 // the same cases.
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import * as fc from "fast-check";
 import { normalizeSlug, slugify, validateSlug } from "#shared/slug.ts";
+import * as fc from "#test-utils/fast-check.ts";
 
 const seedArgs = { numRuns: 100, seed: 20261018 } as const;
 

@@ -15,8 +15,9 @@ import {
   recordPages,
 } from "#shared/rest/record-pages.ts";
 import * as redirectAssertions from "#test-utils/assertions/redirect.ts";
+import * as responseAssertions from "#test-utils/assertions.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 type Row = { id: number; name: string };
@@ -25,7 +26,7 @@ export type Shape = RecordShapeOf<Row, Input>;
 export type Values = { name: string };
 export type WriteSet = NonNullable<RecordSpec<Shape>["write"]>;
 export type PagesConfig = RecordPagesConfig<Shape, Values, Values, string>;
-type PageSpec = Partial<Omit<RecordSpec<Shape>, "api">>;
+type PageSpec = Partial<Omit<RecordSpec<Shape>, "api" | "table">>;
 
 export const form = (name: string): FormSchema<Values> => ({
   fields: [],
@@ -138,7 +139,7 @@ export const deleteAs = async (
 /** Assert the PRG answer a page gives after a write: a 302 to this path. */
 export const expectRedirect = (response: Response, path: string): void => {
   expect(
-    new URL(redirectAssertions.expectRedirect(response), "http://localhost")
+    new URL(responseAssertions.expectRedirect(response), "http://localhost")
       .pathname,
   ).toBe(path);
 };

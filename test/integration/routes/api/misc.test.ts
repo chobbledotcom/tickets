@@ -17,7 +17,7 @@ import {
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { jsonRequest } from "#test-utils/mocks.ts";
+import { jsonRequest } from "#test-utils/request.ts";
 
 describePublicApi(() => {
   describe("OPTIONS /api/*", () => {

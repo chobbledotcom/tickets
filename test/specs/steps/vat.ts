@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { attendeeAccount, TAX_VAT, WORLD } from "#accounting/accounts.ts";
@@ -32,6 +31,7 @@ import {
 import { type TicketsWorld, theBooking } from "#test/specs/support/world.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 /** A rate typed as "20" or "17.51" into the site's tax-rate box, in basis

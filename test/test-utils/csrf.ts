@@ -2,13 +2,9 @@ import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  mockTicketFormRequest,
-  testPageHtml,
-} from "#test-utils/mocks.ts";
+import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { mockFormRequest, mockTicketFormRequest } from "#test-utils/request.ts";
 
 export const extractCsrfToken = (html: string): string | null =>
   extractInputValue(html, "csrfToken");

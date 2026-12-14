@@ -6,10 +6,8 @@ import { updateBuiltSiteRenewalState } from "#db/built-sites.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestBuiltSite,

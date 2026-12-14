@@ -6,14 +6,17 @@
  */
 
 import { expect } from "@std/expect";
-import type { Window } from "happy-dom";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { withRequestStore } from "#shared/request-context.ts";
 import { enhanceMarkdownTextarea } from "#src/ui/client/admin/markdown-editor.ts";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
-import { createDomInstaller, requireElement } from "#test-utils/happy-dom.ts";
+import {
+  createDomInstaller,
+  requireElement,
+  type Window,
+} from "#test-utils/happy-dom.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 export const { installDom, cleanup } = createDomInstaller([

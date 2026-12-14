@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/deno";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
@@ -16,6 +15,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { resetSentry } from "#test-utils/sentry.ts";
+import * as Sentry from "#test-utils/sentry-deno.ts";
 
 const DSN = "https://key@bugs.example.test/1";
 

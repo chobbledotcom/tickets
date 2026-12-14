@@ -10,7 +10,6 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   callRoute,
   createAs,
@@ -28,6 +27,7 @@ import {
   toInput,
   type Values,
 } from "#test-utils/record-pages.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("the record page routes", { db: true }, () => {

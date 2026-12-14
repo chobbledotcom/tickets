@@ -14,7 +14,7 @@ import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { decryptFirstAttendee } from "#test-utils/db-helpers/attendees.ts";
 import {

@@ -3,13 +3,15 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createInvitedUser, getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
-  assertPublicHtml,
   expectAdminLoginSuccess,
   expectFlashRedirect,
+} from "#test-utils/assertions/requests.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
-  expectRedirectWithFlash,
   inputNamed,
 } from "#test-utils/assertions.ts";
 import { requireJoinCsrfToken, submitJoinForm } from "#test-utils/csrf.ts";
@@ -19,11 +21,8 @@ import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
-import {
-  mockAdminLoginRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("the join form", () => {

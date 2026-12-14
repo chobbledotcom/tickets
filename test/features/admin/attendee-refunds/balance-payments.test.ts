@@ -10,8 +10,8 @@ import { reserveSession } from "#db/processed-payments.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import type { RefundCtx } from "#test/features/admin/refunds-helpers.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
-  expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

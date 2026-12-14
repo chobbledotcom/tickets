@@ -106,7 +106,7 @@ describeStripe("stripe", () => {
     });
 
     it("verifies valid signature successfully", async () => {
-      const listing: stripeWebhook.StripeWebhookEvent = {
+      const listing = {
         data: {
           object: {
             expires_at: 456,

@@ -40,7 +40,7 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { loggedInAdminBrowser } from "#test-utils/e2e.ts";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
+import { mockWebhookRequest } from "#test-utils/request.ts";
 import {
   enablePublicSite,
   setupStripe,

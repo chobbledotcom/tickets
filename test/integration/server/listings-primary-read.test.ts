@@ -5,7 +5,7 @@ import { getDb } from "#db/client.ts";
 import { createDatabaseClient } from "#db/database-client.ts";
 import { sql } from "#db/sql.ts";
 import { isReadSql } from "#db/sql-text.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { baseListingForm } from "#test-utils/factories.ts";

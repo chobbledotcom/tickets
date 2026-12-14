@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -16,6 +15,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 /** The steps for the rules about repeated guessing: the made-up codes a story
  * tries, the real ticket that clears the count, the refusals the site answers

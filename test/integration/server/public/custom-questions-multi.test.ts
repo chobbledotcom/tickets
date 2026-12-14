@@ -3,11 +3,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
-import {
-  expectAttendeeCounts,
-  expectFlash,
-  expectReservedRedirectWithTokens,
-} from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
+import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair-named.ts";

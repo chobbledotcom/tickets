@@ -4,7 +4,7 @@
 // request shape stays out of the comparisons.
 
 import { handleRequest } from "#routes";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import {
   requestAsSession,
   testCookie,

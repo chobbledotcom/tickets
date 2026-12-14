@@ -4,7 +4,7 @@
  * API, and the upcoming warehouse scanner.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { readBatch, readOneRow } from "#db/read.ts";

@@ -7,7 +7,7 @@ import { handleRequest } from "#routes";
 import { PublicListingDetailSchema } from "#test-utils/api-schemas.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { jsonRequest } from "#test-utils/mocks.ts";
+import { jsonRequest } from "#test-utils/request.ts";
 
 /** Parse JSON response */
 export const jsonBody = (

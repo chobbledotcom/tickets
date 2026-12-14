@@ -12,7 +12,7 @@ import { buildCheckinUrl } from "#shared/ticket-url.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 describe("routeTicketView", () => {
   it("claims no route for a method other than GET", async () => {

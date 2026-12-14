@@ -14,8 +14,8 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { createFreePackage } from "#test-utils/packages.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /** The cart page for these slugs, or null when the cart holds no package. */
 const cartResponse = (slugs: string[]): Promise<Response | null> =>

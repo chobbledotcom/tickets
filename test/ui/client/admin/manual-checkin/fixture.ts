@@ -1,5 +1,4 @@
 import { afterEach } from "@std/testing/bdd";
-import type { Window } from "happy-dom";
 import { type ScannerWords, wordingOf } from "#shared/scanner-words.ts";
 import { initManualCheckin } from "#src/ui/client/admin/manual-checkin.ts";
 import type { ManualOffline } from "#src/ui/client/admin/manual-search.ts";
@@ -9,6 +8,7 @@ import {
   createGlobalStash,
   type DomInstaller,
   fireEvent,
+  type Window,
   waitUntilSettled,
 } from "#test-utils/happy-dom.ts";
 

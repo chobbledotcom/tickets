@@ -4,7 +4,7 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import {
   expectFlashRedirect,
   expectListingActivityLogLacks,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/requests.ts";
 import { describeWithEnv, rawListingRange } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {

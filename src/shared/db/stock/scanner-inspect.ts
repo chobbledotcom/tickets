@@ -3,7 +3,7 @@
  * location read also supplies the expected on-hand items of a bin audit.
  */
 
-import { pick } from "@std/collections";
+import { pick } from "@std/collections/pick";
 import {
   getSelectedAttributesForTargets,
   type ListingAttributesById,

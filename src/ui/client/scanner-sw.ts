@@ -1,5 +1,4 @@
 // effects: pure
-/// <reference lib="webworker" />
 // Browser-only code - the scanner's service worker, served same-origin at
 // /admin/scanner-sw.js (scope /admin/) with no-cache headers. An updated
 // worker registers on the next scanner page load.
@@ -9,7 +8,29 @@
 // responses, and the rendered admin pages carry live door state and guest
 // details. The device must not hold those outside the page's own store.
 
-declare const self: ServiceWorkerGlobalScope;
+interface ServiceWorkerExtendableEvent {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+interface ServiceWorkerFetchEvent {
+  readonly request: Request;
+  respondWith(response: Promise<Response> | Response): void;
+}
+
+interface ServiceWorkerScope {
+  addEventListener(
+    type: "activate" | "install",
+    listener: (event: ServiceWorkerExtendableEvent) => void,
+  ): void;
+  addEventListener(
+    type: "fetch",
+    listener: (event: ServiceWorkerFetchEvent) => void,
+  ): void;
+  readonly clients: { claim(): Promise<void> };
+  skipWaiting(): Promise<void>;
+}
+
+declare const self: ServiceWorkerScope;
 
 const CACHE = "scanner-offline-assets";
 

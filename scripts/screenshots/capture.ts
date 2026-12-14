@@ -1,5 +1,5 @@
-import type { Page } from "playwright";
 import { withCleanup } from "#scripts/cleanup.ts";
+import type { Page } from "#scripts/playwright.ts";
 import { parseRgb, type Rgb } from "./color.ts";
 import {
   compositeScreenshotLayers,

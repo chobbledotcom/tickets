@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { ownerLastTold } from "#test/specs/support/buyer-questions.ts";
@@ -9,6 +8,7 @@ import {
   visitorOnFrontPage,
 } from "#test/specs/support/front-pages.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 When(

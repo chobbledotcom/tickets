@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { Liquid } from "liquidjs";
 import { SafeHtml } from "#jsx/jsx-runtime.ts";
 import {
   renderEditableTemplate,
   validateEditableTemplate,
 } from "#shared/editable-template.ts";
+import { Liquid } from "#test-utils/liquid.ts";
 
 describe("renderEditableTemplate", () => {
   it("renders the operator's template with the data it is given", async () => {

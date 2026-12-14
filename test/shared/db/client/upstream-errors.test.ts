@@ -191,7 +191,7 @@ describe("db > client transient upstream retry", () => {
       sql`SELECT 1`,
     ));
 
-  for (const [label, statement] of [
+  const nonRetryable: readonly (readonly [string, SqlStatement])[] = [
     ["a write statement", sql`INSERT INTO t (x) VALUES (1)`],
     [
       "a CTE-led INSERT",
@@ -207,7 +207,8 @@ describe("db > client transient upstream retry", () => {
     ["an ALTER TABLE", sql`ALTER TABLE t ADD COLUMN x INTEGER`],
     ["a DROP TABLE", sql`DROP TABLE t`],
     ["a PRAGMA", sql`PRAGMA table_info(t)`],
-  ] as const) {
+  ];
+  for (const [label, statement] of nonRetryable) {
     // An upstream HTTP failure on anything but a read may arrive after its
     // side effects committed; replaying it could double-apply, so only
     // positively recognized SELECTs retry upstream errors. Every CTE-led
@@ -243,10 +244,11 @@ describe("db > client transient upstream retry", () => {
       ]),
     ));
 
-  for (const [label, batch] of [
+  const readBatches: readonly (readonly [string, typeof queryBatch])[] = [
     ["queryBatch", queryBatch],
     ["queryBatchPrimary", queryBatchPrimary],
-  ] as const) {
+  ];
+  for (const [label, batch] of readBatches) {
     it(`a ${label} read batch retries on a 504 and succeeds`, async () => {
       using time = new FakeTime();
       let attempts = 0;

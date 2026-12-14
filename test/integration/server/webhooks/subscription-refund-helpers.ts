@@ -22,7 +22,7 @@ import {
   singleItem,
   type TestListingOverrides,
 } from "#test-utils/factories.ts";
-import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
+import { mockRequest, mockWebhookRequest } from "#test-utils/request.ts";
 import { withProof } from "#test-utils/sealed-checkout.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import {

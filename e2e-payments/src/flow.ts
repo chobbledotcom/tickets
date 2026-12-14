@@ -8,7 +8,7 @@
  * listing name) is passed in by the caller rather than shared globally.
  */
 
-import type { Locator } from "playwright";
+import type { Locator } from "#scripts/playwright.ts";
 import {
   type BrowserSession,
   fillLocator,

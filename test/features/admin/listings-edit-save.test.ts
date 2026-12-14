@@ -16,11 +16,8 @@ import {
 import { formDataToParams } from "#routes/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import {
-  expectIncludesAll,
-  expectRedirect,
-  parseFlashCookie,
-} from "#test-utils/assertions.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

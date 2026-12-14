@@ -12,9 +12,14 @@
 
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { lazyRef } from "#fp";
 import { browserLaunchOptions } from "#scripts/browser-options.ts";
+import {
+  type Browser,
+  chromium,
+  type Locator,
+  type Page,
+} from "#scripts/playwright.ts";
 import { armWitnessedAttempt, waitForInteractable } from "./click-witness.ts";
 import { config } from "./config.ts";
 import { log } from "./log.ts";

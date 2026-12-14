@@ -1,7 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import { expectHtml, followRedirect } from "#test-utils/assertions.ts";
+import { followRedirect } from "#test-utils/assertions/redirect.ts";
+import { expectHtml } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -9,7 +10,7 @@ import {
   signMeta,
   type TestListingOverrides,
 } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { createStripeListing } from "#test-utils/stripe-listing.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 import type { Group, ListingWithCount } from "#types";

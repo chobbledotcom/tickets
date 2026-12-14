@@ -1,4 +1,3 @@
-import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
@@ -13,6 +12,7 @@ import { emailFor } from "#test/specs/support/emails.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
 import { dayFromToday, newestStayOn } from "#test/specs/support/stays.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
+import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 /** The words the picture question asks, with the reference the picture is
  * named by. The story's subject is the picture, so the prose around it stays

@@ -1,5 +1,5 @@
-import { Given } from "@cucumber/cucumber";
 import { getEnv } from "#shared/env.ts";
+import { Given } from "#test-utils/cucumber.ts";
 
 export const SPEC_RUNS_PATH_ENV = "TICKETS_SPEC_RUNS_PATH";
 

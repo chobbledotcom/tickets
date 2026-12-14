@@ -5,10 +5,10 @@ import { stub } from "@std/testing/mock";
 import { hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import {
-  expectAttendeeCounts,
   expectCheckoutRedirect,
-  expectFlash,
   expectRedirect,
   expectReservedRedirectWithTokens,
 } from "#test-utils/assertions.ts";
@@ -21,8 +21,8 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 /** Add a one-penny returning-customer charge to a free, phone-only listing. */

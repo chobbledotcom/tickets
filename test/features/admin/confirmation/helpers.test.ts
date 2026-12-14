@@ -16,7 +16,7 @@ import type { AuthSession } from "#routes/auth.ts";
 import type { AuthedHandlerArgs } from "#shared/app-forms.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
-import { expectFlash } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 

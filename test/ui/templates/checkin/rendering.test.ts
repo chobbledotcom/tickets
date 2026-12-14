@@ -8,6 +8,7 @@ import {
   readTicketPage,
   setupCheckinTest,
 } from "#test/features/checkin/helpers.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectIncludesAll,
   tableRowContaining,
@@ -21,7 +22,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 

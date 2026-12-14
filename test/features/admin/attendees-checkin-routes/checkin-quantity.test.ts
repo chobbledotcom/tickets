@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
-  expectFlash,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";

@@ -7,7 +7,7 @@ import {
   expectFlashError,
   expectFlashSuccess,
   parseFlashCookie,
-} from "#test-utils/assertions.ts";
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createServicingHold,

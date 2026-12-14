@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { LaunchOptions } from "playwright";
 import {
   browserLaunchOptions,
   defineScreenshotBrowserLauncher,
   withStrictBrowserTimeouts,
 } from "#scripts/browser-options.ts";
+import type { LaunchOptions } from "#scripts/playwright.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 const launchOptions = async (

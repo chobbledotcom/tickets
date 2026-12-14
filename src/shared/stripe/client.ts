@@ -1,5 +1,8 @@
-import type Stripe from "stripe";
 import type * as v from "valibot";
+import type {
+  STRIPE_CHECKOUT_EVENTS,
+  SubscriptionWebhookEvent,
+} from "#shared/stripe/webhook-events.ts";
 import type { RecurringInterval } from "#shared/subscriptions/plan.ts";
 import type { StripeFormValue } from "./form.ts";
 import {
@@ -30,87 +33,74 @@ import {
   StripeWebhookEndpointListSchema,
 } from "./schemas.ts";
 
-type OfficialCheckoutParams = NonNullable<
-  Parameters<Stripe["checkout"]["sessions"]["create"]>[0]
->;
 type StripeRetryOptions = Pick<StripeRequestOptions, "maxNetworkRetries">;
-type OfficialLineItem = NonNullable<
-  OfficialCheckoutParams["line_items"]
->[number];
-type StripePriceData = NonNullable<OfficialLineItem["price_data"]>;
-type StripeProductData = NonNullable<StripePriceData["product_data"]>;
 
 interface StripeProductDataParams
   extends Readonly<Record<string, StripeFormValue>> {
-  description?: StripeProductData["description"];
-  name: StripeProductData["name"];
+  description?: string;
+  name: string;
 }
 
 interface StripePriceDataParams
   extends Readonly<Record<string, StripeFormValue>> {
-  currency: StripePriceData["currency"];
+  currency: string;
   product_data: StripeProductDataParams;
   recurring?: {
-    interval: Extract<
-      NonNullable<StripePriceData["recurring"]>["interval"],
-      RecurringInterval
-    >;
+    interval: RecurringInterval;
   };
-  unit_amount: NonNullable<StripePriceData["unit_amount"]>;
+  unit_amount: number;
 }
 
 /** @unread-fields provider-input: createStripeRequest serialises this request. */
 export interface StripeCheckoutLineItemParams
   extends Readonly<Record<string, StripeFormValue>> {
   price_data: StripePriceDataParams;
-  quantity: NonNullable<OfficialLineItem["quantity"]>;
+  quantity: number;
 }
 
 /** @unread-fields provider-input: createStripeRequest serialises the complete
  *  Stripe checkout session request. */
 export interface StripeCheckoutSessionCreateParams {
-  cancel_url: NonNullable<OfficialCheckoutParams["cancel_url"]>;
-  customer_email?: NonNullable<OfficialCheckoutParams["customer_email"]>;
+  cancel_url: string;
+  customer_email?: string;
   /** When the session stops taking payment, as unix seconds. Stripe accepts
    *  30 minutes to 24 hours from creation. */
-  expires_at: NonNullable<OfficialCheckoutParams["expires_at"]>;
+  expires_at: number;
   line_items: readonly StripeCheckoutLineItemParams[];
   metadata: Readonly<Record<string, string>>;
-  mode: Extract<OfficialCheckoutParams["mode"], "payment" | "subscription">;
-  payment_method_types: readonly [
-    "card" &
-      NonNullable<OfficialCheckoutParams["payment_method_types"]>[number],
-  ];
+  mode: "payment" | "subscription";
+  payment_method_types: readonly ["card"];
   /** Only in subscription mode. The trial holds the recurring price back
    *  for one period, while the one-time lines charge at once. */
   subscription_data?: {
     metadata: Readonly<Record<string, string>>;
     trial_end: number;
   };
-  success_url: NonNullable<OfficialCheckoutParams["success_url"]>;
+  success_url: string;
 }
 
 /** A delivery name that Stripe will send to a webhook endpoint. */
 type StripeWebhookEventName =
-  NonNullable<Stripe.WebhookEndpointCreateParams.EnabledEvent>;
+  | (typeof STRIPE_CHECKOUT_EVENTS)[number]
+  | SubscriptionWebhookEvent;
 
 /** @unread-fields provider-input: createStripeRequest serialises the complete
  *  Stripe webhook endpoint request. */
 export interface StripeWebhookEndpointCreateParams {
-  api_version: NonNullable<Stripe.WebhookEndpointCreateParams["api_version"]>;
+  api_version: string;
   /** Every delivery the site acts on, so a name Stripe does not send stops
    *  the type check where the endpoint is set up. */
   enabled_events: readonly [
     StripeWebhookEventName,
     ...StripeWebhookEventName[],
   ];
-  url: Stripe.WebhookEndpointCreateParams["url"];
+  url: string;
 }
 
 interface StripeRefundCreateParams
   extends Readonly<Record<string, StripeFormValue>> {
-  amount: NonNullable<Stripe.RefundCreateParams["amount"]>;
-  payment_intent: NonNullable<Stripe.RefundCreateParams["payment_intent"]>;
+  amount: number;
+  payment_intent: string;
 }
 
 export interface StripeClient {
@@ -120,23 +110,17 @@ export interface StripeClient {
       create: (
         params: StripeCheckoutSessionCreateParams,
       ) => Promise<StripeCheckoutSession>;
-      retrieve: (
-        id: Stripe.Checkout.Session["id"],
-      ) => Promise<StripeCheckoutSession>;
+      retrieve: (id: string) => Promise<StripeCheckoutSession>;
     };
   };
   invoices: {
     /** Up to 100 paid invoices of one subscription, newest first. */
-    listPaid: (
-      subscription: Stripe.Subscription["id"],
-    ) => Promise<readonly StripePaidInvoice[]>;
-    retrieveWithPayments: (
-      id: Stripe.Invoice["id"],
-    ) => Promise<StripeInvoicePayments>;
+    listPaid: (subscription: string) => Promise<readonly StripePaidInvoice[]>;
+    retrieveWithPayments: (id: string) => Promise<StripeInvoicePayments>;
   };
   paymentIntents: {
     retrieveWithLatestCharge: (
-      id: Stripe.PaymentIntent["id"],
+      id: string,
       options?: StripeRetryOptions,
     ) => Promise<StripeExpandedPaymentIntent>;
   };
@@ -151,16 +135,14 @@ export interface StripeClient {
   };
   subscriptions: {
     /** Cancel at once, with no refund and no final invoice. */
-    cancel: (id: Stripe.Subscription["id"]) => Promise<StripeSubscription>;
-    retrieve: (id: Stripe.Subscription["id"]) => Promise<StripeSubscription>;
+    cancel: (id: string) => Promise<StripeSubscription>;
+    retrieve: (id: string) => Promise<StripeSubscription>;
   };
   webhookEndpoints: {
     create: (
       params: StripeWebhookEndpointCreateParams,
     ) => Promise<StripeCreatedWebhookEndpoint>;
-    del: (
-      id: Stripe.WebhookEndpoint["id"],
-    ) => Promise<StripeDeletedWebhookEndpoint>;
+    del: (id: string) => Promise<StripeDeletedWebhookEndpoint>;
     list: (startingAfter?: string) => Promise<StripeWebhookEndpointList>;
   };
 }

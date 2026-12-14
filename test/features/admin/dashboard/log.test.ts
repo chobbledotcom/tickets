@@ -1,15 +1,15 @@
 import { assert } from "@std/assert";
 import { it } from "@std/testing/bdd";
 import { logActivity } from "#test-utils/activity-log.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { assertAdminHtmlWithCookie } from "#test-utils/assertions/html.ts";
 import {
-  assertAdminHtmlWithCookie,
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminGet,
   createTestManagerSession,

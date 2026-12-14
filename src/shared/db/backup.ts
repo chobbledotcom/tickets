@@ -10,7 +10,6 @@
  * - manifest.json enables preflight schema compatibility checks before restore
  */
 
-import { unzipSync, zipSync } from "fflate";
 import * as v from "valibot";
 import {
   BACKUP_TABLE_NAMES,
@@ -54,6 +53,7 @@ import { nowIso } from "#shared/now.ts";
 import { uploadRaw } from "#shared/storage.ts";
 import { getSubrequestRemaining } from "#shared/subrequest-budget.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { unzipSync, zipSync } from "#shared/zip.ts";
 
 /** Thrown by restoreFromSql when a step fails after resetDatabase() runs.
  *  Callers distinguish this post-reset failure (DB wiped) from a pre-reset

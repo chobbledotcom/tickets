@@ -16,13 +16,14 @@ import { getSearchParam } from "#routes/url.ts";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { setupRefundTest } from "#test/features/admin/refunds-helpers.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
 import { wrapDbClient } from "#test-utils/record-queries.ts";
 import { refundUrl } from "#test-utils/refund-routes.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("admin attendee action loaders", { db: true }, () => {

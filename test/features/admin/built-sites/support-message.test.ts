@@ -7,9 +7,11 @@ import { supportMessageApi } from "#shared/site-support-message.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import {
   expectFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
+import {
   expectHtmlResponse,
   expectIncludesAll,
-  followRedirectWithFlash,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";

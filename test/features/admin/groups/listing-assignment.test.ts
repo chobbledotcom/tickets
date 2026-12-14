@@ -5,7 +5,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { t } from "#i18n";
-import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithListings,

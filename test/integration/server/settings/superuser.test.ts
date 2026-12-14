@@ -18,16 +18,15 @@ import { buildSessionCookie } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { hostEmail } from "#shared/email.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectErrorFlash,
-  expectFlashRedirect,
-} from "#test-utils/assertions.ts";
+import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { validEmail } from "#test-utils/email.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
-import { mockFormRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 const SUPERUSER_ROUTE = "/admin/settings/superuser";

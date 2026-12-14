@@ -122,7 +122,11 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       return (await getListingWithCount(listing.id))?.[column];
     };
 
-    for (const [name, slug, fields, column, expected] of [
+    const validDates: readonly (readonly [
+      string,
+      ...Parameters<typeof savedValue>,
+      string | null,
+    ])[] = [
       [
         "returns empty string for no-date listing",
         "test-date-read-1",
@@ -151,13 +155,19 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
         "closesAt",
         "2099-12-31T23:59:00.000Z",
       ],
-    ] as const) {
+    ];
+    for (const [name, slug, fields, column, expected] of validDates) {
       it(name, async () => {
         expect(await savedValue(slug, fields, column)).toBe(expected);
       });
     }
 
-    for (const [name, slug, fields, column] of [
+    const invalidDates: readonly (readonly [
+      string,
+      string,
+      Partial<ListingInput>,
+      "date" | "closes_at",
+    ])[] = [
       [
         "rejects an invalid date",
         "test-date-read-invalid",
@@ -170,7 +180,8 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
         { closesAt: "not-a-dateZ" },
         "closes_at",
       ],
-    ] as const) {
+    ];
+    for (const [name, slug, fields, column] of invalidDates) {
       it(name, async () => {
         await expect(insertListing(slug, fields)).rejects.toThrow(
           `${column} has invalid datetime: not-a-dateZ`,
@@ -200,10 +211,11 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
     });
 
     it("rejects fractional and non-finite values", async () => {
-      for (const [slug, value] of [
+      const invalidDurations: readonly (readonly [string, number])[] = [
         ["test-dur-frac", 2.7],
         ["test-dur-nan", Number.NaN],
-      ] as const) {
+      ];
+      for (const [slug, value] of invalidDurations) {
         await expect(insertWithDuration(slug, value)).rejects.toThrow();
       }
     });

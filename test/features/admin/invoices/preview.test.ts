@@ -16,10 +16,8 @@ import {
   previewedBody,
   previewInvoice,
 } from "#test/features/admin/invoice-helpers.ts";
-import {
-  expectFlashRedirect,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";

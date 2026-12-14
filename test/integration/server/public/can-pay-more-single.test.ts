@@ -3,15 +3,16 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { payMoreListing } from "#test/integration/server/public/can-pay-more-listing.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectCheckoutRedirect,
-  expectFlash,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput, submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 

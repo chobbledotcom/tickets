@@ -22,7 +22,7 @@ export const isRealCalendarDay = (value: string): boolean => {
   );
 };
 
-export const IsoDateSchema = v.pipe(
+export const IsoDateSchema: v.GenericSchema<string> = v.pipe(
   v.string(),
   v.isoDate(),
   v.check(isRealCalendarDay, "Date is not a real calendar day"),

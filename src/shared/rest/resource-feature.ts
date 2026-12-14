@@ -3,7 +3,8 @@
  * feature answers the same refusal on every route while that feature is off.
  */
 
-import { mapEntries, mapValues } from "@std/collections";
+import { mapEntries } from "@std/collections/map-entries";
+import { mapValues } from "@std/collections/map-values";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";

@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import {
   deleteHiddenAnswersFor,
@@ -14,6 +13,7 @@ import {
 } from "#test/specs/support/buyer-questions.ts";
 import { step, type TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 const expectNoBookingWarnings = (page: string): void => {
   assert(!page.includes("no longer in the order. Raise the quantity"));

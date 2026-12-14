@@ -2,7 +2,8 @@ import { afterEach } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest, withMockBunnyCdnApi } from "#test-utils/mocks.ts";
+import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 export { expectActivityLogged } from "#test-utils/activity-log.ts";

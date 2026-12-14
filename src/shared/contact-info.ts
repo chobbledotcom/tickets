@@ -6,7 +6,7 @@
  * validators reach the database through the message catalog.
  */
 
-import { mapValues } from "@std/collections";
+import { mapValues } from "@std/collections/map-values";
 import { constant } from "#shared/fp-bind.ts";
 import { CONTACT_FIELDS, type ContactInfo } from "#types";
 

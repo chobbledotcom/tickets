@@ -6,9 +6,9 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import { handleRequest } from "#routes";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlashRedirect } from "#test-utils/assertions.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { foundCharge, fullyRefundedMoney } from "#test-utils/payment-state.ts";
+import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 export const refundCasePath = (id: number): string =>

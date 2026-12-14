@@ -11,16 +11,14 @@ import { requireValue } from "#shared/required-value.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
-import {
-  expectHtmlResponse,
-  expectRedirect,
-  followRedirect,
-} from "#test-utils/assertions.ts";
+import { followRedirect } from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { signMeta, singleItem } from "#test-utils/factories.ts";
-import { mockProviderType, mockRequest, withMocks } from "#test-utils/mocks.ts";
+import { mockProviderType, withMocks } from "#test-utils/mocks.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { withRefundMock } from "#test-utils/refund-routes.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import { stubCheckoutSession } from "#test-utils/stripe/responses.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 

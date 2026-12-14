@@ -50,13 +50,13 @@ export const isItemLinkType = guardFor(ItemLinkTypeSchema);
 
 /** The table each kind of link target lives in. Trusted constants, never
  *  anything a user typed. */
-export const itemLinkTables: Readonly<Record<ItemLinkType, TableWithId>> = {
+export const itemLinkTables = {
   group: "groups",
   listing: "listings",
   news: "news_posts",
   page: "site_pages",
   ...STOCK_TARGET_TABLES,
-};
+} as const satisfies Readonly<Record<ItemLinkType, TableWithId>>;
 
 /** One record a link points at: its kind, and which one of that kind. */
 export type ItemLinkTarget = RecordTarget<ItemLinkType>;

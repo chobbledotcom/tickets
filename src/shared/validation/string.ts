@@ -12,34 +12,30 @@ import { parseOrNull } from "#shared/validation/parse.ts";
  * production paths into the brand are the helpers below, which validate at the
  * boundary and let downstream code avoid repeated empty-string checks.
  */
+export type NonEmptyString = string & v.Brand<"NonEmptyString">;
+
+/** A text that holds more than white space, trimmed, answering `message` when
+ *  a caller names one. */
+export const requiredTextSchema = (message?: string): v.GenericSchema<string> =>
+  v.pipe(v.string(message), v.trim(), v.nonEmpty(message));
+
+export const RequiredTextSchema = requiredTextSchema();
+
 export const NonEmptyTextSchema = v.pipe(v.string(), v.nonEmpty());
-export const NonEmptyStringSchema = v.pipe(
-  NonEmptyTextSchema,
-  v.brand("NonEmptyString"),
-);
+export const NonEmptyStringSchema: v.GenericSchema<string, NonEmptyString> =
+  v.pipe(NonEmptyTextSchema, v.brand("NonEmptyString"));
 export const OptionalStringSchema = v.optional(v.string());
 export const NullableStringSchema = v.nullable(v.string());
 export const OptionalNullableStringSchema = v.optional(NullableStringSchema);
 
 /** A piece of text that can be left out, but has to pass the test when it is
  *  there. */
-type OptionalCheckedString = v.OptionalSchema<
-  v.SchemaWithPipe<
-    readonly [
-      v.StringSchema<undefined>,
-      v.CheckAction<string, string | undefined>,
-    ]
-  >,
-  undefined
->;
-
 export const optionalStringThat = (
   passes: (value: string) => boolean,
   message?: string,
-): OptionalCheckedString =>
+): v.OptionalSchema<v.GenericSchema<string>, undefined> =>
   v.optional(v.pipe(v.string(), v.check(passes, message)));
 
-export type NonEmptyString = v.InferOutput<typeof NonEmptyStringSchema>;
 type NonEmptyLiteral<T extends string> = T extends "" ? never : T;
 
 export const isNonEmptyString = guardFor(NonEmptyStringSchema);

@@ -3,8 +3,11 @@
 
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import type { Window } from "happy-dom";
-import { fireEvent, requireElement } from "#test-utils/happy-dom.ts";
+import {
+  fireEvent,
+  requireElement,
+  type Window,
+} from "#test-utils/happy-dom.ts";
 import {
   cleanupModals,
   dialogsIn,

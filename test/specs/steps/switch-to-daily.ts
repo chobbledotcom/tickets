@@ -1,4 +1,3 @@
-import { Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryAll } from "#db/client.ts";
@@ -25,6 +24,7 @@ import {
   type TicketsWorld,
   whatWasKeptFor,
 } from "#test/specs/support/world.ts";
+import { Then, When } from "#test-utils/cucumber.ts";
 
 const whatWasTold = whatWasKeptFor("told");
 const dayKept = whatWasKeptFor("day");

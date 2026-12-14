@@ -24,7 +24,6 @@
 import { expect } from "@std/expect";
 import { afterEach } from "@std/testing/bdd";
 import type { Stub } from "@std/testing/mock";
-import * as happyDom from "happy-dom";
 import { fromBase64Url } from "#crypto/utils.ts";
 import {
   type ScannerWords,
@@ -33,7 +32,7 @@ import {
 } from "#shared/scanner-words.ts";
 import { hmacHex } from "#shared/sha256.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { createGlobalStash, type GlobalStash } from "#test-utils/happy-dom.ts";
+import * as happyDom from "#test-utils/happy-dom.ts";
 import { PAGE_WORDS, wordsAttribute, wordsWith } from "./words.ts";
 
 const MODULE_MARKER = "__scannerModule";
@@ -60,7 +59,7 @@ export interface ScannerModule {
   ) => void;
   showConfirm: (message: string) => Promise<boolean>;
   showStatus: (
-    el: happyDom.HTMLElement,
+    el: HTMLElement,
     text: string,
     type: "success" | "warning" | "error",
   ) => void;
@@ -69,10 +68,10 @@ export interface ScannerModule {
 export interface ScannerHarness {
   cleanup(): Promise<void>;
   confirm: {
-    close: happyDom.HTMLElement;
-    message: happyDom.HTMLElement;
-    no: happyDom.HTMLElement;
-    yes: happyDom.HTMLElement;
+    close: HTMLElement;
+    message: HTMLElement;
+    no: HTMLElement;
+    yes: HTMLElement;
   };
   document: happyDom.Window["document"];
   module: ScannerModule;
@@ -81,9 +80,9 @@ export interface ScannerHarness {
   say: StatusSay;
   /** The overwritten global scope, so a test can re-set the connection or
    * the local store before running the bundle again. */
-  stash: GlobalStash;
-  statusEl: happyDom.HTMLElement;
-  video: happyDom.HTMLVideoElement;
+  stash: happyDom.GlobalStash;
+  statusEl: HTMLElement;
+  video: HTMLVideoElement;
   window: happyDom.Window;
   wording: Wording;
 }
@@ -215,7 +214,7 @@ export const SCANNER_PAGE_WITHOUT_SCAN_PATH = SCANNER_PAGE.replace(
 export const el = (
   document: happyDom.Window["document"],
   id: string,
-): happyDom.HTMLElement => {
+): HTMLElement => {
   const found = document.getElementById(id);
   if (!(found instanceof happyDom.HTMLElement)) {
     throw new Error(`The scanner page carries no ${id}`);
@@ -235,7 +234,7 @@ export const useScanner = (
   const window = new happyDom.Window({ url: "http://localhost/" });
   const document = window.document;
   document.body.innerHTML = page;
-  const stash = createGlobalStash();
+  const stash = happyDom.createGlobalStash();
   stash.set("document", document);
   // The offline scanner reads the connection, the local store, and the
   // worker registry off the window's globals; the stashes give the bundle
@@ -323,7 +322,7 @@ export const useScannerSuite = (
  * microtasks until the text appears needs no clock. The bound turns text
  * that never shows into a failed assertion rather than a hung test. */
 export const whenTextShows = async (
-  target: happyDom.HTMLElement,
+  target: HTMLElement,
   text: string,
 ): Promise<void> => {
   for (let hops = 0; hops < 100 && target.textContent !== text; hops++) {

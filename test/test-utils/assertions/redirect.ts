@@ -1,23 +1,14 @@
-/**
- * Redirect and flash assertions: where a response points, which flash message
- * travels with it, and what the destination page renders once the redirect is
- * followed.
- *
- * `session.ts` is imported on first call, never statically: a static import
- * would load it into every test file that imports this module.
- */
-
+/** Check flash cookies and follow redirects with a caller-supplied handler. */
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { handleRequest } from "#routes";
 import { getSessionCookieName, parseFlashValue } from "#shared/cookies.ts";
 import type { Flash } from "#shared/flash-context.ts";
-import * as flashForm from "#shared/forms/flash.tsx";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 export const FLASH_TEST_ID = "t001";
 
-const sessionCookieOf = (response: Response): string | undefined =>
+export const sessionCookieOf = (response: Response): string | undefined =>
   response.headers
     .getSetCookie()
     .find((c) => c.startsWith(`${getSessionCookieName()}=`));
@@ -29,61 +20,6 @@ export const expectDatabaseResetRedirect = (response: Response): Response => {
   assertStringIncludes(sessionCookie, "Max-Age=0");
   return response;
 };
-
-export const expectAdminLoginSuccess = async (
-  response: Response,
-): Promise<void> => {
-  await expectFlashRedirect("/admin", "Logged in")(response);
-  expect(sessionCookieOf(response)).toBeDefined();
-};
-
-export const assertFormRedirect = async (
-  path: string,
-  data: Record<string, string>,
-  redirectTo: string,
-  flashMessage: string,
-): Promise<Response> => {
-  const { adminFormPost } = await import("#test-utils/session.ts");
-  const { response } = await adminFormPost(path, data);
-  // Cookie-only: callers include the database-reset flow, whose redirect target
-  // can't be followed (the reset wipes the DB and the admin session).
-  expectRedirectWithFlash(redirectTo, flashMessage)(response);
-  return response;
-};
-
-export const expectRedirect = (
-  response: Response,
-  ...patterns: (string | RegExp)[]
-): string => {
-  expect(response.status).toBe(302);
-  const location = getHeader(response, "location");
-  for (const p of patterns) {
-    if (typeof p === "string") {
-      assertStringIncludes(location, p);
-    } else {
-      expect(location).toMatch(p);
-    }
-  }
-  return location;
-};
-
-export const expectAdminRedirect = (response: Response): string =>
-  expectRedirect(response, "/admin");
-
-/** A successful public booking redirects to the reserved/thank-you page
- * carrying one or more attendee tokens in the query string. */
-export const expectReservedRedirectWithTokens = (response: Response): void => {
-  expectRedirect(response, /^\/ticket\/reserved\?tokens=.+$/);
-};
-
-/** The exact `form` search param of a redirect's Location (the flash anchor
- * targeting a specific CsrfForm), or null when absent. Parsed rather than
- * substring-matched so a wrong-but-prefixed form id (settings-square vs
- * settings-square-webhook) can't pass. */
-export const redirectFormId = (response: Response): string | null =>
-  new URL(getHeader(response, "location"), "http://localhost").searchParams.get(
-    "form",
-  );
 
 /** Parse the `flash_*` cookie off a redirect response into its message fields. */
 export const parseFlashCookie = (response: Response): Flash => {
@@ -105,10 +41,7 @@ export const expectFlash = (
   return response;
 };
 
-/** Assert the redirect carries a real, non-empty flash message of the given
- *  level. `toBeDefined()` would let `null`/`""` slip through — a flash-less
- *  redirect must fail this. Curried so the error and success checks share one
- *  body. */
+/** A flash message must contain text. */
 export const expectFlashMessage =
   (level: "error" | "success") =>
   (response: Response): void => {
@@ -139,78 +72,6 @@ export const expectRedirectWithFlash =
     return response;
   };
 
-/** Lazy default follow cookie: the owner test session, which can GET any admin
- *  page, so the destination renders for the common admin case without the
- *  caller threading a cookie through. */
-const defaultFollowCookie = async (): Promise<string> => {
-  const { testCookie } = await import("#test-utils/session.ts");
-  return testCookie();
-};
-
-/** The session cookie this response sets or clears (login establishes a new one,
- *  logout clears it), or null when the redirect leaves the session untouched.
- *  Lets the follow use the session the action actually establishes — so a
- *  logout is followed logged-out, matching what the browser would render —
- *  instead of a stale default owner session. */
-const sessionCookieFromResponse = (response: Response): string | null => {
-  const prefix = `${getSessionCookieName()}=`;
-  const match = response.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .find((c) => c?.startsWith(prefix));
-  return match ?? null;
-};
-
-/**
- * Curried, mandatory-flash redirect assertion — reach for this after almost
- * every admin action that ends in a redirect. Asserts that `response`:
- *   1. is a 302 to `location` (the `?flash=<id>` tracking param is ignored),
- *   2. carries a flash cookie whose message satisfies `message` (a string or an
- *      asymmetric matcher such as `expect.stringContaining(...)`), and
- *   3. RENDERS that flash where the operator lands: it follows the redirect,
- *      carrying the flash cookie + a session cookie, and asserts the rendered
- *      banner (built from the real cookie message) is in the returned HTML.
- *
- * Step 3 is the whole point — a handler can set a perfect flash cookie that the
- * destination page silently drops, which a cookie-only assertion never catches.
- * The message is mandatory: "we were just redirected" verifies almost nothing.
- * For the genuinely flash-less redirects — payment/checkout hops, the public
- * success page, API responses, and auth bounces to /admin/login — use
- * `expectRedirect` instead.
- *
- * The follow uses, in order: an explicit `cookie`; the session the response
- * itself sets or clears (so a login is followed as the new user and a logout as
- * logged-out, matching the browser); otherwise the owner test session. So even
- * an auth-mutating redirect renders the page the real user would land on.
- */
-export const expectFlashRedirect =
-  (location: string, message: unknown, succeeded = true, cookie?: string) =>
-  async (response: Response): Promise<Response> => {
-    expectRedirectWithFlash(location, message, succeeded)(response);
-
-    const followed = await followRedirectWithFlash(
-      response,
-      handleRequest,
-      cookie ??
-        sessionCookieFromResponse(response) ??
-        (await defaultFollowCookie()),
-    );
-    const html = await followed.text();
-    const parsed = parseFlashCookie(response);
-    const actual = succeeded ? parsed.success : parsed.error;
-    // A verified flash redirect must carry a non-empty message at the asserted
-    // level; without this, the banner is "" and counting "" occurrences
-    // would pass vacuously without proving any banner.
-    expect(actual).toBeTruthy();
-    // Exactly once: catches both the dropped-flash bug (zero) and double-render
-    // (two), e.g. a page banner plus a structural Layout/CsrfForm one.
-    const banner = String(
-      flashForm.Flash(succeeded ? { success: actual } : { error: actual }),
-    );
-    expect(html.split(banner).length - 1).toBe(1);
-    return response;
-  };
-
 export const flashCookieHeader = (
   message: string,
   succeeded = true,
@@ -219,9 +80,6 @@ export const flashCookieHeader = (
   const payload = JSON.stringify({ m: message, t: type });
   return `flash_${FLASH_TEST_ID}=${encodeURIComponent(payload)}`;
 };
-
-export const expectCheckoutRedirect = (response: Response): string =>
-  expectRedirect(response, /^https:\/\//);
 
 export const followRedirect = async (
   response: Response,
@@ -242,6 +100,3 @@ export const followRedirectWithFlash = async (
   const cookie = [flashCookie, extraCookie].filter(Boolean).join("; ");
   return handler(mockRequest(location, cookie ? { headers: { cookie } } : {}));
 };
-
-export const getHeader = (response: Response, name: string): string =>
-  response.headers.get(name)!;
