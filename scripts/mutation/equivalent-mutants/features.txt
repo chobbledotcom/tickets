@@ -170,7 +170,6 @@ src/features/admin/listing-qr.ts::createQrFormValidator.validate.error~1qpwuym  
 # app routes: the disabled-public-site gate is a short-circuit that saves a
 # lazy module load, not a behavior check — every handler behind it answers the
 # identical redirect itself through requirePublicSite.
-src/features/app/prefix-handlers.ts::publicPagePath~05stvfg  → "mutated" audited:0fd39ql # the mutated literal is the empty-string comparison: for prefix "" the ternary falls to the template branch, which still renders "/" for the empty prefix; every other prefix compares false under both literals
 src/features/app/routes.ts::routeToPrefix~1y8hd7c  ??→|| audited:0o1mfi7 # route.handler answers a Response or null; a Response is always truthy, so a falsy-but-defined answer cannot exist
 src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:0o1mfi7 # the missing-page redirect answers a Response or null; a Response is always truthy, so ?? and || pick the same value
 

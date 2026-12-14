@@ -7,7 +7,7 @@ import {
   previewApi,
   type ScriptId,
 } from "#scripts/preview/bunny-api.ts";
-import { expectedZoneSettings } from "../cache-settings.ts";
+import { expectedZoneSettings } from "#test/scripts/cache-settings.ts";
 import {
   apiAnswering,
   apiOn,

@@ -26,9 +26,9 @@ src/shared/accounting/store.ts::newLegConflict~1dordwu  ?? → || audited:1n9la3
 src/shared/accounting/store.ts::eventGroupOf~004j2p7  Ledger event cannot be empty → "" audited:1n9la3z # every caller drops empty groups first (postTransfersTx returns early, assertUniqueGroups and loadBatchSnapshot take nonEmpty, planTransferBatch skips them), so requireValue never throws and no test can read its message
 src/shared/accounting/rows.ts::selectById~1wflyox  ?? → || audited:0ppimzx # selectById (await …)[0]: Transfer|undefined — a Transfer object is always truthy
 src/features/settings-bundles.ts::settingsForPath~1at4rp9  ?? → || audited:08l3lg9 # bundle is a readonly string[] or undefined; every present array, including [], is truthy
-src/shared/maintenance/runner.ts::runMaintenance.combinedAllowance~1tymqvs  0 → 1 audited:1jrqyev # every non-empty run needs at least two startup calls, so both allowances skip it; an empty run makes no calls
-src/shared/maintenance/runner.ts::runMaintenance.databaseAllowance~0tqknl5  0 → 1 audited:1jrqyev # every non-empty run needs at least two database startup calls, so both allowances skip it; an empty run makes no calls
-src/shared/maintenance/runner.ts::runMaintenance.candidates~0ysddhr  ?? → || audited:1jrqyev # wakePolicy is a non-empty MaintenanceWakePolicy value or undefined, so only undefined reaches the fallback
+src/shared/maintenance/runner.ts::runMaintenance.combinedAllowance~1tymqvs  0 → 1 audited:0y6wnhh # every non-empty run needs at least two startup calls, so both allowances skip it; an empty run makes no calls
+src/shared/maintenance/runner.ts::runMaintenance.databaseAllowance~0tqknl5  0 → 1 audited:0y6wnhh # every non-empty run needs at least two database startup calls, so both allowances skip it; an empty run makes no calls
+src/shared/maintenance/runner.ts::runMaintenance.candidates.wakePolicy~0ysddhr  ?? → || audited:0y6wnhh # wakePolicy is a non-empty MaintenanceWakePolicy value or undefined, so only undefined reaches the fallback
 src/shared/builder.ts::getDbCredentials.dbProvider~07qz5jj  ?? → || audited:0a9ijwm # dbProvider is a non-empty provider value or undefined, so only undefined reaches the fallback
 src/shared/builder.ts::getDbCredentials.provider~07qz5jj  ?? → || audited:0a9ijwm # dbProvider is a non-empty provider value or undefined, so only undefined reaches the fallback
 src/shared/builder.ts::buildSite~1ql9xrg  ?? → || audited:0a9ijwm # hostingProvider is a non-empty provider value or undefined, so only undefined reaches the fallback

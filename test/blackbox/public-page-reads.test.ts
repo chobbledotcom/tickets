@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { beforeEach, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import { topLevel } from "#test/blackbox/categories-support.ts";
+import { topLevel } from "#test/blackbox/categories/support.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

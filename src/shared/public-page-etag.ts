@@ -18,7 +18,7 @@ type PublicPage = (typeof PUBLIC_PAGES)[keyof typeof PUBLIC_PAGES];
 const [fixed, patterns] = partition(
   (page: PublicPage) => !page.path.includes(":"),
 )(Object.values(PUBLIC_PAGES));
-const exactPages = new Map<string, PublicPage>(
+const exactPages = Object.fromEntries<PublicPage>(
   fixed.map((page) => [page.path, page]),
 );
 const patternPages = patterns.map(({ path, dateField }) => ({
@@ -27,7 +27,7 @@ const patternPages = patterns.map(({ path, dateField }) => ({
 }));
 
 const dateFieldForPage = (path: string): string | null | undefined =>
-  (exactPages.get(path) ?? patternPages.find(({ regex }) => regex.test(path)))
+  (exactPages[path] ?? patternPages.find(({ regex }) => regex.test(path)))
     ?.dateField;
 
 /** Null keeps private requests and unknown query fields on the normal route. */
