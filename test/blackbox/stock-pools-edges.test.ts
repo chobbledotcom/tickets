@@ -10,6 +10,7 @@ import {
   hire,
   linkItemListing,
   linkPoolListing,
+  listedPools,
   POOLS_LIST,
   POOLS_PATH,
   SAT,
@@ -111,7 +112,7 @@ describeWithEnv(
       expect(status).toBe(404);
     });
 
-    it("serialises two deletes and a concurrent rename and delete", async () => {
+    it("checks the pool name at confirmation and serialises competing writes", async () => {
       const { api } = await openWarehouse();
       const remove = ({ id, name }: StockPoolRow) =>
         // single-assignment-ignore: the API client sends a DELETE request
@@ -120,14 +121,24 @@ describeWithEnv(
       const deletes = await raced([remove(pool), remove(pool)]);
       expect(deletes.map(([status]) => status)).toEqual([200, 404]);
       const other = await addPool(api, "Race Upd");
-      const responses = await raced([
-        api.put(`${POOLS_PATH}/${other.id}`, { name: "Race Upd 2" }),
+      const path = `${POOLS_PATH}/${other.id}`;
+      const name = "Race Upd 2";
+      const stale = [
+        400,
+        "Pool name does not match. Please provide the exact pool name in confirm_identifier.",
+      ];
+      expect(refusalOf(await remove({ ...other, name }))).toEqual(stale);
+      const [rename, deletion] = await Promise.all([
+        api.put(path, { name }),
         remove(other),
       ]);
+      const remaining = await listedPools(api);
+      // The rename can commit before confirmation, after it, or after deletion.
       expect([
-        [200, 200],
-        [200, 404],
-      ]).toContainEqual(responses.map(([status]) => status));
+        [200, stale, [{ id: other.id, name }]],
+        [200, [200, null], []],
+        [404, [200, null], []],
+      ]).toContainEqual([rename.status, refusalOf(deletion), remaining]);
     });
 
     it("refuses invalid assignments, reports both kit blockers and warns only about future losses", async () => {
