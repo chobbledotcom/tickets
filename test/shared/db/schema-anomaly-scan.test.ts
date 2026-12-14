@@ -4,8 +4,8 @@ import { execute } from "#db/client.ts";
 import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock-items.ts";
-import { addLocation } from "#test/blackbox/stock-locations.ts";
+import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
+import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 

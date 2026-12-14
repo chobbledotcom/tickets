@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { LIST, warehouseOwner } from "#test/blackbox/stock-locations.ts";
+import { LIST, warehouseOwner } from "#test/blackbox/stock/locations.ts";
 import {
   describeWithBrowser,
   withSignedInPage,

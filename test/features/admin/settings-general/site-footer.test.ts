@@ -1,5 +1,5 @@
 // Demo mode has no switch on the public surface, so this claim stays a direct
-// test. test/blackbox/settings-texts.test.ts covers the rest of the form.
+// test. test/blackbox/settings/texts.test.ts covers the rest of the form.
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";

@@ -4,7 +4,7 @@ import { sql } from "#db/sql.ts";
 import {
   addBulkItem,
   stockRoomWithListing,
-} from "#test/blackbox/stock-items.ts";
+} from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { indexExists, runUpgradeFromRelease } from "#test-utils/migrations.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
