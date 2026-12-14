@@ -1,3 +1,5 @@
+// test-groups: run-alone
+// Another suite's fake clock can extend the primary read window past this test.
 import { expect } from "@std/expect";
 import { beforeEach, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
@@ -63,7 +65,7 @@ describeWithEnv("public page reads", { db: true }, () => {
   });
 
   it("serves the right stylesheet for a new page while the replica lags", async () => {
-    using _clock = new FakeTime(Date.now() + 60_000);
+    using clock = new FakeTime();
     using _remote = withEnv({ DB_URL: "libsql://primary.test" });
     const visitor = createApp(inProcess);
     const peer = rawDbClient();
@@ -74,13 +76,17 @@ describeWithEnv("public page reads", { db: true }, () => {
       "INSERT OR REPLACE INTO settings (key, value) VALUES ('custom_css', 'body{color:red}')",
     ]);
     expect(await (await css("?v=41")).text()).toBe("body{color:red}");
+    clock.tick(60_000);
     await peer.batch([
       "UPDATE settings SET value = '42' WHERE key = 'settings_version'",
       "UPDATE settings SET value = 'body{color:blue}' WHERE key = 'custom_css'",
     ]);
+    const replica = { css: "body{color:red}", value: "41", version: "41" };
     using _lag = aroundDbRead(
-      (sql) => sql.startsWith("SELECT value FROM settings WHERE key ="),
-      () => Promise.resolve(stubResultSet([{ value: "41" }])),
+      (sql) =>
+        sql.startsWith("SELECT value FROM settings WHERE key =") ||
+        (sql.includes("AS version") && sql.includes("AS css")),
+      () => Promise.resolve(stubResultSet([replica])),
     );
     expect((await visitor.get("/listings?probe=1")).html).toContain(
       "/custom.css?v=41",
