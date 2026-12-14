@@ -16,7 +16,12 @@ import {
   postRawForm,
 } from "#test/blackbox/news-support.ts";
 import { loggedInWithFeatures, openApi } from "#test/blackbox/seed.ts";
-import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
+import {
+  activityLog,
+  boxText,
+  followed,
+  loggedIn,
+} from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -52,11 +57,15 @@ const visit = async (path: string) => {
 };
 
 describeWithEnv("blackbox > public news", { db: true }, () => {
-  it("gates public /news and /feeds/news.rss when site is off or empty, then serves list, RSS, and head links", async () => {
-    // Public site disabled -> /news and /feeds/news.rss redirect to /admin/login.
+  it("redirects /news, /news/:slug, and /feeds/news.rss to /admin/login while the public site is off", async () => {
+    const app = await loggedIn();
+    const hidden = await createNewsPostForm(app, { name: "Hidden While Off" });
     expect((await visit("/news")).location).toBe("/admin/login");
+    expect((await visit(`/news/${hidden.slug}`)).location).toBe("/admin/login");
     expect((await visit("/feeds/news.rss")).location).toBe("/admin/login");
+  });
 
+  it("gates public /news and /feeds/news.rss when empty, then serves list, slug updates, RSS, and head links", async () => {
     const app = await loggedInWithFeatures();
     const api = await openApi(app);
 
@@ -107,7 +116,7 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
       expect(page.html).not.toContain('href="/feeds/news.rss"');
     }
 
-    // Create two posts at pinned timestamps; check untitled defaults first.
+    // Create posts at pinned timestamps, including a same-moment tie-breaker.
     using time = new FakeTime("2026-07-01T10:00:00.000Z");
     const older = await createNewsPostForm(app, { name: "Older News" });
     time.tick(86_400_000);
@@ -117,6 +126,10 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
       metaTitle: "Launch | Acme",
       name: "Tom & Jerry <launch>",
       snippet: 'Snippet with "quotes" & ampersands',
+    });
+    const sameMoment = await createNewsPostForm(app, {
+      content: "Tied timestamp post",
+      name: "Same-Moment Tiebreak",
     });
 
     const untitledList = await visit("/news");
@@ -139,7 +152,7 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
     expect(plainPost.html).not.toContain('name="description"');
     expect(plainPost.html).not.toContain("news-gallery");
 
-    // Set website title and verify list, post SEO/date/markdown, RSS, and head links.
+    // Set website title and verify list, tie-break order, post SEO/date/markdown, RSS, and head links.
     await app.submit("/admin/site", { websiteTitle: "Acme & Co" });
 
     const titledList = await visit("/news");
@@ -150,6 +163,9 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
       'class="card-name"',
       "Snippet with &quot;quotes&quot; &amp; ampersands",
     ]);
+    expect(titledList.html.indexOf("Same-Moment Tiebreak")).toBeLessThan(
+      titledList.html.indexOf("Tom &amp; Jerry"),
+    );
     expect(titledList.html.indexOf("Tom &amp; Jerry")).toBeLessThan(
       titledList.html.indexOf("Older News"),
     );
@@ -175,9 +191,23 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
       `<guid isPermaLink="true">${link}</guid>`,
       "<pubDate>Thu, 02 Jul 2026 10:00:00 GMT</pubDate>",
     ]);
+    expect(titledRss.html.indexOf("Same-Moment Tiebreak")).toBeLessThan(
+      titledRss.html.indexOf("Jerry"),
+    );
     expect(titledRss.html.indexOf("Jerry")).toBeLessThan(
       titledRss.html.indexOf("Older News"),
     );
+
+    // Editing a post's slug updates its blind index so the new permalink serves 200 and the old 404s.
+    await app.submit(`${ADMIN_NEWS}/${sameMoment.id}/edit`, {
+      content: "Tied timestamp post",
+      name: "Same-Moment Tiebreak",
+      slug: "edited-permalink",
+    });
+    expect((await visit(`/news/${sameMoment.slug}`)).status).toBe(404);
+    const moved = await visit("/news/edited-permalink");
+    expect(moved.status).toBe(200);
+    expect(moved.html).toContain("Tied timestamp post");
 
     for (const path of [...headPages, "/news", `/news/${newer.slug}`]) {
       expect((await visit(path)).html).toContain(NEWS_FEED_LINK);
@@ -243,27 +273,35 @@ describeWithEnv(
       ]);
       expect(singlePage.html).not.toContain("news-gallery-thumb");
       expect(singlePage.html).not.toContain("424242");
+      expect(singlePage.html).not.toContain("/image/id/");
+      expect(singlePage.html).not.toContain('<img src=""');
 
-      // Attach two images in reverse order -> card uses first linked thumb; post renders CSS gallery.
+      // Attach two images in reverse of upload order -> card uses first linked thumb only; gallery keeps chosen order.
       await app.submit(`${ADMIN_NEWS}/${post.id}/images`, {
-        imageIds: [String(firstImg.id), String(secondImg.id)],
+        imageIds: [String(secondImg.id), String(firstImg.id)],
       });
 
       const listPage = await visit("/news");
       expectIncludesAll(listPage.html, [
-        firstImg.thumb_url,
+        secondImg.thumb_url,
         `<img src="${firstImg.url}" alt="FooterPic">`,
       ]);
+      expect(listPage.html).not.toContain(firstImg.thumb_url);
 
       const galleryPage = await visit(`/news/${post.slug}`);
       expectIncludesAll(galleryPage.html, [
         'id="news-gallery-0" name="news-gallery"',
         'id="news-gallery-1" name="news-gallery"',
+        secondImg.url,
+        secondImg.thumb_url,
         firstImg.url,
         firstImg.thumb_url,
         '<label class="news-gallery-thumb" for="news-gallery-0">',
         '<label class="news-gallery-thumb" for="news-gallery-1">',
       ]);
+      expect(galleryPage.html.indexOf(secondImg.thumb_url)).toBeLessThan(
+        galleryPage.html.indexOf(firstImg.thumb_url),
+      );
       expect(galleryPage.html.match(/checked/g)).toHaveLength(1);
       expect(galleryPage.html.indexOf("checked")).toBeLessThan(
         galleryPage.html.indexOf('id="news-gallery-1"'),

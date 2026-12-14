@@ -71,19 +71,22 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   it("disambiguates same-day, same-name slugs and rejects invalid pinned timestamps", async () => {
-    const created = "2026-07-06T12:00:00.000Z";
-    const first = await createTestNewsPost("Update", { created });
-    const second = await createTestNewsPost("Update", { created });
-    expect([first.slug, second.slug]).toEqual([
-      "2026-07-06-update",
-      "2026-07-06-update-2",
-    ]);
-
     for (const bad of ["", "not a date", "2026-02-30T10:00:00.000Z"]) {
       await expect(
         createTestNewsPost("Bad date", { created: bad }),
       ).rejects.toThrow("News post created is not a real timestamp");
     }
+    expect(await hasNewsPosts()).toBe(false);
+
+    const created = "2026-07-06T12:00:00.000Z";
+    const first = await createTestNewsPost("Update", { created });
+    const second = await createTestNewsPost("Update", { created });
+    const third = await createTestNewsPost("Update", { created });
+    expect([first.slug, second.slug, third.slug]).toEqual([
+      "2026-07-06-update",
+      "2026-07-06-update-2",
+      "2026-07-06-update-3",
+    ]);
   });
 
   it("projects the broken-image marker for a broken linked image", async () => {

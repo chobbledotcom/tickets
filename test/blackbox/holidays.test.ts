@@ -1,7 +1,7 @@
 /**
- * Holidays: owner-only HTML pages and JSON API CRUD, date-range validation,
- * demo-mode name replacement, read-only rendering, and active-holiday filtering
- * on the dashboard.
+ * Holidays HTML surface: owner-only CRUD, field and date-range validation,
+ * read-only rendering, delete confirmation, demo-mode name replacement, and
+ * active-holiday filtering on the dashboard.
  */
 
 import { expect } from "@std/expect";
@@ -11,7 +11,7 @@ import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_HOLIDAY_NAMES } from "#shared/demo/samples.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import type { App } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import {
   activityLog,
@@ -23,19 +23,18 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { createTestManagerSession, loginAsAdmin } from "#test-utils/session.ts";
 
 const PAGE = "/admin/holidays";
 const API = "/api/admin/holidays";
 
-const HolidayRow = v.object({
-  end_date: v.string(),
-  id: v.number(),
-  name: v.string(),
-  start_date: v.string(),
+const HolidayEnvelope = v.object({
+  holiday: v.object({
+    end_date: v.string(),
+    id: v.number(),
+    name: v.string(),
+    start_date: v.string(),
+  }),
 });
-const HolidayEnvelope = v.object({ holiday: HolidayRow });
-const HolidayListEnvelope = v.object({ holidays: v.array(HolidayRow) });
 
 /** Create a holiday through the admin form and return its id and landed page. */
 const createHolidayForm = async (
@@ -53,27 +52,26 @@ const createHolidayForm = async (
   return { id, landed };
 };
 
-/** Send a JSON request with a cookie session (and optional CSRF token). */
-const sessionJson = (
-  method: string,
+/** Submit invalid holiday fields and confirm 400 status, error text, and kept values. */
+const expectRefusedHolidayForm = async (
+  app: App,
   path: string,
-  cookie: string,
-  options: { body?: unknown; csrfToken?: string } = {},
-) =>
-  inProcess(
-    new Request(`http://localhost${path}`, {
-      body: options.body === undefined ? null : JSON.stringify(options.body),
-      headers: {
-        cookie,
-        host: "localhost",
-        ...(options.csrfToken ? { "x-csrf-token": options.csrfToken } : {}),
-        ...(options.body !== undefined
-          ? { "content-type": "application/json" }
-          : {}),
-      },
-      method,
-    }),
-  );
+  fields: { endDate: string; name: string; startDate: string },
+  message: string,
+  extra?: string,
+) => {
+  const bad = await app.submit(path, fields);
+  expect(bad.status).toBe(400);
+  expect(bad.html).toContain(message);
+  if (extra) expect(bad.html).toContain(extra);
+  if (fields.name) expect(boxText(bad.html, "name")).toBe(fields.name);
+  if (fields.startDate) {
+    expect(boxText(bad.html, "startDate")).toBe(fields.startDate);
+  }
+  if (fields.endDate) {
+    expect(boxText(bad.html, "endDate")).toBe(fields.endDate);
+  }
+};
 
 describeWithEnv("blackbox > holidays", { db: true }, () => {
   it("runs the full owner HTML lifecycle, validation, read-only view, and delete confirmation", async () => {
@@ -133,7 +131,7 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
       listed.html.indexOf(`href="/admin/holidays/${id}"`),
     );
 
-    // Create validation refusals return 400, keep existing rows and typed values.
+    // Create validation refusals return 400, keep existing rows and typed values, and write nothing.
     const createErrors = [
       [
         { endDate: "2027-01-02", name: "", startDate: "2027-01-01" },
@@ -157,36 +155,40 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
       ],
     ] as const;
     for (const [fields, message] of createErrors) {
-      const bad = await app.submit(PAGE, fields);
-      expect(bad.status).toBe(400);
-      expectIncludesAll(bad.html, [message, "New Year"]);
-      if (fields.name) expect(boxText(bad.html, "name")).toBe(fields.name);
-      if (fields.startDate) {
-        expect(boxText(bad.html, "startDate")).toBe(fields.startDate);
-      }
-      if (fields.endDate) {
-        expect(boxText(bad.html, "endDate")).toBe(fields.endDate);
-      }
+      await expectRefusedHolidayForm(app, PAGE, fields, message, "New Year");
     }
+    const afterRefusedCreate = await app.get(PAGE);
+    expect(afterRefusedCreate.html).not.toContain("Backwards");
+    expect(afterRefusedCreate.html).not.toContain("Keep Me");
 
-    // Unknown tab 404s; /edit hides delete link; invalid edit keeps typed dates.
+    // Unknown tab 404s; /edit hides delete link; field and date-range edit errors keep typed values.
     expect((await app.get(`${PAGE}/${id}/unknown`)).status).toBe(404);
     const editTab = await app.get(`${PAGE}/${id}/edit`);
     expect(editTab.status).toBe(200);
     expect(editTab.html).not.toContain(`${PAGE}/${id}/delete`);
 
-    const badEdit = await app.submit(`${PAGE}/${id}/edit`, {
-      endDate: "2027-01-01",
-      name: "Backwards Edit",
-      startDate: "2027-06-01",
-    });
-    expect(badEdit.status).toBe(400);
-    expectIncludesAll(badEdit.html, [
-      "End date must be on or after the start date",
-      "Backwards Edit",
-    ]);
-    expect(boxText(badEdit.html, "startDate")).toBe("2027-06-01");
-    expect(boxText(badEdit.html, "endDate")).toBe("2027-01-01");
+    const editErrors = [
+      [
+        {
+          endDate: "2027-01-01",
+          name: "Backwards Edit",
+          startDate: "2027-06-01",
+        },
+        "End date must be on or after the start date",
+      ],
+      [
+        { endDate: "2027-01-05", name: "", startDate: "2027-01-04" },
+        "Holiday name is required",
+      ],
+    ] as const;
+    for (const [fields, message] of editErrors) {
+      await expectRefusedHolidayForm(
+        app,
+        `${PAGE}/${id}/edit`,
+        fields,
+        message,
+      );
+    }
 
     // Valid edit saves and flashes on the holiday page.
     const edited = await followed(
@@ -249,165 +251,6 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
       "Holiday 'Winter Break' updated",
       "Holiday 'Winter Break' deleted",
     ]);
-  });
-
-  it("supports the owner JSON API, partial updates, validation, cookie+CSRF auth, and manager refusal", async () => {
-    const app = await loggedIn();
-    const api = await openApi(app);
-
-    // Empty list, then create out of date order and confirm start_date sorting.
-    expect(v.parse(HolidayListEnvelope, (await api.get(API)).body)).toEqual({
-      holidays: [],
-    });
-    const later = await api.post(API, {
-      end_date: "2030-03-05",
-      name: "Later Start",
-      start_date: "  2030-03-02  ",
-    });
-    expect(later.status).toBe(201);
-    const laterRow = v.parse(HolidayEnvelope, later.body).holiday;
-    expect(laterRow.start_date).toBe("2030-03-02");
-
-    const earlier = await api.post(API, {
-      end_date: "2030-03-04",
-      name: "Earlier Start",
-      start_date: "2030-03-01",
-    });
-    expect(earlier.status).toBe(201);
-    const earlierRow = v.parse(HolidayEnvelope, earlier.body).holiday;
-
-    const listed = v.parse(HolidayListEnvelope, (await api.get(API)).body);
-    expect(listed.holidays.map((row) => row.start_date)).toEqual([
-      "2030-03-01",
-      "2030-03-02",
-    ]);
-
-    // GET by id works with API key and cookie+CSRF session.
-    expect(
-      v.parse(HolidayEnvelope, (await api.get(`${API}/${earlierRow.id}`)).body)
-        .holiday,
-    ).toEqual(earlierRow);
-    const { cookie, csrfToken } = await loginAsAdmin();
-    const cookieGet = await sessionJson(
-      "GET",
-      `${API}/${earlierRow.id}`,
-      cookie,
-      {
-        csrfToken,
-      },
-    );
-    expect(cookieGet.status).toBe(200);
-    expect(v.parse(HolidayEnvelope, await cookieGet.json()).holiday.name).toBe(
-      "Earlier Start",
-    );
-
-    // Create validation: missing fields, invalid dates, overlong name, bad range.
-    const badCreates: [Record<string, unknown>, string][] = [
-      [
-        { end_date: "2026-01-02", start_date: "2026-01-01" },
-        "name is required",
-      ],
-      [{ end_date: "2026-01-02", name: "X" }, "start_date is required"],
-      [{ name: "X", start_date: "2026-01-01" }, "end_date is required"],
-      [
-        { end_date: "2026-08-31", name: "Unpadded", start_date: "2026-7-1" },
-        "start_date has an invalid value",
-      ],
-      [
-        { end_date: "2026-08-31", name: "Rollover", start_date: "2026-02-30" },
-        "start_date has an invalid value",
-      ],
-      [
-        {
-          end_date: "2026-08-31",
-          name: "H".repeat(251),
-          start_date: "2026-07-01",
-        },
-        "Holiday name must be 250 characters or fewer",
-      ],
-      [
-        { end_date: "2026-12-20", name: "Bad", start_date: "2026-12-25" },
-        "End date must be on or after the start date",
-      ],
-    ];
-    for (const [body, error] of badCreates) {
-      const res = await api.post(API, body);
-      expect([res.status, res.body]).toEqual([400, { error }]);
-    }
-
-    // Partial updates preserve untouched fields, trim padded dates, and enforce rules.
-    const renamed = await api.put(`${API}/${earlierRow.id}`, {
-      name: "Renamed Only",
-    });
-    expect(renamed.status).toBe(200);
-    expect(v.parse(HolidayEnvelope, renamed.body).holiday).toEqual({
-      ...earlierRow,
-      name: "Renamed Only",
-    });
-
-    const redated = await api.put(`${API}/${earlierRow.id}`, {
-      end_date: "2030-06-30",
-      start_date: "  2030-06-01",
-    });
-    expect(redated.status).toBe(200);
-    expect(v.parse(HolidayEnvelope, redated.body).holiday).toEqual({
-      end_date: "2030-06-30",
-      id: earlierRow.id,
-      name: "Renamed Only",
-      start_date: "2030-06-01",
-    });
-
-    const badUpdates: [Record<string, unknown>, string][] = [
-      [{ name: "" }, "name cannot be empty"],
-      [{ name: 123 }, "name must be a string"],
-      [{ start_date: "2030-02-30" }, "start_date has an invalid value"],
-      [{ start_date: 42 }, "start_date has an invalid value"],
-      [
-        { start_date: "2030-07-01" },
-        "End date must be on or after the start date",
-      ],
-    ];
-    for (const [body, error] of badUpdates) {
-      const res = await api.put(`${API}/${earlierRow.id}`, body);
-      expect([res.status, res.body]).toEqual([400, { error }]);
-    }
-
-    // Manager is refused on both HTML and JSON API surfaces.
-    const managerCookie = await createTestManagerSession();
-    const manager = createApp(inProcess, managerCookie);
-    expect((await manager.get(PAGE)).status).toBe(403);
-    expect((await sessionJson("GET", API, managerCookie)).status).toBe(403);
-    expect(
-      (
-        await sessionJson("POST", API, managerCookie, {
-          body: {
-            end_date: "2027-05-02",
-            name: "Blocked",
-            start_date: "2027-05-01",
-          },
-          csrfToken: "mgr-csrf",
-        })
-      ).status,
-    ).toBe(403);
-    expect(
-      (
-        await sessionJson("DELETE", `${API}/${laterRow.id}`, managerCookie, {
-          csrfToken: "mgr-csrf",
-        })
-      ).status,
-    ).toBe(403);
-
-    // Owner API delete removes the holiday.
-    // single-assignment-ignore: the API client sends a DELETE request
-    const del = await api.delete(`${API}/${laterRow.id}`, {
-      confirm_identifier: "Later Start",
-    });
-    expect(del.status).toBe(200);
-    expect(
-      v
-        .parse(HolidayListEnvelope, (await api.get(API)).body)
-        .holidays.map((row) => row.id),
-    ).toEqual([earlierRow.id]);
   });
 
   it("replaces typed names in demo mode and shows only active holidays on the dashboard", async () => {

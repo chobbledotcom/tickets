@@ -45,7 +45,7 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
       'maxlength="250" name="name"',
       'maxlength="64" name="metaTitle"',
       'maxlength="160" name="metaDescription"',
-      'maxlength="500" name="snippet"',
+      '<textarea maxlength="500" name="snippet"></textarea>',
       "Short plain-text summary shown on the news list and in the RSS feed (max 500 characters).",
       'name="content"',
     ]);
@@ -119,29 +119,38 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
       "File storage is not configured.",
     );
 
-    // Second post on a later timestamp appears first in the admin table.
+    // Two posts at the same later timestamp: newer insert tie-breaks first in the admin table.
     time.tick(60_000);
     const second = await createNewsPostForm(app, { name: "Second Post" });
     expect(boxText(second.landed.html, "snippet")).toBe("");
     expect(boxText(second.landed.html, "content")).toBe("");
+    const third = await createNewsPostForm(app, { name: "Same-Minute Post" });
 
     const list = await app.get(ADMIN_NEWS);
     expectIncludesAll(list.html, [
       "<th>Name</th><th>Published</th><th></th>",
       `<a href="${ADMIN_NEWS}/${first.id}/edit">Launch &amp; Learn</a>`,
       "<td>2026-07-06 03:04</td>",
+      `<a href="${ADMIN_NEWS}/${third.id}/edit">Same-Minute Post</a>`,
+      "<td>2026-07-06 03:05</td>",
       `<a href="${ADMIN_NEWS}/${first.id}/delete">Delete</a>`,
     ]);
     expect(list.html).not.toContain("No news posts yet.");
+    expect(list.html.indexOf("Same-Minute Post")).toBeLessThan(
+      list.html.indexOf("Second Post"),
+    );
     expect(list.html.indexOf("Second Post")).toBeLessThan(
       list.html.indexOf("Launch &amp; Learn"),
     );
 
-    // Edit normalises slug, keeps own slug on rename, and refuses missing/invalid/taken slugs.
+    // Edit rewrites all six fields (slug normalised) without changing the published timestamp.
+    time.tick(3_600_000);
     const edited = await followed(
       app,
       await app.submit(`${ADMIN_NEWS}/${second.id}/edit`, {
         content: "Updated body",
+        metaDescription: "Updated meta description",
+        metaTitle: "Updated Meta Title",
         name: "Spring Sale",
         slug: "  Spring Sale  ",
         snippet: "Half price.",
@@ -149,6 +158,15 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
     );
     expectIncludesAll(edited.html, ["News post updated", "Half price."]);
     expect(boxText(edited.html, "slug")).toBe("spring-sale");
+    expect(boxText(edited.html, "metaTitle")).toBe("Updated Meta Title");
+    expect(boxText(edited.html, "metaDescription")).toBe(
+      "Updated meta description",
+    );
+    expect(boxText(edited.html, "content")).toBe("Updated body");
+    const listAfterEdit = await app.get(ADMIN_NEWS);
+    expect(listAfterEdit.html).toContain(
+      `<a href="${ADMIN_NEWS}/${second.id}/edit">Spring Sale</a></td><td>2026-07-06 03:05</td>`,
+    );
 
     const keptSlug = await followed(
       app,
@@ -181,6 +199,9 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
       expect(bad.status).toBe(400);
       expectIncludesAll(bad.html, [error, preserved]);
     }
+    const unchanged = await app.get(`${ADMIN_NEWS}/${second.id}/edit`);
+    expect(boxText(unchanged.html, "name")).toBe("Spring Sale Renamed");
+    expect(boxText(unchanged.html, "slug")).toBe("spring-sale");
 
     // Actions tab -> delete page -> wrong name fails -> matching name deletes & logs.
     const actions = await app.get(`${ADMIN_NEWS}/${first.id}/actions`);
