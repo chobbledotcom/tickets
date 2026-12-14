@@ -75,6 +75,7 @@ const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
   reviews: { base: "siteReviews", delete: "reviewDelete" },
   settings: { base: "settingsAppearance" },
   "site-pages": { base: "sitePages", delete: "sitePageDelete" },
+  "stock-allocations": { base: "stockItems" },
   "stock-items": {
     base: "stockItems",
     delete: "stockItemDelete",
@@ -105,9 +106,11 @@ const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
         "stockLocationImages",
     },
   },
+  "stock-pools": { base: "stockPools", delete: "stockPoolDelete" },
   warehouse: {
     base: "stockItems",
     overrides: {
+      "GET /api/admin/warehouse/forecast": "stockForecast",
       "GET /api/admin/warehouse/inspect": "stockScanner",
       "GET /api/admin/warehouse/scan": "stockScanner",
       "PUT /api/admin/warehouse/settings": "settingsWarehouse",
