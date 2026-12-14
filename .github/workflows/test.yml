@@ -105,6 +105,8 @@ jobs:
       - name: Check module import names
         run: deno task check:imports
 
+      - name: Check for expensive types and local SDK declarations
+        run: deno task check:type-complexity
 
       - name: Check the pure core against the effect table
         run: deno task check:effects
@@ -197,6 +199,26 @@ jobs:
 
       - name: Build edge bundle
         run: deno task build:edge
+
+  typecheck-cost:
+    if: github.event_name == 'push'
+    runs-on: ubicloud-standard-4
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up devenv
+        uses: $/.github/actions/setup-devenv
+        with:
+          profile: ci
+
+      - name: Compare compiler statistics with the merge base
+        run: deno task typecheck:cost >> "$GITHUB_STEP_SUMMARY"
 
   model-plan:
     runs-on: ubicloud-standard-2
