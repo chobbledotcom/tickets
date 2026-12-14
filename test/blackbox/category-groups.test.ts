@@ -11,11 +11,11 @@ import {
   CATEGORIES,
   categoryEditForm,
   deleteCategory,
-  openShop,
   shopWithCategory,
   topLevel,
 } from "#test/blackbox/categories-support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
+import { openShop } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const createGroupWithListing = async (
@@ -252,8 +252,7 @@ describeWithEnv(
       ]);
 
       // Turn Categories off after removing the category, and verify group API & form gating.
-      // single-assignment-ignore: the API client sends a DELETE request
-      const deletedCat = await api.delete(`/api/admin/categories/${cat.id}`, {
+      const deletedCat = await api.del(`/api/admin/categories/${cat.id}`, {
         confirm_identifier: "Live",
       });
       expect(deletedCat.status).toBe(200);

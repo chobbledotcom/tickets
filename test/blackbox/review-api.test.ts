@@ -199,8 +199,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       "Grace",
     ]);
 
-    // single-assignment-ignore: Send the HTTP delete request.
-    const removed = await api.delete(`${REVIEWS}/${id}`, {
+    const removed = await api.del(`${REVIEWS}/${id}`, {
       confirm_identifier: body.name,
     });
     expect(removed.status).toBe(200);

@@ -10,7 +10,6 @@ import {
   childOf,
   LISTINGS_LINK,
   makeCategory,
-  openShop,
   setListingsMode,
   shopInMode,
   shopWithCategory,
@@ -22,6 +21,7 @@ import {
   addListing,
   loggedInWithFeatures,
   openApi,
+  openShop,
 } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 

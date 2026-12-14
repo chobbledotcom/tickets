@@ -435,14 +435,11 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       });
       const listing = `/api/admin/listings/${room.listing.id}`;
       const body = { confirm_identifier: "Tent" };
-      // single-assignment-ignore: an API DELETE request, not a Map
-      const held = await room.api.delete(listing, body);
-      // single-assignment-ignore: an API DELETE request, not a Map
-      await room.api.delete(`${PATH}/${tent.id}/listings/${room.listing.id}`, {
+      const held = await room.api.del(listing, body);
+      await room.api.del(`${PATH}/${tent.id}/listings/${room.listing.id}`, {
         confirm_identifier: "Tent",
       });
-      // single-assignment-ignore: an API DELETE request, not a Map
-      const free = await room.api.delete(listing, body);
+      const free = await room.api.del(listing, body);
       expect([refusalOf(held), free.status]).toEqual([
         [
           400,

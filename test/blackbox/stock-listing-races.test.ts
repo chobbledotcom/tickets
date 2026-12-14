@@ -45,8 +45,7 @@ describeWithEnv("competing stock listing writes", { db: true }, () => {
     const url = `/api/admin/listings/${listing.id}`;
     const [link, remove] = await Promise.all([
       attach(),
-      // single-assignment-ignore: the API client sends a DELETE request
-      api.delete(url, { confirm_identifier: "Tent" }),
+      api.del(url, { confirm_identifier: "Tent" }),
     ]);
     const linked = link.status === 201;
     expect([link.status, remove.status]).toEqual(

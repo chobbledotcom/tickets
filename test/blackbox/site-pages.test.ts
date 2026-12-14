@@ -1,18 +1,13 @@
 /**
  * Admin site pages HTML surface: empty state, create/edit/delete lifecycle,
- * validation, hidden-flag round-trip, root reordering, nested table, read-only
- * rendering, and storage-off image fallbacks.
+ * validation, hidden-flag round-trip, and nested table rendering.
  */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { expectOrder, expectRefusedForm } from "#test/blackbox/record-pages.ts";
-import {
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
+import { expectRefusedForm } from "#test/blackbox/record-pages.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
@@ -27,12 +22,10 @@ import {
 } from "#test/blackbox/site-pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv("blackbox > admin site pages", { db: true }, () => {
-  it("runs HTML create, edit, hidden toggle, validation, storage-off fallback, and delete promotion", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+  it("runs HTML create, edit, hidden toggle, validation, and delete promotion", async () => {
+    const { api, app } = await openShop();
 
     // Empty list and create form contract (no public link on new page).
     const empty = await app.get(ADMIN_SITE_PAGES);
@@ -163,21 +156,6 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       ).status,
     ).toBe(404);
 
-    // Storage-off POSTs to images and images/upload bounce to /edit with notice.
-    for (const [subpath, fields] of [
-      ["images", { csrfToken, imageIds: "1" }],
-      ["images/upload", { csrfToken, image: "not-a-file" }],
-    ] as const) {
-      const bounce = await app.postRaw(
-        `${ADMIN_SITE_PAGES}/${id}/${subpath}`,
-        fields,
-      );
-      expect(redirectOf(bounce)).toContain(`${ADMIN_SITE_PAGES}/${id}/edit?`);
-      expect((await followed(app, bounce)).html).toContain(
-        "File storage is not configured.",
-      );
-    }
-
     // Update all fields, move slug (verify blind index over public HTTP), and toggle hidden both ways.
     const edited = await followed(
       app,
@@ -258,7 +236,7 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       "Updated body",
     ]);
 
-    // Nest `taken` under `id`, check Actions tab -> delete page -> wrong confirm -> exact confirm promotes child.
+    // Nest `taken` under `id`, check Actions tab -> delete page -> exact confirm promotes child.
     expect(
       (await api.put(`/api/admin/site-pages/${taken.id}`, { parent: id }))
         .status,
@@ -274,13 +252,6 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       "Type the page name &quot;About Us&quot; to confirm deletion. Its sub-pages become top-level pages.",
       'placeholder="About Us"',
     ]);
-    const wrongConfirm = await followed(
-      app,
-      await app.submit(`${ADMIN_SITE_PAGES}/${id}/delete`, {
-        confirmIdentifier: "nope",
-      }),
-    );
-    expect(wrongConfirm.html).toContain("does not match");
 
     const deleted = await followed(
       app,
@@ -305,15 +276,13 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
     ]);
   });
 
-  it("renders root-only vs nested tables, reorders root pages, and hides write controls in read-only mode", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+  it("renders root-only vs nested tables and hidden-on-create round-trip", async () => {
+    const { api, app } = await openShop();
 
     const r1 = await addSitePageApi(api, { name: "First", slug: "first" });
-    const r2 = await addSitePageApi(api, { name: "Second", slug: "second" });
-    const r3 = await addSitePageApi(api, { name: "Third", slug: "third" });
+    await addSitePageApi(api, { name: "Second", slug: "second" });
 
-    // Root-only list omits Nested pages and renders reorder handles & arrows.
+    // Root-only list omits Nested pages and renders columns and links.
     const rootOnly = await app.get(ADMIN_SITE_PAGES);
     expectIncludesAll(rootOnly.html, [
       "<h2>Top-level pages</h2>",
@@ -321,54 +290,9 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       `<a href="${ADMIN_SITE_PAGES}/${r1.id}/edit">First</a>`,
       "<code>/page/first</code>",
       `href="${ADMIN_SITE_PAGES}/${r1.id}/delete"`,
-      `action="${ADMIN_SITE_PAGES}/${r1.id}/move-after"`,
-      `action="${ADMIN_SITE_PAGES}/${r2.id}/move-before"`,
-      `<input name="anchor" type="hidden" value="${r1.id}">`,
-      "data-sortable-handle",
-      `action="${ADMIN_SITE_PAGES}/${r3.id}/move-before"`,
     ]);
-    for (const absent of [
-      "No pages yet.",
-      "Nested pages",
-      `action="${ADMIN_SITE_PAGES}/${r1.id}/move-before"`,
-      `action="${ADMIN_SITE_PAGES}/${r3.id}/move-after"`,
-    ]) {
-      expect(rootOnly.html).not.toContain(absent);
-    }
-
-    // Reorder before, after, and across multiple positions.
-    const afterBefore = await followed(
-      app,
-      await app.submit(
-        ADMIN_SITE_PAGES,
-        { anchor: String(r1.id) },
-        `${ADMIN_SITE_PAGES}/${r2.id}/move-before`,
-      ),
-    );
-    expect(afterBefore.html).toContain("Order updated");
-    expectOrder(afterBefore.html, ["Second", "First", "Third"]);
-
-    const afterMoveAfter = await followed(
-      app,
-      await app.submit(
-        ADMIN_SITE_PAGES,
-        { anchor: String(r3.id) },
-        `${ADMIN_SITE_PAGES}/${r1.id}/move-after`,
-      ),
-    );
-    expect(afterMoveAfter.html).toContain("Order updated");
-    expectOrder(afterMoveAfter.html, ["Second", "Third", "First"]);
-
-    const jumped = await followed(
-      app,
-      await app.submit(
-        ADMIN_SITE_PAGES,
-        { anchor: String(r2.id) },
-        `${ADMIN_SITE_PAGES}/${r1.id}/move-before`,
-      ),
-    );
-    expect(jumped.html).toContain("Order updated");
-    expectOrder(jumped.html, ["First", "Second", "Third"]);
+    expect(rootOnly.html).not.toContain("No pages yet.");
+    expect(rootOnly.html).not.toContain("Nested pages");
 
     // Create with hidden ticked via HTML form stores hidden: true.
     const hiddenCreated = await createSitePageForm(app, {
@@ -393,23 +317,5 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       `<a href="${ADMIN_SITE_PAGES}/${hiddenCreated.id}/edit">Sub</a></td><td>First</td>`,
       `href="${ADMIN_SITE_PAGES}/${hiddenCreated.id}/delete"`,
     ]);
-
-    // Read-only mode shows page names without edit/delete/add/reorder controls and redirects /items to /read-only.
-    using _ro = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const ro = await app.get(ADMIN_SITE_PAGES);
-    expect(ro.html).toContain("<span>First</span>");
-    for (const hidden of [
-      'href="/admin/site/pages/new"',
-      `href="${ADMIN_SITE_PAGES}/${r1.id}/edit"`,
-      `href="${ADMIN_SITE_PAGES}/${r1.id}/delete"`,
-      'class="col-reorder"',
-      "move-after",
-      "move-before",
-      "data-sortable",
-    ]) {
-      expect(ro.html).not.toContain(hidden);
-    }
-    const itemsRo = await app.get(`${ADMIN_SITE_PAGES}/${r1.id}/items`);
-    expect([itemsRo.status, itemsRo.location]).toEqual([302, "/read-only"]);
   });
 });

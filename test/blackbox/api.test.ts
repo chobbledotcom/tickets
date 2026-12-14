@@ -1,9 +1,16 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createApi, createSessionApi } from "#test/blackbox/api.ts";
+import * as v from "valibot";
+import {
+  createApi,
+  createSessionApi,
+  expectApiDeleteOk,
+  expectApiError,
+  expectJson,
+} from "#test/blackbox/api.ts";
 import { createApp, inProcess, type Target } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
-import { formToken } from "#test/blackbox/settings.ts";
+import { openSessionApi } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** A target that records each request and answers with `text`. */
@@ -32,11 +39,15 @@ describe("createApi", () => {
   });
 
   it("uses the method that each call names", async () => {
-    const { requests, target } = recording("{}");
+    const { requests, target } = recording('{"status":"ok"}');
     const api = createApi(target, "k1");
-    await api.put("/p", { a: 1 });
-    await api.delete("/d", { confirm_identifier: "x" });
-    await api.delete("/d2");
+    expectJson(
+      await api.put("/p", { a: 1 }),
+      200,
+      v.object({ status: v.string() }),
+    );
+    await expectApiDeleteOk(api, "/d", "x");
+    await api.del("/d2");
     expect(requests.map((request) => request.method)).toEqual([
       "PUT",
       "DELETE",
@@ -48,10 +59,7 @@ describe("createApi", () => {
 
   it("answers with the status and the parsed body", async () => {
     const { target } = recording('{"error":"no"}', 400);
-    expect(await createApi(target, "k1").get("/x")).toEqual({
-      body: { error: "no" },
-      status: 400,
-    });
+    expectApiError(await createApi(target, "k1").get("/x"), 400, "no");
   });
 
   it("reads an empty answer as null", async () => {
@@ -105,11 +113,7 @@ describeWithEnv("admin API against the app", { db: true }, () => {
   it("answers an owner session with a live signed CSRF token", async () => {
     const owner = createApp(inProcess);
     await owner.logIn();
-    const sessionApi = createSessionApi(
-      inProcess,
-      owner.cookieHeader(),
-      await formToken(owner),
-    );
+    const sessionApi = await openSessionApi(owner);
     expect((await sessionApi.get("/api/admin/listings")).status).toBe(200);
   });
 });

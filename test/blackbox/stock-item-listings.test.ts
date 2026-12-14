@@ -130,8 +130,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     // Detaching requires confirming the listing's current name.
     const linkPath = `${PATH}/${cables.id}/listings/${festival.id}`;
     const detach = (body: Record<string, unknown>) =>
-      // single-assignment-ignore: the API client sends a DELETE request
-      room.api.delete(linkPath, body);
+      room.api.del(linkPath, body);
     for (const bad of [{}, { confirm_identifier: cables.name }]) {
       expect((await detach(bad)).status).toBe(400);
     }
@@ -245,8 +244,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     ] as const) {
       const update = await room.api.put(link, { quantity_required: 1 });
       expect(errorOf(update)).toEqual([404, message]);
-      // single-assignment-ignore: the API client sends a DELETE request
-      const detach = await room.api.delete(link, {
+      const detach = await room.api.del(link, {
         confirm_identifier: "Tent",
       });
       expect(errorOf(detach)).toEqual([404, message]);
@@ -272,8 +270,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     }
 
     // After detaching the listing link, retirement succeeds.
-    // single-assignment-ignore: the API client sends a DELETE request
-    await room.api.delete(`${PATH}/${unit.id}/listings/${room.listing.id}`, {
+    await room.api.del(`${PATH}/${unit.id}/listings/${room.listing.id}`, {
       confirm_identifier: "Tent",
     });
     expect(

@@ -7,6 +7,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectApiDeleteOk } from "#test/blackbox/api.ts";
 import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
@@ -14,18 +15,17 @@ import {
   createQuestionApi,
 } from "#test/blackbox/questions-support.ts";
 import {
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
-import { activityLog, followed, formToken } from "#test/blackbox/settings.ts";
+  activityLogEntries,
+  checkboxValues,
+} from "#test/blackbox/record-pages.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
+import { followed, formToken } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("blackbox > listing questions", { db: true }, () => {
   it("manages listing assignments from the question page and the listing Questions tab", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+    const { api, app } = await openShop();
     const csrfToken = await formToken(app);
 
     // Zero listings state on question detail page (kills allListings.length === 0 -> 1).
@@ -73,14 +73,10 @@ describeWithEnv("blackbox > listing questions", { db: true }, () => {
       `${q1Url}/listings`,
     );
     const onePage = await followed(app, oneSent);
-    expectIncludesAll(onePage.html, [
-      'class="success"',
-      "Listings updated",
-      `checked name="listingIds" type="checkbox" value="${live.id}"`,
+    expectIncludesAll(onePage.html, ['class="success"', "Listings updated"]);
+    expect(checkboxValues(onePage, "listingIds").checked).toEqual([
+      String(live.id),
     ]);
-    expect(onePage.html).not.toContain(
-      `checked name="listingIds" type="checkbox" value="${retired.id}"`,
-    );
 
     // Assign 0 listings -> unchecked box persisted and plural 0 log.
     const zeroSent = await app.submit(
@@ -90,9 +86,7 @@ describeWithEnv("blackbox > listing questions", { db: true }, () => {
     );
     const zeroPage = await followed(app, zeroSent);
     expect(zeroPage.html).toContain("Listings updated");
-    expect(zeroPage.html).not.toContain(
-      `checked name="listingIds" type="checkbox" value="${live.id}"`,
-    );
+    expect(checkboxValues(zeroPage, "listingIds").checked).toEqual([]);
 
     // Assign all -> "(all)" heading, toggle before listing checkboxes, all-listings log.
     const allSent = await app.submit(
@@ -140,45 +134,44 @@ describeWithEnv("blackbox > listing questions", { db: true }, () => {
     expect(tabHtml).not.toContain("[object Object]");
     expect(tabHtml).not.toContain('class="error"');
 
-    // Save qSolo -> checked, singular log, and listing Overview shows answer summary.
+    // Save qSolo -> checked alongside assignAll q1, singular log, and listing Overview shows answer summary.
     const saveOne = await app.submit(tabUrl, { questionIds: String(qSolo.id) });
     const afterOne = await followed(app, saveOne);
-    expectIncludesAll(afterOne.html, [
-      "Questions updated",
-      `checked name="questionIds" type="checkbox" value="${qSolo.id}"`,
+    expect(afterOne.html).toContain("Questions updated");
+    expect(checkboxValues(afterOne, "questionIds").checked).toEqual([
+      String(q1.id),
+      String(qSolo.id),
     ]);
     expectIncludesAll((await app.get(`/admin/listing/${live.id}`)).html, [
       "<dt>Plus one?</dt>",
       "Yes (0)",
     ]);
 
-    // Replace with qEmpty, then clear to 0 -> plural 0 log.
+    // Replace with qEmpty, then clear to 0 -> assignAll q1 stays checked while direct links update.
     const replaceSent = await app.submit(tabUrl, {
       questionIds: String(qEmpty.id),
     });
     const afterReplace = await followed(app, replaceSent);
-    expect(afterReplace.html).toContain(
-      `checked name="questionIds" type="checkbox" value="${qEmpty.id}"`,
-    );
-    expect(afterReplace.html).not.toContain(
-      `checked name="questionIds" type="checkbox" value="${qSolo.id}"`,
-    );
+    expect(checkboxValues(afterReplace, "questionIds").checked).toEqual([
+      String(q1.id),
+      String(qEmpty.id),
+    ]);
 
     const clearSent = await app.submit(tabUrl, { questionIds: null });
     const afterClear = await followed(app, clearSent);
     expect(afterClear.html).toContain("Questions updated");
-    expect(afterClear.html).not.toContain(
-      `checked name="questionIds" type="checkbox" value="${qEmpty.id}"`,
-    );
-
-    const logHtml = await activityLog(app);
-    expectIncludesAll(logHtml, [
-      "Question 'Dietary needs?' assigned to 1 listing</td>",
-      "Question 'Dietary needs?' assigned to 0 listings</td>",
-      "Question 'Dietary needs?' assigned to all listings</td>",
-      "1 question)",
-      "0 questions)",
+    expect(checkboxValues(afterClear, "questionIds").checked).toEqual([
+      String(q1.id),
     ]);
+
+    const logs = await activityLogEntries(app);
+    expect(logs).toContain("Question 'Dietary needs?' assigned to 1 listing");
+    expect(logs).toContain("Question 'Dietary needs?' assigned to 0 listings");
+    expect(logs).toContain(
+      "Question 'Dietary needs?' assigned to all listings",
+    );
+    expect(logs.some((entry) => entry.includes("1 question)"))).toBe(true);
+    expect(logs.some((entry) => entry.includes("0 questions)"))).toBe(true);
 
     // Empty listing Questions tab state when all questions are deleted.
     for (const [id, text] of [
@@ -186,11 +179,7 @@ describeWithEnv("blackbox > listing questions", { db: true }, () => {
       [qSolo.id, qSolo.text],
       [qEmpty.id, qEmpty.text],
     ] as const) {
-      // single-assignment-ignore: API DELETE request, not a Map
-      const del = await api.delete(`${API_QUESTIONS}/${id}`, {
-        confirm_identifier: text,
-      });
-      expect(del.status).toBe(200);
+      await expectApiDeleteOk(api, `${API_QUESTIONS}/${id}`, text);
     }
     expect((await app.get(tabUrl)).html).toContain(
       'No questions created yet. <a href="/admin/questions">Create questions</a> first.',

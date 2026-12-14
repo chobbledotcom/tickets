@@ -7,15 +7,14 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import * as v from "valibot";
 import { PREVIEW_IMAGES } from "#scripts/preview/fixtures.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
 import {
   addGroup,
   addListing,
-  loggedInWithFeatures,
-  openApi,
+  openShop,
+  uploadImage,
 } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
 import {
@@ -27,14 +26,6 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withSetting } from "#test-utils/settings.ts";
 
-const ImageAnswer = v.object({
-  image: v.object({
-    id: v.number(),
-    thumb_url: v.string(),
-    url: v.string(),
-  }),
-});
-
 const visit = (path: string) => createApp(inProcess).get(path);
 
 describeWithEnv(
@@ -42,8 +33,7 @@ describeWithEnv(
   { db: true, storage: "local" },
   () => {
     it("renders SEO, robots headers, images, and shared slug namespace rules", async () => {
-      const app = await loggedInWithFeatures();
-      const api = await openApi(app);
+      const { api, app } = await openShop();
 
       // Unknown slug 404s; listing slug cannot be claimed by a page and 404s under /page/.
       expect((await visit("/page/no-such-page")).status).toBe(404);
@@ -62,25 +52,15 @@ describeWithEnv(
       expect((await visit(`/page/${listing.slug}`)).status).toBe(404);
 
       // Upload two images (one with alt text, one without) for markdown + gallery.
-      const firstImg = v.parse(
-        ImageAnswer,
-        (
-          await api.post("/api/admin/images", {
-            ...PREVIEW_IMAGES[0].body,
-            alt_text: "First alt",
-          })
-        ).body,
-      ).image;
-      const secondImg = v.parse(
-        ImageAnswer,
-        (
-          await api.post("/api/admin/images", {
-            ...PREVIEW_IMAGES[1].body,
-            alt_text: "",
-            name: "Second Pic",
-          })
-        ).body,
-      ).image;
+      const firstImg = await uploadImage(api, PREVIEW_IMAGES[0].body.name, {
+        ...PREVIEW_IMAGES[0].body,
+        alt_text: "First alt",
+      });
+      const secondImg = await uploadImage(api, "Second Pic", {
+        ...PREVIEW_IMAGES[1].body,
+        alt_text: "",
+        name: "Second Pic",
+      });
 
       const custom = await addSitePageApi(api, {
         content: `Hello **world**.\n\n![TrailMap](img#${firstImg.id})`,
@@ -134,8 +114,7 @@ describeWithEnv(
     });
 
     it("resolves live vs dead page items across listings, groups, packages, and empty shops", async () => {
-      const app = await loggedInWithFeatures();
-      const api = await openApi(app);
+      const { api, app } = await openShop();
       const csrfToken = await formToken(app);
 
       // Edge case: page whose only item is a member-less group while zero listings exist.
@@ -322,8 +301,7 @@ describeWithEnv(
     });
 
     it("renders public nav flags, root ordering, and nested desktop/mobile menus", async () => {
-      const app = await loggedInWithFeatures();
-      const api = await openApi(app);
+      const { api } = await openShop();
 
       const services = await addSitePageApi(api, {
         name: "Services",

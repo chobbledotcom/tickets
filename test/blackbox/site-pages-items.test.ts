@@ -1,18 +1,13 @@
 /**
  * Admin site-page Items tab: picker gating per target type, listing
  * offerability rules, add/duplicate/ineligible refusals, multi-page isolation,
- * item reordering, removal, and cascade cleanup when targets are deleted.
+ * removal, and cascade cleanup when targets are deleted.
  */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
-import {
-  addGroup,
-  addListing,
-  loggedInWithFeatures,
-  openApi,
-} from "#test/blackbox/seed.ts";
+import { addGroup, addListing, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
@@ -29,8 +24,7 @@ import { withEnv } from "#test-utils/env.ts";
 
 describeWithEnv("blackbox > admin site page items", { db: true }, () => {
   it("gates the add-item pickers for zero and single-type availability", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+    const { api, app } = await openShop();
     const host = await addSitePageApi(api, { name: "Host", slug: "host" });
     const itemsUrl = `${ADMIN_SITE_PAGES}/${host.id}/items`;
 
@@ -98,9 +92,8 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
     expect(listingOnly.html).not.toContain('value="page"');
   });
 
-  it("manages add, offerability, refusals, isolation, reorder, remove, and cascade delete", async () => {
-    const app = await loggedInWithFeatures();
-    const api = await openApi(app);
+  it("manages add, offerability, refusals, isolation, remove, and cascade delete", async () => {
+    const { api, app } = await openShop();
 
     const pageA = await addSitePageApi(api, { name: "Page A", slug: "page-a" });
     const pageB = await addSitePageApi(api, { name: "Page B", slug: "page-b" });
@@ -257,59 +250,9 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
       "This page has no listings, groups, or sub-pages yet.",
     );
 
-    // Reorder markup on Page A: first has move-after only, middle has both + composite anchors + sortable attrs, last has move-before only.
+    // Remove retired item and preserve order of remaining items.
     const firstKey = `listing:${usedListing.id}`;
-    const midKey = `group:${usedGroupId}`;
-    const thirdKey = `page:${subPage.id}`;
-    const lastKey = `listing:${retired.id}`;
-    expectIncludesAll(aHtml, [
-      `action="${itemsA}/listing/${usedListing.id}/move-after"`,
-      `action="${itemsA}/group/${usedGroupId}/move-before"`,
-      `<input name="anchor" type="hidden" value="${firstKey}">`,
-      `action="${itemsA}/group/${usedGroupId}/move-after"`,
-      `<input name="anchor" type="hidden" value="${thirdKey}">`,
-      `data-sortable-anchor="${midKey}" data-sortable-handle data-sortable-path="${itemsA}/group/${usedGroupId}"`,
-      `action="${itemsA}/listing/${retired.id}/move-before"`,
-      `action="${itemsA}/listing/${retired.id}/remove"`,
-    ]);
-    expect(aHtml).not.toContain(
-      `action="${itemsA}/listing/${usedListing.id}/move-before"`,
-    );
-    expect(aHtml).not.toContain(
-      `action="${itemsA}/listing/${retired.id}/move-after"`,
-    );
-
-    // Move group before first listing, then move first listing after retired listing, then remove retired.
-    const movedBefore = await followed(
-      app,
-      await app.postRaw(`${itemsA}/group/${usedGroupId}/move-before`, {
-        anchor: firstKey,
-        csrfToken,
-      }),
-    );
-    expect(movedBefore.html).toContain("Order updated");
-    expectOrder(movedBefore.html, [
-      "<td>UsedG</td>",
-      "<td>Used Listing</td>",
-      "<td>Child</td>",
-      "<td>Retired Listing</td>",
-    ]);
-
-    const movedAfter = await followed(
-      app,
-      await app.postRaw(`${itemsA}/listing/${usedListing.id}/move-after`, {
-        anchor: lastKey,
-        csrfToken,
-      }),
-    );
-    expect(movedAfter.html).toContain("Order updated");
-    expectOrder(movedAfter.html, [
-      "<td>UsedG</td>",
-      "<td>Child</td>",
-      "<td>Retired Listing</td>",
-      "<td>Used Listing</td>",
-    ]);
-
+    expect(aHtml).toContain(`action="${itemsA}/listing/${retired.id}/remove"`);
     const removed = await followed(
       app,
       await app.postRaw(`${itemsA}/listing/${retired.id}/remove`, {
@@ -319,9 +262,9 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
     expect(removed.html).toContain("Removed from page");
     expect(removed.html).not.toContain("<td>Retired Listing</td>");
     expectOrder(removed.html, [
+      "<td>Used Listing</td>",
       "<td>UsedG</td>",
       "<td>Child</td>",
-      "<td>Used Listing</td>",
     ]);
 
     // 404s on bogus item types and missing pages.

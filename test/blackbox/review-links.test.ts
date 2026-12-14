@@ -18,10 +18,10 @@ import { setReviewsPageEnabled } from "#test-utils/settings.ts";
 import {
   addLinkedReview,
   fields,
-  follow,
   linkedProduct,
   withReviews,
 } from "./reviews-support.ts";
+import { followed } from "./settings.ts";
 
 const reviewUrl = (kind: string): string =>
   `https://example.com/reviews/${kind}`;
@@ -251,7 +251,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       );
       expect(edit).toContain("This review is linked to 1 item.");
 
-      await follow(
+      await followed(
         app,
         await app.submit(
           "/admin/site/reviews/1/edit",
@@ -273,7 +273,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
 
   it("refuses a link to a record that is gone", () =>
     withReviews(async (app) => {
-      const refused = await follow(
+      const refused = await followed(
         app,
         await app.submit(
           "/admin/site/reviews/new",
@@ -308,7 +308,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
         "Staying product",
       );
 
-      await follow(
+      await followed(
         app,
         await app.submit(
           `/admin/listing/${deleted.id}/delete`,
@@ -320,7 +320,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
         "Deleted with product",
       );
 
-      await follow(
+      await followed(
         app,
         await app.submit(
           "/admin/site/reviews/2/delete",

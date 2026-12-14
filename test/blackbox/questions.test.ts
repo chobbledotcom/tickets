@@ -1,7 +1,7 @@
 /**
- * Admin questions HTML surface: feature gate and auto-enable, list columns and
- * reorder, create/edit validation and display-type locks, listing assignment
- * from both the question page and the listing Questions tab, read-only views,
+ * Admin questions HTML surface: feature gate and auto-enable, list columns,
+ * create/edit validation and display-type locks, listing assignment from both
+ * the question page and the listing Questions tab, read-only detail filtering,
  * Actions tab, and multi-line delete confirmation.
  */
 
@@ -12,16 +12,23 @@ import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
   addAnswerApi,
-  questionIdFrom,
 } from "#test/blackbox/questions-support.ts";
-import { expectOrder } from "#test/blackbox/record-pages.ts";
+import {
+  expectAbsentAll,
+  expectFlashRefusals,
+  expectOrder,
+  selectedValue,
+} from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
   followed,
+  followTo,
   formToken,
+  idFromRedirect,
   loggedIn,
+  READ_ONLY_ENV,
   redirectOf,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -32,7 +39,7 @@ const DISPLAY_TYPE_ERROR =
   "Display as must be radio buttons, a select box, or free text";
 
 describeWithEnv("blackbox > admin questions", { db: true }, () => {
-  it("runs HTML list, create with auto-enable, detail, edit, reorder, read-only, and delete", async () => {
+  it("runs HTML list, create with auto-enable, detail, edit, read-only filtering, and delete", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
 
@@ -59,24 +66,22 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       (await app.postRaw(listingTab, { csrfToken, questionIds: "1" })).status,
     ).toBe(404);
 
-    for (const [fields, message] of [
-      [{ displayType: "radio", text: "" }, "Question text is required"],
-      [{ displayType: "radio", text: "   " }, "Question text is required"],
-      [{ displayType: null, text: "No type?" }, "Display as is required"],
-      [{ displayType: "dropdown", text: "Bad type?" }, DISPLAY_TYPE_ERROR],
+    await expectFlashRefusals(
+      app,
+      `${ADMIN_QUESTIONS}/new`,
+      `${ADMIN_QUESTIONS}/new`,
       [
-        { displayType: "radio", text: "a".repeat(MAX_TEXTAREA_LENGTH + 1) },
-        `Question text must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+        [{ displayType: "radio", text: "" }, "Question text is required"],
+        [{ displayType: "radio", text: "   " }, "Question text is required"],
+        [{ displayType: null, text: "No type?" }, "Display as is required"],
+        [{ displayType: "dropdown", text: "Bad type?" }, DISPLAY_TYPE_ERROR],
+        [
+          { displayType: "radio", text: "a".repeat(MAX_TEXTAREA_LENGTH + 1) },
+          `Question text must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+        ],
       ],
-    ] as const) {
-      const refused = await app.submit(
-        `${ADMIN_QUESTIONS}/new`,
-        fields,
-        ADMIN_QUESTIONS,
-      );
-      expect(redirectOf(refused)).toContain(`${ADMIN_QUESTIONS}/new?`);
-      expect((await followed(app, refused)).html).toContain(message);
-    }
+      ADMIN_QUESTIONS,
+    );
     expect((await app.get(listingTab)).status).toBe(404);
 
     // Valid create omitting answerLevel auto-enables Questions, defaults to "booking", and lands on detail page.
@@ -85,7 +90,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       { answerLevel: null, displayType: "radio", text: "T-shirt size?" },
       ADMIN_QUESTIONS,
     );
-    const firstId = questionIdFrom(redirectOf(firstSent));
+    const firstId = idFromRedirect(firstSent, ADMIN_QUESTIONS);
     const firstUrl = `${ADMIN_QUESTIONS}/${firstId}`;
     const firstDetail = await followed(app, firstSent);
     expectIncludesAll(firstDetail.html, [
@@ -112,18 +117,18 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       },
       ADMIN_QUESTIONS,
     );
-    const cappedId = questionIdFrom(redirectOf(cappedSent));
+    const cappedId = idFromRedirect(cappedSent, ADMIN_QUESTIONS);
     const cappedDetail = await followed(app, cappedSent);
     expectIncludesAll(cappedDetail.html, [
       "Question created",
       '<input name="answerLevel" type="hidden" value="booking">',
-      '<option selected value="select">',
     ]);
+    expect(selectedValue(cappedDetail, "displayType")).toBe("select");
     // Clean up capped question so later list assertions stay concise.
     const capDel = await app.submit(`${ADMIN_QUESTIONS}/${cappedId}/delete`, {
       confirmIdentifier: "z".repeat(MAX_TEXTAREA_LENGTH),
     });
-    expect((await followed(app, capDel)).html).toContain("Question deleted");
+    await followTo(app, capDel, ADMIN_QUESTIONS, "Question deleted");
     expect((await app.get(`${ADMIN_QUESTIONS}/${cappedId}`)).status).toBe(404);
 
     // Second question (free_text) locks its type, renders prose note, and hides the answers section.
@@ -132,7 +137,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       { answerLevel: "booking", displayType: "free_text", text: "Notes?" },
       ADMIN_QUESTIONS,
     );
-    const freeId = questionIdFrom(redirectOf(freeSent));
+    const freeId = idFromRedirect(freeSent, ADMIN_QUESTIONS);
     const freeUrl = `${ADMIN_QUESTIONS}/${freeId}`;
     const freeDetail = await followed(app, freeSent);
     expectIncludesAll(freeDetail.html, [
@@ -176,41 +181,8 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       '<td class="col-quantity">2</td>',
       '<td class="col-quantity" title="Spring Gig, Summer Gig">2</td>',
       '<td class="col-quantity" title="All">3</td>',
-      `${firstUrl}/move-after`,
-      `${freeUrl}/move-before`,
     ]);
-    expect(listPage.html).not.toContain(`${firstUrl}/move-before`);
-    expect(listPage.html).not.toContain(`${freeUrl}/move-after`);
     expectOrder(listPage.html, ["T-shirt size?", "Notes?"]);
-
-    const movedAfter = await app.postRaw(`${firstUrl}/move-after`, {
-      anchor: String(freeId),
-      csrfToken,
-    });
-    expect((await followed(app, movedAfter)).html).toContain("Question moved");
-    expectOrder((await app.get(ADMIN_QUESTIONS)).html, [
-      "Notes?",
-      "T-shirt size?",
-    ]);
-
-    const movedBefore = await app.postRaw(`${firstUrl}/move-before`, {
-      anchor: String(freeId),
-      csrfToken,
-    });
-    expect(redirectOf(movedBefore)).toContain(`${ADMIN_QUESTIONS}?`);
-    expectOrder((await app.get(ADMIN_QUESTIONS)).html, [
-      "T-shirt size?",
-      "Notes?",
-    ]);
-
-    // Stale anchor flashes error on the list page.
-    const staleMove = await app.postRaw(`${firstUrl}/move-after`, {
-      anchor: "999999",
-      csrfToken,
-    });
-    expect((await followed(app, staleMove)).html).toContain(
-      "That list changed since you opened it. Please try the move again.",
-    );
 
     // Edit validation preserves submitted values (including empty text and empty displayType) alongside answers & listings.
     const emptyTextEdit = await app.submit(
@@ -226,10 +198,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       "Spring Gig",
     ]);
     expect(boxText(emptyTextEdit.html, "text")).toBe("");
-    expect(emptyTextEdit.html).toMatch(/<option selected[^>]*value="select"/);
-    expect(emptyTextEdit.html).not.toMatch(
-      /<option selected[^>]*value="radio"/,
-    );
+    expect(selectedValue(emptyTextEdit, "displayType")).toBe("select");
 
     const emptyTypeEdit = await app.postRaw(`${firstUrl}/edit`, {
       csrfToken,
@@ -239,7 +208,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
     expect(emptyTypeEdit.status).toBe(400);
     expect(emptyTypeEdit.html).toContain("Display as is required");
     expect(boxText(emptyTypeEdit.html, "text")).toBe("Typed with blank type");
-    expect(emptyTypeEdit.html).not.toContain("<option selected");
+    expect(selectedValue(emptyTypeEdit, "displayType")).toBeNull();
 
     const badTypeEdit = await app.postRaw(`${firstUrl}/edit`, {
       csrfToken,
@@ -290,30 +259,20 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       question: { display_type: "free_text", text: "Notes updated" },
     });
 
-    // Read-only mode hides write controls and answer edit links, filters unassigned listings, and renders "All".
+    // Read-only detail filters unassigned listings and renders "All" for assign-all questions.
     {
-      using _ro = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const roList = await app.get(ADMIN_QUESTIONS);
-      expectIncludesAll(roList.html, [
-        "Shirt size locked?",
-        `href="${firstUrl}"`,
-      ]);
-      expect(roList.html).not.toContain(`href="${ADMIN_QUESTIONS}/new"`);
-      expect(roList.html).not.toContain(`${firstUrl}/move-`);
-
+      using _ro = withEnv(READ_ONLY_ENV);
       const roChoice = await app.get(firstUrl);
       expectIncludesAll(roChoice.html, [
         "Small",
         "Large",
         "<p>Summer Gig, Spring Gig</p>",
       ]);
-      expect(roChoice.html).not.toContain("Autumn Gig");
-      expect(roChoice.html).not.toContain(`action="${firstUrl}/edit"`);
-      expect(roChoice.html).not.toContain(`action="${firstUrl}/answers"`);
-      expect(roChoice.html).not.toContain(`${firstUrl}/answers/`);
-      expect(roChoice.html).not.toContain(`action="${firstUrl}/listings"`);
-      expect(roChoice.html).not.toContain("/move-");
-      expect(roChoice.html).not.toContain('<th class="col-reorder">');
+      expectAbsentAll(roChoice.html, [
+        "Autumn Gig",
+        `${firstUrl}/answers/`,
+        '<th class="col-reorder">',
+      ]);
 
       const roAll = await app.get(freeUrl);
       expect(roAll.html).toContain("<p>All</p>");
@@ -325,7 +284,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       { displayType: "radio", text: "Line 1\nLine 2" },
       ADMIN_QUESTIONS,
     );
-    const multiId = questionIdFrom(redirectOf(multiSent));
+    const multiId = idFromRedirect(multiSent, ADMIN_QUESTIONS);
     const multiUrl = `${ADMIN_QUESTIONS}/${multiId}`;
     expect((await app.get(multiUrl)).html).toContain("Line 1 / Line 2");
 

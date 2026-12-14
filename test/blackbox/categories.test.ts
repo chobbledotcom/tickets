@@ -14,7 +14,6 @@ import {
   deleteCategory,
   makeCategory,
   NEW_CATEGORY,
-  openShop,
   shopWithCategory,
   shopWithListing,
   shopWithTwoTickets,
@@ -26,7 +25,7 @@ import {
   type Fields,
   inProcess,
 } from "#test/blackbox/driver.ts";
-import { openApi } from "#test/blackbox/seed.ts";
+import { openApi, openShop } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** Create a category that the form refuses, and read the message it shows. */
