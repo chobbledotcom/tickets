@@ -49,6 +49,10 @@ const STEPS = [
   // no import spelling a module longer than its own alias allows (see
   // "Imports name a module one way" in AGENTS.md).
   { cmd: ["task", "check:imports"], name: "check:imports" },
+  {
+    cmd: ["task", "check:type-complexity"],
+    name: "check:type-complexity",
+  },
   // Keep the pure core pure: no pure-listed module may reach the database,
   // the network, or the wall clock through its imports (see "Pure,
   // functional" in docs/designing-systems.md).

@@ -13,7 +13,12 @@ export { SOURCE_DIRS } from "#scripts/source-dirs.ts";
 
 export const CONFIG_PATH = "deno.json";
 
-const ConfigSchema = v.object({ imports: v.record(v.string(), v.string()) });
+export const AliasesSchema = v.pipe(
+  v.object({ imports: v.record(v.string(), v.string()) }),
+  v.transform(({ imports }): Alias[] =>
+    Object.entries(imports).map(([name, target]) => ({ name, target })),
+  ),
+);
 
 /**
  * The `#` aliases, or null when `deno.json` is missing or malformed. A caller
@@ -21,11 +26,9 @@ const ConfigSchema = v.object({ imports: v.record(v.string(), v.string()) });
  * rather than passing an empty table off as a clean run.
  */
 export const readAliases = async (path: string): Promise<Alias[] | null> => {
-  const config = await readJsonOrNull(path, ConfigSchema);
-  if (config === null) return null;
-  return Object.entries(config.imports)
-    .filter(([name]) => name.startsWith("#"))
-    .map(([name, target]) => ({ name, target }));
+  const aliases = await readJsonOrNull(path, AliasesSchema);
+  if (aliases === null) return null;
+  return aliases.filter(({ name }) => name.startsWith("#"));
 };
 
 /**

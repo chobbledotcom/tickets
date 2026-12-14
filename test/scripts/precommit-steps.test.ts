@@ -51,6 +51,19 @@ describe("precommit steps", () => {
     expect(taskSteps(jobBody(workflow, "test-shards"))).toEqual([suiteTask]);
   });
 
+  it("keeps the compiler comparison advisory and out of local precommit", async () => {
+    const workflow = await Deno.readTextFile(TEST_WORKFLOW_PATH);
+    const report = jobBody(workflow, "typecheck-cost");
+    expect(report).toContain("continue-on-error: true");
+    expect(report).toContain(
+      'deno task typecheck:cost >> "$GITHUB_STEP_SUMMARY"',
+    );
+    expect(jobBody(workflow, "checks")).not.toContain("typecheck-cost");
+    const local = getSteps().map((step) => step.cmd[2]);
+    expect(local).toContain("check:type-complexity");
+    expect(local).not.toContain("typecheck:cost");
+  });
+
   it("summarises the slow-tests report when it exists and when it does not", async () => {
     const coverageStep = getSteps().find(
       (step) => step.name === "test:coverage",
