@@ -8,6 +8,7 @@ import {
   modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
+import { stockAllocationsVerification } from "#scripts/verify-models/stock-allocations-registration.ts";
 import { stockExtrasVerification } from "#scripts/verify-models/stock-extras-registration.ts";
 import { stockItemVerification } from "#scripts/verify-models/stock-item-registration.ts";
 import { stockKitVerification } from "#scripts/verify-models/stock-kit-registration.ts";
@@ -477,6 +478,7 @@ export const VERIFICATION_MODULES = [
   }),
   { context: [], kind: "helper", module: "StockCommandRules" },
   { context: [], kind: "helper", module: "StockLinkRules" },
+  stockAllocationsVerification,
   stockItemVerification,
   stockKitVerification,
   stockListingVerification,

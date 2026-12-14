@@ -2,15 +2,13 @@
 
 import { pick } from "@std/collections";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
+import { transitionStockAllocations } from "#db/stock/allocation-transitions.ts";
 import {
   attachStockItemListing,
   listingLinkOps,
 } from "#db/stock/item-listings.ts";
-import {
-  type StockItem,
-  stockItemChoices,
-  stockItemOverviewData,
-} from "#db/stock/items.ts";
+import { stockItemOverviewData } from "#db/stock/item-reads.ts";
+import { type StockItem, stockItemChoices } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
   listedStockItems,
@@ -18,16 +16,21 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { htmlResponse, redirect } from "#routes/response.ts";
 import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import {
+  formatAllocationWarnings,
+  stockAllocationRefusals,
+} from "#shared/records/stock-allocations.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
@@ -37,7 +40,9 @@ import {
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import type { Result } from "#shared/result.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
+import { readAllocationTransitionForm } from "#shared/stock/allocation-wire.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
@@ -57,6 +62,7 @@ import {
   itemLinkActionResponse,
   type LinkFormError,
   runLinkAttachForm,
+  warehouseFormGuardAt,
 } from "./stock-link-actions.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
@@ -74,7 +80,11 @@ const stockItemPage = recordEditPage(stockItemRecord, {
   overview: async (item) =>
     StockItemOverviewPanel(
       item,
-      await stockItemOverviewData(item, !isReadOnly()),
+      await stockItemOverviewData(
+        item,
+        !isReadOnly(),
+        await requireRequestPrivateKey(),
+      ),
     ),
 });
 
@@ -259,6 +269,43 @@ const listingHandlers = itemLinkHandlers("listing", {
   refusals: stockItemListingRefusals,
 });
 
+const safeAdminReturnTo = (raw: string): string =>
+  raw.startsWith("/admin/") && !raw.startsWith("//")
+    ? raw
+    : adminPath("stockItems", {});
+
+/** Handle single or bulk allocation transitions posted from item Overview or
+ *  attendee Stock tabs (`POST /admin/stock/allocations/transition`). */
+const handleAllocationTransition = (request: Request): Promise<Response> =>
+  warehouseFormGuardAt("stockAllocationTransition")(
+    request,
+    async (_session, form) => {
+      const returnTo = safeAdminReturnTo(form.getString("returnTo"));
+      const read = readAllocationTransitionForm(form);
+      if (!read.ok) {
+        return redirect(
+          returnTo,
+          t("stock.allocation.error.invalid_request"),
+          false,
+        );
+      }
+      const moved = await transitionStockAllocations({
+        event: read.value.event,
+        targets: read.value.targets,
+      });
+      if (!moved.ok) {
+        return redirect(
+          returnTo,
+          stockAllocationRefusals.message(moved.error.code),
+          false,
+        );
+      }
+      const warning = formatAllocationWarnings(moved.value.warnings);
+      const base = t(`stock.allocation.success.${read.value.event}`);
+      return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
+    },
+  );
+
 export const adminHandlers = defineAdminRoutes({
   ...stockRecordRoutes({
     pages,
@@ -268,6 +315,7 @@ export const adminHandlers = defineAdminRoutes({
   }),
   ...itemExtras.routes,
   ...destinationRoutes({
+    stockAllocationTransition: { post: handleAllocationTransition },
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
     stockItemListingAttach: { post: listingHandlers.attach },

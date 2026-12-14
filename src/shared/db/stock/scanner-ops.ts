@@ -10,14 +10,14 @@ import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
+import { commitStockItemMovementOn } from "#db/stock/allocation-guards.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import {
-  recordMovement,
-  replayStockItemByKeyOn,
-  type StockItem,
-} from "#db/stock/items.ts";
+import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
 import { capacityReads, getLocationCapacityMap } from "#db/stock/query.ts";
-import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
+import {
+  firstRowOn,
+  readLocationSummaryOn,
+} from "#db/stock/revision-writes.ts";
 import { byId, mapSequential, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -99,34 +99,29 @@ const plainMoveOn = async (
     skippedAccessories: [],
   });
 
-const moveRowOn = async (
+const moveRowOn = (
   tx: TxScope,
   row: Pick<StockItem, "id" | "locationId" | "revision" | "status">,
   destinationId: number,
   idempotencyKey: string | null,
-): Promise<StockItem> => {
-  const updated = await writtenRowOn(
+): Promise<StockItem> =>
+  commitStockItemMovementOn(
     tx,
-    await itemRecords.updateStatement(
-      row.id,
-      { locationId: destinationId, revision: row.revision + 1 },
-      (live) =>
-        and(
-          equal(live.revision, row.revision),
-          equal(live.locationId, row.locationId),
-        ),
-    ),
     row.id,
+    { locationId: destinationId, revision: row.revision + 1 },
+    (live) =>
+      and(
+        equal(live.revision, row.revision),
+        equal(live.locationId, row.locationId),
+      ),
+    {
+      fromLocationId: row.locationId,
+      fromStatus: row.status,
+      idempotencyKey,
+      kind: "move",
+      toLocationId: destinationId,
+    },
   );
-  await recordMovement(tx, updated, {
-    fromLocationId: row.locationId,
-    fromStatus: row.status,
-    idempotencyKey,
-    kind: "move",
-    toLocationId: destinationId,
-  });
-  return updated;
-};
 
 const replayMoveOn = async (
   tx: TxScope,
@@ -235,12 +230,7 @@ const moveOutcomeOn = async (
   stored: StockItem,
   command: MoveStockItemCommand,
 ): Promise<MoveOutcome> => {
-  const destination = await firstRowOn(
-    tx,
-    from(tables.stock_locations)
-      .where({ id: command.locationId })
-      .pick("id", "path", "status"),
-  );
+  const destination = await readLocationSummaryOn(tx, command.locationId);
   if (destination === undefined) return moveFailure("location_missing");
   if (stored.locationId === destination.id) {
     return plainMoveOn(

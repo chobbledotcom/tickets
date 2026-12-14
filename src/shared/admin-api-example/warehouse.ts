@@ -27,6 +27,11 @@ import {
   stockLocationDocs,
   WAREHOUSE_DOC_FIXTURES,
 } from "./stock.ts";
+import {
+  FORECAST_EXAMPLE,
+  stockAllocationDocs,
+  stockPoolDocs,
+} from "./stock-allocations.ts";
 
 const WAREHOUSE_RESOURCE = ADMIN_API_RESOURCES.warehouse;
 const EXAMPLE_ITEM_SCAN_URL = stockScanUrl(
@@ -57,10 +62,16 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
       }),
     ),
     warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.forecast,
+      "Read day-by-day stock demand, usable supply, out-of-service supply, shortages, alerts, and unassigned orders for ?from=YYYY-MM-DD&to=YYYY-MM-DD (default 14 days, max 90 days)",
+      FORECAST_EXAMPLE,
+    ),
+    warehouseDoc(
       WAREHOUSE_RESOURCE.custom.inspect,
       "Inspect one stock item or location (?kind=stock_item|stock_location&id=) for warehouse scanning and bin audits",
       {
         accessories: [],
+        allocated_quantity: 0,
         allowed_events: [
           "check_out",
           "dispatch_transfer",
@@ -71,6 +82,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
           "start_maintenance",
         ],
         attributes: [],
+        checked_out_quantity: 0,
         item: WAREHOUSE_DOC_FIXTURES.item,
         kind: "stock_item",
         kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
@@ -107,9 +119,11 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
   ]);
 
-/** All warehouse endpoints (stock items, stock locations, scan, labels, and settings). */
+/** All warehouse admin API endpoint docs. */
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),
   ...stockLocationDocs(view),
+  ...stockPoolDocs(view),
+  ...stockAllocationDocs(view),
   ...warehouseEndpointDocs(view),
 ];

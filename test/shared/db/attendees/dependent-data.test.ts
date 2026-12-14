@@ -32,7 +32,11 @@ const directAttendeeFields = APP_SCHEMA.flatMap(([table, definition]) =>
 describe("attendee dependent data", () => {
   it("classifies every schema column that names an attendee", () => {
     const classified = ATTENDEE_DATA_RULES.flatMap((rule) =>
-      rule.kind === "direct" ? [`${rule.table}.${rule.field}`] : [],
+      rule.kind === "direct"
+        ? [`${rule.table}.${rule.field}`]
+        : rule.kind === "through" && /attendee_id$/.test(rule.tableField)
+          ? [`${rule.table}.${rule.tableField}`]
+          : [],
     ).sort();
 
     expect(classified).toEqual(directAttendeeFields);

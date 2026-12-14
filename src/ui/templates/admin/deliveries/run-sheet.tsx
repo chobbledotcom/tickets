@@ -16,11 +16,19 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
+import { formatRunSheetStockSkus } from "#shared/stock/allocations.ts";
+import type { StockAllocationStatus } from "#shared/stock/machines.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   DEFAULT_RUN_SHEET_BODY,
   DEFAULT_RUN_SHEET_HEADING,
 } from "#templates/admin/deliveries/run-sheet-defaults.ts";
+import {
+  AllocationBulkButton,
+  allocationStatusWord,
+} from "#templates/admin/stock/allocation-actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
@@ -35,6 +43,18 @@ export type DeliveryLegView = {
   /** Logistics time label ("" when unset). */
   time: string;
   done: boolean;
+};
+
+/** One active warehouse stock item assigned to a booking on the run sheet. */
+export type DeliveryStockAllocationView = {
+  readonly date: string;
+  readonly id: number;
+  readonly itemName: string;
+  readonly locationPath: string;
+  readonly quantity: number;
+  readonly revision: number;
+  readonly sku: string;
+  readonly status: StockAllocationStatus;
 };
 
 /** One booking on the run sheet, with its jobs for the day grouped together.
@@ -52,6 +72,8 @@ export type DeliveryBookingView = {
   ticketToken: string;
   /** The jobs (drop-off and/or collection) for this booking on this day. */
   legs: DeliveryLegView[];
+  /** Active warehouse stock assigned to this booking (empty when warehouse is off). */
+  stockAllocations?: readonly DeliveryStockAllocationView[] | undefined;
 };
 
 /** One run-sheet day: its calendar date and the bookings on it. */
@@ -79,6 +101,7 @@ type RunSheetLabels = {
   name: string;
   nothing_scheduled: string;
   phone: string;
+  stock: string;
   today: string;
   token: string;
   tomorrow: string;
@@ -91,6 +114,7 @@ const runSheetLabels = (): RunSheetLabels => ({
   name: escapeHtml(t("deliveries.name_label")),
   nothing_scheduled: escapeHtml(t("deliveries.nothing_scheduled")),
   phone: escapeHtml(t("deliveries.phone_label")),
+  stock: escapeHtml(t("deliveries.stock_label")),
   today: escapeHtml(t("deliveries.today")),
   token: escapeHtml(t("deliveries.token_label")),
   tomorrow: escapeHtml(t("deliveries.tomorrow")),
@@ -105,6 +129,16 @@ type RunSheetLegData = {
   mark_form: string;
 };
 
+type RunSheetStockData = {
+  action_form: string;
+  location: string;
+  name: string;
+  quantity: number;
+  sku: string;
+  status: string;
+  status_label: string;
+};
+
 type RunSheetBookingData = {
   name: string;
   listing: string;
@@ -114,6 +148,9 @@ type RunSheetBookingData = {
   maps_links: string;
   phone_links: string;
   legs: RunSheetLegData[];
+  stock: RunSheetStockData[];
+  stock_bulk_form: string;
+  stock_skus: string;
 };
 
 /** The done toggle for one leg, as ready-made HTML. The template places it.
@@ -156,25 +193,96 @@ const legData = (
   time: escapeHtml(leg.time),
 });
 
+const stockActionForm = (item: DeliveryStockAllocationView): string => {
+  if (isReadOnly()) return "";
+  const event = item.status === "reserved" ? "check_out" : "return";
+  return String(
+    <AdminPostForm
+      action="/admin/deliveries/stock"
+      class="delivery-stock-action"
+      layout="inline"
+    >
+      <input name="date" type="hidden" value={item.date} />
+      <input name="allocationId" type="hidden" value={String(item.id)} />
+      <input
+        name={REVISION_FIELD}
+        type="hidden"
+        value={String(item.revision)}
+      />
+      <input name="event" type="hidden" value={event} />
+      <button type="submit">{t(`stock.allocation.event.${event}`)}</button>
+    </AdminPostForm>,
+  );
+};
+
+const stockData = (item: DeliveryStockAllocationView): RunSheetStockData => ({
+  action_form: stockActionForm(item),
+  location: escapeHtml(item.locationPath),
+  name: escapeHtml(item.itemName),
+  quantity: item.quantity,
+  sku: escapeHtml(item.sku),
+  status: escapeHtml(item.status),
+  status_label: escapeHtml(allocationStatusWord(item.status)),
+});
+
+const stockBulkForm = (
+  items: readonly DeliveryStockAllocationView[],
+): string => {
+  const firstDate = items[0]?.date;
+  if (!firstDate || isReadOnly()) return "";
+  const reserved = items.filter((item) => item.status === "reserved");
+  const checkedOut = items.filter((item) => item.status === "checked_out");
+  if (reserved.length < 2 && checkedOut.length < 2) return "";
+  const dateField = <input name="date" type="hidden" value={firstDate} />;
+  return String(
+    <>
+      <AllocationBulkButton
+        action="/admin/deliveries/stock"
+        allocations={reserved}
+        event="check_out"
+        extraFields={dateField}
+        label={t("stock.allocation.checkout_all", { count: reserved.length })}
+      />
+      <AllocationBulkButton
+        action="/admin/deliveries/stock"
+        allocations={checkedOut}
+        event="return"
+        extraFields={dateField}
+        label={t("stock.allocation.return_all", { count: checkedOut.length })}
+      />
+    </>,
+  );
+};
+
 /** One booking's display data. Maps and phone links are the site's own
  * fragments. Every value the customer or the staff typed is escaped. */
 const bookingData = (
   booking: DeliveryBookingView,
   phonePrefix: string,
-): RunSheetBookingData => ({
-  address: escapeHtml(booking.address),
-  legs: booking.legs.map((leg) => legData(booking, leg)),
-  listing: escapeHtml(booking.listingName),
-  maps_links:
-    booking.address === "" ? "" : String(<MapsLinks query={booking.address} />),
-  name: escapeHtml(booking.attendeeName),
-  phone: escapeHtml(booking.phone),
-  phone_links:
-    booking.phone === ""
-      ? ""
-      : String(<PhoneLinks phone={booking.phone} phonePrefix={phonePrefix} />),
-  token: escapeHtml(booking.ticketToken),
-});
+): RunSheetBookingData => {
+  const allocations = booking.stockAllocations ?? [];
+  return {
+    address: escapeHtml(booking.address),
+    legs: booking.legs.map((leg) => legData(booking, leg)),
+    listing: escapeHtml(booking.listingName),
+    maps_links:
+      booking.address === ""
+        ? ""
+        : String(<MapsLinks query={booking.address} />),
+    name: escapeHtml(booking.attendeeName),
+    phone: escapeHtml(booking.phone),
+    phone_links:
+      booking.phone === ""
+        ? ""
+        : String(
+            <PhoneLinks phone={booking.phone} phonePrefix={phonePrefix} />,
+          ),
+    stock: allocations.map(stockData),
+    stock_bulk_form: stockBulkForm(allocations),
+    stock_skus: escapeHtml(formatRunSheetStockSkus(allocations)),
+    token: escapeHtml(booking.ticketToken),
+  };
+};
 
 export type RunSheetTemplates = {
   bodyTemplate: string;

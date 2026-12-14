@@ -44,6 +44,14 @@ ChecksStillPass(previousChecksPassed, currentCheckPassed) ==
   THEN currentCheckPassed
   ELSE FALSE
 
+\* Check one observed command step against the expected verdict and post-state.
+\* @type: (Bool, Str, Str, s, s) => Bool;
+ObservedStepMatches(previousSafe, observedOutcome, expectedVerdict, observedAfter, expectedAfter) ==
+  ChecksStillPass(
+    previousSafe,
+    observedOutcome = expectedVerdict /\ observedAfter = expectedAfter
+  )
+
 \* Record one attempted move and retain its safety verdict.
 \* An edge is one attempted change from a source state to a target state.
 \* targetState is its observed result label, even if that result breaks a rule.

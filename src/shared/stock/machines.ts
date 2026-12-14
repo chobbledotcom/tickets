@@ -4,7 +4,7 @@
  *  operator fires, and where each event moves each status. A cell that a
  *  table leaves out is a declared refusal. */
 
-import type * as v from "valibot";
+import * as v from "valibot";
 import {
   type StatusState,
   statusMachine,
@@ -91,7 +91,9 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     kitReady: false,
     kitReadyWhenReserved: false,
     movable: false,
+    outOfService: false,
     outOfUse: false,
+    usable: false,
   },
   moves: {
     available: {
@@ -128,15 +130,19 @@ export const STOCK_ITEM_MACHINE = statusMachine({
       release: "available",
       report_damaged: "damaged",
       report_missing: "missing",
+      start_maintenance: "maintenance",
     },
     retired: {},
   },
   start: "available",
   statusFacts: {
-    available: { kitReady: true, movable: true },
-    damaged: { movable: true, outOfUse: true },
-    maintenance: { movable: true, outOfUse: true },
-    reserved: { kitReadyWhenReserved: true, movable: true },
+    available: { kitReady: true, movable: true, usable: true },
+    checked_out: { usable: true },
+    damaged: { movable: true, outOfService: true, outOfUse: true },
+    in_transit: { outOfService: true },
+    maintenance: { movable: true, outOfService: true, outOfUse: true },
+    missing: { outOfService: true },
+    reserved: { kitReadyWhenReserved: true, movable: true, usable: true },
     retired: { deletable: true },
   },
   statusIds: [
@@ -215,3 +221,99 @@ export const isStockItemReadyForKit = (
 ): boolean =>
   stockItemAlwaysKitReady(state) ||
   (reservedCountsAsReady && isStockItemReserved(state));
+
+/** Whether a stock item counts as usable supply in future-day forecasts. */
+export const isStockItemUsable = STOCK_ITEM_MACHINE.where(
+  (node) => node.usable,
+);
+
+/** Whether a stock item is temporarily out of service for hire. */
+export const isStockItemOutOfService = STOCK_ITEM_MACHINE.where(
+  (node) => node.outOfService,
+);
+
+/* jscpd:ignore-start -- static data, not code */
+/** The machine of a stock allocation on a customer booking. `active` says that
+ *  the row still holds stock on the booking dates. `deletable` says that the
+ *  row is terminal and a booking or item delete can prune it. */
+export const STOCK_ALLOCATION_MACHINE = statusMachine({
+  atlasId: "stock_allocations",
+  eventIds: ["check_out", "return", "mark_lost", "cancel"],
+  facts: {
+    active: false,
+    deletable: false,
+  },
+  moves: {
+    cancelled: {},
+    checked_out: { mark_lost: "lost", return: "returned" },
+    lost: {},
+    reserved: { cancel: "cancelled", check_out: "checked_out" },
+    returned: {},
+  },
+  start: "reserved",
+  statusFacts: {
+    cancelled: { deletable: true },
+    checked_out: { active: true },
+    lost: { deletable: true },
+    reserved: { active: true },
+    returned: { deletable: true },
+  },
+  statusIds: ["reserved", "checked_out", "returned", "cancelled", "lost"],
+  what: "stock allocation",
+});
+/* jscpd:ignore-end */
+
+export const StockAllocationStatusSchema =
+  STOCK_ALLOCATION_MACHINE.StatusSchema;
+export type StockAllocationStatus = v.InferOutput<
+  typeof StockAllocationStatusSchema
+>;
+export type StockAllocationEvent = v.InferOutput<
+  typeof STOCK_ALLOCATION_MACHINE.EventSchema
+>;
+
+/** The statuses in which an allocation still holds stock on its booking. */
+export const ACTIVE_ALLOCATION_STATUSES =
+  STOCK_ALLOCATION_MACHINE.statusesWhere((node) => node.active);
+
+/** Whether an allocation still holds stock on its booking. */
+export const isAllocationActive = STOCK_ALLOCATION_MACHINE.where(
+  (node) => node.active,
+);
+
+/** The active statuses that a new allocation can start in. */
+export const ALLOCATION_CREATE_STATUSES = ["reserved", "checked_out"] as const;
+export const AllocationCreateStatusSchema = v.picklist(
+  ALLOCATION_CREATE_STATUSES,
+);
+export type AllocationCreateStatus = v.InferOutput<
+  typeof AllocationCreateStatusSchema
+>;
+
+/** The allocation transitions a delivery agent can trigger on a run sheet. */
+export const DELIVERY_ALLOCATION_EVENTS = ["check_out", "return"] as const;
+export const DeliveryAllocationEventSchema = v.picklist(
+  DELIVERY_ALLOCATION_EVENTS,
+);
+export type DeliveryAllocationEvent = v.InferOutput<
+  typeof DeliveryAllocationEventSchema
+>;
+
+const directAllocationTargets = (
+  status: StockAllocationStatus,
+): readonly StockAllocationStatus[] =>
+  Object.values(STOCK_ALLOCATION_MACHINE.moves[status]);
+
+/** Whether `to` is `from` itself or reachable from `from` in the acyclic
+ *  allocation machine (maximum path length 2). */
+export const isAllocationStatusReachable = (
+  from: StockAllocationStatus,
+  to: StockAllocationStatus,
+): boolean => {
+  if (from === to) return true;
+  const firstHop = directAllocationTargets(from);
+  return (
+    firstHop.includes(to) ||
+    firstHop.some((mid) => directAllocationTargets(mid).includes(to))
+  );
+};

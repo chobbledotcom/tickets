@@ -3,8 +3,10 @@
 
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import {
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
+  StockAllocationStatusSchema,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -95,6 +97,20 @@ export const stockTables = declaredTables([
     },
   ],
   [
+    // One named pool of interchangeable stock items, such as five identical
+    // bell tents. `name` is sealed text and `name_index` is its blind index,
+    // so no two pools share a name.
+    "stock_pools",
+    {
+      columns: [
+        ["id", rowId],
+        ["name", text],
+        ["name_index", text],
+      ],
+      indexes: [uniqueIndex("idx_stock_pools_name", "name_index")],
+    },
+  ],
+  [
     // One row of stock: one physical unit, or a batch of the same thing.
     // `sku` is sealed text, and `sku_index` is its blind index, so no two
     // items share a SKU. A unit has a quantity of 1. `status` says where the
@@ -143,9 +159,11 @@ export const stockTables = declaredTables([
         ["revision", wholeNumberStartingAtOne],
         ["scan_token", textStartingBlank],
         ["scan_token_index", textStartingBlank],
+        ["pool_id", wholeNumberStartingAtNull],
       ],
       indexes: [
         plainIndex("idx_stock_items_location", "location_id"),
+        plainIndex("idx_stock_items_pool", "pool_id"),
         uniqueIndex("idx_stock_items_sku", "sku_index"),
         {
           ...uniqueIndex("idx_stock_items_scan_token", "scan_token_index"),
@@ -258,6 +276,67 @@ export const stockTables = declaredTables([
           "listing_id",
         ),
         plainIndex("idx_stock_item_listings_listing", "listing_id"),
+      ],
+    },
+  ],
+  [
+    // One link between a stock pool and a listing that draws from it. One pool
+    // can supply many listings, and one listing can draw from many pools.
+    // `quantity_required` is how many items from the pool one booked place
+    // needs.
+    "stock_pool_listings",
+    {
+      columns: [
+        ["pool_id", wholeNumber],
+        ["listing_id", wholeNumber],
+        [
+          "quantity_required",
+          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
+        ],
+      ],
+      indexes: [
+        uniqueIndex("idx_stock_pool_listings_pair", "pool_id", "listing_id"),
+        plainIndex("idx_stock_pool_listings_listing", "listing_id"),
+      ],
+    },
+  ],
+  [
+    // One concrete assignment of a stock item to a customer booking line.
+    // Active rows hold `reserved` or `checked_out`. Terminal rows hold
+    // `returned`, `cancelled`, or `lost`. `revision` grows with each status
+    // change so a stale page or retry is refused.
+    "stock_allocations",
+    {
+      columns: [
+        ...datedRowColumns,
+        ["stock_item_id", wholeNumber],
+        ["listing_attendee_id", wholeNumber],
+        ["quantity", checked(sql`quantity >= 1`)(wholeNumberStartingAtOne)],
+        [
+          "status",
+          oneOf(
+            "status",
+            StockAllocationStatusSchema.options,
+          )(defaulted(text, STOCK_ALLOCATION_MACHINE.start)),
+        ],
+        ["revision", wholeNumberStartingAtOne],
+        ["updated_at", text],
+        ["idempotency_key", textStartingAtNull],
+      ],
+      indexes: [
+        plainIndex("idx_stock_allocations_item", "stock_item_id", "status"),
+        plainIndex(
+          "idx_stock_allocations_booking",
+          "listing_attendee_id",
+          "status",
+        ),
+        {
+          ...uniqueIndex(
+            "idx_stock_allocations_idempotency",
+            "idempotency_key",
+          ),
+          where: sql`idempotency_key IS NOT NULL`,
+        },
       ],
     },
   ],

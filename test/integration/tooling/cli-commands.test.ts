@@ -54,8 +54,10 @@ describe("CLI describe", () => {
       "reviews",
       "settings",
       "site-pages",
+      "stock-allocations",
       "stock-items",
       "stock-locations",
+      "stock-pools",
       "warehouse",
     ]);
     // The attendee resource describes only the create and the update verbs.

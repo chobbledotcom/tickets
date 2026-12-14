@@ -54,6 +54,17 @@ const mappedColumn =
       kind === undefined ? {} : { class: kind },
     );
 
+/** Build translated table columns that each read one string or number field. */
+export const propertyColumns = <
+  Row extends Record<Key, number | string>,
+  Key extends keyof Row,
+>(
+  entries: readonly (readonly [string, Key])[],
+): TableColumn<Row>[] =>
+  entries.map(([headerKey, key]) =>
+    translatedTableColumn<Row>(headerKey, (row) => row[key]),
+  );
+
 /** A fixed table column that shows the day of one ISO datetime. */
 export const dateLabelColumn = mappedColumn(datetimeDayLabel);
 

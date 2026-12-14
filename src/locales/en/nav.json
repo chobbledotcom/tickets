@@ -58,6 +58,8 @@
   "nav.deliveries": "Deliveries",
   "nav.warehouse": "Warehouse",
   "nav.warehouse.stock": "Stock",
+  "nav.warehouse.pools": "Pools",
+  "nav.warehouse.forecast": "Forecast",
   "nav.warehouse.locations": "Locations",
   "site.sub_nav.contact": "Contact",
   "site.sub_nav.homepage": "Homepage",

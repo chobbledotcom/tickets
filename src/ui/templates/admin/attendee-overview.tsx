@@ -2,6 +2,7 @@
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
+import type { ActiveBookingAllocation } from "#db/stock/allocation-reads.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
@@ -29,6 +30,7 @@ import {
   refundedOr,
 } from "#templates/admin/attendees.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
+import { AttendeeStockSummaryPanel } from "#templates/admin/stock/allocations.tsx";
 import {
   KeyValueList,
   Panel,
@@ -52,6 +54,7 @@ export interface AttendeeOverviewProps {
   readonly pastOrderValue: number;
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
+  readonly stockAllocations?: readonly ActiveBookingAllocation[] | undefined;
 }
 
 const summaryItems = (rows: readonly SummaryRow[]) =>
@@ -164,12 +167,17 @@ export const AttendeeOverviewRecordSheet = ({
   pastOrderValue,
   customerRows,
   orderRows,
+  stockAllocations,
 }: AttendeeOverviewProps): JSX.Element => (
   <RecordSheet
     className="attendee-record"
     document={
       <>
         <AttendeeBookingsTable bookings={bookings} />
+        <AttendeeStockSummaryPanel
+          allocations={stockAllocations}
+          attendeeId={attendee.id}
+        />
         {AttendeeLineAnswersTable(lineAnswers)}
         {AttendeeAnswersTable(atBooking)}
         <PaymentDetails

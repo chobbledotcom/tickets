@@ -251,6 +251,14 @@ const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
   NO_ACCESSORIES_READINESS,
 );
 
+const descendantIdsOf = (
+  rootId: number,
+  outgoing: ReadonlyMap<number, readonly StockKitLink[]>,
+): ReadonlySet<number> =>
+  reachableFrom(rootId, (id) =>
+    (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
+  );
+
 /** The kits of one set of items and links. It groups the links one time, so
  *  a caller can ask for many kits. `reservedCountsAsReady` comes from the
  *  site's Warehouse setting. A page can read an item, and a delete can remove
@@ -263,9 +271,7 @@ export const kitsOf = (
 ) => {
   const outgoing = outgoingByParent(links);
   const membersOf = (rootId: number): KitMember[] => {
-    const descendantIds = reachableFrom(rootId, (id) =>
-      (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
-    );
+    const descendantIds = descendantIdsOf(rootId, outgoing);
     const { qtyByNode, requiredByNode } = propagateKitDemand(
       rootId,
       descendantIds,
@@ -298,6 +304,25 @@ export const kitsOf = (
     return kitRollupFrom(summary, readinessOf(members, reservedCountsAsReady));
   };
   return { readiness, rollup };
+};
+
+/** Required descendant accessories for one unit of `rootId`, sorted by item id. */
+export const requiredKitAccessories = (
+  rootId: number,
+  links: readonly StockKitLink[],
+): { readonly itemId: number; readonly quantityRequired: number }[] => {
+  const outgoing = outgoingByParent(links);
+  const descendantIds = descendantIdsOf(rootId, outgoing);
+  if (descendantIds.size === 0) return [];
+  const { requiredByNode } = propagateKitDemand(
+    rootId,
+    descendantIds,
+    outgoing,
+  );
+  return mapNotNullish((itemId: number) => {
+    const quantityRequired = requiredByNode.get(itemId) ?? 0;
+    return quantityRequired > 0 ? { itemId, quantityRequired } : null;
+  })(sortedNumbers([...descendantIds]));
 };
 
 /** The rollup of one assembled kit rooted at `rootId`. */

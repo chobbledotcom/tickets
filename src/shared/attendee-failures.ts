@@ -2,10 +2,6 @@
 import * as v from "valibot";
 import { t } from "#i18n";
 
-const NoLinesFailureReasonSchema = v.literal("no_lines");
-const SubscriptionLiveFailureReasonSchema = v.literal("subscription_live");
-const AnswersHeldFailureReasonSchema = v.literal("answers_held");
-
 /** Reasons an atomic attendee creation can reject a booking. */
 export const AttendeeCreationFailureReasonSchema =
   v.literal("capacity_exceeded");
@@ -13,12 +9,17 @@ export type AttendeeCreationFailureReason = v.InferOutput<
   typeof AttendeeCreationFailureReasonSchema
 >;
 
+const AttendeeEditOnlyFailureReasonSchema = v.picklist([
+  "no_lines",
+  "subscription_live",
+  "answers_held",
+  "stock_allocated",
+]);
+
 /** Reasons an atomic attendee edit can reject its desired booking lines. */
 export const AttendeeUpdateFailureReasonSchema = v.union([
   AttendeeCreationFailureReasonSchema,
-  NoLinesFailureReasonSchema,
-  SubscriptionLiveFailureReasonSchema,
-  AnswersHeldFailureReasonSchema,
+  AttendeeEditOnlyFailureReasonSchema,
 ]);
 export type AttendeeUpdateFailureReason = v.InferOutput<
   typeof AttendeeUpdateFailureReasonSchema
@@ -55,6 +56,7 @@ const FAILURE_MESSAGE_BUILDERS: Record<
   answers_held: fallbackMessage,
   capacity_exceeded: capacityMessage,
   no_lines: fallbackMessage,
+  stock_allocated: () => t("error.stock_allocated"),
   subscription_live: () => t("error.subscription_live"),
 };
 

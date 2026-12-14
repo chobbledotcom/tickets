@@ -59,7 +59,7 @@ const typed = ({ bin }: StockRoom, more: Fields = {}): Fields => ({
 
 /* jscpd:ignore-start -- static data, not code */
 const FIELDSETS = [
-  ["Details", ["sku", "name", "itemKind", "description"]],
+  ["Details", ["sku", "name", "itemKind", "poolId", "description"]],
   ["Where and how many", ["locationId", "trackingMode", "quantity"]],
   ["Weight and size", ["weightG", "lengthMm", "widthMm", "heightMm"]],
 ];
@@ -181,6 +181,7 @@ describeWithEnv("stock items", { db: true }, () => {
       expect(pageText(identity)).toBe("Tent one");
       expect(recordFacts(overview)).toEqual({
         Location: "B1",
+        Pool: "—",
         Quantity: "1",
         SKU: "TENT-01",
         Status: "Available",
@@ -194,6 +195,7 @@ describeWithEnv("stock items", { db: true }, () => {
         Array.from(tasks.querySelectorAll(".panel-header h3"), pageText),
       ).toEqual([
         "Status",
+        "Order assignments",
         "Accessories in this kit",
         "Linked listings",
         "History",

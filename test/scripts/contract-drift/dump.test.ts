@@ -77,6 +77,7 @@ describe("contract dump", () => {
       "review",
       "row",
       "square_link_ends",
+      "stock_allocations",
       "stock_items",
       "stock_locations",
       "sumup_recovery",

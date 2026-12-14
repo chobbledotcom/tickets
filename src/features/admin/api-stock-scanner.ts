@@ -90,10 +90,12 @@ const wireInspectedRecord = (
     const staff = isStaffRole(session.adminLevel);
     return wireInspectResponse({
       accessories: inspected.accessories,
+      allocatedQuantity: inspected.allocatedQuantity,
       allowedEvents: inspected.allowedEvents.filter((event) =>
         canSendItemEvent(staff, event),
       ),
       attributes: inspected.attributes,
+      checkedOutQuantity: inspected.checkedOutQuantity,
       item: recordWireRow(inspected.item, STOCK_PRIVATE_KEYS.stock_item),
       kind: "stock_item",
       kitSummary: wireKitSummary(inspected.kitRollup),

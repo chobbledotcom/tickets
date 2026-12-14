@@ -6,6 +6,7 @@
 
 import * as v from "valibot";
 import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
+import { stockPoolAndAllocationResources } from "#shared/admin-api-stock-allocations.ts";
 import {
   readWriteCustomRoutes,
   resourceTableRow,
@@ -22,10 +23,10 @@ import {
   StockItemAccessoryRowSchema,
   UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
+import { StockForecastResponseSchema } from "#shared/stock/forecast-wire.ts";
 import {
-  AttachItemListingBodySchema,
+  listingLinkChildApi,
   StockItemListingRowSchema,
-  UpdateItemListingBodySchema,
 } from "#shared/stock/item-listings.ts";
 import {
   StockItemStatusSchema,
@@ -283,13 +284,7 @@ export const stockItemApi = {
       responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
       updateBodySchema: UpdateAccessoryBodySchema,
     },
-    listings: {
-      createBodySchema: AttachItemListingBodySchema,
-      idParam: "listingId",
-      path: "listings",
-      responseSchema: v.looseObject({ listing: StockItemListingRowSchema }),
-      updateBodySchema: UpdateItemListingBodySchema,
-    },
+    listings: listingLinkChildApi(StockItemListingRowSchema),
   },
   createBodySchema: itemWriteBody(itemResource.api.createBodySchema),
   custom: {
@@ -360,8 +355,10 @@ export const stockApiResources = {
       StockLocationRowSchema,
     ),
   },
+  ...stockPoolAndAllocationResources,
   warehouse: {
     custom: {
+      forecast: warehouseGetRoute("forecast", StockForecastResponseSchema),
       inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),
       labels: warehouseGetRoute("labels", WarehouseLabelsResponseSchema),
       scan: {

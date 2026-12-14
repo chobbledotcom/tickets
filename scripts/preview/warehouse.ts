@@ -13,6 +13,8 @@ import {
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
+  PREVIEW_STOCK_POOL_LISTINGS,
+  PREVIEW_STOCK_POOLS,
 } from "#scripts/preview/fixtures.ts";
 import type {
   Ensured,
@@ -39,6 +41,7 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const LOCATIONS = ADMIN_API_RESOURCES["stock-locations"];
 const ITEMS = ADMIN_API_RESOURCES["stock-items"];
+const POOLS = ADMIN_API_RESOURCES["stock-pools"];
 
 type StockResource = typeof LOCATIONS | typeof ITEMS;
 type RevisionRow = {
@@ -195,9 +198,9 @@ const stockKindFor =
       }),
   });
 
-/** The report line for one seeded stock-item link (kit accessory or listing). */
+/** The report line for one seeded stock link (kit, item listing, or pool listing). */
 export const stockLinkLine = (
-  noun: "Kit link" | "Listing link",
+  noun: "Kit link" | "Listing link" | "Pool link",
   source: string,
   target: string,
   attached: boolean,
@@ -374,6 +377,19 @@ export const ensureWarehouse = async ({
     field("item"),
   );
   const attribute = await ensureStockAttribute(transport, seed);
+  const pools = await seed(
+    POOLS,
+    "name",
+    field("stock-pools"),
+    field("pool"),
+  ).many(
+    PREVIEW_STOCK_POOLS.map((pool) => ({
+      body: pool,
+      key: pool.name,
+      lines: pendingLines("Stock pool", pool.name),
+    })),
+  );
+  const poolIdByName = new Map(pools.map((pool) => [pool.row.name, pool.id]));
   const locations = await locationApi.ensure(
     PREVIEW_STOCK_LOCATIONS,
     ({ path }) => path,
@@ -393,6 +409,9 @@ export const ensureWarehouse = async ({
           }
         : {}),
       location_id: requiredMapValue(locationIdByPath, item.locationPath),
+      ...("poolName" in item
+        ? { pool_id: requiredMapValue(poolIdByName, item.poolName) }
+        : {}),
     }),
   );
   // A retry keeps existing statuses, so finish the moves before any link can fail.
@@ -417,6 +436,27 @@ export const ensureWarehouse = async ({
     }),
     (itemId) => retiredItemIds.has(itemId),
   );
+  const poolLinkLines = await mapInOrder(
+    PREVIEW_STOCK_POOL_LISTINGS,
+    async ({ listingName, poolName, quantityRequired }) => {
+      const poolId = requiredMapValue(poolIdByName, poolName);
+      const listingId = requiredMapValue(listingIdByName, listingName);
+      const current = v.parse(
+        POOLS.custom.listings.responseSchema,
+        await adminApiCustomRoute(transport, POOLS, "listings", poolId),
+      );
+      if (current.listings.some((link) => link.listing_id === listingId)) {
+        return stockLinkLine("Pool link", poolName, listingName, false);
+      }
+      await namedStep(`${poolName} -> ${listingName}`, () =>
+        adminApiChildCreate(transport, POOLS, "listings", poolId, {
+          listing_id: listingId,
+          quantity_required: quantityRequired,
+        }),
+      );
+      return stockLinkLine("Pool link", poolName, listingName, true);
+    },
+  );
   const linkLines = await ensureItemLinks(
     transport,
     itemIdBySku,
@@ -438,9 +478,11 @@ export const ensureWarehouse = async ({
       .ensured.id,
     lines: [
       attribute.line,
+      ...pools.map((pool) => pool.line),
       ...locationLines,
       ...itemLines,
       ...listingLinkLines,
+      ...poolLinkLines,
       ...linkLines,
     ],
   };

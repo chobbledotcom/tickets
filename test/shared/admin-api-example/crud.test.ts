@@ -232,13 +232,13 @@ describe("documented admin CRUD endpoints", () => {
     )
       // A null date is "no date set" (an attendee row of a date-less booking),
       // not a malformed datetime, so the timezone rule has nothing to check.
-      // A review date is a calendar day, not an instant, so the datetime
-      // rule has nothing to check there.
+      // Review dates and warehouse forecast days are calendar days, not instants.
       .filter(
         ({ field, value, where }) =>
           field === "date" &&
           value !== null &&
-          !where.startsWith("/api/admin/reviews"),
+          !where.startsWith("/api/admin/reviews") &&
+          !where.startsWith("/api/admin/warehouse/forecast"),
       )
       .map(({ value }) => String(value));
 
@@ -301,7 +301,7 @@ describe("documented admin CRUD endpoints", () => {
     ).map((e: EndpointDoc) => Object.keys(JSON.parse(e.response)));
 
     expect(singleResponses.map((keys) => keys.join(","))).toEqual(
-      "attribute category listing attendees group holiday status question bookings page source links item notes images accessories,kit_summary,parents listings location notes images image review".split(
+      "attribute category listing attendees group holiday status question bookings page source links item notes images accessories,kit_summary,parents listings location notes images pool listings allocation image review".split(
         " ",
       ),
     );
@@ -323,13 +323,13 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "DELETE",
     );
 
-    // The twenty-one confirmed content deletes answer with a plain ok. The four
+    // The twenty-three confirmed content deletes answer with a plain ok. The four
     // fixed-page deletes are refusals, because a fixed page cannot be
     // deleted.
     const okDeletes = deletes.filter(
       (endpoint) => "status" in JSON.parse(endpoint.response),
     );
-    expect(okDeletes.length).toBe(21);
+    expect(okDeletes.length).toBe(23);
     for (const endpoint of okDeletes) {
       expect(JSON.parse(endpoint.response)).toEqual({ status: "ok" });
     }

@@ -39,6 +39,8 @@ export type AgentRunLeg = {
   kind: DeliveryLegKind;
   attendeeId: number;
   listingId: number;
+  /** Exact `listing_attendees.id` rows backing this leg on this date. */
+  listingAttendeeIds: readonly number[];
   agentId: number;
   /** Calendar date of this leg (YYYY-MM-DD): the drop-off date for a `start`
    * leg, and the last booked day (`end_at - 1 day`) for an `end` leg. */
@@ -49,6 +51,7 @@ export type AgentRunLeg = {
 };
 
 type RunSheetRow = AssignmentRow & {
+  id: number;
   start_done: number;
   end_done: number;
   start_date: string | null;
@@ -74,6 +77,7 @@ const buildLeg = (
     date,
     done: (isStart ? row.start_done : row.end_done) === 1,
     kind,
+    listingAttendeeIds: [row.id],
     listingId: row.listing_id,
     time: isStart ? row.start_time : row.end_time,
   };
@@ -117,7 +121,16 @@ const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] => {
     const seen = byIdentity.get(key);
     byIdentity.set(
       key,
-      seen === undefined ? leg : { ...seen, done: seen.done && leg.done },
+      seen === undefined
+        ? leg
+        : {
+            ...seen,
+            done: seen.done && leg.done,
+            listingAttendeeIds: [
+              ...seen.listingAttendeeIds,
+              ...leg.listingAttendeeIds,
+            ],
+          },
     );
   }
   return [...byIdentity.values()];
@@ -141,7 +154,7 @@ export const getAgentRunSheet = async (
 ): Promise<AgentRunLeg[]> => {
   if (agentIds.length === 0 || dates.length === 0) return [];
   const rows = await queryAll<RunSheetRow>(
-    sql`SELECT attendee_id, listing_id, start_agent_id, end_agent_id,
+    sql`SELECT id, attendee_id, listing_id, start_agent_id, end_agent_id,
             start_time, end_time, start_done, end_done,
             DATE(start_at) AS start_date, DATE(end_at, '-1 day') AS end_date
      FROM listing_attendees AS ${sqlName(SOURCE)}

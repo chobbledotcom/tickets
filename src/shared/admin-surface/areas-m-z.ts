@@ -257,6 +257,13 @@ export const AREAS_M_Z = {
     prefix: "review",
     singular: "review",
   }),
+  // Staff review upcoming-day stock demand and supply.
+  stockForecast: {
+    audience: STAFF_ADMIN_LEVELS,
+    view: {
+      stockForecast: "/admin/stock/forecast",
+    },
+  },
   // Staff manage the stock that the warehouse holds. Only an owner deletes
   // an item.
   stockItems: stockArea(
@@ -264,6 +271,7 @@ export const AREAS_M_Z = {
     STOCK_TARGETS.stock_item.singular,
     STOCK_TARGETS.stock_item.basePath,
     {
+      stockAllocationTransition: "/admin/stock/allocations/transition",
       stockItemAccessoryAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories`,
       stockItemAccessoryDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories/:accessoryId/detach`,
       stockItemListingAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings`,
@@ -283,6 +291,20 @@ export const AREAS_M_Z = {
     STOCK_TARGETS.stock_location.singular,
     STOCK_TARGETS.stock_location.basePath,
   ),
+  // Staff group interchangeable stock items into pools. Only an owner deletes one.
+  stockPools: recordArea({
+    audience: STAFF_ADMIN_LEVELS,
+    basePath: "/admin/stock/pools",
+    deleteAudience: OWNER_AUDIENCE,
+    extraWrites: {
+      stockPoolListingAttach: "/admin/stock/pools/:id/listings",
+      stockPoolListingDetach:
+        "/admin/stock/pools/:id/listings/:listingId/detach",
+    },
+    name: "stockPools",
+    saveToRecord: true,
+    singular: "stockPool",
+  }),
   // Door staff run the warehouse QR scanner and open scan links.
   stockScanner: {
     audience: DOOR_ADMIN_LEVELS,

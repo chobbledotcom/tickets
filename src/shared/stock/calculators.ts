@@ -27,17 +27,21 @@ import {
 } from "#shared/stock/machines.ts";
 import type { TrackingMode } from "#shared/stock/primitives.ts";
 
-/** The fields of one stock item that the calculators read. */
-export type StockMeasureItem = {
-  readonly heightMm: number | null;
+/** Shared identity, supply, status, and tracking fields of a stock item. */
+export type StockItemCoreFields = {
   readonly id: number;
-  readonly lengthMm: number | null;
-  readonly locationId: number;
   readonly name: string;
   readonly quantity: number;
   readonly sku: string;
   readonly status: StockItemStatus;
   readonly trackingMode: TrackingMode;
+};
+
+/** The fields of one stock item that the calculators read. */
+export type StockMeasureItem = StockItemCoreFields & {
+  readonly heightMm: number | null;
+  readonly lengthMm: number | null;
+  readonly locationId: number;
   readonly weightG: number | null;
   readonly widthMm: number | null;
 };

@@ -3,6 +3,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  allowedItemEventsWithAllocations,
+  itemTransitionBlockedByAllocations,
   movementPlace,
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFacts,
@@ -164,11 +166,56 @@ const CASES: readonly (readonly [
     { hasMultiUnitListingLink: true, location: null },
     "listing_quantity_unit",
   ],
+  [
+    "a missing pool refuses before every other check",
+    { location: null, poolMissing: true, quantity: 2 },
+    "pool_missing",
+  ],
+  [
+    "switching tracking mode with active allocations is refused",
+    {
+      activeAllocationCount: 1,
+      quantity: 5,
+      storedTrackingMode: "unit",
+      trackingMode: "bulk",
+    },
+    "has_active_allocations",
+  ],
+  [
+    "switching tracking mode without active allocations is permitted",
+    {
+      quantity: 5,
+      storedTrackingMode: "unit",
+      trackingMode: "bulk",
+    },
+    null,
+  ],
+  [
+    "lowering bulk quantity below peak active allocation is refused",
+    {
+      peakAllocatedQuantity: 4,
+      quantity: 3,
+      storedTrackingMode: "bulk",
+      trackingMode: "bulk",
+    },
+    "quantity_below_allocated",
+  ],
+  [
+    "lowering bulk quantity to exact peak active allocation is permitted",
+    {
+      peakAllocatedQuantity: 4,
+      quantity: 4,
+      storedTrackingMode: "bulk",
+      trackingMode: "bulk",
+    },
+    null,
+  ],
 ];
 
 /** The status of each reason. This table is independent of production. */
 const STATUSES = {
   accessory_quantity_unit: 400,
+  has_active_allocations: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   idempotency_conflict: 409,
@@ -178,6 +225,8 @@ const STATUSES = {
   not_movable: 409,
   not_retired: 409,
   notFound: 404,
+  pool_missing: 400,
+  quantity_below_allocated: 409,
   quantity_unit: 400,
   refused: 409,
   sku_taken: 400,
@@ -277,5 +326,66 @@ describe("stock item rules", () => {
   it("refuses a blank kind and a blank count mode, and fills neither", () => {
     expect(() => stockItemValues({ itemKind: "" })).toThrow();
     expect(() => stockItemValues({ trackingMode: "" })).toThrow();
+  });
+
+  it("gates manual item transitions based on active allocation counts", () => {
+    // Checked-out allocation blocks every manual event.
+    expect(
+      allowedItemEventsWithAllocations({
+        checkedOutCount: 1,
+        reservedCount: 0,
+        status: "checked_out",
+      }),
+    ).toEqual([]);
+    expect(
+      itemTransitionBlockedByAllocations(
+        { checkedOutCount: 1, reservedCount: 0, status: "available" },
+        "start_maintenance",
+      ),
+    ).toBe(true);
+
+    // Future reservation allows maintenance/damaged/missing and check_in from missing only.
+    expect(
+      allowedItemEventsWithAllocations({
+        checkedOutCount: 0,
+        reservedCount: 2,
+        status: "reserved",
+      }),
+    ).toEqual(["start_maintenance", "report_damaged", "report_missing"]);
+    expect(
+      allowedItemEventsWithAllocations({
+        checkedOutCount: 0,
+        reservedCount: 1,
+        status: "maintenance",
+      }),
+    ).toEqual(["finish_maintenance", "report_damaged", "report_missing"]);
+    expect(
+      allowedItemEventsWithAllocations({
+        checkedOutCount: 0,
+        reservedCount: 1,
+        status: "missing",
+      }),
+    ).toEqual(["check_in"]);
+    expect(
+      itemTransitionBlockedByAllocations(
+        { checkedOutCount: 0, reservedCount: 1, status: "checked_out" },
+        "check_in",
+      ),
+    ).toBe(true);
+    expect(
+      itemTransitionBlockedByAllocations(
+        { checkedOutCount: 0, reservedCount: 1, status: "available" },
+        "retire",
+      ),
+    ).toBe(true);
+
+    // No active allocations: full item machine available.
+    expect(
+      allowedItemEventsWithAllocations({
+        checkedOutCount: 0,
+        reservedCount: 0,
+        status: "missing",
+      }),
+    ).toEqual(["check_in", "retire"]);
   });
 });

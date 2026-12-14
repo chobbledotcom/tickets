@@ -7,6 +7,7 @@ import * as v from "valibot";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
+  type StockItemEvent,
   type StockItemStatus,
   type StockLocationState,
   stockLocationAcceptsPutaway,
@@ -29,10 +30,13 @@ import {
 /** Why the rules refuse a save. */
 export type StockItemRuleFailure =
   | "accessory_quantity_unit"
+  | "has_active_allocations"
   | "listing_quantity_unit"
   | "location_closed"
   | "location_missing"
   | "not_movable"
+  | "pool_missing"
+  | "quantity_below_allocated"
   | "quantity_unit";
 
 /** Why a save writes nothing. */
@@ -45,6 +49,7 @@ export type StockItemSaveFailure =
 /** Why a status command writes nothing. */
 export type StockItemTransitionFailure =
   | StatusTransitionFailure
+  | "has_active_allocations"
   | "has_kit_links"
   | "has_listing_links"
   | "idempotency_conflict";
@@ -68,6 +73,7 @@ export type StockItemFailure =
 export const STOCK_ITEM_FAILURE_STATUS = {
   ...SHARED_STOCK_FAILURE_STATUS,
   accessory_quantity_unit: 400,
+  has_active_allocations: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   idempotency_conflict: 409,
@@ -75,6 +81,8 @@ export const STOCK_ITEM_FAILURE_STATUS = {
   location_closed: 409,
   location_missing: 400,
   not_movable: 409,
+  pool_missing: 400,
+  quantity_below_allocated: 409,
   quantity_unit: 400,
   sku_taken: 400,
 } as const satisfies Record<StockItemFailure, number>;
@@ -86,12 +94,16 @@ export const STOCK_ITEM_FAILURE_STATUS = {
  *  for a new item. `status` is the status of the row before the save. A new
  *  item has the start status. */
 export type StockItemFacts = {
+  readonly activeAllocationCount?: number | undefined;
   readonly hasMultiUnitAccessoryLink: boolean;
   readonly hasMultiUnitListingLink: boolean;
   readonly location: (StockLocationState & { readonly id: number }) | null;
+  readonly peakAllocatedQuantity?: number | undefined;
+  readonly poolMissing?: boolean | undefined;
   readonly quantity: number;
   readonly status: StockItemStatus;
   readonly storedLocationId: number | null;
+  readonly storedTrackingMode?: TrackingMode | null | undefined;
   readonly trackingMode: TrackingMode;
 };
 
@@ -126,18 +138,71 @@ const locationRefusalOrNull = (
   return locationTakes(location, status) ? null : "location_closed";
 };
 
+const trackingModeRefusalOrNull = (
+  facts: StockItemFacts,
+): StockItemRuleFailure | null => {
+  if (
+    (facts.storedTrackingMode ?? facts.trackingMode) !== facts.trackingMode &&
+    (facts.activeAllocationCount ?? 0) > 0
+  ) {
+    return "has_active_allocations";
+  }
+  if (facts.trackingMode !== UNIT_TRACKING_MODE) return null;
+  if (facts.quantity !== UNIT_QUANTITY) return "quantity_unit";
+  if (facts.hasMultiUnitAccessoryLink) return "accessory_quantity_unit";
+  return facts.hasMultiUnitListingLink ? "listing_quantity_unit" : null;
+};
+
 /** Why the rules refuse a save, or null when the save can write. A row that
  *  is one unit has a quantity of 1. */
 export const stockItemRefusalOrNull = (
   facts: StockItemFacts,
 ): StockItemRuleFailure | null => {
-  if (facts.trackingMode === UNIT_TRACKING_MODE) {
-    if (facts.quantity !== UNIT_QUANTITY) return "quantity_unit";
-    if (facts.hasMultiUnitAccessoryLink) return "accessory_quantity_unit";
-    if (facts.hasMultiUnitListingLink) return "listing_quantity_unit";
+  if (facts.poolMissing === true) return "pool_missing";
+  const modeRefusal = trackingModeRefusalOrNull(facts);
+  if (modeRefusal !== null) return modeRefusal;
+  if (facts.quantity < (facts.peakAllocatedQuantity ?? 0)) {
+    return "quantity_below_allocated";
   }
   return locationRefusalOrNull(facts);
 };
+
+/** Counts of active allocations that govern manual item status transitions. */
+export type ItemAllocationState = {
+  readonly checkedOutCount: number;
+  readonly reservedCount: number;
+  readonly status: StockItemStatus;
+};
+
+const RESERVED_ONLY_PERMITTED_EVENTS: readonly StockItemEvent[] = [
+  "start_maintenance",
+  "finish_maintenance",
+  "report_damaged",
+  "report_missing",
+];
+
+/** Whether active booking allocations refuse a manual stock item event.
+ *  Checked-out allocations block every manual event. Future reservations still
+ *  allow maintenance, damage, and missing workflows so operators can repair
+ *  or report gear ahead of hire dates. */
+export const itemTransitionBlockedByAllocations = (
+  state: ItemAllocationState,
+  event: StockItemEvent,
+): boolean => {
+  if (state.checkedOutCount > 0) return true;
+  if (state.reservedCount === 0) return false;
+  if (RESERVED_ONLY_PERMITTED_EVENTS.includes(event)) return false;
+  return !(event === "check_in" && state.status === "missing");
+};
+
+/** The manual item status events permitted under the item's live allocation
+ *  counts, in button order. */
+export const allowedItemEventsWithAllocations = (
+  state: ItemAllocationState,
+): StockItemEvent[] =>
+  STOCK_ITEM_MACHINE.eventsFrom(state.status).filter(
+    (event) => !itemTransitionBlockedByAllocations(state, event),
+  );
 
 /** The values of a save that have a default. A JSON create can leave each
  *  one out. */

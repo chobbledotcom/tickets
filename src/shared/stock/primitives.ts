@@ -108,6 +108,12 @@ export type StockLabelPresetId = v.InferOutput<typeof StockLabelPresetIdSchema>;
 /** The words the activity log uses for a stock item. */
 export const STOCK_ITEM_ACTIVITY_NAME = "Stock item";
 
+/** The words the activity log uses for a stock pool. */
+export const STOCK_POOL_ACTIVITY_NAME = "Stock pool";
+
+/** The words the activity log uses for a stock allocation. */
+export const STOCK_ALLOCATION_ACTIVITY_NAME = "Stock allocation";
+
 /** What a new stock item holds when its write names no value: a single
  *  main item. The column defaults, the form, and the write all read these. */
 export const STOCK_ITEM_DEFAULTS = {
@@ -138,6 +144,11 @@ export const readOptionalQuantityField = (form: FormParams): number | null => {
   return raw === "" ? UNIT_QUANTITY : parseSignedInt(raw);
 };
 
+/** First field path key reported by a failed Valibot parse, if any. */
+export const firstIssueKey = (
+  issues: readonly v.BaseIssue<unknown>[],
+): unknown => issues[0]?.path?.[0]?.key;
+
 /** Validate an Attach link form against its API body schema so HTML and JSON
  *  doors apply the same whole-number and default rules. */
 export const parseAttachLinkBody = <
@@ -150,9 +161,10 @@ export const parseAttachLinkBody = <
 ): Result<v.InferOutput<Schema>, MissingError | "quantity_invalid"> => {
   const parsed = v.safeParse(schema, raw);
   if (!parsed.success) {
-    const firstKey = parsed.issues[0]?.path?.[0]?.key;
     return errorResult(
-      firstKey === "quantity_required" ? "quantity_invalid" : missingError,
+      firstIssueKey(parsed.issues) === "quantity_required"
+        ? "quantity_invalid"
+        : missingError,
     );
   }
   return okResult(parsed.output);

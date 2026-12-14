@@ -53,6 +53,26 @@ export const UpdateItemListingBodySchema = v.object({
   quantity_required: PositiveWholeNumber,
 });
 
+/** Shared Admin API child contract for parent-to-listing link endpoints. */
+export const listingLinkChildApi = <RowSchema extends v.GenericSchema>(
+  rowSchema: RowSchema,
+): {
+  readonly createBodySchema: typeof AttachItemListingBodySchema;
+  readonly idParam: "listingId";
+  readonly path: "listings";
+  readonly responseSchema: v.LooseObjectSchema<
+    { readonly listing: RowSchema },
+    undefined
+  >;
+  readonly updateBodySchema: typeof UpdateItemListingBodySchema;
+} => ({
+  createBodySchema: AttachItemListingBodySchema,
+  idParam: "listingId",
+  path: "listings",
+  responseSchema: v.looseObject({ listing: rowSchema }),
+  updateBodySchema: UpdateItemListingBodySchema,
+});
+
 /** Use the API rules for the selected record and the optional quantity. */
 export const readLinkTargetForm =
   <Missing extends string>(field: string, missing: Missing) =>
@@ -105,3 +125,17 @@ export const attachableListingChoices = <
   listings: readonly Listing[],
   linkedListingIds: ReadonlySet<number>,
 ): Listing[] => listings.filter((listing) => !linkedListingIds.has(listing.id));
+
+/** Reverse chronological attachable listings not already present in `linked`. */
+export const attachableListingChoicesFor = <
+  Listing extends { readonly id: number },
+>(
+  allListings: readonly Listing[] | undefined,
+  linked: readonly { readonly listingId: number }[],
+): Listing[] =>
+  allListings
+    ? attachableListingChoices(
+        allListings.toReversed(),
+        new Set(linked.map((link) => link.listingId)),
+      )
+    : [];

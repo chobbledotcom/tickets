@@ -358,8 +358,10 @@ export const inspectResponseSchema = <
   stockTargetVariant(
     {
       accessories: v.array(InspectAccessoryWireSchema),
+      allocated_quantity: NonNegativeWholeNumber,
       allowed_events: v.array(STOCK_ITEM_MACHINE.EventSchema),
       attributes: v.array(InspectAttributeWireSchema),
+      checked_out_quantity: NonNegativeWholeNumber,
       item: itemSchema,
       kit_summary: KitSummarySchema,
       location: InspectLocationRefWireSchema,

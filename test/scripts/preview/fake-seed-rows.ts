@@ -66,6 +66,7 @@ export type ResourceKind =
   | "listing"
   | "location"
   | "page"
+  | "pool"
   | "review";
 
 export type AnyRow = Record<string, unknown> & { id: number; name: string };
@@ -150,6 +151,7 @@ export const seedRowBuilders = (
     attribute_option_ids: [],
     height_mm: null,
     length_mm: null,
+    pool_id: null,
     width_mm: null,
     ...body,
     id,
@@ -194,6 +196,10 @@ export const seedRowBuilders = (
     name: body.name as string,
     parent: null,
     slug: body.slug as string,
+  }),
+  pool: (id, body) => ({
+    id,
+    name: body.name as string,
   }),
   review: (id, body) => ({
     date: body.date as string,

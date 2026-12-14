@@ -1,0 +1,39 @@
+import { trailModelFrom } from "#scripts/verify-models/spec.ts";
+
+/* jscpd:ignore-start -- static data, not code */
+const model = {
+  context: [
+    "verification/ModelRules.tla",
+    "scripts/verify-models/stock-allocations-observed.ts",
+    "scripts/verify-models/stock-allocations.ts",
+    "scripts/verify-models/stock-fixtures.ts",
+    "scripts/verify-models/stock-link-model.ts",
+    "scripts/verify-models/subscriptions/environment.ts",
+    "src/shared/db/stock/allocation-guards.ts",
+    "src/shared/db/stock/allocation-transitions.ts",
+    "src/shared/db/stock/allocations.ts",
+    "src/shared/db/stock/items.ts",
+    "src/shared/stock/allocations.ts",
+    "src/shared/stock/items.ts",
+    "src/shared/stock/machines.ts",
+  ],
+  controls: [
+    ["overlapping unit reservation accepted", "step", "overlapAllowed"],
+    ["second simultaneous physical unit check-out", "step", "doubleCheckout"],
+    [
+      "bulk loss without decrementing stored quantity",
+      "step",
+      "lostNoDecrement",
+    ],
+    ["a start outside the allocation domain", "initial", "invalidBefore"],
+  ],
+  module: "StockAllocations",
+} as const;
+/* jscpd:ignore-end */
+
+export const stockAllocationsVerification = trailModelFrom(
+  async () =>
+    (await import("#scripts/verify-models/stock-allocations.ts"))
+      .stockAllocationsModel,
+  model,
+);

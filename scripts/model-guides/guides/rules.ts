@@ -64,7 +64,7 @@ export const modelRules: ModelGuide = {
     },
     {
       code: [],
-      rules: ["ChecksStillPass"],
+      rules: ["ChecksStillPass", "ObservedStepMatches"],
       title: "A later success cannot erase a failure",
       values: [
         { name: "previousChecksPassed", value: "TRUE" },
@@ -72,7 +72,7 @@ export const modelRules: ModelGuide = {
         { name: "next value", value: "FALSE" },
         { name: "a later check", value: "TRUE leaves the result FALSE" },
       ],
-      what: "The rule joins the earlier verdict with the current verdict. Once the result is FALSE, it stays FALSE. A bad event therefore remains visible after a later good event.",
+      what: "The rule joins the earlier verdict with the current verdict. Once the result is FALSE, it stays FALSE. ObservedStepMatches checks both the observed outcome and the observed after-state through ChecksStillPass so a bad step remains visible after later valid steps.",
     },
     {
       code: [],

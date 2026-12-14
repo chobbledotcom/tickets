@@ -13,6 +13,7 @@ import {
   type TxScope,
 } from "#db/client.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import { attendeeActiveAllocationsStatement } from "#db/stock/allocation-guards.ts";
 import { liveBookingOfAttendees } from "#db/subscriptions.ts";
 import { t } from "#i18n";
 import {
@@ -59,6 +60,7 @@ const admissionFor = (reason: string | null): PaymentMoveAdmission =>
 const moveSnapshot = (
   rows: readonly StoredMoveWork[],
   holdsLiveSubscription: boolean,
+  holdsActiveStock: boolean,
 ): PaymentMoveSnapshot => {
   const mirrors = rows.map((row) => row.protected_state);
   const storedAuthorityStates = new Set(
@@ -75,14 +77,17 @@ const moveSnapshot = (
   const subscriptionRefusal = holdsLiveSubscription
     ? t("error.subscription_live")
     : null;
+  const stockRefusal = holdsActiveStock ? t("error.stock_allocated") : null;
   const refusalFor = (move: RowMove): string | null =>
     (move === "delete" ? subscriptionRefusal : null) ??
     mirroredMoveRefusalOrNull(mirrors, move) ??
     refundMoveRefusalOrNull(authorityStates, move);
+  const admissionOf = (move: RowMove): PaymentMoveAdmission =>
+    admissionFor(stockRefusal !== null ? stockRefusal : refusalFor(move));
   return {
     admission: {
-      delete: admissionFor(refusalFor("delete")),
-      merge: admissionFor(refusalFor("merge")),
+      delete: admissionOf("delete"),
+      merge: admissionOf("merge"),
     },
     work: paymentWorkForMirrors(
       mirrors,
@@ -91,23 +96,23 @@ const moveSnapshot = (
   };
 };
 
-/** The reads a move decision rests on: the payment work of the attendees, and
- * any of their bookings whose subscription still charges. */
-/** Read the payment-move decision with `runReads`: the primary for a page,
- * or the transaction of the writer. The rows contain no attendee PII and are
- * bounded by attendee id. */
+/** The reads a move decision needs: payment work, live subscriptions, and
+ * active stock allocations on the attendees' bookings. */
 const snapshotReadBy =
   (runReads: BatchExecutor) =>
   async (attendeeIds: readonly number[]): Promise<PaymentMoveSnapshot> => {
-    const [work, live] = await runReads([
+    const [work, live, activeStock] = await runReads([
       moveWorkStatement(attendeeIds),
       liveBookingOfAttendees(attendeeIds),
+      attendeeActiveAllocationsStatement(attendeeIds),
     ]);
     return moveSnapshot(
       resultRows<StoredMoveWork>(
         requireValue(work, "Payment work read is missing"),
       ),
       requireValue(live, "Subscription read is missing").rows.length > 0,
+      requireValue(activeStock, "Stock allocation read is missing").rows
+        .length > 0,
     );
   };
 

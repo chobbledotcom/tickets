@@ -88,6 +88,7 @@ const ITEM_MOVES = {
     release: "available",
     report_damaged: "damaged",
     report_missing: "missing",
+    start_maintenance: "maintenance",
   },
   retired: {},
 } as const;
@@ -130,6 +131,7 @@ const ITEM_BUTTONS = {
     "release",
     "check_out",
     "dispatch_transfer",
+    "start_maintenance",
     "report_damaged",
     "report_missing",
   ],

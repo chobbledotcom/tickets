@@ -26,8 +26,10 @@ describe("resource features", () => {
       questions: "questions",
       redirects: undefined,
       "site-pages": "site",
+      "stock-allocations": "warehouse",
       "stock-items": "warehouse",
       "stock-locations": "warehouse",
+      "stock-pools": "warehouse",
       warehouse: "warehouse",
     });
   });

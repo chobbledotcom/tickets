@@ -9,7 +9,7 @@ import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { type TxScope, withTransaction } from "#db/client.ts";
 import { checkGroupListingSettings } from "#db/groups/homogeneity.ts";
 import { getGroupsById, getListingsByGroupIds } from "#db/groups.ts";
 import {
@@ -29,6 +29,11 @@ import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import {
+  listingActiveAllocationsProbe,
+  listingHasActiveAllocationsOn,
+} from "#db/stock/allocation-guards.ts";
+import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { liveListingRefusal } from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -124,14 +129,7 @@ type ListingUpdateCheck = (
   preloaded: ListingValidationContext | undefined,
 ) => Promise<string | null>;
 
-/** The package-membership error for a listing joining `group`, or null when the
- * group is not a package or the listing is a valid member. A package member
- * must not be priced by the buyer or be another listing's add-on. It can gate
- * children only on a VISIBLE package. A hidden package collapses members to
- * the package name. Allowing a member's child selector exposes them. Shares
- * the rules with the group-side save via {@link packageMemberError}. (Brand-new
- * child edges submitted on the same write are caught before the row commits
- * in the API's prepareChildEdges.) */
+/** The package-membership error for a listing joining `group`, or null. */
 const packageMembershipError = async (
   group: Group,
   name: string,
@@ -315,12 +313,20 @@ export const validateListingInput = async (
  * whose subscription still charges refuses, because the bookings go with the
  * listing. A stock item that names the listing refuses. A deleted listing
  * serves no page, so the deactivation add-on rule applies too. */
+const stockLinkDeleteChecks = (
+  [tables.stock_item_listings, tables.stock_pool_listings] as const
+).map((linkTable) =>
+  refusalWhileRows(
+    (listingId) => from(linkTable).where({ listingId }).probe(),
+    () => t("error.listing_has_stock"),
+  ),
+);
+
 const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
   liveListingRefusal,
-  refusalWhileRows(
-    (listingId) =>
-      from(tables.stock_item_listings).where({ listingId }).probe(),
-    () => t("error.listing_has_stock"),
+  ...stockLinkDeleteChecks,
+  refusalWhileRows(listingActiveAllocationsProbe, () =>
+    t("error.stock_allocated"),
   ),
   (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
 ];
@@ -419,8 +425,9 @@ export const toggleListingActive = async (
     async (tx): Promise<ToggleActiveResult | null> => {
       // The stored state decides, not the loaded row. Replica lag can leave
       // the row stale, so deciding noChange from it skips the operator's write.
-      const [row] = resultRows(
-        await tx.execute(records.listings.byId(listingId).pick("active")),
+      const row = await firstRowOn(
+        tx,
+        records.listings.byId(listingId).pick("active"),
       );
       // The listing vanished under a concurrent delete. There is nothing to
       // toggle.
@@ -471,5 +478,17 @@ export const refuseUndatedListingSwitch = async (
 ): Promise<string | null> => {
   const addOnRefusal = await listingSaveOrphanedAddOnTx(tx, listingId, input);
   if (addOnRefusal !== null) return addOnRefusal;
+  const stored = await firstRowOn(
+    tx,
+    records.listings.byId(listingId).pick("date", "listingType"),
+  );
+  if (
+    stored !== undefined &&
+    stored.listingType === "standard" &&
+    (input.date ?? stored.date) !== stored.date &&
+    (await listingHasActiveAllocationsOn(tx, listingId))
+  ) {
+    return t("error.listing_date_has_stock_allocations");
+  }
   return refuseUndatedSwitchTx(tx, listingId, input.listingType ?? "standard");
 };

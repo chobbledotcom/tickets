@@ -24,6 +24,7 @@ import {
 } from "#scripts/model-guides/guides/records.ts";
 import { modelRules } from "#scripts/model-guides/guides/rules.ts";
 import { sealedOrder } from "#scripts/model-guides/guides/sealed-order.ts";
+import { stockAllocations } from "#scripts/model-guides/guides/stock-allocations.ts";
 import { stockRecordExtras } from "#scripts/model-guides/guides/stock-extras.ts";
 import {
   stockCommandRules,
@@ -65,6 +66,7 @@ const GUIDE_BY_MODULE = {
   SealedOrder: sealedOrder,
   SharedGroupCapacity: sharedGroupCapacity,
   SquareLinkEnd: squareLinkEnd,
+  StockAllocations: stockAllocations,
   StockCommandRules: stockCommandRules,
   StockItemCommands: stockItemCommands,
   StockKitLinks: stockKitLinks,

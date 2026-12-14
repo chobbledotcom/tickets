@@ -71,8 +71,13 @@ import {
   wireWarehouseScanResult,
 } from "#shared/stock/wire.ts";
 import { isStaffRole } from "#types";
+import {
+  handleWarehouseForecast,
+  stockAllocationApiRoutes,
+} from "./api-stock-allocations.ts";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
 import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
+import { stockPoolApiRoutes } from "./api-stock-pools.ts";
 import {
   handleStockItemMove,
   handleWarehouseInspect,
@@ -304,6 +309,7 @@ const warehouseSettingsPayload = () =>
 
 const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
+    forecast: handleWarehouseForecast,
     inspect: handleWarehouseInspect,
     labels: warehouseReadRoute(async (request) => {
       const loaded = await loadStockLabelsForParams(
@@ -370,7 +376,9 @@ const warehouseSettingsApiRoutes = customResourceRoutes(
 );
 
 export const warehouseApiRoutes = {
+  ...stockAllocationApiRoutes,
   ...stockItemApiRoutes,
   ...stockLocationApiRoutes,
+  ...stockPoolApiRoutes,
   ...warehouseSettingsApiRoutes,
 };

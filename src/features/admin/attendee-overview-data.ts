@@ -41,6 +41,10 @@ import {
   openBookedLineAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import {
+  type ActiveBookingAllocation,
+  readAttendeeActiveAllocations,
+} from "#db/stock/allocation-reads.ts";
+import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,
 } from "#routes/admin/attendee-line-answers.ts";
@@ -77,6 +81,7 @@ export type AttendeeOverviewBundle = {
   readonly pastOrderValue: number;
   readonly previousBookings: PreviousBooking[];
   readonly statuses: AttendeeStatus[];
+  readonly stockAllocations: readonly ActiveBookingAllocation[];
   readonly warnings: AttendeePageWarnings;
 };
 
@@ -139,11 +144,10 @@ export const loadAttendeeOverviewBatch = async (
   const presentHashes = presentContactHashes(hashes);
   const planIds = bookedPlanListingIds(entity);
 
-  const fetched = await fetchOverviewBatchRows(
-    attendee.id,
-    presentHashes,
-    planIds,
-  );
+  const [fetched, stockAllocations] = await Promise.all([
+    fetchOverviewBatchRows(attendee.id, presentHashes, planIds),
+    readAttendeeActiveAllocations(attendee.id),
+  ]);
   const contactRowsByHash = new Map(
     fetched.contactRows.map((row) => [row.contactHash, row]),
   );
@@ -193,6 +197,7 @@ export const loadAttendeeOverviewBatch = async (
     notes,
     ...pastOrders,
     statuses: fetched.statuses,
+    stockAllocations,
     warnings: buildAttendeePageWarnings(entity, {
       hasAssignedPlanSite: fetched.hasAssignedPlanSite,
       hiddenAnswers,

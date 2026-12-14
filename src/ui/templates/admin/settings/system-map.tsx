@@ -154,8 +154,14 @@ const MachineSection = ({ machine }: { machine: ViewMachine }): JSX.Element => (
 /* jscpd:ignore-start -- static data, not code */
 const ANOMALY_MESSAGE_KEYS: Record<SchemaAnomaly["key"], string> = {
   stock_accessory_cycle: "schema.check.stock_accessory_cycle",
+  stock_allocation_dangling_ref: "schema.check.stock_allocation_dangling_ref",
+  stock_allocation_over_checked_out:
+    "schema.check.stock_allocation_over_checked_out",
+  stock_allocation_status_mismatch:
+    "schema.check.stock_allocation_status_mismatch",
   stock_dangling_link: "schema.check.stock_dangling_link",
   stock_item_missing_location: "schema.check.stock_item_missing_location",
+  stock_item_missing_pool: "schema.check.stock_item_missing_pool",
   stock_item_retired_with_links: "schema.check.stock_item_retired_with_links",
   stock_location_invalid_parent: "schema.check.stock_location_invalid_parent",
   stock_location_retired_non_empty:

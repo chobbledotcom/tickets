@@ -39,6 +39,8 @@ const REFUSALS: Record<AttendeeEditFailure, string> = {
     "A line that the update removes holds answers. Send deleteRemovedAnswers: true to remove it and delete its answers.",
   capacity_exceeded: "Two lines book the same slot",
   no_lines: "Add at least one booking line",
+  stock_allocated:
+    "A line with active stock allocations cannot be removed, zeroed, or moved to different dates. Return or cancel its stock first.",
   subscription_live:
     "A line with a running subscription cannot be removed. Cancel the subscription first.",
   tax_changed:

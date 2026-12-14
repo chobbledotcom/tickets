@@ -381,6 +381,7 @@
   "error.recurring_interval_required": "Choose how often the subscription charges.",
   "error.recurring_needs_ticket_price": "A subscription needs a price above zero. The buyer pays that price on the first day.",
   "error.recurring_needs_stripe": "Only Stripe can charge a subscription. Clear the recurring price and choose Never, or use Stripe for payments.",
+  "error.listing_date_has_stock_allocations": "This listing has orders with assigned stock. Return or cancel that stock before changing the date.",
   "success.listing_created": "Listing created",
   "success.listing_deleted": "Listing deleted",
   "success.required_children_updated": "Required children updated",

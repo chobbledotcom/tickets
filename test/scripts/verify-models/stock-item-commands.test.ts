@@ -39,9 +39,9 @@ const OUTCOMES = {
   not_retired: 7,
   notFound: 15,
   parent_retired: 1,
-  refused: 61,
+  refused: 60,
   stale: 104,
-  written: 51,
+  written: 52,
 };
 
 /** Each negative control, with the fact that it changes. */

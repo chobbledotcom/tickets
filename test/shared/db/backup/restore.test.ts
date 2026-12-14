@@ -87,6 +87,55 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     });
   });
 
+  it("restores stock pools, pool links, and stock allocations intact", async () => {
+    const listing = await createTestListing({ name: "Bell Tent Hire" });
+    await bookTestAttendee([listing.id], "Sam Camper", "sam@example.test");
+    const line = await queryOne<{ id: number }>(
+      sql`SELECT id FROM listing_attendees WHERE listing_id = ${listing.id}`,
+    );
+    await getDb().batch(
+      [
+        sql`INSERT INTO stock_locations (id, kind, path, path_index, name, notes, status, revision, scan_token, scan_token_index)
+            VALUES (1, 'site', 'WH1', 'idx-wh1', 'Warehouse', '', 'active', 1, 'enc:l1', 'tok-l1')`,
+        sql`INSERT INTO stock_pools (id, name, name_index) VALUES (1, 'enc:Bell Tents', 'idx-bell')`,
+        sql`INSERT INTO stock_items (id, location_id, pool_id, item_kind, tracking_mode, sku, sku_index, name, description, quantity, status, revision, scan_token, scan_token_index)
+            VALUES (1, 1, 1, 'primary', 'unit', 'enc:TENT-01', 'idx-t1', 'enc:Tent 1', '', 1, 'reserved', 1, 'enc:i1', 'tok-i1')`,
+        sql`INSERT INTO stock_pool_listings (pool_id, listing_id, quantity_required)
+            VALUES (1, ${listing.id}, 2)`,
+        sql`INSERT INTO stock_allocations (id, listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+            VALUES (1, ${line!.id}, 1, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+      ],
+      "write",
+    );
+
+    await restoreFromZip(await createBackupZip());
+
+    expect(await queryAll(sql`SELECT id, name_index FROM stock_pools`)).toEqual(
+      [{ id: 1, name_index: "idx-bell" }],
+    );
+    expect(await queryAll(sql`SELECT id, pool_id FROM stock_items`)).toEqual([
+      { id: 1, pool_id: 1 },
+    ]);
+    expect(
+      await queryAll(
+        sql`SELECT pool_id, listing_id, quantity_required FROM stock_pool_listings`,
+      ),
+    ).toEqual([{ listing_id: listing.id, pool_id: 1, quantity_required: 2 }]);
+    expect(
+      await queryAll(
+        sql`SELECT id, listing_attendee_id, stock_item_id, quantity, status FROM stock_allocations`,
+      ),
+    ).toEqual([
+      {
+        id: 1,
+        listing_attendee_id: line!.id,
+        quantity: 1,
+        status: "reserved",
+        stock_item_id: 1,
+      },
+    ]);
+  });
+
   it("backs up and restores selections before the attribute link migration", async () => {
     const listing = await createTestListing({ name: "Old listing" });
     const {

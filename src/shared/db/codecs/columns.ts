@@ -50,6 +50,7 @@ import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   STOCK_ITEM_FIELDS,
   STOCK_LOCATION_FIELDS,
+  STOCK_POOL_FIELDS,
 } from "#shared/stock/fields.ts";
 import type {
   RecurringIntervalChoice,
@@ -224,6 +225,10 @@ export const CODECS = {
     path_index: typed<BlindIndex>(),
     scan_token: sealed,
     scan_token_index: typed<BlindIndex>(),
+  },
+  stock_pools: {
+    ...fieldCodecs("stock_pools", STOCK_POOL_FIELDS),
+    name_index: typed<BlindIndex>(),
   },
   system_notes: { note: typed<EnvKeyEncrypted | OwnerKeyEncrypted>() },
   users: {

@@ -47,15 +47,79 @@ export const stockIdentityColumns = <
   recordLinkColumn("common.name", "stockItem", idOf, (row) => row.name),
 ];
 
-/** Linked stock shows the quantity that the parent needs. */
-export const stockMemberColumns = <
-  Row extends StockMemberSummary & { readonly quantityRequired: number },
->(): TableColumn<Row>[] => [
-  ...stockIdentityColumns<Row>((row) => row.itemId),
-  wordColumn("stock.item.status", "stock.item_status", "status"),
-  translatedTableColumn("stock.item.location", (row) => row.locationPath),
-  quantityRequiredColumn((row) => row.quantityRequired),
+const locationColumn = <
+  Row extends Pick<StockMemberSummary, "locationPath">,
+>(): TableColumn<Row> =>
+  translatedTableColumn("stock.item.location", (row) => row.locationPath);
+
+const itemStatusColumn = <
+  Row extends Pick<StockMemberSummary, "status">,
+>(): TableColumn<Row> =>
+  wordColumn("stock.item.status", "stock.item_status", "status");
+
+type StockRowCore = Pick<
+  StockMemberSummary,
+  "locationPath" | "name" | "sku" | "status"
+>;
+
+const makeStockColumns =
+  <Base extends StockRowCore>(
+    idOf: (row: Base) => number,
+    tail: TableColumn<Base>,
+    statusFirst = false,
+  ) =>
+  <Row extends Base>(): TableColumn<Row>[] =>
+    [
+      ...stockIdentityColumns<Base>(idOf),
+      ...(statusFirst
+        ? [itemStatusColumn<Base>(), locationColumn<Base>()]
+        : [locationColumn<Base>(), itemStatusColumn<Base>()]),
+      tail,
+    ] as TableColumn<Row>[];
+
+/** Identity, location, status, and quantity columns shared by stock item lists
+ *  and pool member tables. */
+export const stockItemSummaryColumns = makeStockColumns<
+  StockRowCore & { readonly id: number; readonly quantity: number }
+>(
+  (row) => row.id,
+  translatedTableColumn("stock.item.quantity", (row) => row.quantity),
+);
+
+/** Linked record name link plus required quantity columns for link tables. */
+export const namedLinkColumns = <Row,>(
+  labelKey: string,
+  route: Parameters<typeof recordLinkColumn>[1],
+  idOf: (row: Row) => number,
+  nameOf: (row: Row) => string,
+  quantityOf: (row: Row) => number,
+): TableColumn<Row>[] => [
+  recordLinkColumn(labelKey, route, idOf, nameOf),
+  quantityRequiredColumn(quantityOf),
 ];
+
+/** Props shared by tables that fall back to an empty-state paragraph. */
+export type TableRowsProps<Row> = {
+  readonly rows: readonly Row[];
+  readonly table: TableDefinition<Row>;
+};
+
+/** Render `table` when `rows` is non-empty, or a translated empty paragraph. */
+export const TableOrEmpty = <Row,>({
+  emptyKey,
+  rows,
+  table,
+}: TableRowsProps<Row> & { readonly emptyKey: string }): JSX.Element =>
+  rows.length === 0 ? <p>{t(emptyKey)}</p> : renderTable(table, rows);
+
+/** Linked stock shows the quantity that the parent needs. */
+export const stockMemberColumns = makeStockColumns<
+  StockMemberSummary & { readonly quantityRequired: number }
+>(
+  (row) => row.itemId,
+  quantityRequiredColumn((row) => row.quantityRequired),
+  true,
+);
 
 /** A read-only relationship table retains the record links but has no Detach column. */
 export const stockLinkTable = <Row,>(
@@ -113,7 +177,7 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
 }): JSX.Element => (
   <Panel title={t(labels.heading)}>
     {children}
-    {rows.length === 0 ? <p>{t(labels.emptyKey)}</p> : renderTable(table, rows)}
+    <TableOrEmpty emptyKey={labels.emptyKey} rows={rows} table={table} />
     {choices.length === 0 ? null : (
       <AdminPostForm action={attachAction} layout="inline">
         <label>

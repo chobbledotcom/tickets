@@ -4,12 +4,13 @@
  */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
+import { readBatchPrimary } from "#db/read.ts";
 import { existsOn } from "#db/record-table.ts";
 import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Joins, Query, Spec } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
-import type { RowsStatement } from "#db/sql.ts";
+import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
@@ -18,6 +19,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
+  STOCK_POOL_ACTIVITY_NAME,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
@@ -58,8 +60,9 @@ export const logItemLinkActivity = (
   verb: "attached" | "detached" | "updated",
   kind: "accessory" | "listing",
   targetName: string,
+  activityName = STOCK_ITEM_ACTIVITY_NAME,
 ): Promise<unknown> =>
-  logNameActivity(STOCK_ITEM_ACTIVITY_NAME)(
+  logNameActivity(activityName)(
     itemName,
     `${verb} ${kind} '${targetName}'`,
     tx,
@@ -73,18 +76,21 @@ const confirmLinkDetach =
       ? null
       : "confirmation_mismatch";
 
+/** Planned write outcome returned by a link-command preparation callback. */
+export type PlannedLinkWrite<Row> = {
+  readonly itemName: string;
+  readonly row: Row;
+  readonly targetName: string;
+  readonly write: Parameters<TxScope["execute"]>[0];
+};
+
 /** Run a planned link write inside a transaction and log the change. */
 export const commitLinkWrite = <Row, Failure extends string>(spec: {
+  readonly activityName?: string | undefined;
   readonly kind: "accessory" | "listing";
-  readonly run: (tx: TxScope) => Promise<
-    | { readonly refusal: Failure }
-    | {
-        readonly itemName: string;
-        readonly row: Row;
-        readonly targetName: string;
-        readonly write: Parameters<TxScope["execute"]>[0];
-      }
-  >;
+  readonly run: (
+    tx: TxScope,
+  ) => Promise<{ readonly refusal: Failure } | PlannedLinkWrite<Row>>;
   readonly verb: "attached" | "updated";
 }): Promise<Result<Row, Failure>> =>
   withTransaction(async (tx) => {
@@ -97,6 +103,7 @@ export const commitLinkWrite = <Row, Failure extends string>(spec: {
       spec.verb,
       spec.kind,
       planned.targetName,
+      spec.activityName,
     );
     return okResult(planned.row);
   });
@@ -164,56 +171,94 @@ export const stockMemberResolver = (
   };
 };
 
-type LinkTableName = "stock_item_accessories" | "stock_item_listings";
+type LinkTableName =
+  | "stock_item_accessories"
+  | "stock_item_listings"
+  | "stock_pool_listings";
 type LinkUpdate<Name extends LinkTableName> = (
   itemId: number,
   childId: number,
   changes: Parameters<typeof update<Name>>[1],
 ) => ReturnType<ReturnType<typeof update<Name>>["where"]>;
 
-const bindLinkTable = <Name extends LinkTableName, const JoinSpec extends Spec>(
+const bindLinkTable = <
+  Name extends LinkTableName,
+  const JoinSpec extends Spec,
+  ParentKey extends string,
+  ChildKey extends string,
+>(
   table: TableHandle<Name>,
   joins: Joins<Name, JoinSpec>,
-  where: (
-    itemId: number,
-    childId: number,
-  ) => Parameters<ReturnType<typeof deleteFrom<Name>>["where"]>[0] &
-    Parameters<ReturnType<typeof from<Name, JoinSpec>>["where"]>[0],
-) => ({
-  joined: (itemId: number, childId: number) =>
-    from(table, joins).where(where(itemId, childId)),
-  remove: (itemId: number, childId: number) =>
-    deleteFrom(table).where(where(itemId, childId)),
-  update: ((itemId, childId, changes) =>
-    update(table, changes).where(where(itemId, childId))) as LinkUpdate<Name>,
-});
+  keys: readonly [ParentKey, ChildKey],
+) => {
+  const [parentKey, childKey] = keys;
+  const where = (itemId: number, childId: number) =>
+    ({ [childKey]: childId, [parentKey]: itemId }) as Parameters<
+      ReturnType<typeof deleteFrom<Name>>["where"]
+    >[0] &
+      Parameters<ReturnType<typeof from<Name, JoinSpec>>["where"]>[0];
+  return {
+    joined: (itemId: number, childId: number) =>
+      from(table, joins).where(where(itemId, childId)),
+    remove: (itemId: number, childId: number) =>
+      deleteFrom(table).where(where(itemId, childId)),
+    update: ((itemId, childId, changes) =>
+      update(table, changes).where(where(itemId, childId))) as LinkUpdate<Name>,
+  };
+};
 
+/* jscpd:ignore-start -- static data, not code */
 const linkTableOps = {
   stock_item_accessories: bindLinkTable(
     tables.stock_item_accessories,
     { accessoryItem: {}, parentItem: {} },
-    (parentItemId, accessoryItemId) => ({ accessoryItemId, parentItemId }),
+    ["parentItemId", "accessoryItemId"],
   ),
   stock_item_listings: bindLinkTable(
     tables.stock_item_listings,
     { listing: {}, stockItem: {} },
-    (stockItemId, listingId) => ({ listingId, stockItemId }),
+    ["stockItemId", "listingId"],
+  ),
+  stock_pool_listings: bindLinkTable(
+    tables.stock_pool_listings,
+    { listing: {}, pool: {} },
+    ["poolId", "listingId"],
   ),
 } as const;
+/* jscpd:ignore-end */
+
+export const LINK_ACTIVITY_NAMES: Record<LinkTableName, string> = {
+  stock_item_accessories: STOCK_ITEM_ACTIVITY_NAME,
+  stock_item_listings: STOCK_ITEM_ACTIVITY_NAME,
+  stock_pool_listings: STOCK_POOL_ACTIVITY_NAME,
+};
+
+/** Read a parent's child links on primary, or null when the parent is gone. */
+export const readParentLinksOnPrimary = async <Link>(
+  parentProbe: SqlStatement,
+  linksQuery: RowsStatement<Link>,
+): Promise<Link[] | null> => {
+  const [exists, links] = await readBatchPrimary([parentProbe, linksQuery]);
+  return exists.length === 0 ? null : links;
+};
+
+/** Selector callback passed to `pairLinkOps` to read one joined link row. */
+export type LinkPairSelect<Name extends LinkTableName, Stored> = (
+  scoped: ReturnType<(typeof linkTableOps)[Name]["joined"]>,
+) => RowsStatement<Stored>;
 
 /** Build the transactional pair reader, updater, and plain/confirmed detachers
- *  for one stock item link table. */
+ *  for one stock link table. */
 export const pairLinkOps = <
   Name extends LinkTableName,
   Stored extends { readonly itemName: string; readonly targetName: string },
 >(
   table: TableHandle<Name>,
   kind: "accessory" | "listing",
-  select: (
-    scoped: ReturnType<(typeof linkTableOps)[Name]["joined"]>,
-  ) => RowsStatement<Stored>,
+  select: LinkPairSelect<Name, Stored>,
 ) => {
   const ops = linkTableOps[table.name];
+  const activityName = LINK_ACTIVITY_NAMES[table.name];
   const read = (tx: TxScope, itemId: number, childId: number) =>
     firstRowOn(
       tx,
@@ -240,6 +285,7 @@ export const pairLinkOps = <
         "detached",
         kind,
         stored.targetName,
+        activityName,
       );
       return okResult(undefined);
     });

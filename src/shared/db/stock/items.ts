@@ -7,59 +7,54 @@
  * write.
  */
 
-import { queryAllPrimary, type TxScope } from "#db/client.ts";
-import { columnsNamed } from "#db/picked-columns.ts";
+import type { TxScope } from "#db/client.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
-import { recordsOf } from "#db/record-table.ts";
-import { desc } from "#db/select/expression.ts";
+import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   hasKitLinks,
   hasMultiUnitAccessoryLink,
-  itemKitReads,
-  kitMembersOf,
-  type StockItemKitMember,
 } from "#db/stock/accessories.ts";
+import {
+  itemAllocationFactsOn,
+  syncUnitItemStatusOn,
+} from "#db/stock/allocation-guards.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
   hasListingLinks,
   hasMultiUnitListingLink,
-  itemListingsQuery,
-  type StockItemListingMember,
 } from "#db/stock/item-listings.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
+import { stockPoolChoicesQuery } from "#db/stock/pools.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
+  findStockRow,
   firstRowOn,
   type KeyedWrite,
   keyedSave,
   newScanTokenColumns,
   type RevisionChecked,
   readCheckedRowOn,
+  readLocationSummaryOn,
+  recordMovement,
   revisionWrites,
   saveStockAttributesOn,
   statusCommand,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
-import { deleteFrom, insertInto } from "#db/write.ts";
-import { byId, requiredMapValue } from "#fp";
-import { nowIso } from "#shared/now.ts";
+import { deleteFrom } from "#db/write.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
-import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 import {
-  type MovementPlace,
-  movementPlace,
-  type SavedMovement,
+  itemTransitionBlockedByAllocations,
   type StockItemFacts,
   type StockItemSaveFailure,
   type StockItemTransition,
@@ -69,15 +64,11 @@ import {
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
-import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
-import {
-  STOCK_ITEM_MACHINE,
-  type StockItemStatus,
-} from "#shared/stock/machines.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
-  type StockMovementKind,
   stockKeyText,
+  UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 
 const table = tables.stock_items;
@@ -93,7 +84,8 @@ const allRows = requestCachedTable(table, "id");
 /** Every stock item row. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
 
-const itemLinkOptionsQuery = () =>
+/** Narrow item fields for link pickers and Overview kit choices. */
+export const itemLinkOptionsQuery = () =>
   from(table).sortedBy("id").pick("id", "name", "sku", "status");
 
 /** Narrow item fields for image link pickers. */
@@ -110,16 +102,20 @@ const locationChoicesQuery = () =>
 
 export type StockItemChoices = {
   readonly locations: readonly LocationPathRow[];
+  readonly pools: readonly LinkOptionChoice[];
 };
 
-/** Read just the location paths on the primary, not a cache of the catalogue. */
-export const stockItemChoices = async (): Promise<StockItemChoices> => ({
-  locations: inTreeOrder(await queryAllPrimary(locationChoicesQuery())),
-});
+/** Read location paths and pool names on the primary for the item form. */
+export const stockItemChoices = async (): Promise<StockItemChoices> => {
+  const [locations, pools] = await readBatchPrimary([
+    locationChoicesQuery(),
+    stockPoolChoicesQuery(),
+  ]);
+  return { locations: inTreeOrder(locations), pools };
+};
 
 /** One item by id, or null when it is gone. */
-export const getStockItem = (id: number): Promise<StockItem | null> =>
-  recordsOf(table).find(id);
+export const getStockItem = findStockRow(table);
 
 export const readStockItemOn = readCheckedRowOn(table);
 
@@ -132,8 +128,11 @@ const saveBySku = keyedSave(
   newScanTokenColumns,
 );
 
-/** The location, the revision, and the status of an item before its save. */
-type StoredItem = Pick<StockItem, "locationId" | "revision" | "status">;
+/** The location, mode, revision, and status of an item before its save. */
+type StoredItem = Pick<
+  StockItem,
+  "locationId" | "revision" | "status" | "trackingMode"
+>;
 
 /** The values of a save with a default for each one that it left out. */
 type SavedValues = ReturnType<typeof stockItemValues>;
@@ -142,23 +141,32 @@ type SavedValues = ReturnType<typeof stockItemValues>;
 const savedFacts = async (
   tx: TxScope,
   id: number | null,
-  locationId: number,
+  input: Pick<StockItemInput, "locationId" | "poolId">,
   values: SavedValues,
   stored: StoredItem | undefined,
 ): Promise<StockItemFacts> => {
-  const location = await firstRowOn(
-    tx,
-    from(tables.stock_locations).where({ id: locationId }).pick("id", "status"),
-  );
+  const location = await readLocationSummaryOn(tx, input.locationId);
+  const poolRow =
+    input.poolId === null || input.poolId === undefined
+      ? true
+      : await existsOn(tx, recordsOf(tables.stock_pools).byId(input.poolId));
+  const allocFacts =
+    id === null
+      ? null
+      : await itemAllocationFactsOn(tx, id, settingsRead.timezone);
   return {
+    activeAllocationCount: allocFacts?.activeCount ?? 0,
     hasMultiUnitAccessoryLink:
       id === null ? false : await hasMultiUnitAccessoryLink(tx, id),
     hasMultiUnitListingLink:
       id === null ? false : await hasMultiUnitListingLink(tx, id),
     location: location ?? null,
+    peakAllocatedQuantity: allocFacts?.peakAllocatedQuantity ?? 0,
+    poolMissing: !poolRow,
     quantity: values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
     storedLocationId: stored?.locationId ?? null,
+    storedTrackingMode: stored?.trackingMode ?? null,
     trackingMode: values.trackingMode,
   };
 };
@@ -178,6 +186,7 @@ const skuWrite = (
       lengthMm: input.lengthMm,
       locationId: input.locationId,
       name: input.name,
+      poolId: input.poolId ?? null,
       revision,
       sku,
       weightG: input.weightG,
@@ -186,158 +195,6 @@ const skuWrite = (
     key: sku,
   };
 };
-
-type MovementRow = DecodedRowOf<"stock_movements">;
-
-/** One row of the history of an item, as the page of the item shows it. A
- *  status change always holds the status before it. */
-export type StockMovement = Pick<MovementRow, "created" | "id" | "toStatus"> & {
-  readonly fromPlace: MovementPlace;
-  readonly toPlace: MovementPlace;
-} & (
-    | {
-        readonly fromStatus: StockItemStatus;
-        readonly kind: "status_change";
-      }
-    | {
-        readonly fromStatus: MovementRow["fromStatus"];
-        readonly kind: Exclude<StockMovementKind, "status_change">;
-      }
-  );
-
-const movementColumns = columnsNamed([
-  "created",
-  "fromLocationId",
-  "fromStatus",
-  "id",
-  "kind",
-  "toLocationId",
-  "toStatus",
-]);
-
-/** The history of one item, newest first. Each row reads the path of each
- *  location that it names in the same statement. */
-export const itemMovementsQuery = (id: number) =>
-  from(tables.stock_movements, { fromLocation: {}, toLocation: {} })
-    .where({ stockItemId: id })
-    .orderBy((movement) => [desc(movement.id)])
-    .select((movement) => ({
-      ...movementColumns(movement),
-      fromPath: movement.fromLocation.path,
-      toPath: movement.toLocation.path,
-    }));
-
-/** One stored row of history as the page shows it. Each location becomes
- *  the place that the page names. The table refuses a status change with no
- *  status before it, so such a row is a fault. */
-export const shownMovement = ({
-  fromLocationId,
-  fromPath,
-  fromStatus,
-  kind,
-  toLocationId,
-  toPath,
-  ...movement
-}: Pick<MovementRow, "created" | "fromStatus" | "id" | "kind" | "toStatus"> &
-  Pick<MovementRow, "fromLocationId" | "toLocationId"> & {
-    readonly fromPath: string | null;
-    readonly toPath: string | null;
-  }): StockMovement => {
-  const shown = {
-    ...movement,
-    fromPlace: movementPlace(fromLocationId, fromPath),
-    toPlace: movementPlace(toLocationId, toPath),
-  };
-  return kind === "status_change"
-    ? {
-        ...shown,
-        fromStatus: requireValue(
-          fromStatus,
-          `The status change ${movement.id} holds no status before it`,
-        ),
-        kind,
-      }
-    : { ...shown, fromStatus, kind };
-};
-
-/** The identity and task data shown beside an item. */
-export type StockItemOverview = {
-  readonly accessories: readonly StockItemKitMember[];
-  readonly attachableChoices: readonly Pick<StockItem, "id" | "name" | "sku">[];
-  readonly attachableListings: readonly LinkOptionChoice[];
-  readonly kitRollup: KitRollup;
-  readonly linkedListings: readonly StockItemListingMember[];
-  readonly location: LocationPathRow;
-  readonly movements: readonly StockMovement[];
-  readonly parents: readonly StockItemKitMember[];
-};
-
-/** Only a writable, non-retired item offers new kit and listing links. */
-export const stockItemOverviewData = async (
-  item: StockItem,
-  writable: boolean,
-): Promise<StockItemOverview> => {
-  const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
-  const choiceReads = canAttach
-    ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
-    : ([] as const);
-  const [
-    items,
-    links,
-    locations,
-    linkedListings,
-    movements,
-    listings,
-    choices,
-  ] = await readBatchPrimary([
-    ...itemKitReads(item.id, canAttach),
-    itemListingsQuery(item.id),
-    itemMovementsQuery(item.id),
-    ...choiceReads,
-  ]);
-  const itemById = byId(items);
-  const locationId = requiredMapValue(itemById, item.id).locationId;
-  return {
-    ...kitMembersOf(links, items, locations, item.id),
-    attachableChoices: choices
-      ? attachableAccessoryChoices(item.id, choices, links)
-      : [],
-    attachableListings: listings
-      ? attachableListingChoices(
-          listings.toReversed(),
-          new Set(linkedListings.map((link) => link.listingId)),
-        )
-      : [],
-    kitRollup: kitRollupFor(
-      item.id,
-      itemById,
-      links,
-      settingsRead.warehouseReservedReady,
-    ),
-    linkedListings,
-    location: requiredMapValue(byId(locations), locationId),
-    movements: movements.map(shownMovement),
-  };
-};
-
-/** Add one row to the history of an item, on the transaction of its write. */
-export const recordMovement = (
-  tx: TxScope,
-  item: Pick<StockItem, "id" | "status">,
-  movement: SavedMovement,
-): Promise<unknown> =>
-  tx.execute(
-    insertInto(tables.stock_movements, {
-      created: nowIso(),
-      fromLocationId: movement.fromLocationId,
-      fromStatus: movement.fromStatus,
-      idempotencyKey: movement.idempotencyKey ?? null,
-      kind: movement.kind,
-      stockItemId: item.id,
-      toLocationId: movement.toLocationId,
-      toStatus: item.status,
-    }),
-  );
 
 /** The create and the update of an item. Each one checks the rules and then
  *  writes. A create starts the history of the item, and a move adds a row. */
@@ -348,7 +205,9 @@ export const stockItemWrites = revisionWrites({
         ? undefined
         : await firstRowOn(
             tx,
-            from(table).where({ id }).pick("locationId", "revision", "status"),
+            from(table)
+              .where({ id })
+              .pick("locationId", "revision", "status", "trackingMode"),
           );
     return { stored };
   },
@@ -361,7 +220,7 @@ export const stockItemWrites = revisionWrites({
   ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
     const refusal = stockItemRefusalOrNull(
-      await savedFacts(tx, id, input.locationId, values, stored),
+      await savedFacts(tx, id, input, values, stored),
     );
     if (refusal !== null) return errorResult(refusal);
     const saved = await saveBySku(id, skuWrite(input, values, revision), tx);
@@ -448,7 +307,20 @@ export const transitionStockItem: (
   >
 > = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
-  check: async (tx, id, next) => {
+  check: async (tx, id, next, stored, command) => {
+    const allocs = await itemAllocationFactsOn(tx, id, settingsRead.timezone);
+    if (
+      itemTransitionBlockedByAllocations(
+        {
+          checkedOutCount: allocs.checkedOutCount,
+          reservedCount: allocs.reservedCount,
+          status: stored.status,
+        },
+        command.event,
+      )
+    ) {
+      return "has_active_allocations";
+    }
     if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
     if (await hasKitLinks(tx, id)) return "has_kit_links";
     return (await hasListingLinks(tx, id)) ? "has_listing_links" : null;
@@ -457,13 +329,33 @@ export const transitionStockItem: (
   replay: replayTransitionOn,
   rows: recordsOf(table),
   target: "stock_item",
-  written: (tx, item, stored, command) =>
-    recordMovement(tx, item, statusChangeOf(stored, command.idempotencyKey)),
+  written: async (tx, item, stored, command) => {
+    await recordMovement(
+      tx,
+      item,
+      statusChangeOf(stored, command.idempotencyKey),
+    );
+    if (
+      item.trackingMode === UNIT_TRACKING_MODE &&
+      item.status === "available"
+    ) {
+      const allocs = await itemAllocationFactsOn(
+        tx,
+        item.id,
+        settingsRead.timezone,
+      );
+      if (allocs.reservedCount > 0) {
+        return syncUnitItemStatusOn(tx, item, "reserved");
+      }
+    }
+    return item;
+  },
 });
 
-/** Delete one item, its history, and its attributes, notes, and image uses. */
+/** Delete one item, its terminal allocations, history, and record links. */
 export const deleteStockItem = deleteStoredRow({
   before: (id) => [
+    deleteFrom(tables.stock_allocations).where({ stockItemId: id }),
     deleteFrom(tables.stock_movements).where({ stockItemId: id }),
     ...clearStockRecordLinks("stock_item", id),
   ],

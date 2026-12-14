@@ -296,14 +296,20 @@ export const PREVIEW_STOCK_ATTRIBUTE = {
   scope: "stock",
 } as const;
 
+/** Stock pools seeded on the preview via the admin API. */
+export const PREVIEW_STOCK_POOLS = [{ name: "Stage Microphones" }] as const;
+
+export type PreviewPoolName = (typeof PREVIEW_STOCK_POOLS)[number]["name"];
+
 export type PreviewStockItem = {
   readonly attributeOptions?: readonly (typeof PREVIEW_STOCK_ATTRIBUTE.options)[number][];
   readonly body: Omit<
     v.InferOutput<typeof stockItemApi.createBodySchema>,
-    "attribute_option_ids" | "location_id"
+    "attribute_option_ids" | "location_id" | "pool_id"
   >;
   readonly events: readonly StockItemEvent[];
   readonly locationPath: PreviewLocationPath;
+  readonly poolName?: PreviewPoolName;
 };
 
 /** The stock items that the preview creates, with status moves that build
@@ -341,6 +347,7 @@ export const PREVIEW_STOCK_ITEMS = [
     },
     events: ["reserve"],
     locationPath: "WH1/A/S01",
+    poolName: "Stage Microphones",
   },
   {
     attributeOptions: ["Mains"],
@@ -406,6 +413,21 @@ export const PREVIEW_STOCK_LISTINGS = [
   { itemSku: "CBL-XLR", listingName: "Big Show", quantityRequired: 2 },
   { itemSku: "CBL-XLR", listingName: "Acoustic Night", quantityRequired: 4 },
 ] as const satisfies readonly PreviewStockListing[];
+
+export type PreviewStockPoolListing = {
+  readonly listingName: PreviewListingName;
+  readonly poolName: PreviewPoolName;
+  readonly quantityRequired: number;
+};
+
+/** Pool-to-listing links seeded on the preview via the admin API. */
+export const PREVIEW_STOCK_POOL_LISTINGS = [
+  {
+    listingName: "Big Show",
+    poolName: "Stage Microphones",
+    quantityRequired: 1,
+  },
+] as const satisfies readonly PreviewStockPoolListing[];
 
 export type PreviewStockAccessory = {
   readonly accessorySku: PreviewItemSku;

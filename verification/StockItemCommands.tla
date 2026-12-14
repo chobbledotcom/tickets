@@ -95,6 +95,7 @@ Moves == {
   <<"reserved", "release", "available">>,
   <<"reserved", "check_out", "checked_out">>,
   <<"reserved", "dispatch_transfer", "in_transit">>,
+  <<"reserved", "start_maintenance", "maintenance">>,
   <<"reserved", "report_damaged", "damaged">>,
   <<"reserved", "report_missing", "missing">>,
   <<"checked_out", "check_in", "available">>,

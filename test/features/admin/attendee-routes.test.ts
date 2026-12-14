@@ -25,6 +25,7 @@ describe("attendee route table", () => {
       "POST /admin/attendees/:attendeeId/payment-review",
       "POST /admin/attendees/:attendeeId/refresh-payment",
       "POST /admin/attendees/:attendeeId/resend-notification",
+      "POST /admin/attendees/:attendeeId/stock/allocate",
       "POST /admin/attendees/new",
       "POST /admin/listing/:listingId/attendee",
       "POST /admin/listing/:listingId/attendee/:attendeeId/checkin",

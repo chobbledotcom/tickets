@@ -236,4 +236,137 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     // Keep site referenced to avoid unused variable warning.
     expect(site.id).toBeGreaterThan(0);
   });
+
+  it("reports every impossible stock pool and allocation state and passes clean rows", async () => {
+    const room = await stockRoom();
+    const poolRes = await room.api.post("/api/admin/stock-pools", {
+      name: "Tents",
+    });
+    expect(poolRes.status).toBe(201);
+    const pool = (poolRes.body as { pool: { id: number } }).pool;
+    const unit = await addItem(
+      room.api,
+      itemBody(room, { pool_id: pool.id, sku: "UNIT-1" }),
+    );
+    const bulk = await addItem(room.api, {
+      item_kind: "accessory",
+      location_id: room.bin.id,
+      name: "Straps",
+      quantity: 2,
+      sku: "STRAP-1",
+      tracking_mode: "bulk",
+    });
+    expect(
+      (
+        await room.api.post(`/api/admin/stock-pools/${pool.id}/listings`, {
+          listing_id: room.listing.id,
+          quantity_required: 1,
+        })
+      ).status,
+    ).toBe(201);
+    const att = await execute(
+      sql`INSERT INTO attendees (created, kind, pii_blob) VALUES ('2026-12-19T10:00:00Z', 'attendee', '')`,
+    );
+    const line = await execute(
+      sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity) VALUES (${room.listing.id}, ${Number(att.lastInsertRowid)}, 1)`,
+    );
+    const lineId = Number(line.lastInsertRowid);
+    expect(
+      (
+        await room.api.post("/api/admin/stock-allocations", {
+          listing_attendee_id: lineId,
+          quantity: 1,
+          status: "reserved",
+          stock_item_id: unit.id,
+        })
+      ).status,
+    ).toBe(201);
+    expect(await scanSchemaAnomalies()).toEqual({
+      anomalies: [],
+      incomplete: [],
+    });
+
+    const badPoolItem = await addItem(
+      room.api,
+      itemBody(room, { sku: "BAD-POOL" }),
+    );
+    const retiredAllocItem = await addItem(
+      room.api,
+      itemBody(room, { sku: "RET-ALLOC" }),
+    );
+    await execute(
+      sql`UPDATE stock_items SET pool_id = 999 WHERE id = ${badPoolItem.id}`,
+    );
+    await execute(
+      sql`INSERT INTO stock_pool_listings (pool_id, listing_id, quantity_required)
+          VALUES (${pool.id}, 666, 1)`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET status = 'retired' WHERE id = ${retiredAllocItem.id}`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET status = 'missing' WHERE id = ${bulk.id}`,
+    );
+    const badItemAlloc = await execute(
+      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+          VALUES (${lineId}, 777, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+    );
+    const badLineAlloc = await execute(
+      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+          VALUES (888, ${unit.id}, 1, 'returned', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+    );
+    await execute(
+      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+          VALUES (${lineId}, ${retiredAllocItem.id}, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
+                 (${lineId}, ${unit.id}, 1, 'checked_out', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
+                 (${lineId}, ${bulk.id}, 3, 'checked_out', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+    );
+
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([
+      {
+        key: "stock_item_missing_pool",
+        recordId: `stock_item:${badPoolItem.id}`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_pool_listing:${pool.id}->666`,
+      },
+      {
+        key: "stock_allocation_dangling_ref",
+        recordId: `stock_allocation:${Number(badItemAlloc.lastInsertRowid)}`,
+        state: "reserved",
+      },
+      {
+        key: "stock_allocation_dangling_ref",
+        recordId: `stock_allocation:${Number(badLineAlloc.lastInsertRowid)}`,
+        state: "returned",
+      },
+      {
+        key: "stock_allocation_over_checked_out",
+        recordId: `stock_item:${bulk.id}`,
+        state: "missing",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${unit.id}`,
+        state: "reserved",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${bulk.id}`,
+        state: "missing",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${retiredAllocItem.id}`,
+        state: "retired",
+      },
+    ]);
+    const schemaHtml = (await room.app.get("/admin/schema")).html;
+    expect(schemaHtml).toContain(`stock_item:${badPoolItem.id}`);
+    expect(schemaHtml).toContain(`stock_pool_listing:${pool.id}-&gt;666`);
+    expect(schemaHtml).toContain(
+      `stock_allocation:${Number(badItemAlloc.lastInsertRowid)}`,
+    );
+  });
 });

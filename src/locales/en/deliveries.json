@@ -19,5 +19,8 @@
   "deliveries.marked_not_done": "Marked not done",
   "deliveries.not_yours": "That delivery is not assigned to you",
   "deliveries.invalid_request": "Invalid request",
-  "deliveries.edit_template": "Edit template"
+  "deliveries.edit_template": "Edit template",
+  "deliveries.stock_label": "Stock:",
+  "deliveries.stock_checked_out": "Stock checked out.",
+  "deliveries.stock_returned": "Stock returned."
 }

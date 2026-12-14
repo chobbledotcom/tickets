@@ -62,6 +62,7 @@ export const itemForm = (
   lengthMm: null,
   locationId,
   name: sku,
+  poolId: null,
   sku,
   weightG: null,
   widthMm: null,

@@ -175,6 +175,8 @@ const PATHS = {
   statuses: "/admin/settings/statuses",
   statusMoveAfter: "/admin/settings/statuses/:id/move-after",
   statusMoveBefore: "/admin/settings/statuses/:id/move-before",
+  stockAllocationTransition: "/admin/stock/allocations/transition",
+  stockForecast: "/admin/stock/forecast",
   stockItem: "/admin/stock/items/:id",
   stockItemAccessoryAttach: "/admin/stock/items/:id/accessories",
   stockItemAccessoryDetach:
@@ -210,6 +212,13 @@ const PATHS = {
   stockLocationNoteDelete: "/admin/stock/locations/:id/note/:noteId/delete",
   stockLocationStatus: "/admin/stock/locations/:id/status",
   stockLocations: "/admin/stock/locations",
+  stockPool: "/admin/stock/pools/:id",
+  stockPoolDelete: "/admin/stock/pools/:id/delete",
+  stockPoolEdit: "/admin/stock/pools/:id/edit",
+  stockPoolListingAttach: "/admin/stock/pools/:id/listings",
+  stockPoolListingDetach: "/admin/stock/pools/:id/listings/:listingId/detach",
+  stockPoolNew: "/admin/stock/pools/new",
+  stockPools: "/admin/stock/pools",
   stockScanItem: "/admin/stock/scan/i/:token",
   stockScanLocation: "/admin/stock/scan/l/:token",
   stockScanner: "/admin/stock/scanner",
@@ -253,9 +262,11 @@ describe("the M-Z admin areas", () => {
       sitePages: ["site"],
       siteReviews: ["site"],
       sms: ["sms"],
+      stockForecast: ["stock"],
       stockItems: ["stock"],
       stockLabels: ["stock"],
       stockLocations: ["stock"],
+      stockPools: ["stock"],
       stockScanner: ["stock"],
       subscriptions: ["subscriptions"],
       support: ["support"],
@@ -280,6 +291,8 @@ describe("the M-Z admin areas", () => {
       ["stockItemEdit", "stockItem"],
       ["stockLocations", "stockLocation"],
       ["stockLocationEdit", "stockLocation"],
+      ["stockPools", "stockPool"],
+      ["stockPoolEdit", "stockPool"],
     ]);
   });
 

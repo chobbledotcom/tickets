@@ -64,6 +64,7 @@ import {
   invoiceCreatePath,
 } from "./attendee-invoice-link.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
+import { loadAttendeeStockPanel } from "./attendee-stock.ts";
 import { loadAttendeePageWarnings } from "./attendee-warnings.ts";
 
 type AttendeePageEntity = LoadedAttendee & {
@@ -271,6 +272,7 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
         entity.paymentReferences,
       ),
       previousBookings: data.previousBookings,
+      stockAllocations: data.stockAllocations,
       ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
         attendee: entity.attendee,
@@ -326,6 +328,12 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       "logistics",
       "entity.tab.logistics",
       loadLogisticsPanel,
+    ),
+    writeFormTab<AttendeePageEntity>(
+      "stock",
+      "entity.tab.stock",
+      loadAttendeeStockPanel,
+      () => settingsRead.features.warehouse,
     ),
     {
       labelKey: "entity.tab.ledger",

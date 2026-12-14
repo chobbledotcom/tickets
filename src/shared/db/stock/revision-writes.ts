@@ -29,15 +29,25 @@ import {
   type Expr,
   equal,
 } from "#db/select/expression.ts";
-import type { TableHandle, TableWithId } from "#db/select/tables.ts";
+import { from } from "#db/select/query.ts";
+import {
+  type DecodedRowOf,
+  type TableHandle,
+  type TableWithId,
+  tables,
+} from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
+import { insertInto } from "#db/write.ts";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
+import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { SavedMovement } from "#shared/stock/items.ts";
+import type { StockItemStatus } from "#shared/stock/machines.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 import type {
   StatusDeleteFailure,
@@ -49,6 +59,33 @@ import type {
   STOCK_TARGET_TABLES,
   StockTargetKind,
 } from "#shared/stock/targets.ts";
+
+/** Curried single-row primary finder shared by stock tables. */
+export const findStockRow =
+  <Name extends TableWithId>(table: TableHandle<Name>) =>
+  (id: number): Promise<DecodedRowOf<Name> | null> =>
+    recordsOf(table).find(id);
+
+/** Optimistic SQL guard matching a stored row's current revision and status. */
+export const sameRevisionAndStatus =
+  (stored: StoredStatus<string>) =>
+  (live: {
+    readonly revision: Expr<number>;
+    readonly status: Expr<string>;
+  }): Condition =>
+    and(
+      equal(live.revision, stored.revision),
+      equal(live.status, stored.status),
+    );
+
+/** Read a stock location's id, path, and status inside an open transaction. */
+export const readLocationSummaryOn = (tx: TxScope, locationId: number) =>
+  firstRowOn(
+    tx,
+    from(tables.stock_locations)
+      .where({ id: locationId })
+      .pick("id", "path", "status"),
+  );
 
 /** The stock tables that carry a revision and a status machine. */
 type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
@@ -213,7 +250,7 @@ export const readCheckedRowOn =
 
 /** Whether a stock row exists on the primary, without decrypting any column. */
 export const stockRowExistsPrimary =
-  (table: TableHandle<StockTableName>) =>
+  <Name extends TableWithId>(table: TableHandle<Name>) =>
   async (id: number): Promise<boolean> =>
     (await queryOnePrimary(recordsOf(table).byId(id).probe())) !== null;
 
@@ -327,6 +364,25 @@ type StatusCommandRow<Row> = Row & {
   replayed: boolean;
 };
 
+/** Add one row to the history of an item, on the transaction of its write. */
+export const recordMovement = (
+  tx: TxScope,
+  item: { readonly id: number; readonly status: StockItemStatus },
+  movement: SavedMovement,
+): Promise<unknown> =>
+  tx.execute(
+    insertInto(tables.stock_movements, {
+      created: nowIso(),
+      fromLocationId: movement.fromLocationId,
+      fromStatus: movement.fromStatus,
+      idempotencyKey: movement.idempotencyKey ?? null,
+      kind: movement.kind,
+      stockItemId: item.id,
+      toLocationId: movement.toLocationId,
+      toStatus: item.status,
+    }),
+  );
+
 /** The status command of one stock record. `replay` answers the row that an
  *  earlier command with the same replay key wrote, or null. `machine.plan`
  *  checks the live revision and the table of moves. `check` runs an optional
@@ -344,6 +400,8 @@ export const statusCommand = <
     tx: TxScope,
     id: number,
     next: StoredStatus<Status>,
+    stored: StoredStatus<Status>,
+    command: Command,
   ) => Promise<ExtraFailure | null>;
   machine: {
     readonly plan: (
@@ -366,7 +424,7 @@ export const statusCommand = <
     row: Row,
     stored: StoredStatus<Status>,
     command: Command,
-  ) => Promise<unknown>;
+  ) => Promise<Row | undefined>;
 }) => {
   type Outcome = Result<
     StatusCommandRow<Row>,
@@ -381,26 +439,26 @@ export const statusCommand = <
   ): Promise<Outcome> => {
     const planned = spec.machine.plan(stored, command);
     if (!planned.ok) return planned;
-    const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
+    const refused =
+      (await spec.check?.(tx, id, planned.value, stored, command)) ?? null;
     if (refused !== null) return errorResult(refused);
     const row = await writtenRowOn(
       tx,
-      await spec.rows.updateStatement(id, planned.value, (live) =>
-        and(
-          equal(live.revision, stored.revision),
-          equal(live.status, stored.status),
-        ),
+      await spec.rows.updateStatement(
+        id,
+        planned.value,
+        sameRevisionAndStatus(stored),
       ),
       id,
     );
-    await spec.written?.(tx, row, stored, command);
+    const finalRow = (await spec.written?.(tx, row, stored, command)) ?? row;
     await logNameActivity(spec.activityName)(
-      row.name,
+      finalRow.name,
       `moved to ${planned.value.status}`,
       tx,
     );
     return okResult({
-      ...(await stockSnapshotOn(tx, spec.target, row)),
+      ...(await stockSnapshotOn(tx, spec.target, finalRow)),
       replayed: false,
     });
   };

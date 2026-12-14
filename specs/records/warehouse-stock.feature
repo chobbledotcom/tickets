@@ -137,3 +137,30 @@ Feature: The owner keeps stock in the warehouse
       Given the owner creates a warehouse bin named "B2" with weight limit "5000" grams
       When the owner adds stock named "Heavy Amp" with SKU "AMP-1" weighing "6000" grams to "B2"
       Then the locations list shows "B2" with "6 kg of 5 kg (120%)" and "Over limit"
+
+  @rule:warehouse.weekend-pool-allocations
+  @surface:admin
+  Rule: One pooled item can serve adjacent weekend orders without overlap
+    The owner groups identical stock into a pool, links the pool to a daily
+    listing, checks the future-day forecast, reserves one unit across adjacent
+    days, and moves each order through Check out and Return in turn.
+
+    @case:warehouse.weekend-preassignment-and-forecast
+    Scenario: The owner plans Saturday and Sunday bookings for one pooled tent
+      Given the owner creates a stock pool named "Bell Tents"
+      And the owner adds stock named "Tent one" with SKU "TENT-01" to "B1" in pool "Bell Tents"
+      And the owner adds a daily hire listing named "Bell Tent Hire"
+      And the owner links pool "Bell Tents" to listing "Bell Tent Hire" with needed quantity "1"
+      And the owner records a daily booking on "Bell Tent Hire" for "Alice" on "2026-12-19"
+      And the owner records a daily booking on "Bell Tent Hire" for "Dave" on "2026-12-20"
+      When the owner reserves "TENT-01" for customer "Alice"
+      And the owner reserves "TENT-01" for customer "Dave"
+      Then the stock forecast from "2026-12-19" to "2026-12-20" shows "Bell Tents" ready on both days
+      When the owner moves "TENT-01" on customer "Alice" with "Check out"
+      And the owner moves "TENT-01" on customer "Alice" with "Return"
+      And the owner opens stock item "Tent one"
+      Then Overview shows "Tent one" with SKU "TENT-01" in "B1" as "Reserved"
+      When the owner moves "TENT-01" on customer "Dave" with "Check out"
+      And the owner moves "TENT-01" on customer "Dave" with "Return"
+      And the owner opens stock item "Tent one"
+      Then Overview shows "Tent one" with SKU "TENT-01" in "B1" as "Available"

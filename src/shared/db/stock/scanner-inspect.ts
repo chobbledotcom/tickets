@@ -19,6 +19,10 @@ import {
   kitItemChoicesQuery,
   kitMembersOf,
 } from "#db/stock/accessories.ts";
+import {
+  itemActiveAllocationRowsQuery,
+  summarizeActiveAllocations,
+} from "#db/stock/allocation-guards.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { capacityReads } from "#db/stock/query.ts";
 import { byId, requiredMapValue } from "#fp";
@@ -27,9 +31,9 @@ import {
   locationCapacities,
 } from "#shared/stock/calculators.ts";
 import { codeOf, parentPathOf } from "#shared/stock/hierarchy.ts";
+import { allowedItemEventsWithAllocations } from "#shared/stock/items.ts";
 import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
-  STOCK_ITEM_MACHINE,
   STOCK_ITEM_ON_HAND_STATUSES,
   STOCK_LOCATION_MACHINE,
   type StockItemEvent,
@@ -54,8 +58,10 @@ const itemRecords = recordsOf(tables.stock_items);
  */
 export type InspectedStockItem = {
   readonly accessories: readonly InspectedAccessory[];
+  readonly allocatedQuantity: number;
   readonly allowedEvents: readonly StockItemEvent[];
   readonly attributes: readonly InspectedAttribute[];
+  readonly checkedOutQuantity: number;
   readonly item: StockItem & { readonly attributeOptionIds: number[] };
   readonly kind: "stock_item";
   readonly kitRollup: KitRollup;
@@ -89,12 +95,14 @@ const NO_ATTRIBUTES: ListingAttributesById = new Map();
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
-  const [itemRows, locations, links, kitItems] = await readBatch([
-    itemRecords.byId(id).everyColumn(),
-    from(tables.stock_locations).pick("id", "name", "path", "status"),
-    allKitLinksQuery(),
-    kitItemChoicesQuery(),
-  ]);
+  const [itemRows, locations, links, kitItems, activeAllocRows] =
+    await readBatch([
+      itemRecords.byId(id).everyColumn(),
+      from(tables.stock_locations).pick("id", "name", "path", "status"),
+      allKitLinksQuery(),
+      kitItemChoicesQuery(),
+      itemActiveAllocationRowsQuery(id),
+    ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;
   const selectedByItem = settingsRead.features.attributes
@@ -108,6 +116,7 @@ const inspectStockItem = async (
     })),
   );
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
+  const allocSummary = summarizeActiveAllocations(activeAllocRows);
   return {
     accessories: accessories.map((acc) =>
       pick(acc, [
@@ -121,10 +130,16 @@ const inspectStockItem = async (
         "status",
       ]),
     ),
-    allowedEvents: STOCK_ITEM_MACHINE.eventsFrom(stored.status),
+    allocatedQuantity: allocSummary.allocatedQuantity,
+    allowedEvents: allowedItemEventsWithAllocations({
+      checkedOutCount: allocSummary.checkedOutCount,
+      reservedCount: allocSummary.reservedCount,
+      status: stored.status,
+    }),
     attributes: options.map((option) =>
       pick(option, ["attributeName", "optionText"]),
     ),
+    checkedOutQuantity: allocSummary.checkedOutQuantity,
     item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
     kind: "stock_item",
     kitRollup: kitRollupFor(

@@ -143,6 +143,7 @@ const EDIT_SAVE_ERRORS = {
   answers_held: "attendee_form.error_answers_held",
   capacity_exceeded: "attendee_form.error_capacity",
   no_lines: "attendee_form.error_no_lines",
+  stock_allocated: "error.stock_allocated",
   subscription_live: "error.subscription_live",
   tax_changed: "attendee_form.tax_changed",
 } as const;

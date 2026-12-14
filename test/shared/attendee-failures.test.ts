@@ -72,6 +72,13 @@ const FORMAT_CASES = [
     reason: "subscription_live",
   },
   {
+    expected:
+      "This order still has assigned stock. Return or cancel its stock before making this change.",
+    listingName: "My Listing",
+    name: "asks to clear allocated warehouse stock whatever the surface says",
+    reason: "stock_allocated",
+  },
+  {
     expected: "fallback",
     listingName: "My Listing",
     name: "uses the fallback for a removed line that holds answers",

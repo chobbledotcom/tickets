@@ -1,13 +1,11 @@
 /** Stock collection, item Overview, and record forms. */
 
-import type {
-  StockItem,
-  StockItemChoices,
-  StockItemOverview,
-  StockMovement,
-} from "#db/stock/items.ts";
+import type { ItemAllocationView } from "#db/stock/allocation-reads.ts";
+import type { StockItemOverview, StockMovement } from "#db/stock/item-reads.ts";
+import type { StockItem, StockItemChoices } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
+import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
@@ -34,11 +32,18 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
 import {
+  allocationActionsColumn,
+  allocationStatusWord,
+} from "#templates/admin/stock/allocation-actions.tsx";
+import {
   StockFilterBar,
   type StockFilterBarView,
 } from "#templates/admin/stock/filter-bar.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import { stockIdentityColumns } from "#templates/admin/stock/link-section.tsx";
+import {
+  stockItemSummaryColumns,
+  TableOrEmpty,
+} from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
   revisionEditPanel,
@@ -62,23 +67,39 @@ import type { AdminSession } from "#types";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
 
-/** The box of one field. `locationId` becomes a list of location paths. */
+const selectBox = (
+  field: Field,
+  emptyLabel: string,
+  options: readonly { label: string; value: string }[],
+): ChoiceField<"select"> => ({
+  label: field.label,
+  name: field.name,
+  options: [{ label: emptyLabel, value: "" }, ...options],
+  required: field.required === true,
+  section: sectionOf(field),
+  type: "select",
+});
+
+/** The box of one field. `locationId` becomes a list of location paths, and
+ *  `poolId` becomes a list of stock pools. */
 const boxWithChoices =
-  ({ locations }: StockItemChoices) =>
+  ({ locations, pools }: StockItemChoices) =>
   (field: Field): Field => {
-    if (field.name !== "locationId") return field;
-    const list: ChoiceField<"select"> = {
-      label: field.label,
-      name: field.name,
-      options: [
-        { label: t("stock.item.choose_location"), value: "" },
-        ...idOptions(locations, (location) => location.path),
-      ],
-      required: field.required === true,
-      section: sectionOf(field),
-      type: "select",
-    };
-    return list;
+    if (field.name === "locationId") {
+      return selectBox(
+        field,
+        t("stock.item.choose_location"),
+        idOptions(locations, (location) => location.path),
+      );
+    }
+    if (field.name === "poolId") {
+      return selectBox(
+        field,
+        t("stock.item.no_pool"),
+        idOptions(pools, (pool) => pool.name),
+      );
+    }
+    return field;
   };
 
 /** The fields of the item form, in their fieldsets. */
@@ -96,7 +117,8 @@ export const stockItemDeletePage = recordDeletePage<StockItem>(
   { name: recordName },
 );
 
-/** One stock item row rendered in `/admin/stock/items`. */
+/** One stock item row rendered in `/admin/stock/items`.
+ *  @unread-fields dynamic-read: locationPath is read via stockItemSummaryColumns. */
 export type StockItemListRow = Pick<
   StockItem,
   "id" | "itemKind" | "name" | "quantity" | "sku" | "status"
@@ -126,10 +148,7 @@ const kitReadinessWord = catalogLabel("stock.kit.state");
 /** The columns of the list. A row names its location by the path, its kit
  *  readiness, and its linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
-  ...stockIdentityColumns<StockItemListRow>((item) => item.id),
-  translatedTableColumn("stock.item.location", (item) => item.locationPath),
-  wordColumn("stock.item.status", "stock.item_status", "status"),
-  translatedTableColumn("stock.item.quantity", (item) => item.quantity),
+  ...stockItemSummaryColumns<StockItemListRow>(),
   wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
   translatedTableColumn("stock.kit.readiness", (item) =>
     kitReadinessWord(item.kitReadiness),
@@ -199,31 +218,72 @@ export const StockItemEditPanel = ({
     ),
   );
 
+const itemAllocationsTable = (returnTo: string) =>
+  defineTable<ItemAllocationView>([
+    translatedTableColumn("terms.attendee", (row) => (
+      <a href={adminPath("attendeeStock", { attendeeId: row.attendeeId })}>
+        {row.attendeeName}
+      </a>
+    )),
+    translatedTableColumn("terms.listing", (row) => row.listingName),
+    translatedTableColumn("stock.allocation.dates", (row) =>
+      row.startAt
+        ? formatDateRangeLabel(row.startAt, row.endAt)
+        : row.listingDate || "—",
+    ),
+    translatedTableColumn("stock.item.quantity", (row) => row.quantity),
+    translatedTableColumn("stock.item.status", (row) =>
+      allocationStatusWord(row.status),
+    ),
+    allocationActionsColumn(returnTo),
+  ]);
+
 export const StockItemOverviewPanel = (
   item: StockItem,
   overview: StockItemOverview,
-): JSX.Element => (
-  <StockRecordSheet
-    facts={[
-      { label: t("stock.item.sku"), value: item.sku },
-      {
-        href: adminPath("stockLocation", { id: overview.location.id }),
-        label: t("stock.item.location"),
-        value: overview.location.path,
-      },
-      { label: t("stock.item.status"), value: statusWord(item.status) },
-      { label: t("stock.item.quantity"), value: item.quantity },
-    ]}
-    name={item.name}
-  >
-    <StatusPanel kind="item" row={item} />
-    <StockItemKitPanel {...overview} itemId={item.id} />
-    <StockItemListingsPanel {...overview} itemId={item.id} />
-    <Panel title={t("stock.movement.heading")}>
-      {renderTable(movementTable, overview.movements)}
-    </Panel>
-  </StockRecordSheet>
-);
+): JSX.Element => {
+  const itemHref = adminPath("stockItem", { id: item.id });
+  return (
+    <StockRecordSheet
+      facts={[
+        { label: t("stock.item.sku"), value: item.sku },
+        {
+          href: adminPath("stockLocation", { id: overview.location.id }),
+          label: t("stock.item.location"),
+          value: overview.location.path,
+        },
+        overview.pool === null
+          ? { label: t("stock.item.pool"), value: "—" }
+          : {
+              href: adminPath("stockPool", { id: overview.pool.id }),
+              label: t("stock.item.pool"),
+              value: overview.pool.name,
+            },
+        { label: t("stock.item.status"), value: statusWord(item.status) },
+        { label: t("stock.item.quantity"), value: item.quantity },
+      ]}
+      name={item.name}
+    >
+      <StatusPanel
+        allowedEvents={overview.allowedEvents}
+        kind="item"
+        row={item}
+      />
+      <Panel title={t("stock.allocation.heading")}>
+        <TableOrEmpty
+          emptyKey="stock.allocation.none_for_item"
+          rows={overview.allocations}
+          table={itemAllocationsTable(itemHref)}
+        />
+      </Panel>
+      <StockItemKitPanel {...overview} itemId={item.id} />
+      <StockItemListingsPanel {...overview} itemId={item.id} />
+      <Panel title={t("stock.movement.heading")}>
+        {renderTable(movementTable, overview.movements)}
+      </Panel>
+    </StockRecordSheet>
+  );
+};
 
 export const stockItemListPage = (
   rows: StockItemListRow[],

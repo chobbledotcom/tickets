@@ -1,14 +1,6 @@
 /**
- * Capacity is enforced twice. The read-only preflight keeps the common failure
- * cheap. `CAPACITY_GUARD` on every capacity-checked statement then catches a
- * concurrent booking that took the capacity in between.
- *
- * The guard is needed because a zero-row capacity statement is not itself an
- * error. A plain batch is needed because the edge runtime has no reliable
- * interactive transactions.
- *
- * "Remove every line" is rejected up front, so the deletes can never leave the
- * attendee an orphan row.
+ * Capacity is enforced twice: read-only preflight plus per-write CAPACITY_GUARD
+ * in the atomic batch. "Remove every line" is rejected up front.
  */
 
 import type {
@@ -16,7 +8,11 @@ import type {
   DesiredListingLine,
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
-import { bookingRowDelete, inBookingSlot } from "#db/attendees/booking-rows.ts";
+import {
+  bookingRowAbortGuard,
+  bookingRowDelete,
+  inBookingSlot,
+} from "#db/attendees/booking-rows.ts";
 import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
 import {
   buildCapacityCheckedInsert,
@@ -28,10 +24,17 @@ import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
-import { among, and, or, valued, whereTail } from "#db/select/expression.ts";
-import { tableNode } from "#db/select/query.ts";
+import { among, or, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import {
+  activeAllocationGuardForBooking,
+  allocatedListingIdsForBookings,
+  clearTerminalAllocationsForBookingRow,
+  HOLDS_ACTIVE_ALLOCATIONS,
+  listingIdsForBookingsWhere,
+  stockGuardedBookingsForEdit,
+} from "#db/stock/allocation-guards.ts";
 import { type Changes, update } from "#db/write.ts";
 import { partition, requiredMapValue, unique } from "#fp";
 import {
@@ -40,31 +43,14 @@ import {
 } from "#payment/subscription-machine-spec.ts";
 import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
 
-/**
- * A guard statement that aborts the whole write batch when the immediately
- * preceding capacity-checked write affected zero rows. `changes()` reports
- * the prior statement's row count. On zero, this tries to insert a NULL
- * listing_id. That breaks the NOT NULL constraint and rolls the batch back.
- * When the prior write succeeded, `changes() > 0`, the WHERE matches nothing,
- * and the guard is a no-op. This makes the edit all-or-nothing on a `batch()`.
- * A zero-row capacity statement is not itself an error. Without the guard, it
- * commits alongside the unconditional PII/DELETE writes.
- */
+/** Aborts the whole write batch when the preceding capacity-checked write
+ * affected zero rows by violating NOT NULL on listing_attendees. */
 export const CAPACITY_GUARD: SqlStatement = abortUnless(
   sql`listing_attendees (listing_id, attendee_id, quantity)`,
   sql`NULL, NULL, 1`,
 )(sql`changes() != 0`);
 
-/** A desired final-state line for the atomic update path — the shared
- * DesiredListingLine the listings types module exports. */
-
-/**
- * Extra SET columns when saving a quantity-0 sentinel line. Clears agents,
- * times, and `start_done`/`end_done` flags in the same write. Quantity-0 lines
- * stay hidden from run sheets, so old completed legs must not linger. Clearing
- * done flags also stops old legs reappearing as done if re-activated later.
- * Real lines (quantity ≥ 1) keep their state.
- */
+/** Clears logistics agents, times, and done flags on quantity-0 sentinel lines. */
 const noQuantityResetColumns = (
   quantity: number,
 ): Changes<"listing_attendees"> =>
@@ -320,37 +306,41 @@ const removedRowGuard = (
   attendeeId: number,
   booking: ListingAttendeeRow,
   answers: RemovedLineAnswers,
-): SqlStatement => {
-  const row = tableNode(tables.listing_attendees, "listingAttendee");
-  return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
-    SELECT NULL, NULL, 1 FROM listing_attendees AS listingAttendee${whereTail([
-      ...inBookingSlot(attendeeId, booking)(row),
-      or(
-        among(row.subscriptionStatus, CANCELLABLE_STATUSES),
-        answers === "refuse" && HOLDS_ANSWERS,
-      ),
-    ])}`;
-};
+): SqlStatement =>
+  bookingRowAbortGuard(attendeeId, booking, (row) =>
+    or(
+      among(row.subscriptionStatus, CANCELLABLE_STATUSES),
+      HOLDS_ACTIVE_ALLOCATIONS,
+      answers === "refuse" && HOLDS_ANSWERS,
+    ),
+  );
 
 const existingAndNewLines = partition(
   (line: DesiredListingLine) => line.exists,
 );
 
 /** Each removed line has a guard before its delete. Capacity-checked writes
- * have CAPACITY_GUARD after them. The caller runs all statements as one
- * batch, so a refused write rolls the whole edit back. */
+ * have CAPACITY_GUARD after them. */
 export const buildAttendeeEditBatch = (
   attendeeId: number,
   desired: readonly DesiredListingLine[],
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
   { allowOverbook, removedLineAnswers }: EditRules,
 ): SqlStatement[] => {
-  const statements = removedLines(desired, existingByKey).flatMap(
-    (booking): SqlStatement[] => [
+  const removed = removedLines(desired, existingByKey);
+  const changedStockGuards = stockGuardedBookingsForEdit(
+    desired,
+    existingByKey,
+    [],
+  ).map((booking) => activeAllocationGuardForBooking(attendeeId, booking));
+  const statements: SqlStatement[] = [
+    ...changedStockGuards,
+    ...removed.flatMap((booking): SqlStatement[] => [
       removedRowGuard(attendeeId, booking, removedLineAnswers),
+      clearTerminalAllocationsForBookingRow(attendeeId, booking),
       bookingRowDelete(attendeeId, booking),
-    ],
-  );
+    ]),
+  ];
   for (const lines of existingAndNewLines(desired)) {
     for (const line of lines) {
       const { guarded, statement } = lineStatementFor(
@@ -379,25 +369,7 @@ export type AttendeeEditOptions = Partial<EditRules> & {
 };
 
 /** The listings among these rows that hold answers. */
-export const answeredListingIds = async (
-  attendeeId: number,
-  bookings: readonly ListingAttendeeRow[],
-): Promise<number[]> => {
-  if (bookings.length === 0) return [];
-  const row = tableNode(tables.listing_attendees, "listingAttendee");
-  const rows = await queryAll<{ listing_id: number }>(
-    sql`SELECT DISTINCT listingAttendee.listing_id
-      FROM listing_attendees AS listingAttendee${whereTail([
-        HOLDS_ANSWERS,
-        or(
-          ...bookings.map((booking) =>
-            and(...inBookingSlot(attendeeId, booking)(row)),
-          ),
-        ),
-      ])}`,
-  );
-  return rows.map((found) => found.listing_id);
-};
+export const answeredListingIds = listingIdsForBookingsWhere(HOLDS_ANSWERS);
 
 /**
  * Apply a desired final-state line set to an existing attendee atomically.
@@ -443,7 +415,17 @@ export const applyAttendeeAtomicEdit = async (
       success: false,
     };
   }
-  // A removed line also takes its answers, so the caller must say so.
+  const stockBlocked = await allocatedListingIdsForBookings(
+    attendeeId,
+    stockGuardedBookingsForEdit(desired, existingByKey, removed),
+  );
+  if (stockBlocked.length > 0) {
+    return {
+      listingIds: stockBlocked,
+      reason: "stock_allocated",
+      success: false,
+    };
+  }
   const answered =
     removedLineAnswers === "refuse"
       ? await answeredListingIds(attendeeId, removed)

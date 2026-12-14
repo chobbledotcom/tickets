@@ -4,7 +4,11 @@
  *  list. A weight is in grams, a length in millimetres, and a volume in
  *  cubic centimetres, all as whole numbers. */
 
-import type { FieldsInput, FormField } from "#shared/rest/field-specs.ts";
+import type {
+  FieldsInput,
+  FormField,
+  ShownField,
+} from "#shared/rest/field-specs.ts";
 import {
   MAX_DIMENSION_MM,
   MAX_WEIGHT_G,
@@ -142,6 +146,13 @@ export const STOCK_ITEM_FIELDS = [
     section: ITEM_DETAILS,
   },
   {
+    key: "poolId",
+    kind: "optionalCount",
+    label: "stock.item.pool",
+    min: 1,
+    section: ITEM_DETAILS,
+  },
+  {
     key: "description",
     kind: "privateText",
     label: "stock.item.description",
@@ -193,3 +204,19 @@ export const STOCK_ITEM_FIELDS = [
 
 /** What a write of a stock item sets. */
 export type StockItemFieldsInput = FieldsInput<typeof STOCK_ITEM_FIELDS>;
+
+/* jscpd:ignore-start -- static data, not code */
+/** The fields of a stock pool: a named group of interchangeable items. */
+export const STOCK_POOL_FIELDS = [
+  {
+    header: "common.name",
+    key: "name",
+    kind: "name",
+    label: "stock.pool.name",
+    placeholder: "stock.pool.name_placeholder",
+  },
+] as const satisfies readonly ShownField[];
+/* jscpd:ignore-end */
+
+/** What a write of a stock pool sets. */
+export type StockPoolFieldsInput = FieldsInput<typeof STOCK_POOL_FIELDS>;

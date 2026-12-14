@@ -9,6 +9,7 @@ import type { FieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
+  StockItemEvent,
   StockItemStatus,
   StockLocationStatus,
 } from "#shared/stock/machines.ts";
@@ -92,14 +93,15 @@ type StatusRow<Status extends string> = {
 };
 
 type StatusPanelProps =
-  | { kind: "item"; row: StatusRow<StockItemStatus> }
+  | {
+      allowedEvents: readonly StockItemEvent[];
+      kind: "item";
+      row: StatusRow<StockItemStatus>;
+    }
   | { kind: "location"; row: StatusRow<StockLocationStatus> };
 
 const STATUS_PANEL = {
-  item: {
-    eventsFrom: STOCK_SYSTEM.machines.item.eventsFrom,
-    route: "stockItemStatus",
-  },
+  item: { route: "stockItemStatus" },
   location: {
     eventsFrom: STOCK_SYSTEM.machines.location.eventsFrom,
     route: "stockLocationStatus",
@@ -115,7 +117,7 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
   const route = STATUS_PANEL[kind].route;
   const events: readonly string[] =
     props.kind === "item"
-      ? STATUS_PANEL.item.eventsFrom(props.row.status)
+      ? props.allowedEvents
       : STATUS_PANEL.location.eventsFrom(props.row.status);
   if (events.length === 0) return new SafeHtml("");
   return (

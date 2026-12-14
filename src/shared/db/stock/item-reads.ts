@@ -1,0 +1,203 @@
+/**
+ * Read projections for a single stock item's Overview page and movement history.
+ */
+
+import { columnsNamed } from "#db/picked-columns.ts";
+import { readBatchPrimary } from "#db/read.ts";
+import { desc } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
+import {
+  itemKitReads,
+  kitMembersOf,
+  type StockItemKitMember,
+} from "#db/stock/accessories.ts";
+import {
+  itemActiveAllocationRowsQuery,
+  summarizeActiveAllocations,
+} from "#db/stock/allocation-guards.ts";
+import {
+  type ItemAllocationView,
+  itemAllocationsQuery,
+  withAllocationAttendeeNames,
+} from "#db/stock/allocation-reads.ts";
+import {
+  itemListingsQuery,
+  type StockItemListingMember,
+} from "#db/stock/item-listings.ts";
+import {
+  itemLinkOptionsQuery,
+  listingChoicesQuery,
+  type StockItem,
+} from "#db/stock/items.ts";
+import type {
+  LinkOptionChoice,
+  LocationPathRow,
+} from "#db/stock/link-writes.ts";
+import { byId, requiredMapValue } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
+import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
+import { attachableListingChoicesFor } from "#shared/stock/item-listings.ts";
+import {
+  allowedItemEventsWithAllocations,
+  type MovementPlace,
+  movementPlace,
+} from "#shared/stock/items.ts";
+import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import {
+  STOCK_ITEM_MACHINE,
+  type StockItemEvent,
+  type StockItemStatus,
+} from "#shared/stock/machines.ts";
+import type { StockMovementKind } from "#shared/stock/primitives.ts";
+
+type MovementRow = DecodedRowOf<"stock_movements">;
+
+/** One row of the history of an item, as the page of the item shows it. A
+ *  status change always holds the status before it. */
+export type StockMovement = Pick<MovementRow, "created" | "id" | "toStatus"> & {
+  readonly fromPlace: MovementPlace;
+  readonly toPlace: MovementPlace;
+} & (
+    | {
+        readonly fromStatus: StockItemStatus;
+        readonly kind: "status_change";
+      }
+    | {
+        readonly fromStatus: MovementRow["fromStatus"];
+        readonly kind: Exclude<StockMovementKind, "status_change">;
+      }
+  );
+
+const movementColumns = columnsNamed([
+  "created",
+  "fromLocationId",
+  "fromStatus",
+  "id",
+  "kind",
+  "toLocationId",
+  "toStatus",
+]);
+
+/** The history of one item, newest first. Each row reads the path of each
+ *  location that it names in the same statement. */
+export const itemMovementsQuery = (id: number) =>
+  from(tables.stock_movements, { fromLocation: {}, toLocation: {} })
+    .where({ stockItemId: id })
+    .orderBy((movement) => [desc(movement.id)])
+    .select((movement) => ({
+      ...movementColumns(movement),
+      fromPath: movement.fromLocation.path,
+      toPath: movement.toLocation.path,
+    }));
+
+/** One stored row of history as the page shows it. */
+export const shownMovement = ({
+  fromLocationId,
+  fromPath,
+  fromStatus,
+  kind,
+  toLocationId,
+  toPath,
+  ...movement
+}: Pick<MovementRow, "created" | "fromStatus" | "id" | "kind" | "toStatus"> &
+  Pick<MovementRow, "fromLocationId" | "toLocationId"> & {
+    readonly fromPath: string | null;
+    readonly toPath: string | null;
+  }): StockMovement => {
+  const shown = {
+    ...movement,
+    fromPlace: movementPlace(fromLocationId, fromPath),
+    toPlace: movementPlace(toLocationId, toPath),
+  };
+  return kind === "status_change"
+    ? {
+        ...shown,
+        fromStatus: requireValue(
+          fromStatus,
+          `The status change ${movement.id} holds no status before it`,
+        ),
+        kind,
+      }
+    : { ...shown, fromStatus, kind };
+};
+
+/** The identity and task data shown beside an item. */
+export type StockItemOverview = {
+  readonly accessories: readonly StockItemKitMember[];
+  readonly allocations: readonly ItemAllocationView[];
+  readonly allowedEvents: readonly StockItemEvent[];
+  readonly attachableChoices: readonly Pick<StockItem, "id" | "name" | "sku">[];
+  readonly attachableListings: readonly LinkOptionChoice[];
+  readonly kitRollup: KitRollup;
+  readonly linkedListings: readonly StockItemListingMember[];
+  readonly location: LocationPathRow;
+  readonly movements: readonly StockMovement[];
+  readonly parents: readonly StockItemKitMember[];
+  readonly pool: LinkOptionChoice | null;
+};
+
+/** Load one stock item's Overview data in one primary batch. */
+export const stockItemOverviewData = async (
+  item: StockItem,
+  writable: boolean,
+  privateKey: CryptoKey,
+): Promise<StockItemOverview> => {
+  const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
+  const choiceReads = canAttach
+    ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
+    : ([] as const);
+  const [
+    items,
+    links,
+    locations,
+    linkedListings,
+    movements,
+    activeAllocRows,
+    recentAllocs,
+    poolRows,
+    listings,
+    choices,
+  ] = await readBatchPrimary([
+    ...itemKitReads(item.id, canAttach),
+    itemListingsQuery(item.id),
+    itemMovementsQuery(item.id),
+    itemActiveAllocationRowsQuery(item.id),
+    itemAllocationsQuery(item.id),
+    item.poolId === null
+      ? from(tables.stock_pools).where({ id: -1 }).pick("id", "name")
+      : from(tables.stock_pools).where({ id: item.poolId }).pick("id", "name"),
+    ...choiceReads,
+  ]);
+  const itemById = byId(items);
+  const locationId = requiredMapValue(itemById, item.id).locationId;
+  const activeCounts = summarizeActiveAllocations(activeAllocRows);
+  const allocations = await withAllocationAttendeeNames(
+    recentAllocs,
+    privateKey,
+  );
+  return {
+    ...kitMembersOf(links, items, locations, item.id),
+    allocations,
+    allowedEvents: allowedItemEventsWithAllocations({
+      checkedOutCount: activeCounts.checkedOutCount,
+      reservedCount: activeCounts.reservedCount,
+      status: item.status,
+    }),
+    attachableChoices: choices
+      ? attachableAccessoryChoices(item.id, choices, links)
+      : [],
+    attachableListings: attachableListingChoicesFor(listings, linkedListings),
+    kitRollup: kitRollupFor(
+      item.id,
+      itemById,
+      links,
+      settingsRead.warehouseReservedReady,
+    ),
+    linkedListings,
+    location: requiredMapValue(byId(locations), locationId),
+    movements: movements.map(shownMovement),
+    pool: poolRows[0] ?? null,
+  };
+};

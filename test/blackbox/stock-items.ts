@@ -38,6 +38,7 @@ export const Row = v.strictObject({
   length_mm: Measure,
   location_id: v.number(),
   name: v.string(),
+  pool_id: Measure,
   quantity: v.number(),
   revision: v.number(),
   scan_token: v.string(),

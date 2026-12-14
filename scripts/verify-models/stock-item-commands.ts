@@ -6,10 +6,9 @@ import {
   directKitLinks,
   kitLinkOps,
 } from "#db/stock/accessories.ts";
+import { itemMovementsQuery, shownMovement } from "#db/stock/item-reads.ts";
 import {
   deleteStockItem,
-  itemMovementsQuery,
-  shownMovement,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";

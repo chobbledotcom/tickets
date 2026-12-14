@@ -216,6 +216,7 @@ const optionalCountBox = (
 ): TextBox<string> => ({
   ...wholeNumberFacts(field),
   max: largestCount(field),
+  min: field.min ?? 0,
 });
 
 /** A money box. The field supplies its parse and its check. */

@@ -10,6 +10,8 @@ import {
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
+  PREVIEW_STOCK_POOL_LISTINGS,
+  PREVIEW_STOCK_POOLS,
 } from "#scripts/preview/fixtures.ts";
 import {
   groupLinksBySku,
@@ -109,6 +111,9 @@ export const seedLines = (
         : `Review ${review.name} kept.`,
     ),
     `Attribute ${PREVIEW_STOCK_ATTRIBUTE.name} ${mode}.`,
+    ...PREVIEW_STOCK_POOLS.map(({ name }) =>
+      warehouseRecordLine("Stock pool", name, created, null),
+    ),
     ...PREVIEW_STOCK_LOCATIONS.map(({ events, path }) =>
       warehouseRecordLine(
         "Location",
@@ -134,6 +139,9 @@ export const seedLines = (
       .map(({ itemSku, listingName }) =>
         stockLinkLine("Listing link", itemSku, listingName, created),
       ),
+    ...PREVIEW_STOCK_POOL_LISTINGS.map(({ listingName, poolName }) =>
+      stockLinkLine("Pool link", poolName, listingName, created),
+    ),
     ...[...groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku").values()]
       .flat()
       .map(({ accessorySku, parentSku }) =>

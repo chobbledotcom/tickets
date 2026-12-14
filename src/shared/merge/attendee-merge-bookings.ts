@@ -7,6 +7,10 @@ import {
 } from "#db/questions/attendee-answers/at-booking.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
+import {
+  clearTerminalAllocationsForBookingRow,
+  repointMergedAllocations,
+} from "#db/stock/allocation-guards.ts";
 import { insertInto } from "#db/write.ts";
 import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
 import { copiedBookingColumns } from "#shared/merge/booking-copy.ts";
@@ -65,10 +69,16 @@ export const mergeBookingWrites = (
     copiedRows: new Set(movedSlots.map((slot) => bookingSlotKey(...slot))),
     rowStatements: [
       moveRemovedLineAnswerHistory(sourceId, targetId),
+      ...replaced.map(({ row }) =>
+        clearTerminalAllocationsForBookingRow(targetId, row),
+      ),
       ...replaced.map(({ row }) => bookingRowDelete(targetId, row)),
       ...copied.map(({ row }) => bookingInsertStatement(targetId, row)),
       ...(movedSlots.length > 0
-        ? [moveLineAnswerHistory(sourceId, targetId, movedSlots)]
+        ? [
+            moveLineAnswerHistory(sourceId, targetId, movedSlots),
+            repointMergedAllocations(sourceId, targetId, movedSlots),
+          ]
         : []),
     ],
   };

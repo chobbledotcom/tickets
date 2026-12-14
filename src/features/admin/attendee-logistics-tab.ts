@@ -16,6 +16,7 @@ import {
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import type { DayRange } from "#db/capacity.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
+import { readAttendeeActiveAllocations } from "#db/stock/allocation-reads.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
   type AttendeeLogisticsTabData,
@@ -120,21 +121,29 @@ const loadOtherAttendees = async (
   }));
 };
 
+const loadLogisticsData = async (entity: LoadedAttendee) =>
+  buildAttendeeLogisticsData(await storedFormLines(entity), entity.attendee);
+
 /** Build the panel data from stored (GET) or submitted (failed POST) values. */
 export const buildLogisticsTabData = async (
   entity: LoadedAttendee,
   values: LogisticsFormValues,
   errors: LogisticsFormErrors,
-): Promise<AttendeeLogisticsTabData> => ({
-  attendee: entity.attendee,
-  logistics: await buildAttendeeLogisticsData(
-    await storedFormLines(entity),
-    entity.attendee,
-  ),
-  others: await loadOtherAttendees(entity),
-  values,
-  ...errors,
-});
+): Promise<AttendeeLogisticsTabData> => {
+  const [logistics, others, stockAllocations] = await Promise.all([
+    loadLogisticsData(entity),
+    loadOtherAttendees(entity),
+    readAttendeeActiveAllocations(entity.attendee.id),
+  ]);
+  return {
+    attendee: entity.attendee,
+    logistics,
+    others,
+    stockAllocations,
+    values,
+    ...errors,
+  };
+};
 
 /** Build the Logistics tab's panel for the entity page (GET path). */
 export const loadLogisticsPanel = async (

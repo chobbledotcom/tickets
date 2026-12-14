@@ -117,7 +117,29 @@ describe("FIELD_KINDS", () => {
             min: 0,
           },
         },
-        { formRead: "asSent", newRow: [null, null, null], nullValue: null },
+        {
+          docs: [
+            {
+              form: "or_null",
+              of: {
+                form: "whole_number_range",
+                max: Number.MAX_SAFE_INTEGER,
+                min: 0,
+              },
+            },
+            {
+              form: "or_null",
+              of: {
+                form: "whole_number_range",
+                max: Number.MAX_SAFE_INTEGER,
+                min: 1,
+              },
+            },
+          ],
+          formRead: "asSent",
+          newRow: [null, null, null],
+          nullValue: null,
+        },
       ),
       optionalDatetime: plain(
         { form: "or_null", of: TIME },

@@ -67,7 +67,7 @@ const loggedIn = async (): Promise<App> => {
 
 describeWithEnv("a record that does not exist", { db: true }, () => {
   it("covers every record route that the surface declares", () => {
-    expect(recordRoutes).toHaveLength(202);
+    expect(recordRoutes).toHaveLength(210);
   });
 
   it("every record page answers 404", async () => {

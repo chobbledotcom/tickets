@@ -150,6 +150,11 @@ const DELETE_PAGES = {
     paragraphs: ["confirm", "prompt"],
     resource: "stock.location",
   },
+  stockPoolDelete: {
+    list: "stockPools",
+    paragraphs: ["confirm", "prompt"],
+    resource: "stock.pool",
+  },
   userDelete: {
     list: "users",
     namedTitle: true,

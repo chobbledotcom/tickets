@@ -69,6 +69,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     listing: [],
     location: [],
     page: [],
+    pool: [],
     review: [],
   };
   const transitions: {
@@ -111,47 +112,29 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
 
   const buildRow = seedRowBuilders(options.dropReviewGroupLink);
 
+  const listRoute = (kind: ResourceKind, key: string, extra = {}) => ({
+    kind,
+    list: () => ({ ...extra, [key]: rows[kind] }),
+  });
   const API_ROUTES: Record<
     string,
     { kind: ResourceKind; list?: () => unknown }
   > = {
     "/api/admin/attendees": { kind: "attendee" },
-    "/api/admin/attributes": {
-      kind: "attribute",
-      list: () => ({ attributes: rows.attribute }),
-    },
-    "/api/admin/categories": {
-      kind: "category",
-      list: () => ({ categories: rows.category }),
-    },
-    "/api/admin/groups": {
-      kind: "group",
-      list: () => ({ groups: rows.group }),
-    },
-    "/api/admin/images": {
-      kind: "image",
-      list: () => ({ images: rows.image }),
-    },
-    "/api/admin/listings": {
-      kind: "listing",
-      list: () => ({ currency: "GBP", listings: rows.listing }),
-    },
-    "/api/admin/reviews": {
-      kind: "review",
-      list: () => ({ reviews: rows.review }),
-    },
-    "/api/admin/site-pages": {
-      kind: "page",
-      list: () => ({ "site-pages": rows.page }),
-    },
-    "/api/admin/stock-items": {
-      kind: "item",
-      list: () => ({ "stock-items": rows.item, summary: EMPTY_STOCK_SUMMARY }),
-    },
-    "/api/admin/stock-locations": {
-      kind: "location",
-      list: () => ({ "stock-locations": rows.location }),
-    },
+    "/api/admin/attributes": listRoute("attribute", "attributes"),
+    "/api/admin/categories": listRoute("category", "categories"),
+    "/api/admin/groups": listRoute("group", "groups"),
+    "/api/admin/images": listRoute("image", "images"),
+    "/api/admin/listings": listRoute("listing", "listings", {
+      currency: "GBP",
+    }),
+    "/api/admin/reviews": listRoute("review", "reviews"),
+    "/api/admin/site-pages": listRoute("page", "site-pages"),
+    "/api/admin/stock-items": listRoute("item", "stock-items", {
+      summary: EMPTY_STOCK_SUMMARY,
+    }),
+    "/api/admin/stock-locations": listRoute("location", "stock-locations"),
+    "/api/admin/stock-pools": listRoute("pool", "stock-pools"),
   };
 
   const featurePage = (slug: string): Response =>
@@ -355,18 +338,26 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     );
   };
 
+  const poolListingLinks: {
+    listing_id: number;
+    pool_id: number;
+    quantity_required: number;
+  }[] = [];
   const listingLinkRoute = async (
     request: Request,
     pathname: string,
   ): Promise<Response | null> => {
     const match = pathname.match(
-      /^\/api\/admin\/stock-items\/(\d+)\/listings$/,
+      /^\/api\/admin\/stock-(items|pools)\/(\d+)\/listings$/,
     );
     if (match === null) return null;
-    const itemId = Number(match[1]);
+    const isPool = match[1] === "pools";
+    const ownerId = Number(match[2]);
     if (request.method === "GET") {
       return json({
-        listings: listingLinks.filter((link) => link.stock_item_id === itemId),
+        listings: isPool
+          ? poolListingLinks.filter((link) => link.pool_id === ownerId)
+          : listingLinks.filter((link) => link.stock_item_id === ownerId),
       });
     }
     if (options.refuseAttachListing === true) {
@@ -376,7 +367,13 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       listing_id: number;
       quantity_required: number;
     };
-    const link = { ...body, stock_item_id: itemId };
+    if (isPool) {
+      const link = { ...body, pool_id: ownerId };
+      // single-assignment-ignore: test fake records attached pool link
+      poolListingLinks.push(link);
+      return json({ listing: link }, 201);
+    }
+    const link = { ...body, stock_item_id: ownerId };
     // single-assignment-ignore: test fake records attached listing link
     listingLinks.push(link);
     return json({ listing: link }, 201);
