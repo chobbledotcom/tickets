@@ -1,10 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { csrfTokenOrNull } from "#scripts/preview/site-client.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
-import { loggedIn } from "#test/blackbox/settings.ts";
+import { formToken, loggedIn } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
@@ -29,24 +28,11 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     expect((await app.get(stockTabUrl)).status).toBe(404);
 
     // Direct POST with a valid CSRF token is also refused while warehouse is off.
-    const editPage = await app.get(`/admin/listing/${listing.id}/edit`);
-    const csrfToken = csrfTokenOrNull(editPage.html) ?? "";
-    expect(csrfToken).not.toBe("");
-    const posted = await app.target(
-      new Request(`http://localhost${stockTabUrl}`, {
-        body: new URLSearchParams({
-          csrfToken,
-          quantityRequired: "1",
-          stockItemId: "1",
-        }),
-        headers: {
-          "content-type": "application/x-www-form-urlencoded",
-          cookie: app.cookieHeader(),
-          origin: "http://localhost",
-        },
-        method: "POST",
-      }),
-    );
+    const posted = await app.postRaw(stockTabUrl, {
+      csrfToken: await formToken(app, `/admin/listing/${listing.id}/edit`),
+      quantityRequired: "1",
+      stockItemId: "1",
+    });
     expect(posted.status).toBe(404);
   });
 

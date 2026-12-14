@@ -10,9 +10,10 @@ import {
   KitSummarySchema,
   WarehouseSettingsResponseSchema,
 } from "#shared/stock/wire.ts";
+import { createSessionApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
-import { loggedIn } from "#test/blackbox/settings.ts";
+import { formToken, loggedIn } from "#test/blackbox/settings.ts";
 import {
   addItem,
   itemBody,
@@ -21,8 +22,7 @@ import {
 } from "#test/blackbox/stock-items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
-import { createTestManagerSession, loginAsAdmin } from "#test-utils/session.ts";
+import { createTestManagerSession } from "#test-utils/session.ts";
 
 describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
   it("gates and persists warehouse settings across HTML and JSON API, and updates kit readiness", async () => {
@@ -34,11 +34,10 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     expect((await appOff.get("/admin/settings")).html).not.toContain(
       "/admin/settings/warehouse",
     );
-    const { cookie, csrfToken } = await loginAsAdmin();
-    const postWhileOff = await awaitTestRequest("/admin/settings/warehouse", {
-      cookie,
-      data: { csrfToken, warehouseReservedReady: "true" },
-      method: "POST",
+    const csrfToken = await formToken(appOff);
+    const postWhileOff = await appOff.postRaw("/admin/settings/warehouse", {
+      csrfToken,
+      warehouseReservedReady: "true",
     });
     expect(postWhileOff.status).toBe(302);
     expect((await offKey.get("/api/admin/warehouse/settings")).status).toBe(
@@ -63,25 +62,20 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       warehouse_settings: { reserved_ready_for_kit: false },
     });
 
-    // Manager can read API settings, cannot update (403).
-    const managerCookie = await createTestManagerSession();
-    const managerGet = await awaitTestRequest("/api/admin/warehouse/settings", {
-      cookie: managerCookie,
-      method: "GET",
-    });
-    expect(managerGet.status).toBe(200);
-    const managerPut = await inProcess(
-      new Request("http://localhost/api/admin/warehouse/settings", {
-        body: JSON.stringify({ reserved_ready_for_kit: true }),
-        headers: {
-          "content-type": "application/json",
-          cookie: managerCookie,
-          host: "localhost",
-        },
-        method: "PUT",
-      }),
+    // Manager can read API settings, cannot update (403 Forbidden with valid CSRF).
+    const managerApi = createSessionApi(
+      inProcess,
+      await createTestManagerSession(),
+      csrfToken,
     );
-    expect(managerPut.status).toBe(403);
+    expect((await managerApi.get("/api/admin/warehouse/settings")).status).toBe(
+      200,
+    );
+    expect(
+      await managerApi.put("/api/admin/warehouse/settings", {
+        reserved_ready_for_kit: true,
+      }),
+    ).toEqual({ body: { error: "Forbidden" }, status: 403 });
 
     // Invalid PUT body answers 400.
     const badPut = await room.api.put("/api/admin/warehouse/settings", {

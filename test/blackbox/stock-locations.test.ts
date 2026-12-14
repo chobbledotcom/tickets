@@ -9,6 +9,7 @@ import { t } from "#i18n";
 import { createApp, type Fields, inProcess } from "#test/blackbox/driver.ts";
 import {
   errorOn,
+  expectRefusedForm,
   fieldsetsOf,
   listRows,
   recordFacts,
@@ -293,12 +294,13 @@ describeWithEnv("stock locations", { db: true }, () => {
       const { api, app, rows } = await warehouseWith(TREE);
       const site = rows[0]!;
       const path = `${LIST}/${site.id}/edit`;
-      const old = await app.get(path);
-      const invalid = await app.submitPage(old, path, { parentPath: "WH1/A" });
-      expect(errorOn(invalid)).toBe(
+      await expectRefusedForm(
+        app,
+        path,
+        { parentPath: "WH1/A" },
         "A location cannot sit inside itself. Choose a different location.",
       );
-      expect(boxText(invalid.html, "parentPath")).toBe("WH1/A");
+      const old = await app.get(path);
       await changeLocation(api, site.id, {
         name: "First",
         revision: site.revision,
@@ -346,16 +348,10 @@ describeWithEnv("stock locations", { db: true }, () => {
       expect(confirmation.html).not.toContain(`action="${deletePath}"`);
 
       const { html } = await app.get(page);
-      const sent = await app.target(
-        new Request(`http://localhost${deletePath}`, {
-          body: new URLSearchParams({
-            confirmIdentifier: bin.name,
-            csrfToken: boxText(html, "csrfToken"),
-          }),
-          headers: { cookie: app.cookieHeader(), host: "localhost" },
-          method: "POST",
-        }),
-      );
+      const sent = await app.postRaw(deletePath, {
+        confirmIdentifier: bin.name,
+        csrfToken: boxText(html, "csrfToken"),
+      });
       expect(sent.status).toBe(302);
       expect(await listed(api)).toEqual([bin]);
 

@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** The pages that a visitor who is not logged in can open: the login form,
@@ -36,36 +36,18 @@ const formWrites = declared.filter(
 );
 
 /** Send `fields` as a browser form, with the cookies in `cookie`. */
-const ask = async (
+const ask = (
   method: "GET" | "POST",
   path: string,
   cookie = "",
   fields: Record<string, string> = {},
-): Promise<{ location: string | null; status: number; text: string }> => {
-  const response = await inProcess(
-    new Request(`http://localhost${path}`, {
-      body: method === "POST" ? new URLSearchParams(fields).toString() : null,
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        host: "localhost",
-        origin: "http://localhost",
-        ...(cookie === "" ? {} : { cookie }),
-      },
-      method,
-    }),
-  );
-  return {
-    location: response.headers.get("location"),
-    status: response.status,
-    text: await response.text(),
-  };
+): Promise<Page> => {
+  const app = createApp(inProcess, cookie);
+  return method === "POST" ? app.postRaw(path, fields) : app.get(path);
 };
 
 /** Whether an answer sends the visitor to the login page. */
-const sendsToLogin = (answer: {
-  location: string | null;
-  status: number;
-}): boolean =>
+const sendsToLogin = (answer: Page): boolean =>
   answer.status === 302 &&
   (answer.location === "/admin" ||
     (answer.location?.startsWith("/admin?return_url=") ?? false));
@@ -74,7 +56,7 @@ const sendsToLogin = (answer: {
 const failing = async (
   destinations: typeof declared,
   method: "GET" | "POST",
-  check: (answer: Awaited<ReturnType<typeof ask>>) => boolean,
+  check: (answer: Page) => boolean,
 ): Promise<string[]> => {
   const wrong: string[] = [];
   for (const destination of destinations) {
@@ -133,7 +115,7 @@ describeWithEnv("the admin guards", { db: true }, () => {
         { csrfToken: "invalid-csrf-token" },
       );
       const kind =
-        answer.status === 403 && answer.text.includes("Invalid CSRF token")
+        answer.status === 403 && answer.html.includes("Invalid CSRF token")
           ? "refused"
           : answer.status === 404
             ? "absent"

@@ -1,8 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createApi } from "#test/blackbox/api.ts";
+import { createApi, createSessionApi } from "#test/blackbox/api.ts";
 import { createApp, inProcess, type Target } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
+import { formToken } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** A target that records each request and answers with `text`. */
@@ -67,6 +68,23 @@ describe("createApi", () => {
       "The API answered /x with text that is not JSON: <html>oops</html>",
     );
   });
+
+  it("createSessionApi sends cookie, same-origin, and optional CSRF header", async () => {
+    const { requests, target } = recording('{"ok":true}');
+    await createSessionApi(target, "session=abc").get("/r");
+    await createSessionApi(target, "session=abc", "tok-1").put("/w", { a: 1 });
+    expect(
+      requests.map((request) => [
+        request.headers.get("cookie"),
+        request.headers.get("origin"),
+        request.headers.get("x-csrf-token"),
+        request.headers.get("authorization"),
+      ]),
+    ).toEqual([
+      ["session=abc", "http://localhost", null, null],
+      ["session=abc", "http://localhost", "tok-1", null],
+    ]);
+  });
 });
 
 describeWithEnv("admin API against the app", { db: true }, () => {
@@ -82,5 +100,16 @@ describeWithEnv("admin API against the app", { db: true }, () => {
     await owner.logIn();
     const answer = await (await openApi(owner)).get("/api/admin/listings");
     expect(answer.status).toBe(200);
+  });
+
+  it("answers an owner session with a live signed CSRF token", async () => {
+    const owner = createApp(inProcess);
+    await owner.logIn();
+    const sessionApi = createSessionApi(
+      inProcess,
+      owner.cookieHeader(),
+      await formToken(owner),
+    );
+    expect((await sessionApi.get("/api/admin/listings")).status).toBe(200);
   });
 });

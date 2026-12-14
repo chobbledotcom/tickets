@@ -8,6 +8,7 @@ import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
 import type { Api } from "#test/blackbox/api.ts";
+import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import { addRedirect, sentFrom, shopWith } from "#test/blackbox/redirects.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -80,33 +81,40 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
         ["/b", "/c", "from_is_target"],
       ];
       /* jscpd:ignore-end */
-      const answers = await Promise.all(
-        bodies.map(([from_path, to_url]) => added(api, { from_path, to_url })),
+      await expectRefusedApiWrites(
+        api,
+        "POST",
+        PATH,
+        bodies.map(([from_path, to_url, key]) => [
+          { from_path, to_url },
+          t(`redirects.error.${key}`),
+        ]),
+        PATH,
       );
-      expect(answers).toEqual(
-        bodies.map(([, , key]) => [400, t(`redirects.error.${key}`)]),
-      );
-      expect(await listed(api)).toEqual([["/taken", "/b"]]);
     });
 
     it("answers 400 for a body that is missing a field, is blank, is not text, or is past the form's cap", async () => {
       const { api } = await openShop();
       const long = `/${"a".repeat(250)}`;
-      const answers = await Promise.all([
-        added(api, { from_path: "/a" }),
-        added(api, { from_path: 5, to_url: "/b" }),
-        added(api, { from_path: "  ", to_url: "/b" }),
-        added(api, { from_path: long, to_url: "/c" }),
-        added(api, { from_path: "/x", to_url: long }),
-      ]);
-      expect(answers).toEqual([
-        [400, "to_url is required"],
-        [400, "from_path must be a string"],
-        [400, "from_path is required"],
-        [400, "From page must be 250 characters or fewer"],
-        [400, "To page must be 250 characters or fewer"],
-      ]);
-      expect(await listed(api)).toEqual([]);
+      await expectRefusedApiWrites(
+        api,
+        "POST",
+        PATH,
+        [
+          [{ from_path: "/a" }, "to_url is required"],
+          [{ from_path: 5, to_url: "/b" }, "from_path must be a string"],
+          [{ from_path: "  ", to_url: "/b" }, "from_path is required"],
+          [
+            { from_path: long, to_url: "/c" },
+            "From page must be 250 characters or fewer",
+          ],
+          [
+            { from_path: "/x", to_url: long },
+            "To page must be 250 characters or fewer",
+          ],
+        ],
+        PATH,
+      );
     });
 
     it("of two requests that conflict and are sent together, exactly one is saved", async () => {
