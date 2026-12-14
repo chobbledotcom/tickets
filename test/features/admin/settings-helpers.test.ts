@@ -12,6 +12,7 @@ import {
   type SettingsFormHandler,
   type SettingsHandlerConfig,
   secretFieldHandler,
+  settingsFormRouteHandler,
   settingsHandler,
 } from "#routes/admin/settings/helpers.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -149,5 +150,44 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     expect(redirectFormId(response)).toBe(FORM_ID);
     expectFlash(response, LENGTH_ERROR, false);
     expect(saveFn).not.toHaveBeenCalled();
+  });
+
+  it("settingsFormRouteHandler flashes parse errors and saves valid parsed values", async () => {
+    const saveFn = makeSave();
+    const route = settingsFormRouteHandler<string>({
+      endpoint: "email",
+      label: "Email settings",
+      parse: (form) => {
+        const value = form.getString(FIELD);
+        return value
+          ? { valid: true, values: value }
+          : { error: "Missing key", valid: false };
+      },
+      save: saveFn,
+    });
+
+    const bad = await route(
+      mockFormRequest(
+        "/admin/settings",
+        { [FIELD]: "", csrfToken: await testCsrfToken() },
+        await testCookie(),
+      ),
+    );
+    expect(bad.status).toBe(302);
+    expect(redirectFormId(bad)).toBe(FORM_ID);
+    expectFlash(bad, "Missing key", false);
+    expect(saveFn).not.toHaveBeenCalled();
+
+    const good = await route(
+      mockFormRequest(
+        "/admin/settings",
+        { [FIELD]: "ok-key", csrfToken: await testCsrfToken() },
+        await testCookie(),
+      ),
+    );
+    expect(good.status).toBe(302);
+    expect(redirectFormId(good)).toBe(FORM_ID);
+    expectFlash(good, "Email settings updated");
+    expect(saveFn).toHaveBeenCalledWith("ok-key");
   });
 });

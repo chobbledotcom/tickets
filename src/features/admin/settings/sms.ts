@@ -7,11 +7,9 @@
  */
 
 import { settings } from "#db/settings.ts";
-import type {
-  SettingsFormSaver,
-  SettingsFormValues,
-} from "#routes/admin/settings/form-handler.ts";
+import type { SettingsFormSaver } from "#routes/admin/settings/form-handler.ts";
 import { saveSecret } from "#routes/admin/settings/helpers.ts";
+import type { SettingsFormValues } from "#shared/settings/definition-fields.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";

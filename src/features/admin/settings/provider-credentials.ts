@@ -7,14 +7,16 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import {
   formTask,
-  processSecretField,
-  type SecretFieldResult,
   settingsPageRoute,
   testRoute,
   withSettingsFields,
 } from "#routes/admin/settings/helpers.ts";
 import { redirect } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import {
+  processSecretField,
+  type SecretFieldResult,
+} from "#shared/forms/secret.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { settingsFormId } from "#shared/settings/endpoints.ts";

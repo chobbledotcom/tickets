@@ -10,7 +10,6 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { isMaskSentinel } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -24,6 +23,11 @@ import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
+import {
+  processSecretField,
+  type SecretFieldResult,
+} from "#shared/forms/secret.ts";
+import type { ValidationResult } from "#shared/forms/validation.ts";
 import { mapValidationError } from "#shared/optional-validate.ts";
 import { ok } from "#shared/response.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
@@ -195,10 +199,16 @@ const formTask = <T>(
     form.getOptionalInt("settingsVersion"),
   );
 
+type SettingsSaveConfig<T> = Omit<SettingsHandlerConfig<T>, "extract">;
+
+type ValidatedSettingsConfig<T> = SettingsSaveConfig<T> & {
+  parse: (form: FormParams) => ValidationResult<T>;
+};
+
 /** Run the save, inside the named settings task when there is one. The result
  *  is the message of a refused save. */
 const runSave = async <T>(
-  cfg: SettingsHandlerConfig<T>,
+  cfg: Pick<SettingsSaveConfig<T>, "save" | "taskName">,
   value: T,
   form: FormParams,
 ): Promise<unknown> => {
@@ -209,30 +219,37 @@ const runSave = async <T>(
   return task.ok ? task.value : task.error;
 };
 
+const saveSettingsValue = <T>(
+  cfg: SettingsSaveConfig<T>,
+  value: T,
+  form: FormParams,
+  errorPage: ErrorPageFn,
+): Promise<Response> => {
+  const flashFormId = formIdOf(cfg.endpoint);
+  return afterValidation(
+    cfg.validate,
+    value,
+    errorPage,
+    flashFormId,
+    async () => {
+      const refusal = await runSave(cfg, value, form);
+      if (typeof refusal === "string") return errorPage(refusal, flashFormId);
+      const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
+      await logActivity(msg);
+      return redirect(
+        pathFor(cfg),
+        msg,
+        true,
+        flashFormId ? { formId: flashFormId } : undefined,
+      );
+    },
+  );
+};
+
 const settingsValueHandler =
   <T = string>(cfg: SettingsHandlerConfig<T>): SettingsFormHandler =>
-  async (form, errorPage) => {
-    const value = cfg.extract(form);
-    const flashFormId = formIdOf(cfg.endpoint);
-    return afterValidation(
-      cfg.validate,
-      value,
-      errorPage,
-      flashFormId,
-      async () => {
-        const refusal = await runSave(cfg, value, form);
-        if (typeof refusal === "string") return errorPage(refusal, flashFormId);
-        const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
-        await logActivity(msg);
-        return redirect(
-          pathFor(cfg),
-          msg,
-          true,
-          flashFormId ? { formId: flashFormId } : undefined,
-        );
-      },
-    );
-  };
+  (form, errorPage) =>
+    saveSettingsValue(cfg, cfg.extract(form), form, errorPage);
 
 const createSettingsHandler = <T = string>(
   cfg: SettingsHandlerConfig<T>,
@@ -242,6 +259,16 @@ const createSettingsHandler = <T = string>(
 const settingsHandler: <T = string>(
   cfg: SettingsHandlerConfig<T>,
 ) => RequestRoute = routedSettings(createSettingsHandler);
+
+/** Convenience: route wrapping around a `#shared/forms` `validateForm` parse. */
+const settingsFormRouteHandler = <T>(
+  cfg: ValidatedSettingsConfig<T>,
+): RequestRoute =>
+  asRoute(cfg, (form, errorPage) => {
+    const parsed = cfg.parse(form);
+    if (!parsed.valid) return errorPage(parsed.error, formIdOf(cfg.endpoint));
+    return saveSettingsValue(cfg, parsed.values, form, errorPage);
+  });
 
 // ── Specialization: toggleHandler ───────────────────────────────────
 
@@ -288,28 +315,6 @@ const withoutLabel = <T extends { label: string }>(
 };
 
 // ── Secret field helpers ────────────────────────────────────────────
-
-/**
- * Result of processing a secret form field.
- * - "unchanged": sentinel detected → keep existing value
- * - "cleared": empty value submitted → caller decides
- * - "provided": new non-empty value submitted → update
- */
-type SecretFieldResult =
-  | { action: "unchanged" }
-  | { action: "cleared" }
-  | { action: "provided"; value: string };
-
-/** Extract and classify a secret field from a form submission. */
-const processSecretField = (
-  form: FormParams,
-  fieldName: string,
-): SecretFieldResult => {
-  const raw = form.getString(fieldName);
-  if (isMaskSentinel(raw)) return { action: "unchanged" };
-  if (!raw) return { action: "cleared" };
-  return { action: "provided", value: raw };
-};
 
 /**
  * Apply a masked-secret field to its updater.
@@ -383,7 +388,6 @@ export type {
   ErrorPageFn,
   SaveFn,
   SecretFieldConfig,
-  SecretFieldResult,
   SettingsFormHandler,
   SettingsHandlerConfig,
   ToggleConfig,
@@ -394,10 +398,9 @@ export type {
 export {
   createSettingsHandler,
   formTask,
-  isTicked,
-  processSecretField,
   saveSecret,
   secretFieldHandler,
+  settingsFormRouteHandler,
   settingsHandler,
   settingsSecret,
   settingsToggle,

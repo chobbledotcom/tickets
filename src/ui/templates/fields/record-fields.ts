@@ -4,11 +4,12 @@
 
 import { t } from "#i18n";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
-import type {
-  ChoiceField,
-  Field,
-  InputField,
-  TextareaField,
+import {
+  type ChoiceField,
+  type Field,
+  type InputField,
+  type TextareaField,
+  whenDefined,
 } from "#shared/forms/field.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
@@ -153,13 +154,6 @@ const boxCap = (field: FormField): Pick<InputField, "maxlength"> => {
 type TextBox<Key extends string> = InputField<Key> & {
   readonly type: (typeof BOX_TYPES)[TextKind];
 };
-
-/** One optional fact, or nothing when the field leaves it out. */
-const whenDefined = <Key extends string, Value>(
-  key: Key,
-  value: Value | undefined,
-): Partial<Record<Key, Value>> =>
-  (value === undefined ? {} : { [key]: value }) as Partial<Record<Key, Value>>;
 
 /** The text of a declared default, or nothing when the field declares none. */
 const defaultText = (field: FormField): string | undefined =>

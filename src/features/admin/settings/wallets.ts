@@ -7,15 +7,13 @@ import { settings } from "#db/settings.ts";
 import { firstProblem } from "#fp";
 import { t } from "#i18n";
 import type { SettingsFormSaver } from "#routes/admin/settings/form-handler.ts";
-import {
-  type SecretFieldResult,
-  saveSecret,
-} from "#routes/admin/settings/helpers.ts";
+import { saveSecret } from "#routes/admin/settings/helpers.ts";
 import {
   isValidAppleCertificate,
   isValidCertificate,
 } from "#shared/apple-wallet/certificate.ts";
 import { isValidAppleSigningPair } from "#shared/apple-wallet/cms.ts";
+import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 
 /** A field that one of the two wallet form definitions declares. */
