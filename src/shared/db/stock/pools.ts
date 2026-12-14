@@ -64,11 +64,18 @@ export type StockPoolListRow = StockPool &
     readonly memberCount: number;
   };
 
+const POOL_SUPPLY_ITEMS = from(tables.stock_items).pick(
+  "poolId",
+  "quantity",
+  "status",
+  "trackingMode",
+);
+
 /** Every stock pool with live member and supply counts in one batch. */
 export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
   const [pools, items] = await readBatchPrimary([
     from(table).sortedBy("id").everyColumn(),
-    from(tables.stock_items).pick("poolId", "quantity", "status"),
+    POOL_SUPPLY_ITEMS,
   ]);
   const byPool = groupItemsByPool(items);
   return pools.map((pool) => {
@@ -192,7 +199,7 @@ export const listingPoolReads = (listingId: number) =>
       )
       .sortedBy("id")
       .pick("id", "name"),
-    from(tables.stock_items).pick("poolId", "quantity", "status"),
+    POOL_SUPPLY_ITEMS,
   ] as const;
 
 /** Resolve live usable/out-of-service supply counts onto a listing's linked pools. */

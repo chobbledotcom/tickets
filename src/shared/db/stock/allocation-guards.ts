@@ -8,7 +8,7 @@ import {
 } from "#db/attendees/booking-rows.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { type RecordChanges, recordsOf } from "#db/record-table.ts";
+import { type RecordChanges, records, recordsOf } from "#db/record-table.ts";
 import {
   among,
   type Condition,
@@ -20,18 +20,25 @@ import {
 import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import {
+  firstRowOn,
+  movementInsertStatement,
   recordMovement,
   sameRevisionAndStatus,
   writtenRowOn,
 } from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { byId, groupToMap } from "#fp";
+import { t } from "#i18n";
+import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   type ActiveAllocationInterval,
   bookingWindowOf,
   checkedOutQuantityOf,
+  listingEditShiftsBookingDates,
   peakOverlappingQuantity,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
@@ -55,19 +62,26 @@ type ActiveAllocationWindowRow = StockBookingDates & {
   readonly stockItemId: number;
 };
 
-/** Select the shared allocation + booking date window fields on a joined node. */
-export const allocationWindowSelect = (
+/** Select booking date window and allocation fields without `id`. */
+export const allocationWindowColumns = (
   alloc: Node<
     "stock_allocations",
     { listingAttendee: { listing: Record<never, never> } }
   >,
 ) => ({
   endAt: alloc.listingAttendee.endAt,
-  id: alloc.id,
   listingDate: alloc.listingAttendee.listing.date,
   quantity: alloc.quantity,
   startAt: alloc.listingAttendee.startAt,
   status: alloc.status,
+});
+
+/** Select the shared allocation + booking date window fields on a joined node. */
+export const allocationWindowSelect = (
+  alloc: Parameters<typeof allocationWindowColumns>[0],
+) => ({
+  ...allocationWindowColumns(alloc),
+  id: alloc.id,
 });
 
 const activeAllocation = (alloc: Node<"stock_allocations">) =>
@@ -211,7 +225,7 @@ export const listingActiveAllocationsProbe = (
   activeAllocationProbe((line) => equal(line.listingId, listingId));
 
 /** Probe whether a listing currently has any active stock allocation on its
- *  bookings inside `tx` (guards listing delete and `listings.date` edits). */
+ *  bookings inside `tx` (guards listing delete and schedule edits). */
 export const listingHasActiveAllocationsOn = async (
   tx: TxScope,
   listingId: number,
@@ -220,6 +234,40 @@ export const listingHasActiveAllocationsOn = async (
     await tx.execute(listingActiveAllocationsProbe(listingId)),
   );
   return rows.length > 0;
+};
+
+/** Refuse a listing edit that shifts existing booking dates while active stock
+ *  is assigned to bookings on that listing. */
+export const listingStockEditRefusalTx = async (
+  tx: TxScope,
+  check: {
+    readonly input: ListingInput;
+    readonly listingId: number;
+    readonly movingUndated: boolean;
+  },
+): Promise<string | null> => {
+  const stored = requireValue(
+    await firstRowOn(
+      tx,
+      records.listings
+        .byId(check.listingId)
+        .pick("customisableDays", "date", "durationDays", "listingType"),
+    ),
+    `Listing not found: ${check.listingId}`,
+  );
+  if (
+    !listingEditShiftsBookingDates(
+      stored,
+      check.input,
+      check.movingUndated,
+      settingsRead.timezone,
+    )
+  ) {
+    return null;
+  }
+  return (await listingHasActiveAllocationsOn(tx, check.listingId))
+    ? t("error.listing_date_has_stock_allocations")
+    : null;
 };
 
 /** Repoint terminal stock allocations from copied source booking rows onto the
@@ -283,6 +331,90 @@ export const syncUnitItemStatusOn = (
     sameRevisionAndStatus(item),
     statusChangeOf({ status: item.status }),
   );
+
+/** One guarded returning statement paired with its row id for batch checks. */
+export type BatchReturningWrite<Row> = {
+  readonly id: number;
+  readonly statement: RowsStatement<Row>;
+};
+
+/** Run guarded returning writes in one round-trip, checking every row landed. */
+export const writtenBatchOn = async <Row>(
+  tx: TxScope,
+  entries: readonly BatchReturningWrite<Row>[],
+): Promise<Row[]> => {
+  if (entries.length === 0) return [];
+  const results = await tx.batch(entries.map((entry) => entry.statement));
+  return entries.map((entry, index) => {
+    const [row] = firstOf(
+      resultRows<Row>(
+        requireValue(
+          results[index],
+          `Stock batch missing result for ${entry.id}`,
+        ),
+      ),
+      `Stock row ${entry.id} left its transaction`,
+    );
+    return row;
+  });
+};
+
+/** One guarded stock-item update to apply inside a single batch round-trip. */
+export type GuardedStockItemUpdate = {
+  readonly changes: RecordChanges<"stock_items">;
+  readonly guard: (live: Node<"stock_items">) => Condition;
+  readonly id: number;
+};
+
+/** Apply guarded stock-item updates in one round-trip, checking every row landed. */
+export const updateStockItemsBatchOn = async (
+  tx: TxScope,
+  updates: readonly GuardedStockItemUpdate[],
+): Promise<DecodedRowOf<"stock_items">[]> => {
+  const itemRecords = recordsOf(tables.stock_items);
+  return writtenBatchOn(
+    tx,
+    await Promise.all(
+      updates.map(async ({ changes, guard, id }) => ({
+        id,
+        statement: await itemRecords.updateStatement(id, changes, guard),
+      })),
+    ),
+  );
+};
+
+/** One planned unit status transition to apply inside a batched write. */
+export type PlannedUnitStatusUpdate = {
+  readonly item: Pick<LiveAllocationItem, "id" | "revision" | "status">;
+  readonly nextStatus: StockItemStatus;
+};
+
+/** Update unit stock items in one round-trip and build their history inserts. */
+export const updateUnitStatusesBatchOn = async (
+  tx: TxScope,
+  updates: readonly PlannedUnitStatusUpdate[],
+  now: string,
+): Promise<{
+  readonly movements: readonly SqlStatement[];
+  readonly rows: readonly DecodedRowOf<"stock_items">[];
+}> => {
+  const rows = await updateStockItemsBatchOn(
+    tx,
+    updates.map(({ item, nextStatus }) => ({
+      changes: { revision: item.revision + 1, status: nextStatus },
+      guard: sameRevisionAndStatus(item),
+      id: item.id,
+    })),
+  );
+  const movements = updates.map(({ item }, index) =>
+    movementInsertStatement(
+      requireValue(rows[index], `Missing updated stock item ${item.id}`),
+      statusChangeOf({ status: item.status }),
+      now,
+    ),
+  );
+  return { movements, rows };
+};
 
 /** Read live item rows by ids on an open transaction. */
 export const readAllocationItemsOn = (

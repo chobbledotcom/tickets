@@ -1,6 +1,6 @@
 /** Transactional writes for kit and listing links. */
 
-import { type TxScope, withTransaction } from "#db/client.ts";
+import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { existsOn } from "#db/record-table.ts";
 import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
@@ -297,16 +297,21 @@ export const pairLinkOps = <
   ): Promise<Result<void, "notFound" | Failure>> =>
     withTransaction(async (tx) => {
       const stored = await read(tx, itemId, childId);
-      if (stored === undefined) return errorResult("notFound" as const);
-      const error = refusal(stored.targetName);
+      const resolved =
+        stored ??
+        (resultRows(await tx.execute(ops.probe(itemId, childId))).length > 0
+          ? { itemName: `#${itemId}`, targetName: `#${childId}` }
+          : undefined);
+      if (resolved === undefined) return errorResult("notFound" as const);
+      const error = refusal(resolved.targetName);
       if (error !== null) return errorResult(error);
       await tx.execute(ops.remove(itemId, childId));
       await logItemLinkActivity(
         tx,
-        stored.itemName,
+        resolved.itemName,
         "detached",
         kind,
-        stored.targetName,
+        resolved.targetName,
         activityName,
       );
       return okResult(undefined);

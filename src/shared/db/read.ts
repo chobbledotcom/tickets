@@ -6,6 +6,7 @@
 import {
   type BatchExecutor,
   queryAll,
+  queryAllPrimary,
   queryBatch,
   queryBatchPrimary,
   resultRows,
@@ -15,9 +16,16 @@ import { matchesNothing } from "#db/select/expression.ts";
 import type { Query } from "#db/select/shape.ts";
 import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
 
+const rowsReader =
+  (run: typeof queryAll) =>
+  <Row>(read: Read<Row>): Promise<Row[]> =>
+    matchesNothing(read) ? Promise.resolve([]) : run<Row>(read);
+
 /** Every row that the read keeps. */
-export const readRows = <Row>(read: Read<Row>): Promise<Row[]> =>
-  matchesNothing(read) ? Promise.resolve([]) : queryAll<Row>(read);
+export const readRows = rowsReader(queryAll);
+
+/** {@link readRows} for a caller that must read its own writes. */
+export const readRowsPrimary = rowsReader(queryAllPrimary);
 
 /** The first row that the read keeps, or null when it keeps none. Limit the
  *  read to one row where it can keep more. */

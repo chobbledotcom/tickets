@@ -56,7 +56,10 @@ const activeSummaryTable = defineTable<ActiveBookingAllocation>([
     <>
       {allocationStatusWord(row.status)}
       {isAllocationActive(row) &&
-      !isStockItemUsable({ status: row.itemStatus }) ? (
+      !isStockItemUsable({
+        status: row.itemStatus,
+        trackingMode: row.trackingMode,
+      }) ? (
         <span class="danger-text"> ({itemStatusWord(row.itemStatus)})</span>
       ) : null}
     </>

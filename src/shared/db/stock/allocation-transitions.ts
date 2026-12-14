@@ -16,17 +16,18 @@ import {
   type AllocationLiveState,
   activeAllocationsForItemsOn,
   type LiveAllocationItem,
+  type PlannedUnitStatusUpdate,
   readAllocationItemsOn,
-  syncUnitItemStatusOn,
+  updateStockItemsBatchOn,
+  updateUnitStatusesBatchOn,
+  writtenBatchOn,
 } from "#db/stock/allocation-guards.ts";
 import type { StockAllocation } from "#db/stock/allocations.ts";
-import {
-  sameRevisionAndStatus,
-  writtenRowOn,
-} from "#db/stock/revision-writes.ts";
-import { byId, mapSequential, requiredMapValue, sumByKey } from "#fp";
+import { sameRevisionAndStatus } from "#db/stock/revision-writes.ts";
+import { byId, mapNotNullish, requiredMapValue, sumByKey } from "#fp";
 import { addDays } from "#shared/dates.ts";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   errorResult,
   okResult,
@@ -43,8 +44,10 @@ import {
   type StockAllocationFailure,
 } from "#shared/stock/allocations.ts";
 import {
+  type DeliveryAllocationEvent,
   STOCK_ALLOCATION_MACHINE,
   type StockAllocationEvent,
+  type StockItemStatus,
 } from "#shared/stock/machines.ts";
 import {
   STOCK_ALLOCATION_ACTIVITY_NAME,
@@ -57,7 +60,6 @@ import {
 } from "#shared/validation/date-string.ts";
 
 const allocTable = tables.stock_allocations;
-const itemRecords = recordsOf(tables.stock_items);
 const allocRecords = recordsOf(allocTable);
 
 /** Scopes delivery-driver run-sheet transitions to their assigned agents and
@@ -67,9 +69,16 @@ export type DeliveryTransitionScope = {
   readonly date: DateString;
 };
 
-export type TransitionAllocationsInput = {
-  readonly deliveryScope?: DeliveryTransitionScope | undefined;
-  readonly event: StockAllocationEvent;
+export type TransitionAllocationsInput = (
+  | {
+      readonly deliveryScope?: undefined;
+      readonly event: StockAllocationEvent;
+    }
+  | {
+      readonly deliveryScope: DeliveryTransitionScope;
+      readonly event: DeliveryAllocationEvent;
+    }
+) & {
   readonly targets: readonly AllocationTransitionTarget[];
 };
 
@@ -85,61 +94,94 @@ export type TransitionAllocationsError = {
 const deliveryOwnsBookingOnDate = (
   line: StoredTransitionTarget,
   scope: DeliveryTransitionScope,
+  event: DeliveryAllocationEvent,
 ): boolean => {
-  const startMatches =
-    line.startAgentId !== null &&
-    scope.allowedAgentIds.includes(line.startAgentId) &&
-    line.startAt !== null &&
-    line.startAt.slice(0, 10) === scope.date;
-  const endMatches =
+  if (event === "check_out") {
+    return (
+      line.startAgentId !== null &&
+      scope.allowedAgentIds.includes(line.startAgentId) &&
+      line.startAt !== null &&
+      line.startAt.slice(0, 10) === scope.date
+    );
+  }
+  return (
     line.endAgentId !== null &&
     scope.allowedAgentIds.includes(line.endAgentId) &&
     line.endAt !== null &&
     addDays(
       parseDateStringOrThrow(line.endAt.slice(0, 10), "booking end date"),
       -1,
-    ) === scope.date;
-  return startMatches || endMatches;
+    ) === scope.date
+  );
 };
 
-const syncUnitAfterTransitionOn = async (
-  tx: TxScope,
+type PlannedUnitSync = {
+  readonly followUpStatus: StockItemStatus | null;
+  readonly item: LiveAllocationItem;
+  readonly kind: "unit";
+  readonly nextStatus: StockItemStatus;
+  readonly warning: StockAllocationWarning | null;
+};
+
+type PlannedBulkLossSync = {
+  readonly item: LiveAllocationItem;
+  readonly kind: "bulk_loss";
+  readonly nextQuantity: number;
+  readonly warning: StockAllocationWarning | null;
+};
+
+type PlannedItemSync = PlannedBulkLossSync | PlannedUnitSync;
+
+const unitSync = (
+  item: LiveAllocationItem,
+  nextStatus: StockItemStatus,
+  followUpStatus: StockItemStatus | null = null,
+  warning: StockAllocationWarning | null = null,
+): PlannedUnitSync => ({
+  followUpStatus,
+  item,
+  kind: "unit",
+  nextStatus,
+  warning,
+});
+
+const planUnitSync = (
   item: LiveAllocationItem,
   event: StockAllocationEvent,
   remainingReserved: number,
-): Promise<readonly StockAllocationWarning[]> => {
+): PlannedUnitSync | null => {
   if (event === "check_out" && item.status !== "checked_out") {
-    await syncUnitItemStatusOn(tx, item, "checked_out");
-    return [];
+    return unitSync(item, "checked_out");
   }
   if (
     event === "cancel" &&
     remainingReserved === 0 &&
     item.status === "reserved"
   ) {
-    await syncUnitItemStatusOn(tx, item, "available");
-    return [];
+    return unitSync(item, "available");
   }
   if (event === "return" && item.status === "checked_out") {
-    const afterCheckIn = await syncUnitItemStatusOn(tx, item, "available");
-    if (remainingReserved > 0) {
-      await syncUnitItemStatusOn(tx, afterCheckIn, "reserved");
-    }
-    return [];
+    return unitSync(
+      item,
+      "available",
+      remainingReserved > 0 ? "reserved" : null,
+    );
   }
   if (event === "mark_lost" && item.status === "checked_out") {
-    await syncUnitItemStatusOn(tx, item, "missing");
-    return remainingReserved > 0
-      ? [
-          {
+    return unitSync(
+      item,
+      "missing",
+      null,
+      remainingReserved > 0
+        ? {
             affected_count: remainingReserved,
             kind: "unit_future_reservations",
             sku: item.sku,
-          },
-        ]
-      : [];
+          }
+        : null,
+    );
   }
-  return [];
+  return null;
 };
 
 type ItemSyncContext = {
@@ -148,46 +190,76 @@ type ItemSyncContext = {
   readonly totalQuantity: number;
 };
 
-const syncBulkLossAfterTransitionOn = async (
-  tx: TxScope,
-  ctx: ItemSyncContext,
-): Promise<readonly StockAllocationWarning[]> => {
+const planBulkLossSync = (ctx: ItemSyncContext): PlannedBulkLossSync => {
   const { item, remainingActive, totalQuantity } = ctx;
   const nextQuantity = Math.max(0, item.quantity - totalQuantity);
-  await writtenRowOn(
-    tx,
-    await itemRecords.updateStatement(
-      item.id,
-      { quantity: nextQuantity, revision: item.revision + 1 },
-      (live) => equal(live.revision, item.revision),
-    ),
-    item.id,
-  );
   const peak = peakOverlappingQuantity(remainingActive, null).peak;
-  return peak > nextQuantity
-    ? [
-        {
-          affected_count: peak - nextQuantity,
-          kind: "bulk_future_shortage",
-          sku: item.sku,
-        },
-      ]
-    : [];
+  return {
+    item,
+    kind: "bulk_loss",
+    nextQuantity,
+    warning:
+      peak > nextQuantity
+        ? {
+            affected_count: peak - nextQuantity,
+            kind: "bulk_future_shortage",
+            sku: item.sku,
+          }
+        : null,
+  };
 };
 
-const syncItemAfterTransitionOn = (
-  tx: TxScope,
+const planItemSync = (
   event: StockAllocationEvent,
   ctx: ItemSyncContext,
-): Promise<readonly StockAllocationWarning[]> => {
+): PlannedItemSync | null => {
   if (ctx.item.trackingMode === UNIT_TRACKING_MODE) {
     const remainingReserved = ctx.remainingActive.filter(
       (row) => row.status === "reserved",
     ).length;
-    return syncUnitAfterTransitionOn(tx, ctx.item, event, remainingReserved);
+    return planUnitSync(ctx.item, event, remainingReserved);
   }
-  if (event !== "mark_lost") return Promise.resolve([]);
-  return syncBulkLossAfterTransitionOn(tx, ctx);
+  return event === "mark_lost" ? planBulkLossSync(ctx) : null;
+};
+
+const applyItemSyncsBatchOn = async (
+  tx: TxScope,
+  syncs: readonly PlannedItemSync[],
+  now: string,
+): Promise<readonly StockAllocationWarning[]> => {
+  const unitSyncs = syncs.filter(
+    (sync): sync is PlannedUnitSync => sync.kind === "unit",
+  );
+  const bulkSyncs = syncs.filter(
+    (sync): sync is PlannedBulkLossSync => sync.kind === "bulk_loss",
+  );
+  const pass1 = await updateUnitStatusesBatchOn(tx, unitSyncs, now);
+  await updateStockItemsBatchOn(
+    tx,
+    bulkSyncs.map(({ item, nextQuantity }) => ({
+      changes: { quantity: nextQuantity, revision: item.revision + 1 },
+      guard: (live) => equal(live.revision, item.revision),
+      id: item.id,
+    })),
+  );
+  const pass2Updates: readonly PlannedUnitStatusUpdate[] = unitSyncs.flatMap(
+    (sync, index) =>
+      sync.followUpStatus === null
+        ? []
+        : [
+            {
+              item: requireValue(
+                pass1.rows[index],
+                `Missing pass-1 unit row ${sync.item.id}`,
+              ),
+              nextStatus: sync.followUpStatus,
+            },
+          ],
+  );
+  const pass2 = await updateUnitStatusesBatchOn(tx, pass2Updates, now);
+  const movements = [...pass1.movements, ...pass2.movements];
+  if (movements.length > 0) await tx.batch(movements);
+  return mapNotNullish((sync: PlannedItemSync) => sync.warning)(syncs);
 };
 
 type StoredTransitionTarget = Awaited<
@@ -232,7 +304,7 @@ const planOneTarget = (
   }
   if (
     input.deliveryScope !== undefined &&
-    !deliveryOwnsBookingOnDate(stored, input.deliveryScope)
+    !deliveryOwnsBookingOnDate(stored, input.deliveryScope, input.event)
   ) {
     return errorResult("not_yours");
   }
@@ -301,32 +373,34 @@ export const transitionStockAllocations = (
     }
 
     const now = nowIso();
-    const updatedAllocations = await mapSequential(
-      async ({ next, stored }: ValidTransitionTarget) =>
-        writtenRowOn(
-          tx,
-          await allocRecords.updateStatement(
+    const updatedAllocations = await writtenBatchOn(
+      tx,
+      await Promise.all(
+        validTargets.map(async ({ next, stored }) => ({
+          id: stored.id,
+          statement: await allocRecords.updateStatement(
             stored.id,
             { revision: next.revision, status: next.status, updatedAt: now },
             sameRevisionAndStatus(stored),
           ),
-          stored.id,
-        ),
-    )(validTargets);
+        })),
+      ),
+    );
 
-    const warningGroups = await mapSequential((itemId: number) => {
+    const itemSyncs = mapNotNullish((itemId: number) => {
       const item = requiredMapValue(itemsById, itemId);
       const existingActive = requiredMapValue(activeByItem, itemId);
       const remainingActive =
         input.event === "check_out"
           ? existingActive
           : existingActive.filter((row) => !transitioningIds.has(row.id));
-      return syncItemAfterTransitionOn(tx, input.event, {
+      return planItemSync(input.event, {
         item,
         remainingActive,
         totalQuantity: requiredMapValue(quantitiesByItem, itemId),
       });
     })(itemIds);
+    const warnings = await applyItemSyncsBatchOn(tx, itemSyncs, now);
 
     const firstTarget = validTargets[0];
     if (firstTarget !== undefined) {
@@ -340,6 +414,6 @@ export const transitionStockAllocations = (
 
     return okResult({
       allocations: updatedAllocations,
-      warnings: warningGroups.flat(),
+      warnings,
     });
   });

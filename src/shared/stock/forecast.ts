@@ -2,28 +2,23 @@
 /** Stock demand per booking and resource, then per day. */
 
 import { pick } from "@std/collections";
-import {
-  byId,
-  identity,
-  mapBy,
-  mapNotNullish,
-  once,
-  requiredMapValue,
-  sumByKey,
-  sumOf,
-} from "#fp";
-import { addDays } from "#shared/dates.ts";
+import { byId, identity, mapBy, mapNotNullish, once, sumOf } from "#fp";
+import { requiredKitItemIds } from "#shared/stock/accessories.ts";
 import {
   type AllocationCoreFields,
   type BookingWindow,
   isWindowOverdueOn,
   windowCoversDay,
 } from "#shared/stock/allocations.ts";
-import type {
-  StockItemCoreFields,
-  StockKitLink,
-} from "#shared/stock/calculators.ts";
-import { requiredKitAccessories } from "#shared/stock/kit-rollup.ts";
+import {
+  bookingRequirementsOf,
+  creditBookingAllocations,
+  type DemandCatalog,
+  type DemandItem,
+  type StockResourceKey,
+  type StockResourceSummary,
+  totalByResource,
+} from "#shared/stock/demand.ts";
 import {
   isStockItemOutOfService,
   isStockItemUsable,
@@ -48,13 +43,6 @@ export type ForecastAlert = {
   readonly listingAttendeeId: number;
   readonly sku: string | null;
   readonly stockItemId: number | null;
-};
-
-export type StockResourceSummary = {
-  readonly allocated: number;
-  readonly id: number;
-  readonly kind: "item" | "pool";
-  readonly name: string;
 };
 
 /** @unread-fields external-output: wireStockForecast and propertyColumns. */
@@ -93,10 +81,6 @@ export type StockForecast = {
   readonly undatedActiveAllocations: number;
 };
 
-type ForecastItem = StockItemCoreFields & {
-  readonly poolId: number | null;
-};
-
 type ForecastBooking = {
   readonly attendeeId: number;
   readonly attendeeName: string;
@@ -108,44 +92,33 @@ type ForecastBooking = {
   readonly window: BookingWindow;
 };
 
-type ForecastLink<Key extends string> = Readonly<
-  { listingId: number; quantityRequired: number } & Record<Key, number>
->;
+type ForecastInput = DemandCatalog &
+  Readonly<{
+    allocations: readonly AllocationCoreFields[];
+    bookings: readonly ForecastBooking[];
+    days: readonly DateString[];
+    pools: readonly StockPoolRow[];
+    today: DateString;
+  }>;
 
-type ForecastInput = Readonly<{
-  allocations: readonly AllocationCoreFields[];
-  bookings: readonly ForecastBooking[];
-  days: readonly DateString[];
-  itemLinks: readonly ForecastLink<"stockItemId">[];
-  items: readonly ForecastItem[];
-  kitLinks: readonly StockKitLink[];
-  poolLinks: readonly ForecastLink<"poolId">[];
-  pools: readonly StockPoolRow[];
-  today: DateString;
-}>;
-
-type ResourceKey = `${ForecastResourceRow["kind"]}:${number}`;
-type Amount = { key: ResourceKey; quantity: number };
 const unassignedTotal = sumOf((row: { unassigned: number }) => row.unassigned);
 const allocatedTotal = sumOf((row: { allocated: number }) => row.allocated);
-const totalByResource = sumByKey(
-  (row: Amount) => row.key,
-  (row) => row.quantity,
-);
-const itemKey = (item: ForecastItem): ResourceKey =>
-  item.poolId === null ? `item:${item.id}` : `pool:${item.poolId}`;
 
-/** Preserve catalogue order, with pools before standalone items. */
-const supplyOf = ({ pools, items }: ForecastInput) => {
+/** Preserve catalogue order, with pools before directly tracked items. */
+const supplyOf = ({ itemLinks, items, kitLinks, pools }: ForecastInput) => {
   const members = groupItemsByPool(items);
+  const directItemIds = new Set([
+    ...itemLinks.map((link) => link.stockItemId),
+    ...requiredKitItemIds(kitLinks, (link) => link.accessoryItemId),
+  ]);
   const supply = (
     kind: ForecastResourceRow["kind"],
     { id, name }: StockPoolRow,
     sku: string | null,
-    stock: readonly ForecastItem[],
+    stock: readonly DemandItem[],
   ) => {
     const { usableCount, outOfServiceCount } = poolSupplyCounts(stock);
-    const key: ResourceKey = `${kind}:${id}`;
+    const key: StockResourceKey = `${kind}:${id}`;
     return {
       key,
       stock: {
@@ -162,16 +135,16 @@ const supplyOf = ({ pools, items }: ForecastInput) => {
     ...pools.map((pool) =>
       supply("pool", pool, null, members.get(pool.id) ?? []),
     ),
-    ...(members.get(null) ?? []).map((item) =>
-      supply("item", item, item.sku, [item]),
-    ),
+    ...items
+      .filter((item) => item.poolId === null || directItemIds.has(item.id))
+      .map((item) => supply("item", item, item.sku, [item])),
   ];
 };
 
 const alertFor = (
   booking: ForecastBooking,
   kind: ForecastAlert["kind"],
-  item?: ForecastItem,
+  item?: DemandItem,
 ): ForecastAlert => ({
   ...pick(booking, ["attendeeId", "attendeeName", "listingAttendeeId"]),
   kind,
@@ -179,53 +152,11 @@ const alertFor = (
   stockItemId: item?.id ?? null,
 });
 
-/** Listings that share a kit share its expansion. */
-const requirementsOf = (
-  input: ForecastInput,
-  items: ReadonlyMap<number, ForecastItem>,
-) => {
-  const required = requiredKitAccessories(input.kitLinks);
-  const kits = mapBy(
-    "stockItemId",
-    ({ stockItemId }: ForecastInput["itemLinks"][number]) =>
-      once(() => required(stockItemId)),
-  )(input.itemLinks);
-  const pools = Map.groupBy(input.poolLinks, (link) => link.listingId);
-  const direct = Map.groupBy(input.itemLinks, (link) => link.listingId);
-  return (booking: ForecastBooking): Amount[] => {
-    if (booking.refunded || booking.quantity <= 0) return [];
-    const { listingId, quantity } = booking;
-    return [
-      ...(pools.get(listingId) ?? []).map(
-        (link): Amount => ({
-          key: `pool:${link.poolId}`,
-          quantity: quantity * link.quantityRequired,
-        }),
-      ),
-      ...(direct.get(listingId) ?? []).flatMap((link) => {
-        const root = items.get(link.stockItemId);
-        if (!root) return [];
-        const count = quantity * link.quantityRequired;
-        const accessories = requiredMapValue(kits, root.id)();
-        return [
-          { key: itemKey(root), quantity: count },
-          ...accessories.flatMap(({ itemId, quantityRequired }) => {
-            const item = items.get(itemId);
-            return item
-              ? [{ key: itemKey(item), quantity: count * quantityRequired }]
-              : [];
-          }),
-        ];
-      }),
-    ];
-  };
-};
-
 const bookingDemand = (
   input: ForecastInput,
-  items: ReadonlyMap<number, ForecastItem>,
+  items: ReadonlyMap<number, DemandItem>,
 ) => {
-  const requirements = requirementsOf(input, items);
+  const requirements = bookingRequirementsOf(input, items);
   const byBooking = Map.groupBy(
     input.allocations,
     (row) => row.listingAttendeeId,
@@ -234,7 +165,7 @@ const bookingDemand = (
     const allocations = byBooking.get(booking.listingAttendeeId) ?? [];
     const known = mapNotNullish((row: AllocationCoreFields) => {
       const item = items.get(row.stockItemId);
-      return item && { item, key: itemKey(item), quantity: row.quantity };
+      return item && { item, quantity: row.quantity };
     })(allocations);
     const alerts = [
       ...(booking.refunded && allocations.length > 0
@@ -246,8 +177,13 @@ const bookingDemand = (
           : [alertFor(booking, "out_of_service_assigned", item)],
       ),
     ];
-    const assigned = totalByResource(known);
-    const expected = totalByResource(requirements(booking));
+    const expected = requirements(booking);
+    const usable = known.flatMap(({ item, quantity }) =>
+      isStockItemUsable(item)
+        ? [{ itemId: item.id, poolId: item.poolId, quantity }]
+        : [],
+    );
+    const assigned = creditBookingAllocations(expected, usable);
     // Surplus on one order cannot fill a shortfall on another.
     const keys = new Set([...expected.keys(), ...assigned.keys()]);
     const demand = Array.from(keys, (key) => {
@@ -274,6 +210,28 @@ const bookingDemand = (
   };
 };
 
+const resourceKeysOfItem = (item: DemandItem): readonly StockResourceKey[] =>
+  item.poolId === null
+    ? [`item:${item.id}`]
+    : [`pool:${item.poolId}`, `item:${item.id}`];
+
+const heldSupplyByResource = (
+  allocations: readonly AllocationCoreFields[],
+  items: ReadonlyMap<number, DemandItem>,
+  matches: (row: AllocationCoreFields) => boolean,
+): ReadonlyMap<StockResourceKey, number> =>
+  totalByResource(
+    allocations.flatMap((row) => {
+      if (!matches(row)) return [];
+      const item = items.get(row.stockItemId);
+      if (!item || !isStockItemUsable(item)) return [];
+      return resourceKeysOfItem(item).map((key) => ({
+        key,
+        quantity: row.quantity,
+      }));
+    }),
+  );
+
 export const computeStockForecast = (input: ForecastInput): StockForecast => {
   const items = byId(input.items);
   const supply = supplyOf(input);
@@ -286,9 +244,31 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
     "listingAttendeeId",
     identity<ForecastBooking>,
   )(input.bookings);
-  const tomorrow = addDays(input.today, 1);
-  const checkedOut = input.allocations.filter(
-    (row) => row.status === "checked_out",
+  const overdueAlerts = input.allocations.flatMap((row) => {
+    if (row.status !== "checked_out") return [];
+    const booking = bookingsById.get(row.listingAttendeeId);
+    if (!booking || !isWindowOverdueOn(booking.window, input.today)) return [];
+    return [alertFor(booking, "overdue_return", items.get(row.stockItemId))];
+  });
+  const overdueAnchorDay: DateString | null = input.days.includes(input.today)
+    ? input.today
+    : input.days[0] !== undefined && input.days[0] > input.today
+      ? input.days[0]
+      : null;
+  const undatedHeld = heldSupplyByResource(
+    input.allocations,
+    items,
+    (row) => bookingsById.get(row.listingAttendeeId)?.window === null,
+  );
+  const overdueHeld = heldSupplyByResource(
+    input.allocations,
+    items,
+    (row) =>
+      row.status === "checked_out" &&
+      isWindowOverdueOn(
+        bookingsById.get(row.listingAttendeeId)?.window ?? null,
+        input.today,
+      ),
   );
   const days = input.days.map((date): ForecastDay => {
     const active = mapNotNullish(
@@ -306,7 +286,11 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
         const allocated = allocatedTotal(rows);
         const unassigned = unassignedTotal(rows);
         const needed = allocated + unassigned;
-        const balance = stock.usableSupply - needed;
+        const held =
+          (undatedHeld.get(key) ?? 0) +
+          (date >= input.today ? (overdueHeld.get(key) ?? 0) : 0);
+        const usableSupply = Math.max(0, stock.usableSupply - held);
+        const balance = usableSupply - needed;
         return {
           ...stock,
           allocated,
@@ -314,19 +298,11 @@ export const computeStockForecast = (input: ForecastInput): StockForecast => {
           shortage: Math.max(0, -balance),
           spare: Math.max(0, balance),
           unassigned,
+          usableSupply,
         };
       },
     )(supply);
-    const overdue =
-      date > tomorrow
-        ? []
-        : checkedOut.flatMap((row) => {
-            const booking = bookingsById.get(row.listingAttendeeId);
-            if (!booking || !isWindowOverdueOn(booking.window, date)) return [];
-            return [
-              alertFor(booking, "overdue_return", items.get(row.stockItemId)),
-            ];
-          });
+    const overdue = date === overdueAnchorDay ? overdueAlerts : [];
     return {
       alerts: [...active.flatMap((row) => row.alerts), ...overdue],
       date,

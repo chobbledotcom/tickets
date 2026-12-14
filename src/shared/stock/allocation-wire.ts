@@ -19,6 +19,7 @@ import {
   firstIssueKey,
   IdempotencyKeySchema,
   PositiveWholeNumber,
+  StockQuantitySchema,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
@@ -46,7 +47,7 @@ export const CreateStockAllocationBodySchema = v.object({
   idempotency_key: v.optional(IdempotencyKeySchema),
   include_kit: v.optional(v.boolean(), false),
   listing_attendee_id: PositiveWholeNumber,
-  quantity: v.optional(PositiveWholeNumber, UNIT_QUANTITY),
+  quantity: v.optional(StockQuantitySchema, UNIT_QUANTITY),
   status: v.optional(
     AllocationCreateStatusSchema,
     ALLOCATION_CREATE_STATUSES[0],
@@ -91,6 +92,9 @@ export type AllocationTransitionTarget = {
   readonly id: number;
   readonly revision: number;
 };
+
+/** Cap bulk form transition batches to stay well inside edge request limits. */
+export const MAX_TRANSITION_TARGETS = 200;
 
 export const allocationCreateFromWire = (
   body: v.InferOutput<typeof CreateStockAllocationBodySchema>,
@@ -154,6 +158,9 @@ export const readAllocationTransitionForm = (
     rawTargets.length > 0
       ? rawTargets
       : [`${form.getString("allocationId")}:${form.getString(REVISION_FIELD)}`];
+  if (candidates.length > MAX_TRANSITION_TARGETS) {
+    return errorResult("invalid_targets");
+  }
   const targets = candidates.map(parseTargetPair);
   return targets.every(isNotNullish)
     ? okResult({ event: eventParsed.output, targets })

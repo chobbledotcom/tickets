@@ -301,6 +301,7 @@ export const deliveryRoom = async (listing: string, van: string) => {
     addVan,
     assign,
     driver: createApp(inProcess, session.cookie),
+    vanId,
   };
 };
 

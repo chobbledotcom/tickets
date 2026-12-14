@@ -31,7 +31,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   listingActiveAllocationsProbe,
-  listingHasActiveAllocationsOn,
+  listingStockEditRefusalTx,
 } from "#db/stock/allocation-guards.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { liveListingRefusal } from "#db/subscriptions.ts";
@@ -466,29 +466,25 @@ export const toggleListingActive = async (
   };
 };
 
-/** The listing save's in-transaction guard. It runs the add-on reachability
- * half, and — unless this save carries a confirmed undated move — it refuses
- * a type switch that leaves undated bookings behind. Both surfaces (the admin
- * HTML form and the admin JSON API) run this hook. So a bare switch can never
- * silently reopen a full listing through either one. */
+/** The listing save's in-transaction guard. It checks add-on reachability and
+ * blocks schedule changes while active stock is assigned. Unless this save
+ * carries a confirmed undated move, it also refuses a bare switch that leaves
+ * undated bookings behind. */
 export const refuseUndatedListingSwitch = async (
   tx: TxScope,
   listingId: number,
   input: ListingInput,
+  movingUndated = false,
 ): Promise<string | null> => {
   const addOnRefusal = await listingSaveOrphanedAddOnTx(tx, listingId, input);
   if (addOnRefusal !== null) return addOnRefusal;
-  const stored = await firstRowOn(
-    tx,
-    records.listings.byId(listingId).pick("date", "listingType"),
-  );
-  if (
-    stored !== undefined &&
-    stored.listingType === "standard" &&
-    (input.date ?? stored.date) !== stored.date &&
-    (await listingHasActiveAllocationsOn(tx, listingId))
-  ) {
-    return t("error.listing_date_has_stock_allocations");
-  }
-  return refuseUndatedSwitchTx(tx, listingId, input.listingType ?? "standard");
+  const stockRefusal = await listingStockEditRefusalTx(tx, {
+    input,
+    listingId,
+    movingUndated,
+  });
+  if (stockRefusal !== null) return stockRefusal;
+  return movingUndated
+    ? null
+    : refuseUndatedSwitchTx(tx, listingId, input.listingType ?? "standard");
 };

@@ -12,6 +12,7 @@ export type SchemaAnomalyKey =
   | "stock_accessory_cycle"
   | "stock_allocation_dangling_ref"
   | "stock_allocation_over_checked_out"
+  | "stock_allocation_overlap"
   | "stock_allocation_status_mismatch"
   | "stock_dangling_link"
   | "stock_item_missing_location"
@@ -36,7 +37,7 @@ export type SchemaAnomaly = {
 
 export type SchemaScanReport = {
   readonly anomalies: readonly SchemaAnomaly[];
-  readonly incomplete: readonly ("locations" | "kits")[];
+  readonly incomplete: readonly ("allocations" | "kits" | "locations")[];
 };
 
 export type AtlasEdge = {

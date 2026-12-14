@@ -28,7 +28,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { range } from "#fp";
 import { t } from "#i18n";
 import { formDataToParams } from "#routes/csrf.ts";
-import { listingSaveOrphanedAddOnTx } from "#shared/add-on-reachability.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import {
   applyDemoOverrides,
@@ -409,10 +408,8 @@ export const buildUpdateListingResource = (
         // write's transaction, so two concurrent page-removing saves cannot
         // both commit. Without a confirmed move, a type switch that leaves
         // undated bookings behind is refused here too.
-        checkTx:
-          assign === undefined
-            ? (tx, rowId) => refuseUndatedListingSwitch(tx, rowId, dated)
-            : (tx, rowId) => listingSaveOrphanedAddOnTx(tx, rowId, dated),
+        checkTx: (tx, rowId) =>
+          refuseUndatedListingSwitch(tx, rowId, dated, assign !== undefined),
         persist: (tx, rowId) =>
           assign === undefined
             ? writeListingJoins(tx, rowId, dated)

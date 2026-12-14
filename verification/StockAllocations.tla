@@ -143,6 +143,12 @@ UnitHasOverlap(s, slot) ==
 UnitOverlapVerdict(s, slot) ==
   IF UnitHasOverlap(s, slot) THEN "date_conflict" ELSE "written"
 
+\* @type: ($allocState, Str) => Str;
+UnitCheckoutVerdict(s, onReady) ==
+  IF s.us = "checked_out" \/ UnitOut(s) >= 1 THEN "item_checked_out"
+  ELSE IF s.us \notin {"available", "reserved"} THEN "item_unavailable"
+  ELSE onReady
+
 \* @type: (Str, Str) => Str;
 TerminalVerdict(cur, action) ==
   CASE action \in {"returnAlloc", "markLost"} ->
@@ -164,14 +170,10 @@ UnitVerdict(s, f) ==
             IF s.us \notin {"available", "reserved", "checked_out"} THEN "item_unavailable"
             ELSE UnitOverlapVerdict(s, f.slot)
        [] f.action = "checkoutNow" ->
-            IF s.us \notin {"available", "reserved"} THEN "item_unavailable"
-            ELSE IF UnitOut(s) >= 1 THEN "item_checked_out"
-            ELSE UnitOverlapVerdict(s, f.slot)
+            UnitCheckoutVerdict(s, UnitOverlapVerdict(s, f.slot))
        [] f.action = "checkOut" ->
             IF cur /= "reserved" THEN "refused"
-            ELSE IF s.us = "checked_out" \/ UnitOut(s) >= 1 THEN "item_checked_out"
-            ELSE IF s.us \notin {"available", "reserved"} THEN "item_unavailable"
-            ELSE "written"
+            ELSE UnitCheckoutVerdict(s, "written")
        [] f.action = "startMaint" ->
             IF UnitOut(s) > 0 THEN "has_active_allocations"
             ELSE IF s.us \in {"available", "reserved"} THEN "written"

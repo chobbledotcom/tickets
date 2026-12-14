@@ -23,7 +23,7 @@ import {
 } from "#db/attendees/select.ts";
 import { queryOne } from "#db/client.ts";
 import { columnFrom } from "#db/query.ts";
-import { readExists, readRows } from "#db/read.ts";
+import { readExists, readRows, readRowsPrimary } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
 import { greaterThan } from "#db/select/expression.ts";
@@ -363,8 +363,10 @@ export const getAttendeesByIds = (
 export const getAttendeeNamesByIds = async (
   ids: number[],
   privateKey: CryptoKey,
-): Promise<Map<number, string>> =>
-  new Map(
+  options?: { readonly primary?: boolean },
+): Promise<Map<number, string>> => {
+  const read = options?.primary ? readRowsPrimary : readRows;
+  return new Map(
     await mapConcurrent(
       CRYPTO_CONCURRENCY,
       async ({ id, piiBlob }: { id: number; piiBlob: string }) =>
@@ -373,8 +375,9 @@ export const getAttendeeNamesByIds = async (
           // A stored attendee always holds owner-key ciphertext.
           (await decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey)).name,
         ] as const,
-    )(await readRows(sealedContactsOf(ids))),
+    )(await read(sealedContactsOf(ids))),
   );
+};
 
 /** Bounded id → kind lookup for attendee-linked admin surfaces. Empty ids ⇒
  * empty map. Unknown/deleted ids are omitted. */

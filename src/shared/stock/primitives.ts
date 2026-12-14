@@ -6,8 +6,18 @@ import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 
-/** A whole number of at least 1, used for ids and link quantities. */
+/** A whole number of at least 1, used for ids and revisions. */
 export const PositiveWholeNumber = integerAtLeast(1);
+
+/** Upper bound on link and allocation quantities so multi-level kit and booking
+ *  multiplications stay exact JavaScript safe integers. */
+export const MAX_STOCK_LINK_QUANTITY = 10_000;
+
+/** A bounded positive whole number for required and allocated stock counts. */
+export const StockQuantitySchema = v.pipe(
+  PositiveWholeNumber,
+  v.maxValue(MAX_STOCK_LINK_QUANTITY),
+);
 
 /** The largest length of one side: 100 m. The volume of a box with three such
  *  sides is 10^15 mm³, which a JavaScript whole number holds exactly. */

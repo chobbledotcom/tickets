@@ -40,6 +40,7 @@ const trail: readonly AllocCommand[] = [
   ["checkOut", 1, 1],
   ["startMaint", 1, 0],
   doubleCheckoutCommand,
+  ["checkoutNow", 1, 3],
   ["returnAlloc", 1, 1],
   ["checkOut", 1, 3],
   ["returnAlloc", 1, 3],

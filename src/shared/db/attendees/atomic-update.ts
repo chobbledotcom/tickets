@@ -24,7 +24,11 @@ import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
-import { executeBatchWithResults, queryAll } from "#db/client.ts";
+import {
+  executeBatchWithResults,
+  queryAll,
+  queryAllPrimary,
+} from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import {
   among,
@@ -346,7 +350,7 @@ const listingIdsForBookingsWhere =
     bookings: readonly ListingAttendeeRow[],
   ): Promise<number[]> => {
     if (bookings.length === 0) return [];
-    const rows = await queryAll<{ listing_id: number }>(
+    const rows = await queryAllPrimary<{ listing_id: number }>(
       matchingBookingListingIds(attendeeId, bookings, predicate),
     );
     return rows.map((found) => found.listing_id);

@@ -4,7 +4,6 @@
  * Accessible to `DOOR_ADMIN_LEVELS` (`owner`, `manager`, `scanner`).
  */
 
-import { settingsRead } from "#db/settings/read.ts";
 import { findStockIdByScanToken } from "#db/stock/scan.ts";
 import {
   defineAdminRoutes,
@@ -38,11 +37,7 @@ export const warehousePageGuard =
     ) => Response | Promise<Response>,
   ) =>
   (request: Request, params: Params): Promise<Response> =>
-    pageGuardAt(route)(request, (session) =>
-      settingsRead.features.warehouse
-        ? render(request, session, params)
-        : notFoundResponse(),
-    );
+    pageGuardAt(route)(request, (session) => render(request, session, params));
 
 const handleStockScannerGet = warehousePageGuard(
   "stockScanner",

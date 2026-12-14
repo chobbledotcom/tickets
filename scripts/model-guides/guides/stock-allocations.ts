@@ -107,6 +107,7 @@ export const stockAllocations: ModelGuide = {
       ],
       rules: [
         "UnitOverlapVerdict",
+        "UnitCheckoutVerdict",
         "TerminalVerdict",
         "BulkCapacityVerdict",
         "UnitVerdict",

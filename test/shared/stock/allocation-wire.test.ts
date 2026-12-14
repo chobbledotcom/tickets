@@ -5,6 +5,7 @@ import { FormParams } from "#shared/form-data.ts";
 import {
   allocationCreateFromWire,
   CreateStockAllocationBodySchema,
+  MAX_TRANSITION_TARGETS,
   readAllocateStockForm,
   readAllocationTransitionForm,
   StockAllocationBlockerSchema,
@@ -99,6 +100,7 @@ describe("stock allocation wire schemas and HTML forms", () => {
       ["stockItemId=7", "booking_missing"],
       ["listingAttendeeId=12", "item_missing"],
       [`${fields}&quantity=0`, "quantity_invalid"],
+      [`${fields}&quantity=10001`, "quantity_invalid"],
       [`${fields}&status=bogus`, "status_invalid"],
     ] as const) {
       const form = new FormParams(query);
@@ -137,6 +139,10 @@ describe("stock allocation wire schemas and HTML forms", () => {
       "target=5:0",
       "target=1:2:3",
       "target=5:2&target=6:0",
+      Array.from(
+        { length: MAX_TRANSITION_TARGETS + 1 },
+        (_, i) => `target=${i + 1}:1`,
+      ).join("&"),
     ]) {
       expect(read(`event=return&${fields}`)).toEqual({
         error: "invalid_targets",

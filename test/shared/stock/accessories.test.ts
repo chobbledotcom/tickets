@@ -190,21 +190,24 @@ describe("stock item kit accessory rules", () => {
     });
   });
 
-  it("accepts positive safe ids and quantities through the largest safe integer", () => {
+  it("accepts positive safe ids and bounded link quantities", () => {
     const maximum = Number.MAX_SAFE_INTEGER;
+    const maxQty = 10_000;
     expect(
       v.parse(AttachAccessoryBodySchema, {
         accessory_item_id: maximum,
-        quantity_required: maximum,
+        quantity_required: maxQty,
       }),
-    ).toMatchObject({ accessory_item_id: maximum, quantity_required: maximum });
+    ).toMatchObject({ accessory_item_id: maximum, quantity_required: maxQty });
     expect(
-      v.parse(UpdateAccessoryBodySchema, { quantity_required: maximum }),
-    ).toEqual({ quantity_required: maximum });
+      v.parse(UpdateAccessoryBodySchema, { quantity_required: maxQty }),
+    ).toEqual({ quantity_required: maxQty });
     for (const invalid of [-1, 0, 1.5, maximum + 1]) {
       expect(
         v.is(AttachAccessoryBodySchema, { accessory_item_id: invalid }),
       ).toBe(false);
+    }
+    for (const invalid of [-1, 0, 1.5, maxQty + 1]) {
       expect(
         v.is(AttachAccessoryBodySchema, {
           accessory_item_id: 1,

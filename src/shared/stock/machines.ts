@@ -6,6 +6,10 @@
 
 import * as v from "valibot";
 import {
+  type TrackingMode,
+  UNIT_TRACKING_MODE,
+} from "#shared/stock/primitives.ts";
+import {
   type StatusState,
   statusMachine,
 } from "#shared/stock/status-machine.ts";
@@ -91,7 +95,6 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     kitReady: false,
     kitReadyWhenReserved: false,
     movable: false,
-    outOfService: false,
     outOfUse: false,
     usable: false,
   },
@@ -138,10 +141,10 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   statusFacts: {
     available: { kitReady: true, movable: true, usable: true },
     checked_out: { usable: true },
-    damaged: { movable: true, outOfService: true, outOfUse: true },
-    in_transit: { outOfService: true },
-    maintenance: { movable: true, outOfService: true, outOfUse: true },
-    missing: { outOfService: true },
+    damaged: { movable: true, outOfUse: true },
+    in_transit: {},
+    maintenance: { movable: true, outOfUse: true },
+    missing: {},
     reserved: { kitReadyWhenReserved: true, movable: true, usable: true },
     retired: { deletable: true },
   },
@@ -222,15 +225,25 @@ export const isStockItemReadyForKit = (
   stockItemAlwaysKitReady(state) ||
   (reservedCountsAsReady && isStockItemReserved(state));
 
-/** Whether a stock item counts as usable supply in future-day forecasts. */
-export const isStockItemUsable = STOCK_ITEM_MACHINE.where(
-  (node) => node.usable,
-);
+const stockItemStatusUsable = STOCK_ITEM_MACHINE.where((node) => node.usable);
 
-/** Whether a stock item is temporarily out of service for hire. */
-export const isStockItemOutOfService = STOCK_ITEM_MACHINE.where(
-  (node) => node.outOfService,
-);
+/** Status and tracking mode pair that governs whether stock counts as usable. */
+export type StockItemAvailability = {
+  readonly status: StockItemStatus;
+  readonly trackingMode: TrackingMode;
+};
+
+/** Whether a stock item counts as usable supply for orders. Single units are
+ *  usable in `available`, `reserved`, or `checked_out`. Batch items are usable
+ *  in `available` only. */
+export const isStockItemUsable = (item: StockItemAvailability): boolean =>
+  item.trackingMode === UNIT_TRACKING_MODE
+    ? stockItemStatusUsable(item)
+    : item.status === "available";
+
+/** Whether a non-retired stock item is unavailable for order hire. */
+export const isStockItemOutOfService = (item: StockItemAvailability): boolean =>
+  !STOCK_ITEM_MACHINE.deletable(item) && !isStockItemUsable(item);
 
 /* jscpd:ignore-start -- static data, not code */
 /** The machine of a stock allocation on a customer booking. `active` says that

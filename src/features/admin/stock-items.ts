@@ -60,7 +60,6 @@ import {
   itemLinkActionResponse,
   type LinkFormError,
   runLinkAttachForm,
-  warehouseFormGuardAt,
 } from "./stock-link-actions.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
@@ -270,36 +269,33 @@ const listingHandlers = itemLinkHandlers("listing", {
 /** Handle single or bulk allocation transitions posted from item Overview or
  *  attendee Stock tabs (`POST /admin/stock/allocations/transition`). */
 const handleAllocationTransition = (request: Request): Promise<Response> =>
-  warehouseFormGuardAt("stockAllocationTransition")(
-    request,
-    async (_session, form) => {
-      const returnTo =
-        adminReturnPath(form.getString("returnTo")) ??
-        adminPath("stockItems", {});
-      const read = readAllocationTransitionForm(form);
-      if (!read.ok) {
-        return redirect(
-          returnTo,
-          t("stock.allocation.error.invalid_request"),
-          false,
-        );
-      }
-      const moved = await transitionStockAllocations({
-        event: read.value.event,
-        targets: read.value.targets,
-      });
-      if (!moved.ok) {
-        return redirect(
-          returnTo,
-          stockAllocationRefusals.message(moved.error.code),
-          false,
-        );
-      }
-      const warning = formatAllocationWarnings(moved.value.warnings);
-      const base = t(`stock.allocation.success.${read.value.event}`);
-      return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
-    },
-  );
+  formGuardAt("stockAllocationTransition")(request, async (_session, form) => {
+    const returnTo =
+      adminReturnPath(form.getString("returnTo")) ??
+      adminPath("stockItems", {});
+    const read = readAllocationTransitionForm(form);
+    if (!read.ok) {
+      return redirect(
+        returnTo,
+        t("stock.allocation.error.invalid_request"),
+        false,
+      );
+    }
+    const moved = await transitionStockAllocations({
+      event: read.value.event,
+      targets: read.value.targets,
+    });
+    if (!moved.ok) {
+      return redirect(
+        returnTo,
+        stockAllocationRefusals.message(moved.error.code),
+        false,
+      );
+    }
+    const warning = formatAllocationWarnings(moved.value.warnings);
+    const base = t(`stock.allocation.success.${read.value.event}`);
+    return redirect(returnTo, warning ? `${base} ${warning}` : base, true);
+  });
 
 export const adminHandlers = defineAdminRoutes({
   ...stockRecordRoutes({

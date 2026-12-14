@@ -1,15 +1,30 @@
 // effects: pure
 /** Pure graph and tree checks for warehouse schema anomaly scans. */
 
-import { byId, mapNotNullish, requiredMapValue } from "#fp";
+import {
+  byId,
+  mapNotNullish,
+  range,
+  requiredMapValue,
+  sortedNumbers,
+} from "#fp";
 import { strongComponents } from "#shared/graph.ts";
 import type {
   SchemaAnomalyKey,
   SchemaScanReport,
 } from "#shared/schema-atlas/types.ts";
 import type { KitEdge } from "#shared/stock/accessories.ts";
+import {
+  bookingWindowOf,
+  peakOverlappingQuantity,
+  type StockBookingDates,
+} from "#shared/stock/allocations.ts";
 import { parentPathOf, type TreeLocation } from "#shared/stock/hierarchy.ts";
-import { STOCK_LOCATION_RANK } from "#shared/stock/primitives.ts";
+import type { StockAllocationStatus } from "#shared/stock/machines.ts";
+import {
+  STOCK_LOCATION_RANK,
+  UNIT_QUANTITY,
+} from "#shared/stock/primitives.ts";
 
 type Endpoint<Row> = (row: Row) => number | null;
 type EdgeEnds<Row> = readonly [from: Endpoint<Row>, to: Endpoint<Row>];
@@ -126,4 +141,51 @@ export const ACCESSORY_CYCLE_RULE: BoundedGraphRule<KitEdge> = {
   findAnomalies: stockAccessoryCycleRecords,
   key: "stock_accessory_cycle",
   prefix: "stock_accessory",
+};
+
+export type ActiveUnitAllocationRow = StockBookingDates & {
+  readonly quantity: number;
+  readonly status: StockAllocationStatus;
+  readonly stockItemId: number;
+};
+
+/** Unit item ids whose active allocations overlap or exceed quantity 1. */
+export const unitAllocationOverlapRule = (
+  timezone: string,
+): BoundedGraphRule<ActiveUnitAllocationRow> => ({
+  check: "allocations",
+  findAnomalies: (rows) => {
+    const byItem = Map.groupBy(rows, (row) => row.stockItemId);
+    return sortedNumbers(
+      [...byItem.entries()].flatMap(([itemId, itemRows]) => {
+        const intervals = itemRows.map((row) => ({
+          quantity: row.quantity,
+          status: row.status,
+          window: bookingWindowOf(row, timezone),
+        }));
+        return peakOverlappingQuantity(intervals, null).peak > UNIT_QUANTITY
+          ? [itemId]
+          : [];
+      }),
+    );
+  },
+  key: "stock_allocation_overlap",
+  prefix: "stock_item",
+});
+
+/** Interleave sorted buckets round-robin up to `limit` so one large bucket
+ *  cannot hide records from the other buckets. */
+export const interleaveCapped = <T>(
+  buckets: readonly (readonly T[])[],
+  limit: number,
+): T[] => {
+  const maxLen = Math.max(0, ...buckets.map((bucket) => bucket.length));
+  return range(0, maxLen)
+    .flatMap((index) =>
+      buckets.flatMap((bucket) => {
+        const entry = bucket[index];
+        return entry === undefined ? [] : [entry];
+      }),
+    )
+    .slice(0, limit);
 };

@@ -10,7 +10,7 @@ const outcomes = {
     "item_unavailable",
     "written",
   ],
-  checkoutNow: ["written"],
+  checkoutNow: ["item_checked_out", "written"],
   finishMaint: ["written"],
   markLost: ["written"],
   reserve: ["date_conflict", "insufficient_quantity", "written"],

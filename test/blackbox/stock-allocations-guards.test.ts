@@ -126,13 +126,93 @@ describeWithEnv("blackbox > stock allocation guards", { db: true }, () => {
       name: "Gala Night",
     });
     const gala = await room.reserve(await room.book("Gala Host", dated), stage);
+    // Same calendar day with a different clock time or ISO format is allowed.
+    expect(
+      (
+        await api.put(`/api/admin/listings/${dated.id}`, {
+          date: "2026-12-22T19:00:00Z",
+        })
+      ).status,
+    ).toBe(200);
+    // Shifting the calendar day or switching standard -> daily with stock is refused.
     const reschedule = () =>
       api.put(`/api/admin/listings/${dated.id}`, {
         date: "2026-12-23T18:00:00.000Z",
       });
     expect((await reschedule()).status).toBe(400);
+    const switchPage = await app.submit(`/admin/listing/${dated.id}/edit`, {
+      listingType: "daily",
+    });
+    expect(switchPage.status).toBe(400);
+    expect(switchPage.html).toContain("stock");
     await room.move(gala, "cancel");
     expect((await reschedule()).status).toBe(200);
+
+    // Changing fixed booking duration on a daily listing with active stock is refused.
+    const dailyHold = await room.reserve(alice, stage);
+    expect(
+      (await api.put(`/api/admin/listings/${daily.id}`, { duration_days: 3 }))
+        .status,
+    ).toBe(400);
+    await room.move(dailyHold, "cancel");
+    expect(
+      (await api.put(`/api/admin/listings/${daily.id}`, { duration_days: 3 }))
+        .status,
+    ).toBe(200);
+  });
+
+  it("allows unit check-in recovery, post-loss bulk edits, and returns item_checked_out on direct checkout", async () => {
+    const room = await hire("Recovery Hire");
+    const { api } = room;
+    const unit = await room.unit("REC-U1");
+    const bulk = await room.bulk("REC-B1", 5);
+    const sat = await room.book("Sat Guest", SAT);
+    const sun = await room.book("Sun Guest", SUN);
+
+    // Manual checkout + future reservation: operator can check in and return to reserved.
+    expect((await room.itemEvent(unit, "check_out")).status).toBe(
+      "checked_out",
+    );
+    await room.reserve(sun, unit);
+    // Direct checkout while already checked_out reports item_checked_out (not item_unavailable).
+    const clash = await room.request(sat, unit, { status: "checked_out" });
+    expect(clash.status).toBe(409);
+    expect((clash.body as { code: string }).code).toBe("item_checked_out");
+    // Manual check_in breaks the deadlock and restores reserved status.
+    expect((await room.itemEvent(unit, "check_in")).status).toBe("reserved");
+
+    // Bulk loss leaves stored quantity below future peak: operator can still edit & restock, not reduce further.
+    const lossHold = await room.checkOut(sat, bulk, 3);
+    await room.reserve(sun, bulk, 4);
+    await room.move(lossHold, "mark_lost");
+    const afterLoss = await room.current(bulk);
+    expect(afterLoss.quantity).toBe(2);
+    expect(
+      (
+        await changeItem(api, bulk.id, {
+          name: "Renamed Recovery Batch",
+          quantity: 2,
+          revision: afterLoss.revision,
+        })
+      ).status,
+    ).toBe(200);
+    const afterRename = await room.current(bulk);
+    expect(
+      (
+        await changeItem(api, bulk.id, {
+          quantity: 1,
+          revision: afterRename.revision,
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await changeItem(api, bulk.id, {
+          quantity: 3,
+          revision: afterRename.revision,
+        })
+      ).status,
+    ).toBe(200);
   });
 
   it("shows counts and permitted actions to scanners but no customer details", async () => {

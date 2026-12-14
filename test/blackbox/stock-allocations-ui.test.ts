@@ -212,6 +212,87 @@ describeWithEnv(
       ).toEqual(["returned", "returned"]);
     });
 
+    it("restricts drop-off and collection drivers to their own leg actions and buttons", async () => {
+      const room = await deliveryRoom("Split Leg Hire", "Dropoff Van");
+      const { app, driver: dropoffDriver } = room;
+      const collectVanId = await room.addVan("Collect Van");
+      const collectSession = await createTestAgentSession({
+        agentIds: [collectVanId],
+        token: "collect-driver-token",
+        username: "collect-driver",
+      });
+      const collectDriver = createApp(inProcess, collectSession.cookie);
+      const date = today();
+      const speaker = await room.unit("LEG-01");
+      const job = await room.book("Split Customer", date);
+      const assigned = await app.submit(`${job.path}/logistics`, {
+        logisticsEnd: String(collectVanId),
+        logisticsEndTime: "18:00",
+        logisticsStart: String(room.vanId),
+        logisticsStartTime: "09:00",
+      });
+      expect(assigned.status).toBe(302);
+      const hold = await room.reserve(job, speaker);
+
+      // Collection driver cannot check out reserved stock and sees no Check out button.
+      const collectSheetBefore = await collectDriver.get(SHEET);
+      expect(collectSheetBefore.html).not.toContain('value="check_out"');
+      const wrongCheckout = await collectDriver.postRaw(`${SHEET}/stock`, {
+        allocationId: String(hold.id),
+        csrfToken: boxText(collectSheetBefore.html, "csrfToken"),
+        date,
+        event: "check_out",
+        revision: String(hold.revision),
+      });
+      expect((await followed(collectDriver, wrongCheckout)).html).toContain(
+        t("deliveries.not_yours"),
+      );
+
+      // Drop-off driver checks out, then sees no Return button and cannot return it.
+      const dropSheetBefore = await dropoffDriver.get(SHEET);
+      expect(dropSheetBefore.html).toContain('value="check_out"');
+      expect(
+        (
+          await pressStock(
+            dropoffDriver,
+            dropSheetBefore,
+            t("stock.allocation.event.check_out"),
+          )
+        ).status,
+      ).toBe(302);
+      const [checkedOut] = await room.list(
+        `?attendee_id=${job.attendeeId}&status=checked_out`,
+      );
+      const checked = requireValue(checkedOut, "Expected checked_out row");
+      const dropSheetAfter = await dropoffDriver.get(SHEET);
+      expect(dropSheetAfter.html).not.toContain('value="return"');
+      const wrongReturn = await dropoffDriver.postRaw(`${SHEET}/stock`, {
+        allocationId: String(checked.id),
+        csrfToken: boxText(dropSheetAfter.html, "csrfToken"),
+        date,
+        event: "return",
+        revision: String(checked.revision),
+      });
+      expect((await followed(dropoffDriver, wrongReturn)).html).toContain(
+        t("deliveries.not_yours"),
+      );
+      expect((await room.current(speaker)).status).toBe("checked_out");
+
+      // Collection driver sees Return and completes the return.
+      const collectSheetAfter = await collectDriver.get(SHEET);
+      expect(collectSheetAfter.html).toContain('value="return"');
+      expect(
+        (
+          await pressStock(
+            collectDriver,
+            collectSheetAfter,
+            t("stock.allocation.event.return"),
+          )
+        ).status,
+      ).toBe(302);
+      expect((await room.current(speaker)).status).toBe("available");
+    });
+
     it("returns 404 on driver stock transitions when warehouse is off", async () => {
       const app = await loggedIn();
       const api = await openApi(app);

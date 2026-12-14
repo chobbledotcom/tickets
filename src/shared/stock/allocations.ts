@@ -27,6 +27,7 @@ import {
   type DateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
+import type { ListingType } from "#types";
 
 /* jscpd:ignore-start -- static data, not code */
 /** HTTP status for each stock allocation refusal. */
@@ -213,19 +214,6 @@ export type AllocationCheckFailure =
       readonly requested: number;
     };
 
-const itemStatusAllowsCreate = (
-  item: Pick<StockItemCoreFields, "status" | "trackingMode">,
-  targetStatus: AllocationCreateStatus,
-): boolean => {
-  if (item.trackingMode !== UNIT_TRACKING_MODE) {
-    return item.status === "available";
-  }
-  if (targetStatus === "checked_out") {
-    return item.status === "available" || item.status === "reserved";
-  }
-  return isStockItemUsable(item);
-};
-
 const insufficientQuantityError = (
   item: StockItemCoreFields,
   used: number,
@@ -238,6 +226,35 @@ const insufficientQuantityError = (
     conflictDay,
     requested,
   });
+
+const checkItemAvailability = (
+  item: StockItemCoreFields,
+  existingActive: readonly ActiveAllocationInterval[],
+  requestedQuantity: number,
+  targetStatus: AllocationCreateStatus,
+  targetWindow: BookingWindow,
+): Result<void, AllocationCheckFailure> => {
+  if (targetStatus === "checked_out") {
+    const refusal = checkOutTransitionRefusal({
+      allocationQuantity: requestedQuantity,
+      existingActive,
+      item,
+    });
+    if (refusal === "insufficient_quantity") {
+      return insufficientQuantityError(
+        item,
+        checkedOutQuantityOf(existingActive),
+        requestedQuantity,
+        windowStartDay(targetWindow),
+      );
+    }
+    if (refusal !== null) return errorResult({ code: refusal });
+    return okResult(undefined);
+  }
+  return isStockItemUsable(item)
+    ? okResult(undefined)
+    : errorResult({ code: "item_unavailable" });
+};
 
 /** Check whether `item` can accept a new allocation of `requestedQuantity`
  *  starting in `targetStatus` over `targetWindow`. */
@@ -258,29 +275,20 @@ export const checkNewAllocationForItem = (input: {
   if (quantityExceedsUnit(item.trackingMode, requestedQuantity)) {
     return errorResult({ code: "quantity_unit" });
   }
-  if (!itemStatusAllowsCreate(item, targetStatus)) {
-    return errorResult({ code: "item_unavailable" });
-  }
-  const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
-  if (targetStatus === "checked_out") {
-    const checkedOut = checkedOutQuantityOf(existingActive);
-    if (checkedOut + requestedQuantity > item.quantity) {
-      return isUnit
-        ? errorResult({ code: "item_checked_out" })
-        : insufficientQuantityError(
-            item,
-            checkedOut,
-            requestedQuantity,
-            windowStartDay(targetWindow),
-          );
-    }
-  }
+  const availability = checkItemAvailability(
+    item,
+    existingActive,
+    requestedQuantity,
+    targetStatus,
+    targetWindow,
+  );
+  if (!availability.ok) return availability;
   const { conflictDay, peak } = peakOverlappingQuantity(
     existingActive,
     targetWindow,
   );
   if (peak + requestedQuantity > item.quantity) {
-    return isUnit
+    return item.trackingMode === UNIT_TRACKING_MODE
       ? errorResult({ code: "date_conflict", conflictDay })
       : insufficientQuantityError(item, peak, requestedQuantity, conflictDay);
   }
@@ -304,7 +312,7 @@ export const checkOutTransitionRefusal = (input: {
   const { allocationQuantity, existingActive, item } = input;
   const isUnit = item.trackingMode === UNIT_TRACKING_MODE;
   if (isUnit && item.status === "checked_out") return "item_checked_out";
-  if (!itemStatusAllowsCreate(item, "checked_out")) return "item_unavailable";
+  if (!isStockItemUsable(item)) return "item_unavailable";
   const checkedOut = checkedOutQuantityOf(existingActive);
   if (checkedOut + allocationQuantity > item.quantity) {
     return isUnit ? "item_checked_out" : "insufficient_quantity";
@@ -373,3 +381,46 @@ export const formatRunSheetStockSkus = (
       quantity > UNIT_QUANTITY ? `${sku} ×${quantity}` : sku,
     )
     .join(", ");
+
+type ListingScheduleFields = {
+  readonly customisableDays: boolean;
+  readonly date: string;
+  readonly durationDays: number;
+  readonly listingType: ListingType;
+};
+
+type PartialListingScheduleFields = {
+  readonly [K in keyof ListingScheduleFields]?:
+    | ListingScheduleFields[K]
+    | undefined;
+};
+
+const listingCalendarDay = (date: string, timezone: string): string =>
+  bookingWindowOf({ endAt: null, listingDate: date, startAt: null }, timezone)
+    ?.startDay ?? "";
+
+/** Whether a listing edit changes the effective calendar days of its existing
+ *  bookings (standard date day, undated switch move, or fixed daily span). */
+export const listingEditShiftsBookingDates = (
+  stored: ListingScheduleFields,
+  input: PartialListingScheduleFields,
+  movingUndated: boolean,
+  timezone: string,
+): boolean => {
+  if (movingUndated) return true;
+  if (
+    stored.listingType === "standard" &&
+    listingCalendarDay(input.date ?? stored.date, timezone) !==
+      listingCalendarDay(stored.date, timezone)
+  ) {
+    return true;
+  }
+  const nextType = input.listingType ?? stored.listingType;
+  const nextCustomisable = input.customisableDays ?? stored.customisableDays;
+  const nextDuration = input.durationDays ?? stored.durationDays;
+  return (
+    nextType === "daily" &&
+    !nextCustomisable &&
+    nextDuration !== stored.durationDays
+  );
+};

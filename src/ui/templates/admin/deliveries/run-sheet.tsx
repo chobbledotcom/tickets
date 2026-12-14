@@ -18,6 +18,7 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
 import { formatRunSheetStockSkus } from "#shared/stock/allocations.ts";
+import type { DeliveryAllocationEvent } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import {
   DEFAULT_RUN_SHEET_BODY,
@@ -179,11 +180,19 @@ const legData = (
   time: escapeHtml(leg.time),
 });
 
+const deliveryEventsOf = (
+  legs: readonly DeliveryLegView[],
+): readonly DeliveryAllocationEvent[] => [
+  ...(legs.some((leg) => leg.kind === "start") ? (["check_out"] as const) : []),
+  ...(legs.some((leg) => leg.kind === "end") ? (["return"] as const) : []),
+];
+
 const stockData = (
   item: ActiveBookingAllocation,
   date: DateString,
+  allowedEvents: readonly DeliveryAllocationEvent[],
 ): RunSheetStockData => ({
-  action_form: String(allocationActions({ date }, item)),
+  action_form: String(allocationActions({ allowedEvents, date }, item)),
   location: escapeHtml(item.locationPath),
   name: escapeHtml(item.itemName),
   quantity: item.quantity,
@@ -200,6 +209,7 @@ const bookingData = (
   phonePrefix: string,
 ): RunSheetBookingData => {
   const allocations = booking.stockAllocations ?? [];
+  const allowedEvents = deliveryEventsOf(booking.legs);
   return {
     address: escapeHtml(booking.address),
     legs: booking.legs.map((leg) => legData(booking, leg)),
@@ -216,8 +226,10 @@ const bookingData = (
         : String(
             <PhoneLinks phone={booking.phone} phonePrefix={phonePrefix} />,
           ),
-    stock: allocations.map((item) => stockData(item, date)),
-    stock_bulk_form: String(allocationActions({ date }, allocations)),
+    stock: allocations.map((item) => stockData(item, date, allowedEvents)),
+    stock_bulk_form: String(
+      allocationActions({ allowedEvents, date }, allocations),
+    ),
     stock_skus: escapeHtml(formatRunSheetStockSkus(allocations)),
     token: escapeHtml(booking.ticketToken),
   };

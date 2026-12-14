@@ -10,6 +10,7 @@ import {
   checkOutTransitionRefusal,
   formatRunSheetStockSkus,
   isWindowOverdueOn,
+  listingEditShiftsBookingDates,
   peakOverlappingQuantity,
   planAllocationItems,
   STOCK_ALLOCATION_FAILURE_STATUS,
@@ -171,11 +172,20 @@ describe("stock allocation pure rules", () => {
       [reserved, held, 1, "reserved", sun, null],
       [reserved, held, 1, "reserved", weekend, conflict],
       [checkedOut, unitOut, 1, "reserved", sun, null],
-      [checkedOut, unitOut, 1, "checked_out", sun, unavailable],
+      [checkedOut, unitOut, 1, "checked_out", sun, out],
       [unit, unitOut, 1, "checked_out", sun, out],
       [unit, [], 2, "reserved", sat, unitOnly],
       [repairUnit, [], 1, "reserved", sat, unavailable],
       [repairBulk, [], 1, "reserved", sat, unavailable],
+      [{ ...bulk, status: "reserved" }, [], 1, "reserved", sat, unavailable],
+      [
+        { ...bulk, status: "checked_out" },
+        [],
+        1,
+        "checked_out",
+        sat,
+        unavailable,
+      ],
       [
         bulk,
         [alloc(12, sat)],
@@ -275,5 +285,49 @@ describe("stock allocation pure rules", () => {
       ]),
     ).toBe("TENT-01, CHAIR-FOLD ×20");
     expect(formatRunSheetStockSkus([])).toBe("");
+  });
+
+  it("detects only listing schedule edits that shift existing booking days", () => {
+    const standard = {
+      customisableDays: false,
+      date: "2026-06-13T10:00:00Z",
+      durationDays: 1,
+      listingType: "standard" as const,
+    };
+    const daily = {
+      customisableDays: false,
+      date: "",
+      durationDays: 2,
+      listingType: "daily" as const,
+    };
+    const customDaily = { ...daily, customisableDays: true };
+    const cases = [
+      [standard, { date: "2026-06-13T10:00:00.000Z" }, false, "UTC", false],
+      [standard, { date: "2026-06-13T18:00:00Z" }, false, "UTC", false],
+      [
+        standard,
+        { date: "2026-06-13T23:30:00Z" },
+        false,
+        "Europe/London",
+        true,
+      ],
+      [standard, { date: "" }, false, "UTC", true],
+      [standard, {}, true, "UTC", true],
+      [daily, { durationDays: 2 }, false, "UTC", false],
+      [daily, { durationDays: 3 }, false, "UTC", true],
+      [customDaily, { durationDays: 5 }, false, "UTC", false],
+      [
+        customDaily,
+        { customisableDays: false, durationDays: 5 },
+        false,
+        "UTC",
+        true,
+      ],
+    ] as const;
+    for (const [stored, input, movingUndated, tz, shifted] of cases) {
+      expect(
+        listingEditShiftsBookingDates(stored, input, movingUndated, tz),
+      ).toBe(shifted);
+    }
   });
 });

@@ -1,6 +1,5 @@
 // effects: pure
 
-import * as v from "valibot";
 import { t } from "#i18n";
 import { Fragment } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -8,7 +7,7 @@ import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { AllocationTransitionTarget } from "#shared/stock/allocation-wire.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
-  DeliveryAllocationEventSchema,
+  type DeliveryAllocationEvent,
   STOCK_ALLOCATION_MACHINE,
   type StockAllocationEvent,
   type StockAllocationStatus,
@@ -24,7 +23,12 @@ type AllocationActionRow = AllocationTransitionTarget & {
   readonly status: StockAllocationStatus;
 };
 
-type Origin = { date: string } | { returnTo: string };
+type Origin =
+  | {
+      readonly allowedEvents: readonly DeliveryAllocationEvent[];
+      readonly date: string;
+    }
+  | { readonly returnTo: string };
 type Targets = AllocationActionRow | readonly AllocationActionRow[];
 
 export const allocationStatusWord = catalogLabel("stock.allocation_status");
@@ -53,9 +57,14 @@ const CONTROLS: Readonly<Record<StockAllocationEvent, EventControl>> = {
 const eventLabel = (
   event: StockAllocationEvent,
   rows: Targets,
-  delivery: boolean,
+  origin: Origin,
 ) => {
-  if (delivery && !v.is(DeliveryAllocationEventSchema, event)) return null;
+  if (
+    "date" in origin &&
+    !origin.allowedEvents.some((allowed) => allowed === event)
+  ) {
+    return null;
+  }
   if ("status" in rows) return t(`stock.allocation.event.${event}`);
   const { bulkKey } = CONTROLS[event];
   return bulkKey && t(bulkKey, { count: rows.length });
@@ -92,7 +101,7 @@ const formsFor = (
     );
   return events.flatMap((event) => {
     const { danger, icon } = CONTROLS[event];
-    const label = eventLabel(event, rows, delivery);
+    const label = eventLabel(event, rows, origin);
     if (label === null) return [];
     const form = (
       <AdminPostForm

@@ -93,17 +93,33 @@ describe("stock allocation machine", () => {
     }
   });
 
-  it("classifies usable and out-of-service stock", () => {
+  it("classifies usable and out-of-service stock for unit and bulk items", () => {
     const cases = [
-      [isStockItemUsable, ["available", "reserved", "checked_out"]],
+      [isStockItemUsable, "unit", ["available", "reserved", "checked_out"]],
       [
         isStockItemOutOfService,
+        "unit",
         ["in_transit", "maintenance", "damaged", "missing"],
+      ],
+      [isStockItemUsable, "bulk", ["available"]],
+      [
+        isStockItemOutOfService,
+        "bulk",
+        [
+          "reserved",
+          "checked_out",
+          "in_transit",
+          "maintenance",
+          "damaged",
+          "missing",
+        ],
       ],
     ] as const;
     const statuses = STOCK_ITEM_MACHINE.StatusSchema.options;
-    for (const [matches, expected] of cases) {
-      const actual = statuses.filter((status) => matches({ status }));
+    for (const [matches, trackingMode, expected] of cases) {
+      const actual = statuses.filter((status) =>
+        matches({ status, trackingMode }),
+      );
       expect(actual).toEqual(expected);
     }
   });

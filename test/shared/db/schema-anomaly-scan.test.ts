@@ -181,6 +181,26 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_location:${orphanLoc.id}`,
       },
       {
+        key: "stock_accessory_cycle",
+        recordId: `stock_accessory:${pa.id}->${cables.id}`,
+      },
+      {
+        key: "stock_accessory_cycle",
+        recordId: `stock_accessory:${cables.id}->${pa.id}`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_accessory:777->${cables.id}`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_listing:${pa.id}->555`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_listing:${retiredLinked.id}->555`,
+      },
+      {
         key: "stock_location_retired_non_empty",
         recordId: `stock_location:${retiredSite.id}`,
         state: "retired",
@@ -194,30 +214,10 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_item:${retiredLinked.id}`,
         state: "retired",
       },
-      {
-        key: "stock_accessory_cycle",
-        recordId: `stock_accessory:${pa.id}->${cables.id}`,
-      },
-      {
-        key: "stock_accessory_cycle",
-        recordId: `stock_accessory:${cables.id}->${pa.id}`,
-      },
       { key: "stock_unit_link_quantity", recordId: `stock_item:${pa.id}` },
       {
         key: "stock_unit_link_quantity",
         recordId: `stock_item:${inRetired.id}`,
-      },
-      {
-        key: "stock_dangling_link",
-        recordId: `stock_accessory:777->${cables.id}`,
-      },
-      {
-        key: "stock_dangling_link",
-        recordId: `stock_listing:${pa.id}->555`,
-      },
-      {
-        key: "stock_dangling_link",
-        recordId: `stock_listing:${retiredLinked.id}->555`,
       },
       {
         key: "stock_missing_scan_token",
@@ -329,10 +329,6 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
 
     expect((await scanSchemaAnomalies()).anomalies).toEqual([
       {
-        key: "stock_item_missing_pool",
-        recordId: `stock_item:${badPoolItem.id}`,
-      },
-      {
         key: "stock_dangling_link",
         recordId: `stock_pool_listing:${pool.id}->666`,
       },
@@ -345,6 +341,10 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         key: "stock_allocation_dangling_ref",
         recordId: `stock_allocation:${Number(badLineAlloc.lastInsertRowid)}`,
         state: "returned",
+      },
+      {
+        key: "stock_item_missing_pool",
+        recordId: `stock_item:${badPoolItem.id}`,
       },
       {
         key: "stock_allocation_over_checked_out",
@@ -371,6 +371,10 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_item:${availReservedItem.id}`,
         state: "available",
       },
+      {
+        key: "stock_allocation_overlap",
+        recordId: `stock_item:${unit.id}`,
+      },
     ]);
     const schemaHtml = (await room.app.get("/admin/schema")).html;
     expect(schemaHtml).toContain(`stock_item:${badPoolItem.id}`);
@@ -378,5 +382,17 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     expect(schemaHtml).toContain(
       `stock_allocation:${Number(badItemAlloc.lastInsertRowid)}`,
     );
+    expect(schemaHtml).toContain(`stock_item:${unit.id}`);
+    // A dangling pool-listing link whose listing vanished can still be detached.
+    const detachDangling = await room.api.del(
+      `/api/admin/stock-pools/${pool.id}/listings/666`,
+      { confirm_identifier: "#666" },
+    );
+    expect(detachDangling.status).toBe(200);
+    expect(
+      (await scanSchemaAnomalies()).anomalies.some(
+        (a) => a.recordId === `stock_pool_listing:${pool.id}->666`,
+      ),
+    ).toBe(false);
   });
 });

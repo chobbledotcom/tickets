@@ -157,6 +157,7 @@ const ANOMALY_MESSAGE_KEYS: Record<SchemaAnomaly["key"], string> = {
   stock_allocation_dangling_ref: "schema.check.stock_allocation_dangling_ref",
   stock_allocation_over_checked_out:
     "schema.check.stock_allocation_over_checked_out",
+  stock_allocation_overlap: "schema.check.stock_allocation_overlap",
   stock_allocation_status_mismatch:
     "schema.check.stock_allocation_status_mismatch",
   stock_dangling_link: "schema.check.stock_dangling_link",
@@ -177,6 +178,7 @@ const INCOMPLETE_CHECK_KEYS: Record<
   SchemaScanReport["incomplete"][number],
   string
 > = {
+  allocations: "schema.check.incomplete_allocations",
   kits: "schema.check.incomplete_kits",
   locations: "schema.check.incomplete_locations",
 };

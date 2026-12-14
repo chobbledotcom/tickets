@@ -9,6 +9,7 @@ import { readBatchPrimary, readRows } from "#db/read.ts";
 import {
   type Condition,
   desc,
+  type Expr,
   equal,
   equalIf,
   greaterThan,
@@ -31,15 +32,20 @@ import {
   stockItemsWithLocationsQuery,
 } from "#db/stock/listing-links.ts";
 import { findStockRow } from "#db/stock/revision-writes.ts";
-import { byId, mapNotNullish, requiredMapValue, sumByKey, unique } from "#fp";
+import { byId, mapNotNullish, requiredMapValue, unique } from "#fp";
 import { sortedByString } from "#fp-strings";
+import { requiredKitItemIds } from "#shared/stock/accessories.ts";
 import {
   bookingWindowOf,
   peakOverlappingQuantity,
   type StockBookingDates,
 } from "#shared/stock/allocations.ts";
 import type { StockItemCoreFields } from "#shared/stock/calculators.ts";
-import type { StockResourceSummary } from "#shared/stock/forecast.ts";
+import {
+  creditBookingAllocations,
+  type StockResourceKey,
+  type StockResourceSummary,
+} from "#shared/stock/demand.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   isAllocationActive,
@@ -49,6 +55,7 @@ import {
 } from "#shared/stock/machines.ts";
 
 const allocTable = tables.stock_allocations;
+const newestFirst = (alloc: { readonly id: Expr<number> }) => [desc(alloc.id)];
 
 /** Read one stock allocation by id, or null when missing. */
 export const getStockAllocation = findStockRow(allocTable);
@@ -60,7 +67,7 @@ export type StockAllocationListFilters = {
   readonly stockItemId?: number | undefined;
 };
 
-/** List stock allocations matching optional filters (newest first). */
+/** List up to 500 stock allocations matching optional filters (newest first). */
 export const listStockAllocations = (
   filters: StockAllocationListFilters,
 ): Promise<StockAllocation[]> =>
@@ -78,7 +85,8 @@ export const listStockAllocations = (
         equalIf(alloc.status, filters.status),
         equalIf(alloc.stockItemId, filters.stockItemId),
       ])
-      .orderBy((alloc) => [desc(alloc.id)])
+      .orderBy(newestFirst)
+      .limit(500)
       .everyColumn(),
   );
 
@@ -101,6 +109,7 @@ const bookingAllocationColumns = (alloc: NodeOf<BookingAllocationRead>) => ({
   locationPath: alloc.stockItem.location.path,
   poolId: alloc.stockItem.poolId,
   sku: alloc.stockItem.sku,
+  trackingMode: alloc.stockItem.trackingMode,
 });
 
 /** Attendee tabs and run sheets need no owner key.
@@ -117,6 +126,7 @@ export type ActiveBookingAllocation = {
   readonly sku: string;
   readonly status: StockAllocationStatus;
   readonly stockItemId: number;
+  readonly trackingMode: StockItemCoreFields["trackingMode"];
 };
 
 const attendeeAllocations = (attendeeId: number) =>
@@ -177,11 +187,11 @@ export const itemAllocationsQuery = (
 ): RowsStatement<Omit<ItemAllocationView, "attendeeName">> =>
   from(allocTable, { listingAttendee: { listing: {} } })
     .where({ stockItemId })
-    .orderBy((alloc) => [desc(alloc.id)])
+    .orderBy(newestFirst)
     .limit(50)
     .select(itemAllocationColumns);
 
-/** Decrypt each customer name once, after the query selects the visible rows. */
+/** Decrypt each customer name once on the primary, after selecting visible rows. */
 export const withAllocationAttendeeNames = async <
   Row extends { attendeeId: number },
 >(
@@ -189,7 +199,7 @@ export const withAllocationAttendeeNames = async <
   privateKey: CryptoKey,
 ) => {
   const ids = unique(rows.map((row) => row.attendeeId));
-  const names = await getAttendeeNamesByIds(ids, privateKey);
+  const names = await getAttendeeNamesByIds(ids, privateKey, { primary: true });
   return rows.map((row) => ({
     ...row,
     attendeeName: requiredMapValue(names, row.attendeeId),
@@ -256,7 +266,7 @@ export const loadAttendeeStockTabData = async (
         ]),
       })),
     attendeeAllocations(attendeeId)
-      .orderBy((alloc) => [desc(alloc.id)])
+      .orderBy(newestFirst)
       .select(bookingAllocationColumns),
     stockItemsWithLocationsQuery(),
     activeAllocationsWithWindowsQuery(),
@@ -279,9 +289,7 @@ export const loadAttendeeStockTabData = async (
   );
   // Every required path starts with a required edge.
   const itemsWithKit = new Set(
-    kitLinks
-      .filter((link) => link.requiredInKit)
-      .map((link) => link.parentItemId),
+    requiredKitItemIds(kitLinks, (link) => link.parentItemId),
   );
   type PickerItem = (typeof allItems)[number];
   const usableItems = sortedByString((item: PickerItem) => item.sku)(
@@ -297,16 +305,36 @@ export const loadAttendeeStockTabData = async (
     const reqPoolIds = new Set(reqPools.map((link) => link.poolId));
     const reqItemIds = new Set(reqItems.map((link) => link.stockItemId));
 
-    const allocatedBy = (key: "stockItemId" | "poolId") =>
-      sumByKey(
-        (row: ActiveBookingAllocation) => row[key],
-        (row) => row.quantity,
-      )(activeLineAllocs);
-    const byPool = allocatedBy("poolId");
-    const byItem = allocatedBy("stockItemId");
+    const expected = new Map<StockResourceKey, number>([
+      ...reqPools.map((link): readonly [StockResourceKey, number] => [
+        `pool:${link.poolId}`,
+        line.quantity * link.quantityRequired,
+      ]),
+      ...reqItems.map((link): readonly [StockResourceKey, number] => [
+        `item:${link.stockItemId}`,
+        line.quantity * link.quantityRequired,
+      ]),
+    ]);
+    const assigned = creditBookingAllocations(
+      expected,
+      activeLineAllocs.flatMap((row) =>
+        isStockItemUsable({
+          status: row.itemStatus,
+          trackingMode: row.trackingMode,
+        })
+          ? [
+              {
+                itemId: row.stockItemId,
+                poolId: row.poolId,
+                quantity: row.quantity,
+              },
+            ]
+          : [],
+      ),
+    );
     const requirements = [
       ...reqPools.map((link) => ({
-        allocated: byPool.get(link.poolId) ?? 0,
+        allocated: assigned.get(`pool:${link.poolId}`) ?? 0,
         id: link.poolId,
         kind: "pool" as const,
         name: requiredMapValue(poolById, link.poolId).name,
@@ -315,7 +343,7 @@ export const loadAttendeeStockTabData = async (
       ...reqItems.map((link) => {
         const item = requiredMapValue(itemById, link.stockItemId);
         return {
-          allocated: byItem.get(item.id) ?? 0,
+          allocated: assigned.get(`item:${item.id}`) ?? 0,
           id: item.id,
           kind: "item" as const,
           name: `${item.sku} — ${item.name}`,

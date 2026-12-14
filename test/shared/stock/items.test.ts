@@ -352,6 +352,11 @@ describe("stock item rules", () => {
         ["finish_maintenance", "report_damaged", "report_missing"],
       ],
       ["missing", [reserved], ["check_in"]],
+      [
+        "checked_out",
+        [reserved],
+        ["check_in", "start_maintenance", "report_damaged", "report_missing"],
+      ],
       ["missing", [], ["check_in", "retire"]],
       ["missing", terminal, ["check_in", "retire"]],
     ] as const;
@@ -364,7 +369,7 @@ describe("stock item rules", () => {
   it("blocks only manual commands that conflict with an allocation", () => {
     const cases = [
       ["available", [checkedOut], "start_maintenance", true],
-      ["checked_out", [reserved], "check_in", true],
+      ["checked_out", [reserved], "check_in", false],
       ["available", [reserved], "retire", true],
       ["missing", [checkedOut, reserved], "check_in", true],
       ["available", [], "retire", false],
@@ -376,5 +381,19 @@ describe("stock item rules", () => {
         blocked,
       );
     }
+  });
+
+  it("allows keeping or raising quantity during a post-loss bulk deficit", () => {
+    const deficit = {
+      ...GOOD,
+      peakAllocatedQuantity: 8,
+      storedQuantity: 4,
+      trackingMode: "bulk" as const,
+    };
+    expect(stockItemRefusalOrNull({ ...deficit, quantity: 4 })).toBe(null);
+    expect(stockItemRefusalOrNull({ ...deficit, quantity: 6 })).toBe(null);
+    expect(stockItemRefusalOrNull({ ...deficit, quantity: 3 })).toBe(
+      "quantity_below_allocated",
+    );
   });
 });

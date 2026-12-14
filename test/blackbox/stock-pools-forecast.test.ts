@@ -15,7 +15,7 @@ import {
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows, recordForms } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
-import { loggedIn, redirectOf } from "#test/blackbox/settings.ts";
+import { formToken, loggedIn, redirectOf } from "#test/blackbox/settings.ts";
 import {
   addItem,
   changeItem,
@@ -188,7 +188,7 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     const range = `?from=${from}&to=${to}`;
     const body = await forecast(api, range);
     expect(body).toMatchObject({
-      alert_count: 4,
+      alert_count: 3,
       bookings_needing_stock: 3,
       from,
       out_of_service_items: 1,
@@ -202,17 +202,17 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
       ["overdue_return", "TENT-01"],
     ]);
     expect(next?.resources).toContainEqual({
-      allocated: 1,
+      allocated: 0,
       id: pool.id,
       kind: "pool",
       name: "Bell Tents",
       needed: 3,
       out_of_service: 1,
-      shortage: 2,
+      shortage: 3,
       sku: null,
       spare: 0,
-      unassigned: 2,
-      usable_supply: 1,
+      unassigned: 3,
+      usable_supply: 0,
     });
     expect(next?.resources).toContainEqual({
       allocated: 0,
@@ -230,12 +230,12 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     expect(
       third?.resources.find((row) => row.kind === "pool" && row.id === pool.id),
     ).toMatchObject({
-      allocated: 1,
+      allocated: 0,
       needed: 2,
       out_of_service: 1,
-      shortage: 1,
-      unassigned: 1,
-      usable_supply: 1,
+      shortage: 2,
+      unassigned: 2,
+      usable_supply: 0,
     });
     expect(next?.unassigned_bookings).toContainEqual({
       attendee_id: bob.attendeeId,
@@ -246,7 +246,6 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
     });
     expect(next?.alerts.map((a) => [a.kind, a.sku])).toEqual([
       ["out_of_service_assigned", "TENT-02"],
-      ["overdue_return", "TENT-01"],
     ]);
     const page = await app.get(FORECAST_PAGE + range);
     expect(page.status).toBe(200);
@@ -346,7 +345,15 @@ describeWithEnv("blackbox > stock forecast", { db: true }, () => {
 
   it("hides pools and forecast when the warehouse is off", async () => {
     const app = await loggedIn();
+    const manager = createApp(inProcess, await createTestManagerSession());
     expect((await app.get(FORECAST_PAGE)).status).toBe(404);
+    expect((await app.get(POOLS_LIST)).status).toBe(404);
+    expect((await manager.get(POOLS_LIST)).status).toBe(404);
     expect((await app.get("/admin/")).html).not.toContain(POOLS_LIST);
+    const blockedCreate = await manager.postRaw(POOLS_LIST, {
+      csrfToken: await formToken(manager, "/admin/groups/new"),
+      name: "Sneaky Pool",
+    });
+    expect(blockedCreate.status).toBe(404);
   });
 });

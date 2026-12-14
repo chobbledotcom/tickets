@@ -7,7 +7,6 @@ import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
-import { warehouseFeatureGate } from "#routes/admin/stock-link-actions.ts";
 import { htmlResponse } from "#routes/response.ts";
 import { pageGuardAt } from "#routes/route-gates.ts";
 import {
@@ -86,13 +85,11 @@ export const respondStockForecast = async (
 
 const handleStockForecastGet = (request: Request): Promise<Response> =>
   pageGuardAt("stockForecast")(request, (session) =>
-    warehouseFeatureGate(() =>
-      respondStockForecast(request, {
-        onError: (loaded) =>
-          htmlResponse(stockForecastPage(loaded, session), 400),
-        onOk: (loaded) => htmlResponse(stockForecastPage(loaded, session)),
-      }),
-    ),
+    respondStockForecast(request, {
+      onError: (loaded) =>
+        htmlResponse(stockForecastPage(loaded, session), 400),
+      onOk: (loaded) => htmlResponse(stockForecastPage(loaded, session)),
+    }),
   );
 
 export const adminHandlers = defineAdminRoutes(

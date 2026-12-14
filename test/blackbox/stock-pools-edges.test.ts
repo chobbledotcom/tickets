@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
+import { mapSequential, range } from "#fp";
 import { t } from "#i18n";
 import type { StockPoolRow } from "#shared/stock/pools.ts";
 import type { Api } from "#test/blackbox/api.ts";
@@ -20,6 +21,7 @@ import {
   listedPools,
   POOLS_LIST,
   POOLS_PATH,
+  pressStock,
   SAT,
 } from "#test/blackbox/stock-allocations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -217,6 +219,71 @@ describeWithEnv(
         const out = await room.checkOut(booking, item);
         expect((await room.move(out, "mark_lost")).warnings).toEqual([]);
       }
+    });
+
+    it("batches large multi-item transitions without exceeding round-trip budgets", async () => {
+      const room = await hire("Bulk Batch Hire");
+      const { app } = room;
+      const units = await mapSequential((i: number) =>
+        room.unit(`BAT-${String(i).padStart(2, "0")}`),
+      )(range(1, 17));
+      const order = await room.book("Festival Order", SAT);
+      for (const unit of units) {
+        await room.reserve(order, unit);
+      }
+      const tab = await app.get(`${order.path}/stock`);
+      expect(tab.status).toBe(200);
+      const checkOutAll = t("stock.allocation.checkout_all", { count: 16 });
+      expect(tab.html).toContain(checkOutAll);
+      expect((await pressStock(app, tab, checkOutAll)).status).toBe(302);
+      const outTab = await app.get(`${order.path}/stock`);
+      const returnAll = t("stock.allocation.return_all", { count: 16 });
+      expect((await pressStock(app, outTab, returnAll)).status).toBe(302);
+      expect(
+        (await room.list(`?attendee_id=${order.attendeeId}`)).every(
+          (row) => row.status === "returned",
+        ),
+      ).toBe(true);
+    });
+
+    it("credits a direct member link without double-counting the pool on the Attendee Stock tab", async () => {
+      const room = await hire("Combo Tent Hire");
+      const { api, app, daily } = room;
+      const pool = await addPool(api, "Combo Tents");
+      const member = await room.unit("CMB-01", { pool_id: pool.id });
+      await linkPoolListing(api, pool.id, daily.id);
+      await linkItemListing(api, member.id, daily.id);
+      const order = await room.book("Combo Guest", SAT);
+      await room.reserve(order, member);
+      const html = (await app.get(`${order.path}/stock`)).html;
+      expectIncludesAll(html, [
+        t("stock.allocation.requirement_progress", {
+          allocated: 0,
+          name: "Combo Tents",
+          required: 1,
+        }),
+        t("stock.allocation.requirement_progress", {
+          allocated: 1,
+          name: `${member.sku} — ${member.name}`,
+          required: 1,
+        }),
+      ]);
+      // Once that unit is damaged, the Stock tab no longer counts it as ready.
+      await room.itemEvent(member, "report_damaged");
+      const damagedHtml = (await app.get(`${order.path}/stock`)).html;
+      expectIncludesAll(damagedHtml, [
+        t("stock.allocation.requirement_progress", {
+          allocated: 0,
+          name: "Combo Tents",
+          required: 1,
+        }),
+        t("stock.allocation.requirement_progress", {
+          allocated: 0,
+          name: `${member.sku} — ${member.name}`,
+          required: 1,
+        }),
+        t("stock.item_status.damaged"),
+      ]);
     });
   },
 );

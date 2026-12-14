@@ -12,6 +12,7 @@ import {
   parseAttachLinkBody,
   quantityExceedsUnit,
   readOptionalQuantityField,
+  StockQuantitySchema,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
@@ -38,19 +39,19 @@ export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
 /** One item-to-listing link as the admin API answers with it. */
 export const StockItemListingRowSchema = v.object({
   listing_id: PositiveWholeNumber,
-  quantity_required: PositiveWholeNumber,
+  quantity_required: StockQuantitySchema,
   stock_item_id: PositiveWholeNumber,
 });
 
 /** The body of a request that links a listing to a stock item. */
 export const AttachItemListingBodySchema = v.object({
   listing_id: PositiveWholeNumber,
-  quantity_required: v.optional(PositiveWholeNumber, UNIT_QUANTITY),
+  quantity_required: v.optional(StockQuantitySchema, UNIT_QUANTITY),
 });
 
 /** The body of a request that updates the required quantity of a listing link. */
 export const UpdateItemListingBodySchema = v.object({
-  quantity_required: PositiveWholeNumber,
+  quantity_required: StockQuantitySchema,
 });
 
 /** Shared Admin API child contract for parent-to-listing link endpoints. */

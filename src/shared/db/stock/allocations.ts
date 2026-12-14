@@ -15,10 +15,11 @@ import {
   customerBookingRows,
   type LiveAllocationItem,
   readAllocationItemsOn,
-  syncUnitItemStatusOn,
+  updateUnitStatusesBatchOn,
+  writtenBatchOn,
 } from "#db/stock/allocation-guards.ts";
 import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
-import { mapNotNullish, mapSequential, requiredMapValue } from "#fp";
+import { mapNotNullish, requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -169,35 +170,22 @@ const nextStatusAfterCreate = (
     : null;
 };
 
-const insertPlannedRowOn = async (
-  tx: TxScope,
+const allocationInsertStatement = (
   entry: PlannedAllocationItem,
-  itemsById: ReadonlyMap<number, LiveAllocationItem>,
   input: AllocateStockInput,
   now: string,
   idempotencyKey: string | null,
-): Promise<StockAllocation> => {
-  const item = requiredMapValue(itemsById, entry.itemId);
-  const allocation = await writtenRowOn(
-    tx,
-    await allocRecords.insertStatement({
-      created: now,
-      idempotencyKey,
-      listingAttendeeId: input.listingAttendeeId,
-      quantity: entry.quantity,
-      revision: 1,
-      status: input.status,
-      stockItemId: item.id,
-      updatedAt: now,
-    }),
-    item.id,
-  );
-  const nextStatus = nextStatusAfterCreate(item, input.status);
-  if (nextStatus !== null) {
-    await syncUnitItemStatusOn(tx, item, nextStatus);
-  }
-  return allocation;
-};
+) =>
+  allocRecords.insertStatement({
+    created: now,
+    idempotencyKey,
+    listingAttendeeId: input.listingAttendeeId,
+    quantity: entry.quantity,
+    revision: 1,
+    status: input.status,
+    stockItemId: entry.itemId,
+    updatedAt: now,
+  });
 
 const validatePlannedAllocationsOn = async (
   tx: TxScope,
@@ -278,18 +266,39 @@ export const allocateStockToBooking = (
     const { itemsById, rootItem } = validated.value;
 
     const now = nowIso();
-    const insert = (entry: PlannedAllocationItem, key: string | null) =>
-      insertPlannedRowOn(tx, entry, itemsById, input, now, key);
     const [root, ...accessories] = planned;
     const rootEntry = requireValue(root, "The allocation plan has no root");
-    const savedRoot = await insert(rootEntry, keys?.root ?? null);
-    const accessoryAllocations = await mapSequential(
-      (entry: PlannedAllocationItem) =>
-        insert(
-          entry,
-          keys === null ? null : accessoryKey(savedRoot.id, entry.itemId),
-        ),
-    )(accessories);
+    const savedRoot = await writtenRowOn(
+      tx,
+      await allocationInsertStatement(
+        rootEntry,
+        input,
+        now,
+        keys?.root ?? null,
+      ),
+      rootEntry.itemId,
+    );
+    const accessoryAllocations = await writtenBatchOn(
+      tx,
+      await Promise.all(
+        accessories.map(async (entry) => ({
+          id: entry.itemId,
+          statement: await allocationInsertStatement(
+            entry,
+            input,
+            now,
+            keys === null ? null : accessoryKey(savedRoot.id, entry.itemId),
+          ),
+        })),
+      ),
+    );
+    const unitUpdates = mapNotNullish((entry: PlannedAllocationItem) => {
+      const item = requiredMapValue(itemsById, entry.itemId);
+      const nextStatus = nextStatusAfterCreate(item, input.status);
+      return nextStatus === null ? null : { item, nextStatus };
+    })(planned);
+    const { movements } = await updateUnitStatusesBatchOn(tx, unitUpdates, now);
+    if (movements.length > 0) await tx.batch(movements);
     await logActivity(
       `${STOCK_ALLOCATION_ACTIVITY_NAME} '${rootItem.sku}' (${input.status}, qty ${input.quantity}) on '${booking.listingName}'`,
       booking.listingId,

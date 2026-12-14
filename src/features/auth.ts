@@ -3,6 +3,7 @@
  */
 
 import type { WrappedKey } from "#crypto/sealed.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type BodyMode,
   channelFor,
@@ -16,7 +17,7 @@ import {
   getBearerToken,
 } from "#routes/auth-session.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import {
   type AdminDestinationDef,
   ownerOnlyAudience,
@@ -210,10 +211,34 @@ export const requireSiteOr = requireRolesOr(SITE_ADMIN_LEVELS);
 /** Require a delivery-run-sheet session (staff or agent). */
 export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
 
+const WAREHOUSE_AREAS: ReadonlySet<string> = new Set([
+  "stockForecast",
+  "stockItems",
+  "stockLabels",
+  "stockLocations",
+  "stockPools",
+  "stockScanner",
+]);
+
+/** Enforce the warehouse feature flag after role auth on warehouse HTML areas. */
+export const withRouteFeatureGate = <TArgs extends unknown[]>(
+  route: AdminDestinationDef,
+  guard: Guard<TArgs>,
+): Guard<TArgs> =>
+  WAREHOUSE_AREAS.has(route.area)
+    ? (request, handler) =>
+        guard(request, (...args) =>
+          settingsRead.features.warehouse
+            ? handler(...args)
+            : notFoundResponse(),
+        )
+    : guard;
+
 /** A GET page's gate, admitting exactly the roles its route declares. */
 export const pageGuardFor = (
   route: AdminDestinationDef,
-): SessionGuard<AuthSession> => requireRolesOr(route.audience);
+): SessionGuard<AuthSession> =>
+  withRouteFeatureGate(route, requireRolesOr(route.audience));
 
 /**
  * One record page's gate: every role that can reach any route beneath it.
@@ -223,7 +248,10 @@ export const recordPageGuardFor = (
   route: AdminDestinationDef,
   audience?: readonly AdminLevel[],
 ): SessionGuard<AuthSession> =>
-  requireRolesOr(audience ?? adminPageAudience(route));
+  withRouteFeatureGate(
+    route,
+    requireRolesOr(audience ?? adminPageAudience(route)),
+  );
 
 /** A form POST's policy, admitting exactly the roles its route declares. */
 export const formPolicyFor = (

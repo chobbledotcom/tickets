@@ -105,6 +105,7 @@ export type StockItemFacts = {
   readonly quantity: number;
   readonly status: StockItemStatus;
   readonly storedLocationId: number | null;
+  readonly storedQuantity?: number | null | undefined;
   readonly storedTrackingMode?: TrackingMode | null | undefined;
   readonly trackingMode: TrackingMode;
 };
@@ -163,7 +164,10 @@ export const stockItemRefusalOrNull = (
   if (facts.poolMissing === true) return "pool_missing";
   const modeRefusal = trackingModeRefusalOrNull(facts);
   if (modeRefusal !== null) return modeRefusal;
-  if (facts.quantity < (facts.peakAllocatedQuantity ?? 0)) {
+  if (
+    facts.quantity < (facts.peakAllocatedQuantity ?? 0) &&
+    facts.quantity < (facts.storedQuantity ?? Number.POSITIVE_INFINITY)
+  ) {
     return "quantity_below_allocated";
   }
   return locationRefusalOrNull(facts);
@@ -188,7 +192,7 @@ const RESERVED_ONLY_PERMITTED_EVENTS: readonly StockItemEvent[] = [
   "report_missing",
 ];
 
-/** A reservation permits repairs and the return of a missing item. */
+/** A reservation permits repairs and checking in a missing or out unit. */
 export const itemTransitionBlockedByAllocations = (
   status: StockItemStatus,
   hold: ItemHold,
@@ -196,7 +200,10 @@ export const itemTransitionBlockedByAllocations = (
 ): boolean => {
   if (hold !== "reserved") return hold === "checked_out";
   if (RESERVED_ONLY_PERMITTED_EVENTS.includes(event)) return false;
-  return !(event === "check_in" && status === "missing");
+  return !(
+    event === "check_in" &&
+    (status === "missing" || status === "checked_out")
+  );
 };
 
 /** The manual events in button order. */

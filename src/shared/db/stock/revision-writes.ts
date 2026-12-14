@@ -64,7 +64,7 @@ import type {
 export const findStockRow =
   <Name extends TableWithId>(table: TableHandle<Name>) =>
   (id: number): Promise<DecodedRowOf<Name> | null> =>
-    recordsOf(table).find(id);
+    recordsOf(table).findPrimary(id);
 
 /** Optimistic SQL guard matching a stored row's current revision and status. */
 export const sameRevisionAndStatus =
@@ -364,24 +364,29 @@ type StatusCommandRow<Row> = Row & {
   replayed: boolean;
 };
 
+/** Build one history insert statement for a stock item write. */
+export const movementInsertStatement = (
+  item: { readonly id: number; readonly status: StockItemStatus },
+  movement: SavedMovement,
+  created = nowIso(),
+): SqlStatement =>
+  insertInto(tables.stock_movements, {
+    created,
+    fromLocationId: movement.fromLocationId,
+    fromStatus: movement.fromStatus,
+    idempotencyKey: movement.idempotencyKey ?? null,
+    kind: movement.kind,
+    stockItemId: item.id,
+    toLocationId: movement.toLocationId,
+    toStatus: item.status,
+  });
+
 /** Add one row to the history of an item, on the transaction of its write. */
 export const recordMovement = (
   tx: TxScope,
   item: { readonly id: number; readonly status: StockItemStatus },
   movement: SavedMovement,
-): Promise<unknown> =>
-  tx.execute(
-    insertInto(tables.stock_movements, {
-      created: nowIso(),
-      fromLocationId: movement.fromLocationId,
-      fromStatus: movement.fromStatus,
-      idempotencyKey: movement.idempotencyKey ?? null,
-      kind: movement.kind,
-      stockItemId: item.id,
-      toLocationId: movement.toLocationId,
-      toStatus: item.status,
-    }),
-  );
+): Promise<unknown> => tx.execute(movementInsertStatement(item, movement));
 
 /** The status command of one stock record. `replay` answers the row that an
  *  earlier command with the same replay key wrote, or null. `machine.plan`
@@ -391,7 +396,11 @@ export const recordMovement = (
  *  activity line commits with it. `rows` is `recordsOf` of the table. */
 export const statusCommand = <
   Status extends string,
-  Row extends { readonly id: number; readonly name: string },
+  Row extends {
+    readonly id: number;
+    readonly name: string;
+    readonly status: Status;
+  },
   Command,
   ExtraFailure extends string = never,
 >(spec: {
@@ -454,7 +463,7 @@ export const statusCommand = <
     const finalRow = (await spec.written?.(tx, row, stored, command)) ?? row;
     await logNameActivity(spec.activityName)(
       finalRow.name,
-      `moved to ${planned.value.status}`,
+      `moved to ${finalRow.status}`,
       tx,
     );
     return okResult({

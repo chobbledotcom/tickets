@@ -14,6 +14,7 @@ export default schemaMigration(
       "idx_stock_pool_listings_listing",
       "idx_stock_allocations_item",
       "idx_stock_allocations_booking",
+      "idx_stock_allocations_active",
       "idx_stock_allocations_idempotency",
     ],
     newTables: ["stock_pools", "stock_pool_listings", "stock_allocations"],

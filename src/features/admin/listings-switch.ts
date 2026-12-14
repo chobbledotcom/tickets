@@ -12,7 +12,7 @@
  */
 
 import { buildListingCapCondition } from "#db/capacity.ts";
-import { resultRows, withTransaction } from "#db/client.ts";
+import { queryAllPrimary, resultRows, withTransaction } from "#db/client.ts";
 import { holidays } from "#db/holidays.ts";
 import {
   type AssignPlan,
@@ -22,6 +22,7 @@ import {
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
+import { listingActiveAllocationsProbe } from "#db/stock/allocation-guards.ts";
 import { t } from "#i18n";
 import type { AuthSession } from "#routes/auth.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
@@ -155,6 +156,55 @@ export const probeAssignDates = async (
   }
 };
 
+const resolveSwitchChoice = (
+  chosen: string,
+  hasChoice: boolean,
+  dates: readonly string[],
+  fits: readonly boolean[],
+  page: AssignPageContext,
+  summary: {
+    readonly bookings: number;
+    readonly name: string;
+    readonly places: number;
+  },
+): SwitchStep => {
+  if (chosen === "") {
+    return {
+      kind: "page",
+      page,
+      status: 200,
+      ...(hasChoice
+        ? { error: t("listings_table.switch_daily_undated_pick_error") }
+        : {}),
+    };
+  }
+  if (!dates.includes(chosen)) {
+    return {
+      error: t("listings_table.switch_daily_undated_pick_error"),
+      kind: "page",
+      page,
+      status: 400,
+    };
+  }
+  if (!fits[dates.indexOf(chosen)]) {
+    return {
+      error: t("listings_table.switch_daily_undated_refused", {
+        count: summary.places,
+        date: chosen,
+        name: summary.name,
+      }),
+      kind: "page",
+      page,
+      status: 400,
+    };
+  }
+  return {
+    kind: "assign",
+    page,
+    plan: { count: summary.bookings, date: chosen },
+  };
+};
+
 /** Read the switch step an edit POST must take. Save straight through when
  * the switch touches no undated booking. Otherwise serve the assign card, or
  * carry the confirmed move into the save. */
@@ -167,6 +217,16 @@ export const planListingTypeSwitch = async (
   if (stored.listingType === "daily") return { kind: "none" };
   const rows = await undatedBookingsForListing(stored.id);
   if (rows.length === 0) return { kind: "none" };
+  // Tell the operator right away instead of asking them to pick a move date
+  // that the transactional stock guard will refuse on save.
+  if (
+    (await queryAllPrimary(listingActiveAllocationsProbe(stored.id))).length > 0
+  ) {
+    return {
+      error: t("error.listing_date_has_stock_allocations"),
+      kind: "invalid",
+    };
+  }
 
   // Two counts with two jobs: the bookings the card and the notices name,
   // and the places whose room the move asks for.
@@ -207,38 +267,14 @@ export const planListingTypeSwitch = async (
     submittedValues: form.toRenderValues(),
   };
 
-  const pickError = form.has(ASSIGN_UNDATED_FIELD)
-    ? t("listings_table.switch_daily_undated_pick_error")
-    : undefined;
-  if (chosen === "") {
-    return {
-      kind: "page",
-      page,
-      status: 200,
-      ...(pickError === undefined ? {} : { error: pickError }),
-    };
-  }
-  if (!dates.includes(chosen)) {
-    return {
-      error: t("listings_table.switch_daily_undated_pick_error"),
-      kind: "page",
-      page,
-      status: 400,
-    };
-  }
-  if (!fits[dates.indexOf(chosen)]) {
-    return {
-      error: t("listings_table.switch_daily_undated_refused", {
-        count: places,
-        date: chosen,
-        name: wouldBe.name,
-      }),
-      kind: "page",
-      page,
-      status: 400,
-    };
-  }
-  return { kind: "assign", page, plan: { count: bookings, date: chosen } };
+  return resolveSwitchChoice(
+    chosen,
+    form.has(ASSIGN_UNDATED_FIELD),
+    dates,
+    fits,
+    page,
+    { bookings, name: wouldBe.name, places },
+  );
 };
 
 /** Serve the edit page as the switch's intermediate step. The full form

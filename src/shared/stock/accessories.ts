@@ -17,6 +17,7 @@ import {
   parseAttachLinkBody,
   quantityExceedsUnit,
   readOptionalQuantityField,
+  StockQuantitySchema,
   type TrackingMode,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
@@ -72,7 +73,7 @@ export const StockItemAccessoryRowSchema = v.object({
   accessory_item_id: PositiveWholeNumber,
   packed_inside_parent: v.boolean(),
   parent_item_id: PositiveWholeNumber,
-  quantity_required: PositiveWholeNumber,
+  quantity_required: StockQuantitySchema,
   required_in_kit: v.boolean(),
 });
 
@@ -80,14 +81,14 @@ export const StockItemAccessoryRowSchema = v.object({
 export const AttachAccessoryBodySchema = v.object({
   accessory_item_id: PositiveWholeNumber,
   packed_inside_parent: v.optional(v.boolean(), false),
-  quantity_required: v.optional(PositiveWholeNumber, UNIT_QUANTITY),
+  quantity_required: v.optional(StockQuantitySchema, UNIT_QUANTITY),
   required_in_kit: v.optional(v.boolean(), false),
 });
 
 /** The body of a request that updates the options of one kit link. */
 export const UpdateAccessoryBodySchema = v.object({
   packed_inside_parent: v.optional(v.boolean()),
-  quantity_required: v.optional(PositiveWholeNumber),
+  quantity_required: v.optional(StockQuantitySchema),
   required_in_kit: v.optional(v.boolean()),
 });
 
@@ -229,6 +230,14 @@ export const updateAccessoryRefusalOrNull = (facts: {
     facts.parentId,
     facts.options,
   );
+
+/** Return one item id from each kit edge that is marked required in the kit. */
+export const requiredKitItemIds = <
+  Link extends { readonly requiredInKit: boolean },
+>(
+  links: readonly Link[],
+  itemIdOf: (link: Link) => number,
+): number[] => links.filter((link) => link.requiredInKit).map(itemIdOf);
 
 /** The items that can be attached as accessories of `parentId` without
  *  creating a cycle, duplicating an edge, or linking a retired item. */

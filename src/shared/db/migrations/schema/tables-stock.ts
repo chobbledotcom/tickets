@@ -314,6 +314,14 @@ export const stockTables = declaredTables([
           "status",
         ),
         {
+          ...plainIndex(
+            "idx_stock_allocations_active",
+            "status",
+            "stock_item_id",
+          ),
+          where: sql`status IN ('reserved', 'checked_out')`,
+        },
+        {
           ...uniqueIndex(
             "idx_stock_allocations_idempotency",
             "idempotency_key",

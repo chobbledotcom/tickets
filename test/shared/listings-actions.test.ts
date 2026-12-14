@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { withTransaction } from "#db/client.ts";
+import { resultRows, withTransaction } from "#db/client.ts";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
@@ -463,6 +463,30 @@ describeWithEnv("refuseUndatedListingSwitch", { db: true }, () => {
         inputFor({ groupIds: [] }),
       );
       expect(refusal).toBeNull();
+    });
+  });
+
+  it("refuses a confirmed undated switch inside the transaction when active stock is assigned", async () => {
+    const listing = await listingWithTwoUndatedBookings();
+    await withTransaction(async (tx) => {
+      const [firstLine] = resultRows<{ id: number }>(
+        await tx.execute(
+          sql`SELECT id FROM listing_attendees WHERE listing_id = ${listing.id} LIMIT 1`,
+        ),
+      );
+      if (firstLine === undefined) throw new Error("Expected booking line");
+      const lineId = firstLine.id;
+      await tx.execute(
+        sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+            VALUES (${lineId}, 1, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+      );
+      const refusal = await refuseUndatedListingSwitch(
+        tx,
+        listing.id,
+        inputFor({ groupIds: [], listingType: "daily" }),
+        true,
+      );
+      expect(refusal).toBe(t("error.listing_date_has_stock_allocations"));
     });
   });
 });

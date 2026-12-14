@@ -76,7 +76,7 @@ const listingStockAttachHandler = <Failure extends string>(spec: {
   readonly successKey: string;
 }) => {
   const read = readLinkTargetForm(spec.field, spec.missingKey);
-  return createIdEntityHandler(records.listings.find)(
+  return createIdEntityHandler(records.listings.findPrimary)(
     formGuardAt(spec.destination),
   )((listing, _session, form) =>
     warehouseFeatureGate(() =>

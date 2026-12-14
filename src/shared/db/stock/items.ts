@@ -130,10 +130,10 @@ const saveBySku = keyedSave(
   newScanTokenColumns,
 );
 
-/** The location, mode, revision, and status of an item before its save. */
+/** The location, quantity, mode, revision, and status before a save. */
 type StoredItem = Pick<
   StockItem,
-  "locationId" | "revision" | "status" | "trackingMode"
+  "locationId" | "quantity" | "revision" | "status" | "trackingMode"
 >;
 
 /** The values of a save with a default for each one that it left out. */
@@ -167,6 +167,7 @@ const savedFacts = async (
     quantity: values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
     storedLocationId: stored?.locationId ?? null,
+    storedQuantity: stored?.quantity ?? null,
     storedTrackingMode: stored?.trackingMode ?? null,
     trackingMode: values.trackingMode,
   };
@@ -208,7 +209,13 @@ export const stockItemWrites = revisionWrites({
             tx,
             from(table)
               .where({ id })
-              .pick("locationId", "revision", "status", "trackingMode"),
+              .pick(
+                "locationId",
+                "quantity",
+                "revision",
+                "status",
+                "trackingMode",
+              ),
           );
     return { stored };
   },
