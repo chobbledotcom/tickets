@@ -5,6 +5,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
@@ -26,7 +27,12 @@ import {
 } from "#routes/admin/api-listing-joins.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult } from "#shared/result.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  createTestAttribute,
+  createTestAttributeOption,
+} from "#test-utils/db-helpers/attributes.ts";
 import {
   createGroupWithMember,
   createHiddenPackagePair,
@@ -41,6 +47,8 @@ import {
   linkedParentChild,
   parentAndChild,
 } from "#test-utils/listing-parents/helpers.ts";
+import { apiRequest } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import type { ListingWithCount } from "#types";
 
 const baseInput = (
@@ -429,5 +437,42 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
 
     expect(await getListingDayPrices(parent.id)).toEqual({ 2: 1800 });
     expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
+  });
+
+  it("an API update that omits attribute_option_ids never reads the stored links", async () => {
+    await enableFeature("attributes");
+    const attribute = await createTestAttribute("Guest Capacity");
+    const option = await createTestAttributeOption(
+      attribute.id,
+      "50-500 guests",
+      0,
+    );
+    const created = await assertJson<{ listing: { id: number } }>(
+      apiRequest("/api/admin/listings", {
+        body: {
+          attribute_option_ids: [option.id],
+          max_attendees: 1,
+          name: "Stable",
+        },
+        method: "POST",
+      }),
+      201,
+    );
+    const listingId = created.listing.id;
+    {
+      using _linkRead = stub(listingAttributeOptions, "getIds", () =>
+        Promise.reject(new Error("the update must not read the stored links")),
+      );
+      await assertJson(
+        apiRequest(`/api/admin/listings/${listingId}`, {
+          body: { description: "Unrelated edit" },
+          method: "PUT",
+        }),
+        200,
+      );
+    }
+    expect(await listingAttributeOptions.getIds(listingId)).toEqual([
+      option.id,
+    ]);
   });
 });

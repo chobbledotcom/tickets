@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { expectRefusedForm } from "#test/blackbox/record-pages.ts";
+import { expectOrder, expectRefusedForm } from "#test/blackbox/record-pages.ts";
 import {
   addListing,
   loggedInWithFeatures,
@@ -24,7 +24,6 @@ import {
   ADMIN_SITE_PAGES,
   addSitePageApi,
   createSitePageForm,
-  expectOrder,
 } from "#test/blackbox/site-pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
