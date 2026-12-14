@@ -429,10 +429,9 @@ export const makeTestEntry = (
   listing: makeTestListing(listingOverrides),
 });
 
-/** The canonical Small/Large answer pair (ids 10 and 11) reused by both the
- *  factories and the questions template tests so the answer array lives in
- *  one place. */
-export const smallLargeAnswers = [
+/** The canonical Small/Large answer pair (ids 10 and 11) used by the
+ *  answer-data fixture below. */
+const smallLargeAnswers = [
   testAnswer({ id: 10, sortOrder: 0, text: "Small" }),
   testAnswer({ id: 11, sortOrder: 1, text: "Large" }),
 ];
